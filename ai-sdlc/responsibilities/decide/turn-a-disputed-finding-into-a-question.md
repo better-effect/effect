@@ -9,9 +9,9 @@
 
 <do>
 
-- For each such finding: file a model decision with two options, yours and the option of the author.
-- Add each decision issue as a dependency of this item.
-- Post the verdict. The author fixes the other findings meanwhile.
+- For each such finding: add the effect `file-issue` for a model decision with two options, yours and the option of the author.
+- Add the effect `add-dependency` with each decision issue as a blocker of this item (the `id` of its `file-issue` effect).
+- Add the effect `comment` with the verdict. The author fixes the other findings meanwhile.
 
 </do>
 

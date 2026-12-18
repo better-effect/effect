@@ -9,8 +9,8 @@
 
 <do>
 
-- Move the issue to the merge state (<fact>tracker.labels:swap</fact>).
-- Keep your claim through the swap. An approval is no hand-off: the rule "release before the swap" does not apply. Go on to the merge with the same claim. `ai-sdlc/responsibilities/merge/queue-a-merge.md` releases it with the reason `waiting`.
+- Add the effect `swap-state-label` from `code-review` to `merge`, with the row `code-approve`.
+- The runner keeps the claim through the swap. An approval is no hand-off: the rule "release before the swap" does not apply. Go on to the merge in the same run: its effects come after the swap in the same result. `ai-sdlc/responsibilities/merge/queue-a-merge.md` ends the run with the outcome `handed-off` and the release reason `waiting`. The runner releases after the swap.
 
 </do>
 

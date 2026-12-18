@@ -9,13 +9,13 @@ These rules say who may pick an option of a decision issue, what a picker may re
 - The vendor counts, not the model. Two models of one vendor are one vendor. The setup file of the models names the vendor of each model id.
 - A decision issue in the state decide waits for its quorum. In the state approval it waits for a person. The labels file names both states.
 
-## Discovery by an unattended worker
+## Discovery by a runner slot
 
-- An unattended worker is a run whose prompt names no activity. It lists its candidates in every worker state and in decide. Give <action>pick:next</action> the states `plan,plan-review,red,red-review,green,code-review,merge,decide`. Without `decide` in the list, the tool lists no decision issue.
-- A run whose prompt names activities lists only the states of those activities. No activity has the state decide. So a worker with only the activity red gets no decision line.
+- The runner lists the candidates of each worker slot in every worker state and in decide. Give <action>pick:next</action> the states `plan,plan-review,red,red-review,green,code-review,merge,decide`. Without `decide` in the list, the tool lists no decision issue.
+- A runner started with a list of items lists only those items. A decision issue that is not on the list gives no line.
 - A decision issue in the state approval matches no state of any worker. A decision issue with the label <fact>tracker.labels:waiting-on-a-person</fact> is not pickable. Neither one gives a line.
 - In the stage key of the pick order, decide comes first, before merge. A decision issue has no PR. So every line with an open PR still comes before it.
-- Sample: the only open item is decision issue #7 in decide. Its asker vendor is A. An unattended worker of vendor B lists every state and decide. Its list holds the one line #7. It claims #7. A worker of vendor B with only the activity red runs the same tool with `--states red`. Its list is empty. When #7 moves to approval, the unattended worker of B gets no line either.
+- Sample: the only open item is decision issue #7 in decide. Its asker vendor is A. A runner slot of vendor B lists every state and decide. Its list holds the one line #7. The runner claims #7 for that slot. When #7 moves to approval, no slot gets a line for it.
 
 ## The asker vendor
 
@@ -53,12 +53,12 @@ These rules say who may pick an option of a decision issue, what a picker may re
 - No agent copies the option or the reason of a pick into another place: no prompt, no brief, no body of an issue, no sweep note, no watch note, no trace note of another issue, and no quorum marker. A note names a decision issue by its number, with counts and vendors only.
 - A picker posts its trace note after its pick. The trace note names its own option only.
 - After the post, the picker may read every pick. The worker that resolves the decision and the person at the question desk read every pick, with each reason.
-- A worker that read a pick of the issue before its own post posts no pick. It releases the claim with the reason `stopped`. Its trace note names the read in a `stop` line, without the option and the reason. Its vendor stays unrepresented, so a later run of its vendor may pick.
+- A worker that read a pick of the issue before its own post posts no pick. The outcome is `failed` with the release reason `stopped`. Its result names the read in a `stop` entry of the trace, without the option and the reason. Its vendor stays unrepresented, so a later run of its vendor may pick.
 - Sample: the pick of vendor B holds the reason "seed-7 rationale". The prompt of the worker of vendor C and its trace before its own post do not hold "seed-7". The worker of C posts its pick, reads the comments, finds two counted picks, and resolves. Now it reads "seed-7". The person at the question desk reads it too.
 
 ## Vendor diversity
 
-- The roster is the list of slots: <action>sessions:list-slots</action>. A slot counts when its scheduled task is on and its brief makes it work unattended with no activity. Only such a slot lists decision issues.
+- The roster is the worker slots of each live runner: the slots of each <fact>tracker.markers:contribute-start</fact> line on the sweep log that has no <fact>tracker.markers:contribute-end</fact> line of the same start. A slot with the ending `:not-started` or `:job` does not count. Each worker slot of a runner lists decision issues.
 - The vendor of a slot is the vendor of its slot line. When the line names none, the models setup file gives it from the model id.
 - The needed count is two minus the counted picks.
 - The eligible vendors are the vendors of the roster, minus the asker vendor, minus the represented vendors.
@@ -71,8 +71,8 @@ These rules say who may pick an option of a decision issue, what a picker may re
 ## An unreachable quorum
 
 - The sweep checks each decision issue in the state decide once in each pass. It skips an issue with the label <fact>tracker.labels:waiting-on-a-person</fact>.
-- Diversity is short: post one <fact>tracker.markers:quorum</fact> marker with `short`.
-- Diversity is not short, and the newest quorum marker of the issue is `short`: post one quorum marker with `reachable`. When no quorum marker is there, or the newest one is `reachable`, post nothing.
+- Diversity is short: add one effect `comment` with the marker <fact>tracker.markers:quorum</fact> and `short`.
+- Diversity is not short, and the newest quorum marker of the issue is `short`: add one effect `comment` with the quorum marker and `reachable`. When no quorum marker is there, or the newest one is `reachable`, add no effect.
 - The roster is unknown: post nothing. The pass neither counts nor resets the run of short passes.
 - The run of short passes is the count of `short` quorum markers after the newest of these: a `reachable` quorum marker, a counted pick, and an <fact>tracker.markers:answer</fact> marker. When the run reaches <fact>limits:quorum-passes</fact>, the quorum is unreachable.
 - An unknown asker vendor makes the quorum unreachable at once. It needs no pass.

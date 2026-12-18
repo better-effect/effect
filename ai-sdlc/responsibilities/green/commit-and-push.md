@@ -1,4 +1,4 @@
-# Commit and push
+# Commit and ask for the push
 
 <when>
 
@@ -10,7 +10,7 @@
 
 - Stage explicit paths.
 - Commit with the message form for an implementation.
-- Push.
+- Add the effect `push` to the result. The runner runs the gates and pushes: `ai-sdlc/common-knowledge/team-tools/work-order.md`.
 
 </do>
 

@@ -8,10 +8,10 @@
 
 <do>
 
-- Check the class of the decision again. When it is not reversible, post no agreement: send the decision to a person.
-- Otherwise: post the <fact>tracker.markers:decided-by-models</fact> marker with the option.
-- On each item that waits for the decision: replace the dependency with the "decided by" line. The item is free again.
-- Put the decision issue in the state "approval". It waits for a person, and no work waits for it.
+- Check the class of the decision again. When it is not reversible, add no agreement: send the decision to a person.
+- Otherwise: add the effect `comment` with the marker <fact>tracker.markers:decided-by-models</fact> and the option.
+- On each item that waits for the decision: replace the dependency with the "decided by" line: the effect `remove-dependency` with the decision issue as the blocker, and the effect `edit-issue-body` with the whole new body in a file of the run folder. The item is free again.
+- Put the decision issue in the state "approval": add the effect `swap-state-label` from `decide` to `approval`, with the row `agreed-pick`. It waits for a person, and no work waits for it. The outcome is `handed-off` with the release reason `waiting`.
 
 </do>
 

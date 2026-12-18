@@ -21,7 +21,7 @@ A branch with GREEN commits and no `RED READY` marker needs a decision before RE
 - When it is "dispute": read `ai-sdlc/routes/in-red-after-a-dispute.md`.
 - When it is a verdict that requests changes, as an issue comment or as a review on the PR: read `ai-sdlc/responsibilities/any-stage/answer-review-findings.md`.
 - When it is a plan verdict that approves, and the plan says that RED starts again or that no earlier `RED-SHA` carries: read `ai-sdlc/responsibilities/red/actualize-the-plan.md`.
-- When it is a plan verdict that approves, no `RED READY` marker exists, and the branch holds commits of GREEN: write no tests. Which commit is the RED head, and whether the GREEN commits stay, is a decision. File it, add it as a dependency, and release the claim as `blocked`, as the step "Blocked by a question that no open issue tracks" says. Read `ai-sdlc/responsibilities/work/release-a-claim.md`.
+- When it is a plan verdict that approves, no `RED READY` marker exists, and the branch holds commits of GREEN: write no tests. Which commit is the RED head, and whether the GREEN commits stay, is a decision. File it, add it as a dependency, and end with the outcome `blocked`. Read the case "Blocked by a question that no open issue tracks" of `ai-sdlc/common-knowledge/team-tools/work-order.md`.
 - When it is a plan verdict that approves, and the branch holds the tests of an earlier RED READY: read `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
 - When it is `SETTLED` and the step that it names changes the approved plan: do the step "Move the issue back to plan. Release the claim." of `ai-sdlc/responsibilities/green/report-a-plan-gap.md`.
 - When it is `SETTLED`: read `ai-sdlc/responsibilities/red/actualize-the-plan.md`.

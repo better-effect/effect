@@ -8,9 +8,9 @@
 
 <do>
 
-- Before the post, check that each check of the review ran on this head: the mechanics, the special parts, the test integrity, the standards, the steps of this repository, the security, the performance and the bugs. When one did not run, post no verdict and set no status. Go back to the check of the mechanics and do the checks in order.
-- Post the verdict comment for this review, with the head commit.
-- Put the findings that are not critical into one follow-up issue.
+- Before the post, check that each check of the review ran on this head: the mechanics, the special parts, the test integrity, the standards, the steps of this repository, the security, the performance and the bugs. When one did not run, add no verdict and no status. Go back to the check of the mechanics and do the checks in order.
+- Add the effect `comment` on the PR with the verdict marker for this review and the head commit.
+- Put the findings that are not critical into one follow-up issue: add the effect `file-issue`.
 
 </do>
 

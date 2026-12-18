@@ -23,7 +23,7 @@
 - Set up your worktree on the work branch of the issue.
 - Read the plan, the frozen commit of the tests, and the spec.
 - Change only the files that the plan lists. Follow the 5W1H block of each file.
-- Bring each file that you touch up to the standards. File a new issue for a larger clean-up.
+- Bring each file that you touch up to the standards. Add the effect `file-issue` for a larger clean-up.
 
 </do>
 

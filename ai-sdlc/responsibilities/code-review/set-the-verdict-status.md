@@ -8,11 +8,11 @@
 
 <do>
 
-- Approved, and no thread, comment or formal review stands open: set the status to success.
-- Approved, and one of those stands open: set the status to pending.
-- Changes requested: set the status to failure.
-- Replace any earlier status on that commit.
-- After a success: re-run the CI jobs of that commit with <action>tracker:rerun-verdict</action>. A status starts no CI run, so the `Verdict` job stays red, and the PR cannot enter the merge queue, until it runs again.
+- Approved, and no thread, comment or formal review stands open: add the effect `verdict-status` with the state `success`.
+- Approved, and one of those stands open: add the effect `verdict-status` with the state `pending`.
+- Changes requested: add the effect `verdict-status` with the state `failure`.
+- Each effect comes after the `comment` of the verdict, and it has the description. A new status replaces any earlier status on that commit.
+- After a success: add the effect `rerun-verdict` to re-run the CI jobs of that commit. A status starts no CI run, so the `Verdict` job stays red, and the PR cannot enter the merge queue, until it runs again.
 
 </do>
 

@@ -1,5 +1,7 @@
 # Route: by the state of the item
 
+The runner takes this route from data. A session reads it only when its order names it.
+
 <switch>
 
 - When the issue waits on a person: go back to your task.
