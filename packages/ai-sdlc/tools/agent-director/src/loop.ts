@@ -1,0 +1,230 @@
+import { op, panic, scope, settle } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
+import { failLine } from './errors.ts';
+import type { StateError, CheckFailed } from './errors.ts';
+import { knowledgeOf } from './knowledge.ts';
+import { controlStep } from './loop-control.ts';
+import { newMemory } from './loop-context.ts';
+import type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
+import { startStateOf } from './loop-start.ts';
+import { abortTasks, controlsOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
+import { claimStep, launchJobs, launchWork, refreshTokens } from './loop-work.ts';
+import type { DirectorState, EndReason, ExitCode, Knowledge, StartPlan } from './model.ts';
+import type { Scope } from '@better-effect/kernel';
+import { stateCell } from './state-cell.ts';
+import type { SlotReport } from './steps.ts';
+
+export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
+
+function endOf(exit: ExitCode, reason: EndReason, lines: readonly string[]): DirectorEnd {
+  return { exit, reason, lines };
+}
+
+function messageOf(result: Exclude<Result<unknown, unknown>, { kind: 'ok' }>): string {
+  switch (result.kind) {
+    case 'failure':
+      return String(Reflect.get(Object(result.error), 'message'));
+    case 'defect':
+      return String(result.defect);
+    case 'aborted':
+      return String(result.reason);
+    default:
+      return result satisfies never;
+  }
+}
+
+function guard<A, E>(make: () => Op<A, E>): Op<Result<A, E>> {
+  return op('loop-guard')(async (task) =>
+    task.use(settle(op<{ errors: E }>('loop-hook')(async (inner) => inner.use(make())))),
+  );
+}
+
+function begin(
+  plan: StartPlan,
+  deps: LoopDeps,
+  knowledge: Knowledge,
+): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
+  return op<{ errors: StateError }>('loop-begin')(async (task) => {
+    const git = deps.git(plan.mainClone);
+    const previous = await task.use(deps.files.state.read());
+    const head = await task.use(settle(git.head(plan.mainClone)));
+    const first = startStateOf({
+      plan,
+      previous,
+      now: deps.clock.now(),
+      startSha: head.kind === 'ok' ? head.value : '',
+      machine: plan.answer.machine,
+      prefix: plan.answer.prefix,
+    });
+    const cell = deps.cell ?? stateCell(deps.files.state, first);
+    if (deps.cell === undefined) await task.use(deps.files.state.write(first));
+    else await task.use(cell.update(() => first));
+    const context: LoopContext = {
+      deps,
+      plan,
+      herdr: deps.herdr(plan.herdr),
+      tracker: deps.tracker(plan.repository),
+      git,
+      cell,
+      knowledge,
+      steps: deps.steps,
+    };
+    return { context, previous };
+  });
+}
+
+function usable(reports: readonly SlotReport[]): boolean {
+  return reports.some((report) => report.start === 'ready' || report.start === 'reused');
+}
+
+function announce(
+  context: LoopContext,
+  previous: DirectorState | undefined,
+  reports: readonly SlotReport[],
+): Op<DirectorEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('loop-announce')(async (task) => {
+    const { steps, deps } = context;
+    const now = deps.clock.now();
+    const teamStop = await task.use(steps.readTeamStop({ now }));
+    const liftHold = steps.mayLiftHold({ hold: context.cell.get().hold, teamStop });
+    const posted = await task.use(
+      guard(() => steps.postStartLine({ reports, previous, liftHold })),
+    );
+    if (posted.kind === 'failure' && posted.error.name === 'StateError') {
+      return task.fail(posted.error);
+    }
+    if (posted.kind !== 'ok') return endOf(4, 'error', [failLine(messageOf(posted), '')]);
+    const actions = await task.use(steps.recoverAll({ now }));
+    for (const action of actions) {
+      deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
+    }
+    return undefined;
+  });
+}
+
+function setup(
+  context: LoopContext,
+  memory: LoopMemory,
+  previous: DirectorState | undefined,
+): Op<DirectorEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('loop-setup')(async (task) => {
+    const { plan, steps, deps } = context;
+    const server = await task.use(settle(context.herdr.serverID()));
+    memory.serverID = server.kind === 'ok' ? server.value : undefined;
+    await task.use(
+      context.cell.update((state) => ({ ...state, herdrServer: memory.serverID ?? null })),
+    );
+    const ensured = await task.use(
+      guard(() =>
+        steps.ensureSlots({
+          answer: plan.answer,
+          install: plan.report.integrationsToInstall,
+          serverId: memory.serverID,
+        }),
+      ),
+    );
+    if (ensured.kind === 'failure' && ensured.error.name === 'StateError') {
+      return task.fail(ensured.error);
+    }
+    if (ensured.kind !== 'ok') return endOf(1, 'error', [failLine(messageOf(ensured), '')]);
+    const report = ensured.value;
+    memory.pending = report.pendingChange;
+    memory.retiring = report.retiring;
+    for (const warning of report.warnings) deps.log.warn(warning);
+    if (!usable(report.reports)) {
+      const end = await task.use(finishAll(context, memory, 'no-slot', []));
+      return endOf(end.exit, 'no-slot', end.lines);
+    }
+    return task.use(announce(context, previous, report.reports));
+  });
+}
+
+function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('loop-tick')(async (task) => {
+    const stopped = await task.use(controlStep(context, memory));
+    if (stopped !== undefined) return stopped;
+    launchWork(context, memory);
+    await task.use(claimStep(context, memory));
+    launchJobs(context, memory);
+    await task.use(refreshTokens(context, memory));
+    return undefined;
+  });
+}
+
+function faultEnd(context: LoopContext, memory: LoopMemory, why: string): Op<DirectorEnd> {
+  return op('loop-fault')(async (task) => {
+    context.deps.log.warn(failLine(`stopping after a fault: ${why}`, ''));
+    const stopped = await task.use(
+      guard(() =>
+        context.steps.stopNow({
+          runs: controlsOf(memory),
+          signalsAtStart: memory.signalsAtStart,
+        }),
+      ),
+    );
+    abortTasks(memory, 'fault');
+    const live = stopped.kind === 'ok' ? stopped.value.live : [];
+    const end = await task.use(settle(finishAll(context, memory, 'error', live)));
+    return endOf(4, 'error', end.kind === 'ok' ? end.value.lines : [why]);
+  });
+}
+
+function ticks(
+  context: LoopContext,
+  memory: LoopMemory,
+  tasks: Scope<never, object>,
+): Op<DirectorEnd, StateError> {
+  return op<{ errors: StateError }>('loop-ticks')(async (task) => {
+    memory.start = spawnerOf(tasks, memory);
+    let end: DirectorEnd | undefined;
+    while (end === undefined) {
+      memory.tick += 1;
+      const outcome = await task.use(settle(tick(context, memory)));
+      if (outcome.kind === 'ok') end = outcome.value;
+      else end = await task.use(faultEnd(context, memory, messageOf(outcome)));
+      if (end === undefined && memory.fault !== undefined) {
+        end = await task.use(faultEnd(context, memory, memory.fault));
+      }
+      if (end === undefined) await task.use(nextTick(tasks, context.deps));
+    }
+    return end;
+  });
+}
+
+function countOf(deps: LoopDeps): number {
+  const counts = deps.signals.counts();
+  return counts.sigint + counts.sigterm;
+}
+
+export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, StateError> {
+  return op<{ errors: StateError }>('run-director')(async (task) => {
+    const known = await task.use(
+      settle(
+        knowledgeOf({
+          files: deps.files,
+          mainClone: plan.mainClone,
+          config: plan.config,
+          parse: (input) => deps.steps.parseTransitions(input),
+        }),
+      ),
+    );
+    if (known.kind === 'failure') {
+      const error: CheckFailed = known.error;
+      return endOf(1, 'error', [failLine(error.message, error.fix)]);
+    }
+    if (known.kind !== 'ok') return endOf(4, 'error', [failLine(messageOf(known), '')]);
+    const memory = newMemory();
+    memory.signalsAtStart = countOf(deps);
+    const started = await task.use(begin(plan, deps, known.value));
+    const early = await task.use(setup(started.context, memory, started.previous));
+    if (early !== undefined) return early;
+    const result = await task.use(
+      scope<Result<DirectorEnd, StateError>, never, object>(async (tasks) =>
+        task.use(settle(ticks(started.context, memory, tasks))),
+      ),
+    );
+    if (result.kind === 'ok') return result.value;
+    if (result.kind === 'failure') return task.fail(result.error);
+    return result.kind === 'defect' ? panic(result.defect) : panic(result.reason);
+  });
+}
