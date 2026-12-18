@@ -1,4 +1,5 @@
 import { fakeClock, ok, run } from '@better-effect/kernel';
+import type { FakeClock } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type {
   ResultEffect,
@@ -18,11 +19,15 @@ import type { StateError } from '../../../agent-director/src/errors.ts';
 import { releasePlan, tableOf } from '../../../agent-director/src/transitions.ts';
 import type { RetryBudget, RunRecord, WorkState } from '../../../agent-director/src/model.ts';
 import { stateCell } from '../../../agent-director/src/state-cell.ts';
+import type { StateCell } from '../../../agent-director/src/state-cell.ts';
 import { fakeFiles } from './fake-files.ts';
+import type { FakeFiles } from './fake-files.ts';
 import { fakeGit } from './fake-git.ts';
+import type { FakeGit } from './fake-git.ts';
 import type { GitSeed } from './fake-git.ts';
 import { fakeLog } from './fake-runtime.ts';
 import { fakeTracker } from './fake-tracker.ts';
+import type { FakeTracker } from './fake-tracker.ts';
 import {
   SAMPLE_AGENT,
   SAMPLE_ISSUE,
@@ -75,14 +80,14 @@ export interface BenchSeed {
   readonly refs?: readonly string[];
 }
 
-export function claimComment(id = CLAIM_ID, run = SAMPLE_RUN, stage = 'plan'): TrackerComment {
+export function claimComment(id = CLAIM_ID, owner = SAMPLE_RUN, stage = 'plan'): TrackerComment {
   return {
     id,
     url: `https://github.com/${SAMPLE_REPOSITORY}/issues/${String(SAMPLE_ISSUE)}#issuecomment-${String(id)}`,
     author: LOGIN,
     createdAt: '2026-12-18T09:59:00Z',
     updatedAt: '2026-12-18T09:59:00Z',
-    body: `CLAIM stage=${stage} worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} lease-until=2026-12-18T10:30:00Z step=x head=none run=${run}`,
+    body: `CLAIM stage=${stage} worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} lease-until=2026-12-18T10:30:00Z step=x head=none run=${owner}`,
   };
 }
 
@@ -131,7 +136,22 @@ function withoutReason(made: ResultFile, strip: boolean): ResultFile {
     : made;
 }
 
-export function seedBench(seed: BenchSeed = {}) {
+export interface Bench {
+  readonly deps: EffectDeps;
+  readonly input: EffectInput;
+  readonly tracker: FakeTracker;
+  readonly git: FakeGit;
+  readonly files: FakeFiles;
+  readonly cell: StateCell;
+  readonly attempts: ReturnType<typeof memoryAttempts>;
+  readonly releases: string[];
+  readonly beats: number[];
+  readonly eligibilityCalls: number[];
+  readonly clock: FakeClock;
+  readonly runDir: string;
+}
+
+export function seedBench(seed: BenchSeed = {}): Bench {
   const state = seed.state ?? 'plan';
   const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
   const worktree = `/work/wt`;
@@ -259,8 +279,6 @@ export function seedBench(seed: BenchSeed = {}) {
     runDir: SAMPLE_RUN_DIR,
   };
 }
-
-export type Bench = ReturnType<typeof seedBench>;
 
 export async function writeBodies(
   bench: Bench,

@@ -11,10 +11,11 @@ import type { StateError } from '../../../agent-director/src/errors.ts';
 import type { FollowUp } from '../../../agent-director/src/steps.ts';
 import { allowedEffectsOf } from '../../../agent-director/src/transitions.ts';
 import { seedBench } from './effects-bench.ts';
-import type { BenchSeed } from './effects-bench.ts';
+import type { Bench, BenchSeed } from './effects-bench.ts';
 import { fakeExec } from './fake-runtime.ts';
-import type { ExecRule } from './fake-runtime.ts';
+import type { ExecRule, FakeExec } from './fake-runtime.ts';
 import { fakeHerdr } from './fake-herdr.ts';
+import type { FakeHerdr } from './fake-herdr.ts';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR, sampleClaimed, sampleOrder } from './fixtures.ts';
 import type { WorkState } from '../../../agent-director/src/model.ts';
 import type { GitPort } from '../../../agent-director/src/ports.ts';
@@ -36,7 +37,17 @@ export interface FinishSeed extends BenchSeed {
   readonly crash?: () => void;
 }
 
-export function finishBench(seed: FinishSeed = {}) {
+export interface FinishBench extends Omit<Bench, 'deps'> {
+  readonly deps: FinishDeps;
+  readonly exec: FakeExec;
+  readonly herdr: FakeHerdr;
+  readonly followUps: { readonly lines: readonly string[]; readonly kind: string }[];
+  readonly beatLog: string[];
+  readonly running: Set<string>;
+  readonly state: WorkState;
+}
+
+export function finishBench(seed: FinishSeed = {}): FinishBench {
   const state: WorkState = seed.state ?? 'plan';
   const b = seedBench({
     ...seed,
@@ -108,8 +119,6 @@ export function finishBench(seed: FinishSeed = {}) {
   };
   return { ...b, deps, exec, herdr, followUps, beatLog, running, state };
 }
-
-export type FinishBench = ReturnType<typeof finishBench>;
 
 export async function prepareFiles(
   bench: FinishBench,

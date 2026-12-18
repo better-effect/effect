@@ -219,7 +219,7 @@ describe('transitions: unit tests generated from this BDD description: Given the
     ).toContain('needs the event');
     expect(
       checkSequence(list, TABLE, { outcome: 'handed-off', releaseReason: 'handoff' })[0]?.message,
-    ).toContain('no effect follows');
+    ).toBe('no effect follows a swap that comes after the release');
   });
 
   it('[TRN-15] a repair row without its evidence is refused', () => {
@@ -252,7 +252,7 @@ describe('transitions: unit tests generated from this BDD description: Given the
       outcome: 'handed-off',
       releaseReason: 'handoff',
     });
-    expect(problems[0]?.message).toContain('no effect follows');
+    expect(problems[0]?.message).toBe('no effect follows a swap that comes after the release');
   });
 
   it('[TRN-18] from equal to to is refused', () => {
@@ -295,7 +295,7 @@ describe('transitions: unit tests generated from this BDD description: Given the
       description: 'APPROVED round 1 by m',
     };
     const bad = checkSequence([status], TABLE, { outcome: 'completed', releaseReason: 'done' });
-    expect(bad[0]?.message).toContain('rerun-verdict');
+    expect(bad[0]?.message).toBe('a success status is followed by rerun-verdict');
     const good = checkSequence([status, { kind: 'rerun-verdict' }], TABLE, {
       outcome: 'completed',
       releaseReason: 'done',

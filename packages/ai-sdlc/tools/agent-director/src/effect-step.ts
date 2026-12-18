@@ -60,7 +60,7 @@ function refsOf(ledger: readonly LedgerEntry[]): LedgerRefs {
 }
 
 export function currentRun(d: EffectDeps, i: EffectInput): RunRecord {
-  const slot = d.state.get().slots.find((record) => record.slot === i.slot);
+  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
   return slot?.run ?? i.run;
 }
 

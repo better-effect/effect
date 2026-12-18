@@ -192,7 +192,7 @@ describe('result: unit tests generated from this BDD description: Given the resu
   it('[RES-09] a body file that climbs out by ../ is outside the run folder', () => {
     const result = resultOf({ effects: [comment('implementation-ready', '../x.md')] });
     const problems = checkResult(result, contextOf());
-    expect(problems[0]?.message).toContain('outside the run folder');
+    expect(problems[0]?.message).toBe('../x.md is outside the run folder');
   });
 
   it('[RES-10] a body file that is a symlink out of bodies/ is refused', () => {
@@ -200,7 +200,7 @@ describe('result: unit tests generated from this BDD description: Given the resu
       [`${DIR}/bodies/0.md`, okFact(10, '/etc/passwd')(`${DIR}/bodies/0.md`)],
     ]);
     const problems = checkResult(resultOf(), contextOf({ facts }));
-    expect(problems[0]?.message).toContain('by a link');
+    expect(problems[0]?.message).toBe('bodies/0.md leaves the run folder by a link');
   });
 
   it('[RES-11] an empty body is refused', () => {
@@ -301,7 +301,7 @@ describe('result: unit tests generated from this BDD description: Given the resu
     });
     const problems = checkResult(result, contextOf({ done }));
     expect(pathsOf(problems)).toStrictEqual(['/effects/1']);
-    expect(problems[0]?.message).toContain('already done');
+    expect(problems[0]?.message).toBe('effect 1 is already done: keep effects 0..1 unchanged');
   });
 
   it('[RES-21] expectedRedFailures in green is refused', () => {

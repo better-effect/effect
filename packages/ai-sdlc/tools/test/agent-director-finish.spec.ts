@@ -55,10 +55,10 @@ function completedSeed(patch: FinishSeed = {}): FinishSeed {
 
 async function started(
   seed: FinishSeed,
-  bodies: Readonly<Record<string, string>> = {},
+  texts: Readonly<Record<string, string>> = {},
 ): Promise<FinishBench> {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed, bodies);
+  await prepareFiles(bench, seed, texts);
   return bench;
 }
 
