@@ -15,7 +15,7 @@ import {
 import type { BeName } from '../kit/better-effect-imports.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { buildRetryOnValueFix, recoverOverRetry } from './migrate-schedule/retry-on-value.ts';
 import { DEFAULT_MINIMUM } from './no-suspicious-duration.ts';
 import { messagesOf } from '../catalogue.ts';
@@ -372,7 +372,7 @@ export const migrateScheduleRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect retry and repeat with Schedule by retry and repeat options.',
-        url: guideUrl('retry'),
+        url: guideURL('retry'),
       },
       messages: messagesOf('migrate-schedule'),
     },

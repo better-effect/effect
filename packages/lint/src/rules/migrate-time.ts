@@ -8,7 +8,7 @@ import { isInsideEffectGenerator } from '../kit/effect-bindings.ts';
 import type { EffectBinding } from '../kit/effect-bindings.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { withTestingBindings } from './migrate-time/testing-bindings.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import {
   clockEffectLayerPlan,
@@ -255,7 +255,7 @@ export const migrateTimeRule: YagniRule = Object.freeze(
       docs: {
         description:
           'Replace Effect durations and clock access with milliseconds, op context members and fake clocks.',
-        url: guideUrl('time'),
+        url: guideURL('time'),
       },
       messages: messagesOf('migrate-time'),
     },

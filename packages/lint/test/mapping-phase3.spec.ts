@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { GENERATED_NAMES, KNOWN_NAMES, MAPPING, generatedModuleOf } from '../src/mapping.ts';
-import type { GeneratedModuleId, MappingEntry } from '../src/mapping.ts';
+import type { GeneratedModuleID, MappingEntry } from '../src/mapping.ts';
 import { entryOf } from './support/mapping-fixtures.ts';
 
 const GROUP_IDS: ReadonlySet<string> = new Set([
@@ -15,7 +15,7 @@ const GROUP_IDS: ReadonlySet<string> = new Set([
 const IMPORT_LEVEL = 'IL';
 const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
 
-const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleId>> = {
+const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleID>> = {
   UnknownFailure: 'airlocks/unknown.ts',
   flip: 'src/migrated/flip.ts',
   parseDurationMs: 'src/migrated/duration.ts',

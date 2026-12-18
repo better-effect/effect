@@ -12,7 +12,7 @@ import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
 import { canIntroduceName } from '../kit/names.ts';
 import { isProgramNode, scopeAt } from '../kit/node-guards.ts';
 import { hasPendingInnerUse } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { opNameAt, withOpName } from '../kit/op-naming.ts';
 import { withEslintCreate } from '../kit/with-eslint-create.ts';
 import { planCatchCause, queryOf, returnQueryOf } from './migrate-error-handling/catch-cause.ts';
@@ -79,7 +79,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
       schema: [],
       docs: {
         description: 'Replace Effect error handling combinators with recover, orElse and settle.',
-        url: guideUrl('error-handling'),
+        url: guideURL('error-handling'),
       },
       messages: messagesOf('migrate-error-handling'),
     },
@@ -276,7 +276,7 @@ const createMigrateErrorHandlingRule = (): YagniRule =>
           calleeRange: rangeOf(callee),
         };
         const swap = CALLEE_SWAPS[used.member];
-        if (swap !== undefined && site.args.length === swap.arity) {
+        if (swap?.arity === site.args.length) {
           checkSwap(site, swap);
           return;
         }

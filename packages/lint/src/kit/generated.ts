@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import type { SourceCode } from '@oxlint/plugins';
-import type { GeneratedModuleId } from '../mapping.ts';
+import type { GeneratedModuleID } from '../mapping.ts';
 
 export type ImportExtensionStyle = '.ts' | '.js' | '';
 
@@ -13,7 +13,7 @@ const RELATIVE_SPECIFIER_IN_SOURCE: RegExp = Object.freeze(
 
 export function relativeModuleSpecifier(
   fromFile: string,
-  module: GeneratedModuleId,
+  module: GeneratedModuleID,
   style: ImportExtensionStyle,
 ): string {
   const fromDirectory = posix.dirname(fromFile.replaceAll('\\', '/'));

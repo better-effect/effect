@@ -28,7 +28,7 @@ export interface IdempotentMark {
   readonly oldRetry: string;
 }
 
-export type GeneratedModuleId =
+export type GeneratedModuleID =
   | 'airlocks/unknown.ts'
   | 'src/migrated/flip.ts'
   | 'src/migrated/duration.ts'
@@ -46,7 +46,7 @@ export type GeneratedModuleId =
   | 'airlocks/fs.ts';
 
 export interface GeneratedFile {
-  readonly module: GeneratedModuleId;
+  readonly module: GeneratedModuleID;
   readonly path: string;
   readonly status: 'written' | 'present';
 }

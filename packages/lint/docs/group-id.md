@@ -1,9 +1,9 @@
-# GroupId
+# GroupID
 
 No summary yet.
 
 ```dts
-export type GroupId = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
+export type GroupID = `MG-${string}` | `OQ:D-${string}` | `OS-${string}` | `TL-${string}` | 'IL';
 ```
 
 ## Examples

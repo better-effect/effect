@@ -550,7 +550,7 @@ export interface GateMiss {
 // @public (undocumented)
 export interface GeneratedFile {
     // (undocumented)
-    readonly module: GeneratedModuleId;
+    readonly module: GeneratedModuleID;
     // (undocumented)
     readonly path: string;
     // (undocumented)
@@ -558,7 +558,7 @@ export interface GeneratedFile {
 }
 
 // @public (undocumented)
-export type GeneratedModuleId = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
+export type GeneratedModuleID = 'airlocks/unknown.ts' | 'src/migrated/flip.ts' | 'src/migrated/duration.ts' | 'src/migrated/log.ts' | 'src/migrated/hash-ring.ts' | 'airlocks/lambda.ts' | 'airlocks/main.ts' | 'airlocks/http.ts' | 'airlocks/sql-failures.ts' | 'airlocks/pg.ts' | 'airlocks/mysql.ts' | 'airlocks/sqlite.ts' | 'airlocks/kysely.ts' | 'airlocks/drizzle.ts' | 'airlocks/fs.ts';
 
 // @public (undocumented)
 export interface GeneratedNameRow {
@@ -1361,7 +1361,7 @@ export type TargetKind = 'native' | 'better-effect' | 'added-package' | 'byo-pac
 // @public (undocumented)
 export interface Template {
     // (undocumented)
-    readonly path: GeneratedModuleId;
+    readonly path: GeneratedModuleID;
     // (undocumented)
     text: (options: {
         readonly importStyle: ImportStyle;
@@ -1370,7 +1370,7 @@ export interface Template {
 }
 
 // @public (undocumented)
-export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>>;
+export const TEMPLATES: Readonly<Record<GeneratedModuleID, Template>>;
 
 // @public (undocumented)
 export interface TestCase {

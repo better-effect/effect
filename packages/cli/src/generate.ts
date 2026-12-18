@@ -13,21 +13,21 @@ import { hashRingTemplate } from './templates/hash-ring.ts';
 import type { Ports } from './ports.ts';
 import type {
   GeneratedFile,
-  GeneratedModuleId,
+  GeneratedModuleID,
   ImportExtension,
   ImportStyle,
   ProjectInfo,
 } from './types.ts';
 
 export interface Template {
-  readonly path: GeneratedModuleId;
+  readonly path: GeneratedModuleID;
   text: (options: {
     readonly importStyle: ImportStyle;
     readonly extension: ImportExtension;
   }) => string;
 }
 
-export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.freeze({
+export const TEMPLATES: Readonly<Record<GeneratedModuleID, Template>> = Object.freeze({
   'airlocks/unknown.ts': unknownTemplate,
   'src/migrated/flip.ts': flipTemplate,
   'src/migrated/duration.ts': durationTemplate,
@@ -47,8 +47,8 @@ export const TEMPLATES: Readonly<Record<GeneratedModuleId, Template>> = Object.f
 
 const SOURCE_EXTENSION = Object.freeze(/\.(?:ts|mts|js|mjs)$/);
 
-function templateIds(): readonly GeneratedModuleId[] {
-  const ids: GeneratedModuleId[] = [];
+function templateIDs(): readonly GeneratedModuleID[] {
+  const ids: GeneratedModuleID[] = [];
   for (const template of Object.values(TEMPLATES)) ids.push(template.path);
   return ids;
 }
@@ -64,18 +64,18 @@ function importedPaths(file: string, text: string): readonly string[] {
   return found;
 }
 
-function textOfModule(id: GeneratedModuleId, project: ProjectInfo): string {
+function textOfModule(id: GeneratedModuleID, project: ProjectInfo): string {
   return TEMPLATES[id].text({ importStyle: project.importStyle, extension: project.extension });
 }
 
-function isModuleId(path: string): path is GeneratedModuleId {
+function isModuleID(path: string): path is GeneratedModuleID {
   return Object.hasOwn(TEMPLATES, path);
 }
 
-function addTemplateImports(wanted: Set<GeneratedModuleId>, project: ProjectInfo): void {
+function addTemplateImports(wanted: Set<GeneratedModuleID>, project: ProjectInfo): void {
   for (const id of wanted) {
     for (const path of importedPaths(id, textOfModule(id, project))) {
-      if (isModuleId(path)) wanted.add(path);
+      if (isModuleID(path)) wanted.add(path);
     }
   }
 }
@@ -85,16 +85,16 @@ export async function generateModules(
   migratedFiles: readonly string[],
   ports: Ports,
 ): Promise<readonly GeneratedFile[]> {
-  const wanted = new Set<GeneratedModuleId>();
+  const wanted = new Set<GeneratedModuleID>();
   for (const file of migratedFiles) {
     const text = await ports.fs.readText(join(project.cwd, file));
     for (const path of importedPaths(file, text)) {
-      if (isModuleId(path)) wanted.add(path);
+      if (isModuleID(path)) wanted.add(path);
     }
   }
   addTemplateImports(wanted, project);
   const result: GeneratedFile[] = [];
-  for (const id of templateIds()) {
+  for (const id of templateIDs()) {
     if (!wanted.has(id)) continue;
     const target = join(project.cwd, id);
     if (await ports.fs.exists(target)) {
