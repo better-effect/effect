@@ -1,0 +1,135 @@
+import { fakeClock, run } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { checkStateOf, readSnapshot, SnapshotUnreadable } from '../agent-director/src/snapshot.ts';
+import type { SnapshotInput } from '../agent-director/src/snapshot.ts';
+import { fakeTracker } from './support/agent-director/fake-tracker.ts';
+import { sampleIssue, SAMPLE_REPOSITORY, SAMPLE_TIME } from './support/agent-director/fixtures.ts';
+import {
+  check,
+  comment,
+  failureOf,
+  pullOf,
+  review,
+  valueOf,
+} from './support/agent-director/route-fixtures.ts';
+
+const INPUT: SnapshotInput = {
+  issue: 12,
+  pull: 41,
+  state: 'code-review',
+  claimRefs: ['claim/code-review-12'],
+  now: SAMPLE_TIME,
+};
+
+function trackerOf(withPull: boolean) {
+  const reviews = [review(7, 'VERDICT: APPROVED', 7)];
+  return fakeTracker(
+    {
+      repository: SAMPLE_REPOSITORY,
+      login: 'octo',
+      issues: [sampleIssue({ number: 12 })],
+      pulls: withPull
+        ? [
+            pullOf({
+              reviews,
+              reviewComments: [comment(3, 'inline', 3)],
+              checks: [check('lint', 'success')],
+            }),
+          ]
+        : [],
+      comments: { 12: [comment(9, 'late', 9), comment(1, 'early', 1), comment(5, 'middle', 5)] },
+      blockers: { 12: [{ number: 30, open: true, labels: [] }] },
+      queues: { 41: { state: 'OPEN', headSha: 'h', entry: 'queued', events: [] } },
+    },
+    fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+  );
+}
+
+const CALLS = (tracker: ReturnType<typeof trackerOf>): string[] =>
+  tracker.calls.map((call) => call.method);
+
+describe('snapshot: unit tests generated from this BDD description: Given a fake tracker with an issue, its comments, a pull and blockers, When readSnapshot runs, Then every list is in the snapshot oldest first, the queue is read only in merge, and a failed read stops with the read and the failure class instead of an empty list', () => {
+  it('[ADSN-01] every list is filled, comments are oldest first, no queue, one read of the issue comments', async () => {
+    const tracker = trackerOf(true);
+    const view = valueOf(await run(readSnapshot(tracker, INPUT)));
+    expect(view.snapshot.issueComments.map((c) => c.id)).toStrictEqual([1, 5, 9]);
+    expect(view.snapshot.pull?.reviews.map((r) => r.id)).toStrictEqual([7]);
+    expect(view.snapshot.pullComments.map((c) => c.id)).toStrictEqual([3]);
+    expect(view.snapshot.blockers).toStrictEqual([{ number: 30, open: true, labels: [] }]);
+    expect(view.snapshot.claimRefs).toStrictEqual(['claim/code-review-12']);
+    expect(view.queue).toBeUndefined();
+    expect(CALLS(tracker).filter((method) => method === 'comments')).toHaveLength(1);
+    expect(CALLS(tracker)).not.toContain('queueState');
+  });
+
+  it('[ADSN-02] in merge the queue state is read too', async () => {
+    const view = valueOf(await run(readSnapshot(trackerOf(true), { ...INPUT, state: 'merge' })));
+    expect(view.queue?.entry).toBe('queued');
+  });
+
+  it('[ADSN-03] with no pull there is no pull read and the pull lists are empty', async () => {
+    const tracker = trackerOf(false);
+    const view = valueOf(await run(readSnapshot(tracker, { ...INPUT, pull: undefined })));
+    expect(view.snapshot.pull).toBeUndefined();
+    expect(view.snapshot.pullComments).toStrictEqual([]);
+    expect(CALLS(tracker)).not.toContain('pull');
+    expect(CALLS(tracker)).not.toContain('pullComments');
+  });
+
+  it('[ADSN-04] checkStateOf maps each check conclusion and status to one of four states', () => {
+    const state = (status: string) => checkStateOf({ status });
+    for (const word of [
+      'failure',
+      'timed_out',
+      'cancelled',
+      'action_required',
+      'startup_failure',
+      'FAILURE',
+      'error',
+    ]) {
+      expect(state(word)).toBe('failure');
+    }
+    for (const word of ['success', 'neutral', 'SUCCESS']) expect(state(word)).toBe('success');
+    expect(state('skipped')).toBe('skipped');
+    for (const word of [
+      'queued',
+      'in_progress',
+      'pending',
+      'waiting',
+      'requested',
+      'expected',
+      '',
+    ]) {
+      expect(state(word)).toBe('pending');
+    }
+  });
+
+  it('[ADSN-05] the run id of a check comes with the check from the tracker, so a list of failed runs needs no link parsing', async () => {
+    const tracker = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [sampleIssue({ number: 12 })],
+        pulls: [pullOf({ checks: [check('lint', 'failure', 123)] })],
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    );
+    const view = valueOf(await run(readSnapshot(tracker, INPUT)));
+    expect(view.snapshot.pull?.checks[0]?.runId).toBe(123);
+  });
+
+  it('[ADSN-06] a pull read that fails with an outage names the read and the class', async () => {
+    const tracker = trackerOf(true);
+    tracker.failNext('pull', 'outage');
+    const error = failureOf(await run(readSnapshot(tracker, INPUT)));
+    expect(error).toBeInstanceOf(SnapshotUnreadable);
+    expect([error.read, error.failure]).toStrictEqual(['pull', 'outage']);
+  });
+
+  it('[ADSN-07] a dependencies read that fails with lost credentials keeps that class for the breaker', async () => {
+    const tracker = trackerOf(true);
+    tracker.failNext('dependencies', 'credentials-lost');
+    const error = failureOf(await run(readSnapshot(tracker, INPUT)));
+    expect([error.read, error.failure]).toStrictEqual(['dependencies', 'credentials-lost']);
+  });
+});

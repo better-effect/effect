@@ -1,4 +1,276 @@
-import { notImplemented } from '@better-effect/kernel';
+import { map, recover } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { ItemSnapshot, QueueState, WorkOrder } from './documents.ts';
+import type { GitError, StateError } from './errors.ts';
+import { collectInputs, writeInputs } from './inputs.ts';
+import type { WorktreeRecord } from './model.ts';
+import { RUN_FILES } from './constants.ts';
+import { orderOf } from './order-build.ts';
+import type { PrepareContext } from './order-build.ts';
+import { prepareWorktree } from './prepare.ts';
+import { RESULT_SCHEMA } from './result-schema.ts';
+import { routeOf } from './route.ts';
+import type { NoModelRoute, RouteResult } from './route.ts';
+import { markersOf } from './route-facts.ts';
+import type { Marker } from './route-facts.ts';
+import type { RunFiles } from './run-files.ts';
+import { readSnapshot } from './snapshot.ts';
+import type { SnapshotUnreadable } from './snapshot.ts';
+import type { Claimed } from './steps.ts';
+import { orderProblems } from './work-order-schema.ts';
+import { renderFollowUp, renderOrder } from './work-order-text.ts';
+import type { FollowUpCause } from './work-order-text.ts';
+import { makeWorktree, readWorktreeFacts, worktreePlan } from './worktree.ts';
 
-export const prepareOrder: () => never = notImplemented;
-export const followUpOf: () => never = notImplemented;
+export { allowedEffectsOf, BASE_EFFECTS, orderOf, STATE_EFFECTS } from './order-build.ts';
+export type { OrderParts, PrepareContext } from './order-build.ts';
+
+export type Prepared =
+  | {
+      readonly kind: 'ordered';
+      readonly order: WorkOrder;
+      readonly step: string;
+      readonly note: string | undefined;
+    }
+  | { readonly kind: 'no-model'; readonly result: NoModelRoute }
+  | {
+      readonly kind: 'failed';
+      readonly cause: string;
+      readonly detail: string;
+      readonly worktree: WorktreeRecord | undefined;
+    }
+  | { readonly kind: 'stopped'; readonly worktree: WorktreeRecord | undefined };
+const JSON_INDENT = 2;
+export function writeOrder(files: RunFiles, order: WorkOrder): Op<void, StateError> {
+  const dir = order.runDir;
+  return op<{ errors: StateError }>('write-order')(async (ctx) => {
+    await ctx.use(files.remove(`${dir}/${RUN_FILES.result}`));
+    await ctx.use(files.remove(`${dir}/${RUN_FILES.resultTemp}`));
+    await ctx.use(
+      files.writeText(
+        `${dir}/${RUN_FILES.order}`,
+        `${JSON.stringify(order, undefined, JSON_INDENT)}\n`,
+      ),
+    );
+    await ctx.use(files.writeText(`${dir}/${RUN_FILES.orderText}`, renderOrder(order)));
+    await ctx.use(
+      files.writeText(
+        order.resultSchema,
+        `${JSON.stringify(RESULT_SCHEMA, undefined, JSON_INDENT)}\n`,
+      ),
+    );
+  });
+}
+
+export function nextFollowUpIndex(names: readonly string[]): number {
+  const found = names
+    .map((name) => /^work-order-(\d+)\.md$/u.exec(name)?.[1])
+    .filter((digits): digits is string => digits !== undefined)
+    .map(Number);
+  return Math.max(1, ...found) + 1;
+}
+
+export function writeFollowUp(
+  files: RunFiles,
+  order: WorkOrder,
+  cause: FollowUpCause,
+): Op<{ readonly k: number; readonly path: string }, StateError> {
+  const dir = order.runDir;
+  return op<{ errors: StateError }>('write-follow-up')(async (ctx) => {
+    const k = nextFollowUpIndex(await ctx.use(files.list(dir)));
+    if (await ctx.use(files.exists(`${dir}/${RUN_FILES.result}`))) {
+      await ctx.use(
+        files.rename(`${dir}/${RUN_FILES.result}`, `${dir}/result-${String(k - 1)}.json`),
+      );
+    }
+    await ctx.use(files.remove(`${dir}/${RUN_FILES.resultTemp}`));
+    const path = `${dir}/work-order-${String(k)}.md`;
+    await ctx.use(files.writeText(path, renderFollowUp(order, k, cause)));
+    return { k, path };
+  });
+}
+
+export const followUpOf = writeFollowUp;
+
+type Snapshotted =
+  | {
+      readonly kind: 'read';
+      readonly snapshot: ItemSnapshot;
+      readonly queue: QueueState | undefined;
+    }
+  | { readonly kind: 'unreadable'; readonly detail: string };
+
+function snapshotOf(context: PrepareContext, claimed: Claimed): Op<Snapshotted> {
+  return recover(
+    map(
+      readSnapshot(context.tracker, {
+        issue: claimed.issue,
+        pull: claimed.pull,
+        state: claimed.state,
+        claimRefs: claimed.snapshot.claimRefs,
+        now: context.now(),
+      }),
+      (view): Snapshotted => ({ kind: 'read', snapshot: view.snapshot, queue: view.queue }),
+    ),
+    {
+      SnapshotUnreadable: (error: SnapshotUnreadable): Snapshotted => ({
+        kind: 'unreadable',
+        detail: `${error.read}: ${error.failure}`,
+      }),
+    },
+  );
+}
+
+function failed(cause: string, detail: string, worktree: WorktreeRecord | undefined): Prepared {
+  return { kind: 'failed', cause, detail, worktree };
+}
+
+type Written<A> =
+  | { readonly ok: true; readonly value: A }
+  | { readonly ok: false; readonly detail: string };
+
+function unwritable<A>(source: Op<A, StateError>): Op<Written<A>> {
+  return recover(
+    map(source, (value): Written<A> => ({ ok: true, value })),
+    { StateError: (error: StateError): Written<A> => ({ ok: false, detail: error.message }) },
+  );
+}
+
+type Tree =
+  | {
+      readonly kind: 'ready';
+      readonly worktree: { readonly record: WorktreeRecord; readonly baseSha: string } | undefined;
+      readonly note: string | undefined;
+    }
+  | { readonly kind: 'end'; readonly end: Prepared };
+
+function treeOf(context: PrepareContext, claimed: Claimed, branch: string): Op<Tree, StateError> {
+  const aborted = (): boolean => context.signal.aborted;
+  const root = `${context.mainClone}/${context.worktreesFolder}`;
+  return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
+    const facts = await ctx.use(
+      recover(
+        map(
+          readWorktreeFacts(context.git, context.files, {
+            mainClone: context.mainClone,
+            root,
+            state: claimed.state,
+            issue: claimed.issue,
+            branch,
+            continues: claimed.continues,
+          }),
+          (value) => ({ ok: true as const, value }),
+        ),
+        {
+          GitError: (error: GitError) => ({
+            ok: false as const,
+            detail: error.stderr === '' ? error.message : error.stderr,
+          }),
+          StateError: (error: StateError) => ({ ok: false as const, detail: error.message }),
+        },
+      ),
+    );
+    if (!facts.ok) {
+      return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
+    }
+    const made = await ctx.use(
+      makeWorktree(context.git, context.lock, {
+        plan: worktreePlan(facts.value),
+        runId: claimed.runId,
+        scratch: false,
+        record: (worktree) => context.record({ worktree }),
+      }),
+    );
+    if (made.kind === 'failed') {
+      return { kind: 'end', end: failed(made.cause, made.detail, made.record) };
+    }
+    const worktree =
+      made.kind === 'made' ? { record: made.record, baseSha: made.baseSha } : undefined;
+    const note = made.kind === 'made' ? made.note : undefined;
+    if (aborted()) return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
+    if (worktree === undefined) return { kind: 'ready', worktree, note };
+    const prepared = await ctx.use(
+      prepareWorktree(context.exec, context.files, {
+        worktree: worktree.record.path,
+        mainClone: context.mainClone,
+        nxCacheFolder: context.nxCacheFolder,
+        runDir: claimed.runDir,
+        signal: context.signal,
+      }),
+    );
+    if (prepared.kind === 'stopped') {
+      return { kind: 'end', end: { kind: 'stopped', worktree: worktree.record } };
+    }
+    if (prepared.kind === 'failed') {
+      return { kind: 'end', end: failed(prepared.cause, prepared.log, worktree.record) };
+    }
+    return { kind: 'ready', worktree, note };
+  });
+}
+
+interface Finish {
+  readonly claimed: Claimed;
+  readonly snapshot: ItemSnapshot;
+  readonly queue: QueueState | undefined;
+  readonly markers: readonly Marker[];
+  readonly route: Extract<RouteResult, { kind: 'entry' }>;
+  readonly branch: string;
+  readonly tree: Extract<Tree, { kind: 'ready' }>;
+}
+
+function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, StateError> {
+  const aborted = (): boolean => context.signal.aborted;
+  const { claimed, snapshot, queue, markers, route, tree } = input;
+  const { worktree } = tree;
+  return op<{ errors: StateError }>('finish-order')(async (ctx) => {
+    const list = await ctx.use(
+      collectInputs(context.tracker, context.git, {
+        state: claimed.state,
+        snapshot,
+        queue,
+        markers,
+        rows: context.rows,
+        mainClone: context.mainClone,
+        branch: input.branch,
+      }),
+    );
+    const inputs = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, list)));
+    if (!inputs.ok) return failed('run-folder-unwritable', inputs.detail, worktree?.record);
+    const order = orderOf({
+      context,
+      claimed,
+      snapshot,
+      queue,
+      markers,
+      entry: route.entry,
+      worktree,
+      inputs: inputs.value,
+    });
+    const problems = orderProblems(order);
+    if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
+    if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
+    const written = await ctx.use(unwritable(writeOrder(context.files, order)));
+    if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
+    return { kind: 'ordered', order, step: route.step, note: tree.note };
+  });
+}
+
+export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prepared, StateError> {
+  const aborted = (): boolean => context.signal.aborted;
+  return op<{ errors: StateError }>('prepare-order')(async (ctx) => {
+    const read = await ctx.use(snapshotOf(context, claimed));
+    if (read.kind === 'unreadable') return failed('snapshot-unreadable', read.detail, undefined);
+    const { snapshot, queue } = read;
+    const markers = markersOf(context.markerTexts, snapshot);
+    const route = routeOf({ snapshot, queue, markers, vendor: context.slot.vendor });
+    if (route.kind === 'no-model') return { kind: 'no-model', result: route.result };
+    if (aborted()) return { kind: 'stopped', worktree: undefined };
+    const branch = snapshot.pull?.branch ?? `issue-${String(claimed.issue)}`;
+    const tree = await ctx.use(treeOf(context, claimed, branch));
+    if (tree.kind === 'end') return tree.end;
+    return ctx.use(
+      finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree }),
+    );
+  });
+}

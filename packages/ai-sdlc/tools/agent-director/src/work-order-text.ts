@@ -1,0 +1,194 @@
+import type { OrderInput, WorkOrder } from './documents.ts';
+
+export type FollowUpCause =
+  | {
+      readonly kind: 'inputs';
+      readonly asked: readonly string[];
+      readonly files: readonly OrderInput[];
+      readonly failed: readonly { readonly asked: string; readonly file: string }[];
+      readonly scratch:
+        | {
+            readonly path: string;
+            readonly base: string;
+            readonly conflicts: readonly string[];
+          }
+        | undefined;
+    }
+  | { readonly kind: 'gate'; readonly gate: string; readonly log: string; readonly round: number };
+
+export const ORDER_RULES: readonly string[] = Object.freeze([
+  'Work only in the worktree. Write other files only in the run folder.',
+  'Do not call `gh`. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
+  'Read each process file from the main clone, not from the worktree.',
+  'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.',
+  'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.',
+  'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
+  'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
+]);
+
+const NONE = 'none';
+
+function oneLine(text: string): string {
+  return text.replaceAll(/\s+/gu, ' ').replaceAll('`', "'").trim();
+}
+
+function whoLines(order: WorkOrder): readonly string[] {
+  const round = order.round === null ? NONE : String(order.round);
+  return [
+    '## Who you are',
+    '',
+    `You are worker ${order.agentId}, model ${order.model}, vendor ${order.vendor}. This is run ${order.runId} on issue #${String(order.issue.number)} "${oneLine(order.issue.title)}" (${order.issue.url}) of ${order.repository}, state \`${order.state}\`, round ${round}.`,
+    'The agent-director claimed this item for you and beats the claim while you work. It posts nothing that your result file does not ask for.',
+  ];
+}
+
+function whereLines(order: WorkOrder): readonly string[] {
+  const { worktree, pull } = order;
+  const lines: string[] = ['## Where you work', ''];
+  if (worktree === null) {
+    lines.push(
+      `No worktree: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. To run a command that builds, tests, installs or writes a file, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
+    );
+  } else {
+    const target = pull?.branch ?? `issue-${String(order.issue.number)}`;
+    const where =
+      worktree.branch === null
+        ? `detached (the agent-director pushes it to \`${target}\`)`
+        : `on the branch \`${worktree.branch}\``;
+    lines.push(
+      `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
+    );
+  }
+  if (pull !== null) {
+    lines.push(
+      `The PR is #${String(pull.number)} on \`${pull.branch}\`, head \`${pull.headSha}\`, ${pull.draft ? 'a draft' : 'ready for review'}.`,
+    );
+  }
+  lines.push(
+    `The run folder is \`${order.runDir}\`. Write each body of an effect into \`${order.runDir}/bodies/\`.`,
+  );
+  return lines;
+}
+
+function factLines(order: WorkOrder): readonly string[] {
+  const { facts } = order;
+  const marker = facts.newestMarker;
+  const newest =
+    marker === null
+      ? `Newest marker: ${NONE}`
+      : `Newest marker: \`${marker.key}\` on the ${marker.on === 'pr' ? 'PR' : 'issue'}, ${marker.createdAt}: \`${oneLine(marker.firstLine)}\` (${marker.url})`;
+  const blockers = facts.blockers
+    .map((b) => `#${String(b.number)}${b.decision ? ' (decision)' : ''}`)
+    .join(', ');
+  const lines = [
+    `- Stage label: \`${facts.stageLabel}\``,
+    `- ${newest}`,
+    `- Merge state: ${facts.mergeState ?? NONE}`,
+    `- Failed checks: ${facts.failedChecks.length === 0 ? NONE : facts.failedChecks.join(', ')}. Checks that still run: ${String(facts.runningChecks)}`,
+    `- Frozen commit: ${facts.frozenSha ?? NONE}`,
+  ];
+  if (facts.independence !== null) {
+    lines.push(
+      `- Independence of your review: ${facts.independence}. Write it as it stands into the third line of your verdict.`,
+    );
+  }
+  lines.push(`- Blockers: ${blockers === '' ? NONE : blockers}`);
+  if (facts.continues !== null) {
+    lines.push(
+      `- You continue run ${facts.continues.runId} at the step \`${facts.continues.step}\`, last pushed commit ${facts.continues.head}.`,
+    );
+  }
+  return lines;
+}
+
+function answerLines(order: WorkOrder): readonly string[] {
+  const lines = [
+    '## How you answer',
+    '',
+    `Write \`${order.runDir}/result.json.tmp\`, rename it to \`${order.resultFile}\`, then end your turn. The schema is \`${order.resultSchema}\`.`,
+    '',
+    `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
+    '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
+    '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
+    `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. A \`comment\` names its \`marker\` key and a \`bodyFile\`; the first line of the body is the text of that marker. Never \`claim\`, \`released\` or \`trace\`.`,
+    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\`; \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
+    '- `trace.read`: each process file that you read, in order. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
+  ];
+  if (order.state === 'red') {
+    lines.push('- `expectedRedFailures`: true when your tests fail on purpose.');
+  }
+  if (order.state === 'decide') {
+    lines.push(
+      `- Your first result has the outcome \`needs-input\` and exactly: one \`comment\` with the marker \`pick\`, one \`add-label\` \`picked-by:${order.vendor}\`, one request \`issue ${String(order.issue.number)}\`. The agent-director posts your pick, then gives you the comments of the issue. Your second result ends the run.`,
+    );
+  }
+  lines.push(
+    `- After your result the agent-director runs the gates. A failed gate comes back to you as a follow-up, at most ${String(order.limits.gateRounds)} times.`,
+  );
+  return lines;
+}
+
+export function renderOrder(order: WorkOrder): string {
+  const sections: (readonly string[])[] = [
+    [`# Work order ${order.runId}`, ''],
+    whoLines(order),
+    ['', ...whereLines(order)],
+    [
+      '',
+      '## What you do',
+      '',
+      `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
+      `The agent-director already took these lines with the data of the tracker: ${oneLine(order.entry.line)}.`,
+      '',
+      ...factLines(order),
+    ],
+    [
+      '',
+      '## Your inputs',
+      '',
+      ...(order.inputs.length === 0
+        ? [NONE]
+        : order.inputs.map((input) => `- \`${input.path}\`: ${input.what}`)),
+    ],
+    ['', '## Rules', '', ...order.rules.map((rule, at) => `${String(at + 1)}. ${rule}`)],
+    ['', ...answerLines(order)],
+  ];
+  return `${sections.flat().join('\n')}\n`;
+}
+
+function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly string[] {
+  const lines = [
+    `You asked for: ${cause.asked.join(', ')}. The agent-director did it:`,
+    ...cause.files.map((file) => `- \`${file.path}\`: ${file.what}`),
+    ...cause.failed.map(
+      (item) =>
+        `- \`${item.file}\`: the request \`${item.asked}\` failed; the file holds the error. Decide without that input.`,
+    ),
+  ];
+  if (cause.scratch !== undefined) {
+    const conflicts =
+      cause.scratch.conflicts.length === 0
+        ? ''
+        : ` The merge of main stopped with conflicts in: ${cause.scratch.conflicts.join(', ')}. Take the side of main, then run the generators again.`;
+    lines.push(
+      `- Your scratch worktree is \`${cause.scratch.path}\`, detached at \`${cause.scratch.base}\`, installed and built.${conflicts} The agent-director removes it at the end of the run.`,
+    );
+  }
+  return lines;
+}
+
+export function renderFollowUp(order: WorkOrder, k: number, cause: FollowUpCause): string {
+  const part =
+    cause.kind === 'inputs'
+      ? inputsPart(cause)
+      : [
+          `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
+        ];
+  return `${[
+    `# Work order ${order.runId}, round ${String(k)}`,
+    '',
+    ...part,
+    '',
+    `Your earlier result is \`${order.runDir}/result-${String(k - 1)}.json\`. Go on from where you stopped. Write \`result.json\` again, as "How you answer" of \`work-order.md\` says.`,
+  ].join('\n')}\n`;
+}
