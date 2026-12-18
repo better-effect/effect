@@ -2,11 +2,11 @@
 
 # Process — how better-effect is built
 
-This document says how work moves through the team: the roles, the labels, the tables of transitions (issue, PR and worker rows), claiming, reviews, gates and merging. `AGENTS.md` holds the hard rules every agent loads. The runbooks in `docs/agent-guide/runbooks/` say what each role does and name the rows of this document. What to build lives in the GitHub issues and in `docs/architecture/`.
+This document says how work moves through the team: the roles, the labels, the tables of transitions (issue, PR and worker rows), claiming, reviews, gates and merging. `AGENTS.md` holds the hard rules every agent loads. The files under `ai-sdlc/` say what each role does: `AGENTS.md` names the task of each kind of session, and the runner gives a worker the entry file of its state. What to build lives in the GitHub issues and in `docs/architecture/`.
 
 ## Set-up
 
-One-time set-up (connecting T3 Code over MCP, per-machine tools; the merge queue, S-3, is done) and the items still to do (CI, branch protection, the GREEN hook, fragments, releases) are in `docs/agent-guide/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
+One-time set-up (Herdr and the runner, per-machine tools; the merge queue, S-3, is done) and the items still to do (CI, branch protection, the GREEN hook, fragments, releases) are in `ai-sdlc/humans-readme/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
 
 ## Open items (owner decides)
 
@@ -20,8 +20,8 @@ One-time set-up (connecting T3 Code over MCP, per-machine tools; the merge queue
   - Question: Does a Drive sync PR (it touches only `docs/architecture/**`) wait for the owner, as G0's "docs export pin" rule says?
   - Default used until decided: no: code review merges it like any PR
 - **O-5**
-  - Question: T3 Code delegation is young. If it breaks, do plain Claude Code and Codex sessions started by hand with the same one-line briefs replace it?
-  - Default used until decided: yes
+  - Question: Herdr is young. If it breaks, do plain Claude Code and Codex sessions started by hand, each with the line of its work order, replace it?
+  - Default used until decided: yes. The runner still writes the work order and reads the result file.
 
 ## Why it is built this way
 

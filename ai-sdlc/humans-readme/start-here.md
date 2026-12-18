@@ -1,37 +1,46 @@
-# Start here — how a person starts and runs the agent team
+# Start here: how a person starts and runs the agent team
 
-For the owner. Teammates who join with their own T3 Code read `docs/agent-guide/teammates.md`. Agents read `AGENTS.md` and their runbook instead. The process itself is in `docs/process.md`.
+For the owner. Teammates read `teammates.md`. Agents read `AGENTS.md` and the work order that the runner gives them.
 
 ## 1. Before the first start
 
-The one-time set-up is in `docs/agent-guide/prerequisites.md`: labels and the status issue (done), `gh` and the clean-room reference on each machine, and connecting T3 Code over MCP. The team can start before the CI items (S-2 to S-5) land. That file names the fallback for each.
+The one-time set-up is in `prerequisites.md`: the labels, `gh` and the clean-room reference on each machine, Herdr, and the harnesses. That file names the fallback for each open item.
 
-Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code reads `CLAUDE.md`, which imports it. Gemini CLI reads it through `.gemini/settings.json`.
+Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code reads `CLAUDE.md`, which imports it.
 
-## 2. Start the team (owner)
+## 2. Start the team
 
-- The slots list in `ai-sdlc/setup/sessions.md` names each worker: its id, its model, its vendor and its schedule.
-- Each slot runs from its own scheduled task in the session tool. The task starts a fresh session with the brief of the slot.
-- The ids of the sessions and the scheduled tasks stay in the session tool. They are not in the repository.
+- Run `pnpm contribute` in the main clone. The clone must have no changed file: the runner moves it to the newest `origin/main`. It checks the machine and prints each failed check with its fix. Then it asks for your machine name and your prefix, and for each harness the count of workers and the model. At most 5 workers run on one machine. Read the summary, then type `go`. The next start reuses your answers: `pnpm contribute --setup` asks again.
+- The runner makes one Herdr workspace and one lasting session for each slot. It picks, claims, writes the work order, and does each write to GitHub from the result file of the session.
+- Add the single-job slots on one machine: `pnpm contribute --jobs sweep,watch,polish,heal`. The watch runs on a model of another vendor than the sweep.
+- The start line of each runner is on the sweep log. It names the machine and its slots.
 
-## 3. Run GREEN implementers (owner and teammates, VS Code)
+## 3. One item first, and caps
 
-Open the repository in VS Code, start a session on the author model (`ai-sdlc/repository/config/models.md`), and paste:
+`pnpm contribute --first <n>` works that item first, when a slot may work it. These flags limit one start:
 
-```
-You are worker <login>/<machine>/green-<slot>, model <author model>. Activity: green.
-Read AGENTS.md and docs/agent-guide/runbooks/green.md and run passes until you print IDLE.
-```
+- `--only <n>,<n>` allows only these items.
+- `--once` stops after the first finished run.
+- `--max-items <n>`, `--max-items-per-slot <n>`, `--max-minutes <n>` and `--max-prs <n>` set caps. With no cap, the run goes on until a person stops it.
 
-Use a different `<slot>` for every session on the same machine, because worker ids are unique. A subagent has no id of its own (row W08). Start with two GREEN sessions in total. Add one only when the supervisor log recommends it. You can start any other activity by hand the same way, with its own runbook name. This is also the fallback when T3 delegation is down (open item O-5).
+`pnpm contribute --dry-run` runs the checks and the pick. It writes nothing to GitHub and starts no session. `--base-ref <ref>` names another ref than `origin/main` for the process files and the code of the runner.
 
 ## 4. Your part while it runs
 
-- **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the open issue with the label `kind:question-queue` (owner merges at the top). Decide with your Claude chat. It records decisions on Drive. An owner-desk session posts the `ANSWER` and removes the label (`runbooks/owner-desk.md`).
-- **Merge the owner-merge exceptions** (only those named in `docs/process.md`, "Checks and merge-ready"). These are the `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE` (lines `READY FOR OWNER` in the question queue). Add each to the merge queue (row P07, `gh pr merge <pr> --squash --auto`). There is no merge lock.
-- **Read the sweep log**, the open issue with the label `kind:sweep-log`, for open PRs, stage counts, freed claims and recommendations.
-- **Edit Drive, not the mirror.** Spec changes go to Drive. The sync activity brings them in.
+- **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the open issue with the label `kind:question-queue`. Decide, then post the `ANSWER` and remove the label, or ask the question desk to do it.
+- **Merge the owner-merge exceptions.** These are the `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE`. Add each to the merge queue (`gh pr merge <pr> --squash --auto`).
+- **Read the sweep log**, the open issue with the label `kind:sweep-log`: open PRs, stage counts, the start and end line of each runner, and the recommendations.
+- **Watch the sessions in Herdr.** A blocked session waits for a person. `pnpm contribute --status` prints each slot and its run.
 
 ## 5. Stop the team
 
-Disable both scheduled tasks (the watchdog first, or it enables the supervisor again). Running workers finish their pass, release their claims and print `IDLE`. Claims left behind expire after 60 minutes. Delete leftover `claim/*` branches with `gh api -X DELETE repos/$R/git/refs/heads/claim/<name>`.
+- On one machine: `ctrl+c` once in the terminal of the runner drains: no new pick, each run ends by itself, then the runner posts its end line. `ctrl+c` twice stops each run now and releases its claim with the reason `stopped`. `pnpm contribute --stop` and `pnpm contribute --stop now` do the same from another terminal.
+- On every machine: write the line `STOP CONTRIBUTE` in the body of the sweep log. Each runner drains and holds while the line is there. `STOP CONTRIBUTE <prefix>` stops one machine.
+- A stop by a person holds: the next start prints the hold, and your `go` lifts it.
+- A runner that a crash ended leaves its claims until their lease ends. The next start recovers them.
+
+## 6. Where things are
+
+- The home folder of the runner is `~/.better-effect/agent-director`, or the folder in the variable `AGENT_DIRECTOR_HOME`. It holds your answers, the state of the slots, the lock, the stop file and the event log `events.jsonl`. Nothing of it is in the repository.
+- The run folder of each run is `ai-sdlc-scratchpad/<run id>` in the `.git` folder of the main clone. It holds the work order, the result file and the logs of the run.
+- What the runner does is in `ai-sdlc/common-knowledge/team-tools/runner.md`. Its commands are in `ai-sdlc/repository/setup/runner.md`. The exit codes are there too: 1 means that a check failed, and 5 means that a runner already runs on this machine.
