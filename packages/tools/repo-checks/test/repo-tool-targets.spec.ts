@@ -9,14 +9,7 @@ import {
   readProcessDocs,
   run,
 } from '@better-effect/tools-process-docs';
-import {
-  check as checkExceptionLists,
-  configOf,
-  knownLists,
-  knownScripts,
-  run as runExceptionLists,
-} from '@better-effect/tools-exception-lists';
-import { flagValue, nxRunArgs, REPOSITORY_ROOT } from '../src/index.ts';
+import { nxRunArgs, REPOSITORY_ROOT } from '../src/index.ts';
 
 const PROCESS_DOCS = 'packages/ai-sdlc/tools/process-docs';
 const OLD_TESTS = 'tools/scripts/test';
@@ -62,38 +55,5 @@ describe('[repo-tool-targets] the process tools on the files of this repository'
       existsSync(path.join(REPOSITORY_ROOT, OLD_TESTS, `${suite}.spec.ts`)),
     );
     expect(left).toStrictEqual([]);
-  });
-});
-
-const EXCEPTION_LISTS = 'packages/tools/exception-lists';
-const GATE_ARGS = nxRunArgs(EXCEPTION_LISTS);
-const REMOVED_BY = Object.freeze(/^#\d+$/u);
-
-describe('[repo-tool-targets] the exception-lists gate on this repository', () => {
-  it('[RTT-01] with the arguments of its Nx target, every list is known, every known list exists and no script is new', () => {
-    const config = configOf(GATE_ARGS);
-    expect(config).toBeDefined();
-    if (config === undefined) return;
-    expect(checkExceptionLists(REPOSITORY_ROOT, config)).toEqual([]);
-    expect(runExceptionLists(GATE_ARGS, REPOSITORY_ROOT)).toBe(0);
-  });
-
-  it('[RTT-02] the known lists hold an issue number for every entry and no entry twice', () => {
-    const config = configOf(GATE_ARGS);
-    const lists = config === undefined ? [] : knownLists(REPOSITORY_ROOT, config);
-    expect(lists.length).toBeGreaterThan(0);
-    expect(lists.every((list) => REMOVED_BY.test(list.removedBy))).toBe(true);
-    const keys = lists.map((list) => [list.file, list.name, list.rule ?? ''].join('|'));
-    expect(new Set(keys).size).toBe(keys.length);
-  });
-
-  it('[RTT-03] the known scripts are sorted, have no entry twice and name only files under the scripts folder', () => {
-    const config = configOf(GATE_ARGS);
-    const list = config === undefined ? [] : knownScripts(REPOSITORY_ROOT, config);
-    const folder = flagValue(GATE_ARGS, '--scripts');
-    expect(list.length).toBeGreaterThan(0);
-    expect(list).toEqual([...list].toSorted());
-    expect(new Set(list).size).toBe(list.length);
-    expect(list.every((file) => file.startsWith(`${folder}/`))).toBe(true);
   });
 });

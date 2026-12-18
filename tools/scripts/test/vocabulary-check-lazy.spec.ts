@@ -3,13 +3,13 @@ import { describe, expect, it } from '@rstest/core';
 import { checkG4, parseVocabulary, renderTable } from '../vocabulary-check.ts';
 import {
   RUN_OPTIONS,
-  V,
+  vocabularyOf,
   checkRoot,
   run,
   useVocabularyFixtures,
 } from './support/vocabulary-check.ts';
 
-const TABLE_TEXT = renderTable(parseVocabulary(V([RUN_OPTIONS])));
+const TABLE_TEXT = renderTable(parseVocabulary(vocabularyOf([RUN_OPTIONS])));
 const REQUIRED = 'G4 has no "### Vocabulary table": it is required once g4Table is "active"';
 
 const TICKS = '```';
@@ -103,7 +103,7 @@ describe('vocabulary check: lazy continuation lines', () => {
   }
 
   it('[VL-7] the gate reads the heading after a lazy line when g4Table is active (valid)', async () => {
-    const vocabulary = V([RUN_OPTIONS], { g4Table: 'active' });
+    const vocabulary = vocabularyOf([RUN_OPTIONS], { g4Table: 'active' });
     const table = renderTable(parseVocabulary(vocabulary));
     const done = await run(checkRoot({ vocabulary, g4: glossary(BASE, table) }));
 
@@ -112,7 +112,7 @@ describe('vocabulary check: lazy continuation lines', () => {
   });
 
   it('[VL-8] [regression] the gate still fails when the heading is hidden in a fence and g4Table is active (invalid)', async () => {
-    const vocabulary = V([RUN_OPTIONS], { g4Table: 'active' });
+    const vocabulary = vocabularyOf([RUN_OPTIONS], { g4Table: 'active' });
     const table = renderTable(parseVocabulary(vocabulary));
     const hidden = glossary(['- item', '', 'text', '', FENCE], table);
     const done = await run(checkRoot({ vocabulary, g4: hidden }));

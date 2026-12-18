@@ -5,6 +5,7 @@ import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { valueOf } from '@better-effect/tools-test-support/results';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE = 'packages/tools/behaviour-coverage';
@@ -19,10 +20,6 @@ const LINT_LISTS: readonly string[] = Object.freeze([
 
 function textOf(file: string): string {
   return readFileSync(path.join(ROOT, file), 'utf8');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
 }
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {
@@ -61,7 +58,7 @@ describe('behaviour-coverage package', () => {
           cache: false,
           dependsOn: ['^build'],
           options: {
-            command: `node ${ENTRY} --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --allow docs/specs/out-of-scope.json --enforced tools/scripts/coverage-enforced.json --packages-root packages --base origin/main`,
+            command: `node ${ENTRY} --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main`,
           },
         },
       },

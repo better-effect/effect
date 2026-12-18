@@ -45,7 +45,7 @@ function fake(failures: readonly GhFailure[] = []): Fake {
         { number: 4, body: 'No dependencies here.' },
       ]),
     existingBlockers: (_repository, issue) => resolved(new Set(issue === 1 ? [3] : [])),
-    issueId: (_repository, issue) => resolved(`id-${String(issue)}`),
+    issueID: (_repository, issue) => resolved(`id-${String(issue)}`),
     post: (_repository, link) =>
       op<{ errors: GhFailure }>('post')(async (ctx) => {
         posts.push(link);
@@ -126,7 +126,7 @@ describe('dependencies migration', () => {
     expect(Object.keys(probe.tracker)).toStrictEqual([
       'openIssues',
       'existingBlockers',
-      'issueId',
+      'issueID',
       'post',
     ]);
   });

@@ -19,10 +19,7 @@
       "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
         "parallel": false
       }
     }

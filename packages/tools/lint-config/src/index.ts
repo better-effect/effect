@@ -18,7 +18,6 @@ export {
   ROOT_ERROR,
   ROOT_WARN,
   rootOff,
-  rootOffForRepo,
   scopedSettings,
 } from './settings.ts';
 export type { ScopedSettings, SettingScopes } from './settings.ts';

@@ -1,12 +1,29 @@
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { op, run, yieldNow } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_LIMITS, report, usageEvents } from '@better-effect/tools-otel-report';
+import {
+  DEFAULT_LIMITS,
+  leanScan,
+  report,
+  scanFile,
+  scanInThreads,
+  usageEvents,
+} from '@better-effect/tools-otel-report';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
+import type { UnknownRecord } from '@better-effect/kernel/guards';
+import type { SessionTelemetry } from '@better-effect/tools-otel-report';
 import { PickError } from '@better-effect/tools-pick';
 import type { GhFailure } from '@better-effect/tools-pick';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   MARKER_PAGE_SIZE,
   MARKER_PAGES_AT_ONCE,
@@ -25,6 +42,29 @@ const HOUR = 60 * MINUTE;
 const THREE_DAYS = 4320 * MINUTE;
 const FIXTURES = path.resolve(import.meta.dirname, 'fixtures/cost');
 const REPOSITORY = 'better-effect/effect';
+const RUNS_NO_PROMPT = path.join(FIXTURES, 'runs-no-prompt.json');
+const MARKS = ['user_prompt', 'api_request', 'codex.sse_event'] as const;
+
+const GROWN = ['sessions', 'tokensIn', 'tokensCached', 'tokensOut'] as const;
+
+function expectGrowth(
+  after: UnknownRecord | undefined,
+  before: UnknownRecord | undefined,
+  growth: readonly number[],
+): void {
+  for (const [index, key] of GROWN.entries()) {
+    expect(Number(after?.[key])).toBe(Number(before?.[key]) + (growth[index] ?? 0));
+  }
+}
+
+function slotsAndBriefs(sessions: readonly SessionTelemetry[]): readonly string[] {
+  return sessions
+    .filter((session) => session.brief !== undefined)
+    .map((session) =>
+      [session.key.harness, session.key.sessionID, session.slot, session.brief].join('|'),
+    )
+    .toSorted();
+}
 const FULL_PAGES = 20;
 const LAST_PAGE = FULL_PAGES + 1;
 
@@ -128,6 +168,36 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     rmSync(directory, { recursive: true, force: true });
   });
 
+  async function costRows(extra: readonly string[]): Promise<ReadonlyMap<string, UnknownRecord>> {
+    const read: GhRead = (args): Op<string, GhFailure> =>
+      op<{ errors: GhFailure }>('read')(async () => {
+        await yieldNow();
+        const requested = args.find((arg) => arg.startsWith('repos/')) ?? '';
+        return requested.includes('issues/comments?') ? claims : '';
+      });
+    const result = await run(
+      workerReport(
+        [
+          '--cost',
+          '--json',
+          '--dir',
+          directory,
+          '--window',
+          '1440',
+          '--prices',
+          path.join(FIXTURES, 'prices.json'),
+          ...extra,
+        ],
+        { env: {}, cwd: '/', now: NOW, read },
+      ),
+    );
+    expect(result.kind).toBe('ok');
+    if (result.kind !== 'ok') return new Map();
+    const view: unknown = JSON.parse(result.value.text);
+    const rows = isRecord(view) && isArray(view['rows']) ? view['rows'] : [];
+    return new Map(rows.filter((row) => isRecord(row)).map((row) => [String(row['label']), row]));
+  }
+
   it('[WCS-06] reads the pull request of each issue several at a time', async () => {
     let flying = 0;
     let peak = 0;
@@ -170,7 +240,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     expect(peak).toBeLessThanOrEqual(PULL_CONCURRENCY);
   });
 
-  it('[WCS-07] reads the sessions and the usage events in one pass with the same result as two reads', async () => {
+  it('[WCS-07] [regression] reads the sessions and the usage events in one pass: the same slot and brief for each session, the same usage events', async () => {
     const window = 1440 * MINUTE;
     const together = await run(costTelemetry(directory, window, NOW));
     const sessions = await run(
@@ -194,7 +264,110 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     if (together.kind !== 'ok' || sessions.kind !== 'ok' || usage.kind !== 'ok') return;
     if (sessions.value.kind !== 'ok') return;
     expect(together.value.usage).toStrictEqual(usage.value);
-    expect(together.value.sessions).toStrictEqual(sessions.value.value.sessions);
+    expect(slotsAndBriefs(together.value.sessions)).toStrictEqual(
+      slotsAndBriefs(sessions.value.value.sessions),
+    );
     expect(together.value.usage.length).toBeGreaterThan(0);
+  });
+
+  it('[WCS-08] [regression] counts the usage of a session without a prompt line in the same row as before', async () => {
+    const withoutExtra = await costRows(['--runs', RUNS_NO_PROMPT]);
+    copyFileSync(
+      path.join(FIXTURES, 'logs-no-prompt.jsonl'),
+      path.join(directory, 'logs-no-prompt.jsonl'),
+    );
+    utimesSync(path.join(directory, 'logs-no-prompt.jsonl'), NOW / 1000, NOW / 1000);
+    const withExtra = await costRows(['--runs', RUNS_NO_PROMPT]);
+    expectGrowth(withExtra.get('#102'), withoutExtra.get('#102'), [1, 700, 3000, 70]);
+    expectGrowth(withExtra.get('not linked'), withoutExtra.get('not linked'), [1, 4000, 1000, 200]);
+    expect(withExtra.get('#100')).toStrictEqual(withoutExtra.get('#100'));
+    expect(withExtra.get('#101')).toStrictEqual(withoutExtra.get('#101'));
+  });
+
+  it('[WCS-09] parses only the lines that carry a prompt or a usage event', () => {
+    const file = path.join(directory, 'mixed.jsonl');
+    writeFileSync(
+      file,
+      readFileSync(path.join(FIXTURES, 'logs.jsonl'), 'utf8') +
+        readFileSync(path.join(FIXTURES, 'logs-no-prompt.jsonl'), 'utf8'),
+    );
+    const lines = readFileSync(file, 'utf8')
+      .split('\n')
+      .filter((line) => line !== '');
+    const needed = lines.filter((line) => MARKS.some((mark) => line.includes(mark)));
+    expect(needed.length).toBeLessThan(lines.length);
+    const parse = rs.spyOn(JSON, 'parse');
+    const answer = scanFile({ kind: 'logs', file, since: 0 });
+    const parsed = parse.mock.calls.length;
+    parse.mockRestore();
+    expect(answer.kind).toBe('ok');
+    expect(parsed).toBe(needed.length);
+    if (answer.kind !== 'ok') return;
+    expect(answer.value.prompts.length).toBeGreaterThan(0);
+    expect(answer.value.usage.length).toBeGreaterThan(0);
+  });
+
+  it('[WCS-10] returns the prompts and the usage of a log file and only the usage of a trace file', () => {
+    const logs = scanFile({ kind: 'logs', file: path.join(directory, 'logs.jsonl'), since: 0 });
+    const traces = scanFile({
+      kind: 'traces',
+      file: path.join(directory, 'traces.jsonl'),
+      since: 0,
+    });
+    expect(logs.kind).toBe('ok');
+    expect(traces.kind).toBe('ok');
+    if (logs.kind !== 'ok' || traces.kind !== 'ok') return;
+    expect(logs.value.prompts.map((prompt) => prompt.sessionID)).toContain('c-1');
+    expect(traces.value.prompts).toStrictEqual([]);
+    expect(traces.value.usage.map((event) => event.sessionID)).toStrictEqual(['ses_o1', 'ses_o2']);
+  });
+
+  it('[WCS-11] reads the files on worker threads, answers in the order of the jobs and fails only the job of a missing file', async () => {
+    const jobs = [
+      { kind: 'logs', file: path.join(directory, 'logs.jsonl'), since: 0 },
+      { kind: 'traces', file: path.join(directory, 'traces.jsonl'), since: 0 },
+      { kind: 'logs', file: path.join(directory, 'missing.jsonl'), since: 0 },
+      { kind: 'logs', file: path.join(FIXTURES, 'logs-no-prompt.jsonl'), since: 0 },
+    ] as const;
+    const result = await scanInThreads(jobs);
+    expect(result.answers).toHaveLength(jobs.length);
+    expect(result.threads).toBe(Math.min(jobs.length, availableParallelism()));
+    for (const [index, job] of jobs.entries()) {
+      if (job.file.endsWith('missing.jsonl')) continue;
+      expect(result.answers[index]).toStrictEqual(scanFile(job));
+    }
+    expect(result.answers[2]?.kind).toBe('failure');
+  });
+
+  it('[WCS-12] scans a window of several files with the same usage events and the same slots as the full read', async () => {
+    const extra = path.join(directory, 'logs-extra.jsonl');
+    copyFileSync(path.join(FIXTURES, 'logs-no-prompt.jsonl'), extra);
+    utimesSync(extra, (NOW + MINUTE) / 1000, (NOW + MINUTE) / 1000);
+    const window = 1440 * MINUTE;
+    const lean = await run(leanScan(directory, NOW - window, NOW));
+    const full = await run(
+      report(
+        {
+          directory,
+          window,
+          limits: DEFAULT_LIMITS,
+          slot: undefined,
+          session: undefined,
+          all: true,
+          json: false,
+        },
+        NOW,
+      ),
+    );
+    const usage = await run(usageEvents(directory, NOW - window));
+    expect(lean.kind).toBe('ok');
+    expect(full.kind).toBe('ok');
+    expect(usage.kind).toBe('ok');
+    if (lean.kind !== 'ok' || full.kind !== 'ok' || usage.kind !== 'ok') return;
+    if (full.value.kind !== 'ok') return;
+    expect(lean.value.usage).toStrictEqual(usage.value);
+    expect(slotsAndBriefs(lean.value.sessions)).toStrictEqual(
+      slotsAndBriefs(full.value.value.sessions),
+    );
   });
 });

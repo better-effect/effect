@@ -4,9 +4,7 @@ import {
   CHANGED_SOURCES,
   KERNEL,
   PACKAGE_SRC,
-  RENAME_DEBT,
   SRC,
-  SYNC_RULE_READS,
   THROW_FIXTURES,
   TS,
   ref,
@@ -19,7 +17,6 @@ import {
   changedError,
   on,
   rootOff,
-  rootOffForRepo,
 } from '@better-effect/tools-lint-config';
 import {
   RUNTIME_SOURCES_ONLY,
@@ -30,12 +27,37 @@ import {
 } from './settings.ts';
 
 const BORDER = ref('kernel-folder');
+
+const EXTERNAL_KEY_SELECTORS: readonly string[] = Object.freeze([
+  'objectLiteralProperty',
+  'typeProperty',
+]);
+
+function withoutExternalKeys(option: unknown): readonly unknown[] {
+  const selector: unknown = Reflect.get(Object(option), 'selector');
+  if (!Array.isArray(selector)) return [option];
+  const kept = selector.filter((name) => !EXTERNAL_KEY_SELECTORS.includes(String(name)));
+  return kept.length === 0 ? [] : [{ ...Object(option), selector: kept }];
+}
+
+const KEYS_WITHOUT_ACRONYM_CHECK = Object.freeze({
+  selector: [...EXTERNAL_KEY_SELECTORS],
+  format: null,
+});
+
+export const REPO_NAMING_OPTIONS: readonly unknown[] = Object.freeze([
+  KEYS_WITHOUT_ACRONYM_CHECK,
+  ...NAMING_OPTIONS.flatMap(withoutExternalKeys),
+]);
 const TOOLS_BORDER = ref('tools-border');
 const GENERIC_ERROR_OPTIONS = Object.freeze([Object.freeze({ kernelDirs: BORDER })]);
 const TYPE_IMPORT_OPTIONS = Object.freeze({
   prefer: 'type-imports',
   fixStyle: 'separate-type-imports',
 });
+const WARN_REASON = 'warn for the repository; enforced on touched files';
+const ROOT_WARN_ALL: InternalSetting = Object.freeze({ ...ROOT_WARN, reason: WARN_REASON });
+
 const BAN_EVERYWHERE: readonly InternalSetting[] = Object.freeze([on(TS), CHANGED_ON]);
 const REPO_PATHS_OPTIONS = Object.freeze([
   Object.freeze({ folders: ref('top-level-folders'), files: ref('root-files') }),
@@ -47,29 +69,26 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     on(SRC, [{ platformNames: 'all', namedErrorModules: ref('named-error-modules') }]),
   ],
   'no-name-class-mismatch': [testOff(TEST_SHAPES_REASON)],
-  'no-tag-on-data': [ROOT_WARN],
-  'no-unbounded-capacity': [ROOT_WARN],
-  'no-unlisted-secret': [ROOT_WARN],
-  'no-dynamic-span-name': [ROOT_WARN],
+  'no-tag-on-data': [ROOT_WARN, CHANGED_ON],
+  'no-unbounded-capacity': [ROOT_WARN, CHANGED_ON],
+  'no-unlisted-secret': [ROOT_WARN, CHANGED_ON],
+  'no-dynamic-span-name': [ROOT_WARN, CHANGED_ON],
   'no-untyped-failure': [ROOT_ERROR],
-  'no-leaky-failure-body': [ROOT_WARN],
+  'no-leaky-failure-body': [ROOT_WARN, CHANGED_ON],
   'no-generic-error': [
     { gate: 'root', level: 'error', options: GENERIC_ERROR_OPTIONS },
     { gate: 'changed', level: 'error', options: GENERIC_ERROR_OPTIONS },
   ],
-  'no-comments': [rootOffForRepo('111 findings in 20 files on main; turns on in #3127')],
+  'no-comments': [ROOT_WARN_ALL, CHANGED_ON],
   'see-link-resolves': [ROOT_ERROR],
-  'suggest-extract': [rootOffForRepo('35 findings in 22 files on main; turns on in #3128')],
+  'suggest-extract': [ROOT_WARN_ALL, CHANGED_ON],
   'no-effect-import': [ROOT_ERROR],
   'no-effect-data-shape': [testOff(TEST_SHAPES_REASON)],
   'core-mcwa-only': bothGates(RUNTIME_SOURCES_ONLY),
   'no-top-level-await': bothGates(SOURCES_ONLY),
   'no-runtime-sniffing': bothGates(RUNTIME_SOURCES_ONLY),
-  'no-magic-option-values': [ROOT_WARN],
-  'kernel-boundary': [
-    { gate: 'changed', level: 'off', files: KERNEL },
-    rootOffForRepo('8 findings in 7 files on main; turns on in #3126'),
-  ],
+  'no-magic-option-values': [ROOT_WARN, CHANGED_ON],
+  'kernel-boundary': [ROOT_WARN_ALL, CHANGED_ON, { gate: 'changed', level: 'off', files: KERNEL }],
   'no-raw-throw': [
     on(TS),
     rootOff(THROW_FIXTURES, THROW_FIXTURES_REASON),
@@ -87,7 +106,7 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
     changedError({ airlockDirs: TOOLS_BORDER, airlockModules: ref('airlock-modules') }),
   ]),
   'no-wire-deps': [ROOT_ERROR],
-  'race-semantics': [ROOT_WARN],
+  'race-semantics': [ROOT_WARN, CHANGED_ON],
   'unwrap-at-edges': [
     changedError({
       allowDirs: BORDER,
@@ -113,8 +132,8 @@ export const RULE_SETTINGS: Readonly<Record<string, readonly InternalSetting[]>>
   'preserve-caught-error': BAN_EVERYWHERE,
   'consistent-type-assertions': [on(TS, [{ assertionStyle: 'never' }])],
   'naming-convention': [
-    on(TS, NAMING_OPTIONS),
-    rootOff(RENAME_DEBT, 'temporary until #3138: the names of these files are renamed there'),
+    { gate: 'root', level: 'warn', files: TS, options: REPO_NAMING_OPTIONS, reason: WARN_REASON },
+    { gate: 'changed', level: 'error', files: TS, options: REPO_NAMING_OPTIONS },
   ],
 });
 
@@ -124,8 +143,8 @@ export const RULE_OVERRIDES: Readonly<Record<string, readonly InternalSetting[]>
     { gate: 'changed', level: 'off' },
     { gate: 'changed', level: 'error', files: CHANGED_SOURCES },
     { gate: 'changed', level: 'off', files: KERNEL },
-    { gate: 'changed', level: 'off', files: SYNC_RULE_READS },
-    rootOffForRepo('37 findings in 9 files on main; turns on in #3130'),
+    { ...ROOT_WARN_ALL, files: CHANGED_SOURCES },
+    rootOff(KERNEL, 'the kernel implements the ops that the rule asks for'),
   ],
   'no-repo-paths': [
     { gate: 'root', level: 'error', files: PACKAGE_SRC, options: REPO_PATHS_OPTIONS },

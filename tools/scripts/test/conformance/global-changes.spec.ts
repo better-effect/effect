@@ -18,6 +18,15 @@ const fixtures = path.join(root, 'tools/fixtures/global-changes');
 const SOURCE_SCAN = Object.freeze({ groups: Object.freeze(['.', 'tools']) });
 const packages = path.join(root, 'packages');
 const SOURCE_PACKAGES = ['cache', 'cli', 'core', 'lint', 'schedule', 'schema', 'test', 'wire'];
+function sourceEntryOf(name: string): string {
+  const manifest: unknown = JSON.parse(
+    readFileSync(path.join(packages, name, 'package.json'), 'utf8'),
+  );
+  const exported: unknown = Reflect.get(Object(Reflect.get(Object(manifest), 'exports')), '.');
+  const source: unknown = Reflect.get(Object(exported), '@better-effect/source');
+  const entry = typeof source === 'string' ? source : './src/index.ts';
+  return `packages/${name}/${entry.replace(/^\.\//u, '')}`;
+}
 const DEADLINES: readonly number[] = [
   0,
   -1,
@@ -169,7 +178,7 @@ describe('PC-056 importing an entry changes no global', () => {
     const found = valueOf(await entriesOf(packages, SOURCE_SCAN)).map((url) =>
       relativeTo(root, url),
     );
-    const expected = SOURCE_PACKAGES.map((name) => `packages/${name}/src/index.ts`);
+    const expected = SOURCE_PACKAGES.map((name) => sourceEntryOf(name));
     expect(expected.filter((entry) => !found.includes(entry))).toEqual([]);
     expect(found.filter((entry) => entry.endsWith('.json'))).toEqual([]);
   });

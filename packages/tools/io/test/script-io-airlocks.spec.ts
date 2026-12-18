@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import {
   hasDirectoryEntry,
   listDirectory,
+  parseJson,
   parseJsonSync,
   readBytesSync,
   readJsonFile,
@@ -42,7 +43,7 @@ interface RunOptions {
 interface ScriptIo {
   readonly readBytes: (file: string, label: string) => Promise<Result<Buffer, ScriptIoError>>;
   readonly readText: (file: string, label: string) => Promise<Result<string, ScriptIoError>>;
-  readonly parseJson: (text: string, label: string) => Promise<Result<unknown, ScriptIoError>>;
+  readonly parseJSON: (text: string, label: string) => Promise<Result<unknown, ScriptIoError>>;
   readonly runCommand: (
     command: string,
     args: readonly string[],
@@ -50,7 +51,9 @@ interface ScriptIo {
   ) => Promise<Result<string, ScriptIoError>>;
 }
 
-function isScriptIo(value: unknown): value is ScriptIo {
+type LoadedIo = Omit<ScriptIo, 'parseJSON'>;
+
+function isLoadedIo(value: unknown): value is LoadedIo {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -63,7 +66,13 @@ function isScriptIo(value: unknown): value is ScriptIo {
 
 async function loadIo(): Promise<ScriptIo> {
   const loaded: unknown = await import(pathToFileURL(IO_PATH).href);
-  return isScriptIo(loaded) ? loaded : unreachable(`${IO_PATH} does not export the four doors`);
+  if (!isLoadedIo(loaded)) return unreachable(`${IO_PATH} does not export the four doors`);
+  return {
+    readBytes: loaded.readBytes,
+    readText: loaded.readText,
+    parseJSON: parseJson,
+    runCommand: loaded.runCommand,
+  };
 }
 
 function failureOf<A>(result: Result<A, ScriptIoError>): string {
@@ -124,9 +133,9 @@ describe('script io airlocks', () => {
   });
 
   it('[SIO-05] parseJson returns the value of valid text (valid)', async () => {
-    const { parseJson } = await loadIo();
+    const { parseJSON } = await loadIo();
     expect(
-      valueOf(await parseJson('{"filename":"a.tgz","files":[{"path":"x"}]}', 'pack output')),
+      valueOf(await parseJSON('{"filename":"a.tgz","files":[{"path":"x"}]}', 'pack output')),
     ).toEqual({
       filename: 'a.tgz',
       files: [{ path: 'x' }],
@@ -134,8 +143,8 @@ describe('script io airlocks', () => {
   });
 
   it('[SIO-06] text that is not JSON fails with the label and no parser text (invalid)', async () => {
-    const { parseJson } = await loadIo();
-    expect(failureOf(await parseJson('{ not json', 'packed package.json'))).toBe(
+    const { parseJSON } = await loadIo();
+    expect(failureOf(await parseJSON('{ not json', 'packed package.json'))).toBe(
       'ScriptIoError: packed package.json is not valid JSON',
     );
   });

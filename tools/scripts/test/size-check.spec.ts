@@ -199,7 +199,7 @@ function field(value: unknown, key: string): unknown {
   return entry;
 }
 
-function readJson(file: string): unknown {
+function readJSON(file: string): unknown {
   const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
   return parsed;
 }
@@ -355,10 +355,10 @@ describe('size-check', () => {
   });
 
   it('[SZ-11] the size cache key covers the compressor version', () => {
-    const nxJson: unknown = JSON.parse(
+    const nxJSON: unknown = JSON.parse(
       readFileSync(path.resolve(import.meta.dirname, '../../../nx.json'), 'utf8'),
     );
-    const size = field(field(nxJson, 'targetDefaults'), 'size');
+    const size = field(field(nxJSON, 'targetDefaults'), 'size');
     const inputs = field(size, 'inputs');
     expect(Array.isArray(inputs) ? inputs : []).toContain('{workspaceRoot}/pnpm-lock.yaml');
   });
@@ -425,7 +425,7 @@ describe('size-check', () => {
       existsSync(path.join(packagesDir, folder, 'project.json')),
     );
     const commands = folders.flatMap((folder) => {
-      const project = readJson(path.join(packagesDir, folder, 'project.json'));
+      const project = readJSON(path.join(packagesDir, folder, 'project.json'));
       const size = field(field(project, 'targets'), 'size');
       return size === undefined
         ? []
@@ -438,8 +438,8 @@ describe('size-check', () => {
   });
 
   it('[SZ-20] the size cache key covers every source file the script loads', () => {
-    const nxJson = readJson(path.join(ROOT, 'nx.json'));
-    const inputs = field(field(field(nxJson, 'targetDefaults'), 'size'), 'inputs');
+    const nxJSON = readJSON(path.join(ROOT, 'nx.json'));
+    const inputs = field(field(field(nxJSON, 'targetDefaults'), 'size'), 'inputs');
     const listed: readonly unknown[] = Array.isArray(inputs) ? inputs : [];
     expect(SIZE_SOURCES.filter((source) => !listed.includes(source))).toStrictEqual([]);
   });

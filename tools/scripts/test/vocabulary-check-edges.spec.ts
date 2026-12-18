@@ -7,9 +7,9 @@ import { parseJsonSync } from '@better-effect/tools-io/script-io';
 import { main, parseVocabulary, VocabularyError } from '../vocabulary-check.ts';
 import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const VOCABULARY = 'tools/scripts/vocabulary.json';
-const TODAY = '2026-12-05';
 const EXIT_FAILED_INPUT = 2;
 const NOT_JSON = '{ not json';
 const NOT_PATTERN = '(';
@@ -33,10 +33,6 @@ function vocabularyText(entry: Readonly<Record<string, unknown>> = {}): string {
   });
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 function writeUnder(root: string, relative: string, content: string): void {
   const file = path.join(root, relative);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -58,13 +54,13 @@ afterEach(() => {
 
 describe('vocabulary check edges', () => {
   it('[V-33] [regression] an unknown option ends the run with exit 2 and names it on stderr (invalid)', async () => {
-    expect(await main(['--bogus', '--other'], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(await main(['--bogus', '--other'], root)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toStrictEqual(['unknown option: --bogus --other']);
     expect(output.logs).toStrictEqual([]);
   });
 
   it('[V-34] [regression] a root without the vocabulary file ends the run with exit 2 and names the file (invalid)', async () => {
-    expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toStrictEqual([
       `${VOCABULARY} is missing: the vocabulary check reads it`,
     ]);
@@ -73,7 +69,7 @@ describe('vocabulary check edges', () => {
 
   it('[V-35] [regression] a vocabulary file that is not JSON ends the run with exit 2 and the JSON message (invalid)', async () => {
     writeUnder(root, VOCABULARY, NOT_JSON);
-    expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toHaveLength(1);
     expect(output.errors[0]).toBe(`${VOCABULARY} is not valid JSON`);
     expect(output.logs).toStrictEqual([]);
@@ -81,7 +77,7 @@ describe('vocabulary check edges', () => {
 
   it('[ACL-50] [regression] a vocabulary error from the parse ends the run with exit 2 and its message (invalid)', async () => {
     writeUnder(root, VOCABULARY, vocabularyText({ bannedPattern: NOT_PATTERN }));
-    expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toHaveLength(1);
     expect(output.errors[0]).toMatch(
       /^entry 0: "bannedPattern" is not a valid regular expression/u,
@@ -95,7 +91,7 @@ describe('vocabulary check edges', () => {
       /^entry 0: "bannedPattern" is not a valid regular expression: .+/u,
     );
     writeUnder(root, VOCABULARY, text);
-    expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toHaveLength(1);
     expect(output.errors[0]).toMatch(
       /^entry 0: "bannedPattern" is not a valid regular expression: /u,
@@ -114,7 +110,7 @@ describe('vocabulary check edges', () => {
 
   it('[V-38] [regression] a root that is not a Git repository ends the run with exit 2 and names the tracked-file listing (exceptional)', async () => {
     writeUnder(root, VOCABULARY, vocabularyText());
-    expect(await main([], root, TODAY)).toBe(EXIT_FAILED_INPUT);
+    expect(await main([], root)).toBe(EXIT_FAILED_INPUT);
     expect(output.errors).toStrictEqual([
       `listing the tracked files failed in ${root}: the vocabulary check reads the tracked documents`,
     ]);
@@ -122,12 +118,12 @@ describe('vocabulary check edges', () => {
 
   it('[V-39] [regression] an error that is not a VocabularyError is thrown from main and not turned into an exit code (exceptional)', async () => {
     mkdirSync(path.join(root, VOCABULARY), { recursive: true });
-    await expect(async () => main([], root, TODAY)).rejects.toThrow(/EISDIR/u);
+    await expect(async () => main([], root)).rejects.toThrow(/EISDIR/u);
     expect(output.errors).toStrictEqual([]);
     expect(output.logs).toStrictEqual([]);
   });
 
-  it('[V-40] tools:test and tools:vocabulary build core before they run (valid)', () => {
+  it('[V-40] tools:test builds core before they run (valid)', () => {
     const read = parseJsonSync(readFileSync(PROJECT_FILE, 'utf8'), 'project.json');
     expect(read.kind).toBe('ok');
     const project: Readonly<Record<string, unknown>> =

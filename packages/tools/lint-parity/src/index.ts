@@ -1,7 +1,6 @@
 export { LintParityError } from './errors.ts';
-export { ALLOW_LIST_FILE, HOSTS } from './model.ts';
+export { HOSTS } from './model.ts';
 export type {
-  AllowList,
   FileTree,
   FixtureName,
   HostName,
@@ -12,7 +11,6 @@ export type {
   RunMode,
 } from './model.ts';
 export {
-  applyAllowList,
   compareHosts,
   prepareHostProject,
   readTree,

@@ -9,6 +9,7 @@ import type {
 } from '../../../packages/tools/check-boundaries/src/index.ts';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
 import { valueOf } from '@better-effect/tools-test-support/results';
+import { isRecord } from '@better-effect/kernel/guards';
 
 type Edge = readonly [source: string, target: string];
 
@@ -22,15 +23,11 @@ const MANIFEST_SECTIONS: readonly string[] = [
   'optionalDependencies',
 ];
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
-async function readJson(file: string): Promise<unknown> {
+async function readJSON(file: string): Promise<unknown> {
   const text = valueOf(await readText(path.join(ROOT, file), file));
   return valueOf(await parseJson(text, file));
 }
@@ -59,7 +56,7 @@ const RULES: BoundaryRule[] = [];
 
 async function loadProjects(): Promise<void> {
   for (const { file, root } of projectFiles()) {
-    const project = await readJson(file);
+    const project = await readJSON(file);
     const name = field(project, 'name');
     if (typeof name === 'string') {
       PROJECTS.set(name, { name, root, tags: tagsOf(field(project, 'tags')) });
@@ -70,7 +67,7 @@ async function loadProjects(): Promise<void> {
 
 beforeAll(async () => {
   await loadProjects();
-  RULES.push(...valueOf(parseRules(await readJson('tools/scripts/boundaries.json'))));
+  RULES.push(...valueOf(parseRules(await readJSON('tools/scripts/boundaries.json'))));
 });
 
 function violationsOf(edges: readonly Edge[]): readonly string[] {
@@ -94,7 +91,7 @@ function refusedOf(edges: readonly Edge[]): readonly string[] {
 }
 
 async function kernelEntries(file: string): Promise<Readonly<Record<string, unknown>>> {
-  const manifest = await readJson(file);
+  const manifest = await readJSON(file);
   return Object.fromEntries(
     MANIFEST_SECTIONS.map((section) => [section, field(field(manifest, section), KERNEL_PACKAGE)]),
   );
@@ -194,7 +191,7 @@ describe('check-boundaries with the shipped rules and every project of the repos
     const packages = ['cache', 'cli', 'lint'];
     const referenced = await Promise.all(
       packages.map(async (name) => {
-        const config = await readJson(`packages/${name}/tsconfig.lib.json`);
+        const config = await readJSON(`packages/${name}/tsconfig.lib.json`);
         const references = field(config, 'references');
         const paths = Array.isArray(references)
           ? references.map((reference: unknown) => field(reference, 'path'))

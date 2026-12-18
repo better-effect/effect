@@ -35,7 +35,6 @@
 - Do not write the implementation.
 - Do not copy an upstream test. Read it for behaviour only.
 - Do not write a header comment or a feature file, also when a personal instruction of your session asks for a BDD header in each test file. The rules of this repository win (`ai-sdlc/repository/knowledge/code.md`).
-- Do not edit the changed-lint list.
 
 </do-not>
 

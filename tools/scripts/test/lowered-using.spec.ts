@@ -16,6 +16,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { renderPackage } from '../new-package.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGES_DIR = path.join(ROOT, 'packages');
@@ -137,9 +138,6 @@ const evaluate = (script: string, cwd: string): unknown => {
   return parsed;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function parseRecord(config: string): Record<string, unknown> {
   let parsed: unknown;
   assert.doesNotThrow(() => {
@@ -233,7 +231,7 @@ function renderedConfig(): string {
   return config.content;
 }
 
-const readJson = (file: string): unknown => {
+const readJSON = (file: string): unknown => {
   const parsed: unknown = JSON.parse(readFileSync(path.join(ROOT, file), 'utf8'));
   return parsed;
 };
@@ -302,7 +300,7 @@ describe('the one definition of the lowered helper name', () => {
       '}',
       'process.stdout.write(JSON.stringify(found));',
     ].join('\n');
-    const definition = readJson(DEFINITION);
+    const definition = readJSON(DEFINITION);
     expect(evaluate(script, ROOT)).toEqual(
       Object.fromEntries(folders.map((folder) => [folder, definition])),
     );
@@ -310,7 +308,7 @@ describe('the one definition of the lowered helper name', () => {
 
   it('[LU-08] is a shared input of every cached target', () => {
     const sharedGlobals: unknown = expect.arrayContaining([`{workspaceRoot}/${DEFINITION}`]);
-    expect(readJson('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
+    expect(readJSON('nx.json')).toMatchObject({ namedInputs: { sharedGlobals } });
   });
 
   it('[LU-13] is read by the generated config through a JSON import and nothing else', () => {
@@ -331,7 +329,7 @@ describe('the one definition of the lowered helper name', () => {
       for (const pattern of READ_PATTERNS) {
         expect(config, folder).not.toMatch(pattern);
       }
-      expect(readJson(`packages/${folder}/project.json`), folder).toMatchObject({
+      expect(readJSON(`packages/${folder}/project.json`), folder).toMatchObject({
         implicitDependencies: ['!tools'],
       });
     }
