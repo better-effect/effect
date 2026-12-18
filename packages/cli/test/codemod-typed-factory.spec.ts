@@ -9,7 +9,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -65,7 +65,7 @@ async function migrate(source: string): Promise<Migrated> {
   await linkWorkspace(dir, ['core']);
   const plugin = await loadRealPlugin();
   const options = { cwd: dir, files: ['src/services.ts'], plugin };
-  const one = await promiseOfOp(runCodemod(options, realPorts));
+  const one = await valueOfOp(runCodemod(options, realPorts));
   expect(one.errors).toStrictEqual([]);
   const first = await readFileText(dir, 'src/services.ts');
   const checked = await realPorts.exec.run(
@@ -73,7 +73,7 @@ async function migrate(source: string): Promise<Migrated> {
     [tscPath, '--noEmit', '-p', 'tsconfig.json'],
     dir,
   );
-  const two = await promiseOfOp(runCodemod(options, realPorts));
+  const two = await valueOfOp(runCodemod(options, realPorts));
   expect(two.errors).toStrictEqual([]);
   return {
     first,

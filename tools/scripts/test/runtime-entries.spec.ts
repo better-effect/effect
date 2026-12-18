@@ -154,7 +154,7 @@ describe('tools/runtime-entries', () => {
   it('[RB-11] an entry that only points at a build that does not exist fails both targets', async () => {
     const library = fixtureLibrary('unbuilt', {
       files: { 'src/index.ts': EMPTY_ENTRY },
-      packageJson: {
+      manifest: {
         name: '@better-effect/unbuilt',
         type: 'module',
         exports: { '.': { import: './dist/index.js' } },

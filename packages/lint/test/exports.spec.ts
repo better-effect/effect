@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
-import plugin from '../src/index.ts';
+import plugin from '../src/lint.plugin.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
 import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
@@ -8,7 +8,7 @@ import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
-const ENTRY = '../src/index.ts';
+const ENTRY = '../src/lint.plugin.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
 
 async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
@@ -60,6 +60,7 @@ const REGISTERED: Readonly<Record<string, true>> = {
   'core-mcwa-only': true,
   'explicit-return-type': true,
   'explicit-scope-exit': true,
+  'fallible-returns-result': true,
   'forward-signal': true,
   'check-signal-in-loops': true,
   'max-wrapper-depth': true,

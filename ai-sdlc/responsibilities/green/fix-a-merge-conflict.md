@@ -19,7 +19,7 @@
 
 - Do not rebase.
 - Do not force push.
-- Do not change a frozen path to resolve the conflict. Do not resolve a conflict in a frozen path by hand either: the frozen check accepts a frozen file after a merge only when the automatic merge of RED-SHA and main has no conflict in that file. A hand resolution never passes it, whatever its content.
+- Do not change a frozen path to resolve the conflict. Do not resolve a conflict in a frozen path by hand either.
 
 </do-not>
 

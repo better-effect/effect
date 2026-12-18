@@ -5,7 +5,7 @@ import {
   commitAll,
   fixtureGit,
   repositoryState,
-} from './support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
 import {
   BASE_REF,
   CLEAN,

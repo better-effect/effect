@@ -10,7 +10,7 @@ import { repoLint } from '@better-effect/tools-lint-config';
 import { LINT_CONFIG } from '../../config/lint/index.ts';
 import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock } from '../changed-lint-rules.ts';
-import { writeTree } from './support/isolated-git.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const { gateBlocks } = repoLint(path.resolve(import.meta.dirname, '../../..'), LINT_CONFIG);
 

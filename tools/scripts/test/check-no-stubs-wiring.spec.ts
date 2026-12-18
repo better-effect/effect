@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, expect, it } from '@rstest/core';
-import { jsonAt, readRepo, readRepoJson } from './support/no-stubs-fixtures.ts';
+import { jsonAt, readRepo, readRepoJSON } from './support/no-stubs-fixtures.ts';
 import {
   expandInputs,
   watches,
@@ -37,8 +37,8 @@ const WATCHED_FILES: readonly string[] = [
 
 function namedInputs(): Readonly<Record<string, unknown>> {
   return {
-    ...jsonAt(readRepoJson('nx.json')['namedInputs'], 'nx.json namedInputs'),
-    ...jsonAt(readRepoJson('tools/project.json')['namedInputs'], 'tools namedInputs'),
+    ...jsonAt(readRepoJSON('nx.json')['namedInputs'], 'nx.json namedInputs'),
+    ...jsonAt(readRepoJSON('tools/project.json')['namedInputs'], 'tools namedInputs'),
   };
 }
 
@@ -64,14 +64,14 @@ function workflowStep(name: string): readonly string[] {
 
 describe('tools/check-no-stubs wiring', () => {
   it('[SC-09] the repository runs the check, warns in CI and fails at the two error places', () => {
-    const tools = jsonAt(readRepoJson('tools/project.json')['targets'], 'targets');
+    const tools = jsonAt(readRepoJSON('tools/project.json')['targets'], 'targets');
     const target = jsonAt(tools['no-stubs'], 'targets.no-stubs');
     expect(target).toMatchObject({
       executor: 'nx:run-commands',
       cache: false,
       options: { command: 'node tools/scripts/check-no-stubs.ts' },
     });
-    const scripts = jsonAt(readRepoJson('package.json')['scripts'], 'scripts');
+    const scripts = jsonAt(readRepoJSON('package.json')['scripts'], 'scripts');
     const check = textAt(scripts['check'], 'scripts.check');
     expect(/\brun-many -t (\S+)/.exec(check)?.[1]?.split(',')).toContain('no-stubs');
     expect(check).not.toContain('STUBS');
@@ -88,7 +88,7 @@ describe('tools/check-no-stubs wiring', () => {
     expect(
       workflowStep('No notImplemented() stub remains (pnpm nx run-many -t no-stubs -p tools)'),
     ).toEqual(['run: pnpm nx run-many -t no-stubs -p tools --output-style=static']);
-    const shared = jsonAt(readRepoJson('nx.json')['namedInputs'], 'namedInputs')['sharedGlobals'];
+    const shared = jsonAt(readRepoJSON('nx.json')['namedInputs'], 'namedInputs')['sharedGlobals'];
     expect(listAt(shared, 'sharedGlobals')).not.toContain(
       '{workspaceRoot}/tools/scripts/not-implemented.d.ts',
     );

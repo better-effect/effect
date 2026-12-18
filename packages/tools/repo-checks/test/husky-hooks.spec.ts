@@ -8,27 +8,31 @@ import {
   commitAll,
   fixtureGit,
   isolatedGitEnvironment,
-} from '../../../../tools/scripts/test/support/isolated-git.ts';
-import type { GitEnvironment } from '../../../../tools/scripts/test/support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
+import { hookSettingsOf } from '@better-effect/tools-hooks/settings';
+import { isLintTarget } from '@better-effect/tools-hooks/staged-files';
 import { expandInputs } from './support/nx-input-coverage.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const HUSKY_ENTRY = pathToFileURL(path.join(REPO_ROOT, 'node_modules/husky/index.js')).href;
 const HUSKY_VERSION = '9.1.7';
 const HOOK_FILE = '.husky/pre-commit';
-const HOOK_COMMAND = 'node --conditions=@better-effect/source tools/scripts/run-staged-checks.ts';
+const HOOK_COMMAND =
+  'node --conditions=@better-effect/source packages/tools/hooks/src/staged.ts --config tools/config/hooks/hooks.json';
+const PRE_PUSH_FILE = '.husky/pre-push';
+const PRE_PUSH_COMMAND =
+  'node --conditions=@better-effect/source packages/tools/hooks/src/push.ts --config tools/config/hooks/hooks.json "$@"';
+const HOOKS_CONFIG_FILE = 'tools/config/hooks/hooks.json';
 const MARKER = '.hook-ran';
 const HOOKS_PATH = '.husky/_';
 const TIMEOUT_MS = 240_000;
 const temporary: string[] = [];
 
-type Json = Readonly<Record<string, unknown>>;
+type JSONValue = Readonly<Record<string, unknown>>;
 
-function isRecord(value: unknown): value is Json {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function readJson(relative: string): Json {
+function readJSON(relative: string): JSONValue {
   const parsed: unknown = JSON.parse(readFileSync(path.join(REPO_ROOT, relative), 'utf8'));
   return isRecord(parsed) ? parsed : {};
 }
@@ -61,7 +65,7 @@ afterAll(() => {
 
 describe('[husky-hooks] the husky pre-commit hook is installed and wired', () => {
   it('[HK-01] package.json has prepare = "husky" and husky as a catalog devDependency', () => {
-    const manifest = readJson('package.json');
+    const manifest = readJSON('package.json');
     expect(field(field(manifest, 'scripts'), 'prepare')).toBe('husky');
     expect(field(field(manifest, 'devDependencies'), 'husky')).toBe('catalog:');
   });
@@ -72,12 +76,12 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
     expect(catalog).toContain(`\n  husky: ${HUSKY_VERSION}\n`);
   });
 
-  it('[HK-03] .husky/pre-commit is exactly the one line that runs tools/scripts/run-staged-checks.ts with --conditions=@better-effect/source', () => {
+  it('[HK-03] .husky/pre-commit is exactly the one line that runs packages/tools/hooks/src/staged.ts with --conditions=@better-effect/source and the hooks config file', () => {
     expect(readFileSync(path.join(REPO_ROOT, HOOK_FILE), 'utf8')).toBe(`${HOOK_COMMAND}\n`);
   });
 
   it('[HK-04] every tools test group lists .husky so a hook edit invalidates the cached run', () => {
-    const project = readJson('tools/project.json');
+    const project = readJSON('tools/project.json');
     const targets = field(project, 'targets');
     const names = Object.keys(isRecord(targets) ? targets : {}).filter((name) =>
       name.startsWith('test-'),
@@ -129,5 +133,50 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
   it('[HK-07] the pre-commit file holds no stash, reset or no-verify', () => {
     const hook = readFileSync(path.join(REPO_ROOT, HOOK_FILE), 'utf8');
     expect(hook).not.toMatch(/stash|reset|--no-verify/);
+  });
+
+  it('[HK-08] .husky/pre-push is exactly the one line that runs packages/tools/hooks/src/push.ts with --conditions=@better-effect/source, the hooks config file and "$@"', () => {
+    expect(readFileSync(path.join(REPO_ROOT, PRE_PUSH_FILE), 'utf8')).toBe(`${PRE_PUSH_COMMAND}\n`);
+  });
+
+  it('[HK-09] the pre-push file holds no no-verify, stash or HUSKY=0', () => {
+    const hook = readFileSync(path.join(REPO_ROOT, PRE_PUSH_FILE), 'utf8');
+    expect(hook).not.toMatch(/--no-verify|stash|HUSKY=0/);
+  });
+
+  it('[HK-10] the lint scope of the hooks config accepts packages src and test files and tools/scripts and rejects violations fixtures and non-TypeScript files', () => {
+    const settings = hookSettingsOf(path.join(REPO_ROOT, HOOKS_CONFIG_FILE));
+    expect(settings).toBeDefined();
+    if (settings === undefined) return;
+    const scope = settings.lintScope;
+    const accepted = [
+      'packages/core/src/a.ts',
+      'packages/core/test/nested/a.spec.ts',
+      'tools/scripts/staged-checks.ts',
+      'tools/lint-local/rule.ts',
+      'tools/lint-fixtures/test/a.ts',
+      'tools/lint-fixtures/clean/a.ts',
+      'tools/rstest.config.ts',
+    ];
+    const rejected = [
+      'tools/lint-fixtures/violations/a.ts',
+      'packages/core/README.md',
+      'packages/core/package.json',
+      'packages/core/src/a.js',
+      'docs/example.ts',
+      'src/a.ts',
+    ];
+    expect(accepted.filter((file) => !isLintTarget(file, scope))).toEqual([]);
+    expect(rejected.filter((file) => isLintTarget(file, scope))).toEqual([]);
+  });
+  it('[HK-11] the hooks config names the toolchain folder, the base, the push targets, the build project and the red scope script', () => {
+    const settings = hookSettingsOf(path.join(REPO_ROOT, HOOKS_CONFIG_FILE));
+    expect(settings).toMatchObject({
+      binFolder: 'node_modules/.bin',
+      base: 'origin/main',
+      pushTargets: 'lint,typecheck',
+      buildProject: 'lint',
+    });
+    expect(existsSync(path.join(REPO_ROOT, settings?.redScopeScript ?? 'missing'))).toBe(true);
   });
 });

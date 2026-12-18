@@ -4,7 +4,7 @@ export const OXLINT_STATICS: OxlintStatics = Object.freeze({
   $schema: './node_modules/oxlint/configuration_schema.json',
   plugins: Object.freeze(['eslint', 'typescript', 'unicorn', 'oxc', 'import']),
   jsPlugins: Object.freeze([
-    './tools/lint-local/plugin.ts',
+    './tools/lint-local/local.plugin.ts',
     Object.freeze({ name: '@better-effect', specifier: '@better-effect/lint' }),
   ]),
   categories: Object.freeze({ correctness: 'off' }),

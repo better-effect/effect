@@ -279,15 +279,13 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     expect(found?.internal[0]).toMatchObject({ gate: 'root', level: 'error' });
   });
 
-  it('[BR-1496-2] [regression] require-await is off for the unreachable spec only, in one root setting', () => {
-    const found = rowOf(REQUIRE_AWAIT)?.internal;
-    expect(found).toMatchObject([
-      { gate: 'root', level: 'off', files: ['packages/core/test/unreachable.spec.ts'] },
-    ]);
-    expect(found).toHaveLength(1);
+  it('[BR-1496-2] [regression] require-await is a plain ESLint row with no off setting, so no spec is left out of it', () => {
+    const found = rowOf(REQUIRE_AWAIT);
+    expect(found?.host).toStrictEqual(['eslint']);
+    expect(found?.internal.filter((setting) => setting.level === 'off')).toStrictEqual([]);
   });
 
-  it('[BR-1496-3] the unreachable spec gets the same no-restricted-syntax entry as its sibling and differs only in require-await', async () => {
+  it('[BR-1496-3] the unreachable spec resolves the same rules as its sibling, require-await included', async () => {
     const target = await effectiveRules('eslint', UNREACHABLE_SPEC_FILE);
     const sibling = await effectiveRules('eslint', SIBLING_SPEC_FILE);
     expect(target[NO_RESTRICTED_SYNTAX]).toStrictEqual(sibling[NO_RESTRICTED_SYNTAX]);
@@ -297,9 +295,8 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
           name !== NAMING_RULE && JSON.stringify(target[name]) !== JSON.stringify(sibling[name]),
       )
       .toSorted();
-    expect(differing).toStrictEqual([REQUIRE_AWAIT]);
-    expect(target[REQUIRE_AWAIT]).toBeUndefined();
-    expect(sibling[REQUIRE_AWAIT]).toBeDefined();
+    expect(differing).toStrictEqual([]);
+    expect(target[REQUIRE_AWAIT]).toBeDefined();
   });
 
   it('[BR-1496-4] [regression] oxlint resolves the same rules for the unreachable spec as for its sibling', async () => {

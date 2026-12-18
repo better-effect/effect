@@ -4,7 +4,7 @@
   - What runs: the local preflight below (affected projects and repository gates), before every push
   - Who waits: the agent
 - **Pull request**
-  - What runs: the parallel jobs of `.github/workflows/ci.yml` (below): `nx affected` over the same targets, base `origin/main`. The job `Verdict` fails until the head has a successful `review/verdict` status, so `CI` stays red until the code review approves the head (<action>tracker:list-pr-checks</action> leaves both out). `changed-lint`, the full rule set on the files changed against `origin/main`. The `frozen-tests` check against `RED-SHA`, or, without one, that the PR changes no frozen path. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA`
+  - What runs: the parallel jobs of `.github/workflows/ci.yml` (below): `nx affected` over the same targets, base `origin/main`. The job `Verdict` fails until the head has a successful `review/verdict` status, so `CI` stays red until the code review approves the head (<action>tracker:list-pr-checks</action> leaves both out). `changed-lint`, the full rule set on the files changed against `origin/main`. `red-scope` checks the RED commit files against RED scope only when the PR body has a `RED-SHA`
   - Who waits: the reviewer picks the PR only when CI is green
 - **Merge queue**
   - What runs: the same jobs of `.github/workflows/ci.yml` as on the pull request, on the `merge_group` commit. `nx affected` compares that commit with `origin/main`, so it runs every project that the queued PRs change. The job `Verdict` fails a group with a PR that has no successful `review/verdict` on its head. One file for both events means a PR with a green `CI` check passes the queue too
@@ -27,8 +27,11 @@ A task that the cache wrongly hides is a bug in that task's inputs. File it as i
 - <action>build:repository-gates</action> (a gate of this repository can need more than its exit code: `ai-sdlc/repository/knowledge/checks.md`).
 - <action>build:no-stubs-check</action> (GREEN and later)
 - <action>build:red-scope-check</action> (RED and RED review)
-- <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A RED commit with a test line that it reports fails CI.)
-- <action>build:frozen-tests-check</action> (GREEN and later. The commit of the tests is the `RED-SHA` line of the PR body (`ai-sdlc/common-knowledge/tracker/pr-body-lines.md`), not a RED commit that you find in the log or in the issue. No RED files: the base sha of "open the pr without tests")
+- <action>build:lint-api-gate</action> (all stages. It is a step of CI, not a part of the repository gates. The `lint:api` rules on the public names: a finding in a file that the PR changes fails it, any other finding is a warning.)
+- <action>build:docs-samples-check</action> (all stages. It is a step of CI. A finding in a docs or README file that the PR changes fails it, any other finding is a warning.)
+- <action>build:api-doc-gate</action> (a part of the `api-report` target that <action>build:affected</action> runs. An undocumented export is a warning, and fails when its source file is a changed path.)
+- <action>build:behaviour-coverage-check</action> (a part of the repository gates. A behaviour row with no test is a warning, and fails when the package of the row has a changed `src` or `test` file or a changed rows file.)
+- <action>build:vocabulary-check</action> (all stages. It is a step of CI, not a part of the repository gates. A finding in a file that the PR changes fails it. A finding in any other file is a warning.)
 
 <setup>
 

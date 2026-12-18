@@ -3,7 +3,7 @@
 <when>
 
 - You hold the claim on an item.
-- An input of its state is missing, the issue holds two or more stage labels, or the frozen-tests line disagrees with the frozen commit.
+- An input of its state is missing, the issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit.
 
 </when>
 
@@ -20,7 +20,7 @@
 <do-not>
 
 - Do not choose a stage. Do not move the stage label to the stage record: only the heal pass proposes that repair.
-- Do not write the frozen-tests line. Only the test review writes it.
+- Do not write the tests-frozen line. Only the test review writes it.
 - Do not continue the item after the release, also when the repair comes soon.
 
 </do-not>

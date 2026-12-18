@@ -11,11 +11,9 @@ import {
   SRC,
   STRICT_BOOLEAN_SCOPE,
   STRICT_EQUAL_SPECS,
-  TOOL_SCRIPT_TESTS,
   TOOL_SCRIPTS,
   TOOLS,
   TS,
-  UNREACHABLE_SPEC,
 } from './scope-names.ts';
 import type { Scope } from './scope-names.ts';
 import { PRESET_ROWS } from './borrowed-presets.ts';
@@ -27,7 +25,7 @@ import {
   rowBuilders,
 } from '@better-effect/tools-lint-config';
 import type { BorrowedRow, RowBuilders } from '@better-effect/tools-lint-config';
-import { UNREACHABLE_REASON, testOff } from './settings.ts';
+import { testOff } from './settings.ts';
 
 const ESLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['eslint']);
 const OXLINT: readonly LintHost[] = Object.freeze<LintHost[]>(['oxlint']);
@@ -46,8 +44,6 @@ const SHADOW_OPTIONS = Object.freeze({
   ignoreFunctionTypeParameterNameValueShadow: true,
 });
 const TEMPLATE_TEXT_REASON = 'test code writes placeholder text in plain strings on purpose';
-const GUARD_COPY_TESTS_REASON =
-  'spec files are frozen paths; their guard copies move in a follow-up';
 const COMPLEXITY_LIMIT = 10;
 const LIBRARY_COMPLEXITY_LIMIT = 8;
 const DEPTH_LIMIT = 3;
@@ -109,11 +105,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       host: ESLINT,
       internal: [{ ...on(TS, ESLINT_SELECTORS), hosts: ESLINT }],
     },
-    {
-      id: '@typescript-eslint/require-await',
-      host: ESLINT,
-      internal: [rootOff(UNREACHABLE_SPEC, UNREACHABLE_REASON)],
-    },
+    plain('@typescript-eslint/require-await', ESLINT),
     limit('complexity', COMPLEXITY_LIMIT, LIBRARY_COMPLEXITY_LIMIT),
     limit('max-depth', DEPTH_LIMIT),
     {
@@ -152,9 +144,7 @@ export const BORROWED_ROWS: readonly BorrowedRow[] = Object.freeze(
       internal: [
         on(CHANGED_SOURCES),
         on(TOOL_SCRIPTS),
-        rootOff(TOOL_SCRIPT_TESTS, GUARD_COPY_TESTS_REASON),
         { ...CHANGED_ON, files: [...CHANGED_SOURCES, ...TOOL_SCRIPTS] },
-        { gate: 'changed', level: 'off', files: TOOL_SCRIPT_TESTS },
       ],
     },
     {

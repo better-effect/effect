@@ -3,25 +3,27 @@ import { op, panic, yieldNow } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import {
   copyFile,
-  firstFile,
-  opencodeCandidates,
-  isInstalled,
   parseSettings,
-  platformOf,
-  succeeds,
-  textIfAny,
-  isExecutable,
-  isFile,
-  isFolder,
   makeFolder,
-  NOT_FOUND_STATUS,
-  onPath,
   removePath,
-  run,
   sha256Of,
   tempFolder,
+  platformOf,
   writeText,
+  executableState,
+  fileState,
+  readText,
+  readTail,
+  spawnCommand,
 } from './airlocks/setup-system.ts';
+import {
+  fileIs,
+  holds,
+  NOT_FOUND_STATUS,
+  opencodeCandidates,
+  ranOf,
+  valueOf,
+} from './setup-probes.ts';
 import { SetupError } from './errors.ts';
 import {
   hasBlock,
@@ -32,6 +34,7 @@ import {
   trimmed,
   withoutOtel,
 } from './setup-codex.ts';
+import { hasGrokBlock, hasTelemetryTable, withGrokBlock, withoutGrokBlock } from './setup-grok.ts';
 import {
   envHas,
   envSet,
@@ -45,7 +48,7 @@ import {
   t3Unset,
 } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
-import type { Platform } from './airlocks/setup-system.ts';
+import type { Platform } from './setup-probes.ts';
 import {
   CLAUDE_ENV,
   CODEX_BLOCK,
@@ -83,6 +86,11 @@ export const OTEL_PORTS: readonly number[] = Object.freeze([4317, 4318]);
 
 const LOOPBACK: Readonly<RegExp> = Object.freeze(/^(127\.0\.0\.1|\[::1\]|::1):/);
 const SERVICE_NAME = '"service\\.name","value":\\{"stringValue":"([^"]*)"';
+const SEEN_TAIL_BYTES = 4_194_304;
+const SIGNAL_FILES: readonly { readonly signal: string; readonly file: string }[] = Object.freeze([
+  Object.freeze({ signal: 'logs', file: 'logs.jsonl' }),
+  Object.freeze({ signal: 'metrics', file: 'metrics.jsonl' }),
+]);
 const WHITESPACE: Readonly<RegExp> = Object.freeze(/\s+/);
 
 export type Mode = 'install' | 'check' | 'uninstall' | 'help';
@@ -100,6 +108,8 @@ export interface Paths {
   readonly priorCodex: string;
   readonly claude: string;
   readonly codex: string;
+  readonly grokDir: string;
+  readonly grok: string;
   readonly opencodeDir: string;
   readonly t3: string;
   readonly plist: string;
@@ -170,6 +180,8 @@ export function pathsOf(env: Env): Paths {
     priorCodex: path.join(base, 'prior-codex-otel.toml'),
     claude: path.join(home, '.claude', 'settings.json'),
     codex: path.join(env['CODEX_HOME'] ?? path.join(home, '.codex'), 'config.toml'),
+    grokDir: path.join(home, '.grok'),
+    grok: path.join(home, '.grok', 'config.toml'),
     opencodeDir: path.join(home, '.config', 'opencode'),
     t3: env['T3_SETTINGS'] ?? path.join(home, '.t3', 'userdata', 'settings.json'),
     plist: path.join(home, 'Library', 'LaunchAgents', `${LABEL}.plist`),
@@ -202,7 +214,8 @@ function backupName(setup: Setup, file: string): string {
 function backupText(setup: Setup, file: string, text: string): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-backup')(async (ctx) => {
     const name = path.join(setup.paths.backups, backupName(setup, file));
-    if (!isFile(`${name}.orig`)) await ctx.use(step(writeText(`${name}.orig`, text)));
+    if (!fileIs(fileState(`${name}.orig`), 'file'))
+      await ctx.use(step(writeText(`${name}.orig`, text)));
     await ctx.use(step(writeText(`${name}.${stampOf(setup.now)}`, text)));
   });
 }
@@ -214,7 +227,7 @@ function writeIfChanged(
   what: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-write')(async (ctx) => {
-    const current = textIfAny(file);
+    const current = valueOf(readText(file));
     if (current !== undefined && sameText(current, content)) return;
     if (current !== undefined) await ctx.use(backupText(setup, file, current));
     await ctx.use(step(writeText(file, `${trimmed(content)}\n`)));
@@ -224,7 +237,7 @@ function writeIfChanged(
 
 function readDoc(file: string): Op<Doc, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-read-doc')(async (ctx) =>
-    ctx.use(step(parseSettings(file, textIfAny(file)))),
+    ctx.use(step(parseSettings(file, valueOf(readText(file))))),
   );
 }
 
@@ -242,7 +255,7 @@ function mergeFile(
   what: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-merge')(async (ctx) => {
-    const text = textIfAny(file);
+    const text = valueOf(readText(file));
     const doc = await ctx.use(step(parseSettings(file, text)));
     const prior = await ctx.use(readPrior(setup));
     const docBefore = JSON.stringify(doc);
@@ -261,27 +274,33 @@ function mergeFile(
   });
 }
 
-function hasClaude(paths: Paths): Op<boolean> {
-  return op('setup-otel-has-claude')(async ({ signal }) => {
+function hasTool(paths: Paths, name: string, folder: string): Op<boolean> {
+  return op(`setup-otel-has-${name}`)(async ({ signal }) => {
     await yieldNow();
     return (
-      !signal.aborted && isInstalled('claude', path.join(paths.home, '.claude'), paths.searchPath)
+      !signal.aborted &&
+      (paths.searchPath
+        .split(path.delimiter)
+        .some((entry) => entry !== '' && holds(executableState(path.join(entry, name)))) ||
+        fileIs(fileState(folder), 'folder'))
     );
   });
 }
 
+function hasClaude(paths: Paths): Op<boolean> {
+  return hasTool(paths, 'claude', path.join(paths.home, '.claude'));
+}
+
 function hasCodex(paths: Paths): Op<boolean> {
-  return op('setup-otel-has-codex')(async ({ signal }) => {
-    await yieldNow();
-    return !signal.aborted && isInstalled('codex', path.dirname(paths.codex), paths.searchPath);
-  });
+  return hasTool(paths, 'codex', path.dirname(paths.codex));
+}
+
+function hasGrok(paths: Paths): Op<boolean> {
+  return hasTool(paths, 'grok', paths.grokDir);
 }
 
 function hasOpencode(paths: Paths): Op<boolean> {
-  return op('setup-otel-has-opencode')(async ({ signal }) => {
-    await yieldNow();
-    return !signal.aborted && isInstalled('opencode', paths.opencodeDir, paths.searchPath);
-  });
+  return hasTool(paths, 'opencode', paths.opencodeDir);
 }
 
 function serviceText(setup: Setup): string {
@@ -304,8 +323,13 @@ function serviceRunning(setup: Setup): Op<boolean> {
     await yieldNow();
     if (signal.aborted) return false;
     if (setup.platform.os === 'darwin')
-      return run('launchctl', ['print', launchdTarget(setup)]).stdout.includes('state = running');
-    return succeeds('systemctl', ['--user', 'is-active', '--quiet', SYSTEMD_UNIT]);
+      return ranOf(spawnCommand('launchctl', ['print', launchdTarget(setup)])).stdout.includes(
+        'state = running',
+      );
+    return (
+      ranOf(spawnCommand('systemctl', ['--user', 'is-active', '--quiet', SYSTEMD_UNIT])).status ===
+      0
+    );
   });
 }
 
@@ -324,7 +348,7 @@ function restartService(setup: Setup): Op<void, SetupError> {
         ['--user', 'enable', '--now', SYSTEMD_UNIT],
         ['--user', 'restart', SYSTEMD_UNIT],
       ]) {
-        const ran = run('systemctl', args);
+        const ran = ranOf(spawnCommand('systemctl', args));
         if (ran.status !== 0)
           return ctx.fail(commandFailure(`systemctl ${args.join(' ')}`, ran.stderr));
       }
@@ -332,16 +356,16 @@ function restartService(setup: Setup): Op<void, SetupError> {
     }
     const target = launchdTarget(setup);
     const domain = `gui/${String(setup.platform.uid)}`;
-    if (run('launchctl', ['print', target]).status === 0) {
-      run('launchctl', ['bootout', target]);
+    if (ranOf(spawnCommand('launchctl', ['print', target])).status === 0) {
+      ranOf(spawnCommand('launchctl', ['bootout', target]));
       for (let poll = 0; poll < UNLOAD_POLLS; poll += 1) {
-        if (run('launchctl', ['print', target]).status !== 0) break;
+        if (ranOf(spawnCommand('launchctl', ['print', target])).status !== 0) break;
         await ctx.sleep(UNLOAD_POLL_MS);
       }
     }
     let last = '';
     for (let tried = 0; tried < BOOTSTRAP_TRIES; tried += 1) {
-      const ran = run('launchctl', ['bootstrap', domain, setup.paths.plist]);
+      const ran = ranOf(spawnCommand('launchctl', ['bootstrap', domain, setup.paths.plist]));
       if (ran.status === 0) return;
       last = ran.stderr;
       await ctx.sleep(BOOTSTRAP_PAUSE_MS);
@@ -353,11 +377,13 @@ function restartService(setup: Setup): Op<void, SetupError> {
 function removeService(setup: Setup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remove-service')(async (ctx) => {
     const file = servicePath(setup);
-    if (setup.platform.os === 'darwin') run('launchctl', ['bootout', launchdTarget(setup)]);
-    else run('systemctl', ['--user', 'disable', '--now', SYSTEMD_UNIT]);
-    if (!isFile(file)) return;
+    if (setup.platform.os === 'darwin')
+      ranOf(spawnCommand('launchctl', ['bootout', launchdTarget(setup)]));
+    else ranOf(spawnCommand('systemctl', ['--user', 'disable', '--now', SYSTEMD_UNIT]));
+    if (!fileIs(fileState(file), 'file')) return;
     await ctx.use(step(removePath(file)));
-    if (setup.platform.os === 'linux') run('systemctl', ['--user', 'daemon-reload']);
+    if (setup.platform.os === 'linux')
+      ranOf(spawnCommand('systemctl', ['--user', 'daemon-reload']));
     setup.report.change(`removed the service (${file})`);
   });
 }
@@ -373,17 +399,21 @@ function listeners(port: number): Op<readonly string[]> {
   return op('setup-otel-listeners')(async ({ signal }) => {
     await yieldNow();
     if (signal.aborted) return [];
-    const lsof = run('lsof', ['-nP', `-iTCP:${String(port)}`, '-sTCP:LISTEN']);
+    const lsof = ranOf(spawnCommand('lsof', ['-nP', `-iTCP:${String(port)}`, '-sTCP:LISTEN']));
     if (lsof.status !== NOT_FOUND_STATUS) return addressesOf(lsof.stdout, 8, 1);
-    return addressesOf(run('ss', ['-Hltn', `sport = :${String(port)}`]).stdout, 3, 0);
+    return addressesOf(
+      ranOf(spawnCommand('ss', ['-Hltn', `sport = :${String(port)}`])).stdout,
+      3,
+      0,
+    );
   });
 }
 
 function binaryCurrent(paths: Paths): Op<boolean> {
   return op('setup-otel-binary-current')(async ({ signal }) => {
     await yieldNow();
-    if (signal.aborted || !isExecutable(paths.bin)) return false;
-    return run(paths.bin, ['--version']).stdout.includes(OTELCOL_VERSION);
+    if (signal.aborted || !holds(executableState(paths.bin))) return false;
+    return ranOf(spawnCommand(paths.bin, ['--version'])).stdout.includes(OTELCOL_VERSION);
   });
 }
 
@@ -395,12 +425,9 @@ function installBinary(setup: Setup): Op<void, SetupError> {
     const asset = `otelcol-contrib_${OTELCOL_VERSION}_${os}_${cpu}.tar.gz`;
     const archive = path.join(folder, asset);
     setup.report.say(`downloading ${asset}`);
-    const fetched = run('curl', [
-      '-fsSL',
-      '-o',
-      archive,
-      `${RELEASES}/v${OTELCOL_VERSION}/${asset}`,
-    ]);
+    const fetched = ranOf(
+      spawnCommand('curl', ['-fsSL', '-o', archive, `${RELEASES}/v${OTELCOL_VERSION}/${asset}`]),
+    );
     if (fetched.status !== 0)
       return ctx.fail(commandFailure(`download of ${asset}`, fetched.stderr));
     const want = OTELCOL_SHA256[`${os}_${cpu}`];
@@ -414,12 +441,13 @@ function installBinary(setup: Setup): Op<void, SetupError> {
         }),
       );
     }
-    const unpacked = run('tar', ['-xzf', archive, '-C', folder, 'otelcol-contrib']);
+    const unpacked = ranOf(spawnCommand('tar', ['-xzf', archive, '-C', folder, 'otelcol-contrib']));
     if (unpacked.status !== 0) return ctx.fail(commandFailure('tar', unpacked.stderr));
     await ctx.use(
       step(copyFile(path.join(folder, 'otelcol-contrib'), setup.paths.bin, BINARY_MODE)),
     );
-    if (os === 'darwin') run('xattr', ['-d', 'com.apple.quarantine', setup.paths.bin]);
+    if (os === 'darwin')
+      ranOf(spawnCommand('xattr', ['-d', 'com.apple.quarantine', setup.paths.bin]));
     await ctx.use(step(removePath(folder)));
     setup.report.change(`installed otelcol-contrib ${OTELCOL_VERSION} (${setup.paths.bin})`);
   });
@@ -430,7 +458,7 @@ function validateConfig(setup: Setup, config: string): Op<void, SetupError> {
     const folder = await ctx.use(step(tempFolder('setup-otel-config.')));
     const candidate = path.join(folder, 'config.yaml');
     await ctx.use(step(writeText(candidate, `${config}\n`)));
-    const ran = run(setup.paths.bin, ['validate', '--config', candidate]);
+    const ran = ranOf(spawnCommand(setup.paths.bin, ['validate', '--config', candidate]));
     await ctx.use(step(removePath(folder)));
     if (ran.status === 0) return;
     const tail = linesOf(`${ran.stdout}${ran.stderr}`).slice(-LOG_TAIL).join('\n');
@@ -449,23 +477,25 @@ function selfTest(setup: Setup): Op<void, SetupError> {
     const id = `setup-otel-selftest-${String(Math.floor(setup.now / 1000))}-${String(ctx.random()).slice(2, 8)}`;
     const nanos = String(BigInt(setup.now) * NANOS_PER_MILLI);
     const body = selfTestBody(id, nanos);
-    const sent = run('curl', [
-      '-fsS',
-      '-o',
-      '/dev/null',
-      '-H',
-      'Content-Type: application/json',
-      '--data',
-      body,
-      `http://${HTTP}/v1/logs`,
-    ]);
+    const sent = ranOf(
+      spawnCommand('curl', [
+        '-fsS',
+        '-o',
+        '/dev/null',
+        '-H',
+        'Content-Type: application/json',
+        '--data',
+        body,
+        `http://${HTTP}/v1/logs`,
+      ]),
+    );
     if (sent.status !== 0) {
       setup.report.fail(`self-test: the collector did not accept an OTLP log on ${HTTP}`);
       return;
     }
     const logs = path.join(base, 'logs.jsonl');
     for (let poll = 0; poll < SELF_TEST_POLLS; poll += 1) {
-      if ((textIfAny(logs) ?? '').includes(id)) {
+      if ((valueOf(readText(logs)) ?? '').includes(id)) {
         setup.report.pass(`self-test: a log record went in on ${HTTP} and came out in ${logs}`);
         return;
       }
@@ -477,16 +507,27 @@ function selfTest(setup: Setup): Op<void, SetupError> {
   });
 }
 
-function servicesSeen(text: string): string {
-  const counts = new Map<string, number>();
-  for (const match of text.matchAll(new RegExp(SERVICE_NAME, 'g'))) {
-    const name = match[1] ?? '';
-    counts.set(name, (counts.get(name) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .toSorted(([left], [right]) => left.localeCompare(right))
-    .map(([name, count]) => `${String(count)} ${name}`)
-    .join('; ');
+function namesIn(text: string): ReadonlySet<string> {
+  return new Set(
+    [...text.matchAll(new RegExp(SERVICE_NAME, 'g'))]
+      .map((match) => match[1] ?? '')
+      .filter((name) => name !== ''),
+  );
+}
+
+function servicesSeen(base: string): Op<string> {
+  return op('setup-otel-services-seen')(async () => {
+    await yieldNow();
+    const signals = new Map<string, readonly string[]>();
+    for (const { signal, file } of SIGNAL_FILES) {
+      const text = valueOf(readTail(path.join(base, file), SEEN_TAIL_BYTES)) ?? '';
+      for (const name of namesIn(text)) signals.set(name, [...(signals.get(name) ?? []), signal]);
+    }
+    return [...signals.entries()]
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([name, seenIn]) => `${name} (${seenIn.join(', ')})`)
+      .join('; ');
+  });
 }
 
 function checkCollector(setup: Setup): Op<void, SetupError> {
@@ -494,7 +535,7 @@ function checkCollector(setup: Setup): Op<void, SetupError> {
     const { paths, report } = setup;
     if (await ctx.use(binaryCurrent(paths))) report.pass(`collector binary ${OTELCOL_VERSION}`);
     else report.fail(`collector binary ${OTELCOL_VERSION} (${paths.bin})`);
-    const conf = textIfAny(paths.conf);
+    const conf = valueOf(readText(paths.conf));
     if (conf !== undefined && sameText(conf, collectorConfig(paths.base, paths.minSpanNanos)))
       report.pass('collector config');
     else report.fail(`collector config (${paths.conf})`);
@@ -503,7 +544,7 @@ function checkCollector(setup: Setup): Op<void, SetupError> {
     for (const port of OTEL_PORTS) await ctx.use(checkPort(report, port));
     await ctx.use(selfTest(setup));
     const logs = path.join(paths.base, 'logs.jsonl');
-    if (isFile(logs)) report.pass(`file ${logs}`);
+    if (fileIs(fileState(logs), 'file')) report.pass(`file ${logs}`);
     else report.fail(`file ${logs} is missing`);
   });
 }
@@ -525,11 +566,28 @@ function checkCodex(setup: Setup): Op<void> {
       report.skip('Codex is not installed');
       return;
     }
-    const text = textIfAny(paths.codex) ?? '';
+    const text = valueOf(readText(paths.codex)) ?? '';
     const tables = otelTableCount(text);
     if (hasBlock(text) && tables === 1) report.pass(`Codex (${paths.codex}, one [otel] table)`);
     else
       report.fail(`Codex (${paths.codex}: our block missing or ${String(tables)} [otel] tables)`);
+  });
+}
+
+function checkGrok(setup: Setup): Op<void> {
+  return op('setup-otel-check-grok')(async (ctx) => {
+    const { paths, report } = setup;
+    if (!(await ctx.use(hasGrok(paths)))) {
+      report.skip('Grok is not installed');
+      return;
+    }
+    const text = valueOf(readText(paths.grok)) ?? '';
+    if (hasGrokBlock(text)) report.pass(`Grok (${paths.grok}, otel block in the config)`);
+    else if (hasTelemetryTable(text))
+      report.fail(
+        `Grok (${paths.grok} has its own [telemetry] table: set the otel_* keys by hand)`,
+      );
+    else report.fail(`Grok (${paths.grok}: our otel block is missing)`);
   });
 }
 
@@ -542,13 +600,17 @@ function checkHarnesses(setup: Setup): Op<void, SetupError> {
       else report.fail(`Claude Code (${paths.claude} env)`);
     } else report.skip('Claude Code is not installed');
     await ctx.use(checkCodex(setup));
+    await ctx.use(checkGrok(setup));
     if (await ctx.use(hasOpencode(paths))) {
-      const file = firstFile(opencodeCandidates(paths.opencodeDir));
+      const file =
+        opencodeCandidates(paths.opencodeDir).find((entry) => fileIs(fileState(entry), 'file')) ??
+        opencodeCandidates(paths.opencodeDir)[0] ??
+        '';
       const doc = await ctx.use(readDoc(file));
       if (opencodeHas(doc)) report.pass(`OpenCode (${file})`);
       else report.fail(`OpenCode (${file})`);
     } else report.skip('OpenCode is not installed');
-    if (!isFile(paths.t3)) {
+    if (!fileIs(fileState(paths.t3), 'file')) {
       report.skip('T3 Code settings not found');
       return;
     }
@@ -564,19 +626,37 @@ function check(setup: Setup): Op<void, SetupError> {
     setup.report.say('-- check');
     await ctx.use(checkCollector(setup));
     await ctx.use(checkHarnesses(setup));
-    const seen = servicesSeen(textIfAny(path.join(setup.paths.base, 'logs.jsonl')) ?? '');
-    setup.report.say(`services seen in logs.jsonl: ${seen === '' ? 'none yet' : seen}`);
+    const seen = await ctx.use(servicesSeen(setup.paths.base));
+    setup.report.say(`services seen: ${seen === '' ? 'none yet' : seen}`);
   });
 }
 
 function installCodex(setup: Setup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-install-codex')(async (ctx) => {
     const { paths } = setup;
-    const current = textIfAny(paths.codex);
-    if (current !== undefined && !isFile(paths.priorCodex) && !hasBlock(current))
+    const current = valueOf(readText(paths.codex));
+    if (current !== undefined && !fileIs(fileState(paths.priorCodex), 'file') && !hasBlock(current))
       await ctx.use(step(writeText(paths.priorCodex, otelOnly(current), PRIVATE_FILE)));
     const next = current === undefined ? CODEX_BLOCK : `${withoutOtel(current)}\n\n${CODEX_BLOCK}`;
     await ctx.use(writeIfChanged(setup, paths.codex, next, 'Codex [otel]'));
+  });
+}
+
+function installGrok(setup: Setup): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-install-grok')(async (ctx) => {
+    const { paths, report } = setup;
+    if (!(await ctx.use(hasGrok(paths)))) {
+      report.skip('Grok is not installed');
+      return;
+    }
+    const next = withGrokBlock(valueOf(readText(paths.grok)) ?? '');
+    if (next === undefined) {
+      report.fail(
+        `Grok (${paths.grok} has its own [telemetry] table: set the otel_* keys by hand)`,
+      );
+      return;
+    }
+    await ctx.use(writeIfChanged(setup, paths.grok, next, 'Grok telemetry otel_* keys'));
   });
 }
 
@@ -586,12 +666,12 @@ function installCollector(setup: Setup): Op<void, SetupError> {
     await ctx.use(step(makeFolder(paths.base, PRIVATE_FOLDER)));
     await ctx.use(installBinary(setup));
     const config = collectorConfig(paths.base, paths.minSpanNanos);
-    const conf = textIfAny(paths.conf);
+    const conf = valueOf(readText(paths.conf));
     const confChanged = conf === undefined || !sameText(conf, config);
     if (confChanged) await ctx.use(validateConfig(setup, config));
     await ctx.use(writeIfChanged(setup, paths.conf, config, 'collector config'));
     const service = serviceText(setup);
-    const serviceNow = textIfAny(servicePath(setup));
+    const serviceNow = valueOf(readText(servicePath(setup)));
     const serviceChanged = serviceNow === undefined || !sameText(serviceNow, service);
     await ctx.use(writeIfChanged(setup, servicePath(setup), service, 'user service'));
     if (!confChanged && !serviceChanged && (await ctx.use(serviceRunning(setup)))) return;
@@ -629,19 +709,20 @@ function installHarnesses(setup: Setup): Op<void, SetupError> {
       await ctx.use(
         mergeFile(
           setup,
-          firstFile(opencodeCandidates(paths.opencodeDir)),
+          opencodeCandidates(paths.opencodeDir).find((file) => fileIs(fileState(file), 'file')) ??
+            opencodeCandidates(paths.opencodeDir)[0] ??
+            '',
           opencodeSet,
           'OpenCode experimental.openTelemetry',
         ),
       );
     else report.skip('OpenCode is not installed');
-    if (isFile(paths.t3))
+    if (fileIs(fileState(paths.t3), 'file'))
       await ctx.use(
         mergeFile(setup, paths.t3, setT3, 'T3 observability and provider environments'),
       );
     else report.skip(`T3 Code settings not found (${paths.t3})`);
-    if (!onPath('grok', paths.searchPath))
-      report.skip('Grok is not installed (its variables are set in T3 anyway)');
+    await ctx.use(installGrok(setup));
   });
 }
 
@@ -666,12 +747,22 @@ export function install(setup: Setup): Op<void, SetupError> {
 function uninstallCodex(setup: Setup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-uninstall-codex')(async (ctx) => {
     const { paths } = setup;
-    const current = textIfAny(paths.codex);
+    const current = valueOf(readText(paths.codex));
     if (current === undefined || !hasBlock(current)) return;
-    const prior = trimmed(textIfAny(paths.priorCodex) ?? '');
+    const prior = trimmed(valueOf(readText(paths.priorCodex)) ?? '');
     const rest = withoutOtel(current);
     const next = prior === '' ? rest : `${rest}\n\n${prior}`;
     await ctx.use(writeIfChanged(setup, paths.codex, next, 'removed Codex [otel]'));
+  });
+}
+
+function uninstallGrok(setup: Setup): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-uninstall-grok')(async (ctx) => {
+    const current = valueOf(readText(setup.paths.grok));
+    if (current === undefined || !hasGrokBlock(current)) return;
+    await ctx.use(
+      writeIfChanged(setup, setup.paths.grok, withoutGrokBlock(current), 'removed Grok otel keys'),
+    );
   });
 }
 
@@ -679,11 +770,11 @@ function removeCollector(setup: Setup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remove-collector')(async (ctx) => {
     const { paths, report } = setup;
     await ctx.use(removeService(setup));
-    if (isFolder(paths.binDir)) {
+    if (fileIs(fileState(paths.binDir), 'folder')) {
       await ctx.use(step(removePath(paths.binDir)));
       report.change(`removed the binary (${paths.binDir})`);
     }
-    if (!isFile(paths.conf)) return;
+    if (!fileIs(fileState(paths.conf), 'file')) return;
     await ctx.use(step(removePath(paths.conf)));
     report.change('removed the collector config');
   });
@@ -692,17 +783,21 @@ function removeCollector(setup: Setup): Op<void, SetupError> {
 function removeHarnesses(setup: Setup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-remove-harnesses')(async (ctx) => {
     const { paths } = setup;
-    if (isFile(paths.claude))
+    if (fileIs(fileState(paths.claude), 'file'))
       await ctx.use(
         mergeFile(setup, paths.claude, unsetClaude, 'removed Claude Code telemetry env'),
       );
     await ctx.use(uninstallCodex(setup));
-    const opencode = firstFile(opencodeCandidates(paths.opencodeDir));
-    if (isFile(opencode))
+    await ctx.use(uninstallGrok(setup));
+    const opencode =
+      opencodeCandidates(paths.opencodeDir).find((file) => fileIs(fileState(file), 'file')) ??
+      opencodeCandidates(paths.opencodeDir)[0] ??
+      '';
+    if (fileIs(fileState(opencode), 'file'))
       await ctx.use(
         mergeFile(setup, opencode, opencodeUnset, 'removed OpenCode experimental.openTelemetry'),
       );
-    if (isFile(paths.t3))
+    if (fileIs(fileState(paths.t3), 'file'))
       await ctx.use(
         mergeFile(setup, paths.t3, unsetT3, 'removed T3 observability and provider environments'),
       );

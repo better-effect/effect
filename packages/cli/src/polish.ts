@@ -1,9 +1,8 @@
-import { causeOf, op, panic } from '@better-effect/core';
+import { causeOf, op, panic, run } from '@better-effect/core';
 import type { Op } from '@better-effect/core';
 import { join } from 'node:path';
 import { CHECK_DEFAULTS } from '@better-effect/lint';
 import { attempt } from './airlocks/attempt.ts';
-import { promiseOfOp } from './airlocks/op-promise.ts';
 import { agentBatch } from './check/finding-order.ts';
 import { formatFinding } from './check/output.ts';
 import { PolishGitError, PolishHarnessVersionError } from './polish/errors.ts';
@@ -157,6 +156,11 @@ const workingText = (ports: Ports, cwd: string, file: string): Op<string | undef
     return read.kind === 'ok' ? read.value : undefined;
   });
 
+async function workingAfter(ports: Ports, cwd: string, file: string): Promise<string | undefined> {
+  const working = await run(workingText(ports, cwd, file));
+  return working.kind === 'ok' ? working.value : panic(causeOf(working));
+}
+
 export function execPolishGit(ports: Ports): PolishGit {
   const git = async (cwd: string, ...args: string[]): Promise<string> => {
     const result = await ports.exec.run('git', args, cwd);
@@ -175,7 +179,7 @@ export function execPolishGit(ports: Ports): PolishGit {
         const before = isNew ? undefined : await committedText(ports, cwd, entry.file);
         const after = entry.code.includes('D')
           ? undefined
-          : await promiseOfOp(workingText(ports, cwd, entry.file));
+          : await workingAfter(ports, cwd, entry.file);
         found.push({
           file: entry.file,
           ...(before === undefined ? {} : { before }),

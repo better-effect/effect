@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import {
   choose,
   CODE_QUEUE_LIMIT,
+  DEFAULT_LIMIT,
   EXIT_FAILURE,
   EXIT_PASS,
   EXIT_USAGE,
@@ -21,7 +22,7 @@ import {
 import { isConflicted } from '../pick/src/model.ts';
 import { trackerDetails } from '../pick/src/tracker.ts';
 import { BOARD_MAX_AGE } from '../pick/src/cache.ts';
-import { PickError } from '../pick/src/airlocks/gh.ts';
+import { PickError } from '../pick/src/gh-support.ts';
 import type {
   Blocker,
   Board,
@@ -795,5 +796,180 @@ describe('pick', () => {
       code: EXIT_USAGE,
       lines: [USAGE],
     });
+  });
+});
+
+const DECIDE_NOW = Date.parse('2026-12-16T08:00:00Z');
+const DECIDER: Worker = {
+  id: 'worker-1',
+  model: 'gpt-6-luna',
+  vendor: 'OpenAI',
+  states: ['plan', 'plan-review', 'red', 'red-review', 'green', 'code-review', 'merge', 'decide'],
+};
+const OPEN_DECISION: Blocker = { number: 90, open: true, labels: ['kind:decision'] };
+const CLOSED_DECISION: Blocker = { number: 91, open: false, labels: ['kind:decision'] };
+const BLOCKED_RELEASE =
+  'RELEASED stage=plan worker=worker-6 lease-until=none reason=blocked run=worker-6@20261215T174241Z';
+const OLD_CLAIM =
+  'CLAIM stage=plan worker=worker-6 model=gpt-6-luna lease-until=2026-12-15T18:19:19Z run=worker-6@20261215T174241Z';
+
+function eligibleIssue(
+  number: number,
+  labels: readonly string[],
+  body = '',
+  blockedBy = 0,
+  createdAt = '2026-12-01',
+): Issue {
+  return {
+    number,
+    title: `issue ${String(number)}`,
+    labels,
+    createdAt,
+    body,
+    blockedBy,
+    blocking: 0,
+  };
+}
+
+function decisionIssue(number: number, body: string, labels: readonly string[] = []): Issue {
+  return eligibleIssue(number, ['kind:decision', 'stage:decide', ...labels], body);
+}
+
+function eligiblePull(number: number, issueNumber: number): PullRequest {
+  return {
+    number,
+    draft: false,
+    branch: `issue-${String(issueNumber)}`,
+    headSha: `sha-${String(number)}`,
+    body: `Closes #${String(issueNumber)}`,
+  };
+}
+
+function eligibleBoard(issues: readonly Issue[], pulls: readonly PullRequest[] = []): Board {
+  return { issues, pulls, claimRefs: new Set(), now: DECIDE_NOW };
+}
+
+function eligibleDetails(
+  comments: ReadonlyMap<number, readonly Comment[]> = new Map(),
+  blockers: ReadonlyMap<number, readonly Blocker[]> = new Map(),
+): Details {
+  return {
+    comments: (number) => resolved(comments.get(number) ?? []),
+    checksDone: () => resolved(true),
+    blockers: (number) => resolved(blockers.get(number) ?? []),
+  };
+}
+
+async function eligibleNumbers(
+  found: Board,
+  from: Details = eligibleDetails(),
+): Promise<readonly number[]> {
+  const result = await runOp(choose(found, DECIDER, from));
+  const picks: readonly Pick[] = result.kind === 'ok' ? result.value : [];
+  return picks.map((item) => item.number);
+}
+
+describe('pick eligibility', () => {
+  it('[PK-35] drops a decision line when the vendor of the worker asked it or is represented by its label, and keeps one for another vendor', async () => {
+    const issues = [
+      decisionIssue(1, 'Asker-vendor: OpenAI'),
+      decisionIssue(2, 'Asker-vendor: Anthropic', ['picked-by:openai']),
+      decisionIssue(3, 'Asker-vendor: Anthropic', ['picked-by:OpenAI']),
+      decisionIssue(4, 'Asker-vendor: Anthropic', ['picked-by:xai']),
+      decisionIssue(5, 'Context\n\nAsker-vendor: anthropic\n'),
+    ];
+    expect(await eligibleNumbers(eligibleBoard(issues))).toStrictEqual([4, 5]);
+  });
+
+  it('[PK-36] drops a decision line whose asker vendor is unknown, and reads two lines of one vendor as one asker vendor', async () => {
+    const issues = [
+      decisionIssue(1, 'No asker line'),
+      decisionIssue(2, 'Asker-vendor: Anthropic\nAsker-vendor: xAI'),
+      decisionIssue(3, 'Asker-vendor: Gemini'),
+      decisionIssue(4, 'Asker-vendor: Anthropic\nAsker-vendor: Anthropic'),
+    ];
+    expect(await eligibleNumbers(eligibleBoard(issues))).toStrictEqual([4]);
+  });
+
+  it('[PK-37] drops an author line whose newest claim or released marker is a blocked release while an open decision blocks it', async () => {
+    const issues = [
+      eligibleIssue(1, ['stage:plan'], '', 1),
+      eligibleIssue(2, ['stage:red'], '', 1),
+      eligibleIssue(3, ['stage:green'], '', 1),
+      eligibleIssue(4, ['stage:plan']),
+    ];
+    const comments = new Map<number, readonly Comment[]>([
+      [
+        1,
+        [
+          { createdAt: '2026-12-15T17:49:34Z', body: OLD_CLAIM },
+          { createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE },
+        ],
+      ],
+      [2, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE.replace('plan', 'red') }]],
+      [3, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE.replace('plan', 'green') }]],
+    ]);
+    const blockers = new Map<number, readonly Blocker[]>([
+      [1, [CLOSED_DECISION, OPEN_DECISION]],
+      [2, [OPEN_DECISION]],
+      [3, [OPEN_DECISION]],
+    ]);
+    expect(
+      await eligibleNumbers(eligibleBoard(issues), eligibleDetails(comments, blockers)),
+    ).toStrictEqual([4]);
+  });
+
+  it('[PK-38][regression] keeps an author line with a blocked release and no open decision blocker, a newer claim after the release, or another release reason', async () => {
+    const issues = [
+      eligibleIssue(1, ['stage:plan'], '', 0),
+      eligibleIssue(2, ['stage:plan'], '', 1),
+      eligibleIssue(3, ['stage:plan'], '', 1),
+      eligibleIssue(4, ['stage:plan'], '', 1),
+    ];
+    const release = { createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE };
+    const comments = new Map<number, readonly Comment[]>([
+      [1, [release]],
+      [2, [release]],
+      [3, [release, { createdAt: '2026-12-15T18:00:00Z', body: OLD_CLAIM }]],
+      [
+        4,
+        [
+          {
+            createdAt: '2026-12-15T17:55:07Z',
+            body: BLOCKED_RELEASE.replace('blocked', 'stopped'),
+          },
+        ],
+      ],
+    ]);
+    const blockers = new Map<number, readonly Blocker[]>([
+      [2, [CLOSED_DECISION]],
+      [3, [OPEN_DECISION]],
+      [4, [OPEN_DECISION]],
+    ]);
+    expect(
+      await eligibleNumbers(eligibleBoard(issues), eligibleDetails(comments, blockers)),
+    ).toStrictEqual([1, 2, 3, 4]);
+  });
+
+  it('[PK-39] lists an eligible plan-review line within the limit when five lines the worker may not take sort before it', async () => {
+    const issues = [
+      eligibleIssue(1, ['stage:plan', 'priority:P0'], '', 1),
+      eligibleIssue(2, ['stage:green', 'priority:P1'], '', 1),
+      decisionIssue(3, 'Asker-vendor: OpenAI', ['priority:P1']),
+      decisionIssue(4, 'No asker line', ['priority:P2']),
+      decisionIssue(5, 'Asker-vendor: Anthropic', ['picked-by:openai', 'priority:P2']),
+      eligibleIssue(6, ['stage:plan-review', 'priority:P2'], '', 0, '2026-12-10'),
+    ];
+    const comments = new Map<number, readonly Comment[]>([
+      [1, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE }]],
+      [2, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE.replace('plan', 'green') }]],
+    ]);
+    const blockers = new Map<number, readonly Blocker[]>([
+      [1, [OPEN_DECISION]],
+      [2, [OPEN_DECISION]],
+    ]);
+    const found = eligibleBoard(issues, [eligiblePull(11, 1), eligiblePull(12, 2)]);
+    expect(DEFAULT_LIMIT).toBe(5);
+    expect(await eligibleNumbers(found, eligibleDetails(comments, blockers))).toStrictEqual([6]);
   });
 });

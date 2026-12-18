@@ -4,6 +4,7 @@ import path from 'node:path';
 import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { workerServerRow } from '../src/index.ts';
+import { RECORDED } from './recorded.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
@@ -63,5 +64,11 @@ describe('[worker-report-server] the row of the session tool server', () => {
     expect(await rowOf(['--dir', directory, '--json'])).toBeUndefined();
     expect(await rowOf(['--dir', directory, '--self'])).toBeUndefined();
     expect(await rowOf(['--no-such-flag'])).toBeUndefined();
+  });
+
+  it('[WRS-03] gives the server row from the recorded logs and traces of the T3 server', async () => {
+    expect(await rowOf(['--dir', RECORDED, '--window', '240'])).toBe(
+      'T3 server: 4 event-loop stalls (longest 2.949 s), 1 tool call, none failed',
+    );
   });
 });

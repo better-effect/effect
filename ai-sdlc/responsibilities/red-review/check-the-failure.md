@@ -15,6 +15,7 @@
 
 <do>
 
+- When the newest round of the RED work answers a <fact>tracker.markers:dispute-accepted</fact> marker, skip the rest of this list. The stub rules below do not apply. Check two things instead. First, the tests match the approved plan and the accepted dispute. Second, the frozen paths equal the files of the RED commits.
 - Run the spec. This step is an explicit request to run the tests. A verdict on the failure needs the output of a run, not only a read of the code.
 - Keep the whole output of the run in a file, and read the result of each case from it. Do not cut the output to its last lines: the result of a case can fall outside that end. In an agent session the test runner prints a JSON report: the failed cases are under `failedTests`, each with its `fullName`.
 - Check that each new case fails because a stub throws. When the branch holds GREEN commits of an earlier round, run the spec as `test-a-project.md` says for that case.

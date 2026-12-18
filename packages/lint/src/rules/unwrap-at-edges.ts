@@ -1,11 +1,8 @@
 import { eslintCompatPlugin } from '@oxlint/plugins';
 import type { Node } from '@oxlint/plugins';
-import {
-  AIRLOCK_DIRS_DESCRIPTION,
-  borderReport,
-  findBorder,
-  isInBorder,
-} from '../kit/airlock-border.ts';
+import { AIRLOCK_DIRS_DESCRIPTION, borderReport, isInBorder } from '../kit/airlock-border.ts';
+import { causeOf, panic } from '@better-effect/kernel';
+import { findBorder } from '../airlocks/border-search.ts';
 import type { Border } from '../kit/airlock-border.ts';
 import { asRecord, isRecord, rangeOf } from '../kit/ast.ts';
 import type { NodeRecord } from '../kit/ast.ts';
@@ -168,6 +165,10 @@ function unwrapAtEdges(): YagniRule {
       let exempt = false;
       let isUnwrap: (callee: unknown) => boolean = () => false;
       let border: Border | undefined;
+      const borderOfFile = (): Border => {
+        const found = findBorder(context.filename, context.cwd, options.airlockDirs);
+        return found.kind === 'ok' ? found.value : panic(causeOf(found));
+      };
 
       const insideOpOrAirlock = (call: NodeRecord): boolean => {
         let current = call['parent'];
@@ -279,7 +280,7 @@ function unwrapAtEdges(): YagniRule {
           const call = asRecord(node);
           if (!isUnwrap(call['callee'])) return;
           if (options.anywhere) {
-            border ??= findBorder(context.filename, context.cwd, options.airlockDirs);
+            border ??= borderOfFile();
             if (isInBorder(context.filename, context.cwd, border)) return;
           }
           if (border?.unreadable === undefined && insideOpOrAirlock(call)) {

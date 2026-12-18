@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   AUTHOR_STATES,
+  BLOCKED_REASON,
   candidates,
   claimRef,
   DECISION_LABEL,
@@ -170,6 +171,27 @@ function blockedFor(candidate: Candidate, details: Details): Op<boolean> {
   });
 }
 
+function newestClaimOrRelease(markers: readonly Marker[]): Marker | undefined {
+  const claim = newest(markers, 'CLAIM');
+  const released = newest(markers, 'RELEASED');
+  if (claim === undefined) return released;
+  return released !== undefined && released.createdAt >= claim.createdAt ? released : claim;
+}
+
+function waitsForDecision(
+  candidate: Candidate,
+  markers: readonly Marker[],
+  details: Details,
+): Op<boolean> {
+  return op('waits-for-decision')(async (ctx) => {
+    if (!AUTHOR_STATES.includes(candidate.state) || candidate.issue.blockedBy === 0) return false;
+    const last = newestClaimOrRelease(markers);
+    if (last?.word !== 'RELEASED' || last.fields.get('reason') !== BLOCKED_REASON) return false;
+    const found = await ctx.use(details.blockers(candidate.issue.number));
+    return found.some((blocker) => blocker.open && blocker.labels.includes(DECISION_LABEL));
+  });
+}
+
 function pullReady(candidate: Candidate, details: Details): Op<boolean> {
   return op('pull-ready')(async (ctx) => {
     if (candidate.state !== 'code-review' && candidate.state !== 'merge') return true;
@@ -219,6 +241,7 @@ function pickOf(
     const { markers, claim } = await ctx.use(markersAndClaim(candidate, board, worker, details));
     if (claim === 'live') return undefined;
     if (claim === 'mine') return pickFrom(candidate, OWN_HINT);
+    if (await ctx.use(waitsForDecision(candidate, markers, details))) return undefined;
     if (
       reviewRefused(candidate, markers, worker) ||
       testsRefused(candidate, markers, worker) ||

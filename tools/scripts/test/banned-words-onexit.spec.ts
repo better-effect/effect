@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { BANNED_WORDS, main } from '../../../packages/tools/banned-words/src/index.ts';
 import { BANNED_ARGS, useBannedWorkspaces } from './support/banned-words-workspace.ts';
-import { useConsoleCapture } from './support/console-capture.ts';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console-capture';
 
 interface Output {
   readonly code: number;

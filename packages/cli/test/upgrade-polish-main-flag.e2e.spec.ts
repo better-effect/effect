@@ -9,7 +9,7 @@ import {
   rig,
   unknownOption,
 } from './support/upgrade-polish-main-fixtures.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -19,7 +19,7 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, [`${PATH_FOLDER}/codex`], { env: { PATH: PATH_FOLDER } });
-      expect(await promiseOfOp(main(['upgrade', '--no-bench'], run.io))).toBe(ExitCode.FINDINGS);
+      expect(await valueOfOp(main(['upgrade', '--no-bench'], run.io))).toBe(ExitCode.FINDINGS);
       expect(run.events).toStrictEqual([]);
       expect((await polishMissing(dir)).stages).not.toContain('polish');
     },
@@ -31,7 +31,7 @@ describe('upgrade --polish on the real pipeline', () => {
     async () => {
       const dir = await fixture();
       const run = rig(dir, [], { env: { PATH: PATH_FOLDER } });
-      expect(await promiseOfOp(main(['upgrade', '--polish=claude'], run.io))).toBe(ExitCode.USAGE);
+      expect(await valueOfOp(main(['upgrade', '--polish=claude'], run.io))).toBe(ExitCode.USAGE);
       expect(run.events).toStrictEqual([{ kind: 'err', text: unknownOption('--polish=claude') }]);
       expect(await realPorts.fs.exists(`${dir}/be-migration`)).toBe(false);
     },

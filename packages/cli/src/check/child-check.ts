@@ -1,5 +1,5 @@
 import { NamedError, op, panic, settleSync } from '@better-effect/core';
-import { entryPath, executablePath } from '../airlocks/process.ts';
+import { entryPath, executablePath } from '../process-info.ts';
 import type { check } from '../check.ts';
 import type { CheckFinding, CheckPreset, CheckResult } from '../types.ts';
 import { EFFECT_PRESETS } from './presets.ts';

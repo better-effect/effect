@@ -119,7 +119,8 @@ function insideWireModule(node: TsNode): boolean {
 }
 
 function isWireFile(fileName: string): boolean {
-  return packageNameOf(fileName) === WIRE_MODULE;
+  const found = packageNameOf(fileName);
+  return found.kind === 'ok' && found.value === WIRE_MODULE;
 }
 
 function symbolIsWire(symbol: TsSymbol | undefined): boolean {

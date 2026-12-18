@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unreachable } from '@better-effect/core';
 import { describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const SYNC_DIR = path.join(ROOT, 'packages/sync');
@@ -16,10 +17,6 @@ const PUBLISHED_ENTRY = {
 };
 const SOURCE_ENTRY = { '@better-effect/source': './src/index.ts', ...PUBLISHED_ENTRY };
 const API_MAP_ROW = '| [sync](sync.md) | `@better-effect/sync` `.` | compared |';
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function record(value: unknown): Readonly<Record<string, unknown>> {
   return isRecord(value) ? value : unreachable('expected a JSON object');
@@ -34,7 +31,7 @@ function readText(file: string): string {
   return readFileSync(file, 'utf8');
 }
 
-function readJson(file: string): unknown {
+function readJSON(file: string): unknown {
   return JSON.parse(readText(file));
 }
 
@@ -55,7 +52,7 @@ function child(script: string, conditions: readonly string[] = []): ChildResult 
 
 describe('sync/package', () => {
   it('[sync-package:1] the manifest names the package, with no runtime dependency and the shared export map', () => {
-    const manifest = record(readJson(path.join(SYNC_DIR, 'package.json')));
+    const manifest = record(readJSON(path.join(SYNC_DIR, 'package.json')));
     expect(manifest['name']).toBe('@better-effect/sync');
     expect(typeof manifest['version']).toBe('string');
     expect(manifest['type']).toBe('module');
@@ -93,7 +90,7 @@ describe('sync/package', () => {
   });
 
   it('[sync-package:4] the size gate and the API map know the package', () => {
-    const budgets = record(readJson(path.join(ROOT, 'tools/scripts/size-budgets.json')));
+    const budgets = record(readJSON(path.join(ROOT, 'tools/scripts/size-budgets.json')));
     expect(budgets['sync'], 'tools/scripts/size-budgets.json has no "sync" entry').toStrictEqual({
       entry: 'packages/sync/dist/index.js',
     });

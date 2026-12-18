@@ -12,8 +12,8 @@ import {
   parseTracking,
   resolveMainEntry,
 } from '../api-map.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 let root = '';
 const capture = useConsoleCapture();

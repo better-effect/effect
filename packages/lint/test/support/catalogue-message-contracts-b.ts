@@ -323,6 +323,20 @@ export const MESSAGE_CONTRACTS_B: MessageTable = {
       'move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op',
     ],
   },
+  'fallible-returns-result': {
+    fallibleNotResult: [
+      'The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature',
+      'declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect',
+    ],
+    airlockNotResult: [
+      'The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw',
+      'declare `Result<T, E>` as the return type of `{{fn}}`',
+    ],
+    airlockWrapper: [
+      'The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour',
+      'call `{{callee}}` directly and delete `{{fn}}`',
+    ],
+  },
   'no-io-outside-op': {
     ioOutsideOp: [
       'The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`',

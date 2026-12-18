@@ -23,9 +23,17 @@
     "../../lint/test/harness.ts",
     "../../lint/test/support/mapping-fixtures.ts",
     "../../lint/test/support/programs.ts",
-    "../../../tools/scripts/test/support/isolated-git.ts",
-    "../../../tools/scripts/test/support/matchers.ts",
     "../../../tools/scripts/test/support/pr-frozen.ts"
   ],
-  "references": [{ "path": "./tsconfig.lib.json" }]
+  "references": [
+    {
+      "path": "./tsconfig.lib.json"
+    },
+    {
+      "path": "../io/tsconfig.lib.json"
+    },
+    {
+      "path": "../test-support/tsconfig.lib.json"
+    }
+  ]
 }

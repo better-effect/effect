@@ -9,7 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const BROKEN_SOURCE = ["import { Effect } from 'effect';", 'export const broken = (;', ''].join(
   '\n',
@@ -33,7 +33,7 @@ describe('codemod failure messages', () => {
     async () => {
       const dir = await makeProject({});
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/gone.ts'], plugin }, realPorts),
       );
       expect(result.errors).toStrictEqual([
@@ -49,7 +49,7 @@ describe('codemod failure messages', () => {
     async () => {
       const dir = await makeProject({ 'src/broken.ts': BROKEN_SOURCE });
       const plugin = await loadRealPlugin();
-      const result = await promiseOfOp(
+      const result = await valueOfOp(
         runCodemod({ cwd: dir, files: ['src/broken.ts'], plugin }, realPorts),
       );
       expect(result.errors.map((error) => error.file)).toStrictEqual(['src/broken.ts']);
@@ -65,9 +65,7 @@ describe('codemod failure messages', () => {
       const dir = await makeProject({ 'src/a.ts': MIGRATABLE_SOURCE });
       const plugin = await loadRealPlugin();
       const ports = failingWritePorts((path) => path.includes('src/a.ts'));
-      const result = await promiseOfOp(
-        runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, ports),
-      );
+      const result = await valueOfOp(runCodemod({ cwd: dir, files: ['src/a.ts'], plugin }, ports));
       expect(result.errors.map((error) => error.file)).toStrictEqual(['src/a.ts']);
       expect(result.errors[0]?.message).toMatch(WRITE_FAILURE);
       expect(await readFileText(dir, 'src/a.ts')).toBe(MIGRATABLE_SOURCE);

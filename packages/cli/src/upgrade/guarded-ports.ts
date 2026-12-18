@@ -1,7 +1,8 @@
 import { dirname, resolve, sep } from 'node:path';
-import { causeOf, NamedError, panic } from '@better-effect/core';
+import { causeOf, NamedError, op, panic, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
-import { isMissingPath } from '../airlocks/node.ts';
+import { isMissingPath } from '../node-support.ts';
 import type { Exec, Fs, Git, Ports } from '../ports.ts';
 
 export const PLAN_HEAD_SHA = '0000000000000000000000000000000000000000';
@@ -45,36 +46,46 @@ export function isInside(path: string, folder: string): boolean {
   return path === folder || path.startsWith(`${folder}${sep}`);
 }
 
-async function nearestReal(path: string, containment: Containment): Promise<string | undefined> {
-  const real = await attempt(async () => containment.realpath(path));
-  if (real.kind === 'ok') return real.value;
-  const parent = dirname(path);
-  if (!isMissingPath(causeOf(real)) || parent === path) return undefined;
-  const entry = await attempt(async () => containment.entryExists(path));
-  return entry.kind === 'ok' && !entry.value ? nearestReal(parent, containment) : undefined;
+function nearestReal(path: string, containment: Containment): Op<string | undefined> {
+  return op('nearest-real')(async (ctx) => {
+    const real = await attempt(async () => containment.realpath(path));
+    if (real.kind === 'ok') return real.value;
+    const parent = dirname(path);
+    if (!isMissingPath(causeOf(real)) || parent === path) return undefined;
+    const entry = await attempt(async () => containment.entryExists(path));
+    return entry.kind === 'ok' && !entry.value
+      ? ctx.use(nearestReal(parent, containment))
+      : undefined;
+  });
 }
 
-async function containedPath(
+function containedPath(path: string, realRoot: string, containment: Containment): Op<string> {
+  return op('contained-path')(async (ctx) => {
+    const target = resolve(path);
+    const real = await ctx.use(nearestReal(target, containment));
+    if (real === undefined) return unconfirmed(target);
+    return isInside(real, realRoot)
+      ? target
+      : panic(
+          new PlanRefusalError({
+            message: `plan: refused to write outside the copy: ${target}`,
+            target,
+          }),
+        );
+  });
+}
+
+async function containedIn(
   path: string,
   realRoot: string,
   containment: Containment,
 ): Promise<string> {
-  const target = resolve(path);
-  const real = await nearestReal(target, containment);
-  if (real === undefined) return unconfirmed(target);
-  return isInside(real, realRoot)
-    ? target
-    : panic(
-        new PlanRefusalError({
-          message: `plan: refused to write outside the copy: ${target}`,
-          target,
-        }),
-      );
+  const contained = await run(containedPath(path, realRoot, containment));
+  return contained.kind === 'ok' ? contained.value : panic(causeOf(contained));
 }
 
 function guardedFs(realRoot: string, fs: Fs, containment: Containment): Fs {
-  const inCopy = async (path: string): Promise<string> =>
-    containedPath(path, realRoot, containment);
+  const inCopy = async (path: string): Promise<string> => containedIn(path, realRoot, containment);
   const { createText, createDir, link } = fs;
   return {
     readText: async (path) => fs.readText(path),

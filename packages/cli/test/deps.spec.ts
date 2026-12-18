@@ -11,7 +11,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
-import { promiseOfOp } from '../src/airlocks/op-promise.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
 const RELEASE_PACKAGE_NAMES = [
@@ -122,7 +122,7 @@ async function applyToArrayManifest(): Promise<{
   await writeTree(dir, { 'package.json': '[]' });
   const { exec, calls } = recordingExec(0, '');
   const plan = { packageJsonPath: 'package.json', changes: [], install: true };
-  const failure = await rejectionOf(promiseOfOp(applyDependencies(project, plan, portsWith(exec))));
+  const failure = await rejectionOf(valueOfOp(applyDependencies(project, plan, portsWith(exec))));
   return { failure, calls, text: await readFileText(dir, 'package.json') };
 }
 
@@ -141,7 +141,7 @@ describe('deps', () => {
         changeWith({ name: 'effect', field: 'pnpm.overrides', action: 'removed' }),
       ]),
     );
-    await promiseOfOp(applyDependencies(project, plan, portsWith(recordingExec(0, '').exec)));
+    await valueOfOp(applyDependencies(project, plan, portsWith(recordingExec(0, '').exec)));
     const after = await parsed(dir);
     expect(after['dependencies']).not.toHaveProperty('effect');
     expect(after['dependencies']).toHaveProperty('@aws-sdk/client-sqs', '^3.0.0');
@@ -287,7 +287,7 @@ describe('deps', () => {
     const dir = await makeProject({ 'package.json': ORIGINAL });
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY, { install: false });
-    await promiseOfOp(applyDependencies(project, plan, portsWith(recordingExec(0, '').exec)));
+    await valueOfOp(applyDependencies(project, plan, portsWith(recordingExec(0, '').exec)));
     const text = await readFileText(dir, 'package.json');
     expect(text.startsWith('{\n\t"name"')).toBe(true);
     expect(text.endsWith('\n')).toBe(false);
@@ -316,7 +316,7 @@ describe('deps', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY);
     const { exec, calls } = recordingExec(0, '');
-    const outcome = await promiseOfOp(applyDependencies(project, plan, portsWith(exec)));
+    const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(calls).toEqual([['pnpm', 'install']]);
     expect(outcome.installCode).toBe(0);
     expect(outcome.exitCode).toBe(0);
@@ -327,7 +327,7 @@ describe('deps', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY, { install: false });
     const { exec, calls } = recordingExec(0, '');
-    const outcome = await promiseOfOp(applyDependencies(project, plan, portsWith(exec)));
+    const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(plan.install).toBe(false);
     expect(calls).toEqual([]);
     expect(outcome.installCode).toBeUndefined();
@@ -341,7 +341,7 @@ describe('deps', () => {
     const project = await projectInfo(dir);
     const plan = planDependencies(project, ROUTER_IMPORTS, REGISTRY);
     const { exec } = recordingExec(1, 'ERR_PNPM_FETCH_404 no such package');
-    const outcome = await promiseOfOp(applyDependencies(project, plan, portsWith(exec)));
+    const outcome = await valueOfOp(applyDependencies(project, plan, portsWith(exec)));
     expect(outcome.exitCode).toBe(7);
     expect(outcome.installCode).toBe(1);
     expect(outcome.installOutput).toContain('ERR_PNPM_FETCH_404');
@@ -353,7 +353,7 @@ describe('deps', () => {
     const dir = await makeProject({ 'package.json': ORIGINAL });
     const first = await projectInfo(dir);
     const plan = planDependencies(first, ROUTER_IMPORTS, REGISTRY, { install: false });
-    await promiseOfOp(applyDependencies(first, plan, portsWith(recordingExec(0, '').exec)));
+    await valueOfOp(applyDependencies(first, plan, portsWith(recordingExec(0, '').exec)));
     const again = planDependencies(await projectInfo(dir), ROUTER_IMPORTS, REGISTRY, {
       install: false,
     });

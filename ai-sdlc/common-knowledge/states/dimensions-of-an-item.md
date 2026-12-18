@@ -7,7 +7,7 @@
 - Ownership: free, or held by one run. The authority is the claim ref with the newest `claim` or `released` marker. A live claim names its run in the `run=` field.
 - Availability: available, waiting on a person, or blocked by an open dependency. A person wait is the label <fact>tracker.labels:waiting-on-a-person</fact>. An open dependency is an open issue that blocks the item in the tracker, <action>tracker:list-dependencies</action>, and that does not have the label <fact>tracker.labels:kind-decision</fact>.
 - Execution: the check runs of the tracker on the head sha of the PR: none, running, failed or passed. A draft PR counts as not ready. Read both with <action>tracker:read-pr</action>.
-- Artifact validity: each approval binds to the artifact that its verdict names. An approval is valid when its `sha=` field is the current head, or, for a plan, when no newer <fact>tracker.markers:plan-ready</fact> marker follows it. Otherwise it is void. The frozen commit is valid when the frozen-tests line names it.
+- Artifact validity: each approval binds to the artifact that its verdict names. An approval is valid when its `sha=` field is the current head, or, for a plan, when no newer <fact>tracker.markers:plan-ready</fact> marker follows it. Otherwise it is void. The frozen commit is valid when the tests-frozen line names it.
 - Decision: none, pending or decided. A decision is pending while an open issue with the label <fact>tracker.labels:kind-decision</fact> blocks the item in the tracker. It is decided when that issue is closed.
 
 ## Each dimension changes alone
