@@ -11,6 +11,7 @@ import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tool
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_REPOSITORY, ghCall } from '@better-effect/tools-pick';
+import { readDirectorFiles } from './airlocks/director-state.ts';
 import { gitRun } from './airlocks/git.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
 import { DEFAULT_PRICES } from './airlocks/prices.ts';
@@ -20,8 +21,10 @@ import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
 import { costReport } from './cost-run.ts';
 import { inspectOne, topLevelOf } from './git-facts.ts';
+import { directorFactsOf, directorHome, recordedIssues } from './director-rows.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type {
+  DirectorFacts,
   Facts,
   HarnessProcess,
   RepositoryFacts,
@@ -223,6 +226,12 @@ const sessionsOf = (
 
 const processesOf = (): Op<readonly HarnessProcess[] | undefined> => harnessProcesses;
 
+const directorOf = (environment: Environment): Op<DirectorFacts | undefined> =>
+  op('directorOf')(async () => {
+    const read = readDirectorFiles(directorHome(environment.env));
+    return Promise.resolve(read.kind === 'ok' ? directorFactsOf(read.value) : undefined);
+  });
+
 const trackerOf = (environment: Environment): Op<TrackerFacts> =>
   op('trackerOf')(async (ctx) => {
     if (environment.tracker !== undefined) return environment.tracker;
@@ -232,12 +241,14 @@ const trackerOf = (environment: Environment): Op<TrackerFacts> =>
 const worktreesOf = (
   repository: RepositoryFacts,
   tracker: TrackerFacts,
+  director: DirectorFacts | undefined,
 ): Op<readonly Worktree[] | undefined> =>
   op('worktreesOf')(async (ctx) => {
     if (repository.listed === undefined) return undefined;
     const wanted = new Set([
       ...(tracker.claims ?? []).map((claim) => claim.issue),
       ...tracker.pulls.keys(),
+      ...recordedIssues(director),
     ]);
     const branches = repository.remoteBranches;
     const chosen = repository.listed.filter((worktree) => {
@@ -257,6 +268,7 @@ export const gatherFacts = (options: Options, environment: Environment): Op<Fact
         processes: processesOf(),
         runs: runsOf(options, environment),
         sessions: sessionsOf(options, environment),
+        director: directorOf(environment),
       }),
     );
     const { tracker, repository, runs } = found;
@@ -265,19 +277,20 @@ export const gatherFacts = (options: Options, environment: Environment): Op<Fact
       sessions: found.sessions,
       directories: await ctx.use(directoriesOf(found.sessions ?? [], environment.now)),
       processes: found.processes,
-      worktrees: await ctx.use(worktreesOf(repository, tracker)),
+      worktrees: await ctx.use(worktreesOf(repository, tracker, found.director)),
       remoteBranches: repository.remoteBranches,
       mainClone: repository.mainClone,
       ...tracker,
       runs: runs.runs,
       runsSource: runs.source,
       links: runs.links,
+      director: found.director,
     };
   });
 
 function sourcesLine(facts: Facts): string {
   const state = (value: unknown): string => (value === undefined ? 'no-data' : 'ok');
-  return `sources: telemetry ${state(facts.sessions)}, processes ${state(facts.processes)}, worktrees ${state(facts.worktrees)}, claims ${state(facts.claims)}, runs ${facts.runsSource}`;
+  return `sources: telemetry ${state(facts.sessions)}, processes ${state(facts.processes)}, worktrees ${state(facts.worktrees)}, claims ${state(facts.claims)}, runs ${facts.runsSource}, director ${state(facts.director)}`;
 }
 
 export function textOfRows(rows: readonly WorkerRow[], facts: Facts, options: Options): string {
@@ -335,6 +348,12 @@ const costOf = (options: Options, environment: Environment): Op<Outcome> =>
     return { code: cost.ok ? EXIT_PASS : EXIT_FAILURE, text: cost.text };
   });
 
+export function noSourceRead(facts: Facts): boolean {
+  return [facts.sessions, facts.processes, facts.worktrees, facts.claims, facts.director].every(
+    (source) => source === undefined,
+  );
+}
+
 export const run = (args: readonly string[], environment: Environment): Op<Outcome> =>
   op('run')(async (ctx) => {
     const options = parseOptions(args);
@@ -342,10 +361,8 @@ export const run = (args: readonly string[], environment: Environment): Op<Outco
     if (options.self) return ctx.use(selfCheck(environment));
     if (options.cost) return ctx.use(costOf(options, environment));
     const facts = await ctx.use(gatherFacts(options, environment));
-    const unread = [facts.sessions, facts.processes, facts.worktrees, facts.claims].every(
-      (source) => source === undefined,
-    );
-    if (unread) return { code: EXIT_FAILURE, text: `${LINE_PREFIX} no source can be read` };
+    if (noSourceRead(facts))
+      return { code: EXIT_FAILURE, text: `${LINE_PREFIX} no source can be read` };
     return { code: EXIT_PASS, text: textOfRows(diagnose(facts), facts, options) };
   });
 

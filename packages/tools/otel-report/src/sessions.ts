@@ -19,7 +19,7 @@ export const DEFAULT_LIMITS: Limits = Object.freeze({
 export const SLOWEST_TOOLS = 5;
 export const DETAIL_LENGTH = 100;
 export const BRIEF_LENGTH = 80;
-export const WORKER_BRIEF = Object.freeze(/you are worker ([\w-]+)/iu);
+export const WORKER_BRIEF = Object.freeze(/you are worker ([\w/-]+)/iu);
 export const ROLE_PHRASES: Readonly<Record<string, readonly string[]>> = Object.freeze({
   sweep: Object.freeze(['run a sweep', 'continue the sweep']),
   watch: Object.freeze(['watch the team']),

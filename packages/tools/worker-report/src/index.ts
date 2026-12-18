@@ -1,4 +1,16 @@
 export { gitDirectoryOf } from './airlocks/git.ts';
+export { readDirectorFiles } from './airlocks/director-state.ts';
+export type { DirectorFiles } from './airlocks/director-state.ts';
+export {
+  DIRECTOR_HOME_VARIABLE,
+  directorFactsOf,
+  directorHome,
+  LIVE_SESSION_STATES,
+  recordedIssues,
+  recordedRunOf,
+  STATE_VERSION,
+  unattendedRuns,
+} from './director-rows.ts';
 export { parseWorktreeList } from './worktree-list.ts';
 export { parseCwdList, parseProcessList } from './process-list.ts';
 export {
@@ -40,11 +52,13 @@ export type { SourceFacts, Sources } from './sources.ts';
 export type {
   Claim,
   DiagnosisLimits,
+  DirectorFacts,
   Facts,
   GitAnswer,
   GitRun,
   HarnessProcess,
   ListedWorktree,
+  RecordedRun,
   RepositoryFacts,
   RunSource,
   SessionLink,
@@ -69,6 +83,7 @@ export {
   EXIT_USAGE,
   USAGE,
   noData,
+  noSourceRead,
   parseOptions,
   readTracker,
   run,

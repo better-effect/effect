@@ -1,5 +1,22 @@
 import type { SessionTelemetry, Verdict, WorkerRow } from '@better-effect/tools-otel-report';
-import type { Claim, DiagnosisLimits, Facts, HarnessProcess, SlotRuns, Worktree } from './model.ts';
+import { nextOf } from './next-steps.ts';
+import {
+  attendedVerdicts,
+  isDead,
+  isHung,
+  ownVerdicts,
+  worktreeVerdicts,
+} from './session-verdicts.ts';
+import { recordedIssues, recordedRunOf, unattendedRuns } from './director-rows.ts';
+import type {
+  Claim,
+  DiagnosisLimits,
+  Facts,
+  HarnessProcess,
+  RecordedRun,
+  SlotRuns,
+  Worktree,
+} from './model.ts';
 import {
   aliveByLink,
   isEndedEarly,
@@ -27,27 +44,8 @@ export const PULL_REQUEST_STAGES: readonly string[] = Object.freeze([
 export const WORKTREE_NAME = Object.freeze(/^(?<stage>[a-z][a-z-]*?)-(?<issue>\d+)(?:-\d+)?$/u);
 export const ISSUE_BRANCH = Object.freeze(/^issue-(?<issue>\d+)$/u);
 export const SHARED_PROCESS_HARNESSES: readonly string[] = Object.freeze(['codex', 'opencode']);
-export const NEXT_STEPS: Readonly<Record<string, string>> = Object.freeze({
-  'hung-tool': 'restart the slot; the next run takes the claim over',
-  'hung-model': 'restart the slot; the next run takes the claim over',
-  died: 'restart the slot; the next run takes the claim over',
-  'provider-errors': 'no restart; name the vendor and the status in the watch note',
-  'provider-stopped':
-    'no restart; the provider stopped the session, the slot runs again after the limit resets',
-  unpushed: 'push the commits to the issue branch',
-  uncommitted: 'name the worktree and the files on the issue; the next worker continues there',
-  'git-broken': 'repair the worktree before the next run',
-  'claim-without-worker': 'the lease ran out; a worker takes the claim over',
-  'queued-behind-failed-run': 'stop the queued run and start the slot again',
-  'failed-at-start': 'read the first lines of the failed run; the provider refused it',
-  'waiting-for-answer': 'answer or cancel the pending request of the thread',
-  'usage-limit': 'no restart; the slot runs again after the limit resets',
-  'restart-loop': 'do not restart again; name the slot as stuck in the watch note',
-  'ended-early': 'start the slot again; its run ended with no work',
-  looping: 'stop the run and start the slot again',
-  'wrong-place': 'move the work out of the main clone into a worktree',
-  'stalled-pr': 'open the PR of the branch, or wake its mover',
-});
+
+export { NEXT_STEPS } from './next-steps.ts';
 
 export interface WorktreeName {
   readonly stage: string;
@@ -87,19 +85,6 @@ export function isAlive(
   return own.some((process) => process.directory === directory);
 }
 
-function worktreeVerdicts(worktree: Worktree | undefined): readonly Verdict[] {
-  if (worktree === undefined) return [];
-  return [
-    ...(worktree.unpushed > 0 ? [{ kind: 'unpushed', commits: worktree.unpushed } as const] : []),
-    ...(worktree.changed.length > 0
-      ? [{ kind: 'uncommitted', files: worktree.changed.length } as const]
-      : []),
-    ...(worktree.broken === undefined
-      ? []
-      : [{ kind: 'git-broken', reason: worktree.broken } as const]),
-  ];
-}
-
 export function runVerdicts(
   runs: SlotRuns | undefined,
   limits: DiagnosisLimits,
@@ -108,21 +93,23 @@ export function runVerdicts(
   return slotVerdicts(runs, limits, now);
 }
 
-function nextOf(verdicts: readonly Verdict[]): string {
-  const first = verdicts.find((verdict) => NEXT_STEPS[verdict.kind] !== undefined);
-  return first === undefined ? '' : (NEXT_STEPS[first.kind] ?? '');
+function issueBranch(issue: number | undefined): string | undefined {
+  return issue === undefined ? undefined : `issue-${String(issue)}`;
 }
 
 function rowOf(
-  parts: Omit<WorkerRow, 'verdicts' | 'next' | 'branch' | 'pullRequest'>,
+  parts: Omit<WorkerRow, 'verdicts' | 'next' | 'branch' | 'pullRequest' | 'runId'>,
   verdicts: readonly Verdict[],
   facts: Facts,
+  recorded?: RecordedRun,
 ): WorkerRow {
   const found = verdicts.length === 0 ? [{ kind: 'ok' } as const] : verdicts;
+  const issue = parts.issue;
   return {
     ...parts,
-    branch: parts.issue === undefined ? undefined : `issue-${String(parts.issue)}`,
-    pullRequest: parts.issue === undefined ? undefined : facts.pulls.get(parts.issue),
+    branch: recorded === undefined ? issueBranch(issue) : recorded.branch,
+    pullRequest: issue === undefined ? undefined : (recorded?.pull ?? facts.pulls.get(issue)),
+    ...(recorded === undefined ? {} : { runId: recorded.runId }),
     verdicts: found,
     next: nextOf(found),
   };
@@ -135,31 +122,6 @@ export function newestClaimOf(
   return claims
     .filter((claim) => claim.worker === worker)
     .toSorted((first, second) => second.leaseUntil - first.leaseUntil)[0];
-}
-
-function isDead(
-  session: SessionTelemetry,
-  alive: boolean | undefined,
-  claim: Claim | undefined,
-  now: number,
-): boolean {
-  if (alive !== false) return false;
-  return session.state.kind !== 'idle' || (claim !== undefined && claim.leaseUntil > now);
-}
-
-function isHung(session: SessionTelemetry): boolean {
-  return session.verdict.kind === 'hung-tool' || session.verdict.kind === 'hung-model';
-}
-
-function ownVerdicts(session: SessionTelemetry, died: boolean): readonly Verdict[] {
-  const telemetry =
-    session.verdict.kind === 'ok' || (died && isHung(session)) ? [] : [session.verdict];
-  return died ? [{ kind: 'died' }, ...telemetry] : telemetry;
-}
-
-function attendedVerdicts(worktree: Worktree | undefined, unattended: boolean): readonly Verdict[] {
-  const all = worktreeVerdicts(worktree);
-  return unattended ? all : all.filter((verdict) => verdict.kind === 'git-broken');
 }
 
 export function aliveOf(session: SessionTelemetry, facts: Facts): boolean | undefined {
@@ -187,7 +149,8 @@ function workVerdicts(
 
 function sessionRow(session: SessionTelemetry, facts: Facts, limits: DiagnosisLimits): WorkerRow {
   const claim = newestClaimOf(session.slot, facts.claims ?? []);
-  const worktree = claim === undefined ? undefined : worktreeOfClaim(claim, facts.worktrees ?? []);
+  const recorded = recordedRunOf(facts.director, session.slot);
+  const worktree = placeOf(claim, recorded, facts);
   const alive = aliveOf(session, facts);
   const died = isDead(session, alive, claim, facts.now);
   const silent = facts.now - session.lastEventAt > limits.silence;
@@ -198,11 +161,54 @@ function sessionRow(session: SessionTelemetry, facts: Facts, limits: DiagnosisLi
     ...attendedVerdicts(worktree, alive === false || isHung(session) || silent),
     ...runVerdicts(runs, limits, facts.now),
   ];
-  return rowOf(
-    { worker: session.slot, issue: claim?.issue, worktree: worktree?.path, session },
-    verdicts,
-    facts,
-  );
+  return rowOf(identityOf(session, claim, recorded, worktree), verdicts, facts, recorded);
+}
+
+function identityOf(
+  session: SessionTelemetry,
+  claim: Claim | undefined,
+  recorded: RecordedRun | undefined,
+  worktree: Worktree | undefined,
+): Pick<WorkerRow, 'worker' | 'issue' | 'worktree' | 'session'> {
+  return {
+    worker: session.slot,
+    issue: recorded?.issue ?? claim?.issue,
+    worktree: recorded?.worktree ?? worktree?.path,
+    session,
+  };
+}
+
+function placeOf(
+  claim: Claim | undefined,
+  recorded: RecordedRun | undefined,
+  facts: Facts,
+): Worktree | undefined {
+  if (recorded !== undefined) return recordedWorktree(recorded, facts);
+  return claim === undefined ? undefined : worktreeOfClaim(claim, facts.worktrees ?? []);
+}
+
+function recordedWorktree(recorded: RecordedRun, facts: Facts): Worktree | undefined {
+  return facts.worktrees?.find((worktree) => worktree.path === recorded.worktree);
+}
+
+function recordedRows(facts: Facts, workers: ReadonlySet<string>): readonly WorkerRow[] {
+  return unattendedRuns(facts.director, workers).map((recorded) => {
+    const worktree = recordedWorktree(recorded, facts);
+    return rowOf(
+      {
+        worker: recorded.agentId,
+        issue: recorded.issue,
+        worktree: recorded.worktree,
+        session: undefined,
+      },
+      [
+        ...(recorded.live ? [] : [{ kind: 'claim-without-worker' } as const]),
+        ...worktreeVerdicts(worktree),
+      ],
+      facts,
+      recorded,
+    );
+  });
 }
 
 function withSlots(facts: Facts): readonly SessionTelemetry[] {
@@ -353,13 +359,20 @@ export function diagnose(
   const workers = new Set(
     sessions.flatMap((row) => (row.worker === undefined ? [] : [row.worker])),
   );
-  const attached = new Set(sessions.flatMap((row) => (row.issue === undefined ? [] : [row.issue])));
+  const attached = new Set([
+    ...sessions.flatMap((row) => (row.issue === undefined ? [] : [row.issue])),
+    ...recordedIssues(facts.director),
+  ]);
+  const recorded = recordedRows(facts, workers);
   const claims = claimRows(facts, attached);
   const used = new Set(
-    [...sessions, ...claims].flatMap((row) => (row.worktree === undefined ? [] : [row.worktree])),
+    [...sessions, ...recorded, ...claims].flatMap((row) =>
+      row.worktree === undefined ? [] : [row.worktree],
+    ),
   );
   return [
     ...sessions,
+    ...recorded,
     ...claims,
     ...orphanRows(facts, used),
     ...runRows(facts, workers, limits),

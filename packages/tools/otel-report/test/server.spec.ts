@@ -172,6 +172,13 @@ describe('[otel-report-server] the row of the session tool server', () => {
     expect(await rowOf(['--no-such-flag'])).toBeUndefined();
   });
 
+  it('[OTS-08] names the missing record of the session server in the table, and keeps the JSON form and one slot without a row', async () => {
+    write('logs.jsonl', [logLine('claude-code', 5, 'event')]);
+    expect(await rowOf([])).toBe('sources: session-server no-data');
+    expect(await rowOf(['--json'])).toBeUndefined();
+    expect(await rowOf(['--slot', 'worker-1'])).toBeUndefined();
+  });
+
   it('[OTS-07] reads the stalls and the tool calls of the T3 server from the recorded logs and traces', async () => {
     const result = await run(serverReport(RECORDED, NOW - WINDOW));
     expect(result.kind).toBe('ok');
