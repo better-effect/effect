@@ -1,0 +1,453 @@
+import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import { ok, run } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
+import { contribute, decodeConfig, parseFlags, USAGE } from '../agent-director/src/cli.ts';
+import type { ContributeDeps, ContributeEnd } from '../agent-director/src/cli.ts';
+import {
+  CheckFailed,
+  DirectorRunning,
+  GitError,
+  UsageError,
+} from '../agent-director/src/errors.ts';
+import { GO_PROMPT } from '../agent-director/src/summary.ts';
+import { DEFAULT_BASE_REF } from '../agent-director/src/model.ts';
+import type { Command } from '../agent-director/src/model.ts';
+import { world } from './support/agent-director/check-world.ts';
+import type { World, WorldOverrides } from './support/agent-director/check-world.ts';
+import { fakeFiles, FAKE_PID } from './support/agent-director/fake-files.ts';
+import type { FakeFiles } from './support/agent-director/fake-files.ts';
+import { fakePrompter } from './support/agent-director/fake-prompter.ts';
+import type { FakePrompter } from './support/agent-director/fake-prompter.ts';
+import type { ExecRule } from './support/agent-director/fake-runtime.ts';
+import { fakeExec } from './support/agent-director/fake-runtime.ts';
+import {
+  sampleConfig,
+  sampleFlags,
+  SAMPLE_MAIN_CLONE,
+  SAMPLE_REPOSITORY,
+} from './support/agent-director/fixtures.ts';
+
+const CONFIG_FILE = '/cfg/agent-director.json';
+const CODEX_MODELS = JSON.stringify({
+  models: [
+    { slug: 'gpt-6-luna', visibility: 'list' },
+    { slug: 'gpt-6-sol', visibility: 'list' },
+  ],
+});
+const HARNESS_RULES: readonly ExecRule[] = [
+  { match: ['claude', '--version'], output: { stdout: '2.1.352 (Claude Code)\n' } },
+  {
+    match: ['claude', 'auth', 'status', '--json'],
+    output: {
+      stdout: JSON.stringify({
+        loggedIn: true,
+        authMethod: 'claude.ai',
+        apiProvider: 'firstParty',
+      }),
+    },
+  },
+  { match: ['codex', '--version'], output: { stdout: 'codex-cli 0.178.0\n' } },
+  { match: ['codex', 'login', 'status'], output: { stderr: 'Logged in using ChatGPT\n' } },
+  { match: ['codex', 'debug', 'models'], output: { stdout: CODEX_MODELS } },
+  { match: ['bash', 'telemetry.sh', '--check'], output: { stdout: 'OK   logs\n' } },
+];
+const REPLIES = ['', 'mbp', '1', '1', 'n', '1', '1'];
+const WITH_CONFIG = ['--config', CONFIG_FILE];
+
+interface Started {
+  readonly result: Result<ContributeEnd, unknown>;
+  readonly prompter: FakePrompter;
+  readonly files: FakeFiles;
+  readonly w: World;
+  readonly commands: readonly Command[];
+  readonly repositories: readonly string[];
+}
+
+function filesOf(): FakeFiles {
+  return fakeFiles({
+    texts: {
+      [CONFIG_FILE]: JSON.stringify(sampleConfig()),
+      [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+    },
+  });
+}
+
+async function started(
+  args: readonly string[],
+  replies: readonly string[],
+  over: {
+    readonly world?: WorldOverrides;
+    readonly files?: FakeFiles;
+    readonly env?: Readonly<Record<string, string | undefined>>;
+  } = {},
+): Promise<Started> {
+  const w = world(over.world);
+  const prompter = fakePrompter(replies);
+  const files = over.files ?? filesOf();
+  const commands: Command[] = [];
+  const repositories: string[] = [];
+  const deps: ContributeDeps = {
+    env: over.env ?? {},
+    cwd: SAMPLE_MAIN_CLONE,
+    host: 'mbp.local',
+    now: () => w.clock.now(),
+    exec: fakeExec([...HARNESS_RULES]),
+    prompter,
+    files,
+    mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
+    git: () => w.git,
+    herdr: (command) => {
+      commands.push(command);
+      return w.herdr;
+    },
+    tracker: (repository) => {
+      repositories.push(repository);
+      return w.tracker;
+    },
+    slotsOf: (answer) =>
+      ok(
+        answer.lines.flatMap((line, at) =>
+          Array.from({ length: line.workers }, (_unused, n) => ({
+            slot: `${answer.prefix}-${line.harness}-${String(at)}${String(n)}`,
+          })),
+        ),
+      ),
+  };
+  const result = await run(contribute(args, deps), {}, { clock: w.clock });
+  return { result, prompter, files, w, commands, repositories };
+}
+
+function endOf(found: Started): ContributeEnd {
+  return found.result.kind === 'ok'
+    ? found.result.value
+    : unreachable(`expected an end, got ${found.result.kind}`);
+}
+
+function errorOf(found: Started): unknown {
+  return found.result.kind === 'failure' ? found.result.error : unreachable('expected a failure');
+}
+
+function flagsOf(args: readonly string[]): ReturnType<typeof parseFlags> {
+  return parseFlags(args);
+}
+
+describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, and nothing is written before go', () => {
+  it('[AD-CLI-01] every flag parses into Flags; --stop gives drain and --stop now gives now (valid)', () => {
+    expect(flagsOf([])).toStrictEqual({ kind: 'ok', value: sampleFlags() });
+    expect(
+      flagsOf([
+        '--setup',
+        '--dry-run',
+        '--once',
+        '--first',
+        '12,13',
+        '--only',
+        '14',
+        '--jobs',
+        'sweep,heal',
+        '--herdr',
+        'node stub.ts',
+        '--base-ref',
+        'origin/issue-3562',
+        '--config',
+        'x.json',
+        '--max-items',
+        '3',
+        '--max-items-per-slot',
+        '2',
+        '--max-minutes',
+        '90',
+        '--max-prs',
+        '0',
+      ]),
+    ).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({
+        setup: true,
+        dryRun: true,
+        once: true,
+        first: [12, 13],
+        only: [14],
+        jobs: ['sweep', 'heal'],
+        herdr: ['node', 'stub.ts'],
+        baseRef: 'origin/issue-3562',
+        config: 'x.json',
+        maxItems: 3,
+        maxItemsPerSlot: 2,
+        maxMinutes: 90,
+        maxPrs: 0,
+      }),
+    });
+    expect(flagsOf(['--stop'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ stop: 'drain' }),
+    });
+    expect(flagsOf(['--stop', 'now'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ stop: 'now' }),
+    });
+    expect(flagsOf(['--status'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ status: true }),
+    });
+    expect(flagsOf(['--check-herdr'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ checkHerdr: true }),
+    });
+    expect(flagsOf(['-h'])).toStrictEqual({ kind: 'ok', value: sampleFlags({ help: true }) });
+    expect(DEFAULT_BASE_REF).toBe('origin/main');
+  });
+
+  it('[AD-CLI-02] an unknown flag, --herdr, --jobs or --first with no value, and --first 12,x are usage errors (invalid)', () => {
+    for (const args of [
+      ['--nope'],
+      ['--herdr'],
+      ['--jobs'],
+      ['--first'],
+      ['--first', '12,x'],
+      ['--herdr='],
+      ['now'],
+      ['--stop', 'now', 'again'],
+    ]) {
+      const result = flagsOf(args);
+      expect(result.kind).toBe('failure');
+      if (result.kind === 'failure') expect(result.error).toBeInstanceOf(UsageError);
+    }
+  });
+
+  it('[AD-CLI-03] --max-items 0, --only x and --max-prs -1 are usage errors; --max-prs 0 is valid (invalid)', () => {
+    const zero = flagsOf(['--max-items', '0']);
+    if (zero.kind !== 'failure') return unreachable('expected a failure');
+    expect(zero.error.message).toBe('--max-items needs a whole number of 1 or more');
+    expect(flagsOf(['--only', 'x']).kind).toBe('failure');
+    const negative = flagsOf(['--max-prs=-1']);
+    if (negative.kind !== 'failure') return unreachable('expected a failure');
+    expect(negative.error.message).toBe('--max-prs needs a whole number of 0 or more');
+    expect(flagsOf(['--max-prs', '0']).kind).toBe('ok');
+    expect(flagsOf(['--max-minutes', '1.5']).kind).toBe('failure');
+    return undefined;
+  });
+
+  it('[AD-CLI-04] --stop later, --jobs clean, --base-ref -x and --status with --stop are usage errors (invalid)', () => {
+    for (const args of [
+      ['--stop', 'later'],
+      ['--jobs', 'clean'],
+      ['--jobs', 'sweep,sweep'],
+      ['--base-ref=-x'],
+      ['--base-ref', 'a b'],
+    ]) {
+      expect(flagsOf(args).kind).toBe('failure');
+    }
+    const both = flagsOf(['--status', '--stop']);
+    if (both.kind !== 'failure') return unreachable('expected a failure');
+    expect(both.error.message).toBe('choose one of --help, --stop, --status, --check-herdr');
+    expect(flagsOf(['--help', '--status']).kind).toBe('failure');
+    return undefined;
+  });
+
+  it('[AD-CLI-05] herdr and two harnesses found, two lines chosen, go: the end is go with the answer and the summary was printed (valid)', async () => {
+    const found = await started([...WITH_CONFIG, '--herdr', 'node stub.ts'], [...REPLIES, 'go']);
+    const end = endOf(found);
+    if (end.kind !== 'go') return unreachable('expected go');
+    expect(end.plan.login).toBe('octo');
+    expect(end.plan.repository).toBe('better-effect/effect');
+    expect(end.plan.herdr).toStrictEqual(['node', 'stub.ts']);
+    expect(end.plan.mainClone).toBe(SAMPLE_MAIN_CLONE);
+    expect(end.plan.answer.lines.map((line) => line.model)).toStrictEqual([
+      'claude-opus-5-5',
+      'gpt-6-luna',
+    ]);
+    expect(end.plan.vendorPolicy.vendorOf('claude-sonnet-5-5')).toBe('Anthropic');
+    expect(end.plan.report.telemetry).toBe(true);
+    expect(end.harnesses.map((harness) => harness.kind)).toStrictEqual([
+      'claude',
+      'codex',
+      'opencode',
+      'grok',
+    ]);
+    expect(found.prompter.said).toContain('OK   gh login: octo');
+    expect(found.prompter.said).toContain('Login: octo  Machine: mbp-local  Prefix: mbp');
+    expect(found.prompter.said).toContain('This run writes to better-effect/effect as octo.');
+    expect(found.prompter.asked.at(-1)).toBe(GO_PROMPT);
+    expect(found.commands).toStrictEqual([['node', 'stub.ts']]);
+    expect(found.repositories).toStrictEqual(['better-effect/effect']);
+    expect(found.w.tracker.calls.map((call) => call.method)).toStrictEqual(['login', 'canWrite']);
+    return undefined;
+  });
+
+  it('[AD-CLI-06] --help prints the usage and takes no lock and reads no config (valid)', async () => {
+    const found = await started(['--help'], []);
+    expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
+    expect(found.prompter.said).toStrictEqual([USAGE]);
+    expect(found.w.herdr.calls).toStrictEqual([]);
+    expect(found.w.tracker.calls).toStrictEqual([]);
+    expect(found.prompter.asked).toStrictEqual([]);
+    expect(await run(found.files.state.holder())).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[AD-CLI-07] --stop with no running agent-director writes no stop file; with one, it writes drain (valid)', async () => {
+    const none = await started(['--stop'], []);
+    expect(endOf(none)).toStrictEqual({ kind: 'done', code: 0 });
+    expect(none.prompter.said).toStrictEqual([
+      'contribute: no agent-director runs on this machine. Nothing to stop.',
+    ]);
+    expect(await run(none.files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
+    const running = fakeFiles({ lockPid: 777 });
+    const drain = await started(['--stop'], [], { files: running });
+    expect(drain.prompter.said).toStrictEqual(['contribute: asked agent-director 777 to drain.']);
+    expect(await run(running.stop.read())).toStrictEqual({ kind: 'ok', value: 'drain flag\n' });
+    const now = await started(['--stop', 'now'], [], { files: running });
+    expect(now.prompter.said).toStrictEqual(['contribute: asked agent-director 777 to stop now.']);
+    expect(await run(running.stop.read())).toStrictEqual({ kind: 'ok', value: 'now flag\n' });
+  });
+
+  it('[AD-CLI-08] the lock names a live process: DirectorRunning and no check ran (exceptional)', async () => {
+    const found = await started(WITH_CONFIG, [], {
+      files: fakeFiles({
+        lockPid: 777,
+        texts: { [CONFIG_FILE]: JSON.stringify(sampleConfig()) },
+      }),
+    });
+    const error = errorOf(found);
+    expect(error).toBeInstanceOf(DirectorRunning);
+    if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
+    expect(found.w.herdr.calls).toStrictEqual([]);
+    expect(found.w.tracker.calls).toStrictEqual([]);
+  });
+
+  it('[AD-CLI-09] two starts against one fake store: the first locks, the second fails with DirectorRunning (exceptional)', async () => {
+    const files = filesOf();
+    const first = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    expect(endOf(first).kind).toBe('go');
+    const second = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    const error = errorOf(second);
+    expect(error).toBeInstanceOf(DirectorRunning);
+    if (error instanceof DirectorRunning) expect(error.pid).toBe(FAKE_PID);
+  });
+
+  it('[AD-CLI-10] herdr missing: CheckFailed with "brew install herdr", and the fake Herdr and tracker recorded no write (invalid)', async () => {
+    const w = world();
+    w.herdr.failNext('version', 'not-installed');
+    const prompter = fakePrompter([]);
+    const files = filesOf();
+    const result = await run(
+      contribute(WITH_CONFIG, {
+        env: {},
+        cwd: SAMPLE_MAIN_CLONE,
+        host: 'mbp',
+        now: () => 0,
+        exec: fakeExec([...HARNESS_RULES]),
+        prompter,
+        files,
+        mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
+        git: () => w.git,
+        herdr: () => w.herdr,
+        tracker: () => w.tracker,
+        slotsOf: () => ok([]),
+      }),
+      {},
+      { clock: w.clock },
+    );
+    if (result.kind !== 'failure') return unreachable('expected a failure');
+    expect(result.error).toBeInstanceOf(CheckFailed);
+    if (result.error instanceof CheckFailed) {
+      expect(result.error.message).toBe('herdr installed: herdr is not installed');
+      expect(result.error.fix).toBe('brew install herdr');
+    }
+    expect(prompter.said).toContain(
+      'FAIL herdr installed: herdr is not installed. Fix: brew install herdr',
+    );
+    expect(prompter.asked).toStrictEqual([]);
+    expect(w.herdr.calls.map((call) => call.method)).toStrictEqual(['version']);
+    expect(w.tracker.calls.map((call) => call.method)).toStrictEqual(['login', 'canWrite']);
+    expect(files.written).toStrictEqual([]);
+    return undefined;
+  });
+
+  it('[AD-CLI-11] --dry-run returns go without asking go (valid)', async () => {
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES);
+    expect(endOf(found).kind).toBe('go');
+    expect(found.prompter.asked).not.toContain(GO_PROMPT);
+    expect(found.prompter.said).toContain(
+      'Dry run: nothing is written to the tracker and no session starts.',
+    );
+    expect(found.w.herdr.calls).toStrictEqual([]);
+  });
+
+  it('[AD-CLI-12] --check-herdr prints each gap and ends with 1, or with 0 and no gap (valid, invalid)', async () => {
+    const clean = await started([...WITH_CONFIG, '--check-herdr'], []);
+    expect(endOf(clean)).toStrictEqual({ kind: 'done', code: 0 });
+    expect(clean.prompter.said).toStrictEqual(['herdr contract: every method and field is there']);
+    const gaps = await started([...WITH_CONFIG, '--check-herdr'], [], { world: { schema: {} } });
+    expect(endOf(gaps)).toStrictEqual({ kind: 'done', code: 1 });
+    expect(gaps.prompter.said[0]).toBe('herdr contract: missing method workspace.create');
+    expect(gaps.prompter.said).toContain('herdr contract: missing field result');
+    expect(await run(gaps.files.state.holder())).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[AD-CLI-13] no --config is a usage error that names pnpm contribute (exceptional)', async () => {
+    const found = await started([], []);
+    const error = errorOf(found);
+    expect(error).toBeInstanceOf(UsageError);
+    if (error instanceof UsageError)
+      expect(error.message).toBe('--config is missing: run pnpm contribute');
+    const missing = await started(['--config', '/nope.json'], []);
+    expect(errorOf(missing)).toBeInstanceOf(UsageError);
+    const bad = await started(WITH_CONFIG, [], {
+      files: fakeFiles({
+        texts: { [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), repositoryFile: '' }) },
+      }),
+    });
+    const badError = errorOf(bad);
+    expect(badError).toBeInstanceOf(UsageError);
+    if (badError instanceof UsageError) {
+      expect(badError.message).toBe('the config file has no valid repositoryFile');
+    }
+  });
+
+  it('[AD-CLI-14] decodeConfig accepts the sample config and refuses a text that is no object (valid, invalid)', () => {
+    expect(decodeConfig(JSON.stringify(sampleConfig()))).toStrictEqual({
+      kind: 'ok',
+      value: sampleConfig(),
+    });
+    expect(decodeConfig('[]').kind).toBe('failure');
+    expect(decodeConfig('nope').kind).toBe('failure');
+    const partial = decodeConfig(JSON.stringify({ ...sampleConfig(), transitionFiles: [1] }));
+    expect(partial.kind === 'failure' ? partial.error.message : '').toBe(
+      'the config file has no valid transitionFiles',
+    );
+  });
+
+  it('[AD-CLI-15] a start outside a repository is a CheckFailed that names the clone (exceptional)', async () => {
+    const w = world();
+    const prompter = fakePrompter([]);
+    const result = await run(
+      contribute(WITH_CONFIG, {
+        env: {},
+        cwd: '/tmp',
+        host: 'mbp',
+        now: () => 0,
+        exec: fakeExec([]),
+        prompter,
+        files: filesOf(),
+        mainCloneOf: () => async () =>
+          Promise.resolve({
+            kind: 'failure',
+            error: new GitError({ message: 'not a repository', args: [], stderr: '' }),
+          }),
+        git: () => w.git,
+        herdr: () => w.herdr,
+        tracker: () => w.tracker,
+        slotsOf: () => ok([]),
+      }),
+      {},
+      { clock: w.clock },
+    );
+    if (result.kind !== 'failure') return unreachable('expected a failure');
+    expect(result.error).toBeInstanceOf(CheckFailed);
+    if (result.error instanceof CheckFailed)
+      expect(result.error.message).toBe('not inside the repository');
+    return undefined;
+  });
+});
