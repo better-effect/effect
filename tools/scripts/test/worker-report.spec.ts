@@ -457,9 +457,17 @@ describe('worker-report', () => {
     });
     expect(parseOptions(['--window', '0'])).toBeUndefined();
     expect(parseOptions(['--issue', 'x'])).toBeUndefined();
-    expect(valueOf(await runOp(run(['--nope'], { env: {}, cwd: '/', now: NOW }))).code).toBe(
-      EXIT_USAGE,
-    );
+    expect(
+      valueOf(
+        await runOp(
+          run(['--nope'], {
+            env: { AGENT_DIRECTOR_HOME: '/nonexistent/agent-director' },
+            cwd: '/',
+            now: NOW,
+          }),
+        ),
+      ).code,
+    ).toBe(EXIT_USAGE);
   });
 
   it('[WR-18] reads the claims of a repository through one read, the refs first and then the comments of each claim ref in order', async () => {
@@ -509,7 +517,12 @@ describe('worker-report', () => {
       claims: undefined,
       pulls: new Map(),
     });
-    const environment: Environment = { env: {}, cwd: '/', now: NOW, read: counting };
+    const environment: Environment = {
+      env: { AGENT_DIRECTOR_HOME: '/nonexistent/agent-director' },
+      cwd: '/',
+      now: NOW,
+      read: counting,
+    };
     expect(valueOf(await runOp(workerReport(['--nope'], environment)))).toStrictEqual({
       code: EXIT_USAGE,
       text: USAGE,

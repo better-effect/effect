@@ -88,6 +88,7 @@ export interface WorkerRow {
   readonly pullRequest: number | undefined;
   readonly branch: string | undefined;
   readonly worktree: string | undefined;
+  readonly runId?: string | undefined;
   readonly session: SessionTelemetry | undefined;
   readonly verdicts: readonly Verdict[];
   readonly next: string;

@@ -88,6 +88,7 @@ export function detailOfRow(
       ? '  session: none'
       : `  session: ${session.key.harness} ${session.key.sessionID}  last event ${ageText(now - session.lastEventAt)} ago  ${stateText(session.state, now)}`,
     `  verdicts: ${row.verdicts.map((verdict) => faultText(verdict)).join(', ')}`,
+    ...(row.runId === undefined ? [] : [`  run: ${row.runId}`]),
     ...[runText(runs, now)].filter((line) => line !== undefined),
     `  worktree: ${row.worktree ?? '-'}`,
     ...files.slice(0, SHOWN_FILES).map((file) => `    ${file}`),

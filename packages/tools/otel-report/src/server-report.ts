@@ -14,6 +14,8 @@ import {
 } from './server.ts';
 import type { ServerFolder, ServerTelemetry } from './server.ts';
 
+export const SERVER_NO_DATA = 'sources: session-server no-data';
+
 function addStalls(parsed: unknown, since: number, server: ServerFolder): void {
   for (const record of logRecordsOf(parsed)) {
     const stall = record.time >= since ? stallOf(record) : undefined;
@@ -56,6 +58,6 @@ export function serverRow(
     if (options === undefined || options.json) return undefined;
     if (options.slot !== undefined || options.session !== undefined) return undefined;
     const server = await ctx.use(serverReport(options.directory, now - options.window));
-    return server === undefined ? undefined : serverLine(server);
+    return server === undefined ? SERVER_NO_DATA : serverLine(server);
   });
 }

@@ -2,7 +2,13 @@ import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { SessionTelemetry } from '@better-effect/tools-otel-report';
-import type { HarnessProcess, RepositoryFacts, RunSource, TrackerFacts } from './model.ts';
+import type {
+  DirectorFacts,
+  HarnessProcess,
+  RepositoryFacts,
+  RunSource,
+  TrackerFacts,
+} from './model.ts';
 
 export interface Sources {
   readonly tracker: Op<TrackerFacts>;
@@ -10,6 +16,7 @@ export interface Sources {
   readonly processes: Op<readonly HarnessProcess[] | undefined>;
   readonly runs: Op<RunSource>;
   readonly sessions: Op<readonly SessionTelemetry[] | undefined>;
+  readonly director: Op<DirectorFacts | undefined>;
 }
 
 export interface SourceFacts {
@@ -18,6 +25,7 @@ export interface SourceFacts {
   readonly processes: readonly HarnessProcess[] | undefined;
   readonly runs: RunSource;
   readonly sessions: readonly SessionTelemetry[] | undefined;
+  readonly director: DirectorFacts | undefined;
 }
 
 export function readSources(sources: Sources): Op<SourceFacts> {
@@ -29,6 +37,7 @@ export function readSources(sources: Sources): Op<SourceFacts> {
         processes: sources.processes,
         runs: sources.runs,
         sessions: sources.sessions,
+        director: sources.director,
       }),
     ),
   );
