@@ -1,0 +1,28 @@
+# Setup: the runner
+
+- The runner is the package `packages/ai-sdlc/tools/agent-director`, the agent-director. The root script `contribute` starts it with the config file `tools/config/agent-director/agent-director.json`.
+- It runs on the machine of a person. A person starts it and stops it. One runner runs on one machine at a time.
+- Its home folder is `~/.better-effect/agent-director`, or the value of `AGENT_DIRECTOR_HOME`. It holds the answer file, the state file, the lock file, the stop file and the event log. Nothing of it is in the repository.
+- The run folder of a run is `ai-sdlc-scratchpad/<run id>` in the admin folder of the main clone, the folder that <action>vcs:scratchpad-dir</action> prints. It holds the work order, the inputs, the body files, the result file and the logs.
+- The exit codes: 0 a stop with no live claim, or a dry run or a status that ended; 1 a check of the machine failed and nothing started; 2 usage; 3 no "go"; 4 a fault after "go", after the stop; 5 another runner runs on this machine; 130 a second interrupt during the stop now, and the printed line names each claim that can still be live.
+- The command that starts Herdr is `herdr`. A person names another command with `--herdr "<command>"` or with the variable `AGENT_DIRECTOR_HERDR`.
+- Each line for the person starts with the slot or with `contribute:`. A failed check ends with its fix.
+- Could be used in its place: any program that picks and claims by the same claim protocol, makes the work order, starts the sessions in the session tool and does the effects of the result file.
+
+<actions>
+
+- `start`: `pnpm contribute` It asks the questions only when no saved answer fits, prints the summary, and starts after "go".
+- `setup`: `pnpm contribute --setup` It asks each question again.
+- `dry-run`: `pnpm contribute --dry-run` The checks, the pick and the checks before a claim. It prints the work orders that it would make, writes nothing to the tracker and starts no session.
+- `status`: `pnpm contribute --status` It prints each slot of this machine with its run, its item and its phase.
+- `stop`: `pnpm contribute --stop` From another terminal: no new pick, and each running run ends by itself. A first `ctrl+c` in the terminal of the runner does the same.
+- `stop-now`: `pnpm contribute --stop now` Each run stops now and releases its claim with the reason `stopped`. A second `ctrl+c` does the same.
+- `start-with-items`: `pnpm contribute --first <n>[,<n>]` The runner takes these items first, when a slot may work them.
+- `start-limited`: `pnpm contribute --only <n>[,<n>] --max-items <n> --max-items-per-slot <n> --max-minutes <n> --max-prs <n>` Each flag works alone too. `--only` is the allow list of the pick.
+- `one-item`: `pnpm contribute --once` The runner stops after the first finished run.
+- `start-with-jobs`: `pnpm contribute --jobs <job>[,<job>]` The jobs are `sweep`, `watch`, `polish` and `heal`.
+- `start-on-ref`: `pnpm contribute --base-ref <ref>` The main clone stands on this ref in place of `origin/main`, for the process files and the code of the runner.
+- `check-session-tool`: `pnpm contribute --check-herdr` It checks that the session tool gives each method that the runner calls.
+- `stop-all`: add the line `STOP CONTRIBUTE` to the body of the open sweep log. Each runner of each machine drains and holds. `STOP CONTRIBUTE <prefix>` stops one machine. Only a person writes the line.
+
+</actions>

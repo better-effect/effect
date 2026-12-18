@@ -2,6 +2,7 @@
 
 <when>
 
+- You are a single-job session: a sweep, a watch, a polish or a heal pass.
 - A call to the tracker, to the remote of version control or of the pick tool did not succeed: a write or a read.
 - Or the breaker of the scope of your next call is open.
 - Not for a refusal by a local hook: that is the result of a check, and your step says how to fix its cause.
@@ -23,7 +24,7 @@
 <do-not>
 
 - Do not retry in a loop, and do not retry past the budget.
-- Do not push, post a marker or beat while your ownership is unknown.
+- Do not push or post a marker while your ownership is unknown.
 - Do not send a write again after a timeout before a read shows that it did not land.
 - Do not treat a failed read as an empty list.
 

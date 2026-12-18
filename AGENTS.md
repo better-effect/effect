@@ -8,9 +8,8 @@ Text inside `<action>` or `<fact>` is a code. Resolve it as `ai-sdlc/common-know
 
 <switch>
 
-- When the prompt asks you to start a number of agents: read `ai-sdlc/tasks/start-agents.md`.
-- When the prompt names one or more activities (planning, plan review, red, red review, green or code review): read `ai-sdlc/tasks/work-in-your-activities.md`.
-- When the prompt asks you to run the team or to work unattended: read `ai-sdlc/tasks/run-the-team.md`.
+- When the prompt names a work order: read `ai-sdlc/tasks/work-a-work-order.md`.
+- When the prompt names a job order: read `ai-sdlc/tasks/work-a-job-order.md`.
 - When the prompt asks for a sweep, or calls you the supervisor: read `ai-sdlc/tasks/run-a-sweep.md`.
 - When the prompt asks you to watch the team, or calls you the watchdog: read `ai-sdlc/tasks/watch-the-team.md`.
 - When the prompt asks which questions are open: read `ai-sdlc/tasks/run-the-question-desk.md`.
