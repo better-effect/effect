@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import ts from 'typescript';
 import { generate, loadMigration, SPEC_MAP } from '../api-map.ts';
 import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { isRecordOrArray as isObject } from '@better-effect/kernel/guards';
 
 const SCRIPTS_DIR = path.resolve(import.meta.dirname, '..');
 const ENTRY_NAME = 'api-map.ts';
@@ -245,10 +246,6 @@ const generatorFiles = (): readonly string[] =>
 
 const lineCount = (name: string): number =>
   readFileSync(modulePath(name), 'utf8').split('\n').length - 1;
-
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
 
 async function load(file: string): Promise<Readonly<Record<string, unknown>>> {
   const loaded: unknown = await import(pathToFileURL(file).href);

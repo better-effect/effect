@@ -107,7 +107,7 @@ function rslintSeverities(stdout: string): readonly unknown[] {
 }
 
 function rslintFiles(): Readonly<Record<string, string>> {
-  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+  const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
   return {
     'invalid.ts': INVALID,
     'valid.ts': VALID,

@@ -58,6 +58,7 @@ const RENAMED_ESLINT_IDS = new Set([
   'no-namespace',
   'no-floating-promises',
   'no-misused-promises',
+  'naming-convention',
 ]);
 
 const entries = [

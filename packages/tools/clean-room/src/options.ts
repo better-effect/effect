@@ -1,28 +1,20 @@
-import { pathExists, readJsonFile } from '@better-effect/tools-io';
+import { readJsonFile } from '@better-effect/tools-io';
 import path from 'node:path';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 const VALUE_OPTIONS: readonly string[] = Object.freeze([
   '--upstream',
   '--root',
-  '--allow',
   '--size',
   '--skip',
 ]);
-const REQUIRED_OPTIONS: readonly string[] = Object.freeze(['--upstream', '--allow', '--size']);
-const ISSUE_PATTERN = Object.freeze(/#[1-9][0-9]*/);
+const REQUIRED_OPTIONS: readonly string[] = Object.freeze(['--upstream', '--size']);
 
 export interface Options {
   readonly paths: readonly string[];
   readonly skips: readonly string[];
   readonly upstream: string;
-  readonly allow: string;
   readonly size: string;
-}
-
-export interface AllowEntry {
-  readonly ours: string;
-  readonly upstream: string;
 }
 
 export interface Size {
@@ -42,7 +34,6 @@ function optionsOf(
     paths,
     skips,
     upstream: settings.get('--upstream') ?? '',
-    allow: settings.get('--allow') ?? '',
     size: settings.get('--size') ?? '',
   };
 }
@@ -66,35 +57,6 @@ export function parseArgs(args: readonly string[]): Options | string {
     else settings.set(arg, value);
   }
   return optionsOf(paths, skips, settings);
-}
-
-function parseAllowEntry(entry: unknown): AllowEntry | undefined {
-  if (!isRecord(entry)) return undefined;
-  const { ours, upstream, reason } = entry;
-  if (typeof ours !== 'string' || typeof upstream !== 'string' || typeof reason !== 'string') {
-    return undefined;
-  }
-  return ISSUE_PATTERN.test(reason) ? { ours, upstream } : undefined;
-}
-
-export function loadAllowed(file: string): readonly AllowEntry[] | string {
-  const there = pathExists(file);
-  if (there.kind !== 'ok' || !there.value) return [];
-  const data = readJsonFile(file);
-  if (data.kind !== 'ok') return `${file}: ${outcomeMessage(data)}`;
-  const entries = isRecord(data.value) ? data.value['clones'] : undefined;
-  if (!Array.isArray(entries)) {
-    return `${file}: expected { "clones": [{ "ours", "upstream", "reason" }] }`;
-  }
-  const allowed: AllowEntry[] = [];
-  for (const entry of entries) {
-    const parsed = parseAllowEntry(entry);
-    if (parsed === undefined) {
-      return `${file}: every entry needs a string "ours", "upstream" and a "reason" with #<issue>`;
-    }
-    allowed.push(parsed);
-  }
-  return allowed;
 }
 
 export function loadSize(file: string, cwd: string): Size | string {

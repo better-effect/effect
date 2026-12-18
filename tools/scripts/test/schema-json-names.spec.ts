@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { listExports, resolveMainEntry } from '../api-map-workspace.ts';
-import { readExceptions } from '../lint-api-casing-allow.ts';
+import { checkRepository } from '../lint-api.ts';
+import { casing } from '../lint-api/casing.ts';
 import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -36,10 +37,10 @@ describe('schema JSON names', () => {
     CHECK_TIMEOUT_MS,
   );
 
-  it('[V-24-2] the casing allow list has no entry for a file of the schema package', () => {
-    const entries = valueOf(readExceptions(REPO_ROOT)).filter(({ file }) =>
+  it('[V-24-2] no public name of a file of the schema package breaks the casing rule', () => {
+    const findings = valueOf(checkRepository(REPO_ROOT, [casing])).findings.filter(({ file }) =>
       file.startsWith(SCHEMA_SOURCES),
     );
-    expect(entries.map(({ name }) => name)).toStrictEqual([]);
+    expect(findings.map(({ name }) => name)).toStrictEqual([]);
   });
 });
