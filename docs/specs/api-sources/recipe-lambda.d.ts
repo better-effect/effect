@@ -53,10 +53,9 @@ export declare const LAMBDA_DEFAULTS: {
  * `getRemainingTimeInMillis()` (AWS's own name, in milliseconds) and exposes it as
  * `remainingTime()` of `LambdaRequestContext`.
  */
-interface LambdaContext {
+interface LambdaContext extends Readonly<Record<'getRemainingTimeInMillis', () => number>> {
   readonly awsRequestId: string;
   readonly functionName: string;
-  getRemainingTimeInMillis(): number;
 }
 
 /** The part of the AWS context that the `handle` callback sees. */

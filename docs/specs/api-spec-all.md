@@ -2563,10 +2563,9 @@ export declare const LAMBDA_DEFAULTS: {
  * `getRemainingTimeInMillis()` (AWS's own name, in milliseconds) and exposes it as
  * `remainingTime()` of `LambdaRequestContext`.
  */
-interface LambdaContext {
+interface LambdaContext extends Readonly<Record<'getRemainingTimeInMillis', () => number>> {
   readonly awsRequestId: string;
   readonly functionName: string;
-  getRemainingTimeInMillis(): number;
 }
 
 /** The part of the AWS context that the `handle` callback sees. */
@@ -4513,7 +4512,7 @@ export interface WorkersQueueMessage<Body = unknown> {
   readonly timestamp: Date;
   readonly body: Body;
   readonly attempts: number;
-  retry(options?: { delaySeconds?: number }): void;
+  retry(options?: Partial<Record<'delaySeconds', number>>): void;
   ack(): void;
 }
 
@@ -4521,7 +4520,7 @@ export interface WorkersQueueMessage<Body = unknown> {
 export interface WorkersMessageBatch<Body = unknown> {
   readonly messages: readonly WorkersQueueMessage<Body>[];
   readonly queue: string;
-  retryAll(options?: { delaySeconds?: number }): void;
+  retryAll(options?: Partial<Record<'delaySeconds', number>>): void;
   ackAll(): void;
 }
 
