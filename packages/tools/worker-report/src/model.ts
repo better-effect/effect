@@ -46,6 +46,25 @@ export interface SessionLink {
   readonly lastStatus: string;
 }
 
+export interface RecordedRun {
+  readonly agentId: string;
+  readonly issue: number;
+  readonly state: string;
+  readonly pull: number | undefined;
+  readonly runId: string;
+  readonly branch: string | undefined;
+  readonly detached: boolean;
+  readonly worktree: string | undefined;
+  readonly phase: string;
+  readonly live: boolean;
+}
+
+export interface DirectorFacts {
+  readonly alive: boolean;
+  readonly slots: number;
+  readonly runs: readonly RecordedRun[];
+}
+
 export interface Facts {
   readonly now: number;
   readonly sessions: readonly SessionTelemetry[] | undefined;
@@ -59,6 +78,7 @@ export interface Facts {
   readonly runsSource: string;
   readonly links?: readonly SessionLink[] | undefined;
   readonly mainClone?: Worktree | undefined;
+  readonly director?: DirectorFacts | undefined;
 }
 
 export interface DiagnosisLimits {

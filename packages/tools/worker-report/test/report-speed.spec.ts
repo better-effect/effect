@@ -199,7 +199,7 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     function source<A>(value: A): Op<A> {
       return op('source')(async () => {
         started += 1;
-        for (let wait = 0; wait < 100 && started < 5; wait += 1) await yieldNow();
+        for (let wait = 0; wait < 100 && started < 6; wait += 1) await yieldNow();
         seen.push(started);
         return value;
       });
@@ -215,11 +215,12 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
       processes: source(undefined),
       runs: source({ runs: undefined, links: undefined, source: 'file' }),
       sessions: source(undefined),
+      director: source(undefined),
     };
     const facts = await valueOf(readSources(sources));
     expect(facts).toBeDefined();
     if (facts === undefined) return;
-    expect(seen).toStrictEqual([5, 5, 5, 5, 5]);
+    expect(seen).toStrictEqual([6, 6, 6, 6, 6, 6]);
     expect(facts.runs.source).toBe('file');
     expect(facts.tracker.pulls.size).toBe(0);
   });
@@ -244,6 +245,7 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     const environment = {
       env: {
         T3_STATE_FILE: path.join(repository, 'none.sqlite'),
+        AGENT_DIRECTOR_HOME: path.join(repository, 'none-director'),
         BE_OTEL_HOME: path.join(repository, 'none'),
       },
       cwd: repository,

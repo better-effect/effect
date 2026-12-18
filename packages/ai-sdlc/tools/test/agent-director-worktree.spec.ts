@@ -1,0 +1,488 @@
+import { fakeClock, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { StateError } from '../agent-director/src/errors.ts';
+import type { GitError } from '../agent-director/src/errors.ts';
+import type { GitPort } from '../agent-director/src/ports.ts';
+import type { WorktreeRecord } from '../agent-director/src/model.ts';
+import { serialLock } from '../agent-director/src/serial-lock.ts';
+import {
+  DETACHED_STATES,
+  makeWorktree,
+  nameOf,
+  NO_WORKTREE_STATES,
+  readWorktreeFacts,
+  scratchPlan,
+  standOnBase,
+  worktreePlan,
+} from '../agent-director/src/worktree.ts';
+import type { WorktreeFacts, WorktreePlan } from '../agent-director/src/worktree.ts';
+import { fakeGit } from './support/agent-director/fake-git.ts';
+import { failureOf, valueOf } from './support/agent-director/route-fixtures.ts';
+import { memoryFolder, recorded, settled } from './support/agent-director/run-folder-fake.ts';
+
+const ROOT = '/main/.worktrees';
+const RUN = 'octo/mbp/mbp-worker-1@20261218T100000Z';
+const SHA = 'a'.repeat(40);
+
+function facts(patch: Partial<WorktreeFacts> = {}): WorktreeFacts {
+  return {
+    state: 'red',
+    issue: 12,
+    branch: 'issue-12',
+    root: ROOT,
+    local: undefined,
+    remoteSha: undefined,
+    taken: new Set(),
+    continued: undefined,
+    ...patch,
+  };
+}
+
+function addOf(plan: WorktreePlan): {
+  form: string;
+  fastForward: string | undefined;
+  detached: boolean;
+  note: string | undefined;
+  name: string;
+} {
+  if (plan.kind !== 'add')
+    return { form: plan.kind, fastForward: undefined, detached: false, note: undefined, name: '' };
+  return {
+    form: JSON.stringify(plan.add),
+    fastForward: plan.fastForward,
+    detached: plan.detached,
+    note: plan.note,
+    name: plan.name,
+  };
+}
+
+const LOCAL = { sha: 'b'.repeat(40), ownCommits: 0, checkedOutAt: undefined };
+
+describe('worktree: unit tests generated from this BDD description: Given the facts of an item and a fake git, When the base is stood on and the worktree is planned and made, Then the ten rows of worktree.md give their form, fast-forward and note, a taken name gets a suffix, one lock orders the git writes, and a failure keeps what was made', () => {
+  it('[ADWT-01] a clean main clone: fetch, status, stand on the base ref, the sha of it', async () => {
+    const git = fakeGit({ remote: { 'origin/main': SHA } });
+    const stand = valueOf(
+      await run(
+        standOnBase(git, {
+          mainClone: '/main',
+          baseRef: 'origin/main',
+          startSha: 'start',
+          selfPaths: ['p'],
+        }),
+      ),
+    );
+    expect(git.calls.map((call) => call.method)).toStrictEqual([
+      'fetch',
+      'status',
+      'standOn',
+      'changedFiles',
+    ]);
+    expect(stand).toStrictEqual({ mainSha: SHA, dirty: [], newerSelf: false });
+  });
+
+  it('[ADWT-02] a base ref of the feature branch is stood on, and a red item still gets a new branch from origin/main', async () => {
+    const git = fakeGit({ remote: { 'origin/issue-3562': 'e'.repeat(40) } });
+    const stand = valueOf(
+      await run(
+        standOnBase(git, {
+          mainClone: '/main',
+          baseRef: 'origin/issue-3562',
+          startSha: 's',
+          selfPaths: [],
+        }),
+      ),
+    );
+    expect(stand.mainSha).toBe('e'.repeat(40));
+    expect(git.calls.find((call) => call.method === 'standOn')?.args).toStrictEqual([
+      'origin/issue-3562',
+    ]);
+    expect(addOf(worktreePlan(facts())).form).toContain('"base":"origin/main"');
+  });
+
+  it('[ADWT-03] one changed file of the agent-director itself: newerSelf', async () => {
+    const git = fakeGit({ changed: ['packages/x/a.ts'] });
+    const stand = valueOf(
+      await run(
+        standOnBase(git, {
+          mainClone: '/main',
+          baseRef: 'origin/main',
+          startSha: 's',
+          selfPaths: ['packages/x'],
+        }),
+      ),
+    );
+    expect(stand.newerSelf).toBe(true);
+  });
+
+  it('[ADWT-04] row 0: plan, plan review, decide and merge get no worktree', () => {
+    for (const state of NO_WORKTREE_STATES)
+      expect(worktreePlan(facts({ state })).kind).toBe('none');
+  });
+
+  it('[ADWT-05] row 1: a continued worktree is reused', () => {
+    const plan = worktreePlan(
+      facts({ continued: { path: `${ROOT}/red-12-2`, name: 'red-12-2', branch: 'issue-12' } }),
+    );
+    expect(plan).toStrictEqual({
+      kind: 'reuse',
+      name: 'red-12-2',
+      path: `${ROOT}/red-12-2`,
+      branch: 'issue-12',
+    });
+  });
+
+  it('[ADWT-06] row 2: a review state is detached on origin/<b>', () => {
+    for (const state of DETACHED_STATES) {
+      const out = addOf(worktreePlan(facts({ state, remoteSha: SHA })));
+      expect(out.form).toBe(
+        JSON.stringify({
+          kind: 'detached',
+          path: `${ROOT}/${state}-12`,
+          commitish: 'origin/issue-12',
+        }),
+      );
+      expect(out.detached).toBe(true);
+    }
+  });
+
+  it('[ADWT-07] row 3: no local and no remote branch: a new branch from origin/main', () => {
+    const out = addOf(worktreePlan(facts()));
+    expect(out.form).toBe(
+      JSON.stringify({
+        kind: 'new-branch',
+        path: `${ROOT}/red-12`,
+        branch: 'issue-12',
+        base: 'origin/main',
+      }),
+    );
+    expect([out.fastForward, out.detached, out.note]).toStrictEqual([undefined, false, undefined]);
+  });
+
+  it('[ADWT-08] row 4: no local and a remote branch: the branch', () => {
+    expect(addOf(worktreePlan(facts({ remoteSha: SHA }))).form).toBe(
+      JSON.stringify({ kind: 'branch', path: `${ROOT}/red-12`, branch: 'issue-12' }),
+    );
+  });
+
+  it('[ADWT-09] row 5: a local branch checked out elsewhere is detached on origin/<b>, or on origin/main with no remote', () => {
+    const local = { ...LOCAL, checkedOutAt: '/other/place' };
+    const withRemote = addOf(worktreePlan(facts({ local, remoteSha: SHA })));
+    expect(withRemote.form).toContain('origin/issue-12');
+    expect(withRemote.note).toBe('issue-12 is checked out in /other/place');
+    expect(addOf(worktreePlan(facts({ local }))).form).toContain('origin/main');
+  });
+
+  it('[ADWT-10] row 6: own commits and a remote: detached on origin/<b> with the note', () => {
+    const out = addOf(worktreePlan(facts({ local: { ...LOCAL, ownCommits: 2 }, remoteSha: SHA })));
+    expect(out.form).toContain('origin/issue-12');
+    expect(out.note).toBe(`local issue-12 holds 2 commits not on the remote, newest ${LOCAL.sha}`);
+  });
+
+  it('[ADWT-11] row 7: own commits and no remote: detached on origin/main with the note', () => {
+    const out = addOf(worktreePlan(facts({ local: { ...LOCAL, ownCommits: 1 } })));
+    expect(out.form).toContain('origin/main');
+    expect(out.note).toBe(
+      `local issue-12 holds commits not on main, newest ${LOCAL.sha}; left as it is`,
+    );
+  });
+
+  it('[ADWT-12] row 8: no own commits and a remote: the branch, then a fast-forward to origin/<b>', () => {
+    const out = addOf(worktreePlan(facts({ local: LOCAL, remoteSha: SHA })));
+    expect([out.form, out.fastForward, out.detached]).toStrictEqual([
+      JSON.stringify({ kind: 'branch', path: `${ROOT}/red-12`, branch: 'issue-12' }),
+      'origin/issue-12',
+      false,
+    ]);
+  });
+
+  it('[ADWT-13] row 9: no own commits and no remote: the branch, then a fast-forward to origin/main', () => {
+    expect(addOf(worktreePlan(facts({ local: LOCAL }))).fastForward).toBe('origin/main');
+  });
+
+  it('[ADWT-14] nameOf gives red-12, then red-12-2, then red-12-3', () => {
+    expect(nameOf('red-12', new Set())).toBe('red-12');
+    expect(nameOf('red-12', new Set(['red-12']))).toBe('red-12-2');
+    expect(nameOf('red-12', new Set(['red-12', 'red-12-2']))).toBe('red-12-3');
+  });
+
+  it('[ADWT-15] row 3 call order: addWorktree, markWorktree, record, head', async () => {
+    const git = fakeGit();
+    const order: string[] = [];
+    const record = (worktree: WorktreeRecord): Op<void, StateError> => {
+      order.push(`record:${worktree.name}`);
+      return recorded();
+    };
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts()),
+          runId: RUN,
+          scratch: false,
+          record,
+        }),
+      ),
+    );
+    expect(git.calls.map((call) => call.method)).toStrictEqual([
+      'addWorktree',
+      'markWorktree',
+      'head',
+    ]);
+    expect(git.calls[1]?.args).toStrictEqual([`${ROOT}/red-12`, RUN]);
+    expect(order).toStrictEqual(['record:red-12']);
+    expect(
+      made.kind === 'made' ? [made.record.madeByThisRun, made.record.detached, made.baseSha] : [],
+    ).toStrictEqual([true, false, SHA]);
+  });
+
+  it('[ADWT-16] a reused worktree gets a new mark and madeByThisRun false', async () => {
+    const git = fakeGit();
+    const plan = worktreePlan(
+      facts({ continued: { path: `${ROOT}/red-12-2`, name: 'red-12-2', branch: 'issue-12' } }),
+    );
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan,
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(git.calls.map((call) => call.method)).toStrictEqual(['markWorktree', 'head']);
+    expect(made.kind === 'made' ? made.record.madeByThisRun : undefined).toBe(false);
+  });
+
+  it('[ADWT-17] two makes on one lock: the second add starts after the first ends', async () => {
+    const base = fakeGit();
+    const events: string[] = [];
+    const git: GitPort = {
+      ...base,
+      addWorktree: (input) =>
+        op<{ errors: GitError }>('slow-add')(async (ctx) => {
+          events.push(`start ${input.path}`);
+          await ctx.sleep(20);
+          await ctx.use(base.addWorktree(input));
+          events.push(`end ${input.path}`);
+        }),
+    };
+    const lock = serialLock();
+    const input = (name: string) => ({
+      plan: worktreePlan(facts({ taken: new Set(name === 'a' ? [] : ['red-12']) })),
+      runId: RUN,
+      scratch: false,
+      record: () => recorded(),
+    });
+    const clock = fakeClock({ now: 0, sleep: 'virtual' });
+    const both = Promise.all([
+      run(makeWorktree(git, lock, input('a')), {}, { clock }),
+      run(makeWorktree(git, lock, input('b')), {}, { clock }),
+    ]);
+    for (let count = 0; count < 8; count += 1) {
+      await clock.advance(0);
+      await clock.advance(20);
+    }
+    await both;
+    expect(events).toStrictEqual([
+      `start ${ROOT}/red-12`,
+      `end ${ROOT}/red-12`,
+      `start ${ROOT}/red-12-2`,
+      `end ${ROOT}/red-12-2`,
+    ]);
+  });
+
+  it('[ADWT-18] a scratch plan of plan #7 on the issue branch: plan-7-scratch detached on origin/issue-7', () => {
+    const plan = scratchPlan({
+      state: 'plan',
+      issue: 7,
+      branch: 'issue-7',
+      base: 'issue-branch',
+      taken: new Set(),
+      root: ROOT,
+    });
+    expect(addOf(plan)).toMatchObject({
+      name: 'plan-7-scratch',
+      form: JSON.stringify({
+        kind: 'detached',
+        path: `${ROOT}/plan-7-scratch`,
+        commitish: 'origin/issue-7',
+      }),
+    });
+    expect(
+      addOf(
+        scratchPlan({
+          state: 'plan',
+          issue: 7,
+          branch: 'issue-7',
+          base: 'origin/main',
+          taken: new Set(['plan-7-scratch']),
+          root: ROOT,
+        }),
+      ).name,
+    ).toBe('plan-7-scratch-2');
+  });
+
+  it('[ADWT-19] all nine names taken: no-worktree-name and no add', async () => {
+    const taken = new Set([
+      'red-12',
+      ...Array.from({ length: 8 }, (_, at) => `red-12-${String(at + 2)}`),
+    ]);
+    const git = fakeGit();
+    const plan = worktreePlan(facts({ taken }));
+    expect(plan.kind).toBe('no-name');
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan,
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'failed' ? made.cause : '').toBe('no-worktree-name');
+    expect(git.calls).toHaveLength(0);
+  });
+
+  it('[ADWT-20] a paused mark but a process inside: the worktree is not reused', async () => {
+    const path = `${ROOT}/red-12-2`;
+    const git = fakeGit({
+      worktrees: [{ path, head: SHA, branch: 'issue-12' }],
+      processes: { [path]: [{ pid: 9, command: 'node' }] },
+    });
+    await run(git.markWorktree(path, RUN));
+    const read = valueOf(
+      await run(
+        readWorktreeFacts(git, memoryFolder(), {
+          mainClone: '/main',
+          root: ROOT,
+          state: 'red',
+          issue: 12,
+          branch: 'issue-12',
+          continues: { runId: RUN, step: 's', head: 'h' },
+        }),
+      ),
+    );
+    expect(read.continued).toBeUndefined();
+    expect(read.taken.has('red-12-2')).toBe(true);
+  });
+
+  it('[ADWT-21] a folder under .worktrees that git does not list is taken, and a free paused one is reused', async () => {
+    const path = `${ROOT}/red-12`;
+    const git = fakeGit({ worktrees: [{ path, head: SHA, branch: 'issue-12' }] });
+    await run(git.markWorktree(path, RUN));
+    const files = memoryFolder({ [`${ROOT}/red-12-3/x`]: 'y' });
+    const read = valueOf(
+      await run(
+        readWorktreeFacts(git, files, {
+          mainClone: '/main',
+          root: ROOT,
+          state: 'red',
+          issue: 12,
+          branch: 'issue-12',
+          continues: { runId: RUN, step: 's', head: 'h' },
+        }),
+      ),
+    );
+    expect(read.taken.has('red-12-3')).toBe(true);
+    expect(read.continued?.name).toBe('red-12');
+  });
+
+  it('[ADWT-22] a dirty main clone: no standOn, the old head and the lines', async () => {
+    const git = fakeGit({ status: [' M a.ts'], head: 'f'.repeat(40) });
+    const stand = valueOf(
+      await run(
+        standOnBase(git, {
+          mainClone: '/main',
+          baseRef: 'origin/main',
+          startSha: 's',
+          selfPaths: [],
+        }),
+      ),
+    );
+    expect(git.calls.map((call) => call.method)).not.toContain('standOn');
+    expect(stand).toMatchObject({ mainSha: 'f'.repeat(40), dirty: [' M a.ts'] });
+  });
+
+  it('[ADWT-23] the add fails with already checked out: the detail holds the git text and nothing is removed', async () => {
+    const git = fakeGit();
+    git.failNext('addWorktree', 'fatal: already checked out');
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts()),
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'failed' ? [made.cause, made.detail, made.record] : []).toStrictEqual([
+      'worktree-add-failed',
+      'fatal: already checked out',
+      undefined,
+    ]);
+    expect(git.calls.map((call) => call.method)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-24] the fast-forward fails: worktree-add-failed with the record, written first', async () => {
+    const git = fakeGit();
+    git.failNext('merge', 'fatal: not a fast-forward');
+    const records: string[] = [];
+    const plan = worktreePlan(facts({ local: LOCAL, remoteSha: SHA }));
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan,
+          runId: RUN,
+          scratch: false,
+          record: (worktree) => {
+            records.push(worktree.name);
+            return recorded();
+          },
+        }),
+      ),
+    );
+    expect(records).toStrictEqual(['red-12']);
+    expect(made.kind === 'failed' ? [made.cause, made.record?.name] : []).toStrictEqual([
+      'worktree-add-failed',
+      'red-12',
+    ]);
+  });
+
+  it('[ADWT-25] a fetch that fails: standOnBase fails with the git error', async () => {
+    const git = fakeGit();
+    git.failNext('fetch', 'cannot lock ref');
+    const error = failureOf(
+      await run(
+        standOnBase(git, {
+          mainClone: '/main',
+          baseRef: 'origin/main',
+          startSha: 's',
+          selfPaths: [],
+        }),
+      ),
+    );
+    expect(error.stderr).toBe('cannot lock ref');
+  });
+
+  it('[ADWT-26] a record that cannot be written fails the make with the state error', async () => {
+    const git = fakeGit();
+    const error = failureOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts()),
+          runId: RUN,
+          scratch: false,
+          record: () =>
+            settled({
+              kind: 'failure',
+              error: new StateError({ message: 'no', file: 'f', problems: [] }),
+            }),
+        }),
+      ),
+    );
+    expect(error.message).toBe('no');
+  });
+});

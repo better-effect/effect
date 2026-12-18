@@ -1,5 +1,285 @@
-import { notImplemented } from '@better-effect/kernel';
+import type { TelemetryRow } from './documents.ts';
+import { MAX_NUDGES } from './model.ts';
+import type { AgentStatus, Limits, RunRecord } from './model.ts';
+import { runStartOf } from './telemetry.ts';
 
-export const readWatchFacts: () => never = notImplemented;
-export const observe: () => never = notImplemented;
-export const stopStuck: () => never = notImplemented;
+export const IDLE_GRACE_MS = 60_000;
+export const STUCK_LIMIT = 3;
+export const MISSED_TICKS_LIMIT = 5;
+export const SERVER_DOWN_MS = 120_000;
+export const PROVIDER_VERDICTS: readonly string[] = Object.freeze([
+  'provider-errors',
+  'provider-stopped',
+  'usage-limit',
+]);
+const MINUTE_MS = 60_000;
+
+export type StuckReason =
+  | 'hung-model'
+  | 'hung-tool'
+  | 'died'
+  | 'silent-run'
+  | 'active-run'
+  | 'unknown-state';
+export type AgentView =
+  | { readonly kind: 'agent'; readonly status: AgentStatus }
+  | { readonly kind: 'gone' }
+  | { readonly kind: 'no-answer' };
+export type ResultState = 'this-run' | 'other-run' | 'none' | 'unreadable';
+export interface WatchInput {
+  readonly now: number;
+  readonly agent: AgentView;
+  readonly screen: string | undefined;
+  readonly result: ResultState;
+  readonly telemetry: TelemetryRow | 'no-data';
+  readonly head: string | undefined;
+  readonly runFolderChangedAt: number | undefined;
+}
+export interface RunView {
+  readonly runId: string;
+  readonly issue: number;
+  readonly state: string;
+  readonly startedAt: number;
+  readonly promptSentAt: number;
+  readonly nudges: number;
+  readonly lastActivityAt: number | undefined;
+}
+export interface WatchMemory {
+  readonly screen: string | undefined;
+  readonly screenChangedAt: number;
+  readonly status: AgentStatus | undefined;
+  readonly statusSince: number;
+  readonly head: string | undefined;
+  readonly progressAt: number;
+  readonly nudgedAt: number | undefined;
+  readonly providerSaid: string | undefined;
+  readonly missedTicks: number;
+}
+export type WatchDecision =
+  | { readonly kind: 'skip' }
+  | { readonly kind: 'session-lost' }
+  | { readonly kind: 'blocked' }
+  | { readonly kind: 'turn-ended' }
+  | { readonly kind: 'nudge'; readonly count: number }
+  | { readonly kind: 'no-result' }
+  | { readonly kind: 'provider-wait'; readonly verdict: string; readonly first: boolean }
+  | { readonly kind: 'stuck'; readonly cause: StuckReason }
+  | { readonly kind: 'working'; readonly summary: string };
+export interface Observed {
+  readonly decision: WatchDecision;
+  readonly memory: WatchMemory;
+}
+export type HerdrHealth =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'silent'; readonly first: boolean }
+  | { readonly kind: 'server-down' };
+
+function timeOf(text: string | null): number | undefined {
+  if (text === null) return undefined;
+  const time = Date.parse(text);
+  return Number.isFinite(time) ? time : undefined;
+}
+
+export function runViewOf(run: RunRecord): RunView {
+  const startedAt = runStartOf(run.runId) ?? timeOf(run.phaseAt) ?? 0;
+  return {
+    runId: run.runId,
+    issue: run.issue,
+    state: run.state,
+    startedAt,
+    promptSentAt: timeOf(run.promptSentAt) ?? startedAt,
+    nudges: run.nudges,
+    lastActivityAt: timeOf(run.lastActivityAt),
+  };
+}
+
+export function memoryOf(run: RunView, now: number): WatchMemory {
+  return {
+    screen: undefined,
+    screenChangedAt: run.lastActivityAt ?? run.promptSentAt,
+    status: undefined,
+    statusSince: now,
+    head: undefined,
+    progressAt: run.startedAt,
+    nudgedAt: undefined,
+    providerSaid: undefined,
+    missedTicks: 0,
+  };
+}
+
+function withScreen(memory: WatchMemory, input: WatchInput): WatchMemory {
+  if (input.screen === undefined || input.screen === memory.screen) return memory;
+  return {
+    ...memory,
+    screen: input.screen,
+    screenChangedAt: memory.screen === undefined ? memory.screenChangedAt : input.now,
+  };
+}
+
+function withStatus(memory: WatchMemory, input: WatchInput): WatchMemory {
+  if (input.agent.kind !== 'agent' || input.agent.status === memory.status) return memory;
+  return { ...memory, status: input.agent.status, statusSince: input.now };
+}
+
+function withProgress(memory: WatchMemory, input: WatchInput): WatchMemory {
+  const moved = input.head !== undefined && memory.head !== undefined && input.head !== memory.head;
+  const head = input.head ?? memory.head;
+  const progressAt = moved ? input.now : memory.progressAt;
+  const folder = input.runFolderChangedAt;
+  return {
+    ...memory,
+    head,
+    progressAt: folder !== undefined && folder > progressAt ? folder : progressAt,
+  };
+}
+
+export function nextMemory(memory: WatchMemory, input: WatchInput): WatchMemory {
+  if (input.agent.kind === 'no-answer') {
+    return { ...memory, missedTicks: memory.missedTicks + 1 };
+  }
+  return withProgress(withStatus(withScreen({ ...memory, missedTicks: 0 }, input), input), input);
+}
+
+export function summaryOf(run: RunView, status: string, now: number): string {
+  const minutes = Math.max(0, Math.floor((now - run.startedAt) / MINUTE_MS));
+  return `#${String(run.issue)} ${run.state} ${status} ${String(minutes)}m`;
+}
+
+function stuck(cause: StuckReason, memory: WatchMemory): Observed {
+  return { decision: { kind: 'stuck', cause }, memory };
+}
+
+function idleObserved(run: RunView, input: WatchInput, memory: WatchMemory): Observed | undefined {
+  if (input.result === 'this-run' || input.result === 'unreadable') {
+    return { decision: { kind: 'turn-ended' }, memory };
+  }
+  const waited = input.now - memory.statusSince >= IDLE_GRACE_MS;
+  const gap = memory.nudgedAt === undefined || input.now - memory.nudgedAt >= IDLE_GRACE_MS;
+  if (!waited || !gap) return undefined;
+  return run.nudges < MAX_NUDGES
+    ? {
+        decision: { kind: 'nudge', count: run.nudges + 1 },
+        memory: { ...memory, nudgedAt: input.now },
+      }
+    : { decision: { kind: 'no-result' }, memory };
+}
+
+function providerObserved(telemetry: TelemetryRow, memory: WatchMemory): Observed | undefined {
+  if (!PROVIDER_VERDICTS.includes(telemetry.verdict)) return undefined;
+  return {
+    decision: {
+      kind: 'provider-wait',
+      verdict: telemetry.verdict,
+      first: memory.providerSaid !== telemetry.verdict,
+    },
+    memory: { ...memory, providerSaid: telemetry.verdict },
+  };
+}
+
+function telemetryObserved(telemetry: TelemetryRow, memory: WatchMemory): Observed | undefined {
+  const provider = providerObserved(telemetry, memory);
+  if (provider !== undefined) return provider;
+  switch (telemetry.verdict) {
+    case 'hung-model':
+      return stuck('hung-model', memory);
+    case 'hung-tool':
+      return stuck('hung-tool', memory);
+    case 'died':
+      return stuck('died', memory);
+    default:
+      return undefined;
+  }
+}
+
+function workingObserved(
+  run: RunView,
+  input: WatchInput,
+  limits: Limits,
+  memory: WatchMemory,
+): Observed {
+  const { now, telemetry } = input;
+  const known = telemetry === 'no-data' ? undefined : telemetryObserved(telemetry, memory);
+  if (known !== undefined) return known;
+  if (telemetry === 'no-data' && now - memory.screenChangedAt >= limits.silentRun) {
+    return stuck('silent-run', memory);
+  }
+  if (now - run.startedAt >= limits.activeRun && now - memory.progressAt >= limits.activeRun) {
+    return stuck('active-run', memory);
+  }
+  return { decision: { kind: 'working', summary: summaryOf(run, 'working', now) }, memory };
+}
+
+function statusObserved(
+  run: RunView,
+  input: WatchInput,
+  limits: Limits,
+  memory: WatchMemory,
+  status: AgentStatus,
+): Observed {
+  switch (status) {
+    case 'blocked':
+      return { decision: { kind: 'blocked' }, memory };
+    case 'idle':
+    case 'done':
+      return (
+        idleObserved(run, input, memory) ?? {
+          decision: { kind: 'working', summary: summaryOf(run, status, input.now) },
+          memory,
+        }
+      );
+    case 'working':
+      return workingObserved(run, input, limits, memory);
+    case 'unknown':
+      return input.now - memory.statusSince > limits.silence
+        ? stuck('unknown-state', memory)
+        : {
+            decision: { kind: 'working', summary: summaryOf(run, status, input.now) },
+            memory,
+          };
+    default:
+      return status satisfies never;
+  }
+}
+
+export function observe(
+  run: RunView,
+  input: WatchInput,
+  limits: Limits,
+  memory: WatchMemory,
+): Observed {
+  const next = nextMemory(memory, input);
+  switch (input.agent.kind) {
+    case 'no-answer':
+      return { decision: { kind: 'skip' }, memory: next };
+    case 'gone':
+      return { decision: { kind: 'session-lost' }, memory: next };
+    case 'agent':
+      return statusObserved(run, input, limits, next, input.agent.status);
+    default:
+      return input.agent satisfies never;
+  }
+}
+
+export function stuckCountAfter(count: number, cause: StuckReason | undefined): number {
+  return cause === undefined ? 0 : count + 1;
+}
+
+export function herdrHealthOf(input: {
+  readonly missedTicks: number;
+  readonly serverRuns: boolean | undefined;
+  readonly serverDownSince: number | undefined;
+  readonly now: number;
+}): HerdrHealth {
+  const { missedTicks, serverRuns, serverDownSince, now } = input;
+  if (
+    serverRuns === false &&
+    serverDownSince !== undefined &&
+    now - serverDownSince >= SERVER_DOWN_MS
+  ) {
+    return { kind: 'server-down' };
+  }
+  if (missedTicks >= MISSED_TICKS_LIMIT) {
+    return { kind: 'silent', first: missedTicks === MISSED_TICKS_LIMIT };
+  }
+  return { kind: 'ok' };
+}

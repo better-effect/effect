@@ -9,10 +9,13 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../../cli/tsconfig.lib.json"
+    },
+    {
       "path": "../../kernel/tsconfig.lib.json"
     },
     {
-      "path": "../../cli/tsconfig.lib.json"
+      "path": "../../ai-sdlc/tools/agent-director/tsconfig.lib.json"
     },
     {
       "path": "../../core/tsconfig.lib.json"
