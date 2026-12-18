@@ -34,8 +34,11 @@ export interface RecoverPlan {
   readonly record?: { readonly outcome: Outcome; readonly cause: string };
 }
 
-export interface RecoverPorts extends ClaimPorts {
+export interface PendingPorts extends ClaimPorts {
   readonly herdr: HerdrPort;
+}
+
+export interface RecoverPorts extends PendingPorts {
   readonly breakerMs: number;
   readonly clear: (slot: string) => Op<unknown, StateError>;
   readonly onContinue: (claimed: Claimed) => void;
@@ -167,7 +170,7 @@ export function recoveredClaimed(slot: SlotRecord, run: RunRecord): Claimed {
   };
 }
 
-function factsOf(ports: RecoverPorts, slot: SlotRecord, run: RunRecord): Op<RecoverFacts> {
+function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<RecoverFacts> {
   return op('recover-facts')(async (ctx) => {
     const comments = await ctx.use(tried(ports, () => ports.tracker.comments(run.issue)));
     const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
@@ -188,7 +191,7 @@ function factsOf(ports: RecoverPorts, slot: SlotRecord, run: RunRecord): Op<Reco
 }
 
 function applyDrop(
-  ports: RecoverPorts,
+  ports: PendingPorts,
   slot: SlotRecord,
   run: RunRecord,
   deleteRef: boolean,
@@ -216,8 +219,8 @@ function lateBeat(
   });
 }
 
-function markFinishing(
-  ports: RecoverPorts,
+export function markFinishing(
+  ports: PendingPorts,
   slot: string,
   record: { readonly outcome: Outcome; readonly cause: string },
 ): Op<void, StateError> {
@@ -283,7 +286,7 @@ function carryOut(
 }
 
 export function resolvePending(
-  ports: RecoverPorts,
+  ports: PendingPorts,
   slot: SlotRecord,
 ): Op<RecoverAction, StateError> {
   return op<{ errors: StateError }>('recover-resolve-pending')(async (ctx) => {
