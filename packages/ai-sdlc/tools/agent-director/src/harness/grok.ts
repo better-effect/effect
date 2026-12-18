@@ -1,3 +1,59 @@
-import { notImplemented } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { LoginKind } from '../model.ts';
+import type { Exec, ExecOutput, HarnessPort } from '../ports.ts';
+import { EXIT_TWICE, noEnv, outputOf, plainText, portOf } from './shared.ts';
 
-export const grokHarness: () => never = notImplemented;
+export const GROK_DOCS = 'https://grok.com/product/build';
+export const GROK_KEY_VARIABLES: readonly string[] = Object.freeze(['XAI_API_KEY', 'GROK_API_KEY']);
+export const GROK_SUBSCRIPTION_LINE = 'You are logged in with grok.com.';
+
+const MODELS_HEADING = 'Available models:';
+const MODEL_LINE: Readonly<RegExp> = Object.freeze(/^\s+[*-]\s+(\S+)/u);
+const KEY_LOGIN: Readonly<RegExp> = Object.freeze(/API key/iu);
+
+export function grokLoginKind(stdout: string): LoginKind {
+  const first = plainText(stdout)
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line !== '');
+  if (first === GROK_SUBSCRIPTION_LINE) return 'subscription';
+  return first !== undefined && KEY_LOGIN.test(first) ? 'api-key' : 'unknown';
+}
+
+export function grokModels(stdout: string): readonly string[] {
+  const lines = plainText(stdout).split('\n');
+  const heading = lines.findIndex((line) => line.trim() === MODELS_HEADING);
+  if (heading === -1) return [];
+  return lines.slice(heading + 1).flatMap((line) => {
+    const model = MODEL_LINE.exec(line)?.[1];
+    return model === undefined ? [] : [model];
+  });
+}
+
+function listed(exec: Exec): Op<ExecOutput | undefined> {
+  return outputOf(exec, 'grok', ['models']);
+}
+
+export function grokHarness(input: { readonly exec: Exec }): HarnessPort {
+  return portOf({
+    kind: 'grok',
+    exec: input.exec,
+    docs: GROK_DOCS,
+    keyVariables: GROK_KEY_VARIABLES,
+    clearCommand: '/clear',
+    exitKeys: EXIT_TWICE,
+    loginKind: () =>
+      op('grok-login')(async (ctx) => {
+        const output = await ctx.use(listed(input.exec));
+        return output === undefined ? 'unknown' : grokLoginKind(output.stdout);
+      }),
+    models: () =>
+      op('grok-models')(async (ctx) => {
+        const output = await ctx.use(listed(input.exec));
+        return output === undefined ? [] : grokModels(output.stdout);
+      }),
+    startArgs: (model) => ['-m', model, '--always-approve'],
+    startEnv: noEnv,
+  });
+}

@@ -1,0 +1,385 @@
+import { describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import { run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { HARNESS_KINDS } from '../agent-director/src/model.ts';
+import type { HarnessKind } from '../agent-director/src/model.ts';
+import type { ExecInput } from '../agent-director/src/ports.ts';
+import { claudeHarness, claudeLoginKind } from '../agent-director/src/harness/claude.ts';
+import { codexHarness, codexLoginKind, codexModels } from '../agent-director/src/harness/codex.ts';
+import { grokHarness, grokLoginKind, grokModels } from '../agent-director/src/harness/grok.ts';
+import {
+  harnessOf,
+  harnessRegistry,
+  keyVariablesSet,
+} from '../agent-director/src/harness/index.ts';
+import {
+  opencodeHarness,
+  opencodeModels,
+  opencodeProviders,
+} from '../agent-director/src/harness/opencode.ts';
+import { installedVersion, plainText } from '../agent-director/src/harness/shared.ts';
+import { fakeExec } from './support/agent-director/fake-runtime.ts';
+import type { ExecRule } from './support/agent-director/fake-runtime.ts';
+
+const CLAUDE_STATUS = JSON.stringify({
+  loggedIn: true,
+  authMethod: 'claude.ai',
+  apiProvider: 'firstParty',
+  email: 'person@example.com',
+  subscriptionType: 'team',
+});
+
+const CODEX_MODELS = JSON.stringify({
+  models: [
+    { slug: 'gpt-6.3-astra', visibility: 'list' },
+    { slug: 'gpt-reserve', visibility: 'hide' },
+    { slug: 'gpt-6-luna', visibility: 'list' },
+  ],
+});
+
+const OPENCODE_AUTH = JSON.stringify([
+  {
+    id: 'opencode',
+    name: 'OpenCode',
+    connections: [{ type: 'credential', id: 'cred_1', label: 'one', method: 'oauth' }],
+  },
+  {
+    id: 'mcp_804331a00565ad17',
+    name: 't3',
+    connections: [{ type: 'credential', id: 'cred_2', label: 'two', method: 'api' }],
+  },
+]);
+
+const OPENCODE_MODELS = [
+  'opencode-go/deepseek-v4.1-flash',
+  'opencode/flint-v1.1-free',
+  'openrouter/some-model',
+  '',
+].join('\n');
+
+const GROK_MODELS = [
+  'You are logged in with grok.com.',
+  '',
+  'Default model: grok-4.7',
+  '',
+  'Available models:',
+  '  * grok-4.7 (default)',
+  '  - grok-4.7-build-fast',
+  '  - grok-4.6',
+  '  - grok-4.5',
+  '',
+].join('\n');
+
+const VERSIONS: Readonly<Record<HarnessKind, string>> = Object.freeze({
+  claude: '2.1.352 (Claude Code)',
+  codex: 'codex-cli 0.178.0',
+  opencode: 'opencode v2.5.1',
+  grok: 'grok 1.0.112 (87734434fd21) [stable]',
+});
+
+function versionRules(): readonly ExecRule[] {
+  return HARNESS_KINDS.map((kind) => ({
+    match: [kind, '--version'],
+    output: { stdout: `${VERSIONS[kind]}\n` },
+  }));
+}
+
+async function valueOf<A>(step: Op<A>): Promise<A> {
+  const result = await run(step);
+  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
+}
+
+function wordsOf(calls: readonly ExecInput[]): readonly string[] {
+  return calls.map((call) => [call.command, ...call.args].join(' '));
+}
+
+describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only and a failure never throws', () => {
+  it('[AD-HAR-01] each --version text gives its version: "2.1.352 (Claude Code)", "codex-cli 0.178.0", "opencode v2.5.1", "grok 1.0.112 (87734434fd21) [stable]" (valid)', async () => {
+    const exec = fakeExec(versionRules());
+    const found = await Promise.all(
+      HARNESS_KINDS.map(async (kind) => valueOf(installedVersion(exec, kind))),
+    );
+    expect(found).toStrictEqual(['2.1.352', '0.178.0', '2.5.1', '1.0.112']);
+  });
+
+  it('[AD-HAR-02] a missing command (ExecError not-installed) gives undefined, not a failure (invalid)', async () => {
+    const exec = fakeExec([]);
+    expect(await valueOf(installedVersion(exec, 'claude'))).toBeUndefined();
+    const failing = fakeExec([{ match: ['codex', '--version'], output: { code: 1 } }]);
+    expect(await valueOf(installedVersion(failing, 'codex'))).toBeUndefined();
+  });
+
+  it('[AD-HAR-03] claude auth status with authMethod claude.ai and apiProvider firstParty gives subscription (valid)', async () => {
+    expect(claudeLoginKind(CLAUDE_STATUS)).toBe('subscription');
+    const exec = fakeExec([
+      { match: ['claude', 'auth', 'status', '--json'], output: { code: 1, stdout: CLAUDE_STATUS } },
+    ]);
+    const harness = claudeHarness({ exec, models: [] });
+    expect(await valueOf(harness.loginKind())).toBe('subscription');
+  });
+
+  it('[AD-HAR-04] claude auth status with another authMethod gives api-key; loggedIn false gives none; no JSON gives unknown (invalid)', () => {
+    expect(claudeLoginKind(JSON.stringify({ loggedIn: true, authMethod: 'setup-token' }))).toBe(
+      'api-key',
+    );
+    expect(
+      claudeLoginKind(
+        JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'bedrock' }),
+      ),
+    ).toBe('api-key');
+    expect(claudeLoginKind(JSON.stringify({ loggedIn: false }))).toBe('none');
+    expect(claudeLoginKind('not json')).toBe('unknown');
+    expect(claudeLoginKind('[1]')).toBe('unknown');
+  });
+
+  it('[AD-HAR-05] codex login status "Logged in using ChatGPT" on stderr gives subscription (valid)', async () => {
+    const exec = fakeExec([
+      {
+        match: ['codex', 'login', 'status'],
+        output: { stdout: '', stderr: 'Logged in using ChatGPT\n' },
+      },
+    ]);
+    expect(await valueOf(codexHarness({ exec }).loginKind())).toBe('subscription');
+  });
+
+  it('[AD-HAR-06] a codex line with "API key" gives api-key; other text gives unknown (invalid)', () => {
+    expect(codexLoginKind('Logged in using an API key - sk-***')).toBe('api-key');
+    expect(codexLoginKind('Not logged in')).toBe('none');
+    expect(codexLoginKind('something else')).toBe('unknown');
+  });
+
+  it('[AD-HAR-07] codex debug models gives only the slugs with visibility list, in order (valid)', async () => {
+    expect(codexModels(CODEX_MODELS)).toStrictEqual(['gpt-6.3-astra', 'gpt-6-luna']);
+    const exec = fakeExec([
+      { match: ['codex', 'debug', 'models'], output: { stdout: CODEX_MODELS } },
+    ]);
+    expect(await valueOf(codexHarness({ exec }).models())).toStrictEqual([
+      'gpt-6.3-astra',
+      'gpt-6-luna',
+    ]);
+  });
+
+  it('[AD-HAR-08] codex debug models with no JSON is called once more with --bundled (exceptional)', async () => {
+    const exec = fakeExec([
+      { match: ['codex', 'debug', 'models', '--bundled'], output: { stdout: CODEX_MODELS } },
+      { match: ['codex', 'debug', 'models'], output: { stdout: 'refresh failed' } },
+    ]);
+    expect(await valueOf(codexHarness({ exec }).models())).toStrictEqual([
+      'gpt-6.3-astra',
+      'gpt-6-luna',
+    ]);
+    expect(wordsOf(exec.calls)).toStrictEqual([
+      'codex debug models',
+      'codex debug models --bundled',
+    ]);
+    expect(codexModels('{"models": 3}')).toBeUndefined();
+    const nothing = fakeExec([{ match: ['codex', 'debug'], output: { stdout: 'x' } }]);
+    expect(await valueOf(codexHarness({ exec: nothing }).models())).toStrictEqual([]);
+  });
+
+  it('[AD-HAR-09] opencode auth list with an oauth connection gives subscription; the mcp_ entry is ignored (valid)', async () => {
+    const providers = opencodeProviders(OPENCODE_AUTH);
+    expect(providers).toStrictEqual(new Map([['opencode', 'subscription']]));
+    const exec = fakeExec([
+      {
+        match: ['opencode', 'auth', 'list', '--format', 'json'],
+        output: { stdout: OPENCODE_AUTH },
+      },
+    ]);
+    expect(await valueOf(opencodeHarness({ exec }).loginKind())).toBe('subscription');
+  });
+
+  it('[AD-HAR-10] opencode models keeps opencode-go/… through the opencode login and drops a provider with an api connection (invalid)', async () => {
+    const auth = JSON.stringify([
+      { id: 'opencode', connections: [{ method: 'oauth' }] },
+      { id: 'openrouter', connections: [{ method: 'key' }] },
+      { id: 'empty', connections: [] },
+    ]);
+    const providers = opencodeProviders(auth);
+    expect(providers).toStrictEqual(
+      new Map([
+        ['opencode', 'subscription'],
+        ['openrouter', 'api-key'],
+        ['empty', 'none'],
+      ]),
+    );
+    if (providers === undefined) return unreachable('expected providers');
+    expect(opencodeModels(OPENCODE_MODELS, providers)).toStrictEqual([
+      'opencode-go/deepseek-v4.1-flash',
+      'opencode/flint-v1.1-free',
+    ]);
+    const exec = fakeExec([
+      { match: ['opencode', 'auth', 'list'], output: { stdout: auth } },
+      { match: ['opencode', 'models'], output: { stdout: OPENCODE_MODELS } },
+    ]);
+    expect(await valueOf(opencodeHarness({ exec }).models())).toStrictEqual([
+      'opencode-go/deepseek-v4.1-flash',
+      'opencode/flint-v1.1-free',
+    ]);
+    expect(opencodeProviders('nope')).toBeUndefined();
+    return undefined;
+  });
+
+  it('[AD-HAR-11] the grok models text gives 4 models and subscription (valid)', async () => {
+    expect(grokModels(GROK_MODELS)).toStrictEqual([
+      'grok-4.7',
+      'grok-4.7-build-fast',
+      'grok-4.6',
+      'grok-4.5',
+    ]);
+    expect(grokLoginKind(GROK_MODELS)).toBe('subscription');
+    const exec = fakeExec([{ match: ['grok', 'models'], output: { stdout: GROK_MODELS } }]);
+    expect(await valueOf(grokHarness({ exec }).models())).toHaveLength(4);
+    expect(await valueOf(grokHarness({ exec }).loginKind())).toBe('subscription');
+  });
+
+  it('[AD-HAR-12] a grok first line other than the logged-in line gives unknown (invalid)', () => {
+    expect(grokLoginKind('You are logged in with an API key.\n')).toBe('api-key');
+    expect(grokLoginKind('Please log in\n')).toBe('unknown');
+    expect(grokLoginKind('')).toBe('unknown');
+    expect(grokModels('no heading here')).toStrictEqual([]);
+  });
+
+  it('[AD-HAR-13] each harness calls only the words of its table; grok gets only --version and models (exceptional)', async () => {
+    const exec = fakeExec([
+      ...versionRules(),
+      { match: ['grok', 'models'], output: { stdout: GROK_MODELS } },
+    ]);
+    const registry = harnessRegistry({ exec, claudeModels: ['claude-opus-5-5'] });
+    for (const harness of registry) {
+      await valueOf(harness.installed());
+      await valueOf(harness.loginKind());
+      await valueOf(harness.models());
+    }
+    const allowed = new Set([
+      'claude --version',
+      'claude auth status --json',
+      'codex --version',
+      'codex login status',
+      'codex debug models',
+      'codex debug models --bundled',
+      'opencode --version',
+      'opencode auth list --format json',
+      'opencode models',
+      'grok --version',
+      'grok models',
+    ]);
+    for (const words of wordsOf(exec.calls)) expect(allowed.has(words)).toBe(true);
+    expect(wordsOf(exec.calls).filter((words) => words.startsWith('grok'))).toStrictEqual([
+      'grok --version',
+      'grok models',
+      'grok models',
+    ]);
+  });
+
+  it('[AD-HAR-14] the start arguments, start environment, clear command and exit keys match the table (valid)', () => {
+    const [claude, codex, opencode, grok] = harnessRegistry({
+      exec: fakeExec([]),
+      claudeModels: [],
+    });
+    if (
+      claude === undefined ||
+      codex === undefined ||
+      opencode === undefined ||
+      grok === undefined
+    ) {
+      return unreachable('expected four harnesses');
+    }
+    expect(claude.startArgs('claude-sonnet-5-5', 'mbp-worker-1')).toStrictEqual([
+      '--model',
+      'claude-sonnet-5-5',
+      '--permission-mode',
+      'bypassPermissions',
+      '-n',
+      'mbp-worker-1',
+    ]);
+    expect(codex.startArgs('gpt-6-luna', 's')).toStrictEqual([
+      '-m',
+      'gpt-6-luna',
+      '-c',
+      'model_reasoning_effort=high',
+      '--dangerously-bypass-approvals-and-sandbox',
+    ]);
+    expect(opencode.startArgs('m', 's')).toStrictEqual(['--auto']);
+    expect(opencode.startEnv('opencode-go/deepseek-v4.1-flash')).toStrictEqual({
+      OPENCODE_CONFIG_CONTENT: '{"model":"opencode-go/deepseek-v4.1-flash"}',
+    });
+    expect(grok.startArgs('grok-4.7', 's')).toStrictEqual(['-m', 'grok-4.7', '--always-approve']);
+    expect([claude, codex, grok].map((harness) => harness.startEnv('m'))).toStrictEqual([
+      {},
+      {},
+      {},
+    ]);
+    expect([claude, codex, opencode, grok].map((harness) => harness.clearCommand)).toStrictEqual([
+      '/clear',
+      '/new',
+      '/new',
+      '/clear',
+    ]);
+    expect(claude.exitKeys).toStrictEqual([['ctrl+c'], ['ctrl+c']]);
+    expect(opencode.exitKeys).toStrictEqual([['ctrl+c']]);
+    expect(claude.docs).toBe('https://code.claude.com/docs/en/setup');
+    expect(grok.docs).toBe('https://grok.com/product/build');
+    return undefined;
+  });
+
+  it('[AD-HAR-15] the registry has the four harnesses in order; verifiedWithHerdr is false and modelProof undefined for each (valid)', async () => {
+    const list = harnessRegistry({ exec: fakeExec([]), claudeModels: ['claude-opus-5-5'] });
+    expect(list.map((harness) => harness.kind)).toStrictEqual([
+      'claude',
+      'codex',
+      'opencode',
+      'grok',
+    ]);
+    expect(list.map((harness) => harness.verifiedWithHerdr)).toStrictEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(list.map((harness) => harness.modelProof)).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(harnessOf(list, 'grok')?.command).toBe('grok');
+    expect(harnessOf([], 'grok')).toBeUndefined();
+    const claude = harnessOf(list, 'claude');
+    if (claude === undefined) return unreachable('expected claude');
+    expect(await valueOf(claude.models())).toStrictEqual(['claude-opus-5-5']);
+    return undefined;
+  });
+
+  it('[AD-HAR-16] keyVariablesSet names ANTHROPIC_API_KEY for claude and opencode, ignores an empty value, and holds no value (invalid)', () => {
+    const list = harnessRegistry({ exec: fakeExec([]), claudeModels: [] });
+    const hits = keyVariablesSet(list, {
+      ANTHROPIC_API_KEY: 'sk-secret-value',
+      OPENAI_API_KEY: '   ',
+      XAI_API_KEY: '',
+      DEEPSEEK_API_KEY: 'x',
+    });
+    expect(hits).toStrictEqual([
+      { name: 'ANTHROPIC_API_KEY', harnesses: ['claude', 'opencode'] },
+      { name: 'DEEPSEEK_API_KEY', harnesses: ['opencode'] },
+    ]);
+    expect(JSON.stringify(hits)).not.toContain('sk-secret-value');
+  });
+
+  it('[AD-HAR-17] a harness command that never ends is cut, and the port gives undefined, unknown or [] (exceptional)', async () => {
+    const exec = fakeExec(
+      HARNESS_KINDS.flatMap((kind) => [{ match: [kind], error: 'timeout' as const }]),
+    );
+    const list = harnessRegistry({ exec, claudeModels: [] });
+    for (const harness of list) {
+      expect(await valueOf(harness.installed())).toBeUndefined();
+      expect(await valueOf(harness.loginKind())).toBe('unknown');
+      if (harness.kind !== 'claude') expect(await valueOf(harness.models())).toStrictEqual([]);
+    }
+  });
+
+  it('[AD-HAR-18] plainText removes colour codes and carriage returns (valid)', () => {
+    expect(plainText('\u001B[32mOK\u001B[0m\r\n')).toBe('OK\n');
+  });
+});
