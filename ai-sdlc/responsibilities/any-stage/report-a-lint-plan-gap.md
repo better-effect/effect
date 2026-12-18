@@ -9,9 +9,9 @@
 
 <do>
 
-- Post the <fact>tracker.markers:lint-plan-gap</fact> marker with the files.
+- Add the effect `comment` with the marker <fact>tracker.markers:lint-plan-gap</fact> and the files.
 - Keep the branch and the PR. Convert the PR to draft.
-- Release the claim.
+- The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 

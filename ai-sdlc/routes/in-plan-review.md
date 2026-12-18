@@ -1,5 +1,7 @@
 # Route: in plan review, by the newest marker
 
+The runner takes this route from data. A session reads it only when its order names it.
+
 Route by the newest marker that is not a claim, released or trace marker: `ai-sdlc/common-knowledge/tracker/markers.md`.
 
 <switch>

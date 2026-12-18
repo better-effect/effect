@@ -9,9 +9,9 @@
 
 <do>
 
-- Post the <fact>tracker.markers:not-ready</fact> marker. List the threads and the comments.
-- Move the issue back to green.
-- Release the claim.
+- Add the effect `comment` with the marker <fact>tracker.markers:not-ready</fact>. List the threads and the comments.
+- Add the effect `swap-state-label` from `code-review` to `green`, with the row `code-open-threads`.
+- The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 

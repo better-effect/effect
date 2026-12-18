@@ -9,9 +9,9 @@
 
 <do>
 
-- When the change is to a process doc and another open PR changes one: open no PR. Make your issue depend on the other one, and hand off.
-- When no PR exists: open it ready, with the issue title, the closing line and the gate results. Write no tests-frozen line.
-- For an adopted PR: add the gate results to its body. Mark it ready.
+- When the change is to a process doc and another open PR changes one: open no PR. Add the effect `add-dependency` with the other issue as the blocker, and hand off.
+- When no PR exists: add the effect `open-pr` with `draft` false, the issue title, the closing line and the gate results in the body file. Write no tests-frozen line.
+- For an adopted PR: add the gate results to its body with the effect `edit-pr-body`. Add the effect `mark-pr-ready`.
 
 </do>
 

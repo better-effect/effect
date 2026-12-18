@@ -10,9 +10,10 @@
 <do>
 
 - For a gate that fails only in files that equal the main branch: first do the merge steps for that case.
-- Otherwise post the question in the question format, with ranked options.
-- Mark the issue as waiting on a person.
-- Push your work in progress.
+- Otherwise add the effect `comment` with the marker <fact>tracker.markers:question</fact>, in the question format, with ranked options.
+- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>.
+- Commit your work in progress and add the effect `push`, when the list of allowed effects of your work order holds `push`.
+- The outcome is `blocked` with the release reason `blocked`.
 
 </do>
 

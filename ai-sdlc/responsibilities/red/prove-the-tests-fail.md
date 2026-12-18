@@ -37,7 +37,7 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/red/check-your-claim-before-a-push.md`.
+- Next: `ai-sdlc/responsibilities/red/commit-the-tests.md`.
 
 </then>
 
