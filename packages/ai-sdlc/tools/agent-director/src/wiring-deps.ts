@@ -428,7 +428,7 @@ function continueOf(c: WiringContext): FinishDeps['continuePaused'] {
       const old = markersOf(read.snapshot.issueComments).find(
         (marker) => marker.kind === 'claim' && marker.run === run.runId,
       );
-      if (old === undefined || old.kind !== 'claim') {
+      if (old?.kind !== 'claim') {
         return ctx.fail(refusal(slot, 'own claim not found'));
       }
       const claim = await ctx.use(

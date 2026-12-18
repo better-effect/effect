@@ -3,7 +3,7 @@ import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { failLine } from './errors.ts';
 import type { StateError, CheckFailed } from './errors.ts';
-import { knowledgeOf } from './knowledge.ts';
+import { knowledgeOfPlan } from './knowledge.ts';
 import { controlStep } from './loop-control.ts';
 import { newMemory } from './loop-context.ts';
 import type {
@@ -24,7 +24,6 @@ import {
   refreshTokens,
 } from './loop-work.ts';
 import { serialLock } from './serial-lock.ts';
-import { parseTransitions } from './transition-docs.ts';
 import type { DirectorState, EndReason, ExitCode, Knowledge, StartPlan } from './model.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from './state-cell.ts';
@@ -242,16 +241,7 @@ function countOf(deps: LoopDeps): number {
 
 export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('run-director')(async (task) => {
-    const known = await task.use(
-      settle(
-        knowledgeOf({
-          files: deps.files,
-          mainClone: plan.mainClone,
-          config: plan.config,
-          parse: parseTransitions,
-        }),
-      ),
-    );
+    const known = await task.use(settle(knowledgeOfPlan(deps.files, plan)));
     if (known.kind === 'failure') {
       const error: CheckFailed = known.error;
       return endOf(1, 'error', [failLine(error.message, error.fix)]);

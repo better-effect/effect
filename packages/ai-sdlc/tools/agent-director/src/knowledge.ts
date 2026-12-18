@@ -8,6 +8,7 @@ import { markerTextsOf } from './markers.ts';
 import type { DirectorConfig, Knowledge } from './model.ts';
 import type { DirectorFiles } from './ports.ts';
 import type { TransitionsRead } from './steps.ts';
+import { parseTransitions } from './transition-docs.ts';
 
 export const KNOWLEDGE_CHECK = 'knowledge';
 export const KNOWLEDGE_FIX = 'git fetch origin and stand on the base ref';
@@ -55,5 +56,17 @@ export function knowledgeOf(input: KnowledgeInput): Op<Knowledge, CheckFailed> {
       transitions: read.rows,
       markerTexts: markerTextsOf(markersText),
     };
+  });
+}
+
+export function knowledgeOfPlan(
+  files: DirectorFiles,
+  plan: { readonly mainClone: string; readonly config: DirectorConfig },
+): Op<Knowledge, CheckFailed> {
+  return knowledgeOf({
+    files,
+    mainClone: plan.mainClone,
+    config: plan.config,
+    parse: parseTransitions,
   });
 }

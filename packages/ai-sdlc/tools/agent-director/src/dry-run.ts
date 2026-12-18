@@ -8,12 +8,11 @@ import { pickBoardSource } from './candidates.ts';
 import type { BoardRead } from './candidates.ts';
 import { failLine } from './errors.ts';
 import type { StateError } from './errors.ts';
-import { knowledgeOf } from './knowledge.ts';
+import { knowledgeOfPlan } from './knowledge.ts';
 import type { DirectorEnd, LoopDeps } from './loop-context.ts';
 import type { Knowledge, StartPlan } from './model.ts';
 import { slotsOf } from './slots.ts';
 import type { SlotPlan } from './slots.ts';
-import { parseTransitions } from './transition-docs.ts';
 
 export const DRY_RUN_HEAD = 'dry run: nothing is written to the tracker and no session starts';
 
@@ -63,16 +62,7 @@ function failed(message: string): DirectorEnd {
 
 export function runDryRun(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('dry-run')(async (task) => {
-    const known = await task.use(
-      settle(
-        knowledgeOf({
-          files: deps.files,
-          mainClone: plan.mainClone,
-          config: plan.config,
-          parse: parseTransitions,
-        }),
-      ),
-    );
+    const known = await task.use(settle(knowledgeOfPlan(deps.files, plan)));
     if (known.kind !== 'ok') {
       const why = known.kind === 'failure' ? known.error.message : known.kind;
       return failed(`dry run: the process knowledge cannot be read: ${why}`);

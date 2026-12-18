@@ -281,7 +281,7 @@ function noteBase(context: LoopContext, memory: LoopMemory, stand: BaseStand): O
 
 export async function standOnce(context: LoopContext, memory: LoopMemory): Promise<BaseRead> {
   const held = memory.base;
-  if (held !== undefined && held.tick === memory.tick) return held.stand;
+  if (held?.tick === memory.tick) return held.stand;
   const task = memory.spawn(
     settle(context.steps.standOnBase({ startSha: context.cell.get().startSha })),
   );
