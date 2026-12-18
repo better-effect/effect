@@ -45,8 +45,10 @@ function gotOf<A>(result: Result<A, TrackerError>): Got<A> {
   }
 }
 
+export type BudgetPorts = Pick<ClaimPorts, 'retry' | 'waitMs'>;
+
 export function tried<A>(
-  ports: ClaimPorts,
+  ports: BudgetPorts,
   make: () => Op<A, TrackerError>,
   ambiguousRetries = true,
 ): Op<Got<A>> {
