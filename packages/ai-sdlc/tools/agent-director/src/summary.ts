@@ -3,9 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { orElse } from '@better-effect/core';
 import { constant } from './check-line.ts';
 import type { CheckLine, MachineReport } from './checks.ts';
+import type { JobChoice } from './choose.ts';
 import { Declined } from './errors.ts';
+import { VENDOR_LINE, isLive, jobSlotNameOf, newestLease, twinOf } from './job-lease.ts';
+import type { JobLease } from './job-lease.ts';
 import { DEFAULT_BASE_REF } from './model.ts';
-import type { Answer, DirectorState, Flags, Hold, SlotRecord } from './model.ts';
+import type { Answer, DirectorState, Flags, Hold, JobLine, SlotRecord } from './model.ts';
 import type { Prompter } from './ports.ts';
 
 export const GO_PROMPT = 'Type go to start. Any other answer starts nothing.';
@@ -22,7 +25,19 @@ export const STATUS_HEADER: readonly string[] = Object.freeze([
   'session',
 ]);
 
+export interface JobSummaryInput {
+  readonly choices: readonly JobChoice[];
+  readonly saved: readonly JobLine[];
+  readonly prefix: string;
+  readonly repository: string;
+  readonly login: string;
+  readonly leases: readonly JobLease[] | undefined;
+  readonly agentIDOf: (slot: string) => string;
+  readonly now: number;
+}
+
 export interface SummaryInput {
+  readonly jobs?: JobSummaryInput;
   readonly report: MachineReport;
   readonly answer: Answer;
   readonly slots: readonly string[];
@@ -69,6 +84,47 @@ function capLines(flags: Flags): readonly string[] {
   return caps.length === 0 ? [NO_CAP] : caps.map((cap) => `Cap: ${cap}`);
 }
 
+function leaseLine(input: JobSummaryInput, choice: JobChoice): string {
+  const slot = jobSlotNameOf(input.prefix, choice.job);
+  const self = {
+    slot,
+    job: choice.job,
+    agentId: input.agentIDOf(slot),
+    model: choice.model,
+    vendor: choice.vendor,
+  };
+  const leases = input.leases ?? [];
+  const newest = newestLease(leases, choice.job);
+  const twin = twinOf(leases, self, input.now);
+  if (isLive(newest, input.now) && newest !== undefined) {
+    return newest.holder === self.agentId
+      ? `Lease ${choice.job}: held by this machine until ${newest.leaseUntil}; it keeps the lease after go.`
+      : `Lease ${choice.job}: held by ${newest.holder} until ${newest.leaseUntil}; this machine waits as a standby.`;
+  }
+  return twin === undefined
+    ? `Lease ${choice.job}: free; this machine takes it after go.`
+    : `WARN lease ${choice.job}: ${VENDOR_LINE} (${twin.holder} uses ${twin.vendor}).`;
+}
+
+export function jobSummaryLines(input: JobSummaryInput): readonly string[] {
+  if (input.choices.length === 0) {
+    return input.saved.length === 0
+      ? []
+      : [
+          `Jobs: off. A lease of this machine for ${input.saved.map((line) => line.job).join(', ')} is released after go.`,
+        ];
+  }
+  return [
+    ...input.choices.map(
+      (choice) =>
+        `Job ${choice.job}  ${choice.harness}  ${choice.model}  ${choice.vendor}  every ${String(choice.everyMinutes)} min  slot ${jobSlotNameOf(input.prefix, choice.job)}`,
+    ),
+    `WARN a job session keeps gh and git push: its model writes to ${input.repository} as ${input.login} itself.`,
+    'Job slots do not count in the workers.',
+    ...(input.leases === undefined ? [] : input.choices.map((choice) => leaseLine(input, choice))),
+  ];
+}
+
 export function summaryLines(input: SummaryInput): readonly string[] {
   const { answer, flags, hold } = input;
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
@@ -80,6 +136,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     ),
     `Slots: ${input.slots.join(', ')}`,
     `Workers: ${String(total)}`,
+    ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
     ...herdrLines(input),
     ...(hold === null || hold === undefined
       ? []

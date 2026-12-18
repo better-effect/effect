@@ -2,6 +2,9 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
 import type { CheckLine, MachineReport } from '../agent-director/src/checks.ts';
+import type { JobChoice } from '../agent-director/src/choose.ts';
+import type { JobLine } from '../agent-director/src/model.ts';
+import type { JobLease } from '../agent-director/src/job-lease.ts';
 import { Declined } from '../agent-director/src/errors.ts';
 import {
   checkLine,
@@ -11,9 +14,10 @@ import {
   NO_CAP,
   NOTHING_STARTED,
   statusLines,
+  jobSummaryLines,
   summaryLines,
 } from '../agent-director/src/summary.ts';
-import type { SummaryInput } from '../agent-director/src/summary.ts';
+import type { JobSummaryInput, SummaryInput } from '../agent-director/src/summary.ts';
 import { fakeHarness } from './support/agent-director/fake-harness.ts';
 import { fakePrompter } from './support/agent-director/fake-prompter.ts';
 import {
@@ -66,6 +70,70 @@ function input(over: Partial<SummaryInput> = {}): SummaryInput {
     repository: SAMPLE_REPOSITORY,
     tested: TESTED,
     ...over,
+  };
+}
+
+const SWEEP_CHOICE: JobChoice = {
+  job: 'sweep',
+  harness: 'claude',
+  model: 'claude-sonnet-5-5',
+  vendor: 'Anthropic',
+  everyMinutes: 360,
+};
+const WATCH_CHOICE: JobChoice = {
+  job: 'watch',
+  harness: 'codex',
+  model: 'gpt-6-luna',
+  vendor: 'OpenAI',
+  everyMinutes: 10,
+};
+const WATCH_CHOICE_CLAUDE: JobChoice = {
+  job: 'watch',
+  harness: 'claude',
+  model: 'claude-sonnet-5-5',
+  vendor: 'Anthropic',
+  everyMinutes: 10,
+};
+const SWEEP_SAVED: JobLine = {
+  job: 'sweep',
+  harness: 'claude',
+  model: 'claude-sonnet-5-5',
+  everyMinutes: 360,
+};
+const SUMMARY_NOW = Date.parse('2026-12-18T10:00:00.000Z');
+
+function jobInput(over: Partial<JobSummaryInput> = {}): JobSummaryInput {
+  return {
+    choices: [SWEEP_CHOICE, WATCH_CHOICE],
+    saved: [],
+    prefix: 'mbp',
+    repository: SAMPLE_REPOSITORY,
+    login: 'octo',
+    leases: undefined,
+    agentIDOf: (slot) => `octo/mbp/${slot}`,
+    now: SUMMARY_NOW,
+    ...over,
+  };
+}
+
+function heldLease(
+  job: JobLease['job'],
+  holder: string,
+  vendor: string,
+  leaseUntil = '2026-12-18T12:00:00.000Z',
+): JobLease {
+  return {
+    id: 1,
+    issue: 7,
+    createdAt: '2026-12-18T09:00:00.000Z',
+    updatedAt: '2026-12-18T09:00:00.000Z',
+    author: 'ann',
+    job,
+    holder,
+    model: 'm',
+    vendor,
+    leaseUntil,
+    run: undefined,
   };
 }
 
@@ -210,5 +278,65 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     ]);
     if (statusLines(sampleState()).length !== 2) return unreachable('expected a header and a row');
     return undefined;
+  });
+
+  it('[AD-SUM-11] with job choices the summary lists one line per job, the WARN about gh and git push and the note that job slots do not count (valid)', () => {
+    const lines = jobSummaryLines(jobInput());
+    expect(lines).toStrictEqual([
+      'Job sweep  claude  claude-sonnet-5-5  Anthropic  every 360 min  slot mbp-sweep',
+      'Job watch  codex  gpt-6-luna  OpenAI  every 10 min  slot mbp-watch',
+      'WARN a job session keeps gh and git push: its model writes to better-effect/effect as octo itself.',
+      'Job slots do not count in the workers.',
+    ]);
+    expect(summaryLines(input({ jobs: jobInput() }))).toContain(
+      'Job slots do not count in the workers.',
+    );
+    expect(summaryLines(input()).join('\n')).not.toContain('Job ');
+  });
+
+  it('[AD-SUM-12] no choices and no saved job line gives no job line at all (valid)', () => {
+    expect(jobSummaryLines(jobInput({ choices: [], saved: [] }))).toStrictEqual([]);
+  });
+
+  it('[AD-SUM-13] no choices but a saved job line says "Jobs: off" and that a lease of this machine is released after go (valid)', () => {
+    expect(jobSummaryLines(jobInput({ choices: [], saved: [SWEEP_SAVED] }))).toStrictEqual([
+      'Jobs: off. A lease of this machine for sweep is released after go.',
+    ]);
+  });
+
+  it('[AD-SUM-14] a dry run with no lease says the lease is free, with a live lease of another holder says this machine waits as a standby (valid)', () => {
+    const free = jobSummaryLines(jobInput({ leases: [] }));
+    expect(free).toContain('Lease sweep: free; this machine takes it after go.');
+    expect(free).toContain('Lease watch: free; this machine takes it after go.');
+    const held = jobSummaryLines(
+      jobInput({ leases: [heldLease('sweep', 'ann/laptop/ann-sweep', 'claude')] }),
+    );
+    expect(held).toContain(
+      'Lease sweep: held by ann/laptop/ann-sweep until 2026-12-18T12:00:00.000Z; this machine waits as a standby.',
+    );
+  });
+
+  it('[AD-SUM-15] a live lease of the counterpart job on the same vendor gives a WARN line with the vendor rule (invalid)', () => {
+    const lines = jobSummaryLines(
+      jobInput({
+        choices: [WATCH_CHOICE_CLAUDE],
+        leases: [heldLease('sweep', 'ann/laptop/ann-sweep', 'Anthropic')],
+      }),
+    );
+    expect(lines).toContain(
+      'WARN lease watch: the watch runs on a model of another vendor than the sweep (ann/laptop/ann-sweep uses Anthropic).',
+    );
+  });
+
+  it('[AD-SUM-16] an expired lease counts as free (exceptional)', () => {
+    const expired = heldLease(
+      'sweep',
+      'ann/laptop/ann-sweep',
+      'claude',
+      '2026-12-18T08:00:00.000Z',
+    );
+    expect(jobSummaryLines(jobInput({ leases: [expired] }))).toContain(
+      'Lease sweep: free; this machine takes it after go.',
+    );
   });
 });

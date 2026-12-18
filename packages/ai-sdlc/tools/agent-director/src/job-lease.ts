@@ -99,6 +99,10 @@ export function slotMemory(memory: LeaseMemory, slot: string): SlotLeaseMemory {
   return made;
 }
 
+export function jobSlotNameOf(prefix: string, job: JobName): string {
+  return `${prefix}-${job}`;
+}
+
 export function jobRef(job: JobName): string {
   return `claim/job-${job}`;
 }
