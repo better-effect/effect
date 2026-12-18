@@ -137,8 +137,8 @@ function resolved(ports: StopPorts, slot: SlotRecord): Op<SlotRecord | undefined
 function endClaimed(ports: StopPorts, runs: RunControls, slot: SlotRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('stop-end-claimed')(async (ctx) => {
     const current = await ctx.use(resolved(ports, slot));
-    const run = current?.run;
-    if (run === null || run === undefined || run.claimCommentId === null) return;
+    const comment = current?.run?.claimCommentId;
+    if (comment === null || comment === undefined) return;
     if (current?.phase !== 'claimed' && current?.phase !== 'ordered') return;
     runs.abortOf(slot.slot)?.abort('stop');
     await ctx.use(finishStopped(ports, slot.slot, 'drain'));

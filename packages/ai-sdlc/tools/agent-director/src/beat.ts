@@ -78,8 +78,8 @@ export function beatInputOf(
 ): BeatInput {
   const record = ports.cell.get().slots.find((slot) => slot.slot === claimed.slot);
   const progress = (): { readonly step: string; readonly head: string } => {
-    const run = ports.cell.get().slots.find((slot) => slot.slot === claimed.slot)?.run;
-    return { step: run?.step ?? 'claim-an-item', head: run?.head ?? 'none' };
+    const held = ports.cell.get().slots.find((slot) => slot.slot === claimed.slot)?.run;
+    return { step: held?.step ?? 'claim-an-item', head: held?.head ?? 'none' };
   };
   return {
     ...ports,

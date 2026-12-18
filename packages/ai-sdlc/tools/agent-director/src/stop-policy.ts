@@ -135,7 +135,7 @@ export function mayLiftHold(input: {
   readonly teamStop: string | undefined;
 }): boolean {
   const { hold, teamStop } = input;
-  return hold === null || hold.by !== 'sweep-log' || teamStop === undefined;
+  return hold?.by !== 'sweep-log' || teamStop === undefined;
 }
 
 export function liftHold(state: DirectorState): DirectorState {

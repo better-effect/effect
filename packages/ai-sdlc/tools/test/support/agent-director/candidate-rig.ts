@@ -6,6 +6,7 @@ import type {
   CandidateMemory,
   CandidatePorts,
 } from '../../../agent-director/src/candidates.ts';
+import type { IssueSnapshot } from '../../../agent-director/src/documents.ts';
 import { limitsOf } from '../../../agent-director/src/limits.ts';
 import type { DirectorState } from '../../../agent-director/src/model.ts';
 import { claimBody, comment, rig } from './claim-rig.ts';
@@ -31,7 +32,7 @@ export interface CandidateRig extends Rig {
   readonly ports: CandidatePorts;
 }
 
-export function redIssue(number: number, labels: readonly string[] = ['stage:red']) {
+export function redIssue(number: number, labels: readonly string[] = ['stage:red']): IssueSnapshot {
   return sampleIssue({
     number,
     labels: [...labels],
