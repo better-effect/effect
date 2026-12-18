@@ -1,15 +1,14 @@
 import type { Op } from '@better-effect/kernel';
-import type {
-  ItemSnapshot,
-  Continuation,
-  OrderInput,
-  ResultEffect,
-  ResultFile,
-  TelemetryRow,
-  Usage,
-  WorkOrder,
-} from './documents.ts';
-import type { CheckFailed, HerdrError, StateError, TrackerError } from './errors.ts';
+import type { BaseStand } from './base-stand.ts';
+import type { ItemSnapshot, Continuation, ResultEffect, ResultRequest } from './documents.ts';
+import type { CheckFailed, GitError, HerdrError, StateError, TrackerError } from './errors.ts';
+import type { FinishRequest, FinishResult } from './finish-types.ts';
+import type { Answered } from './input-requests.ts';
+import type { StopSignal as AbortFlag } from './prepare.ts';
+import type { TelemetryCell } from './telemetry.ts';
+import type { WatchMemory } from './watch.ts';
+import type { WatchOutcome } from './watch-slot.ts';
+import type { Prepared } from './work-order.ts';
 import type {
   Answer,
   DirectorState,
@@ -23,12 +22,11 @@ import type {
   Outcome,
   ReleaseReason,
   RunOutcome,
-  RunRecord,
   StopKind,
   TransitionRow,
   WorkState,
 } from './model.ts';
-import type { Agent, Signals } from './ports.ts';
+import type { Signals } from './ports.ts';
 
 export interface SlotReport {
   readonly slot: string;
@@ -211,28 +209,9 @@ export interface NoModelResult {
   readonly effects: readonly ResultEffect[];
   readonly routeLine: string;
 }
-export type OrderOutcome =
-  | { readonly kind: 'ordered'; readonly order: WorkOrder }
-  | { readonly kind: 'no-model'; readonly result: NoModelResult }
-  | { readonly kind: 'failed'; readonly cause: string };
-export interface WatchFacts {
-  readonly agent: Agent | undefined;
-  readonly herdrAnswered: boolean;
-  readonly screenHash: string;
-  readonly resultRunId: string | undefined;
-  readonly telemetry: TelemetryRow | 'no-data' | 'not-read';
-  readonly now: number;
-  readonly lastCommitAt: string | undefined;
-  readonly lastRunFileAt: string | undefined;
-}
-export type StuckCause = 'hung-model' | 'hung-tool' | 'silent-run' | 'active-run' | 'unknown-state';
-export type WatchVerdict =
-  | { readonly kind: 'session-lost' | 'blocked' | 'turn-ended' | 'no-result' | 'provider-errors' }
-  | { readonly kind: 'stuck'; readonly cause: StuckCause }
-  | { readonly kind: 'working'; readonly minutes: number };
+export type OrderOutcome = Prepared;
 export type FinishCause =
   | { readonly kind: 'turn-ended' | 'ownership-lost' | 'resume' }
-  | { readonly kind: 'no-model'; readonly result: NoModelResult }
   | { readonly kind: 'failed'; readonly cause: string; readonly outcome?: Outcome };
 export interface FinishInput {
   readonly slot: string;
@@ -241,15 +220,32 @@ export interface FinishInput {
   readonly keepWorktree: boolean;
   readonly stopping: StopKind;
 }
-export type FinishOutcome =
-  | { readonly kind: 'freed' | 'retry-later'; readonly summary: RunSummary | undefined }
-  | { readonly kind: 'follow-up'; readonly followUp: FollowUp; readonly summary: undefined }
-  | { readonly kind: 'needs-input'; readonly result: ResultFile; readonly summary: undefined }
-  | { readonly kind: 'continue'; readonly claimed: Claimed; readonly summary: RunSummary };
+export interface FinishOutcome {
+  readonly kind: 'freed' | 'retry-later';
+  readonly summary: RunSummary | undefined;
+}
+export type { Answered, FinishRequest, FinishResult, WatchMemory, WatchOutcome };
 export interface TransitionsRead {
   readonly rows: readonly TransitionRow[];
   readonly problems: readonly string[];
 }
+export interface PrepareInput {
+  readonly claimed: Claimed;
+  readonly base: BaseStand;
+  readonly signal: AbortFlag;
+}
+export interface WatchInput {
+  readonly slot: string;
+  readonly memory: WatchMemory | undefined;
+  readonly telemetry: TelemetryCell;
+  readonly now: number;
+}
+export interface RequestsInput {
+  readonly slot: string;
+  readonly requests: readonly ResultRequest[];
+  readonly pickPosted: boolean;
+}
+export type JobIntervals = Readonly<Record<string, number>>;
 export interface Steps {
   ensureSlots: (input: EnsureInput) => Op<EnsureReport, CheckFailed | HerdrError | StateError>;
   retryStart: (input: {
@@ -299,32 +295,14 @@ export interface Steps {
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
   }) => Op<EndReport>;
-  prepareOrder: (input: {
-    readonly claimed: Claimed;
-    readonly signal: AbortSignal;
-  }) => Op<OrderOutcome, StateError>;
-  followUpOf: (input: {
-    readonly slot: string;
-    readonly kind: FollowUp['kind'];
-    readonly lines: readonly string[];
-    readonly files: readonly OrderInput[];
-  }) => Op<FollowUp, StateError>;
-  serveRequests: (input: {
-    readonly slot: string;
-    readonly result: ResultFile;
-  }) => Op<FollowUp, StateError>;
-  readWatchFacts: (input: { readonly slot: string; readonly tick: number }) => Op<WatchFacts>;
-  observe: (input: {
-    readonly run: RunRecord;
-    readonly facts: WatchFacts;
-    readonly limits: Limits;
-  }) => { readonly verdict: WatchVerdict; readonly run: RunRecord };
-  stopStuck: (input: { readonly slot: string; readonly cause: StuckCause }) => Op<void, StateError>;
-  usageOf: (input: { readonly run: RunRecord }) => Op<Usage>;
-  parseTransitions: (
-    input: readonly { readonly file: string; readonly text: string }[],
-  ) => TransitionsRead;
-  finishRun: (input: FinishInput) => Op<FinishOutcome, StateError>;
-  dueJobs: (input: { readonly state: DirectorState; readonly now: number }) => readonly string[];
-  runJob: (input: { readonly slot: string }) => Op<void, StateError>;
+  standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
+  prepareOrder: (input: PrepareInput) => Op<OrderOutcome, StateError>;
+  answerRequests: (input: RequestsInput) => Op<Answered, StateError>;
+  watchSlot: (input: WatchInput) => Op<WatchOutcome, StateError>;
+  readTelemetry: (input: {
+    readonly runs: readonly { readonly agentId: string; readonly runId: string }[];
+  }) => Op<ReadonlyMap<string, TelemetryCell>>;
+  finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
+  jobIntervals: (input: { readonly limits: Limits }) => Op<JobIntervals>;
+  tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
 }

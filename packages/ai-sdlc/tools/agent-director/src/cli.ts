@@ -139,6 +139,8 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     otelReport: list(root, 'otelReport'),
     workerReport: list(root, 'workerReport'),
     redScope: list(root, 'redScope'),
+    cleanRoom: list(root, 'cleanRoom'),
+    attemptsFolder: text1(root, 'attemptsFolder', 'attemptsFolder'),
     jobTasks: {
       sweep: text1(jobs, 'sweep', 'jobTasks.sweep'),
       watch: text1(jobs, 'watch', 'jobTasks.watch'),
@@ -316,6 +318,7 @@ function startPlan(
         answer,
         report,
         vendorPolicy: vendors,
+        herdrDouble: start.double,
       },
       harnesses: harnessRegistry({ exec: deps.exec, claudeModels: policy.claudeModels }),
     };

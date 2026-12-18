@@ -7,7 +7,7 @@ import { limitsOf } from './limits.ts';
 import { markerTextsOf } from './markers.ts';
 import type { DirectorConfig, Knowledge } from './model.ts';
 import type { DirectorFiles } from './ports.ts';
-import type { Steps } from './steps.ts';
+import type { TransitionsRead } from './steps.ts';
 
 export const KNOWLEDGE_CHECK = 'knowledge';
 export const KNOWLEDGE_FIX = 'git fetch origin and stand on the base ref';
@@ -16,7 +16,9 @@ export interface KnowledgeInput {
   readonly files: DirectorFiles;
   readonly mainClone: string;
   readonly config: DirectorConfig;
-  readonly parse: Steps['parseTransitions'];
+  readonly parse: (
+    input: readonly { readonly file: string; readonly text: string }[],
+  ) => TransitionsRead;
 }
 
 function failure(message: string): CheckFailed {

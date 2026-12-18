@@ -2,36 +2,58 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op, Result, Scope } from '@better-effect/kernel';
 import type { StateError } from './errors.ts';
 import type { LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
+import { runControlsOf } from './loop-memory.ts';
 import { TICK_MS } from './model.ts';
 import type { EndReason } from './model.ts';
 import type { EndReport, LiveClaim, RunControls } from './steps.ts';
 
+const DEFECT_CAUSE = 100;
+
 export function controlsOf(memory: LoopMemory): RunControls {
-  return {
-    abortOf: (slot) => memory.tasks.get(slot),
-    beatOf: (slot) => memory.beats.get(slot),
-  };
+  return runControlsOf(memory);
 }
 
-function describe(result: Result<void, StateError>): string | undefined {
+function failureOf(result: Result<void, StateError>): string | undefined {
   switch (result.kind) {
     case 'ok':
     case 'aborted':
+    case 'defect':
       return undefined;
     case 'failure':
       return result.error.message;
-    case 'defect':
-      return String(result.defect);
     default:
       return result satisfies never;
   }
 }
 
-function guarded(key: string, step: Op<void, StateError>, memory: LoopMemory): Op<void> {
+function defectOf(result: Result<void, StateError>): string | undefined {
+  return result.kind === 'defect' ? String(result.defect) : undefined;
+}
+
+function contained(key: string, defect: string, memory: LoopMemory, context: LoopContext): void {
+  const runID = context.cell.get().slots.find((slot) => slot.slot === key)?.run?.runId ?? key;
+  const seen = memory.defects.get(runID) ?? 0;
+  memory.defects.set(runID, seen + 1);
+  context.deps.log.event({ slot: key, runId: runID, event: 'slot-defect', detail: { defect } });
+  if (seen === 0 && context.cell.get().slots.some((slot) => slot.slot === key)) {
+    memory.defected.set(key, defect.slice(0, DEFECT_CAUSE));
+  } else {
+    memory.fault = `${key}: ${defect}`;
+  }
+}
+
+function guarded(
+  key: string,
+  step: Op<void, StateError>,
+  memory: LoopMemory,
+  context: LoopContext,
+): Op<void> {
   return op(`guard-${key}`)(async (task) => {
     const result = await task.use(settle(step));
-    const fault = describe(result);
+    const fault = failureOf(result);
     if (fault !== undefined) memory.fault = `${key}: ${fault}`;
+    const defect = defectOf(result);
+    if (defect !== undefined) contained(key, defect, memory, context);
     memory.tasks.delete(key);
   });
 }
@@ -39,9 +61,11 @@ function guarded(key: string, step: Op<void, StateError>, memory: LoopMemory): O
 export function spawnerOf(
   scope: Scope<never, object>,
   memory: LoopMemory,
+  context: LoopContext,
 ): (key: string, step: Op<void, StateError>) => void {
+  memory.spawn = (work) => scope.spawn(work);
   return (key, step) => {
-    memory.tasks.set(key, scope.spawn(guarded(key, step, memory)));
+    memory.tasks.set(key, scope.spawn(guarded(key, step, memory, context)));
   };
 }
 

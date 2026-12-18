@@ -6,10 +6,13 @@ import { parseJson } from '@better-effect/tools-io';
 import {
   appendTextFile,
   createWithText,
+  listFolder,
   makeFolder,
+  newestChangeOf,
   pathIsThere,
   readTextFile,
   removePathOf,
+  renamePath,
   writeAtomicFile,
 } from './airlocks/files-io.ts';
 import { StateError } from './errors.ts';
@@ -143,6 +146,16 @@ function runFolders(input: DirectorFilesInput): RunFolderPort {
     exists: (dir, name) => through('exists', pathIsThere, path.join(dir, name)),
     read: (dir, name) => through('read-file', readTextFile, path.join(dir, name)),
     remove: (dir) => through('remove-folder', removePathOf, dir, true),
+    append: (dir, name, text) =>
+      op<{ errors: StateError }>('run-folder-append')(async (ctx) => {
+        const file = path.join(dir, name);
+        await ctx.use(makeFolder(path.dirname(file), PRIVATE_FOLDER));
+        await ctx.use(appendTextFile(file, text));
+      }),
+    rename: (dir, from, to) =>
+      through('run-folder-rename', renamePath, path.join(dir, from), path.join(dir, to)),
+    list: (dir) => through('run-folder-list', listFolder, dir),
+    newestChange: (dir) => through('run-folder-newest', newestChangeOf, dir),
   };
 }
 

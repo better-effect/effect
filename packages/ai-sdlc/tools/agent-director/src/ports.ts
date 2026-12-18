@@ -246,6 +246,10 @@ export interface RunFolderPort {
   exists: (dir: string, name: string) => Op<boolean, StateError>;
   read: (dir: string, name: string) => Op<string | undefined, StateError>;
   remove: (dir: string) => Op<void, StateError>;
+  append: (dir: string, name: string, text: string) => Op<void, StateError>;
+  rename: (dir: string, from: string, to: string) => Op<void, StateError>;
+  list: (dir: string) => Op<readonly string[], StateError>;
+  newestChange: (dir: string) => Op<number | undefined, StateError>;
 }
 export interface DirectorFiles {
   readText: (path: string) => Op<string | undefined, StateError>;

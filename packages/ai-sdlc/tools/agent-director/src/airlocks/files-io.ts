@@ -2,12 +2,14 @@ import {
   appendFileSync,
   linkSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
+import path from 'node:path';
 import { airlock, panic, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorCode } from '@better-effect/kernel/guards';
@@ -86,5 +88,49 @@ export function createWithText(file: string, text: string, pid: number): Op<bool
     rmSync(temp, { force: true });
     if (made.kind === 'ok') return true;
     return errorCode(made.defect) === TAKEN ? false : panic(made.defect);
+  });
+}
+
+export function renamePath(from: string, to: string): Op<void, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(from, thrown),
+    retryOnError: false,
+  })(() => {
+    renameSync(from, to);
+  });
+}
+
+export function listFolder(folder: string): Op<readonly string[], StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(folder, thrown),
+    retryOnError: false,
+  })(() => {
+    const read = settleSync(() => readdirSync(folder));
+    if (read.kind === 'ok') return read.value;
+    return errorCode(read.defect) === MISSING ? [] : panic(read.defect);
+  });
+}
+
+export function newestChangeOf(folder: string): Op<number | undefined, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(folder, thrown),
+    retryOnError: false,
+  })(() => {
+    const newestIn = (from: string): number | undefined => {
+      let newest: number | undefined;
+      const read = settleSync(() => readdirSync(from, { withFileTypes: true }));
+      if (read.kind !== 'ok') return undefined;
+      for (const entry of read.value) {
+        const full = path.join(from, entry.name);
+        const seen = settleSync(() => statSync(full).mtimeMs);
+        const own = seen.kind === 'ok' ? seen.value : undefined;
+        const inner = entry.isDirectory() ? newestIn(full) : undefined;
+        for (const time of [own, inner]) {
+          if (time !== undefined && (newest === undefined || time > newest)) newest = time;
+        }
+      }
+      return newest;
+    };
+    return newestIn(folder);
   });
 }

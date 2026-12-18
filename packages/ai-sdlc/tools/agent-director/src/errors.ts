@@ -9,6 +9,8 @@ export class CheckFailed extends NamedError('CheckFailed')<{
 
 export class UsageError extends NamedError('UsageError')<{ readonly message: string }> {}
 
+export class WiringFault extends NamedError('WiringFault')<{ readonly message: string }> {}
+
 export class Declined extends NamedError('Declined')<{ readonly message: string }> {}
 
 export class PromptError extends NamedError('PromptError')<{ readonly message: string }> {}

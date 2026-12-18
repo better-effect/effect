@@ -294,7 +294,13 @@ export function act(a: ActInput): Op<Step, StateError> {
     const { result } = a;
     if (result.outcome === 'needs-input') {
       await ctx.use(patchSlot(a.d.state, a.r.slot, (record) => ({ ...record, phase: 'running' })));
-      return { kind: 'out', value: { kind: 'needs-input', requests: result.requests ?? [] } };
+      const pickPosted = result.effects.some(
+        (effect) => effect.kind === 'comment' && effect.marker === 'pick',
+      );
+      return {
+        kind: 'out',
+        value: { kind: 'needs-input', requests: result.requests ?? [], pickPosted },
+      };
     }
     return {
       kind: 'ending',

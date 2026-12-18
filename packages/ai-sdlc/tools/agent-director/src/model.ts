@@ -303,6 +303,8 @@ export interface DirectorConfig {
   readonly otelReport: Command;
   readonly workerReport: Command;
   readonly redScope: Command;
+  readonly cleanRoom: Command;
+  readonly attemptsFolder: string;
   readonly jobTasks: Readonly<Record<JobName, string>>;
   readonly selfPaths: readonly string[];
 }
@@ -325,6 +327,7 @@ export interface StartPlan {
   readonly answer: Answer;
   readonly report: StartReport;
   readonly vendorPolicy: VendorPolicy;
+  readonly herdrDouble: boolean;
 }
 export interface HostInfo {
   readonly pid: number;

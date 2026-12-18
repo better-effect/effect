@@ -26,6 +26,17 @@
   "otelReport": ["node", "packages/tools/otel-report/src/main.ts"],
   "workerReport": ["node", "packages/tools/worker-report/src/main.ts"],
   "redScope": ["node", "tools/scripts/check-red-scope.ts"],
+  "cleanRoom": [
+    "node",
+    "packages/tools/clean-room/src/main.ts",
+    "--upstream",
+    "{mainClone}/ai-plans/upstream/effect-src",
+    "--size",
+    ".jscpd.json",
+    "packages",
+    "tools"
+  ],
+  "attemptsFolder": "ai-sdlc-failures/attempts",
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
