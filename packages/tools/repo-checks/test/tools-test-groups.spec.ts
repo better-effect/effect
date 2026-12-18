@@ -11,6 +11,7 @@ const GROUP_PREFIX = 'test-';
 const RUN_PREFIX = 'rstest run ';
 const FILTER_PATTERN = /^(?:scripts|lint-fixtures)\/test\/[\w./-]*$/u;
 const AI_SDLC_TOOLS = path.resolve(TOOLS_ROOT, '../packages/ai-sdlc/tools');
+const AGENT_DIRECTOR_PREFIX = 'agent-director-';
 const AI_SDLC_SUITES: readonly string[] = [
   'layout',
   'm2',
@@ -213,14 +214,16 @@ function readJSON(file: string): unknown {
 }
 
 describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
-  it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its seven suites', async () => {
+  it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its seven suites and the agent-director suites', async () => {
     const aiSdlcConfig = await readAISdlcConfig();
     expect(aiSdlcConfig.exclude).toBeUndefined();
     const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>
       globSync(pattern, { cwd: AI_SDLC_TOOLS }),
     );
-    const suites = [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
-    expect(suites).toStrictEqual(AI_SDLC_SUITES);
+    const names = [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
+    const director = names.filter((name) => name.startsWith(AGENT_DIRECTOR_PREFIX));
+    expect(director.length).toBeGreaterThan(0);
+    expect(names.filter((name) => !director.includes(name))).toStrictEqual(AI_SDLC_SUITES);
   });
 
   it('[TG-12] the Nx names of pick and process-docs and the wrappers tools:process-docs and tools:process-trace stay', () => {
