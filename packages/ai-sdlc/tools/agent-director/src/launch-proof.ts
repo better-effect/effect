@@ -1,0 +1,144 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { RUN_FILES } from './constants.ts';
+import type { StateError } from './errors.ts';
+import {
+  ENTER_WINDOW_MS,
+  failed,
+  MAX_FOLLOW_SENDS,
+  MAX_ORDER_SENDS,
+  NOT_IDLE,
+  PROOF_POLL_MS,
+  PROOF_WINDOW_MS,
+  READ_LINES,
+  runFile,
+  waiting,
+} from './launch-kit.ts';
+import type { LaunchDeps, Target } from './launch-kit.ts';
+import { nowIso, recordOf } from './session-kit.ts';
+import { patchSlot } from './state-cell.ts';
+import type { SendOutcome } from './steps.ts';
+import { tried } from './try-op.ts';
+
+export type Proved = SendOutcome | { readonly kind: 'resend' };
+type Turn = 'turn' | 'lost' | 'none';
+type Recent =
+  | { readonly seen: 'text'; readonly text: string }
+  | { readonly seen: 'busy' }
+  | { readonly seen: 'error'; readonly code: string };
+
+function waitTurn(deps: LaunchDeps, slot: string, window: number): Op<Turn> {
+  return op('launch-wait-turn')(async (ctx): Promise<Turn> => {
+    for (let at = 0; at <= window; at += PROOF_POLL_MS) {
+      const found = await ctx.use(tried(deps.herdr.agent(slot)));
+      if (found.ok && found.value === undefined) return 'lost';
+      const status = found.ok ? found.value?.status : undefined;
+      if (status === 'working' || status === 'blocked') return 'turn';
+      if (at + PROOF_POLL_MS <= window) {
+        await deps.clock.sleep(PROOF_POLL_MS, { signal: ctx.signal });
+      }
+    }
+    return 'none';
+  });
+}
+
+function started(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-started')(async (ctx): Promise<SendOutcome> => {
+    const at = nowIso(deps);
+    await ctx.use(
+      patchSlot(deps.book, target.slot, (record) => ({
+        ...record,
+        phase: 'running',
+        run: record.run === null ? null : { ...record.run, lastActivityAt: at },
+      })),
+    );
+    deps.memory.firstTry.delete(target.key);
+    return { kind: 'started', beat: true };
+  });
+}
+
+function resultThere(deps: LaunchDeps, target: Target): Op<boolean> {
+  return op('launch-result-there')(async (ctx) => {
+    const run = recordOf(deps, target.slot)?.run;
+    if (target.mode.kind !== 'order' || run === null || run === undefined) return false;
+    return ctx.use(deps.exists(runFile(run, RUN_FILES.result)));
+  });
+}
+
+function recent(deps: LaunchDeps, slot: string): Op<Recent> {
+  return op('launch-recent')(async (ctx): Promise<Recent> => {
+    const read = await ctx.use(tried(deps.herdr.read(slot, 'recent-unwrapped', READ_LINES)));
+    if (read.ok) return { seen: 'text', text: read.value };
+    return read.error.code === NOT_IDLE
+      ? { seen: 'busy' }
+      : { seen: 'error', code: read.error.code };
+  });
+}
+
+function undelivered(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
+  return op<{ errors: StateError }>('launch-undelivered')(async (ctx): Promise<Proved> => {
+    const run = recordOf(deps, target.slot)?.run;
+    const used =
+      target.mode.kind === 'order'
+        ? (run?.promptAttempts ?? MAX_ORDER_SENDS)
+        : (deps.memory.followSends.get(target.key) ?? MAX_FOLLOW_SENDS);
+    const limit = target.mode.kind === 'order' ? MAX_ORDER_SENDS : MAX_FOLLOW_SENDS;
+    if (used >= limit) return failed('prompt-not-delivered');
+    if (target.mode.kind === 'order') {
+      await ctx.use(
+        patchSlot(deps.book, target.slot, (record) => ({ ...record, phase: 'ordered' })),
+      );
+    }
+    return { kind: 'resend' };
+  });
+}
+
+function entered(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-enter')(async (ctx): Promise<SendOutcome> => {
+    await ctx.use(tried(deps.herdr.sendKeys(target.slot, ['enter'])));
+    const turn = await ctx.use(waitTurn(deps, target.slot, ENTER_WINDOW_MS));
+    if (turn === 'lost') return failed('session-lost');
+    if (turn === 'turn' || (await ctx.use(resultThere(deps, target)))) {
+      return ctx.use(started(deps, target));
+    }
+    return failed('prompt-not-accepted');
+  });
+}
+
+function afterText(deps: LaunchDeps, target: Target, recentText: Recent): Op<Proved, StateError> {
+  switch (recentText.seen) {
+    case 'error':
+      return op<{ errors: StateError }>('launch-proof-error')(async () =>
+        Promise.resolve(waiting(`herdr: ${recentText.code}`)),
+      );
+    case 'busy':
+      return op<{ errors: StateError }>('launch-proof-busy')(async (ctx): Promise<Proved> => {
+        const turn = await ctx.use(waitTurn(deps, target.slot, 0));
+        if (turn === 'lost') return failed('session-lost');
+        return turn === 'turn' ? ctx.use(started(deps, target)) : waiting('proof pending');
+      });
+    case 'text':
+      return recentText.text.includes(target.proof)
+        ? entered(deps, target)
+        : undelivered(deps, target);
+    default:
+      return recentText satisfies never;
+  }
+}
+
+function afterWindow(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
+  return op<{ errors: StateError }>('launch-after-window')(async (ctx): Promise<Proved> => {
+    if (await ctx.use(resultThere(deps, target))) return ctx.use(started(deps, target));
+    const text = await ctx.use(recent(deps, target.slot));
+    return ctx.use(afterText(deps, target, text));
+  });
+}
+
+export function proveTurn(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
+  return op<{ errors: StateError }>('launch-prove')(async (ctx): Promise<Proved> => {
+    const turn = await ctx.use(waitTurn(deps, target.slot, PROOF_WINDOW_MS));
+    if (turn === 'lost') return failed('session-lost');
+    if (turn === 'turn') return ctx.use(started(deps, target));
+    return ctx.use(afterWindow(deps, target));
+  });
+}
