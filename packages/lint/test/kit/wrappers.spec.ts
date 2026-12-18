@@ -13,7 +13,7 @@ import { nodeOf, parse } from '../support/parse.ts';
 
 const IMPORTS = `import { timeout, shield, recover } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
-import { traced } from '@better-effect/otel';
+import { withSpan } from '@better-effect/otel';
 `;
 
 function chainOf(code: string, imports = IMPORTS): { chain: readonly WrapperLink[]; text: string } {
@@ -52,7 +52,7 @@ describe('DEFAULT_WRAPPERS', () => {
     ]);
     expect(DEFAULT_WRAPPERS['schedule']).toEqual(['retry', 'repeat']);
     expect(DEFAULT_WRAPPERS['cache']).toEqual(['memo']);
-    expect(DEFAULT_WRAPPERS['otel']).toEqual(['traced']);
+    expect(DEFAULT_WRAPPERS['otel']).toEqual(['withSpan']);
   });
 });
 
@@ -69,9 +69,9 @@ describe('wrapperChain', () => {
     expect(chain.map((link) => link.name)).toEqual(['timeout', 'retry', 'recover', 'shield']);
   });
 
-  it('reads the op of traced from the second argument', () => {
-    const { chain } = chainOf(`traced('name', retry(base(), opts))`);
-    expect(chain.map((link) => link.name)).toEqual(['traced', 'retry']);
+  it('reads the op of withSpan from the second argument', () => {
+    const { chain } = chainOf(`withSpan('name', retry(base(), opts))`);
+    expect(chain.map((link) => link.name)).toEqual(['withSpan', 'retry']);
     expect(chain[0]?.opArgIndex).toBe(1);
     expect(chain[1]?.opArgIndex).toBe(0);
   });

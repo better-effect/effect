@@ -1,12 +1,12 @@
 import { op, run } from '@better-effect/core';
-import type { Op, OpContext, Result, RunContext } from '@better-effect/core';
+import type { Op, OpContext, Result, RunOptions } from '@better-effect/core';
 import { throwNow } from '../../../kernel/test/support/ops.ts';
 
 export { deferred } from '../../../kernel/test/support/deferred.ts';
 export type { Deferred } from '../../../kernel/test/support/deferred.ts';
 export { flush, throwNow, untilAborted } from '../../../kernel/test/support/ops.ts';
 
-export async function call<A, E>(target: Op<A, E>, ctx?: RunContext): Promise<Result<A, E>> {
+export async function call<A, E>(target: Op<A, E>, ctx?: RunOptions): Promise<Result<A, E>> {
   return await run(target, {}, ctx);
 }
 

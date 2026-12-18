@@ -37,7 +37,7 @@ Eleven modules so a program can say hello in Slack. `fetch` was also an option.
 - `index.ChatError` → No namespace to import; see `chat/ChatError`: `class RateLimited extends NamedError('RateLimited')<{ … }> {}` and a union
 - `index.ChatEvent` → No namespace to import; see `chat/ChatEvent`: `switch (event.kind) { … }` over a validated union
 - `index.ChatHandler` → No namespace to import; see `chat/ChatHandler`: a function `handle(event)` returning an `Op`
-- `index.ChatInteraction` → No namespace to import; see `chat/ChatInteraction`: the SDK's action/command listeners calling `run(op, deps).then(expectOk)`
+- `index.ChatInteraction` → No namespace to import; see `chat/ChatInteraction`: the SDK's action/command listeners calling `run(op, deps).then(assertOk)`
 - `index.ChatMarkdown` → No namespace to import; see `chat/ChatMarkdown`: a `for` loop over chunks; `throttle` for streamed edits
 - `index.ChatMessage` → No namespace to import; see `chat/ChatMessage`: a plain message type, `message.mentions.some((m) => m.isSelf)`
 - `index.ChatTest` → No namespace to import; see `chat/ChatTest`: `fakeDeps({ chat: fakeChat() })`

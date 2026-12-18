@@ -39,7 +39,7 @@ import { memo } from '@better-effect/cache';
 import { decode } from '@better-effect/schema';
 
 const readThrough = (id: string) =>
-  op<{ errors: NotFound | ApiDown; deps: { kv: Kv; api: UserApi } }>('readThrough')(async ({ deps, use }) => {
+  op<{ errors: NotFound | ApiDown; deps: { kv: KeyValueStore; api: UserApi } }>('readThrough')(async ({ deps, use }) => {
     const raw = await deps.kv.get(`user:${id}`);
     if (raw !== undefined) {
       const hit = await run(decode(User)(JSON.parse(raw)), {});

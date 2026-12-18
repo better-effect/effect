@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { GENERATED_NAMES, KNOWN_NAMES, MAPPING, generatedModuleOf } from '../src/mapping.ts';
-import type { GeneratedModuleId, MappingEntry } from '../src/mapping.ts';
+import type { GeneratedModuleID, MappingEntry } from '../src/mapping.ts';
 import { entryOf } from './support/mapping-fixtures.ts';
 
 const GROUP_IDS: ReadonlySet<string> = new Set([
@@ -15,7 +15,7 @@ const GROUP_IDS: ReadonlySet<string> = new Set([
 const IMPORT_LEVEL = 'IL';
 const RETIRED_NAMES: readonly string[] = ['runOrThrow', 'fromPromise'];
 
-const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleId>> = {
+const EXPECTED_GENERATED: Readonly<Record<string, GeneratedModuleID>> = {
   UnknownFailure: 'airlocks/unknown.ts',
   flip: 'src/migrated/flip.ts',
   parseDurationMs: 'src/migrated/duration.ts',
@@ -86,9 +86,9 @@ describe('mapping table [phase3]', () => {
     }
   });
 
-  it('[mapping-phase3] airlock, any, expectOk, expectFailure and fakeDeps are known names', () => {
+  it('[mapping-phase3] airlock, any, assertOk, assertFailure and fakeDeps are known names', () => {
     const known = new Set(KNOWN_NAMES.map((entry) => entry.name));
-    for (const name of ['airlock', 'any', 'expectOk', 'expectFailure', 'fakeDeps']) {
+    for (const name of ['airlock', 'any', 'assertOk', 'assertFailure', 'fakeDeps']) {
       expect(known.has(name), name).toBe(true);
     }
   });
@@ -131,12 +131,12 @@ describe('mapping table [phase3]', () => {
     }
   });
 
-  it('[mapping-phase3] runPromise and runPromiseExit introduce run, expectOk only in tests', () => {
+  it('[mapping-phase3] runPromise and runPromiseExit introduce run, assertOk only in tests', () => {
     for (const member of ['runPromise', 'runPromiseExit']) {
       const entry = entryOf('Effect', member);
       expect(entry.introduces, member).toContain('run');
-      expect(entry.introduces, member).not.toContain('expectOk');
-      expect(entry.testOnlyIntroduces, member).toContain('expectOk');
+      expect(entry.introduces, member).not.toContain('assertOk');
+      expect(entry.testOnlyIntroduces, member).toContain('assertOk');
       expect(entry.deviations, member).toContain('DV-01');
       expect(entry.deviations, member).toContain('DV-03');
     }

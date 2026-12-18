@@ -57,7 +57,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
-        "const t = op('t')(async ({ use, now }) => { await use(TestClock.adjust(2_000)); await clock.set(1577836800000); });",
+        "const t = op('t')(async ({ use, now }) => { await use(TestClock.adjust(2_000)); await clock.setTime(1577836800000); });",
       ),
     ),
   },
@@ -73,7 +73,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
-        "const t = op('t')(async ({ use }) => { await clock.set(5); await use(other); });",
+        "const t = op('t')(async ({ use }) => { await clock.setTime(5); await use(other); });",
       ),
     ),
   },
@@ -89,7 +89,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
-        "const t = op('t')(async () => { await clock.set(new Date(x).getTime()); });",
+        "const t = op('t')(async () => { await clock.setTime(new Date(x).getTime()); });",
       ),
     ),
   },
@@ -105,7 +105,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
-        "const t = op('t')(async () => { await clock.set(new Date('nope').getTime()); });",
+        "const t = op('t')(async () => { await clock.setTime(new Date('nope').getTime()); });",
       ),
     ),
   },
@@ -121,7 +121,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         'const clock = fakeClock({ now: 0 });',
-        "const t = op('t')(async () => { await clock.set(when); });",
+        "const t = op('t')(async () => { await clock.setTime(when); });",
       ),
     ),
   },

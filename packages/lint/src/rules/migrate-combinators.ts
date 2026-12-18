@@ -12,7 +12,7 @@ import { visibleVariable } from '../kit/node-guards.ts';
 import type { ScopeVariable } from '../kit/core-callee.ts';
 import { scopeOf } from '../kit/imports.ts';
 import { hasPendingInnerUse, isOwnedCallbackReturn } from '../kit/ownership.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import {
   generatedImportStyle,
   relativeModuleSpecifier,
@@ -61,7 +61,7 @@ export const migrateCombinatorsRule: YagniRule = Object.freeze(
       schema: [],
       docs: {
         description: 'Replace Effect value combinators with better-effect combinators and ops.',
-        url: guideUrl('combinators'),
+        url: guideURL('combinators'),
       },
       messages: messagesOf('migrate-combinators'),
     },

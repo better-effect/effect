@@ -125,7 +125,7 @@ Package fate: see package summary (`cluster/index`)
 | `runnersHealthy` | const | `standard` | nothing to write: `kube_deployment_status_replicas_ready` |  |
 | `shards` | const | `standard` | nothing to write with a managed platform; with Kafka-style partitions: `r.observe(consumer.assignment().length)` | Shard ownership only exists if you build sharding (DL-05) |
 | `shardsReleasing` | const | `standard` | `meter.createUpDownCounter('app.partitions.releasing')`; `.add(1)` on revoke start, `.add(-1)` when drained |  |
-| `shardReleaseDuration` | const | `standard` | `const h = meter.createHistogram('app.partition.release', { unit: 'ms' }); const t0 = now(); await drain(); h.record(now() - t0)` | Or wrap the drain in `traced('partition.release', op)` and derive the histogram in the collector |
+| `shardReleaseDuration` | const | `standard` | `const h = meter.createHistogram('app.partition.release', { unit: 'ms' }); const t0 = now(); await drain(); h.record(now() - t0)` | Or wrap the drain in `withSpan('partition.release', op)` and derive the histogram in the collector |
 
 ## You already have this
 
@@ -180,7 +180,7 @@ Package fate: see package summary (`cluster/index`)
 | `isUninterruptibleForServer` | const | `not-needed` | `const shielded = mode === true \|\| mode === 'server'` | A boolean expression over your own option |
 | `isUninterruptibleForClient` | const | `not-needed` | `const shielded = mode === true \|\| mode === 'client'` |  |
 | `ShardGroup` | const | `out-of-scope` | the queue or namespace name: `new Queue('billing')`, `taskQueue: 'billing'`, or a second Durable Object binding | Partitioning workloads across machine pools is a deployment setting of the platform |
-| `ClientTracingEnabled` | const | `not-needed` | tracing on: `traced('counter.add', call)`; off: `call` | Spans are opt-in per call (`@better-effect/opentelemetry`), so there is nothing to disable |
+| `ClientTracingEnabled` | const | `not-needed` | tracing on: `withSpan('counter.add', call)`; off: `call` | Spans are opt-in per call (`@better-effect/opentelemetry`), so there is nothing to disable |
 | `Dynamic` | const | `not-needed` | `const opts = (msg: Msg) => ({ delay: msg.urgent ? 0 : 5_000 })` then `queue.add('send', msg, opts(msg))` | Per-request options are a function of the request |
 
 ## You already have this
@@ -195,7 +195,7 @@ Ten context keys that configure behaviour at a distance. Here the behaviour is t
 - `ClusterSchema.InterruptOnTermination` → default behaviour: the handler receives `signal`, and shutdown aborts it (`runMain` from the process-main recipe (`airlocks/main.ts`))
 - `ClusterSchema.isUninterruptibleForServer` → `const shielded = mode === true || mode === 'server'`
 - `ClusterSchema.isUninterruptibleForClient` → `const shielded = mode === true || mode === 'client'`
-- `ClusterSchema.ClientTracingEnabled` → tracing on: `traced('counter.add', call)`; off: `call`
+- `ClusterSchema.ClientTracingEnabled` → tracing on: `withSpan('counter.add', call)`; off: `call`
 - `ClusterSchema.Dynamic` → `const opts = (msg: Msg) => ({ delay: msg.urgent ? 0 : 5_000 })` then `queue.add('send', msg, opts(msg))`
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 2)
@@ -359,7 +359,7 @@ An actor model assembled from schemas, layers, mailboxes and a shard table. Or o
 
 **Not ours to ship; write or use this instead** (`out-of-scope`, 4)
 
-- `Entity.Entity` (interface) → `export class Counter extends DurableObject<Env> { async add(n: number) { return run(add(n), depsFor(this.ctx, this.env)).then(expectOk); } }`
+- `Entity.Entity` (interface) → `export class Counter extends DurableObject<Env> { async add(n: number) { return run(add(n), depsFor(this.ctx, this.env)).then(assertOk); } }`
 - `Entity.fromRpcGroup` → with oRPC: `export class Counter extends DurableObject { fetch = (req: Request) => handler.handle(req) }` where `handler` serves your oRPC router
 - `Entity.makeTestClient` → `const stub = env.COUNTER.get(env.COUNTER.idFromName('t1')); expect(await stub.add(1)).toBe(1)` under `@cloudflare/vitest-plugin`/miniflare; the logic itself: `await run(add(1), fakeDeps)`
 - `Entity.keepAlive` → `await this.ctx.storage.setAlarm(Date.now() + 30_000)` and re-arm in `alarm()` while work is pending

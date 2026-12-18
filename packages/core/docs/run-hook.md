@@ -3,12 +3,12 @@
 No summary yet.
 
 ```dts
-export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunContext, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
+export type RunHook = <A, E, R>(name: string, deps: R, ctx: RunOptions, next: (deps: R, fields?: HookFields) => Promise<Ok<A> | Err<E>>) => Promise<Ok<A> | Err<E>>;
 ```
 
 ## Examples
 
-`runHook` is a function that you set on a `RunContext`. It runs around every run of a named op: it gets the name of the op, its deps, the context and `next`, and it must end with the outcome of `next`. Without a `runHook` a run is as before.
+`runHook` is a function that you set on a `RunOptions`. It runs around every run of a named op: it gets the name of the op, its deps, the context and `next`, and it must end with the outcome of `next`. Without a `runHook` a run is as before.
 
 ```ts
 import { strict as assert } from 'node:assert';

@@ -1,6 +1,6 @@
 import { getEventListeners } from 'node:events';
 import { op, run, scope } from '@better-effect/core';
-import type { Op, Result, RunContext } from '@better-effect/core';
+import type { Op, Result, RunOptions } from '@better-effect/core';
 import { fakeClock } from '@better-effect/test';
 import { describe, expect, it } from '@rstest/core';
 import { memo } from '../src/index.ts';
@@ -133,7 +133,7 @@ describe('cache/memo-refusals', () => {
         seen.push([ctx.attempt, ctx.random()]);
         return Promise.resolve('read');
       });
-    const caller: RunContext = { attempt: CALLER_ATTEMPT, random: () => CALLER_RANDOM };
+    const caller: RunOptions = { attempt: CALLER_ATTEMPT, random: () => CALLER_RANDOM };
     const read = { kind: 'ok', value: 'read' };
     expect(await run(memo(reading)(), {}, caller)).toEqual(read);
     expect(await run(memo(reading, { inFlight: 'separate' })(), {}, caller)).toEqual(read);
@@ -212,7 +212,7 @@ describe('cache/memo-refusals', () => {
     const watched: AbortSignal[] = [];
     const watching =
       (key: string): Op<number> =>
-      async (deps: object, ctx?: RunContext): Promise<Result<number, never>> => {
+      async (deps: object, ctx?: RunOptions): Promise<Result<number, never>> => {
         if (ctx?.signal !== undefined) watched.push(ctx.signal);
         return memoized(key)(deps, ctx);
       };

@@ -52,5 +52,5 @@ Nothing to install: `ReadableStream` and `for await` are on every C-02 runtime. 
 ## Notes and gaps
 
 - Kysely 0.29 `stream()` accepts a chunk size or an options object; the `signal` field in the recipe follows its abortable options. With older versions, check `signal.aborted` inside the loop.
-- Pipelines over row streams use the `@better-effect/stream` operators (N-C08-05: `map`, `filter`, `batch`, `mapOp`, …), which take any `AsyncIterable` or `ReadableStream`.
+- Pipelines over row streams use the `@better-effect/stream` operators (N-C08-05: `map`, `filter`, `batch`, …), which take any `AsyncIterable` or `ReadableStream`.
 - Referenced: Q-C08-10 (stream error typing), Q-P03-01 (stream operator scope).

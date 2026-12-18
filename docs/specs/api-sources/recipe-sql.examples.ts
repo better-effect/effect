@@ -20,7 +20,7 @@ import { retry } from "./schedule.js";
 import { decode, type ParseError } from "./schema.js";
 import { topic } from "./sync.js";
 import { wire, keyed } from "./wire.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as K from "./recipe-kysely.js";
 import * as D from "./recipe-drizzle.js";
 
@@ -63,9 +63,9 @@ const moveMoney = (t: Transfer) =>
       db.updateTable("accounts").set((eb) => ({ balance: eb("balance", "+", t.amount) })).where("id", "=", t.to).execute({ signal })));
   });
 
-// Written inline: retry and traced infer from an inline generic op (consistency pass, 29 Nov; was Q-API-sql-14).
+// Written inline: retry and withSpan infer from an inline generic op (consistency pass, 29 Nov; was Q-API-sql-14).
 export const transfer = (t: Transfer) =>
-  traced("accounts.transfer", retry(K.transaction(moveMoney(t), { isolation: "serializable" }), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
+  withSpan("accounts.transfer", retry(K.transaction(moveMoney(t), { isolation: "serializable" }), { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
 
 // ── K3. A unique violation becomes a domain failure; an optional savepoint never fails the outer ──
 class EmailTaken extends NamedError("EmailTaken")<{ email: string }> {}
@@ -170,7 +170,7 @@ const dMoveMoney = (t: Transfer) =>
 
 export const dTransfer = (t: Transfer) => {
   const unit = D.transaction(dMoveMoney(t), { isolation: "serializable" });
-  return traced("accounts.transfer", retry(unit, { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
+  return withSpan("accounts.transfer", retry(unit, { times: 3, retryOnError: ["Deadlock", "SerializationFailure"] }));
 };
 
 // ── D3. libSQL: declare the base type; take the write lock at BEGIN ──────────

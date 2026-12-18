@@ -2,7 +2,7 @@
  * Examples for recipe-ai.md §6. Compiled with the real `ai` 7.0.184, `@ai-sdk/otel` 1.0.184,
  * `@modelcontextprotocol/server` / `-client` 2.4.0, `valibot` 1.5.0 and `@valibot/to-json-schema` 1.8.0
  * (phase2/scripts/api-ai/tc). Conventions: `zod/mini` (`z.`, DL-104), curried `decode(schema)(input)`,
- * `settle(op)` → `{ kind }`, `traced('name', op)`, `lease.adopt(…)` (DL-110), no public `flatMap`.
+ * `settle(op)` → `{ kind }`, `withSpan('name', op)`, `lease.adopt(…)` (DL-110), no public `flatMap`.
  * In published docs the relative imports read `@better-effect/<pkg>`.
  */
 import { Output, isStepCount, registerTelemetry, type EmbeddingModel, type LanguageModel, type ModelMessage } from "ai";
@@ -20,10 +20,10 @@ import { NamedError, airlock, ok, op, recover, run, scope, unwrap } from "./core
 import { retry } from "./schedule.js";
 import { batch } from "./cache.js";
 import { decode } from "./schema.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import { lazy } from "./wire.js";
-import { embed, generate, opTool, stream, toAiFailure, type AiFailure, type ModelDeps } from "./recipe-ai.js";
-import { McpToolError, mcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
+import { embed, generate, toTool, stream, toAiFailure, type AiFailure, type ModelDeps } from "./recipe-ai.js";
+import { McpToolError, toMcpTool, toMcpFailure, type McpFailure } from "./recipe-ai.mcp.js";
 
 // ── Example 1: structured output, retry by tag, history checked on the way in ──
 // Composition root, once: `registerTelemetry(new OpenTelemetry())` (GenAI spans, ⚑ D-58 / Q-C07-05).
@@ -43,12 +43,12 @@ const judgeOnce = (stored: unknown) =>
 
 const judge = (stored: unknown) => {
   const once = judgeOnce(stored);
-  return traced(
+  return withSpan(
     "refund.judge",
     retry(once, {
       times: 3,
       retryOnError: ["AiRateLimited", "AiUnavailable", "AiInvalidOutput"],
-      policy: ({ error, attempt }) => (error?.name === "AiRateLimited" ? error.retryAfterMs : undefined) ?? 250 * 2 ** attempt,
+      policy: ({ error, attempt }) => (error?.name === "AiRateLimited" ? error.retryAfter : undefined) ?? 250 * 2 ** attempt,
     }),
   );
 };
@@ -66,7 +66,7 @@ const getInvoice = (id: string) =>
 const supportAnswer = (question: string, billing: Billing) =>
   op<{ errors: AiFailure; deps: ModelDeps }>("supportAnswer")(async ({ use }) => {
     const tools = {
-      getInvoice: opTool(
+      getInvoice: toTool(
         { description: "Look up one invoice by id", inputSchema: z.toJSONSchema(z.object({ id: z.string() })), op: ({ id }) => getInvoice(id) },
         { deps: { billing }, failures: { InvoiceNotFound: (e) => "There is no invoice " + e.id + "." } },
       ),
@@ -119,7 +119,7 @@ const buildServer = (billing: Billing) => {
   server.registerTool(
     "get_invoice",
     { description: "Look up one invoice by id", inputSchema: z.toJSONSchema(z.object({ id: z.string() })) },
-    mcpTool((input: { id: string }) => getInvoice(input.id), {
+    toMcpTool((input: { id: string }) => getInvoice(input.id), {
       deps: { billing },
       failures: { InvoiceNotFound: (e) => "No invoice " + e.id },
       name: "get_invoice",

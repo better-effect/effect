@@ -180,7 +180,7 @@ export const COMPOSITION_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         autoClockMover: [
           'TestClock moves with async mover calls',
-          'Write `await clock.advance(ms)` to move by a delta and `await clock.set(time)` to move to a time; see `#time`',
+          'Write `await clock.advance(ms)` to move by a delta and `await clock.setTime(time)` to move to a time; see `#time`',
         ],
         autoParseDuration: [
           'This duration text is not a plain literal of the duration grammar',

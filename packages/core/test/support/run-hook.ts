@@ -1,8 +1,8 @@
 import type { Op } from '../../../kernel/src/types.ts';
 import { op } from '../../../kernel/src/op.ts';
-import type { HookFields, RunContext, RunHook } from '../../src/index.ts';
+import type { HookFields, RunOptions, RunHook } from '../../src/index.ts';
 
-export interface Traced extends RunContext {
+export interface Traced extends RunOptions {
   readonly traceId?: string;
 }
 

@@ -13,7 +13,7 @@ export interface FakeClockOptions {
 export interface FakeClock extends Clock {
   readonly monotonic: () => number;
   readonly advance: (ms: number) => Promise<void>;
-  readonly set: (time: number) => Promise<void>;
+  readonly setTime: (time: number) => Promise<void>;
   readonly pending: readonly number[];
 }
 
@@ -120,7 +120,7 @@ export function fakeClock(options: FakeClockOptions = {}): FakeClock {
     monotonic: () => (real ? performance.now() - realStart : monotonicTime),
     advance,
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid times must throw synchronously
-    set: (next) => moveTo(toMillis(next, 'set')),
+    setTime: (next) => moveTo(toMillis(next, 'setTime')),
     get pending() {
       return timers.map((timer) => timer.at);
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { all } from '../src/all.ts';
-import type { HookFields, RunContext, RunHook } from '../src/index.ts';
+import type { HookFields, RunOptions, RunHook } from '../src/index.ts';
 import { NamedError } from '../../kernel/src/named-error.ts';
 import { op } from '../../kernel/src/op.ts';
 import { any, race } from '../src/race-any.ts';
@@ -29,7 +29,7 @@ describe('core/run-hook', () => {
       return next(deps);
     };
     const deps = {};
-    const ctx: RunContext = { runHook };
+    const ctx: RunOptions = { runHook };
 
     const result = await one('loadUser')(deps, ctx);
 
@@ -112,7 +112,7 @@ describe('core/run-hook', () => {
 
   it("[RH-05] next keeps the caller's context and lays the given fields over it", async () => {
     const controller = abortController();
-    const caller: RunContext = {
+    const caller: RunOptions = {
       signal: controller.signal,
       clock: manualClock(500),
       random: () => 0.1,
@@ -152,13 +152,13 @@ describe('core/run-hook', () => {
       return Promise.resolve(1);
     });
     const reason = new Error('stopped');
-    const aborted: RunContext = { signal: AbortSignal.abort(reason), runHook };
+    const aborted: RunOptions = { signal: AbortSignal.abort(reason), runHook };
 
     await expect(loadUser({}, aborted)).rejects.toBe(reason);
     expect(await run(loadUser, {}, aborted)).toStrictEqual({ kind: 'aborted', reason });
     expect([calls, ran]).toStrictEqual([2, false]);
 
-    const invalid: RunContext = { attempt: 0, runHook };
+    const invalid: RunOptions = { attempt: 0, runHook };
     await expect(loadUser({}, invalid)).rejects.toThrow(RangeError);
     expect((await run(loadUser, {}, invalid)).kind).toBe('defect');
     expect(calls).toBe(2);

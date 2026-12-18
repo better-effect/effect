@@ -3,7 +3,7 @@ import { op } from '../../../kernel/src/op.ts';
 import { run } from '../../../kernel/src/run.ts';
 import { TimeoutLimitError } from '../../../kernel/src/named-error.ts';
 import type { Result } from '../../../kernel/src/result.ts';
-import type { Op, RunContext } from '../../../kernel/src/types.ts';
+import type { Op, RunOptions } from '../../../kernel/src/types.ts';
 import { deferred } from '../../../kernel/test/support/deferred.ts';
 import type { Deferred } from '../../../kernel/test/support/deferred.ts';
 import { recordRejection } from '../../../kernel/test/support/native-concurrency.ts';
@@ -29,7 +29,7 @@ export async function withGate(body: (gate: Deferred<undefined>) => Promise<void
 
 export async function started<Value, Failure>(
   target: Op<Value, Failure>,
-  ctx?: RunContext,
+  ctx?: RunOptions,
 ): Promise<StartedRun<Value, Failure>> {
   const pending = early(run(target, {}, ctx));
   await flushAll();

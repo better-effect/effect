@@ -1,6 +1,6 @@
-import type { RunContext } from '@better-effect/core';
+import type { RunOptions } from '@better-effect/core';
 
-function reading(context: RunContext | undefined): number {
+function reading(context: RunOptions | undefined): number {
   return context?.clock?.monotonic?.() ?? context?.clock?.now() ?? performance.now();
 }
 
@@ -40,7 +40,7 @@ export async function runInvocations(
   invoke: Invoke,
   value: unknown,
   plan: DrivePlan,
-  context?: RunContext,
+  context?: RunOptions,
 ): Promise<DriveResult> {
   let inFlight = 0;
   let maxInFlight = 0;

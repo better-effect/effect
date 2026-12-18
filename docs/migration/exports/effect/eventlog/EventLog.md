@@ -109,7 +109,7 @@ Sync engines are a product category with funding rounds. Borrow one; do not grow
 ## Notes and gaps
 
 - Decision for the area is recorded in `eventlog/index`. Suggested docs page (C14 convention): "Local-first sync: bring a sync engine", with the recipe from this file for teams that really want their own log.
-- What better-effect contributes when you do run your own log: typed failures on the write path (`ParseError | JournalError | …`), `scope`/keyed `spawn` for one cancellable sync task per remote, `retry` from `@better-effect/schedule` around reconnects, `semaphore(1)` per store, `traced('eventlog.write', write(…))` for spans.
+- What better-effect contributes when you do run your own log: typed failures on the write path (`ParseError | JournalError | …`), `scope`/keyed `spawn` for one cancellable sync task per remote, `retry` from `@better-effect/schedule` around reconnects, `semaphore(1)` per store, `withSpan('eventlog.write', write(…))` for spans.
 - Upstream replays remote entries through the same handlers and passes the newer local entries for the same key as `conflicts`. Keep that argument in the recipe's `meta`; it is the only hook for resolving concurrent edits without a CRDT.
 - Remote compaction (client downloads its own encrypted backlog, compacts it and uploads a snapshot that the server swaps in) has no small recipe. If that requirement is real, it is a strong sign to adopt an engine that has it.
 - `Uint8Array.prototype.toBase64` / `Uint8Array.fromBase64` (ES2026) are used in the identity snippets; they are in current browsers and in recent Node, Bun and Deno. Older targets: `Buffer` or a base64 helper.

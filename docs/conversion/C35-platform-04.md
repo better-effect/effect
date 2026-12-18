@@ -620,7 +620,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 Upstream purpose: Three interchangeable implementations of upstream's HTTP client for Node: one on `fetch` (re-exported from core), one on Undici with a scoped or process-global dispatcher and default request options held in a fiber reference, and one on `node:http` / `node:https` with a scoped pair of agents. Each comes as constructor, service tag and several layer combinations; the non-fetch clients also handle protocol upgrades.
 
-Module disposition: platform → `fetch` (taken from `deps` when tests fake it); pool, proxy and CA tuning through an Undici `dispatcher`; resilience from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout`, `@better-effect/opentelemetry` `traced` (C22 `http/HttpClient`)
+Module disposition: platform → `fetch` (taken from `deps` when tests fake it); pool, proxy and CA tuning through an Undici `dispatcher`; resilience from `@better-effect/schedule` `retry`, `@better-effect/core` `timeout`, `@better-effect/opentelemetry` `withSpan` (C22 `http/HttpClient`)
 
 Package fate: see package summary (`packages/platform/node/index`): not needed; only `runMain` survives, in the process-main recipe (`airlocks/main.ts`)
 
@@ -696,7 +696,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 - One HTTP client, the platform's. The choice upstream offers between three engines collapses to `fetch`, with Undici options when you need to tune the engine that is already underneath it.
 - Client-side protocol upgrades (WebSocket over the HTTP client): `new WebSocket(url, { headers })` on Node 24+ (see `NodeSocket` in this batch).
-- Retry, timeout, tracing, rate limit and circuit breaker around a call follow C22: `retry(op, { times, delay, retryIf })`, `timeout(op, ms)` (Q-C08-01), `traced('http.getUser', op)`, Q-C22-02 (circuit breaker) and Q-C22-03 (rate limiter) unchanged.
+- Retry, timeout, tracing, rate limit and circuit breaker around a call follow C22: `retry(op, { times, delay, retryIf })`, `timeout(op, ms)` (Q-C08-01), `withSpan('http.getUser', op)`, Q-C22-02 (circuit breaker) and Q-C22-03 (rate limiter) unchanged.
 - Test fakes: `fakeDeps<{ fetch: typeof fetch }>({ fetch: async () => Response.json({ id: '1' }) })`, or Undici's `MockAgent`, or `msw`.
 
 ---
@@ -810,7 +810,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 - `NodeHttpServer.makeUpgradeHandler` → `const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app }); app.get('/ws', upgradeWebSocket(() => ({ onMessage(ev, ws) { ws.send(String(ev.data)) } }))); injectWebSocket(server)` (`@hono/node-ws`)
 - `NodeHttpServer.layerServer` → `await using stack = new AsyncDisposableStack(); const server = serve({ fetch: app.fetch, port }); stack.defer(() => new Promise<void>((r) => server.close(() => r())))`
 - `NodeHttpServer.layer` → `const app = new Hono(); app.get('/users/:id', (c) => respond(c, getUser(c.req.param('id')))); serve({ fetch: app.fetch, port: 3000 })`
-- `NodeHttpServer.layerConfig` → `const cfg = expectOk(await run(config(z.object({ PORT: z.pipe(z.string(), z.transform(Number)), HOST: z.prefault(z.string(), '0.0.0.0') }), envSource(process.env)), {})); serve({ fetch: app.fetch, port: cfg.PORT, hostname: cfg.HOST })`
+- `NodeHttpServer.layerConfig` → `const cfg = assertOk(await run(config(z.object({ PORT: z.pipe(z.string(), z.transform(Number)), HOST: z.prefault(z.string(), '0.0.0.0') }), envSource(process.env)), {})); serve({ fetch: app.fetch, port: cfg.PORT, hostname: cfg.HOST })`
 - `NodeHttpServer.layerTest` → `const res = await app.request('/users/1'); expect(res.status).toBe(200)` (no socket); Fastify: `await app.inject({ method: 'GET', url: '/users/1' })`
 
 **The concept disappears; write this instead (`not-needed`)** (1)
@@ -1032,7 +1032,7 @@ Package fate: see package summary (`packages/platform/node/index`): not needed; 
 
 ## Notes and gaps
 
-- Same fate as C33 `BunRedis` and C25: KV use goes through an app port (`Kv { get, set(key, value, ttlMs?), delete }`) or the client directly; queues are `bullmq` territory ("Queues and Redis: bring a client library").
+- Same fate as C33 `BunRedis` and C25: KV use goes through an app port (`KeyValueStore { get, set(key, value, ttl?), delete }`) or the client directly; queues are `bullmq` territory ("Queues and Redis: bring a client library").
 - Open, already recorded: Q-C25-02 (a user-owned redis recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/redis.ts`) vs recipe), Q-C10-02 (pool). No new question.
 
 ---

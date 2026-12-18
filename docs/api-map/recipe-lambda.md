@@ -18,7 +18,7 @@ Built 0, missing 6, extra 0.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| lambdaHandler | function | [recipe-lambda.d.ts:128](../specs/api-sources/recipe-lambda.d.ts#L128) | no |  |  |  |  |
+| lambdaHandler | function | [recipe-lambda.d.ts:146](../specs/api-sources/recipe-lambda.d.ts#L146) | no |  |  |  |  |
 
 ## Constants
 
@@ -26,7 +26,7 @@ Built 0, missing 6, extra 0.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| LAMBDA_DEFAULTS | const | [recipe-lambda.d.ts:40](../specs/api-sources/recipe-lambda.d.ts#L40) | no |  |  |  |  |
+| LAMBDA_DEFAULTS | const | [recipe-lambda.d.ts:42](../specs/api-sources/recipe-lambda.d.ts#L42) | no |  |  |  |  |
 
 ## Interfaces
 
@@ -34,9 +34,9 @@ Built 0, missing 6, extra 0.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| LambdaContext | interface | [recipe-lambda.d.ts:49](../specs/api-sources/recipe-lambda.d.ts#L49) | no |  |  |  |  |
-| LambdaInvocation | interface | [recipe-lambda.d.ts:60](../specs/api-sources/recipe-lambda.d.ts#L60) | no |  |  |  |  |
-| LambdaOptions | interface | [recipe-lambda.d.ts:71](../specs/api-sources/recipe-lambda.d.ts#L71) | no |  |  |  |  |
+| LambdaInvocation | interface | [recipe-lambda.d.ts:75](../specs/api-sources/recipe-lambda.d.ts#L75) | no |  |  |  |  |
+| LambdaOptions | interface | [recipe-lambda.d.ts:86](../specs/api-sources/recipe-lambda.d.ts#L86) | no |  |  |  |  |
+| LambdaRequestContext | interface | [recipe-lambda.d.ts:63](../specs/api-sources/recipe-lambda.d.ts#L63) | no |  |  |  |  |
 
 ## Types
 
@@ -44,4 +44,4 @@ Built 0, missing 6, extra 0.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| LambdaHandler | type | [recipe-lambda.d.ts:100](../specs/api-sources/recipe-lambda.d.ts#L100) | no |  |  |  |  |
+| LambdaHandler | type | [recipe-lambda.d.ts:118](../specs/api-sources/recipe-lambda.d.ts#L118) | no |  |  |  |  |

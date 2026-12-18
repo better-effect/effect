@@ -1,5 +1,5 @@
 import { NamedError, op } from '@better-effect/core';
-import type { Op, RunContext } from '@better-effect/core';
+import type { Op, RunOptions } from '@better-effect/core';
 import { join } from 'node:path';
 import { writeAtomic } from '../atomic-write.ts';
 import { EXIT_PRIORITY, ExitCode } from '../exit-codes.ts';
@@ -11,7 +11,7 @@ import { portableOf } from './portable.ts';
 import type { Portable } from './portable.ts';
 import type { UpgradeOptions, UpgradeRecord, UpgradeStages } from '../upgrade.ts';
 
-export function wallNow(context: RunContext | undefined): number {
+export function wallNow(context: RunOptions | undefined): number {
   return context?.clock?.now() ?? Date.now();
 }
 
@@ -34,7 +34,7 @@ export function stageFailureExit(failure: StageFailure): ExitCode {
 export interface Run {
   readonly options: UpgradeOptions;
   readonly ports: Ports;
-  readonly context?: RunContext | undefined;
+  readonly context?: RunOptions | undefined;
   readonly stages: UpgradeStages;
   readonly cwd: string;
   readonly reportRoot: string;
@@ -53,7 +53,7 @@ export function newRun(
   options: UpgradeOptions,
   ports: Ports,
   stages: UpgradeStages,
-  context?: RunContext,
+  context?: RunOptions,
 ): Run {
   return {
     options,

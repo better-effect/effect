@@ -20,9 +20,9 @@ Built 0, missing 40, extra 0.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | embed | function | [recipe-ai.d.ts:323](../specs/api-sources/recipe-ai.d.ts#L323) | no |  |  |  |  |
 | generate | function | [recipe-ai.d.ts:250](../specs/api-sources/recipe-ai.d.ts#L250) | no |  |  |  |  |
-| opTool | function | [recipe-ai.d.ts:432](../specs/api-sources/recipe-ai.d.ts#L432) | no |  |  |  |  |
 | stream | function | [recipe-ai.d.ts:295](../specs/api-sources/recipe-ai.d.ts#L295) | no |  |  |  |  |
 | toAiFailure | function | [recipe-ai.d.ts:194](../specs/api-sources/recipe-ai.d.ts#L194) | no |  |  |  |  |
+| toTool | function | [recipe-ai.d.ts:432](../specs/api-sources/recipe-ai.d.ts#L432) | no |  |  |  |  |
 
 ## Classes
 

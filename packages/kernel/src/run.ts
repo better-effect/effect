@@ -1,14 +1,14 @@
 import { joinable } from './internal/join.ts';
 import { settle } from './outcome.ts';
 import type { Result } from './result.ts';
-import type { Op, RunContext } from './types.ts';
+import type { Op, RunOptions } from './types.ts';
 
-export function run<A, E>(target: Op<A, E>, deps?: object, ctx?: RunContext): Promise<Result<A, E>>;
-export function run<A, E, R>(target: Op<A, E, R>, deps: R, ctx?: RunContext): Promise<Result<A, E>>;
+export function run<A, E>(target: Op<A, E>, deps?: object, ctx?: RunOptions): Promise<Result<A, E>>;
+export function run<A, E, R>(target: Op<A, E, R>, deps: R, ctx?: RunOptions): Promise<Result<A, E>>;
 export async function run(
   target: Op<unknown, unknown, object>,
   deps?: object | null,
-  ctx?: RunContext,
+  ctx?: RunOptions,
 ): Promise<Result<unknown, unknown>> {
   const joined = joinable(ctx);
   try {

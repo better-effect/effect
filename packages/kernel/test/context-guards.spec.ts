@@ -4,7 +4,7 @@ import { ENDING_SINK, reportEnding } from '../src/internal/ending.ts';
 import type { EndingRecord } from '../src/internal/ending.ts';
 import { detachedSignalOf, JOIN_LIST, joinable, sinkOf } from '../src/internal/join.ts';
 import { ok } from '../src/result.ts';
-import type { RunContext, Work } from '../src/types.ts';
+import type { RunOptions, Work } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 
 const WAIT_UNTIL_MESSAGE = 'waitUntil needs a host sink or a run()';
@@ -43,8 +43,8 @@ const BAD_SINKS: readonly Held[] = [
   { label: 'an object', held: {} },
 ];
 
-function withKey(key: symbol, held: unknown): RunContext {
-  const ctx: RunContext = {};
+function withKey(key: symbol, held: unknown): RunOptions {
+  const ctx: RunOptions = {};
   Reflect.set(ctx, key, held);
   return ctx;
 }
@@ -55,11 +55,11 @@ async function settledWork(): Work {
   return done.promise;
 }
 
-function joinOf(ctx: RunContext | undefined): unknown {
+function joinOf(ctx: RunOptions | undefined): unknown {
   return ctx === undefined ? undefined : Reflect.get(ctx, JOIN_LIST);
 }
 
-function present(ctx: RunContext | undefined): RunContext {
+function present(ctx: RunOptions | undefined): RunOptions {
   expect(ctx).toBeDefined();
   return ctx ?? {};
 }
@@ -112,13 +112,13 @@ describe('context guards', () => {
 
   it('[CXG-04] [regression] a context copied by spread still reaches the same join', async () => {
     const started = joinable({});
-    const copy: RunContext = { ...started.ctx };
+    const copy: RunOptions = { ...started.ctx };
     expect(joinOf(copy)).toBe(joinOf(started.ctx));
     await drainedAfter(started, () => sinkOf(copy));
   });
 
   it('[CXG-05] [regression] joinable on a frozen context hands out a copy that carries the join', async () => {
-    const ctx: RunContext = Object.freeze({});
+    const ctx: RunOptions = Object.freeze({});
     const started = joinable(ctx);
     expect(started.ctx).not.toBe(ctx);
     expect(joinOf(started.ctx)).toBeDefined();

@@ -5,7 +5,7 @@ import type { YagniRule } from '../kit/create-rule.ts';
 import { resolveEffectMember } from '../kit/effect-bindings.ts';
 import type { RuleHints } from '../kit/cross-file-hints.ts';
 import { collectBindingsWithGlobals } from '../kit/global-bindings.ts';
-import { guideUrl } from '../mapping.ts';
+import { guideURL } from '../mapping.ts';
 import { messagesOf } from '../catalogue.ts';
 import type { Bindings, CacheFile } from './migrate-cache/cache-file.ts';
 import { migrateMake } from './migrate-cache/construction.ts';
@@ -44,7 +44,7 @@ export const migrateCacheRule: YagniRule = Object.freeze(
       ],
       docs: {
         description: 'Replace Effect Cache with a memoised factory built by memo.',
-        url: guideUrl('cache-memo'),
+        url: guideURL('cache-memo'),
       },
       messages: messagesOf('migrate-cache'),
     },

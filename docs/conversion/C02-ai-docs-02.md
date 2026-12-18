@@ -658,7 +658,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | `RepoNodesGraphQLGroup` | const | `not-needed` | `export const ops = { repoNodes };` | A module or an object literal (`graphql/GraphQLGroup`) |
 | `GitHubGraphQLGroup` | const | `not-needed` | `const github = { ...ops };` with middleware on the transport: `withAuth(token)(transport)` | "Your code attaches the middleware" is a function application on the transport, not a group method |
 | `GitHub` | class | `package` | `const getRepo = batch(loadRepos, { maxBatch: 100 });` then `await use(getRepo(id))` (recipe below) | `GraphQLResolver.ordered` + `RequestResolver.batchN(100)` + `request` are one `batch` call (see `graphql/GraphQLResolver`). A per-user `batchKey` is a separate `batch` instance per key (Q-C11-02, Q-C20-02: whose deps and signal a shared loader runs with) |
-| `repoNames` | const | `core` | `const repoNames = (ids: readonly string[]) => op<…>('repoNames')(async ({ use }) => (await use(all(ids.map(getRepo), { concurrency: 'unbounded' }))).map((r) => r.nameWithOwner));` | `Effect.forEach(…, { concurrency: 'unbounded' })` is `all(xs.map(f), …)` (R3 mapping); the span is `traced('repoNames', …)` |
+| `repoNames` | const | `core` | `const repoNames = (ids: readonly string[]) => op<…>('repoNames')(async ({ use }) => (await use(all(ids.map(getRepo), { concurrency: 'unbounded' }))).map((r) => r.nameWithOwner));` | `Effect.forEach(…, { concurrency: 'unbounded' })` is `all(xs.map(f), …)` (R3 mapping); the span is `withSpan('repoNames', …)` |
 | `program` | const | `core` | `await run(repoNames(['R_1', 'R_2']), deps)` | The two lookups are one POST because both calls land in the same batch window |
 
 ## Recipe
@@ -666,7 +666,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 ```ts
 import { op, ok, err, all, NamedError } from '@better-effect/core';
 import { batch } from '@better-effect/cache';
-import { traced } from '@better-effect/opentelemetry';
+import { withSpan } from '@better-effect/opentelemetry';
 
 class RepoNotFound extends NamedError('RepoNotFound')<{ id: string }> {}
 
@@ -683,7 +683,7 @@ const loadRepos = (ids: readonly string[]) =>
 export const getRepo = batch(loadRepos, { maxBatch: 100 });
 
 export const repoNames = (ids: readonly string[]) =>
-  traced(
+  withSpan(
     'repoNames',
     op<{ errors: GqlFailure | RepoNotFound; deps: { gql: GqlTransport } }>('repoNames')(async ({ use }) => {
       const repos = await use(all(ids.map(getRepo), { concurrency: 'unbounded' }));
@@ -761,7 +761,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | `PrGraphQLGroup` | const | `not-needed` | `export const ops = { pullRequest };` | A module or an object literal |
 | `GitHubGraphQLGroup` | const | `not-needed` | `const transport = withAuth(token)(httpTransport({ url }));` | Middleware is applied to the transport |
 | `GitHub` | class | `package` | `const getPullRequest = batch(loadPullRequests, { maxBatch: 10 });` (recipe below) | `GraphQLResolver.aliased` + `request` become `batch` plus a loader that writes the aliased document (the aliasing itself is app code and out-of-scope, C20 row `aliased`). The default of 10 slices is stated as `maxBatch: 10`, because GitHub's query cost grows with query size. Q-C11-02 / Q-C20-02 apply |
-| `pullRequestTitles` | const | `core` | `const titles = (numbers: readonly number[]) => traced('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));` | `all` with `concurrency: 'unbounded'`; `?? null` is `Option.getOrElse`; a missing pull request is `null` and fails nobody |
+| `pullRequestTitles` | const | `core` | `const titles = (numbers: readonly number[]) => withSpan('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));` | `all` with `concurrency: 'unbounded'`; `?? null` is `Option.getOrElse`; a missing pull request is `null` and fails nobody |
 | `program` | const | `core` | `await run(titles([1, 2, 3]), deps)` | One POST for three lookups, one aliased root field each |
 
 ## Recipe
@@ -805,7 +805,7 @@ Two properties to check in your own copy: that `GqlTransport.execute` hands back
 
 **Provided by `@better-effect/core`** (`core`, 2)
 
-- `pullRequestTitles` → `const titles = (numbers: readonly number[]) => traced('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));`
+- `pullRequestTitles` → `const titles = (numbers: readonly number[]) => withSpan('pullRequestTitles', op<…>('titles')(async ({ use }) => { const rs = await use(all(numbers.map((n) => getPullRequest({ owner, name, number: n })), { concurrency: 'unbounded' })); return rs.map((r) => r.repository?.pullRequest?.title ?? null); }));`
 - `program` → `await run(titles([1, 2, 3]), deps)`
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
@@ -963,7 +963,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
 | `DevToolsError` | class | `core` | `export class DevToolsError extends NamedError('DevToolsError')<{ cause: unknown }> {}` | Or use C30's `CommandFailed { file, code, signal, stderr }` directly and skip the wrapper; kept here so the example's error type survives. The `Schema.Defect()` field is `unknown` |
-| `DevTools` | class | `platform` | `type Exec = (file: string, args: string[], opts?: { env?: Record<string, string> }) => Op<{ stdout: string; stderr: string }, CommandFailed, {}>;` and four functions over `deps.exec` (recipe below) | The service tag, `layer` and `NodeServices.layer` vanish: the port is a function type, the Node implementation is `promisify(execFile)`, tests pass a fake `Exec`. Span names are `traced('DevTools.changedTypeScriptFiles', …)`; `annotateCurrentSpan` is `trace.getActiveSpan()?.setAttribute('baseRef', baseRef)` |
+| `DevTools` | class | `platform` | `type Exec = (file: string, args: string[], opts?: { env?: Record<string, string> }) => Op<{ stdout: string; stderr: string }, CommandFailed, {}>;` and four functions over `deps.exec` (recipe below) | The service tag, `layer` and `NodeServices.layer` vanish: the port is a function type, the Node implementation is `promisify(execFile)`, tests pass a fake `Exec`. Span names are `withSpan('DevTools.changedTypeScriptFiles', …)`; `annotateCurrentSpan` is `trace.getActiveSpan()?.setAttribute('baseRef', baseRef)` |
 | `program` | const | `core` | `const program = op<{ errors: CommandFailed; deps: { exec: Exec } }>('program')(async ({ use }) => { console.info(`node=${await use(nodeVersion)}`); });` | `Effect.provide(DevTools.layer)` is "run with the deps you wired": `await run(program, { exec: nodeExec })` |
 
 ## Recipe
@@ -974,7 +974,7 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { op, airlock, NamedError, type Op } from '@better-effect/core';
-import { traced } from '@better-effect/opentelemetry';
+import { withSpan } from '@better-effect/opentelemetry';
 import { trace } from '@opentelemetry/api';
 
 class CommandFailed extends NamedError('CommandFailed')<{ file: string; code: number | null; signal: string | null; stderr: string }> {}
@@ -993,7 +993,7 @@ export const nodeVersion = op<{ errors: CommandFailed; deps: { exec: Exec } }>('
   (await use(deps.exec('node', ['--version']))).stdout.trim());
 
 export const changedTypeScriptFiles = (baseRef: string) =>
-  traced('DevTools.changedTypeScriptFiles', op<{ errors: CommandFailed; deps: { exec: Exec } }>('changedTypeScriptFiles')(async ({ use, deps }) => {
+  withSpan('DevTools.changedTypeScriptFiles', op<{ errors: CommandFailed; deps: { exec: Exec } }>('changedTypeScriptFiles')(async ({ use, deps }) => {
     trace.getActiveSpan()?.setAttribute('baseRef', baseRef);
     const { stdout } = await use(deps.exec('git', ['diff', '--name-only', `${baseRef}...HEAD`]));
     return lines(stdout).filter((f) => f.endsWith('.ts'));
@@ -1057,7 +1057,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `AiWriterError` | class | `core` | `export class AiWriterError extends NamedError('AiWriterError')<{ reason: AiFailure }>` with `AiFailure` from C07 (`toAiFailure`) | C07 flattens the failure into tags (`AiRateLimited { retryAfterMs }`, `AiAuthFailed`, …), so the wrapper is optional: an op can declare `errors: AiFailure` directly |
+| `AiWriterError` | class | `core` | `export class AiWriterError extends NamedError('AiWriterError')<{ reason: AiFailure }>` with `AiFailure` from C07 (`toAiFailure`) | C07 flattens the failure into tags (`AiRateLimited { retryAfter }`, `AiAuthFailed`, …), so the wrapper is optional: an op can declare `errors: AiFailure` directly |
 | `AiWriter` | class | `open` | Q-C02-01. Today: `deps: { model: LanguageModel }` (type from `ai`, C07 N-C07-02); the service's three methods are `generate({ prompt })`, `generate({ prompt, output: Output.object({ schema }) })` and `stream({ prompt })` ops over `deps.model` (recipe below) | Ship a thin the AI recipe (`airlocks/ai.ts`) (C07: `generate` / `stream` / `embed` over `deps: { model: LanguageModel }`, `toAiFailure`, the `AiFailure` tag set) or only document the recipe? G1's parity row lists AI among recipes (DL-05) but G2 has none. This file set assumes recipe. User-owned (package-or-recipe, H1 `6) |
 | `program` | const | `core` | `await run(draftAnnouncement('Acme Cloud'), deps)` | `Effect.Effect<void, AiWriterError, AiWriter>` is the op's spec: `op<{ errors: AiFailure; deps: { model: LanguageModel } }>()` |
 
@@ -1066,7 +1066,7 @@ Package fate: see package summary (`ai-docs`: not shipped as a package; examples
 ```ts
 import { op, NamedError } from '@better-effect/core';
 import { fallback } from '@better-effect/schedule'; // N-C09-01
-import { traced } from '@better-effect/opentelemetry';
+import { withSpan } from '@better-effect/opentelemetry';
 import { config, envSource } from '@better-effect/config';
 import * as z from 'zod/mini';
 import { generate, type AiFailure } from './airlocks/ai.ts'; // proposed, N-C07-01 (or the recipe in C07)
@@ -1087,7 +1087,7 @@ const draft = (product: string) =>
 
 // Cheaper model first (3 tries), then a stronger one from another provider (2 tries): N-C09-01
 export const draftAnnouncement = (product: string) =>
-  traced(
+  withSpan(
     'AiWriter.draftAnnouncement',
     fallback(draft(product), [
       { deps: { model: openai('<cheaper-model-id>') }, times: 3 },
@@ -1118,7 +1118,7 @@ Two provider layers, an execution plan and a captured requirement list; undernea
 
 ## Notes and gaps
 
-- Q-C02-01 (new, user-owned: package-or-recipe, H1 `6): is there a the AI recipe (`airlocks/ai.ts`)? Sketch if yes: C07's `generate` / `stream` / `embed` over `deps: { model: LanguageModel }`, `toAiFailure`, the `AiFailure` tag set (rate limit with `retryAfterMs`, auth, bad input, content filtered, unknown), `decode`-validated object output and a Web-Streams text stream. Sub-question: does it include the tool loop and chat history of `71_ai/20_tools` and `71_ai/30_chat`? Working assumption in all AI rows: recipe, no recipe.
+- Q-C02-01 (new, user-owned: package-or-recipe, H1 `6): is there a the AI recipe (`airlocks/ai.ts`)? Sketch if yes: C07's `generate` / `stream` / `embed` over `deps: { model: LanguageModel }`, `toAiFailure`, the `AiFailure` tag set (rate limit with `retryAfter`, auth, bad input, content filtered, unknown), `decode`-validated object output and a Web-Streams text stream. Sub-question: does it include the tool loop and chat history of `71_ai/20_tools` and `71_ai/30_chat`? Working assumption in all AI rows: recipe, no recipe.
 - Cross-reference (C07, not decided here): `LanguageModel`, `Model` (`ProviderName`), `AiError` / `AiErrorReason`, `Response` parts.
 - Fallback retries use the same policy conventions as every retry: N-C09-01 (accepted), attempt numbering from 1.
 - Secrets: `Config.Redacted` → `redacted` / `reveal` (accepted from page batches); the SDK takes the key as a string, so `reveal` appears once, in the provider factory.
@@ -1198,7 +1198,7 @@ The service itself:
 ```ts
 export const answer = (question: string) =>
   op<{ errors: AiFailure; deps: { model: LanguageModel; tools: typeof productTools } }>('answer')(async ({ use, deps }) => {
-    // tools: the SDK tool map; build each entry from deps.tools with opTool (C07, N-C07-04)
+    // tools: the SDK tool map; build each entry from deps.tools with toTool (C07, N-C07-04)
     const res = await use(generate({ prompt: question, tools: toSdkTools(deps.tools), toolChoice: 'required' }));
     for (const call of res.toolCalls) console.info(`Tool call: ${call.toolName} id=${call.toolCallId}`);
     for (const r of res.toolResults) console.info(`Tool result: ${r.toolName} id=${r.toolCallId}`);

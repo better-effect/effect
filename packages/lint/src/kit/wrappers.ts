@@ -16,7 +16,7 @@ export const DEFAULT_WRAPPERS: Readonly<Record<string, readonly string[]>> = Obj
   ]),
   schedule: Object.freeze(['retry', 'repeat']),
   cache: Object.freeze(['memo']),
-  otel: Object.freeze(['traced']),
+  otel: Object.freeze(['withSpan']),
 });
 
 export interface WrapperLink {
@@ -25,7 +25,7 @@ export interface WrapperLink {
   readonly opArgIndex: number;
 }
 
-const NAME_FIRST_WRAPPERS: ReadonlySet<string> = new Set(['otel:traced']);
+const NAME_FIRST_WRAPPERS: ReadonlySet<string> = new Set(['otel:withSpan']);
 
 export function wrapperChain(
   call: NodeRecord,

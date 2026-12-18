@@ -15,7 +15,7 @@ import type {
   Op,
   OpContext,
   OpSpec,
-  RunContext,
+  RunOptions,
   SleepOptions,
   SpecDeps,
   SpecErrors,
@@ -102,7 +102,7 @@ export function op<Spec extends OpSpec = {}>(
   return <A>(body: (ctx: OpContext<E, R>) => Promise<A>): Op<A, E, R> => {
     const run = async (
       deps: R,
-      ctx?: RunContext,
+      ctx?: RunOptions,
       entry: HookEntry = DIRECT,
     ): Promise<OpResult<A, E>> => {
       const resolved = resolveContext(ctx);

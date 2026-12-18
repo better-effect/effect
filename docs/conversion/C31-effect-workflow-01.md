@@ -233,7 +233,7 @@ A queue on top of a persisted queue on top of a deferred on top of an engine. Th
 ## Notes and gaps
 
 - Fate: out of scope, following `PersistedQueue` (C25), which this module is built on.
-- Trace context: upstream copies trace id, span id and the sampled flag into the queued item by hand. Temporal's OpenTelemetry interceptors and BullMQ's telemetry option propagate context themselves; inside the worker, `traced('render', op)` from `@better-effect/opentelemetry` continues the trace (C24: stock OTel SDK).
+- Trace context: upstream copies trace id, span id and the sampled flag into the queued item by hand. Temporal's OpenTelemetry interceptors and BullMQ's telemetry option propagate context themselves; inside the worker, `withSpan('render', op)` from `@better-effect/opentelemetry` continues the trace (C24: stock OTel SDK).
 - In-process hand-off with back-pressure, not durable: `channel<RenderJob>({ capacity })` from `@better-effect/sync` with N consumers spawned in a `scope` (C10).
 
 ---
@@ -473,7 +473,7 @@ Handlers generated for endpoints generated from definitions. Somewhere at the bo
 
 ## Notes and gaps
 
-- Fate: recipe. The handler bodies are ordinary ops over a client port, so everything from C21 applies: failures map to statuses in the `failures` record, the request's `AbortSignal` reaches the client call, spans come from `traced`.
+- Fate: recipe. The handler bodies are ordinary ops over a client port, so everything from C21 applies: failures map to statuses in the `failures` record, the request's `AbortSignal` reaches the client call, spans come from `withSpan`.
 - Aborting the HTTP request does not cancel the workflow, and should not: cancellation of a durable run is an explicit `handle.cancel()` behind its own endpoint.
 - Upstream logs defects in each handler. Here a defect is a throw that the HTTP recipe turns into a 500 and the OTel SDK records (DL-27, C24).
 
@@ -486,13 +486,13 @@ Upstream purpose: Barrel of upstream's workflow package (`effect/workflow`, befo
 
 Module disposition: out-of-scope → a durable-execution platform chosen by the application (Temporal, Restate, DBOS, Inngest); every step with side effects is an `Op` run by an activity with `unwrap(await run(op, deps))` (DL-05). No `@better-effect/workflow`
 
-Package fate: out of scope. `effect/workflow` (formerly `@effect/workflow`) has no `@better-effect/*` counterpart: no engine, no journal, no durable timers or signals are shipped (DL-05 "recipes, not reimplementations"; G2 §3.1 a library, not a platform). Same stance as cluster (C15/C16) and `PersistedQueue` (C25). What stays in better-effect is the business logic: each activity body is an `Op` (`@better-effect/core`), in-process retry and timeouts are `@better-effect/schedule`, in-process compensation is `settle` (CC-01, PT-22), spans are `traced` (`@better-effect/opentelemetry`), tests of the steps use `@better-effect/test`. The two proxy modules become an oRPC contract behind the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) (C21, C27). Whether a thin activity recipe such as a user-owned temporal recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/temporal.ts`) exists is open (Q-C31-01; assumption: recipe)
+Package fate: out of scope. `effect/workflow` (formerly `@effect/workflow`) has no `@better-effect/*` counterpart: no engine, no journal, no durable timers or signals are shipped (DL-05 "recipes, not reimplementations"; G2 §3.1 a library, not a platform). Same stance as cluster (C15/C16) and `PersistedQueue` (C25). What stays in better-effect is the business logic: each activity body is an `Op` (`@better-effect/core`), in-process retry and timeouts are `@better-effect/schedule`, in-process compensation is `settle` (CC-01, PT-22), spans are `withSpan` (`@better-effect/opentelemetry`), tests of the steps use `@better-effect/test`. The two proxy modules become an oRPC contract behind the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) (C21, C27). Whether a thin activity recipe such as a user-owned temporal recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/temporal.ts`) exists is open (Q-C31-01; assumption: recipe)
 
 ## Exports (8)
 
 | Export | Kind | Disposition | better-effect equivalent | Note |
 |---|---|---|---|---|
-| `Activity` | namespace-re-export | `out-of-scope` | `export const charge = (input: ChargeInput) => run(chargeCard(input), deps, { signal: cancellationSignal() }).then(expectOk)` in `activities.ts` | See `workflow/Activity`. A step with side effects is an activity function whose body runs one `Op`; the wrapper question is Q-C31-01 |
+| `Activity` | namespace-re-export | `out-of-scope` | `export const charge = (input: ChargeInput) => run(chargeCard(input), deps, { signal: cancellationSignal() }).then(assertOk)` in `activities.ts` | See `workflow/Activity`. A step with side effects is an activity function whose body runs one `Op`; the wrapper question is Q-C31-01 |
 | `DurableClock` | namespace-re-export | `out-of-scope` | `await sleep('7 days')` from `@temporalio/workflow`; `await ctx.sleep(7 * 86_400_000)` (Restate); `await DBOS.sleep(7 * 86_400_000)` | See `workflow/DurableClock`. Inside an op, `await sleep(ms)` stays the in-process wait (DL-08) |
 | `DurableDeferred` | namespace-re-export | `out-of-scope` | `export const approved = defineSignal<[boolean]>('approved')` plus `await handle.signal(approved, true)`; Restate: `ctx.awakeable<boolean>()` and `resolveAwakeable(id, true)` | See `workflow/DurableDeferred`. In-process the same idea is `Promise.withResolvers<Result<A, E>>()` (C09) |
 | `DurableQueue` | namespace-re-export | `out-of-scope` | `proxyActivities<typeof heavy>({ taskQueue: 'render', startToCloseTimeout: '10 minutes' })`; DBOS: `new WorkflowQueue('render', { concurrency: 4 })` | See `workflow/DurableQueue`. Same fate as `PersistedQueue` (C25), which it is built on |
@@ -599,7 +599,7 @@ await worker.run();
 
 - Package fate: out of scope (see above). This closes the note left in C15 `ClusterWorkflowEngine`: G2 §5.1 lists no workflow recipe, the working answer is a recipe, and the recipe question is recorded as Q-C31-01 for the user (package-or-recipe is a user-owned decision).
 - Why not rebuild it: upstream's default engine is in-memory, and the durable one is the cluster-backed engine (C15), which needs the cluster runtime, its SQL message store and shard management. Without those three floors there is nothing durable left to ship.
-- What does carry over, by package: step bodies → `Op` (`@better-effect/core`); in-process retry, backoff and timeouts → `@better-effect/schedule`; in-process compensation → `settle` (CC-01, PT-22 Saga with compensation); cancellation → the platform's `AbortSignal` passed as the op's `signal` (CC-02); spans → `traced('name', op)` from `@better-effect/opentelemetry` inside the activity, plus the platform's own OpenTelemetry interceptors (C24: stock OTel SDK); tests of the steps → `@better-effect/test` (`fakeDeps`, `fakeClock`).
+- What does carry over, by package: step bodies → `Op` (`@better-effect/core`); in-process retry, backoff and timeouts → `@better-effect/schedule`; in-process compensation → `settle` (CC-01, PT-22 Saga with compensation); cancellation → the platform's `AbortSignal` passed as the op's `signal` (CC-02); spans → `withSpan('name', op)` from `@better-effect/opentelemetry` inside the activity, plus the platform's own OpenTelemetry interceptors (C24: stock OTel SDK); tests of the steps → `@better-effect/test` (`fakeDeps`, `fakeClock`).
 - Validator snippets use valibot spelling (`v.`); any Standard Schema validator works.
 - Snippets for third-party SDKs were checked against the type declarations of the listed versions (identifiers and option names), not compiled as a whole; compile them at reconciliation.
 - Target docs: a new page "Durable workflows: bring a durable-execution platform" (same naming as the other out-of-scope areas, C13/C14), with sections named after the upstream concepts: "Activities (upstream `Activity`)", "Durable timers (upstream `DurableClock`)", "Signals and external completion (upstream `DurableDeferred`)", "Queued steps (upstream `DurableQueue`)", "Compensation (upstream `Workflow.withCompensation`)", "Exposing workflows over HTTP or RPC (upstream `WorkflowProxy`)".

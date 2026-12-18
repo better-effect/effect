@@ -198,7 +198,7 @@ Five reasons inside one wrapper inside one error channel. Two of them are things
 
 - Mapping rule used across this batch: (1) decryption, unwrap and signature-parse failures on untrusted input are typed failures the app declares with `NamedError`; (2) signature and MAC verification return `false`, they do not fail; (3) wrong lengths, missing algorithms and non-extractable keys are defects and keep their native stack (DL-27, CC-01).
 - Open question Q-C17-01: does better-effect ship anything here? Options: (a) nothing, a docs recipe on the page "Cryptography: use the platform" (smallest surface, DL-03); (b) two tagged classes and a `fromSubtle(promise)` mapper in an existing package; (c) a tiny a user-owned webcrypto recipe (DL-05; not listed in recipes-plan.md, name open) (`airlocks/webcrypto.ts`). This batch assumes (a). Related precedent: Q-C09-03 asks the same about a shared `FsError`.
-- Upstream records `module` and `method` on the error. In better-effect that information is the span name (`traced('aead.decrypt', op)`, CC-07) and the native stack of the `airlock` call site.
+- Upstream records `module` and `method` on the error. In better-effect that information is the span name (`withSpan('aead.decrypt', op)`, CC-07) and the native stack of the `airlock` call site.
 
 ---
 <!-- file: api/packages/effect/crypto/Digest.md -->

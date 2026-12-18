@@ -979,7 +979,7 @@ Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/o
 - The rule: no bespoke logger; pass yours as a dep (`deps.log`) or use `@opentelemetry/api-logs`
 - Levels and minimum level: the logger's own setting, read through `@better-effect/config`
 - Context that follows nested work: `provide(op, { log: deps.log.child({ requestId }) })`
-- Durations: `traced(name, op)` gives a span; no log-span labels
+- Durations: `withSpan(name, op)` gives a span; no log-span labels
 - Logs and traces together: OTel log records carry the active trace and span ids
 - Tests: a fake logger object that pushes to an array; silence = a no-op logger
 - Output formats (JSON, logfmt, pretty) are the logger library's job
@@ -1014,7 +1014,7 @@ const log: Log = { info: (m) => void lines.push(m), warn: (m) => void lines.push
 | `Effect.logFatal` | platform | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | aligned to API ledger packages/effect/Effect#logFatal (R-B) |
 | `Effect.annotateLogs` | platform | `provide(op, { log: deps.log.child({ key: "value" }) })` | child loggers are how every JS logger does this |
 | `Effect.annotateLogsScoped` | platform | `const log = deps.log.child({ key: "value" })` used inside one block | lexical scope is the scope |
-| `Effect.withLogSpan` | package | `traced("myspan", op)` from `@better-effect/opentelemetry`; or `const t = now(); …; log.info("done", { ms: now() - t })` |  |
+| `Effect.withLogSpan` | package | `withSpan("myspan", op)` from `@better-effect/opentelemetry`; or `const t = now(); …; log.info("done", { ms: now() - t })` |  |
 | `References.MinimumLogLevel` | not-needed | `pino({ level: process.env.LOG_LEVEL ?? "info" })` | per-region level: `provide(op, { log: quietLog })`; aligned to API ledger packages/effect/References#MinimumLogLevel (R-B) |
 | `References.CurrentLogAnnotations` | not-needed | `log.bindings()` (logger API) or the fields you passed to `child` | no fiber refs |
 | `References.CurrentLogSpans` | not-needed | `trace.getActiveSpan()` from `@opentelemetry/api` |  |
@@ -1227,7 +1227,7 @@ A metrics module with its own registry, so the numbers can be exported to the th
 
 ## Notes and gaps
 
-- OPEN: Should `@better-effect/opentelemetry` offer `timed(op, histogram)` / `counted(op, counter)` wrappers (about 10 lines each, as in the sketch) so duration and outcome metrics are one call, or is the OTel API alone the documented way? RT-03 already has `traced` recording attempts.
+- OPEN: Should `@better-effect/opentelemetry` offer `timed(op, histogram)` / `counted(op, counter)` wrappers (about 10 lines each, as in the sketch) so duration and outcome metrics are one call, or is the OTel API alone the documented way? RT-03 already has `withSpan` recording attempts.
 - OPEN: Upstream summaries and `Metric.value` allow in-process reads (e.g. for a /health endpoint). Document "use an OTel metric reader" or accept that as a deliberate loss?
 
 ---
@@ -1245,12 +1245,12 @@ What it teaches:
 
 Page disposition: keep (rewrite for better-effect)
 
-Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Direct equivalent: `traced(name, op)` over `@opentelemetry/api` (G2 `@better-effect/opentelemetry`, CC-07, RT-03).
+Target: better-effect page "Observability with OpenTelemetry" (`@better-effect/opentelemetry`). Reason: Direct equivalent: `withSpan(name, op)` over `@opentelemetry/api` (G2 `@better-effect/opentelemetry`, CC-07, RT-03).
 
 ## better-effect page outline
 
 - Spans and traces in two paragraphs, link to OTel docs
-- `traced(name, op)`; named ops get spans automatically once `@better-effect/opentelemetry` is registered
+- `withSpan(name, op)`; named ops get spans automatically once `@better-effect/opentelemetry` is registered
 - Outcome → span status: failure sets ERROR with the error tag, defect records the exception, abort is marked cancelled
 - Attributes and events: `trace.getActiveSpan()?.setAttribute(...)` / `addEvent(...)`
 - Nesting: child ops run inside the parent's active span
@@ -1265,12 +1265,12 @@ Sketch (better-effect TypeScript, written for this mapping; example only):
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { trace } from "@opentelemetry/api";
-import { traced } from "@better-effect/opentelemetry";
+import { withSpan } from "@better-effect/opentelemetry";
 
 new NodeSDK({ serviceName: "example", traceExporter: new OTLPTraceExporter() }).start();
 
-const child = traced("child", op()(async ({ sleep }) => { await sleep(100); }));
-const parent = traced("parent", op()(async ({ use, sleep }) => {
+const child = withSpan("child", op()(async ({ sleep }) => { await sleep(100); }));
+const parent = withSpan("parent", op()(async ({ use, sleep }) => {
   await sleep(20);
   trace.getActiveSpan()?.setAttribute("key", "value");
   await use(child);
@@ -1281,15 +1281,15 @@ const parent = traced("parent", op()(async ({ use, sleep }) => {
 
 | Upstream API | Disposition | better-effect equivalent | Note |
 |---|---|---|---|
-| `Effect.withSpan` | package | `@better-effect/opentelemetry` `traced(name, op)` | CC-07 |
+| `Effect.withSpan` | package | `@better-effect/opentelemetry` `withSpan(name, op)` | CC-07 |
 | `Effect.annotateCurrentSpan` | standard | `trace.getActiveSpan()?.setAttribute(k, v)` (OTel API) |  |
 | `NodeSdk.layer (@effect/opentelemetry)` | standard | `new NodeSDK({ serviceName, traceExporter }).start()` from `@opentelemetry/sdk-node` | no wrapper package |
-| `@effect/opentelemetry (package)` | package | `@better-effect/opentelemetry` (`traced`, auto span names); SDK setup is plain OTel |  |
+| `@effect/opentelemetry (package)` | package | `@better-effect/opentelemetry` (`withSpan`, auto span names); SDK setup is plain OTel |  |
 | `OtelTracer.layerGlobal` | standard | `trace.getTracer("app")`: `@better-effect/opentelemetry` always uses the global provider | so Sentry's provider works without glue |
 | `BatchSpanProcessor / ConsoleSpanExporter / OTLPTraceExporter` | standard | `new BatchSpanProcessor(new ConsoleSpanExporter())` from `@opentelemetry/sdk-trace`, unchanged |  |
 | `Sentry.init({ enableOpenTelemetrySetup })` | standard | `Sentry.init({ dsn, enableOpenTelemetrySetup: true, tracesSampleRate: 1 })`, unchanged |  |
 | `logs as span events` | standard | `trace.getActiveSpan()?.addEvent("Hello", { level: "INFO" })` | explicit, not automatic |
-| `failed effect → span status` | package | `traced` sets `SpanStatusCode.ERROR` and `error.type = error.name`; defects go through `span.recordException(e)` | RT-03 |
+| `failed effect → span status` | package | `withSpan` sets `SpanStatusCode.ERROR` and `error.type = error.name`; defects go through `span.recordException(e)` | RT-03 |
 | `Effect.log` | platform | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | no logger shipped (CC-07); aligned to API ledger packages/effect/Effect#log (R-B) |
 | `Effect.logError` | platform | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | aligned to API ledger packages/effect/Effect#logError (R-B) |
 | `Effect.catchCause` | core | `settle(op)` then branch on the outcome kind | PT-22 compensation |
@@ -1334,13 +1334,13 @@ Gone by design:
 
 `@effect/opentelemetry`: a recipe from a tracer abstraction back to the tracer it abstracted. `@opentelemetry/api` was already right there.
 
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): tracing API (`trace`, `context`, span status). What `@better-effect/opentelemetry` `traced` calls; an optional peer dependency.
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api) (Apache-2.0): tracing API (`trace`, `context`, span status). What `@better-effect/opentelemetry` `withSpan` calls; an optional peer dependency.
 - [@opentelemetry/sdk-node](https://www.npmjs.com/package/@opentelemetry/sdk-node) (Apache-2.0): one-call SDK setup for Node. Stock setup, any exporter; nothing better-effect specific to learn.
 - [@opentelemetry/exporter-trace-otlp-http](https://www.npmjs.com/package/@opentelemetry/exporter-trace-otlp-http) (Apache-2.0): OTLP over HTTP exporter. Works with any OTLP backend, including the local Grafana stack in the tutorial.
 
 ## Notes and gaps
 
-- OPEN: How does `traced` make the span active for nested ops without AsyncContext being standard? Options: (a) OTel `context.with` + `AsyncLocalStorage` context manager (Node, Bun, Deno, Workers with nodejs_compat), (b) carry the OTel context on the Op `ctx` and have `use` forward it. (b) is portable (C-02) but spans started by third-party instrumentation inside the body would not nest. G3 BP-01 raises this but leaves it undecided.
+- OPEN: How does `withSpan` make the span active for nested ops without AsyncContext being standard? Options: (a) OTel `context.with` + `AsyncLocalStorage` context manager (Node, Bun, Deno, Workers with nodejs_compat), (b) carry the OTel context on the Op `ctx` and have `use` forward it. (b) is portable (C-02) but spans started by third-party instrumentation inside the body would not nest. G3 BP-01 raises this but leaves it undecided.
 - OPEN: Abort outcome on a span: status UNSET with an attribute (`better_effect.aborted = true`), or ERROR? Upstream marks interruption separately.
 - OPEN: Typed failure on a span: is every failure ERROR, or only failures not recovered by the caller? A recovered `NotFound` shown as a red span is noise.
 
@@ -2811,11 +2811,11 @@ Target: better-effect page "Retry and repeat" (`@better-effect/schedule`), secti
 
 - Pick by need: `times`, `delay` (spaced), `exponential`, `jitter`, `maxElapsed`; default is jittered exponential (PT-20)
 - Limits are mandatory: every retry is bounded (CC-06)
-- Custom policy: `(info) => delayMs | undefined` (proposed)
+- Custom policy: `(info) => delay | undefined` (proposed)
 - Largest of two rules: `Math.max(a(info), b(info))`; phases: `info.attempt <= 3 ? 100 : 5000`
 - Fixed cadence vs spaced delay for `repeat`
 - Cron: not here; compute the next time with a cron library and `sleep`
-- Observing attempts: `traced` spans (RT-03) or a line in the policy
+- Observing attempts: `withSpan` spans (RT-03) or a line in the policy
 
 Sketch (better-effect TypeScript, written for this mapping; example only):
 
@@ -2846,7 +2846,7 @@ await use(retry(connect, {
 | `Schedule.while` | package | `retryIf: (value) => …` / `retryOnError: "Tag"`; for metadata, return `undefined` from a custom policy | B-01 |
 | `Schedule.modifyDelay` | platform | `(i) => { const d = base(i); return d === undefined ? d : Math.min(d, 10_000); }` | needs the policy-as-function shape; see proposal; aligned to API ledger packages/effect/Schedule#modifyDelay (R-B) |
 | `Schedule.jittered` | package | `jitter(exponential({ base: 250 }))`; on by default | PT-20 |
-| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `traced` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
+| `Schedule.tap` | package | `retry(op, { onAttempt: (e) => log.warn(e) })` | or `withSpan` spans per attempt (RT-03); aligned to API ledger packages/effect/Schedule#tap (R-B) |
 | `Schedule.max` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined \|\| b === undefined ? undefined : Math.max(a, b); }` | stops when either stops (`undefined`); aligned to API ledger packages/effect/Schedule#max (R-B) |
 | `Schedule.min` | platform | `(i) => { const a = p(i), b = q(i); return a === undefined ? b : b === undefined ? a : Math.min(a, b); }` | continues while either continues; aligned to API ledger packages/effect/Schedule#min (R-B) |
 | `Schedule.concat` | platform | `(i) => (i.attempt <= 3 ? 100 : i.attempt <= 6 ? 5_000 : undefined)` | phases are an `if` on `attempt`; aligned to API ledger packages/effect/Schedule#concat (R-B) |

@@ -23,7 +23,7 @@ export type {
   ReturnedError,
   ReturnedValue,
   RunArgs,
-  RunContext,
+  RunOptions,
   RunHook,
   RunnableOp,
   Scope,

@@ -1,5 +1,5 @@
 import { run, scope } from '@better-effect/core';
-import type { Op, Result, RunContext, Scope, Task } from '@better-effect/core';
+import type { Op, Result, RunOptions, Scope, Task } from '@better-effect/core';
 import { assert } from '@rstest/core';
 
 export interface ScopedCall<A, E> {
@@ -7,7 +7,7 @@ export interface ScopedCall<A, E> {
   abort: (reason: unknown) => void;
 }
 
-export function start<A, E>(target: Op<A, E>, ctx?: RunContext): ScopedCall<A, E> {
+export function start<A, E>(target: Op<A, E>, ctx?: RunOptions): ScopedCall<A, E> {
   let task: Task<A, E> | undefined;
   const body = async (handle: Scope<E, object>): Promise<Result<A, E>> => {
     task = handle.spawn(target);

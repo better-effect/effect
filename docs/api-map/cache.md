@@ -39,7 +39,7 @@ Upgrade from Effect: 5 APIs, see [Upgrade from Effect](#upgrade-from-effect).
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | BatchOptions | interface | [cache.d.ts:186](../specs/api-sources/cache.d.ts#L186) | no |  | [#478](https://github.com/better-effect/effect/issues/478) |  |  |
-| Kv | interface | [cache.d.ts:30](../specs/api-sources/cache.d.ts#L30) | no |  | [#477](https://github.com/better-effect/effect/issues/477) |  |  |
+| KeyValueStore | interface | [cache.d.ts:30](../specs/api-sources/cache.d.ts#L30) | no |  | [#477](https://github.com/better-effect/effect/issues/477) |  |  |
 | MemoStore | interface | [cache.d.ts:71](../specs/api-sources/cache.d.ts#L71) | no |  | [#477](https://github.com/better-effect/effect/issues/477) | [D-24](https://docs.google.com/document/d/1L73Plo2ZgXvMGXcM-VKIITto0ekUM3za_r97oODvlCs/edit) (offset 274, line 4), [D-23](https://docs.google.com/document/d/1KxZ8UZy1z294ITRTlOUtazWFrVEGObp6HWfRlq08l94/edit) (offset 3221, line 34) |  |
 | Memoised | interface | [cache.d.ts:109](../specs/api-sources/cache.d.ts#L109) | no |  | [#252](https://github.com/better-effect/effect/issues/252), [#470](https://github.com/better-effect/effect/issues/470), [#471](https://github.com/better-effect/effect/issues/471), [#476](https://github.com/better-effect/effect/issues/476) | [D-23](https://docs.google.com/document/d/1KxZ8UZy1z294ITRTlOUtazWFrVEGObp6HWfRlq08l94/edit) (offset 3221, line 34) | issue via memo |
 | StandardSchemaLike | interface | [cache.d.ts:50](../specs/api-sources/cache.d.ts#L50) | no |  | [#477](https://github.com/better-effect/effect/issues/477) |  |  |

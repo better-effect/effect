@@ -1,9 +1,9 @@
 import { DEFAULT_SIGNAL, causeOf, settle } from '@better-effect/kernel';
 import { invoke, reportEnding } from '@better-effect/kernel/internal';
 import { okValue } from './ok-value.ts';
-import type { Op, OpResult, Result, RunContext } from '@better-effect/kernel';
+import type { Op, OpResult, Result, RunOptions } from '@better-effect/kernel';
 
-function forwardEnding<A, E>(ctx: RunContext | undefined, outcome: Result<A, E>): void {
+function forwardEnding<A, E>(ctx: RunOptions | undefined, outcome: Result<A, E>): void {
   if (outcome.kind === 'ok') {
     return;
   }
@@ -19,7 +19,7 @@ function forwardEnding<A, E>(ctx: RunContext | undefined, outcome: Result<A, E>)
 }
 
 export function shield<A, E, R>(target: Op<A, E, R>): NoInfer<Op<A, E, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<OpResult<A, E>> => {
+  return async (deps: R, ctx?: RunOptions): Promise<OpResult<A, E>> => {
     const caller = ctx?.signal;
     caller?.throwIfAborted();
     const outcome = okValue(await invoke(settle(target), deps, { ...ctx, signal: DEFAULT_SIGNAL }));

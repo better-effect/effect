@@ -44,5 +44,5 @@ Three trace header formats, parsed by hand, next to an ecosystem whose whole job
 
 ## Notes and gaps
 
-- With HTTP instrumentation registered (`@opentelemetry/instrumentation-undici` for outgoing `fetch`, `@hono/otel` / `@fastify/otel` / `@opentelemetry/instrumentation-http` for incoming), neither call is written by hand; `traced('name', op)` spans nest under the extracted parent.
+- With HTTP instrumentation registered (`@opentelemetry/instrumentation-undici` for outgoing `fetch`, `@hono/otel` / `@fastify/otel` / `@opentelemetry/instrumentation-http` for incoming), neither call is written by hand; `withSpan('name', op)` spans nest under the extracted parent.
 - Same answer as the core ledger's `Tracer#externalSpan` row (C-batch for `effect/Tracer`).

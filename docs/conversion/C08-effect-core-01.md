@@ -1090,7 +1090,7 @@ Package fate: see package summary
 | `map` | const | `package` | `@better-effect/stream` `map` (N-C08-05) | Async iterator helpers are not shipped in engines yet |
 | `mapDone` | const | `not-needed` | `async function* () { const done = yield* inner(); return f(done); }` | Terminal values are rarely used outside the upstream internals R-B: concrete replacement added (thin target). |
 | `mapDoneEffect` | const | `not-needed` | wrap the generator and transform its return value | Terminal values are rarely used outside the upstream internals |
-| `mapEffect` | const | `package` | `@better-effect/stream` `mapOp(stream, f, { concurrency })` (N-C08-05) |  |
+| `mapEffect` | const | `package` | `@better-effect/stream` `map(stream, f, { concurrency })` (N-C08-05) |  |
 | `mapInput` | const | `not-needed` | compose transforms: `g(f(source))` or `pipeThrough` | No typed upstream-input side on a source |
 | `mapInputError` | const | `not-needed` | compose transforms: `g(f(source))` or `pipeThrough` | No typed upstream-input side on a source |
 | `tap` | const | `package` | `@better-effect/stream` `tap` (N-C08-05) |  |
@@ -1108,8 +1108,8 @@ Package fate: see package summary
 | `schedule` | const | `package` | `@better-effect/stream` `throttle` (N-C08-05) with a `@better-effect/schedule` policy for the spacing |  |
 | `filter` | const | `package` | `@better-effect/stream` `filter` (N-C08-05) |  |
 | `filterMap` | const | `package` | `@better-effect/stream` `filter` + `map` | No `Filter` type |
-| `filterEffect` | const | `package` | `@better-effect/stream` `mapOp` followed by `filter` |  |
-| `filterMapEffect` | const | `package` | `@better-effect/stream` `mapOp` followed by `filter` |  |
+| `filterEffect` | const | `package` | `@better-effect/stream` `map` followed by `filter` |  |
+| `filterMapEffect` | const | `package` | `@better-effect/stream` `map` followed by `filter` |  |
 | `filterArray` | const | `not-needed` | the element-wise counterpart in this table; explicit grouping with `@better-effect/stream` `batch` | Chunk-array variants disappear with implicit chunking |
 | `filterMapArray` | const | `not-needed` | the element-wise counterpart in this table; explicit grouping with `@better-effect/stream` `batch` | Chunk-array variants disappear with implicit chunking |
 | `filterArrayEffect` | const | `not-needed` | the element-wise counterpart in this table; explicit grouping with `@better-effect/stream` `batch` | Chunk-array variants disappear with implicit chunking |
@@ -1169,7 +1169,7 @@ Package fate: see package summary
 | `provide` | const | `not-needed` | the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateContext` | const | `not-needed` | the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateService` | const | `not-needed` | the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
-| `withSpan` | const | `package` | `@better-effect/opentelemetry` `traced(name, op)` around the op that consumes the stream | One span per consumption |
+| `withSpan` | const | `package` | `@better-effect/opentelemetry` `withSpan(name, op)` around the op that consumes the stream | One span per consumption |
 | `Do` | const | `not-needed` | `const a = …; const b = …` inside the generator | Do-notation; local `const` in a generator |
 | `let` | re-export | `not-needed` | `const a = …; const b = …` inside the generator | Do-notation; local `const` in a generator |
 | `bind` | const | `not-needed` | `const a = …; const b = …` inside the generator | Do-notation; local `const` in a generator |
@@ -1259,12 +1259,12 @@ One hundred and sixty-three exports to say "an async iterable, but ours".
 The platform ships two streaming primitives already. A third was not on anyone's wish list.
 
 - Nothing to install: async generators, `for await`, `ReadableStream` / `TransformStream` / `WritableStream`, `TextDecoderStream`, `Array.fromAsync`; operators from `@better-effect/stream`.
-- [p-map](https://www.npmjs.com/package/p-map): Map over an (async) iterable with a concurrency limit and `AbortSignal`. A stop-gap for `mapOp` until `@better-effect/stream` ships; plain promises; MIT.
+- [p-map](https://www.npmjs.com/package/p-map): Map over an (async) iterable with a concurrency limit and `AbortSignal`. A stop-gap for `map` until `@better-effect/stream` ships; plain promises; MIT.
 - [web-streams-polyfill](https://www.npmjs.com/package/web-streams-polyfill): Web Streams for older runtimes. Only if a target lacks `ReadableStream.from` or async iteration of streams; MIT.
 
 ## Notes and gaps
 - `Channel` exists upstream because Stream and Sink need one shared interpreter-level primitive. With platform iteration that layer has no job: pulling is `iterator.next()`, ending is `{ done: true }`, cleanup is `finally` / `await using` inside an async generator, backpressure is the consumer not asking for the next element (or Web Streams `highWaterMark`).
-- N-C08-05 (new-in-be, clarification of an existing package): G2 gives `@better-effect/stream` only as "operators with `signal` and backpressure". This mapping needs the list pinned. Proposed set, all taking and returning `AsyncIterable`: `map`, `filter`, `tap`, `mapOp(stream, f, { concurrency })` (run an Op per element), `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil(signal)`, `splitLines`; terminal ops returning an `Op`: `collect`, `forEach`, `drain`. Everything else in this table is a platform idiom.
+- N-C08-05 (new-in-be, clarification of an existing package): G2 gives `@better-effect/stream` only as "operators with `signal` and backpressure". This mapping needs the list pinned. Proposed set, all taking and returning `AsyncIterable`: `map`, `filter`, `tap`, `map(stream, f, { concurrency })` (run an Op per element), `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil(signal)`, `splitLines`; terminal ops returning an `Op`: `collect`, `forEach`, `drain`. Everything else in this table is a platform idiom.
 - Q-C08-10 (open): how are expected failures typed in `@better-effect/stream`? Async iterables can only throw, and a throw is a defect in better-effect (CC-01). Options: (a) elements are `Result<T, E>` and operators pass failures through; (b) a thin `Stream<T, E>` type carries `E`, and only the terminal ops (`collect`, `forEach`) return `Op<…, E>`; (c) streams are untyped in `E` and typed errors exist only around the op that consumes the stream. This decides every `catch*` / `mapError` row below.
 - Upstream's array-chunk variants (`*Array`) exist because channels move arrays for speed. Without implicit chunking there is one variant; explicit batching is `batch`.
 - Requirements (`provide*`, `contextWith`) need no stream operators: a stream is created inside an op body and closes over that body's `deps` (CC-03).
@@ -1275,7 +1275,7 @@ The platform ships two streaming primitives already. A third was not on anyone's
 
 # packages/effect/ChannelSchema → better-effect
 Upstream purpose: Glue between Channel and Schema: channels that encode or decode every chunk through a schema, and wrappers that put a typed face on a bidirectional raw channel.
-Module disposition: package → `@better-effect/stream` `mapOp` (name proposed, N-C08-05) combined with `@better-effect/schema` `decode(schema)`
+Module disposition: package → `@better-effect/stream` `map` (name proposed, N-C08-05) combined with `@better-effect/schema` `decode(schema)`
 Package fate: see package summary
 
 ## Exports (6)
@@ -1283,8 +1283,8 @@ Package fate: see package summary
 |---|---|---|---|---|
 | `encode` | const | `open` | Q-C08-11: does `@better-effect/schema` offer an encode direction, given Standard Schema v1 validates one way only? | Without it: `map(stream, toWire)` with a plain function |
 | `encodeUnknown` | const | `open` | Q-C08-11: does `@better-effect/schema` offer an encode direction, given Standard Schema v1 validates one way only? | Without it: `map(stream, toWire)` with a plain function |
-| `decode` | const | `package` | `mapOp(stream, decode(schema))` from `@better-effect/stream` + `@better-effect/schema` | Element-wise, no implicit chunks |
-| `decodeUnknown` | const | `package` | `mapOp(stream, decode(schema))` | Standard Schema input is `unknown` already; one variant |
+| `decode` | const | `package` | `map(stream, decode(schema))` from `@better-effect/stream` + `@better-effect/schema` | Element-wise, no implicit chunks |
+| `decodeUnknown` | const | `package` | `map(stream, decode(schema))` | Standard Schema input is `unknown` already; one variant |
 | `duplex` | const | `not-needed` | decode on the readable side, map to wire on the writable side of a `{ readable, writable }` pair | No bidirectional channel type (Web Streams pair instead) |
 | `duplexUnknown` | const | `not-needed` | decode on the readable side, map to wire on the writable side of a `{ readable, writable }` pair | No bidirectional channel type (Web Streams pair instead) |
 
@@ -1806,7 +1806,7 @@ Package fate: see package summary
 | `trace` | const | `platform` | `console.trace(…)` | Called directly in the body |
 | `warn` | const | `platform` | `console.warn(…)` | Called directly in the body |
 | `withGroup` | const | `platform` | `console.group(label); try { … } finally { console.groupEnd() }` |  |
-| `withTime` | const | `platform` | `console.time(label); try { … } finally { console.timeEnd(label) }` | For real measurements use spans (`@better-effect/opentelemetry` `traced`) |
+| `withTime` | const | `platform` | `console.time(label); try { … } finally { console.timeEnd(label) }` | For real measurements use spans (`@better-effect/opentelemetry` `withSpan`) |
 
 ## You already have this
 `console.log`, but you have to ask a service for it first.
@@ -2560,7 +2560,7 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `ignore` | const | `core` | `await use(orElse(sub, () => undefined))` |  |
 | `ignoreCause` | const | `core` | `await use(settle(sub))` and drop the outcome | Swallowing defects should look deliberate |
 | `withExecutionPlan` | const | `package` | `fallback(makeOp, steps)` from `@better-effect/schedule` (sibling proposal N-C09-01); without it: `orElse(retry(provide(sub, a), p), () => retry(provide(sub, b), p))` | See ExecutionPlan module |
-| `withErrorReporting` | const | `standard` | `span.recordException(error); span.setStatus({ code: SpanStatusCode.ERROR })` (OpenTelemetry API); `traced` in `@better-effect/opentelemetry` does it for named ops | See ErrorReporter module (C09) |
+| `withErrorReporting` | const | `standard` | `span.recordException(error); span.setStatus({ code: SpanStatusCode.ERROR })` (OpenTelemetry API); `withSpan` in `@better-effect/opentelemetry` does it for named ops | See ErrorReporter module (C09) |
 | `orElseSucceed` | const | `core` | `orElse(sub, () => defaultValue)` |  |
 | `firstSuccessOf` | const | `core` | `orElse(a, () => orElse(b, () => c))`; or a `for` loop over candidates keeping the last error |  |
 | `timeout` | const | `core` | `timeout(sub, 5_000)` | Failure shape without `orElse`: Q-C08-01 |
@@ -2649,8 +2649,8 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `makeSpan` | const | `standard` | `tracer.startActiveSpan(name, async (span) => { try { … } finally { span.end() } })` |  |
 | `makeSpanScoped` | const | `standard` | `tracer.startActiveSpan(name, async (span) => { try { … } finally { span.end() } })` |  |
 | `useSpan` | const | `standard` | `tracer.startActiveSpan(name, async (span) => { try { … } finally { span.end() } })` |  |
-| `withSpan` | const | `package` | `traced('charge', sub)` from `@better-effect/opentelemetry` | Records failure tag and status (RT-03) |
-| `withSpanScoped` | const | `package` | `traced('charge', sub)` from `@better-effect/opentelemetry` | Records failure tag and status (RT-03) |
+| `withSpan` | const | `package` | `withSpan('charge', sub)` from `@better-effect/opentelemetry` | Records failure tag and status (RT-03) |
+| `withSpanScoped` | const | `package` | `withSpan('charge', sub)` from `@better-effect/opentelemetry` | Records failure tag and status (RT-03) |
 | `withParentSpan` | const | `standard` | `context.with(trace.setSpan(context.active(), parent), () => run(op, deps))` |  |
 | `request` | const | `package` | `const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache` | DataLoader semantics (G1 parity table) |
 | `requestUnsafe` | const | `package` | `const loadUser = batch(async (ids: readonly string[]) => (await fetchUsers(ids)).map(ok)); await use(loadUser(id))` from `@better-effect/cache` | DataLoader semantics (G1 parity table) |
@@ -2675,8 +2675,8 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `runSyncExit` | const | `not-needed` | `await run(op, deps)`; for a synchronous value call a plain function instead of an op | An op is async by definition (DL-01); see notes |
 | `runSyncExitWith` | const | `not-needed` | `await run(op, deps)`; for a synchronous value call a plain function instead of an op | An op is async by definition (DL-01); see notes |
 | `fn` | namespace | `not-needed` | `ReturnType<typeof loadUser>` | Type helpers |
-| `fnUntraced` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span | A function returning an op; R3 mapping |
-| `fn` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `traced('loadUser', …)` for a span | A function returning an op; R3 mapping |
+| `fnUntraced` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `withSpan('loadUser', …)` for a span | A function returning an op; R3 mapping |
+| `fn` | const | `core` | `const loadUser = (id: string) => op<{ errors: NotFound; deps: { db: Db } }>('loadUser')(async ({ deps }) => { … })`; add `withSpan('loadUser', …)` for a span | A function returning an op; R3 mapping |
 | `clockWith` | const | `core` | `async ({ now, sleep }) => { … }` | Ambient clock (DL-08) |
 | `logWithLevel` | const | `platform` | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
 | `log` | const | `platform` | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
@@ -2687,10 +2687,10 @@ Package fate: kept as `@better-effect/core` plus the S2–S4 packages of G2; the
 | `logDebug` | const | `platform` | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
 | `logTrace` | const | `platform` | `deps.log.info('charged', { orderId })` on your logger port, or `console.info(…)` | No bespoke logger (CC-07); OTel Logs if you want them correlated |
 | `withLogger` | const | `core` | `provide(sub, { log: testLog })` | The logger is a dep like any other |
-| `withSupervisor` | const | `not-needed` | nothing to write: no fibers to supervise; observe work with spans (`traced`) | DL-01 |
+| `withSupervisor` | const | `not-needed` | nothing to write: no fibers to supervise; observe work with spans (`withSpan`) | DL-01 |
 | `annotateLogs` | const | `platform` | `const log = deps.log.child({ requestId }); provide(sub, { log })` | Child-logger bindings of the logging library |
 | `annotateLogsScoped` | const | `platform` | `const log = deps.log.child({ requestId }); provide(sub, { log })` | Child-logger bindings of the logging library |
-| `withLogSpan` | const | `package` | `traced('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
+| `withLogSpan` | const | `package` | `withSpan('step', sub)` from `@better-effect/opentelemetry` | Durations belong on spans |
 | `track` | const | `standard` | `const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')` | OpenTelemetry Metrics API |
 | `trackSuccesses` | const | `standard` | `const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')` | OpenTelemetry Metrics API |
 | `trackErrors` | const | `standard` | `const o = await use(settle(sub)); counter.add(1, { outcome: o.kind })` with `metrics.getMeter('svc').createCounter('jobs')` | OpenTelemetry Metrics API |
@@ -2758,7 +2758,7 @@ Two hundred and fifty exports, most of them ways to avoid writing `await`, `if` 
 
 **Covered by an open standard (`standard`, 18)**
 
-- `Effect.withErrorReporting` → `span.recordException(error); span.setStatus({ code: SpanStatusCode.ERROR })` (OpenTelemetry API); `traced` in `@better-effect/opentelemetry` does it for named ops
+- `Effect.withErrorReporting` → `span.recordException(error); span.setStatus({ code: SpanStatusCode.ERROR })` (OpenTelemetry API); `withSpan` in `@better-effect/opentelemetry` does it for named ops
 - `Effect.tracer`, `Effect.withTracer` → `trace.getTracer('my-service')` (OpenTelemetry API); swap providers with `trace.setGlobalTracerProvider` in tests
 - `Effect.withTracerEnabled` → a sampler in the OpenTelemetry SDK configuration
 - `Effect.annotateSpans`, `Effect.annotateCurrentSpan` → `trace.getActiveSpan()?.setAttributes({ userId })`
@@ -2792,7 +2792,7 @@ Two hundred and fifty exports, most of them ways to avoid writing `await`, `if` 
 - `Effect.awaitAllChildren` → `scope(async (group) => { … }, { onExit: 'join' })`: waits for all children before it returns (opt-in; the default is abort, DL-28)
 - `Effect.runSync`, `Effect.runSyncWith`, `Effect.runSyncExit`, `Effect.runSyncExitWith` → `await run(op, deps)`; for a synchronous value call a plain function instead of an op
 - `Effect.fn` → `ReturnType<typeof loadUser>`
-- `Effect.withSupervisor` → nothing to write: no fibers to supervise; observe work with spans (`traced`)
+- `Effect.withSupervisor` → nothing to write: no fibers to supervise; observe work with spans (`withSpan`)
 - `Effect.TransactionRetryReason`, `Effect.TransactionMeta`, `Effect.TransactionMetaInner`, `Effect.Transaction` → nothing to write: no transaction journal exists
 - `Effect.tx` → synchronous block: `balance.a -= n; balance.b += n` (atomic between `await`s); across awaits: `{ using _lock = await mutex.acquire({ signal }); await use(transfer) }` with `const mutex = semaphore(1)` from `@better-effect/sync`
 - `Effect.txRetry` → `while (!ready()) await changed.promise` with `Promise.withResolvers()` or a `channel` from `@better-effect/sync`
@@ -2817,7 +2817,7 @@ The control-flow half of this module ships with every JavaScript engine.
 - `runSync` has no counterpart: an op is an async function (DL-01). Code that needs a synchronous value (module-level config, React render) computes it without an op or awaits at the composition root. R3 used `runSync` three times, all in tests and config reads, all trivially awaitable.
 - Logging rows map to the application's logger port or `console`; better-effect ships no logger (CC-07). Log annotations become logger child bindings or span attributes.
 - Software transactional memory (`tx`, `txRetry`, `Transaction`) is not carried over: JavaScript runs one callback at a time, so a synchronous block between two `await`s is already atomic; cross-`await` exclusion is `semaphore(1)` from `@better-effect/sync`.
-- Named ops and spans: `Effect.fn('name')` gives a traced, named function. G2 says "named ops get spans automatically" but does not say how an op gets its name; rows below use `traced('name', op)` from `@better-effect/opentelemetry`. Worth one line in G2.
+- Named ops and spans: `Effect.fn('name')` gives a traced, named function. G2 says "named ops get spans automatically" but does not say how an op gets its name; rows below use `withSpan('name', op)` from `@better-effect/opentelemetry`. Worth one line in G2.
 - In the snippets, `sub` is another op, and `use`, `fail`, `deps`, `signal`, `now`, `sleep` come from the body context.
 
 ---

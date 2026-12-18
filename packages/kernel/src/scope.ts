@@ -5,7 +5,7 @@ import { isAborted, linkAbort, resolveContext } from './internal/context.ts';
 import { settle } from './outcome.ts';
 import { ok, unwrap } from './result.ts';
 import type { Ok, OpResult, Result } from './result.ts';
-import type { Op, RunContext, Scope, SpawnOptions, Task } from './types.ts';
+import type { Op, RunOptions, Scope, SpawnOptions, Task } from './types.ts';
 
 export interface ScopeOptions {
   readonly onExit?: 'abort' | 'join';
@@ -40,7 +40,7 @@ async function runScope<A, E, R>(
   join: boolean,
   abandonAfter: number,
   deps: R,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
 ): Promise<OpResult<A, E>> {
   const caller = ctx?.signal;
   caller?.throwIfAborted();
@@ -206,5 +206,5 @@ export function scope<A, E = never, R = {}>(
   if (!isAbandonAfter(after)) {
     return panic(new RangeError(INVALID_ABANDON_AFTER_MESSAGE));
   }
-  return async (deps: R, ctx?: RunContext) => runScope(body, exit === 'join', after, deps, ctx);
+  return async (deps: R, ctx?: RunOptions) => runScope(body, exit === 'join', after, deps, ctx);
 }

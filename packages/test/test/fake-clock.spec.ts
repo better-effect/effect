@@ -25,8 +25,8 @@ function isFakeClock(value: unknown): value is FakeClock {
     typeof value.now === 'function' &&
     'advance' in value &&
     typeof value.advance === 'function' &&
-    'set' in value &&
-    typeof value.set === 'function'
+    'setTime' in value &&
+    typeof value.setTime === 'function'
   );
 }
 
@@ -145,7 +145,7 @@ describe('test/fake-clock', () => {
       ),
     );
     await flush();
-    await clock.set(1000 + 11 * HOUR);
+    await clock.setTime(1000 + 11 * HOUR);
     expect(completed).toBe(true);
     await pending;
   });
@@ -202,7 +202,7 @@ describe('test/fake-clock', () => {
     const bySet = { n: 0 };
     watch(run(loop(bySet), {}, { clock: second }));
     await flush();
-    await second.set(5000);
+    await second.setTime(5000);
     expect(bySet.n).toBe(5);
 
     const third = fakeClock();

@@ -14,7 +14,7 @@
  * and the behaviour spec (B-ai-01..04) only. Erasable syntax only (C-09): ambient declarations,
  * no enums, no namespaces, no parameter properties.
  *
- * Runtime exports: 13 = 5 functions (`generate`, `stream`, `embed`, `opTool`, `toAiFailure`) and the
+ * Runtime exports: 13 = 5 functions (`generate`, `stream`, `embed`, `toTool`, `toAiFailure`) and the
  * 8 classes of the `AiFailure` family. R5 D-58 / D-28 speak of "six exports": this spec reads that as
  * five functions plus one failure family (⚑ Q-API-ai-01). Type-only exports do not count (⚑ D-36).
  *
@@ -87,13 +87,13 @@ export interface AiFailureBase<Tag extends string> extends NamedError<Tag> {
   readonly cause: unknown;
 }
 
-/** HTTP 429. `retryAfterMs` from `retry-after-ms` or `retry-after` (seconds or HTTP date, never negative). */
+/** HTTP 429. `retryAfter` from `retry-after-ms` or `retry-after` (seconds or HTTP date, never negative). */
 export declare class AiRateLimited extends Error implements AiFailureBase<"AiRateLimited"> {
-  constructor(fields: { readonly retryAfterMs: number | undefined; readonly cause?: unknown });
+  constructor(fields: { readonly retryAfter: number | undefined; readonly cause?: unknown });
   readonly name: "AiRateLimited";
-  readonly retryAfterMs: number | undefined;
+  readonly retryAfter: number | undefined;
   readonly cause: unknown;
-  toJSON(): { readonly name: "AiRateLimited"; readonly retryAfterMs?: number };
+  toJSON(): { readonly name: "AiRateLimited"; readonly retryAfter?: number };
 }
 
 /** HTTP 402: the account is out of credit or over its plan. Not retryable advice. */
@@ -241,9 +241,9 @@ export type Generated<TOOLS extends ToolSet, OUTPUT extends AiOutput> = Generate
  *   `responseMessages`, …). Finish reasons are values: `length`, `content-filter`, `error`, `other`
  *   settle `ok` (⚑ D-58).
  * - Typed failure: the SDK rejection, classified by `options.classify ?? toAiFailure`.
- * - Defect: a classifier throw; a defect raised inside a tool built with `opTool` (the whole call is
+ * - Defect: a classifier throw; a defect raised inside a tool built with `toTool` (the whole call is
  *   aborted first, S-ai-14); the SDK's own programming errors (for example a non-object output schema).
- * - Cancellation: caller abort aborts the SDK call and every running `opTool` op; the op rejects with
+ * - Cancellation: caller abort aborts the SDK call and every running `toTool` op; the op rejects with
  *   `signal.reason`; no `AiFailure` is produced for an abort.
  * - Cleanup: none of its own; the op ends after the SDK promise has settled.
  */
@@ -273,7 +273,7 @@ export type StreamOptions<TOOLS extends ToolSet, OUTPUT extends AiOutput> = Dist
  *   or abort reason otherwise, and a handler is attached so an unread rejection is never reported
  *   as unhandled.
  * - Cancelling the stream (`break`, `return()`, `cancel()`) aborts the SDK call and every running
- *   `opTool` op with one reason.
+ *   `toTool` op with one reason.
  */
 export type AiStream<TOOLS extends ToolSet, OUTPUT extends AiOutput = TextOutput> = AsyncIterableStream<
   TextStreamPart<TOOLS>
@@ -323,7 +323,7 @@ export interface Embeddings {
 export declare function embed(values: readonly string[], options?: EmbedOptions): Op<Embeddings, AiFailure, EmbedderDeps>;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 6. opTool (N-C07-04, ⚑ D-58 / Q-C07-04)
+// 6. toTool (N-C07-04, ⚑ D-58 / Q-C07-04)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** What a tool op knows about the call it serves (⚑ Q-B-ai01-08, spelled as a factory argument). */
@@ -354,7 +354,7 @@ export type FailuresOption<E, F> = [E] extends [never]
   ? { readonly failures?: { readonly [tag: string]: never } }
   : { readonly failures: F & NoExtraTags<F, E> };
 
-/** Second argument of `opTool`. */
+/** Second argument of `toTool`. */
 export type OpToolOptions<E, R, F> = DepsOption<R> & FailuresOption<E, F>;
 
 /**
@@ -368,7 +368,7 @@ export interface ToolFailureOutput {
 }
 
 /**
- * Configuration of `opTool`. Every field except `op` is the SDK tool field of the same name and is
+ * Configuration of `toTool`. Every field except `op` is the SDK tool field of the same name and is
  * passed through unchanged (identity-equal for functions, B-Tool-ai04-14, B-Tool-ai04-18); the config
  * object is never mutated.
  */
@@ -384,7 +384,7 @@ export interface OpToolConfig<I, O, E, R> {
    * (transforms applied; verified on `ai` 7.0.184, Q-B-ai04-01).
    */
   readonly inputSchema?: FlexibleSchema<I>;
-  /** Checked by `opTool` against the success value before it is returned; a mismatch is a defect. */
+  /** Checked by `toTool` against the success value before it is returned; a mismatch is a defect. */
   readonly outputSchema?: FlexibleSchema<O>;
   /** Builds the op for one call. Called once per tool call, never at build time. */
   readonly op: (input: I, call: ToolCall) => Op<O, E, R>;
@@ -429,8 +429,8 @@ export interface OpToolConfig<I, O, E, R> {
  * Two overloads: an op that declares no failures and needs no deps may omit the options (its tool
  * output is then exactly `O`); every other op passes `{ deps, failures }`.
  */
-export declare function opTool<I, O>(config: OpToolConfig<I, O, never, {}>, options?: OpToolOptions<never, {}, {}>): Tool<I, O>;
-export declare function opTool<I, O, E, R, F extends FailureTexts<E> = FailureTexts<E>>(
+export declare function toTool<I, O>(config: OpToolConfig<I, O, never, {}>, options?: OpToolOptions<never, {}, {}>): Tool<I, O>;
+export declare function toTool<I, O, E, R, F extends FailureTexts<E> = FailureTexts<E>>(
   config: OpToolConfig<I, O, E, R>,
   options: OpToolOptions<E, R, F>,
 ): Tool<I, O | ToolFailureOutput>;

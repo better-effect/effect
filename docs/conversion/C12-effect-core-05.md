@@ -8,7 +8,7 @@
 
 Upstream purpose: The pull-based streaming type of the runtime: a description of a possibly infinite, possibly failing sequence of values with requirements, plus roughly 250 functions to create streams (from values, effects, queues, events, schedules, Web Streams), transform them (map, filter, scan, group, window, zip, merge, debounce, throttle), handle their errors, share them, and run them to a result.
 
-Module disposition: package → `@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `mapOp`, `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil`, `splitLines`; terminals `collect`, `forEach`, `drain`), async generators for everything else
+Module disposition: package → `@better-effect/stream`: a small operator set over `AsyncIterable<T>` / `ReadableStream<T>` (`map`, `filter`, `tap`, `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil`, `splitLines`; terminals `collect`, `forEach`, `drain`), async generators for everything else
 
 Package fate: see package summary
 
@@ -80,9 +80,9 @@ Package fate: see package summary
 | `as` | const | `package` | `map(src, () => value)` |  |
 | `mapBoth` | const | `open` | Today: `map(src, onSuccess)` for values; `mapError(consume, onFailure)` on the consuming op. Q-C08-10 | The failure side is undecided |
 | `mapArray` | const | `not-needed` | `map(batch(src, { size: 100 }), (xs) => f(xs))` | Array-chunk variant; elements travel one at a time, group explicitly with `batch` |
-| `mapEffect` | const | `package` | `mapOp(src, (x) => enrich(x), { concurrency: 4 })` | `@better-effect/stream` (N-C08-05); runs an op per element |
-| `flattenEffect` | const | `package` | `mapOp(ops, (sub) => sub, { concurrency: 4 })` | A stream of ops, run |
-| `mapArrayEffect` | const | `not-needed` | `mapOp(batch(src, { size: 100 }), (xs) => saveAll(xs))` | Array-chunk variant; elements travel one at a time, group explicitly with `batch` |
+| `mapEffect` | const | `package` | `map(src, (x) => enrich(x), { concurrency: 4 })` | `@better-effect/stream` (N-C08-05); runs an op per element |
+| `flattenEffect` | const | `package` | `map(ops, (sub) => sub, { concurrency: 4 })` | A stream of ops, run |
+| `mapArrayEffect` | const | `not-needed` | `map(batch(src, { size: 100 }), (xs) => saveAll(xs))` | Array-chunk variant; elements travel one at a time, group explicitly with `batch` |
 | `result` | const | `open` | Today: `const r = await use(settle(consume)); if (r.kind === "failure") …` around the consuming op. Q-C08-10 | Per-element `Result` values are option (a) of the question |
 | `tap` | const | `package` | `tap(src, (x) => metrics.seen(x))` | `@better-effect/stream` (N-C08-05) |
 | `tapBoth` | const | `open` | Today: `tap(src, onElement)` for values; failures are observed on the consuming op. Q-C08-10 | Typed stream failures are undecided |
@@ -128,8 +128,8 @@ Package fate: see package summary
 | `race` | const | `platform` | The `raceAll` generator with `streams = [a, b]` | Same loop, two inputs |
 | `filter` | const | `package` | `filter(src, (x) => x.active)` | `@better-effect/stream` (N-C08-05); type guards narrow |
 | `filterMap` | const | `package` | `filter(map(src, parse), (x) => x !== undefined)` | `undefined` means "drop"; no Filter type |
-| `filterEffect` | const | `package` | `map(filter(mapOp(src, async (x) => [x, await use(isAllowed(x))] as const), ([, ok]) => ok), ([x]) => x)` | Run the check per element, keep the passes |
-| `filterMapEffect` | const | `package` | `filter(mapOp(src, (x) => tryEnrich(x)), (x) => x !== undefined)` |  |
+| `filterEffect` | const | `package` | `map(filter(map(src, async (x) => [x, await use(isAllowed(x))] as const), ([, ok]) => ok), ([x]) => x)` | Run the check per element, keep the passes |
+| `filterMapEffect` | const | `package` | `filter(map(src, (x) => tryEnrich(x)), (x) => x !== undefined)` |  |
 | `partitionQueue` | const | `package` | `const pass = channel<T>({ capacity: 16 }), rest = channel<T>({ capacity: 16 }); group.spawn(forEach(src, (x) => (pred(x) ? pass : rest).send(x, signal)));` | Two `@better-effect/sync` channels; close both when the source ends |
 | `partitionEffect` | const | `package` | The `partitionQueue` code with `(await use(check(x))) ? pass : rest` | Same, with an op as the test Early-stop rule: a side whose consumer stops closes its channel; the pump's `send` then resolves `false` and the item is dropped (⚑ D-48 close rule); a source failure fails the shared scope (⚑ D-06, open; S-stream-31). |
 | `partition` | const | `package` | The `partitionQueue` code; each channel is the `AsyncIterable` for its side | For a finite source: `Object.groupBy(await Array.fromAsync(src), (x) => (pred(x) ? "pass" : "rest"))` Early-stop rule: a group or side whose consumer stops closes its channel; the pump's `send` then resolves `false` and the item is dropped (⚑ D-48 close rule); a source failure fails the shared scope, which aborts every consumer (⚑ D-06, open; S-stream-31). |
@@ -232,7 +232,7 @@ Package fate: see package summary
 | `provideServiceEffect` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateContext` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
 | `updateService` | const | `not-needed` | Nothing to write; the generator closes over `deps` of the enclosing op body | No requirements channel on streams (CC-03) |
-| `withSpan` | const | `package` | `traced("import.users", consume)` | `@better-effect/opentelemetry`, around the op that consumes the stream: one span per consumption |
+| `withSpan` | const | `package` | `withSpan("import.users", consume)` | `@better-effect/opentelemetry`, around the op that consumes the stream: one span per consumption |
 | `Do` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `let` | re-export | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
 | `bind` | const | `not-needed` | `const a = await use(loadA); const b = f(a);` inside the generator | Do-notation; local `const` in a generator |
@@ -290,7 +290,7 @@ Two hundred and forty-nine exports. Async generators shipped in 2018 and cover a
 - `Stream.toChannel` → Nothing to write; pass the `AsyncIterable` itself
 - `Stream.fromPubSubTake` → `using sub = t.subscribe(); for await (const e of sub) …`
 - `Stream.mapArray` → `map(batch(src, { size: 100 }), (xs) => f(xs))`
-- `Stream.mapArrayEffect` → `mapOp(batch(src, { size: 100 }), (xs) => saveAll(xs))`
+- `Stream.mapArrayEffect` → `map(batch(src, { size: 100 }), (xs) => saveAll(xs))`
 - `Stream.flattenTake` → `async function* () { for await (const xs of src) yield* xs; }`
 - `Stream.zipWithArray` → `async function* () { const ia = a[Symbol.asyncIterator](), ib = b[Symbol.asyncIterator](); for (;;) { const [x, y] = await Promise.all([ia.next(), ib.next()]); if (x.done || y.done) return; yield f(x.value, y.value); } }`
 - `Stream.bufferArray` → `buffer(src, { capacity: 16 })`
@@ -438,7 +438,7 @@ Until `@better-effect/stream` ships, and for the long tail it will never carry, 
 
 - G1 parity row: "Stream, Sink → async iterables + Web Streams + a small operator set with backpressure and `signal`", smaller by design (DL-03). A stream is an `AsyncIterable<T>`; there is no `Stream<A, E, R>` type. Backpressure is the consumer not asking for the next element; cancellation is `break` / `return` in the consumer (which calls the iterator's `return()` and runs the generator's `finally` and `await using`), plus the op's `signal` for sources that wait on I/O (CC-02, CC-05).
 - How to read the table: about 50 rows name an API of `@better-effect/stream`, `@better-effect/sync`, `@better-effect/schedule` or `@better-effect/opentelemetry`; about 110 are an async generator or a `for await` loop of one to four lines, written out in the row; 12 are Web standards; the rest are plumbing for a type that no longer exists. Snippets live inside an op body, so `use`, `fail`, `deps`, `signal`, `sleep` and `now` are in scope; `src`, `a`, `b` are `AsyncIterable`s; `s` is a scope handle from `scope(async (group) => …, { onExit: 'abort' })`.
-- Operator set: N-C08-05 (batch C08) pinned `map`, `filter`, `tap`, `mapOp(stream, f, { concurrency })`, `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil(stream, signal)`, `splitLines`, and terminals `collect`, `forEach`, `drain` (each returns an `Op`). Option shapes assumed in the rows, to confirm in the `@better-effect/stream` design: `merge(streams, { concurrency, until: "all" | "first" })`, `buffer(src, { capacity, overflow })` (same words as `channel`), `batch(src, { size, maxWait })`, `throttle(src, { limit, per })`, `scan(src, f, initial)`.
+- Operator set: N-C08-05 (batch C08) pinned `map`, `filter`, `tap`, `map(stream, f, { concurrency })`, `scan`, `merge`, `switchMap`, `buffer`, `batch`, `throttle`, `takeUntil(stream, signal)`, `splitLines`, and terminals `collect`, `forEach`, `drain` (each returns an `Op`). Option shapes assumed in the rows, to confirm in the `@better-effect/stream` design: `merge(streams, { concurrency, until: "all" | "first" })`, `buffer(src, { capacity, overflow })` (same words as `channel`), `batch(src, { size, maxWait })`, `throttle(src, { limit, per })`, `scan(src, f, initial)`.
 - Proposal N-C12-01 (new-in-be, extends N-C08-05; answers the observation left in the Sink module, batch C11): add `take(src, n)`, `takeWhile(src, pred)` and `debounce(src, ms)` to `@better-effect/stream`. Rationale: `take` and `takeWhile` are the two most used operators of any stream library and their absence makes `takeUntil(signal)` look like an oversight; `debounce` needs a timer raced against the next pull with correct cleanup on abort, which is the kind of code a library exists to get right once. Each is under ten lines; the set stays at 18 names.
 - Q-C08-10 (open, from batch C08; this module is where it bites hardest): how are expected failures typed in `@better-effect/stream`? Async iterables can only throw, and a throw is a defect (CC-01). Options recorded there: (a) elements are `Result<T, E>`; (b) a thin `Stream<T, E>` whose terminal ops return `Op<…, E>`; (c) streams carry no `E`, and typed errors exist only on the op that consumes the stream. All 17 `open` rows in this table are that one question. Each shows what works today under (c): the consuming op declares the error and calls `fail`, and `recover` / `mapError` / `retry` wrap that op.
 - Observation for the same decision: under (c) a generator cannot call `fail` (it is not the op body), so a source that hits an expected failure mid-stream has to hand it to the consumer as a value. That pushes real code toward (a) for sources that fail per element (a bad row) and toward (b) for sources that fail as a whole (connection lost).
@@ -797,7 +797,7 @@ For UI state the framework's own reactive primitive is the right tool; these are
 
 Upstream purpose: A hook object that is told when fibers start, suspend, resume and end inside a region, a context reference holding the active supervisor, a way to stack two of them, and a layer that installs one.
 
-Module disposition: not-needed → no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `traced` are the lifecycle record
+Module disposition: not-needed → no fibers to supervise (DL-01); `scope` in `@better-effect/core` owns its children, and OpenTelemetry spans via `withSpan` are the lifecycle record
 
 Package fate: see package summary
 
@@ -826,13 +826,13 @@ A babysitter for fibers. The children were replaced by promises, who mostly look
 What people use supervisors for is "what is running and for how long". That is a tracing question.
 
 - Nothing to install: `scope(async (group) => { group.spawn(a); group.spawn(b); }, { onExit: 'join' })`; Node `async_hooks` / `diagnostics_channel` for engine-level task tracking
-- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `traced("name", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
+- [@opentelemetry/api](https://www.npmjs.com/package/@opentelemetry/api): spans around ops (start, end, status) through `withSpan("name", op)`. Fits because: the one observability contract better-effect uses (CC-07); Apache-2.0.
 - [@opentelemetry/sdk-trace](https://www.npmjs.com/package/@opentelemetry/sdk-trace): a `SpanProcessor` with `onStart` / `onEnd` callbacks. Fits because: the standard place to hook "something started / ended" without a library-specific supervisor; Apache-2.0.
 
 ## Notes and gaps
 
 - Consistent with `Effect.withSupervisor` in batch C08 and the provisional index row in C09: not needed.
-- Lifecycle observation without fibers: start and end of an op are the start and end of its span (`traced`, RT-03). A custom `SpanProcessor` receives both events for every traced op, which is the supervisor use case (counting live work, detecting stuck work) expressed in the standard.
+- Lifecycle observation without fibers: start and end of an op are the start and end of its span (`withSpan`, RT-03). A custom `SpanProcessor` receives both events for every traced op, which is the supervisor use case (counting live work, detecting stuck work) expressed in the standard.
 - Suspend and resume events have no counterpart: an awaiting async function is not observable from the library, and better-effect has no scheduler to report it (G2 3.1).
 - Tracking children of one region is the scope itself: with the `{ key }` option on `group.spawn` (P02 proposal) and `taskMap` (N-C09-02) the application can list and abort named children.
 
@@ -1106,7 +1106,7 @@ Diffing is a solved, standalone problem; pick by output format.
 
 Upstream purpose: The tracing abstraction of the runtime: the tracer and span interfaces (identity, parent, attributes, events, links, status, kind), span options, references that hold the active tracer, the parent span, propagation and trace-level settings, and a built-in in-memory tracer used when no exporter is installed.
 
-Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `traced("name", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
+Module disposition: standard → the OpenTelemetry Trace API (`@opentelemetry/api`) used directly, with `withSpan("name", op)` from `@better-effect/opentelemetry` for spans around ops (CC-07, ST-16, ST-17)
 
 Package fate: see package summary
 
@@ -1121,7 +1121,7 @@ Package fate: see package summary
 | `ParentSpanKey` | const | `not-needed` | Nothing to write; the parent lives in the OTel context | String key of a context service |
 | `ParentSpan` | class | `standard` | `trace.getActiveSpan()`; to set one: `context.with(trace.setSpan(context.active(), parent), () => run(op, deps))` |  |
 | `ExternalSpan` | interface | `standard` | `SpanContext`: `{ traceId, spanId, traceFlags, isRemote: true }` |  |
-| `SpanOptions` | interface | `open` | Today: `tracer.startActiveSpan("charge", { kind: SpanKind.CLIENT, attributes, links }, async (span) => { try { … } finally { span.end(); } })`. Q-C12-02 | Does `traced` accept span options? R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
+| `SpanOptions` | interface | `open` | Today: `tracer.startActiveSpan("charge", { kind: SpanKind.CLIENT, attributes, links }, async (span) => { try { … } finally { span.end(); } })`. Q-C12-02 | Does `withSpan` accept span options? R6: becomes `package` once ⚑ D-42 (recommended, not decided) is confirmed. |
 | `SpanOptionsNoTrace` | interface | `standard` | `SpanOptions` from `@opentelemetry/api`: `{ kind, attributes, links, root, startTime }` |  |
 | `TraceOptions` | interface | `not-needed` | Nothing to write; `span.recordException(error)` carries the native stack | No synthetic stack capture (QG-02) |
 | `SpanKind` | type | `standard` | `SpanKind.CLIENT`, `SERVER`, `PRODUCER`, `CONSUMER`, `INTERNAL` from `@opentelemetry/api` |  |
@@ -1131,7 +1131,7 @@ Package fate: see package summary
 | `externalSpan` | const | `standard` | `const ctx = propagation.extract(context.active(), request.headers)`; by hand: `trace.setSpanContext(context.active(), { traceId, spanId, traceFlags: TraceFlags.SAMPLED, isRemote: true })` | W3C Trace Context (ST-17) |
 | `DisablePropagation` | const | `standard` | `context.with(suppressTracing(context.active()), () => run(op, deps))` | `suppressTracing` from `@opentelemetry/core` |
 | `CurrentTraceLevel` | const | `standard` | `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })` | No span levels in OTel; sampling is the control |
-| `MinimumTraceLevel` | const | `standard` | The same sampler; or leave `traced` off ops whose spans are noise | Same |
+| `MinimumTraceLevel` | const | `standard` | The same sampler; or leave `withSpan` off ops whose spans are noise | Same |
 | `TracerKey` | const | `not-needed` | Nothing to write; tracers are looked up by name | String key of a context reference |
 | `Tracer` | const | `standard` | `trace.getTracer("billing", version)`; in tests `trace.setGlobalTracerProvider(testProvider)` | Same row as `Effect.tracer` (C08) |
 | `nativeTracer` | const | `not-needed` | Nothing to write; with no SDK registered the OTel API hands out non-recording spans | The default is already a no-op |
@@ -1165,7 +1165,7 @@ A tracing interface shaped like OpenTelemetry, so that a recipe can translate it
 - `Tracer.externalSpan` → `const ctx = propagation.extract(context.active(), request.headers)`; by hand: `trace.setSpanContext(context.active(), { traceId, spanId, traceFlags: TraceFlags.SAMPLED, isRemote: true })`
 - `Tracer.DisablePropagation` → `context.with(suppressTracing(context.active()), () => run(op, deps))`
 - `Tracer.CurrentTraceLevel` → `new NodeSDK({ sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(0.1) }) })`
-- `Tracer.MinimumTraceLevel` → The same sampler; or leave `traced` off ops whose spans are noise
+- `Tracer.MinimumTraceLevel` → The same sampler; or leave `withSpan` off ops whose spans are noise
 - `Tracer.Tracer` (const) → `trace.getTracer("billing", version)`; in tests `trace.setGlobalTracerProvider(testProvider)`
 
 ## Use these instead
@@ -1177,11 +1177,11 @@ The upstream types mirror these one for one; skip the mirror.
 
 ## Notes and gaps
 
-- G1 parity row "Logging, metrics, tracing → OpenTelemetry API directly; `traced(name, op)`; no own logger" and DL-03. There is no better-effect tracer interface: application code and `@better-effect/opentelemetry` both talk to `@opentelemetry/api`.
-- `traced("charge", op)` opens a span named `charge` around one run of the op, records a typed failure as status ERROR with the error tag as an attribute, records a defect with `recordException`, marks an abort, and ends the span (RT-03). Everything finer (attributes, events, links) is the OTel API on `trace.getActiveSpan()`.
-- Q-C12-02 (open): does `traced` take span options as a third argument, `traced("charge", op, { kind: SpanKind.CLIENT, attributes, links, root })`, or is `traced` name-only and anything else done with `tracer.startActiveSpan` by hand? G2 lists only `traced(name, op)`. Outgoing calls want `kind: CLIENT` and consumers want links, so name-only pushes common cases to the long form. Related: the P03 tracing page asks how `traced` makes its span active for nested ops (OTel context manager versus carrying the context on the op `ctx`).
+- G1 parity row "Logging, metrics, tracing → OpenTelemetry API directly; `withSpan(name, op)`; no own logger" and DL-03. There is no better-effect tracer interface: application code and `@better-effect/opentelemetry` both talk to `@opentelemetry/api`.
+- `withSpan("charge", op)` opens a span named `charge` around one run of the op, records a typed failure as status ERROR with the error tag as an attribute, records a defect with `recordException`, marks an abort, and ends the span (RT-03). Everything finer (attributes, events, links) is the OTel API on `trace.getActiveSpan()`.
+- Q-C12-02 (open): does `withSpan` take span options as a third argument, `withSpan("charge", op, { kind: SpanKind.CLIENT, attributes, links, root })`, or is `withSpan` name-only and anything else done with `tracer.startActiveSpan` by hand? G2 lists only `withSpan(name, op)`. Outgoing calls want `kind: CLIENT` and consumers want links, so name-only pushes common cases to the long form. Related: the P03 tracing page asks how `withSpan` makes its span active for nested ops (OTel context manager versus carrying the context on the op `ctx`).
 - Without a registered SDK the OTel API returns non-recording spans, which is the counterpart of upstream's built-in tracer: code runs, nothing is exported. Tests register a provider with `InMemorySpanExporter` and assert on finished spans.
-- Trace levels do not exist in OpenTelemetry. The control that does exist is sampling (`ParentBasedSampler`, `TraceIdRatioBasedSampler`) on the provider, plus not wrapping an op in `traced` when its span would be noise.
+- Trace levels do not exist in OpenTelemetry. The control that does exist is sampling (`ParentBasedSampler`, `TraceIdRatioBasedSampler`) on the provider, plus not wrapping an op in `withSpan` when its span would be noise.
 - Incoming trace context is extracted from headers with `propagation.extract(context.active(), request.headers)` (W3C Trace Context, ST-17); recipes (the `airlocks/` recipes (DL-05)) do this at the edge.
 
 ---

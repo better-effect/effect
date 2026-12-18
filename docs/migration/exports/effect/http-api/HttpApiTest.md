@@ -36,4 +36,4 @@ A test module for calling your own functions without a network. Functions were a
 ## Notes and gaps
 
 - Most logic is tested at the op level with `fakeDeps` and `fakeClock` (`@better-effect/test`); the HTTP edge needs only a few tests for routing, validation and the `failures` mapping.
-- `expectFailure(tag)` from `@better-effect/test` asserts a typed failure of the op; the matching HTTP test asserts the status code.
+- `assertFailure(tag)` from `@better-effect/test` asserts a typed failure of the op; the matching HTTP test asserts the status code.

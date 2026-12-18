@@ -8,7 +8,7 @@ import type {
   Op,
   OpResult,
   Result,
-  RunContext,
+  RunOptions,
   RunnableOp,
   Scope,
   SpawnOptions,
@@ -50,7 +50,7 @@ function failureFirst(endings: readonly ObservedEnding[]): readonly ObservedEndi
 function newRace(
   mode: Mode,
   input: Iterable<RunnableOp>,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
   caller: AbortSignal | undefined,
 ): (racers: Racers) => Promise<Verdict> {
   const endings: ObservedEnding[] = [];
@@ -191,7 +191,7 @@ async function runRace(
   mode: Mode,
   input: Iterable<RunnableOp>,
   deps: unknown,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
 ): Promise<Verdict> {
   const { signal: caller, ...inner } = ctx ?? {};
   caller?.throwIfAborted();
@@ -208,7 +208,7 @@ export function race<const T extends readonly AnyOp[]>(
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function race<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function race(ops: Iterable<RunnableOp>): AnyOp {
-  return async (deps: unknown, ctx?: RunContext) => runRace('race', ops, deps, ctx);
+  return async (deps: unknown, ctx?: RunOptions) => runRace('race', ops, deps, ctx);
 }
 
 export function any<const T extends readonly AnyOp[]>(
@@ -216,5 +216,5 @@ export function any<const T extends readonly AnyOp[]>(
 ): NoInfer<Op<ValueOf<T[number]>, ErrorOf<T[number]>, DepsOfAll<T>>>;
 export function any<A, E, R>(ops: Iterable<Op<A, E, R>>): NoInfer<Op<A, E, R>>;
 export function any(ops: Iterable<RunnableOp>): AnyOp {
-  return async (deps: unknown, ctx?: RunContext) => runRace('any', ops, deps, ctx);
+  return async (deps: unknown, ctx?: RunOptions) => runRace('any', ops, deps, ctx);
 }

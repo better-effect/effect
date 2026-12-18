@@ -89,6 +89,6 @@ A test kit for the chat kit. In plain async land, the fake is the test kit.
 
 ## Notes and gaps
 
-- `@better-effect/test` already covers the generic parts used here: `fakeDeps`, `fakeClock` (for the reply deadline and write throttling) and `expectFailure(tag)`.
+- `@better-effect/test` already covers the generic parts used here: `fakeDeps`, `fakeClock` (for the reply deadline and write throttling) and `assertFailure(tag)`.
 - Failure injection is a queue on the fake: `chat.failNext('post', new RateLimited({ … }))`; with `fakeClock` the retry policy is tested without waiting.
 - The idea of a contract suite shared by all implementations of a port is good practice and needs no library support: export a function that declares the tests.

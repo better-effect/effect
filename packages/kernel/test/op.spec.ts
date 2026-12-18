@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
-import type { Op, RunContext } from '../src/types.ts';
+import type { Op, RunOptions } from '../src/types.ts';
 import { unreachable } from '../src/unreachable.ts';
 import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
@@ -120,7 +120,7 @@ describe('core/op', () => {
     let seenDeps: object | undefined;
     const sub = async (
       received: { tag: string },
-      ctx?: RunContext,
+      ctx?: RunOptions,
     ): Promise<Result<readonly [string, boolean, boolean], never>> => {
       seenDeps = received;
       return Promise.resolve(

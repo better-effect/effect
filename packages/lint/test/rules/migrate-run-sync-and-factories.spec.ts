@@ -327,7 +327,7 @@ const invalid: InvalidCase[] = [
     output: withHeader(
       lines(
         "const clock = fakeClock({ sleep: 'virtual' });",
-        'expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);',
+        'expect(await run(Effect.provide(p, clock), {}).then(assertOk)).toBe(1);',
       ),
     ),
   },
@@ -346,7 +346,7 @@ const invalid: InvalidCase[] = [
       lines(
         "import { TestClock } from 'effect/testing';",
         'const clock = TestClock.layer();',
-        'expect(await run(Effect.provide(p, clock), {}).then(expectOk)).toBe(1);',
+        'expect(await run(Effect.provide(p, clock), {}).then(assertOk)).toBe(1);',
       ),
     ),
   },

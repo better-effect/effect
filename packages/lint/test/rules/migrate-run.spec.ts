@@ -181,7 +181,7 @@ const invalid: InvalidCase[] = [
     code: withHeader('expect(await Effect.runPromise(Effect.provide(p, deps))).toBe(1);'),
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
-    output: withHeader('expect(await run(p, deps).then(expectOk)).toBe(1);'),
+    output: withHeader('expect(await run(p, deps).then(assertOk)).toBe(1);'),
   },
   {
     name: '[migrate-run] runPromise in app code becomes unwrap of an awaited run',
@@ -312,7 +312,7 @@ const invalid: InvalidCase[] = [
     code: withHeader('await expect(Effect.runPromise(program)).rejects.toThrow(/x/);'),
     filename: 'src/sample.test.ts',
     errors: [report('autoRun')],
-    output: withHeader('await expect(run(program, {}).then(expectOk)).rejects.toThrow(/x/);'),
+    output: withHeader('await expect(run(program, {}).then(assertOk)).rejects.toThrow(/x/);'),
   },
 ];
 

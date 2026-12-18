@@ -267,27 +267,27 @@ const invalid: InvalidCase[] = [
     output: "import { fakeDeps } from '@better-effect/test';\nexport const x = fakeDeps(input);",
   },
   {
-    name: '[migrate-imports] a function name of another package is imported from that package (expectOk)',
-    code: 'export const x = expectOk(input);',
+    name: '[migrate-imports] a function name of another package is imported from that package (assertOk)',
+    code: 'export const x = assertOk(input);',
     errors: [
       report('autoAddImport', {
-        name: 'expectOk',
+        name: 'assertOk',
         source: '@better-effect/test',
       }),
     ],
-    output: "import { expectOk } from '@better-effect/test';\nexport const x = expectOk(input);",
+    output: "import { assertOk } from '@better-effect/test';\nexport const x = assertOk(input);",
   },
   {
-    name: '[migrate-imports] a function name of another package is imported from that package (expectFailure)',
-    code: 'export const x = expectFailure(input);',
+    name: '[migrate-imports] a function name of another package is imported from that package (assertFailure)',
+    code: 'export const x = assertFailure(input);',
     errors: [
       report('autoAddImport', {
-        name: 'expectFailure',
+        name: 'assertFailure',
         source: '@better-effect/test',
       }),
     ],
     output:
-      "import { expectFailure } from '@better-effect/test';\nexport const x = expectFailure(input);",
+      "import { assertFailure } from '@better-effect/test';\nexport const x = assertFailure(input);",
   },
 ];
 

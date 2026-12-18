@@ -119,7 +119,7 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `SuccessExitSchema` | type | `not-needed` | Nothing to write; the output validator is `User`, and for a streaming procedure it is the item validator inside `eventIterator(Item)` | There is no exit envelope to build a schema for |
 | `SuccessExit` | type | `not-needed` | `type GetUserResult = Result<User, UserNotFound \| RpcUnavailable>` | `Result` is the only outcome type (CC-01 Errors) |
 | `SuccessChunk` | type | `platform` | `type LogLine = z.output<typeof LogLine>` | The item type of a streaming procedure is the output type of its item validator |
-| `ErrorSchema` | type | `out-of-scope` | `.errors({ NOT_FOUND: { data: z.object({ id: z.string() }) }, RATE_LIMITED: { data: z.object({ retryAfterMs: z.number() }) } })` on the procedure, or once on a base builder | The error map is the error schema. Middleware errors are added on the base builder, so they are visible in the contract instead of unioned in behind it; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
+| `ErrorSchema` | type | `out-of-scope` | `.errors({ NOT_FOUND: { data: z.object({ id: z.string() }) }, RATE_LIMITED: { data: z.object({ retryAfter: z.number() }) } })` on the procedure, or once on a base builder | The error map is the error schema. Middleware errors are added on the base builder, so they are visible in the contract instead of unioned in behind it; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
 | `Error` | type | `out-of-scope` | `type GetUserErr = InferClientErrorUnion<typeof client.users.get>`; on the op side `ErrorOf<ReturnType<typeof getUser>>` (N-C08-03) | `InferClientErrorUnion` comes from `@orpc/client`; recipe: airlocks/orpc-client.ts (Q-P3-18 open: disposition word) |
 | `ErrorExitSchema` | type | `not-needed` | Nothing to write; see `ErrorSchema` | No exit envelope |
 | `ErrorExit` | type | `not-needed` | `type E = ErrorOf<ReturnType<typeof getUser>>` | The failure union of the op is the whole story |
@@ -149,7 +149,7 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `Custom` | namespace | `not-needed` | Nothing to write | Helper types for the plumbing |
 | `exitSchema` | const | `not-needed` | Nothing to write; success is validated by `.output()`, each error by its entry in `.errors()` | No envelope codec. The transport frames results itself |
 | `ParseOptions` | const | `not-needed` | Options belong to the validator: `z.strictObject({ … })`, or `z.safeParse(User, x, { abortEarly: true })` | No per-procedure parse annotation |
-| `TracingEnabled` | const | `standard` | Both sides: `registerInstrumentations({ instrumentations: [new ORPCInstrumentation()] })` (`@orpc/otel`). One op: `traced('users.get', getUser(id))` (`@better-effect/opentelemetry`). Neither: do not register | Spans are OpenTelemetry's business (C24). Trace context crosses the wire in the standard `traceparent` header, not in the message body |
+| `TracingEnabled` | const | `standard` | Both sides: `registerInstrumentations({ instrumentations: [new ORPCInstrumentation()] })` (`@orpc/otel`). One op: `withSpan('users.get', getUser(id))` (`@better-effect/opentelemetry`). Neither: do not register | Spans are OpenTelemetry's business (C24). Trace context crosses the wire in the standard `traceparent` header, not in the message body |
 | `Wrapper` | interface | `not-needed` | Nothing to write | Upstream needs a wrapper value because a handler returns a description and the server decides how to run it. Here the handler is an async function that already ran |
 | `WrapperOr` | type | `not-needed` | Nothing to write | Upstream needs a wrapper value because a handler returns a description and the server decides how to run it. Here the handler is an async function that already ran |
 | `isWrapper` | const | `not-needed` | Nothing to write | Nothing to test for |
@@ -178,7 +178,7 @@ Fifty-three exports to say "a function with an input type, an output type and so
 
 - `Rpc.SuccessEncoded` → `type UserWire = z.input<typeof User>` (generic spelling: `StandardSchemaV1.InferInput<typeof User>`)
 - `Rpc.PayloadConstructor` → `type GetUserIn = z.input<typeof GetUserInput>`
-- `Rpc.TracingEnabled` → Both sides: `registerInstrumentations({ instrumentations: [new ORPCInstrumentation()] })` (`@orpc/otel`). One op: `traced('users.get', getUser(id))` (`@better-effect/opentelemetry`). Neither: do not register
+- `Rpc.TracingEnabled` → Both sides: `registerInstrumentations({ instrumentations: [new ORPCInstrumentation()] })` (`@orpc/otel`). One op: `withSpan('users.get', getUser(id))` (`@better-effect/opentelemetry`). Neither: do not register
 
 **The concept is gone; write this instead** (`not-needed`, 29)
 
@@ -218,7 +218,7 @@ Fifty-three exports to say "a function with an input type, an output type and so
 - `Rpc.ServerClient` → `handler.upgrade(ws, { context: { connId: crypto.randomUUID(), user } })`; handlers read `context.connId`
 - `Rpc.Handler` → `os.users.get.handler(opHandler(({ input }) => getUser(input.id), { deps: async () => unwrap(await run(app)), failures: { UserNotFound: 'NOT_FOUND' } }))`
 - `Rpc.Success` → `type GetUserOut = InferContractRouterOutputs<typeof contract>['users']['get']`
-- `Rpc.ErrorSchema` → `.errors({ NOT_FOUND: { data: z.object({ id: z.string() }) }, RATE_LIMITED: { data: z.object({ retryAfterMs: z.number() }) } })` on the procedure, or once on a base builder
+- `Rpc.ErrorSchema` → `.errors({ NOT_FOUND: { data: z.object({ id: z.string() }) }, RATE_LIMITED: { data: z.object({ retryAfter: z.number() }) } })` on the procedure, or once on a base builder
 - `Rpc.Error` → `type GetUserErr = InferClientErrorUnion<typeof client.users.get>`; on the op side `ErrorOf<ReturnType<typeof getUser>>` (N-C08-03)
 - `Rpc.Payload` → `type GetUserIn = InferContractRouterInputs<typeof contract>['users']['get']`
 - `Rpc.AddError` → `const base = oc.errors({ UNAUTHORIZED: {} }); export const getUser = base.input(…).output(User)`
@@ -267,7 +267,7 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `RpcClient` | namespace | `not-needed` | Nothing to write; the helper types collapse into the client type. Call options are `{ signal, context }`: `client.users.get({ id }, { signal })` | Upstream's `Flat` variant (call by tag string) is `client[group][name](input)` with computed keys. `discard` is `void client.audit.log(entry)` (detached work: Q-C08-04). `asQueue` is unnecessary: a streaming call already returns an async iterator you can pull from |
 | `FromGroup` | type | `out-of-scope` | `type UsersApi = ContractRouterClient<typeof contract.users>` | A sub-tree of the contract gives a sub-client type; at runtime it is `client.users`; recipe: airlocks/orpc-client.ts (Q-P3-18 open: disposition word) |
 | `makeNoSerialization` | const | `out-of-scope` | `const client = createRouterClient(router, { context: {} })` (`@orpc/server`) | A client with no wire: calls go straight to the handlers. Used for tests and for server-side calls into your own router; recipe: airlocks/orpc-client.ts (Q-P3-18 open: disposition word) |
-| `make` | const | `open` | Q-C21-02. Today: `const client: ContractRouterClient<typeof contract> = createORPCClient(new RPCLink({ url: 'https://api.example.com/rpc' })); const getUserRemote = (id: string) => airlock({ classify: toApiFailure })((signal) => client.users.get({ id }, { signal }))` | Same question as C21 `HttpApiClient.make`: should the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) ship `clientOps(client)` that lifts every procedure into an `Op` with failures derived from the contract's `.errors()` map, or is `airlock` per call with one app-owned `toApiFailure` the documented way? This batch adds one point for the answer: streaming procedures return an async iterator, so a generated helper must say what it does with them (Q-C27-01). Upstream options: `spanPrefix` / `spanAttributes` / `disableTracing` → `traced('rpc.users.get', op)` or `@orpc/otel` (span options: Q-C12-02); `generateRequestId` → not needed; `flatten` → computed property access |
+| `make` | const | `open` | Q-C21-02. Today: `const client: ContractRouterClient<typeof contract> = createORPCClient(new RPCLink({ url: 'https://api.example.com/rpc' })); const getUserRemote = (id: string) => airlock({ classify: toApiFailure })((signal) => client.users.get({ id }, { signal }))` | Same question as C21 `HttpApiClient.make`: should the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) ship `clientOps(client)` that lifts every procedure into an `Op` with failures derived from the contract's `.errors()` map, or is `airlock` per call with one app-owned `toApiFailure` the documented way? This batch adds one point for the answer: streaming procedures return an async iterator, so a generated helper must say what it does with them (Q-C27-01). Upstream options: `spanPrefix` / `spanAttributes` / `disableTracing` → `withSpan('rpc.users.get', op)` or `@orpc/otel` (span options: Q-C12-02); `generateRequestId` → not needed; `flatten` → computed property access |
 | `CurrentHeaders` | const | `out-of-scope` | `new RPCLink<{ token?: string }>({ url, headers: ({ context }) => (context.token ? { authorization: 'Bearer ' + context.token } : {}) })` | Headers are computed by the link from the per-call client context. No ambient reference; recipe: airlocks/orpc-client.ts (Q-P3-18 open: disposition word) |
 | `withHeaders` | const | `out-of-scope` | `await client.users.get({ id }, { context: { token }, signal })` | Per-call values travel in the call options. For a value that every call needs, close over it when building the link; recipe: airlocks/orpc-client.ts (Q-P3-18 open: disposition word) |
 | `Protocol` | class | `out-of-scope` | `RPCLink` from `@orpc/client/fetch`, `@orpc/client/websocket` or `@orpc/client/message-port`; a custom one implements `ClientLink`: `{ call(path, input, options): Promise<unknown> }` | The transport is a constructor argument of the client, not a service looked up at call time; recipe: airlocks/orpc-client.ts (Q-P3-18 open: disposition word) |
@@ -330,7 +330,7 @@ import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
 import { airlock, NamedError } from '@better-effect/core';
 import { retry } from '@better-effect/schedule';
-import { traced } from '@better-effect/opentelemetry';
+import { withSpan } from '@better-effect/opentelemetry';
 import { contract } from './contract.ts';
 
 export class UserNotFound extends NamedError('UserNotFound')<{ id: string }> {}
@@ -345,14 +345,14 @@ const toApiFailure = (e: unknown) =>
   isDefinedError(e) && e.code === 'NOT_FOUND' ? new UserNotFound(e.data) : new RpcUnavailable({ cause: e });
 
 export const getUserRemote = (api: Api, id: string) =>
-  traced('rpc.users.get',
+  withSpan('rpc.users.get',
     retry(
       airlock({ classify: toApiFailure })((signal) => api.users.get({ id }, { signal })),
       { times: 3, delay: 200, retryOnError: (e) => e.name === 'RpcUnavailable' },
     ));
 ```
 
-The client is a dependency like any other: `deps: { api: Api }`, built once in `wire()`. Spelling of `airlock`, `retry` and `traced` follows the shared conventions; `toApiFailure` is app-owned until Q-C21-02 is answered.
+The client is a dependency like any other: `deps: { api: Api }`, built once in `wire()`. Spelling of `airlock`, `retry` and `withSpan` follows the shared conventions; `toApiFailure` is app-owned until Q-C21-02 is answered.
 
 ## Notes and gaps
 
@@ -361,7 +361,7 @@ The client is a dependency like any other: `deps: { api: Api }`, built once in `
 - Cancellation: every call takes `{ signal }`; `airlock` hands the op's signal to it, so aborting the scope aborts the request and, over WebSocket and MessagePort, tells the server handler (CC-02 Cancellation).
 - Request de-duplication and caching are not transport features here: `memo(getUserRemote, { key })` and `batch(loader)` from `@better-effect/cache`, or `DedupeRequestsPlugin` at the link.
 - Open rows reuse existing ids: Q-C21-02 (`make`) and Q-C10-02 (`makeProtocolWorker`). No new question was opened in this module.
-- Open (`make`): Same question as C21 `HttpApiClient.make`: should the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) ship `clientOps(client)` that lifts every procedure into an `Op` with failures derived from the contract's `.errors()` map, or is `airlock` per call with one app-owned `toApiFailure` the documented way? This batch adds one point for the answer: streaming procedures return an async iterator, so a generated helper must say what it does with them (Q-C27-01). Upstream options: `spanPrefix` / `spanAttributes` / `disableTracing` → `traced('rpc.users.get', op)` or `@orpc/otel` (span options: Q-C12-02); `generateRequestId` → not needed; `flatten` → computed property access
+- Open (`make`): Same question as C21 `HttpApiClient.make`: should the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) ship `clientOps(client)` that lifts every procedure into an `Op` with failures derived from the contract's `.errors()` map, or is `airlock` per call with one app-owned `toApiFailure` the documented way? This batch adds one point for the answer: streaming procedures return an async iterator, so a generated helper must say what it does with them (Q-C27-01). Upstream options: `spanPrefix` / `spanAttributes` / `disableTracing` → `withSpan('rpc.users.get', op)` or `@orpc/otel` (span options: Q-C12-02); `generateRequestId` → not needed; `flatten` → computed property access
 - Open (`makeProtocolWorker`): Q-C10-02 (open since C10 `Pool`: ship a `pool` in `@better-effect/sync` or rely on library pools) decides this row too. Concrete sub-question from this batch: for RPC to a pool of worker threads, is the documented way (a) a task pool library (`tinypool` / `piscina`: one exported function per worker file, the pool picks an idle thread, cancellation by `AbortSignal`), which is today's answer; or (b) one oRPC MessagePort link per worker, checked out of a `@better-effect/sync` `pool` (min/max size, idle TTL), which keeps the contract and streaming but needs the pool primitive? The worker area itself (`effect/workers`) is converted in batch C30; this row must agree with it
 
 ---
@@ -602,8 +602,8 @@ Package fate: see package summary (`rpc/index`): the `effect/unstable/rpc` subpa
 | `Provides` | type | `platform` | `type Authed = { user: User }`, the `context` type after `.use(requireUser)` | Written once as a type, inferred everywhere else |
 | `Requires` | type | `platform` | `const requireUser = (deps: { sessions: Sessions }) => os.middleware(async ({ context, next }) => { … })` | What a middleware needs is the parameter of the function that creates it |
 | `ApplyServices` | type | `not-needed` | Nothing to write | No environment arithmetic; `context` is an object type |
-| `ErrorSchema` | type | `out-of-scope` | `const base = os.errors({ UNAUTHORIZED: {}, RATE_LIMITED: { data: z.object({ retryAfterMs: z.number() }) } })` | Errors a middleware may raise are declared on the builder it is created from, so they show up in every procedure built on it; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
-| `Error` | type | `out-of-scope` | `throw errors.RATE_LIMITED({ data: { retryAfterMs: 1500 } })` inside the middleware | `errors` is the typed constructor map passed to the middleware; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
+| `ErrorSchema` | type | `out-of-scope` | `const base = os.errors({ UNAUTHORIZED: {}, RATE_LIMITED: { data: z.object({ retryAfter: z.number() }) } })` | Errors a middleware may raise are declared on the builder it is created from, so they show up in every procedure built on it; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
+| `Error` | type | `out-of-scope` | `throw errors.RATE_LIMITED({ data: { retryAfter: 1500 } })` inside the middleware | `errors` is the typed constructor map passed to the middleware; recipe: airlocks/orpc-server.ts (Q-P3-18 open: disposition word) |
 | `ErrorServicesEncode` | type | `not-needed` | Nothing to write | Validators need no services |
 | `ErrorServicesDecode` | type | `not-needed` | Nothing to write | Validators need no services |
 | `AnyService` | interface | `not-needed` | Nothing to write | Erased service key |
@@ -639,8 +639,8 @@ A middleware is a function that calls `next`. Upstream agrees, eventually, after
 
 - `RpcMiddleware.RpcMiddleware` → `const timing = os.middleware(async ({ path, next }) => { const t = performance.now(); try { return await next() } finally { log.info(path.join('.'), performance.now() - t) } })`
 - `RpcMiddleware.RpcMiddlewareClient` → `new RPCLink({ url, interceptors: [async (o) => { const t = performance.now(); try { return await o.next() } finally { metrics.record(o.path.join('.'), performance.now() - t) } }] })`
-- `RpcMiddleware.ErrorSchema` → `const base = os.errors({ UNAUTHORIZED: {}, RATE_LIMITED: { data: z.object({ retryAfterMs: z.number() }) } })`
-- `RpcMiddleware.Error` → `throw errors.RATE_LIMITED({ data: { retryAfterMs: 1500 } })` inside the middleware
+- `RpcMiddleware.ErrorSchema` → `const base = os.errors({ UNAUTHORIZED: {}, RATE_LIMITED: { data: z.object({ retryAfter: z.number() }) } })`
+- `RpcMiddleware.Error` → `throw errors.RATE_LIMITED({ data: { retryAfter: 1500 } })` inside the middleware
 - `RpcMiddleware.Service` → `export const requireUser = base.middleware(async ({ context, next, errors }) => { const user = await sessions.verify(context.headers.get('authorization')); if (!user) throw errors.UNAUTHORIZED(); return next({ context: { user } }) })`, then `os.use(requireUser).users.me.handler(opHandler(({ context }) => loadProfile(context.user.id), { deps: async () => unwrap(await run(app)), failures }))`
 
 **Provided by another `@better-effect/*` package** (`package`, 1)
@@ -658,7 +658,7 @@ A middleware is a function that calls `next`. Upstream agrees, eventually, after
 ## Notes and gaps
 
 - Same shape as C21 `HttpApiMiddleware`: server middleware belongs to the library under the recipe, client middleware is a link option or a wrapped `fetch`.
-- Calling an op from a middleware (for example a rate-limit check that has typed failures): `const r = await run(checkQuota(context.user.id), deps, { signal }); if (r.kind !== 'ok') throw errors.RATE_LIMITED({ data: { retryAfterMs: r.error.retryAfterMs } }); return next()`. Whether the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) wraps this pattern (an `opMiddleware`) belongs to the open recipe surface, Q-C21-01; no new question is opened.
+- Calling an op from a middleware (for example a rate-limit check that has typed failures): `const r = await run(checkQuota(context.user.id), deps, { signal }); if (r.kind !== 'ok') throw errors.RATE_LIMITED({ data: { retryAfter: r.error.retryAfter } }); return next()`. Whether the oRPC recipes (`airlocks/orpc-server.ts`, `airlocks/orpc-client.ts`) wraps this pattern (an `opMiddleware`) belongs to the open recipe surface, Q-C21-01; no new question is opened.
 - Upstream's `requiredForClient` makes the compiler insist that a client installs the matching half. There is no equivalent check; the server answering `UNAUTHORIZED` is the feedback. Recorded as a known difference.
 - Wrapping the handler (upstream middleware receives the handler effect and may retry it, time it out or run it in a transaction): in oRPC `next()` returns a promise, so `try`/`finally`, timeouts via `AbortSignal.timeout`, and transactions around `await next()` all work. Retrying `next()` re-runs the handler, same as upstream.
 
@@ -934,7 +934,7 @@ No server object is "run" by better-effect. Ops are run by `opHandler` once per 
 ## Notes and gaps
 
 - Server-wide concurrency (upstream `concurrency: n`): oRPC runs every request as it arrives. To bound it, one root middleware: `const permits = semaphore(64); const limited = os.use(async ({ next }) => { await using _ = await permits.acquire(); return next() })` (`semaphore` from `@better-effect/sync`, assumed shape). HTTP servers usually bound this earlier, at the connection level.
-- Tracing (upstream `disableTracing`, `spanPrefix`, `spanAttributes`): register `ORPCInstrumentation` from `@orpc/otel` in the OpenTelemetry SDK setup (C24) for a span per procedure, and use `traced('name', op)` inside for finer spans. Remote parent spans arrive through the `traceparent` header and the HTTP instrumentation, not through the RPC message.
+- Tracing (upstream `disableTracing`, `spanPrefix`, `spanAttributes`): register `ORPCInstrumentation` from `@orpc/otel` in the OpenTelemetry SDK setup (C24) for a span per procedure, and use `withSpan('name', op)` inside for finer spans. Remote parent spans arrive through the `traceparent` header and the HTTP instrumentation, not through the RPC message.
 - Client disconnects: over HTTP the request `AbortSignal` fires; over WebSocket and MessagePort the library aborts the handler's `signal` when the peer cancels or the socket closes. `opHandler` passes that signal to `run`, so scopes inside the op are cancelled and their cleanups run (CC-02 Cancellation). To finish regardless, `shield(op)` (N-C08-02).
 - Defects: upstream can treat a handler defect as fatal for the whole server unless told otherwise. Here a defect in one request answers that request with an internal error and reaches `onError`; the process keeps serving. Crash-on-defect, if wanted, is a line in that interceptor.
 - Out-of-scope transports: raw TCP and stdio. Both are JSON-RPC use cases in practice and are tied to Q-C27-02. They also touch `effect/socket` and `effect/process` (batch C30); the rows here use only Node built-ins plus one library, so they do not pre-empt that batch.

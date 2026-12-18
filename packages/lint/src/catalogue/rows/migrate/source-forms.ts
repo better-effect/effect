@@ -157,7 +157,7 @@ export const SOURCE_FORM_ROWS: readonly CatalogueRow[] = Object.freeze([
         ],
         fallbackLogAnnotation: [
           'Log spans and computed annotations have no counterpart',
-          "Use `traced('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`",
+          "Use `withSpan('name', op)` for spans and `deps.log.child(attributes)` for annotations by hand; see `#logging`",
         ],
         fallbackLog: [
           'This log call has a shape with no automatic rewrite',

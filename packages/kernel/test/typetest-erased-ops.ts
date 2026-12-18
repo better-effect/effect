@@ -1,5 +1,5 @@
 import { NamedError } from '../src/named-error.ts';
-import type { AnyOp, Op, RunContext, RunnableOp, Work } from '../src/types.ts';
+import type { AnyOp, Op, RunOptions, RunnableOp, Work } from '../src/types.ts';
 import {
   expectAssignable,
   expectEqual,
@@ -11,7 +11,7 @@ class Boom extends NamedError('Boom')<{ id: string }> {}
 interface Db {
   get: (id: string) => string;
 }
-type WaitUntil = NonNullable<RunContext['waitUntil']>;
+type WaitUntil = NonNullable<RunOptions['waitUntil']>;
 type WithDb = Op<number, Boom, { db: Db }>;
 type WithoutDeps = Op<number, Boom>;
 

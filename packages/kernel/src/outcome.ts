@@ -4,7 +4,7 @@ import type { EndingRecord } from './internal/ending.ts';
 import { invoke } from './internal/invoke.ts';
 import { ok } from './result.ts';
 import type { OpResult, Result } from './result.ts';
-import type { Op, RunContext } from './types.ts';
+import type { Op, RunOptions } from './types.ts';
 
 function withLost<T extends object>(ending: T, lost: readonly unknown[] | undefined): T {
   return lost === undefined || lost.length === 0 ? ending : { ...ending, errors: lost };
@@ -23,7 +23,7 @@ function thrownResult<A, E>(
 }
 
 export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<OpResult<Result<A, E>, never>> => {
+  return async (deps: R, ctx?: RunOptions): Promise<OpResult<Result<A, E>, never>> => {
     const sink = withSink(ctx);
     try {
       const result = await invoke(target, deps, sink.ctx);
@@ -46,6 +46,6 @@ export function settle<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, n
 }
 
 export function asResult<A, E, R>(target: Op<A, E, R>): NoInfer<Op<Result<A, E>, never, R>> {
-  return async (deps: R, ctx?: RunContext): Promise<OpResult<Result<A, E>, never>> =>
+  return async (deps: R, ctx?: RunOptions): Promise<OpResult<Result<A, E>, never>> =>
     ok(await invoke(target, deps, ctx));
 }

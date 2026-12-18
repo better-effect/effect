@@ -8,10 +8,10 @@ import type { Result } from "./core.js";
 import { decode, ParseError } from "./schema.js";
 import { channel } from "./sync.js";
 import type { Channel } from "./sync.js";
-import { traced } from "./otel.js";
+import { withSpan } from "./otel.js";
 import * as z from 'zod/mini';
 import {
-  map, filter, mapOp, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
+  map, filter, merge, take, takeUntil, chunk, debounce, splitLines, collect, forEach, drain, LineTooLong,
 } from "./stream.js";
 
 // #region ex1
@@ -31,7 +31,7 @@ export const importLog = (body: ReadableStream<Uint8Array<ArrayBuffer>>) =>
   op<{ errors: ParseError | LineTooLong | DbError; deps: { db: Db } }>("importLog")(async ({ use, fail }) => {
     const lines = splitLines(body.pipeThrough(new TextDecoderStream()), { maxLength: 64_000, fail });
     const nonBlank = filter(lines, (l) => l.trim() !== "");
-    const entries = mapOp(nonBlank, (l) => decode(LogEntry)(JSON.parse(l)), { use });
+    const entries = map((l: string) => decode(LogEntry)(JSON.parse(l)), { use })(nonBlank);
     await use(forEach(chunk(entries, { size: 500 }), (rows) => insertLogs(rows)));
   });
 // #endregion ex1
@@ -50,7 +50,7 @@ const loadOrder = (id: string) =>
 
 export const totalOf = (ids: AsyncIterable<string>) =>
   op<{ errors: NotFound; deps: { orders: Orders } }>("totalOf")(async ({ use }) => {
-    const orders = mapOp(ids, (id) => traced("orders.load", loadOrder(id)), { concurrency: 8, use });
+    const orders = map((id: string) => withSpan("orders.load", loadOrder(id)), { concurrency: 8, use })(ids);
     let total = 0;
     for await (const o of orders) total += o.total;
     return total;

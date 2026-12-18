@@ -12,8 +12,8 @@ describe('test/fake-clock-reexport', () => {
     const entry = await import('../src/index.ts');
     expect(Object.keys(entry).toSorted()).toEqual([
       'DEFAULT_FAKE_CLOCK_START',
-      'expectFailure',
-      'expectOk',
+      'assertFailure',
+      'assertOk',
       'fakeClock',
     ]);
   });

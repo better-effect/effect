@@ -7,7 +7,7 @@ import {
   readOptions,
 } from '../../src/kit/create-rule.ts';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
-import { guideUrl } from '../../src/mapping.ts';
+import { guideURL } from '../../src/mapping.ts';
 import { optionsContextOf } from '../support/fakes.ts';
 import { lintWith } from '../support/parse.ts';
 
@@ -167,7 +167,7 @@ describe('defineYagniRule returns a finished frozen rule', () => {
   });
 
   it('[MR-04][regression] the default docs url is the guide url of the rule, and a given url is kept', () => {
-    expect(prefixRule().meta?.docs?.url).toBe(guideUrl(`rule-${RULE_NAME}`));
+    expect(prefixRule().meta?.docs?.url).toBe(guideURL(`rule-${RULE_NAME}`));
     expect(prefixRule(OWN_URL).meta?.docs?.url).toBe(OWN_URL);
   });
 });

@@ -23,7 +23,7 @@ import type {
   Resource,
   ResourceOptions,
   Result,
-  RunContext,
+  RunOptions,
   RunnableOp,
 } from '@better-effect/kernel';
 
@@ -61,7 +61,7 @@ function releasing(release: Release, value: unknown): Op<undefined, never, unkno
 async function endingOf(
   target: RunnableOp,
   deps: unknown,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
 ): Promise<Ending> {
   return okValue(await invoke(settle(target), deps, ctx));
 }
@@ -70,7 +70,7 @@ async function raise(ending: Ending): Promise<OpResult<unknown, unknown>> {
   return invoke(async () => Promise.resolve(ending), undefined, undefined);
 }
 
-function forwardEnding(ctx: RunContext | undefined, ending: Ending): void {
+function forwardEnding(ctx: RunOptions | undefined, ending: Ending): void {
   if (ending.kind === 'ok') {
     return;
   }
@@ -111,7 +111,7 @@ async function runResource(
   release: Release,
   deadline: number,
   deps: unknown,
-  ctx: RunContext | undefined,
+  ctx: RunOptions | undefined,
 ): Promise<OpResult<unknown, unknown>> {
   checkMs(deadline, INVALID_RELEASE_DEADLINE_MESSAGE);
   const resolved = resolveContext(ctx);
@@ -159,6 +159,6 @@ export function resource(
   options?: ResourceOptions,
 ): RunnableOp {
   const releaseDeadline = options?.releaseDeadline ?? DEFAULT_RELEASE_DEADLINE_MS;
-  return async (deps: unknown, ctx?: RunContext) =>
+  return async (deps: unknown, ctx?: RunOptions) =>
     runResource(acquire, release, releaseDeadline, deps, ctx);
 }

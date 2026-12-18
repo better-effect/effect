@@ -14,7 +14,7 @@ GitHub Releases pages (from the same changesets) are the only place a version an
 
 ## Open questions
 
-- **Q-P06-01** (effect-3-20-security-update): Do we promise in "Concurrency and cancellation" that every op runs under the caller's `AsyncLocalStorage` context (because there is no scheduler to lose it), and do we ship a conformance test for it in `@better-effect/test`? Related: does `traced` rely on ALS or only on the explicit `ctx`? (cites F-15, DL-01)
+- **Q-P06-01** (effect-3-20-security-update): Do we promise in "Concurrency and cancellation" that every op runs under the caller's `AsyncLocalStorage` context (because there is no scheduler to lose it), and do we ship a conformance test for it in `@better-effect/test`? Related: does `withSpan` rely on ALS or only on the explicit `ctx`? (cites F-15, DL-01)
 - **Q-P06-02** (releases/playground): Do we ship or link a browser playground (a StackBlitz or TS playground template with `@better-effect/core` and a trace viewer fed by an OpenTelemetry exporter), or is an `examples/` repo enough for v1?
 
 ## Release notes (37)

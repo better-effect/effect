@@ -17,7 +17,7 @@ Built 0, missing 10, extra 0.
 
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| workerHandler | function | [recipe-workers.d.ts:186](../specs/api-sources/recipe-workers.d.ts#L186) | no |  |  |  |  |
+| workerHandler | function | [recipe-workers.d.ts:188](../specs/api-sources/recipe-workers.d.ts#L188) | no |  |  |  |  |
 
 ## Constants
 
@@ -34,9 +34,9 @@ Built 0, missing 10, extra 0.
 | Export | Kind | Spec | On main | From Effect | Issues | Decisions | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | QueueHandlerOptions | interface | [recipe-workers.d.ts:102](../specs/api-sources/recipe-workers.d.ts#L102) | no |  |  |  |  |
-| WorkerHandler | interface | [recipe-workers.d.ts:152](../specs/api-sources/recipe-workers.d.ts#L152) | no |  |  |  |  |
+| WorkerHandler | interface | [recipe-workers.d.ts:154](../specs/api-sources/recipe-workers.d.ts#L154) | no |  |  |  |  |
 | WorkerInvocation | interface | [recipe-workers.d.ts:87](../specs/api-sources/recipe-workers.d.ts#L87) | no |  |  |  |  |
-| WorkerOptions | interface | [recipe-workers.d.ts:118](../specs/api-sources/recipe-workers.d.ts#L118) | no |  |  |  |  |
+| WorkerOptions | interface | [recipe-workers.d.ts:120](../specs/api-sources/recipe-workers.d.ts#L120) | no |  |  |  |  |
 | WorkersExecutionContext | interface | [recipe-workers.d.ts:50](../specs/api-sources/recipe-workers.d.ts#L50) | no |  |  |  |  |
 | WorkersMessageBatch | interface | [recipe-workers.d.ts:75](../specs/api-sources/recipe-workers.d.ts#L75) | no |  |  |  |  |
 | WorkersQueueMessage | interface | [recipe-workers.d.ts:65](../specs/api-sources/recipe-workers.d.ts#L65) | no |  |  |  |  |

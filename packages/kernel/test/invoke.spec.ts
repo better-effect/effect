@@ -5,7 +5,7 @@ import { MAX_SYNC_DEPTH, invoke } from '../src/internal/invoke.ts';
 import { panic } from '../src/panic.ts';
 import { err, ok } from '../src/result.ts';
 import type { Result } from '../src/result.ts';
-import type { RunContext } from '../src/types.ts';
+import type { RunOptions } from '../src/types.ts';
 import { parsedSource } from './support/erased-op-spellings.ts';
 
 interface Deps {
@@ -60,8 +60,8 @@ function invokeDeclaration(): ts.FunctionDeclaration {
 }
 
 function recording<A, E>(result: Result<A, E>) {
-  const seen: { deps: Deps; ctx: RunContext | undefined }[] = [];
-  const body = async (deps: Deps, ctx?: RunContext): Promise<Result<A, E>> => {
+  const seen: { deps: Deps; ctx: RunOptions | undefined }[] = [];
+  const body = async (deps: Deps, ctx?: RunOptions): Promise<Result<A, E>> => {
     seen.push({ deps, ctx });
     return Promise.resolve(result);
   };
@@ -86,7 +86,7 @@ describe('kernel/invoke', () => {
 
   it('[regression] the op receives the very same deps and ctx objects', async () => {
     const deps: Deps = { tag: 'deps' };
-    const ctx: RunContext = { attempt: 2, detachGraceMs: 5, random: () => 0.5 };
+    const ctx: RunOptions = { attempt: 2, detachGrace: 5, random: () => 0.5 };
     const { body, seen } = recording(ok(1));
     await invoke(body, deps, ctx);
     expect(seen).toHaveLength(1);

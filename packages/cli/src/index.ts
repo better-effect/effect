@@ -26,7 +26,7 @@ export type {
   CheckResult,
   DependencyChange,
   GeneratedFile,
-  GeneratedModuleId,
+  GeneratedModuleID,
   ImportExtension,
   ImportStyle,
   ProjectInfo,

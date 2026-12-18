@@ -78,7 +78,7 @@ export type {
   ReturnedError,
   ReturnedValue,
   RunArgs,
-  RunContext,
+  RunOptions,
   RunHook,
   Scope,
   SleepOptions,

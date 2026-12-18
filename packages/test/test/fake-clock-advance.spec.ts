@@ -14,10 +14,10 @@ describe('test/fake-clock', () => {
     await clock.advance(1000);
     expect(clock.now() - wall0).toBe(1000);
     expect(clock.monotonic() - mono0).toBe(1000);
-    await clock.set(500);
+    await clock.setTime(500);
     expect(clock.now()).toBe(500);
     expect(clock.monotonic() - mono0).toBe(1000);
-    await clock.set(1000);
+    await clock.setTime(1000);
     expect(clock.monotonic() - mono0).toBe(1500);
   });
 
@@ -30,9 +30,9 @@ describe('test/fake-clock', () => {
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
-    expect(() => clock.set(Number.NaN)).toThrow(RangeError);
+    expect(() => clock.setTime(Number.NaN)).toThrow(RangeError);
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
-    expect(() => clock.set(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => clock.setTime(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(42);
   });
 
@@ -165,14 +165,14 @@ describe('test/fake-clock', () => {
     // @ts-expect-error -- tick was dropped in favour of advance (CF-18)
     expect(clock.tick).toBeUndefined();
     expect(typeof clock.advance).toBe('function');
-    expect(typeof clock.set).toBe('function');
+    expect(typeof clock.setTime).toBe('function');
     await clock.advance(0);
   });
 
   it('[new] time inputs are epoch milliseconds only', async () => {
     const a = fakeClock({ now: Date.UTC(2023, 11, 31, 11) });
     const b = fakeClock();
-    await b.set(Date.UTC(2023, 11, 31, 11));
+    await b.setTime(Date.UTC(2023, 11, 31, 11));
     expect(a.now()).toBe(1_704_020_400_000);
     expect(b.now()).toBe(a.now());
   });
@@ -184,7 +184,7 @@ describe('test/fake-clock', () => {
     const clock = fakeClock();
     // @ts-expect-error -- set takes epoch milliseconds only (DL-58)
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that set throws synchronously, not as a rejection
-    expect(() => clock.set(new Date(0))).toThrow(RangeError);
+    expect(() => clock.setTime(new Date(0))).toThrow(RangeError);
   });
 
   it('[new] a Date that gets past the types is rejected like any non-finite time', () => {
@@ -194,14 +194,14 @@ describe('test/fake-clock', () => {
     const clock = fakeClock({ now: 7 });
     // @ts-expect-error -- the case hands a Date past the types to set
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that set throws synchronously, not as a rejection
-    expect(() => clock.set(smuggled)).toThrow(RangeError);
+    expect(() => clock.setTime(smuggled)).toThrow(RangeError);
     expect(clock.now()).toBe(7);
   });
 
   it('[new] a reading before the epoch is a valid time', async () => {
     const clock = fakeClock({ now: -5000 });
     expect(clock.now()).toBe(-5000);
-    await clock.set(-1);
+    await clock.setTime(-1);
     expect(clock.now()).toBe(-1);
   });
 
@@ -291,9 +291,9 @@ describe('test/fake-clock', () => {
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
-    expect(() => clock.set(Number.NaN)).toThrow(RangeError);
+    expect(() => clock.setTime(Number.NaN)).toThrow(RangeError);
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the case pins that advance and set throw synchronously, not as a rejection
-    expect(() => clock.set(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => clock.setTime(Number.POSITIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(9);
   });
 });

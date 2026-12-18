@@ -164,6 +164,6 @@ A catalogue of conversion pairs. Validators ship the same ones as coercions and 
 ## Notes and gaps
 
 - Each catalogue row shows the decode direction as a validator expression. Where a two-way pair is really needed today, use the validator's codec feature; whether `@better-effect/schema` itself defines encoding is the existing Q-C08-11, so the pair type and its constructors are recorded as `open` under it.
-- Middleware around parsing is not a schema feature in better-effect: `decode(schema)(input)` is an op, so `recover`, `mapError`, `timeout` and `traced` apply to it like to any other op.
+- Middleware around parsing is not a schema feature in better-effect: `decode(schema)(input)` is an op, so `recover`, `mapError`, `timeout` and `withSpan` apply to it like to any other op.
 - Effectful transformations are split in two steps: decode, then run an op on the decoded value (see SchemaGetter).
 - Option-producing transformations disappear with Option: optional and nullable inputs normalise to `undefined`.

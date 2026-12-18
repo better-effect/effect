@@ -3,7 +3,7 @@
 import { NamedError, op } from "./core.js";
 import type { Op } from "./core.js";
 import {
-  map, filter, takeWhile, mapOp, merge, collect, forEach, drain, splitLines, idleTimeout, debounce, chunk, LineTooLong,
+  map, filter, takeWhile, merge, collect, forEach, drain, splitLines, idleTimeout, debounce, chunk, LineTooLong,
 } from "./stream.js";
 
 class NotFound extends NamedError("NotFound")<{ id: string }> {}
@@ -34,21 +34,21 @@ assert<Equal<typeof both, AsyncIterable<number | string>>>(true);
 const all = collect(lens);
 assert<Equal<typeof all, Op<number[], never, {}>>>(true);
 
-// 4. mapOp (op form) is checked through the body's `use`: declared failure and deps pass.
+// 4. map (op form) is checked through the body's `use`: declared failure and deps pass.
 export const ok1 = op<{ errors: NotFound; deps: { db: Db } }>("ok1")(async ({ use }) => {
-  return use(collect(mapOp(ids, (id) => find(id), { concurrency: 4, use })));
+  return use(collect(map((id: string) => find(id), { concurrency: 4, use })(ids)));
 });
 
-// 5. mapOp (op form): a failure the body does not declare is a type error.
+// 5. map (op form): a failure the body does not declare is a type error.
 export const bad1 = op<{ errors: DbError; deps: { db: Db } }>("bad1")(async ({ use }) => {
   // @ts-expect-error NotFound is not in the body's errors
-  return use(collect(mapOp(ids, (id) => find(id), { use })));
+  return use(collect(map((id: string) => find(id), { use })(ids)));
 });
 
-// 6. mapOp (op form): a dep the body does not have is a type error.
+// 6. map (op form): a dep the body does not have is a type error.
 export const bad2 = op<{ errors: NotFound }>("bad2")(async ({ use }) => {
   // @ts-expect-error the body has no `db`
-  return use(collect(mapOp(ids, (id) => find(id), { use })));
+  return use(collect(map((id: string) => find(id), { use })(ids)));
 });
 
 // 7. forEach (op form) carries the callback's failures and deps into its own op type.

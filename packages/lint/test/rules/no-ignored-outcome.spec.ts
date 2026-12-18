@@ -84,13 +84,13 @@ const valid: ValidCase[] = [
     name: '[no-ignored-outcome] valid, an edge helper consumes the result',
     code: lines(
       "import { op, run, unwrap } from '@better-effect/core';",
-      "import { expectOk } from '@better-effect/test';",
+      "import { assertOk } from '@better-effect/test';",
       'const job = op()(async () => 1);',
       'export async function edge(): Promise<number> {',
       '  return unwrap(await run(job, {}));',
       '}',
       'export async function check(): Promise<void> {',
-      '  expectOk(await run(job, {}));',
+      '  assertOk(await run(job, {}));',
       '}',
     ),
   },
@@ -121,11 +121,11 @@ const valid: ValidCase[] = [
     name: '[no-ignored-outcome] the suggested output is clean (second pass)',
     code: lines(
       "import { op, run } from '@better-effect/core';",
-      "import { expectOk } from '@better-effect/test';",
+      "import { assertOk } from '@better-effect/test';",
       'const other = op()(async () => 4);',
       'export async function check(): Promise<void> {',
-      '  expectOk(await run(other, {}));',
-      '  expectOk(await run(other, {}));',
+      '  assertOk(await run(other, {}));',
+      '  assertOk(await run(other, {}));',
       '}',
     ),
     filename: TEST_FILE,
@@ -239,13 +239,13 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[no-ignored-outcome] in a test file with expectOk imported the report carries the suggestion expectOk',
+    name: '[no-ignored-outcome] in a test file with assertOk imported the report carries the suggestion assertOk',
     code: lines(
       "import { op, run } from '@better-effect/core';",
-      "import { expectOk } from '@better-effect/test';",
+      "import { assertOk } from '@better-effect/test';",
       'const job = op()(async () => 1);',
       'export async function check(): Promise<void> {',
-      '  expectOk(await run(job, {}));',
+      '  assertOk(await run(job, {}));',
       '  await run(job, {});',
       '}',
     ),
@@ -253,14 +253,14 @@ const invalid: InvalidCase[] = [
     errors: [
       suggest(reportAt('ignoredOutcome', 6, 3), [
         {
-          messageId: 'expectOk',
+          messageId: 'assertOk',
           output: lines(
             "import { op, run } from '@better-effect/core';",
-            "import { expectOk } from '@better-effect/test';",
+            "import { assertOk } from '@better-effect/test';",
             'const job = op()(async () => 1);',
             'export async function check(): Promise<void> {',
-            '  expectOk(await run(job, {}));',
-            '  expectOk(await run(job, {}));',
+            '  assertOk(await run(job, {}));',
+            '  assertOk(await run(job, {}));',
             '}',
           ),
         },
@@ -269,7 +269,7 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[no-ignored-outcome] in a test file without the expectOk import no suggestion is offered',
+    name: '[no-ignored-outcome] in a test file without the assertOk import no suggestion is offered',
     code: lines(
       "import { op, run } from '@better-effect/core';",
       'const job = op()(async () => 2);',
@@ -282,14 +282,14 @@ const invalid: InvalidCase[] = [
     output: null,
   },
   {
-    name: '[no-ignored-outcome] in a test file an unchecked declarator gets no suggestion even with expectOk imported',
+    name: '[no-ignored-outcome] in a test file an unchecked declarator gets no suggestion even with assertOk imported',
     code: lines(
       "import { op, run } from '@better-effect/core';",
-      "import { expectOk } from '@better-effect/test';",
+      "import { assertOk } from '@better-effect/test';",
       'const job = op()(async () => 3);',
       'export async function check(): Promise<void> {',
       '  const r = await run(job, {});',
-      '  expectOk(await run(job, {}));',
+      '  assertOk(await run(job, {}));',
       '}',
     ),
     filename: TEST_FILE,

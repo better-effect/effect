@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { causeOf, NamedError, op, panic, run, settle } from '@better-effect/core';
-import type { Op, RunContext } from '@better-effect/core';
+import type { Op, RunOptions } from '@better-effect/core';
 import { attempt } from '../airlocks/attempt.ts';
 import { isMissingPath, isNotDirectory } from '../node-support.ts';
 import type { Fs, Ports } from '../ports.ts';
@@ -146,7 +146,7 @@ function fillCopy(
   });
 }
 
-function acquirePlan(cwd: string, ports: Ports, context?: RunContext): Op<PlanWorkspace> {
+function acquirePlan(cwd: string, ports: Ports, context?: RunOptions): Op<PlanWorkspace> {
   return op('acquire-plan-workspace')(async (ctx) => {
     const { fs } = ports;
     const containment = containmentOf(fs);
@@ -171,7 +171,7 @@ function acquirePlan(cwd: string, ports: Ports, context?: RunContext): Op<PlanWo
 export async function acquirePlanWorkspace(
   cwd: string,
   ports: Ports,
-  context?: RunContext,
+  context?: RunOptions,
 ): Promise<PlanWorkspace> {
   const acquired = await run(acquirePlan(cwd, ports, context), {}, context);
   return acquired.kind === 'ok' ? acquired.value : panic(causeOf(acquired));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { op } from '../src/op.ts';
 import { ok } from '../src/result.ts';
-import type { Clock, RunContext } from '../src/types.ts';
+import type { Clock, RunOptions } from '../src/types.ts';
 import { deferred } from './support/deferred.ts';
 import { abortListenerCount } from './support/listeners.ts';
 import { manualClock } from './support/manual-clock.ts';
@@ -68,7 +68,7 @@ describe('core/op', () => {
         log.push('cleanup finished');
       }
     });
-    const ctx: RunContext = { signal: controller.signal, clock };
+    const ctx: RunOptions = { signal: controller.signal, clock };
     const running = settledPlain(main, ctx);
     const state = settledProbe(running);
     await flush();
