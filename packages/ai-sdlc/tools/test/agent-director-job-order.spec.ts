@@ -1,0 +1,359 @@
+import { describe, expect, it } from '@rstest/core';
+import { err, fakeClock, panic } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
+import { parseJson } from '@better-effect/tools-io';
+import { StateError } from '../agent-director/src/errors.ts';
+import { JOB_NAMES } from '../agent-director/src/model.ts';
+import { TEST_REQUEST } from '../agent-director/src/launch-lines.ts';
+import {
+  EVENTS_TAIL,
+  JOB_PHRASE,
+  eventsTail,
+  jobLine,
+  jobOrderText,
+  jobPaneEnv,
+  jobUnset,
+  logLines,
+  parseJobResult,
+  runReport,
+  writeJobOrder,
+} from '../agent-director/src/job-order.ts';
+import type {
+  JobConfig,
+  JobOrderInput,
+  JobOrderPorts,
+  TeamState,
+} from '../agent-director/src/job-order.ts';
+import { paneEnv } from '../agent-director/src/session-env.ts';
+import { stateCell } from '../agent-director/src/state-cell.ts';
+import { fakeFiles } from './support/agent-director/fake-files.ts';
+import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';
+import { fakeExec, fakeLog } from './support/agent-director/fake-runtime.ts';
+import type { ExecRule } from './support/agent-director/fake-runtime.ts';
+import { fakeTracker } from './support/agent-director/fake-tracker.ts';
+import {
+  SAMPLE_ISO,
+  SAMPLE_REPOSITORY,
+  SAMPLE_SWEEP_LOG,
+  SAMPLE_TIME,
+  sampleState,
+} from './support/agent-director/fixtures.ts';
+
+const RUN = 'octo/mbp/mbp-sweep@20261218T100000Z';
+const RUN_DIR = '/work/effect/.git/scratch/octo/mbp/mbp-sweep@20261218T100000Z';
+const HOME = '/home/octo/.better-effect/agent-director';
+
+const CONFIG: JobConfig = {
+  mainClone: '/work/effect',
+  home: HOME,
+  jobTasks: {
+    sweep: 'process/tasks/sweep.md',
+    watch: 'process/tasks/watch.md',
+    polish: 'process/tasks/polish.md',
+    heal: 'process/tasks/heal.md',
+  },
+  workerReport: ['node', 'worker.ts'],
+  otelReport: ['node', 'otel.ts'],
+};
+
+const INPUT: JobOrderInput = {
+  job: 'sweep',
+  agentId: 'octo/mbp/mbp-sweep',
+  model: 'claude-sonnet-5-5',
+  runId: RUN,
+  runDir: RUN_DIR,
+  mainClone: '/work/effect',
+  taskFile: 'process/tasks/sweep.md',
+};
+
+function result(patch: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    version: 1,
+    runId: RUN,
+    outcome: 'completed',
+    summary: 'The sweep is done.',
+    note: 'https://github.com/better-effect/effect/issues/900#issuecomment-1',
+    ...patch,
+  });
+}
+
+async function value<A, E>(source: Op<A, E>): Promise<A> {
+  const done = await source({});
+  if (done.kind !== 'ok') return panic(new Error(`the op did not return: ${done.kind}`));
+  return done.value;
+}
+
+function lease(minutesAgo: number): string {
+  return `JOB LEASE job=sweep holder=octo/mbp/mbp-sweep model=m vendor=claude lease-until=${SAMPLE_ISO} run=none#${String(minutesAgo)}`;
+}
+
+function comment(id: number, ageMs: number, body: string) {
+  const at = new Date(SAMPLE_TIME - ageMs).toISOString();
+  return {
+    id,
+    url: `https://github.com/${SAMPLE_REPOSITORY}/issues/${String(SAMPLE_SWEEP_LOG)}#issuecomment-${String(id)}`,
+    author: 'octo',
+    createdAt: at,
+    updatedAt: at,
+    body,
+  };
+}
+
+interface World {
+  readonly ports: JobOrderPorts;
+  readonly files: ReturnType<typeof fakeFiles>;
+  readonly log: ReturnType<typeof fakeLog>;
+  readonly tracker: ReturnType<typeof fakeTracker>;
+}
+
+function world(
+  over: {
+    rules?: readonly ExecRule[];
+    comments?: ReturnType<typeof comment>[];
+    events?: string;
+  } = {},
+): World {
+  const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
+  const state = sampleState();
+  const files = fakeFiles({
+    state,
+    texts: over.events === undefined ? {} : { [`${HOME}/events.jsonl`]: over.events },
+  });
+  const tracker = fakeTracker(
+    {
+      repository: SAMPLE_REPOSITORY,
+      login: 'octo',
+      sweepLog: SAMPLE_SWEEP_LOG,
+      comments: { [SAMPLE_SWEEP_LOG]: over.comments ?? [] },
+    },
+    clock,
+  );
+  const log = fakeLog();
+  const exec = fakeExec(
+    over.rules ?? [
+      { match: ['node', 'worker.ts'], output: { stdout: '{"workers":1}' } },
+      { match: ['node', 'otel.ts'], output: { stdout: '{"otel":true}' } },
+    ],
+  );
+  const ports: JobOrderPorts = {
+    exec,
+    files,
+    tracker,
+    state: stateCell(files.state, state),
+    config: CONFIG,
+    clock,
+    log,
+  };
+  return { ports, files, log, tracker };
+}
+
+function teamOf(w: World): TeamState {
+  const text = w.files.runFiles()[`${RUN_DIR}/inputs/team-state.json`] ?? '';
+  const parsed = parseJson(text);
+  if (parsed.kind !== 'ok' || !isTeamState(parsed.value)) {
+    return panic(new Error('team-state.json is missing'));
+  }
+  return parsed.value;
+}
+
+function isTeamState(value: unknown): value is TeamState {
+  return isRecord(value) && value['version'] === 1 && isRecord(value['reports']);
+}
+
+describe('job-order: unit tests generated from this BDD description: Feature: a job session gets its environment, its inputs, its order and one line, and answers with a small result file. Given a job, an agent id, a run folder and the reports of the team, When the order is made, Then the session reads the same parts word for word, each job line holds the phrase that the telemetry report knows, a result file is checked key by key, and every failed read leaves a partial input and no failure', () => {
+  it('[JOR-01] jobOrderText holds the six parts, the task file of the job and the paths of the run folder (valid)', () => {
+    const text = jobOrderText(INPUT);
+    for (const part of [
+      '# Job order ',
+      '## Who you are',
+      '## What you do',
+      '## Your inputs',
+      '## Rules',
+      '## How you end',
+    ]) {
+      expect(text).toContain(part);
+    }
+    expect(text).toContain('Read /work/effect/process/tasks/sweep.md and do its steps in order.');
+    expect(text).toContain(`${RUN_DIR}/inputs/team-state.json`);
+    expect(text).toContain(`${RUN_DIR}/result.json.tmp`);
+    expect(text).toContain(`"runId": "${RUN}"`);
+    expect(text).toContain('You are sweep octo/mbp/mbp-sweep, model claude-sonnet-5-5.');
+  });
+
+  it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {
+    const phrases = ['run a sweep', 'watch the team', 'polish the process', 'heal the process'];
+    for (const [at, job] of JOB_NAMES.entries()) {
+      const line = jobLine({ ...INPUT, job, orderFile: `${RUN_DIR}/job-order.md` });
+      if ('unsafe' in line) return panic(new Error('the line is unsafe'));
+      expect(line.line).toContain(`You are ${job} octo/mbp/mbp-sweep`);
+      expect(line.line).toContain(phrases[at] ?? 'missing');
+      expect(line.line).toContain(JOB_PHRASE[job]);
+      expect(line.line.endsWith(TEST_REQUEST)).toBe(true);
+      expect(line.proof).toBe(`Job order ${RUN}`);
+    }
+    return undefined;
+  });
+
+  it('[JOR-03] team-state.json holds the state, 50 events, both reports and the log lines of 24 hours (valid)', async () => {
+    const events = Array.from({ length: 60 }, (_x, at) =>
+      JSON.stringify({ event: `e${String(at)}` }),
+    ).join('\n');
+    const w = world({
+      events,
+      comments: [
+        comment(1, 3_600_000, 'CONTRIBUTE START octo/mbp'),
+        comment(2, 1_800_000, 'CONTRIBUTE END octo/mbp reason=drain'),
+        comment(3, 600_000, lease(1)),
+      ],
+    });
+    const written = await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    const team = teamOf(w);
+    expect(written.orderFile).toBe(`${RUN_DIR}/job-order.md`);
+    expect(written.resultFile).toBe(`${RUN_DIR}/result.json`);
+    expect(w.files.runFiles()[written.orderFile]).toContain('# Job order');
+    expect(team.state.slots).toHaveLength(1);
+    expect(team.events).toHaveLength(EVENTS_TAIL);
+    expect(team.reports.workers).toStrictEqual({
+      ok: true,
+      text: '{"workers":1}',
+      json: { workers: 1 },
+    });
+    expect(team.reports.otel.ok).toBe(true);
+    expect(team.sweepLog.lines).toHaveLength(3);
+    expect(team.sweepLog.leases).toHaveLength(1);
+  });
+
+  it('[JOR-04] parseJobResult reads a completed result with a note and a failed one with none (valid)', () => {
+    const done = parseJobResult(result(), RUN);
+    expect(done.kind).toBe('ok');
+    const failed = parseJobResult(result({ outcome: 'failed', note: 'none' }), RUN);
+    expect(failed.kind === 'ok' ? failed.value.outcome : 'bad').toBe('failed');
+  });
+
+  it('[JOR-05] a job pane keeps gh and git push and a worker pane does not (valid)', () => {
+    const harness = fakeHarness('claude');
+    const job = jobPaneEnv({
+      nxCache: '/work/effect/.nx/cache',
+      slot: 'mbp-sweep',
+      job: 'sweep',
+      model: 'm',
+      harness,
+    });
+    expect(Object.keys(job)).toStrictEqual([
+      'NX_CACHE_DIRECTORY',
+      'NX_DAEMON',
+      'AGENT_DIRECTOR_SLOT',
+      'AGENT_DIRECTOR_JOB',
+    ]);
+    for (const name of ['GH_CONFIG_DIR', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_PROMPT_DISABLED']) {
+      expect(name in job).toBe(false);
+    }
+    expect(Object.keys(job).some((name) => name.startsWith('GIT_CONFIG'))).toBe(false);
+    const unset = jobUnset(fakeHarnesses({}));
+    expect(unset).toContain('ANTHROPIC_API_KEY');
+    expect(unset).not.toContain('GH_TOKEN');
+    expect(unset).not.toContain('GITHUB_TOKEN');
+    expect([...unset]).toStrictEqual([...unset].toSorted());
+    expect(new Set(unset).size).toBe(unset.length);
+    const worker = paneEnv({ home: HOME, nxCache: '/n', slot: 's', model: 'm', harness });
+    expect('GH_CONFIG_DIR' in worker).toBe(true);
+    expect(worker['GIT_CONFIG_KEY_0']).toBe('remote.origin.pushurl');
+  });
+
+  it('[JOR-06] parseJobResult refuses another run id, a bad outcome, a missing summary, a long summary and an extra key (invalid)', () => {
+    const fieldOf = (text: string): string => {
+      const parsed = parseJobResult(text, RUN);
+      return parsed.kind === 'failure' ? parsed.error.message : 'accepted';
+    };
+    expect(fieldOf(result({ runId: 'other' }))).toContain('runId');
+    expect(fieldOf(result({ outcome: 'paused' }))).toContain('outcome');
+    expect(fieldOf(result({ summary: undefined }))).toContain('summary');
+    expect(fieldOf(result({ summary: 'x'.repeat(501) }))).toContain('summary');
+    expect(fieldOf(result({ extra: 1 }))).toContain('extra');
+    expect(fieldOf(result({ note: 'see the tracker' }))).toContain('note');
+    expect(fieldOf('not json')).toContain('result');
+  });
+
+  it('[JOR-07] eventsTail skips a broken line and keeps the 50 newest (invalid)', () => {
+    const lines = Array.from({ length: 70 }, (_x, at) => JSON.stringify({ at })).join('\n');
+    const tail = eventsTail(`${lines}\n{broken\n`, 50);
+    expect(tail).toHaveLength(50);
+    expect(tail.at(-1)).toStrictEqual({ at: 69 });
+    expect(eventsTail('{broken', 50)).toStrictEqual([]);
+  });
+
+  it('[JOR-08] an old lease line and a comment that is no start, end or lease line are left out (invalid)', () => {
+    const lines = logLines(
+      [
+        comment(1, 25 * 3_600_000, lease(1)),
+        comment(2, 1000, 'a person writes here'),
+        comment(3, 1000, 'CONTRIBUTE START octo/mbp'),
+      ],
+      SAMPLE_TIME,
+    );
+    expect(lines.map((line) => line.line)).toStrictEqual(['CONTRIBUTE START octo/mbp']);
+  });
+
+  it('[JOR-09] a line with a quote in a path gives unsafe and no line (invalid)', () => {
+    const line = jobLine({ ...INPUT, orderFile: `${RUN_DIR}/it's/job-order.md` });
+    expect('unsafe' in line).toBe(true);
+  });
+
+  it('[JOR-10] worker-report exits 1 and otel-report times out: both are not ok and the order is written (exceptional)', async () => {
+    const w = world({
+      rules: [
+        { match: ['node', 'worker.ts'], output: { code: 1, stderr: 'boom\nmore' } },
+        { match: ['node', 'otel.ts'], error: 'timeout' },
+      ],
+    });
+    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    const team = teamOf(w);
+    expect(team.reports.workers).toStrictEqual({ ok: false, error: 'exit 1: boom' });
+    expect(team.reports.otel).toStrictEqual({ ok: false, error: 'timeout' });
+    expect(w.files.runFiles()[`${RUN_DIR}/job-order.md`]).toContain('# Job order');
+  });
+
+  it('[JOR-11] otel-report prints no JSON: json is null and the text is kept (exceptional)', async () => {
+    const w = world({ rules: [{ match: ['node', 'otel.ts'], output: { stdout: 'plain text' } }] });
+    const out = await value(runReport(w.ports.exec, ['node', 'otel.ts'], '/work/effect'));
+    expect(out).toStrictEqual({ ok: true, text: 'plain text', json: null });
+    const none = await value(runReport(w.ports.exec, [], '/work/effect'));
+    expect(none).toStrictEqual({ ok: false, error: 'no command' });
+  });
+
+  it('[JOR-12] no events.jsonl: events is empty (exceptional)', async () => {
+    const w = world();
+    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    expect(teamOf(w).events).toStrictEqual([]);
+  });
+
+  it('[JOR-13] the sweep log read fails: lines and leases are empty and team-state-partial is logged (exceptional)', async () => {
+    const w = world({ comments: [comment(1, 1000, 'CONTRIBUTE START x')] });
+    w.tracker.failNext('comments', 'outage');
+    await value(writeJobOrder(w.ports, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG }));
+    const team = teamOf(w);
+    expect(team.sweepLog.lines).toStrictEqual([]);
+    expect(team.sweepLog.leases).toStrictEqual([]);
+    expect(w.log.events.map((event) => event.event)).toContain('team-state-partial');
+  });
+
+  it('[JOR-14] the run folder write fails: StateError (exceptional)', async () => {
+    const w = world();
+    const broken: JobOrderPorts = {
+      ...w.ports,
+      files: {
+        ...w.files,
+        runs: {
+          ...w.files.runs,
+          write: () => async () =>
+            Promise.resolve(
+              err(new StateError({ message: 'disk full', file: 'x', problems: ['full'] })),
+            ),
+        },
+      },
+    };
+    const done = await writeJobOrder(broken, { ...INPUT, logIssue: SAMPLE_SWEEP_LOG })({});
+    expect(done.kind).toBe('failure');
+  });
+});

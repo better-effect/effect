@@ -1,0 +1,151 @@
+import { op, settle } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type { Usage } from './documents.ts';
+import type { StateError } from './errors.ts';
+import { releaseLease } from './job-beat.ts';
+import { JOB_FAILED_LIMIT, MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
+import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
+import { leaseSelfOf } from './job-lease.ts';
+import { isoOf } from './model.ts';
+import type { JSONValue, SlotRecord } from './model.ts';
+import type { Log } from './ports.ts';
+import { patchSlot } from './state-cell.ts';
+import type { StateCell } from './state-cell.ts';
+
+const UNCOUNTED: readonly PassCause[] = Object.freeze([
+  'lease-lost',
+  'lease-unknown',
+  'stopped',
+  'retired',
+]);
+
+function failedInRowAfter(record: SlotRecord, input: EndInput): number {
+  if (input.outcome === 'completed') return 0;
+  const free = input.cause !== undefined && UNCOUNTED.includes(input.cause);
+  return free ? record.failedInRow : record.failedInRow + 1;
+}
+
+function nextAfter(record: SlotRecord, now: number): string {
+  const due = record.nextPickAt === null ? 0 : Date.parse(record.nextPickAt);
+  return record.nextPickAt !== null && due >= now ? record.nextPickAt : isoOf(now);
+}
+
+function closeRecord(ports: JobPorts, input: EndInput, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-close-record')(async (ctx) => {
+    await ctx.use(
+      patchSlot(ports.state, input.slot, (record) => ({
+        ...record,
+        phase: 'free',
+        run:
+          record.run === null
+            ? null
+            : {
+                ...record.run,
+                outcome: input.outcome,
+                cause: input.cause ?? null,
+                promptSentAt: null,
+                nudges: 0,
+              },
+        runsDone: record.runsDone + 1,
+        failedInRow: failedInRowAfter(record, input),
+        nextPickAt: nextAfter(record, now),
+      })),
+    );
+  });
+}
+
+function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-trip')(async (ctx) => {
+    await ctx.use(
+      patchSlot(ports.state, input.slot, (held) => ({
+        ...held,
+        session: { ...held.session, state: 'needs-person' },
+      })),
+    );
+    const failed = `${String(JOB_FAILED_LIMIT)} failed passes of ${record.role} in a row.`;
+    await ctx.use(
+      settle(
+        ports.herdr.notify(`agent-director: ${input.slot}`, `${failed} A person looks at it.`),
+      ),
+    );
+    const self = leaseSelfOf(record);
+    if (self === undefined) return;
+    const now = ports.clock.now();
+    await ctx.use(releaseLease(ports, { self, memory: input.memory.lease, now }));
+  });
+}
+
+function endDetail(facts: {
+  readonly record: SlotRecord;
+  readonly input: EndInput;
+  readonly now: number;
+  readonly start: number | undefined;
+  readonly usage: Usage | undefined;
+}): Readonly<Record<string, JSONValue>> {
+  const { record, input, now, start, usage } = facts;
+  return {
+    job: record.role,
+    outcome: input.outcome,
+    cause: input.cause ?? null,
+    minutes: start === undefined ? 0 : Math.round((now - start) / MINUTE_MS),
+    usage: usage === undefined ? null : { tokens: usage.tokens, cost: usage.cost },
+    summary: input.summary,
+    note: input.note,
+  };
+}
+
+export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-end-pass')(async (ctx) => {
+    const before = recordOf(ports, input.slot);
+    const run = before?.run;
+    if (before === undefined || run === null || run === undefined) return;
+    const now = ports.clock.now();
+    const start = passStartOf(run.runId);
+    const usage = start === undefined ? undefined : await ctx.use(ports.usageOf(input.slot, start));
+    ports.log.event({
+      slot: input.slot,
+      runId: run.runId,
+      event: 'pass-ended',
+      detail: endDetail({ record: before, input, now, start, usage }),
+    });
+    await ctx.use(closeRecord(ports, input, now));
+    const after = recordOf(ports, input.slot);
+    if (after !== undefined && after.failedInRow >= JOB_FAILED_LIMIT) {
+      await ctx.use(trip(ports, input, after));
+      return;
+    }
+    await ctx.use(ports.clear(input.slot, `Job order ${run.runId}`));
+  });
+}
+
+export function failPass(
+  ports: JobPorts,
+  input: { readonly slot: string; readonly memory: JobMemory; readonly cause: PassCause },
+): Op<void, StateError> {
+  return endPass(ports, {
+    slot: input.slot,
+    memory: input.memory,
+    outcome: 'failed',
+    cause: input.cause,
+    summary: input.cause,
+    note: 'none',
+  });
+}
+
+export function abandonPass(
+  state: StateCell,
+  log: Log,
+  input: { readonly slot: string; readonly now: number; readonly cause: PassCause },
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('job-abandon-pass')(async (ctx) => {
+    const record = state.get().slots.find((each) => each.slot === input.slot);
+    if (record === undefined || record.run === null) return;
+    log.event({
+      slot: input.slot,
+      runId: record.run.runId,
+      event: 'pass-ended',
+      detail: { job: record.role, outcome: 'failed', cause: input.cause, at: isoOf(input.now) },
+    });
+    await ctx.use(patchSlot(state, input.slot, (held) => ({ ...held, phase: 'free' })));
+  });
+}
