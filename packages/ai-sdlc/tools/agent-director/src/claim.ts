@@ -10,15 +10,12 @@ import {
   stageLabelOf,
   tried,
 } from './claim-io.ts';
-import type { ClaimPorts, Got } from './claim-io.ts';
-import type { ItemSnapshot, TrackerComment, IssueSnapshot } from './documents.ts';
+import type { ClaimPorts } from './claim-io.ts';
 import type { StateError } from './errors.ts';
-import type { SlotWorker } from './eligibility.ts';
 import { claimLine, holderOf, newestOf, releasedLine } from './markers.ts';
 import type { ClaimMarker, ParsedMarker } from './markers.ts';
-import { isoOf, leaseUntilOf, runIDOf, RUN_FILES } from './model.ts';
-import type { Independence, RunRecord, WorkState } from './model.ts';
-import { patchSlot } from './state-cell.ts';
+import { leaseUntilOf, RUN_FILES } from './model.ts';
+import type { WorkState } from './model.ts';
 import type { StateCell } from './state-cell.ts';
 import type { Claimed } from './steps.ts';
 
@@ -30,164 +27,13 @@ export {
   dependsOnLine,
 } from './claim-io.ts';
 export type { ClaimPorts } from './claim-io.ts';
+import { abandoned, begin, createClaimRef, readFresh, rejected } from './claim-start.ts';
+import type { Fresh, Started, Verdict } from './claim-start.ts';
+import type { ClaimInput, ClaimResult } from './claim-io.ts';
+
+export type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export const POST_TRIES = 3;
-
-export interface ClaimInput {
-  readonly slot: string;
-  readonly worker: SlotWorker;
-  readonly issue: number;
-  readonly state: WorkState;
-  readonly pull: number | undefined;
-  readonly mode: 'fresh' | 'takeover';
-  readonly seenClaimId: number | undefined;
-  readonly independence: Independence | null;
-  readonly snapshot: ItemSnapshot;
-  readonly runId?: string;
-}
-export type ClaimResult =
-  | { readonly kind: 'claimed'; readonly claimed: Claimed }
-  | { readonly kind: 'rejected'; readonly why: string }
-  | { readonly kind: 'pending'; readonly why: string }
-  | { readonly kind: 'lost'; readonly runId: string; readonly why: string };
-
-interface Started {
-  readonly runId: string;
-  readonly runDir: string;
-  readonly ref: string;
-}
-interface Fresh {
-  readonly issue: IssueSnapshot;
-  readonly comments: readonly TrackerComment[];
-  readonly headSha: string | undefined;
-}
-type Verdict = 'go' | 'stay' | 'give-back';
-
-function intentRun(ports: ClaimPorts, input: ClaimInput, started: Started): RunRecord {
-  const now = ports.clock.now();
-  return {
-    runId: started.runId,
-    issue: input.issue,
-    state: input.state,
-    pull: input.pull ?? null,
-    claimRef: started.ref,
-    claimCommentId: null,
-    leaseUntil: leaseUntilOf(now, ports.leaseMs),
-    step: CLAIM_STEP,
-    head: 'none',
-    worktree: null,
-    runDir: started.runDir,
-    entry: null,
-    promptSentAt: null,
-    promptAttempts: 0,
-    rounds: 0,
-    nudges: 0,
-    gateRounds: 0,
-    pausedRounds: 0,
-    dialogAnswers: 0,
-    lastActivityAt: null,
-    outcome: null,
-    effectsDone: 0,
-    finish: { released: false, worktreeRemoved: false, tracePosted: false, cleared: false },
-    cause: null,
-    releaseReason: null,
-    phaseAt: isoOf(now),
-    blockedSince: null,
-    screenHash: null,
-    lastWorkingAt: null,
-    unknownSince: null,
-  };
-}
-
-function begin(ports: ClaimPorts, input: ClaimInput): Op<Started, StateError> {
-  return op<{ errors: StateError }>('claim-begin')(async (ctx) => {
-    const runID = input.runId ?? runIDOf(input.worker.agentId, ports.clock.now());
-    const runDir = await ctx.use(ports.files.make(runID));
-    await ctx.use(ports.files.write(runDir, RUN_FILES.runId, `${runID}\n`));
-    const started = { runId: runID, runDir, ref: claimRef(input.state, input.issue) };
-    await ctx.use(
-      patchSlot(ports.state, input.slot, (slot) => ({
-        ...slot,
-        run: intentRun(ports, input, started),
-      })),
-    );
-    return started;
-  });
-}
-
-function drop(ports: ClaimPorts, input: ClaimInput, started: Started): Op<void, StateError> {
-  return op<{ errors: StateError }>('claim-drop')(async (ctx) => {
-    await ctx.use(
-      patchSlot(ports.state, input.slot, (slot) => ({ ...slot, run: null, phase: 'free' })),
-    );
-    await ctx.use(ports.files.remove(started.runDir));
-  });
-}
-
-function rejected(
-  ports: ClaimPorts,
-  input: ClaimInput,
-  started: Started,
-  why: string,
-): Op<ClaimResult, StateError> {
-  return op<{ errors: StateError }>('claim-rejected')(async (ctx) => {
-    await ctx.use(drop(ports, input, started));
-    return { kind: 'rejected', why };
-  });
-}
-
-function abandoned(
-  ports: ClaimPorts,
-  input: ClaimInput,
-  started: Started,
-  why: string,
-): Op<ClaimResult, StateError> {
-  return op<{ errors: StateError }>('claim-abandoned')(async (ctx) => {
-    const back = await ctx.use(giveBackRef(ports, started.ref));
-    if (back === 'failed')
-      return { kind: 'pending', why: `${why}; the ref could not be given back` };
-    return ctx.use(rejected(ports, input, started, why));
-  });
-}
-
-function createClaimRef(
-  ports: ClaimPorts,
-  ref: string,
-  sha: string,
-): Op<'created' | 'exists' | 'ambiguous' | 'failed'> {
-  return op('claim-create-ref')(async (ctx) => {
-    for (let attempt = 1; attempt <= ports.retry['ambiguous-write']; attempt += 1) {
-      const got = await ctx.use(tried(ports, () => ports.tracker.createRef(ref, sha), false));
-      if (got.ok) return got.value;
-      if (got.error.class !== 'ambiguous-write') return 'failed';
-      const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
-      if (!refs.ok || refIsIn(refs.value, ref)) return 'ambiguous';
-    }
-    return 'ambiguous';
-  });
-}
-
-function readFresh(ports: ClaimPorts, input: ClaimInput): Op<Got<Fresh>> {
-  return op('claim-read-fresh')(async (ctx) => {
-    const issue = await ctx.use(tried(ports, () => ports.tracker.issue(input.issue)));
-    if (!issue.ok) return issue;
-    const comments = await ctx.use(tried(ports, () => ports.tracker.comments(input.issue)));
-    if (!comments.ok) return comments;
-    if (input.pull === undefined) {
-      return {
-        ok: true,
-        value: { issue: issue.value, comments: comments.value, headSha: undefined },
-      };
-    }
-    const pull = input.pull;
-    const read = await ctx.use(tried(ports, () => ports.tracker.pull(pull)));
-    if (!read.ok) return read;
-    return {
-      ok: true,
-      value: { issue: issue.value, comments: comments.value, headSha: read.value.headSha },
-    };
-  });
-}
 
 function newestClaimOf(markers: readonly ParsedMarker[], state: string): ClaimMarker | undefined {
   return markers

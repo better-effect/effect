@@ -1,14 +1,16 @@
 import { op, panic, settle } from '@better-effect/kernel';
 import type { Clock, Op, Result } from '@better-effect/kernel';
 import type { Blocker } from '@better-effect/tools-pick';
-import type { TrackerComment } from './documents.ts';
+import type { ItemSnapshot, TrackerComment } from './documents.ts';
+import type { SlotWorker } from './eligibility.ts';
 import type { TrackerError } from './errors.ts';
 import { parseMarker } from './markers.ts';
 import type { ParsedMarker } from './markers.ts';
-import type { RetryBudget, WorkState } from './model.ts';
+import type { Independence, RetryBudget, WorkState } from './model.ts';
 import type { GitPort, Log, RunFolderPort, TrackerPort } from './ports.ts';
 import { withBudget } from './retry-budget.ts';
 import type { StateCell } from './state-cell.ts';
+import type { Claimed } from './steps.ts';
 
 export const CLAIM_STEP = 'claim-an-item';
 export const CLAIM_WAIT_MS = 2000;
@@ -132,3 +134,21 @@ export function byAge(
   const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
   return gap === 0 ? a.id - b.id : gap;
 }
+
+export interface ClaimInput {
+  readonly slot: string;
+  readonly worker: SlotWorker;
+  readonly issue: number;
+  readonly state: WorkState;
+  readonly pull: number | undefined;
+  readonly mode: 'fresh' | 'takeover';
+  readonly seenClaimId: number | undefined;
+  readonly independence: Independence | null;
+  readonly snapshot: ItemSnapshot;
+  readonly runId?: string;
+}
+export type ClaimResult =
+  | { readonly kind: 'claimed'; readonly claimed: Claimed }
+  | { readonly kind: 'rejected'; readonly why: string }
+  | { readonly kind: 'pending'; readonly why: string }
+  | { readonly kind: 'lost'; readonly runId: string; readonly why: string };
