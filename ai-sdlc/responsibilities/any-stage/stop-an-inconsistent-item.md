@@ -13,7 +13,7 @@
 - Read each input from its authority again, just before you act.
 - Find the hand-off of the stopped item that fits, and do it.
 - Change only the copies that the hand-off names. Leave every other label as it is.
-- Release the claim with the reason that the hand-off names.
+- The outcome and the release reason are the ones that the hand-off names.
 
 </do>
 

@@ -9,14 +9,14 @@
 
 <do>
 
-- Move the issue to code review (<fact>tracker.labels:swap</fact>). Read the labels back.
-- Release the claim with the reason `handoff`.
+- Add the effect `swap-state-label` from `green` to `code-review`, with the row `approval-swap-repair`.
+- The outcome is `handed-off` with the release reason `handoff`.
 
 </do>
 
 <do-not>
 
-- Do not change the code. Do not post an implementation ready marker.
+- Do not change the code. Add no effect `comment` with an implementation ready marker.
 - Do not move the issue to merge. Only a code reviewer moves it there, and a head that changed after the approval needs a new review.
 
 </do-not>
@@ -31,6 +31,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/labels.md`
-- `ai-sdlc/common-knowledge/claiming/claiming-work.md`
+- `ai-sdlc/common-knowledge/team-tools/work-order.md`
 
 </knowledge>

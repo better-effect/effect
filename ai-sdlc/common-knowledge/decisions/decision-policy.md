@@ -36,7 +36,7 @@ These rules say which decisions models may take, how a picker sees the options, 
 - An older body numbers or letters its options. There, the number or letter is the id: `1` or `A` is the first option of the list as it stands, `2` or `B` the second.
 - The body states each option in neutral words. It holds no rank, no word such as "recommended", "preferred" or "default", no mark that makes one option stand out, and no sentence that says which option the asker wants. The order of the list is no rank.
 - The body keeps the evidence of each option: the facts, files and tests that bear on it, pinned as the section on evidence says. A picker can read all of it.
-- A picker that finds a preference mark in the body posts no pick. It edits the body with <action>tracker:edit-issue-body</action>: it removes each preference mark, and it keeps each option, each id and each piece of evidence. It releases the claim with the reason `stopped`. Its trace note says that it removed a preference mark, and it names no option. Its vendor stays unrepresented, so a later run of its vendor picks from the neutral body.
+- A picker that finds a preference mark in the body posts no pick. The outcome is `failed` with the release reason `stopped`. Its `cause` says that the body holds a preference mark, and it names no option. A decide run may not edit the body, and a `failed` result holds no effect: a person removes each preference mark and keeps each option, each id and each piece of evidence. Its vendor stays unrepresented, so a later run of its vendor picks from the neutral body.
 - Sample: the body says ``- `weak-map` (recommended): …`` and links a benchmark of `weak-map`. The picker of vendor C posts no pick. It removes "(recommended)" and keeps the link. A later run of vendor C sees two neutral options and the benchmark.
 
 ## The shown order
@@ -58,11 +58,11 @@ These rules say which decisions models may take, how a picker sees the options, 
 ## Blind picks
 
 - The section on hidden picks of the decision quorum file says what a picker may read before its post. These lines name each place where a pick could leak.
-- Before the post, no input of the picker holds the option or the reason of a pick of another vendor. The inputs are the prompt, the brief, the body, the labels, the dependency list, the scratchpad file, a summary of the context, the output of each tool, and the checkpoint and trace note of an earlier run of its slot.
+- Before the post, no input of the picker holds the option or the reason of a pick of another vendor. The inputs are the prompt, the work order, the body, the labels, the dependency list, a summary of the context, the output of each tool, and the checkpoint and trace note of an earlier run of its slot.
 - A retry is a new attempt of the same post, or a new run of the same slot. It reads no more than the first attempt could read.
-- The post is done when the post command returns the comment, or when <action>tracker:find-own-pick</action> prints the id of your pick. Only then may the picker read the comments.
-- A failed post unlocks nothing. The class and the budget of the failure are in `ai-sdlc/common-knowledge/failures/failure-classes.md`. For a pick, a verification read never reads the comments. Use <action>tracker:find-own-pick</action>: it prints the id of your own pick, and nothing of any other comment.
-- When the budget is used up, add no label of your vendor and read no comment. Release the claim as the class says. The trace note names the failed post and no option. A later run of your vendor may pick. When the failed post took effect after all, the older pick of your vendor counts and the later one is void, as the quorum file says.
+- The post is done when the runner has done the effect `comment` of your pick. Only then does the runner give the comments to the picker.
+- A failed post unlocks nothing. The class and the budget of the failure are in `ai-sdlc/common-knowledge/failures/failure-classes.md`. For a pick, the runner verifies a post with a read that finds only your own pick, and it reads nothing of any other comment.
+- When the budget is used up, add no label of your vendor and read no comment. The outcome is the one that the class says. The summary names the failed post and no option. A later run of your vendor may pick. When the failed post took effect after all, the older pick of your vendor counts and the later one is void, as the quorum file says.
 - A leak test: a person puts a unique word, the sentinel, into the reason of one pick. Before the post of the next picker, search its inputs, its logs and its retries for the sentinel. A hit is a leak. A picker with a leak posts no pick, as the quorum file says.
 
 ## What a pick holds

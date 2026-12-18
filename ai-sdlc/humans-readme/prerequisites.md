@@ -1,11 +1,11 @@
 # Prerequisites — one-time set-up
 
-Everything here is done once, not per run. `docs/process.md` describes the running process and assumes this is done. `docs/agent-guide/start-here.md` says how to start the team after this is done.
+Everything here is done once, not per run. `ai-sdlc/humans-readme/about.md` describes the running process and assumes this is done. `ai-sdlc/humans-readme/start-here.md` says how to start the team after this is done.
 
 ## Done
 
 - **S-1**
-  - Item: The process labels. The current list, with their meaning, is in `docs/process.md`, section "States and transitions" (migration)
+  - Item: The process labels. The current list, with their meaning, is in `ai-sdlc/common-knowledge/tracker/labels.md`
   - State: created
 - **S-8**
   - Item: The team pages are found by label: the question queue (`kind:question-queue`) and the sweep log (`kind:sweep-log`). Each rotates at 2000 comments.
@@ -40,35 +40,15 @@ Repository settings: only squash merging is allowed, auto-merge is allowed, head
 
 4. **Do not create** a `CLAUDE.local.md` or an `AGENTS.override.md`: they replace or hide the shared rules.
 
-## Connect T3 Code to the outside (the owner, once)
+## Herdr and the runner (every person who runs sessions)
 
-T3 Code runs the Claude, Codex and Gemini sessions. Your supervisor, or you from VS Code, a terminal or a phone, drives it over T3's MCP server. This is T3's own flow (`docs/user/outside-agents.md` in the pingdotgg/t3code repository, read 2026). T3 is early software, so if a step differs, check that file again.
+The runner `pnpm contribute` starts each session in Herdr, a terminal workspace manager. Herdr replaces the old session app and its MCP server: no outside driver, no thread tools and no pairing.
 
-1. **Enable access in T3 Code.** Press `Cmd+K` and run "Use T3 Code in another app (MCP)", or open Settings → Sharing & access. Copy the endpoint from Settings → Environments → Copy MCP URL. It looks like `https://<environment-address>/mcp`. OAuth needs `https://` or `localhost`. A plain `http://` LAN or Tailscale address cannot sign in. Cloud assistants (Claude in the browser or on the phone, ChatGPT) also need **T3 Connect** switched on for the environment.
-2. **Connect Claude Code** (the VS Code extension uses the same configuration):
-
-   ```sh
-   claude mcp add --transport http t3 https://<environment-address>/mcp
-   claude mcp login t3          # add --no-browser on a machine without a browser
-   ```
-
-   Codex, if you want it to drive T3 too:
-
-   ```sh
-   codex mcp add t3 --url https://<environment-address>/mcp
-   codex mcp login t3
-   ```
-
-3. **Approve the sign-in** on the page that opens, with your T3 Connect account, an authorised browser, or a one-time pairing code (Settings → Sharing & access, or `t3 auth pairing create`).
-4. **Choose Full access** for the supervisor. Read-only cannot launch threads. "Supervised" can launch, message and stop threads. Workflow runs and the approval-skipping modes need Full access. Sign-ins last 30 days. Revoke them in Settings → Sharing & access.
-5. **Phone.** T3 has its own iOS and Android app that controls the agents on your machine. To drive T3 from the Claude app instead, add the endpoint as a custom connector with OAuth. Do this after T3 Connect is on. The T3 doc does not describe the phone flow, so treat that route as untried.
-6. **Check it.** In a new Claude Code session ask: "list my T3 threads". It should call `t3_thread_list`.
-
-What an outside driver can and cannot do:
-
-- It can: `t3_thread_launch`, `t3_thread_wait`, `t3_thread_read`, `t3_thread_list` (with `allProjects: true` across projects).
-- It cannot use `delegate_task`, `create_threads` and the other tools that exist only for agents running inside T3. A supervisor that runs outside T3 starts workers with `t3_thread_launch`. A supervisor that runs inside a T3 thread uses `delegate_task`. `docs/agent-guide/runbooks/supervisor.md` covers both.
-- The T3 docs do not list the parameters of `t3_thread_launch`. The supervisor reads the tool's own schema for project, provider, model, worktree and prompt before its first launch.
+1. **Install Herdr.** `brew install herdr`. Start its server once with `herdr` in a terminal, then detach with `ctrl+b q`. `herdr status server` must end with 0.
+2. **Check it.** `pnpm contribute --check-herdr` lists each method or field of Herdr that the runner needs and that is missing. It prints `herdr contract: every method and field is there` when none is missing, and ends with 0. It ends with 1 otherwise. The runner starts Herdr with the command `herdr`. `--herdr "<command>"` or the variable `AGENT_DIRECTOR_HERDR` names another command.
+3. **Log in each harness** with a subscription: Claude Code, Codex, OpenCode or Grok. The runner leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
+4. **Install the telemetry collector** (`ai-sdlc/humans-readme/telemetry.md`). Without it the runner starts and warns that it has no usage numbers.
+5. **Start the runner.** `ai-sdlc/humans-readme/teammates.md` says how: `pnpm contribute`, the questions, the summary, `go`.
 
 ## Still to do (each is its own issue)
 
@@ -79,7 +59,7 @@ Order matters. A required check that never reports blocks every merge, so the wo
   - Fallback until then: the code reviewer runs the preflight itself before its verdict
 - **S-4**
   - Item: Branch protection or a ruleset on `main`: PR required, required checks (CI, `review/verdict`), no force push
-  - Fallback until then: the runbooks alone
+  - Fallback until then: the rules in `ai-sdlc/` and the checks of the runner alone
 - **S-5**
   - Item: A Claude Code `PreToolUse` hook that refuses edits to frozen paths in a GREEN session (reuse `isFrozenPath` from `tools/scripts/frozen-diff.ts`)
   - Fallback until then: the CI and preflight checks catch the edit afterwards

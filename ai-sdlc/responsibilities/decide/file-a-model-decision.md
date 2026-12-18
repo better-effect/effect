@@ -12,10 +12,10 @@
 - Check the question against the list of what models never decide.
 - When the question is on that list: stop here. A person decides it.
 - Set the class of the decision. When it is not reversible, the question is on that list.
-- File one decision issue. Give the question, the options with their ids and evidence in neutral words, the class and the rollback path, your vendor and the items that wait for it.
-- Put the decision issue in the state "decide".
-- Add the decision issue as a dependency of each item that waits for it.
-- Push your work in progress.
+- Add the effect `file-issue` for one decision issue, with an `id`, the title, the body file and the labels. Give the question, the options with their ids and evidence in neutral words, the class and the rollback path, your vendor and the items that wait for it.
+- Put the decision issue in the state "decide": its labels in the effect hold the stage label of that state.
+- Add the effect `add-dependency` with the decision issue as the blocker (the `id` of the `file-issue` effect) for each item that waits for it.
+- Commit your work in progress and add the effect `push`, when the list of allowed effects of your work order holds `push`.
 
 </do>
 

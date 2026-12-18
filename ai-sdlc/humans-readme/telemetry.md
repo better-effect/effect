@@ -1,6 +1,6 @@
 # Telemetry of the agent harnesses
 
-Each machine that runs agent slots has one local OpenTelemetry Collector. Claude Code, Codex, OpenCode, Grok and the T3 Code server send their events to it. The watch reads these events to see what happens inside a run.
+Each machine that runs agent slots has one local OpenTelemetry Collector. Claude Code, Codex, OpenCode and Grok send their events to it. The runner writes the facts of each run into its run folder, and the worker report reads them as the source `director`. The watch reads these events to see what happens inside a run.
 
 ## What is collected
 
@@ -8,9 +8,8 @@ Each machine that runs agent slots has one local OpenTelemetry Collector. Claude
 - Codex: log events (prompts, tool decisions, API requests, tokens).
 - OpenCode: traces, logs and metrics of its experimental OpenTelemetry support.
 - Grok: logs and metrics of its external OTLP export. Grok redacts content by default.
-- T3 Code server: its own traces, metrics and logs.
 
-Prompt text is in the events. This is necessary to find the slot of a session from its brief.
+Prompt text is in the events. This is necessary to find the slot of a session from the first line of its prompt.
 
 ## Where it stays
 
@@ -33,19 +32,19 @@ The script does these steps:
 3. It merges the settings of each installed harness. It backs up each file before the first change.
 4. It sends one test event and reads it back from `logs.jsonl`.
 
-Then restart T3 Code once. New sessions send events. A running session does not.
+Then stop the runner and start it again. New sessions send events. A running session does not.
 
 A second run changes nothing when all is in place.
 
 ## Settings that the script changes
 
-| Harness        | File                                | What                                                                                      |
-| -------------- | ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| Claude Code    | `~/.claude/settings.json`           | `env`: `CLAUDE_CODE_ENABLE_TELEMETRY`, `OTEL_*` to `127.0.0.1:4317`                       |
-| Codex          | `~/.codex/config.toml`              | one `[otel]` table to `127.0.0.1:4318/v1/logs`                                            |
-| OpenCode       | `~/.config/opencode/opencode.jsonc` | `experimental.openTelemetry: true`                                                        |
-| OpenCode, Grok | `~/.t3/userdata/settings.json`      | `providerInstances.<id>.environment`: the `OTEL_*` variables (and `GROK_EXTERNAL_OTEL=1`) |
-| T3 Code server | `~/.t3/userdata/settings.json`      | `observability`: the three OTLP URLs                                                      |
+| Harness     | File                                | What                                                                               |
+| ----------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| Claude Code | `~/.claude/settings.json`           | `env`: `CLAUDE_CODE_ENABLE_TELEMETRY`, `OTEL_*` to `127.0.0.1:4317`                |
+| Codex       | `~/.codex/config.toml`              | one `[otel]` table to `127.0.0.1:4318/v1/logs`                                     |
+| OpenCode    | `~/.config/opencode/opencode.jsonc` | `experimental.openTelemetry: true`                                                 |
+| Grok        | `~/.grok/config.toml`               | a marked block with the keys `telemetry.otel_*`, endpoint `127.0.0.1:4318`         |
+| (optional)  | `~/.t3/userdata/settings.json`      | written only when the file exists, for a person who still uses the old session app |
 
 Backups are in `~/.better-effect/otel/backups/`. The file `<name>.orig` is the file before the first install.
 

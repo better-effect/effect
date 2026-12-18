@@ -10,7 +10,7 @@
 
 - Run the generator.
 - Commit its output in its own commit.
-- Name the generator command in the PR body.
+- Name the generator command in the PR body: add the effect `edit-pr-body` with the whole new body in a file of the run folder.
 
 </do>
 

@@ -19,9 +19,9 @@
 
 <do>
 
-- When the change is to a process doc and another open PR changes one: open no PR. Make your issue depend on the other one, and hand off.
-- When no PR exists: open a draft PR with the issue title, the closing line, the names of the failing tests and the gate results.
-- For an adopted PR: push the test commit to its branch. Convert it to draft. Add the same body lines.
+- When the change is to a process doc and another open PR changes one: open no PR. Add the effect `add-dependency` with the other issue as the blocker, and hand off.
+- When no PR exists: the effect `push` of the commit step comes first, then the effect `open-pr` with `draft` true. A result holds one effect `push` only: add none a second time. The body file holds the issue title, the closing line, the names of the failing tests and the gate results.
+- For an adopted PR: the effect `push` for the test commit on its branch is in the list already. Convert it to draft. Add the same body lines with the effect `edit-pr-body`.
 
 </do>
 
