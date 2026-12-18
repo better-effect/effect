@@ -1,0 +1,89 @@
+import type { Op } from '@better-effect/kernel';
+import type {
+  OffPath,
+  OrderInput,
+  ResultEffect,
+  ResultRequest,
+  Usage,
+  WorkOrder,
+} from './documents.ts';
+import type { EffectDeps } from './effect-types.ts';
+import type { StateError, TrackerError } from './errors.ts';
+import type { GateCommands } from './gates.ts';
+import type { Command, FailureClass, Outcome, ReleaseReason, RunRecord } from './model.ts';
+import type { Exec, HerdrPort } from './ports.ts';
+import type { BeatHandle, Claimed, FollowUp, RunSummary } from './steps.ts';
+
+export type Stopping = 'none' | 'drain' | 'now';
+export interface MadeResult {
+  readonly outcome: 'completed' | 'handed-off' | 'blocked';
+  readonly releaseReason: ReleaseReason;
+  readonly effects: readonly ResultEffect[];
+  readonly routeLine: string;
+  readonly read: readonly string[];
+}
+export interface FinishRequest {
+  readonly slot: string;
+  readonly from: 'result' | 'made' | 'release';
+  readonly outcome?: 'failed' | 'ownership-lost';
+  readonly cause?: string;
+  readonly made?: MadeResult;
+  readonly keepWorktree?: boolean;
+  readonly stopping: Stopping;
+  readonly traceExtra?: readonly string[];
+}
+export type FinishResult =
+  | {
+      readonly kind: 'finished';
+      readonly summary: RunSummary;
+      readonly clearProof: string;
+      readonly fatal: FailureClass | undefined;
+    }
+  | { readonly kind: 'follow-up'; readonly followUp: FollowUp }
+  | { readonly kind: 'needs-input'; readonly requests: readonly ResultRequest[] }
+  | { readonly kind: 'continued'; readonly claimed: Claimed; readonly summary: RunSummary }
+  | { readonly kind: 'wait'; readonly why: string }
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'no-run' };
+export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
+  readonly exec: Exec;
+  readonly herdr: Pick<HerdrPort, 'notify'>;
+  readonly beatOf: (slot: string) => BeatHandle | undefined;
+  readonly followUp: (input: {
+    readonly slot: string;
+    readonly kind: 'gate';
+    readonly lines: readonly string[];
+    readonly files: readonly OrderInput[];
+  }) => Op<FollowUp, StateError>;
+  readonly usageOf: (run: RunRecord) => Op<Usage>;
+  readonly continuePaused: (slot: string) => Op<Claimed, StateError>;
+  readonly readText: (file: string) => Op<string | undefined, StateError>;
+  readonly running: Set<string>;
+  readonly mainClone: string;
+  readonly cooldownMs: number;
+  readonly stopped: (slot: string) => boolean;
+  readonly commands: GateCommands;
+  readonly selfCheckCommand: Command;
+  readonly processFolder: string;
+  readonly token: () => Op<string, TrackerError>;
+}
+export interface Ending {
+  readonly outcome: Outcome;
+  readonly releaseReason: ReleaseReason | undefined;
+  readonly cause: string | undefined;
+  readonly routeLine: string | undefined;
+  readonly made: boolean;
+  readonly noWrite: boolean;
+  readonly kept: boolean;
+  readonly retry: string | undefined;
+  readonly stop: string | undefined;
+  readonly extra: readonly string[];
+  readonly keepWorktree: boolean;
+  readonly read: readonly string[];
+  readonly offPath: readonly OffPath[];
+}
+export interface Work {
+  readonly d: FinishDeps;
+  readonly r: FinishRequest;
+  readonly order: WorkOrder | undefined;
+}

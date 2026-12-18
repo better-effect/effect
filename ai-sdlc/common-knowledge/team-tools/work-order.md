@@ -23,8 +23,8 @@
 - `completed`, with the reason `done`: your step closed the issue, or the item needs no more work by any worker.
 - `handed-off`, with the reason `handoff`: you posted a ready marker, a verdict, a `DISPUTE` or a `MERGE WITHDRAWN` marker, or you moved the item back to plan after a plan gap. Another worker has the next step.
 - `handed-off`, with the reason `waiting`: the next step waits on an answer of a person, on a merge or on a check that still runs, and you posted no ready marker and no verdict.
-- `blocked`, with the reason `blocked`: a cause outside the item stops its next step. Record the cause with the effects of the next part.
-- `paused`, with no reason: the next step is still yours, and the turn ends before it is done. Commit your work in the worktree first. The runner keeps the claim and continues the item in a new run of your slot, at most <fact>limits:paused-rounds</fact> times.
+- `blocked`, with the reason `blocked`: a cause outside the item stops its next step. Name the cause in `cause`, and record it with the effects of the next part.
+- `paused`, with no reason: the next step is still yours, and the turn ends before it is done. Commit your work in the worktree first. Write no effect. The runner keeps the claim and continues the item in a new run of your slot, at most <fact>limits:paused-rounds</fact> times.
 - `failed`, with the reason `stopped`: you cannot do the step and the cause is in the run, or you may not work the item, or a step needs a command that your session forbids. Name the cause in `cause`. Write no effect.
 - `needs-input`, with no reason: a step needs a read that no input file holds. Name each read in `requests`.
 - The runner sets `ownership-lost` and `idle` itself. A result never names them.
@@ -41,6 +41,7 @@
 ## The effects
 
 - Each effect is one entry of `effects`, in the order of the steps of your files. The runner does them in that order.
+- A result holds at most one `push`, one `swap-state-label` and one `close-issue`. A body file is a relative path inside the run folder, with no `..` and no link, and it holds 1 to 65536 bytes.
 - `push`: a step says "push", or "run the preflight, then push". Commit first. The runner runs the gates of the state, then pushes.
 - `comment`: a step says "post the marker", "post the verdict", "post a comment" or "answer on the PR". The fields are `on` (`issue` or `pr`), `marker` (the key of the markers file, or `none`) and `bodyFile`. `issue` names another issue: a number, or `{"fromEffect": "<id>"}` with the `id` of a `file-issue` effect earlier in the list.
 - `swap-state-label`: a step says "move the issue to" a state, or "swap the stage label". The fields are `from`, `to` and `row`, the key of the row of the transition table. The marker of the event of the row is a `comment` effect earlier in the list, or the event of the row is "None".
@@ -50,10 +51,10 @@
 - `mark-pr-ready`: a step marks the PR ready.
 - `edit-pr-body`: a step edits the PR body or writes the tests-frozen line. `bodyFile` holds the whole new body.
 - `review`: a step posts the findings on the lines of the PR. `file` holds the review: the head commit, the event `COMMENT`, the summary and one comment for each line.
-- `verdict-status`: a step sets the verdict status. The fields are `state` (`success`, `pending` or `failure`) and `description`. The verdict comment comes earlier in the list.
+- `verdict-status`: a step sets the verdict status. The fields are `state` (`success`, `pending` or `failure`) and `description`. The verdict comment comes earlier in the list. A `success` status is followed at once by the effect `rerun-verdict`.
 - `file-issue`: a step files an issue, a decision, an event or a follow-up. The fields are `id`, `title`, `bodyFile`, `labels`, and `parent` (an issue number) for a sub-issue.
 - `add-dependency`, `remove-dependency`: a step adds or removes a blocker. The field is `blocker`: a number, or `{"fromEffect": "<id>"}` with the `id` of a `file-issue` effect.
-- `close-issue`: a step closes the issue. The fields are `reason` (`completed` or `not planned`), `comment`, and `issue` for another issue.
+- `close-issue`: a step closes the issue. The fields are `reason` (`completed` or `not planned`), `comment`, and `issue` for another issue. The comment is `Verified: {{url:<place>}}` for `completed` or `Not needed: {{url:<place>}}` for `not planned`, where `<place>` is the place of the approving verdict `comment` earlier in the list.
 - A body file can name an issue that a `file-issue` effect earlier in the list makes: write `{{issue:<id>}}`, with the `id` of that effect. The runner writes `#<n>` in its place. `{{url:<index>}}` stands for the address of the comment that the `comment` effect at that place of the list posted. The first effect of the list has the place 0.
 - `queue-pr`, `enqueue-pr`, `update-branch`, `rerun-verdict`, `rerun-failed-jobs` (with `run`) and `dismiss-review` (with `review` and `message`): a step does the action of the same name.
 - No effect: a step says "beat", "read the newest claim marker", "check your ownership", "release the claim", "remove your worktree", "write the trace note", "report usage" or "clear your session". The runner does it. A release is the outcome and the release reason of the result.
@@ -70,6 +71,8 @@
 - The runner does an effect only when its kind is in the allowed effects of the work order. It checks each swap against the transition table, and refuses a swap that no row allows.
 - It refuses a body file outside the run folder, a first line that is not the text of its marker key, and each `claim`, `released` or `trace` marker. Only the runner writes those.
 - It checks the fields of a marker: your agent id in `worker=`, `planner=` or `reviewer=`, your model in `model=`, the round of the order, and in a ready marker the head that the `push` effect of the same list pushed.
+- It checks the result file itself: the `runId` is the run id of the order, `failed` and `blocked` have a `cause`, `requests` go only with `needs-input`, and `expectedRedFailures` is set only in a red run. `paused` and `needs-input` have no release reason. Each other outcome has one of its own, as the table above shows.
+- The reason of the result is the reason of the row of the swap, when the row names one. When the row releases before the swap, the swap is the last effect of the list. A marker that carries a commit (`tests-ready`, `implementation-ready`, `dispute-accepted`) comes after the `push` effect.
 - Write the independence level of a review into the verdict as the facts of the order give it.
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most <fact>limits:gate-rounds</fact> times in one run.
