@@ -1,7 +1,8 @@
 # Claim holder and claim refs
 
 - The runner does what this file says. In this file, "you" is the runner of one slot. A worker session does none of it.
-  These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `released` markers. No other store holds a claim.
+
+These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `released` markers. No other store holds a claim.
 
 ## The key and the id of a claim
 
