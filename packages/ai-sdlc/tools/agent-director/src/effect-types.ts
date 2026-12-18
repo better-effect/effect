@@ -16,7 +16,7 @@ import type { ItemSnapshot } from './documents.ts';
 import type { LedgerRefs } from './effect-checks.ts';
 import type { StateCell } from './state-cell.ts';
 
-export type ReleaseOutcome = 'released' | 'already' | 'lost' | 'not-clean';
+export type ReleaseOutcome = 'released' | 'already' | 'lost' | 'not-clean' | 'unknown';
 export type WriteFailure = TrackerError | GitError | ExecError;
 export interface Eligibility {
   readonly answer: 'yes' | 'no' | 'unknown';

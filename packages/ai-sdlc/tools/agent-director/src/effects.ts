@@ -39,6 +39,18 @@ function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before,
     if (outcome === 'lost') {
       return { end: { kind: 'ownership-lost', index, holderState: undefined }, released: false };
     }
+    if (outcome === 'unknown') {
+      return {
+        end: {
+          kind: 'failed-no-write',
+          index,
+          cause: 'release-unknown',
+          retry: undefined,
+          stop: undefined,
+        },
+        released: false,
+      };
+    }
     return outcome === 'not-clean'
       ? {
           end: {

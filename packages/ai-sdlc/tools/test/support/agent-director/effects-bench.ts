@@ -71,6 +71,7 @@ export interface BenchSeed {
   readonly counters?: Partial<DirectorState['counters']>;
   readonly issue?: Partial<IssueSnapshot>;
   readonly noClaim?: boolean;
+  readonly noReleaseReason?: boolean;
   readonly refs?: readonly string[];
 }
 
@@ -113,6 +114,21 @@ export function memoryAttempts(): AttemptLedger & {
       return done(undefined);
     },
   };
+}
+
+function withoutReason(made: ResultFile, strip: boolean): ResultFile {
+  return strip
+    ? {
+        version: 1,
+        runId: made.runId,
+        outcome: made.outcome,
+        step: made.step,
+        summary: made.summary,
+        effects: made.effects,
+        trace: made.trace,
+        ...(made.requests === undefined ? {} : { requests: made.requests }),
+      }
+    : made;
 }
 
 export function seedBench(seed: BenchSeed = {}) {
@@ -205,12 +221,13 @@ export function seedBench(seed: BenchSeed = {}) {
       return async () => Promise.resolve(ok(undefined));
     },
   };
-  const result = sampleResult({
+  const made = sampleResult({
     outcome: 'handed-off',
     releaseReason: 'handoff',
     effects,
     ...seed.result,
   });
+  const result = withoutReason(made, seed.noReleaseReason === true);
   const order = sampleOrder({
     state,
     worktree: {
