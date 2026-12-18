@@ -190,8 +190,7 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
       const view = estreeView(arg, file);
       return callSpecOf(view.node, coreCalleeOfFile(file), view.text);
     };
-    const deliverOp =
-      'Op<unknown, ErrorOf<ReturnType<typeof deliver>>, Deps<ReturnType<typeof deliver>>>';
+    const deliverOp = 'ReturnType<typeof deliver>';
     expect(specOf('use(all(xs.map((x) => deliver(x))));')).toEqual({
       error: `ErrorOf<${deliverOp}>`,
       deps: `Deps<${deliverOp}>`,
@@ -200,10 +199,9 @@ describe('coreCalleeOfFile: core callees by their import binding', () => {
       error: "Exclude<ErrorOf<ReturnType<typeof deliver>>, { readonly name: 'Boom' }>",
       deps: 'Deps<ReturnType<typeof deliver>>',
     });
-    const migrated = 'ReturnType<ReturnType<typeof op<{ errors: Boom }>>>';
     expect(specOf("use(op<{ errors: Boom }>('step')(async () => 1));")).toEqual({
-      error: `ErrorOf<${migrated}>`,
-      deps: `Deps<${migrated}>`,
+      error: 'Boom',
+      deps: '{}',
     });
   });
 });

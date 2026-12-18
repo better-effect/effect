@@ -82,7 +82,6 @@ function genCase(title: string, name: string, operand: string, spec: string): In
 
 const oneHandler = specOf(recovered("'Boom'", [q('onBoom')]));
 const nested = valueRecovered("'Missing'");
-const nestedOp = `Op<unknown, never, Deps<Op<unknown, ${nested.errors}, ${nested.deps}>>>`;
 
 const invalid: InvalidCase[] = [
   genCase(
@@ -201,7 +200,7 @@ const invalid: InvalidCase[] = [
     'a recover by an inline arrow inside settle is read as an op type (exceptional)',
     'papa',
     "settle(recover(fanOut(e), { Missing: () => lookup('k') }))",
-    `<{ errors: ErrorOf<${nestedOp}>; deps: Deps<${nestedOp}> }>`,
+    `<{ errors: never; deps: ${nested.deps} }>`,
   ),
 ];
 

@@ -2,9 +2,13 @@ import type { NodeRecord } from '../../kit/ast.ts';
 import type { CoreCallee } from '../../kit/core-callee.ts';
 import { inScopeAt } from '../../kit/spec-scope.ts';
 import { COMBINATORS, RECOVERING } from './combinator-keys.ts';
-import type { CallSpec, CallSpecParts, TextOf } from './query-parts.ts';
+import type { CallSpec, CallSpecParts, Query, TextOf } from './query-parts.ts';
 import { innerQuery, readQuery, recoveredParts } from './query.ts';
 import { nodesOf } from '../../kit/ast.ts';
+
+function queryText(query: Query | undefined): string | undefined {
+  return query === undefined ? undefined : query.text;
+}
 
 export function queryOf(
   node: NodeRecord,
@@ -12,7 +16,7 @@ export function queryOf(
   text?: TextOf,
   site?: NodeRecord,
 ): string | undefined {
-  return scopedAt(readQuery(node, coreOf, text), site);
+  return scopedAt(queryText(readQuery(node, coreOf, text)), site);
 }
 
 function scopedAt(
@@ -32,6 +36,26 @@ function scopedParts(
   return scopedAt(both, site, hoisted) === undefined ? undefined : parts;
 }
 
+function flatSpec(
+  raw: Query | undefined,
+  site: NodeRecord | undefined,
+  hoisted?: ReadonlySet<string>,
+): CallSpec | undefined {
+  const query = scopedAt(queryText(raw), site, hoisted);
+  return query === undefined || raw === undefined
+    ? undefined
+    : { error: raw.error, deps: raw.deps };
+}
+
+function fallbackDeps(
+  query: Query | undefined,
+  site: NodeRecord | undefined,
+  hoisted?: ReadonlySet<string>,
+): string | undefined {
+  const text = scopedAt(queryText(query), site, hoisted);
+  return text === undefined || query === undefined ? undefined : query.deps;
+}
+
 export function callSpecOf(
   node: NodeRecord,
   coreOf: CoreCallee,
@@ -47,9 +71,11 @@ export function callSpecOf(
     : undefined;
   if (recovered !== undefined) return recovered;
   const raw = readQuery(node, coreOf, text);
-  const query = scopedAt(raw, site, hoisted);
-  if (query !== undefined) return { error: `ErrorOf<${query}>`, deps: `Deps<${query}>` };
+  const flat = flatSpec(raw, site, hoisted);
+  if (flat !== undefined) return flat;
   if (raw === undefined && (core === undefined || !COMBINATORS.has(core))) return undefined;
-  const inner = recovering ? scopedAt(innerQuery(args, coreOf, text), site, hoisted) : undefined;
-  return { error: '', deps: inner === undefined ? undefined : `Deps<${inner}>` };
+  const inner = recovering
+    ? fallbackDeps(innerQuery(args, coreOf, text), site, hoisted)
+    : undefined;
+  return { error: '', deps: inner };
 }

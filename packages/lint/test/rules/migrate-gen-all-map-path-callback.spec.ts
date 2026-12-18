@@ -9,10 +9,8 @@ const HEADER = lines(
   "import { all, any, race, settle } from '@better-effect/core';",
 );
 const q = (path: string): string => `ReturnType<typeof ${path}>`;
-const opOf = (path: string): string => `Op<unknown, ErrorOf<${q(path)}>, Deps<${q(path)}>>`;
 const mappedSpec = (path: string): string =>
-  `<{ errors: ErrorOf<${opOf(path)}>; deps: Deps<${opOf(path)}> }>`;
-const settled = `Op<unknown, never, Deps<${opOf('deliver')}>>`;
+  `<{ errors: ErrorOf<${q(path)}>; deps: Deps<${q(path)}> }>`;
 
 function genCase(title: string, name: string, operand: string, spec: string): InvalidCase {
   return {
@@ -84,7 +82,7 @@ const invalid: InvalidCase[] = [
     'settle over a mapped all reads the inner all (exceptional)',
     'k',
     'settle(all(xs.map(deliver)))',
-    `<{ errors: ErrorOf<${settled}>; deps: Deps<${settled}> }>`,
+    `<{ errors: never; deps: Deps<${q('deliver')}> }>`,
   ),
   genCase(
     'race with a second argument has no entry (exceptional)',

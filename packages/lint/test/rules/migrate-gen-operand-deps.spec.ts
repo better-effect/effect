@@ -9,7 +9,6 @@ const HEADER = lines(
   "import { all, recover } from '@better-effect/core';",
 );
 const q = (name: string): string => `ReturnType<typeof ${name}>`;
-const opOf = (name: string): string => `Op<unknown, ErrorOf<${q(name)}>, Deps<${q(name)}>>`;
 
 const invalid: InvalidCase[] = [
   {
@@ -24,7 +23,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: lines(
       HEADER,
-      `const a = op<{ errors: ErrorOf<${opOf('deliver')}>; deps: Deps<${opOf('deliver')}> }>('a')(async ({ use }) => {`,
+      `const a = op<{ errors: ErrorOf<${q('deliver')}>; deps: Deps<${q('deliver')}> }>('a')(async ({ use }) => {`,
       "  return await use(all(xs.map((x) => deliver(x)), { concurrency: 'unbounded' }));",
       '});',
     ),
@@ -58,7 +57,7 @@ const invalid: InvalidCase[] = [
     errors: [report('autoGen')],
     output: lines(
       HEADER,
-      `const c = op<{ errors: ErrorOf<Op<unknown, ErrorOf<${q('f')}> | ErrorOf<${q('g')}>, Deps<${q('f')}> & Deps<${q('g')}>>>; deps: Deps<Op<unknown, ErrorOf<${q('f')}> | ErrorOf<${q('g')}>, Deps<${q('f')}> & Deps<${q('g')}>>> }>('c')(async ({ use }) => {`,
+      `const c = op<{ errors: ErrorOf<${q('f')}> | ErrorOf<${q('g')}>; deps: Deps<${q('f')}> & Deps<${q('g')}> }>('c')(async ({ use }) => {`,
       '  return await use(all([f(1), g(2)]));',
       '});',
     ),
