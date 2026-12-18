@@ -406,9 +406,15 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../tools/io
+      '@better-effect/tools-otel-report':
+        specifier: workspace:*
+        version: link:../../../tools/otel-report
       '@better-effect/tools-pick':
         specifier: workspace:*
         version: link:../pick
+      '@better-effect/tools-worker-report':
+        specifier: workspace:*
+        version: link:../../../tools/worker-report
 
   packages/ai-sdlc/tools/pick:
     dependencies:

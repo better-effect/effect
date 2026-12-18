@@ -2,18 +2,45 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from './errors.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { claimedFlow, slotTask, startBeatFor } from './loop-slot.ts';
+import { prepareClaimed } from './loop-finish.ts';
+import { startBeatOf } from './loop-finish.ts';
+import { slotTask } from './loop-slot.ts';
 import { MAX_WORKERS, RETRY_START_EVERY_MS } from './model.ts';
 import type { SlotRecord } from './model.ts';
+import { TELEMETRY_EVERY_MS } from './telemetry.ts';
+import { herdrHealthOf } from './watch.ts';
 
 export const SUMMARY_TOKEN = 'summary';
+const HEALTH_MISSED = 1;
 
-function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean {
-  if (memory.tasks.has(record.slot) || record.role !== 'worker') return false;
-  if (record.phase !== 'free') return true;
-  if (record.session.state !== 'not-started') return false;
+function stoppingNow(memory: LoopMemory): boolean {
+  return memory.signal.kind === 'now';
+}
+
+function freeNeeds(record: SlotRecord, memory: LoopMemory, now: number): boolean {
+  if (record.session.state === 'used') return record.run === null;
+  if (record.session.state !== 'not-started' || memory.signal.kind !== 'none') return false;
   const last = memory.lastTry.get(record.slot);
   return last === undefined || now - last >= RETRY_START_EVERY_MS;
+}
+
+function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean {
+  if (memory.tasks.has(record.slot) || record.role !== 'worker' || stoppingNow(memory)) {
+    return false;
+  }
+  switch (record.phase) {
+    case 'free':
+      return freeNeeds(record, memory, now);
+    case 'claimed':
+    case 'ordered':
+    case 'launched':
+      return memory.signal.kind === 'none';
+    case 'running':
+    case 'finishing':
+      return true;
+    default:
+      return record.phase satisfies never;
+  }
 }
 
 export function launchWork(context: LoopContext, memory: LoopMemory): void {
@@ -21,7 +48,9 @@ export function launchWork(context: LoopContext, memory: LoopMemory): void {
   for (const record of context.cell.get().slots) {
     if (memory.tasks.size >= MAX_WORKERS) return;
     if (!needsTask(record, memory, now)) continue;
-    if (record.phase === 'free') memory.lastTry.set(record.slot, now);
+    if (record.phase === 'free' && record.session.state === 'not-started') {
+      memory.lastTry.set(record.slot, now);
+    }
     memory.start(record.slot, slotTask(record, memory, context));
   }
 }
@@ -41,21 +70,66 @@ export function claimStep(context: LoopContext, memory: LoopMemory): Op<void, St
     }
     for (const claimed of picked.claimed) {
       if (memory.tasks.has(claimed.slot)) continue;
-      startBeatFor(context, memory, claimed);
-      memory.start(claimed.slot, claimedFlow(context, memory, claimed));
+      startBeatOf(context, memory, claimed);
+      memory.start(claimed.slot, prepareClaimed(context, memory, claimed));
     }
   });
 }
 
 export function launchJobs(context: LoopContext, memory: LoopMemory): void {
-  if (memory.signal.kind !== 'none') return;
-  const due = context.steps.dueJobs({
-    state: context.cell.get(),
-    now: context.deps.clock.now(),
+  if (memory.signal.kind !== 'none' || memory.jobsTask !== undefined) return;
+  memory.jobsTask = memory.spawn(
+    op('loop-jobs')(async (task) => {
+      await task.use(settle(context.steps.tickJobs({ retiring: memory.retiring })));
+      memory.jobsTask = undefined;
+    }),
+  );
+}
+
+export function launchTelemetry(context: LoopContext, memory: LoopMemory): void {
+  const now = context.deps.clock.now();
+  const runs = context.cell
+    .get()
+    .slots.flatMap((record) =>
+      record.run !== null && record.phase === 'running'
+        ? [{ agentId: record.agentId, runId: record.run.runId }]
+        : [],
+    );
+  if (runs.length === 0 || memory.telemetryTask !== undefined) return;
+  if (memory.telemetry !== undefined && now - memory.telemetry.at < TELEMETRY_EVERY_MS) return;
+  memory.telemetryTask = memory.spawn(
+    op('loop-telemetry')(async (task) => {
+      const read = await task.use(settle(context.steps.readTelemetry({ runs })));
+      if (read.kind === 'ok') memory.telemetry = { at: context.deps.clock.now(), rows: read.value };
+      memory.telemetryTask = undefined;
+    }),
+  );
+}
+
+export function healthStep(context: LoopContext, memory: LoopMemory): Op<boolean> {
+  return op('loop-health')(async (task) => {
+    const missed = Math.max(0, ...[...memory.watch.values()].map((watch) => watch.missedTicks));
+    memory.missedTicks = missed;
+    if (missed < HEALTH_MISSED) {
+      memory.serverDownSince = undefined;
+      return false;
+    }
+    const now = context.deps.clock.now();
+    const asked = await task.use(settle(context.herdr.serverRuns()));
+    const serverRuns = asked.kind === 'ok' ? asked.value : undefined;
+    if (serverRuns === false && memory.serverDownSince === undefined) memory.serverDownSince = now;
+    if (serverRuns === true) memory.serverDownSince = undefined;
+    const health = herdrHealthOf({
+      missedTicks: missed,
+      serverRuns,
+      serverDownSince: memory.serverDownSince,
+      now,
+    });
+    if (health.kind === 'silent' && health.first) {
+      context.deps.log.event({ event: 'herdr-silent', detail: { missedTicks: missed } });
+    }
+    return health.kind === 'server-down';
   });
-  for (const name of due) {
-    if (!memory.tasks.has(name)) memory.start(name, context.steps.runJob({ slot: name }));
-  }
 }
 
 function summaryOf(record: SlotRecord): string {

@@ -109,11 +109,38 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
       read: (dir, name) => wrap(() => ok(runs.get(keyOf(dir, name)))),
       remove: (dir) =>
         wrap(() => {
+          runs.delete(dir);
           for (const key of runs.keys()) {
             if (key.startsWith(`${dir}/`)) runs.delete(key);
           }
           return ok(undefined);
         }),
+      append: (dir, name, text) =>
+        wrap(() => {
+          const key = keyOf(dir, name);
+          runs.set(key, `${runs.get(key) ?? ''}${text}`);
+          return ok(undefined);
+        }),
+      rename: (dir, from, to) =>
+        wrap(() => {
+          const text = runs.get(keyOf(dir, from));
+          if (text !== undefined) {
+            runs.delete(keyOf(dir, from));
+            runs.set(keyOf(dir, to), text);
+          }
+          return ok(undefined);
+        }),
+      list: (dir) =>
+        wrap(() =>
+          ok(
+            [...runs.keys()]
+              .filter((key) => key.startsWith(`${dir}/`))
+              .map((key) => key.slice(dir.length + 1))
+              .filter((name) => !name.includes('/')),
+          ),
+        ),
+      newestChange: (dir) =>
+        wrap(() => ok([...runs.keys()].some((key) => key.startsWith(`${dir}/`)) ? 0 : undefined)),
     },
     appendEvent: (line) =>
       wrap(() => {

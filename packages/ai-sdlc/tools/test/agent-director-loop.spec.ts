@@ -2,7 +2,13 @@ import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import type { CheckFailed, HerdrError, StateError } from '../agent-director/src/errors.ts';
-import type { Claimed, Steps } from '../agent-director/src/steps.ts';
+import type {
+  Claimed,
+  FinishResult,
+  Steps,
+  WatchMemory,
+  WatchOutcome,
+} from '../agent-director/src/steps.ts';
 import type { DirectorEnd } from '../agent-director/src/loop.ts';
 import { runDirector } from '../agent-director/src/loop.ts';
 import { startStateOf } from '../agent-director/src/loop-start.ts';
@@ -22,14 +28,15 @@ import {
   SAMPLE_MAIN_CLONE,
   SAMPLE_RUN,
 } from './support/agent-director/fixtures.ts';
+import { realTables } from './support/agent-director/real-tables.ts';
 import { done, quietSteps } from './support/agent-director/quiet-steps.ts';
 
 const CONFIG = sampleConfig();
 const TEXTS: Readonly<Record<string, string>> = Object.freeze({
   [`${SAMPLE_MAIN_CLONE}/${CONFIG.limitsFile}`]: '- `lease`: A claim lease is 30 minutes.',
   [`${SAMPLE_MAIN_CLONE}/${CONFIG.markersFile}`]: '- `claim`: `CLAIM stage=<state>`.',
-  [`${SAMPLE_MAIN_CLONE}/${CONFIG.transitionFiles[0] ?? ''}`]: 'table one',
-  [`${SAMPLE_MAIN_CLONE}/${CONFIG.transitionFiles[1] ?? ''}`]: 'table two',
+  [`${SAMPLE_MAIN_CLONE}/${CONFIG.transitionFiles[0] ?? ''}`]: realTables()[0] ?? '',
+  [`${SAMPLE_MAIN_CLONE}/${CONFIG.transitionFiles[1] ?? ''}`]: realTables()[1] ?? '',
 });
 const SECOND = 'mbp-worker-2';
 const TICKS = 40;
@@ -97,16 +104,42 @@ function claimOnce(...claims: readonly Claimed[]): Steps['claimForFreeSlots'] {
   };
 }
 
-function endsOnce(): Steps['observe'] {
+const WATCH_MEMORY: WatchMemory = Object.freeze({
+  screen: undefined,
+  screenChangedAt: 0,
+  status: undefined,
+  statusSince: 0,
+  head: undefined,
+  progressAt: 0,
+  nudgedAt: undefined,
+  providerSaid: undefined,
+  missedTicks: 0,
+});
+
+function endsOnce(): Steps['watchSlot'] {
   let ended = false;
-  return (input) => {
-    const verdict = ended
-      ? ({ kind: 'working', minutes: 1 } as const)
-      : ({ kind: 'turn-ended' } as const);
+  return () => {
+    const outcome: WatchOutcome = ended
+      ? { kind: 'keep', memory: WATCH_MEMORY, lastActivityAt: 0 }
+      : { kind: 'turn-ended', memory: WATCH_MEMORY };
     ended = true;
-    return { verdict, run: input.run };
+    return done(outcome);
   };
 }
+
+const finished = (slot = 'mbp-worker-1'): FinishResult => ({
+  kind: 'finished',
+  summary: {
+    slot,
+    issue: 3562,
+    state: 'plan',
+    outcome: 'completed',
+    minutes: 3,
+    tokens: undefined,
+  },
+  clearProof: '',
+  fatal: undefined,
+});
 
 const running = (patch: Partial<SlotRecord> = {}): SlotRecord =>
   sampleSlot({ phase: 'running', run: sampleRun(), ...patch });
@@ -127,11 +160,11 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(driven.end()?.reason).toBe('drain');
   });
 
-  it('[ADLP-02] a running slot is read, observed and left working', async () => {
+  it('[ADLP-02] a running slot is watched and left working', async () => {
     const parts = build({}, sampleState({ slots: [running()] }));
     const driven = drive(parts);
-    expect(await driven.until(() => parts.steps.calls.includes('observe'))).toBe(true);
-    expect(parts.steps.calls).toContain('readWatchFacts');
+    expect(await driven.until(() => parts.steps.calls.includes('watchSlot'))).toBe(true);
+    expect(parts.steps.calls).toContain('readTelemetry');
     expect(parts.steps.calls).not.toContain('finishRun');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
@@ -141,7 +174,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     let ledger = -1;
     const parts: TestDeps = build(
       {
-        observe: endsOnce(),
+        watchSlot: endsOnce(),
         finishRun: () =>
           op<{ errors: StateError }>('finish-and-free')(async (task) => {
             await task.use(
@@ -151,17 +184,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
                 run: null,
               })),
             );
-            return {
-              kind: 'freed' as const,
-              summary: {
-                slot: 'mbp-worker-1',
-                issue: 3562,
-                state: 'plan',
-                outcome: 'completed',
-                minutes: 3,
-                tokens: undefined,
-              },
-            };
+            return finished();
           }),
         endAll: (input) => {
           ledger = input.ledger.length;
@@ -182,8 +205,8 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const sent: unknown[] = [];
     const parts = build(
       {
-        observe: endsOnce(),
-        finishRun: () => done({ kind: 'follow-up', followUp, summary: undefined }),
+        watchSlot: endsOnce(),
+        finishRun: () => done({ kind: 'follow-up', followUp }),
         sendFollowUp: (input) => {
           sent.push(input.followUp);
           return done({ kind: 'started', beat: true });
@@ -204,24 +227,16 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const served: string[] = [];
     const parts = build(
       {
-        observe: endsOnce(),
-        finishRun: () =>
-          done({
-            kind: 'needs-input',
-            result: {
-              version: 1,
-              runId: SAMPLE_RUN,
-              outcome: 'needs-input',
-              step: 'read',
-              summary: 's',
-              effects: [],
-              trace: { read: [], offPath: [] },
-            },
-            summary: undefined,
-          }),
-        serveRequests: (input) => {
+        watchSlot: endsOnce(),
+        finishRun: () => done({ kind: 'needs-input', requests: [], pickPosted: false }),
+        answerRequests: (input) => {
           served.push(input.slot);
-          return done(followUp);
+          return done({
+            kind: 'follow-up',
+            k: followUp.round,
+            path: followUp.file,
+            cause: { kind: 'inputs', asked: [], files: [], failed: [], scratch: undefined },
+          });
         },
         sendFollowUp: (input) => {
           sent.push(input.followUp);
@@ -255,7 +270,12 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
                 runsDone: input.claimed.issue,
               })),
             );
-            return { kind: 'ordered' as const, order: sampleOrder() };
+            return {
+              kind: 'ordered' as const,
+              order: sampleOrder(),
+              step: 'read',
+              note: undefined,
+            };
           }),
       },
       twoSlots(),
@@ -342,7 +362,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const reasons: string[] = [];
     const parts = build(
       {
-        readWatchFacts: () => panic('hook defect'),
+        watchSlot: () => panic('hook defect'),
         endAll: (input) => {
           reasons.push(input.reason);
           return done({ exit: 0, endPosted: true, lines: ['ended'] });

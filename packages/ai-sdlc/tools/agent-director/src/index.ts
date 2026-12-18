@@ -1,7 +1,37 @@
 export { runDirector } from './loop.ts';
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop.ts';
 
-export { STEPS } from './wiring.ts';
+export { stepsOf, DOUBLE_MODEL_PROOF } from './wiring.ts';
+export { runDryRun } from './dry-run.ts';
+export type { WiringContext } from './loop-context.ts';
+export { slotTask } from './loop-slot.ts';
+export { routeFinish } from './loop-finish.ts';
+export { capsOf, startStateOf } from './loop-start.ts';
+
+export { contribute, USAGE } from './cli.ts';
+export { parseFlags } from './flags.ts';
+export { runChecks, firstStop } from './checks.ts';
+export { readOrAsk } from './choose.ts';
+export { confirm, summaryLines } from './summary.ts';
+export { harnessRegistry } from './harness/index.ts';
+export { policyOf, mayChoose } from './models-policy.ts';
+
+export { prepareOrder, writeFollowUp, followUpOf, nextFollowUpIndex } from './work-order.ts';
+export { standOnBase } from './base-stand.ts';
+export { serialLock } from './serial-lock.ts';
+export { prepareWorktree } from './prepare.ts';
+export { scratchPlan, makeWorktree } from './worktree.ts';
+export { parseWorkOrder } from './work-order-schema.ts';
+export { decideCommentFiles } from './inputs.ts';
+export { watchSlot } from './watch-slot.ts';
+export { answerRequests } from './input-requests.ts';
+export { readTelemetry, usageOf, otelEntry } from './telemetry.ts';
+export { finishRun } from './finish.ts';
+export { readResult } from './result.ts';
+export { parseTransitions } from './transition-docs.ts';
+export { releaseClaim } from './finish-release.ts';
+export { afterRun } from './finish-state.ts';
+export { traceBody } from './finish-trace.ts';
 
 export { stateCell, patchSlot } from './state-cell.ts';
 export type { StateCell } from './state-cell.ts';
@@ -235,11 +265,14 @@ export type {
   FinishCause,
   FinishInput,
   FinishOutcome,
+  FinishRequest,
+  FinishResult,
   FollowUp,
   LaunchCause,
   LiveClaim,
   NoModelResult,
   OrderOutcome,
+  Answered,
   Ownership,
   RecoverAction,
   RunControls,
@@ -252,8 +285,7 @@ export type {
   StopKindInput,
   StopNowReport,
   StopSignal,
-  StuckCause,
   TransitionsRead,
-  WatchFacts,
-  WatchVerdict,
+  WatchMemory,
+  WatchOutcome,
 } from './steps.ts';

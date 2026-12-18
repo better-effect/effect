@@ -309,11 +309,9 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
   it('[ADFK-17] an unset hook of fakeSteps fails with its name and a set hook is recorded', () => {
     const steps = fakeSteps({ mayLiftHold: () => true });
     expect(steps.mayLiftHold({ hold: null, teamStop: undefined })).toBe(true);
-    expect(() => steps.dueJobs({ state: sampleState(), now: 0 })).toThrow(
-      'fake step dueJobs is not set',
-    );
-    expect(steps.calls).toStrictEqual(['mayLiftHold', 'dueJobs']);
-    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(31);
+    expect(() => steps.tickJobs({ retiring: [] })).toThrow('fake step tickJobs is not set');
+    expect(steps.calls).toStrictEqual(['mayLiftHold', 'tickJobs']);
+    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(28);
   });
 
   it('[ADFK-18] the fake log files its lines, and the fake signals count and wake the waiter', async () => {

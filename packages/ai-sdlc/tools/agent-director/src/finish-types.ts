@@ -40,7 +40,11 @@ export type FinishResult =
       readonly fatal: FailureClass | undefined;
     }
   | { readonly kind: 'follow-up'; readonly followUp: FollowUp }
-  | { readonly kind: 'needs-input'; readonly requests: readonly ResultRequest[] }
+  | {
+      readonly kind: 'needs-input';
+      readonly requests: readonly ResultRequest[];
+      readonly pickPosted: boolean;
+    }
   | { readonly kind: 'continued'; readonly claimed: Claimed; readonly summary: RunSummary }
   | { readonly kind: 'wait'; readonly why: string }
   | { readonly kind: 'busy' }

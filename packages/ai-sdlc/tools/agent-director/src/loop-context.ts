@@ -1,5 +1,13 @@
+import { panic } from '@better-effect/kernel';
 import type { Clock, Op, Task } from '@better-effect/kernel';
-import type { StateError } from './errors.ts';
+import { createCandidateMemory } from './candidate-ports.ts';
+import type { BoardSource, CandidateMemory } from './candidate-ports.ts';
+import { WiringFault } from './errors.ts';
+import type { StateError, TrackerError } from './errors.ts';
+import type { AttemptLedger } from './effect-ledger.ts';
+import type { BaseStand } from './base-stand.ts';
+import type { GitError } from './errors.ts';
+import type { Result } from '@better-effect/kernel';
 import type { BeatEnd, BeatHandle, RunSummary, StopSignal, Steps } from './steps.ts';
 import type {
   Command,
@@ -23,6 +31,27 @@ import type {
   TrackerPort,
 } from './ports.ts';
 import type { StateCell } from './state-cell.ts';
+import type { TelemetryCell } from './telemetry.ts';
+import type { WatchMemory } from './watch.ts';
+import type { SerialLock } from './serial-lock.ts';
+
+export interface ToolEntries {
+  readonly otel: string;
+  readonly worker: string;
+}
+
+export interface WiringContext {
+  readonly plan: StartPlan;
+  readonly deps: Omit<LoopDeps, 'steps'>;
+  readonly herdr: HerdrPort;
+  readonly tracker: TrackerPort;
+  readonly git: GitPort;
+  readonly cell: StateCell;
+  readonly knowledge: Knowledge;
+  readonly lock: SerialLock;
+  readonly memory: LoopMemory;
+  readonly commonDir: string;
+}
 
 export interface LoopDeps {
   readonly clock: Clock;
@@ -33,11 +62,15 @@ export interface LoopDeps {
   readonly host: HostInfo;
   readonly env: Environment;
   readonly harnesses: readonly HarnessPort[];
-  readonly steps: Steps;
+  readonly steps: (context: WiringContext) => Steps;
   readonly herdr: (command: Command) => HerdrPort;
   readonly tracker: (repository: string) => TrackerPort;
   readonly git: (mainClone: string) => GitPort;
+  readonly tools: ToolEntries;
   readonly cell?: StateCell;
+  readonly board?: (repository: string) => BoardSource;
+  readonly attempts?: AttemptLedger;
+  readonly token?: () => Op<string, TrackerError>;
 }
 
 export interface DirectorEnd {
@@ -52,11 +85,25 @@ export interface PendingChange {
   readonly vendor: string;
 }
 
+export type BaseRead = Result<BaseStand, GitError>;
+
+export interface TelemetryCache {
+  readonly at: number;
+  readonly rows: ReadonlyMap<string, TelemetryCell>;
+}
+
 export interface LoopMemory {
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
+  spawn: <A>(work: Op<A>) => Task<A, never>;
   beats: Map<string, BeatHandle>;
   ended: Map<string, BeatEnd>;
+  watch: Map<string, WatchMemory>;
+  finishing: Set<string>;
+  clearProof: Map<string, string>;
+  defects: Map<string, number>;
+  defected: Map<string, string>;
+  readonly candidates: CandidateMemory;
   ledger: RunSummary[];
   tick: number;
   signal: StopSignal;
@@ -68,6 +115,16 @@ export interface LoopMemory {
   retiring: readonly string[];
   serverID: string | undefined;
   signalsAtStart: number;
+  base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
+  dirtySaid: string;
+  newerSaid: boolean;
+  telemetry: TelemetryCache | undefined;
+  telemetryTask: Task<void, never> | undefined;
+  jobsTask: Task<void, never> | undefined;
+  missedTicks: number;
+  serverDownSince: number | undefined;
+  silentSaid: boolean;
+  releaseSaid: Set<string>;
 }
 
 export interface LoopContext {
@@ -92,8 +149,16 @@ export function newMemory(): LoopMemory {
   return {
     tasks: new Map(),
     start: () => undefined,
+    spawn: () =>
+      panic(new WiringFault({ message: 'the loop spawns no task before its first tick' })),
     beats: new Map(),
     ended: new Map(),
+    watch: new Map(),
+    finishing: new Set(),
+    clearProof: new Map(),
+    defects: new Map(),
+    defected: new Map(),
+    candidates: createCandidateMemory(),
     ledger: [],
     tick: 0,
     signal: NO_STOP,
@@ -105,6 +170,16 @@ export function newMemory(): LoopMemory {
     retiring: [],
     serverID: undefined,
     signalsAtStart: 0,
+    base: undefined,
+    dirtySaid: '',
+    newerSaid: false,
+    telemetry: undefined,
+    telemetryTask: undefined,
+    jobsTask: undefined,
+    missedTicks: 0,
+    serverDownSince: undefined,
+    silentSaid: false,
+    releaseSaid: new Set(),
   };
 }
 

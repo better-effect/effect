@@ -5,6 +5,7 @@ import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { abortTasks, controlsOf, finishAll } from './loop-run.ts';
 import type { EndReason } from './model.ts';
 import type { StopSignal } from './steps.ts';
+import { onceDone } from './stop-policy.ts';
 
 const RANK: Readonly<Record<StopSignal['kind'], number>> = Object.freeze({
   none: 0,
@@ -81,7 +82,7 @@ export function controlStep(
       signals: deps.signals.counts(),
       stopFile,
       teamStop,
-      onceDone: context.plan.flags.once && memory.ledger.length > 0,
+      onceDone: onceDone(context.cell.get(), context.plan.flags.once, memory.candidates.idleSeen),
       previous: memory.signal,
     });
     const capped = steps.capsReached({ state: context.cell.get(), now, fatal: memory.fatal });

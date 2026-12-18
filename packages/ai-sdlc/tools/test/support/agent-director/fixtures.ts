@@ -62,6 +62,8 @@ export function sampleConfig(): DirectorConfig {
     otelReport: ['node', 'otel.ts'],
     workerReport: ['node', 'worker.ts'],
     redScope: ['node', 'red-scope.ts'],
+    cleanRoom: ['node', 'clean-room.ts'],
+    attemptsFolder: 'attempts',
     jobTasks: {
       sweep: 'process/tasks/sweep.md',
       watch: 'process/tasks/watch.md',
@@ -127,6 +129,7 @@ export function samplePlan(patch: Partial<StartPlan> = {}): StartPlan {
     answer: sampleAnswer(),
     report: { integrationsToInstall: [], telemetry: true },
     vendorPolicy: sampleVendorPolicy(),
+    herdrDouble: false,
     ...patch,
   };
 }

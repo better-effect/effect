@@ -1,18 +1,33 @@
+import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { failLine } from './errors.ts';
 import type { StateError, CheckFailed } from './errors.ts';
-import { knowledgeOf } from './knowledge.ts';
+import { knowledgeOfPlan } from './knowledge.ts';
 import { controlStep } from './loop-control.ts';
 import { newMemory } from './loop-context.ts';
-import type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
+import type {
+  DirectorEnd,
+  LoopContext,
+  LoopDeps,
+  LoopMemory,
+  WiringContext,
+} from './loop-context.ts';
 import { startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
-import { claimStep, launchJobs, launchWork, refreshTokens } from './loop-work.ts';
+import {
+  claimStep,
+  healthStep,
+  launchJobs,
+  launchTelemetry,
+  launchWork,
+  refreshTokens,
+} from './loop-work.ts';
+import { serialLock } from './serial-lock.ts';
 import type { DirectorState, EndReason, ExitCode, Knowledge, StartPlan } from './model.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from './state-cell.ts';
-import type { SlotReport } from './steps.ts';
+import type { SlotReport, StopSignal } from './steps.ts';
 
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 
@@ -43,11 +58,13 @@ function begin(
   plan: StartPlan,
   deps: LoopDeps,
   knowledge: Knowledge,
+  memory: LoopMemory,
 ): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
     const git = deps.git(plan.mainClone);
     const previous = await task.use(deps.files.state.read());
     const head = await task.use(settle(git.head(plan.mainClone)));
+    const common = await task.use(settle(git.commonDir(plan.mainClone)));
     const first = startStateOf({
       plan,
       previous,
@@ -59,15 +76,29 @@ function begin(
     const cell = deps.cell ?? stateCell(deps.files.state, first);
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
-    const context: LoopContext = {
-      deps,
+    const herdr = deps.herdr(plan.herdr);
+    const tracker = deps.tracker(plan.repository);
+    const wiring: WiringContext = {
       plan,
-      herdr: deps.herdr(plan.herdr),
-      tracker: deps.tracker(plan.repository),
+      deps,
+      herdr,
+      tracker,
       git,
       cell,
       knowledge,
-      steps: deps.steps,
+      lock: serialLock(),
+      memory,
+      commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
+    };
+    const context: LoopContext = {
+      deps,
+      plan,
+      herdr,
+      tracker,
+      git,
+      cell,
+      knowledge,
+      steps: deps.steps(wiring),
     };
     return { context, previous };
   });
@@ -146,6 +177,17 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     launchWork(context, memory);
     await task.use(claimStep(context, memory));
     launchJobs(context, memory);
+    launchTelemetry(context, memory);
+    if (await task.use(healthStep(context, memory))) {
+      const signal: StopSignal = {
+        kind: 'now',
+        by: 'breaker',
+        reason: 'error',
+        why: 'the Herdr server is down',
+      };
+      memory.signal = signal;
+      await task.use(context.steps.applyStop({ signal }));
+    }
     await task.use(refreshTokens(context, memory));
     return undefined;
   });
@@ -175,7 +217,7 @@ function ticks(
   tasks: Scope<never, object>,
 ): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('loop-ticks')(async (task) => {
-    memory.start = spawnerOf(tasks, memory);
+    memory.start = spawnerOf(tasks, memory, context);
     let end: DirectorEnd | undefined;
     while (end === undefined) {
       memory.tick += 1;
@@ -187,6 +229,7 @@ function ticks(
       }
       if (end === undefined) await task.use(nextTick(tasks, context.deps));
     }
+    for (const beat of memory.beats.values()) beat.stop();
     return end;
   });
 }
@@ -198,16 +241,7 @@ function countOf(deps: LoopDeps): number {
 
 export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('run-director')(async (task) => {
-    const known = await task.use(
-      settle(
-        knowledgeOf({
-          files: deps.files,
-          mainClone: plan.mainClone,
-          config: plan.config,
-          parse: (input) => deps.steps.parseTransitions(input),
-        }),
-      ),
-    );
+    const known = await task.use(settle(knowledgeOfPlan(deps.files, plan)));
     if (known.kind === 'failure') {
       const error: CheckFailed = known.error;
       return endOf(1, 'error', [failLine(error.message, error.fix)]);
@@ -215,7 +249,7 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     if (known.kind !== 'ok') return endOf(4, 'error', [failLine(messageOf(known), '')]);
     const memory = newMemory();
     memory.signalsAtStart = countOf(deps);
-    const started = await task.use(begin(plan, deps, known.value));
+    const started = await task.use(begin(plan, deps, known.value, memory));
     const early = await task.use(setup(started.context, memory, started.previous));
     if (early !== undefined) return early;
     const result = await task.use(

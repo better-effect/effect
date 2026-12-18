@@ -164,7 +164,11 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     };
     const bench = await started(seed, { [BODY]: pick });
     const end = await runFinish(bench);
-    expect(end).toStrictEqual({ kind: 'needs-input', requests: [{ kind: 'issue', number: 7 }] });
+    expect(end).toStrictEqual({
+      kind: 'needs-input',
+      requests: [{ kind: 'issue', number: 7 }],
+      pickPosted: true,
+    });
     expect(bench.tracker.labelsOf(ISSUE)).toContain('picked-by:claude');
     expect(count(bench, 'RELEASED')).toBe(0);
     expect(slotOf(bench)?.phase).toBe('running');

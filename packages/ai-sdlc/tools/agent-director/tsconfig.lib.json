@@ -22,6 +22,12 @@
     },
     {
       "path": "../../../schedule/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../tools/otel-report/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../tools/worker-report/tsconfig.lib.json"
     }
   ]
 }

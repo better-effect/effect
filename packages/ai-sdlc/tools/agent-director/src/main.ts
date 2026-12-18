@@ -17,11 +17,18 @@ import { exitCodeOf, failLine } from './errors.ts';
 import { makeLog } from './log.ts';
 import { HOME_FILES, homeOf } from './model.ts';
 import type { Environment } from './model.ts';
+import { runDryRun } from './dry-run.ts';
 import { runDirector } from './loop.ts';
 import { slotsOf } from './slots.ts';
-import { STEPS } from './wiring.ts';
+import { otelEntry } from './telemetry.ts';
+import { stepsOf } from './wiring.ts';
 
 export const NO_SCRATCH = 'scratch';
+const WORKER_PACKAGE = '@better-effect/tools-worker-report';
+
+function workerEntry(resolve: (specifier: string) => string): string {
+  return decodeURIComponent(new URL('./main.ts', resolve(WORKER_PACKAGE)).pathname);
+}
 
 class ContributeExit extends NamedError('ContributeExit')<{
   readonly code: number;
@@ -129,7 +136,7 @@ function entryOf(): Op<number, ContributeExit> {
       try {
         const ended = await ctx.use(
           mapError(
-            runDirector(end.plan, {
+            (end.plan.flags.dryRun ? runDryRun : runDirector)(end.plan, {
               clock: DEFAULT_CLOCK,
               exec,
               files: loopFiles,
@@ -138,7 +145,11 @@ function entryOf(): Op<number, ContributeExit> {
               host: { pid: process.pid, hostName: hostname(), userHome: homedir() },
               env: base,
               harnesses: end.harnesses,
-              steps: STEPS,
+              steps: stepsOf,
+              tools: {
+                otel: otelEntry((specifier) => import.meta.resolve(specifier)),
+                worker: workerEntry((specifier) => import.meta.resolve(specifier)),
+              },
               herdr,
               tracker,
               git,
