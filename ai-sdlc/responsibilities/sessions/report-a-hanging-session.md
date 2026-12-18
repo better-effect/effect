@@ -10,13 +10,13 @@
 
 <do>
 
-- Name the session, its slot and the time of its last beat in the sweep note.
+- Name the machine, the slot and the time of its last beat in the sweep note. The start lines of the runners on the sweep log name the machine of each slot.
 
 </do>
 
 <do-not>
 
-- Do not start, wake, message or stop a session. The scheduler starts the workers. Only `ai-sdlc/responsibilities/sessions/stop-a-stuck-run.md` stops a run.
+- Do not start, wake, message or stop a session. The runner of each machine starts its workers and stops their stuck runs.
 - Do not free the claim. A worker takes it over.
 
 </do-not>
