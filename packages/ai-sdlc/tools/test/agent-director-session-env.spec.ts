@@ -1,0 +1,129 @@
+import { describe, expect, it } from '@rstest/core';
+import { fakeHarness } from './support/agent-director/fake-harness.ts';
+import {
+  ENV_MARK,
+  envLine,
+  keyVariablesOf,
+  paneEnv,
+  provesModel,
+  shellQuote,
+} from '../agent-director/src/session-env.ts';
+import { tried, valueOp } from '../agent-director/src/try-op.ts';
+import { HerdrError } from '../agent-director/src/errors.ts';
+import { ok, settle } from '@better-effect/kernel';
+import type { HarnessKind } from '../agent-director/src/model.ts';
+import { HOME, NX_CACHE } from './support/agent-director/session-kit.ts';
+
+const harnessOf = (kind: HarnessKind): ReturnType<typeof fakeHarness> => fakeHarness(kind);
+const KEYS =
+  'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL OPENROUTER_API_KEY DEEPSEEK_API_KEY ZAI_API_KEY ZHIPU_API_KEY GEMINI_API_KEY GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_TOKEN GITHUB_TOKEN';
+const PRINT = "printf 'ad-env-%s-%s\\n' ok n1";
+
+function claudeEnv(): ReturnType<typeof paneEnv> {
+  return paneEnv({
+    home: HOME,
+    nxCache: NX_CACHE,
+    slot: 'mbp-worker-1',
+    model: 'claude-sonnet-5-5',
+    harness: harnessOf('claude'),
+  });
+}
+
+describe('session environment: unit tests generated from this BDD description: Given a slot, a model and a harness, When the environment of its pane and the line that sets it are made, Then gh has no login, git push has no target, every key variable is unset, the line holds no mark that it prints, a value is quoted for the shell, and the model proof reads one screen line; and the try helper turns a failure into a value', () => {
+  it('[ADEV-01] the pane environment holds the guards of the epic in their order', () => {
+    expect(Object.entries(claudeEnv())).toStrictEqual([
+      ['GH_CONFIG_DIR', `${HOME}/gh-empty`],
+      ['GH_TOKEN', ''],
+      ['GITHUB_TOKEN', ''],
+      ['GH_PROMPT_DISABLED', '1'],
+      ['GIT_CONFIG_COUNT', '1'],
+      ['GIT_CONFIG_KEY_0', 'remote.origin.pushurl'],
+      ['GIT_CONFIG_VALUE_0', 'no-push://agent-director'],
+      ['NX_CACHE_DIRECTORY', NX_CACHE],
+      ['NX_DAEMON', 'false'],
+      ['AGENT_DIRECTOR_SLOT', 'mbp-worker-1'],
+    ]);
+  });
+
+  it('[ADEV-02] the posix line exports the values, unsets every key variable and prints the nonce', () => {
+    const line = envLine({
+      env: claudeEnv(),
+      unset: keyVariablesOf(harnessOf),
+      nonce: 'n1',
+      shell: 'posix',
+    });
+    expect(line).toBe(
+      `export GH_CONFIG_DIR='${HOME}/gh-empty' GH_PROMPT_DISABLED='1' GIT_CONFIG_COUNT='1' GIT_CONFIG_KEY_0='remote.origin.pushurl' GIT_CONFIG_VALUE_0='no-push://agent-director' NX_CACHE_DIRECTORY='${NX_CACHE}' NX_DAEMON='false' AGENT_DIRECTOR_SLOT='mbp-worker-1' && unset ${KEYS} && ${PRINT}`,
+    );
+    expect(line).not.toContain(`${ENV_MARK}-`);
+  });
+
+  it('[ADEV-03] OpenCode keeps its model in the exported line, quoted for the shell', () => {
+    const env = paneEnv({
+      home: HOME,
+      nxCache: NX_CACHE,
+      slot: 'mbp-worker-1',
+      model: 'openrouter/glm-5',
+      harness: harnessOf('opencode'),
+    });
+    const line = envLine({ env, unset: [], nonce: 'n1', shell: 'posix' });
+    expect(line).toContain(`OPENCODE_CONFIG_CONTENT='{"model":"openrouter/glm-5"}'`);
+    expect(line).not.toContain('unset');
+  });
+
+  it('[ADEV-04] the fish line uses set -gx, set -e, the push guard and then the print', () => {
+    const line = envLine({
+      env: claudeEnv(),
+      unset: keyVariablesOf(harnessOf),
+      nonce: 'n1',
+      shell: 'fish',
+    });
+    expect(line).toBe(
+      `set -gx GH_CONFIG_DIR '${HOME}/gh-empty'; set -gx GH_PROMPT_DISABLED '1'; set -gx GIT_CONFIG_COUNT '1'; set -gx GIT_CONFIG_KEY_0 'remote.origin.pushurl'; set -gx GIT_CONFIG_VALUE_0 'no-push://agent-director'; set -gx NX_CACHE_DIRECTORY '${NX_CACHE}'; set -gx NX_DAEMON 'false'; set -gx AGENT_DIRECTOR_SLOT 'mbp-worker-1'; set -e ${KEYS} 2>/dev/null; test "$GIT_CONFIG_VALUE_0" = no-push://agent-director; and ${PRINT}`,
+    );
+  });
+
+  it('[ADEV-05] a single quote is escaped for each shell', () => {
+    expect(shellQuote("it's", 'posix')).toBe("'it'\\''s'");
+    expect(shellQuote("a\\b'c", 'fish')).toBe("'a\\\\b\\'c'");
+    expect(shellQuote('', 'posix')).toBe("''");
+  });
+
+  it('[ADEV-06] the key variables of all four harnesses come once, then the two tokens', () => {
+    const names = keyVariablesOf(harnessOf);
+    expect(names.join(' ')).toBe(KEYS);
+    expect(new Set(names).size).toBe(names.length);
+    const doubled = keyVariablesOf((kind) => ({ ...harnessOf(kind), keyVariables: ['GH_TOKEN'] }));
+    expect(doubled).toStrictEqual(['GH_TOKEN', 'GITHUB_TOKEN']);
+  });
+
+  it('[ADEV-07] the model proof needs a matching line that holds the model id', () => {
+    const proof = /claude/u;
+    expect(
+      provesModel('welcome\nclaude --model claude-sonnet-5-5\n', proof, 'claude-sonnet-5-5'),
+    ).toBe(true);
+    expect(
+      provesModel('claude --model other\nsonnet-5-5 elsewhere', proof, 'claude-sonnet-5-5'),
+    ).toBe(false);
+    expect(provesModel('opencode glm-5 ready', /opencode/u, 'openrouter/glm-5')).toBe(true);
+    expect(provesModel('CLAUDE-SONNET-5-5 claude', proof, 'claude-sonnet-5-5')).toBe(true);
+  });
+
+  it('[ADEV-08] a missing proof pattern proves nothing, and a pattern with the flag g does not carry state', () => {
+    expect(provesModel('claude claude-sonnet-5-5', undefined, 'claude-sonnet-5-5')).toBe(false);
+    const sticky = /claude/gu;
+    expect(provesModel('claude claude-sonnet-5-5', sticky, 'claude-sonnet-5-5')).toBe(true);
+    expect(provesModel('claude claude-sonnet-5-5', sticky, 'claude-sonnet-5-5')).toBe(true);
+    expect(provesModel('', /claude/u, 'claude-sonnet-5-5')).toBe(false);
+  });
+
+  it('[ADEV-09] the try helper gives a value or the typed failure, and a defect stays a defect', async () => {
+    const good = await tried(valueOp(5))({});
+    expect(good).toStrictEqual(ok({ ok: true, value: 5 }));
+    const error = new HerdrError({ message: 'no', code: 'failed' });
+    const bad = await tried(async () => Promise.resolve({ kind: 'failure', error }))({});
+    expect(bad).toStrictEqual(ok({ ok: false, error }));
+    const boom = await settle(tried(async () => Promise.reject(new Error('boom'))))({});
+    expect(boom.kind === 'ok' ? boom.value.kind : 'none').toBe('defect');
+  });
+});
