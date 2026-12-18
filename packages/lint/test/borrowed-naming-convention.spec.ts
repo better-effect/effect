@@ -12,7 +12,7 @@ const TYPE_CHECKED_TIERS = ['recommended-type-checked', 'strict-type-checked'] a
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const FIXTURE_FILE = 'packages/lint/test/fixtures/typed/file.ts';
 const FIXTURE_TEXT = [
-  'export interface Shape { isOpen: boolean; closed: boolean; userId: string; userID: string; messageId: string; ruleId: string; "Content-Id": string; }',
+  "export class Shape { isOpen = true; closed = false; userId = ''; userID = ''; messageId = ''; ruleId = ''; \"Content-Id\" = ''; }",
   'export function toJson(): void {}',
   'export function toJSON(): void {}',
   'export function isRedacted(x: unknown): boolean { return x === 1; }',
