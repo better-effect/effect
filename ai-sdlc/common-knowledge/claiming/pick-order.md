@@ -10,7 +10,7 @@ This is the one order of the pick list. Every other file that sorts candidates l
 
 ## A conflict first
 
-- A ready PR (not a draft) that conflicts with the main branch comes before every other line. It blocks its own merge and often the merges after it. Among such lines, the keys below decide. A line of a claim of your own slot still comes first ("Use the list").
+- A ready PR (not a draft) that conflicts with the main branch comes before every other line. It blocks its own merge and often the merges after it. Among such lines, the keys below decide. A line of a claim of the same slot still comes first ("Use the list").
 
 ## The keys
 
@@ -43,7 +43,7 @@ Compare the other lines key by key, in this order. The first key in which they d
 
 ## Use the list
 
-- A line of a claim of your own slot is not ranked: your slot continues it first.
+- A line of a claim of the same slot is not ranked: the slot continues it first.
 - Take the lines in the order that <action>pick:next</action> prints them. Do not sort them again by hand.
 
 <setup>

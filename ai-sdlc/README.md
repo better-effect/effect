@@ -8,7 +8,7 @@
 - A responsibility does the work. It names its knowledge files.
 - A task can name another task as a step.
 - An agent never searches for a document. Each file names the next one.
-- Each worker is an independent unit. It lists its candidates, picks by the pick order, claims, works and releases. No one assigns items.
+- The runner lists the candidates, picks by the pick order, claims, makes the worktree and gives each worker one work order. The worker does the work and writes a result file. The runner does the effects and releases. No person assigns items: `ai-sdlc/common-knowledge/team-tools/work-order.md`.
 - The sweep only collects the state and keeps it in order: branches, claims, states and notes. It reports on sessions and starts none.
 - A request that no line of `AGENTS.md` matches goes to the task for an unknown request. The agent plans the missing task and asks a person to approve it. It does not do the work first.
 - Sections are inside tags, such as `<when>` and `<steps>`. Every link is a path in backticks from the root.

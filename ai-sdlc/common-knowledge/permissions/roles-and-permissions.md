@@ -2,7 +2,7 @@
 
 ## Roles
 
-- A role is the work that your prompt gives you. `AGENTS.md` routes the prompt to one task. With a list of activities, each activity is one role.
+- A role is the work that your order gives you. `AGENTS.md` routes the prompt to one task. A worker of the runner holds the role of the state that its work order names.
 - An author writes an artifact. The planner writes the plan. The test writer writes the tests in red. The implementer writes the code in green. The run that syncs the specs writes its sync PR.
 - A reviewer judges an artifact of other workers: plan review, red review and code review. Code review covers the merge state too.
 - An observer keeps the flow and writes no artifact: the sweep, the watch, the heal pass, the naming pass and the question desk.
@@ -20,8 +20,16 @@
 Every role may do these operations:
 
 - Read the repository, the tracker and every item.
-- Post the `claim`, `released` and `trace` markers of its own run, and beat its own claim.
-- Post a marker, a comment or a new issue when a step of its task says so.
+- Post a marker, a comment or a new issue when a step of its task says so. A worker session of the runner writes each of them as an effect of its result file, and the runner posts it.
+
+The runner may do these operations, in the name of the agent id of the slot of a run:
+
+- Pick, claim, beat, release and take over a claim, and post the `claim`, `released` and `trace` markers of the run.
+- Make, prepare, mark and remove the worktree of the run, run the gates and push the work branch.
+- Do each effect of the result file of the run that the work order allows and that a row of the transition table allows.
+- Start, clear and stop the sessions of the slots of its own machine.
+
+A worker session of the runner writes nothing to the tracker and pushes nothing. A single-job session may write to the tracker as the steps of its task say.
 
 An author may do these operations, only on the item that its run claims, and only in its own state:
 
@@ -43,13 +51,13 @@ An observer may do these operations:
 - Write the state of the tracker that its steps name: labels, markers, comments, new issues, and the close of an issue or a PR.
 - Update a branch that is behind with a merge of main. The merge holds no hand edit.
 - The sweep may post a review grant within the limits of the reviewer fallback file.
-- The watch and the sweep may stop a stuck run within the limits of their steps. No observer starts, wakes or messages a session: `ai-sdlc/common-knowledge/staffing/observer-reports.md`.
+- No observer starts, wakes, messages or stops a session: `ai-sdlc/common-knowledge/staffing/observer-reports.md`. The runner of each machine stops the stuck runs of its own slots.
 - An observer never writes an artifact, never posts a ready marker or a verdict, and never pushes a hand edit.
 
 No role does these operations. A person does them:
 
 - Change the settings, the rulesets or the secrets of the repository, or the meaning of a label.
-- Change the list of slots, or the prompt, the model, the schedule or the thread of a slot. An agent does it only with an authorization of a person, as the file of staffing changes says. That authorization is the approval of this permission change.
+- Change the slots of a machine: their count, their harness or their model. The choice of a person at the start of the runner of that machine is this decision. An agent does it only with an authorization of a person, as the file of staffing changes says. That authorization is the approval of this permission change.
 - Merge a process PR. Merge any PR outside the merge queue.
 - Approve a process change or a permission change.
 
@@ -92,7 +100,7 @@ Two samples:
 ## Permission changes
 
 - A permission change changes who may do what. These are permission files: this file, the review eligibility file, the reviewer fallback file, the safety file, the file of forbidden version control actions, the same-vendor reviewer line of the models setup file, and each scope file of a state.
-- These are permission changes too: a new review grant, a change of the list of slots, and a change of the brief or the activities of a slot.
+- These are permission changes too: a new review grant, a change of the slots of a machine, and a change of the order line that the runner gives a session.
 - A review grant is the permission change of one review. The reviewer fallback file lets the sweep post one within its limits. Every other permission change needs the approval of a person.
 - A request for a permission change names each actor (a worker id or a role), each operation, each path or item, and an end time. A request with no end time covers one change. It ends when the PR of the change merges or closes.
 - The approval is an <fact>tracker.markers:approved-by-a-person</fact> or <fact>tracker.markers:answer</fact> marker of a person that answers the request. It covers exactly what the request names. It covers no other actor, operation, path or item. A second actor needs a new request and a new approval.
@@ -121,6 +129,6 @@ Two samples:
 
 ## A stop by a person holds
 
-- A person can disable a scheduled task, stop a slot or pause an item. It stays stopped until a person lifts the stop.
+- A person can stop a runner, stop a slot or pause an item. It stays stopped until a person lifts the stop: a stopped runner starts no run until a person starts it again.
 - No retry, restart, recovery step, heal pass or new run lifts it. A stop by a person is no stuck state.
-- A disabled task stays disabled when the log says that a person disabled it.
+- A runner stays held while the line of a person that stops it is in the body of the sweep log.

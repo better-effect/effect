@@ -1,6 +1,6 @@
 # Finish before start
 
-- Take a new issue, one without an open PR, only when no open PR has work that you may do.
+- Take a new issue, one without an open PR, only when no open PR has work that the slot may do.
 - That work is one of these:
   - Fix a failed check, a conflict with the main branch, or an ejection from the merge queue.
   - Answer review findings or a dispute.

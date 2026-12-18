@@ -2,8 +2,8 @@
 
 ## What a staffing change is
 
-- A staffing change changes the workers of the team. These are staffing changes: add, remove or replace a slot. Change the agent id, the model, the vendor, the schedule, the brief or the thread of a slot. Turn the scheduled task of a slot on or off. Start a worker session outside the list of slots.
-- These are no staffing change: stop a stuck run and start the next run of the same slot, the self-wake of a run at the end of its item as `ai-sdlc/responsibilities/work/clear-your-session.md` says, enable the sweep task again as the check that the sweep runs says, disable the watch task when the goal is done, a claim, a release, a pick. The slot stays the same.
+- A staffing change changes the workers of the team. These are staffing changes: add, remove or replace a slot. Change the agent id, the harness, the model or the vendor of a slot. Start or stop a runner. Start a worker session outside the slots of a runner. A person makes each of them by a new choice in the runner of the machine.
+- These are no staffing change: the runner stops a stuck run of its own slot and starts the next run of the same slot, the clear of a session after each item, a takeover of the lease of a job, a claim, a release, a pick. The slot stays the same.
 
 ## Who makes it
 
@@ -17,7 +17,7 @@
   - Fewer eligible sessions run than its target.
   - The targets call for one more session.
 - A full WIP limit is no shortage.
-- A shortage is an observation. It changes zero slots, starts no session and wakes no session. The scheduler of the slots adds capacity.
+- A shortage is an observation. It changes zero slots, starts no session and wakes no session. A person adds capacity with the runner of a machine.
 - Write one shortage line for each short stage in your sweep note or watch note: the stage, the pickable count, the eligible sessions that run, and your recommendation. The count of items does not change the count of lines.
 - When the list of slots or sessions does not load in full (a page is missing), the count of sessions is unknown. Write `unknown` for it. Start nothing, and base no recommendation on it.
 

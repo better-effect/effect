@@ -2,15 +2,15 @@
 
 <when>
 
-- Your run reached its outcome, and the run is not `idle`.
+- You are a single-job session: a sweep, a watch, a polish or a heal pass.
+- Your pass reached its outcome.
 
 </when>
 
 <do>
 
-- Check that your trace note holds the tokens and the cost of the item.
-- Report once. A second finish of the same run reports nothing more.
-- Take no second item: one run works one item, whatever its outcome.
+- Name the tokens and the cost of the pass in your note, as the usage file says.
+- Report once. A second end of the same pass reports nothing more.
 
 </do>
 

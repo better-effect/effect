@@ -1,5 +1,6 @@
 # Write fence for a work branch
 
+- The runner does what this file says. In this file, "you" is the runner of one slot. A worker session does none of it.
 - A push is never forced. So a push lands only on top of the head that the agent built on.
 - The <fact>tracker.markers:claim</fact> marker carries the last pushed commit of its holder.
 - An agent that takes the item over starts from that commit.
