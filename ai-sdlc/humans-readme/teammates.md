@@ -1,6 +1,6 @@
 # Teammates: join the team with Herdr and your own harness
 
-For a person who runs agent sessions on their own machine next to the owner's team. The owner's guide is `start-here.md`. Your sessions work with everyone else only through GitHub: issues, claim refs and PRs. You start one program, the runner. It picks, claims and gives each session one work order. You choose no item and no activity.
+For a person who runs agent sessions on their own machine next to the owner's team. The owner's guide is `start-here.md`. Your sessions work with everyone else only through GitHub: issues, claim refs and PRs. You start one program, the runner. It picks, claims and gives each session one work order. The runner picks the items. You may name some first with `--first` (section 6).
 
 ## 1. Prerequisites
 
