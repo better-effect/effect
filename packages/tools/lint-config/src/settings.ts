@@ -27,10 +27,6 @@ export function bothGates(settings: readonly InternalSetting[]): readonly Intern
 export const ROOT_ERROR: InternalSetting = Object.freeze({ gate: 'root', level: 'error' });
 export const ROOT_WARN: InternalSetting = Object.freeze({ gate: 'root', level: 'warn' });
 
-export function rootOffForRepo(reason: string): InternalSetting {
-  return Object.freeze({ gate: 'root', level: 'off', reason });
-}
-
 export function defaultSettings(row: CatalogueRow): readonly InternalSetting[] {
   if (row.status !== 'built' || row.kind === 'borrowed') return [];
   if (row.kind === 'migrate') return [CHANGED_ON, ROOT_ERROR];

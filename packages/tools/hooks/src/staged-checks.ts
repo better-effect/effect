@@ -30,7 +30,18 @@ export const DIFF_ARGS: readonly string[] = Object.freeze([
   '--no-renames',
 ]);
 export const STAGED_FILTER: readonly string[] = Object.freeze(['--cached', '--diff-filter=ACMR']);
+export const MERGE_PROBE: readonly string[] = Object.freeze([
+  'rev-parse',
+  '-q',
+  '--verify',
+  'MERGE_HEAD',
+]);
 export const DELETED_FILTER: readonly string[] = Object.freeze(['--diff-filter=D']);
+
+export interface Selection {
+  readonly files: StagedPartition;
+  readonly lint: ReadonlySet<string> | undefined;
+}
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -110,7 +121,16 @@ async function gitOutput(
   return { kind: 'failure', error: new ScriptIoError({ message }) };
 }
 
-async function select(checkout: Checkout): Promise<Result<StagedPartition, ScriptIoError>> {
+async function mergeChanges(
+  checkout: Checkout,
+): Promise<Result<ReadonlySet<string> | undefined, ScriptIoError>> {
+  const merging = await gitOutput(checkout, MERGE_PROBE);
+  if (merging.kind !== 'ok') return ok(undefined);
+  const changed = await gitOutput(checkout, [...DIFF_ARGS, ...STAGED_FILTER, 'MERGE_HEAD']);
+  return changed.kind === 'ok' ? ok(new Set(splitNul(changed.value))) : changed;
+}
+
+async function select(checkout: Checkout): Promise<Result<Selection, ScriptIoError>> {
   const [staged, unstaged, deleted] = await Promise.all([
     gitOutput(checkout, [...DIFF_ARGS, ...STAGED_FILTER]),
     gitOutput(checkout, DIFF_ARGS),
@@ -119,9 +139,11 @@ async function select(checkout: Checkout): Promise<Result<StagedPartition, Scrip
   if (staged.kind !== 'ok') return staged;
   if (unstaged.kind !== 'ok') return unstaged;
   if (deleted.kind !== 'ok') return deleted;
+  const lint = await mergeChanges(checkout);
+  if (lint.kind !== 'ok') return lint;
   const gone = new Set(splitNul(deleted.value));
   const present = splitNul(staged.value).filter((file) => !gone.has(file));
-  return ok(partition(present, splitNul(unstaged.value)));
+  return ok({ files: partition(present, splitNul(unstaged.value)), lint: lint.value });
 }
 
 async function formatWhole(checkout: Checkout, files: readonly string[]): Promise<number> {
@@ -163,17 +185,18 @@ async function formatStep(checkout: Checkout, files: StagedPartition): Promise<n
   return status;
 }
 
-async function lintStep({ tools, settings }: Checkout, files: StagedPartition): Promise<number> {
-  const targets = [...files.whole, ...files.partial].filter((file) =>
-    isLintTarget(file, settings.lintScope),
+async function lintStep({ tools, settings }: Checkout, picked: Selection): Promise<number> {
+  const { files, lint } = picked;
+  const targets = [...files.whole, ...files.partial].filter(
+    (file) => isLintTarget(file, settings.lintScope) && (lint === undefined || lint.has(file)),
   );
   if (targets.length === 0) return EXIT_CLEAN;
   let status = EXIT_CLEAN;
-  for (const [name, lint] of [
+  for (const [name, runLint] of [
     ['oxlint', tools.oxlint],
     ['eslint', tools.eslint],
   ] as const) {
-    const ended = await lint(targets);
+    const ended = await runLint(targets);
     if (ended.kind === 'missing') status = cannotStart(name, ended.detail);
     else if (ended.status !== EXIT_CLEAN) status = Math.max(status, EXIT_FINDINGS);
   }
@@ -197,6 +220,6 @@ export async function main(
     report(outcomeMessage(files));
     return EXIT_SETUP;
   }
-  const formatted = await formatStep(checkout, files.value);
+  const formatted = await formatStep(checkout, files.value.files);
   return Math.max(formatted, await lintStep(checkout, files.value));
 }

@@ -362,8 +362,8 @@ describe('new-package', () => {
       const files = render({ name: kind === 'plugin' ? '@better-effect/lint' : 'demo', kind });
       const lint = child(child(json(files, 'project.json'), 'targets'), 'lint');
       expect(child(lint, 'options')['commands']).toStrictEqual([
-        'oxlint --deny-warnings {projectRoot}',
-        'eslint --max-warnings 0 {projectRoot}',
+        'oxlint {projectRoot}',
+        'eslint {projectRoot}',
       ]);
     }
   });

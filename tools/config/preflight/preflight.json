@@ -28,7 +28,7 @@
         "nx",
         "run-many",
         "-t",
-        "format-check,boundaries,clean-room,changed-lint,pr-size",
+        "format-check,boundaries,clean-room,changed-lint,pr-size,lint-api,docs-samples",
         "-p",
         "tools"
       ],

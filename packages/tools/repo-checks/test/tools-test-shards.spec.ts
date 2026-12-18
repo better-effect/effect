@@ -8,6 +8,7 @@ import {
   valueOf,
   workflow,
 } from './support/ci-workflow-test-support.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const JOB = 'tools-test';
 const GROUP_PREFIX = 'test-';
@@ -17,10 +18,6 @@ const MATRIX_NAME = /^\s*-?\s*name:\s*(\S+)\s*$/;
 interface Shard {
   readonly name: string;
   readonly targets: readonly string[];
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function groupTargets(): readonly string[] {

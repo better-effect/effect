@@ -610,12 +610,6 @@ importers:
         specifier: workspace:*
         version: link:../../ai-sdlc/tools/pick
 
-  packages/tools/exception-lists:
-    dependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-
   packages/tools/global-changes:
     dependencies:
       '@better-effect/kernel':
@@ -745,9 +739,6 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
-      '@better-effect/tools-exception-lists':
-        specifier: workspace:*
-        version: link:../exception-lists
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks

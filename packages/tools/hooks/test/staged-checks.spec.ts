@@ -34,6 +34,7 @@ const SELECTIONS: readonly string[] = Object.freeze(
     'diff --name-only -z --no-renames',
     'diff --name-only -z --no-renames --cached --diff-filter=ACMR',
     'diff --name-only -z --no-renames --diff-filter=D',
+    'rev-parse -q --verify MERGE_HEAD',
   ].toSorted(),
 );
 const MESSY = 'export const value = 1;   \n\n\n';
@@ -185,6 +186,20 @@ async function hook(
   return { status, calls, stderr: capture.errors.join('\n') };
 }
 
+function startMerge(
+  fixture: Fixture,
+  mainSide: Readonly<Record<string, string>>,
+  branchSide: Readonly<Record<string, string>>,
+): void {
+  const { root, environment } = fixture;
+  const home = fixtureGit(root, ['rev-parse', '--abbrev-ref', 'HEAD'], environment).trim();
+  fixtureGit(root, ['switch', '--quiet', '--create', 'main-side'], environment);
+  commitAll(root, mainSide, environment);
+  fixtureGit(root, ['switch', '--quiet', home], environment);
+  commitAll(root, branchSide, environment);
+  fixtureGit(root, ['merge', '--no-commit', '--no-ff', 'main-side'], environment);
+}
+
 function everyTool(calls: Calls): readonly (readonly string[])[] {
   return [
     ...calls.format,
@@ -316,7 +331,7 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
   );
 
   it(
-    '[SC-07] [regression] only non-formattable non-lintable files start no tool and no git work beyond the three file selections',
+    '[SC-07] [regression] only non-formattable non-lintable files start no tool and no git work beyond the four file selections',
     async () => {
       const fixture = repository();
       stage(fixture, { 'assets/logo.png': 'binary\0bytes', 'assets/notes.txt': 'plain\n' });
@@ -329,6 +344,52 @@ describe('[staged-checks] the pre-commit hook on the staged files', () => {
       expect(status).toBe(EXIT_CLEAN);
       expect(everyTool(calls)).toEqual([]);
       expect(gitCommands(readFileSync(traceFile, 'utf8'))).toEqual(SELECTIONS);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-19] in a merge a file that only main changed is not linted, so its warnings do not fail the hook',
+    async () => {
+      const fixture = repository();
+      startMerge(fixture, { [SOURCE]: NEAT }, { 'docs/own.txt': 'own\n' });
+      const { status, calls } = await hook(fixture, { eslint: 1, oxlint: 1 });
+      expect(status).toBe(EXIT_CLEAN);
+      expect(calls.oxlint).toEqual([]);
+      expect(calls.eslint).toEqual([]);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-20] in a merge a file that both sides changed differs from main and is linted, and a warning fails the hook',
+    async () => {
+      const fixture = repository();
+      const top = 'export const first = 1;\n';
+      const bottom = 'export const last = 1;\n';
+      const between = '\n'.repeat(10);
+      commitAll(fixture.root, { [SOURCE]: `${top}${between}${bottom}` }, fixture.environment);
+      startMerge(
+        fixture,
+        { [SOURCE]: `${top}${between}export const last = 2;\n` },
+        { [SOURCE]: `export const first = 2;\n${between}${bottom}` },
+      );
+      const { status, calls } = await hook(fixture, { eslint: 1 });
+      expect(status).toBe(EXIT_FINDINGS);
+      expect(calls.eslint).toEqual([[SOURCE]]);
+      expect(calls.oxlint).toEqual([[SOURCE]]);
+    },
+    GIT_TIMEOUT_MS,
+  );
+
+  it(
+    '[SC-21] outside a merge every staged lint target is linted',
+    async () => {
+      const fixture = repository();
+      stage(fixture, { [SOURCE]: NEAT, 'packages/b/src/b.ts': NEAT });
+      const { status, calls } = await hook(fixture, { eslint: 1 });
+      expect(status).toBe(EXIT_FINDINGS);
+      expect(sorted(calls.eslint)).toEqual([SOURCE, 'packages/b/src/b.ts']);
     },
     GIT_TIMEOUT_MS,
   );

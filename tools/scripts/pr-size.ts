@@ -20,8 +20,6 @@ import {
 import type { Context, FormatterClaim, PrSizeEnvironment, Result } from './pr-size-claims.ts';
 import { RENAME_REFUSAL_MARK, renameCredit, renameLines, verifyRenames } from './pr-size-rename.ts';
 import type { RenameClaim } from './pr-size-rename.ts';
-import { SIZE_EXCEPTIONS } from './size-exceptions.ts';
-import type { SizeException } from './size-exceptions.ts';
 
 export {
   countAddedLines,
@@ -63,9 +61,6 @@ export interface PrIdentity {
 
 export interface VerdictInput {
   readonly added: number;
-  readonly repository: string | undefined;
-  readonly pr: number | undefined;
-  readonly exceptions: readonly SizeException[];
 }
 
 export interface Verdict {
@@ -105,24 +100,13 @@ export const prIdentity = (env: PrSizeEnvironment): PrIdentity => {
     : none(false, `${ENV_PR} is not a pull request number`);
 };
 
-export const evaluate = ({ added, repository, pr, exceptions }: VerdictInput): Verdict => {
-  const granted =
-    repository === undefined || pr === undefined
-      ? undefined
-      : exceptions.find((entry) => entry.repository === repository && entry.pr === pr);
-  const limit = granted?.limit ?? PR_SIZE_MAX_LINES;
-  const notice =
-    granted !== undefined && added > PR_SIZE_MAX_LINES
-      ? [
-          `pr-size: exception ${granted.decision} for PR #${String(granted.pr)} (issue #${String(granted.issue)}, limit ${String(limit)}): ${granted.reason}`,
-        ]
-      : [];
+export const evaluate = ({ added }: VerdictInput): Verdict => {
+  const limit = PR_SIZE_MAX_LINES;
   if (added > limit) {
     return {
       code: EXIT_VIOLATION,
       lines: [
-        ...notice,
-        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md) or ask the owner for an entry in tools/scripts/size-exceptions.ts`,
+        `pr-size: ${String(added)} added lines ${FAILURE_MARK} ${String(limit)}; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md)`,
       ],
     };
   }
@@ -130,7 +114,6 @@ export const evaluate = ({ added, repository, pr, exceptions }: VerdictInput): V
     return {
       code: EXIT_PASS,
       lines: [
-        ...notice,
         `pr-size: ${String(added)} added lines ${WARNING_MARK} aim to split (limit ${String(limit)})`,
       ],
     };
@@ -284,15 +267,9 @@ function measure(context: Context, formatter: string): Result<Measurement> {
 
 function report(
   context: Context,
-  exceptions: readonly SizeException[],
   { identity, claims, renames, counted, renamed, specLines }: Measurement,
 ): number {
-  const verdict = evaluate({
-    added: counted.total,
-    repository: context.env[ENV_REPOSITORY],
-    pr: identity.pr,
-    exceptions,
-  });
+  const verdict = evaluate({ added: counted.total });
   const note =
     identity.note === undefined
       ? []
@@ -314,18 +291,13 @@ function report(
   return refused ? EXIT_VIOLATION : verdict.code;
 }
 
-function gate(context: Context, exceptions: readonly SizeException[], formatter: string): number {
+function gate(context: Context, formatter: string): number {
   const measured = measure(context, formatter);
-  return measured.ok ? report(context, exceptions, measured.value) : stop(measured.message);
+  return measured.ok ? report(context, measured.value) : stop(measured.message);
 }
 
-export function main(
-  env: PrSizeEnvironment,
-  cwd: string,
-  exceptions: readonly SizeException[] = SIZE_EXCEPTIONS,
-  formatter: string = oxfmtBin(),
-): number {
-  return gate({ env, cwd }, exceptions, formatter);
+export function main(env: PrSizeEnvironment, cwd: string, formatter: string = oxfmtBin()): number {
+  return gate({ env, cwd }, formatter);
 }
 
 if (argv[1] !== undefined && realpathSync(argv[1]) === import.meta.filename) {

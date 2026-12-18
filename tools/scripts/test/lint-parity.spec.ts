@@ -6,10 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { run as runOp, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import {
-  ALLOW_LIST_FILE,
   HOSTS,
   LintParityError,
-  applyAllowList,
   compareHosts,
   prepareHostProject,
   readTree,
@@ -17,7 +15,6 @@ import {
   runHost,
 } from '../../../packages/tools/lint-parity/src/index.ts';
 import type {
-  AllowList,
   FileTree,
   FixtureName,
   HostName,
@@ -26,6 +23,7 @@ import type {
 } from '../../../packages/tools/lint-parity/src/index.ts';
 import { parseJson } from '@better-effect/tools-io/script-io';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const FIXTURES: readonly FixtureName[] = ['migrate', 'recommended'];
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -34,19 +32,10 @@ const FIXTURE_ROOT = path.join(REPO_ROOT, 'tools/fixtures/lint-parity');
 const PLACES: ParityPlaces = {
   nodeModules: REPO_NODE_MODULES,
   manifest: path.join(REPO_ROOT, 'package.json'),
-  lintEntry: path.join(REPO_ROOT, 'packages/lint/src/index.ts'),
+  lintEntry: path.join(REPO_ROOT, 'packages/lint/src/lint.plugin.ts'),
   oxlintPresets: path.join(REPO_ROOT, 'packages/lint/presets/oxlint'),
 };
 const SLOW_MS = 240_000;
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
-
-const isStrings = (value: unknown): value is readonly string[] =>
-  Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
-
-const isHosts = (value: unknown): value is readonly HostName[] =>
-  isStrings(value) && value.every((item) => HOSTS.some((host) => host === item));
 
 const isFinding = (value: unknown): value is ParityFinding =>
   isRecord(value) &&
@@ -61,33 +50,6 @@ async function listedFindingsOf(text: string, file: string): Promise<readonly Pa
     return unreachable(`${file} is not a list of findings`);
   }
   return parsed;
-}
-
-const isIdEntry = (value: unknown): value is { readonly rule: string; readonly note: string } =>
-  isRecord(value) && typeof value['rule'] === 'string' && typeof value['note'] === 'string';
-
-async function allowListOf(text: string): Promise<AllowList> {
-  const parsed = valueOf(await parseJson(text, ALLOW_LIST_FILE));
-  const typedOnly = isRecord(parsed) ? parsed['typedOnly'] : undefined;
-  const ids = isRecord(parsed) ? parsed['hostSpecificIds'] : undefined;
-  if (
-    !isRecord(typedOnly) ||
-    typeof typedOnly['note'] !== 'string' ||
-    !isHosts(typedOnly['absentIn']) ||
-    !isStrings(typedOnly['rules']) ||
-    !Array.isArray(ids) ||
-    !ids.every(isIdEntry)
-  ) {
-    return unreachable(`${ALLOW_LIST_FILE} has an unexpected shape`);
-  }
-  return {
-    typedOnly: {
-      note: typedOnly['note'],
-      absentIn: typedOnly['absentIn'],
-      rules: typedOnly['rules'],
-    },
-    hostSpecificIds: ids,
-  };
 }
 
 async function loadExpected(fixture: FixtureName): Promise<readonly ParityFinding[]> {
@@ -193,15 +155,6 @@ function expectParityFailure<A>(result: Result<A, LintParityError>, text: string
   expect(messageOf(result)).toContain(text);
 }
 
-const TYPED_RULE = '@better-effect/typed-demo';
-
-function allowing(absentIn: readonly HostName[]): AllowList {
-  return {
-    typedOnly: { note: 'typed rules need a type checker', absentIn, rules: [TYPED_RULE] },
-    hostSpecificIds: [],
-  };
-}
-
 afterAll(() => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
@@ -240,38 +193,6 @@ describe('[lint-host-parity] compareHosts', () => {
       differences: [],
     });
   });
-
-  it('[lint-host-parity] the allow-list names the four typed rows as typed-only', async () => {
-    const allow = await allowListOf(await readFile(ALLOW_LIST_FILE, 'utf8'));
-    expect([...allow.typedOnly.rules].toSorted()).toStrictEqual([
-      '@better-effect/no-leaky-failure-body',
-      '@better-effect/no-orphan-promise',
-      '@better-effect/no-tag-on-data',
-      '@better-effect/no-unmapped-failure',
-    ]);
-  });
-
-  it('[lint-host-parity] typed-only behaviour is absent in oxlint and present in ESLint (expected difference listed in an allow-list file)', async () => {
-    const { typedOnly, hostSpecificIds } = await allowListOf(
-      await readFile(ALLOW_LIST_FILE, 'utf8'),
-    );
-    expect(typedOnly.absentIn).toContain('oxlint');
-    expect(typedOnly.note.length).toBeGreaterThan(0);
-    expect(hostSpecificIds).toStrictEqual([]);
-    const typedRule = '@better-effect/typed-demo';
-    const typed = sample(typedRule, 2);
-    const report = compareHosts({
-      rslint: [typed],
-      eslint: [typed],
-      oxlint: [],
-    });
-    expect(report.identical).toBe(false);
-    expect(report.differences[0]?.missingIn).toStrictEqual(['oxlint']);
-    for (const difference of report.differences) {
-      const listed = typedOnly.rules.includes(difference.finding.rule);
-      expect(listed || difference.finding.rule === typedRule).toBe(true);
-    }
-  });
 });
 
 describe('[lint-host-parity] gate values', () => {
@@ -304,31 +225,6 @@ describe('[lint-host-parity] gate values', () => {
       'a.ts': 'one',
       'inner/deep/b.ts': 'two',
     });
-  });
-
-  it('[LPR-05] applyAllowList drops a typed-only rule that only an absent host misses (valid)', () => {
-    const typed = sample(TYPED_RULE, 2);
-    const report = compareHosts({ rslint: [typed], eslint: [typed], oxlint: [] });
-    expect(applyAllowList(report, allowing(['oxlint']))).toStrictEqual({
-      identical: true,
-      differences: [],
-    });
-  });
-
-  it('[LPR-06] applyAllowList keeps a difference of a rule that is not listed (invalid)', () => {
-    const other = sample('@better-effect/no-floating-op', 3);
-    const report = compareHosts({ rslint: [other], eslint: [other], oxlint: [] });
-    const kept = applyAllowList(report, allowing(['oxlint']));
-    expect(kept.identical).toBe(false);
-    expect(kept.differences).toStrictEqual(report.differences);
-  });
-
-  it('[LPR-07] applyAllowList keeps a typed-only rule that a host outside the list misses (exceptional)', () => {
-    const typed = sample(TYPED_RULE, 2);
-    const report = compareHosts({ rslint: [typed], eslint: [], oxlint: [typed] });
-    const kept = applyAllowList(report, allowing(['oxlint']));
-    expect(kept.identical).toBe(false);
-    expect(kept.differences[0]?.missingIn).toStrictEqual(['eslint']);
   });
 
   it('[LPR-08] readTree of a missing folder is a failure value (exceptional)', async () => {

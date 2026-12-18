@@ -26,7 +26,7 @@ export interface BetterEffectLintPlugin {
     readonly rules: Readonly<Record<RuleName, RuleModule>>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Borrowed" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Borrowed" needs to be exported by the entry point lint.plugin.d.ts
 //
 // @public (undocumented)
 export const borrowed: Borrowed;
@@ -46,7 +46,7 @@ export interface BorrowedRule {
     readonly options: readonly unknown[];
 }
 
-// Warning: (ae-forgotten-export) The symbol "Presets" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Presets" needs to be exported by the entry point lint.plugin.d.ts
 //
 // @public (undocumented)
 export function buildPresets(catalogue: readonly CatalogueRow[]): Presets;
@@ -66,33 +66,33 @@ export function callSpecOf(node: NodeRecord, coreOf: CoreCallee, text?: TextOf, 
 export interface CatalogueRow {
     // (undocumented)
     readonly docRow: string;
-    // Warning: (ae-forgotten-export) The symbol "RuleEngine" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleEngine" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly engine: RuleEngine;
-    // Warning: (ae-forgotten-export) The symbol "RuleFix" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleFix" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly fix: RuleFix;
     // (undocumented)
     readonly goal: string;
-    // Warning: (ae-forgotten-export) The symbol "LintHost" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "LintHost" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly host: readonly LintHost[];
     // (undocumented)
     readonly id: string;
-    // Warning: (ae-forgotten-export) The symbol "RuleKind" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleKind" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly kind: RuleKind;
-    // Warning: (ae-forgotten-export) The symbol "CatalogueMessage" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "CatalogueMessage" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly messages: Readonly<Record<string, CatalogueMessage>>;
     // (undocumented)
     readonly needs: RuleNeeds;
-    // Warning: (ae-forgotten-export) The symbol "PresetName" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "PresetName" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly presets: readonly PresetName[];
@@ -106,7 +106,7 @@ export interface CatalogueRow {
     readonly status: 'built' | 'backlog';
 }
 
-// Warning: (ae-forgotten-export) The symbol "CheckDefaults" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "CheckDefaults" needs to be exported by the entry point lint.plugin.d.ts
 //
 // @public (undocumented)
 export const CHECK_DEFAULTS: CheckDefaults;
@@ -184,7 +184,7 @@ export interface FlatConfigEntry {
     readonly name: string;
     // (undocumented)
     readonly plugins: Readonly<Record<string, YagniPlugin>>;
-    // Warning: (ae-forgotten-export) The symbol "RuleEntry" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "RuleEntry" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly rules: Readonly<Record<string, RuleEntry>>;
@@ -464,7 +464,7 @@ export interface YagniPlugin {
         readonly name: string;
         readonly version: string;
     };
-    // Warning: (ae-forgotten-export) The symbol "YagniRule" needs to be exported by the entry point index.d.ts
+    // Warning: (ae-forgotten-export) The symbol "YagniRule" needs to be exported by the entry point lint.plugin.d.ts
     //
     // (undocumented)
     readonly rules: Readonly<Record<string, YagniRule>>;
@@ -472,7 +472,7 @@ export interface YagniPlugin {
 
 // Warnings were encountered during analysis:
 //
-// dist/types.d.ts:94:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point index.d.ts
+// dist/types.d.ts:94:9 - (ae-forgotten-export) The symbol "BetterEffectConfigEntry" needs to be exported by the entry point lint.plugin.d.ts
 
 // (No @packageDocumentation comment for this package)
 

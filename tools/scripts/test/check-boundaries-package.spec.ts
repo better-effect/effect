@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE = 'packages/tools/check-boundaries';
@@ -11,10 +12,6 @@ const OLD_SCRIPT = 'tools/scripts/check-boundaries.ts';
 const SPAWN_TIMEOUT_MS = 60_000;
 
 const tempDirs: string[] = [];
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function field(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
@@ -28,7 +25,7 @@ function readRepoText(file: string): string {
   return readFileSync(path.join(ROOT, file), 'utf8');
 }
 
-function readRepoJson(file: string): unknown {
+function readRepoJSON(file: string): unknown {
   const parsed: unknown = JSON.parse(readRepoText(file));
   return parsed;
 }
@@ -85,7 +82,7 @@ afterEach(() => {
 
 describe('check-boundaries tool package', () => {
   it('[BDP-01] the manifest is private, depends only on the kernel and the tools io package and exports its entry', () => {
-    const manifest = readRepoJson(`${PACKAGE}/package.json`);
+    const manifest = readRepoJSON(`${PACKAGE}/package.json`);
     expect(field(manifest, 'name')).toBe('@better-effect/tools-check-boundaries');
     expect(field(manifest, 'private')).toBe(true);
     expect(keysOf(field(manifest, 'dependencies'))).toEqual([
@@ -96,7 +93,7 @@ describe('check-boundaries tool package', () => {
   });
 
   it('[BDP-02] the Nx project is tooling and its run target builds dependencies first', () => {
-    const project = readRepoJson(`${PACKAGE}/project.json`);
+    const project = readRepoJSON(`${PACKAGE}/project.json`);
     const target = field(field(project, 'targets'), 'run');
     expect(field(project, 'name')).toBe('tools-check-boundaries');
     expect(field(project, 'tags')).toEqual(['scope:tooling']);
@@ -107,7 +104,7 @@ describe('check-boundaries tool package', () => {
   });
 
   it('[BDP-03] the boundaries target of tools runs the packaged tool', () => {
-    const target = field(field(readRepoJson('tools/project.json'), 'targets'), 'boundaries');
+    const target = field(field(readRepoJSON('tools/project.json'), 'targets'), 'boundaries');
     expect(field(field(target, 'options'), 'command')).toBe('nx run tools-check-boundaries:run');
   });
 

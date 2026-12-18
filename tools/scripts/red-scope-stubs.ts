@@ -27,6 +27,7 @@ const NUL = '\0';
 const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/u;
 const WHITESPACE = /\s+/gu;
 const ARROW_END = /\s*=>$/u;
+const ALONE = /^[\s,]*$/u;
 
 export function isSourcePath(file: string): boolean {
   return /^packages\/(?:tools\/|ai-sdlc\/tools\/)?[^/]+\/src\/.+\.ts$/u.test(file);
@@ -160,6 +161,67 @@ function headerOf(source: ts.SourceFile, node: Callable, body: ts.ConciseBody): 
   return normalize(text).replace(ARROW_END, '');
 }
 
+type Declaration =
+  | ts.BindingElement
+  | ts.ClassDeclaration
+  | ts.FunctionDeclaration
+  | ts.ParameterDeclaration
+  | ts.VariableDeclaration;
+
+function declarationOf(node: ts.Node): Declaration | undefined {
+  return ts.isBindingElement(node) ||
+    ts.isClassDeclaration(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ts.isParameter(node) ||
+    ts.isVariableDeclaration(node)
+    ? node
+    : undefined;
+}
+
+function declaresStub(source: ts.SourceFile): boolean {
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    const declaration = declarationOf(node);
+    found ||=
+      declaration?.name !== undefined &&
+      ts.isIdentifier(declaration.name) &&
+      declaration.name.text === STUB_NAME;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+function standsAlone(source: ts.SourceFile, node: ts.PropertyAssignment): boolean {
+  const first = lineOf(source, node.getStart(source));
+  const last = lineOf(source, node.end);
+  const starts = source.getLineStarts();
+  const before = source.text.slice(starts[first - 1], node.getStart(source));
+  const after = source.text.slice(node.end, starts[last]);
+  return ALONE.test(before) && ALONE.test(after);
+}
+
+function stubPropertyLines(source: ts.SourceFile): ReadonlySet<number> {
+  const lines = new Set<number>();
+  if (declaresStub(source)) return lines;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      !ts.isComputedPropertyName(node.name) &&
+      ts.isIdentifier(node.initializer) &&
+      node.initializer.text === STUB_NAME &&
+      standsAlone(source, node)
+    ) {
+      const first = lineOf(source, node.getStart(source));
+      const last = lineOf(source, node.end);
+      for (let line = first; line <= last; line += 1) lines.add(line);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return lines;
+}
+
 function usesStubOnLines(source: ts.SourceFile, lines: ReadonlySet<number>): boolean {
   let found = false;
   const visit = (node: ts.Node): void => {
@@ -195,7 +257,9 @@ function findingsIn(
 ): readonly StubShapeFinding[] {
   const findings: StubShapeFinding[] = [];
   const placed = placedCallables(source);
-  for (const node of innermostCallables(source, placed, lines)) {
+  const stubs = stubPropertyLines(source);
+  const logicLines = new Set([...lines].filter((line) => !stubs.has(line)));
+  for (const node of innermostCallables(source, placed, logicLines)) {
     const body = node.body;
     if (body === undefined || known.has(bodyText(source, node))) continue;
     if (!isStubBody(body)) {

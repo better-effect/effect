@@ -59,13 +59,12 @@ const GROUP_C: readonly string[] = Object.freeze([
   'no-untyped-failure',
 ]);
 
-const GROUP_D_ISSUES: Readonly<Record<string, string>> = Object.freeze({
-  'kernel-boundary': '#3126',
-  'no-comments': '#3127',
-  'suggest-extract': '#3128',
-  'no-io-outside-op': '#3130',
-});
-const GROUP_D: readonly string[] = Object.freeze(Object.keys(GROUP_D_ISSUES));
+const GROUP_D: readonly string[] = Object.freeze([
+  'kernel-boundary',
+  'no-comments',
+  'suggest-extract',
+  'no-io-outside-op',
+]);
 
 const MIGRATE_OXLINT: readonly string[] = Object.freeze([
   'migrate-cache',
@@ -98,7 +97,7 @@ const settled = (row: CatalogueRow): SettledRow => ({ ...row, internal: settings
 
 const SETTLED: readonly SettledRow[] = CATALOGUE.map(settled);
 
-const rowById = (id: string): SettledRow => {
+const rowByID = (id: string): SettledRow => {
   const found = SETTLED.find((candidate) => candidate.id === id);
   if (found === undefined) fail(`the catalogue has no row ${id}`);
   return found;
@@ -127,17 +126,17 @@ const entryAt = (host: LintHost, id: string, files: Scope | undefined): unknown 
 
 const topEntryAt = (host: LintHost, id: string): unknown => entryAt(host, id, undefined);
 
-const ourIdsIn = (host: LintHost): readonly string[] =>
+const ourIDsIn = (host: LintHost): readonly string[] =>
   rootBlocks(host)
     .flatMap((block) => Object.keys(block.rules))
     .filter((name) => name.startsWith(`${PLUGIN_PREFIX}/`))
     .map((name) => name.slice(PLUGIN_PREFIX.length + 1));
 
 const rootSettingsOf = (id: string): readonly InternalSetting[] =>
-  rowById(id).internal.filter((setting) => setting.gate === 'root');
+  rowByID(id).internal.filter((setting) => setting.gate === 'root');
 
 const changedSettingsOf = (id: string): readonly InternalSetting[] =>
-  rowById(id).internal.filter((setting) => setting.gate === 'changed');
+  rowByID(id).internal.filter((setting) => setting.gate === 'changed');
 
 const lastPerFiles = (settings: readonly InternalSetting[]): readonly InternalSetting[] => {
   const byFiles = new Map<string, InternalSetting>();
@@ -202,10 +201,10 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
       }
     }
     for (const id of GROUP_B.filter((candidate) => !GROUP_B_COPIED.includes(candidate))) {
-      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowById(id).severity);
+      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowByID(id).severity);
     }
     for (const id of MIGRATE_OXLINT) {
-      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowById(id).severity);
+      expect(topEntryAt('oxlint', id), `${id} at the top level`).toBe(rowByID(id).severity);
     }
   });
 
@@ -219,30 +218,30 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
           `${id} at ${JSON.stringify(setting.files ?? null)}`,
         ).toStrictEqual(entryOf(setting));
       }
-      expect(topEntryAt('eslint', id), `${id} at the top level`).toBe(rowById(id).severity);
+      expect(topEntryAt('eslint', id), `${id} at the top level`).toBe(rowByID(id).severity);
     }
   });
 
   it('[RCV-04] [regression] the typed rules of the issue text are in the eslint blocks and in no oxlint block', () => {
-    const eslintIds = ourIdsIn('eslint');
-    const oxlintIds = ourIdsIn('oxlint');
+    const eslintIDs = ourIDsIn('eslint');
+    const oxlintIDs = ourIDsIn('oxlint');
     for (const id of GROUP_A) {
-      expect(eslintIds, `${id} in the eslint blocks`).toContain(id);
-      expect(oxlintIds, `${id} not in the oxlint blocks`).not.toContain(id);
+      expect(eslintIDs, `${id} in the eslint blocks`).toContain(id);
+      expect(oxlintIDs, `${id} not in the oxlint blocks`).not.toContain(id);
     }
   });
 
-  it('[RCV-05] each rule that stays off names its conversion issue at the whole repo and keeps its changed setting', () => {
+  it('[RCV-05] each rule with findings on main is a warning at the whole repo and an error on the changed files', () => {
     for (const id of GROUP_D) {
-      const row = rowById(id);
-      const wholeRepo = row.internal.filter(
-        (setting) => setting.gate === 'root' && setting.level === 'off',
+      expect(rootSettingsOf(id), `${id} is a warning at the whole repo`).toContainEqual(
+        expect.objectContaining({ gate: 'root', level: 'warn' }),
       );
-      expect(wholeRepo, `${id} has one whole-repo off setting`).toHaveLength(1);
-      expect(wholeRepo[0]?.files, `${id} is off for the whole repo`).toBeUndefined();
-      expect(wholeRepo[0]?.reason ?? '', `${id} names its conversion issue`).toContain(
-        GROUP_D_ISSUES[id],
-      );
+      expect(
+        rootSettingsOf(id).filter(
+          (setting) => setting.level === 'off' && setting.files === undefined,
+        ),
+        `${id} is off for the whole repo nowhere`,
+      ).toStrictEqual([]);
       expect(changedSettingsOf(id).length > 0, `${id} keeps a changed setting`).toBe(true);
     }
     expect(changedSettingsOf('kernel-boundary')).toContainEqual({
@@ -272,25 +271,25 @@ describe('[root-coverage][DL-135] every built rule is on at the repository root 
       id: 'probe-enabled',
       internal: [{ gate: 'root', level: 'error' }],
     });
-    const tabled = probeRow({
-      id: 'probe-tabled',
-      internal: [{ gate: 'root', level: 'off', reason: 'findings on main; turns on in #3127' }],
+    const warned = probeRow({
+      id: 'probe-warned',
+      internal: [{ gate: 'root', level: 'warn' }],
     });
-    expect(uncovered([plain, backlog, borrowed, hostless, enabled, tabled])).toStrictEqual([
+    expect(uncovered([plain, backlog, borrowed, hostless, enabled, warned])).toStrictEqual([
       'probe-plain',
     ]);
   });
 
-  it('[RCV-07] a root off setting for a file list or without an issue reference is no table entry', () => {
+  it('[RCV-07] a root off setting is no coverage, with or without a reason or a file list (invalid)', () => {
+    const off = probeRow({
+      id: 'probe-off',
+      internal: [{ gate: 'root', level: 'off', reason: 'off for the repository' }],
+    });
     const filed = probeRow({
       id: 'probe-filed',
-      internal: [{ gate: 'root', level: 'off', files: ['kernel'], reason: 'turns on in #3126' }],
+      internal: [{ gate: 'root', level: 'off', files: ['kernel'], reason: 'a file list' }],
     });
-    const withoutIssue = probeRow({
-      id: 'probe-without-issue',
-      internal: [{ gate: 'root', level: 'off', reason: 'still converting' }],
-    });
-    expect(uncovered([filed, withoutIssue])).toStrictEqual(['probe-filed', 'probe-without-issue']);
+    expect(uncovered([off, filed])).toStrictEqual(['probe-filed', 'probe-off']);
   });
 
   it('[RCV-08] the committed oxlint config is the rendered config and holds the group B and oxlint migrate names', () => {

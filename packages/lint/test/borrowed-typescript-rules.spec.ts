@@ -312,9 +312,9 @@ describe('DL-166 generated presets', () => {
 
   it('[TP-03] [regression] recommended, strict and migrate-from-effect hold neither promise rule', () => {
     for (const name of USER_PRESETS) {
-      const ruleIds = Object.values(configs[name]).flatMap((entry) => Object.keys(entry.rules));
-      expect(ruleIds, name).not.toContain(FLOATING_ID);
-      expect(ruleIds, name).not.toContain(MISUSED_ID);
+      const ruleIDs = Object.values(configs[name]).flatMap((entry) => Object.keys(entry.rules));
+      expect(ruleIDs, name).not.toContain(FLOATING_ID);
+      expect(ruleIDs, name).not.toContain(MISUSED_ID);
     }
   });
 
@@ -427,7 +427,7 @@ describe('DL-166 hosts', () => {
   });
 
   it('[DL-166] rslint reports the same import with the exported preset array', () => {
-    const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/index.ts')).href;
+    const entry = pathToFileURL(path.join(PACKAGE_ROOT, 'src/lint.plugin.ts')).href;
     const files = {
       ...SOURCES,
       'tsconfig.json': `${JSON.stringify(TSCONFIG)}\n`,
@@ -459,7 +459,7 @@ describe('DL-166 hosts', () => {
 
 describe('DL-166 package entry', () => {
   it('[DL-166] the package entry exports the file filter', async () => {
-    const entry: Readonly<Record<string, unknown>> = await import('../src/index.ts');
+    const entry: Readonly<Record<string, unknown>> = await import('../src/lint.plugin.ts');
     expect(Object.keys(entry)).toContain('BORROWED_TYPESCRIPT_FILES');
     expect(entry['BORROWED_TYPESCRIPT_FILES']).toStrictEqual(TYPESCRIPT_FILES);
   });

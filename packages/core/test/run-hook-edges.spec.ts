@@ -79,8 +79,8 @@ describe('core/run-hook', () => {
   it('[RH-12] a hook adds deps without a cast, and its types reject another outcome', async () => {
     const enrich: RunHook = async (_name, deps, _ctx, next) => next({ ...deps, traceId: 't1' });
     const reading = op<{ deps: { a: number } }>('reading')(async ({ deps }) => {
-      const traceId: unknown = Reflect.get(deps, 'traceId');
-      return Promise.resolve([deps.a, traceId]);
+      const traceID: unknown = Reflect.get(deps, 'traceId');
+      return Promise.resolve([deps.a, traceID]);
     });
 
     expect(await reading({ a: 1 }, { runHook: enrich })).toStrictEqual(ok([1, 't1']));

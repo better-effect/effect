@@ -1,11 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { expandScope } from '../../../../lint/src/repo/scopes.ts';
 import { rootFiles, topLevelFolders, workspacePackages } from '@better-effect/tools-lint-config';
 import { PACKAGE_SRC } from '../../../../../tools/config/lint/scope-names.ts';
 import { DISCOVERY } from '../../../../../tools/config/lint/scopes.ts';
-import { REPO_ROOT, REPO_SCOPES, renderOxlintrc, repoRowOf as rowOf } from './repo-scopes.ts';
+import { REPO_ROOT, REPO_SCOPES, renderOxlintrc } from './repo-scopes.ts';
 
 const OXLINTRC = '.oxlintrc.json';
 const REPO_CHECKS = 'packages/tools/repo-checks';
@@ -105,17 +105,5 @@ describe('[lint-config] the repository lint config joins the rows with the repos
       '@better-effect/kernel',
       'packages/kernel/src/named-error',
     ]);
-  });
-
-  it('[LC-05] each path of the naming-convention rename debt is an existing TypeScript file', () => {
-    const offs = (rowOf('naming-convention')?.internal ?? []).filter(
-      (setting) => setting.gate === 'root' && setting.level === 'off',
-    );
-    const files = expandScope(offs[0]?.files ?? [], REPO_SCOPES);
-    expect(files.length).toBeGreaterThan(0);
-    for (const file of files) {
-      expect(file.endsWith('.ts'), file).toBe(true);
-      expect(existsSync(path.join(REPO_ROOT, file)), file).toBe(true);
-    }
   });
 });

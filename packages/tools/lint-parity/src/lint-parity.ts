@@ -14,7 +14,6 @@ import { LintParityError } from './errors.ts';
 import { CLI, hostConfig, oxlintRules, toPosix } from './hosts.ts';
 import { HOSTS, MAX_FIX_PASSES } from './model.ts';
 import type {
-  AllowList,
   FileTree,
   FixtureName,
   HostName,
@@ -139,17 +138,6 @@ export function compareHosts(
       missingIn: HOSTS.filter((host) => !hosts.has(host)),
     });
   }
-  return { identical: differences.length === 0, differences };
-}
-
-export function applyAllowList(report: ParityReport, allow: AllowList): ParityReport {
-  const differences = report.differences.filter(
-    (difference) =>
-      !(
-        allow.typedOnly.rules.includes(difference.finding.rule) &&
-        difference.missingIn.every((host) => allow.typedOnly.absentIn.includes(host))
-      ),
-  );
   return { identical: differences.length === 0, differences };
 }
 

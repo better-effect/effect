@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { causeOf, run, unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import { errorMessage, isRecord } from '@better-effect/kernel/guards';
 import { expect } from '@rstest/core';
 import {
   releaseVersion,
@@ -24,6 +25,8 @@ import type {
   VersionRunner,
 } from '../../../../packages/tools/release-version/src/index.ts';
 import { nxRunArgs } from '../../../../packages/tools/repo-checks/src/index.ts';
+
+export { isRecord };
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 export const ALPHA_LINE = /^0\.1\.0-alpha\.(\d+)$/;
@@ -84,10 +87,6 @@ export function write(root: string, file: string, content: string): void {
 
 export function read(root: string, file: string): string {
   return readFileSync(path.join(root, file), 'utf8');
-}
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function readObject(root: string, file: string): Readonly<Record<string, unknown>> {
@@ -271,7 +270,7 @@ export function errorOf(
   action: (() => Result<unknown, unknown>) | Result<unknown, unknown>,
 ): string {
   const thrown = caughtFrom(action);
-  return thrown instanceof Error ? thrown.message : String(thrown);
+  return errorMessage(thrown);
 }
 
 export function raise(failure: unknown): never {

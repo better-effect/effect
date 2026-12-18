@@ -124,7 +124,7 @@ async function gate(root: string, args: readonly string[] = []): Promise<Run> {
 }
 
 function publishing(map: ExportMap, files: Readonly<Record<string, string>>): FixturePackage {
-  return { files, packageJson: { type: 'module', publishConfig: { exports: map } } };
+  return { files, manifest: { type: 'module', publishConfig: { exports: map } } };
 }
 
 function built(output: string, source = CLEAN): FixturePackage {
@@ -142,7 +142,7 @@ function record(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 const readText = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
-const readJson = (file: string): Readonly<Record<string, unknown>> =>
+const readJSON = (file: string): Readonly<Record<string, unknown>> =>
   record(JSON.parse(readText(file)));
 
 function targetList(command: string): readonly string[] {
@@ -199,7 +199,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     const root = createFixtureRoot({
       alpha: {
         files: { 'src/index.ts': CLEAN, 'dist/index.js': LEAK },
-        packageJson: {
+        manifest: {
           private: true,
           type: 'module',
           exports: { '.': { [SOURCE]: './src/index.ts', import: './dist/index.js' } },
@@ -217,7 +217,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
     const root = createFixtureRoot({
       alpha: {
         files: { 'dist/index.js': "import '#variant';\n", 'source.js': CLEAN, 'built.js': LEAK },
-        packageJson: {
+        manifest: {
           type: 'module',
           imports: { '#variant': { [SOURCE]: './source.js', default: './built.js' } },
           publishConfig: { exports: { '.': './dist/index.js' } },
@@ -330,8 +330,8 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
   });
 
   it('[BG-12] the repository runs the gate (valid)', () => {
-    const target = record(record(readJson('tools/project.json')['targets'])['built-globals']);
-    const check = String(record(readJson('package.json')['scripts'])['check']);
+    const target = record(record(readJSON('tools/project.json')['targets'])['built-globals']);
+    const check = String(record(readJSON('package.json')['scripts'])['check']);
     const gates = readText('.github/workflows/ci.yml')
       .split('\n')
       .find((line) => line.trim().startsWith('run: pnpm nx run-many -t format-check'));
@@ -381,7 +381,7 @@ describe('[check-built-globals][PC-056] importing a built entry changes no globa
       .map((entry) => entry.name);
     let entries = 0;
     const packages = folders.map((folder): [string, FixturePackage] => {
-      const manifest = readJson(`packages/${folder}/package.json`);
+      const manifest = readJSON(`packages/${folder}/package.json`);
       const published = record(manifest['publishConfig'] ?? {})['exports'];
       const map = record(published ?? manifest['exports']);
       const files: Record<string, string> = {};
