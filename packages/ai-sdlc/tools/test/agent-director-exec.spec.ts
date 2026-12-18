@@ -1,0 +1,139 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { timeout, unreachable } from '@better-effect/core';
+import { DEFAULT_CLOCK, fakeClock, run as runOp, settleSync } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
+import { ExecError } from '../agent-director/src/errors.ts';
+import { execOf } from '../agent-director/src/airlocks/exec.ts';
+import type { ExecOutput } from '../agent-director/src/ports.ts';
+import { writeStubCommand } from './support/agent-director/stub-command.ts';
+
+const POLL = 20;
+const WAIT = 5000;
+const SHORT = 100;
+const CHILD_LIMIT = 1500;
+const GRACE = 200;
+const LIMIT = 5000;
+const SLEEPER =
+  "require('node:fs').writeFileSync(process.argv[1], String(process.pid));setTimeout(() => {}, 60000);";
+const STUBBORN =
+  "require('node:fs').writeFileSync(process.argv[1], String(process.pid));process.on('SIGTERM', () => {});setTimeout(() => {}, 60000);";
+
+async function until(condition: () => boolean): Promise<boolean> {
+  for (let waited = 0; waited < WAIT; waited += POLL) {
+    if (condition()) return true;
+    await DEFAULT_CLOCK.sleep(POLL);
+  }
+  return condition();
+}
+
+function isAlive(pid: number): boolean {
+  return settleSync(() => process.kill(pid, 0)).kind === 'ok';
+}
+
+function execError(result: Result<ExecOutput, ExecError>): ExecError {
+  return result.kind === 'failure'
+    ? result.error
+    : unreachable(`expected a failure, got ${result.kind}`);
+}
+
+function valueOf(result: Result<ExecOutput, ExecError>): ExecOutput {
+  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
+}
+
+describe('exec: unit tests generated from this BDD description: Given a command, When it runs, Then its exit code and output come back as a value, and a time limit or an abort ends the child with SIGTERM, then SIGKILL', () => {
+  let folder = '';
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'ad-exec-'));
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const node = (script: string, ...rest: readonly string[]) => ({
+    command: process.execPath,
+    args: ['-e', script, ...rest],
+    timeout: LIMIT,
+  });
+
+  it('[ADX-01] a command that exits 0 gives its stdout', async () => {
+    const result = await runOp(execOf({})(node("process.stdout.write('hello')")));
+    expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hello', stderr: '' });
+  });
+
+  it('[ADX-02] a non-zero exit with stderr is a value, not a failure', async () => {
+    const stub = writeStubCommand(folder, [{ match: ['x'], exit: 3, stderr: 'bad' }]);
+    const [program = '', ...front] = stub.command;
+    const result = await runOp(
+      execOf({})({ command: program, args: [...front, 'x'], timeout: LIMIT }),
+    );
+    expect(valueOf(result)).toStrictEqual({ code: 3, stdout: '', stderr: 'bad' });
+    expect(stub.calls()).toStrictEqual([['x']]);
+  });
+
+  it('[ADX-03] the env patch removes a variable of the base and sets NO_COLOR', async () => {
+    const exec = execOf({ GH_TOKEN: 'secret', KEEP: 'yes' });
+    const script =
+      "process.stdout.write([process.env.GH_TOKEN, process.env.KEEP, process.env.NO_COLOR].join(','))";
+    const result = await runOp(exec({ ...node(script), env: { GH_TOKEN: undefined } }));
+    expect(valueOf(result).stdout).toBe(',yes,1');
+  });
+
+  it('[ADX-04] with a log file the output is appended to it and stdout and stderr are empty', async () => {
+    const logFile = path.join(folder, 'run.log');
+    const script = "process.stdout.write('out');process.stderr.write('err');";
+    const result = await runOp(execOf({})({ ...node(script), logFile }));
+    expect(valueOf(result)).toStrictEqual({ code: 0, stdout: '', stderr: '' });
+    const logged = readFileSync(logFile, 'utf8');
+    expect(logged).toContain('out');
+    expect(logged).toContain('err');
+  });
+
+  it('[ADX-05] a missing program and an empty command fail as not-installed', async () => {
+    const missing = await runOp(
+      execOf({})({ command: path.join(folder, 'no-such-program'), args: [], timeout: LIMIT }),
+    );
+    expect(execError(missing)).toBeInstanceOf(ExecError);
+    expect(execError(missing).reason).toBe('not-installed');
+    const empty = await runOp(execOf({})({ command: '', args: [], timeout: LIMIT }));
+    expect(execError(empty).reason).toBe('not-installed');
+  });
+
+  it('[ADX-06] a short limit ends a sleeping child and its pid is gone', async () => {
+    const pidFile = path.join(folder, 'pid');
+    const result = await runOp(execOf({})({ ...node(SLEEPER, pidFile), timeout: CHILD_LIMIT }));
+    expect(execError(result).reason).toBe('timeout');
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(await until(() => !isAlive(pid))).toBe(true);
+  });
+
+  it('[ADX-07] an abort of the op ends the child', async () => {
+    const pidFile = path.join(folder, 'pid');
+    const clock = fakeClock();
+    const running = runOp(timeout(execOf({})(node(SLEEPER, pidFile)), SHORT), {}, { clock });
+    expect(await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '')).toBe(
+      true,
+    );
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    await clock.advance(SHORT);
+    const result = await running;
+    expect(result.kind).toBe('failure');
+    expect(await until(() => !isAlive(pid))).toBe(true);
+  });
+
+  it('[ADX-08] a child that ignores SIGTERM gets SIGKILL after the grace', async () => {
+    const pidFile = path.join(folder, 'pid');
+    const started = Date.now();
+    const result = await runOp(
+      execOf({}, { killGrace: GRACE })({ ...node(STUBBORN, pidFile), timeout: CHILD_LIMIT }),
+    );
+    expect(execError(result).reason).toBe('timeout');
+    expect(Date.now() - started).toBeGreaterThanOrEqual(GRACE);
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    expect(isAlive(pid)).toBe(false);
+  });
+});

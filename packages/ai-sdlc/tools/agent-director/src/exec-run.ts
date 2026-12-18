@@ -1,0 +1,143 @@
+import type { ChildProcess } from 'node:child_process';
+import type { Readable } from 'node:stream';
+import { DEFAULT_CLOCK } from '@better-effect/kernel';
+import { errorCode, errorMessage } from '@better-effect/kernel/guards';
+import { ExecError } from './errors.ts';
+import type { Environment } from './model.ts';
+import type { ExecInput, ExecOutput } from './ports.ts';
+
+export const EXEC_OUTPUT_LIMIT = 268_435_456;
+export const EXEC_COLOR_OFF = 'NO_COLOR';
+const MISSING_PROGRAM = 'ENOENT';
+
+export interface ExecHost {
+  readonly spawn: (input: ExecInput, env: NodeJS.ProcessEnv) => ChildProcess;
+  readonly append: (file: string, text: string) => void;
+}
+
+interface Running {
+  readonly host: ExecHost;
+  readonly input: ExecInput;
+  readonly child: ChildProcess;
+  readonly grace: number;
+  failure: ExecError | undefined;
+  killer: Promise<void> | undefined;
+  bytes: number;
+  stdout: string;
+  stderr: string;
+}
+
+export function environmentOf(
+  base: Environment,
+  patch: Environment | undefined,
+): NodeJS.ProcessEnv {
+  const merged: Environment = { ...base, ...patch, [EXEC_COLOR_OFF]: '1' };
+  return Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined));
+}
+
+function commandOf(input: ExecInput): readonly string[] {
+  return [input.command, ...input.args];
+}
+
+export function timeoutFailure(input: ExecInput): ExecError {
+  return new ExecError({
+    message: `${input.command}: no end after ${String(input.timeout)} ms`,
+    command: commandOf(input),
+    reason: 'timeout',
+  });
+}
+
+export function failureOf(input: ExecInput, thrown: unknown): ExecError {
+  if (thrown instanceof ExecError) return thrown;
+  const missing = errorCode(thrown) === MISSING_PROGRAM;
+  return new ExecError({
+    message: `${input.command}: ${errorMessage(thrown)}`,
+    command: commandOf(input),
+    reason: missing || input.command === '' ? 'not-installed' : 'failed',
+  });
+}
+
+function limitFailure(input: ExecInput): ExecError {
+  return new ExecError({
+    message: `${input.command}: output is larger than ${String(EXEC_OUTPUT_LIMIT)} bytes`,
+    command: commandOf(input),
+    reason: 'failed',
+  });
+}
+
+async function killLater(running: Running): Promise<void> {
+  await DEFAULT_CLOCK.sleep(running.grace);
+  running.child.kill('SIGKILL');
+}
+
+function stop(running: Running, failure: ExecError | undefined): void {
+  running.failure ??= failure;
+  running.child.kill('SIGTERM');
+  running.killer = killLater(running);
+}
+
+function collect(running: Running, which: 'stdout' | 'stderr', chunk: string): void {
+  running.bytes += Buffer.byteLength(chunk);
+  if (running.bytes > EXEC_OUTPUT_LIMIT) {
+    stop(running, limitFailure(running.input));
+  } else if (running.input.logFile === undefined) {
+    running[which] += chunk;
+  } else {
+    running.host.append(running.input.logFile, chunk);
+  }
+}
+
+function watch(running: Running, stream: Readable | null, which: 'stdout' | 'stderr'): void {
+  stream?.setEncoding('utf8');
+  stream?.on('data', (chunk: string) => {
+    collect(running, which, chunk);
+  });
+}
+
+async function closing(child: ChildProcess): Promise<number | null> {
+  return new Promise<number | null>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', resolve);
+  });
+}
+
+function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: number): Running {
+  const child = host.spawn(input, env);
+  const running: Running = {
+    host,
+    input,
+    child,
+    grace,
+    failure: undefined,
+    killer: undefined,
+    bytes: 0,
+    stdout: '',
+    stderr: '',
+  };
+  watch(running, child.stdout, 'stdout');
+  watch(running, child.stderr, 'stderr');
+  child.stdin?.on('error', () => undefined);
+  child.stdin?.end(input.stdin ?? '');
+  return running;
+}
+
+export async function runChild(
+  host: ExecHost,
+  input: ExecInput,
+  env: NodeJS.ProcessEnv,
+  grace: number,
+  signal: AbortSignal,
+): Promise<ExecOutput> {
+  const running = begin(host, input, env, grace);
+  const onAbort = (): void => {
+    stop(running, undefined);
+  };
+  signal.addEventListener('abort', onAbort, { once: true });
+  try {
+    const code = await closing(running.child);
+    if (running.failure !== undefined) return await Promise.reject(running.failure);
+    return { code: code ?? 1, stdout: running.stdout, stderr: running.stderr };
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
