@@ -19,6 +19,7 @@ import type { ClaimMarker, ParsedMarker } from './markers.ts';
 import { isoOf, leaseUntilOf, runIDOf, RUN_FILES } from './model.ts';
 import type { Independence, RunRecord, WorkState } from './model.ts';
 import { patchSlot } from './state-cell.ts';
+import type { StateCell } from './state-cell.ts';
 import type { Claimed } from './steps.ts';
 
 export {
@@ -252,14 +253,18 @@ function lineOf(
   });
 }
 
-function recordPost(ports: ClaimPorts, input: ClaimInput, id: number): Op<void, StateError> {
+export function recordClaimPost(
+  state: StateCell,
+  slotName: string,
+  id: number,
+): Op<void, StateError> {
   return op<{ errors: StateError }>('claim-record-post')(async (ctx) => {
     await ctx.use(
-      ports.state.update((state) => ({
-        ...state,
-        counters: { ...state.counters, runs: state.counters.runs + 1 },
-        slots: state.slots.map((slot) =>
-          slot.slot === input.slot && slot.run !== null
+      state.update((current) => ({
+        ...current,
+        counters: { ...current.counters, runs: current.counters.runs + 1 },
+        slots: current.slots.map((slot) =>
+          slot.slot === slotName && slot.run !== null
             ? {
                 ...slot,
                 phase: 'claimed',
@@ -336,7 +341,7 @@ function finishClaim(
       return { kind: 'pending', why: 'the claim marker is unverified' };
     if (posted.kind === 'failed')
       return ctx.use(abandoned(ports, input, started, 'the claim marker was refused'));
-    await ctx.use(recordPost(ports, input, posted.id));
+    await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
     const assigned = await ctx.use(tried(ports, () => ports.tracker.assign(input.issue)));
     if (!assigned.ok) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
