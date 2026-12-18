@@ -1,4 +1,326 @@
-import { notImplemented } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { beatInputOf, beatOnce } from './beat.ts';
+import { giveBackRef, markersOf, tried } from './claim-io.ts';
+import type { ClaimPorts } from './claim-io.ts';
+import { recordClaimPost } from './claim.ts';
+import type { StateError } from './errors.ts';
+import { newestOf } from './markers.ts';
+import type { ClaimMarker, ParsedMarker } from './markers.ts';
+import { RUN_FILES } from './model.ts';
+import type { Outcome, RunRecord, SlotRecord, WorkState } from './model.ts';
+import type { Agent, HerdrPort } from './ports.ts';
+import { patchSlot } from './state-cell.ts';
+import type { Claimed, RecoverAction } from './steps.ts';
 
-export const recoverAll: () => never = notImplemented;
-export const resolvePending: () => never = notImplemented;
+export type { RecoverAction } from './steps.ts';
+
+export interface RecoverFacts {
+  readonly markers: readonly ParsedMarker[];
+  readonly readFailed: boolean;
+  readonly refs: readonly string[];
+  readonly agent: Agent | undefined;
+  readonly herdrServer: string | null;
+  readonly resultExists: boolean;
+  readonly refCreated: boolean;
+  readonly now: number;
+}
+
+export interface RecoverPlan {
+  readonly action: RecoverAction;
+  readonly foundId?: number;
+  readonly deleteRef?: boolean;
+  readonly lateBeat?: boolean;
+  readonly record?: { readonly outcome: Outcome; readonly cause: string };
+}
+
+export interface PendingPorts extends ClaimPorts {
+  readonly herdr: HerdrPort;
+}
+
+export interface RecoverPorts extends PendingPorts {
+  readonly breakerMs: number;
+  readonly clear: (slot: string) => Op<unknown, StateError>;
+  readonly onContinue: (claimed: Claimed) => void;
+}
+
+const CONTINUING: readonly string[] = Object.freeze(['free', 'claimed', 'ordered']);
+
+function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker | undefined {
+  return markers.find(
+    (marker): marker is ClaimMarker => marker.kind === 'claim' && marker.run === runID,
+  );
+}
+
+function pendingPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
+  if (facts.readFailed) return { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
+  const own = ownClaim(facts.markers, run.runId);
+  if (own !== undefined) {
+    return { action: { kind: 'continue', slot: slot.slot, phase: 'claimed' }, foundId: own.id };
+  }
+  const started = Date.parse(run.phaseAt);
+  const newer = facts.markers.some(
+    (marker) =>
+      marker.kind === 'claim' &&
+      marker.stage === run.state &&
+      Date.parse(marker.createdAt) >= started,
+  );
+  if (facts.refCreated && !newer) {
+    return {
+      action: { kind: 'drop', slot: slot.slot, why: 'ref created, no marker: own ref deleted' },
+      deleteRef: true,
+    };
+  }
+  return { action: { kind: 'drop', slot: slot.slot, why: 'claim never posted' } };
+}
+
+function sessionAlive(slot: SlotRecord, facts: RecoverFacts): boolean {
+  if (facts.resultExists) return true;
+  if (facts.agent === undefined) return false;
+  if (facts.agent.status === 'working') return true;
+  return slot.session.state === 'used' && slot.session.startedIn === facts.herdrServer;
+}
+
+function ownPlan(slot: SlotRecord, facts: RecoverFacts): RecoverPlan {
+  if (CONTINUING.includes(slot.phase)) {
+    const phase = slot.phase === 'ordered' ? 'ordered' : 'claimed';
+    return { action: { kind: 'continue', slot: slot.slot, phase }, lateBeat: true };
+  }
+  if (sessionAlive(slot, facts)) {
+    const phase = slot.phase === 'launched' ? 'launched' : 'running';
+    return { action: { kind: 'continue', slot: slot.slot, phase }, lateBeat: true };
+  }
+  return {
+    action: { kind: 'finish', slot: slot.slot, outcome: 'failed', cause: 'session-lost' },
+    record: { outcome: 'failed', cause: 'session-lost' },
+  };
+}
+
+export function recoverPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
+  if (run.claimCommentId === null) return pendingPlan(slot, run, facts);
+  if (slot.phase === 'finishing') {
+    return { action: { kind: 'finish', slot: slot.slot, outcome: undefined, cause: 'resume' } };
+  }
+  if (facts.readFailed) return { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
+  const closing = facts.markers.find(
+    (marker) => (marker.kind === 'released' || marker.kind === 'trace') && marker.run === run.runId,
+  );
+  if (closing !== undefined) {
+    const outcome = closing.kind === 'trace' ? closing.outcome : undefined;
+    return { action: { kind: 'finish', slot: slot.slot, outcome, cause: 'already-closed' } };
+  }
+  const newest = newestOf(facts.markers);
+  if (newest?.kind !== 'claim' || newest.run !== run.runId) {
+    return {
+      action: {
+        kind: 'finish',
+        slot: slot.slot,
+        outcome: 'ownership-lost',
+        cause: 'ownership-lost',
+      },
+      record: { outcome: 'ownership-lost', cause: 'ownership-lost' },
+    };
+  }
+  return ownPlan(slot, facts);
+}
+
+export function recoverDecision(
+  slot: SlotRecord,
+  run: RunRecord,
+  facts: RecoverFacts,
+): RecoverAction {
+  return recoverPlan(slot, run, facts).action;
+}
+
+function stateOf(run: RunRecord): WorkState {
+  return run.state === 'job' ? 'plan' : run.state;
+}
+
+export function recoveredClaimed(slot: SlotRecord, run: RunRecord): Claimed {
+  return {
+    slot: slot.slot,
+    runId: run.runId,
+    runDir: run.runDir,
+    issue: run.issue,
+    state: stateOf(run),
+    pull: run.pull ?? undefined,
+    claimRef: run.claimRef,
+    claimCommentId: run.claimCommentId ?? 0,
+    snapshot: {
+      issue: {
+        number: run.issue,
+        restId: 0,
+        title: '',
+        url: '',
+        state: 'open',
+        labels: [],
+        body: '',
+        createdAt: '',
+        assignees: [],
+      },
+      issueComments: [],
+      pull: undefined,
+      pullComments: [],
+      blockers: [],
+      claimRefs: [],
+      readAt: 0,
+    },
+    independence: null,
+    continues: undefined,
+  };
+}
+
+function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<RecoverFacts> {
+  return op('recover-facts')(async (ctx) => {
+    const comments = await ctx.use(tried(ports, () => ports.tracker.comments(run.issue)));
+    const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
+    const agent = await ctx.use(settle(ports.herdr.agent(slot.slot)));
+    const result = await ctx.use(settle(ports.files.exists(run.runDir, RUN_FILES.result)));
+    const created = await ctx.use(settle(ports.files.exists(run.runDir, RUN_FILES.refCreated)));
+    return {
+      markers: comments.ok ? markersOf(comments.value) : [],
+      readFailed: !comments.ok,
+      refs: refs.ok ? refs.value : [],
+      agent: agent.kind === 'ok' ? agent.value : undefined,
+      herdrServer: ports.state.get().herdrServer,
+      resultExists: result.kind === 'ok' && result.value,
+      refCreated: created.kind === 'ok' && created.value,
+      now: ports.clock.now(),
+    };
+  });
+}
+
+function applyDrop(
+  ports: PendingPorts,
+  slot: SlotRecord,
+  run: RunRecord,
+  deleteRef: boolean,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('recover-drop')(async (ctx) => {
+    if (deleteRef) await ctx.use(giveBackRef(ports, run.claimRef));
+    await ctx.use(
+      patchSlot(ports.state, slot.slot, (record) => ({ ...record, run: null, phase: 'free' })),
+    );
+    await ctx.use(ports.files.remove(run.runDir));
+  });
+}
+
+function lateBeat(
+  ports: RecoverPorts,
+  slot: SlotRecord,
+  run: RunRecord,
+): Op<'ok' | 'lost' | 'unknown'> {
+  return op('recover-late-beat')(async (ctx) => {
+    const claimed = recoveredClaimed(slot, run);
+    const input = beatInputOf({ ...ports, cell: ports.state }, claimed, () => undefined);
+    const beat = await ctx.use(beatOnce(input));
+    if (beat.kind === 'lost') return 'lost';
+    return beat.kind === 'beaten' ? 'ok' : 'unknown';
+  });
+}
+
+export function markFinishing(
+  ports: PendingPorts,
+  slot: string,
+  record: { readonly outcome: Outcome; readonly cause: string },
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('recover-mark-finishing')(async (ctx) => {
+    await ctx.use(
+      patchSlot(ports.state, slot, (current) =>
+        current.run === null
+          ? current
+          : {
+              ...current,
+              phase: 'finishing',
+              run: { ...current.run, outcome: record.outcome, cause: record.cause },
+            },
+      ),
+    );
+  });
+}
+
+function afterContinue(ports: RecoverPorts, slot: SlotRecord): void {
+  const current = ports.state.get().slots.find((each) => each.slot === slot.slot);
+  const kept = current?.run;
+  if (current !== undefined && kept !== null && kept !== undefined) {
+    ports.onContinue(recoveredClaimed(current, kept));
+  }
+}
+
+function lateBeatAction(
+  ports: RecoverPorts,
+  slot: SlotRecord,
+  run: RunRecord,
+): Op<RecoverAction | undefined, StateError> {
+  return op<{ errors: StateError }>('recover-late-beat-action')(async (ctx) => {
+    const beat = await ctx.use(lateBeat(ports, slot, run));
+    if (beat === 'unknown') return { kind: 'wait', slot: slot.slot, why: 'ownership unknown' };
+    if (beat === 'ok') return undefined;
+    const record = { outcome: 'ownership-lost' as const, cause: 'ownership-lost' };
+    await ctx.use(markFinishing(ports, slot.slot, record));
+    return { kind: 'finish', slot: slot.slot, outcome: 'ownership-lost', cause: 'ownership-lost' };
+  });
+}
+
+function carryOut(
+  ports: RecoverPorts,
+  slot: SlotRecord,
+  run: RunRecord,
+  plan: RecoverPlan,
+): Op<RecoverAction, StateError> {
+  return op<{ errors: StateError }>('recover-carry-out')(async (ctx) => {
+    if (plan.action.kind === 'drop') {
+      await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
+      return plan.action;
+    }
+    if (plan.foundId !== undefined)
+      await ctx.use(recordClaimPost(ports.state, slot.slot, plan.foundId));
+    if (plan.record !== undefined) await ctx.use(markFinishing(ports, slot.slot, plan.record));
+    if (plan.lateBeat === true) {
+      const changed = await ctx.use(lateBeatAction(ports, slot, run));
+      if (changed !== undefined) return changed;
+    }
+    if (plan.action.kind === 'continue') afterContinue(ports, slot);
+    return plan.action;
+  });
+}
+
+export function resolvePending(
+  ports: PendingPorts,
+  slot: SlotRecord,
+): Op<RecoverAction, StateError> {
+  return op<{ errors: StateError }>('recover-resolve-pending')(async (ctx) => {
+    const run = slot.run;
+    if (run === null) return { kind: 'wait', slot: slot.slot, why: 'no run' };
+    const facts = await ctx.use(factsOf(ports, slot, run));
+    const plan = pendingPlan(slot, run, facts);
+    const found = plan.foundId;
+    if (plan.action.kind === 'drop')
+      await ctx.use(applyDrop(ports, slot, run, plan.deleteRef === true));
+    if (found !== undefined) await ctx.use(recordClaimPost(ports.state, slot.slot, found));
+    return plan.action;
+  });
+}
+
+export function recoverAll(
+  ports: RecoverPorts,
+  input: { readonly now: number },
+): Op<readonly RecoverAction[], StateError> {
+  return op<{ errors: StateError }>('recover-all')(async (ctx) => {
+    const actions: RecoverAction[] = [];
+    for (const slot of ports.state.get().slots.filter((each) => each.role === 'worker')) {
+      const run = slot.run;
+      if (run === null) {
+        if (slot.session.state === 'used') {
+          await ctx.use(ports.clear(slot.slot));
+          actions.push({ kind: 'clear', slot: slot.slot });
+        }
+        continue;
+      }
+      const facts = await ctx.use(factsOf(ports, slot, run));
+      const plan = recoverPlan(slot, run, { ...facts, now: input.now });
+      actions.push(await ctx.use(carryOut(ports, slot, run, plan)));
+    }
+    return actions;
+  });
+}
