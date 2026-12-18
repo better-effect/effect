@@ -392,6 +392,24 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  packages/ai-sdlc/tools/agent-director:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../kernel
+      '@better-effect/schedule':
+        specifier: workspace:*
+        version: link:../../../schedule
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
+
   packages/ai-sdlc/tools/pick:
     dependencies:
       '@better-effect/cache':

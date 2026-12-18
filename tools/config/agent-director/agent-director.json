@@ -1,0 +1,36 @@
+{
+  "modelsFile": "ai-sdlc/repository/config/models.md",
+  "repositoryFile": "ai-sdlc/repository/config/repository.md",
+  "workOrderTask": "ai-sdlc/tasks/work-a-work-order.md",
+  "telemetryCheck": ["bash", "tools/scripts/setup-otel.sh", "--check"],
+  "telemetryDoc": "ai-sdlc/humans-readme/telemetry.md",
+  "processFolder": "ai-sdlc",
+  "processEntry": "AGENTS.md",
+  "worktreesFolder": ".worktrees",
+  "scratchFolder": "ai-sdlc-scratchpad",
+  "nxCacheFolder": ".nx/cache",
+  "limitsFile": "ai-sdlc/common-knowledge/limits.md",
+  "markersFile": "ai-sdlc/common-knowledge/tracker/markers.md",
+  "transitionFiles": [
+    "ai-sdlc/common-knowledge/states/transition-table.md",
+    "ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md"
+  ],
+  "routeFiles": [
+    "ai-sdlc/routes/by-state.md",
+    "ai-sdlc/routes/in-code-review.md",
+    "ai-sdlc/routes/in-merge.md",
+    "ai-sdlc/routes/in-plan-review.md"
+  ],
+  "inputsBeforeExecutionFile": "ai-sdlc/common-knowledge/tracker/inputs-before-execution.md",
+  "roundNumberFile": "ai-sdlc/common-knowledge/review/round-number.md",
+  "otelReport": ["node", "packages/tools/otel-report/src/main.ts"],
+  "workerReport": ["node", "packages/tools/worker-report/src/main.ts"],
+  "redScope": ["node", "tools/scripts/check-red-scope.ts"],
+  "jobTasks": {
+    "sweep": "ai-sdlc/tasks/run-a-sweep.md",
+    "watch": "ai-sdlc/tasks/watch-the-team.md",
+    "polish": "ai-sdlc/tasks/polish-the-process.md",
+    "heal": "ai-sdlc/tasks/heal-the-process.md"
+  },
+  "selfPaths": ["packages/ai-sdlc/tools/agent-director", "packages/ai-sdlc/tools/pick"]
+}

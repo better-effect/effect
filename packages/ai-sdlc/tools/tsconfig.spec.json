@@ -10,6 +10,7 @@
   },
   "include": ["test/**/*.ts", "rstest.config.ts"],
   "references": [
+    { "path": "./agent-director/tsconfig.lib.json" },
     { "path": "./pick/tsconfig.lib.json" },
     { "path": "./process-docs/tsconfig.lib.json" }
   ]

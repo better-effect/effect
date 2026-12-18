@@ -3,7 +3,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
   "tags": ["scope:tooling"],
-  "implicitDependencies": ["!tools", "tools-pick", "tools-process-docs"],
+  "implicitDependencies": ["!tools", "tools-pick", "tools-process-docs", "tools-agent-director"],
   "targets": {
     "test": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],

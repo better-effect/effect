@@ -6,6 +6,7 @@ import config from '../rstest.config.ts';
 const PROJECT = path.resolve(import.meta.dirname, '..');
 const SPEC_SUFFIX = '.spec.ts';
 const EVERY_SPEC = 'test/**/*.spec.ts';
+const AGENT_DIRECTOR_SUITE = 'agent-director-';
 const EXPECTED_SUITES: readonly string[] = [
   'layout',
   'm2',
@@ -18,9 +19,15 @@ const EXPECTED_SUITES: readonly string[] = [
 
 const suiteOf = (file: string): string => path.basename(file, SPEC_SUFFIX);
 
-function discovered(include: readonly string[]): readonly string[] {
+function suitesFound(include: readonly string[]): readonly string[] {
   const files = include.flatMap((pattern) => globSync(pattern, { cwd: PROJECT }));
   return [...new Set(files.filter((file) => file.endsWith(SPEC_SUFFIX)).map(suiteOf))].toSorted();
+}
+
+const isAgentDirector = (suite: string): boolean => suite.startsWith(AGENT_DIRECTOR_SUITE);
+
+function discovered(include: readonly string[]): readonly string[] {
+  return suitesFound(include).filter((suite) => !isAgentDirector(suite));
 }
 
 const missingFrom = (found: readonly string[]): readonly string[] =>
@@ -50,5 +57,11 @@ describe('[layout] the AI SDLC tool suites under packages/ai-sdlc/tools', () => 
 
   it('[LAY-04] every spec file under test is inside the include', () => {
     expect(discovered([EVERY_SPEC])).toStrictEqual(discovered(config.include ?? []));
+  });
+
+  it('[LAY-05] every agent-director suite is inside the include', () => {
+    const everyAgentDirector = suitesFound([EVERY_SPEC]).filter(isAgentDirector);
+    const included = suitesFound(config.include ?? []).filter(isAgentDirector);
+    expect(included).toStrictEqual(everyAgentDirector);
   });
 });
