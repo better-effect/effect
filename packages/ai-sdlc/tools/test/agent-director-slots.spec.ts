@@ -9,11 +9,12 @@ import {
   waiting,
   workspaceLabel,
 } from '../agent-director/src/slots.ts';
+import type { AnswerLine } from '../agent-director/src/model.ts';
 import type { SlotPlan } from '../agent-director/src/slots.ts';
 import type { SlotReport } from '../agent-director/src/steps.ts';
 import { sampleAnswer, sampleSlot } from './support/agent-director/fixtures.ts';
 
-const vendorOf = (model: string): string | undefined => model.split('-')[0];
+const vendorOf = (line: AnswerLine): string | undefined => line.model.split('-')[0];
 
 function failureOf(result: ReturnType<typeof slotsOf>): { check: string; message: string } {
   if (result.kind === 'ok') return { check: 'none', message: 'no failure' };
@@ -112,7 +113,9 @@ describe('slots: unit tests generated from this BDD description: Given an answer
         { harness: 'codex', model: 'mystery', workers: 1 },
       ],
     });
-    const failure = failureOf(slotsOf(answer, (model) => (model === 'mystery' ? undefined : 'x')));
+    const failure = failureOf(
+      slotsOf(answer, (line) => (line.model === 'mystery' ? undefined : 'x')),
+    );
     expect(failure.check).toBe('vendor');
     expect(failure.message).toBe('mystery has no vendor: mbp-worker-2 cannot start');
   });

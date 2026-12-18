@@ -145,7 +145,7 @@ export function ensureSlots(
   input: EnsureInput,
 ): Op<EnsureReport, CheckFailed | HerdrError | StateError> {
   return op<{ errors: CheckFailed | HerdrError | StateError }>('ensure-slots')(async (ctx) => {
-    const plans = slotsOf(input.answer, deps.vendorOf);
+    const plans = slotsOf(input.answer, (line) => deps.vendorOf(line.model));
     if (plans.kind === 'failure') return ctx.fail(plans.error);
     const start = deps.book.get();
     const self = { login: start.login, machine: start.machine };

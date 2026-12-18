@@ -3,7 +3,7 @@ import type { OpResult } from '@better-effect/kernel';
 import { SLOT_NAME_PATTERN } from './constants.ts';
 import { CheckFailed } from './errors.ts';
 import { agentIDOf } from './model.ts';
-import type { Answer, HarnessKind, SlotRecord } from './model.ts';
+import type { Answer, AnswerLine, HarnessKind, SlotRecord } from './model.ts';
 import type { SlotReport } from './steps.ts';
 
 export const SLOT_NAME_TEXT = '[a-z][a-z0-9_-]{0,31}';
@@ -42,14 +42,14 @@ function failed(check: string, message: string): CheckFailed {
 
 export function slotsOf(
   answer: Answer,
-  vendorOf: (model: string) => string | undefined,
+  vendorOf: (line: AnswerLine) => string | undefined,
 ): OpResult<readonly SlotPlan[], CheckFailed> {
   if (answer.prefix === '') {
     return err(failed('prefix', 'the prefix is necessary (epic §A1, decision 18)'));
   }
   const plans: SlotPlan[] = [];
   for (const line of answer.lines) {
-    const vendor = vendorOf(line.model);
+    const vendor = vendorOf(line);
     for (let each = 0; each < line.workers; each += 1) {
       const slot = slotName(answer.prefix, plans.length + 1);
       if (!SLOT_NAME_PATTERN.test(slot)) {
