@@ -2,8 +2,9 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { SLOT_NAME_PATTERN } from './constants.ts';
 import { CheckFailed } from './errors.ts';
-import { agentIDOf } from './model.ts';
-import type { Answer, AnswerLine, HarnessKind, SlotRecord } from './model.ts';
+import type { JobChoice } from './choose.ts';
+import { agentIDOf, JOB_NAMES } from './model.ts';
+import type { Answer, AnswerLine, HarnessKind, JobName, SlotRecord, SlotRole } from './model.ts';
 import type { SlotReport } from './steps.ts';
 
 export const SLOT_NAME_TEXT = '[a-z][a-z0-9_-]{0,31}';
@@ -12,7 +13,7 @@ export const SETUP_FIX = 'pnpm contribute --setup';
 export interface SlotPlan {
   readonly slot: string;
   readonly agentId: string;
-  readonly role: 'worker';
+  readonly role: SlotRole;
   readonly harness: HarnessKind;
   readonly model: string;
   readonly vendor: string;
@@ -25,6 +26,10 @@ export type SlotChange =
 
 export function slotName(prefix: string, n: number): string {
   return `${prefix}-worker-${String(n)}`;
+}
+
+export function jobSlotName(prefix: string, job: JobName): string {
+  return `${prefix}-${job}`;
 }
 
 export function workspaceLabel(slot: string, model: string, extra?: string): string {
@@ -71,6 +76,35 @@ export function slotsOf(
   return ok(plans);
 }
 
+export function jobSlotsOf(input: {
+  readonly login: string;
+  readonly machine: string;
+  readonly prefix: string;
+  readonly jobs: readonly JobChoice[];
+}): OpResult<readonly SlotPlan[], CheckFailed> {
+  if (input.prefix === '') {
+    return err(failed('prefix', 'the prefix is necessary (epic §A1, decision 18)'));
+  }
+  const plans: SlotPlan[] = [];
+  for (const job of JOB_NAMES) {
+    const choice = input.jobs.find((each) => each.job === job);
+    if (choice === undefined) continue;
+    const slot = jobSlotName(input.prefix, job);
+    if (!SLOT_NAME_PATTERN.test(slot)) {
+      return err(failed('slot-name', `${slot} does not match ${SLOT_NAME_TEXT}`));
+    }
+    plans.push({
+      slot,
+      agentId: agentIDOf(input.login, input.machine, slot),
+      role: job,
+      harness: choice.harness,
+      model: choice.model,
+      vendor: choice.vendor,
+    });
+  }
+  return ok(plans);
+}
+
 function changeOf(plan: SlotPlan, record: SlotRecord | undefined): SlotChange {
   if (record === undefined) return { kind: 'new', plan };
   const same = record.harness === plan.harness && record.model === plan.model;
@@ -89,7 +123,7 @@ export function diffSlots(
     ),
   );
   const gone = records
-    .filter((record) => record.role === 'worker' && !known.has(record.slot))
+    .filter((record) => !known.has(record.slot))
     .map((record): SlotChange => ({ kind: 'gone', record }));
   return [...planned, ...gone];
 }

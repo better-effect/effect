@@ -1,18 +1,30 @@
-import { mapError } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
+import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
-import { CheckFailed } from './errors.ts';
+import { decodeJobLines } from './choose-jobs.ts';
+import type { CheckFailed } from './errors.ts';
 import type { StateError } from './errors.ts';
 import { isoOf, MACHINE_PATTERN, MAX_WORKERS, PREFIX_PATTERN } from './model.ts';
 import type { Answer, AnswerLine, JobLine } from './model.ts';
-import type { AnswerFile, Prompter } from './ports.ts';
+import type { Prompter } from './ports.ts';
 import { answerProblems, isAnswer } from './state-schema.ts';
 
-export const MAX_WRONG_ANSWERS = 3;
-export const ANSWER_CHECK = 'answer';
-export const SETUP_FIX = 'run pnpm contribute --setup';
+export { ANSWER_CHECK, MAX_WRONG_ANSWERS, SETUP_FIX } from './ask-kit.ts';
+export type { AskDeps } from './ask-kit.ts';
+export {
+  JOB_VENDOR_SAY,
+  askJobs,
+  decodeJobLines,
+  jobChoiceOf,
+  mergeJobLines,
+  vendorClash,
+} from './choose-jobs.ts';
+export type { JobChoice } from './choose-jobs.ts';
+
 export const MACHINE_LENGTH = 16;
 export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
@@ -24,19 +36,9 @@ export interface AskInput {
   readonly usable: readonly UsableHarness[];
   readonly host: string;
 }
-export interface AskDeps {
-  readonly prompter: Prompter;
-  readonly answers: AnswerFile;
-  readonly now: () => number;
-}
-
 const WHOLE_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 const YES: readonly string[] = Object.freeze(['y', 'yes']);
 const NO: readonly string[] = Object.freeze(['n', 'no']);
-
-function answerFailure(message: string, fix: string): CheckFailed {
-  return new CheckFailed({ check: ANSWER_CHECK, message, fix });
-}
 
 export function decodeAnswer(text: string): OpResult<Answer, CheckFailed> {
   const parsed = parseJson(text);
@@ -83,26 +85,6 @@ export function answerProblem(
   return answer.lines.map((line) => lineProblem(line, usable)).find((text) => text !== undefined);
 }
 
-const endedInput = (): CheckFailed =>
-  answerFailure('the input ended', 'run pnpm contribute --setup in a terminal');
-
-function ask<T>(
-  prompter: Prompter,
-  question: string,
-  parse: (text: string) => T | undefined,
-  expected: string,
-): Op<T, CheckFailed> {
-  return op<{ errors: CheckFailed }>('ask-question')(async (ctx) => {
-    for (let wrong = 0; wrong < MAX_WRONG_ANSWERS; wrong += 1) {
-      const reply = (await ctx.use(mapError(prompter.ask(question), endedInput))).trim();
-      const parsed = parse(reply);
-      if (parsed !== undefined) return parsed;
-      prompter.say(`contribute: "${reply}" is not valid. Expected ${expected}.`);
-    }
-    return ctx.fail(answerFailure('no valid answer', SETUP_FIX));
-  });
-}
-
 function patternParser(pattern: Readonly<RegExp>): (text: string) => string | undefined {
   return (text) => (pattern.test(text) ? text : undefined);
 }
@@ -111,13 +93,6 @@ function countParser(most: number): (text: string) => number | undefined {
   return (text) => {
     const count = WHOLE_NUMBER.test(text) ? Number(text) : undefined;
     return count !== undefined && count <= most ? count : undefined;
-  };
-}
-
-function choiceParser(size: number): (text: string) => number | undefined {
-  return (text) => {
-    const at = WHOLE_NUMBER.test(text) ? Number(text) : 0;
-    return at >= 1 && at <= size ? at - 1 : undefined;
   };
 }
 
@@ -213,6 +188,14 @@ function questions(
   });
 }
 
+function savedJobsOf(text: string | undefined, saved: Answer | undefined): readonly JobLine[] {
+  if (saved !== undefined) return saved.jobs;
+  const parsed = text === undefined ? undefined : parseJson(text);
+  return parsed?.kind === 'ok' && isRecord(parsed.value)
+    ? decodeJobLines(parsed.value['jobs'])
+    : [];
+}
+
 export function readOrAsk(input: AskInput, deps: AskDeps): Op<Answer, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('read-or-ask')(async (ctx) => {
     const text = await ctx.use(deps.answers.read());
@@ -225,7 +208,7 @@ export function readOrAsk(input: AskInput, deps: AskDeps): Op<Answer, CheckFaile
     ) {
       return saved;
     }
-    const answer = await ctx.use(questions(input, deps, saved?.jobs ?? []));
+    const answer = await ctx.use(questions(input, deps, savedJobsOf(text, saved)));
     await ctx.use(deps.answers.write(answer));
     return answer;
   });

@@ -2,6 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import {
   diffSlots,
   isLabelOf,
+  jobSlotName,
+  jobSlotsOf,
   slotName,
   slotsOf,
   summaryLines,
@@ -10,16 +12,35 @@ import {
   workspaceLabel,
 } from '../agent-director/src/slots.ts';
 import type { AnswerLine } from '../agent-director/src/model.ts';
+import type { JobChoice } from '../agent-director/src/choose.ts';
 import type { SlotPlan } from '../agent-director/src/slots.ts';
 import type { SlotReport } from '../agent-director/src/steps.ts';
 import { sampleAnswer, sampleSlot } from './support/agent-director/fixtures.ts';
 
 const vendorOf = (line: AnswerLine): string | undefined => line.model.split('-')[0];
 
-function failureOf(result: ReturnType<typeof slotsOf>): { check: string; message: string } {
+function failureOf(result: ReturnType<typeof slotsOf>): {
+  check: string;
+  message: string;
+} {
   if (result.kind === 'ok') return { check: 'none', message: 'no failure' };
   return { check: result.error.check, message: result.error.message };
 }
+
+const SWEEP: JobChoice = {
+  job: 'sweep',
+  harness: 'claude',
+  model: 'claude-sonnet-5-5',
+  everyMinutes: 5,
+  vendor: 'claude',
+};
+const WATCH: JobChoice = {
+  job: 'watch',
+  harness: 'codex',
+  model: 'gpt-6-luna',
+  everyMinutes: 15,
+  vendor: 'gpt',
+};
 
 function planOf(slot: string, model = 'claude-sonnet-5-5'): SlotPlan {
   return {
@@ -149,8 +170,66 @@ describe('slots: unit tests generated from this BDD description: Given an answer
     expect(diffSlots([], [])).toStrictEqual([]);
   });
 
-  it('[ADSL-10] a record of a job slot is never a gone worker slot', () => {
+  it('[ADSL-10] a record of a job slot that no plan names is gone, as a worker slot is', () => {
     const records = [sampleSlot({ slot: 'sweep', role: 'sweep' })];
-    expect(diffSlots([], records)).toStrictEqual([]);
+    expect(diffSlots([], records).map((change) => change.kind)).toStrictEqual(['gone']);
+  });
+
+  it('[ADSL-J1] prefix mbp with sweep and watch gives mbp-sweep and mbp-watch with roles and agent ids (valid)', () => {
+    const result = jobSlotsOf({
+      login: 'octo',
+      machine: 'mbp',
+      prefix: 'mbp',
+      jobs: [WATCH, SWEEP],
+    });
+    expect(result.kind).toBe('ok');
+    if (result.kind !== 'ok') return;
+    expect(result.value.map((plan) => [plan.slot, plan.role, plan.agentId])).toStrictEqual([
+      ['mbp-sweep', 'sweep', 'octo/mbp/mbp-sweep'],
+      ['mbp-watch', 'watch', 'octo/mbp/mbp-watch'],
+    ]);
+    expect(jobSlotName('mbp', 'heal')).toBe('mbp-heal');
+  });
+
+  it('[ADSL-J2] two workers and two jobs: the worker numbers do not change and the job slots follow (valid)', () => {
+    const answer = sampleAnswer({
+      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 }],
+    });
+    const workers = slotsOf(answer, vendorOf);
+    const jobs = jobSlotsOf({ login: 'octo', machine: 'mbp', prefix: 'mbp', jobs: [SWEEP, WATCH] });
+    if (workers.kind !== 'ok' || jobs.kind !== 'ok') return;
+    expect([...workers.value, ...jobs.value].map((plan) => plan.slot)).toStrictEqual([
+      'mbp-worker-1',
+      'mbp-worker-2',
+      'mbp-sweep',
+      'mbp-watch',
+    ]);
+  });
+
+  it('[ADSL-J3] a job slot with another model is changed and a job slot that is not in the plans is gone (valid)', () => {
+    const jobs = jobSlotsOf({ login: 'octo', machine: 'mbp', prefix: 'mbp', jobs: [SWEEP] });
+    if (jobs.kind !== 'ok') return;
+    const record = sampleSlot({ slot: 'mbp-sweep', role: 'sweep', model: 'claude-opus-5-5' });
+    const old = sampleSlot({ slot: 'mbp-heal', role: 'heal' });
+    const changes = diffSlots(jobs.value, [record, old]);
+    expect(changes.map((change) => change.kind)).toStrictEqual(['changed', 'gone']);
+  });
+
+  it('[ADSL-J4] an empty prefix is refused with the check prefix (invalid)', () => {
+    expect(
+      failureOf(jobSlotsOf({ login: 'octo', machine: 'mbp', prefix: '', jobs: [SWEEP] })).check,
+    ).toBe('prefix');
+  });
+
+  it('[ADSL-J5] a prefix of 27 characters is refused with the check slot-name for the polish slot (exceptional)', () => {
+    const prefix = 'a'.repeat(27);
+    const result = jobSlotsOf({
+      login: 'octo',
+      machine: 'mbp',
+      prefix,
+      jobs: [{ ...SWEEP, job: 'polish' }],
+    });
+    expect(failureOf(result).check).toBe('slot-name');
+    expect(failureOf(result).message).toContain(`${prefix}-polish`);
   });
 });

@@ -4,15 +4,20 @@ import { run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import type { UsableHarness } from '../agent-director/src/checks.ts';
 import {
+  JOB_VENDOR_SAY,
   answerProblem,
+  askJobs,
   decodeAnswer,
+  decodeJobLines,
   defaultMachine,
   PREFIX_QUESTION,
   readOrAsk,
 } from '../agent-director/src/choose.ts';
+import type { JobChoice } from '../agent-director/src/choose.ts';
+import { VENDOR_LINE } from '../agent-director/src/job-lease.ts';
 import { CheckFailed } from '../agent-director/src/errors.ts';
 import type { StateError } from '../agent-director/src/errors.ts';
-import type { Answer } from '../agent-director/src/model.ts';
+import type { Answer, JobName } from '../agent-director/src/model.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import type { FakeFiles } from './support/agent-director/fake-files.ts';
 import { fakeHarness } from './support/agent-director/fake-harness.ts';
@@ -79,6 +84,74 @@ const TWO_LINES = ['', 'mbp', '2', '1', 'n', '1', '1'];
 function saved(over: Partial<Answer> = {}): string {
   return JSON.stringify(sampleAnswer({ machine: 'mbp', prefix: 'mbp', ...over }));
 }
+
+const MINUTES: Readonly<Record<JobName, number>> = { sweep: 5, watch: 15, polish: 360, heal: 60 };
+
+interface JobsAsked {
+  readonly result: Result<
+    { readonly answer: Answer; readonly choices: readonly JobChoice[] },
+    CheckFailed | StateError
+  >;
+  readonly prompter: FakePrompter;
+  readonly writes: Answer[];
+}
+
+async function jobsAsked(
+  replies: readonly string[],
+  jobs: readonly JobName[],
+  over: { readonly answer?: Answer; readonly setup?: boolean } = {},
+): Promise<JobsAsked> {
+  const prompter = fakePrompter(replies);
+  const files = fakeFiles({});
+  const writes: Answer[] = [];
+  const answers = {
+    read: files.answers.read,
+    write: (next: Answer) => {
+      writes.push(next);
+      return files.answers.write(next);
+    },
+  };
+  const result = await run(
+    askJobs(
+      {
+        jobs,
+        answer: over.answer ?? sampleAnswer({ machine: 'mbp', prefix: 'mbp' }),
+        usable: USABLE,
+        setup: over.setup ?? false,
+        minutes: MINUTES,
+      },
+      { prompter, answers, now: () => SAMPLE_TIME },
+    ),
+  );
+  return { result, prompter, writes };
+}
+
+function jobsOf(found: JobsAsked) {
+  return found.result.kind === 'ok'
+    ? found.result.value
+    : unreachable(`expected jobs, got ${found.result.kind}`);
+}
+
+function jobFailure(found: JobsAsked): CheckFailed {
+  if (found.result.kind !== 'failure')
+    return unreachable(`expected a failure, got ${found.result.kind}`);
+  return found.result.error instanceof CheckFailed
+    ? found.result.error
+    : unreachable('expected a CheckFailed');
+}
+
+const SWEEP_LINE = {
+  job: 'sweep',
+  harness: 'claude',
+  model: 'claude-sonnet-5-5',
+  everyMinutes: 5,
+} as const;
+const WATCH_LINE = {
+  job: 'watch',
+  harness: 'codex',
+  model: 'gpt-6-luna',
+  everyMinutes: 15,
+} as const;
 
 describe('choose: unit tests generated from this BDD description: Given a saved answer or the typed answers, When the contributor answer is read or asked, Then a valid saved answer is used without a question, and a wrong or missing one is asked again within the limits', () => {
   it('[AD-CHO-01] a valid saved answer is returned and no question is asked (valid)', async () => {
@@ -230,5 +303,91 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     expect(defaultMachine('1.2.3')).toBe('machine');
     expect(defaultMachine('')).toBe('machine');
     expect(defaultMachine('9lives')).toBe('lives');
+  });
+  it('[AD-CHO-14] --jobs sweep,watch: sweep on claude, watch on codex, one write with both job lines (valid)', async () => {
+    const found = await jobsAsked(['claude', '1', 'codex', '1'], ['sweep', 'watch']);
+    const { answer, choices } = jobsOf(found);
+    expect(found.prompter.asked).toStrictEqual([
+      'Harness for the sweep job (claude, codex):',
+      'Which model for the sweep job? (number):',
+      'Harness for the watch job (claude, codex):',
+      'Which model for the watch job? (number):',
+    ]);
+    expect(answer.jobs).toStrictEqual([SWEEP_LINE, WATCH_LINE]);
+    expect(choices.map((choice) => choice.vendor)).toStrictEqual(['Anthropic', 'OpenAI']);
+    expect(found.writes).toHaveLength(1);
+  });
+
+  it('[AD-CHO-15] a saved answer with the same jobs asks nothing and writes nothing (valid)', async () => {
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [SWEEP_LINE, WATCH_LINE] });
+    const found = await jobsAsked([], ['sweep', 'watch'], { answer });
+    expect(found.prompter.asked).toStrictEqual([]);
+    expect(jobsOf(found).choices).toHaveLength(2);
+    expect(found.writes).toHaveLength(0);
+  });
+
+  it('[AD-CHO-16] a saved sweep and --jobs sweep,watch: only the watch is asked (valid)', async () => {
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [SWEEP_LINE] });
+    const found = await jobsAsked(['codex', '1'], ['sweep', 'watch'], { answer });
+    expect(found.prompter.asked).toStrictEqual([
+      'Harness for the watch job (claude, codex):',
+      'Which model for the watch job? (number):',
+    ]);
+    expect(jobsOf(found).answer.jobs).toStrictEqual([SWEEP_LINE, WATCH_LINE]);
+  });
+
+  it('[AD-CHO-17] no --jobs: no question, the saved job lines stay and no choice is made (valid)', async () => {
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [SWEEP_LINE] });
+    const found = await jobsAsked([], [], { answer });
+    expect(jobsOf(found)).toStrictEqual({ answer, choices: [] });
+    expect(found.prompter.asked).toStrictEqual([]);
+    expect(found.writes).toHaveLength(0);
+  });
+
+  it('[AD-CHO-18] sweep and watch on two Anthropic models: the vendor line is printed and the watch is asked again (invalid)', async () => {
+    const found = await jobsAsked(['claude', '1', 'claude', '2', 'codex', '1'], ['sweep', 'watch']);
+    expect(found.prompter.said).toContain(JOB_VENDOR_SAY);
+    expect(jobsOf(found).choices.map((choice) => choice.model)).toStrictEqual([
+      'claude-sonnet-5-5',
+      'gpt-6-luna',
+    ]);
+  });
+
+  it('[AD-CHO-19] a saved job model that the harness no longer offers is asked again (invalid)', async () => {
+    const old = { ...SWEEP_LINE, model: 'claude-opus-4' };
+    const answer = sampleAnswer({ machine: 'mbp', prefix: 'mbp', jobs: [old] });
+    const found = await jobsAsked(['claude', '1'], ['sweep'], { answer });
+    expect(found.prompter.asked).toHaveLength(2);
+    expect(jobsOf(found).answer.jobs).toStrictEqual([SWEEP_LINE]);
+  });
+
+  it('[AD-CHO-20] three vendor clashes: CheckFailed with the vendor rule (invalid)', async () => {
+    const replies = ['claude', '1', 'claude', '2', 'claude', '2', 'claude', '2'];
+    const found = await jobsAsked(replies, ['sweep', 'watch']);
+    expect(jobFailure(found).message).toBe(VENDOR_LINE);
+    expect(jobFailure(found).check).toBe('jobs');
+    expect(found.writes).toHaveLength(0);
+  });
+
+  it('[AD-CHO-21] a job item with the job clean or the harness vim is dropped and asked (exceptional)', async () => {
+    const raw = [SWEEP_LINE, { ...SWEEP_LINE, job: 'clean' }, { ...WATCH_LINE, harness: 'vim' }, 7];
+    expect(decodeJobLines(raw)).toStrictEqual([SWEEP_LINE]);
+    expect(decodeJobLines('x')).toStrictEqual([]);
+    const text = JSON.stringify({
+      ...sampleAnswer({ machine: 'mbp', prefix: 'mbp' }),
+      jobs: [
+        { ...SWEEP_LINE, job: 'clean' },
+        { ...WATCH_LINE, harness: 'vim' },
+      ],
+    });
+    const base = await asked(TWO_LINES, { saved: text });
+    const found = await jobsAsked(['claude', '1'], ['sweep'], { answer: answerOf(base) });
+    expect(found.prompter.asked).toHaveLength(2);
+  });
+
+  it('[AD-CHO-22] the input ends during a job question: CheckFailed "run pnpm contribute --setup in a terminal" (exceptional)', async () => {
+    const found = await jobsAsked(['claude'], ['sweep']);
+    expect(jobFailure(found).message).toBe('the input ended');
+    expect(jobFailure(found).fix).toBe('run pnpm contribute --setup in a terminal');
   });
 });
