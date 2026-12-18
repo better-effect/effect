@@ -972,4 +972,21 @@ describe('pick eligibility', () => {
     expect(DEFAULT_LIMIT).toBe(5);
     expect(await eligibleNumbers(found, eligibleDetails(comments, blockers))).toStrictEqual([6]);
   });
+
+  it('[PK-40] a board with the ref claim/job-sweep gives the same picks as the board without it (valid)', async () => {
+    const issues = [
+      issue(1, ['stage:plan']),
+      issue(2, ['stage:plan-review']),
+      issue(3, ['stage:red']),
+    ];
+    const comments = new Map<number, readonly Comment[]>();
+    const plain = await chosen(board(issues, [], ['claim/plan-1']), LUNA, details(comments));
+    const withJobs = await chosen(
+      board(issues, [], ['claim/plan-1', 'claim/job-sweep', 'claim/job-watch']),
+      LUNA,
+      details(comments),
+    );
+    expect(withJobs).toStrictEqual(plain);
+    expect(numbers(withJobs)).not.toStrictEqual([]);
+  });
 });

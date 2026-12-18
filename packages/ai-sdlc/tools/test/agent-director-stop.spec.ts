@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isoOf } from '../agent-director/src/model.ts';
+import { isoOf, leaseUntilOf } from '../agent-director/src/model.ts';
 import type { RunRecord, SlotRecord } from '../agent-director/src/model.ts';
 import {
   FATAL_CLASSES,
@@ -15,6 +15,7 @@ import {
   endLineInputOf,
   exitCodeOf,
   holdFor,
+  leaseLeftLine,
   liftHold,
   liveClaimLine,
   mayLiftHold,
@@ -28,8 +29,10 @@ import {
   stoppingLine,
   teamStopLine,
 } from '../agent-director/src/stop.ts';
+import { leaseRecord } from '../agent-director/src/job-lease.ts';
 import { startedAtOf } from '../agent-director/src/stop-policy.ts';
 import type { StopSignal } from '../agent-director/src/steps.ts';
+import { jobSlot, leaseComment } from './support/agent-director/job-rig.ts';
 import { runningSlot, stopRig } from './support/agent-director/stop-rig.ts';
 import type { StopRig } from './support/agent-director/stop-rig.ts';
 import {
@@ -74,6 +77,53 @@ function noBannedCalls(r: StopRig): void {
 
 function slotOf(r: StopRig, name: string): SlotRecord | undefined {
   return r.cell.get().slots.find((each) => each.slot === name);
+}
+
+function jobStopRig(
+  over: {
+    readonly phase?: SlotRecord['phase'];
+    readonly working?: boolean;
+    readonly leaseUntilMinutes?: number;
+    readonly otherHolderNewer?: boolean;
+  } = {},
+): StopRig {
+  const minutes = over.leaseUntilMinutes ?? 25;
+  const until = leaseUntilOf(SAMPLE_TIME, minutes * 60_000);
+  const slot = jobSlot('sweep', 'mbp', {
+    phase: over.phase ?? 'free',
+    run: leaseRecord({
+      self: {
+        slot: 'mbp-sweep',
+        job: 'sweep',
+        agentId: 'octo/mbp/mbp-sweep',
+        model: 'claude-sonnet-5-5',
+        vendor: 'claude',
+      },
+      issue: SAMPLE_SWEEP_LOG,
+      leaseUntil: until,
+      commentId: 501,
+      now: SAMPLE_TIME,
+    }),
+  });
+  const own = leaseComment({
+    id: 501,
+    job: 'sweep',
+    holder: 'octo/mbp/mbp-sweep',
+    leaseUntil: until,
+  });
+  const other = leaseComment({
+    id: 502,
+    job: 'sweep',
+    holder: 'ann/laptop/ann-sweep',
+    leaseUntil: until,
+    createdAt: isoOf(SAMPLE_TIME + 1000),
+  });
+  return stopRig({
+    slots: [slot],
+    refs: ['claim/job-sweep'],
+    comments: { [SAMPLE_SWEEP_LOG]: over.otherHolderNewer === true ? [own, other] : [own] },
+    ...(over.working === undefined ? {} : { working: over.working }),
+  });
 }
 
 function twoRunning(): readonly SlotRecord[] {
@@ -580,5 +630,82 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const report = await value(endAll(r.ports, { reason: 'now', ledger: [], live, runs: r.runs }));
     expect(r.ended[0]?.liveClaims).toStrictEqual([9]);
     expect(report.lines.some((text) => text.includes('#9 stays live'))).toBe(true);
+  });
+
+  it('[ADST-J01] endAll with a held lease edits the comment to lease-until now and deletes the ref before the end line (valid)', async () => {
+    const r = jobStopRig({ leaseUntilMinutes: 25 });
+    const report = await value(
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+    );
+    const edit = r.tracker.calls.findIndex((call) => call.method === 'editComment');
+    const del = r.tracker.calls.findIndex((call) => call.method === 'deleteRef');
+    expect(edit).toBeGreaterThanOrEqual(0);
+    expect(del).toBeGreaterThan(edit);
+    expect(r.tracker.commentsOf(SAMPLE_SWEEP_LOG)[0]?.body).toContain(
+      `lease-until=${leaseUntilOf(SAMPLE_TIME, 0)}`,
+    );
+    expect(r.tracker.refs()).not.toContain('claim/job-sweep');
+    expect(report.endPosted).toBe(true);
+    expect(slotOf(r, 'mbp-sweep')).toMatchObject({ run: null, phase: 'free' });
+    expect(report.lines.join('\n')).not.toContain('stays until');
+  });
+
+  it('[ADST-J02] stopNow with a running pass presses esc, never calls finish and releases the lease (valid)', async () => {
+    const r = jobStopRig({ phase: 'running', working: true });
+    const pending = value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    await r.clock.advance(10_000);
+    await r.clock.advance(10_000);
+    await r.clock.advance(10_000);
+    const report = await pending;
+    expect(r.finished).toHaveLength(0);
+    expect(r.herdr.calls.some((call) => call.method === 'sendKeys')).toBe(true);
+    expect(r.tracker.refs()).not.toContain('claim/job-sweep');
+    expect(report.live).toStrictEqual([]);
+    expect(
+      r.log.events.some(
+        (entry) => entry.event === 'pass-ended' && entry.detail?.['cause'] === 'stopped',
+      ),
+    ).toBe(true);
+    noBannedCalls(r);
+  });
+
+  it('[ADST-J03] a job slot with a lease and no pass does not count as running: drain gives empty (valid)', async () => {
+    const r = jobStopRig({});
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+  });
+
+  it('[ADST-J04] a job slot with a pass counts as running: drain gives running, and the status line names the job (valid)', async () => {
+    const r = jobStopRig({ phase: 'running' });
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('running');
+    expect(r.finished).toHaveLength(0);
+    expect(drainStatusLine(r.cell.get(), SAMPLE_TIME)).toContain('mbp-sweep sweep');
+  });
+
+  it('[ADST-J05] a newer lease of another holder is left alone: no edit, no ref delete (invalid)', async () => {
+    const r = jobStopRig({ otherHolderNewer: true });
+    await value(endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }));
+    expect(r.tracker.calls.some((call) => call.method === 'editComment')).toBe(false);
+    expect(r.tracker.calls.some((call) => call.method === 'deleteRef')).toBe(false);
+    expect(slotOf(r, 'mbp-sweep')).toMatchObject({ run: null, phase: 'free' });
+  });
+
+  it('[ADST-J06] a tracker that does not answer leaves the lease: the line names the job and the exit code is unchanged (exceptional)', async () => {
+    const r = jobStopRig({});
+    r.tracker.failNext('comments', 'outage');
+    const report = await value(
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+    );
+    expect(report.exit).toBe(0);
+    expect(
+      report.lines.some(
+        (text) =>
+          text ===
+          leaseLeftLine({ job: 'sweep', leaseUntil: leaseUntilOf(SAMPLE_TIME, 25 * 60_000) }),
+      ),
+    ).toBe(true);
+    expect(leaseLeftLine({ job: 'sweep', leaseUntil: 'T' })).toBe(
+      'contribute: the lease of sweep stays until T. A standby then takes it over.',
+    );
+    expect(r.log.events.some((entry) => entry.event === 'lease-left-live')).toBe(true);
   });
 });

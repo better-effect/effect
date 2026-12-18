@@ -170,12 +170,23 @@ export function minutesOf(run: RunRecord, now: number): number {
   return started === undefined ? 0 : Math.max(0, Math.floor((now - started) / MINUTE_MS));
 }
 
+export function holdsWork(slot: SlotRecord): boolean {
+  return slot.role === 'worker' ? slot.run !== null : slot.phase !== 'free';
+}
+
+function workingOf(slot: SlotRecord, now: number): readonly string[] {
+  if (!holdsWork(slot)) return [];
+  if (slot.role !== 'worker') {
+    const minutes = slot.run === null ? 0 : minutesOf(slot.run, now);
+    return [`${slot.slot} ${slot.role} ${String(minutes)} min`];
+  }
+  return slot.run === null
+    ? []
+    : [`${slot.slot} #${String(slot.run.issue)} ${String(minutesOf(slot.run, now))} min`];
+}
+
 export function drainStatusLine(state: DirectorState, now: number): string {
-  const working = state.slots.flatMap((slot) =>
-    slot.run === null
-      ? []
-      : [`${slot.slot} #${String(slot.run.issue)} ${String(minutesOf(slot.run, now))} min`],
-  );
+  const working = state.slots.flatMap((slot) => workingOf(slot, now));
   return `contribute: still working: ${working.join(', ')}`;
 }
 

@@ -5,32 +5,19 @@ import type { StateError } from './errors.ts';
 import type { EndReason, SlotRecord } from './model.ts';
 import {
   CLEAR_BUDGET_MS,
-  ESC_WAIT_MS,
   SIGNAL_POLL_MS,
   endLineInputOf,
   exitCodeOf,
   liveClaimLine,
   runTable,
 } from './stop-policy.ts';
+import { leaseLeftLine, pressEscape, releaseJobLeases } from './stop-jobs.ts';
 import type { StopPorts } from './stop-ports.ts';
 import { isReleased, releaseWithin } from './stop-release.ts';
 import type { EndReport, LiveClaim, RunControls, RunSummary, StopNowReport } from './steps.ts';
 
-const ESC_TRIES = 2;
 const STOPPED_LINE =
   'contribute: stopped. The sessions stay in Herdr. Start again with pnpm contribute.';
-
-function pressEscape(ports: StopPorts, slot: SlotRecord): Op<void> {
-  return op('stop-press-escape')(async (ctx) => {
-    for (let attempt = 0; attempt < ESC_TRIES; attempt += 1) {
-      const found = await ctx.use(settle(ports.herdr.agent(slot.slot)));
-      if (found.kind !== 'ok' || found.value?.status !== 'working') return;
-      const sent = await ctx.use(settle(ports.herdr.sendKeys(slot.slot, ['esc'])));
-      if (sent.kind !== 'ok') return;
-      await ports.clock.sleep(ESC_WAIT_MS, { signal: ctx.signal });
-    }
-  });
-}
 
 function stopOne(ports: StopPorts, runs: RunControls, slot: SlotRecord): Op<LiveClaim | undefined> {
   return op('stop-one')(async (ctx) => {
@@ -86,7 +73,7 @@ function unreleasedClaims(ports: StopPorts): readonly LiveClaim[] {
   return ports.state
     .get()
     .slots.flatMap((slot) =>
-      slot.run === null || slot.run.finish.released
+      slot.role !== 'worker' || slot.run === null || slot.run.finish.released
         ? []
         : [{ issue: slot.run.issue, ref: slot.run.claimRef, leaseUntil: slot.run.leaseUntil }],
     );
@@ -97,10 +84,16 @@ export function stopNow(
   input: { readonly runs: RunControls; readonly signalsAtStart: number },
 ): Op<StopNowReport, StateError> {
   return op<{ errors: StateError }>('stop-now')(async (ctx) => {
-    const slots = ports.state.get().slots.filter((slot) => slot.run !== null);
+    const slots = ports.state
+      .get()
+      .slots.filter((slot) => slot.role === 'worker' && slot.run !== null);
     const winner = await ctx.use(
       any([working(ports, input.runs, slots), watching(ports, input.signalsAtStart)]),
     );
+    if (winner.kind === 'done') {
+      const left = await ctx.use(releaseJobLeases(ports, { escPasses: true }));
+      for (const lease of left) ports.log.line('contribute', leaseLeftLine(lease));
+    }
     const live = winner.kind === 'done' ? winner.live : unreleasedClaims(ports);
     for (const claim of live) ports.log.line('contribute', liveClaimLine(claim));
     return { exit: winner.kind === 'signal' ? 130 : undefined, live };
@@ -145,7 +138,7 @@ function settleState(ports: StopPorts): Op<void> {
         ports.state.update((state) => ({
           ...state,
           slots: state.slots.map((slot) =>
-            slot.run === null || slot.run.finish.released
+            slot.role !== 'worker' || slot.run === null || slot.run.finish.released
               ? { ...slot, run: null, phase: 'free' }
               : { ...slot, phase: 'finishing' },
           ),
@@ -161,7 +154,9 @@ function releaseLeft(ports: StopPorts, runs: RunControls): Op<readonly LiveClaim
   return op('stop-release-left')(async (ctx) => {
     const left = ports.state
       .get()
-      .slots.filter((slot) => slot.run !== null && !slot.run.finish.released);
+      .slots.filter(
+        (slot) => slot.role === 'worker' && slot.run !== null && !slot.run.finish.released,
+      );
     for (const slot of left) runs.beatOf(slot.slot)?.stop();
     const lives = await ctx.use(all(left.map((slot) => releaseWithin(ports, slot, 'now'))));
     return lives.flatMap((claim) => (claim === undefined ? [] : [claim]));
@@ -179,10 +174,18 @@ export function endAll(
 ): Op<EndReport> {
   return op('stop-end-all')(async (ctx) => {
     const live = [...input.live, ...(await ctx.use(releaseLeft(ports, input.runs)))];
+    const released = await ctx.use(settle(releaseJobLeases(ports, { escPasses: true })));
+    if (released.kind !== 'ok') ports.log.event({ event: 'stop-lease-release-failed' });
+    const leftLeases = released.kind === 'ok' ? released.value : [];
     const posted = await ctx.use(postEnd(ports, { ...input, live }));
     await ctx.use(sessionsStopped(ports));
     await ctx.use(settleState(ports));
-    const lines = [...runTable(input.ledger), STOPPED_LINE, ...live.map(liveClaimLine)];
+    const lines = [
+      ...runTable(input.ledger),
+      STOPPED_LINE,
+      ...live.map(liveClaimLine),
+      ...leftLeases.map(leaseLeftLine),
+    ];
     return { exit: exitCodeOf(input.reason), endPosted: posted, lines };
   });
 }

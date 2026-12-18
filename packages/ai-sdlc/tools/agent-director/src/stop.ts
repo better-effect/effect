@@ -11,6 +11,7 @@ import {
   STATUS_EVERY_MS,
   drainStatusLine,
   holdFor,
+  holdsWork,
   slotTripped,
   stoppingLine,
   teamStopLine,
@@ -23,6 +24,8 @@ import type { RunControls, StopSignal } from './steps.ts';
 export { createStopMemory } from './stop-ports.ts';
 export type { StopMemory, StopPorts } from './stop-ports.ts';
 export { endAll, stopNow } from './stop-now.ts';
+export { leaseLeftLine, releaseJobLeases } from './stop-jobs.ts';
+export type { LeaseLeft } from './stop-jobs.ts';
 export {
   FATAL_CLASSES,
   NO_STOP,
@@ -31,6 +34,7 @@ export {
   endLineInputOf,
   exitCodeOf,
   holdFor,
+  holdsWork,
   liftHold,
   liveClaimLine,
   mayLiftHold,
@@ -69,7 +73,7 @@ export function readTeamStop(
 }
 
 function runningCount(state: DirectorState): number {
-  return state.slots.filter((slot) => slot.run !== null).length;
+  return state.slots.filter(holdsWork).length;
 }
 
 export function applyStop(
