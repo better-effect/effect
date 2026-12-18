@@ -306,7 +306,11 @@ describe('render-rules-page command', () => {
   it('[RP-06] the committed page is the page of the real catalogue', () => {
     const run = runScript(['--check'], temporaryFolder());
     expect(run.status).toBe(0);
-    expect(idsOf(committedPage())).toContain('core-mcwa-only');
+    const page = committedPage();
+    expect(idsOf(page)).toContain('core-mcwa-only');
+    const namingConvention = sectionOf(page, 'naming-convention').join('\n');
+    expect(namingConvention).toContain('`Json`, `Url`');
+    expect(namingConvention).toContain('`toJSON`, `baseURL`');
   });
 
   it('[RP-07] a page edited by hand fails the check and is left as it is', () => {
