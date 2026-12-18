@@ -1,0 +1,109 @@
+import { describe, expect, it } from '@rstest/core';
+import {
+  APPROVAL_SIGNS,
+  BOTTOM_LINES,
+  bottomOf,
+  DIALOGS,
+  dialogsFor,
+  isSafeDialog,
+  lastLine,
+  looksLikeApproval,
+  matchDialog,
+} from '../agent-director/src/dialogs.ts';
+import type { Dialog } from '../agent-director/src/dialogs.ts';
+
+const TRUST = 'Welcome\nDo you trust the files in this folder?\n  1. Yes\n  2. No\n';
+const BYPASS = 'WARNING: Bypass Permissions mode\n  1. No, exit\n  2. Yes, I accept\n';
+
+function below(count: number): string {
+  return Array.from({ length: count }, (_, at) => `below ${String(at)}`).join('\n');
+}
+
+function padded(text: string, above: number): string {
+  return `${Array.from({ length: above }, (_, at) => `line ${String(at)}`).join('\n')}\n${text}`;
+}
+
+describe('dialogs: unit tests generated from this BDD description: Given a screen of a harness and a phase, When the closed list of dialogs is matched, Then only a listed dialog at the bottom of the screen of its harness and phase gets keys, a screen that looks like an approval gets none, and no listed entry can approve anything', () => {
+  it('[ADDL-01] the trust dialog of Claude Code at the start gets enter', () => {
+    const dialog = matchDialog(TRUST, 'claude', 'start');
+    expect(dialog?.name).toBe('trust-folder');
+    expect(dialog?.keys).toStrictEqual(['enter']);
+  });
+
+  it('[ADDL-02] the bypass warning needs both texts and gets down, enter', () => {
+    const dialog = matchDialog(BYPASS, 'claude', 'start');
+    expect(dialog?.name).toBe('bypass-warning');
+    expect(dialog?.keys).toStrictEqual(['down', 'enter']);
+    expect(matchDialog('WARNING: Bypass Permissions mode\n', 'claude', 'start')).toBeUndefined();
+  });
+
+  it('[ADDL-03] the last line for a notification skips the empty lines', () => {
+    expect(lastLine('top\n  Allow bash: rm -rf dist?  \n\n\n')).toBe('Allow bash: rm -rf dist?');
+    expect(lastLine(`${'x'.repeat(300)}\n`)).toHaveLength(200);
+  });
+
+  it('[ADDL-04] a start dialog is not answered during a run', () => {
+    expect(matchDialog(TRUST, 'claude', 'run')).toBeUndefined();
+  });
+
+  it('[ADDL-05] another harness gets no Claude dialog', () => {
+    expect(matchDialog(TRUST, 'codex', 'start')).toBeUndefined();
+    expect(dialogsFor('grok', 'start')).toStrictEqual([]);
+  });
+
+  it('[ADDL-06] text above the bottom of the screen does not match', () => {
+    const buried = `Do you trust the files in this folder\n${below(30)}`;
+    expect(matchDialog(buried, 'claude', 'start')).toBeUndefined();
+    expect(matchDialog(`${buried}\n${TRUST}`, 'claude', 'start')?.name).toBe('trust-folder');
+    expect(bottomOf(padded('end', 30)).split('\n')).toHaveLength(BOTTOM_LINES);
+  });
+
+  it('[ADDL-07] no entry of the list approves anything', () => {
+    for (const dialog of DIALOGS) {
+      expect(isSafeDialog(dialog)).toBe(true);
+      expect(dialog.keys.some((key) => key === 'y' || /^\d$/u.test(key))).toBe(false);
+    }
+    const unsafe: Dialog = {
+      harness: 'claude',
+      name: 'allow-command',
+      patterns: [/ok/u],
+      keys: ['enter'],
+      when: 'run',
+    };
+    const byPattern: Dialog = { ...unsafe, name: 'fine', patterns: [/Approve it/u] };
+    expect(isSafeDialog(unsafe)).toBe(false);
+    expect(isSafeDialog(byPattern)).toBe(false);
+  });
+
+  it('[ADDL-08] an approval screen is recognised', () => {
+    expect(looksLikeApproval('Do you want to proceed? (y/n)')).toBe(true);
+    expect(matchDialog('Do you want to proceed? (y/n)', 'claude', 'run')).toBeUndefined();
+    expect(APPROVAL_SIGNS.length).toBeGreaterThan(0);
+    expect(looksLikeApproval('All done, ready for input')).toBe(false);
+  });
+
+  it('[ADDL-09] a pattern with the flag g matches twice in a row', () => {
+    const sticky: Dialog = {
+      harness: 'claude',
+      name: 'update-notice',
+      patterns: [/Update available/gu],
+      keys: ['esc'],
+      when: 'any',
+    };
+    const screen = 'Update available';
+    expect(matchDialog(screen, 'claude', 'run', [sticky])?.name).toBe('update-notice');
+    expect(matchDialog(screen, 'claude', 'run', [sticky])?.name).toBe('update-notice');
+    expect(matchDialog(screen, 'claude', 'start', [sticky])?.name).toBe('update-notice');
+  });
+
+  it('[ADDL-10] an empty screen matches nothing', () => {
+    expect(matchDialog('', 'claude', 'start')).toBeUndefined();
+    expect(looksLikeApproval('')).toBe(false);
+    expect(lastLine('')).toBe('');
+    expect(bottomOf('\n\n')).toBe('');
+  });
+
+  it('[ADDL-11] the run list is empty', () => {
+    expect(DIALOGS.filter((dialog) => dialog.when !== 'start')).toStrictEqual([]);
+  });
+});
