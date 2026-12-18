@@ -1,0 +1,132 @@
+import { op, panic, settle } from '@better-effect/kernel';
+import type { Clock, Op, Result } from '@better-effect/kernel';
+import type { Blocker } from '@better-effect/tools-pick';
+import type { TrackerComment } from './documents.ts';
+import type { TrackerError } from './errors.ts';
+import { parseMarker } from './markers.ts';
+import type { ParsedMarker } from './markers.ts';
+import type { RetryBudget, WorkState } from './model.ts';
+import type { GitPort, Log, RunFolderPort, TrackerPort } from './ports.ts';
+import { withBudget } from './retry-budget.ts';
+import type { StateCell } from './state-cell.ts';
+
+export const CLAIM_STEP = 'claim-an-item';
+export const CLAIM_WAIT_MS = 2000;
+const REF_PREFIX = 'refs/heads/';
+
+export interface ClaimPorts {
+  readonly tracker: TrackerPort;
+  readonly git: GitPort;
+  readonly files: RunFolderPort;
+  readonly clock: Clock;
+  readonly log: Log;
+  readonly state: StateCell;
+  readonly retry: RetryBudget;
+  readonly leaseMs: number;
+  readonly waitMs: number;
+}
+
+export type Got<A> =
+  | { readonly ok: true; readonly value: A }
+  | { readonly ok: false; readonly error: TrackerError };
+
+function gotOf<A>(result: Result<A, TrackerError>): Got<A> {
+  switch (result.kind) {
+    case 'ok':
+      return { ok: true, value: result.value };
+    case 'failure':
+      return { ok: false, error: result.error };
+    case 'defect':
+      return panic(result.defect);
+    case 'aborted':
+      return panic(result.reason);
+    default:
+      return result satisfies never;
+  }
+}
+
+export function tried<A>(
+  ports: ClaimPorts,
+  make: () => Op<A, TrackerError>,
+  ambiguousRetries = true,
+): Op<Got<A>> {
+  const budgets: RetryBudget = ambiguousRetries
+    ? ports.retry
+    : { ...ports.retry, 'ambiguous-write': 1 };
+  return op('claim-tried')(async (ctx) => {
+    const result = await ctx.use(settle(withBudget(make, { budgets, wait: () => ports.waitMs })));
+    return gotOf<A>(result);
+  });
+}
+
+export function markersOf(comments: readonly TrackerComment[]): readonly ParsedMarker[] {
+  return comments.flatMap((comment) => {
+    const marker = parseMarker({
+      id: comment.id,
+      createdAt: comment.createdAt,
+      body: comment.body,
+    });
+    return marker === undefined ? [] : [marker];
+  });
+}
+
+export function refIsIn(refs: readonly string[], ref: string): boolean {
+  const full = ref.startsWith(REF_PREFIX) ? ref : `${REF_PREFIX}${ref}`;
+  return refs.some((each) => each === ref || each === full);
+}
+
+export function stageLabelOf(state: WorkState): string {
+  return `stage:${state}`;
+}
+
+export function giveBackRef(ports: ClaimPorts, ref: string): Op<'deleted' | 'gone' | 'failed'> {
+  return op('claim-give-back')(async (ctx) => {
+    const got = await ctx.use(tried(ports, () => ports.tracker.deleteRef(ref)));
+    return got.ok ? got.value : 'failed';
+  });
+}
+
+export function refAfterLoss(
+  ownState: WorkState,
+  holder: { readonly stage: string } | undefined,
+): 'delete-own' | 'keep' {
+  return holder !== undefined && holder.stage !== ownState ? 'delete-own' : 'keep';
+}
+
+export function dependsOnLine(body: string): readonly number[] {
+  const numbers: number[] = [];
+  for (const line of body.matchAll(/^depends on\b.*$/gimu)) {
+    for (const found of line[0].matchAll(/#(\d+)/gu)) numbers.push(Number(found[1]));
+  }
+  return [...new Set(numbers)];
+}
+
+export function repairDependencyGap(
+  ports: ClaimPorts,
+  issue: number,
+  body: string,
+  blockers: readonly Blocker[],
+): Op<'none' | 'added' | 'unknown'> {
+  return op('claim-repair-dependency')(async (ctx) => {
+    const known = new Set(blockers.map((blocker) => blocker.number));
+    const missing = dependsOnLine(body).filter((number) => !known.has(number));
+    let added = false;
+    for (const number of missing) {
+      const read = await ctx.use(tried(ports, () => ports.tracker.issue(number)));
+      if (!read.ok) return 'unknown';
+      if (read.value.state !== 'open') continue;
+      const wrote = await ctx.use(tried(ports, () => ports.tracker.addDependency(issue, number)));
+      if (!wrote.ok) return 'unknown';
+      added = true;
+    }
+    return added ? 'added' : 'none';
+  });
+}
+
+export function byAge(
+  a: { readonly createdAt: string; readonly id: number },
+  b: { readonly createdAt: string; readonly id: number },
+): number {
+  const gap = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+  return gap === 0 ? a.id - b.id : gap;
+}
