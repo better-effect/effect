@@ -212,7 +212,7 @@ function create(
   });
 }
 
-function place(
+function placeSlot(
   deps: SessionDeps,
   view: View,
   change: Planned,
@@ -249,5 +249,5 @@ export function decide(
   if (change.kind !== 'new' && change.record.run !== null) {
     return valueOp<Action>({ kind: 'reuse', plan: change.plan, why: RECOVER_WHY });
   }
-  return place(deps, view, change);
+  return placeSlot(deps, view, change);
 }

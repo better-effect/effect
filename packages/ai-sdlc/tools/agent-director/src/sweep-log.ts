@@ -73,7 +73,8 @@ interface StartEntry {
 function startsOf(comments: readonly TrackerComment[]): readonly StartEntry[] {
   return comments.flatMap((comment, index) => {
     const line = parseStartLine(comment.body);
-    return line === undefined || line.login !== comment.author ? [] : [{ index, comment, line }];
+    if (line?.login !== comment.author) return [];
+    return [{ index, comment, line }];
   });
 }
 

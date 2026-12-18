@@ -27,6 +27,26 @@ function reportOf(plan: SlotPlan, start: SlotReport['start'], why: string | unde
   return { slot: plan.slot, harness: plan.harness, model: plan.model, start, why };
 }
 
+function startReport(
+  deps: SessionDeps,
+  plan: SlotPlan,
+  paneID: string,
+  serverID: string | undefined,
+): Op<SlotReport, StateError> {
+  return op<{ errors: StateError }>('ensure-start-report')(async (ctx) => {
+    const result = await ctx.use(
+      startInPane(deps, {
+        slot: plan.slot,
+        harness: plan.harness,
+        model: plan.model,
+        paneId: paneID,
+        serverId: serverID,
+      }),
+    );
+    return reportOf(plan, result.start, result.start === 'ready' ? undefined : result.why);
+  });
+}
+
 function restartOf(
   deps: SessionDeps,
   action: Extract<Action, { readonly kind: 'restart' }>,
@@ -58,16 +78,7 @@ function restartOf(
       event: 'session-restarted',
       detail: { reason: action.reason },
     });
-    const result = await ctx.use(
-      startInPane(deps, {
-        slot: plan.slot,
-        harness: plan.harness,
-        model: plan.model,
-        paneId: action.paneId,
-        serverId: serverID,
-      }),
-    );
-    return reportOf(plan, result.start, result.start === 'ready' ? undefined : result.why);
+    return ctx.use(startReport(deps, plan, action.paneId, serverID));
   });
 }
 
@@ -83,17 +94,7 @@ function started(
       return restartOf(deps, action, serverID);
     case 'start':
       return op<{ errors: StateError }>('ensure-start')(async (ctx) => {
-        const { plan } = action;
-        const result = await ctx.use(
-          startInPane(deps, {
-            slot: plan.slot,
-            harness: plan.harness,
-            model: plan.model,
-            paneId: action.paneId,
-            serverId: serverID,
-          }),
-        );
-        return reportOf(plan, result.start, result.start === 'ready' ? undefined : result.why);
+        return ctx.use(startReport(deps, action.plan, action.paneId, serverID));
       });
     default:
       return action satisfies never;

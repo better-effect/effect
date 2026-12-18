@@ -102,7 +102,7 @@ describe('slots: unit tests generated from this BDD description: Given an answer
   it('[ADSL-05] a prefix that breaks the Herdr name pattern is refused', () => {
     const failure = failureOf(slotsOf(sampleAnswer({ prefix: 'Team_1' }), vendorOf));
     expect(failure.check).toBe('slot-name');
-    expect(failure.message).toContain('[a-z][a-z0-9_-]{0,31}');
+    expect(failure.message).toBe('Team_1-worker-1 does not match [a-z][a-z0-9_-]{0,31}');
   });
 
   it('[ADSL-06] a model with no vendor is refused and gives no plan', () => {
@@ -114,7 +114,7 @@ describe('slots: unit tests generated from this BDD description: Given an answer
     });
     const failure = failureOf(slotsOf(answer, (model) => (model === 'mystery' ? undefined : 'x')));
     expect(failure.check).toBe('vendor');
-    expect(failure.message).toContain('mystery');
+    expect(failure.message).toBe('mystery has no vendor: mbp-worker-2 cannot start');
   });
 
   it('[ADSL-07] a name of 33 characters is refused', () => {
