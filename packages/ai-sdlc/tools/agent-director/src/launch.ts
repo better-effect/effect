@@ -61,14 +61,16 @@ function delivered(deps: LaunchDeps, target: Target): Op<void, StateError> {
   return op<{ errors: StateError }>('launch-delivered')(async (ctx) => {
     const record = recordOf(deps, target.slot);
     const at = nowIso(deps);
-    if (target.mode.kind === 'order') {
-      await ctx.use(
-        patchRecord(deps, target.slot, (held) => ({
-          ...held,
-          run: held.run === null ? null : { ...held.run, promptSentAt: at },
-        })),
-      );
-    }
+    const newRound = target.mode.kind === 'order' || target.mode.followUp.kind !== 'nudge';
+    await ctx.use(
+      patchRecord(deps, target.slot, (held) => ({
+        ...held,
+        run:
+          held.run === null
+            ? null
+            : { ...held.run, promptSentAt: at, nudges: newRound ? 0 : held.run.nudges },
+      })),
+    );
     await ctx.use(patchSession(deps, target.slot, { state: 'used' }));
     if (record !== undefined) await ctx.use(mark(deps, record, 'sent'));
   });

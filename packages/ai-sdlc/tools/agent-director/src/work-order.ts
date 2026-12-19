@@ -15,15 +15,16 @@ import type { NoModelRoute, RouteResult } from './route.ts';
 import { markersOf } from './route-facts.ts';
 import type { Marker } from './route-facts.ts';
 import type { RunFiles } from './run-files.ts';
-import { readSnapshot } from './snapshot.ts';
+import { readSnapshot, unknownCheckWords } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
 import type { Claimed } from './steps.ts';
 import { orderProblems } from './work-order-schema.ts';
 import { renderFollowUp, renderOrder } from './work-order-text.ts';
 import type { FollowUpCause } from './work-order-text.ts';
 import { makeWorktree, readWorktreeFacts, worktreePlan } from './worktree.ts';
+import type { PullHead } from './worktree.ts';
 
-export { allowedEffectsOf, BASE_EFFECTS, orderOf, STATE_EFFECTS } from './order-build.ts';
+export { orderOf } from './order-build.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';
 
 export type Prepared =
@@ -145,7 +146,17 @@ type Tree =
     }
   | { readonly kind: 'end'; readonly end: Prepared };
 
-function treeOf(context: PrepareContext, claimed: Claimed, branch: string): Op<Tree, StateError> {
+function pullHeadOf(snapshot: ItemSnapshot): PullHead | undefined {
+  const { pull } = snapshot;
+  return pull === undefined ? undefined : { number: pull.number, headSha: pull.headSha };
+}
+
+function treeOf(
+  context: PrepareContext,
+  claimed: Claimed,
+  snapshot: ItemSnapshot,
+  branch: string,
+): Op<Tree, StateError> {
   const aborted = (): boolean => context.signal.aborted;
   const root = `${context.mainClone}/${context.worktreesFolder}`;
   return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
@@ -158,6 +169,7 @@ function treeOf(context: PrepareContext, claimed: Claimed, branch: string): Op<T
             state: claimed.state,
             issue: claimed.issue,
             branch,
+            pull: pullHeadOf(snapshot),
             continues: claimed.continues,
           }),
           (value) => ({ ok: true as const, value }),
@@ -219,6 +231,17 @@ interface Finish {
   readonly tree: Extract<Tree, { kind: 'ready' }>;
 }
 
+function unknownWordsText(words: readonly string[]): string {
+  return `check words that no list knows, read as pending: ${words.join(', ')}`;
+}
+
+function noteOf(note: string | undefined, snapshot: ItemSnapshot): string | undefined {
+  const unknown = unknownCheckWords(snapshot.pull);
+  if (unknown.length === 0) return note;
+  const words = unknownWordsText(unknown);
+  return note === undefined ? words : `${note}; ${words}`;
+}
+
 function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, StateError> {
   const aborted = (): boolean => context.signal.aborted;
   const { claimed, snapshot, queue, markers, route, tree } = input;
@@ -252,7 +275,7 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
     const written = await ctx.use(unwritable(writeOrder(context.files, order)));
     if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
-    return { kind: 'ordered', order, step: route.step, note: tree.note };
+    return { kind: 'ordered', order, step: route.step, note: noteOf(tree.note, snapshot) };
   });
 }
 
@@ -264,10 +287,17 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     const { snapshot, queue } = read;
     const markers = markersOf(context.markerTexts, snapshot);
     const route = routeOf({ snapshot, queue, markers, vendor: context.slot.vendor });
-    if (route.kind === 'no-model') return { kind: 'no-model', result: route.result };
+    if (route.kind === 'no-model') {
+      const unknown = unknownCheckWords(snapshot.pull);
+      const summary =
+        unknown.length === 0
+          ? route.result.summary
+          : `${route.result.summary}; ${unknownWordsText(unknown)}`;
+      return { kind: 'no-model', result: { ...route.result, summary } };
+    }
     if (aborted()) return { kind: 'stopped', worktree: undefined };
     const branch = snapshot.pull?.branch ?? `issue-${String(claimed.issue)}`;
-    const tree = await ctx.use(treeOf(context, claimed, branch));
+    const tree = await ctx.use(treeOf(context, claimed, snapshot, branch));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
       finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree }),

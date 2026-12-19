@@ -247,6 +247,42 @@ describe('tracker airlock: unit tests generated from this BDD description: Given
     ]);
   });
 
+  it('[ADT-19] a pull read holds the check runs and the commit statuses, and review/verdict is found only in the statuses', async () => {
+    const sha = 'c'.repeat(40);
+    const pullRow = {
+      number: 7,
+      title: 'P',
+      html_url: 'https://example.test/p/7',
+      body: '',
+      draft: false,
+      state: 'open',
+      mergeable: true,
+      mergeable_state: 'clean',
+      head: { ref: 'issue-7', sha },
+    };
+    const gh = stubbed([
+      { match: ['api', `${API}/pulls/7`], stdout: JSON.stringify(pullRow) },
+      {
+        match: ['api', '--paginate', `${API}/commits/${sha}/check-runs?per_page=100`],
+        stdout: `${JSON.stringify({ name: 'lint', conclusion: 'success', html_url: 'https://example.test/r/1' })}\n`,
+      },
+      {
+        match: ['api', '--paginate', `${API}/commits/${sha}/status?per_page=100`],
+        stdout: `${JSON.stringify({ context: 'review/verdict', state: 'success', target_url: 'https://example.test/v' })}\n${JSON.stringify({ context: 'legacy/ci', state: 'error', target_url: null })}\n`,
+      },
+      { match: ['api', '--paginate'], stdout: '' },
+    ]);
+    const pull = valueOf(await portOn(gh.command).pull(7)({}));
+    expect(pull.checks.map((check) => [check.name, check.status])).toStrictEqual([
+      ['lint', 'success'],
+      ['review/verdict', 'success'],
+      ['legacy/ci', 'error'],
+    ]);
+    expect(gh.calls().map((call) => call[2])).toContain(
+      `${API}/commits/${sha}/status?per_page=100`,
+    );
+  });
+
   it('[ADT-16] unreadable output is an unrecognized failure, not a throw', async () => {
     const gh = stubbed([{ match: ['api'], stdout: 'not json' }]);
     expect(failureOf(await portOn(gh.command).issue(5)({})).class).toBe('unrecognized');

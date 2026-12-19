@@ -136,4 +136,27 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const pid = Number(readFileSync(pidFile, 'utf8'));
     expect(isAlive(pid)).toBe(false);
   });
+
+  it('[ADX-09] a stop flag that turns true ends the child, and the failure says that the run was stopped', async () => {
+    const pidFile = path.join(folder, 'pid');
+    const abort = { aborted: false };
+    const running = runOp(execOf({})({ ...node(SLEEPER, pidFile), abort }));
+    expect(await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf8') !== '')).toBe(
+      true,
+    );
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    abort.aborted = true;
+    const result = await running;
+    expect(execError(result).message).toBe(
+      `${process.execPath}: stopped, the run no longer owns its worktree`,
+    );
+    expect(await until(() => !isAlive(pid))).toBe(true);
+  });
+
+  it('[ADX-10] a stop flag that stays false lets the command finish', async () => {
+    const result = await runOp(
+      execOf({})({ ...node("process.stdout.write('done')"), abort: { aborted: false } }),
+    );
+    expect(valueOf(result).stdout).toBe('done');
+  });
 });

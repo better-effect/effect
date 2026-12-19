@@ -2,15 +2,16 @@ import { unreachable } from '@better-effect/core';
 import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { WORK_STATE_NAMES } from '../agent-director/src/constants.ts';
-import type { QueueState, TrackerComment } from '../agent-director/src/documents.ts';
+import type { PullCheck, QueueState, TrackerComment } from '../agent-director/src/documents.ts';
 import type { WorkState } from '../agent-director/src/model.ts';
 import { HOOK_FILE } from '../agent-director/src/prepare.ts';
 import { RESULT_SCHEMA } from '../agent-director/src/result-schema.ts';
 import type { Marker } from '../agent-director/src/route-facts.ts';
+import { parseTransitions } from '../agent-director/src/transition-docs.ts';
+import { allowedEffectsOf as transitionEffectsOf } from '../agent-director/src/transition-rows.ts';
 import { serialLock } from '../agent-director/src/serial-lock.ts';
 import type { Claimed } from '../agent-director/src/steps.ts';
 import {
-  allowedEffectsOf,
   nextFollowUpIndex,
   prepareOrder,
   writeFollowUp,
@@ -18,6 +19,7 @@ import {
 import type { PrepareContext, Prepared } from '../agent-director/src/work-order.ts';
 import { ORDER_RULES } from '../agent-director/src/work-order-text.ts';
 import { parseWorkOrder } from '../agent-director/src/work-order-schema.ts';
+import { realTables } from './support/agent-director/real-tables.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
 import type { FakeGit } from './support/agent-director/fake-git.ts';
 import { fakeTracker } from './support/agent-director/fake-tracker.ts';
@@ -68,6 +70,7 @@ interface Seed {
   readonly pull?: ReturnType<typeof pullOf>;
   readonly issueState?: 'open' | 'closed';
   readonly queue?: QueueState;
+  readonly statuses?: readonly PullCheck[];
   readonly remote?: boolean;
   readonly claimed?: Partial<Claimed>;
 }
@@ -118,6 +121,7 @@ function trackerOf(seed: Seed, needsPull: boolean): FakeTracker {
       pulls: needsPull ? [{ ...pull, reviewComments: [...(seed.pullComments ?? [])] }] : [],
       comments: { [ISSUE]: [...(seed.comments ?? REVIEW_COMMENTS[seed.state] ?? [])] },
       queues: seed.queue === undefined ? {} : { [PULL]: seed.queue },
+      commitStatuses: { [PULL]: seed.statuses ?? [] },
     },
     clock,
   );
@@ -139,7 +143,10 @@ function hookingExec(files: MemoryFolder): ScriptedExec {
 function bed(seed: Seed, given?: ScriptedExec): Bed {
   const needsPull = !NO_PULL_STATES.includes(seed.state);
   const tracker = trackerOf(seed, needsPull);
-  const git = fakeGit({ remote: seed.remote === true ? { 'issue-12': SAMPLE_SHA } : {} });
+  const git = fakeGit({
+    head: HEAD,
+    remote: seed.remote === true ? { 'issue-12': SAMPLE_SHA } : {},
+  });
   const files = memoryFolder({ [`${SAMPLE_RUN_DIR}/result.json`]: 'old' });
   const exec = given ?? hookingExec(files);
   const records: string[] = [];
@@ -213,21 +220,87 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     ]);
   });
 
-  it('[ADWO-02] code review with green checks and no verdict: detached on origin/issue-12, the review file, the diff listed', async () => {
+  it('[ADWO-02] code review with green checks and no verdict: detached at the pull head after a fetch of the pull ref, the review file, the diff listed', async () => {
     const { b, out } = await prepare({
       state: 'code-review',
       remote: true,
       pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
     });
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
-      { kind: 'detached', path: '/main/.worktrees/code-review-12', commitish: 'origin/issue-12' },
+      { kind: 'detached', path: '/main/.worktrees/code-review-12', commitish: HEAD },
     ]);
+    expect(
+      b.git.calls.filter((call) => call.method === 'fetch').map((call) => call.args),
+    ).toContainEqual(['pull/41/head']);
     expect(out.kind === 'ordered' ? out.order.entry.path : '').toBe(
       'ai-sdlc/responsibilities/code-review/review-code.md',
     );
     expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).toContain(
       'diff.patch',
     );
+  });
+
+  it('[ADWO-28] a review state whose branch is not on origin (a fork or a deleted branch) is still detached at the pull head, never at origin/main', async () => {
+    for (const state of ['red-review', 'code-review'] as const) {
+      const { b, out } = await prepare({
+        state,
+        remote: false,
+        pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+      });
+      const add = b.git.calls.find((call) => call.method === 'addWorktree')?.args[0];
+      expect(add).toStrictEqual({
+        kind: 'detached',
+        path: `/main/.worktrees/${state}-12`,
+        commitish: HEAD,
+      });
+      expect(out.kind === 'ordered' ? out.order.worktree?.baseSha : '').toBe(HEAD);
+    }
+  });
+
+  it('[ADWO-29] code review of an approved head: the review/verdict commit status is read, so the approve responsibility is the entry, and with no status the review responsibility', async () => {
+    const approved = [comment(3, APPROVED(HEAD, 'code-review'), 3)];
+    const base = {
+      state: 'code-review',
+      remote: true,
+      pullComments: approved,
+    } as const;
+    const withStatus = await prepare({
+      ...base,
+      statuses: [check('review/verdict', 'success')],
+    });
+    const without = await prepare(base);
+    expect(withStatus.out.kind === 'ordered' ? withStatus.out.order.entry.path : '').toBe(
+      'ai-sdlc/responsibilities/code-review/approve-code.md',
+    );
+    expect(without.out.kind === 'ordered' ? without.out.order.entry.path : '').toBe(
+      'ai-sdlc/responsibilities/code-review/review-code.md',
+    );
+  });
+
+  it('[ADWO-30] a stale check is a failed check, and an unknown check word is read as pending and named in the note of the order', async () => {
+    const stale = await prepare({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'stale')] }),
+    });
+    expect(stale.out.kind === 'ordered' ? stale.out.order.facts.failedChecks : []).toStrictEqual([
+      'lint',
+    ]);
+    const waiting = await prepare({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'brand-new')] }),
+    });
+    expect(waiting.out.kind === 'no-model' ? waiting.out.result.summary : '').toContain(
+      'brand-new',
+    );
+    const working = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'brand-new')] }),
+    });
+    expect(working.out.kind === 'ordered' ? working.out.note : '').toContain('brand-new');
+    expect(working.out.kind === 'ordered' ? working.out.order.facts.runningChecks : 0).toBe(1);
   });
 
   it('[ADWO-03] plan: no worktree, no exec, the plan route, and the newest marker is no claim, released or trace', async () => {
@@ -393,6 +466,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     const out = valueOf(await run(prepareOrder({ ...b.context, exec }, b.claimed)));
     expect(out.kind).toBe('stopped');
     expect(b.files.texts.has(ORDER_FILE)).toBe(false);
+    expect(exec.calls.every((call) => call.abort === b.controller.signal)).toBe(true);
   });
 
   it('[ADWO-22] a dirty main clone: the order holds the old main sha', async () => {
@@ -418,25 +492,34 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(out.kind === 'failed' ? out.cause : '').toBe('run-folder-unwritable');
   });
 
-  it('[ADWO-25] allowedEffectsOf keeps a label swap only when a row leaves the state, and close-issue only when a row closes', () => {
-    const swap = [{ key: 'a', file: 'f', from: ['red'], to: 'red-review', event: undefined }];
-    expect(allowedEffectsOf('red', swap)).toContain('swap-state-label');
-    expect(allowedEffectsOf('red', [])).not.toContain('swap-state-label');
-    expect(allowedEffectsOf('plan', swap)).not.toContain('close-issue');
-    expect(
-      allowedEffectsOf('plan', [
-        { key: 'c', file: 'f', from: ['plan'], to: 'closed', event: undefined },
-      ]),
-    ).toContain('close-issue');
-    expect(allowedEffectsOf('red', [])).toStrictEqual([
-      'push',
-      'open-pr',
-      'edit-pr-body',
-      'comment',
-      'file-issue',
-      'add-dependency',
-      'add-label',
-    ]);
+  it('[ADWO-25] allowedEffects of the order are the list of the transition rows, built from the real tables, for every state', async () => {
+    const real = parseTransitions(
+      realTables().map((text, index) => ({ file: `table-${String(index)}`, text })),
+    ).rows;
+    for (const state of WORK_STATE_NAMES) {
+      const b = bed({ state, remote: true });
+      const out = valueOf(await run(prepareOrder({ ...b.context, rows: real }, b.claimed)));
+      expect(out.kind === 'ordered' ? out.order.allowedEffects : []).toStrictEqual(
+        transitionEffectsOf(state),
+      );
+    }
+  });
+
+  it('[ADWO-27] the effects that the responsibility steps need are allowed: rerun-verdict in code review, close-issue in plan review, open-pr in green, swap-state-label in decide', async () => {
+    const real = parseTransitions(
+      realTables().map((text, index) => ({ file: `table-${String(index)}`, text })),
+    ).rows;
+    const needs: readonly (readonly [WorkState, string])[] = [
+      ['code-review', 'rerun-verdict'],
+      ['plan-review', 'close-issue'],
+      ['green', 'open-pr'],
+      ['decide', 'swap-state-label'],
+    ];
+    for (const [state, kind] of needs) {
+      const b = bed({ state, remote: true });
+      const out = valueOf(await run(prepareOrder({ ...b.context, rows: real }, b.claimed)));
+      expect(out.kind === 'ordered' ? out.order.allowedEffects : []).toContain(kind);
+    }
   });
 
   it('[ADWO-26] markers of a pull body: the frozen commit reaches the facts when an approving test verdict reviewed it', async () => {

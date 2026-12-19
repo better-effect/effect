@@ -218,6 +218,7 @@ export interface ExecInput {
   readonly timeout: number;
   readonly stdin?: string;
   readonly logFile?: string;
+  readonly abort?: { readonly aborted: boolean };
 }
 export interface ExecOutput {
   readonly code: number;

@@ -11,10 +11,16 @@ export type FollowUpCause =
             readonly path: string;
             readonly base: string;
             readonly conflicts: readonly string[];
+            readonly prepared: boolean;
           }
         | undefined;
     }
-  | { readonly kind: 'gate'; readonly gate: string; readonly log: string; readonly round: number };
+  | { readonly kind: 'gate'; readonly gate: string; readonly log: string; readonly round: number }
+  | {
+      readonly kind: 'refused';
+      readonly lines: readonly string[];
+      readonly effectsDone: number;
+    };
 
 export const ORDER_RULES: readonly string[] = Object.freeze([
   'Work only in the worktree. Write other files only in the run folder.',
@@ -23,6 +29,8 @@ export const ORDER_RULES: readonly string[] = Object.freeze([
   'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.',
   'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.',
   'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
+  'Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.',
+  'Give a token to no command. A worker session has no token.',
   'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
 ]);
 
@@ -166,24 +174,44 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
     ),
   ];
   if (cause.scratch !== undefined) {
-    const conflicts =
-      cause.scratch.conflicts.length === 0
+    const { path, base, conflicts, prepared } = cause.scratch;
+    const state = prepared ? 'installed and built' : 'not installed and not built';
+    const stopped =
+      conflicts.length === 0
         ? ''
-        : ` The merge of main stopped with conflicts in: ${cause.scratch.conflicts.join(', ')}. Take the side of main, then run the generators again.`;
+        : ` The merge of main stopped with conflicts in: ${conflicts.join(', ')}. Take the side of main in each of them, install, and run the generators again.`;
     lines.push(
-      `- Your scratch worktree is \`${cause.scratch.path}\`, detached at \`${cause.scratch.base}\`, installed and built.${conflicts} The agent-director removes it at the end of the run.`,
+      `- Your scratch worktree is \`${path}\`, detached at \`${base}\`, ${state}.${stopped} The agent-director removes it at the end of the run.`,
     );
   }
   return lines;
 }
 
+function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readonly string[] {
+  const done =
+    cause.effectsDone === 0
+      ? 'No effect is done.'
+      : `The first ${String(cause.effectsDone)} effects are done: put them first again, unchanged and in the same order. The agent-director does not do them twice. Change only the refused effect and the effects after it.`;
+  return [`Your result was refused: ${cause.lines.join(' ')}`, done];
+}
+
+function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
+  switch (cause.kind) {
+    case 'inputs':
+      return inputsPart(cause);
+    case 'refused':
+      return refusedPart(cause);
+    case 'gate':
+      return [
+        `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
+      ];
+    default:
+      return cause satisfies never;
+  }
+}
+
 export function renderFollowUp(order: WorkOrder, k: number, cause: FollowUpCause): string {
-  const part =
-    cause.kind === 'inputs'
-      ? inputsPart(cause)
-      : [
-          `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
-        ];
+  const part = partOf(order, cause);
   return `${[
     `# Work order ${order.runId}, round ${String(k)}`,
     '',

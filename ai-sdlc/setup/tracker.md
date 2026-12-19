@@ -20,7 +20,7 @@
 - `read-issue-state`: `gh issue view <n> -R $R --json state -q .state`
 - `read-pr`: `gh pr view <pr> -R $R --json number,title,body,isDraft,mergeable,mergeStateStatus,headRefName,headRefOid,statusCheckRollup,comments`
 - `open-pr`: `gh pr create -R $R --title "<issue title>" --body-file <file>`
-- `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE" and .name != "Verdict" and .name != "CI") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link. It leaves out `Verdict`, which fails until the code review approves the head, and `CI`, which fails with any other job. Each other failed job has its own line.
+- `list-pr-checks`: `gh pr checks <pr> -R $R --json name,state,link --jq '.[] | select(.state == "FAILURE" and .name != "Verdict" and .name != "CI" and .name != "review/verdict") | "\(.name) \(.link)"'` The run id is the number after `/runs/` in the link. It leaves out `Verdict`, which fails until the code review approves the head, `review/verdict`, the commit status of the code review, and `CI`, which fails with any other job. Each other failed job has its own line.
 - `read-failed-log`: `gh run view <run id> -R $R --log-failed` It prints the log of each failed step of the run. The run id comes from <action>tracker:list-pr-checks</action>.
 - `rerun-failed-jobs`: `gh run rerun <run id> -R $R --failed`
 - `rerun-verdict`: `gh run rerun "$(gh run list -R $R --workflow ci.yml --commit <head sha> --limit 1 --json databaseId --jq '.[0].databaseId')" -R $R --failed` It re-runs the failed jobs of the newest CI run on the head, so `Verdict` reads the new `review/verdict` status and `CI` turns green.

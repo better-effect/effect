@@ -1,6 +1,7 @@
-import type { ItemSnapshot, OrderEntry, QueueState } from './documents.ts';
+import type { ItemSnapshot, OrderEntry, PullSnapshot, QueueState } from './documents.ts';
 import type { WorkState } from './model.ts';
 import { WORK_STATE_NAMES } from './constants.ts';
+import { sameSha } from './sha.ts';
 import { checksOfState, checkStateOf } from './snapshot.ts';
 import {
   approvedShaOf,
@@ -38,7 +39,7 @@ export const WAIT_LABEL = 'wait:owner';
 export const STAGE_PREFIX = 'stage:';
 export const VERDICT_CHECK = 'review/verdict';
 export const RUNNING_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI', VERDICT_CHECK]);
-export const FAILED_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI']);
+export const FAILED_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI', VERDICT_CHECK]);
 
 function entryOf(
   kind: 'responsibility' | 'route',
@@ -109,8 +110,7 @@ function frozenProblem(snapshot: ItemSnapshot, markers: readonly Marker[]): stri
     return `frozen commit: no approving test verdict reviewed RED READY sha=${frozen.sha}`;
   }
   const named = frozenLineOf(snapshot.pull?.body ?? '');
-  const agrees =
-    named !== undefined && (frozen.sha.startsWith(named) || named.startsWith(frozen.sha));
+  const agrees = named !== undefined && sameSha(frozen.sha, named);
   return agrees
     ? undefined
     : `frozen line: the PR body names ${named ?? 'none'}, the frozen commit is ${frozen.sha} (${frozen.verdictUrl})`;
@@ -172,7 +172,7 @@ function approvedHeadOf(input: RouteInput): boolean {
   return (
     fields?.approved === true &&
     pull !== undefined &&
-    fields.sha === pull.headSha &&
+    sameSha(fields.sha, pull.headSha) &&
     status !== undefined &&
     checkStateOf(status) === 'success'
   );
@@ -210,6 +210,18 @@ function queuedOf(queue: QueueState | undefined): boolean {
   return queue !== undefined && queue.entry !== null;
 }
 
+function ejectedOf(queue: QueueState | undefined): boolean {
+  if (queue?.entry !== null) return false;
+  const newest = queue.events.toSorted((a, b) => a.at.localeCompare(b.at)).at(-1);
+  return newest?.kind === 'removed';
+}
+
+function notReadyOf(pull: PullSnapshot | undefined): boolean {
+  if (pull === undefined) return false;
+  const failed = checksOfState(pull, 'failure').filter((name) => !FAILED_EXCLUDED.includes(name));
+  return failed.length > 0 || pull.mergeable === 'false' || pull.mergeState === 'dirty';
+}
+
 function mergeRoute(input: RouteInput): RouteResult {
   const { snapshot, queue } = input;
   if (mergedOf(input)) {
@@ -218,16 +230,23 @@ function mergeRoute(input: RouteInput): RouteResult {
   const approved = approvedShaOf(input.markers);
   if (approved === undefined) return entryOf('route', 'routes/in-merge.md', L.queue);
   const head = snapshot.pull?.headSha;
-  if (head !== undefined && approved !== head) {
+  if (head !== undefined && !sameSha(approved, head)) {
     return entryOf(
       'responsibility',
       'responsibilities/merge/withdraw-a-merge-after-a-new-commit.md',
       L.withdraw,
     );
   }
-  return queuedOf(queue)
-    ? noModel('waiting', L.queued)
-    : entryOf('route', 'routes/in-merge.md', L.queue);
+  if (queuedOf(queue)) return noModel('waiting', L.queued);
+  if (ejectedOf(queue)) return entryOf('route', 'routes/in-merge-after-an-ejection.md', L.ejected);
+  if (notReadyOf(snapshot.pull)) {
+    return entryOf(
+      'responsibility',
+      'responsibilities/merge/withdraw-a-merge-that-is-not-ready.md',
+      L.notReady,
+    );
+  }
+  return entryOf('responsibility', 'responsibilities/merge/queue-a-merge.md', L.queue);
 }
 
 const PLAN_ROUTE = 'routes/in-plan.md';
@@ -269,19 +288,34 @@ function byState(state: WorkState, input: RouteInput, newest: Marker | undefined
   }
 }
 
+function stageProblemOf(stages: readonly string[]): RouteResult | undefined {
+  if (stages.length >= 2) return inconsistent(`two stage labels: ${stages.join(', ')}`);
+  const [only] = stages;
+  if (only === undefined) return noModel('stopped', L.noState);
+  return stateOfLabel(only) === undefined ? noModel('stopped', L.otherwise) : undefined;
+}
+
+function beforeState(
+  input: RouteInput,
+  stages: readonly string[],
+  state: WorkState | undefined,
+): RouteResult | undefined {
+  if (stages.length < 2 && state === 'decide') return decideRoute(input);
+  const newest = newestMarkerOf(input.markers, state ?? 'plan');
+  if (newest?.key === 'question') return noModel('blocked', L.asked, WAIT_LABEL);
+  return stageProblemOf(stages);
+}
+
 export function routeOf(input: RouteInput): RouteResult {
   const { snapshot } = input;
   if (snapshot.issue.labels.includes(WAIT_LABEL)) return noModel('waiting', L.waits);
   const stages = stagesOf(snapshot);
   const [only] = stages;
-  if (stages.length >= 2) return inconsistent(`two stage labels: ${stages.join(', ')}`);
-  if (only === undefined) return noModel('stopped', L.noState);
-  const state = stateOfLabel(only);
+  const state = only === undefined ? undefined : stateOfLabel(only);
+  const early = beforeState(input, stages, state);
+  if (early !== undefined) return early;
   if (state === undefined) return noModel('stopped', L.otherwise);
-  if (state === 'decide') return decideRoute(input);
-  const newest = newestMarkerOf(input.markers, state);
-  if (newest?.key === 'question') return noModel('blocked', L.asked, WAIT_LABEL);
   const cause = missingInputOf(state, snapshot, input.markers);
   if (cause !== undefined) return inconsistent(cause);
-  return byState(state, input, newest);
+  return byState(state, input, newestMarkerOf(input.markers, state));
 }

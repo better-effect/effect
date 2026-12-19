@@ -11,6 +11,7 @@ export interface RouteLine {
   readonly file: RouteFile;
   readonly condition: string;
   readonly handling: 'mechanical' | 'model';
+  readonly target: string;
 }
 export interface RequiredInput {
   readonly states: readonly WorkState[];
@@ -47,8 +48,16 @@ type LineName =
   | 'queued'
   | 'queue';
 
-function routeLine(file: RouteFile, condition: string, handling: RouteLine['handling']): RouteLine {
-  return Object.freeze({ file, condition, handling });
+const P = 'responsibilities';
+const R = 'routes';
+
+function routeLine(
+  file: RouteFile,
+  condition: string,
+  handling: RouteLine['handling'],
+  target = '',
+): RouteLine {
+  return Object.freeze({ file, condition, handling, target });
 }
 
 function buildLines(): Readonly<Record<LineName, RouteLine>> {
@@ -58,6 +67,7 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
       'by-state',
       'When the issue is in decide and holds no other stage label',
       'mechanical',
+      `${P}/decide/pick-an-option.md`,
     ),
     asked: routeLine(
       'by-state',
@@ -68,46 +78,100 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
       'by-state',
       'When an input of the state is missing, the issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit (ai-sdlc/common-knowledge/tracker/inputs-before-execution.md)',
       'mechanical',
+      `${P}/any-stage/stop-an-inconsistent-item.md`,
     ),
-    plan: routeLine('by-state', 'When the issue is in plan', 'model'),
-    planReview: routeLine('by-state', 'When the issue is in plan review', 'mechanical'),
-    red: routeLine('by-state', 'When the issue is in red', 'model'),
-    redReview: routeLine('by-state', 'When the issue is in red review', 'mechanical'),
-    green: routeLine('by-state', 'When the issue is in green', 'model'),
-    codeReview: routeLine('by-state', 'When the issue is in code review', 'mechanical'),
-    merge: routeLine('by-state', 'When the issue is in merge', 'mechanical'),
+    plan: routeLine('by-state', 'When the issue is in plan', 'model', `${R}/in-plan.md`),
+    planReview: routeLine(
+      'by-state',
+      'When the issue is in plan review',
+      'mechanical',
+      `${R}/in-plan-review.md`,
+    ),
+    red: routeLine('by-state', 'When the issue is in red', 'model', `${R}/in-red.md`),
+    redReview: routeLine(
+      'by-state',
+      'When the issue is in red review',
+      'mechanical',
+      `${P}/red-review/review-tests.md`,
+    ),
+    green: routeLine('by-state', 'When the issue is in green', 'model', `${R}/in-green.md`),
+    codeReview: routeLine(
+      'by-state',
+      'When the issue is in code review',
+      'mechanical',
+      `${R}/in-code-review.md`,
+    ),
+    merge: routeLine('by-state', 'When the issue is in merge', 'mechanical', `${R}/in-merge.md`),
     noState: routeLine('by-state', 'When the issue has no state', 'mechanical'),
     otherwise: routeLine('by-state', 'Otherwise', 'mechanical'),
     closed: routeLine('in-plan', 'When the issue is closed', 'mechanical'),
-    verified: routeLine('in-plan-review', 'When it is "verified"', 'mechanical'),
+    verified: routeLine(
+      'in-plan-review',
+      'When it is "verified"',
+      'mechanical',
+      `${P}/plan-review/confirm-a-verification.md`,
+    ),
     planApproved: routeLine(
       'in-plan-review',
       'When the newest marker is an approved verdict',
       'mechanical',
+      `${P}/plan-review/write-the-plan-verdict.md`,
     ),
-    byConclusion: routeLine('in-plan-review', 'Otherwise', 'model'),
+    byConclusion: routeLine(
+      'in-plan-review',
+      'Otherwise',
+      'model',
+      `${R}/in-plan-review-by-conclusion.md`,
+    ),
     conflict: routeLine(
       'in-code-review',
       'When the PR conflicts with the main branch',
       'mechanical',
+      `${P}/code-review/return-a-pr-with-a-conflict.md`,
     ),
-    failed: routeLine('in-code-review', 'When a check on the PR failed', 'mechanical'),
+    failed: routeLine(
+      'in-code-review',
+      'When a check on the PR failed',
+      'mechanical',
+      `${P}/code-review/return-a-pr-with-a-failed-check.md`,
+    ),
     running: routeLine('in-code-review', 'When a check on the PR still runs', 'mechanical'),
     approved: routeLine(
       'in-code-review',
       'When the newest verdict is a VERDICT: APPROVED for the current head and its verdict status is success',
       'mechanical',
+      `${P}/code-review/approve-code.md`,
     ),
-    review: routeLine('in-code-review', 'Otherwise', 'mechanical'),
-    withdraw: routeLine('in-merge', 'When the head is not the approved commit', 'mechanical'),
-    notReady: routeLine('in-merge', 'When the PR is not merge-ready any more', 'model'),
-    ejected: routeLine('in-merge', 'When the queue ejected the PR', 'model'),
+    review: routeLine(
+      'in-code-review',
+      'Otherwise',
+      'mechanical',
+      `${P}/code-review/review-code.md`,
+    ),
+    withdraw: routeLine(
+      'in-merge',
+      'When the head is not the approved commit',
+      'mechanical',
+      `${P}/merge/withdraw-a-merge-after-a-new-commit.md`,
+    ),
+    notReady: routeLine(
+      'in-merge',
+      'When the PR is not merge-ready any more',
+      'mechanical',
+      `${P}/merge/withdraw-a-merge-that-is-not-ready.md`,
+    ),
+    ejected: routeLine(
+      'in-merge',
+      'When the queue ejected the PR',
+      'mechanical',
+      `${R}/in-merge-after-an-ejection.md`,
+    ),
     queued: routeLine(
       'in-merge',
       'When the PR is merged, or it is in the merge queue (mergeQueueEntry set) for the approved head',
       'mechanical',
     ),
-    queue: routeLine('in-merge', 'Otherwise', 'model'),
+    queue: routeLine('in-merge', 'Otherwise', 'mechanical', `${P}/merge/queue-a-merge.md`),
   };
 }
 
@@ -153,7 +217,7 @@ function requiredInputs(): readonly RequiredInput[] {
 
 export const REQUIRED_INPUTS: readonly RequiredInput[] = Object.freeze(requiredInputs());
 
-export function conditionOf(switchLine: string): string {
+function splitLine(switchLine: string): { readonly condition: string; readonly rest: string } {
   const bare = switchLine.replace(/^\s*-\s*/u, '').replaceAll(/<fact>.*?<\/fact>/gu, '');
   let inCode = false;
   let end = bare.length;
@@ -165,5 +229,17 @@ export function conditionOf(switchLine: string): string {
       break;
     }
   }
-  return bare.slice(0, end).replaceAll('`', '').replaceAll(/\s+/gu, ' ').trim();
+  return {
+    condition: bare.slice(0, end).replaceAll('`', '').replaceAll(/\s+/gu, ' ').trim(),
+    rest: bare.slice(end),
+  };
+}
+
+export function conditionOf(switchLine: string): string {
+  return splitLine(switchLine).condition;
+}
+
+export function targetOf(switchLine: string, folder: string): string {
+  const path = /\b(?:read|with) `([^`]+\.md)`/u.exec(splitLine(switchLine).rest)?.[1] ?? '';
+  return path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : path;
 }

@@ -41,6 +41,10 @@ describe('pull snapshot work model: unit tests generated from this BDD descripti
         match: ['api', '--paginate', `${API}/commits/${HEAD}/check-runs?per_page=100`],
         stdout: '',
       },
+      {
+        match: ['api', '--paginate', `${API}/commits/${HEAD}/status?per_page=100`],
+        stdout: '',
+      },
       { match: ['api', '--paginate', `${API}/pulls/7/reviews?per_page=100`], stdout: '' },
       { match: ['api', '--paginate', `${API}/pulls/7/comments?per_page=100`], stdout: '' },
       { match: ['api', '--paginate', `${API}/pulls/7/commits?per_page=100`], ...commits },

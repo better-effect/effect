@@ -24,12 +24,19 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect([...at].toSorted((a, b) => a - b)).toStrictEqual(at);
   });
 
-  it('[ADWX-02] each rule is numbered from 1 to 7', () => {
+  it('[ADWX-02] each rule is numbered from 1 to 9', () => {
     const text = orderWith();
     for (const [at, rule] of ORDER_RULES.entries()) {
       expect(text).toContain(`${String(at + 1)}. ${rule}`);
     }
-    expect(ORDER_RULES).toHaveLength(7);
+    expect(ORDER_RULES).toHaveLength(9);
+  });
+
+  it('[ADWX-10] the rules hold the two hard rules of worktree.md: no clone, copy or worktree made or removed, and no token given to a command', () => {
+    const text = orderWith();
+    expect(text).toContain('Never make a clone, a copy of the repository or a worktree');
+    expect(text).toContain('never remove a worktree');
+    expect(text).toContain('Give a token to no command');
   });
 
   it('[ADWX-03] red names expectedRedFailures, a review state the independence, decide the two-part pick', () => {
@@ -90,6 +97,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         path: '/main/.worktrees/plan-7-scratch',
         base: 'origin/main',
         conflicts: ['a.ts'],
+        prepared: false,
       },
     });
     expect(text).toContain('# Work order octo/mbp/mbp-worker-1@20261218T100000Z, round 2');
@@ -99,6 +107,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'the request `failed-log 5` failed; the file holds the error. Decide without that input.',
     );
     expect(text).toContain('stopped with conflicts in: a.ts. Take the side of main');
+    expect(text).toContain('not installed and not built');
     expect(text).toContain('result-1.json');
     expect(text).toContain('Go on from where you stopped.');
   });
@@ -114,5 +123,28 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'The gate `lint` failed after your result (round 1 of 3). Its log is `/run/logs/gate-1.log`.',
     );
     expect(text).toContain('result-2.json');
+  });
+
+  it('[ADWX-11] a follow-up of a refusal names each reason, says which effects stay done and must come first again, and does not call it a gate', () => {
+    const text = renderFollowUp(sampleOrder(), 3, {
+      kind: 'refused',
+      lines: ['effect 2 (comment) was refused: the body file is outside the run folder.'],
+      effectsDone: 2,
+    });
+    expect(text).toContain('Your result was refused: effect 2 (comment) was refused');
+    expect(text).toContain('The first 2 effects are done');
+    expect(text).toContain('put them first again, unchanged and in the same order');
+    expect(text).not.toContain('The gate');
+    expect(text).not.toContain('Repair the cause in your worktree');
+    expect(text).toContain('result-2.json');
+  });
+
+  it('[ADWX-12] a follow-up of a refusal before any effect says that no effect is done', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'refused',
+      lines: ['the runId is not the run id of the order'],
+      effectsDone: 0,
+    });
+    expect(text).toContain('No effect is done');
   });
 });

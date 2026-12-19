@@ -8,6 +8,7 @@ import type { ExecInput, ExecOutput } from './ports.ts';
 
 export const EXEC_OUTPUT_LIMIT = 268_435_456;
 export const EXEC_COLOR_OFF = 'NO_COLOR';
+export const STOP_POLL_MS = 100;
 const MISSING_PROGRAM = 'ENOENT';
 
 export interface ExecHost {
@@ -21,6 +22,7 @@ interface Running {
   readonly child: ChildProcess;
   readonly grace: number;
   failure: ExecError | undefined;
+  closed: boolean;
   killer: Promise<void> | undefined;
   bytes: number;
   stdout: string;
@@ -60,6 +62,14 @@ export function failureOf(input: ExecInput, thrown: unknown): ExecError {
 function limitFailure(input: ExecInput): ExecError {
   return new ExecError({
     message: `${input.command}: output is larger than ${String(EXEC_OUTPUT_LIMIT)} bytes`,
+    command: commandOf(input),
+    reason: 'failed',
+  });
+}
+
+function stoppedFailure(input: ExecInput): ExecError {
+  return new ExecError({
+    message: `${input.command}: stopped, the run no longer owns its worktree`,
     command: commandOf(input),
     reason: 'failed',
   });
@@ -109,6 +119,7 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
     child,
     grace,
     failure: undefined,
+    closed: false,
     killer: undefined,
     bytes: 0,
     stdout: '',
@@ -119,6 +130,21 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
   child.stdin?.on('error', () => undefined);
   child.stdin?.end(input.stdin ?? '');
   return running;
+}
+
+function isClosed(running: Running): boolean {
+  return running.closed;
+}
+
+async function pollStop(running: Running, flag: { readonly aborted: boolean }): Promise<void> {
+  while (!isClosed(running)) {
+    await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
+    if (isClosed(running)) return;
+    if (flag.aborted) {
+      stop(running, stoppedFailure(running.input));
+      return;
+    }
+  }
 }
 
 export async function runChild(
@@ -133,11 +159,14 @@ export async function runChild(
     stop(running, undefined);
   };
   signal.addEventListener('abort', onAbort, { once: true });
+  const polling = input.abort === undefined ? undefined : pollStop(running, input.abort);
   try {
     const code = await closing(running.child);
     if (running.failure !== undefined) return await Promise.reject(running.failure);
     return { code: code ?? 1, stdout: running.stdout, stderr: running.stderr };
   } finally {
+    running.closed = true;
     signal.removeEventListener('abort', onAbort);
+    await polling;
   }
 }

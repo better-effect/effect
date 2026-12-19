@@ -64,7 +64,13 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
           branch: input.branch,
         };
       case 'detached':
-        return { path: input.path, head: shaOf(input.commitish) ?? head, branch: undefined };
+        return {
+          path: input.path,
+          head:
+            shaOf(input.commitish) ??
+            (/^[0-9a-f]{40}$/u.test(input.commitish) ? input.commitish : head),
+          branch: undefined,
+        };
       default:
         return input satisfies never;
     }

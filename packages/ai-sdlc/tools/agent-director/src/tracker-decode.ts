@@ -213,6 +213,20 @@ function toCheck(row: unknown): PullCheck | undefined {
   };
 }
 
+function toStatus(row: unknown): PullCheck | undefined {
+  if (!isRecord(row)) return undefined;
+  const name = textField(row, 'context');
+  const state = textField(row, 'state');
+  if (name === undefined || state === undefined) return undefined;
+  const link = textOrEmpty(row, 'target_url');
+  const run = RUN_LINK.exec(link)?.[1];
+  return { name, status: state, link, runId: run === undefined ? null : Number(run) };
+}
+
+export function toStatuses(rows: readonly unknown[]): readonly PullCheck[] | undefined {
+  return decodeAll(rows, toStatus);
+}
+
 export function toChecks(rows: readonly unknown[]): readonly PullCheck[] | undefined {
   return decodeAll(rows, toCheck);
 }

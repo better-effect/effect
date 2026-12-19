@@ -33,7 +33,7 @@ export interface RequestContext {
 export interface RequestRun {
   readonly order: WorkOrder;
   readonly rounds: number;
-  readonly scratch: WorktreeRecord | undefined;
+  readonly scratch?: WorktreeRecord | undefined;
   readonly pickPosted: boolean;
   readonly claimed: Claimed;
 }
@@ -56,11 +56,15 @@ export interface Gathered {
 }
 export interface Scratched {
   readonly info:
-    | { readonly path: string; readonly base: string; readonly conflicts: readonly string[] }
+    | {
+        readonly path: string;
+        readonly base: string;
+        readonly conflicts: readonly string[];
+        readonly prepared: boolean;
+      }
     | undefined;
   readonly failed: readonly string[];
   readonly stopped: boolean;
-  readonly worktree: WorktreeRecord | undefined;
 }
 
 export const SEARCH_LIMIT = 20;
@@ -101,6 +105,7 @@ export function requestFilesOf(
         `${base}-comments.json`,
         `${base}-reviews.json`,
         `${base}-review-comments.json`,
+        `${base}-checks.json`,
       ];
     }
     case 'search':

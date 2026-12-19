@@ -721,6 +721,32 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(held.deps.memory.blockedSince.has(SAMPLE_RUN)).toBe(false);
   });
 
+  it('[ADLA-30] a delivered follow-up of inputs or a gate starts a new round: the prompt time is new and the nudges start again; a delivered nudge sets the prompt time and keeps its count', async () => {
+    const used = {
+      phase: 'running',
+      session: {
+        state: 'used',
+        sessionRef: 'r1',
+        clearedAt: null,
+        startedIn: SERVER,
+        lastTryAt: null,
+      },
+    } as const;
+    const run = { nudges: 2, promptSentAt: '2026-12-18T09:00:00Z' };
+    const rounded = bed({ slot: used, run, files: [ROUND_FILE] });
+    expect(valueOf(await follow(rounded, INPUTS))).toStrictEqual({ kind: 'started', beat: true });
+    expect(runOf(rounded)?.nudges).toBe(0);
+    expect(runOf(rounded)?.promptSentAt).not.toBe('2026-12-18T09:00:00Z');
+    const nudged = bed({
+      slot: used,
+      run: { ...run, nudges: 1 },
+      files: [ORDER_FILE, RESULT_FILE],
+    });
+    await follow(nudged, NUDGE);
+    expect(runOf(nudged)?.nudges).toBe(1);
+    expect(runOf(nudged)?.promptSentAt).not.toBe('2026-12-18T09:00:00Z');
+  });
+
   it('[ADLA-32] an idle agent of another life of the server is never used: it is ended, started again, and the order goes out at the next call', async () => {
     const held = bed({
       slot: {

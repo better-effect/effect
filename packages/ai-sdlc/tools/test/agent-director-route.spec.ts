@@ -130,6 +130,16 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     ]);
   });
 
+  it('[ADRT-42] by-state line 3 comes before line 4 and line 12: a newest question with no stage label or with two stage labels is blocked with wait:owner', () => {
+    for (const labels of [[], ['stage:red', 'stage:green']]) {
+      const result = route({ labels, issueComments: [comment(1, '## Q1: what?', 1)] });
+      expect(result.kind === 'no-model' ? result.result.effects : []).toStrictEqual([
+        { kind: 'add-label', label: 'wait:owner' },
+      ]);
+    }
+    expect(entryPath(route({ labels: [] }))).toBe('no-model:stopped');
+  });
+
   it('[ADRT-11] plan of a closed issue: completed done', () => {
     const result = route({ labels: ['stage:plan'], state: 'closed' });
     expect(
@@ -217,6 +227,33 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     ).toBe('responsibilities/code-review/return-a-pr-with-a-failed-check.md');
   });
 
+  it('[ADRT-40] a failed review/verdict status is the verdict of the review, not a failed check of the code', () => {
+    expect(
+      entryPath(
+        route({ ...REVIEWING, pull: pullOf({ checks: [check('review/verdict', 'failure')] }) }),
+      ),
+    ).toBe('responsibilities/code-review/review-code.md');
+  });
+
+  it('[ADRT-41] an abbreviated sha of a verdict is the same commit as the head in code review and in merge, and a sha under seven characters is not', () => {
+    const short = HEAD.slice(0, 10);
+    expect(
+      entryPath(
+        route({
+          ...REVIEWING,
+          pullComments: [comment(2, APPROVED(short), 2)],
+          pull: pullOf({ checks: [check('review/verdict', 'success')] }),
+        }),
+      ),
+    ).toBe('responsibilities/code-review/approve-code.md');
+    expect(entryPath(route({ ...MERGING, pullComments: [comment(2, APPROVED(short), 2)] }))).toBe(
+      'responsibilities/merge/queue-a-merge.md',
+    );
+    expect(
+      entryPath(route({ ...MERGING, pullComments: [comment(2, APPROVED(HEAD.slice(0, 6)), 2)] })),
+    ).toBe('responsibilities/merge/withdraw-a-merge-after-a-new-commit.md');
+  });
+
   it('[ADRT-22] code review with a check that still runs: handed-off waiting', () => {
     expect(
       entryPath(route({ ...REVIEWING, pull: pullOf({ checks: [check('test', 'in_progress')] }) })),
@@ -274,10 +311,56 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
   it('[ADRT-28] merge not queued, or with no approved verdict: the merge route', () => {
     expect(
       entryPath(route(MERGING, { state: 'OPEN', headSha: HEAD, entry: null, events: [] })),
-    ).toBe('routes/in-merge.md');
+    ).toBe('responsibilities/merge/queue-a-merge.md');
     expect(entryPath(route({ labels: ['stage:merge'], pull: pullOf() }))).toBe(
       'routes/in-merge.md',
     );
+  });
+
+  it('[ADRT-43] merge after the queue ejected the PR: the ejection route, from the queue timeline, and a re-added PR is queued again', () => {
+    const removed = {
+      kind: 'removed',
+      at: '2026-12-18T10:00:00Z',
+      reason: 'merge_conflict',
+    } as const;
+    const added = { kind: 'added', at: '2026-12-18T11:00:00Z', reason: null } as const;
+    const ejected: QueueState = {
+      state: 'OPEN',
+      headSha: HEAD,
+      entry: null,
+      events: [
+        { ...added, at: '2026-12-18T09:00:00Z', beforeSha: null },
+        { ...removed, beforeSha: HEAD },
+      ],
+    };
+    expect(entryPath(route(MERGING, ejected))).toBe('routes/in-merge-after-an-ejection.md');
+    const again: QueueState = {
+      ...ejected,
+      entry: 'queued',
+      events: [...ejected.events, { ...added, beforeSha: null }],
+    };
+    expect(entryPath(route(MERGING, again))).toBe('no-model:waiting');
+    const requeued: QueueState = { ...again, entry: null };
+    expect(entryPath(route(MERGING, requeued))).toBe('responsibilities/merge/queue-a-merge.md');
+  });
+
+  it('[ADRT-44] merge of a PR that is not merge-ready any more (a failed check or a conflict): the withdraw responsibility; a failed Verdict job is not a reason', () => {
+    const open: QueueState = { state: 'OPEN', headSha: HEAD, entry: null, events: [] };
+    const withdraw = 'responsibilities/merge/withdraw-a-merge-that-is-not-ready.md';
+    expect(
+      entryPath(route({ ...MERGING, pull: pullOf({ checks: [check('lint', 'failure')] }) }, open)),
+    ).toBe(withdraw);
+    expect(entryPath(route({ ...MERGING, pull: pullOf({ mergeable: 'false' }) }, open))).toBe(
+      withdraw,
+    );
+    expect(entryPath(route({ ...MERGING, pull: pullOf({ mergeState: 'dirty' }) }, open))).toBe(
+      withdraw,
+    );
+    expect(
+      entryPath(
+        route({ ...MERGING, pull: pullOf({ checks: [check('Verdict', 'failure')] }) }, open),
+      ),
+    ).toBe('responsibilities/merge/queue-a-merge.md');
   });
 
   it('[ADRT-29] no stage label: failed stopped, step by-state', () => {

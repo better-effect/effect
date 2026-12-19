@@ -3,6 +3,7 @@ import type { Clock, OpResult } from '@better-effect/kernel';
 import type { Blocker } from '../../../pick/src/index.ts';
 import type {
   IssueSnapshot,
+  PullCheck,
   PullSnapshot,
   QueueState,
   TrackerComment,
@@ -25,6 +26,7 @@ export interface TrackerSeed {
   readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
   readonly blockers?: Readonly<Record<number, readonly Blocker[]>>;
   readonly queues?: Readonly<Record<number, QueueState>>;
+  readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;
 }
 
 export interface VerdictStatus {
@@ -167,7 +169,13 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('comments', since === undefined ? [n] : [n, since], () =>
         ok((comments.get(n) ?? []).filter((c) => since === undefined || c.updatedAt >= since)),
       ),
-    pull: (n) => inv('pull', [n], () => withPull(n, false, (pull) => pull)),
+    pull: (n) =>
+      inv('pull', [n], () =>
+        withPull(n, false, (pull) => ({
+          ...pull,
+          checks: [...pull.checks, ...(seed.commitStatuses?.[n] ?? [])],
+        })),
+      ),
     pullComments: (pr) =>
       inv('pullComments', [pr], () => withPull(pr, false, (pull) => pull.reviewComments)),
     openPullOf: (branch) =>

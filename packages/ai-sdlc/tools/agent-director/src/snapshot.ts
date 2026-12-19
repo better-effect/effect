@@ -34,6 +34,7 @@ const FAILED: readonly string[] = Object.freeze([
   'cancelled',
   'action_required',
   'startup_failure',
+  'stale',
 ]);
 const PASSED: readonly string[] = Object.freeze(['success', 'neutral']);
 const WAITING: readonly string[] = Object.freeze([
@@ -43,7 +44,6 @@ const WAITING: readonly string[] = Object.freeze([
   'waiting',
   'requested',
   'expected',
-  'stale',
 ]);
 const SKIPPED = 'skipped';
 
@@ -52,7 +52,20 @@ export function checkStateOf(check: Pick<PullCheck, 'status'>): CheckState {
   if (FAILED.includes(word)) return 'failure';
   if (PASSED.includes(word)) return 'success';
   if (word === SKIPPED) return 'skipped';
-  return WAITING.includes(word) || word === '' ? 'pending' : 'success';
+  return 'pending';
+}
+
+function knownCheckWord(word: string): boolean {
+  return (
+    FAILED.includes(word) || PASSED.includes(word) || WAITING.includes(word) || word === SKIPPED
+  );
+}
+
+export function unknownCheckWords(pull: PullSnapshot | undefined): readonly string[] {
+  const words = (pull?.checks ?? [])
+    .map((check) => check.status.toLowerCase())
+    .filter((word) => word !== '' && !knownCheckWord(word));
+  return [...new Set(words)];
 }
 
 export function checksOfState(

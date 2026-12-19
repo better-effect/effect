@@ -10,8 +10,10 @@ import type {
   RequestContext,
   RequestRun,
 } from '../agent-director/src/input-requests.ts';
+import { removeWorktree } from '../agent-director/src/finish-worktree.ts';
 import { HOOK_FILE } from '../agent-director/src/prepare.ts';
 import { serialLock } from '../agent-director/src/serial-lock.ts';
+import { finishBench } from './support/agent-director/finish-bench.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
 import type { FakeGit, GitSeed } from './support/agent-director/fake-git.ts';
 import { fakeTracker } from './support/agent-director/fake-tracker.ts';
@@ -20,11 +22,18 @@ import {
   sampleClaimed,
   sampleIssue,
   sampleOrder,
+  sampleRun,
   SAMPLE_REPOSITORY,
   SAMPLE_RUN_DIR,
   SAMPLE_TIME,
 } from './support/agent-director/fixtures.ts';
-import { comment, MARKER_TEXTS, pullOf, valueOf } from './support/agent-director/route-fixtures.ts';
+import {
+  check,
+  comment,
+  MARKER_TEXTS,
+  pullOf,
+  valueOf,
+} from './support/agent-director/route-fixtures.ts';
 import {
   memoryFolder,
   recorded,
@@ -85,7 +94,7 @@ function bed(seed: Seed = {}): Bed {
         sampleIssue({ number: ISSUE, labels: [`stage:${state}`], title: 'the item' }),
         sampleIssue({ number: OTHER, labels: ['stage:plan'], title: 'other thing' }),
       ],
-      pulls: [pullOf({ number: PULL })],
+      pulls: [pullOf({ number: PULL, checks: [check('lint', 'failure')] })],
       comments: {
         [ISSUE]: [comment(1, 'PLAN READY round=1 planner=a', 1)],
         [OTHER]: [comment(2, 'a remark', 2)],
@@ -171,6 +180,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
       'pr-41-comments.json',
       'pr-41-reviews.json',
       'pr-41-review-comments.json',
+      'pr-41-checks.json',
     ]);
   });
 
@@ -244,24 +254,27 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(out.kind).toBe('follow-up');
   });
 
-  it('[ADIR-11] a scratch worktree on origin/main in plan: a detached worktree named plan-12-scratch, recorded, five commands', async () => {
+  it('[ADIR-11] a scratch worktree on origin/main in plan: a detached worktree in the scratch-worktrees folder of the run, listed in the run folder, not recorded as the worktree of the run, five commands', async () => {
     const b = bed();
     const out = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
-    console.log(
-      'DBG',
-      [...b.files.texts.entries()].filter(([k]) => k.includes('scratch-worktree')),
-    );
+    const path = `${SAMPLE_RUN_DIR}/scratch-worktrees/plan-12-scratch`;
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
-      { kind: 'detached', path: '/main/.worktrees/plan-12-scratch', commitish: 'origin/main' },
+      { kind: 'detached', path, commitish: 'origin/main' },
     ]);
     expect(b.exec.calls).toHaveLength(5);
-    expect(b.records.map((record) => record.worktree?.name)).toContain('plan-12-scratch');
-    expect(out.cause.kind === 'inputs' ? out.cause.scratch?.path : '').toBe(
-      '/main/.worktrees/plan-12-scratch',
-    );
+    expect(b.records.map((record) => record.worktree)).toStrictEqual([undefined]);
+    expect(out.cause.kind === 'inputs' ? out.cause.scratch?.path : '').toBe(path);
+    expect(
+      JSON.parse(b.files.texts.get(`${SAMPLE_RUN_DIR}/scratch-worktrees.jsonl`) ?? ''),
+    ).toStrictEqual({
+      path,
+      base: 'origin/main',
+      conflicts: [],
+      prepared: true,
+    });
   });
 
-  it('[ADIR-12] a scratch worktree merged with main and a conflict: the conflicting file is named', async () => {
+  it('[ADIR-12] a scratch worktree merged with main and a conflict: the conflicting files are named, the install is skipped, and the follow-up says the tree is not installed', async () => {
     const b = bed({
       git: {
         remote: { 'issue-12': 'b'.repeat(40) },
@@ -272,10 +285,11 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     const out = followUp(
       await answer(b, [{ kind: 'scratch-worktree', base: 'issue-branch-merged-with-main' }]),
     );
-    expect(out.cause.kind === 'inputs' ? out.cause.scratch?.conflicts : []).toStrictEqual([
-      'a.ts',
-      'c.ts',
-    ]);
+    expect(out.cause.kind === 'inputs' ? out.cause.scratch : undefined).toMatchObject({
+      conflicts: ['a.ts', 'c.ts'],
+      prepared: false,
+    });
+    expect(b.exec.calls).toHaveLength(0);
   });
 
   it('[ADIR-13] a scratch worktree in a run that has a worktree: a note file says why, no worktree is added', async () => {
@@ -319,6 +333,67 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(out.kind).toBe('stopped');
   });
 
+  it('[ADIR-19] a scratch worktree with uncommitted edits is removed at the finish of the run, forced, with no dirty check', async () => {
+    const b = bed({
+      git: { remote: { 'issue-12': 'b'.repeat(40) }, status: ['?? measurement.ts'] },
+    });
+    await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]);
+    const finish = finishBench();
+    const ends = valueOf(
+      await run(
+        removeWorktree(
+          { ...finish.deps, git: b.git },
+          sampleRun({ runDir: SAMPLE_RUN_DIR }),
+          'remove',
+        ),
+      ),
+    );
+    expect(ends.map((end) => end.kind)).toStrictEqual(['removed']);
+    expect(b.git.calls.find((call) => call.method === 'removeWorktree')?.args).toStrictEqual([
+      `${SAMPLE_RUN_DIR}/scratch-worktrees/plan-12-scratch`,
+      true,
+    ]);
+  });
+
+  it('[ADIR-20] a second scratch request with another base makes another scratch, and the same base again is reused', async () => {
+    const b = bed();
+    const first = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
+    const second = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'issue-branch' }]));
+    const again = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
+    const scratches = [first, second, again].map((out) =>
+      out.cause.kind === 'inputs' ? [out.cause.scratch?.path, out.cause.scratch?.base] : [],
+    );
+    const folder = `${SAMPLE_RUN_DIR}/scratch-worktrees`;
+    expect(scratches).toStrictEqual([
+      [`${folder}/plan-12-scratch`, 'origin/main'],
+      [`${folder}/plan-12-scratch-2`, 'issue-branch'],
+      [`${folder}/plan-12-scratch`, 'origin/main'],
+    ]);
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
+  });
+
+  it('[ADIR-21] an own-issue read that fails: the error goes to issue-<n>-r<round>.md and the first issue.md stays, and the failed request is listed', async () => {
+    const b = bed({ state: 'plan' });
+    b.files.texts.set(`${INPUTS}/issue.md`, 'the first inputs');
+    b.tracker.failNext('issue', 'outage');
+    const out = followUp(await answer(b, [{ kind: 'issue', number: ISSUE }]));
+    expect(b.files.texts.get(`${INPUTS}/issue.md`)).toBe('the first inputs');
+    expect(b.files.texts.get(`${INPUTS}/issue-12-r1.md`)).toContain('request failed');
+    expect(
+      out.cause.kind === 'inputs' ? out.cause.failed.map((item) => item.file) : [],
+    ).toStrictEqual([`${SAMPLE_RUN_DIR}/inputs/issue-12-r1.md`]);
+  });
+
+  it('[ADIR-22] a pr request writes the checks of the PR with their state and link, as the first inputs do', async () => {
+    const b = bed();
+    await answer(b, [{ kind: 'pr', number: PULL }]);
+    expect(names(b)).toContain('pr-41-checks.json');
+    const checks = b.files.texts.get(`${INPUTS}/pr-41-checks.json`) ?? '';
+    expect(checks).toContain('"name": "lint"');
+    expect(checks).toContain('"state": "failure"');
+    expect(b.files.texts.get(`${INPUTS}/pr-41.json`)).not.toContain('"checks"');
+  });
+
   it('[ADIR-18] askedOf and requestFilesOf name every kind of request', () => {
     const requests: readonly InputRequest[] = [
       { kind: 'issue', number: 1 },
@@ -335,7 +410,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
       'scratch-worktree issue-branch',
     ]);
     expect(requests.map((request) => requestFilesOf(request, 2).length)).toStrictEqual([
-      2, 4, 1, 1, 1,
+      2, 5, 1, 1, 1,
     ]);
   });
 });
