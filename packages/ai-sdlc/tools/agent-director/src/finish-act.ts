@@ -199,7 +199,14 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
   return {
     ...d,
-    release: (reason) => releaseClaim(d, held.slot.slot, held.run, reason),
+    release: (reason) =>
+      releaseClaim(
+        d,
+        held.slot.slot,
+        held.run,
+        reason,
+        a.result.effects.some((effect) => MOVING.includes(effect.kind)),
+      ),
     beatNow: () => {
       const beat = d.beatOf(held.slot.slot);
       return beat === undefined

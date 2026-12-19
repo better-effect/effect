@@ -389,6 +389,22 @@ describe('finish: invalid input and refusals', () => {
     expect(count(bench, 'RELEASED')).toBe(0);
   });
 
+  it('[FIN-13b] a result that moved the item releases although the worktree holds unpushed work, and keeps the worktree (exceptional)', async () => {
+    const rules = [
+      {
+        match: ['node', '--conditions=@better-effect/source'],
+        output: {
+          code: 1,
+          stdout: 'worker-report: not clean (/work/wt)\n  files not committed: 1\n    a.ts',
+        },
+      },
+    ];
+    const bench = await started(handoffSeed({ rules }), { [BODY]: PLAN_READY });
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(count(bench, 'RELEASED')).toBe(1);
+  });
+
   it('[FIN-14] fails after three not-clean rounds and still releases as stopped', async () => {
     const rules = [
       {

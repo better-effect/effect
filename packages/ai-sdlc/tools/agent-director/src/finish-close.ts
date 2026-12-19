@@ -154,7 +154,7 @@ function releaseStep(c: CloseInput, held: Held): Op<Released, StateError> {
     ) {
       return { kind: 'ok' };
     }
-    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason));
+    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason, ending.moved));
     if (outcome === 'released' || outcome === 'already') return { kind: 'ok' };
     if (outcome === 'lost')
       return { kind: 'again', ending: endingOf({ outcome: 'ownership-lost' }) };

@@ -133,9 +133,10 @@ export function releaseClaim(
   slot: string,
   run: RunRecord,
   reason: ReleaseReason,
+  allowUnclean = false,
 ): Op<ReleaseOutcome, StateError> {
   return op<{ errors: StateError }>('release-claim')(async (ctx) => {
-    if (CLEAN_REASONS.includes(reason)) {
+    if (!allowUnclean && CLEAN_REASONS.includes(reason)) {
       const check = await ctx.use(selfCheck(d, run));
       if (check.kind === 'not-clean') return 'not-clean';
     }
