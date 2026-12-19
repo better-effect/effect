@@ -37,6 +37,7 @@ export type FinishResult =
       readonly kind: 'finished';
       readonly summary: RunSummary;
       readonly clearProof: string;
+      readonly runDir: string;
       readonly fatal: FailureClass | undefined;
     }
   | { readonly kind: 'follow-up'; readonly followUp: FollowUp }

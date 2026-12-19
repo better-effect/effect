@@ -3,6 +3,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from './errors.ts';
 import type { LoopMemory, WiringContext } from './loop-context.ts';
+import { RUN_FILES } from './constants.ts';
 import { KILL_GRACE_MS } from './model.ts';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { finishRun } from './finish.ts';
@@ -49,6 +50,7 @@ export function noteFinished(
 ): void {
   memory.ledger.push(result.summary);
   memory.clearProof.set(slot, result.clearProof);
+  memory.clearTranscript.set(slot, `${result.runDir}/${RUN_FILES.transcript}`);
   if (result.fatal !== undefined) memory.fatal = result.fatal;
   dropBeat(memory, slot);
 }

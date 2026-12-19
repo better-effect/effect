@@ -17,6 +17,7 @@ import {
   startedHere,
 } from './session-kit.ts';
 import type { CoreSight, SessionDeps } from './session-kit.ts';
+import { saveTranscript } from './session-transcript.ts';
 import { startSession } from './session-start.ts';
 import { patchSlot } from './state-cell.ts';
 import type { ClearInput, ClearOutcome } from './steps.ts';
@@ -213,6 +214,15 @@ function attempt(deps: SessionDeps, input: ClearInput, again: boolean): Op<Attem
   });
 }
 
+function clearCommandOf(deps: SessionDeps, slot: string): string {
+  const record = recordOf(deps, slot);
+  return record === undefined ? '' : deps.harnessOf(record.harness).clearCommand;
+}
+
+function say(deps: SessionDeps, slot: string, event: string, detail: Record<string, string>): void {
+  deps.log.event({ slot, event, detail });
+}
+
 function clearedMark(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, StateError> {
   return op<{ errors: StateError }>('clear-mark')(async (ctx): Promise<ClearOutcome> => {
     deps.notices.delete(noticeKey(input.slot));
@@ -263,6 +273,11 @@ function restarted(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, State
       event: 'session-restarted',
       detail: { reason: next === undefined ? 'clear-failed' : 'answer-changed' },
     });
+    const record = recordOf(deps, input.slot);
+    say(deps, input.slot, 'session-cleared', {
+      command: record === undefined ? '' : deps.harnessOf(record.harness).command,
+      how: 'restart',
+    });
     return 'restarted';
   });
 }
@@ -295,6 +310,10 @@ function afterAttempts(
 ): Op<ClearOutcome, StateError> {
   switch (outcome) {
     case 'cleared':
+      say(deps, input.slot, 'session-cleared', {
+        command: clearCommandOf(deps, input.slot),
+        how: 'screen',
+      });
       return clearedMark(deps, input);
     case 'waiting':
       return valueOp<ClearOutcome>('waiting');
@@ -302,10 +321,24 @@ function afterAttempts(
       return valueOp<ClearOutcome>(DEFERRED);
     case 'gone':
     case 'failed':
+      say(deps, input.slot, 'session-clear-failed', {
+        command: clearCommandOf(deps, input.slot),
+        reason: outcome === 'gone' ? 'the harness is gone' : 'the screen kept the run id',
+      });
       return lastResort(deps, input);
     default:
       return outcome satisfies never;
   }
+}
+
+function transcribed(deps: SessionDeps, input: ClearInput): Op<void> {
+  return op('clear-transcript')(async (ctx) => {
+    const file = input.transcript;
+    const key = `transcript:${input.slot}:${file ?? ''}`;
+    if (file === undefined || deps.notices.has(key)) return;
+    deps.notices.add(key);
+    await ctx.use(saveTranscript(deps, input.slot, file));
+  });
 }
 
 function ownershipOf(
@@ -323,6 +356,7 @@ export function clearSession(deps: SessionDeps, input: ClearInput): Op<ClearOutc
     const record = recordOf(deps, input.slot);
     const state = record?.session.state;
     if (record === undefined || (state !== 'used' && state !== 'lost')) return 'skipped';
+    await ctx.use(transcribed(deps, input));
     const sight = await ctx.use(liveCore(deps, input.coreId));
     const ownership = ownershipOf(record, input, sight);
     if (ownership === DEFERRED) return DEFERRED;

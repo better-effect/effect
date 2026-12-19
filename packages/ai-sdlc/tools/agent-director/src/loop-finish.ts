@@ -49,6 +49,7 @@ export function clearUsed(context: LoopContext, memory: LoopMemory, slot: string
       context.steps.clearSession({
         slot,
         proofText: memory.clearProof.get(slot),
+        transcript: memory.clearTranscript.get(slot),
         next: memory.pending.get(slot),
         deadline: undefined,
         coreId: memory.coreID,

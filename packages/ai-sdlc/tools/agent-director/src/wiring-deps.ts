@@ -95,6 +95,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     shell: shellKindOf(shellPathOf(c.deps.env)) ?? 'posix',
     notices,
     space: c.plan.space,
+    writeText: runFilesFor(c).writeText,
   };
 }
 
@@ -140,6 +141,7 @@ function clearOf(
     clearSession(session, {
       slot,
       proofText: c.memory.clearProof.get(slot),
+      transcript: c.memory.clearTranscript.get(slot),
       next: c.memory.pending.get(slot),
       deadline: undefined,
       coreId: c.memory.coreID,

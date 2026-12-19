@@ -237,6 +237,7 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
         tokens: usage.tokens === 'unknown' ? undefined : usage.tokens,
       },
       clearProof: held.run.runId,
+      runDir: held.run.runDir,
       fatal,
     };
   });

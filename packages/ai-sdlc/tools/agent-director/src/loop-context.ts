@@ -102,6 +102,7 @@ export interface LoopMemory {
   watch: Map<string, WatchMemory>;
   finishing: Set<string>;
   clearProof: Map<string, string>;
+  clearTranscript: Map<string, string>;
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
@@ -158,6 +159,7 @@ export function newMemory(): LoopMemory {
     watch: new Map(),
     finishing: new Set(),
     clearProof: new Map(),
+    clearTranscript: new Map(),
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),

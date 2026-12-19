@@ -29,6 +29,7 @@ export interface SessionDeps {
   readonly shell: ShellKind;
   readonly notices: Set<string>;
   readonly space: string | undefined;
+  readonly writeText: (path: string, text: string) => Op<void, StateError>;
 }
 
 export const START_MS = 120_000;

@@ -1,6 +1,6 @@
-import { err, fakeClock } from '@better-effect/kernel';
+import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock, Op, OpResult, Result } from '@better-effect/kernel';
-import { CORE_CODES, CoreError } from '../../../agent-director/src/errors.ts';
+import { CORE_CODES, CoreError, StateError } from '../../../agent-director/src/errors.ts';
 import type { DirectorState, HarnessKind } from '../../../agent-director/src/model.ts';
 import type { CorePort } from '../../../agent-director/src/ports.ts';
 import type { SessionDeps } from '../../../agent-director/src/session-kit.ts';
@@ -39,6 +39,7 @@ export interface RigOptions {
   readonly wrap?: WrapCore;
   readonly noProof?: boolean;
   readonly space?: string;
+  readonly failWrite?: boolean;
 }
 
 export interface Rig {
@@ -49,6 +50,21 @@ export interface Rig {
   readonly files: FakeFiles;
   readonly log: FakeLog;
   readonly cell: StateCell;
+  readonly written: Map<string, string>;
+}
+
+function writer(
+  written: Map<string, string>,
+  refuse: boolean,
+  path: string,
+  text: string,
+): Op<void, StateError> {
+  return async () => {
+    await Promise.resolve();
+    if (refuse) return err(new StateError({ message: 'disk full', file: path, problems: [] }));
+    written.set(path, text);
+    return ok(undefined);
+  };
 }
 
 export function sessionRig(options: RigOptions = {}): Rig {
@@ -63,6 +79,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
   );
   const cell = stateCell(files.state, state);
   const seeds = options.harness ?? {};
+  const written = new Map<string, string>();
   const deps: SessionDeps = {
     core: options.wrap === undefined ? core : options.wrap(core),
     tracker,
@@ -80,8 +97,9 @@ export function sessionRig(options: RigOptions = {}): Rig {
     shellPath: options.shell === 'fish' ? '/usr/bin/fish' : '/bin/zsh',
     notices: new Set<string>(),
     space: options.space,
+    writeText: (path, text) => writer(written, options.failWrite === true, path, text),
   };
-  return { deps, clock, core, tracker, files, log, cell };
+  return { deps, clock, core, tracker, files, log, cell, written };
 }
 
 export async function drive<A>(work: Promise<A>, clock: FakeClock, step = 500): Promise<A> {

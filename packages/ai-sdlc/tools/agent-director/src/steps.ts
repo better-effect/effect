@@ -55,6 +55,7 @@ export type StartResult =
 export interface ClearInput {
   readonly slot: string;
   readonly proofText: string | undefined;
+  readonly transcript?: string | undefined;
   readonly next:
     | { readonly harness: HarnessKind; readonly model: string; readonly vendor: string }
     | undefined;

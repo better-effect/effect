@@ -2,6 +2,7 @@
 
 - The session tool is herdr-core, the `hc` command. The runner of the repository level controls it through its API (`hc connect`).
 - A slot is one line: the agent id, the harness, the model and the vendor. The runner makes one lasting terminal for each slot of its machine. The terminal has the name of the slot. It starts in the root of the main clone and never closes. The runner clears it after each item.
+- Before each clear, the runner saves the whole transcript of the run to `transcript.txt` in the run folder. A failed save does not stop the clear. The clear command is `/clear` for Claude Code and Grok, and `/new` for Codex and OpenCode. The runner sends a work order only to a session that it has proven clear. The event log has `transcript-saved`, `session-cleared` and, when the proof fails, `session-clear-failed` and then a `session-cleared` with the value `restart`.
 - A session shows as a tab in the Herdr window when its terminal has the label `herdr.space=<space id>`. The runner sets it from `--space`, from `AGENT_DIRECTOR_SPACE` or from the space of its own terminal. Closing a tab, a pane or a space in the Herdr window ends the session in it, so a person never closes one while the runner runs.
 - A person sees each session with `hc` (see the actions `list`, `read` and `attach`): its slot, its model, the item and the phase of its run.
 - Each machine that runs slots runs the local telemetry collector. The setup of the repository level gives its actions.
