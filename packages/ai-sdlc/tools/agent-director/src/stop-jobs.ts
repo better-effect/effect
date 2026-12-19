@@ -1,5 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { showsDialog } from './dialogs.ts';
 import { ESC_WAIT_MS } from './stop-policy.ts';
 import type { StateError } from './errors.ts';
 import { releaseLease } from './job-beat.ts';
@@ -7,6 +8,7 @@ import { leaseMemory, leaseSelfOf } from './job-lease.ts';
 import { abandonPass } from './job-pass.ts';
 import type { JobName, SlotRecord } from './model.ts';
 import type { StopPorts } from './stop-ports.ts';
+import { patchSlot } from './state-cell.ts';
 
 const ESC_TRIES = 2;
 
@@ -19,11 +21,38 @@ export function leaseLeftLine(left: LeaseLeft): string {
   return `contribute: the lease of ${left.job} stays until ${left.leaseUntil}. A standby then takes it over.`;
 }
 
+function needsPerson(ports: StopPorts, slot: SlotRecord, why: string): Op<void> {
+  return op('stop-esc-withheld')(async (ctx) => {
+    ports.log.event({ slot: slot.slot, event: 'esc-withheld', detail: { why } });
+    await ctx.use(
+      settle(
+        patchSlot(ports.state, slot.slot, (held) => ({
+          ...held,
+          session: { ...held.session, state: 'needs-person' },
+        })),
+      ),
+    );
+  });
+}
+
+function mayPress(ports: StopPorts, slot: SlotRecord): Op<boolean> {
+  return op('stop-may-press-escape')(async (ctx) => {
+    const found = await ctx.use(settle(ports.herdr.agent(slot.slot)));
+    if (found.kind !== 'ok' || found.value === undefined) return false;
+    const read = await ctx.use(settle(ports.herdr.read(slot.slot, 'visible')));
+    const dialog = read.kind === 'ok' && showsDialog(read.value);
+    if (found.value.status === 'blocked' || dialog) {
+      await ctx.use(needsPerson(ports, slot, dialog ? 'dialog' : 'blocked'));
+      return false;
+    }
+    return found.value.status === 'working' && read.kind === 'ok';
+  });
+}
+
 export function pressEscape(ports: StopPorts, slot: SlotRecord): Op<void> {
   return op('stop-press-escape')(async (ctx) => {
     for (let attempt = 0; attempt < ESC_TRIES; attempt += 1) {
-      const found = await ctx.use(settle(ports.herdr.agent(slot.slot)));
-      if (found.kind !== 'ok' || found.value?.status !== 'working') return;
+      if (!(await ctx.use(mayPress(ports, slot)))) return;
       const sent = await ctx.use(settle(ports.herdr.sendKeys(slot.slot, ['esc'])));
       if (sent.kind !== 'ok') return;
       await ports.clock.sleep(ESC_WAIT_MS, { signal: ctx.signal });
