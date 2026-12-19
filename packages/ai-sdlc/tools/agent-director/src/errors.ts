@@ -80,7 +80,7 @@ export const HERDR_CODES = Object.freeze({
   noAnswer: 'no-answer',
   badJson: 'bad-json',
   failed: 'failed',
-  notFound: 'not_found',
+  notFound: 'agent_not_found',
   timeout: 'timeout',
   notReady: 'agent_not_ready',
   blocked: 'agent_blocked',

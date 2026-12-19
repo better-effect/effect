@@ -6,7 +6,7 @@ import type { HerdrError } from './errors.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
 import type { HerdrPort } from './ports.ts';
 
-export const MAX_NODES = 10_000;
+export const MAX_NODES = 100_000;
 
 export interface ContractGaps {
   readonly methods: readonly string[];

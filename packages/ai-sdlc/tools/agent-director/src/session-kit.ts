@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { HERDR_CODES } from './errors.ts';
 import type { StateError } from './errors.ts';
+import { isNotFound } from './herdr-decode.ts';
 import { HARNESS_KINDS, isoOf } from './model.ts';
 import type { DirectorState, HarnessKind, SessionRecord, SlotRecord } from './model.ts';
 import type { HarnessPort, HerdrPort, Log, TrackerPort } from './ports.ts';
@@ -90,7 +90,7 @@ export function endHarness(
     const groups = deps.harnessOf(input.harness).exitKeys;
     for (const [at, group] of groups.entries()) {
       const sent = await ctx.use(tried(deps.herdr.sendKeys(input.target, group)));
-      if (!sent.ok) return sent.error.code === HERDR_CODES.notFound;
+      if (!sent.ok) return isNotFound(sent.error.code);
       if (at < groups.length - 1) await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
     }
     const until = deps.clock.now() + EXIT_WAIT_MS;

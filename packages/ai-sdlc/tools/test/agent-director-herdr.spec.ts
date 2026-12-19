@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -24,10 +24,16 @@ import { valueOf } from './support/results.ts';
 
 const answer = (result: unknown): string => JSON.stringify({ result });
 const refusal = (code: string): string => JSON.stringify({ error: { code, message: code } });
-const AGENT = { name: 's1', pane_id: 'w1:p1', kind: 'claude', status: 'idle', agent_session: 'r1' };
+const AGENT = {
+  name: 's1',
+  pane_id: 'w1:p1',
+  agent: 'claude',
+  agent_status: 'idle',
+  agent_session: { agent: 'claude', kind: 'id', source: 'herdr:claude', value: 'r1' },
+};
 const PLACE = {
-  workspace: { workspace_id: 'w1', label: 'slot', cwd: '/repo' },
-  root_pane: { pane_id: 'w1:p1' },
+  workspace: { workspace_id: 'w1', label: 'slot', active_tab_id: 'w1:t1' },
+  root_pane: { pane_id: 'w1:p1', workspace_id: 'w1', tab_id: 'w1:t1', cwd: '/repo' },
 };
 
 function errorOf<A, E>(result: Result<A, E>): E {
@@ -134,7 +140,9 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
   });
 
   it('[ADH-04] an agent that Herdr does not know is undefined, and a known one is decoded', async () => {
-    const missing = stubbed([{ match: ['agent', 'get'], stderr: refusal('not_found'), exit: 1 }]);
+    const missing = stubbed([
+      { match: ['agent', 'get'], stderr: refusal('agent_not_found'), exit: 1 },
+    ]);
     expect(valueOf(await runOp(missing.port.agent('s9')))).toBeUndefined();
     const known = stubbed([{ match: ['agent', 'get'], stdout: answer({ agent: AGENT }) }]);
     expect(valueOf(await runOp(known.port.agent('s1')))?.status).toBe('idle');
@@ -189,11 +197,10 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
     expect(statusOf('thinking')).toBe('unknown');
     expect(statusOf(undefined)).toBe('unknown');
     expect(statusOf('blocked')).toBe('blocked');
-    expect(toAgent({ name: 'a', pane_id: 'p', status: 'thinking' })?.status).toBe('unknown');
+    expect(toAgent({ name: 'a', pane_id: 'p', agent_status: 'thinking' })?.status).toBe('unknown');
     expect(toAgent({ name: 'a' })).toBeUndefined();
     expect(toPlace({ workspace: { workspace_id: 'w' } })).toBeUndefined();
     expect(toPlace(PLACE)).toStrictEqual({ workspaceId: 'w1', paneId: 'w1:p1' });
-    expect(HERDR_METHODS).toHaveLength(11);
     expect(HERDR_METHODS).toContain('pane.process_info');
     expect(HERDR_FIELD_NAMES).toContain('completion_seq');
   });
@@ -202,44 +209,51 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
     expect(decodeEnvelope('{"other":1}')).toBe('bad-json');
     expect(decodeEnvelope('[1]')).toBe('bad-json');
     expect(decodeEnvelope('')).toBe('bad-json');
-    expect(decodeEnvelope(refusal('not_found'))).toStrictEqual({
-      error: { code: 'not_found', message: 'not_found' },
+    expect(decodeEnvelope(refusal('agent_not_found'))).toStrictEqual({
+      error: { code: 'agent_not_found', message: 'agent_not_found' },
     });
     expect(decodeEnvelope(answer(7))).toStrictEqual({ ok: 7 });
   });
 
   it('[ADH-12] the other methods send the arguments of §A5 and decode their answers', async () => {
+    writeFileSync(path.join(folder, 'h.sock'), '');
     const { port, calls } = stubbed([
       { match: ['--version'], stdout: 'herdr 1.2.3\n' },
-      { match: ['status', 'server'], stdout: answer({ server: { pid: process.pid } }) },
-      { match: ['api', 'schema'], stdout: answer({ methods: ['agent.get'] }) },
+      {
+        match: ['status', 'server'],
+        stdout: JSON.stringify({ running: true, socket: path.join(folder, 'h.sock') }),
+      },
+      { match: ['api', 'schema'], stdout: JSON.stringify({ title: 'Herdr API' }) },
       {
         match: ['integration', 'status'],
-        stdout: answer({ integrations: [{ kind: 'claude', installed: true, outdated: false }] }),
+        stdout: answer({
+          integrations: [
+            { target: 'claude', state: 'current', available: true, command: 'c', label: 'C' },
+          ],
+        }),
       },
       { match: ['integration', 'install'], stdout: answer({}) },
       { match: ['workspace', 'list'], stdout: answer({ workspaces: [PLACE.workspace] }) },
+      { match: ['pane', 'list'], stdout: answer({ panes: [PLACE.root_pane] }) },
       { match: ['workspace', 'close'], stdout: answer({}) },
       { match: ['workspace', 'rename'], stdout: answer({}) },
       { match: ['pane', 'run'], stdout: answer({}) },
       { match: ['pane', 'wait-output'], stdout: answer({}) },
       { match: ['pane', 'report-metadata'], stdout: answer({}) },
       { match: ['agent', 'send-keys'], stdout: answer({}) },
-      { match: ['agent', 'read'], stdout: answer({ text: 'ready' }) },
+      { match: ['agent', 'read'], stdout: answer({ read: { text: 'ready' } }) },
       { match: ['notification', 'show'], stdout: answer({}) },
     ]);
     expect(valueOf(await runOp(port.version()))).toBe('1.2.3');
     expect(valueOf(await runOp(port.serverRuns()))).toBe(true);
-    expect(valueOf(await runOp(port.serverID()))).toMatch(
-      new RegExp(`^${String(process.pid)}@.+`, 'u'),
-    );
-    expect(valueOf(await runOp(port.schema()))).toStrictEqual({ methods: ['agent.get'] });
+    expect(valueOf(await runOp(port.serverID()))).toMatch(/^\d+-\S+$/u);
+    expect(valueOf(await runOp(port.schema()))).toStrictEqual({ title: 'Herdr API' });
     expect(valueOf(await runOp(port.integrations()))).toStrictEqual([
       { kind: 'claude', installed: true, outdated: false },
     ]);
     valueOf(await runOp(port.installIntegration('codex')));
     expect(valueOf(await runOp(port.workspaces()))).toStrictEqual([
-      { workspaceId: 'w1', label: 'slot', rootPaneId: undefined, cwd: '/repo' },
+      { workspaceId: 'w1', label: 'slot', rootPaneId: 'w1:p1', cwd: '/repo' },
     ]);
     valueOf(await runOp(port.closeWorkspace('w1')));
     valueOf(await runOp(port.renameWorkspace('w1', 'new')));
@@ -251,12 +265,13 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
     valueOf(await runOp(port.notify('title', 'body')));
     expect(calls()).toStrictEqual([
       ['--version'],
-      ['status', 'server'],
-      ['status', 'server'],
+      ['status', 'server', '--json'],
+      ['status', 'server', '--json'],
       ['api', 'schema', '--json'],
       ['integration', 'status'],
       ['integration', 'install', 'codex'],
       ['workspace', 'list'],
+      ['pane', 'list'],
       ['workspace', 'close', 'w1'],
       ['workspace', 'rename', 'w1', 'new'],
       ['pane', 'run', 'w1:p1', 'echo hi'],
@@ -276,15 +291,15 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
     ]);
   });
 
-  it('[ADH-13] a server that is down gives false, no id, and a read without lines sends no lines flag', async () => {
+  it('[ADH-13] a server that fails gives false, no id, and a read without lines sends no lines flag', async () => {
     const { port, calls } = stubbed([
       { match: ['status', 'server'], stderr: 'not running', exit: 1 },
       { match: ['agent', 'read'], stdout: JSON.stringify({ result: 'plain text' }) },
     ]);
     expect(valueOf(await runOp(port.serverRuns()))).toBe(false);
     expect(valueOf(await runOp(port.serverID()))).toBeUndefined();
-    expect(valueOf(await runOp(port.read('s1', 'detection')))).toBe('plain text');
-    expect(calls().at(-1)).toStrictEqual(['agent', 'read', 's1', '--source', 'detection']);
+    expect(valueOf(await runOp(port.read('s1', 'visible')))).toBe('plain text');
+    expect(calls().at(-1)).toStrictEqual(['agent', 'read', 's1', '--source', 'visible']);
   });
 
   it('[ADH-14] an answer with no usable value is bad-json for the call that needs it', async () => {
@@ -300,42 +315,34 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
     expect((await failureOf(port.startAgent(start))).code).toBe('bad-json');
   });
 
-  it('[ADH-15] the server id is the pid with the start time of the process, so a pid used again is another server', async () => {
-    const { port } = stubbed([
-      { match: ['status', 'server'], stdout: answer({ server: { pid: process.pid } }) },
-    ]);
-    const first = valueOf(await runOp(port.serverID()));
-    const second = valueOf(await runOp(port.serverID()));
-    expect(first).toMatch(new RegExp(`^${String(process.pid)}@\\S+`, 'u'));
-    expect(second).toBe(first);
-    const gone = stubbed([
-      { match: ['status', 'server'], stdout: answer({ server: { pid: 2_147_483_000 } }) },
-    ]);
-    expect(valueOf(await runOp(gone.port.serverID()))).toBeUndefined();
-  });
-
   it('[ADH-16] foreground names the programs in the foreground of a pane and says nothing when Herdr cannot tell', async () => {
     const { port, calls } = stubbed([
       {
         match: ['pane', 'process-info'],
         stdout: answer({
-          foreground_processes: [
-            { pid: 1, name: 'zsh' },
-            { pid: 2, cmdline: ['/bin/vim', 'a'] },
-          ],
+          type: 'pane_process_info',
+          process_info: {
+            pane_id: 'w1:p1',
+            foreground_processes: [
+              { pid: 1, name: 'zsh' },
+              { pid: 2, name: 'vim', cmdline: '/bin/vim a' },
+            ],
+          },
         }),
       },
     ]);
-    expect(valueOf(await runOp(port.foreground('w1:p1')))).toStrictEqual(['zsh', '/bin/vim']);
+    expect(valueOf(await runOp(port.foreground('w1:p1')))).toStrictEqual(['zsh', 'vim']);
     expect(calls()).toStrictEqual([['pane', 'process-info', '--pane', 'w1:p1']]);
-    expect(toForeground({ process_info: { processes: [{ name: 'bash' }] } })).toStrictEqual([
-      'bash',
-    ]);
+    expect(
+      toForeground({ process_info: { foreground_processes: [{ name: 'bash' }] } }),
+    ).toStrictEqual(['bash']);
     expect(toForeground({ foreground_processes: [] })).toStrictEqual([]);
     expect(toForeground({ shell_pid: 4 })).toBeUndefined();
     expect(toForeground('nope')).toBeUndefined();
     expect(toForeground({ foreground_processes: [{ pid: 3 }] })).toBeUndefined();
-    const missing = stubbed([{ match: ['pane', 'process-info'], stdout: refusal('not_found') }]);
-    expect((await failureOf(missing.port.foreground('w9:p9'))).code).toBe('not_found');
+    const missing = stubbed([
+      { match: ['pane', 'process-info'], stdout: refusal('pane_not_found') },
+    ]);
+    expect((await failureOf(missing.port.foreground('w9:p9'))).code).toBe('pane_not_found');
   });
 });

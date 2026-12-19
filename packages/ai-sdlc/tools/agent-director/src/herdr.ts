@@ -1,22 +1,25 @@
 import { map, mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
+import { isArray, isBoolean, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { CHECK_LIMIT_MS, METADATA_SOURCE } from './constants.ts';
 import { HERDR_CODES, HerdrError } from './errors.ts';
 import type { ExecError } from './errors.ts';
 import type { Command } from './model.ts';
-import type { Exec, ExecOutput, HerdrPort } from './ports.ts';
+import type { Exec, ExecOutput, HerdrPort, Workspace } from './ports.ts';
 import { tried } from './try-op.ts';
 import {
   decodeEnvelope,
+  isNotFound,
   toAgent,
   toForeground,
   toIntegration,
+  toPane,
   toPlace,
   toWorkspace,
 } from './herdr-decode.ts';
+import type { PaneRow } from './herdr-decode.ts';
 import type { Envelope, EnvelopeFailure } from './herdr-decode.ts';
 
 export interface HerdrPortInput {
@@ -31,8 +34,11 @@ const EXEC_CODES: Readonly<Record<ExecError['reason'], string>> = Object.freeze(
   failed: HERDR_CODES.failed,
 });
 
-const PID_TEXT: Readonly<RegExp> = Object.freeze(/pid\D*(\d+)/iu);
-const PID_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
+const STATUS_SERVER: readonly string[] = Object.freeze(['status', 'server', '--json']);
+const SOCKET_IDENTITY: readonly (readonly string[])[] = Object.freeze([
+  Object.freeze(['-c', '%i-%y']),
+  Object.freeze(['-f', '%i-%Fm']),
+]);
 
 function failure(message: string, code: string): HerdrError {
   return new HerdrError({ message, code });
@@ -132,38 +138,44 @@ function recordOf(value: unknown, key: string): unknown {
 }
 
 function textOf(value: unknown): string | undefined {
-  return isString(value) ? value : propertyOf(value, 'text', isString);
+  if (isString(value)) return value;
+  return (
+    propertyOf(propertyOf(value, 'read', isRecord), 'text', isString) ??
+    propertyOf(value, 'text', isString)
+  );
 }
 
-function serverPidOf(out: ExecOutput): string | undefined {
-  const envelope = decodeEnvelope(out.stdout);
-  if (typeof envelope === 'object' && 'ok' in envelope) {
-    const server = recordOf(envelope.ok, 'server');
-    const pid: unknown = isRecord(server) ? server['pid'] : undefined;
-    if (typeof pid === 'number' || typeof pid === 'string') return String(pid);
+function runningSocketOf(out: ExecOutput): string | undefined {
+  const parsed = out.code === 0 ? parseJson(out.stdout) : undefined;
+  if (parsed?.kind !== 'ok' || propertyOf(parsed.value, 'running', isBoolean) !== true) {
+    return undefined;
   }
-  return PID_TEXT.exec(out.stdout)?.[1];
+  return propertyOf(parsed.value, 'socket', isString);
+}
+
+function identityOf(input: HerdrPortInput, socket: string): Op<string | undefined, HerdrError> {
+  return op<{ errors: HerdrError }>('herdr-socket-identity')(async (ctx) => {
+    for (const flags of SOCKET_IDENTITY) {
+      const stated = await ctx.use(
+        tried(
+          input.exec({
+            command: 'stat',
+            args: [...flags, socket],
+            timeout: input.timeout ?? CHECK_LIMIT_MS,
+          }),
+        ),
+      );
+      const text = stated.ok && stated.value.code === 0 ? stated.value.stdout.trim() : '';
+      if (text !== '') return text.replaceAll(/\s+/gu, '-');
+    }
+    return undefined;
+  });
 }
 
 function serverIDOf(input: HerdrPortInput): Op<string | undefined, HerdrError> {
   return op<{ errors: HerdrError }>('herdr-server-id')(async (ctx) => {
-    const out = await ctx.use(raw(input, ['status', 'server'], 0));
-    const pid = out.code === 0 ? serverPidOf(out) : undefined;
-    if (pid === undefined || !PID_NUMBER.test(pid)) return undefined;
-    const started = await ctx.use(
-      tried(
-        input.exec({
-          command: 'ps',
-          args: ['-o', 'lstart=', '-p', pid],
-          timeout: input.timeout ?? CHECK_LIMIT_MS,
-        }),
-      ),
-    );
-    const at =
-      started.ok && started.value.code === 0
-        ? started.value.stdout.trim().replaceAll(/\s+/gu, '-')
-        : '';
-    return at === '' ? undefined : `${pid}@${at}`;
+    const socket = runningSocketOf(await ctx.use(raw(input, STATUS_SERVER, 0)));
+    return socket === undefined ? undefined : ctx.use(identityOf(input, socket));
   });
 }
 
@@ -184,9 +196,7 @@ function schemaOf(input: HerdrPortInput): Op<unknown, HerdrError> {
     if (parsed.kind !== 'ok') {
       return ctx.fail(failure('herdr api schema printed no JSON', HERDR_CODES.badJson));
     }
-    return isRecord(parsed.value) && 'result' in parsed.value
-      ? parsed.value['result']
-      : parsed.value;
+    return parsed.value;
   });
 }
 
@@ -197,11 +207,39 @@ function agentOf(input: HerdrPortInput, name: string): Op<ReturnType<typeof toAg
       return ctx.fail(failure('herdr printed no agent', HERDR_CODES.badJson));
     }
     if ('error' in envelope) {
-      return envelope.error.code === HERDR_CODES.notFound
+      return isNotFound(envelope.error.code)
         ? undefined
         : ctx.fail(failure(envelope.error.message, envelope.error.code));
     }
     return toAgent(recordOf(envelope.ok, 'agent'));
+  });
+}
+
+function rootOf(
+  space: { readonly workspaceId: string; readonly label: string },
+  active: string | undefined,
+  panes: readonly PaneRow[],
+): PaneRow | undefined {
+  const own = panes.filter((pane) => pane.workspaceID === space.workspaceId);
+  return own.find((pane) => pane.tabID === active) ?? own[0];
+}
+
+function workspacesOf(
+  run: (args: readonly string[]) => Op<unknown, HerdrError>,
+): Op<readonly Workspace[], HerdrError> {
+  return op<{ errors: HerdrError }>('herdr-workspaces')(async (ctx) => {
+    const listed = await ctx.use(run(['workspace', 'list']));
+    const panes = listOf(await ctx.use(run(['pane', 'list'])), 'panes', toPane);
+    const actives = new Map(
+      (propertyOf(listed, 'workspaces', isArray) ?? []).map((item) => [
+        propertyOf(item, 'workspace_id', isString),
+        propertyOf(item, 'active_tab_id', isString),
+      ]),
+    );
+    return listOf(listed, 'workspaces', toWorkspace).map((space) => {
+      const root = rootOf(space, actives.get(space.workspaceId), panes);
+      return { ...space, rootPaneId: root?.paneID, cwd: root?.cwd ?? '' };
+    });
   });
 }
 
@@ -216,14 +254,14 @@ export function herdrPort(input: HerdrPortInput): HerdrPort {
     done(input, args, extra);
   const port: HerdrPort = {
     version: () => versionOf(input),
-    serverRuns: () => map(raw(input, ['status', 'server'], 0), (out) => out.code === 0),
+    serverRuns: () =>
+      map(raw(input, STATUS_SERVER, 0), (out) => runningSocketOf(out) !== undefined),
     serverID: () => serverIDOf(input),
     schema: () => schemaOf(input),
     integrations: () =>
       map(run(['integration', 'status']), (value) => listOf(value, 'integrations', toIntegration)),
     installIntegration: (kind) => act(['integration', 'install', kind]),
-    workspaces: () =>
-      map(run(['workspace', 'list']), (value) => listOf(value, 'workspaces', toWorkspace)),
+    workspaces: () => workspacesOf(run),
     createWorkspace: (create) =>
       decoded(
         run([

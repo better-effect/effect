@@ -1,11 +1,4 @@
-import {
-  isArray,
-  isBoolean,
-  isNumber,
-  isRecord,
-  isString,
-  propertyOf,
-} from '@better-effect/kernel/guards';
+import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { HERDR_CODES } from './errors.ts';
 import type { AgentStatus, HerdrPlace } from './model.ts';
@@ -13,16 +6,22 @@ import type { Agent, Integration, Workspace } from './ports.ts';
 
 export const HERDR_METHODS: readonly string[] = Object.freeze([
   'workspace.create',
+  'workspace.list',
+  'workspace.close',
+  'workspace.rename',
   'agent.start',
   'agent.prompt',
   'agent.get',
+  'agent.list',
   'agent.read',
   'agent.send_keys',
-  'pane.run',
-  'pane.wait_output',
+  'pane.list',
+  'pane.wait_for_output',
   'pane.report_metadata',
   'pane.process_info',
   'notification.show',
+  'integration.list',
+  'integration.install',
 ]);
 
 export const HERDR_FIELD_NAMES: readonly string[] = Object.freeze([
@@ -31,27 +30,33 @@ export const HERDR_FIELD_NAMES: readonly string[] = Object.freeze([
   'code',
   'message',
   'workspace',
-  'workspace_id',
-  'root_pane',
-  'pane_id',
   'workspaces',
+  'workspace_id',
+  'active_tab_id',
+  'tab_id',
+  'root_pane',
+  'panes',
+  'pane_id',
   'label',
   'cwd',
   'agents',
   'agent',
   'name',
-  'kind',
-  'status',
+  'agent_status',
   'agent_session',
   'completion_seq',
+  'value',
   'integrations',
-  'installed',
-  'outdated',
-  'version',
-  'server',
-  'pid',
+  'target',
+  'state',
+  'read',
   'text',
+  'process_info',
+  'foreground_processes',
 ]);
+
+export const NOT_FOUND_SUFFIX = '_not_found';
+export const NOT_FOUND_CODE = 'not_found';
 
 export interface EnvelopeValue {
   readonly ok: unknown;
@@ -81,6 +86,10 @@ export function decodeEnvelope(text: string): Envelope {
   return 'result' in body ? { ok: body['result'] } : 'bad-json';
 }
 
+export function isNotFound(code: string): boolean {
+  return code === NOT_FOUND_CODE || code.endsWith(NOT_FOUND_SUFFIX);
+}
+
 export function statusOf(status: unknown): AgentStatus {
   return STATUSES.find((known) => known === status) ?? 'unknown';
 }
@@ -96,9 +105,9 @@ export function toAgent(value: unknown): Agent | undefined {
   return {
     name,
     paneId: paneID,
-    kind: propertyOf(value, 'kind', isString) ?? '',
-    status: statusOf(isRecord(value) ? value['status'] : undefined),
-    sessionRef: propertyOf(value, 'agent_session', isString),
+    kind: propertyOf(value, 'agent', isString) ?? '',
+    status: statusOf(isRecord(value) ? value['agent_status'] : undefined),
+    sessionRef: propertyOf(propertyOf(value, 'agent_session', isRecord), 'value', isString),
     completionSeq: propertyOf(value, 'completion_seq', isNumber),
   };
 }
@@ -109,41 +118,42 @@ export function toWorkspace(value: unknown): Workspace | undefined {
   return {
     workspaceId: workspaceID,
     label: propertyOf(value, 'label', isString) ?? '',
-    rootPaneId: paneIDOf(isRecord(value) ? value['root_pane'] : undefined),
-    cwd: propertyOf(value, 'cwd', isString) ?? '',
+    rootPaneId: undefined,
+    cwd: '',
   };
+}
+
+export interface PaneRow {
+  readonly paneID: string;
+  readonly workspaceID: string;
+  readonly tabID: string;
+  readonly cwd: string;
+}
+
+export function toPane(value: unknown): PaneRow | undefined {
+  const paneID = propertyOf(value, 'pane_id', isString);
+  const workspaceID = propertyOf(value, 'workspace_id', isString);
+  const tabID = propertyOf(value, 'tab_id', isString);
+  if (paneID === undefined || workspaceID === undefined || tabID === undefined) return undefined;
+  return { paneID, workspaceID, tabID, cwd: propertyOf(value, 'cwd', isString) ?? '' };
 }
 
 export function toIntegration(value: unknown): Integration | undefined {
-  const kind = propertyOf(value, 'kind', isString);
+  const kind = propertyOf(value, 'target', isString);
   if (kind === undefined) return undefined;
+  const state = propertyOf(value, 'state', isString);
   return {
     kind,
-    installed: propertyOf(value, 'installed', isBoolean) ?? false,
-    outdated: propertyOf(value, 'outdated', isBoolean) ?? false,
+    installed: state === 'current' || state === 'outdated',
+    outdated: state === 'outdated',
   };
 }
 
-const FOREGROUND_KEYS: readonly string[] = Object.freeze([
-  'foreground_processes',
-  'processes',
-  'foreground',
-]);
-
-function programOf(item: unknown): string | undefined {
-  const named = propertyOf(item, 'name', isString);
-  if (named !== undefined) return named;
-  const command = isRecord(item) ? (item['cmdline'] ?? item['argv']) : undefined;
-  return isArray(command) ? command.find(isString) : propertyOf(item, 'cmdline', isString);
-}
-
 export function toForeground(value: unknown): readonly string[] | undefined {
-  const inner = isRecord(value) ? (value['process_info'] ?? value) : value;
-  const list = FOREGROUND_KEYS.map((key) => propertyOf(inner, key, isArray)).find(
-    (found) => found !== undefined,
-  );
+  const inner = isRecord(value) && isRecord(value['process_info']) ? value['process_info'] : value;
+  const list = propertyOf(inner, 'foreground_processes', isArray);
   if (list === undefined) return undefined;
-  const names = list.flatMap((item) => programOf(item) ?? []);
+  const names = list.flatMap((item) => propertyOf(item, 'name', isString) ?? []);
   return names.length === list.length ? names : undefined;
 }
 

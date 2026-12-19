@@ -45,7 +45,7 @@ export interface Agent {
   readonly sessionRef: string | undefined;
   readonly completionSeq: number | undefined;
 }
-export type ScreenSource = 'visible' | 'recent-unwrapped' | 'detection';
+export type ScreenSource = 'visible' | 'recent-unwrapped';
 export interface HerdrPort {
   version: () => Op<string, HerdrError>;
   serverRuns: () => Op<boolean, HerdrError>;

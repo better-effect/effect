@@ -330,7 +330,7 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(lineOf(report, '4').detail).toBe('octo may not push to better-effect/effect');
   });
 
-  it('[AD-CHK-17] contractGaps finds methods in values and keys, fields in keys only, and stops at 10 000 nodes (valid, exceptional)', async () => {
+  it('[AD-CHK-17] contractGaps finds methods in values and keys, fields in keys only, and stops at 100 000 nodes (valid, exceptional)', async () => {
     expect(
       contractGaps(
         { list: ['a.run'], 'b.run': {}, nested: { field: 1 } },
@@ -338,7 +338,7 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
         ['field', 'a.run', 'other'],
       ),
     ).toStrictEqual({ methods: ['c.run'], fields: ['a.run', 'other'] });
-    const deep = { last: { 'late.run': true }, items: Array.from({ length: 10_001 }, () => ({})) };
+    const deep = { last: { 'late.run': true }, items: Array.from({ length: 100_001 }, () => ({})) };
     expect(contractGaps(deep, ['late.run'], []).methods).toStrictEqual(['late.run']);
     expect(contractGaps(undefined, ['x'], ['y'])).toStrictEqual({ methods: ['x'], fields: ['y'] });
     const w = world();

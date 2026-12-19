@@ -47,20 +47,8 @@ export type StubScript = Readonly<Record<string, StubScriptEntry>>;
 export const HERDR_STUB_STATE = 'HERDR_STUB_STATE';
 export const HERDR_STUB_SCRIPT = 'HERDR_STUB_SCRIPT';
 export const STUB_VERSION = 'herdr 0.0.0-stub';
+export const STUB_SCHEMA_FILE = path.join(import.meta.dirname, 'herdr-schema.json');
 export const STUB_KINDS: readonly string[] = Object.freeze(['claude', 'codex', 'opencode', 'grok']);
-export const STUB_METHODS: readonly string[] = Object.freeze([
-  'workspace.create',
-  'agent.start',
-  'agent.prompt',
-  'agent.get',
-  'agent.read',
-  'agent.send_keys',
-  'pane.run',
-  'pane.wait_output',
-  'pane.report_metadata',
-  'pane.process_info',
-  'notification.show',
-]);
 const CLEAR_COMMANDS: readonly string[] = Object.freeze(['/clear', '/new']);
 const EXIT_KEYS: readonly string[] = Object.freeze(['ctrl+c', 'ctrl+c']);
 
@@ -91,11 +79,15 @@ export function herdrStubCommand(
 
 interface Reply {
   readonly out?: unknown;
+  readonly raw?: unknown;
   readonly error?: { readonly code: string; readonly message: string };
 }
 
 const fail = (code: string, message: string): Reply => ({ error: { code, message } });
-const good = (out: unknown = {}): Reply => ({ out });
+const good = (type: string, body: Record<string, unknown> = {}): Reply => ({
+  out: { type, ...body },
+});
+const bare = (raw: unknown): Reply => ({ raw });
 
 function isRecordLike(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -133,14 +125,52 @@ function valueOf(args: readonly string[], flag: string): string | undefined {
   return at < 0 ? undefined : args[at + 1];
 }
 
+function spaceOf(pane: string): string {
+  return pane.split(':')[0] ?? '';
+}
+
+function paneJSON(pane: string, cwd: string): Record<string, unknown> {
+  const space = spaceOf(pane);
+  return {
+    agent_status: 'unknown',
+    cwd,
+    focused: false,
+    pane_id: pane,
+    revision: 1,
+    tab_id: `${space}:t1`,
+    terminal_id: `t-${pane}`,
+    tokens: {},
+    workspace_id: space,
+  };
+}
+
+function workspaceJSON(place: StubWorkspace): Record<string, unknown> {
+  return {
+    active_tab_id: `${place.workspaceId}:t1`,
+    agent_status: 'unknown',
+    focused: false,
+    label: place.label,
+    number: 1,
+    pane_count: 1,
+    tab_count: 1,
+    tokens: {},
+    workspace_id: place.workspaceId,
+  };
+}
+
 function agentJSON(agent: StubAgent): Record<string, unknown> {
   return {
-    name: agent.name,
-    pane_id: agent.paneId,
-    kind: agent.kind,
-    status: agent.status,
-    agent_session: agent.sessionRef,
+    ...paneJSON(agent.paneId, ''),
+    agent: agent.kind,
+    agent_status: agent.status,
+    agent_session: {
+      agent: agent.kind,
+      kind: 'id',
+      source: `herdr:${agent.kind}`,
+      value: agent.sessionRef,
+    },
     completion_seq: agent.completionSeq,
+    name: agent.name,
   };
 }
 
@@ -155,6 +185,7 @@ function modelOf(args: readonly string[]): string {
 }
 
 interface Context {
+  readonly socket: string;
   readonly state: HerdrStubState;
   readonly script: StubScript;
   readonly args: readonly string[];
@@ -172,20 +203,20 @@ function workspaceCreate({ state, args }: Context): Reply {
   };
   state.workspaces.push(place);
   state.panes[place.paneId] = '';
-  return good({
-    workspace: { workspace_id: id, label: place.label, cwd: place.cwd },
-    root_pane: { pane_id: place.paneId },
+  return good('workspace_created', {
+    workspace: workspaceJSON(place),
+    root_pane: paneJSON(place.paneId, place.cwd),
+    tab: { tab_id: `${id}:t1`, workspace_id: id },
   });
 }
 
 function workspaceList({ state }: Context): Reply {
-  return good({
-    workspaces: state.workspaces.map((place) => ({
-      workspace_id: place.workspaceId,
-      label: place.label,
-      cwd: place.cwd,
-      root_pane: { pane_id: place.paneId },
-    })),
+  return good('workspace_list', { workspaces: state.workspaces.map(workspaceJSON) });
+}
+
+function paneList({ state }: Context): Reply {
+  return good('pane_list', {
+    panes: state.workspaces.map((place) => paneJSON(place.paneId, place.cwd)),
   });
 }
 
@@ -193,54 +224,57 @@ function workspaceClose({ state, args }: Context): Reply {
   const before = state.workspaces.length;
   state.workspaces = state.workspaces.filter((place) => place.workspaceId !== args[2]);
   return state.workspaces.length < before
-    ? good()
-    : fail('not_found', `no workspace ${args[2] ?? ''}`);
+    ? good('ok')
+    : fail('workspace_not_found', `no workspace ${args[2] ?? ''}`);
 }
 
 function workspaceRename({ state, args }: Context): Reply {
   const place = state.workspaces.find((candidate) => candidate.workspaceId === args[2]);
-  if (place === undefined) return fail('not_found', `no workspace ${args[2] ?? ''}`);
+  if (place === undefined) return fail('workspace_not_found', `no workspace ${args[2] ?? ''}`);
   place.label = args[3] ?? '';
-  return good();
+  return good('workspace_info', { workspace: workspaceJSON(place) });
 }
 
 function paneRun({ state, args }: Context): Reply {
   const pane = args[2] ?? '';
   const command = args[3] ?? '';
-  if (!(pane in state.panes)) return fail('not_found', `no pane ${pane}`);
+  if (!(pane in state.panes)) return fail('pane_not_found', `no pane ${pane}`);
   const nonce = /ad-env-(?:%s-|ok-)([A-Za-z0-9]+)/u.exec(command)?.[1];
   if (command.includes('ad-env-')) {
     state.panes[pane] = `ad-env-ok-${nonce ?? 'nonce'}\n`;
   }
-  return good();
+  return good('ok');
 }
 
 function paneWait({ state, args }: Context): Reply {
   const pane = args[2] ?? '';
   const text = valueOf(args, '--match') ?? '';
   return (state.panes[pane] ?? '').includes(text)
-    ? good()
+    ? good('output_matched', { pane_id: pane })
     : fail('timeout', `no output ${text} in ${pane}`);
 }
 
 function paneProcessInfo({ state, args }: Context): Reply {
   const pane = valueOf(args, '--pane') ?? '';
-  if (!(pane in state.panes)) return fail('not_found', `no pane ${pane}`);
+  if (!(pane in state.panes)) return fail('pane_not_found', `no pane ${pane}`);
   const agent = state.agents.find((known) => known.paneId === pane);
-  return good({
-    foreground_processes: [{ pid: 1, name: agent === undefined ? 'zsh' : agent.kind }],
+  return good('pane_process_info', {
+    process_info: {
+      pane_id: pane,
+      foreground_processes: [{ pid: 1, name: agent === undefined ? 'zsh' : agent.kind }],
+    },
   });
 }
 
 function paneToken({ state, args }: Context): Reply {
   const [name = '', value = ''] = (valueOf(args, '--token') ?? '').split('=');
   state.tokens[`${args[2] ?? ''}:${name}`] = value;
-  return good();
+  return good('ok');
 }
 
 function agentStart({ state, args }: Context): Reply {
   const [name = '', pane = ''] = [args[2], valueOf(args, '--pane')];
-  if (!(pane in state.panes)) return fail('not_found', `no pane ${pane}`);
+  if (!(pane in state.panes)) return fail('pane_not_found', `no pane ${pane}`);
   const model = modelOf(args);
   const agent: StubAgent = {
     name,
@@ -254,11 +288,11 @@ function agentStart({ state, args }: Context): Reply {
     queue: [],
   };
   state.agents = [...state.agents.filter((known) => known.name !== name), agent];
-  return good({ agent: agentJSON(agent) });
+  return good('agent_started', { agent: agentJSON(agent), argv: [] });
 }
 
 function agentList({ state }: Context): Reply {
-  return good({ agents: state.agents.map(agentJSON) });
+  return good('agent_list', { agents: state.agents.map(agentJSON) });
 }
 
 function writeResult(entry: StubScriptEntry): void {
@@ -271,7 +305,7 @@ function isTarget(agent: StubAgent, target: string | undefined): boolean {
 
 function agentGet({ state, script, args }: Context): Reply {
   const agent = state.agents.find((known) => isTarget(known, args[2]));
-  if (agent === undefined) return fail('not_found', `no agent ${args[2] ?? ''}`);
+  if (agent === undefined) return fail('agent_not_found', `no agent ${args[2] ?? ''}`);
   const next = agent.queue.shift();
   if (next !== undefined) {
     agent.status = next;
@@ -279,19 +313,30 @@ function agentGet({ state, script, args }: Context): Reply {
     const entry = script[agent.name];
     if (agent.queue.length === 0 && entry !== undefined) writeResult(entry);
   }
-  return good({ agent: agentJSON(agent) });
+  return good('agent_info', { agent: agentJSON(agent) });
 }
 
 function agentRead({ state, args }: Context): Reply {
   const agent = state.agents.find((known) => known.name === args[2]);
   return agent === undefined
-    ? fail('not_found', `no agent ${args[2] ?? ''}`)
-    : good({ text: agent.screen });
+    ? fail('agent_not_found', `no agent ${args[2] ?? ''}`)
+    : good('pane_read', {
+        read: {
+          format: 'text',
+          pane_id: agent.paneId,
+          revision: 1,
+          source: valueOf(args, '--source') ?? 'visible',
+          tab_id: `${spaceOf(agent.paneId)}:t1`,
+          text: agent.screen,
+          truncated: false,
+          workspace_id: spaceOf(agent.paneId),
+        },
+      });
 }
 
 function agentPrompt({ state, script, args }: Context): Reply {
   const agent = state.agents.find((known) => known.name === args[2]);
-  if (agent === undefined) return fail('not_found', `no agent ${args[2] ?? ''}`);
+  if (agent === undefined) return fail('agent_not_found', `no agent ${args[2] ?? ''}`);
   const text = args[3] ?? '';
   const entry = script[agent.name];
   if (entry?.notReady !== undefined) {
@@ -329,41 +374,58 @@ function runModelDouble(text: string, entry: StubScriptEntry | undefined, turn: 
 function clearAgent(state: HerdrStubState, agent: StubAgent): Reply {
   agent.sessionRef = nextID(state, 'sess-');
   agent.status = 'idle';
-  return good();
+  return good('agent_prompted', { agent: agentJSON(agent) });
 }
 
 function workAgent(agent: StubAgent, entry: StubScriptEntry | undefined): Reply {
   agent.status = 'working';
   agent.queue = [...(entry?.statuses ?? [])];
   agent.screen = entry?.screen ?? agent.screen;
-  return good();
+  return good('agent_prompted', { agent: agentJSON(agent) });
 }
 
 function agentKeys({ state, args }: Context): Reply {
   const keys = args.slice(3);
   const found = state.agents.some((known) => isTarget(known, args[2]));
-  if (!found) return fail('not_found', `no agent ${args[2] ?? ''}`);
+  if (!found) return fail('agent_not_found', `no agent ${args[2] ?? ''}`);
   if (keys.length === EXIT_KEYS.length && keys.every((key, at) => key === EXIT_KEYS[at])) {
     state.agents = state.agents.filter((known) => !isTarget(known, args[2]));
   }
-  return good();
+  return good('ok');
 }
 
 function integrationStatus({ state }: Context): Reply {
-  return good({
+  return good('integration_list', {
     integrations: STUB_KINDS.map((kind) => ({
-      kind,
-      installed: state.installed.includes(kind),
-      outdated: false,
+      target: kind,
+      state: state.installed.includes(kind) ? 'current' : 'not_installed',
+      available: true,
+      command: kind,
+      label: kind,
     })),
   });
 }
 
 function integrationInstall({ state, args }: Context): Reply {
   const kind = args[2] ?? '';
-  if (!STUB_KINDS.includes(kind)) return fail('not_found', `no integration ${kind}`);
+  if (!STUB_KINDS.includes(kind)) return fail('invalid_request', `no integration ${kind}`);
   if (!state.installed.includes(kind)) state.installed.push(kind);
-  return good();
+  return good('integration_install', { target: kind, details: { messages: [] } });
+}
+
+function statusServer({ socket }: Context): Reply {
+  if (!existsSync(socket)) writeFileSync(socket, '');
+  return bare({
+    status: 'running',
+    running: true,
+    version: STUB_VERSION.split(' ').at(-1),
+    protocol: 22,
+    socket,
+  });
+}
+
+function apiSchema(): Reply {
+  return bare(JSON.parse(readFileSync(STUB_SCHEMA_FILE, 'utf8')));
 }
 
 const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({
@@ -371,6 +433,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({
   'workspace list': workspaceList,
   'workspace close': workspaceClose,
   'workspace rename': workspaceRename,
+  'pane list': paneList,
   'pane run': paneRun,
   'pane wait-output': paneWait,
   'pane report-metadata': paneToken,
@@ -383,9 +446,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({
   'agent send-keys': agentKeys,
   'integration status': integrationStatus,
   'integration install': integrationInstall,
-  'notification show': () => good(),
-  'status server': () => good({ server: { pid: process.ppid } }),
-  'api schema': () => good({ methods: STUB_METHODS }),
+  'notification show': () => good('notification_show', { reason: 'shown', shown: true }),
+  'status server': statusServer,
+  'api schema': apiSchema,
 });
 
 export function answerOf(context: Context): Reply {
@@ -403,13 +466,18 @@ function mainOfStub(): void {
   }
   const stateFile = env[HERDR_STUB_STATE] ?? '';
   const state = loadState(stateFile);
-  const reply = answerOf({ state, script: loadScript(env[HERDR_STUB_SCRIPT]), args });
+  const reply = answerOf({
+    socket: `${stateFile}.sock`,
+    state,
+    script: loadScript(env[HERDR_STUB_SCRIPT]),
+    args,
+  });
   writeFileSync(stateFile, JSON.stringify(state));
   if (reply.error === undefined) {
-    stdout.write(`${JSON.stringify({ result: reply.out })}\n`);
+    stdout.write(`${JSON.stringify(reply.raw ?? { id: 'stub', result: reply.out })}\n`);
     return;
   }
-  stderr.write(`${JSON.stringify({ error: reply.error })}\n`);
+  stderr.write(`${JSON.stringify({ id: 'stub', error: reply.error })}\n`);
   exit(1);
 }
 

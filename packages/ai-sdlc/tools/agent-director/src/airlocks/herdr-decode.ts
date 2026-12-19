@@ -2,6 +2,7 @@ export {
   decodeEnvelope,
   HERDR_FIELD_NAMES,
   HERDR_METHODS,
+  isNotFound,
   statusOf,
   toAgent,
   toIntegration,

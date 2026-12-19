@@ -65,7 +65,7 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
   for (const agent of seed.agents ?? []) {
     entries.set(agent.name, {
       agent,
-      screens: { visible: '', 'recent-unwrapped': '', detection: '' },
+      screens: { visible: '', 'recent-unwrapped': '' },
     });
   }
   const byPane = (target: string): Entry | undefined =>
@@ -192,7 +192,6 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
             screens: {
               visible: `${input.kind} ${input.args.join(' ')}`,
               'recent-unwrapped': '',
-              detection: '',
             },
           });
           return ok(agent);

@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../../agent-director/src/checks.ts';
-import { HERDR_FIELD_NAMES, HERDR_METHODS } from '../../../agent-director/src/herdr-decode.ts';
 import { HARNESS_KINDS } from '../../../agent-director/src/model.ts';
 import type { HarnessKind } from '../../../agent-director/src/model.ts';
 import type { HarnessPort } from '../../../agent-director/src/ports.ts';
@@ -31,10 +32,9 @@ export const POLICY_TEXT = [
   '- Same-vendor reviewer: Anthropic. An Anthropic model may review work by an Anthropic model. Never review your own work still holds.',
 ].join('\n');
 
-export const FULL_SCHEMA: unknown = Object.freeze({
-  methods: HERDR_METHODS,
-  fields: Object.fromEntries(HERDR_FIELD_NAMES.map((name) => [name, true])),
-});
+const SCHEMA_TEXT = readFileSync(path.join(import.meta.dirname, 'herdr-schema.json'), 'utf8');
+
+export const FULL_SCHEMA: unknown = Object.freeze(JSON.parse(SCHEMA_TEXT));
 
 export const BASE = 'origin/main';
 export const STUB_HERDR_VERSION = '0.0.0-stub';

@@ -96,9 +96,9 @@ describe('herdr stub: unit tests generated from this BDD description: Given the 
     const { port } = driven();
     expect(valueOf(await runOp(port.version()))).toBe('0.0.0-stub');
     expect(valueOf(await runOp(port.serverRuns()))).toBe(true);
-    expect(valueOf(await runOp(port.serverID()))).toMatch(
-      new RegExp(`^${String(process.pid)}@.+`, 'u'),
-    );
+    const id = valueOf(await runOp(port.serverID()));
+    expect(id).toMatch(/^\d+-\S+$/u);
+    expect(valueOf(await runOp(port.serverID()))).toBe(id);
   });
 
   it('[ADHS-04] the state is kept in the file between calls', async () => {
@@ -172,7 +172,7 @@ describe('herdr stub: unit tests generated from this BDD description: Given the 
     expect(after).not.toBe(before);
     valueOf(await runOp(port.sendKeys('s1', ['ctrl+c', 'ctrl+c'])));
     expect(valueOf(await runOp(port.agent('s1')))).toBeUndefined();
-    expect(failureCode(await runOp(port.sendKeys('s1', ['esc'])))).toBe('not_found');
+    expect(failureCode(await runOp(port.sendKeys('s1', ['esc'])))).toBe('agent_not_found');
   });
 
   it('[ADHS-08] integrations start not installed and an install is kept', async () => {
@@ -188,6 +188,6 @@ describe('herdr stub: unit tests generated from this BDD description: Given the 
           port.startAgent({ name: 'x', kind: 'grok', paneId: 'nope', args: [], timeout: 1000 }),
         ),
       ),
-    ).toBe('not_found');
+    ).toBe('pane_not_found');
   });
 });

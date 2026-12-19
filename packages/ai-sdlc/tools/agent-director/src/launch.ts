@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { HERDR_CODES } from './errors.ts';
 import type { StateError } from './errors.ts';
+import { isNotFound } from './herdr-decode.ts';
 import { answerDialog } from './launch-dialog.ts';
 import { gate } from './launch-gate.ts';
 import type { Ready } from './launch-gate.ts';
@@ -106,7 +107,7 @@ function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, Stat
         return undefined;
       }
       if (sent.error.code === HERDR_CODES.blocked) return ctx.use(refused(deps, target));
-      if (sent.error.code === NOT_IDLE || sent.error.code === HERDR_CODES.notFound) {
+      if (sent.error.code === NOT_IDLE || isNotFound(sent.error.code)) {
         return ctx.use(unwritten(deps, target, sent.error.code));
       }
       await ctx.use(delivered(deps, target));
