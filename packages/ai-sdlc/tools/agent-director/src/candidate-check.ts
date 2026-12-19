@@ -153,12 +153,12 @@ function refCheck(
     claimID: number | undefined,
     expired: ClaimMarker | undefined,
   ): LineCheck => ({ kind: 'pass', independence, ref: kind, claimId: claimID, expired });
-  if (!refIsIn(input.snapshot.claimRefs, ref)) return pass('none', undefined, undefined);
   const sort = sortRef(state, markers, input.now);
   const newestClaim = markers
     .filter((marker): marker is ClaimMarker => marker.kind === 'claim' && marker.stage === state)
     .at(-1);
   if (sort === 'expired') return pass('expired', newestClaim?.id, newestClaim);
+  if (!refIsIn(input.snapshot.claimRefs, ref)) return pass('none', undefined, undefined);
   if (sort !== 'released') return { kind: 'skip', why: `claim ref ${ref} is ${sort}` };
   if (input.deferral?.why === 'released-ref') {
     return input.deferral.until > input.now

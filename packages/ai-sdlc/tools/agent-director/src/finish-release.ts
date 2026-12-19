@@ -3,11 +3,11 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from './attempt.ts';
 import { readOwner } from './effect-own.ts';
 import type { ReleaseOutcome } from './effect-types.ts';
-import type { StateError } from './errors.ts';
+import type { StateError, TrackerError } from './errors.ts';
 import type { FinishDeps } from './finish-types.ts';
-import { releasedLine } from './markers.ts';
+import { parseMarker, releasedLine } from './markers.ts';
 import type { ReleaseReason, RunRecord } from './model.ts';
-import { withBudget } from './retry-budget.ts';
+import { withBudget, withReadBack } from './retry-budget.ts';
 import { patchSlot } from './state-cell.ts';
 
 export type SelfCheck =
@@ -62,6 +62,35 @@ function ownerRead(d: FinishDeps, run: RunRecord) {
   return attempt(withBudget(() => readOwner(d.tracker, run), { budgets: d.budgets, wait: d.wait }));
 }
 
+function releasedMarkerOf(
+  d: FinishDeps,
+  run: RunRecord,
+  reason: ReleaseReason,
+): Op<{ readonly id: number; readonly url: string } | undefined, TrackerError> {
+  return op<{ errors: TrackerError }>('released-read-back')(async (ctx) => {
+    const read = await ctx.use(d.tracker.comments(run.issue));
+    return read.find((comment) => {
+      const marker = parseMarker(comment);
+      return marker?.kind === 'released' && marker.run === run.runId && marker.reason === reason;
+    });
+  });
+}
+
+function postOnce(d: FinishDeps, run: RunRecord, reason: ReleaseReason, body: string): Op<boolean> {
+  return op('post-released-once')(async (ctx) => {
+    const posted = await ctx.use(
+      attempt(
+        withReadBack(
+          () => d.tracker.postComment(run.issue, body),
+          () => releasedMarkerOf(d, run, reason),
+          { budgets: d.budgets, wait: d.wait },
+        ),
+      ),
+    );
+    return posted.kind === 'ok';
+  });
+}
+
 function postReleased(
   d: FinishDeps,
   slot: string,
@@ -82,15 +111,7 @@ function postReleased(
       ),
     );
     if (deleted.kind === 'failed') return false;
-    const posted = await ctx.use(
-      attempt(
-        withBudget(() => d.tracker.postComment(run.issue, body), {
-          budgets: d.budgets,
-          wait: d.wait,
-        }),
-      ),
-    );
-    return posted.kind === 'ok';
+    return ctx.use(postOnce(d, run, reason, body));
   });
 }
 
@@ -114,13 +135,13 @@ export function releaseClaim(
   reason: ReleaseReason,
 ): Op<ReleaseOutcome, StateError> {
   return op<{ errors: StateError }>('release-claim')(async (ctx) => {
-    d.beatOf(slot)?.stop();
     if (CLEAN_REASONS.includes(reason)) {
       const check = await ctx.use(selfCheck(d, run));
       if (check.kind === 'not-clean') return 'not-clean';
     }
     const owner = await ctx.use(ownerRead(d, run));
     if (owner.kind === 'failed') return 'unknown';
+    d.beatOf(slot)?.stop();
     if (owner.value.kind === 'lost') return 'lost';
     if (owner.value.kind === 'own' && !(await ctx.use(postReleased(d, slot, run, reason)))) {
       return 'unknown';
