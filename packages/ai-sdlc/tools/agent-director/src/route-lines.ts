@@ -100,14 +100,14 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
     ),
     review: routeLine('in-code-review', 'Otherwise', 'mechanical'),
     withdraw: routeLine('in-merge', 'When the head is not the approved commit', 'mechanical'),
-    notReady: routeLine('in-merge', 'When the PR is not merge-ready any more', 'model'),
-    ejected: routeLine('in-merge', 'When the queue ejected the PR', 'model'),
+    notReady: routeLine('in-merge', 'When the PR is not merge-ready any more', 'mechanical'),
+    ejected: routeLine('in-merge', 'When the queue ejected the PR', 'mechanical'),
     queued: routeLine(
       'in-merge',
       'When the PR is merged, or it is in the merge queue (mergeQueueEntry set) for the approved head',
       'mechanical',
     ),
-    queue: routeLine('in-merge', 'Otherwise', 'model'),
+    queue: routeLine('in-merge', 'Otherwise', 'mechanical'),
   };
 }
 

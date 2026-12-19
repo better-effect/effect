@@ -229,9 +229,9 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
       { kind: 'detached', path: '/main/.worktrees/code-review-12', commitish: HEAD },
     ]);
-    expect(b.git.calls.find((call) => call.method === 'fetch')?.args).toStrictEqual([
-      'pull/41/head',
-    ]);
+    expect(
+      b.git.calls.filter((call) => call.method === 'fetch').map((call) => call.args),
+    ).toContainEqual(['pull/41/head']);
     expect(out.kind === 'ordered' ? out.order.entry.path : '').toBe(
       'ai-sdlc/responsibilities/code-review/review-code.md',
     );

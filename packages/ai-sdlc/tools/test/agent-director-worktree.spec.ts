@@ -477,6 +477,31 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(read.continued?.name).toBe('red-12');
   });
 
+  it('[ADWT-44] a branch that the remote holds is fetched before the facts are read, so the local origin ref is not older than ls-remote; no remote branch, no fetch', async () => {
+    const input = {
+      mainClone: '/main',
+      root: ROOT,
+      state: 'red',
+      issue: 12,
+      branch: 'issue-12',
+      pull: undefined,
+      continues: undefined,
+    } as const;
+    const held = fakeGit({ remote: { 'issue-12': SHA } });
+    valueOf(await run(readWorktreeFacts(held, memoryFolder(), input)));
+    const methods = held.calls.map((call) => call.method);
+    expect(methods.indexOf('remoteHead')).toBeLessThan(methods.indexOf('fetch'));
+    expect(methods.indexOf('fetch')).toBeLessThan(methods.indexOf('localBranch'));
+    expect(held.calls.find((call) => call.method === 'fetch')?.args).toStrictEqual(['issue-12']);
+    const none = fakeGit();
+    valueOf(await run(readWorktreeFacts(none, memoryFolder(), input)));
+    expect(none.calls.map((call) => call.method)).not.toContain('fetch');
+    const broken = fakeGit({ remote: { 'issue-12': SHA } });
+    broken.failNext('fetch', 'fatal: unable to access origin');
+    const failure = failureOf(await run(readWorktreeFacts(broken, memoryFolder(), input)));
+    expect(failure.message).toContain('fetch');
+  });
+
   it('[ADWT-22] a dirty main clone: no standOn, the old head and the lines', async () => {
     const git = fakeGit({ status: [' M a.ts'], head: 'f'.repeat(40) });
     const stand = valueOf(

@@ -289,6 +289,7 @@ export function readWorktreeFacts(
 ): Op<WorktreeFacts, GitError | StateError> {
   return op<{ errors: GitError | StateError }>('read-worktree-facts')(async (ctx) => {
     const remoteSha = await ctx.use(git.remoteHead(input.branch));
+    if (remoteSha !== undefined) await ctx.use(git.fetch(input.branch));
     const local = await ctx.use(git.localBranch(input.branch));
     const taken = await ctx.use(takenNamesOf(git, files, input.root));
     const trees = await ctx.use(git.worktrees());
