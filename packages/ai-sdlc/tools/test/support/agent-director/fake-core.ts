@@ -38,6 +38,7 @@ export interface CoreSeed {
   readonly coreId?: string;
   readonly version?: string;
   readonly contract?: CoreContract;
+  readonly echoTyped?: boolean;
 }
 
 export interface FakeCore extends CorePort {
@@ -165,7 +166,8 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
     if (kind === undefined) return false;
     entry.agent = { kind, status: 'idle', turn: 0 };
     entry.foreground = [kind];
-    entry.screen = `${kind} model ${modelOf(words)}`;
+    entry.screen =
+      seed.echoTyped === true ? `${entry.screen}\n${line}` : `${kind} model ${modelOf(words)}`;
     return true;
   };
   const sendTo = (entry: Entry, text: string): void => {

@@ -110,10 +110,20 @@ function modelForms(model: string): readonly string[] {
   return [...new Set([model.toLowerCase(), tail, bare])];
 }
 
+function unquoted(line: string): string {
+  return line.toLowerCase().replaceAll(/\\?['"]/gu, '');
+}
+
+function quotedWord(line: string, forms: readonly string[]): boolean {
+  const lower = line.toLowerCase();
+  return forms.some((form) => lower.includes(`'${form}'`));
+}
+
 function typedAfterFlag(line: string, forms: readonly string[]): boolean {
+  if (quotedWord(line, forms)) return true;
   const flagged = forms.map((form) => escaped(form)).join('|');
   return new RegExp(`(?:^|\\s)-{1,2}[a-z][a-z0-9-]*(?:\\s+|=)\\S*(?:${flagged})`, 'u').test(
-    line.toLowerCase(),
+    unquoted(line),
   );
 }
 

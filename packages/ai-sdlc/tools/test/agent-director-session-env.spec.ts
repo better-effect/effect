@@ -30,7 +30,7 @@ function claudeEnv(): ReturnType<typeof sessionEnv> {
   });
 }
 
-describe('session environment: unit tests generated from this BDD description: Given a slot, a model and a harness, When the environment of its pane and the line that sets it are made, Then gh has no login, git push has no target, every key variable is unset, the line holds no mark that it prints, a value is quoted for the shell, and the model proof reads one screen line; and the try helper turns a failure into a value', () => {
+describe('session environment: unit tests generated from this BDD description: Given a slot, a model and a harness, When the environment of its pane and the line that sets it are made, Then gh has no login, git push has no target, every key variable is unset, the line holds no mark that it prints, a value is quoted for the shell, and the model proof reads one screen line and never takes the echo of the typed harness line, quoted or not, as a proof; and the try helper turns a failure into a value', () => {
   it('[ADEV-01] the pane environment holds the guards of the epic in their order', () => {
     expect(Object.entries(claudeEnv())).toStrictEqual([
       ['GH_CONFIG_DIR', `${HOME}/gh-empty`],
@@ -121,6 +121,20 @@ describe('session environment: unit tests generated from this BDD description: G
     expect(provesModel(`${echo}\nclaude-sonnet-5-5 · Claude Max`, any, 'claude-sonnet-5-5')).toBe(
       true,
     );
+  });
+
+  it('[ADEV-14] the echo of the quoted harness line is no proof, in a posix or a fish quoting, in one line or wrapped (invalid)', () => {
+    const any = /\S/u;
+    const posix = "'codex' '--no-daemon' '-m' 'gpt-6-luna' '-c' 'model_reasoning_effort=high'";
+    expect(provesModel(posix, any, 'gpt-6-luna')).toBe(false);
+    expect(provesModel("'claude' '--model' 'claude-sonnet-5-5'", any, 'claude-sonnet-5-5')).toBe(
+      false,
+    );
+    expect(provesModel("% 'grok' '--model=grok-5' '--always-approve'", any, 'grok-5')).toBe(false);
+    expect(provesModel("'--no-daemon' '-m'\n'gpt-6-luna' '-c'", any, 'gpt-6-luna')).toBe(false);
+    expect(
+      provesModel(`${posix}\nmodel:     gpt-6-luna   /model to change`, any, 'gpt-6-luna'),
+    ).toBe(true);
   });
 
   it('[ADEV-12] the model line of a harness that writes the display name of the model is a proof', () => {

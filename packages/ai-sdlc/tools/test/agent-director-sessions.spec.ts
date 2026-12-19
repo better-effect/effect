@@ -105,7 +105,7 @@ function firstIndex(rig: Rig, method: string, test: (args: readonly unknown[]) =
   return rig.core.calls.findIndex((call) => call.method === method && test(call.args));
 }
 
-describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog or a missing model proof gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, and no terminal is ever ended or closed", () => {
+describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, and no terminal is ever ended or closed", () => {
   it('[ADSE-01] three slots on an empty herdr-core are opened and started', async () => {
     const rig = sessionRig();
     const answer = sampleAnswer({
@@ -269,6 +269,21 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     await ensure(rig, answerOf(1));
     const event = rig.log.events.find((entry) => entry.event === 'model-not-confirmed');
     expect(event?.detail).toStrictEqual({ screen: '' });
+  });
+
+  it('[ADSE-46] a start screen that only echoes the quoted harness line does not confirm the model: the harness is ended and the slot is not started (invalid)', async () => {
+    const rig = sessionRig({ core: { coreId: SERVER, echoTyped: true } });
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]).toStrictEqual({
+      slot: FIRST,
+      harness: 'claude',
+      model: SONNET,
+      start: 'not-started',
+      why: 'model not confirmed',
+    });
+    const event = rig.log.events.find((entry) => entry.event === 'model-not-confirmed');
+    expect(JSON.stringify(event?.detail)).toContain(`'--model' '${SONNET}'`);
+    expect(startsOf(rig)).toStrictEqual(['not-started']);
   });
 
   it('[ADSE-10] a harness with no proof pattern is never ready', async () => {

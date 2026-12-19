@@ -36,6 +36,7 @@ export interface StubScriptEntry {
   readonly screen?: string;
   readonly result?: { readonly path: string; readonly text: string };
   readonly notReady?: { readonly screen: string };
+  readonly echoTyped?: boolean;
   readonly modelDouble?: DoubleScript;
 }
 
@@ -159,12 +160,13 @@ function startHarness(
   const [kind = ''] = words;
   const model = modelOf(words);
   const dialog = entry?.notReady?.screen;
+  const drawn = entry?.echoTyped === true ? terminal.screen : `core-double model ${model}\n`;
   terminal.harness = {
     kind,
     model,
     status: dialog === undefined ? 'idle' : 'blocked',
     queue: [],
-    screen: dialog ?? `core-double model ${model}\n`,
+    screen: dialog ?? drawn,
     sends: 0,
   };
 }
@@ -209,6 +211,7 @@ function toHarness(
 function toShell(terminal: StubTerminal, line: string, script: StubScript): Answer {
   const nonce = line.includes('ad-env-') ? ENV_NONCE.exec(line)?.[1] : undefined;
   if (nonce !== undefined) terminal.screen = `ad-env-ok-${nonce}\n`;
+  else if (script[terminal.name]?.echoTyped === true) terminal.screen += `${line}\n`;
   const words = line.replaceAll("'", '').split(/\s+/u);
   if (STUB_KINDS.includes(words[0] ?? '')) startHarness(terminal, words, script[terminal.name]);
   return good({ turn: terminal.turn, status: null, started: null });

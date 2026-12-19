@@ -19,7 +19,7 @@ function failureCode<A>(result: Result<A, { readonly code: string }>): string {
   return result.kind === 'failure' ? result.error.code : `not a failure: ${result.kind}`;
 }
 
-describe('herdr-core stub: unit tests generated from this BDD description: Given the herdr-core double that answers JSON-RPC lines on stdin, When the herdr-core adapter drives it, Then it answers as herdr-core would and keeps its state between calls', () => {
+describe('herdr-core stub: unit tests generated from this BDD description: Given the herdr-core double that answers JSON-RPC lines on stdin, When the herdr-core adapter drives it, Then it answers as herdr-core would, keeps its state between calls and can echo the typed lines on the screen', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -155,5 +155,25 @@ describe('herdr-core stub: unit tests generated from this BDD description: Given
     expect(readFileSync(path.join(runDir, 'bodies/0.md'), 'utf8')).toContain('PLAN READY');
     valueOf(await runOp(port.send('s1', `read the file ${folder}/nowhere/work-order.md`)));
     expect(existsSync(path.join(folder, 'nowhere', 'result.json'))).toBe(false);
+  });
+
+  it('[AD-HRC-46] a stub that echoes the typed line leaves the quoted harness line on the screen of the started harness, and a stub that does not echo draws the double model (valid)', async () => {
+    const line = "'codex' '--no-daemon' '-m' 'gpt-6-luna'";
+    const echoing = driven({ s1: { statuses: [], echoTyped: true } });
+    await opened(echoing.port);
+    valueOf(await runOp(echoing.port.send('s1', ENV_LINE)));
+    valueOf(await runOp(echoing.port.send('s1', "echo 'plain'")));
+    expect(valueOf(await runOp(echoing.port.read('s1')))).toBe(
+      "ad-env-ok-s1-n0nce\necho 'plain'\n",
+    );
+    valueOf(await runOp(echoing.port.send('s1', line)));
+    expect(valueOf(await runOp(echoing.port.agent('s1')))?.kind).toBe('codex');
+    expect(valueOf(await runOp(echoing.port.read('s1')))).toBe(
+      `ad-env-ok-s1-n0nce\necho 'plain'\n${line}\n`,
+    );
+    const silent = driven({ s2: { statuses: [] } });
+    await opened(silent.port, 's2');
+    valueOf(await runOp(silent.port.send('s2', line)));
+    expect(valueOf(await runOp(silent.port.read('s2')))).toBe('core-double model gpt-6-luna\n');
   });
 });
