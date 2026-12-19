@@ -202,6 +202,22 @@ function requestProblems(result: ResultFile): readonly ResultProblem[] {
     : [];
 }
 
+function stageNameProblems(
+  effect: Extract<ResultEffect, { kind: 'swap-state-label' }>,
+  index: number,
+): readonly ResultProblem[] {
+  return (['from', 'to'] as const).flatMap((field) =>
+    effect[field].startsWith('stage:')
+      ? [
+          {
+            path: `/effects/${String(index)}/${field}`,
+            message: `${field} is the name of the stage without the stage: prefix, for example ${effect[field].slice('stage:'.length)}`,
+          },
+        ]
+      : [],
+  );
+}
+
 function effectListProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
   const problems: ResultProblem[] = [...requestProblems(result)];
   const first = isFirstDecide(result, ctx);
@@ -209,6 +225,7 @@ function effectListProblems(result: ResultFile, ctx: ResultContext): readonly Re
     problems.push({ path: '/effects', message: noEffectsMessage(result, ctx) });
   }
   for (const [index, effect] of result.effects.entries()) {
+    if (effect.kind === 'swap-state-label') problems.push(...stageNameProblems(effect, index));
     if (!ctx.allowed.includes(effect.kind) && !(first && index < 2)) {
       problems.push({
         path: `/effects/${String(index)}/kind`,

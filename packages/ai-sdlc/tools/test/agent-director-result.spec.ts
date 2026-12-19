@@ -344,6 +344,35 @@ describe('result: unit tests generated from this BDD description: Given the resu
     expect(result.kind).toBe('failure');
   });
 
+  it('[RES-25B] a swap with the stage: prefix on from or to is a problem that names the plain stage (invalid)', () => {
+    const swap: ResultEffect = {
+      kind: 'swap-state-label',
+      from: 'stage:plan-review',
+      to: 'stage:plan',
+      row: 'plan-changes',
+    };
+    const ctx = contextOf();
+    const problems = checkResult(
+      resultOf({ effects: [comment('verdict-changes-requested'), swap] }),
+      ctx,
+    );
+    expect(problems.map((problem) => problem.path)).toStrictEqual([
+      '/effects/1/from',
+      '/effects/1/to',
+    ]);
+    expect(problems[0]?.message).toContain('for example plan-review');
+    const plain = checkResult(
+      resultOf({
+        effects: [
+          comment('verdict-changes-requested'),
+          { ...swap, from: 'plan-review', to: 'plan' },
+        ],
+      }),
+      ctx,
+    );
+    expect(plain).toStrictEqual([]);
+  });
+
   it('[RES-26] the problem text names each pointer and the round', () => {
     expect(
       problemsText(
