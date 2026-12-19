@@ -250,6 +250,24 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     );
   });
 
+  it('[GAT-12e] a failing spec that the log names relative to its project matches the changed file by its full path and not by a longer name (exceptional)', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+    const own = await gate({
+      input: { state: 'red', expectedRedFailures: true },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: { [`${WORKTREE}/.nx/preflight-logs/affected.log`]: 'FAIL test/x.spec.ts > [X-01]' },
+      git: { diff: 'packages/x/test/x.spec.ts\n' },
+    });
+    expect(own.result.kind).toBe('pass');
+    const other = await gate({
+      input: { state: 'red', expectedRedFailures: true },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: { [`${WORKTREE}/.nx/preflight-logs/affected.log`]: 'FAIL st/x.spec.ts > [X-01]' },
+      git: { diff: 'packages/x/test/x.spec.ts\n' },
+    });
+    expect(other.result.kind).toBe('follow-up');
+  });
+
   it('[GAT-12d] m5: a failing spec with an empty diff of the RED commits is unverified and refused', async () => {
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({

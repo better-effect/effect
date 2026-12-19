@@ -214,6 +214,10 @@ function settledGroups(g: Gate, ran: Ran): Op<readonly GroupLine[]> {
   });
 }
 
+function sameSpec(spec: string, changed: string): boolean {
+  return spec === changed || changed.endsWith(`/${spec}`) || spec.endsWith(`/${changed}`);
+}
+
 function redFailuresOutside(g: Gate, ran: Ran): Op<readonly string[]> {
   return op('gate-red-failures-outside')(async (ctx) => {
     const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'affected.log');
@@ -227,7 +231,7 @@ function redFailuresOutside(g: Gate, ran: Ran): Op<readonly string[]> {
     const changed = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
     if (changed.kind === 'failed') return failing;
     const files = changed.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
-    return failing.filter((spec) => !files.some((name) => spec.endsWith(name)));
+    return failing.filter((spec) => !files.some((name) => sameSpec(spec, name)));
   });
 }
 
