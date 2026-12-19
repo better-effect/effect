@@ -263,6 +263,14 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(writes(bench)).toStrictEqual([]);
   });
 
+  it('[EFX-15B] a run whose claim head is none does not take the head of an open pull request as a move (valid)', async () => {
+    const bench = seedBench(
+      planSeed({ effects: [readyComment], run: { head: 'none' }, pulls: [openPull(7)] }),
+    );
+    const end = await runBench(bench, { [BODY]: PLAN_READY });
+    expect(end).not.toMatchObject({ kind: 'failed', cause: 'item-changed' });
+  });
+
   it('[EFX-16] fails with not-eligible when the item no longer fits the model', async () => {
     const no = seedBench(
       planSeed({ effects: [readyComment], eligibility: { answer: 'no', independence: null } }),

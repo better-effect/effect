@@ -27,7 +27,7 @@ function foreignAfterClaim(d: EffectDeps, run: RunRecord, g: Gathered): boolean 
 }
 
 function headMoved(i: EffectInput, run: RunRecord, g: Gathered): boolean {
-  const expected = run.head === '' ? i.order.pull?.headSha : run.head;
+  const expected = run.head === '' || run.head === 'none' ? i.order.pull?.headSha : run.head;
   const pull = g.snapshot.pull;
   return pull !== undefined && expected !== undefined && pull.headSha !== expected;
 }
