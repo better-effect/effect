@@ -522,7 +522,68 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(result.kind === 'failure' ? result.error.name : 'none').toBe('StateError');
   });
 
-  it('[ADSE-29] an agent that only the list of agents shows in the pane is the occupant: it is ended before the environment line', async () => {
+  it('[ADSE-29] a chosen job gets a slot with its role, and its pane has the job variables and keeps gh and git push (valid)', async () => {
+    const rig = sessionRig();
+    const answer = sampleAnswer({
+      jobs: [{ job: 'sweep', harness: 'claude', model: SONNET, everyMinutes: 5 }],
+    });
+    const result = await drive(
+      ensureSlots(rig.deps, { answer, install: [], serverId: SERVER, jobs: ['sweep'] })({}),
+      rig.clock,
+    );
+    expect(valueOf(result)?.reports.map((report) => report.slot)).toStrictEqual([
+      'mbp-worker-1',
+      'mbp-sweep',
+    ]);
+    expect(rig.cell.get().slots.map((slot) => slot.role)).toStrictEqual(['worker', 'sweep']);
+    const lines = callsOf(rig.herdr, 'runInPane').map((call) => String(call[1]));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('GIT_CONFIG_KEY_0');
+    expect(lines[1]).toContain('AGENT_DIRECTOR_JOB');
+    expect(lines[1]).not.toContain('GH_CONFIG_DIR');
+    expect(lines[1]).not.toContain('GIT_CONFIG_KEY_0');
+  });
+
+  it('[ADSE-30] a job slot that the answer no longer names is retired like a worker slot (valid)', async () => {
+    const sweep = sampleSlot({ slot: 'mbp-sweep', role: 'sweep', herdr: null });
+    const rig = sessionRig({ state: sampleState({ slots: [sweep] }) });
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.retiring).toStrictEqual([]);
+    expect(rig.cell.get().slots.map((slot) => slot.slot)).toStrictEqual(['mbp-worker-1']);
+  });
+
+  it('[ADSE-31] a job slot with a run is not removed and ends its run first (exceptional)', async () => {
+    const sweep = sampleSlot({
+      slot: 'mbp-sweep',
+      role: 'sweep',
+      herdr: null,
+      run: sampleRun(),
+    });
+    const rig = sessionRig({ state: sampleState({ slots: [sweep] }) });
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.retiring).toStrictEqual(['mbp-sweep']);
+    expect(rig.cell.get().slots.map((slot) => slot.slot)).toContain('mbp-sweep');
+  });
+
+  it('[ADSE-32] a job whose model has no vendor fails with a CheckFailed that names the job (invalid)', async () => {
+    const rig = sessionRig();
+    const answer = sampleAnswer({
+      lines: [],
+      jobs: [{ job: 'watch', harness: 'claude', model: SONNET, everyMinutes: 15 }],
+    });
+    const result = await drive(
+      ensureSlots(
+        { ...rig.deps, vendorOf: () => undefined },
+        { answer, install: [], serverId: SERVER, jobs: ['watch'] },
+      )({}),
+      rig.clock,
+    );
+    expect(result.kind === 'failure' ? result.error.message : 'none').toContain(
+      'watch cannot start',
+    );
+  });
+
+  it('[ADSE-38] an agent that only the list of agents shows in the pane is the occupant: it is ended before the environment line', async () => {
     const hidden: WrapHerdr = (base) => ({
       ...base,
       agent: (name) =>
@@ -539,7 +600,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(methods.indexOf('sendKeys')).toBeLessThan(methods.indexOf('runInPane'));
   });
 
-  it('[ADSE-30] a pane whose foreground is not a shell gets no typed line and the slot is not started', async () => {
+  it('[ADSE-39] a pane whose foreground is not a shell gets no typed line and the slot is not started', async () => {
     const rig = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
     rig.herdr.setForeground('pane-1', ['vim']);
     const result = await ensure(rig, answerOf(1));
@@ -555,7 +616,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
   });
 
-  it('[ADSE-31] a pane whose foreground Herdr cannot tell is not proven idle: nothing is typed', async () => {
+  it('[ADSE-40] a pane whose foreground Herdr cannot tell is not proven idle: nothing is typed', async () => {
     const rig = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
     rig.herdr.setForeground('pane-1', undefined);
     const result = await ensure(rig, answerOf(1));
@@ -564,7 +625,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(callsOf(rig.herdr, 'runInPane')).toHaveLength(0);
   });
 
-  it('[ADSE-32] a refused foreground or agent list gives no typed line and names the Herdr code', async () => {
+  it('[ADSE-41] a refused foreground or agent list gives no typed line and names the Herdr code', async () => {
     const first = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
     first.herdr.failNext('foreground', 'failed');
     expect(valueOf(await ensure(first, answerOf(1)))?.reports[0]?.why).toBe('herdr: failed');
@@ -584,7 +645,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(callsOf(second.herdr, 'runInPane')).toHaveLength(0);
   });
 
-  it('[ADSE-33] a login shell and a shell with a path are shells', async () => {
+  it('[ADSE-42] a login shell and a shell with a path are shells', async () => {
     for (const programs of [['-zsh'], ['/bin/bash'], ['fish', 'zsh'], []]) {
       const rig = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
       rig.herdr.setForeground('pane-1', programs);
@@ -594,7 +655,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     }
   });
 
-  it('[ADSE-34] retryStart never takes an idle agent that this life of the server did not start: it ends it and starts again', async () => {
+  it('[ADSE-43] retryStart never takes an idle agent that this life of the server did not start: it ends it and starts again', async () => {
     for (const startedIn of [null, 'server-0']) {
       const stuck = sampleSlot({
         session: {
@@ -619,7 +680,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     }
   });
 
-  it('[ADSE-35] the server id is read again: a restart between the ensure and the retry makes the agent foreign', async () => {
+  it('[ADSE-44] the server id is read again: a restart between the ensure and the retry makes the agent foreign', async () => {
     let id = SERVER;
     const rig = existing(
       {
@@ -647,7 +708,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(rig.cell.get().slots[0]?.session.startedIn).toBe('server-2');
   });
 
-  it('[ADSE-36] a Herdr that prints no server id never gets an agent adopted and the start records no id', async () => {
+  it('[ADSE-45] a Herdr that prints no server id never gets an agent adopted and the start records no id', async () => {
     const rig = existing(
       {
         herdr: { workspaces: [SPACE], agents: [agentOf(FIRST)] },
@@ -672,7 +733,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(rig.cell.get().slots[0]?.session.startedIn).toBeNull();
   });
 
-  it('[ADSE-37] a labelled workspace with no pane that can be read is not closed: the slot needs a person', async () => {
+  it('[ADSE-46] a labelled workspace with no pane that can be read is not closed: the slot needs a person', async () => {
     const left: Workspace = {
       workspaceId: 'ws-7',
       label: `${FIRST} ${SONNET}`,

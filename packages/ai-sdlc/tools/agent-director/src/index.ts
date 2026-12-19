@@ -12,7 +12,14 @@ export { contribute, USAGE } from './cli.ts';
 export { parseFlags } from './flags.ts';
 export { runChecks, firstStop } from './checks.ts';
 export { readOrAsk } from './choose.ts';
-export { confirm, summaryLines } from './summary.ts';
+export { confirm, summaryLines, jobSummaryLines } from './summary.ts';
+export { askJobs } from './choose-jobs.ts';
+export { tickJobs, dueJobs, runJob, jobIntervals, jobMemory, isJobSlot } from './jobs.ts';
+export { jobSlotsOf } from './slots.ts';
+export { releaseJobLeases } from './stop.ts';
+export { jobPaneEnv, jobUnset } from './job-order.ts';
+export { leaseMemory } from './job-lease.ts';
+export { jobPortsOf, tickJobsOf } from './wiring-jobs.ts';
 export { harnessRegistry } from './harness/index.ts';
 export { policyOf, mayChoose } from './models-policy.ts';
 

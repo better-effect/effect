@@ -208,6 +208,50 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result.kind).toBe('pass');
   });
 
+  it('[GAT-12b] m5: a failing affected group in a spec that the RED commits changed is accepted', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+    const { result } = await gate({
+      input: { state: 'red', expectedRedFailures: true },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: {
+        [`${WORKTREE}/.nx/preflight-logs/affected.log`]:
+          'FAIL packages/x/test/x.spec.ts > [X-01] fails on the stub',
+      },
+      git: { diff: 'packages/x/test/x.spec.ts\npackages/x/src/x.ts\n' },
+    });
+    expect(result.kind).toBe('pass');
+  });
+
+  it('[GAT-12c] m5: a failing affected group in a spec that no RED commit changed is a follow-up that names the spec', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+    const { result } = await gate({
+      input: { state: 'red', expectedRedFailures: true },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: {
+        [`${WORKTREE}/.nx/preflight-logs/affected.log`]:
+          'FAIL packages/old/test/old.spec.ts > [OLD-01] was green\nFAIL packages/x/test/x.spec.ts > [X-01]',
+      },
+      git: { diff: 'packages/x/test/x.spec.ts\n' },
+    });
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+    expect(result.kind === 'follow-up' ? result.why : '').toContain(
+      'packages/old/test/old.spec.ts',
+    );
+    expect(result.kind === 'follow-up' ? result.why : '').not.toContain(
+      'packages/x/test/x.spec.ts',
+    );
+  });
+
+  it('[GAT-12d] m5: a failing spec with an empty diff of the RED commits is unverified and refused', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+    const { result } = await gate({
+      input: { state: 'red', expectedRedFailures: true },
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: { [`${WORKTREE}/.nx/preflight-logs/affected.log`]: 'FAIL a/b.spec.ts' },
+    });
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+  });
+
   it('[GAT-13] rejects a failing affected group in a red run that did not expect it', async () => {
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({

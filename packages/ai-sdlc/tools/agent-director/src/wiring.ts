@@ -20,6 +20,7 @@ import { readTelemetry } from './telemetry.ts';
 import { RUN_FILES } from './constants.ts';
 import { parseWorkOrder } from './work-order-schema.ts';
 import type { Steps } from './steps.ts';
+import { jobPortsOf, reportMissingLimits, tickJobsOf } from './wiring-jobs.ts';
 import {
   candidatePortsOf,
   finishDepsOf,
@@ -41,6 +42,34 @@ function refused(slot: string, why: string): StateError {
   return new StateError({ message: `${slot}: ${why}`, file: slot, problems: [why] });
 }
 
+function watchStepOf(c: WiringContext): Steps['watchSlot'] {
+  return (input) =>
+    op<{ errors: StateError }>('wiring-watch-slot')(async (ctx) => {
+      const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+      const run = record?.run;
+      if (record === undefined || run === null || run === undefined || record.herdr === null) {
+        return ctx.fail(refused(input.slot, 'no running run'));
+      }
+      const view = runViewOf(run);
+      const slot: SlotView = {
+        agentName: record.slot,
+        paneId: record.herdr.paneId,
+        run: view,
+        worktree: run.worktree?.path,
+        runDir: run.runDir,
+        telemetry: input.telemetry,
+      };
+      return ctx.use(
+        watchSlot(
+          watchContextOf(c, record.vendor),
+          slot,
+          input.memory ?? memoryOf(view, input.now),
+          input.now,
+        ),
+      );
+    });
+}
+
 export function stepsOf(c: WiringContext): Steps {
   const session = sessionDepsOf(c, new Set<string>());
   const launch = launchDepsOf(c, session);
@@ -56,6 +85,18 @@ export function stepsOf(c: WiringContext): Steps {
   const stop = stopPortsOf(c, { session, finish });
   const beat = startBeatOf(c);
   const files = runFilesFor(c);
+  const stand: Steps['standOnBase'] = (input) =>
+    c.lock.run(
+      standOnBase(c.git, {
+        mainClone: c.plan.mainClone,
+        baseRef: c.plan.flags.baseRef,
+        startSha: input.startSha,
+        selfPaths: c.plan.config.selfPaths,
+      }),
+    );
+  const watch = watchStepOf(c);
+  const jobPorts = jobPortsOf(c, { session, launch, watch, stand });
+  if (c.plan.flags.jobs.length > 0) reportMissingLimits(c, jobPorts);
   return {
     ensureSlots: (input) => ensureSlots(session, input),
     retryStart: (input) => retryStart(session, input),
@@ -77,15 +118,7 @@ export function stepsOf(c: WiringContext): Steps {
     drain: (input) => drain(stop, input),
     stopNow: (input) => stopNow(stop, input),
     endAll: (input) => endAll(stop, input),
-    standOnBase: (input) =>
-      c.lock.run(
-        standOnBase(c.git, {
-          mainClone: c.plan.mainClone,
-          baseRef: c.plan.flags.baseRef,
-          startSha: input.startSha,
-          selfPaths: c.plan.config.selfPaths,
-        }),
-      ),
+    standOnBase: stand,
     prepareOrder: (input) => prepareOrder(prepareContextOf(c, input), input.claimed),
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {
@@ -112,34 +145,9 @@ export function stepsOf(c: WiringContext): Steps {
           ),
         );
       }),
-    watchSlot: (input) =>
-      op<{ errors: StateError }>('wiring-watch-slot')(async (ctx) => {
-        const record = c.cell.get().slots.find((each) => each.slot === input.slot);
-        const run = record?.run;
-        if (record === undefined || run === null || run === undefined || record.herdr === null) {
-          return ctx.fail(refused(input.slot, 'no running run'));
-        }
-        const view = runViewOf(run);
-        const slot: SlotView = {
-          agentName: record.slot,
-          paneId: record.herdr.paneId,
-          run: view,
-          worktree: run.worktree?.path,
-          runDir: run.runDir,
-          telemetry: input.telemetry,
-        };
-        return ctx.use(
-          watchSlot(
-            watchContextOf(c, record.vendor),
-            slot,
-            input.memory ?? memoryOf(view, input.now),
-            input.now,
-          ),
-        );
-      }),
+    watchSlot: watch,
     readTelemetry: (input) => readTelemetry(telemetryInputOf(c), input.runs),
     finishRun: (input) => finishRun(finish, input),
-    jobIntervals: () => op('wiring-no-job-intervals')(async () => Promise.resolve({})),
-    tickJobs: () => op<{ errors: StateError }>('wiring-no-jobs')(async () => Promise.resolve()),
+    tickJobs: tickJobsOf(jobPorts),
   };
 }

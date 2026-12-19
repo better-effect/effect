@@ -7,6 +7,8 @@ import { parseJson } from '@better-effect/tools-io';
 import { checkHerdr, firstStop, isHerdrDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
+import { readJobs } from './cli-jobs.ts';
+import { USAGE } from './cli-usage.ts';
 import { CheckFailed, DirectorRunning, UsageError } from './errors.ts';
 import type { Declined, GitError, StateError } from './errors.ts';
 import { parseFlags } from './flags.ts';
@@ -18,6 +20,7 @@ import type {
   AnswerLine,
   Command,
   DirectorConfig,
+  DirectorState,
   Environment,
   Flags,
   StartPlan,
@@ -33,34 +36,9 @@ import type {
   TrackerPort,
 } from './ports.ts';
 import { checkLine, statusLines, summaryLines } from './summary.ts';
+import type { JobSummaryInput } from './summary.ts';
 
-export { parseFlags };
-
-export const USAGE: string = Object.freeze(
-  [
-    'Usage: pnpm contribute [flags]',
-    '',
-    '  --setup                      ask again which harnesses, models and workers to run',
-    '  --dry-run                    run the checks and the pick; write nothing and start no session',
-    '  --once                       stop after one run for each slot',
-    '  --status                     print the state of the running agent-director',
-    '  --stop [now]                 ask the running agent-director to drain, or to stop now',
-    '  --check-herdr                check the Herdr contract and print each field that is missing',
-    '  --first <n,n>                work the listed items first',
-    '  --only <n,n>                 work only the listed items',
-    '  --jobs <name,name>           also run the single-job slots: sweep, watch, polish, heal',
-    '  --herdr "<command>"          the command that starts herdr',
-    '  --base-ref <ref>             the ref of the process files and the code (default origin/main)',
-    '  --config <file>              the config file, given by the root script',
-    '  --max-items <n>              stop after n items',
-    '  --max-items-per-slot <n>     stop a slot after n items',
-    '  --max-minutes <n>            stop after n minutes',
-    '  --max-prs <n>                stop after n pull requests (0 or more)',
-    '  --help, -h                   print this text',
-    '',
-    'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault, 5 already running, 130 stopped twice.',
-  ].join('\n'),
-);
+export { parseFlags, USAGE };
 
 export const HERDR_VARIABLE = 'AGENT_DIRECTOR_HERDR';
 export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
@@ -248,6 +226,24 @@ interface Start {
   readonly double: boolean;
 }
 
+function summaryOf(input: {
+  readonly report: MachineReport;
+  readonly answer: Answer;
+  readonly slots: readonly string[];
+  readonly flags: Flags;
+  readonly summary: JobSummaryInput | undefined;
+  readonly saved: DirectorState | undefined;
+  readonly repository: string;
+}): readonly string[] {
+  const { summary, saved, ...rest } = input;
+  return summaryLines({
+    ...rest,
+    hold: saved?.hold,
+    tested: HERDR_TESTED_VERSION,
+    ...(summary === undefined ? {} : { jobs: summary }),
+  });
+}
+
 function startPlan(
   start: Start,
   deps: ContributeDeps,
@@ -256,6 +252,7 @@ function startPlan(
     const { flags, config, mainClone, command } = start;
     const repository = await ctx.use(repositoryOfClone(mainClone, config, deps.files));
     const herdr = deps.herdr(command);
+    const tracker = deps.tracker(repository);
     const report = await ctx.use(
       runChecks(
         {
@@ -269,7 +266,7 @@ function startPlan(
         },
         {
           herdr,
-          tracker: deps.tracker(repository),
+          tracker,
           git: deps.git(mainClone),
           exec: deps.exec,
           harnesses: (claudeModels) =>
@@ -286,10 +283,14 @@ function startPlan(
         new CheckFailed({ check: 'checks', message: 'the checks gave no login', fix: '' }),
       );
     }
-    const answer = await ctx.use(
-      readOrAsk(
-        { setup: flags.setup, login, usable: report.usable, host: deps.host },
-        { prompter: deps.prompter, answers: deps.files.answers, now: deps.now },
+    const ask = { prompter: deps.prompter, answers: deps.files.answers, now: deps.now };
+    const read = await ctx.use(
+      readOrAsk({ setup: flags.setup, login, usable: report.usable, host: deps.host }, ask),
+    );
+    const { answer, summary } = await ctx.use(
+      readJobs(
+        { flags, config, mainClone, answer: read, report, repository },
+        { files: deps.files, tracker, ask },
       ),
     );
     const vendors = vendorPolicyOf(policy);
@@ -297,14 +298,15 @@ function startPlan(
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
     const saved = await ctx.use(deps.files.state.read());
-    for (const line of summaryLines({
+    const slotNames = slots.value.map((item) => item.slot);
+    for (const line of summaryOf({
       report,
       answer,
-      slots: slots.value.map((item) => item.slot),
+      slots: slotNames,
       flags,
-      hold: saved?.hold,
+      summary,
+      saved,
       repository,
-      tested: HERDR_TESTED_VERSION,
     })) {
       deps.prompter.say(line);
     }

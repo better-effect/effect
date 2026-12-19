@@ -47,7 +47,7 @@ export function twoSlots(): DirectorState {
   });
 }
 
-function boardOf(r: Rig, numbers: readonly number[], now: number): Board {
+function boardOf(r: Pick<Rig, 'tracker'>, numbers: readonly number[], now: number): Board {
   const issues = numbers.flatMap((n) => {
     const found = r.tracker.issueOf(n);
     return found === undefined
@@ -68,7 +68,7 @@ function boardOf(r: Rig, numbers: readonly number[], now: number): Board {
 }
 
 export function sourceOf(
-  r: Rig,
+  r: Pick<Rig, 'tracker'>,
   numbers: () => readonly number[],
   reads: { count: number },
   failure: GhFailure | undefined,

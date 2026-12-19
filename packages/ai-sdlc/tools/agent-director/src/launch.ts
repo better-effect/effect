@@ -156,7 +156,10 @@ function deliver(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
 }
 
 export function sendOrder(deps: LaunchDeps, input: SendInput): Op<SendOutcome, StateError> {
-  return deliver(deps, input, { kind: 'order' });
+  return deliver(deps, input, {
+    kind: 'order',
+    ...(input.order === undefined ? {} : { explicit: input.order }),
+  });
 }
 
 export function sendFollowUp(

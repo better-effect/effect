@@ -126,4 +126,16 @@ describe('session environment: unit tests generated from this BDD description: G
     const boom = await settle(tried(async () => Promise.reject(new Error('boom'))))({});
     expect(boom.kind === 'ok' ? boom.value.kind : 'none').toBe('defect');
   });
+
+  it('[ADEV-10] a fish line with guard false has no push guard, so a job pane keeps git push (valid)', () => {
+    const line = envLine({
+      env: claudeEnv(),
+      unset: [],
+      nonce: 'n1',
+      shell: 'fish',
+      guard: false,
+    });
+    expect(line).not.toContain('test "$GIT_CONFIG_VALUE_0"');
+    expect(line.endsWith(`; and ${PRINT}`)).toBe(true);
+  });
 });

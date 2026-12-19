@@ -219,10 +219,42 @@ function effectListProblems(result: ResultFile, ctx: ResultContext): readonly Re
   return problems;
 }
 
-function referenceProblems(result: ResultFile): readonly ResultProblem[] {
+function writtenIssuesOf(effect: ResultEffect): readonly IssueTarget[] {
+  return effect.kind === 'add-dependency' || effect.kind === 'remove-dependency'
+    ? []
+    : targetsOfEffect(effect);
+}
+
+function foreignTargetProblems(
+  effect: ResultEffect,
+  index: number,
+  ctx: ResultContext,
+): readonly ResultProblem[] {
+  const foreign = writtenIssuesOf(effect).filter(
+    (target) => typeof target === 'number' && target !== ctx.issue,
+  );
+  const parent = effect.kind === 'file-issue' ? effect.parent : undefined;
+  return [
+    ...foreign.map(() => ({
+      path: `/effects/${String(index)}/issue`,
+      message: `a result writes only issue #${String(ctx.issue)} or an issue that a file-issue effect of the same list makes`,
+    })),
+    ...(parent === undefined || parent === ctx.issue
+      ? []
+      : [
+          {
+            path: `/effects/${String(index)}/parent`,
+            message: `the parent of a new issue is the issue of this run, #${String(ctx.issue)}`,
+          },
+        ]),
+  ];
+}
+
+function referenceProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
   const problems: ResultProblem[] = [];
   const seen = new Set<string>();
   for (const [index, effect] of result.effects.entries()) {
+    problems.push(...foreignTargetProblems(effect, index, ctx));
     for (const target of targetsOfEffect(effect)) {
       if (typeof target !== 'number' && !seen.has(target.fromEffect)) {
         problems.push({
@@ -270,7 +302,7 @@ export function checkResult(result: ResultFile, ctx: ResultContext): readonly Re
     ...headProblems(result, ctx),
     ...filesProblems(result, ctx),
     ...effectListProblems(result, ctx),
-    ...referenceProblems(result),
+    ...referenceProblems(result, ctx),
     ...prefixProblems(result, ctx),
   ];
 }

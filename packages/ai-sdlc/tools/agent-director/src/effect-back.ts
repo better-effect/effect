@@ -17,8 +17,10 @@ import { pushBack } from './effect-push.ts';
 function foundComment(job: WriteJob, n: number): Back {
   return op<{ errors: TrackerError }>('back-comment')(async (ctx) => {
     const list = await ctx.use(job.d.tracker.comments(n));
+    const since = job.i.run.claimCommentId ?? 0;
     const found = list.findLast(
-      (comment) => comment.author === job.d.login && comment.body === job.body,
+      (comment) =>
+        comment.author === job.d.login && comment.body === job.body && comment.id > since,
     );
     return found === undefined ? undefined : { comment: found.id, url: found.url };
   });
@@ -26,10 +28,11 @@ function foundComment(job: WriteJob, n: number): Back {
 
 function backIssue(
   job: WriteJob,
+  n: number,
   test: (labels: readonly string[], body: string, state: string) => boolean,
 ): Back {
   return op<{ errors: TrackerError }>('back-issue')(async (ctx) => {
-    const issue = await ctx.use(job.d.tracker.issue(job.i.order.issue.number));
+    const issue = await ctx.use(job.d.tracker.issue(n));
     return test(issue.labels, issue.body, issue.state) ? {} : undefined;
   });
 }
@@ -57,20 +60,22 @@ function backPull(
 }
 
 function backIssueA(job: WriteJob, e: IssueA): Back {
+  const own = job.i.order.issue.number;
   switch (e.kind) {
     case 'comment':
       return foundComment(job, e.on === 'pr' ? (job.pull ?? 0) : targetOf(e.issue, job));
     case 'swap-state-label':
       return backIssue(
         job,
+        own,
         (labels) => labels.includes(`${STAGE}${e.to}`) && !labels.includes(`${STAGE}${e.from}`),
       );
     case 'add-label':
-      return backIssue(job, (labels) => labels.includes(e.label));
+      return backIssue(job, targetOf(e.issue, job), (labels) => labels.includes(e.label));
     case 'remove-label':
-      return backIssue(job, (labels) => !labels.includes(e.label));
+      return backIssue(job, targetOf(e.issue, job), (labels) => !labels.includes(e.label));
     case 'edit-issue-body':
-      return backIssue(job, (_labels, body) => body === job.body);
+      return backIssue(job, own, (_labels, body) => body === job.body);
     default:
       return e satisfies never;
   }
@@ -81,7 +86,7 @@ function backIssueB(job: WriteJob, e: IssueB): Back {
   const n = job.i.order.issue.number;
   switch (e.kind) {
     case 'close-issue':
-      return backIssue(job, (_labels, _body, state) => state === 'closed');
+      return backIssue(job, targetOf(e.issue, job), (_labels, _body, state) => state === 'closed');
     case 'file-issue':
       return op<{ errors: TrackerError }>('back-file-issue')(async (ctx) => {
         const open = await ctx.use(tracker.search(`"${e.title}" in:title is:open`));

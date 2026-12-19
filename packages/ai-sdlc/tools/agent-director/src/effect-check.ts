@@ -30,6 +30,7 @@ export interface CheckExtras {
   readonly prsOpened: number;
   readonly maxPrs: number | null;
   readonly hadIntent: boolean;
+  readonly login: string;
 }
 export interface CheckEnv {
   readonly index: number;
@@ -111,10 +112,17 @@ function checkCloseIssue(e: EffectOf<'close-issue'>, env: CheckEnv): Verdict {
   return fromRow(row) ?? refuse(checkCloseComment(e, verdictIndex(env)));
 }
 
+function queueBlock(env: CheckEnv): string | undefined {
+  const { labels } = env.g.facts;
+  if (env.state !== 'merge') return 'a PR is queued in merge';
+  if (labels.includes('wait:owner')) return 'an item that waits on a person is not queued';
+  return labels.includes('system-change') ? 'a system-change PR is not queued' : undefined;
+}
+
 function checkQueue(env: CheckEnv): Verdict {
   const { facts, snapshot } = env.g;
-  if (env.state !== 'merge') return refuse('a PR is queued in merge');
-  if (facts.labels.includes('system-change')) return refuse('a system-change PR is not queued');
+  const blocked = queueBlock(env);
+  if (blocked !== undefined) return refuse(blocked);
   const approved = approvedVerdict(env.g.markers, 'code-review')?.fields.get('sha');
   if (approved === undefined || approved !== facts.prHead) {
     return refuse('the head is not the approved sha');
@@ -123,6 +131,32 @@ function checkQueue(env: CheckEnv): Verdict {
   return facts.prDraft === true || state === 'DIRTY'
     ? refuse('a draft or conflicting PR is not queued')
     : undefined;
+}
+
+function checkDismiss(e: EffectOf<'dismiss-review'>, env: CheckEnv): Verdict {
+  if (verdictOf(env)?.approved !== true) {
+    return refuse('dismiss a review after an approving verdict');
+  }
+  const pull = env.g.snapshot.pull;
+  if (pull === undefined) return refuse('the item has no pull request');
+  const review = pull.reviews.find((each) => each.id === e.review);
+  if (review === undefined) return refuse(`review ${String(e.review)} is no review of the PR`);
+  if (review.author !== env.extras.login)
+    return refuse('only a review of the shared login is dismissed');
+  if (review.state !== 'CHANGES_REQUESTED')
+    return refuse('only a request-changes review is dismissed');
+  return review.commitId === pull.headSha
+    ? refuse('a review of the head commit is never dismissed')
+    : undefined;
+}
+
+function checkEditPrBody(env: CheckEnv): Verdict {
+  const found = checkPull(env, (pull) => checkPrBody(env.body, env.g.facts, false, pull.draft));
+  if (found !== undefined || env.state !== 'red-review') return found;
+  const approved =
+    postedKeys(env.before).includes('verdict-approved') ||
+    swapFactsOf(env.g, []).evidence.redApprovedOnReady;
+  return approved ? undefined : refuse('the RED-SHA line follows an approving red-review verdict');
 }
 
 function lastIs(env: CheckEnv, kind: EffectKind, state?: string): boolean {
@@ -155,8 +189,7 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
       : undefined,
   'edit-issue-body': (_e, env) =>
     refuse(env.body.trim() === '' ? 'the new body is empty' : undefined),
-  'edit-pr-body': (_e, env) =>
-    checkPull(env, (pull) => checkPrBody(env.body, env.g.facts, false, pull.draft)),
+  'edit-pr-body': (_e, env) => checkEditPrBody(env),
   'open-pr': (e, env) => (e.kind === 'open-pr' ? checkOpenPr(e, env) : undefined),
   'mark-pr-ready': (_e, env) =>
     checkPull(env, (pull) => (pull.draft ? undefined : 'the PR is not a draft')),
@@ -166,10 +199,7 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
     lastIs(env, 'verdict-status', 'success')
       ? undefined
       : refuse('rerun-verdict follows a success status'),
-  'dismiss-review': (_e, env) =>
-    verdictOf(env)?.approved === true
-      ? undefined
-      : refuse('dismiss a review after an approving verdict'),
+  'dismiss-review': (e, env) => (e.kind === 'dismiss-review' ? checkDismiss(e, env) : undefined),
   'update-branch': (_e, env) =>
     checkPull(env, (pull) =>
       pull.mergeState.toUpperCase() === 'BEHIND' ? undefined : 'the branch is not behind main',

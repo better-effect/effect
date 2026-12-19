@@ -28,6 +28,7 @@ export interface GitSeed {
   readonly merge?: 'merged' | 'conflict';
   readonly commits?: number;
   readonly own?: readonly string[];
+  readonly diff?: string;
 }
 
 export interface PushRecord {
@@ -89,7 +90,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     showFile: (ref, path) => inv('showFile', [ref, path], () => ok(seed.files?.[`${ref}:${path}`])),
     changedFiles: (from, to, paths) =>
       inv('changedFiles', [from, to, paths], () => ok(seed.changed ?? [])),
-    diff: (cwd, range, namesOnly) => inv('diff', [cwd, range, namesOnly], () => ok('')),
+    diff: (cwd, range, namesOnly) =>
+      inv('diff', [cwd, range, namesOnly], () => ok(seed.diff ?? '')),
     remoteHead: (branch) => inv('remoteHead', [branch], () => ok(seed.remote?.[branch])),
     localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
     worktrees: () => inv('worktrees', [], () => ok(trees)),

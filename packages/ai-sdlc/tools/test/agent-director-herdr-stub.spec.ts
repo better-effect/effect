@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -8,6 +8,7 @@ import { execOf } from '../agent-director/src/airlocks/exec.ts';
 import { herdrPort } from '../agent-director/src/herdr.ts';
 import { decodeEnvelope } from '../agent-director/src/herdr-decode.ts';
 import type { HerdrPort } from '../agent-director/src/ports.ts';
+import { sampleOrder } from './support/agent-director/fixtures.ts';
 import { herdrStubCommand } from './support/agent-director/herdr-stub.ts';
 import type { StubScript } from './support/agent-director/herdr-stub.ts';
 import { valueOf } from './support/results.ts';
@@ -64,7 +65,9 @@ describe('herdr stub: unit tests generated from this BDD description: Given the 
   it('[ADHS-01] create, start, prompt and get walk the agent to working and then idle', async () => {
     const { port } = driven({ s1: { statuses: ['working', 'idle'], screen: 'busy' } });
     await started(port);
-    expect(valueOf(await runOp(port.read('s1', 'visible')))).toBe('model: claude-sonnet-5-5\n');
+    expect(valueOf(await runOp(port.read('s1', 'visible')))).toBe(
+      'herdr-double model claude-sonnet-5-5\n',
+    );
     valueOf(await runOp(port.prompt('s1', 'do the work')));
     expect(valueOf(await runOp(port.agent('s1')))?.status).toBe('working');
     expect(valueOf(await runOp(port.agent('s1')))?.status).toBe('idle');
@@ -138,6 +141,26 @@ describe('herdr stub: unit tests generated from this BDD description: Given the 
     expect(existsSync(resultFile)).toBe(false);
     valueOf(await runOp(port.agent('s1')));
     expect(readFileSync(resultFile, 'utf8')).toBe('{"ok":1}');
+  });
+
+  it('[ADHS-09] a scripted model double reads the work order named in the prompt and writes the result and its body', async () => {
+    const { port } = driven({ s1: { statuses: ['working', 'idle'], modelDouble: 'handoff' } });
+    const runDir = path.join(folder, 'run-1');
+    mkdirSync(runDir);
+    const order = sampleOrder({ runId: 'run-1', runDir });
+    writeFileSync(path.join(runDir, 'work-order.json'), JSON.stringify(order));
+    await started(port);
+    valueOf(await runOp(port.prompt('s1', `read the file ${runDir}/work-order.md`)));
+    const result: unknown = JSON.parse(readFileSync(path.join(runDir, 'result.json'), 'utf8'));
+    expect(result).toMatchObject({ runId: 'run-1', outcome: 'handed-off' });
+    expect(readFileSync(path.join(runDir, 'bodies/0.md'), 'utf8')).toContain('PLAN READY');
+  });
+
+  it('[ADHS-10] a model double without a work order file writes nothing and the prompt still works', async () => {
+    const { port } = driven({ s1: { statuses: ['working'], modelDouble: 'handoff' } });
+    await started(port);
+    valueOf(await runOp(port.prompt('s1', `read the file ${folder}/nowhere/work-order.md`)));
+    expect(existsSync(path.join(folder, 'nowhere', 'result.json'))).toBe(false);
   });
 
   it('[ADHS-07] a clear command gives a new session reference and two ctrl+c keys remove the agent', async () => {

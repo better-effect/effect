@@ -211,6 +211,36 @@ function ask(a: ActInput, held: Held, cause: string): Op<void> {
   });
 }
 
+function refusedStep(
+  a: ActInput,
+  held: Held,
+  end: Extract<EffectEnd, { readonly kind: 'refused' }>,
+): Op<Step, StateError> {
+  return op<{ errors: StateError }>('finish-effect-refused')(async (ctx) => {
+    if ((heldOf(a.d, held.slot.slot) ?? held).run.finish.released) {
+      return {
+        kind: 'ending',
+        ending: endingOf({
+          outcome: 'failed',
+          releaseReason: 'stopped',
+          cause: 'effect-refused-after-release',
+          stop: `effect ${String(end.index)} was refused after the release: ${end.why}`,
+          keepWorktree: true,
+        }),
+      };
+    }
+    return ctx.use(
+      roundOrFail(a.d, held.slot.slot, held.run, {
+        cause: 'effect-refused',
+        lines: [
+          `effect ${String(end.index)} (${a.result.effects[end.index]?.kind ?? 'unknown'}) was refused: ${end.why}. Effects 0..${String(end.index - 1)} are done: keep them first, unchanged.`,
+        ],
+        files: [],
+      }),
+    );
+  });
+}
+
 function endOf(
   a: ActInput,
   held: Held,
@@ -219,15 +249,7 @@ function endOf(
   return op<{ errors: StateError }>('finish-effect-end')(async (ctx) => {
     switch (end.kind) {
       case 'refused':
-        return ctx.use(
-          roundOrFail(a.d, held.slot.slot, held.run, {
-            cause: 'effect-refused',
-            lines: [
-              `effect ${String(end.index)} (${a.result.effects[end.index]?.kind ?? 'unknown'}) was refused: ${end.why}. Effects 0..${String(end.index - 1)} are done: keep them first, unchanged.`,
-            ],
-            files: [],
-          }),
-        );
+        return ctx.use(refusedStep(a, held, end));
       case 'ownership-lost':
         return ctx.use(lostEnding(a.d, held, end.holderState));
       case 'blocked':

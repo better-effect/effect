@@ -1,13 +1,16 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { HARNESS_KINDS } from './constants.ts';
 import { HERDR_CODES } from './errors.ts';
 import type { StateError } from './errors.ts';
 import { bottomOf, lastLine, matchDialog } from './dialogs.ts';
 import type { Dialog } from './dialogs.ts';
 import type { HarnessKind } from './model.ts';
 import type { Agent } from './ports.ts';
+import { jobPaneEnv, jobUnset } from './job-order.ts';
 import { idleShell, occupantOf } from './session-occupant.ts';
 import { ENV_MARK, envLine, keyVariablesOf, paneEnv, provesModel } from './session-env.ts';
+import type { EnvLineInput } from './session-env.ts';
 import {
   DIALOG_SETTLE_MS,
   ENV_WAIT_MS,
@@ -156,6 +159,34 @@ export function proveAndMark(deps: SessionDeps, input: StartInput): Op<StartResu
   });
 }
 
+function envOf(deps: SessionDeps, input: StartInput, nonce: string): EnvLineInput {
+  const role = recordOf(deps, input.slot)?.role ?? 'worker';
+  const harness = deps.harnessOf(input.harness);
+  if (role === 'worker') {
+    const env = paneEnv({
+      home: deps.paths.home,
+      nxCache: deps.paths.nxCache,
+      slot: input.slot,
+      model: input.model,
+      harness,
+    });
+    return { env, unset: keyVariablesOf(deps.harnessOf), nonce, shell: deps.shell };
+  }
+  return {
+    env: jobPaneEnv({
+      nxCache: deps.paths.nxCache,
+      slot: input.slot,
+      job: role,
+      model: input.model,
+      harness,
+    }),
+    unset: jobUnset(HARNESS_KINDS.map((kind) => deps.harnessOf(kind))),
+    nonce,
+    shell: deps.shell,
+    guard: false,
+  };
+}
+
 function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
   return op<{ errors: StateError }>('start-shell')(async (ctx) => {
     const occupant = await ctx.use(occupantOf(deps, input.paneId));
@@ -168,18 +199,7 @@ function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
     const proof = await ctx.use(idleShell(deps, input.paneId));
     if (!proof.ok) return stop(notStarted(proof.why));
     const nonce = `${input.slot}-${deps.clock.now().toString(36)}`;
-    const line = envLine({
-      env: paneEnv({
-        home: deps.paths.home,
-        nxCache: deps.paths.nxCache,
-        slot: input.slot,
-        model: input.model,
-        harness: deps.harnessOf(input.harness),
-      }),
-      unset: keyVariablesOf(deps.harnessOf),
-      nonce,
-      shell: deps.shell,
-    });
+    const line = envLine(envOf(deps, input, nonce));
     const typed = await ctx.use(tried(deps.herdr.runInPane(input.paneId, line)));
     if (!typed.ok) return stop(notStarted(herdrWhy(typed.error.code)));
     const waited = await ctx.use(

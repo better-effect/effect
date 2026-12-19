@@ -73,7 +73,7 @@ export function recordFor(
   return {
     slot: plan.slot,
     agentId: plan.agentId,
-    role: 'worker',
+    role: plan.role,
     harness: plan.harness,
     model: plan.model,
     vendor: plan.vendor,
