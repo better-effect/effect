@@ -28,6 +28,7 @@ export interface FakeHerdr extends HerdrPort {
   failNext: (method: keyof HerdrPort, code: string) => void;
   setSessionRef: (name: string, ref: string) => void;
   setForeground: (paneID: string, programs: readonly string[] | undefined) => void;
+  setServerID: (id: string | undefined) => void;
 }
 
 interface Entry {
@@ -54,6 +55,7 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
   const paneSpace = new Map<string, string>();
   const entries = new Map<string, Entry>();
   const foregrounds = new Map<string, readonly string[] | undefined>();
+  let serverID = seed.serverId;
   let workspaceCount = (seed.workspaces ?? []).length;
   let sessionCount = 0;
   for (const space of seed.workspaces ?? []) {
@@ -98,12 +100,15 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
     setSessionRef: (name, ref) => {
       change(name, { sessionRef: ref });
     },
+    setServerID: (id) => {
+      serverID = id;
+    },
     setForeground: (paneID, programs) => {
       foregrounds.set(paneID, programs);
     },
     version: () => b.invoke('version', [], () => ok(seed.version ?? VERSION)),
     serverRuns: () => b.invoke('serverRuns', [], () => ok(true)),
-    serverID: () => b.invoke('serverID', [], () => ok(seed.serverId)),
+    serverID: () => b.invoke('serverID', [], () => ok(serverID)),
     schema: () => b.invoke('schema', [], () => ok({})),
     integrations: () =>
       b.invoke('integrations', [], () =>

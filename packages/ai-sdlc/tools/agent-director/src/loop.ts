@@ -13,6 +13,7 @@ import type {
   LoopMemory,
   WiringContext,
 } from './loop-context.ts';
+import { refreshServer } from './loop-server.ts';
 import { startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
@@ -160,6 +161,7 @@ function setup(
 
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-tick')(async (task) => {
+    await task.use(refreshServer(context, memory));
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
