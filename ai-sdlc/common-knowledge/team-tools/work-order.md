@@ -9,7 +9,7 @@
 - The facts: the stage label, the newest marker, the merge state of the PR, the failed and the running checks, the frozen commit, the independence level of a review, the blockers, and the paused run that this run continues.
 - "Your inputs": one file for each read of the tracker, with one sentence about each.
 - "Rules", and "How you answer": the path of the result file and of its schema, and the list of allowed effects. The list holds each kind of effect that the state of the item allows. Use no other kind.
-- The scratch worktrees: the runner makes each scratch worktree in the folder `scratch-worktrees` of the run folder, and writes one line for it into the file `scratch-worktrees.jsonl` of the run folder: its path, its base and the files of a merge conflict. It makes a new scratch worktree for each base that you ask for, and removes all of them at the end of the run. Use one only for a measurement.
+- The scratch worktrees: the runner makes each scratch worktree in the folder `scratch/<run id>` of the folder `.worktrees` of the main clone (a folder inside `.git` breaks the declaration build of a package), and writes one line for it into the file `scratch-worktrees.jsonl` of the run folder: its path, its base and the files of a merge conflict. It makes a new scratch worktree for each base that you ask for, and removes all of them at the end of the run. Use one only for a measurement.
 - A follow-up is a new text file of the same run. It names the new input files, the log of a failed gate, or the problems of your result file. Go on from where you stopped, and write the result file again.
 
 ## The result file

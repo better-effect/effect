@@ -16,7 +16,7 @@ import type {
 } from './request-kinds.ts';
 import type { RunFiles } from './run-files.ts';
 import { attempt } from './serial-lock.ts';
-import { makeWorktree, scratchPlan, takenNamesOf } from './worktree.ts';
+import { makeWorktree, scratchPlan, scratchRootOf, takenNamesOf } from './worktree.ts';
 import type { ScratchBase } from './worktree.ts';
 
 const CONFLICT_CODES: readonly string[] = Object.freeze(['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']);
@@ -102,7 +102,7 @@ export function scratchOf(
 ): Op<Scratched, StateError> {
   const { order } = run;
   const branch = order.pull?.branch ?? `issue-${String(order.issue.number)}`;
-  const root = `${order.runDir}/${RUN_FILES.scratchFolder}`;
+  const root = scratchRootOf(context.mainClone, context.worktreesFolder, order.runId);
   return op<{ errors: StateError }>('scratch-worktree')(async (ctx) => {
     const problem = await ctx.use(preflight(context, base, branch));
     if (problem !== undefined) return scratchFailure(problem);

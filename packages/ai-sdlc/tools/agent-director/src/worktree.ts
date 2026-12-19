@@ -95,6 +95,11 @@ export interface ScratchInput {
 
 export const NAME_SUFFIX_LIMIT = 9;
 export const MAIN_REF = 'origin/main';
+export const SCRATCH_SUBFOLDER = 'scratch';
+
+export function scratchRootOf(mainClone: string, worktreesFolder: string, run: string): string {
+  return `${mainClone}/${worktreesFolder}/${SCRATCH_SUBFOLDER}/${run.replaceAll('/', '-')}`;
+}
 export const NO_WORKTREE_STATES: readonly WorkState[] = Object.freeze([
   'plan',
   'plan-review',

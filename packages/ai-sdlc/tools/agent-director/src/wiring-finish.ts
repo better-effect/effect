@@ -121,6 +121,7 @@ export function finishDepsOf(c: WiringContext, input: { readonly commonDir: stri
     readText: (file) => c.deps.files.readText(file),
     running: c.memory.finishing,
     mainClone: c.plan.mainClone,
+    worktreesFolder: c.plan.config.worktreesFolder,
     cooldownMs: limits.itemCooldown,
     stopped: () => c.memory.signal.kind === 'now',
     commands: {

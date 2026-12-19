@@ -118,6 +118,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     readText: () => async () => Promise.resolve(ok(undefined)),
     running,
     mainClone: SAMPLE_MAIN_CLONE,
+    worktreesFolder: '.worktrees',
     cooldownMs: 1_800_000,
     stopped: () => seed.stoppedFlag ?? false,
     commands: {

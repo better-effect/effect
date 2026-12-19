@@ -65,6 +65,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly running: Set<string>;
   readonly mainClone: string;
+  readonly worktreesFolder: string;
   readonly cooldownMs: number;
   readonly stopped: (slot: string) => boolean;
   readonly commands: GateCommands;

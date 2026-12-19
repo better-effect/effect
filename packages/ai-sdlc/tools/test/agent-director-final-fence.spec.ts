@@ -154,6 +154,6 @@ describe('final review codex launch: unit tests generated from this BDD descript
       expect(args[args.indexOf(feature) - 1]).toBe('--disable');
     }
     expect(args.at(-1)).toBe('--dangerously-bypass-approvals-and-sandbox');
-    expect(args.filter((arg) => arg === '-c')).toHaveLength(1);
+    expect(args.filter((arg) => arg === '-c')).toHaveLength(2);
   });
 });

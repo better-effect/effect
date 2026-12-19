@@ -4,17 +4,17 @@ import { attempt } from './attempt.ts';
 import type { StateError } from './errors.ts';
 import type { FinishDeps } from './finish-types.ts';
 import type { RunRecord } from './model.ts';
+import { scratchRootOf } from './worktree.ts';
 
 export type WorktreeEnd =
   | { readonly path: string; readonly kind: 'removed' | 'gone' }
   | { readonly path: string; readonly kind: 'kept'; readonly why: string };
 
 const DAEMON = Object.freeze(/nx.*daemon|daemon.*nx/u);
-const SCRATCH_FOLDER = 'scratch-worktrees';
 
-function pathsOf(run: RunRecord, listed: readonly string[]): readonly string[] {
+function pathsOf(d: FinishDeps, run: RunRecord, listed: readonly string[]): readonly string[] {
   const own = run.worktree === null ? [] : [run.worktree.path];
-  const scratchRoot = `${run.runDir}/${SCRATCH_FOLDER}/`;
+  const scratchRoot = `${scratchRootOf(d.mainClone, d.worktreesFolder, run.runId)}/`;
   return [...own, ...listed.filter((path) => path.startsWith(scratchRoot))];
 }
 
@@ -106,7 +106,11 @@ export function removeWorktree(
 ): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('remove-worktrees')(async (ctx) => {
     const listed = await ctx.use(attempt(d.git.worktrees()));
-    const paths = pathsOf(run, listed.kind === 'ok' ? listed.value.map((entry) => entry.path) : []);
+    const paths = pathsOf(
+      d,
+      run,
+      listed.kind === 'ok' ? listed.value.map((entry) => entry.path) : [],
+    );
     const ends: WorktreeEnd[] = [];
     for (const path of paths) ends.push(await ctx.use(removeOne(d, run, path, mode)));
     return ends;

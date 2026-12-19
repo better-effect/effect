@@ -24,6 +24,7 @@ import {
   sampleOrder,
   sampleRun,
   SAMPLE_REPOSITORY,
+  SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   SAMPLE_TIME,
 } from './support/agent-director/fixtures.ts';
@@ -82,6 +83,8 @@ function orderOf(state: WorkState, worktree: boolean): WorkOrder {
       : null,
   });
 }
+
+const SCRATCH = `/main/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}`;
 
 function bed(seed: Seed = {}): Bed {
   const state = seed.state ?? 'plan';
@@ -253,10 +256,10 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(out.kind).toBe('follow-up');
   });
 
-  it('[ADIR-11] a scratch worktree on origin/main in plan: a detached worktree in the scratch-worktrees folder of the run, listed in the run folder, not recorded as the worktree of the run, five commands', async () => {
+  it('[ADIR-11] a scratch worktree on origin/main in plan: a detached worktree in the scratch folder of the worktrees folder, listed in the run folder, not recorded as the worktree of the run, five commands', async () => {
     const b = bed();
     const out = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
-    const path = `${SAMPLE_RUN_DIR}/scratch-worktrees/plan-12-scratch`;
+    const path = `${SCRATCH}/plan-12-scratch`;
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
       { kind: 'detached', path, commitish: 'origin/main' },
     ]);
@@ -291,10 +294,10 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(b.exec.calls).toHaveLength(0);
   });
 
-  it('[ADIR-13] a review run that has a worktree gets a scratch worktree of its own in the scratch-worktrees folder, and its run worktree stays as it is', async () => {
+  it('[ADIR-13] a review run that has a worktree gets a scratch worktree of its own in the scratch folder of the worktrees folder, and its run worktree stays as it is', async () => {
     const b = bed({ worktree: true, state: 'red-review' });
     const out = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
-    const path = `${SAMPLE_RUN_DIR}/scratch-worktrees/red-review-12-scratch`;
+    const path = `${SCRATCH}/red-review-12-scratch`;
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
       { kind: 'detached', path, commitish: 'origin/main' },
     ]);
@@ -358,7 +361,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     const ends = valueOf(
       await run(
         removeWorktree(
-          { ...finish.deps, git: b.git },
+          { ...finish.deps, git: b.git, mainClone: '/main' },
           sampleRun({ runDir: SAMPLE_RUN_DIR }),
           'remove',
         ),
@@ -366,7 +369,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     );
     expect(ends.map((end) => end.kind)).toStrictEqual(['removed']);
     expect(b.git.calls.find((call) => call.method === 'removeWorktree')?.args).toStrictEqual([
-      `${SAMPLE_RUN_DIR}/scratch-worktrees/plan-12-scratch`,
+      `${SCRATCH}/plan-12-scratch`,
       true,
     ]);
   });
@@ -379,7 +382,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     const scratches = [first, second, again].map((out) =>
       out.cause.kind === 'inputs' ? [out.cause.scratch?.path, out.cause.scratch?.base] : [],
     );
-    const folder = `${SAMPLE_RUN_DIR}/scratch-worktrees`;
+    const folder = SCRATCH;
     expect(scratches).toStrictEqual([
       [`${folder}/plan-12-scratch`, 'origin/main'],
       [`${folder}/plan-12-scratch-2`, 'issue-branch'],
