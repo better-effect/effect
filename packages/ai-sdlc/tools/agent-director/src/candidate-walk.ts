@@ -12,7 +12,9 @@ import type { ClaimInput, ClaimResult } from './claim.ts';
 import type { StateError } from './errors.ts';
 import type { SlotWorker } from './eligibility.ts';
 import { limitOf } from './limits.ts';
-import type { SlotRecord } from './model.ts';
+import type { ClaimMarker } from './markers.ts';
+import type { Independence, SlotRecord } from './model.ts';
+import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
 import type { Claimed } from './steps.ts';
 import { op, settle } from '@better-effect/kernel';
@@ -57,7 +59,7 @@ function skipped(ports: CandidatePorts, slot: SlotRecord, line: Pick, why: strin
 function claimInputOf(
   slot: SlotRecord,
   line: Pick,
-  check: Extract<LineCheck, { kind: 'pass' }> | { readonly independence: null },
+  check: { readonly independence: Independence | null },
   extra: {
     readonly snapshot: ClaimInput['snapshot'];
     readonly runID: string;
@@ -138,6 +140,36 @@ function passed(
   });
 }
 
+function pausedWalk(
+  ports: CandidatePorts,
+  input: {
+    readonly slot: SlotRecord;
+    readonly line: Pick;
+    readonly snapshot: ClaimInput['snapshot'];
+    readonly runID: string;
+    readonly old: ClaimMarker;
+  },
+): Op<LineWalk, StateError> {
+  return op<{ errors: StateError }>('candidate-paused-walk')(async (ctx) => {
+    const { slot, line, old } = input;
+    const state = workStateOf(line.state);
+    if (state === undefined) return skipped(ports, slot, line, 'unknown state');
+    const answer = pausedAnswer(input.snapshot, slotWorkerOf(slot), state, ports.policy);
+    if (answer.kind === 'refused') {
+      return skipped(ports, slot, line, `paused run not eligible: ${answer.why}`);
+    }
+    const claimInput = claimInputOf(
+      slot,
+      line,
+      { independence: answer.independence },
+      { ...input, seenClaimId: old.id },
+    );
+    if (claimInput === undefined) return skipped(ports, slot, line, 'unknown state');
+    const result = await ctx.use(continuePaused(ports, { ...claimInput, old }));
+    return ctx.use(afterClaim(ports, slot, line, result));
+  });
+}
+
 function decided(
   ports: CandidatePorts,
   input: {
@@ -168,17 +200,8 @@ function decided(
         }
         return { kind: 'stop' };
       }
-      case 'continue-paused': {
-        const claimInput = claimInputOf(
-          slot,
-          line,
-          { independence: null },
-          { ...input, seenClaimId: check.old.id },
-        );
-        if (claimInput === undefined) return skipped(ports, slot, line, 'unknown state');
-        const result = await ctx.use(continuePaused(ports, { ...claimInput, old: check.old }));
-        return ctx.use(afterClaim(ports, slot, line, result));
-      }
+      case 'continue-paused':
+        return ctx.use(pausedWalk(ports, { ...input, old: check.old }));
       case 'pass':
         return ctx.use(passed(ports, { ...input, check }));
       default:

@@ -1,0 +1,170 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
+import { claimForFreeSlots } from '../agent-director/src/candidates.ts';
+import { continueRun } from '../agent-director/src/continue-run.ts';
+import { pausedAnswer } from '../agent-director/src/paused-eligibility.ts';
+import { traceText } from '../agent-director/src/markers.ts';
+import {
+  LIVE_LEASE,
+  OTHER_AGENT,
+  OTHER_RUN,
+  WORKER,
+  claimBody,
+  comment,
+} from './support/agent-director/claim-rig.ts';
+import { candidateRig, redIssue } from './support/agent-director/candidate-rig.ts';
+import {
+  SAMPLE_AGENT,
+  SAMPLE_MODEL,
+  SAMPLE_SLOT,
+  sampleRun,
+  sampleSlot,
+  sampleSnapshot,
+  sampleState,
+  sampleVendorPolicy,
+} from './support/agent-director/fixtures.ts';
+
+const ISSUE = 7;
+const REF = 'claim/plan-review-7';
+const OLD_RUN = `${SAMPLE_AGENT}@20261218T083000Z`;
+const AT = '2026-12-18T08:30:00Z';
+const PLAN_OF_OTHER = `PLAN READY round=1 planner=${OTHER_AGENT} model=gpt-6-luna`;
+const PLAN_OF_SELF = `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`;
+
+function pausedComments(plan: string) {
+  const paused = traceText({
+    worker: SAMPLE_AGENT,
+    model: SAMPLE_MODEL,
+    run: OLD_RUN,
+    outcome: 'paused',
+    offPath: 0,
+    tokens: 'unknown',
+    cost: 'unknown',
+    read: [],
+    extra: [],
+  });
+  return [
+    comment(400, '2026-12-18T08:00:00Z', plan),
+    comment(
+      500,
+      AT,
+      claimBody({
+        stage: 'plan-review',
+        run: OLD_RUN,
+        leaseUntil: LIVE_LEASE,
+        worker: SAMPLE_AGENT,
+        step: 'review',
+        head: 'abc123',
+      }),
+    ),
+    comment(501, '2026-12-18T09:00:00Z', paused),
+  ];
+}
+
+function snapshotOf(plan: string) {
+  return sampleSnapshot({ issueComments: pausedComments(plan) });
+}
+
+function walkRig(plan: string) {
+  return candidateRig({
+    issues: [redIssue(ISSUE, ['stage:plan-review'])],
+    comments: { [ISSUE]: pausedComments(plan) },
+    refs: [REF],
+    state: sampleState({ slots: [sampleSlot()] }),
+  });
+}
+
+describe('paused eligibility: unit tests generated from this BDD description: Given a paused claim of the slot that continues in a state with an independence rule, When the walk of the candidates or the finish continues it, Then the eligibility check of the work model applies again, a review keeps its real independence level, and a slot that may not work the item any more is refused', () => {
+  it('[ADPE-01] a review by another vendor than the plan author is a go with cross-vendor (valid)', () => {
+    const answer = pausedAnswer(
+      snapshotOf(PLAN_OF_OTHER),
+      WORKER,
+      'plan-review',
+      sampleVendorPolicy(),
+    );
+    expect(answer).toStrictEqual({ kind: 'go', independence: 'cross-vendor' });
+  });
+
+  it('[ADPE-02] a slot that wrote the plan may not review it: refused with the reason (invalid)', () => {
+    const answer = pausedAnswer(
+      snapshotOf(PLAN_OF_SELF),
+      WORKER,
+      'plan-review',
+      sampleVendorPolicy(),
+    );
+    expect(answer).toStrictEqual({ kind: 'refused', why: 'contributor' });
+  });
+
+  it('[ADPE-03] a review with no author model is unknown and refused (exceptional)', () => {
+    const answer = pausedAnswer(sampleSnapshot(), WORKER, 'plan-review', sampleVendorPolicy());
+    expect(answer).toMatchObject({ kind: 'refused' });
+  });
+
+  it('[ADPE-04] an author state has no independence level and is a go with null (valid)', () => {
+    const answer = pausedAnswer(sampleSnapshot(), WORKER, 'red', sampleVendorPolicy());
+    expect(answer).toStrictEqual({ kind: 'go', independence: null });
+  });
+
+  it('[ADPE-05] the walk continues a paused review with the real level in the claimed run (valid)', async () => {
+    const r = walkRig(PLAN_OF_OTHER);
+    const result = await claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [] })({});
+    const claimed = result.kind === 'ok' ? result.value.claimed : [];
+    expect(claimed).toHaveLength(1);
+    expect(claimed[0]?.independence).toBe('cross-vendor');
+    expect(claimed[0]?.continues).toMatchObject({ runId: OLD_RUN });
+  });
+
+  it('[ADPE-06] the walk does not continue a paused review that the slot may not do any more (invalid)', async () => {
+    const r = walkRig(PLAN_OF_SELF);
+    const result = await claimForFreeSlots(r.ports, { now: r.clock.now(), exclude: [] })({});
+    expect(result.kind === 'ok' ? result.value.claimed : [1]).toHaveLength(0);
+    expect(r.tracker.calls.map((call) => call.method)).not.toContain('postComment');
+    expect(r.log.events.some((event) => event.event === 'line-skipped')).toBe(true);
+  });
+
+  it('[ADPE-07] the finish continuation gives the claimed run the real level (valid)', async () => {
+    const r = walkRig(PLAN_OF_OTHER);
+    const record = sampleSlot({
+      run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OLD_RUN, claimRef: REF }),
+    });
+    const result = await continueRun(r.ports, {
+      record,
+      run: record.run ?? panic(new Error('no run')),
+      state: 'plan-review',
+      policy: sampleVendorPolicy(),
+    })({});
+    expect(result.kind === 'ok' ? result.value.independence : 'failed').toBe('cross-vendor');
+  });
+
+  it('[ADPE-08] the finish continuation of a review that the slot may not do is refused and posts nothing (invalid)', async () => {
+    const r = walkRig(PLAN_OF_SELF);
+    const record = sampleSlot({
+      run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OLD_RUN, claimRef: REF }),
+    });
+    const result = await continueRun(r.ports, {
+      record,
+      run: record.run ?? panic(new Error('no run')),
+      state: 'plan-review',
+      policy: sampleVendorPolicy(),
+    })({});
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error.message : '').toContain(
+      `cannot continue ${SAMPLE_SLOT}`,
+    );
+    expect(r.tracker.calls.map((call) => call.method)).not.toContain('postComment');
+  });
+
+  it('[ADPE-09] the finish continuation of a run whose claim is gone is refused (exceptional)', async () => {
+    const r = candidateRig({ issues: [redIssue(ISSUE, ['stage:plan-review'])], refs: [REF] });
+    const record = sampleSlot({
+      run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OTHER_RUN, claimRef: REF }),
+    });
+    const result = await continueRun(r.ports, {
+      record,
+      run: record.run ?? panic(new Error('no run')),
+      state: 'plan-review',
+      policy: sampleVendorPolicy(),
+    })({});
+    expect(result.kind === 'failure' ? result.error.message : '').toContain('own claim not found');
+  });
+});

@@ -23,7 +23,6 @@ import type { Steps } from './steps.ts';
 import { jobPortsOf, reportMissingLimits, tickJobsOf } from './wiring-jobs.ts';
 import {
   candidatePortsOf,
-  finishDepsOf,
   launchDepsOf,
   prepareContextOf,
   recoverPortsOf,
@@ -35,6 +34,7 @@ import {
   telemetryInputOf,
   watchContextOf,
 } from './wiring-deps.ts';
+import { finishDepsOf } from './wiring-finish.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
