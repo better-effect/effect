@@ -13,6 +13,7 @@ export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
   'OPENAI_BASE_URL',
 ]);
 export const CODEX_EFFORT = 'model_reasoning_effort=high';
+export const CODEX_NO_UPDATE_CHECK = 'check_for_update_on_startup=false';
 export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
   'apps',
   'plugins',
@@ -80,6 +81,8 @@ export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
       model,
       '-c',
       CODEX_EFFORT,
+      '-c',
+      CODEX_NO_UPDATE_CHECK,
       ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
       '--dangerously-bypass-approvals-and-sandbox',
     ],

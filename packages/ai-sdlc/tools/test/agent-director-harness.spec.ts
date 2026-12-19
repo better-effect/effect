@@ -305,6 +305,8 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'gpt-6-luna',
       '-c',
       'model_reasoning_effort=high',
+      '-c',
+      'check_for_update_on_startup=false',
       ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
       '--dangerously-bypass-approvals-and-sandbox',
     ]);
