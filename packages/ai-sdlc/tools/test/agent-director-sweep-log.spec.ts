@@ -29,6 +29,7 @@ import {
 
 const SELF = { login: 'octo', machine: 'mbp' };
 const DAY = 86_400_000;
+const MINUTE = 60_000;
 const ANN_START = 'octo/mbp@20261217T100000Z';
 const ANN_ID = 'ann/box@20261217T100000Z';
 
@@ -113,7 +114,7 @@ function failedCheck(result: Awaited<ReturnType<ReturnType<typeof checkSlotNames
 
 const PLANS = [planOf('mbp-worker-1'), planOf('mbp-worker-2')];
 
-describe('sweep log: unit tests generated from this BDD description: Given the sweep log of the team and the state file of this machine, When slot names are checked and the start line and the end line are posted, Then a name that another machine holds is refused before any Herdr call, one start line names the slots, each start line gets exactly one end line, a crash end line closes an earlier start, and a refused or lost post never loses a line', () => {
+describe('sweep log: unit tests generated from this BDD description: Given the sweep log of the team and the state file of this machine, When slot names are checked and the start line and the end line are posted, Then a name that another machine holds is refused before any Herdr call, one start line names the slots, each start line gets exactly one end line, a crash end line closes an earlier start of this machine only, a live start of another machine under the same machine name is refused and never closed, and a refused or lost post never loses a line and never posts an end line twice', () => {
   it('[ADSW-01] a free name passes and the number of the sweep log is written to the state', async () => {
     const rig = rigOf(
       sampleState({ sweepLog: { issue: 0, startCommentId: null, endCommentId: null } }),
@@ -367,5 +368,85 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     );
     expect(takenNames([own], SELF, SAMPLE_TIME)).toStrictEqual([]);
     expect(takenNames([own], { login: 'octo', machine: 'other' }, SAMPLE_TIME)).toHaveLength(1);
+  });
+
+  function twinStart(
+    slot: string,
+    ago: number,
+    id: number,
+    start = 'octo/mbp@20261218T093000Z',
+  ): TrackerComment {
+    const body = `CONTRIBUTE START 2026-12-18T09:30:00Z start=${start} login=octo machine=mbp prefix=mbp slots=${slot}:claude:claude-sonnet-5-5`;
+    return commentOf('octo', body, ago, id);
+  }
+
+  it('[ADSW-20] a live start of another machine under the same login and machine name is refused with the fix', async () => {
+    const rig = rigOf(sampleState());
+    seeded(rig, [twinStart('mbp-worker-1', 10 * MINUTE, 1)]);
+    const result = await checkSlotNames(rig.deps, { plans: PLANS, self: SELF })({});
+    const failure = failedCheck(result);
+    expect(failure.check).toBe('machine-name');
+    expect(failure.message).toBe(
+      'another machine uses the machine name mbp: octo/mbp@20261218T093000Z (mbp-worker-1)',
+    );
+    expect(failure.fix).toBe('pnpm contribute --setup with another machine name');
+    expect(rig.cell.get().sweepLog.issue).toBe(SAMPLE_SWEEP_LOG);
+  });
+
+  it('[ADSW-21] the earlier start of this very state file, an ended start, an old start and a start with other slots are no clash', async () => {
+    const own = sampleState({
+      sweepLog: { issue: SAMPLE_SWEEP_LOG, startCommentId: 1, endCommentId: null },
+    });
+    const first = rigOf(own);
+    seeded(first, [twinStart('mbp-worker-1', 10 * MINUTE, 1)]);
+    expect((await checkSlotNames(first.deps, { plans: PLANS, self: SELF })({})).kind).toBe('ok');
+    const ended = rigOf(sampleState());
+    const finish =
+      'CONTRIBUTE END 2026-12-18T09:40:00Z start=octo/mbp@20261218T093000Z login=octo machine=mbp reason=drain runs=0 outcomes=none live-claims=none';
+    seeded(ended, [
+      twinStart('mbp-worker-1', 20 * MINUTE, 1),
+      commentOf('octo', finish, 5 * MINUTE, 2),
+    ]);
+    expect((await checkSlotNames(ended.deps, { plans: PLANS, self: SELF })({})).kind).toBe('ok');
+    const old = rigOf(sampleState());
+    seeded(old, [twinStart('mbp-worker-1', 31 * MINUTE, 1)]);
+    expect((await checkSlotNames(old.deps, { plans: PLANS, self: SELF })({})).kind).toBe('ok');
+    const other = rigOf(sampleState());
+    seeded(other, [twinStart('other-worker-1', 10 * MINUTE, 1)]);
+    expect((await checkSlotNames(other.deps, { plans: PLANS, self: SELF })({})).kind).toBe('ok');
+  });
+
+  it('[ADSW-22] a crash end line is posted for an unknown open start of this machine only when it is older than the lease', async () => {
+    const young = rigOf(sampleState());
+    seeded(young, [twinStart('mbp-worker-1', 10 * MINUTE, 1)]);
+    await postStartLine(young.deps, { reports: [], previous: undefined, liftHold: false })({});
+    expect(bodies(young).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(0);
+    const old = rigOf(sampleState());
+    seeded(old, [twinStart('mbp-worker-1', 31 * MINUTE, 1)]);
+    await postStartLine(old.deps, { reports: [], previous: undefined, liftHold: false })({});
+    expect(bodies(old).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(1);
+  });
+
+  it('[ADSW-23] a comment read that fails after the start line posts no end line and prints it', async () => {
+    const rig = rigOf(sampleState());
+    await postStartLine(rig.deps, { reports: [], previous: undefined, liftHold: false })({});
+    rig.tracker.failNext('comments', 'outage');
+    const result = await postEndLine(rig.deps, {
+      reason: 'drain',
+      outcomes: new Map<string, number>(),
+      liveClaims: [],
+    })({});
+    expect(result.kind === 'ok' ? result.value.kind : undefined).toBe('refused');
+    expect(bodies(rig).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(0);
+    expect(rig.log.said).toHaveLength(1);
+    expect(rig.log.events.map((event) => event.event)).toStrictEqual(['end-line-not-posted']);
+    expect(rig.cell.get().sweepLog.endCommentId).toBeNull();
+    const again = await postEndLine(rig.deps, {
+      reason: 'drain',
+      outcomes: new Map<string, number>(),
+      liveClaims: [],
+    })({});
+    expect(again.kind === 'ok' ? again.value.kind : undefined).toBe('posted');
+    expect(bodies(rig).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(1);
   });
 });

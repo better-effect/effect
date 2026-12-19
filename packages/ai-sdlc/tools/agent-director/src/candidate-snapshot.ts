@@ -74,6 +74,7 @@ export function eligibilityView(s: ItemSnapshot): EligibilitySnapshot {
       createdAt: review.submittedAt,
       body: review.body,
     })),
+    ...(s.pull?.workModel === undefined ? {} : { workModel: s.pull.workModel }),
   };
 }
 

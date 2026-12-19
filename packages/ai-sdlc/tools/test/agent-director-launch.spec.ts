@@ -1,3 +1,4 @@
+import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { Dialog } from '../agent-director/src/dialogs.ts';
 import type { HarnessKind, RunRecord, SlotRecord } from '../agent-director/src/model.ts';
@@ -41,7 +42,9 @@ import {
 const ORDER_FILE = `${SAMPLE_RUN_DIR}/work-order.md`;
 const RESULT_FILE = `${SAMPLE_RUN_DIR}/result.json`;
 const ROUND_FILE = `${SAMPLE_RUN_DIR}/work-order-2.md`;
-const APPROVAL = 'Do you want to proceed? (y/n)';
+const APPROVAL = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
+const PROSE =
+  'Review done. Verdict: approve. You may allow the merge.\nDo you want to proceed (y/n)? I think so.';
 const WELCOME = 'Welcome notice: press enter to continue';
 const EXIT_KEYS = ['ctrl+c', 'ctrl+c'] as const;
 const SPACE: Workspace = {
@@ -235,7 +238,7 @@ function orderPrompts(herdr: FakeHerdr): readonly (readonly unknown[])[] {
   return callsOf(herdr, 'prompt').filter((args) => String(args[1]).includes(SAMPLE_RUN));
 }
 
-describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through Herdr, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, the line is never sent twice without a screen read that lacks the run id, and no key goes into a dialog that is not on the closed list', () => {
+describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through Herdr, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, and no key goes into a dialog that is not on the closed list', () => {
   it('[ADLA-01] an idle, cleared session gets the order and the turn starts', async () => {
     const held = bed();
     const result = await order(held);
@@ -414,6 +417,65 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(callsOf(held.rig.herdr, 'notify')).toHaveLength(1);
   });
 
+  it('[ADLA-28] the words of the model on an idle screen are no dialog: the order and a follow-up are sent', async () => {
+    const held = bed();
+    held.rig.herdr.setScreen(SAMPLE_SLOT, 'visible', PROSE);
+    expect(valueOf(await order(held))).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(1);
+    const running = bed({
+      slot: {
+        phase: 'running',
+        session: {
+          state: 'used',
+          sessionRef: 'r1',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+      files: [ROUND_FILE],
+    });
+    running.rig.herdr.setScreen(SAMPLE_SLOT, 'visible', PROSE);
+    expect(valueOf(await follow(running, INPUTS))).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(running.rig.herdr, 'sendKeys')).toHaveLength(0);
+  });
+
+  it('[ADLA-29] answerDialog on an idle screen with the words of the model releases and sends no key', async () => {
+    const held = bed();
+    held.rig.herdr.setScreen(SAMPLE_SLOT, 'visible', PROSE);
+    expect(valueOf(await dialog(held))).toStrictEqual({ kind: 'released' });
+    expect(callsOf(held.rig.herdr, 'sendKeys')).toHaveLength(0);
+    expect(callsOf(held.rig.herdr, 'notify')).toHaveLength(0);
+  });
+
+  it('[ADLA-30] a prompt that Herdr accepts, a status that stays idle for 30 seconds and no run id on the screen send exactly one prompt', async () => {
+    const held = bed({ wrap: layers(idleAfterPrompt('the last lines hold something else')) });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(1);
+    expect(slotOf(held)?.phase).toBe('launched');
+    expect(slotOf(held)?.session.state).toBe('used');
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(1);
+    await held.rig.clock.advance(300_000);
+    const third = await order(held);
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(1);
+    expect(runOf(held)?.promptAttempts).toBe(1);
+  });
+
+  it('[ADLA-31] a prompt that Herdr refuses because the agent is not idle wrote nothing: the order waits and is sent at the next call', async () => {
+    const held = bed();
+    held.rig.herdr.failNext('prompt', 'agent_not_idle');
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'herdr: agent_not_idle' });
+    expect(slotOf(held)?.phase).toBe('ordered');
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(2);
+  });
+
   it('[ADLA-12] a run folder with a quote fails before any send', async () => {
     const held = bed({ run: { runDir: "/work/it's/run" } });
     const result = await order(held);
@@ -452,18 +514,20 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.session.state).toBe('used');
   });
 
-  it('[ADLA-16] a prompt that gives no answer twice with no run id on the screen sends two prompts with a read between them', async () => {
+  it('[ADLA-16] a prompt that gives no answer and no run id on the screen sends no second order, it waits and then fails', async () => {
     const held = bed();
     held.rig.herdr.failNext('prompt', 'no-answer');
-    held.rig.herdr.failNext('prompt', 'no-answer');
-    const result = await order(held);
-    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-delivered' });
-    expect(orderPrompts(held.rig.herdr)).toHaveLength(2);
-    const methods = methodsOf(held.rig.herdr);
-    const first = methods.indexOf('prompt');
-    const second = methods.lastIndexOf('prompt');
-    expect(methods.slice(first, second)).toContain('read');
-    expect(runOf(held)?.promptAttempts).toBe(2);
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(slotOf(held)?.phase).toBe('launched');
+    expect(runOf(held)?.promptAttempts).toBe(1);
+    expect(runOf(held)?.promptSentAt).not.toBeNull();
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    await held.rig.clock.advance(300_000);
+    const third = await order(held);
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(1);
   });
 
   it('[ADLA-17] a crash after the write of the intent reads the screen first and sends once after 30 seconds', async () => {
@@ -488,7 +552,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(runOf(held)?.promptAttempts).toBe(2);
   });
 
-  it('[ADLA-18] an unknown dialog for 15 minutes gets one notification and one esc, then fails and the session stays used', async () => {
+  it('[ADLA-18] an unknown dialog for 15 minutes gets one notification and no key, then fails and the session needs a person', async () => {
     const held = bed({
       agent: { status: 'blocked' },
       slot: {
@@ -509,11 +573,14 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const second = await dialog(held);
     expect(valueOf(second)).toStrictEqual({ kind: 'failed', cause: 'blocked-dialog' });
     expect(callsOf(held.rig.herdr, 'notify')).toHaveLength(1);
-    expect(callsOf(held.rig.herdr, 'sendKeys')).toStrictEqual([[SAMPLE_SLOT, ['esc']]]);
-    expect(slotOf(held)?.session.state).toBe('used');
+    expect(callsOf(held.rig.herdr, 'sendKeys')).toStrictEqual([]);
+    expect(slotOf(held)?.session.state).toBe('needs-person');
+    expect(
+      held.rig.log.events.find((event) => event.event === 'blocked-unknown')?.detail,
+    ).toStrictEqual({ screen: 'Some dialog that nobody knows' });
     const third = await dialog(held);
-    expect(valueOf(third)).toMatchObject({ kind: 'waiting-person' });
-    expect(callsOf(held.rig.herdr, 'sendKeys')).toHaveLength(1);
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'blocked-dialog' });
+    expect(callsOf(held.rig.herdr, 'sendKeys')).toHaveLength(0);
   });
 
   it('[ADLA-19] a session that ends during the proof is a failed run with session-lost', async () => {
@@ -678,5 +745,59 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     await follow(nudged, NUDGE);
     expect(runOf(nudged)?.nudges).toBe(1);
     expect(runOf(nudged)?.promptSentAt).not.toBe('2026-12-18T09:00:00Z');
+  });
+
+  it('[ADLA-32] an idle agent of another life of the server is never used: it is ended, started again, and the order goes out at the next call', async () => {
+    const held = bed({
+      slot: {
+        session: {
+          state: 'cleared',
+          sessionRef: 'r1',
+          clearedAt: null,
+          startedIn: 'server-0',
+          lastTryAt: null,
+        },
+      },
+    });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(0);
+    expect(callsOf(held.rig.herdr, 'sendKeys')[0]).toStrictEqual(['pane-1', [...EXIT_KEYS]]);
+    expect(callsOf(held.rig.herdr, 'startAgent')).toHaveLength(1);
+    expect(slotOf(held)?.session.startedIn).toBe(SERVER);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.herdr)).toHaveLength(1);
+  });
+
+  it('[ADLA-33] a server that restarted between the setup and the send is seen: the id is read again and the agent is foreign', async () => {
+    let id = SERVER;
+    const held = bed({
+      wrap: (base) => ({ ...base, serverID: () => async () => Promise.resolve(ok(id)) }),
+    });
+    id = 'server-2';
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(callsOf(held.rig.herdr, 'prompt')).toHaveLength(0);
+    expect(slotOf(held)?.session.startedIn).toBe('server-2');
+    const gone = bed({
+      wrap: (base) => ({ ...base, serverID: () => async () => Promise.resolve(ok(undefined)) }),
+    });
+    expect(valueOf(await order(gone))).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(callsOf(gone.rig.herdr, 'prompt')).toHaveLength(0);
+  });
+
+  it('[ADLA-34] a missing agent is started again at most once in five minutes, however often the gate runs', async () => {
+    const held = bed({ agent: null });
+    held.rig.herdr.failNext('waitOutput', 'timeout');
+    const first = await order(held);
+    expect(valueOf(first)).toMatchObject({ kind: 'waiting' });
+    expect(callsOf(held.rig.herdr, 'runInPane')).toHaveLength(1);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'session start waits' });
+    expect(callsOf(held.rig.herdr, 'runInPane')).toHaveLength(1);
+    await held.rig.clock.advance(300_000);
+    await order(held);
+    expect(callsOf(held.rig.herdr, 'runInPane')).toHaveLength(2);
   });
 });

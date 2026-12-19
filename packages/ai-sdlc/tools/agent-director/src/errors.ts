@@ -1,4 +1,5 @@
 import { NamedError } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
 import type { ExitCode, FailureClass } from './model.ts';
 
 export class CheckFailed extends NamedError('CheckFailed')<{
@@ -114,4 +115,17 @@ export function exitCodeOf(failure: DirectorFailure): ExitCode {
 
 export function failLine(text: string, fix: string): string {
   return fix === '' ? `contribute: ${text}` : `contribute: ${text}. Fix: ${fix}`;
+}
+
+export function messageOf(result: Exclude<Result<unknown, unknown>, { kind: 'ok' }>): string {
+  switch (result.kind) {
+    case 'failure':
+      return String(Reflect.get(Object(result.error), 'message'));
+    case 'defect':
+      return String(result.defect);
+    case 'aborted':
+      return String(result.reason);
+    default:
+      return result satisfies never;
+  }
 }

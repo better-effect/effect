@@ -429,14 +429,21 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(r.cell.get().slots[0]?.run?.claimRef).toBe(REF);
   });
 
-  it('[ADCL-20] a create that timed out and then exists is rejected with no delete and the event ambiguous-create', async () => {
+  it('[ADCL-20] a create that timed out and then exists is pending with the ref-created file, no delete, and the event ambiguous-create', async () => {
     const r = rig();
     r.tracker.failNext('createRef', 'ambiguous-write', { applied: true });
     const result = await claim(r);
-    expect(result.kind).toBe('rejected');
+    expect(result.kind).toBe('pending');
     expect(methods(r)).not.toContain('deleteRef');
     expect(r.tracker.refs()).toStrictEqual([REF]);
     expect(r.log.events.map((event) => event.event)).toContain('ambiguous-create');
+    const run = r.cell.get().slots[0]?.run;
+    expect(run?.claimCommentId).toBeNull();
+    const dir = run?.runDir ?? '';
+    expect(await r.files.runs.exists(dir, 'ref-created')({})).toStrictEqual({
+      kind: 'ok',
+      value: true,
+    });
   });
 
   it('[ADCL-21] a create that timed out and did not land is created again', async () => {

@@ -54,6 +54,11 @@ function toExit(error: ContributeError): ContributeExit {
   return new ContributeExit({ code: exitCodeOf(error), line: lineOf(error) });
 }
 
+function claudeFolderOf(environment: Environment, user: string): string {
+  const named = (environment['CLAUDE_CONFIG_DIR'] ?? '').trim();
+  return named === '' ? path.join(user, '.claude') : named;
+}
+
 function isAlive(pid: number): boolean {
   return settleSync(() => process.kill(pid, 0)).kind === 'ok';
 }
@@ -108,6 +113,8 @@ function entryOf(): Op<number, ContributeExit> {
       prompter: terminalPrompter({ input: stdin, output: stdout }),
       files,
       mainCloneOf: (from) => mainCloneOf({ cwd: from, exec }),
+      claudeSettings: () =>
+        files.readText(path.join(claudeFolderOf(base, homedir()), 'settings.json')),
       git,
       herdr,
       tracker,

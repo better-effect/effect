@@ -1,0 +1,274 @@
+import { describe, expect, it } from '@rstest/core';
+import type { ResultEffect, TrackerComment } from '../agent-director/src/documents.ts';
+import { itemMarkersOf } from '../agent-director/src/effect-checks.ts';
+import { evidenceOf, listsNoRedFiles } from '../agent-director/src/swap-evidence.ts';
+import { checkSwap, tableOf } from '../agent-director/src/transitions.ts';
+import type { RowCheck, Stage, SwapFacts } from '../agent-director/src/transitions.ts';
+import type { MarkerKey } from '../agent-director/src/marker-keys.ts';
+import type { WorkState } from '../agent-director/src/model.ts';
+import { sampleSnapshot } from './support/agent-director/fixtures.ts';
+
+const TABLE = tableOf();
+const AUTHOR = 'octo/mbp/author-1';
+const REVIEWER = 'octo/mbp/reviewer-1';
+const READY = 'a'.repeat(40);
+const OTHER = 'b'.repeat(40);
+const HEAD = 'c'.repeat(40);
+const CLEAN_PLAN = 'The plan changes one source file and lists no test file.';
+const TEST_PLAN = 'How: packages/x/test/x.spec.ts first, then packages/x/src/x.ts.';
+
+function at(n: number): string {
+  return `2026-12-18T10:${String(n).padStart(2, '0')}:00Z`;
+}
+
+function comments(bodies: readonly string[]): readonly TrackerComment[] {
+  return bodies.map((body, index) => ({
+    id: index + 1,
+    url: `https://example.test/${String(index + 1)}`,
+    author: 'octo',
+    createdAt: at(index),
+    updatedAt: at(index),
+    body,
+  }));
+}
+
+const planReady = `PLAN READY round=1 planner=${AUTHOR} model=m1`;
+const testsReady = (sha = READY): string =>
+  `RED READY round=1 worker=${AUTHOR} model=m1 sha=${sha}`;
+const greenReady = (sha = HEAD): string =>
+  `GREEN READY round=1 worker=${AUTHOR} model=m1 sha=${sha}`;
+
+function verdict(
+  stage: string,
+  sha: string,
+  options: { readonly approved?: boolean; readonly reviewer?: string } = {},
+): string {
+  const word = options.approved === false ? 'CHANGES_REQUESTED' : 'APPROVED';
+  return `VERDICT: ${word}\nROUND: 1\nstage=${stage} round=1 reviewer=${options.reviewer ?? REVIEWER} model=m2 author-model=m1 independence=cross-vendor sha=${sha}`;
+}
+
+type Swap = Extract<ResultEffect, { kind: 'swap-state-label' }>;
+
+function swap(row: string, from: string, to: string): Swap {
+  return { kind: 'swap-state-label', from, to, row };
+}
+
+interface World {
+  readonly bodies: readonly string[];
+  readonly state: WorkState;
+  readonly agent?: string;
+  readonly body?: string;
+  readonly posted?: readonly MarkerKey[];
+}
+
+const STAGES: readonly Stage[] = [
+  'plan',
+  'plan-review',
+  'red',
+  'red-review',
+  'green',
+  'code-review',
+  'merge',
+];
+
+function stageOf(name: string): Stage | undefined {
+  return STAGES.find((stage) => stage === name);
+}
+
+function checked(w: World, e: Swap): RowCheck {
+  const markers = itemMarkersOf(sampleSnapshot({ issueComments: comments(w.bodies) }));
+  const evidence = evidenceOf({
+    markers,
+    agentId: w.agent ?? AUTHOR,
+    prHead: HEAD,
+    issueBody: w.body ?? CLEAN_PLAN,
+  });
+  const facts: SwapFacts = {
+    label: stageOf(e.from),
+    newestStageMarker: evidence.newest?.key,
+    claimStageBeforeFrozenLine: undefined,
+    postedMarkers: w.posted ?? [],
+    evidence,
+  };
+  return checkSwap(e, w.state, TABLE, facts);
+}
+
+function why(check: RowCheck): string {
+  return check.kind === 'ok' ? 'ok' : check.why;
+}
+
+describe('swap evidence: unit tests generated from this BDD description: Given the markers of an item and a swap of a repair row or of an optional event, When the swap is checked, Then it passes only with an approving verdict of the right stage and sha by another agent, the right GREEN READY, or the fact that the plan lists no RED files, and an author cannot move its own item past review', () => {
+  it('[EVD-01] C2: a RED author swaps tests-approve red to green after plan-ready with no verdict: refused', () => {
+    const w: World = { bodies: [planReady], state: 'red' };
+    expect(why(checked(w, swap('tests-approve', 'red', 'green')))).toContain(
+      'approving red-review',
+    );
+  });
+
+  it('[EVD-02] C2: tests-approve from red passes with the approving red-review verdict of another agent on the newest tests-ready sha', () => {
+    const w: World = {
+      bodies: [planReady, testsReady(), verdict('red-review', READY)],
+      state: 'red',
+    };
+    expect(why(checked(w, swap('tests-approve', 'red', 'green')))).toBe('ok');
+  });
+
+  it('[EVD-03] C2: tests-approve from red with a verdict of the own agent id is refused', () => {
+    const w: World = {
+      bodies: [testsReady(), verdict('red-review', READY, { reviewer: AUTHOR })],
+      state: 'red',
+    };
+    expect(why(checked(w, swap('tests-approve', 'red', 'green')))).toContain('another agent');
+  });
+
+  it('[EVD-04] C2: tests-approve from red with a verdict on another sha or a changes-requested verdict is refused', () => {
+    const other: World = { bodies: [testsReady(), verdict('red-review', OTHER)], state: 'red' };
+    expect(why(checked(other, swap('tests-approve', 'red', 'green')))).not.toBe('ok');
+    const changes: World = {
+      bodies: [testsReady(), verdict('red-review', READY, { approved: false })],
+      state: 'red',
+    };
+    expect(why(checked(changes, swap('tests-approve', 'red', 'green')))).not.toBe('ok');
+  });
+
+  it('[EVD-05] C2: tests-approve from red where a newer marker stands between the tests-ready and the verdict is refused', () => {
+    const w: World = {
+      bodies: [testsReady(), 'PLAN GAP: something', verdict('red-review', READY)],
+      state: 'red',
+    };
+    expect(why(checked(w, swap('tests-approve', 'red', 'green')))).toContain('newest stage marker');
+  });
+
+  it('[EVD-06] C2: tests-approve in red-review passes with a verdict posted in the same result or an approving verdict on the ready sha, and is refused with neither', () => {
+    const base: World = { bodies: [testsReady()], state: 'red-review' };
+    const e = swap('tests-approve', 'red-review', 'green');
+    expect(why(checked({ ...base, posted: ['verdict-approved'] }, e))).toBe('ok');
+    expect(why(checked(base, e))).toContain('needs an approving red-review verdict');
+    expect(why(checked({ ...base, bodies: [testsReady(), verdict('red-review', READY)] }, e))).toBe(
+      'ok',
+    );
+    expect(
+      why(checked({ ...base, bodies: [testsReady(), verdict('red-review', OTHER)] }, e)),
+    ).toContain('needs an approving red-review verdict');
+  });
+
+  it('[EVD-07] C2: red-no-red-files-repair right after the plan approval is refused when the plan lists a test file', () => {
+    const w: World = {
+      bodies: [planReady, verdict('plan-review', '-')],
+      state: 'red',
+      body: TEST_PLAN,
+    };
+    expect(why(checked(w, swap('red-no-red-files-repair', 'red', 'green')))).toContain('RED files');
+  });
+
+  it('[EVD-08] C2: red-no-red-files-repair passes for a plan with no RED files and a plan verdict of another agent', () => {
+    const w: World = { bodies: [planReady, verdict('plan-review', '-')], state: 'red' };
+    expect(why(checked(w, swap('red-no-red-files-repair', 'red', 'green')))).toBe('ok');
+  });
+
+  it('[EVD-09] C2: red-no-red-files-repair is refused when the plan lists a red-files block or the verdict is the own', () => {
+    const block = `${planReady}\n<!-- red-files\npackages/x/package.json\n-->`;
+    const listed: World = { bodies: [block, verdict('plan-review', '-')], state: 'red' };
+    expect(why(checked(listed, swap('red-no-red-files-repair', 'red', 'green')))).toContain(
+      'RED files',
+    );
+    const own: World = {
+      bodies: [planReady, verdict('plan-review', '-', { reviewer: AUTHOR })],
+      state: 'red',
+    };
+    expect(why(checked(own, swap('red-no-red-files-repair', 'red', 'green')))).toContain(
+      'another agent',
+    );
+  });
+
+  it('[EVD-10] C2: red-no-red-files-repair after a code verdict or with no verdict is refused', () => {
+    const w: World = { bodies: [planReady], state: 'red' };
+    expect(why(checked(w, swap('red-no-red-files-repair', 'red', 'green')))).toContain(
+      'no approving plan-review verdict',
+    );
+  });
+
+  it('[EVD-11] C2: approval-swap-repair after the red-review approval is refused, it needs a code verdict', () => {
+    const w: World = {
+      bodies: [testsReady(), verdict('red-review', READY), greenReady()],
+      state: 'green',
+    };
+    expect(why(checked(w, swap('approval-swap-repair', 'green', 'code-review')))).toContain(
+      'no approving code-review verdict',
+    );
+  });
+
+  it('[EVD-12] C2: approval-swap-repair passes with a code verdict of another agent and a GREEN READY newer than the RED READY', () => {
+    const w: World = {
+      bodies: [testsReady(), greenReady(), verdict('code-review', HEAD)],
+      state: 'green',
+    };
+    expect(why(checked(w, swap('approval-swap-repair', 'green', 'code-review')))).toBe('ok');
+  });
+
+  it('[EVD-13] C2: approval-swap-repair is refused with no GREEN READY newer than the RED READY, and for a verdict of the own agent', () => {
+    const none: World = {
+      bodies: [greenReady(), testsReady(), verdict('code-review', HEAD)],
+      state: 'green',
+    };
+    expect(why(checked(none, swap('approval-swap-repair', 'green', 'code-review')))).toContain(
+      'GREEN READY',
+    );
+    const own: World = {
+      bodies: [testsReady(), greenReady(), verdict('code-review', HEAD, { reviewer: AUTHOR })],
+      state: 'green',
+    };
+    expect(why(checked(own, swap('approval-swap-repair', 'green', 'code-review')))).toContain(
+      'another agent',
+    );
+  });
+
+  it('[EVD-14] C2: code-approve with no verdict is refused, with a verdict of the same result or on the head it passes', () => {
+    const e = swap('code-approve', 'code-review', 'merge');
+    const base: World = { bodies: [greenReady()], state: 'code-review', agent: REVIEWER };
+    expect(why(checked(base, e))).toContain('needs an approving code-review verdict');
+    expect(why(checked({ ...base, posted: ['verdict-approved'] }, e))).toBe('ok');
+    expect(why(checked({ ...base, bodies: [greenReady(), verdict('code-review', HEAD)] }, e))).toBe(
+      'ok',
+    );
+    expect(
+      why(checked({ ...base, bodies: [greenReady(), verdict('code-review', OTHER)] }, e)),
+    ).toContain('needs an approving code-review verdict');
+  });
+
+  it('[EVD-15] C2: plan-approve-no-red is refused when the plan lists a test file, and passes when it lists none', () => {
+    const e = swap('plan-approve-no-red', 'plan-review', 'green');
+    const base: World = {
+      bodies: [planReady],
+      state: 'plan-review',
+      agent: REVIEWER,
+      posted: ['verdict-approved'],
+    };
+    expect(why(checked({ ...base, body: TEST_PLAN }, e))).toContain('RED files');
+    expect(why(checked(base, e))).toBe('ok');
+  });
+
+  it('[EVD-16] C2: plan-verdict-swap-repair to green needs the no-RED-files fact, to red it does not', () => {
+    const base: World = { bodies: [planReady, verdict('plan-review', '-')], state: 'plan' };
+    expect(
+      why(checked({ ...base, body: TEST_PLAN }, swap('plan-verdict-swap-repair', 'plan', 'green'))),
+    ).toContain('RED files');
+    expect(
+      why(checked({ ...base, body: TEST_PLAN }, swap('plan-verdict-swap-repair', 'plan', 'red'))),
+    ).toBe('ok');
+  });
+
+  it('[EVD-17] C2: green-handoff-swap-repair needs a GREEN READY on the head of the PR', () => {
+    const e = swap('green-handoff-swap-repair', 'green', 'code-review');
+    expect(why(checked({ bodies: [greenReady()], state: 'green' }, e))).toBe('ok');
+    expect(why(checked({ bodies: [greenReady(OTHER)], state: 'green' }, e))).toContain('head');
+  });
+
+  it('[EVD-18] listsNoRedFiles reads the red-files block of the plan-ready comment and the test paths of the plan', () => {
+    expect(listsNoRedFiles(CLEAN_PLAN, planReady)).toBe(true);
+    expect(listsNoRedFiles(CLEAN_PLAN, undefined)).toBe(true);
+    expect(listsNoRedFiles(TEST_PLAN, planReady)).toBe(false);
+    expect(listsNoRedFiles(CLEAN_PLAN, `${planReady}\n<!-- red-files\na.json\n-->`)).toBe(false);
+    expect(listsNoRedFiles(CLEAN_PLAN, `${planReady}\n<!-- red-files\n-->`)).toBe(true);
+  });
+});

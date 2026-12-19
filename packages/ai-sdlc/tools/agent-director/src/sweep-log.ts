@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { SWEEP_LOG_WINDOW_MS } from './constants.ts';
+import { LEASE_MS, SWEEP_LOG_WINDOW_MS } from './constants.ts';
 import type { TrackerComment } from './documents.ts';
 import { CheckFailed, TrackerError } from './errors.ts';
 import type { StateError } from './errors.ts';
@@ -17,6 +17,8 @@ import { tried } from './try-op.ts';
 
 export const NAME_WINDOW_MS = SWEEP_LOG_WINDOW_MS;
 export const SWEEP_LOG_CHECK = 'sweep-log';
+export const MACHINE_CHECK = 'machine-name';
+export const MACHINE_FIX = `${SETUP_FIX} with another machine name`;
 export const SWEEP_LOG_FIX = 'ask a person to open the sweep log (label kind:sweep-log)';
 export const END_NOT_POSTED = 'end-line-not-posted';
 
@@ -109,21 +111,64 @@ export function takenNames(
     );
 }
 
+export interface Own {
+  readonly startId: string;
+  readonly startCommentId: number | null;
+}
+
+function isLive(entry: StartEntry, now: number): boolean {
+  return Date.parse(entry.comment.createdAt) >= now - LEASE_MS;
+}
+
 export function openStarts(
   comments: readonly TrackerComment[],
   self: Self,
   except: string,
+  now: number,
 ): readonly StartLineFields[] {
   return startsOf(comments)
     .filter(
       (entry) =>
-        isSelf(entry.line, self) && entry.line.startId !== except && !isEnded(comments, entry),
+        isSelf(entry.line, self) &&
+        entry.line.startId !== except &&
+        !isEnded(comments, entry) &&
+        !isLive(entry, now),
+    )
+    .map((entry) => entry.line);
+}
+
+export function machineClashes(
+  comments: readonly TrackerComment[],
+  input: {
+    readonly self: Self;
+    readonly own: Own;
+    readonly names: ReadonlySet<string>;
+    readonly now: number;
+  },
+): readonly StartLineFields[] {
+  const { self, own, names, now } = input;
+  return startsOf(comments)
+    .filter(
+      (entry) =>
+        isSelf(entry.line, self) &&
+        entry.line.startId !== own.startId &&
+        entry.comment.id !== own.startCommentId &&
+        !isEnded(comments, entry) &&
+        isLive(entry, now) &&
+        entry.line.slots.some((slot) => names.has(slot.slot)),
     )
     .map((entry) => entry.line);
 }
 
 function checkFailed(check: string, message: string, fix: string): CheckFailed {
   return new CheckFailed({ message, check, fix });
+}
+
+function clashMessage(self: Self, twins: readonly StartLineFields[]): string {
+  const starts = twins.map(
+    (twin) => `${twin.startId} (${twin.slots.map((slot) => slot.slot).join(', ')})`,
+  );
+  return `another machine uses the machine name ${self.machine}: ${starts.join('; ')}`;
 }
 
 function takenMessage(taken: readonly Taken[]): string {
@@ -161,6 +206,12 @@ export function checkSlotNames(
       return ctx.fail(
         checkFailed('slot-taken', takenMessage(taken), `choose another prefix: ${SETUP_FIX}`),
       );
+    }
+    const state = deps.book.get();
+    const own = { startId: state.startId, startCommentId: state.sweepLog.startCommentId };
+    const twins = machineClashes(read.value, { self: input.self, own, names, now });
+    if (twins.length > 0) {
+      return ctx.fail(checkFailed(MACHINE_CHECK, clashMessage(input.self, twins), MACHINE_FIX));
     }
     return { log };
   });
@@ -222,7 +273,7 @@ function crashLines(
       }),
     );
   }
-  for (const open of openStarts(comments, self, state.startId)) {
+  for (const open of openStarts(comments, self, state.startId, now)) {
     if (open.startId === old?.startId) continue;
     lines.push(
       endLine({
@@ -337,7 +388,11 @@ export function postEndLine(deps: SweepDeps, input: EndLineInput): Op<EndLineRes
     };
     const since = isoStamp(Date.parse(state.startedAt));
     const read = await ctx.use(tried(deps.tracker.comments(sweepLog.issue, since)));
-    const existing = read.ok ? ownEnd(read.value, state.login, state.startId) : undefined;
+    if (!read.ok) {
+      deps.log.event({ event: END_NOT_POSTED, detail: { line, why: read.error.message } });
+      return printed(deps, line);
+    }
+    const existing = ownEnd(read.value, state.login, state.startId);
     if (existing !== undefined) return record(existing.id);
     const posted = await ctx.use(tried(deps.tracker.postComment(sweepLog.issue, line)));
     if (posted.ok) return record(posted.value.id);

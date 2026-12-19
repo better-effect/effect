@@ -17,6 +17,7 @@ import type { JobChoice } from '../agent-director/src/choose.ts';
 import { VENDOR_LINE } from '../agent-director/src/job-lease.ts';
 import { CheckFailed } from '../agent-director/src/errors.ts';
 import type { StateError } from '../agent-director/src/errors.ts';
+import { MACHINE_PATTERN } from '../agent-director/src/model.ts';
 import type { Answer, JobName } from '../agent-director/src/model.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import type { FakeFiles } from './support/agent-director/fake-files.ts';
@@ -196,8 +197,8 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
 
   it('[AD-CHO-03] an empty machine name takes the default from the host name (valid)', async () => {
     const found = await asked(TWO_LINES, { host: 'Valorkins-MacBook-Pro.local' });
-    expect(answerOf(found).machine).toBe('valorkins-macboo');
-    expect(found.prompter.asked[0]).toBe('Machine name ([a-z][a-z0-9-]{0,15}) [valorkins-macboo]:');
+    expect(answerOf(found).machine).toBe('valorkins-m-bdqt');
+    expect(found.prompter.asked[0]).toBe('Machine name ([a-z][a-z0-9-]{0,15}) [valorkins-m-bdqt]:');
     const typed = await asked(['dev1', ...TWO_LINES.slice(1)]);
     expect(answerOf(typed).machine).toBe('dev1');
   });
@@ -298,12 +299,25 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     expect(answerOf(found).jobs).toStrictEqual(jobs);
   });
 
-  it('[AD-CHO-13] defaultMachine("Valorkins-MacBook-Pro.local") is "valorkins-macboo"; "1.2.3" gives "machine" (valid)', () => {
-    expect(defaultMachine('Valorkins-MacBook-Pro.local')).toBe('valorkins-macboo');
+  it('[AD-CHO-13] defaultMachine("Valorkins-MacBook-Pro.local") keeps the start and adds a hash; "1.2.3" gives "machine" (valid)', () => {
+    expect(defaultMachine('Valorkins-MacBook-Pro.local')).toMatch(/^valorkins-[a-z0-9-]{6}$/u);
     expect(defaultMachine('1.2.3')).toBe('machine');
     expect(defaultMachine('')).toBe('machine');
     expect(defaultMachine('9lives')).toBe('lives');
   });
+  it('[AD-CHO-23] two long host names that share a start give two machine names, short names stay as they are and every name is valid', () => {
+    const first = defaultMachine('dmitriys-macbook-pro');
+    const second = defaultMachine('dmitriys-macbook-pro-2');
+    expect(first).not.toBe(second);
+    expect(defaultMachine('dmitriys-macbook-pro')).toBe(first);
+    for (const name of [first, second, defaultMachine('a'.repeat(80)), defaultMachine('box')]) {
+      expect(MACHINE_PATTERN.test(name)).toBe(true);
+    }
+    expect(defaultMachine('box')).toBe('box');
+    expect(defaultMachine('sixteen-chars-ab')).toBe('sixteen-chars-ab');
+    expect(defaultMachine('Valorkins-MacBook-Pro.local').startsWith('valorkins-')).toBe(true);
+  });
+
   it('[AD-CHO-14] --jobs sweep,watch: sweep on claude, watch on codex, one write with both job lines (valid)', async () => {
     const found = await jobsAsked(['claude', '1', 'codex', '1'], ['sweep', 'watch']);
     const { answer, choices } = jobsOf(found);

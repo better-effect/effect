@@ -37,6 +37,7 @@ export const FULL_SCHEMA: unknown = Object.freeze({
 });
 
 export const BASE = 'origin/main';
+export const STUB_HERDR_VERSION = '0.0.0-stub';
 export const TELEMETRY_COMMAND: readonly string[] = Object.freeze([
   'bash',
   'telemetry.sh',
@@ -46,6 +47,7 @@ export const TELEMETRY_COMMAND: readonly string[] = Object.freeze([
 export interface WorldOverrides {
   readonly dryRun?: boolean;
   readonly herdrDouble?: boolean;
+  readonly herdrVersion?: string;
   readonly baseRef?: string;
   readonly status?: readonly string[];
   readonly head?: string;
@@ -56,6 +58,7 @@ export interface WorldOverrides {
   readonly schema?: unknown;
   readonly installed?: boolean;
   readonly canWrite?: boolean;
+  readonly sweepLog?: number;
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -71,7 +74,12 @@ export interface World {
 }
 
 function herdrOf(over: WorldOverrides): FakeHerdr {
-  const base = fakeHerdr({ installed: over.installed ?? true });
+  const base = fakeHerdr({
+    installed: over.installed ?? true,
+    ...(over.herdrVersion === undefined && over.herdrDouble !== true
+      ? {}
+      : { version: over.herdrVersion ?? STUB_HERDR_VERSION }),
+  });
   return { ...base, schema: () => async () => Promise.resolve(ok(over.schema ?? FULL_SCHEMA)) };
 }
 
@@ -120,7 +128,12 @@ export function world(over: WorldOverrides = {}): World {
   const herdr = herdrOf(over);
   const git = gitOf(over, baseRef);
   const tracker = fakeTracker(
-    { repository: SAMPLE_REPOSITORY, login: 'octo', canWrite: over.canWrite ?? true },
+    {
+      repository: SAMPLE_REPOSITORY,
+      login: 'octo',
+      canWrite: over.canWrite ?? true,
+      ...(over.sweepLog === undefined ? {} : { sweepLog: over.sweepLog }),
+    },
     clock,
   );
   const exec = fakeExec([

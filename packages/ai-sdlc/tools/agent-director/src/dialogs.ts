@@ -11,6 +11,7 @@ export interface Dialog {
 }
 
 export const BOTTOM_LINES = 15;
+export const DIALOG_LINES = 5;
 export const LAST_LINE_MAX = 200;
 
 export const DIALOGS: readonly Dialog[] = Object.freeze([
@@ -45,6 +46,8 @@ export const APPROVAL_SIGNS: readonly RegExp[] = Object.freeze([
   /don't ask again/iu,
   /Press enter to confirm/iu,
 ]);
+
+const SELECTOR: Readonly<RegExp> = Object.freeze(/^\s*[❯›]\s*\d+\.\s/u);
 
 function nonEmptyLines(screen: string): readonly string[] {
   return screen.split(/\r?\n/u).filter((line) => line.trim() !== '');
@@ -84,8 +87,9 @@ export function matchDialog(
   );
 }
 
-export function looksLikeApproval(screen: string): boolean {
-  return holds(APPROVAL_SIGNS, bottomOf(screen));
+export function showsDialog(screen: string): boolean {
+  const tail = nonEmptyLines(screen).slice(-DIALOG_LINES);
+  return tail.some((line) => SELECTOR.test(line)) && holds(APPROVAL_SIGNS, tail.join('\n'));
 }
 
 export function lastLine(screen: string): string {

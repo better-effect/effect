@@ -143,6 +143,7 @@ function extrasOf(
       prsOpened: base.counters.prsOpened,
       maxPrs: base.caps.maxPrs,
       hadIntent,
+      login: d.login,
     };
   });
 }
@@ -178,7 +179,7 @@ function invalidEnd(d: EffectDeps, run: RunRecord, index: number, why: string): 
   });
 }
 
-interface Step {
+export interface Step {
   readonly d: EffectDeps;
   readonly i: EffectInput;
   readonly index: number;
@@ -328,6 +329,17 @@ function guardStep(s: Step, g: Gathered, first: { guarded: boolean }): EffectEnd
 
 function unresolvedEnd(index: number, unresolved: readonly string[]): EffectEnd {
   return { kind: 'refused', index, why: `unresolved placeholders ${unresolved.join(' ')}` };
+}
+
+export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('effect-precheck')(async (ctx) => {
+    const refs = refsOf(s.ledger);
+    const body = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
+    if (typeof body !== 'string') return unresolvedEnd(s.index, body.unresolved);
+    const g = await ctx.use(gathered(s.d, s.i));
+    if (g === undefined) return failedEnd(s.index, 'snapshot-unreadable');
+    return ctx.use(checkStep(s, g, body, false));
+  });
 }
 
 export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateError> {

@@ -23,10 +23,14 @@ export type { UsableHarness } from './harness-checks.ts';
 export const HERDR_FIX = 'brew install herdr';
 export const SERVER_FIX = 'run herdr once in a terminal, then detach with ctrl+b q';
 export const DECODE_FIX = 'correct herdr-decode.ts for this version of herdr';
-export const BASE_REF_FIX = '--base-ref origin/issue-3562 until the epic is merged';
+export const BASE_REF_FIX = 'git fetch origin, or pass --base-ref with a ref that holds this file';
 export const LOGIN_FIX = 'gh auth login';
 export const DIRTY_LINES = 10;
 export const SHA_LENGTH = 12;
+
+export function isHerdrDouble(version: string | undefined): boolean {
+  return version?.endsWith('-stub') === true;
+}
 
 export interface CheckInput {
   readonly mainClone: string;
@@ -178,11 +182,12 @@ function headAt(input: CheckInput, git: GitPort, clean: boolean): Op<CheckLine> 
       if (!clean) {
         return lineOf('7', name, 'FAIL', `head is not on ${input.baseRef} and the clone is dirty`);
       }
+      const target = short(base);
       return lineOf(
         '7',
         name,
         'OK',
-        `moved to ${short(await ctx.use(git.standOn(input.baseRef)))}`,
+        input.dryRun ? `would move to ${target}` : `will move to ${target} after go`,
       );
     }),
   );
@@ -251,6 +256,16 @@ function telemetryCheck(input: CheckInput, exec: Exec): Op<Telemetry> {
   );
 }
 
+function herdrLines(herdr: HerdrPort, add: (line: CheckLine) => CheckLine): Op<string | undefined> {
+  return op('herdr-lines')(async (ctx) => {
+    const installed = add(await ctx.use(herdrInstalled(herdr)));
+    if (installed.level !== 'OK') return undefined;
+    add(await ctx.use(herdrServer(herdr)));
+    add(await ctx.use(herdrContract(herdr)));
+    return installed.detail;
+  });
+}
+
 export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport> {
   return op('run-checks')(async (ctx) => {
     const lines: CheckLine[] = [];
@@ -258,12 +273,8 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       lines.push(line);
       return line;
     };
-    const herdrLine = input.dryRun ? undefined : add(await ctx.use(herdrInstalled(deps.herdr)));
-    const herdrReady = herdrLine?.level === 'OK';
-    if (herdrReady) {
-      add(await ctx.use(herdrServer(deps.herdr)));
-      add(await ctx.use(herdrContract(deps.herdr)));
-    }
+    const herdrVersion = input.dryRun ? undefined : await ctx.use(herdrLines(deps.herdr, add));
+    const herdrReady = herdrVersion !== undefined;
     const loginLine = add(await ctx.use(ghLogin(deps.tracker)));
     const login = loginLine.level === 'OK' ? loginLine.detail : undefined;
     if (login !== undefined) add(await ctx.use(ghWrite(deps.tracker, login, input.repository)));
@@ -283,7 +294,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
         policy,
         herdr: deps.herdr,
         herdrReady,
-        herdrDouble: input.herdrDouble,
+        herdrDouble: input.herdrDouble && isHerdrDouble(herdrVersion),
         dryRun: input.dryRun,
         env: input.env,
       }),
@@ -294,7 +305,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     return {
       lines,
       login,
-      herdrVersion: herdrReady ? herdrLine.detail : undefined,
+      herdrVersion,
       policy,
       usable: harnesses.usable,
       integrationsToInstall: harnesses.integrationsToInstall,

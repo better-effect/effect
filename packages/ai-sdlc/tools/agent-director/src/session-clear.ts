@@ -1,11 +1,19 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { lastLine, looksLikeApproval, matchDialog } from './dialogs.ts';
+import { lastLine, matchDialog, showsDialog } from './dialogs.ts';
 import type { Dialog } from './dialogs.ts';
 import { HERDR_CODES } from './errors.ts';
 import type { HerdrError, StateError } from './errors.ts';
 import type { Agent } from './ports.ts';
-import { endHarness, nowIso, patchSession, recordOf, setToken } from './session-kit.ts';
+import {
+  endHarness,
+  liveServer,
+  nowIso,
+  patchSession,
+  recordOf,
+  setToken,
+  startedHere,
+} from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { startInPane } from './session-start.ts';
 import { patchSlot } from './state-cell.ts';
@@ -78,7 +86,7 @@ function blockedScreen(
     const read = await ctx.use(reply(deps, input, deps.herdr.read(input.slot, SCREEN)));
     if (read === DEFERRED) return DEFERRED;
     const screen = read.ok ? read.value : '';
-    if (agent.status !== 'blocked' && !looksLikeApproval(screen)) return 'idle';
+    if (agent.status !== 'blocked' && !showsDialog(screen)) return 'idle';
     const dialog = answered ? undefined : dialogOf(deps, input.slot, screen);
     if (dialog === undefined) {
       await ctx.use(waitForPerson(deps, input, screen));
@@ -89,7 +97,7 @@ function blockedScreen(
   });
 }
 
-type Beat = Settled | 'wait' | 'answered';
+type Beat = Settled | 'wait' | 'unknown' | 'answered';
 
 function observe(deps: SessionDeps, input: ClearInput, answered: boolean): Op<Beat> {
   return op('clear-observe')(async (ctx) => {
@@ -97,7 +105,8 @@ function observe(deps: SessionDeps, input: ClearInput, answered: boolean): Op<Be
     if (found === DEFERRED) return DEFERRED;
     const agent = found.ok ? found.value : undefined;
     if (agent === undefined) return 'gone';
-    if (agent.status === 'working' || agent.status === 'unknown') return 'wait';
+    if (agent.status === 'working') return 'wait';
+    if (agent.status === 'unknown') return 'unknown';
     return ctx.use(blockedScreen(deps, input, agent, answered));
   });
 }
@@ -111,6 +120,29 @@ function press(deps: SessionDeps, input: ClearInput): Op<typeof DEFERRED | 'pres
   });
 }
 
+function unreadable(deps: SessionDeps, input: ClearInput): Op<'waiting' | typeof DEFERRED> {
+  return op('clear-unreadable')(async (ctx) => {
+    const read = await ctx.use(reply(deps, input, deps.herdr.read(input.slot, SCREEN)));
+    if (read === DEFERRED) return DEFERRED;
+    await ctx.use(waitForPerson(deps, input, read.ok ? read.value : ''));
+    return 'waiting';
+  });
+}
+
+function expire(
+  deps: SessionDeps,
+  input: ClearInput,
+  beat: 'wait' | 'unknown',
+  pressed: boolean,
+): Op<Settled | 'pressed'> {
+  return op('clear-expire')(async (ctx) => {
+    if (beat === 'unknown') return ctx.use(unreadable(deps, input));
+    if (pressed) return 'gone';
+    const result = await ctx.use(press(deps, input));
+    return result === DEFERRED ? DEFERRED : 'pressed';
+  });
+}
+
 function settle(deps: SessionDeps, input: ClearInput): Op<Settled> {
   return op('clear-settle')(async (ctx) => {
     const until = deps.clock.now() + CLEAR_IDLE_MS;
@@ -118,13 +150,12 @@ function settle(deps: SessionDeps, input: ClearInput): Op<Settled> {
     let pressed = false;
     for (;;) {
       const beat: Beat = await ctx.use(observe(deps, input, answered));
-      if (beat !== 'wait' && beat !== 'answered') return beat;
+      if (beat !== 'wait' && beat !== 'unknown' && beat !== 'answered') return beat;
       answered ||= beat === 'answered';
-      if (beat === 'wait' && deps.clock.now() >= until) {
-        if (pressed) return 'gone';
+      if (beat !== 'answered' && deps.clock.now() >= until) {
+        const ended = await ctx.use(expire(deps, input, beat, pressed));
+        if (ended !== 'pressed') return ended;
         pressed = true;
-        const result = await ctx.use(press(deps, input));
-        if (result === DEFERRED) return DEFERRED;
         continue;
       }
       await deps.clock.sleep(CLEAR_POLL_MS, { signal: ctx.signal });
@@ -298,9 +329,13 @@ function afterAttempts(
 
 export function clearSession(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, StateError> {
   return op<{ errors: StateError }>('clear-session')(async (ctx): Promise<ClearOutcome> => {
-    const state = recordOf(deps, input.slot)?.session.state;
-    if (state !== 'used' && state !== 'lost') return 'skipped';
-    if (input.next !== undefined || state === 'lost') return ctx.use(lastResort(deps, input));
+    const record = recordOf(deps, input.slot);
+    const state = record?.session.state;
+    if (record === undefined || (state !== 'used' && state !== 'lost')) return 'skipped';
+    const server = await ctx.use(liveServer(deps));
+    if (input.next !== undefined || state === 'lost' || !startedHere(record, server)) {
+      return ctx.use(lastResort(deps, input));
+    }
     let outcome = await ctx.use(attempt(deps, input, false));
     if (outcome === 'failed') outcome = await ctx.use(attempt(deps, input, false));
     return ctx.use(afterAttempts(deps, input, outcome));

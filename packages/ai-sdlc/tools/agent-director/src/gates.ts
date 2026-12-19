@@ -8,6 +8,7 @@ import {
   RED_SCOPE_UNREAD,
   changedLintPassed,
   cleanRoomPassed,
+  failedSpecs,
   sessionPushed,
   gateEnv,
   gatesOf,
@@ -205,6 +206,23 @@ function settledGroups(g: Gate, ran: Ran): Op<readonly GroupLine[]> {
   });
 }
 
+function redFailuresOutside(g: Gate, ran: Ran): Op<readonly string[]> {
+  return op('gate-red-failures-outside')(async (ctx) => {
+    const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'affected.log');
+    const read = await ctx.use(attempt(g.d.readText(file)));
+    const log =
+      read.kind === 'ok' && read.value !== undefined
+        ? read.value
+        : groupLogOf(ran.stdout, 'affected');
+    const failing = failedSpecs(log);
+    if (failing.length === 0) return [];
+    const changed = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
+    if (changed.kind === 'failed') return failing;
+    const files = changed.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
+    return failing.filter((spec) => !files.some((name) => spec.endsWith(name)));
+  });
+}
+
 function preflight(g: Gate): Op<Step> {
   return op('gate-preflight')(async (ctx) => {
     const ran = await ctx.use(runOf(g, 'preflight', ['pnpm', 'preflight']));
@@ -221,7 +239,15 @@ function preflight(g: Gate): Op<Step> {
     if (!(await ctx.use(repositoryLint(g)))) {
       return followUp('preflight', 'changed-lint did not report 0 findings', [ran.log]);
     }
-    return verdict.kind === 'red-check' ? { kind: 'ok' } : { kind: 'ok' };
+    if (verdict.kind !== 'red-check') return { kind: 'ok' };
+    const outside = await ctx.use(redFailuresOutside(g, ran));
+    return outside.length === 0
+      ? { kind: 'ok' }
+      : followUp(
+          'preflight',
+          `the group affected failed in specs that the RED commits did not change: ${outside.join(', ')}`,
+          [ran.log],
+        );
   });
 }
 

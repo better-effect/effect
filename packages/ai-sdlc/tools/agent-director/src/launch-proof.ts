@@ -8,6 +8,7 @@ import {
   MAX_FOLLOW_SENDS,
   MAX_ORDER_SENDS,
   NOT_IDLE,
+  NOT_READY_MS,
   PROOF_POLL_MS,
   PROOF_WINDOW_MS,
   READ_LINES,
@@ -18,7 +19,7 @@ import type { LaunchDeps, Target } from './launch-kit.ts';
 import { nowIso, recordOf } from './session-kit.ts';
 import { patchSlot } from './state-cell.ts';
 import type { SendOutcome } from './steps.ts';
-import { tried } from './try-op.ts';
+import { tried, valueOp } from './try-op.ts';
 
 export type Proved = SendOutcome | { readonly kind: 'resend' };
 type Turn = 'turn' | 'lost' | 'none';
@@ -75,8 +76,16 @@ function recent(deps: LaunchDeps, slot: string): Op<Recent> {
   });
 }
 
-function undelivered(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
-  return op<{ errors: StateError }>('launch-undelivered')(async (ctx): Promise<Proved> => {
+function stale(deps: LaunchDeps, target: Target): boolean {
+  const sentAt = Date.parse(recordOf(deps, target.slot)?.run?.promptSentAt ?? '');
+  const from = Number.isNaN(sentAt)
+    ? (deps.memory.firstTry.get(target.key) ?? deps.clock.now())
+    : sentAt;
+  return deps.clock.now() - from >= NOT_READY_MS;
+}
+
+function resent(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
+  return op<{ errors: StateError }>('launch-resend')(async (ctx): Promise<Proved> => {
     const run = recordOf(deps, target.slot)?.run;
     const used =
       target.mode.kind === 'order'
@@ -93,6 +102,13 @@ function undelivered(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
   });
 }
 
+function undelivered(deps: LaunchDeps, target: Target, again: boolean): Op<Proved, StateError> {
+  if (again) return resent(deps, target);
+  return valueOp<Proved>(
+    stale(deps, target) ? failed('prompt-not-accepted') : waiting('proof pending'),
+  );
+}
+
 function entered(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-enter')(async (ctx): Promise<SendOutcome> => {
     await ctx.use(tried(deps.herdr.sendKeys(target.slot, ['enter'])));
@@ -105,7 +121,12 @@ function entered(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> 
   });
 }
 
-function afterText(deps: LaunchDeps, target: Target, recentText: Recent): Op<Proved, StateError> {
+function afterText(
+  deps: LaunchDeps,
+  target: Target,
+  recentText: Recent,
+  again: boolean,
+): Op<Proved, StateError> {
   switch (recentText.seen) {
     case 'error':
       return op<{ errors: StateError }>('launch-proof-error')(async () =>
@@ -120,25 +141,29 @@ function afterText(deps: LaunchDeps, target: Target, recentText: Recent): Op<Pro
     case 'text':
       return recentText.text.includes(target.proof)
         ? entered(deps, target)
-        : undelivered(deps, target);
+        : undelivered(deps, target, again);
     default:
       return recentText satisfies never;
   }
 }
 
-function afterWindow(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
+function afterWindow(deps: LaunchDeps, target: Target, again: boolean): Op<Proved, StateError> {
   return op<{ errors: StateError }>('launch-after-window')(async (ctx): Promise<Proved> => {
     if (await ctx.use(resultThere(deps, target))) return ctx.use(started(deps, target));
     const text = await ctx.use(recent(deps, target.slot));
-    return ctx.use(afterText(deps, target, text));
+    return ctx.use(afterText(deps, target, text, again));
   });
 }
 
-export function proveTurn(deps: LaunchDeps, target: Target): Op<Proved, StateError> {
+export function proveTurn(
+  deps: LaunchDeps,
+  target: Target,
+  again: boolean,
+): Op<Proved, StateError> {
   return op<{ errors: StateError }>('launch-prove')(async (ctx): Promise<Proved> => {
     const turn = await ctx.use(waitTurn(deps, target.slot, PROOF_WINDOW_MS));
     if (turn === 'lost') return failed('session-lost');
     if (turn === 'turn') return ctx.use(started(deps, target));
-    return ctx.use(afterWindow(deps, target));
+    return ctx.use(afterWindow(deps, target, again));
   });
 }

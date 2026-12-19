@@ -2,6 +2,8 @@ import type { ResultEffect, ResultFile } from './documents.ts';
 import type { MarkerKey } from './marker-keys.ts';
 import type { ReleaseReason, WorkState } from './model.ts';
 import type { ResultProblem } from './result.ts';
+import { swapEvidenceProblem } from './swap-evidence.ts';
+import type { EvidenceFacts } from './swap-evidence.ts';
 import { notWorkerRows } from './transition-rows.ts';
 import type { RowRule, Stage, TransitionTable } from './transition-rows.ts';
 
@@ -30,6 +32,7 @@ export interface SwapFacts {
   readonly newestStageMarker: MarkerKey | undefined;
   readonly claimStageBeforeFrozenLine: Stage | undefined;
   readonly postedMarkers: readonly MarkerKey[];
+  readonly evidence: EvidenceFacts;
 }
 export type RowCheck =
   | { readonly kind: 'ok'; readonly row: RowRule; readonly to: Stage | 'closed' }
@@ -134,7 +137,15 @@ export function checkSwap(
   const start = fromProblem(row, state, e.from, f);
   if (start !== undefined) return start;
   const reason =
-    targetOk(row, state, e.to, f) ?? eventsProblem(row, f.postedMarkers) ?? evidenceProblem(row, f);
+    targetOk(row, state, e.to, f) ??
+    eventsProblem(row, f.postedMarkers) ??
+    swapEvidenceProblem(row, {
+      state,
+      to: e.to,
+      evidence: f.evidence,
+      posted: f.postedMarkers,
+      newestKey: f.newestStageMarker,
+    });
   const to = e.to;
   if (reason !== undefined || !isStage(to)) return refused(reason ?? `${to} is no stage`);
   return { kind: 'ok', row, to };

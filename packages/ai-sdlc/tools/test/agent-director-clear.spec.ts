@@ -17,7 +17,8 @@ import {
 
 const FIRST = 'mbp-worker-1';
 const SONNET = 'claude-sonnet-5-5';
-const APPROVAL = 'Do you want to proceed? (y/n)';
+const APPROVAL = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
+const PROSE = 'Review done. Verdict: approve. Allow the merge.\nDo you want to proceed (y/n)? Yes.';
 const SPACE: Workspace = {
   workspaceId: 'ws-1',
   label: `${FIRST} ${SONNET}`,
@@ -85,7 +86,7 @@ function silentPrompts(sent: string[]): WrapHerdr {
   });
 }
 
-describe('clear: unit tests generated from this BDD description: Given a used session of a slot whose run ended, When clearSession runs, Then only the agent-director clears it, with the clear command of the harness and a check that the session reference changed or the screen lost the run id, a failed check ends the harness and starts it again in the same pane, a dialog or approval screen gets no key and waits for a person, and a stop deadline or a silent Herdr defers the clear', () => {
+describe('clear: unit tests generated from this BDD description: Given a used session of a slot whose run ended, When clearSession runs, Then only the agent-director clears it, with the clear command of the harness and a check that the session reference changed or the screen lost the run id, a failed check ends the harness and starts it again in the same pane, a dialog chrome or a blocked status gets no key and waits for a person while the words of the model on an idle screen are no dialog, a working or unknown agent gets no key into a dialog, and a stop deadline or a silent Herdr defers the clear', () => {
   it('[ADCL-01] a new session reference after the clear command is a cleared session', async () => {
     const rig = rigOf(usedSlot(), agentOf());
     const result = await clear(rig);
@@ -164,7 +165,7 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
     expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
     expect(callsOf(rig.herdr, 'notify')).toStrictEqual([
-      [`agent-director: ${FIRST} waits for you`, APPROVAL],
+      [`agent-director: ${FIRST} waits for you`, '2. No'],
     ]);
     expect(rig.cell.get().slots[0]?.session.state).toBe('used');
     rig.herdr.setScreen(FIRST, 'visible', 'ready for input');
@@ -270,5 +271,50 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     expect(
       valueOf(await drive(clearSession(rig.deps, input({ slot: 'nobody' }))({}), rig.clock)),
     ).toBe('skipped');
+  });
+
+  it('[ADCL-18] the words of the model on an idle screen are no approval: the session is cleared, not held for a person', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    rig.herdr.setScreen(FIRST, 'visible', PROSE);
+    expect(valueOf(await clear(rig))).toBe('cleared');
+    expect(callsOf(rig.herdr, 'notify')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'prompt')).toStrictEqual([[FIRST, '/clear']]);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
+  });
+
+  it('[ADCL-19] a blocked status with any screen gets no key and waits for a person', async () => {
+    const rig = rigOf(usedSlot(), agentOf({ status: 'blocked' }));
+    rig.herdr.setScreen(FIRST, 'visible', 'something nobody knows');
+    expect(valueOf(await clear(rig))).toBe('waiting');
+    expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'notify')).toHaveLength(1);
+  });
+
+  it('[ADCL-20] an agent of unknown status after 60 seconds gets no key: the slot waits for a person', async () => {
+    const rig = rigOf(usedSlot(), agentOf({ status: 'unknown' }));
+    rig.herdr.setScreen(FIRST, 'visible', 'a screen that Herdr cannot read');
+    expect(valueOf(await clear(rig))).toBe('waiting');
+    expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'notify')).toStrictEqual([
+      [`agent-director: ${FIRST} waits for you`, 'a screen that Herdr cannot read'],
+    ]);
+  });
+
+  it('[ADCL-21] a session that another life of the server started is ended and started again, with no clear command sent into it', async () => {
+    const slot = usedSlot({
+      session: {
+        state: 'used',
+        sessionRef: 'r1',
+        clearedAt: null,
+        startedIn: 'server-0',
+        lastTryAt: null,
+      },
+    });
+    const rig = rigOf(slot, agentOf());
+    expect(valueOf(await clear(rig))).toBe('restarted');
+    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
+    expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(1);
   });
 });

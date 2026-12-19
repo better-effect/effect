@@ -311,7 +311,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(steps.mayLiftHold({ hold: null, teamStop: undefined })).toBe(true);
     expect(() => steps.tickJobs({ retiring: [] })).toThrow('fake step tickJobs is not set');
     expect(steps.calls).toStrictEqual(['mayLiftHold', 'tickJobs']);
-    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(28);
+    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(27);
   });
 
   it('[ADFK-18] the fake log files its lines, and the fake signals count and wake the waiter', async () => {

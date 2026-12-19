@@ -125,6 +125,30 @@ export function jobSummaryLines(input: JobSummaryInput): readonly string[] {
   ];
 }
 
+function holdWho(by: Hold['by']): string {
+  switch (by) {
+    case 'sigint':
+    case 'stop-flag':
+    case 'stop-file':
+      return 'A stop by a person';
+    case 'sweep-log':
+      return 'A team stop on the sweep log';
+    case 'cap':
+      return 'A cap stop';
+    case 'breaker':
+      return 'A breaker stop';
+    default:
+      return by satisfies never;
+  }
+}
+
+function holdLine(hold: Hold): string {
+  const head = `${holdWho(hold.by)} holds since ${hold.at}.`;
+  return hold.by === 'sweep-log'
+    ? `${head} It holds until the team stop is removed.`
+    : `${head} Your go lifts it.`;
+}
+
 export function summaryLines(input: SummaryInput): readonly string[] {
   const { answer, flags, hold } = input;
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
@@ -138,9 +162,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     `Workers: ${String(total)}`,
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
     ...herdrLines(input),
-    ...(hold === null || hold === undefined
-      ? []
-      : [`A stop by a person holds since ${hold.at}. Your go lifts it.`]),
+    ...(hold === null || hold === undefined ? [] : [holdLine(hold)]),
     ...(flags.baseRef === DEFAULT_BASE_REF ? [] : [`Base ref: ${flags.baseRef}`]),
     ...(flags.only === undefined
       ? []
@@ -188,7 +210,7 @@ export function statusLines(state: DirectorState | undefined): readonly string[]
       .trimEnd(),
   );
   return [
-    ...(state.hold === null ? [] : [`A stop by a person holds since ${state.hold.at}.`]),
+    ...(state.hold === null ? [] : [`${holdWho(state.hold.by)} holds since ${state.hold.at}.`]),
     ...table,
   ];
 }

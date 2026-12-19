@@ -26,6 +26,9 @@ export {
 export type { JobChoice } from './choose-jobs.ts';
 
 export const MACHINE_LENGTH = 16;
+export const HASH_LENGTH = 4;
+const FNV_OFFSET = 0x81_1c_9d_c5;
+const FNV_PRIME = 0x01_00_01_93;
 export const DEFAULT_MACHINE = 'machine';
 export const PREFIX_QUESTION =
   'Prefix of your slots ([a-z][a-z0-9]{0,15}). Choose a prefix that no slot of your other session tool uses on this machine:';
@@ -52,11 +55,22 @@ export function decodeAnswer(text: string): OpResult<Answer, CheckFailed> {
   );
 }
 
+function hashOf(text: string): string {
+  let hash = FNV_OFFSET;
+  for (const char of text) {
+    hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), FNV_PRIME) >>> 0;
+  }
+  return hash.toString(36).padStart(HASH_LENGTH, '0').slice(-HASH_LENGTH);
+}
+
 export function defaultMachine(host: string): string {
   const named = host.toLowerCase().replaceAll(/[^a-z0-9-]+/gu, '-');
   const start = named.search(/[a-z]/u);
-  const cut = start === -1 ? '' : named.slice(start, start + MACHINE_LENGTH);
-  return cut === '' ? DEFAULT_MACHINE : cut;
+  const whole = start === -1 ? '' : named.slice(start);
+  if (whole === '') return DEFAULT_MACHINE;
+  if (whole.length <= MACHINE_LENGTH) return whole;
+  const head = whole.slice(0, MACHINE_LENGTH - HASH_LENGTH - 1).replace(/-+$/u, '');
+  return `${head}-${hashOf(whole)}`;
 }
 
 function lineProblem(line: AnswerLine, usable: readonly UsableHarness[]): string | undefined {

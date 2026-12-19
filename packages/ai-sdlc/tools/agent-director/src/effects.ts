@@ -1,8 +1,10 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { readLedger } from './effect-ledger.ts';
+import { entryFor, readLedger } from './effect-ledger.ts';
+import type { LedgerEntry } from './effect-ledger.ts';
 import { ownershipGate } from './effect-own.ts';
-import { currentRun, oneEffect } from './effect-step.ts';
+import { currentRun, oneEffect, precheck } from './effect-step.ts';
+import type { Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 import type { StateError } from './errors.ts';
 import type { RunRecord } from './model.ts';
@@ -76,16 +78,16 @@ function gateBefore(d: EffectDeps, run: RunRecord, index: number): Op<EffectEnd 
   });
 }
 
-function beforeEffect(
-  d: EffectDeps,
-  i: EffectInput,
-  run: RunRecord,
-  index: number,
-  released: boolean,
-): Op<Before, StateError> {
+function beforeEffect(s: Step, released: boolean): Op<Before, StateError> {
   return op<{ errors: StateError }>('before-effect')(async (ctx) => {
-    if (releasesAt(i, index)) return ctx.use(releaseBefore(d, i, index));
-    if (released) return { end: undefined, released };
+    const { d, i, run, index } = s;
+    if (releasesAt(i, index)) {
+      const refused = entryFor(s.ledger, index).intent ? undefined : await ctx.use(precheck(s));
+      if (refused !== undefined) return { end: refused, released };
+      const made = await ctx.use(releaseBefore(d, i, index));
+      if (made.end !== undefined) return made;
+      return { end: await ctx.use(gateBefore(d, currentRun(d, i), index)), released: true };
+    }
     return { end: await ctx.use(gateBefore(d, run, index)), released };
   });
 }
@@ -99,11 +101,12 @@ export function runEffects(d: EffectDeps, i: EffectInput): Op<EffectEnd, StateEr
       const effect = effects[index];
       if (effect === undefined) break;
       const run = currentRun(d, i);
-      const before = await ctx.use(beforeEffect(d, i, run, index, released));
+      const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
+      const step: Step = { d, i, index, effect, ledger, run };
+      const before = await ctx.use(beforeEffect(step, released));
       if (before.end !== undefined) return before.end;
       released = before.released;
-      const ledger = await ctx.use(readLedger(d.files, run.runDir));
-      const stop = await ctx.use(oneEffect({ d, i, index, effect, ledger, run }, first));
+      const stop = await ctx.use(oneEffect(step, first));
       if (stop !== undefined) return stop.end;
     }
     return { kind: 'done', effectsDone: effects.length, released };

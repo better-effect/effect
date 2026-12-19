@@ -231,6 +231,20 @@ export function toChecks(rows: readonly unknown[]): readonly PullCheck[] | undef
   return decodeAll(rows, toCheck);
 }
 
+export interface WorkCommit {
+  readonly message: string;
+  readonly merge: boolean;
+}
+
+export function toCommit(row: unknown): WorkCommit | undefined {
+  if (!isRecord(row)) return undefined;
+  const message = textField(row, 'message');
+  const parents = numberField(row, 'parents');
+  return message === undefined
+    ? undefined
+    : { message, merge: parents !== undefined && parents > 1 };
+}
+
 export function toReview(row: unknown): TrackerReview | undefined {
   if (!isRecord(row)) return undefined;
   const id = numberField(row, 'id');

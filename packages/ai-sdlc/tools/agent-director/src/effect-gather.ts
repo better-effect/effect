@@ -10,6 +10,8 @@ import type { GitError, TrackerError } from './errors.ts';
 import { MARKER_LINES } from './marker-keys.ts';
 import type { MarkerKey } from './marker-keys.ts';
 import { parseMarker } from './markers.ts';
+import { grantLinkOf } from './grant-url.ts';
+import { evidenceOf } from './swap-evidence.ts';
 import type { SwapFacts } from './transitions.ts';
 
 export interface Gathered {
@@ -56,6 +58,16 @@ function runCommitsOf(d: EffectDeps, i: EffectInput): Op<readonly string[], GitE
     : d.git.ownCommits(wt, base);
 }
 
+function grantOf(snapshot: ItemSnapshot, i: EffectInput): string | undefined {
+  return i.order.facts.independence === 'granted'
+    ? grantLinkOf(snapshot, {
+        stage: i.order.state,
+        agentId: i.order.agentId,
+        head: snapshot.pull?.headSha,
+      })
+    : undefined;
+}
+
 export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError> {
   return op<{ errors: TrackerError }>('effect-gather')(async (ctx) => {
     const snapshot = await ctx.use(snapshotOf(d, i));
@@ -86,7 +98,7 @@ export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError
         labels: snapshot.issue.labels,
         markers,
         independence: i.order.facts.independence,
-        grantUrl: undefined,
+        grantUrl: grantOf(snapshot, i),
         authorModel:
           authorKey === undefined
             ? undefined
@@ -125,10 +137,17 @@ function claimStageBefore(
 export function swapFactsOf(g: Gathered, posted: readonly MarkerKey[]): SwapFacts {
   const label = g.snapshot.issue.labels.find((name) => name.startsWith('stage:'));
   const stage = claimStageBefore(g.snapshot, g.markers);
+  const evidence = evidenceOf({
+    markers: g.markers,
+    agentId: g.facts.agentId,
+    prHead: g.facts.prHead,
+    issueBody: g.snapshot.issue.body,
+  });
   return {
     label: label === undefined ? undefined : stageOf(label.slice('stage:'.length)),
-    newestStageMarker: g.markers.at(-1)?.key,
+    newestStageMarker: evidence.newest?.key,
     claimStageBeforeFrozenLine: stage === undefined ? undefined : stageOf(stage),
     postedMarkers: posted,
+    evidence,
   };
 }

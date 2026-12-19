@@ -1,6 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { argv, env, exit, stderr, stdout } from 'node:process';
 import type { Command } from '../../../agent-director/src/model.ts';
+import { isDoubleOrder, modelDouble } from './model-double.ts';
+import type { DoubleScript } from './model-double.ts';
 
 export interface StubWorkspace {
   workspaceId: string;
@@ -23,7 +26,6 @@ export interface StubAgent {
 
 export interface HerdrStubState {
   counter: number;
-  serverPid: number;
   workspaces: StubWorkspace[];
   agents: StubAgent[];
   panes: Record<string, string>;
@@ -37,6 +39,7 @@ export interface StubScriptEntry {
   readonly screen?: string;
   readonly result?: { readonly path: string; readonly text: string };
   readonly notReady?: { readonly screen: string };
+  readonly modelDouble?: DoubleScript;
 }
 
 export type StubScript = Readonly<Record<string, StubScriptEntry>>;
@@ -55,6 +58,7 @@ export const STUB_METHODS: readonly string[] = Object.freeze([
   'pane.run',
   'pane.wait_output',
   'pane.report_metadata',
+  'pane.process_info',
   'notification.show',
 ]);
 const CLEAR_COMMANDS: readonly string[] = Object.freeze(['/clear', '/new']);
@@ -63,7 +67,6 @@ const EXIT_KEYS: readonly string[] = Object.freeze(['ctrl+c', 'ctrl+c']);
 export function emptyStubState(): HerdrStubState {
   return {
     counter: 0,
-    serverPid: 4242,
     workspaces: [],
     agents: [],
     panes: {},
@@ -220,6 +223,15 @@ function paneWait({ state, args }: Context): Reply {
     : fail('timeout', `no output ${text} in ${pane}`);
 }
 
+function paneProcessInfo({ state, args }: Context): Reply {
+  const pane = valueOf(args, '--pane') ?? '';
+  if (!(pane in state.panes)) return fail('not_found', `no pane ${pane}`);
+  const agent = state.agents.find((known) => known.paneId === pane);
+  return good({
+    foreground_processes: [{ pid: 1, name: agent === undefined ? 'zsh' : agent.kind }],
+  });
+}
+
 function paneToken({ state, args }: Context): Reply {
   const [name = '', value = ''] = (valueOf(args, '--token') ?? '').split('=');
   state.tokens[`${args[2] ?? ''}:${name}`] = value;
@@ -237,7 +249,7 @@ function agentStart({ state, args }: Context): Reply {
     status: 'idle',
     sessionRef: nextID(state, 'sess-'),
     completionSeq: 0,
-    screen: `model: ${model}\n`,
+    screen: `herdr-double model ${model}\n`,
     model,
     queue: [],
   };
@@ -253,8 +265,12 @@ function writeResult(entry: StubScriptEntry): void {
   if (entry.result !== undefined) writeFileSync(entry.result.path, entry.result.text);
 }
 
+function isTarget(agent: StubAgent, target: string | undefined): boolean {
+  return agent.name === target || agent.paneId === target;
+}
+
 function agentGet({ state, script, args }: Context): Reply {
-  const agent = state.agents.find((known) => known.name === args[2]);
+  const agent = state.agents.find((known) => isTarget(known, args[2]));
   if (agent === undefined) return fail('not_found', `no agent ${args[2] ?? ''}`);
   const next = agent.queue.shift();
   if (next !== undefined) {
@@ -284,7 +300,30 @@ function agentPrompt({ state, script, args }: Context): Reply {
     return fail('agent_not_ready', 'the agent waits for a person');
   }
   state.prompts.push({ name: agent.name, text });
-  return CLEAR_COMMANDS.includes(text) ? clearAgent(state, agent) : workAgent(agent, entry);
+  if (CLEAR_COMMANDS.includes(text)) return clearAgent(state, agent);
+  const turn = state.prompts.filter(
+    (prompt) => prompt.name === agent.name && !CLEAR_COMMANDS.includes(prompt.text),
+  ).length;
+  runModelDouble(text, entry, turn);
+  return workAgent(agent, entry);
+}
+
+const ORDER_FILE = /(\/\S+?)\/work-order(?:-\d+)?\.md/u;
+
+function runModelDouble(text: string, entry: StubScriptEntry | undefined, turn: number): void {
+  const dir = ORDER_FILE.exec(text)?.[1];
+  const script = entry?.modelDouble;
+  if (dir === undefined || script === undefined) return;
+  const orderFile = path.join(dir, 'work-order.json');
+  if (!existsSync(orderFile)) return;
+  const parsed: unknown = JSON.parse(readFileSync(orderFile, 'utf8'));
+  if (!isDoubleOrder(parsed)) return;
+  const output = modelDouble(parsed, script, turn);
+  for (const [file, body] of Object.entries(output.files)) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), body);
+  }
+  if (output.result !== undefined) writeFileSync(path.join(dir, 'result.json'), output.result);
 }
 
 function clearAgent(state: HerdrStubState, agent: StubAgent): Reply {
@@ -302,10 +341,10 @@ function workAgent(agent: StubAgent, entry: StubScriptEntry | undefined): Reply 
 
 function agentKeys({ state, args }: Context): Reply {
   const keys = args.slice(3);
-  const found = state.agents.some((known) => known.name === args[2]);
+  const found = state.agents.some((known) => isTarget(known, args[2]));
   if (!found) return fail('not_found', `no agent ${args[2] ?? ''}`);
   if (keys.length === EXIT_KEYS.length && keys.every((key, at) => key === EXIT_KEYS[at])) {
-    state.agents = state.agents.filter((known) => known.name !== args[2]);
+    state.agents = state.agents.filter((known) => !isTarget(known, args[2]));
   }
   return good();
 }
@@ -335,6 +374,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({
   'pane run': paneRun,
   'pane wait-output': paneWait,
   'pane report-metadata': paneToken,
+  'pane process-info': paneProcessInfo,
   'agent start': agentStart,
   'agent list': agentList,
   'agent get': agentGet,
@@ -344,7 +384,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({
   'integration status': integrationStatus,
   'integration install': integrationInstall,
   'notification show': () => good(),
-  'status server': ({ state }) => good({ server: { pid: state.serverPid } }),
+  'status server': () => good({ server: { pid: process.ppid } }),
   'api schema': () => good({ methods: STUB_METHODS }),
 });
 

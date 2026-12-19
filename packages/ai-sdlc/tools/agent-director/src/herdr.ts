@@ -8,7 +8,15 @@ import { HERDR_CODES, HerdrError } from './errors.ts';
 import type { ExecError } from './errors.ts';
 import type { Command } from './model.ts';
 import type { Exec, ExecOutput, HerdrPort } from './ports.ts';
-import { decodeEnvelope, toAgent, toIntegration, toPlace, toWorkspace } from './herdr-decode.ts';
+import { tried } from './try-op.ts';
+import {
+  decodeEnvelope,
+  toAgent,
+  toForeground,
+  toIntegration,
+  toPlace,
+  toWorkspace,
+} from './herdr-decode.ts';
 import type { Envelope, EnvelopeFailure } from './herdr-decode.ts';
 
 export interface HerdrPortInput {
@@ -24,6 +32,7 @@ const EXEC_CODES: Readonly<Record<ExecError['reason'], string>> = Object.freeze(
 });
 
 const PID_TEXT: Readonly<RegExp> = Object.freeze(/pid\D*(\d+)/iu);
+const PID_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 
 function failure(message: string, code: string): HerdrError {
   return new HerdrError({ message, code });
@@ -126,7 +135,7 @@ function textOf(value: unknown): string | undefined {
   return isString(value) ? value : propertyOf(value, 'text', isString);
 }
 
-function serverIDOf(out: ExecOutput): string | undefined {
+function serverPidOf(out: ExecOutput): string | undefined {
   const envelope = decodeEnvelope(out.stdout);
   if (typeof envelope === 'object' && 'ok' in envelope) {
     const server = recordOf(envelope.ok, 'server');
@@ -134,6 +143,28 @@ function serverIDOf(out: ExecOutput): string | undefined {
     if (typeof pid === 'number' || typeof pid === 'string') return String(pid);
   }
   return PID_TEXT.exec(out.stdout)?.[1];
+}
+
+function serverIDOf(input: HerdrPortInput): Op<string | undefined, HerdrError> {
+  return op<{ errors: HerdrError }>('herdr-server-id')(async (ctx) => {
+    const out = await ctx.use(raw(input, ['status', 'server'], 0));
+    const pid = out.code === 0 ? serverPidOf(out) : undefined;
+    if (pid === undefined || !PID_NUMBER.test(pid)) return undefined;
+    const started = await ctx.use(
+      tried(
+        input.exec({
+          command: 'ps',
+          args: ['-o', 'lstart=', '-p', pid],
+          timeout: input.timeout ?? CHECK_LIMIT_MS,
+        }),
+      ),
+    );
+    const at =
+      started.ok && started.value.code === 0
+        ? started.value.stdout.trim().replaceAll(/\s+/gu, '-')
+        : '';
+    return at === '' ? undefined : `${pid}@${at}`;
+  });
 }
 
 function versionOf(input: HerdrPortInput): Op<string, HerdrError> {
@@ -186,10 +217,7 @@ export function herdrPort(input: HerdrPortInput): HerdrPort {
   const port: HerdrPort = {
     version: () => versionOf(input),
     serverRuns: () => map(raw(input, ['status', 'server'], 0), (out) => out.code === 0),
-    serverID: () =>
-      map(raw(input, ['status', 'server'], 0), (out) =>
-        out.code === 0 ? serverIDOf(out) : undefined,
-      ),
+    serverID: () => serverIDOf(input),
     schema: () => schemaOf(input),
     integrations: () =>
       map(run(['integration', 'status']), (value) => listOf(value, 'integrations', toIntegration)),
@@ -226,6 +254,8 @@ export function herdrPort(input: HerdrPortInput): HerdrPort {
         '--token',
         `${name}=${value}`,
       ]),
+    foreground: (paneID) =>
+      map(run(['pane', 'process-info', '--pane', paneID]), (value) => toForeground(value)),
     agents: () => map(run(['agent', 'list']), (value) => listOf(value, 'agents', toAgent)),
     agent: (name) => agentOf(input, name),
     startAgent: (start) =>

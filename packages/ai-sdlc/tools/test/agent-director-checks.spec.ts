@@ -7,6 +7,7 @@ import {
   contractGaps,
   firstStop,
   HERDR_FIX,
+  isHerdrDouble,
   runChecks,
   checkHerdr,
 } from '../agent-director/src/checks.ts';
@@ -114,11 +115,38 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(w.git.calls.map((call) => call.method)).not.toContain('standOn');
   });
 
-  it('[AD-CHK-03] the head is behind origin/main and the clone is clean: standOn runs and the check passes (valid)', async () => {
+  it('[AD-CHK-03] the head is behind origin/main and the clone is clean: the check passes and the clone does not move before go (valid)', async () => {
     const { w, report } = await checkedWorld({ head: OTHER_SHA });
-    expect(lineOf(report, '7').detail).toBe(`moved to ${'a'.repeat(12)}`);
+    expect(lineOf(report, '7').detail).toBe(`will move to ${'a'.repeat(12)} after go`);
     expect(lineOf(report, '7').level).toBe('OK');
-    expect(w.git.calls.map((call) => call.method)).toContain('standOn');
+    expect(w.git.calls.map((call) => call.method)).not.toContain('standOn');
+  });
+
+  it('[AD-CHK-24] a dry run says that it would move and never moves the clone (valid)', async () => {
+    const { w, report } = await checkedWorld({ head: OTHER_SHA, dryRun: true });
+    expect(lineOf(report, '7').detail).toBe(`would move to ${'a'.repeat(12)}`);
+    expect(lineOf(report, '7').level).toBe('OK');
+    expect(w.git.calls.map((call) => call.method)).not.toContain('standOn');
+  });
+
+  it('[AD-CHK-25] the double is the stub by its version only: a command that was given with a real version is no double (invalid)', async () => {
+    const harnesses = { claude: { verified: false }, codex: { verified: false } };
+    const real = await checkedWorld({ harnesses, herdrDouble: true, herdrVersion: '1.4.0' });
+    expect(real.report.usable).toStrictEqual([]);
+    expect(lineOf(real.report, '8b', 'claude verified with Herdr').level).toBe('WARN');
+    const stub = await checkedWorld({ harnesses, herdrDouble: true });
+    expect(stub.report.usable.map((item) => item.harness.kind)).toStrictEqual(['claude', 'codex']);
+    const unasked = await checkedWorld({ harnesses, herdrVersion: '0.0.0-stub' });
+    expect(unasked.report.usable).toStrictEqual([]);
+    expect(isHerdrDouble('0.0.0-stub')).toBe(true);
+    expect(isHerdrDouble('1.4.0')).toBe(false);
+    expect(isHerdrDouble('0.0.0-stubborn')).toBe(false);
+    expect(isHerdrDouble(undefined)).toBe(false);
+  });
+
+  it('[AD-CHK-26] the fix for a base ref with no file names no branch of an epic (invalid)', () => {
+    expect(BASE_REF_FIX).not.toContain('issue-3562');
+    expect(BASE_REF_FIX).toContain('--base-ref');
   });
 
   it('[AD-CHK-04] the clone has a changed file: FAIL names the file and standOn never runs (invalid)', async () => {

@@ -11,12 +11,14 @@ import {
   tried,
 } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import type { StateError } from './errors.ts';
+import type { StateError, TrackerError } from './errors.ts';
+import { withReadBack } from './retry-budget.ts';
 import { claimLine, holderOf, newestOf, releasedLine } from './markers.ts';
 import type { ClaimMarker, ParsedMarker } from './markers.ts';
 import { leaseUntilOf, RUN_FILES } from './model.ts';
 import type { WorkState } from './model.ts';
 import type { StateCell } from './state-cell.ts';
+import { patchSlot } from './state-cell.ts';
 import type { Claimed } from './steps.ts';
 
 export {
@@ -240,6 +242,8 @@ export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult,
           event: 'ambiguous-create',
           detail: { ref: started.ref },
         });
+        await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
+        return { kind: 'pending', why: 'the claim ref create is unclear: recover resolves it' };
       }
       return ctx.use(rejected(ports, input, started, `claim ref ${created}`));
     }
@@ -267,7 +271,14 @@ export function continuePaused(
   input: ClaimInput & { readonly old: ClaimMarker },
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-continue-paused')(async (ctx) => {
+    const paused = ports.state.get().slots.find((slot) => slot.slot === input.slot)
+      ?.run?.pausedRounds;
     const started = await ctx.use(begin(ports, input));
+    await ctx.use(
+      patchSlot(ports.state, input.slot, (slot) =>
+        slot.run === null ? slot : { ...slot, run: { ...slot.run, pausedRounds: paused ?? 0 } },
+      ),
+    );
     const { old } = input;
     const found = await ctx.use(
       checked(ports, input, started, (fresh) => {
@@ -296,6 +307,38 @@ export function continuePaused(
   });
 }
 
+function postReleasedOnce(
+  ports: ClaimPorts,
+  issue: number,
+  line: string,
+  run: string | undefined,
+): Op<boolean> {
+  const landed = (): Op<{ readonly id: number; readonly url: string } | undefined, TrackerError> =>
+    op<{ errors: TrackerError }>('claim-released-read-back')(async (ctx) => {
+      const read = await ctx.use(ports.tracker.comments(issue));
+      return read.find((comment) => {
+        const marker = markersOf([comment])[0];
+        return (
+          marker?.kind === 'released' && marker.reason === 'lease-expired' && marker.run === run
+        );
+      });
+    });
+  return op('claim-post-released-once')(async (ctx) => {
+    const got = await ctx.use(
+      tried(
+        ports,
+        () =>
+          withReadBack(() => ports.tracker.postComment(issue, line), landed, {
+            budgets: ports.retry,
+            wait: () => ports.waitMs,
+          }),
+        false,
+      ),
+    );
+    return got.ok;
+  });
+}
+
 export function takeOverExpired(
   ports: ClaimPorts,
   input: ClaimInput & { readonly expired: ClaimMarker },
@@ -315,8 +358,8 @@ export function takeOverExpired(
       reason: 'lease-expired',
       run: input.expired.run,
     });
-    const posted = await ctx.use(tried(ports, () => ports.tracker.postComment(input.issue, line)));
-    if (!posted.ok) return 'unknown';
+    const posted = await ctx.use(postReleasedOnce(ports, input.issue, line, input.expired.run));
+    if (!posted) return 'unknown';
     const ref = claimRef(input.state, input.issue);
     const deleted = await ctx.use(tried(ports, () => ports.tracker.deleteRef(ref)));
     return deleted.ok ? 'go' : 'unknown';

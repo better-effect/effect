@@ -1,14 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES } from './constants.ts';
-import { DIALOGS, looksLikeApproval, matchDialog } from './dialogs.ts';
+import { DIALOGS, matchDialog, showsDialog } from './dialogs.ts';
 import type { StateError } from './errors.ts';
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import type { AgentStatus, RunRecord, SlotRecord } from './model.ts';
 import { clearSession } from './session-clear.ts';
-import { patchSession, recordOf } from './session-kit.ts';
+import { liveServer, patchSession, recordOf, RETRY_START_MS, startedHere } from './session-kit.ts';
 import { startInPane } from './session-start.ts';
 import type { Ownership, SendOutcome } from './steps.ts';
 import { tried, valueOp } from './try-op.ts';
@@ -75,6 +75,10 @@ function restart(deps: LaunchDeps, facts: Facts): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('gate-restart')(async (ctx) => {
     const { record, input } = facts;
     if (record.herdr === null) return softOf(deps, facts, 'no pane for the slot');
+    const last = Date.parse(record.session.lastTryAt ?? '');
+    if (!Number.isNaN(last) && deps.clock.now() - last < RETRY_START_MS) {
+      return softOf(deps, facts, 'session start waits');
+    }
     await ctx.use(patchSession(deps, input.slot, { state: 'lost' }));
     const started = await ctx.use(
       startInPane(deps, {
@@ -124,6 +128,8 @@ const agentCheck: Check = (deps, facts) =>
     if (agent.kind !== facts.record.harness) {
       return softOf(deps, facts, 'another harness holds the pane');
     }
+    const server = await ctx.use(liveServer(deps));
+    if (!startedHere(facts.record, server)) return ctx.use(restart(deps, facts));
     return ctx.use(statusCheck(deps, facts, agent.status));
   });
 
@@ -161,7 +167,7 @@ const sessionCheck: Check = (deps, facts) => {
 
 function neededFile(facts: Facts): string | undefined {
   const { mode } = facts.input;
-  if (mode.kind === 'order') return runFile(facts.run, RUN_FILES.orderText);
+  if (mode.kind === 'order') return mode.explicit?.file ?? runFile(facts.run, RUN_FILES.orderText);
   return mode.followUp.kind === 'nudge' ? undefined : mode.followUp.file;
 }
 
@@ -183,7 +189,7 @@ const screenCheck: Check = (deps, facts) =>
     const read = await ctx.use(tried(deps.herdr.read(facts.input.slot, 'visible')));
     if (!read.ok) return softOf(deps, facts, `herdr: ${read.error.code}`);
     const known = matchDialog(read.value, facts.record.harness, 'run', deps.dialogs ?? DIALOGS);
-    if (known === undefined && !looksLikeApproval(read.value)) return undefined;
+    if (known === undefined && !showsDialog(read.value)) return undefined;
     return {
       kind: 'blocked',
       dialog: await ctx.use(answerDialog(deps, { slot: facts.input.slot })),

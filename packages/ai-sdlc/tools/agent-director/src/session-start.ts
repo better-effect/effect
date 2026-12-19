@@ -1,17 +1,22 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { HARNESS_KINDS } from './constants.ts';
 import { HERDR_CODES } from './errors.ts';
 import type { StateError } from './errors.ts';
 import { bottomOf, lastLine, matchDialog } from './dialogs.ts';
 import type { Dialog } from './dialogs.ts';
 import type { HarnessKind } from './model.ts';
 import type { Agent } from './ports.ts';
+import { jobPaneEnv, jobUnset } from './job-order.ts';
+import { idleShell, occupantOf } from './session-occupant.ts';
 import { ENV_MARK, envLine, keyVariablesOf, paneEnv, provesModel } from './session-env.ts';
+import type { EnvLineInput } from './session-env.ts';
 import {
   DIALOG_SETTLE_MS,
   ENV_WAIT_MS,
   endHarness,
   harnessKindOf,
+  liveServer,
   MAX_START_DIALOGS,
   nowIso,
   patchSession,
@@ -20,6 +25,7 @@ import {
   recordOf,
   RETRY_START_MS,
   setToken,
+  startedHere,
   START_MS,
   WHY_MAX,
 } from './session-kit.ts';
@@ -153,28 +159,47 @@ export function proveAndMark(deps: SessionDeps, input: StartInput): Op<StartResu
   });
 }
 
+function envOf(deps: SessionDeps, input: StartInput, nonce: string): EnvLineInput {
+  const role = recordOf(deps, input.slot)?.role ?? 'worker';
+  const harness = deps.harnessOf(input.harness);
+  if (role === 'worker') {
+    const env = paneEnv({
+      home: deps.paths.home,
+      nxCache: deps.paths.nxCache,
+      slot: input.slot,
+      model: input.model,
+      harness,
+    });
+    return { env, unset: keyVariablesOf(deps.harnessOf), nonce, shell: deps.shell };
+  }
+  return {
+    env: jobPaneEnv({
+      nxCache: deps.paths.nxCache,
+      slot: input.slot,
+      job: role,
+      model: input.model,
+      harness,
+    }),
+    unset: jobUnset(HARNESS_KINDS.map((kind) => deps.harnessOf(kind))),
+    nonce,
+    shell: deps.shell,
+    guard: false,
+  };
+}
+
 function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
   return op<{ errors: StateError }>('start-shell')(async (ctx) => {
-    const occupant = await ctx.use(tried(deps.herdr.agent(input.paneId)));
-    if (!occupant.ok) return stop(notStarted(herdrWhy(occupant.error.code)));
-    if (occupant.value !== undefined) {
-      const kind = harnessKindOf(occupant.value.kind) ?? input.harness;
+    const occupant = await ctx.use(occupantOf(deps, input.paneId));
+    if (!occupant.ok) return stop(notStarted(occupant.why));
+    if (occupant.agent !== undefined) {
+      const kind = harnessKindOf(occupant.agent.kind) ?? input.harness;
       const ended = await ctx.use(endHarness(deps, { target: input.paneId, harness: kind }));
       if (!ended) return stop(notStarted('another program holds the pane'));
     }
+    const proof = await ctx.use(idleShell(deps, input.paneId));
+    if (!proof.ok) return stop(notStarted(proof.why));
     const nonce = `${input.slot}-${deps.clock.now().toString(36)}`;
-    const line = envLine({
-      env: paneEnv({
-        home: deps.paths.home,
-        nxCache: deps.paths.nxCache,
-        slot: input.slot,
-        model: input.model,
-        harness: deps.harnessOf(input.harness),
-      }),
-      unset: keyVariablesOf(deps.harnessOf),
-      nonce,
-      shell: deps.shell,
-    });
+    const line = envLine(envOf(deps, input, nonce));
     const typed = await ctx.use(tried(deps.herdr.runInPane(input.paneId, line)));
     if (!typed.ok) return stop(notStarted(herdrWhy(typed.error.code)));
     const waited = await ctx.use(
@@ -197,7 +222,7 @@ function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
           state: 'not-started',
           sessionRef: null,
           clearedAt: null,
-          startedIn: null,
+          startedIn: input.serverId ?? null,
         },
       })),
     );
@@ -231,9 +256,10 @@ function markTry(deps: SessionDeps, slot: string): Op<void, StateError> {
   });
 }
 
-export function startInPane(deps: SessionDeps, input: StartInput): Op<StartResult, StateError> {
+export function startInPane(deps: SessionDeps, given: StartInput): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('start-in-pane')(async (ctx) => {
-    await ctx.use(markTry(deps, input.slot));
+    await ctx.use(markTry(deps, given.slot));
+    const input: StartInput = { ...given, serverId: await ctx.use(liveServer(deps)) };
     const shell = await ctx.use(shellReady(deps, input));
     if (!shell.go) return shell.result;
     const agent = await ctx.use(started(deps, input));
@@ -246,8 +272,10 @@ function resume(
   deps: SessionDeps,
   start: StartInput,
   agent: Agent | undefined,
+  own: boolean,
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('retry-start-resume')(async (ctx) => {
+    if (!own) return ctx.use(startInPane(deps, start));
     const status = agent?.status;
     switch (status) {
       case undefined:
@@ -282,11 +310,11 @@ export function retryStart(
       harness: record.harness,
       model: record.model,
       paneId: record.herdr.paneId,
-      serverId: input.serverId,
+      serverId: await ctx.use(liveServer(deps)),
     };
     await ctx.use(markTry(deps, input.slot));
     const found = await ctx.use(tried(deps.herdr.agent(input.slot)));
     if (!found.ok) return notStarted(herdrWhy(found.error.code));
-    return ctx.use(resume(deps, start, found.value));
+    return ctx.use(resume(deps, start, found.value, startedHere(record, start.serverId)));
   });
 }

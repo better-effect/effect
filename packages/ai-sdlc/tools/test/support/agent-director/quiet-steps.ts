@@ -88,7 +88,6 @@ export function quietSteps(): Steps {
       }),
     readTelemetry: () => done(new Map()),
     finishRun: () => done({ kind: 'no-run' }),
-    jobIntervals: () => done({}),
     tickJobs: () => done(undefined),
   };
 }

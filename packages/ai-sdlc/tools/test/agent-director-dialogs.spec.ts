@@ -7,8 +7,8 @@ import {
   dialogsFor,
   isSafeDialog,
   lastLine,
-  looksLikeApproval,
   matchDialog,
+  showsDialog,
 } from '../agent-director/src/dialogs.ts';
 import type { Dialog } from '../agent-director/src/dialogs.ts';
 
@@ -75,11 +75,13 @@ describe('dialogs: unit tests generated from this BDD description: Given a scree
     expect(isSafeDialog(byPattern)).toBe(false);
   });
 
-  it('[ADDL-08] an approval screen is recognised', () => {
-    expect(looksLikeApproval('Do you want to proceed? (y/n)')).toBe(true);
-    expect(matchDialog('Do you want to proceed? (y/n)', 'claude', 'run')).toBeUndefined();
+  it('[ADDL-08] a dialog is recognised by its chrome at the bottom of the screen', () => {
+    const chrome = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
+    expect(showsDialog(chrome)).toBe(true);
+    expect(showsDialog('Allow this tool?\n› 1. Allow once\n  2. Deny')).toBe(true);
+    expect(matchDialog(chrome, 'claude', 'run')).toBeUndefined();
     expect(APPROVAL_SIGNS.length).toBeGreaterThan(0);
-    expect(looksLikeApproval('All done, ready for input')).toBe(false);
+    expect(showsDialog('All done, ready for input')).toBe(false);
   });
 
   it('[ADDL-09] a pattern with the flag g matches twice in a row', () => {
@@ -98,9 +100,21 @@ describe('dialogs: unit tests generated from this BDD description: Given a scree
 
   it('[ADDL-10] an empty screen matches nothing', () => {
     expect(matchDialog('', 'claude', 'start')).toBeUndefined();
-    expect(looksLikeApproval('')).toBe(false);
+    expect(showsDialog('')).toBe(false);
     expect(lastLine('')).toBe('');
     expect(bottomOf('\n\n')).toBe('');
+  });
+
+  it('[ADDL-12] the words of the model are no dialog: approve, allow and y/n in prose and a selector without a sign', () => {
+    expect(showsDialog('verdict: approve\nthe change is fine; allow the merge (y/n)')).toBe(false);
+    expect(showsDialog('Allow\nApprove\nDo you want to proceed?')).toBe(false);
+    expect(showsDialog('Here are the steps:\n❯ 1. read the file\n  2. write the file')).toBe(false);
+  });
+
+  it('[ADDL-13] chrome above the last five lines of the screen is no dialog', () => {
+    const chrome = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
+    expect(showsDialog(padded(chrome, 0))).toBe(true);
+    expect(showsDialog(`${chrome}\n${below(6)}`)).toBe(false);
   });
 
   it('[ADDL-11] the run list is empty', () => {

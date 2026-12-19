@@ -52,7 +52,7 @@ const REVIEW_STAGES: readonly string[] = Object.freeze([
 ]);
 const NONE_REASON = 'a none comment must not start with a marker word';
 const LABEL_SHAPES: readonly Readonly<RegExp>[] = Object.freeze([
-  /^priority:(?:hotfix|P0|P1|P2|P3)$/u,
+  /^priority:(?:P1|P2|P3)$/u,
   /^scope:.+$/u,
   /^epic:.+$/u,
   /^system-change$/u,
