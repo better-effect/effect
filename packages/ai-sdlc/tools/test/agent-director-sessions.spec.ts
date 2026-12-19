@@ -89,7 +89,7 @@ function blockedAtStart(screen: string): WrapHerdr {
     sendKeys: (name, keys) => async () => {
       const sent = await base.sendKeys(name, keys)({});
       base.setStatus(name, 'idle');
-      base.setScreen(name, 'visible', `claude --model ${SONNET}`);
+      base.setScreen(name, 'visible', `claude model ${SONNET}`);
       return sent;
     },
   });
@@ -240,6 +240,24 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     });
     expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
     expect(startsOf(rig)).toStrictEqual(['not-started']);
+  });
+
+  it('[ADSE-30] a model that is not confirmed leaves an event with the bottom of the start screen, so a person sees what the harness drew', async () => {
+    const rig = sessionRig({ harness: { claude: { modelProof: /never-on-screen/u } } });
+    await ensure(rig, answerOf(1));
+    const event = rig.log.events.find((entry) => entry.event === 'model-not-confirmed');
+    expect(event?.slot).toBe(FIRST);
+    expect(JSON.stringify(event?.detail)).toContain(`claude model ${SONNET}`);
+  });
+
+  it('[ADSE-31] a model that is not confirmed because the screen cannot be read leaves the event with no screen', async () => {
+    const rig = sessionRig({
+      noProof: true,
+      wrap: (base) => ({ ...base, read: () => failing('failed') }),
+    });
+    await ensure(rig, answerOf(1));
+    const event = rig.log.events.find((entry) => entry.event === 'model-not-confirmed');
+    expect(event?.detail).toStrictEqual({ screen: '' });
   });
 
   it('[ADSE-10] a harness with no proof pattern is never ready', async () => {
@@ -426,7 +444,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
       },
     });
     const rig = existing({}, stuck);
-    rig.herdr.setScreen(FIRST, 'visible', `claude --model ${SONNET}`);
+    rig.herdr.setScreen(FIRST, 'visible', `claude model ${SONNET}`);
     const result = await drive(
       retryStart(rig.deps, { slot: FIRST, serverId: SERVER })({}),
       rig.clock,
@@ -667,7 +685,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
         },
       });
       const rig = existing({}, stuck);
-      rig.herdr.setScreen(FIRST, 'visible', `claude --model ${SONNET}`);
+      rig.herdr.setScreen(FIRST, 'visible', `claude model ${SONNET}`);
       const result = await drive(
         retryStart(rig.deps, { slot: FIRST, serverId: SERVER })({}),
         rig.clock,
@@ -696,7 +714,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
         },
       }),
     );
-    rig.herdr.setScreen(FIRST, 'visible', `claude --model ${SONNET}`);
+    rig.herdr.setScreen(FIRST, 'visible', `claude model ${SONNET}`);
     id = 'server-2';
     const result = await drive(
       retryStart(rig.deps, { slot: FIRST, serverId: SERVER })({}),
@@ -723,7 +741,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
         },
       }),
     );
-    rig.herdr.setScreen(FIRST, 'visible', `claude --model ${SONNET}`);
+    rig.herdr.setScreen(FIRST, 'visible', `claude model ${SONNET}`);
     const result = await drive(
       retryStart(rig.deps, { slot: FIRST, serverId: undefined })({}),
       rig.clock,

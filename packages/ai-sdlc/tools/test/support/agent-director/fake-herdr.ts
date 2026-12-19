@@ -49,6 +49,11 @@ function linesOf(text: string, lines: number | undefined): string {
   return lines === undefined ? text : text.split('\n').slice(-lines).join('\n');
 }
 
+function modelOf(args: readonly string[]): string {
+  const at = args.findIndex((arg) => arg === '--model' || arg === '-m');
+  return args[at + 1] ?? '';
+}
+
 export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
   const b = bench<keyof HerdrPort, HerdrError>();
   const spaces = new Map<string, Workspace>();
@@ -190,7 +195,7 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
           entries.set(input.name, {
             agent,
             screens: {
-              visible: `${input.kind} ${input.args.join(' ')}`,
+              visible: `${input.kind} model ${modelOf(input.args)}`,
               'recent-unwrapped': '',
             },
           });

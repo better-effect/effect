@@ -44,11 +44,11 @@ export function paneEnv(input: PaneEnvInput): Readonly<Record<string, string>> {
 }
 
 export function shellQuote(value: string, shell: ShellKind): string {
-  const escaped =
+  const quoted =
     shell === 'fish'
       ? value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
       : value.replaceAll("'", "'\\''");
-  return `'${escaped}'`;
+  return `'${quoted}'`;
 }
 
 export function keyVariablesOf(harnessOf: (kind: HarnessKind) => HarnessPort): readonly string[] {
@@ -80,6 +80,34 @@ export function envLine(input: EnvLineInput): string {
   return `export ${sets}${unset} && ${print}`;
 }
 
+const NOT_WORD: Readonly<RegExp> = Object.freeze(/[^a-z0-9]+/u);
+const VENDOR_PREFIX = 'claude-';
+
+function dashed(text: string): string {
+  return `-${text
+    .toLowerCase()
+    .split(NOT_WORD)
+    .filter((part) => part !== '')
+    .join('-')}-`;
+}
+
+function escaped(text: string): string {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+}
+
+function modelForms(model: string): readonly string[] {
+  const tail = (model.includes('/') ? model.slice(model.indexOf('/') + 1) : model).toLowerCase();
+  const bare = tail.startsWith(VENDOR_PREFIX) ? tail.slice(VENDOR_PREFIX.length) : tail;
+  return [...new Set([model.toLowerCase(), tail, bare])];
+}
+
+function typedAfterFlag(line: string, forms: readonly string[]): boolean {
+  const flagged = forms.map((form) => escaped(form)).join('|');
+  return new RegExp(`(?:^|\\s)-{1,2}[a-z][a-z0-9-]*(?:\\s+|=)\\S*(?:${flagged})`, 'u').test(
+    line.toLowerCase(),
+  );
+}
+
 export function provesModel(
   screen: string,
   proof: Readonly<RegExp> | undefined,
@@ -87,10 +115,14 @@ export function provesModel(
 ): boolean {
   if (proof === undefined) return false;
   const matcher = new RegExp(proof.source, proof.flags.replaceAll(/[gy]/gu, ''));
-  const wanted = [model, model.includes('/') ? model.slice(model.indexOf('/') + 1) : model].map(
-    (id) => id.toLowerCase(),
-  );
+  const forms = modelForms(model);
+  const wanted = forms.map((form) => dashed(form));
   return screen
     .split(/\r?\n/u)
-    .some((line) => matcher.test(line) && wanted.some((id) => line.toLowerCase().includes(id)));
+    .some(
+      (line) =>
+        matcher.test(line) &&
+        !typedAfterFlag(line, forms) &&
+        wanted.some((form) => dashed(line).includes(form)),
+    );
 }
