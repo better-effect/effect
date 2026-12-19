@@ -32,13 +32,9 @@ export function jobSlotName(prefix: string, job: JobName): string {
   return `${prefix}-${job}`;
 }
 
-export function workspaceLabel(slot: string, model: string, extra?: string): string {
+export function whereLabel(slot: string, model: string, extra?: string): string {
   const base = `${slot} ${model}`;
   return extra === undefined || extra === '' ? base : `${base} ${extra}`;
-}
-
-export function isLabelOf(label: string, slot: string): boolean {
-  return label === slot || label.startsWith(`${slot} `);
 }
 
 function failed(check: string, message: string): CheckFailed {

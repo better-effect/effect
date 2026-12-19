@@ -11,19 +11,12 @@ async function readStand(task: Task<BaseRead, never>): Promise<BaseRead> {
 }
 
 export function noteBase(context: LoopContext, memory: LoopMemory, stand: BaseStand): Op<void> {
-  return op('slot-note-base')(async (task) => {
+  return op('slot-note-base')(async () => {
     const dirty = stand.dirty.join('\n');
     if (dirty !== '' && dirty !== memory.dirtySaid) {
       memory.dirtySaid = dirty;
       context.deps.log.event({ event: 'main-clone-dirty', detail: { files: stand.dirty.length } });
-      await task.use(
-        settle(
-          context.herdr.notify(
-            'contribute',
-            'the main clone has changes; the runs use the last base',
-          ),
-        ),
-      );
+      context.deps.log.warn('contribute: the main clone has changes; the runs use the last base');
     }
     if (stand.newerSelf && !memory.newerSaid) {
       memory.newerSaid = true;
@@ -31,6 +24,7 @@ export function noteBase(context: LoopContext, memory: LoopMemory, stand: BaseSt
         'contribute: the main branch holds a newer agent-director. Stop this run and start it again.',
       );
     }
+    return Promise.resolve();
   });
 }
 

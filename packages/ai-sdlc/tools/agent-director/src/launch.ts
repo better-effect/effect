@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HERDR_CODES } from './errors.ts';
+import { CORE_CODES } from './errors.ts';
 import type { StateError } from './errors.ts';
-import { isNotFound } from './herdr-decode.ts';
+import { isNotFound } from './core-decode.ts';
 import { answerDialog } from './launch-dialog.ts';
 import { gate } from './launch-gate.ts';
 import type { Ready } from './launch-gate.ts';
@@ -11,7 +11,6 @@ import {
   mark,
   MAX_FOLLOW_SENDS,
   MAX_ORDER_SENDS,
-  NOT_IDLE,
   patchRecord,
   waiting,
 } from './launch-kit.ts';
@@ -91,7 +90,7 @@ function unwritten(deps: LaunchDeps, target: Target, code: string): Op<SendOutco
     if (target.mode.kind === 'order') {
       await ctx.use(patchRecord(deps, target.slot, (record) => ({ ...record, phase: 'ordered' })));
     }
-    return waiting(`herdr: ${code}`);
+    return waiting(`herdr-core: ${code}`);
   });
 }
 
@@ -101,13 +100,13 @@ function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, Stat
       const { target, line } = ready;
       if (await ctx.use(exhausted(deps, target))) return failed('prompt-not-delivered');
       await ctx.use(intent(deps, target));
-      const sent = await ctx.use(tried(deps.herdr.prompt(target.slot, line)));
+      const sent = await ctx.use(tried(deps.core.send(target.slot, line)));
       if (sent.ok) {
         await ctx.use(delivered(deps, target));
         return undefined;
       }
-      if (sent.error.code === HERDR_CODES.blocked) return ctx.use(refused(deps, target));
-      if (sent.error.code === NOT_IDLE || isNotFound(sent.error.code)) {
+      if (sent.error.code === CORE_CODES.blocked) return ctx.use(refused(deps, target));
+      if (sent.error.code === CORE_CODES.statusMismatch || isNotFound(sent.error.code)) {
         return ctx.use(unwritten(deps, target, sent.error.code));
       }
       await ctx.use(delivered(deps, target));
@@ -122,7 +121,7 @@ function resumed(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
     if (run === null || run === undefined) return waiting('no run');
     const target: Target = {
       slot: input.slot,
-      serverId: input.serverId,
+      coreId: input.coreId,
       mode,
       key: run.runId,
       proof: run.runId,

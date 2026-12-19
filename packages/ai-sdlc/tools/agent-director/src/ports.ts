@@ -11,7 +11,6 @@ import type {
   ExecError,
   CoreError,
   GitError,
-  HerdrError,
   PromptError,
   StateError,
   TrackerError,
@@ -22,32 +21,12 @@ import type {
   DirectorState,
   Environment,
   HarnessKind,
-  HerdrPlace,
   JSONValue,
   LoginKind,
   TerminalPlace,
 } from './model.ts';
 
-export interface Workspace {
-  readonly workspaceId: string;
-  readonly label: string;
-  readonly rootPaneId: string | undefined;
-  readonly cwd: string;
-}
-export interface Integration {
-  readonly kind: string;
-  readonly installed: boolean;
-  readonly outdated: boolean;
-}
 export interface Agent {
-  readonly name: string;
-  readonly paneId: string;
-  readonly kind: string;
-  readonly status: AgentStatus;
-  readonly sessionRef: string | undefined;
-  readonly completionSeq: number | undefined;
-}
-export interface CoreAgent {
   readonly name: string;
   readonly address: string;
   readonly kind: string;
@@ -59,7 +38,7 @@ export interface TerminalRow {
   readonly address: string;
   readonly ours: boolean;
   readonly slot: string | undefined;
-  readonly agent: CoreAgent | undefined;
+  readonly agent: Agent | undefined;
 }
 export interface CoreContract {
   readonly methods: readonly string[];
@@ -82,42 +61,8 @@ export interface CorePort {
   send: (name: string, text: string) => Op<void, CoreError>;
   keys: (name: string, keys: readonly string[]) => Op<void, CoreError>;
   foreground: (name: string) => Op<readonly string[] | undefined, CoreError>;
-  agent: (name: string) => Op<CoreAgent | undefined, CoreError>;
+  agent: (name: string) => Op<Agent | undefined, CoreError>;
   read: (name: string, lines?: number) => Op<string, CoreError>;
-}
-export type ScreenSource = 'visible' | 'recent-unwrapped';
-export interface HerdrPort {
-  version: () => Op<string, HerdrError>;
-  serverRuns: () => Op<boolean, HerdrError>;
-  serverID: () => Op<string | undefined, HerdrError>;
-  schema: () => Op<unknown, HerdrError>;
-  integrations: () => Op<readonly Integration[], HerdrError>;
-  installIntegration: (kind: HarnessKind) => Op<void, HerdrError>;
-  workspaces: () => Op<readonly Workspace[], HerdrError>;
-  createWorkspace: (input: {
-    readonly cwd: string;
-    readonly label: string;
-    readonly env: Readonly<Record<string, string>>;
-  }) => Op<HerdrPlace, HerdrError>;
-  closeWorkspace: (workspaceId: string) => Op<void, HerdrError>;
-  renameWorkspace: (workspaceId: string, label: string) => Op<void, HerdrError>;
-  runInPane: (paneId: string, command: string) => Op<void, HerdrError>;
-  waitOutput: (paneId: string, text: string, timeout: number) => Op<void, HerdrError>;
-  setToken: (paneId: string, name: string, value: string) => Op<void, HerdrError>;
-  foreground: (paneId: string) => Op<readonly string[] | undefined, HerdrError>;
-  agents: () => Op<readonly Agent[], HerdrError>;
-  agent: (name: string) => Op<Agent | undefined, HerdrError>;
-  startAgent: (input: {
-    readonly name: string;
-    readonly kind: HarnessKind;
-    readonly paneId: string;
-    readonly args: readonly string[];
-    readonly timeout: number;
-  }) => Op<Agent, HerdrError>;
-  prompt: (name: string, text: string) => Op<void, HerdrError>;
-  sendKeys: (name: string, keys: readonly string[]) => Op<void, HerdrError>;
-  read: (name: string, source: ScreenSource, lines?: number) => Op<string, HerdrError>;
-  notify: (title: string, body: string) => Op<void, HerdrError>;
 }
 export interface NewIssue {
   readonly title: string;
@@ -242,8 +187,7 @@ export interface HarnessPort {
   readonly keyVariables: readonly string[];
   readonly clearCommand: string;
   readonly exitKeys: readonly (readonly string[])[];
-  readonly verifiedWithHerdr: boolean;
-  readonly herdrIntegration?: boolean;
+  readonly reportsStatus: boolean;
   readonly modelProof: Readonly<RegExp> | undefined;
   installed: () => Op<string | undefined>;
   loginKind: () => Op<LoginKind>;

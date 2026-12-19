@@ -1,13 +1,13 @@
 import { fakeClock, op, run, settle } from '@better-effect/kernel';
 import type { FakeClock, Op, Result } from '@better-effect/kernel';
 import type { IssueSnapshot } from '../../../agent-director/src/documents.ts';
-import type { HerdrError } from '../../../agent-director/src/errors.ts';
+import type { CoreError } from '../../../agent-director/src/errors.ts';
 import type { AttemptLedger } from '../../../agent-director/src/effect-ledger.ts';
 import type { DirectorEnd, LoopDeps } from '../../../agent-director/src/loop-context.ts';
 import { runDirector } from '../../../agent-director/src/loop.ts';
 import { TICK_MS } from '../../../agent-director/src/model.ts';
 import type { DirectorState, StartPlan } from '../../../agent-director/src/model.ts';
-import type { HerdrPort } from '../../../agent-director/src/ports.ts';
+import type { CorePort } from '../../../agent-director/src/ports.ts';
 import { stepsOf } from '../../../agent-director/src/wiring.ts';
 import { sourceOf } from './candidate-rig.ts';
 import { fakeFiles, FAKE_PID } from './fake-files.ts';
@@ -15,8 +15,8 @@ import type { FakeFiles } from './fake-files.ts';
 import { fakeGit } from './fake-git.ts';
 import type { FakeGit } from './fake-git.ts';
 import { fakeHarnesses } from './fake-harness.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 import type { FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
 import { fakeTracker } from './fake-tracker.ts';
@@ -59,8 +59,8 @@ export interface World {
   readonly clock: FakeClock;
   readonly tracker: FakeTracker;
   readonly git: FakeGit;
-  readonly herdr: FakeHerdr;
-  readonly inner: FakeHerdr;
+  readonly core: FakeCore;
+  readonly inner: FakeCore;
   readonly files: FakeFiles;
   readonly log: FakeLog;
   readonly signals: FakeSignals;
@@ -99,9 +99,9 @@ function attempts(): AttemptLedger {
   };
 }
 
-function modelOf(args: readonly string[]): string {
-  const at = args.indexOf('--model');
-  return at >= 0 ? (args[at + 1] ?? '') : '';
+function modelOf(line: string): string {
+  const found = /'(?:--model|-m)' '([^']*)'/u.exec(line);
+  return found?.[1] ?? '';
 }
 
 function orderOf(files: FakeFiles, runID: string): { dir: string; order: DoubleOrder } | undefined {
@@ -114,11 +114,11 @@ function orderOf(files: FakeFiles, runID: string): { dir: string; order: DoubleO
   return isDoubleOrder(parsed) ? { dir, order: parsed } : undefined;
 }
 
-interface HerdrKit {
+interface CoreKit {
   readonly options: WorldOptions;
   readonly clock: FakeClock;
   readonly files: FakeFiles;
-  readonly inner: FakeHerdr;
+  readonly inner: FakeCore;
   readonly turns: Map<string, number>;
   readonly pending: Map<string, number>;
 }
@@ -131,10 +131,21 @@ function writeOutput(files: FakeFiles, dir: string, output: DoubleOutput): Op<vo
   });
 }
 
-function promptOf(kit: HerdrKit, name: string, text: string): ReturnType<FakeHerdr['prompt']> {
-  const { options, clock, files, inner, turns, pending } = kit;
-  return op<{ errors: HerdrError }>('e2e-prompt')(async (ctx) => {
-    await ctx.use(inner.prompt(name, text));
+function startProof(kit: CoreKit, name: string, text: string): Op<void, CoreError> {
+  const { options, inner } = kit;
+  return op<{ errors: CoreError }>('e2e-start-proof')(async (ctx) => {
+    const started = await ctx.use(inner.agent(name));
+    if (started === undefined) return;
+    inner.setScreen(
+      name,
+      options.proof === false ? 'no proof' : `core-double model ${modelOf(text)}`,
+    );
+  });
+}
+
+function workTurn(kit: CoreKit, name: string): Op<void> {
+  const { options, clock, files, turns, pending } = kit;
+  return op('e2e-work-turn')(async (ctx) => {
     const runID = files.written.at(-1)?.slots.find((item) => item.slot === name)?.run?.runId;
     const made = runID === undefined ? undefined : orderOf(files, runID);
     if (made === undefined || runID === undefined) return;
@@ -146,8 +157,21 @@ function promptOf(kit: HerdrKit, name: string, text: string): ReturnType<FakeHer
   });
 }
 
-function doubleHerdr(kit: HerdrKit): FakeHerdr {
-  const { options, clock, inner, pending } = kit;
+function promptOf(kit: CoreKit, name: string, text: string): Op<void, CoreError> {
+  const { inner } = kit;
+  return op<{ errors: CoreError }>('e2e-prompt')(async (ctx) => {
+    const before = await ctx.use(inner.agent(name));
+    await ctx.use(inner.send(name, text));
+    if (before === undefined) {
+      await ctx.use(startProof(kit, name, text));
+      return;
+    }
+    if (!text.startsWith('/')) await ctx.use(workTurn(kit, name));
+  });
+}
+
+function doubleCore(kit: CoreKit): FakeCore {
+  const { clock, inner, pending } = kit;
   const finishTurn = (name: string): void => {
     const due = pending.get(name);
     if (due === undefined || clock.now() < due) return;
@@ -160,26 +184,17 @@ function doubleHerdr(kit: HerdrKit): FakeHerdr {
       finishTurn(name);
       return inner.agent(name);
     },
-    agents: () => {
+    terminals: () => {
       for (const name of pending.keys()) finishTurn(name);
-      return inner.agents();
+      return inner.terminals();
     },
-    startAgent: (input) =>
-      op<{ errors: HerdrError }>('e2e-start-agent')(async (ctx) => {
-        const started = await ctx.use(inner.startAgent(input));
-        const proof =
-          options.proof === false ? 'no proof' : `herdr-double model ${modelOf(input.args)}`;
-        inner.setScreen(input.name, 'visible', proof);
-        inner.setScreen(input.name, 'recent-unwrapped', proof);
-        return started;
-      }),
-    prompt: (name, text) => promptOf(kit, name, text),
+    send: (name, text) => promptOf(kit, name, text),
   };
 }
 
 function planOf(options: WorldOptions): StartPlan {
   const base = samplePlan({
-    herdrDouble: true,
+    coreDouble: true,
     flags: sampleFlags({ once: false }),
     answer: {
       version: 1,
@@ -233,12 +248,12 @@ function gitOf(options: WorldOptions): FakeGit {
 }
 
 function sharedOf(options: WorldOptions): {
-  readonly inner: FakeHerdr;
+  readonly inner: FakeCore;
   readonly turns: Map<string, number>;
   readonly pending: Map<string, number>;
 } {
   return {
-    inner: options.reuse?.inner ?? fakeHerdr({ serverId: 'server-1' }),
+    inner: options.reuse?.inner ?? fakeCore({ coreId: 'server-1' }),
     turns: options.reuse?.turns ?? new Map<string, number>(),
     pending: options.reuse?.pending ?? new Map<string, number>(),
   };
@@ -251,7 +266,7 @@ export function e2eWorld(options: WorldOptions): World {
   const git = gitOf(options);
   const files = filesOf(options);
   const { inner, turns, pending } = sharedOf(options);
-  const herdr = doubleHerdr({ options, clock, files, inner, turns, pending });
+  const core = doubleCore({ options, clock, files, inner, turns, pending });
   const signals = fakeSignals();
   const log = fakeLog();
   const exec = fakeExec([]);
@@ -273,7 +288,7 @@ export function e2eWorld(options: WorldOptions): World {
     harnesses: fakeHarnesses({}),
     steps: stepsOf,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
-    herdr: (): HerdrPort => herdr,
+    core: (): CorePort => core,
     tracker: () => tracker,
     git: () => git,
     board: () => source,
@@ -295,7 +310,7 @@ export function e2eWorld(options: WorldOptions): World {
     clock,
     tracker,
     git,
-    herdr,
+    core,
     inner,
     files,
     log,

@@ -5,7 +5,7 @@ import type { Result } from '@better-effect/kernel';
 import {
   contribute,
   decodeConfig,
-  HERDR_VARIABLE,
+  HC_VARIABLE,
   parseFlags,
   USAGE,
 } from '../agent-director/src/cli.ts';
@@ -63,7 +63,7 @@ const HARNESS_RULES: readonly ExecRule[] = [
 ];
 const REPLIES = ['', 'mbp', '1', '1', 'n', '1', '1'];
 const WITH_CONFIG = ['--config', CONFIG_FILE];
-const STUB_RUN = [...WITH_CONFIG, '--herdr', 'node stub.ts'];
+const STUB_RUN = [...WITH_CONFIG, '--hc', 'node stub.ts'];
 
 interface Started {
   readonly result: Result<ContributeEnd, unknown>;
@@ -94,8 +94,8 @@ async function started(
     readonly git?: (base: World['git']) => GitPort;
   } = {},
 ): Promise<Started> {
-  const asked = args.includes('--herdr') || (over.env?.[HERDR_VARIABLE] ?? '') !== '';
-  const w = world({ ...(asked ? { herdrDouble: true } : {}), ...over.world });
+  const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
+  const w = world({ ...(asked ? { coreDouble: true } : {}), ...over.world });
   const prompter = fakePrompter(replies);
   const files = over.files ?? filesOf();
   const commands: Command[] = [];
@@ -111,9 +111,9 @@ async function started(
     mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
     claudeSettings: () => valueOp(over.settings),
     git: () => over.git?.(w.git) ?? w.git,
-    herdr: (command) => {
+    core: (command) => {
       commands.push(command);
-      return w.herdr;
+      return w.core;
     },
     tracker: (repository) => {
       repositories.push(repository);
@@ -161,7 +161,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         '14',
         '--jobs',
         'sweep,heal',
-        '--herdr',
+        '--hc',
         'node stub.ts',
         '--base-ref',
         'origin/issue-3562',
@@ -186,7 +186,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         first: [12, 13],
         only: [14],
         jobs: ['sweep', 'heal'],
-        herdr: ['node', 'stub.ts'],
+        hc: ['node', 'stub.ts'],
         baseRef: 'origin/issue-3562',
         config: 'x.json',
         maxItems: 3,
@@ -207,22 +207,24 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       kind: 'ok',
       value: sampleFlags({ status: true }),
     });
-    expect(flagsOf(['--check-herdr'])).toStrictEqual({
+    expect(flagsOf(['--check-core'])).toStrictEqual({
       kind: 'ok',
-      value: sampleFlags({ checkHerdr: true }),
+      value: sampleFlags({ checkCore: true }),
     });
     expect(flagsOf(['-h'])).toStrictEqual({ kind: 'ok', value: sampleFlags({ help: true }) });
     expect(DEFAULT_BASE_REF).toBe('origin/main');
   });
 
-  it('[AD-CLI-02] an unknown flag, --herdr, --jobs or --first with no value, and --first 12,x are usage errors (invalid)', () => {
+  it('[AD-CLI-02] an unknown flag, --herdr, --check-herdr, --hc, --jobs or --first with no value, and --first 12,x are usage errors (invalid)', () => {
     for (const args of [
       ['--nope'],
-      ['--herdr'],
+      ['--herdr', 'node stub.ts'],
+      ['--check-herdr'],
+      ['--hc'],
       ['--jobs'],
       ['--first'],
       ['--first', '12,x'],
-      ['--herdr='],
+      ['--hc='],
       ['now'],
       ['--stop', 'now', 'again'],
     ]) {
@@ -257,18 +259,18 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     }
     const both = flagsOf(['--status', '--stop']);
     if (both.kind !== 'failure') return unreachable('expected a failure');
-    expect(both.error.message).toBe('choose one of --help, --stop, --status, --check-herdr');
+    expect(both.error.message).toBe('choose one of --help, --stop, --status, --check-core');
     expect(flagsOf(['--help', '--status']).kind).toBe('failure');
     return undefined;
   });
 
-  it('[AD-CLI-05] herdr and two harnesses found, two lines chosen, go: the end is go with the answer and the summary was printed (valid)', async () => {
-    const found = await started([...WITH_CONFIG, '--herdr', 'node stub.ts'], [...REPLIES, 'go']);
+  it('[AD-CLI-05] herdr-core and two harnesses found, two lines chosen, go: the end is go with the answer and the summary was printed (valid)', async () => {
+    const found = await started([...WITH_CONFIG, '--hc', 'node stub.ts'], [...REPLIES, 'go']);
     const end = endOf(found);
     if (end.kind !== 'go') return unreachable('expected go');
     expect(end.plan.login).toBe('octo');
     expect(end.plan.repository).toBe('better-effect/effect');
-    expect(end.plan.herdr).toStrictEqual(['node', 'stub.ts']);
+    expect(end.plan.core).toStrictEqual(['node', 'stub.ts']);
     expect(end.plan.mainClone).toBe(SAMPLE_MAIN_CLONE);
     expect(end.plan.answer.lines.map((line) => line.model)).toStrictEqual([
       'claude-opus-5-5',
@@ -296,7 +298,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const found = await started(['--help'], []);
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
     expect(found.prompter.said).toStrictEqual([USAGE]);
-    expect(found.w.herdr.calls).toStrictEqual([]);
+    expect(found.w.core.calls).toStrictEqual([]);
     expect(found.w.tracker.calls).toStrictEqual([]);
     expect(found.prompter.asked).toStrictEqual([]);
     expect(await run(found.files.state.holder())).toStrictEqual({ kind: 'ok', value: undefined });
@@ -328,7 +330,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const error = errorOf(found);
     expect(error).toBeInstanceOf(DirectorRunning);
     if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
-    expect(found.w.herdr.calls).toStrictEqual([]);
+    expect(found.w.core.calls).toStrictEqual([]);
     expect(found.w.tracker.calls).toStrictEqual([]);
   });
 
@@ -342,9 +344,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     if (error instanceof DirectorRunning) expect(error.pid).toBe(FAKE_PID);
   });
 
-  it('[AD-CLI-10] herdr missing: CheckFailed with "brew install herdr", and the fake Herdr and tracker recorded no write (invalid)', async () => {
+  it('[AD-CLI-10] hc missing: CheckFailed with the install fix, and the fake herdr-core and tracker recorded no write (invalid)', async () => {
     const w = world();
-    w.herdr.failNext('version', 'not-installed');
+    w.core.failNext('version', 'not-installed');
     const prompter = fakePrompter([]);
     const files = filesOf();
     const result = await run(
@@ -359,7 +361,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
         claudeSettings: () => valueOp(undefined),
         git: () => w.git,
-        herdr: () => w.herdr,
+        core: () => w.core,
         tracker: () => w.tracker,
         slotsOf: () => ok([]),
       }),
@@ -369,14 +371,14 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     if (result.kind !== 'failure') return unreachable('expected a failure');
     expect(result.error).toBeInstanceOf(CheckFailed);
     if (result.error instanceof CheckFailed) {
-      expect(result.error.message).toBe('herdr installed: herdr is not installed');
-      expect(result.error.fix).toBe('brew install herdr');
+      expect(result.error.message).toBe('herdr-core installed: hc is not installed');
+      expect(result.error.fix).toBe('install herdr-core (the hc command)');
     }
     expect(prompter.said).toContain(
-      'FAIL herdr installed: herdr is not installed. Fix: brew install herdr',
+      'FAIL herdr-core installed: hc is not installed. Fix: install herdr-core (the hc command)',
     );
     expect(prompter.asked).toStrictEqual([]);
-    expect(w.herdr.calls.map((call) => call.method)).toStrictEqual(['version']);
+    expect(w.core.calls.map((call) => call.method)).toStrictEqual(['version']);
     expect(w.tracker.calls.map((call) => call.method)).toStrictEqual(['login', 'canWrite']);
     expect(files.written).toStrictEqual([]);
     return undefined;
@@ -389,17 +391,21 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(found.prompter.said).toContain(
       'Dry run: nothing is written to the tracker and no session starts.',
     );
-    expect(found.w.herdr.calls).toStrictEqual([]);
+    expect(found.w.core.calls).toStrictEqual([]);
   });
 
-  it('[AD-CLI-12] --check-herdr prints each gap and ends with 1, or with 0 and no gap (valid, invalid)', async () => {
-    const clean = await started([...WITH_CONFIG, '--check-herdr'], []);
+  it('[AD-CLI-12] --check-core prints each gap and ends with 1, or with 0 and no gap (valid, invalid)', async () => {
+    const clean = await started([...WITH_CONFIG, '--check-core'], []);
     expect(endOf(clean)).toStrictEqual({ kind: 'done', code: 0 });
-    expect(clean.prompter.said).toStrictEqual(['herdr contract: every method and field is there']);
-    const gaps = await started([...WITH_CONFIG, '--check-herdr'], [], { world: { schema: {} } });
+    expect(clean.prompter.said).toStrictEqual([
+      'herdr-core contract: every method and field is there',
+    ]);
+    const gaps = await started([...WITH_CONFIG, '--check-core'], [], {
+      world: { contract: { methods: [], generation: 1, doc: {} } },
+    });
     expect(endOf(gaps)).toStrictEqual({ kind: 'done', code: 1 });
-    expect(gaps.prompter.said[0]).toBe('herdr contract: missing method workspace.create');
-    expect(gaps.prompter.said).toContain('herdr contract: missing field result');
+    expect(gaps.prompter.said[0]).toBe('herdr-core contract: missing method hello');
+    expect(gaps.prompter.said).toContain('herdr-core contract: missing field labels');
     expect(await run(gaps.files.state.holder())).toStrictEqual({ kind: 'ok', value: undefined });
   });
 
@@ -455,7 +461,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
             error: new GitError({ message: 'not a repository', args: [], stderr: '' }),
           }),
         git: () => w.git,
-        herdr: () => w.herdr,
+        core: () => w.core,
         tracker: () => w.tracker,
         slotsOf: () => ok([]),
       }),
@@ -471,7 +477,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
 
   it('[AD-CLI-20] --jobs sweep asks the job, saves it, prints its line and the warning, and the plan keeps the flag (valid)', async () => {
     const found = await started(
-      [...WITH_CONFIG, '--herdr', 'node stub.ts', '--jobs', 'sweep'],
+      [...WITH_CONFIG, '--hc', 'node stub.ts', '--jobs', 'sweep'],
       [...REPLIES, 'claude', '1', 'go'],
     );
     const end = endOf(found);
@@ -489,7 +495,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
 
   it('[AD-CLI-21] a dry run with --jobs sweep reads the lease of the log and prints that the lease is free (valid)', async () => {
     const found = await started(
-      [...WITH_CONFIG, '--herdr', 'node stub.ts', '--dry-run', '--jobs', 'sweep'],
+      [...WITH_CONFIG, '--hc', 'node stub.ts', '--dry-run', '--jobs', 'sweep'],
       [...REPLIES, 'claude', '1'],
       { world: { sweepLog: 900 } },
     );
@@ -499,7 +505,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
   });
 
   it('[AD-CLI-22] no --jobs and no saved job lines: nothing about jobs is asked or printed (valid)', async () => {
-    const found = await started([...WITH_CONFIG, '--herdr', 'node stub.ts'], [...REPLIES, 'go']);
+    const found = await started([...WITH_CONFIG, '--hc', 'node stub.ts'], [...REPLIES, 'go']);
     expect(found.prompter.said.some((line) => line.startsWith('Job '))).toBe(false);
     expect(found.prompter.asked.some((line) => line.includes('job'))).toBe(false);
     return undefined;
@@ -544,28 +550,28 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(USAGE).not.toContain('after one finished run');
   });
 
-  it('[AD-CLI-19] the plan marks the Herdr double only when the command was given and Herdr answers as the stub (valid, invalid)', async () => {
-    const real = await started([...WITH_CONFIG, '--herdr', 'node herdr.js'], [...REPLIES, 'go'], {
-      world: { herdrVersion: '1.4.0' },
+  it('[AD-CLI-19] the plan marks the herdr-core double only when the command was given and herdr-core answers as the stub (valid, invalid)', async () => {
+    const real = await started([...WITH_CONFIG, '--hc', 'node core.js'], [...REPLIES, 'go'], {
+      world: { coreVersion: '1.4.0' },
     });
     const kept = endOf(real);
-    expect(kept.kind === 'go' ? kept.plan.herdrDouble : undefined).toBe(false);
-    expect(real.prompter.said.some((line) => line.includes('claude verified with Herdr'))).toBe(
-      true,
-    );
-    const stub = await started([...WITH_CONFIG, '--herdr', 'node stub.ts'], [...REPLIES, 'go']);
+    expect(kept.kind === 'go' ? kept.plan.coreDouble : undefined).toBe(false);
+    expect(
+      real.prompter.said.some((line) => line.includes('claude reports its status to herdr-core')),
+    ).toBe(true);
+    const stub = await started([...WITH_CONFIG, '--hc', 'node stub.ts'], [...REPLIES, 'go']);
     const double = endOf(stub);
-    expect(double.kind === 'go' ? double.plan.herdrDouble : undefined).toBe(true);
+    expect(double.kind === 'go' ? double.plan.coreDouble : undefined).toBe(true);
     const named = await started(WITH_CONFIG, [...REPLIES, 'go'], {
-      env: { [HERDR_VARIABLE]: 'node stub.ts' },
+      env: { [HC_VARIABLE]: 'node stub.ts' },
     });
     const viaEnv = endOf(named);
-    expect(viaEnv.kind === 'go' ? viaEnv.plan.herdrDouble : undefined).toBe(true);
+    expect(viaEnv.kind === 'go' ? viaEnv.plan.coreDouble : undefined).toBe(true);
     const unasked = await started(WITH_CONFIG, [...REPLIES, 'go'], {
-      world: { herdrDouble: true },
+      world: { coreDouble: true },
     });
     const stayed = endOf(unasked);
-    expect(stayed.kind === 'go' ? stayed.plan.herdrDouble : undefined).toBe(false);
+    expect(stayed.kind === 'go' ? stayed.plan.coreDouble : undefined).toBe(false);
   });
 
   it('[AD-CLI-23] the settings of Claude Code reach the harness check: an apiKeyHelper leaves Claude out (invalid)', async () => {

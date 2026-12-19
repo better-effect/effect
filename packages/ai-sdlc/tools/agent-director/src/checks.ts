@@ -3,26 +3,28 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { checked, constant, firstLine, lateLine, lineOf, within } from './check-line.ts';
 import type { CheckLine, Failing } from './check-line.ts';
-import { checkHerdr, contractGaps } from './contract-gaps.ts';
-import { HERDR_CODES } from './errors.ts';
-import type { HerdrError } from './errors.ts';
+import { checkCore } from './contract-gaps.ts';
+import type { CoreGaps } from './contract-gaps.ts';
+import { CORE_CODES } from './errors.ts';
+import type { CoreError } from './errors.ts';
 import { harnessChecks } from './harness-checks.ts';
 import type { UsableHarness } from './harness-checks.ts';
-import { HERDR_FIELD_NAMES, HERDR_METHODS } from './herdr-decode.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
-import type { DirectorConfig, Environment, HarnessKind } from './model.ts';
+import type { DirectorConfig, Environment } from './model.ts';
 import { policyOf } from './models-policy.ts';
 import type { ModelsPolicy } from './models-policy.ts';
-import type { Exec, GitPort, HarnessPort, HerdrPort, TrackerPort } from './ports.ts';
+import type { Exec, GitPort, HarnessPort, CorePort, TrackerPort } from './ports.ts';
+import { DEFAULT_SHELL, shellKindOf } from './session-env.ts';
 
-export { checkHerdr, contractGaps };
-export type { ContractGaps } from './contract-gaps.ts';
+export { checkCore };
+export type { ContractGaps, CoreGaps } from './contract-gaps.ts';
 export type { CheckID, CheckLevel, CheckLine } from './check-line.ts';
 export type { UsableHarness } from './harness-checks.ts';
 
-export const HERDR_FIX = 'brew install herdr';
-export const SERVER_FIX = 'run herdr once in a terminal, then detach with ctrl+b q';
-export const DECODE_FIX = 'correct herdr-decode.ts for this version of herdr';
+export const HC_FIX = 'install herdr-core (the hc command)';
+export const CORE_START_FIX = 'start it with hc server start';
+export const SHELL_FIX = 'start the runner from zsh, bash or fish';
+export const DECODE_FIX = 'correct core-decode.ts for this version of herdr-core';
 export const BASE_REF_FIX = 'git fetch origin, or pass --base-ref with a ref that holds this file';
 export const LOGIN_FIX = 'gh auth login';
 export const ENV_FIX =
@@ -30,7 +32,7 @@ export const ENV_FIX =
 export const DIRTY_LINES = 10;
 export const SHA_LENGTH = 12;
 
-export function isHerdrDouble(version: string | undefined): boolean {
+export function isCoreDouble(version: string | undefined): boolean {
   return version?.endsWith('-stub') === true;
 }
 
@@ -39,12 +41,12 @@ export interface CheckInput {
   readonly baseRef: string;
   readonly repository: string;
   readonly dryRun: boolean;
-  readonly herdrDouble: boolean;
+  readonly coreDouble: boolean;
   readonly config: DirectorConfig;
   readonly env: Environment;
 }
 export interface CheckDeps {
-  readonly herdr: HerdrPort;
+  readonly core: CorePort;
   readonly tracker: Pick<TrackerPort, 'login' | 'canWrite'>;
   readonly git: GitPort;
   readonly exec: Exec;
@@ -53,10 +55,9 @@ export interface CheckDeps {
 export interface MachineReport {
   readonly lines: readonly CheckLine[];
   readonly login: string | undefined;
-  readonly herdrVersion: string | undefined;
+  readonly coreVersion: string | undefined;
   readonly policy: ModelsPolicy | undefined;
   readonly usable: readonly UsableHarness[];
-  readonly integrationsToInstall: readonly HarnessKind[];
   readonly telemetry: boolean;
 }
 
@@ -65,14 +66,14 @@ interface PolicyRead {
   readonly policy: ModelsPolicy | undefined;
 }
 
-function herdrInstalled(herdr: HerdrPort): Op<CheckLine> {
-  const name = 'herdr installed';
-  const found = map(herdr.version(), (version) => lineOf('1', name, 'OK', version));
-  const failed = orElse(found, (error: HerdrError) =>
+function coreInstalled(core: CorePort): Op<CheckLine> {
+  const name = 'herdr-core installed';
+  const found = map(core.version(), (version) => lineOf('1', name, 'OK', version));
+  const failed = orElse(found, (error: CoreError) =>
     constant(
-      'herdr-missing',
-      error.code === HERDR_CODES.notInstalled
-        ? lineOf('1', name, 'FAIL', 'herdr is not installed', HERDR_FIX)
+      'core-missing',
+      error.code === CORE_CODES.notInstalled
+        ? lineOf('1', name, 'FAIL', 'hc is not installed', HC_FIX)
         : lineOf('1', name, 'FAIL', firstLine(error.message)),
     ),
   );
@@ -93,34 +94,51 @@ export function cleanEnvironmentLine(env: Environment): CheckLine {
       );
 }
 
-function herdrServer(herdr: HerdrPort): Op<CheckLine> {
-  const name = 'herdr server';
+export function shellLine(env: Environment): CheckLine {
+  const name = 'shell';
+  const given = env['SHELL'];
+  const shellPath = given === undefined || given === '' ? DEFAULT_SHELL : given;
+  const kind = shellKindOf(shellPath);
+  return kind === undefined
+    ? lineOf(
+        '1c',
+        name,
+        'FAIL',
+        `$SHELL is ${shellPath}; the runner types posix or fish lines`,
+        SHELL_FIX,
+      )
+    : lineOf('1c', name, 'OK', `${shellPath.split('/').pop() ?? shellPath} (${kind})`);
+}
+
+function coreAnswers(core: CorePort): Op<CheckLine> {
+  const name = 'herdr-core answers';
   return checked(
     '2',
     name,
-    map(herdr.serverRuns(), (runs) =>
+    map(core.answers(), (runs) =>
       runs
-        ? lineOf('2', name, 'OK', 'running')
-        : lineOf('2', name, 'FAIL', 'herdr server is not running', SERVER_FIX),
+        ? lineOf('2', name, 'OK', 'yes')
+        : lineOf('2', name, 'FAIL', 'herdr-core does not answer', CORE_START_FIX),
     ),
-    SERVER_FIX,
+    CORE_START_FIX,
   );
 }
 
-function gapText(gaps: ReturnType<typeof contractGaps>): string {
+function gapText(gaps: CoreGaps): string {
   return [
     ...(gaps.methods.length === 0 ? [] : [`missing methods: ${gaps.methods.join(', ')}`]),
     ...(gaps.fields.length === 0 ? [] : [`missing fields: ${gaps.fields.join(', ')}`]),
+    ...(gaps.generation === undefined ? [] : [`generation ${String(gaps.generation)}`]),
   ].join('; ');
 }
 
-function herdrContract(herdr: HerdrPort): Op<CheckLine> {
-  const name = 'herdr contract';
+function coreContract(core: CorePort): Op<CheckLine> {
+  const name = 'herdr-core contract';
   return checked(
     '2b',
     name,
-    map(herdr.schema(), (schema) => {
-      const text = gapText(contractGaps(schema, HERDR_METHODS, HERDR_FIELD_NAMES));
+    map(checkCore(core), (gaps) => {
+      const text = gapText(gaps);
       return text === ''
         ? lineOf('2b', name, 'OK', 'every method and field is there')
         : lineOf('2b', name, 'FAIL', text, DECODE_FIX);
@@ -272,12 +290,12 @@ function telemetryCheck(input: CheckInput, exec: Exec): Op<Telemetry> {
   );
 }
 
-function herdrLines(herdr: HerdrPort, add: (line: CheckLine) => CheckLine): Op<string | undefined> {
-  return op('herdr-lines')(async (ctx) => {
-    const installed = add(await ctx.use(herdrInstalled(herdr)));
+function coreLines(core: CorePort, add: (line: CheckLine) => CheckLine): Op<string | undefined> {
+  return op('core-lines')(async (ctx) => {
+    const installed = add(await ctx.use(coreInstalled(core)));
     if (installed.level !== 'OK') return undefined;
-    add(await ctx.use(herdrServer(herdr)));
-    add(await ctx.use(herdrContract(herdr)));
+    add(await ctx.use(coreAnswers(core)));
+    add(await ctx.use(coreContract(core)));
     return installed.detail;
   });
 }
@@ -290,8 +308,8 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       return line;
     };
     add(cleanEnvironmentLine(input.env));
-    const herdrVersion = input.dryRun ? undefined : await ctx.use(herdrLines(deps.herdr, add));
-    const herdrReady = herdrVersion !== undefined;
+    if (!input.dryRun) add(shellLine(input.env));
+    const coreVersion = input.dryRun ? undefined : await ctx.use(coreLines(deps.core, add));
     const loginLine = add(await ctx.use(ghLogin(deps.tracker)));
     const login = loginLine.level === 'OK' ? loginLine.detail : undefined;
     if (login !== undefined) add(await ctx.use(ghWrite(deps.tracker, login, input.repository)));
@@ -309,9 +327,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       harnessChecks({
         harnesses: deps.harnesses(policy?.claudeModels ?? []),
         policy,
-        herdr: deps.herdr,
-        herdrReady,
-        herdrDouble: input.herdrDouble && isHerdrDouble(herdrVersion),
+        coreDouble: input.coreDouble && isCoreDouble(coreVersion),
         dryRun: input.dryRun,
         env: input.env,
       }),
@@ -322,10 +338,9 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     return {
       lines,
       login,
-      herdrVersion,
+      coreVersion,
       policy,
       usable: harnesses.usable,
-      integrationsToInstall: harnesses.integrationsToInstall,
       telemetry: telemetry.ok,
     };
   });

@@ -77,6 +77,7 @@ export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
     loginKind: () => login(input.exec),
     models: () => models(input.exec),
     startArgs: (model) => [
+      '--no-daemon',
       '-m',
       model,
       '-c',
@@ -87,8 +88,7 @@ export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
       '--dangerously-bypass-approvals-and-sandbox',
     ],
     startEnv: noEnv,
-    verifiedWithHerdr: true,
-    herdrIntegration: false,
+    reportsStatus: true,
     modelProof: ANY_LINE,
   });
 }

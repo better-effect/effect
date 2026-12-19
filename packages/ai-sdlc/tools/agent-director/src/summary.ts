@@ -60,17 +60,16 @@ function vendorOf(report: MachineReport, harness: string, model: string): string
   return offered?.offer.kept.find((item) => item.model === model)?.vendor ?? 'unknown';
 }
 
-function herdrLines(input: SummaryInput): readonly string[] {
+function coreLines(input: SummaryInput): readonly string[] {
   const { report, flags, tested } = input;
-  if (flags.dryRun || report.herdrVersion === undefined) {
-    return ['Herdr: not checked (--dry-run)'];
+  if (flags.dryRun || report.coreVersion === undefined) {
+    return ['herdr-core: not checked (--dry-run)'];
   }
   return [
-    `Herdr ${report.herdrVersion}`,
-    ...(report.herdrVersion === tested
+    `herdr-core ${report.coreVersion}`,
+    ...(report.coreVersion === tested
       ? []
-      : [`WARN Herdr ${report.herdrVersion} is not the tested version ${tested}`]),
-    ...report.integrationsToInstall.map((kind) => `Herdr integration ${kind}: will install`),
+      : [`WARN herdr-core ${report.coreVersion} is not the tested version ${tested}`]),
   ];
 }
 
@@ -165,7 +164,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     `Slots: ${input.slots.join(', ')}`,
     `Workers: ${String(total)}`,
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
-    ...herdrLines(input),
+    ...coreLines(input),
     ...(hold === null || hold === undefined ? [] : [holdLine(hold)]),
     ...(flags.baseRef === DEFAULT_BASE_REF ? [] : [`Base ref: ${flags.baseRef}`]),
     ...(flags.only === undefined

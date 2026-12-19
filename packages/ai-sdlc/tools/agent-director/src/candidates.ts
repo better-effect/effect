@@ -61,7 +61,7 @@ function freeSlots(
     const free: SlotRecord[] = [];
     for (const slot of state.slots) {
       if (slot.role !== 'worker' || input.exclude.includes(slot.slot)) continue;
-      const found = await ctx.use(settle(ports.herdr.agent(slot.slot)));
+      const found = await ctx.use(settle(ports.core.agent(slot.slot)));
       const agent = found.kind === 'ok' ? found.value : undefined;
       if (isFree(slot, agent, state, { now: input.now, once: ports.once })) free.push(slot);
     }

@@ -61,20 +61,20 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       workerReport: ['node', c.deps.tools.worker],
       otelReport: ['node', c.deps.tools.otel],
     },
-    herdr: c.herdr,
+    core: c.core,
     intervals,
     send: (input) =>
       sendOrder(kit.launch, {
         slot: input.slot,
         ownership: 'own',
-        serverId: c.memory.serverID,
+        coreId: c.memory.coreID,
         order: { line: input.line, file: input.file },
       }),
     nudge: (input) =>
       sendFollowUp(kit.launch, {
         slot: input.slot,
         ownership: 'own',
-        serverId: c.memory.serverID,
+        coreId: c.memory.coreID,
         followUp: {
           kind: 'nudge',
           runId: input.runId,
@@ -98,7 +98,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
         proofText,
         next: undefined,
         deadline: undefined,
-        serverId: c.memory.serverID,
+        coreId: c.memory.coreID,
       }),
     usageOf: (slot) => usageOf(telemetryInputOf(c), { agentId: agentOf(slot), runId: runOf(slot) }),
     standOnBase: () =>

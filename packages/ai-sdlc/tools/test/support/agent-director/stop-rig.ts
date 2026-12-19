@@ -16,8 +16,8 @@ import type {
 } from '../../../agent-director/src/steps.ts';
 import { rig } from './claim-rig.ts';
 import type { Rig, RigSeed } from './claim-rig.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import { fakeSignals } from './fake-runtime.ts';
 import type { FakeSignals } from './fake-runtime.ts';
 import {
@@ -30,7 +30,7 @@ import {
 } from './fixtures.ts';
 
 export interface StopRig extends Rig {
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly signals: FakeSignals;
   readonly memory: StopMemory;
   readonly ports: StopPorts;
@@ -77,14 +77,13 @@ export function stopRig(seed: StopSeed = {}): StopRig {
       sampleIssue({ number: SAMPLE_SWEEP_LOG, labels: ['kind:tracking'], body: 'sweep log' }),
     ],
   });
-  const herdr = fakeHerdr({
+  const core = fakeCore({
     agents: slots.map((slot) => ({
       name: slot.slot,
-      paneId: slot.herdr?.paneId ?? 'pane-1',
+      address: slot.terminal?.address ?? 't1',
       kind: 'claude',
       status: seed.working === true ? ('working' as const) : ('idle' as const),
-      sessionRef: 'session-1',
-      completionSeq: undefined,
+      turn: 0,
     })),
   });
   const signals = fakeSignals();
@@ -112,7 +111,7 @@ export function stopRig(seed: StopSeed = {}): StopRig {
     });
   const ports: StopPorts = {
     ...base.ports,
-    herdr,
+    core,
     store: base.files.state,
     stopFile: base.files.stop,
     signals,
@@ -145,7 +144,7 @@ export function stopRig(seed: StopSeed = {}): StopRig {
   };
   return {
     ...base,
-    herdr,
+    core,
     signals,
     memory,
     ports,

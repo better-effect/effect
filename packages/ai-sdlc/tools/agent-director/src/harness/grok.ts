@@ -55,7 +55,7 @@ export function grokHarness(input: { readonly exec: Exec }): HarnessPort {
       }),
     startArgs: (model) => ['-m', model, '--always-approve'],
     startEnv: noEnv,
-    verifiedWithHerdr: true,
+    reportsStatus: true,
     modelProof: ANY_LINE,
   });
 }

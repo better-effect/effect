@@ -10,7 +10,7 @@ import { parseJson } from '@better-effect/tools-io';
 import { CORE_LABELS, CORE_OWNER, HARNESS_KINDS } from './constants.ts';
 import { CORE_CODES } from './errors.ts';
 import type { AgentStatus, TerminalPlace } from './model.ts';
-import type { CoreAgent, TerminalRow } from './ports.ts';
+import type { Agent, TerminalRow } from './ports.ts';
 
 export const CORE_METHODS: readonly string[] = Object.freeze([
   'hello',
@@ -141,7 +141,7 @@ function kindOf(terminal: unknown, foreground: Readonly<Record<string, unknown>>
   return known ?? labelsOf(terminal)[CORE_LABELS.harness] ?? '';
 }
 
-export function toAgent(terminal: unknown): CoreAgent | undefined {
+export function toAgent(terminal: unknown): Agent | undefined {
   const name = propertyOf(terminal, 'name', isString);
   const address = propertyOf(terminal, 'address', isString);
   if (name === undefined || address === undefined) return undefined;

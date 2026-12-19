@@ -30,13 +30,12 @@ export {
   SLOT_BREAKER_RUNS,
   START_BREAKER_RUNS,
   START_BREAKER_WINDOW_MS,
-  HERDR_TESTED_VERSION,
+  CORE_TESTED_VERSION,
   DEFAULT_BASE_REF,
   HOME_FOLDER,
   HOME_VARIABLE,
   SLOT_VARIABLE,
   NO_PUSH_URL,
-  METADATA_SOURCE,
   HOME_FILES,
   RUN_FILES,
   SLOT_NAME_PATTERN,
@@ -156,13 +155,8 @@ export interface TerminalPlace {
   readonly name: string;
   readonly address: string;
 }
-export interface HerdrPlace {
-  readonly workspaceId: string;
-  readonly paneId: string;
-}
 export interface SessionRecord {
   readonly state: SessionState;
-  readonly sessionRef: string | null;
   readonly clearedAt: string | null;
   readonly startedIn: string | null;
   readonly lastTryAt: string | null;
@@ -220,7 +214,7 @@ export interface SlotRecord {
   readonly harness: HarnessKind;
   readonly model: string;
   readonly vendor: string;
-  readonly herdr: HerdrPlace | null;
+  readonly terminal: TerminalPlace | null;
   readonly session: SessionRecord;
   readonly phase: SlotPhase;
   readonly run: RunRecord | null;
@@ -230,7 +224,7 @@ export interface SlotRecord {
   readonly stuckInRow: number;
 }
 export interface DirectorState {
-  readonly version: 1;
+  readonly version: 2;
   readonly repository: string;
   readonly mainClone: string;
   readonly baseRef: string;
@@ -240,7 +234,7 @@ export interface DirectorState {
   readonly startId: string;
   readonly startedAt: string;
   readonly startSha: string;
-  readonly herdrServer: string | null;
+  readonly coreId: string | null;
   readonly caps: Caps;
   readonly counters: Counters;
   readonly cooldowns: readonly Cooldown[];
@@ -276,12 +270,12 @@ export interface Flags {
   readonly anyReviewer: boolean;
   readonly status: boolean;
   readonly stop: 'drain' | 'now' | undefined;
-  readonly checkHerdr: boolean;
+  readonly checkCore: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
   readonly jobs: readonly JobName[];
-  readonly herdr: readonly string[] | undefined;
+  readonly hc: readonly string[] | undefined;
   readonly baseRef: string;
   readonly config: string | undefined;
   readonly maxItems: number | undefined;
@@ -320,7 +314,6 @@ export interface VendorPolicy {
   readonly planReviewerOf: (authorVendor: string) => string | undefined;
 }
 export interface StartReport {
-  readonly integrationsToInstall: readonly HarnessKind[];
   readonly telemetry: boolean;
 }
 export interface StartPlan {
@@ -329,11 +322,11 @@ export interface StartPlan {
   readonly mainClone: string;
   readonly repository: string;
   readonly login: string;
-  readonly herdr: Command;
+  readonly core: Command;
   readonly answer: Answer;
   readonly report: StartReport;
   readonly vendorPolicy: VendorPolicy;
-  readonly herdrDouble: boolean;
+  readonly coreDouble: boolean;
 }
 export interface HostInfo {
   readonly pid: number;

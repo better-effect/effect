@@ -301,6 +301,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'mbp-worker-1',
     ]);
     expect(codex.startArgs('gpt-6-luna', 's')).toStrictEqual([
+      '--no-daemon',
       '-m',
       'gpt-6-luna',
       '-c',
@@ -333,7 +334,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
     return undefined;
   });
 
-  it('[AD-HAR-15] the registry has the four harnesses in order; claude, codex and grok are verified with Herdr by a fake harness and opencode is not; each verified harness has a model proof that takes any line (valid)', async () => {
+  it('[AD-HAR-15] the registry has the four harnesses in order; claude, codex and grok are verified with herdr-core by a fake harness and opencode is not; each verified harness has a model proof that takes any line (valid)', async () => {
     const list = harnessRegistry({ exec: fakeExec([]), claudeModels: ['claude-opus-5-5'] });
     expect(list.map((harness) => harness.kind)).toStrictEqual([
       'claude',
@@ -341,18 +342,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'opencode',
       'grok',
     ]);
-    expect(list.map((harness) => harness.verifiedWithHerdr)).toStrictEqual([
-      true,
-      true,
-      false,
-      true,
-    ]);
-    expect(list.map((harness) => harness.herdrIntegration)).toStrictEqual([
-      true,
-      false,
-      true,
-      true,
-    ]);
+    expect(list.map((harness) => harness.reportsStatus)).toStrictEqual([true, true, false, true]);
     expect(
       list.map((harness) => harness.modelProof?.test('  ▝▜█████▛▘  Sonnet 5.5 · Max')),
     ).toStrictEqual([true, true, undefined, true]);

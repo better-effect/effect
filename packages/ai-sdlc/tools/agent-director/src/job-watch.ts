@@ -19,7 +19,7 @@ interface PassInput {
 
 export function escPass(ports: JobPorts, slot: string): Op<void> {
   return op('job-esc')(async (ctx) => {
-    const sent = await ctx.use(tried(ports.herdr.sendKeys(slot, ['esc'])));
+    const sent = await ctx.use(tried(ports.core.keys(slot, ['esc'])));
     if (!sent.ok)
       ports.log.event({ slot, event: 'esc-failed', detail: { why: sent.error.message } });
   });

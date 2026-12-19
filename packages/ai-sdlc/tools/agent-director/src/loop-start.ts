@@ -33,7 +33,7 @@ export function startStateOf(input: StartInput): DirectorState {
   const { plan, now, startSha, machine, prefix } = input;
   const kept = sameStart(plan, input.previous);
   return {
-    version: 1,
+    version: 2,
     repository: plan.repository,
     mainClone: plan.mainClone,
     baseRef: plan.flags.baseRef,
@@ -43,7 +43,7 @@ export function startStateOf(input: StartInput): DirectorState {
     startId: startIDOf(plan.login, machine, now),
     startedAt: isoOf(now).replace(/\.\d{3}Z$/u, 'Z'),
     startSha,
-    herdrServer: null,
+    coreId: null,
     caps: capsOf(plan.flags),
     counters: { runs: 0, prsOpened: 0, failedAt: [] },
     cooldowns: kept?.cooldowns ?? [],

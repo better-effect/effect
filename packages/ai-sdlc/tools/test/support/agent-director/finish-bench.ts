@@ -14,8 +14,8 @@ import { seedBench } from './effects-bench.ts';
 import type { Bench, BenchSeed } from './effects-bench.ts';
 import { fakeExec } from './fake-runtime.ts';
 import type { ExecRule, FakeExec } from './fake-runtime.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR, sampleClaimed, sampleOrder } from './fixtures.ts';
 import type { WorkState } from '../../../agent-director/src/model.ts';
 import type { GitPort } from '../../../agent-director/src/ports.ts';
@@ -40,7 +40,7 @@ export interface FinishSeed extends BenchSeed {
 export interface FinishBench extends Omit<Bench, 'deps'> {
   readonly deps: FinishDeps;
   readonly exec: FakeExec;
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly followUps: {
     readonly lines: readonly string[];
     readonly kind: string;
@@ -76,7 +76,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     },
   };
   const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['pnpm', 'nx', 'daemon'] }]);
-  const herdr = fakeHerdr();
+  const core = fakeCore();
   const followUps: {
     readonly lines: readonly string[];
     readonly kind: string;
@@ -88,7 +88,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     ...b.deps,
     git: guarded,
     exec,
-    herdr,
+    core,
     beatOf: () => ({
       beatNow: () => {
         beatLog.push('beat');
@@ -130,7 +130,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     processFolder: 'ai-sdlc',
     token: () => async () => Promise.resolve(ok('tok')),
   };
-  return { ...b, deps, exec, herdr, followUps, beatLog, running, state };
+  return { ...b, deps, exec, core, followUps, beatLog, running, state };
 }
 
 export async function prepareFiles(

@@ -1,5 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { CORE_LABELS } from './constants.ts';
 import { messageOf } from './errors.ts';
 import type { StateError } from './errors.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -9,9 +10,8 @@ import { slotTask } from './loop-slot.ts';
 import { MAX_WORKERS, RETRY_START_EVERY_MS } from './model.ts';
 import type { SlotRecord } from './model.ts';
 import { TELEMETRY_EVERY_MS } from './telemetry.ts';
-import { herdrHealthOf } from './watch.ts';
+import { coreHealthOf } from './watch.ts';
 
-export const SUMMARY_TOKEN = 'summary';
 const HEALTH_MISSED = 1;
 
 function stoppingNow(memory: LoopMemory): boolean {
@@ -115,24 +115,24 @@ export function healthStep(context: LoopContext, memory: LoopMemory): Op<boolean
     const missed = Math.max(0, ...[...memory.watch.values()].map((watch) => watch.missedTicks));
     memory.missedTicks = missed;
     if (missed < HEALTH_MISSED) {
-      memory.serverDownSince = undefined;
+      memory.coreDownSince = undefined;
       return false;
     }
     const now = context.deps.clock.now();
-    const asked = await task.use(settle(context.herdr.serverRuns()));
-    const serverRuns = asked.kind === 'ok' ? asked.value : undefined;
-    if (serverRuns === false && memory.serverDownSince === undefined) memory.serverDownSince = now;
-    if (serverRuns === true) memory.serverDownSince = undefined;
-    const health = herdrHealthOf({
+    const asked = await task.use(settle(context.core.answers()));
+    const coreRuns = asked.kind === 'ok' ? asked.value : undefined;
+    if (coreRuns === false && memory.coreDownSince === undefined) memory.coreDownSince = now;
+    if (coreRuns === true) memory.coreDownSince = undefined;
+    const health = coreHealthOf({
       missedTicks: missed,
-      serverRuns,
-      serverDownSince: memory.serverDownSince,
+      coreRuns,
+      coreDownSince: memory.coreDownSince,
       now,
     });
     if (health.kind === 'silent' && health.first) {
-      context.deps.log.event({ event: 'herdr-silent', detail: { missedTicks: missed } });
+      context.deps.log.event({ event: 'core-silent', detail: { missedTicks: missed } });
     }
-    return health.kind === 'server-down';
+    return health.kind === 'core-down';
   });
 }
 
@@ -142,14 +142,14 @@ function summaryOf(record: SlotRecord): string {
     : `#${String(record.run.issue)} ${record.run.state} ${record.phase}`;
 }
 
-export function refreshTokens(context: LoopContext, memory: LoopMemory): Op<void> {
+export function refreshSummaries(context: LoopContext, memory: LoopMemory): Op<void> {
   return op('loop-tokens')(async (task) => {
     for (const record of context.cell.get().slots) {
-      const place = record.herdr;
+      const place = record.terminal;
       const summary = summaryOf(record);
       if (place === null || memory.shown.get(record.slot) === summary) continue;
       memory.shown.set(record.slot, summary);
-      await task.use(settle(context.herdr.setToken(place.paneId, SUMMARY_TOKEN, summary)));
+      await task.use(settle(context.core.label(record.slot, { [CORE_LABELS.summary]: summary })));
     }
   });
 }

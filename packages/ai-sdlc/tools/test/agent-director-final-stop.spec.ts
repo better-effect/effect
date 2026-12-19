@@ -19,7 +19,7 @@ const word = (body: string): string => body.split(/[\s:]/u)[0] ?? '';
 const words = (world: World, number: number): readonly string[] => world.comments(number).map(word);
 const prompts = (world: World): number =>
   world.inner.calls.filter(
-    (call) => call.method === 'prompt' && JSON.stringify(call.args).includes('Work order'),
+    (call) => call.method === 'send' && JSON.stringify(call.args).includes('Work order'),
   ).length;
 
 describe('final review stop: unit tests generated from this BDD description: Given a model that works and a director that gets Ctrl+C twice, When the second signal arrives, Then the director runs stop-now, releases its claims and ends, and a further signal does not break it', () => {

@@ -8,15 +8,15 @@ import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import type { AgentStatus, RunRecord, SlotRecord } from './model.ts';
 import { clearSession } from './session-clear.ts';
-import { liveServer, patchSession, recordOf, RETRY_START_MS, startedHere } from './session-kit.ts';
-import { startInPane } from './session-start.ts';
+import { liveCore, patchSession, recordOf, RETRY_START_MS, startedHere } from './session-kit.ts';
+import { startSession } from './session-start.ts';
 import type { Ownership, SendOutcome } from './steps.ts';
 import { tried, valueOp } from './try-op.ts';
 
 export interface GateInput {
   readonly slot: string;
   readonly ownership: Ownership;
-  readonly serverId: string | undefined;
+  readonly coreId: string | undefined;
   readonly mode: Mode;
 }
 export type Ready =
@@ -45,7 +45,7 @@ function opening(deps: LaunchDeps, input: GateInput): Opening {
   const key = keyOf(run, input.mode, made.proof);
   const target: Target = {
     slot: input.slot,
-    serverId: input.serverId,
+    coreId: input.coreId,
     mode: input.mode,
     key,
     proof: made.proof,
@@ -74,19 +74,18 @@ const ownerCheck: Check = (_deps, facts) => {
 function restart(deps: LaunchDeps, facts: Facts): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('gate-restart')(async (ctx) => {
     const { record, input } = facts;
-    if (record.herdr === null) return softOf(deps, facts, 'no pane for the slot');
+    if (record.terminal === null) return softOf(deps, facts, 'no terminal for the slot');
     const last = Date.parse(record.session.lastTryAt ?? '');
     if (!Number.isNaN(last) && deps.clock.now() - last < RETRY_START_MS) {
       return softOf(deps, facts, 'session start waits');
     }
     await ctx.use(patchSession(deps, input.slot, { state: 'lost' }));
     const started = await ctx.use(
-      startInPane(deps, {
+      startSession(deps, {
         slot: input.slot,
         harness: record.harness,
         model: record.model,
-        paneId: record.herdr.paneId,
-        serverId: input.serverId,
+        coreId: input.coreId,
       }),
     );
     return softOf(
@@ -121,14 +120,14 @@ function statusCheck(
 
 const agentCheck: Check = (deps, facts) =>
   op<{ errors: StateError }>('gate-agent')(async (ctx): Promise<SendOutcome | undefined> => {
-    const found = await ctx.use(tried(deps.herdr.agent(facts.input.slot)));
-    if (!found.ok) return softOf(deps, facts, `herdr: ${found.error.code}`);
+    const found = await ctx.use(tried(deps.core.agent(facts.input.slot)));
+    if (!found.ok) return softOf(deps, facts, `herdr-core: ${found.error.code}`);
     const agent = found.value;
     if (agent === undefined) return ctx.use(restart(deps, facts));
     if (agent.kind !== facts.record.harness) {
-      return softOf(deps, facts, 'another harness holds the pane');
+      return softOf(deps, facts, 'another harness holds the terminal');
     }
-    const server = await ctx.use(liveServer(deps));
+    const server = await ctx.use(liveCore(deps));
     if (!startedHere(facts.record, server)) return ctx.use(restart(deps, facts));
     return ctx.use(statusCheck(deps, facts, agent.status));
   });
@@ -141,7 +140,7 @@ function cleared(deps: LaunchDeps, facts: Facts): Op<SendOutcome, StateError> {
         proofText: undefined,
         next: undefined,
         deadline: undefined,
-        serverId: facts.input.serverId,
+        coreId: facts.input.coreId,
       }),
     );
     return softOf(deps, facts, 'session cleared first');
@@ -186,8 +185,8 @@ const fileCheck: Check = (deps, facts) =>
 
 const screenCheck: Check = (deps, facts) =>
   op<{ errors: StateError }>('gate-screen')(async (ctx): Promise<SendOutcome | undefined> => {
-    const read = await ctx.use(tried(deps.herdr.read(facts.input.slot, 'visible')));
-    if (!read.ok) return softOf(deps, facts, `herdr: ${read.error.code}`);
+    const read = await ctx.use(tried(deps.core.read(facts.input.slot)));
+    if (!read.ok) return softOf(deps, facts, `herdr-core: ${read.error.code}`);
     const known = matchDialog(read.value, facts.record.harness, 'run', deps.dialogs ?? DIALOGS);
     if (known === undefined && !showsDialog(read.value)) return undefined;
     return {

@@ -51,7 +51,7 @@ export function clearUsed(context: LoopContext, memory: LoopMemory, slot: string
         proofText: memory.clearProof.get(slot),
         next: memory.pending.get(slot),
         deadline: undefined,
-        serverId: memory.serverID,
+        coreId: memory.coreID,
       }),
     );
   });
@@ -153,7 +153,7 @@ export function sendFollow(
       context.steps.sendFollowUp({
         slot,
         ownership: ownershipOf(memory, slot),
-        serverId: memory.serverID,
+        coreId: memory.coreID,
         followUp,
       }),
     );
@@ -167,7 +167,7 @@ export function sendFirst(context: LoopContext, memory: LoopMemory, slot: string
       context.steps.sendOrder({
         slot,
         ownership: ownershipOf(memory, slot),
-        serverId: memory.serverID,
+        coreId: memory.coreID,
       }),
     );
     await task.use(afterSend(context, memory, slot, outcome));

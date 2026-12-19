@@ -16,8 +16,8 @@ import { fakeFiles } from './fake-files.ts';
 import type { FakeFiles } from './fake-files.ts';
 import { fakeGit } from './fake-git.ts';
 import type { FakeGit } from './fake-git.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import { fakeLog } from './fake-runtime.ts';
 import type { FakeLog } from './fake-runtime.ts';
 import { fakeTracker } from './fake-tracker.ts';
@@ -50,7 +50,7 @@ export interface Rig {
   readonly tracker: FakeTracker;
   readonly git: FakeGit;
   readonly files: FakeFiles;
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly log: FakeLog;
   readonly cell: StateCell;
   readonly ports: ClaimPorts;
@@ -83,7 +83,7 @@ export function rig(seed: RigSeed = {}): Rig {
   );
   const git = fakeGit({ remote: seed.remote ?? { main: SAMPLE_SHA } });
   const files = fakeFiles({ state });
-  const herdr = fakeHerdr();
+  const core = fakeCore();
   const log = fakeLog();
   const cell = stateCell(files.state, state);
   const ports: ClaimPorts = {
@@ -97,7 +97,7 @@ export function rig(seed: RigSeed = {}): Rig {
     leaseMs: 1_800_000,
     waitMs: 0,
   };
-  return { clock, tracker, git, files, herdr, log, cell, ports };
+  return { clock, tracker, git, files, core, log, cell, ports };
 }
 
 export function comment(

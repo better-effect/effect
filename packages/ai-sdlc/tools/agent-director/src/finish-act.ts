@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from './attempt.ts';
+import { CORE_LABELS } from './constants.ts';
 import type { EffectKind, OrderInput, ResultFile, WorkOrder } from './documents.ts';
 import { ownershipGate } from './effect-own.ts';
 import type { EffectDeps, EffectEnd } from './effect-types.ts';
@@ -84,14 +85,8 @@ const sessionPush: Stage = (a, held) =>
         session: { ...record.session, state: 'needs-person' },
       })),
     );
-    await ctx.use(
-      attempt(
-        a.d.herdr.notify(
-          'agent-director',
-          `${held.slot.slot}: the session pushed ${sha}; a person looks.`,
-        ),
-      ),
-    );
+    a.d.log.warn(`agent-director: ${held.slot.slot}: the session pushed ${sha}; a person looks.`);
+    await ctx.use(attempt(a.d.core.label(held.slot.slot, { [CORE_LABELS.summary]: 'needs you' })));
     return {
       kind: 'ending',
       ending: endingOf({

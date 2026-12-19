@@ -19,7 +19,7 @@ const released = (world: World, number: number): boolean =>
   words(world, number).includes('RELEASED');
 const ended = (world: World): boolean => world.end() !== undefined;
 
-describe('agent-director e2e: unit tests generated from this BDD description: Given a board, a fake Herdr whose panes run a model double, a fake origin and a fake clock, When the director runs from contribute to its end, Then each item goes pick, claim, order, launch, watch, result, effects, release and clear', () => {
+describe('agent-director e2e: unit tests generated from this BDD description: Given a board, a fake herdr-core whose terminals run a model double, a fake origin and a fake clock, When the director runs from contribute to its end, Then each item goes pick, claim, order, launch, watch, result, effects, release and clear', () => {
   it('[ADE-01] a plan item is claimed, worked, handed off, released and the slot is free again', async () => {
     const world = e2eWorld({ issues: [issue(7)] });
     world.start();
@@ -129,8 +129,8 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     world.start();
     expect(await world.until(() => released(world, 7), 600)).toBe(true);
     expect(world.comments(7).at(-1)).toContain('cause: no-result');
-    const nudges = world.herdr.calls.filter(
-      (call) => call.method === 'prompt' && JSON.stringify(call.args).includes('nudge'),
+    const nudges = world.core.calls.filter(
+      (call) => call.method === 'send' && JSON.stringify(call.args).includes('nudge'),
     );
     expect(nudges).toHaveLength(2);
     expect(world.files.written.at(-1)?.slots[0]).toMatchObject({ phase: 'free', run: null });

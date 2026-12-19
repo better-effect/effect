@@ -13,7 +13,7 @@ import {
 import type { DirectorFailure } from '../agent-director/src/errors.ts';
 
 const EXPECTED: readonly (readonly [DirectorFailure, number])[] = [
-  [new CheckFailed({ message: 'm', check: 'herdr', fix: 'brew install herdr' }), 1],
+  [new CheckFailed({ message: 'm', check: 'hc', fix: 'install herdr-core' }), 1],
   [new PromptError({ message: 'input ended' }), 1],
   [new UsageError({ message: 'unknown flag' }), 2],
   [new Declined({ message: 'no' }), 3],
@@ -29,8 +29,8 @@ describe('errors: unit tests generated from this BDD description: Given each fai
   });
 
   it('[ADE-02] a fail line with a fix ends with the fix', () => {
-    expect(failLine('herdr is not installed', 'brew install herdr')).toBe(
-      'contribute: herdr is not installed. Fix: brew install herdr',
+    expect(failLine('hc is not installed', 'install herdr-core')).toBe(
+      'contribute: hc is not installed. Fix: install herdr-core',
     );
   });
 

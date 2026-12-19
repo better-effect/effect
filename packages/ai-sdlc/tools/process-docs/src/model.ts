@@ -139,7 +139,7 @@ const HEADING = Object.freeze(/^#{2,} /u);
 const FIELD_LINE = Object.freeze(/^- ([a-z-]+):(.*)$/u);
 const ITEM_LINE = Object.freeze(/^ {2}- (.*)$/u);
 const SETUP_WORD = Object.freeze(
-  /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI|GitHub|Nx|pnpm|[Gg]it|Herdr|agent-director)\b|gpt-/u,
+  /\b(?:T3|Codex|Claude|Gemini|Grok|DeepSeek|GLM|Luna|Sonnet|Opus|OpenAI|GitHub|Nx|pnpm|[Gg]it|Herdr|herdr-core|agent-director)\b|gpt-/u,
 );
 const DECISION_ID = Object.freeze(/\bDL-\d+\b/u);
 const COMMAND = Object.freeze(

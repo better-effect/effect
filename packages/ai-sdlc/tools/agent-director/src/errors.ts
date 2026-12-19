@@ -27,11 +27,6 @@ export class ExecError extends NamedError('ExecError')<{
   readonly reason: 'not-installed' | 'timeout' | 'failed';
 }> {}
 
-export class HerdrError extends NamedError('HerdrError')<{
-  readonly message: string;
-  readonly code: string;
-}> {}
-
 export class CoreError extends NamedError('CoreError')<{
   readonly message: string;
   readonly code: string;
@@ -79,18 +74,6 @@ export class GateFailed extends NamedError('GateFailed')<{
   readonly gate: string;
   readonly log: string;
 }> {}
-
-export const HERDR_CODES = Object.freeze({
-  notInstalled: 'not-installed',
-  noAnswer: 'no-answer',
-  badJson: 'bad-json',
-  failed: 'failed',
-  notFound: 'agent_not_found',
-  timeout: 'timeout',
-  notReady: 'agent_not_ready',
-  blocked: 'agent_blocked',
-  stalled: 'agent_prompt_stalled',
-} as const);
 
 export const CORE_CODES = Object.freeze({
   notInstalled: 'not-installed',

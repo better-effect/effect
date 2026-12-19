@@ -1,8 +1,8 @@
 import { err, fakeClock } from '@better-effect/kernel';
 import type { FakeClock, Op, OpResult, Result } from '@better-effect/kernel';
-import { HERDR_CODES, HerdrError } from '../../../agent-director/src/errors.ts';
+import { CORE_CODES, CoreError } from '../../../agent-director/src/errors.ts';
 import type { DirectorState, HarnessKind } from '../../../agent-director/src/model.ts';
-import type { HerdrPort } from '../../../agent-director/src/ports.ts';
+import type { CorePort } from '../../../agent-director/src/ports.ts';
 import type { SessionDeps } from '../../../agent-director/src/session-kit.ts';
 import { stateCell } from '../../../agent-director/src/state-cell.ts';
 import type { StateCell } from '../../../agent-director/src/state-cell.ts';
@@ -10,8 +10,8 @@ import { fakeFiles } from './fake-files.ts';
 import type { FakeFiles } from './fake-files.ts';
 import { fakeHarness } from './fake-harness.ts';
 import type { HarnessSeed } from './fake-harness.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr, HerdrSeed } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore, CoreSeed } from './fake-core.ts';
 import { fakeLog } from './fake-runtime.ts';
 import type { FakeLog } from './fake-runtime.ts';
 import { fakeTracker } from './fake-tracker.ts';
@@ -29,21 +29,21 @@ export const NX_CACHE = `${SAMPLE_MAIN_CLONE}/.nx/cache`;
 export const SERVER = 'server-1';
 export const ANY_PROOF = /\b(claude|codex|opencode|grok)\b/u;
 
-export type WrapHerdr = (base: FakeHerdr) => HerdrPort;
+export type WrapCore = (base: FakeCore) => CorePort;
 
 export interface RigOptions {
   readonly state?: DirectorState;
-  readonly herdr?: HerdrSeed;
+  readonly core?: CoreSeed;
   readonly harness?: Partial<Record<HarnessKind, HarnessSeed>>;
   readonly shell?: 'posix' | 'fish';
-  readonly wrap?: WrapHerdr;
+  readonly wrap?: WrapCore;
   readonly noProof?: boolean;
 }
 
 export interface Rig {
   readonly deps: SessionDeps;
   readonly clock: FakeClock;
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly tracker: FakeTracker;
   readonly files: FakeFiles;
   readonly log: FakeLog;
@@ -55,7 +55,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
   const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
   const files = fakeFiles({ state });
   const log = fakeLog();
-  const herdr = fakeHerdr(options.herdr ?? { serverId: SERVER });
+  const core = fakeCore(options.core ?? { coreId: SERVER });
   const tracker = fakeTracker(
     { repository: SAMPLE_REPOSITORY, login: state.login, sweepLog: SAMPLE_SWEEP_LOG },
     clock,
@@ -63,7 +63,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
   const cell = stateCell(files.state, state);
   const seeds = options.harness ?? {};
   const deps: SessionDeps = {
-    herdr: options.wrap === undefined ? herdr : options.wrap(herdr),
+    core: options.wrap === undefined ? core : options.wrap(core),
     tracker,
     harnessOf: (kind) =>
       fakeHarness(kind, {
@@ -76,9 +76,10 @@ export function sessionRig(options: RigOptions = {}): Rig {
     log,
     paths: { mainClone: SAMPLE_MAIN_CLONE, home: HOME, nxCache: NX_CACHE },
     shell: options.shell ?? 'posix',
+    shellPath: options.shell === 'fish' ? '/usr/bin/fish' : '/bin/zsh',
     notices: new Set<string>(),
   };
-  return { deps, clock, herdr, tracker, files, log, cell };
+  return { deps, clock, core, tracker, files, log, cell };
 }
 
 export async function drive<A>(work: Promise<A>, clock: FakeClock, step = 500): Promise<A> {
@@ -94,26 +95,26 @@ export async function drive<A>(work: Promise<A>, clock: FakeClock, step = 500): 
   return tracked;
 }
 
-export function failure(code: string, message = `fake ${code}`): OpResult<never, HerdrError> {
-  return err(new HerdrError({ message, code }));
+export function failure(code: string, message = `fake ${code}`): OpResult<never, CoreError> {
+  return err(new CoreError({ message, code }));
 }
 
-export function failing(code: string): Op<never, HerdrError> {
+export function failing(code: string): Op<never, CoreError> {
   return async () => Promise.resolve(failure(code));
 }
 
-export function notReady(): OpResult<never, HerdrError> {
-  return failure(HERDR_CODES.notReady, 'the harness waits at a start screen');
+export function notReady(): OpResult<never, CoreError> {
+  return failure(CORE_CODES.notReady, 'the harness waits at a start screen');
 }
 
 export function valueOf<A, E>(result: Result<A, E>): A | undefined {
   return result.kind === 'ok' ? result.value : undefined;
 }
 
-export function callsOf(herdr: FakeHerdr, method: string): readonly (readonly unknown[])[] {
-  return herdr.calls.filter((call) => call.method === method).map((call) => call.args);
+export function callsOf(core: FakeCore, method: string): readonly (readonly unknown[])[] {
+  return core.calls.filter((call) => call.method === method).map((call) => call.args);
 }
 
-export function methodsOf(herdr: FakeHerdr): readonly string[] {
-  return herdr.calls.map((call) => call.method);
+export function methodsOf(core: FakeCore): readonly string[] {
+  return core.calls.map((call) => call.method);
 }

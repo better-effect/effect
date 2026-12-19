@@ -1,13 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES } from './constants.ts';
+import { CORE_CODES } from './errors.ts';
 import type { StateError } from './errors.ts';
 import {
   ENTER_WINDOW_MS,
   failed,
   MAX_FOLLOW_SENDS,
   MAX_ORDER_SENDS,
-  NOT_IDLE,
   NOT_READY_MS,
   PROOF_POLL_MS,
   PROOF_WINDOW_MS,
@@ -31,7 +31,7 @@ type Recent =
 function waitTurn(deps: LaunchDeps, slot: string, window: number): Op<Turn> {
   return op('launch-wait-turn')(async (ctx): Promise<Turn> => {
     for (let at = 0; at <= window; at += PROOF_POLL_MS) {
-      const found = await ctx.use(tried(deps.herdr.agent(slot)));
+      const found = await ctx.use(tried(deps.core.agent(slot)));
       if (found.ok && found.value === undefined) return 'lost';
       const status = found.ok ? found.value?.status : undefined;
       if (status === 'working' || status === 'blocked') return 'turn';
@@ -68,9 +68,9 @@ function resultThere(deps: LaunchDeps, target: Target): Op<boolean> {
 
 function recent(deps: LaunchDeps, slot: string): Op<Recent> {
   return op('launch-recent')(async (ctx): Promise<Recent> => {
-    const read = await ctx.use(tried(deps.herdr.read(slot, 'recent-unwrapped', READ_LINES)));
+    const read = await ctx.use(tried(deps.core.read(slot, READ_LINES)));
     if (read.ok) return { seen: 'text', text: read.value };
-    return read.error.code === NOT_IDLE
+    return read.error.code === CORE_CODES.busy
       ? { seen: 'busy' }
       : { seen: 'error', code: read.error.code };
   });
@@ -111,7 +111,7 @@ function undelivered(deps: LaunchDeps, target: Target, again: boolean): Op<Prove
 
 function entered(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-enter')(async (ctx): Promise<SendOutcome> => {
-    await ctx.use(tried(deps.herdr.sendKeys(target.slot, ['enter'])));
+    await ctx.use(tried(deps.core.keys(target.slot, ['enter'])));
     const turn = await ctx.use(waitTurn(deps, target.slot, ENTER_WINDOW_MS));
     if (turn === 'lost') return failed('session-lost');
     if (turn === 'turn' || (await ctx.use(resultThere(deps, target)))) {
@@ -130,7 +130,7 @@ function afterText(
   switch (recentText.seen) {
     case 'error':
       return op<{ errors: StateError }>('launch-proof-error')(async () =>
-        Promise.resolve(waiting(`herdr: ${recentText.code}`)),
+        Promise.resolve(waiting(`herdr-core: ${recentText.code}`)),
       );
     case 'busy':
       return op<{ errors: StateError }>('launch-proof-busy')(async (ctx): Promise<Proved> => {

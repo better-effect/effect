@@ -3,10 +3,9 @@ import type { Op, TimeoutLimitError } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { CORE_GENERATION } from './constants.ts';
 import { CORE_FIELDS, CORE_METHODS } from './core-decode.ts';
-import { HERDR_FIELD_NAMES, HERDR_METHODS } from './herdr-decode.ts';
-import type { CoreError, HerdrError } from './errors.ts';
+import type { CoreError } from './errors.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
-import type { CoreContract, CorePort, HerdrPort } from './ports.ts';
+import type { CoreContract, CorePort } from './ports.ts';
 
 export const MAX_NODES = 100_000;
 
@@ -40,25 +39,6 @@ function walk(root: unknown): Seen {
     }
   }
   return { keys, values };
-}
-
-export function contractGaps(
-  schema: unknown,
-  methods: readonly string[],
-  fields: readonly string[],
-): ContractGaps {
-  const seen = walk(schema);
-  return {
-    methods: methods.filter((name) => !seen.keys.has(name) && !seen.values.has(name)),
-    fields: fields.filter((name) => !seen.keys.has(name)),
-  };
-}
-
-export function checkHerdr(herdr: HerdrPort): Op<ContractGaps, HerdrError | TimeoutLimitError> {
-  return timeout(
-    map(herdr.schema(), (schema) => contractGaps(schema, HERDR_METHODS, HERDR_FIELD_NAMES)),
-    CHECK_LIMIT_MS,
-  );
 }
 
 export interface CoreGaps extends ContractGaps {

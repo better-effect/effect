@@ -37,9 +37,9 @@ function needsPerson(ports: StopPorts, slot: SlotRecord, why: string): Op<void> 
 
 function mayPress(ports: StopPorts, slot: SlotRecord): Op<boolean> {
   return op('stop-may-press-escape')(async (ctx) => {
-    const found = await ctx.use(settle(ports.herdr.agent(slot.slot)));
+    const found = await ctx.use(settle(ports.core.agent(slot.slot)));
     if (found.kind !== 'ok' || found.value === undefined) return false;
-    const read = await ctx.use(settle(ports.herdr.read(slot.slot, 'visible')));
+    const read = await ctx.use(settle(ports.core.read(slot.slot)));
     const dialog = read.kind === 'ok' && showsDialog(read.value);
     if (found.value.status === 'blocked' || dialog) {
       await ctx.use(needsPerson(ports, slot, dialog ? 'dialog' : 'blocked'));
@@ -53,7 +53,7 @@ export function pressEscape(ports: StopPorts, slot: SlotRecord): Op<void> {
   return op('stop-press-escape')(async (ctx) => {
     for (let attempt = 0; attempt < ESC_TRIES; attempt += 1) {
       if (!(await ctx.use(mayPress(ports, slot)))) return;
-      const sent = await ctx.use(settle(ports.herdr.sendKeys(slot.slot, ['esc'])));
+      const sent = await ctx.use(settle(ports.core.keys(slot.slot, ['esc'])));
       if (sent.kind !== 'ok') return;
       await ports.clock.sleep(ESC_WAIT_MS, { signal: ctx.signal });
     }

@@ -56,7 +56,6 @@ export const MAX_NUDGES = 2;
 export const SLOT_BREAKER_RUNS = 3;
 export const START_BREAKER_RUNS = 6;
 export const START_BREAKER_WINDOW_MS = 1_800_000;
-export const HERDR_TESTED_VERSION = '0.9.5';
 export const CORE_TESTED_VERSION = '0.1.23';
 export const CORE_GENERATION = 1;
 export const DEFAULT_BASE_REF = 'origin/main';
@@ -64,7 +63,6 @@ export const HOME_FOLDER = '.better-effect/agent-director';
 export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';
 export const NO_PUSH_URL = 'no-push://agent-director';
-export const METADATA_SOURCE = 'agent-director';
 export const CORE_LABELS = Object.freeze({
   owner: 'ad',
   slot: 'ad-slot',

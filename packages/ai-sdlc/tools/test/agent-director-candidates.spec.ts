@@ -393,7 +393,6 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     await r.clock.advance(1000);
     await tick(r);
     expect(r.log.warnings.filter((text) => text.includes('choose another prefix'))).toHaveLength(1);
-    expect(r.herdr.calls.filter((call) => call.method === 'notify')).toHaveLength(1);
   });
 
   it('[ADCA-18] a stage label that moved between the board and the snapshot skips the line', async () => {
@@ -608,11 +607,10 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     const state = sampleState();
     const agent = {
       name: SAMPLE_SLOT,
-      paneId: 'p',
+      address: 't1',
       kind: 'claude',
       status: 'idle' as const,
-      sessionRef: undefined,
-      completionSeq: undefined,
+      turn: 0,
     };
     const input = { now: SAMPLE_TIME, once: false };
     expect(isFree(sampleSlot(), agent, state, input)).toBe(true);

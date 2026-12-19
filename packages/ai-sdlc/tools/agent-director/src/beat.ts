@@ -6,7 +6,7 @@ import { claimLine, newestOf } from './markers.ts';
 import type { ClaimMarker } from './markers.ts';
 import { BEAT_EVERY_MS, BEAT_RETRY_MS, leaseUntilOf } from './model.ts';
 import type { FailureClass, RetryBudget, WorkState } from './model.ts';
-import type { GitPort, HerdrPort, Log, TrackerPort } from './ports.ts';
+import type { GitPort, CorePort, Log, TrackerPort } from './ports.ts';
 import type { StateCell } from './state-cell.ts';
 import { patchSlot } from './state-cell.ts';
 import type { BeatEnd, BeatHandle, BeatResult, Claimed } from './steps.ts';
@@ -42,7 +42,7 @@ export interface BeatInput {
   readonly progress: () => { readonly step: string; readonly head: string };
   readonly tracker: TrackerPort;
   readonly git: GitPort;
-  readonly herdr: HerdrPort;
+  readonly core: CorePort;
   readonly clock: Clock;
   readonly log: Log;
   readonly cell: StateCell;
@@ -56,7 +56,7 @@ export interface BeatInput {
 export interface BeatPorts {
   readonly tracker: TrackerPort;
   readonly git: GitPort;
-  readonly herdr: HerdrPort;
+  readonly core: CorePort;
   readonly clock: Clock;
   readonly log: Log;
   readonly cell: StateCell;
@@ -124,7 +124,7 @@ export function readOwnership(
 
 function lostStep(input: BeatInput, holder: ClaimMarker | undefined, why: string): Op<Step> {
   return op('beat-lost')(async (ctx) => {
-    await ctx.use(settle(input.herdr.sendKeys(input.slot, ['esc'])));
+    await ctx.use(settle(input.core.keys(input.slot, ['esc'])));
     if (refAfterLoss(input.state, holder) === 'delete-own') {
       await ctx.use(tried(ONE, () => input.tracker.deleteRef(input.ref)));
     }
@@ -220,7 +220,7 @@ function unknownStep(input: BeatInput, error: TrackerError, escaped: boolean): O
     const lease = input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil;
     const lapsed = lease !== undefined && input.clock.now() > Date.parse(lease);
     const send = lapsed && !escaped;
-    if (send) await ctx.use(settle(input.herdr.sendKeys(input.slot, ['esc'])));
+    if (send) await ctx.use(settle(input.core.keys(input.slot, ['esc'])));
     return { result: { kind: 'unknown', failures: 1 }, failed: error.class, esc: send };
   });
 }

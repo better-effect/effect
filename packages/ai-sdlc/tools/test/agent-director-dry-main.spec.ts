@@ -25,19 +25,8 @@ import { realTables } from './support/agent-director/real-tables.ts';
 const CONFIG_FILE = '/cfg/agent-director.json';
 const CONFIG = sampleConfig();
 const REPLIES = ['', 'mbp', '1', '1', 'n'];
-const STUB_DRY = ['--config', CONFIG_FILE, '--herdr', 'node stub.ts', '--dry-run'];
-const HERDR_WRITES = [
-  'createWorkspace',
-  'closeWorkspace',
-  'renameWorkspace',
-  'runInPane',
-  'startAgent',
-  'prompt',
-  'sendKeys',
-  'setToken',
-  'notify',
-  'installIntegration',
-] as const;
+const STUB_DRY = ['--config', CONFIG_FILE, '--hc', 'node stub.ts', '--dry-run'];
+const CORE_WRITES = ['open', 'label', 'send', 'keys'] as const;
 const TRACKER_WRITES = [
   'createRef',
   'deleteRef',
@@ -107,7 +96,7 @@ async function dryMain(
   head?: string,
   hand = true,
 ) {
-  const w = world({ herdrDouble: true, ...(head === undefined ? {} : { head }) });
+  const w = world({ coreDouble: true, ...(head === undefined ? {} : { head }) });
   const prompter = fakePrompter(replies);
   const files = fakeFiles({ texts: TEXTS, pid: FAKE_PID });
   const exec = fakeExec([...RULES]);
@@ -122,7 +111,7 @@ async function dryMain(
     mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
     claudeSettings: () => valueOp(undefined),
     git: () => w.git,
-    herdr: () => w.herdr,
+    core: () => w.core,
     tracker: () => w.tracker,
     slotsOf: (answer) =>
       ok(
@@ -149,7 +138,7 @@ async function dryMain(
     harnesses: fakeHarnesses({}),
     steps: stepsOf,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
-    herdr: () => w.herdr,
+    core: () => w.core,
     tracker: () => w.tracker,
     git: () => w.git,
     board: () => board.ports.source,
@@ -164,16 +153,16 @@ function methodsOf(calls: readonly { readonly method: string }[]): readonly stri
   return calls.map((call) => call.method);
 }
 
-describe('dry-main: unit tests generated from this BDD description: Given the flow of contribute and the hand-off to the director that main.ts runs, When --dry-run is given with a board that has an item to take and a clone behind the base ref, Then no workspace, agent, prompt, key, comment, ref, checkout or other write is called, and the same flow without --dry-run does reach the go prompt', () => {
-  it('[ADDM-01] a dry run calls no write of Herdr, of the tracker or of git from the flags to the end (valid)', async () => {
+describe('dry-main: unit tests generated from this BDD description: Given the flow of contribute and the hand-off to the director that main.ts runs, When --dry-run is given with a board that has an item to take and a clone behind the base ref, Then no terminal, label, text, key, comment, ref, checkout or other write is called, and the same flow without --dry-run does reach the go prompt', () => {
+  it('[ADDM-01] a dry run calls no write of herdr-core, of the tracker or of git from the flags to the end (valid)', async () => {
     const found = await dryMain(STUB_DRY, REPLIES, 'c'.repeat(40));
     const ended = found.ended;
     expect(ended?.kind).toBe('ok');
     const text = ended?.kind === 'ok' ? ended.value.lines.join('\n') : '';
     expect(text).toContain('would take #7');
     expect(ended?.kind === 'ok' ? ended.value.exit : 1).toBe(0);
-    const herdr = methodsOf(found.w.herdr.calls);
-    for (const name of HERDR_WRITES) expect(herdr).not.toContain(name);
+    const core = methodsOf(found.w.core.calls);
+    for (const name of CORE_WRITES) expect(core).not.toContain(name);
     const tracker = methodsOf(found.w.tracker.calls);
     for (const name of TRACKER_WRITES) expect(tracker).not.toContain(name);
     const git = methodsOf(found.w.git.calls);
@@ -190,7 +179,7 @@ describe('dry-main: unit tests generated from this BDD description: Given the fl
 
   it('[ADDM-03] a run without --dry-run and the answer go does move the clone, so the proof above can fail (invalid)', async () => {
     const found = await dryMain(
-      ['--config', CONFIG_FILE, '--herdr', 'node stub.ts'],
+      ['--config', CONFIG_FILE, '--hc', 'node stub.ts'],
       [...REPLIES, 'go'],
       'c'.repeat(40),
       false,

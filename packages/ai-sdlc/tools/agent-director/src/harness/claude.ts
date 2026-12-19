@@ -79,7 +79,7 @@ export function claudeHarness(input: {
       slot,
     ],
     startEnv: noEnv,
-    verifiedWithHerdr: true,
+    reportsStatus: true,
     modelProof: ANY_LINE,
   });
 }

@@ -114,7 +114,6 @@ const RUN = Object.freeze(
 const SESSION = Object.freeze(
   record({
     state: choice(SESSION_STATES),
-    sessionRef: orNull('string'),
     clearedAt: orNull('string'),
     startedIn: orNull('string'),
     lastTryAt: orNull('string'),
@@ -129,7 +128,7 @@ const SLOT = Object.freeze(
     harness: choice(HARNESS_KINDS),
     model: text(),
     vendor: text(),
-    herdr: orNullRecord({ workspaceId: text(), paneId: text() }),
+    terminal: orNullRecord({ name: text(), address: text() }),
     session: SESSION,
     phase: choice(SLOT_PHASES),
     run: RUN,
@@ -157,7 +156,7 @@ const COOLDOWN = Object.freeze(
 export const STATE_SCHEMA = Object.freeze(
   schemaOf(
     record({
-      version: only(1),
+      version: only(2),
       repository: text(),
       mainClone: text(),
       baseRef: text(),
@@ -167,7 +166,7 @@ export const STATE_SCHEMA = Object.freeze(
       startId: text(),
       startedAt: text(),
       startSha: text(),
-      herdrServer: orNull('string'),
+      coreId: orNull('string'),
       caps: CAPS,
       counters: record({ runs: whole(), prsOpened: whole(), failedAt: listOf(text()) }),
       cooldowns: listOf(COOLDOWN),

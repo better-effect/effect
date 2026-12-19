@@ -119,7 +119,7 @@ describe('final review board reads: unit tests generated from this BDD descripti
     const inner: Exec = () => async () =>
       Promise.resolve({ kind: 'ok', value: { code: 0, stdout: '', stderr: '' } });
     const wrapped = counter.wrap(inner);
-    for (const command of ['gh', 'git', 'gh', 'herdr']) {
+    for (const command of ['gh', 'git', 'gh', 'hc']) {
       await wrapped({ command, args: [], cwd: '/', timeout: 1 })({});
     }
     expect(counter.calls()).toBe(2);

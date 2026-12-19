@@ -8,8 +8,8 @@ import type { JobConfig } from '../../../agent-director/src/job-order.ts';
 import { isoOf } from '../../../agent-director/src/model.ts';
 import type { ClearOutcome, SendOutcome } from '../../../agent-director/src/steps.ts';
 import { patchSlot } from '../../../agent-director/src/state-cell.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import { fakeExec } from './fake-runtime.ts';
 import type { JobNode } from './job-rig.ts';
 
@@ -30,7 +30,7 @@ export interface Sim {
   readonly sends: { readonly slot: string; readonly line: string; readonly file: string }[];
   readonly nudges: { readonly slot: string; readonly nudge: number }[];
   readonly clears: { readonly slot: string; readonly proofText: string }[];
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   passMs: number;
   result: 'completed' | 'failed' | 'missing' | 'bad';
   view: PassView | undefined;
@@ -57,15 +57,14 @@ export function resultText(runID: string, outcome: 'completed' | 'failed' = 'com
 }
 
 export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): SimRig {
-  const herdr = fakeHerdr({
+  const core = fakeCore({
     agents: [
       {
         name: node.slot.slot,
-        paneId: `pane-${node.slot.slot}`,
+        address: `t-${node.slot.slot}`,
         kind: 'claude',
         status: 'idle',
-        sessionRef: 'session-1',
-        completionSeq: undefined,
+        turn: 0,
       },
     ],
   });
@@ -73,7 +72,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     sends: [],
     nudges: [],
     clears: [],
-    herdr,
+    core,
     passMs: over.passMs ?? 120_000,
     result: 'completed',
     view: undefined,
@@ -141,7 +140,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     ]),
     files: node.files,
     config: JOB_CONFIG,
-    herdr,
+    core,
     intervals: { minutes: { sweep: 5, watch: 15, polish: 360, heal: 60 }, missing: [] },
     send,
     nudge,

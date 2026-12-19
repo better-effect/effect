@@ -7,7 +7,7 @@ import { followUpLine, orderLine } from './launch-lines.ts';
 import type { Line } from './launch-lines.ts';
 import type { DirectorState, RunRecord, SlotRecord } from './model.ts';
 import type { SessionDeps } from './session-kit.ts';
-import { setToken } from './session-kit.ts';
+import { setSummary } from './session-kit.ts';
 import { patchSlot } from './state-cell.ts';
 import type { FollowUp, LaunchCause, OrderOverride, SendOutcome } from './steps.ts';
 
@@ -19,7 +19,6 @@ export const MAX_ORDER_SENDS = 2;
 export const MAX_FOLLOW_SENDS = 2;
 export const MAX_DIALOG_ANSWERS = 3;
 export const READ_LINES = 60;
-export const NOT_IDLE = 'agent_not_idle';
 
 export interface LaunchMemory {
   readonly firstTry: Map<string, number>;
@@ -65,8 +64,8 @@ export function summaryOf(record: SlotRecord, text: string): string {
 
 export function mark(deps: SessionDeps, record: SlotRecord, text: string): Op<void> {
   return op('launch-mark')(async (ctx) => {
-    if (record.herdr !== null) {
-      await ctx.use(setToken(deps, record.herdr.paneId, summaryOf(record, text)));
+    if (record.terminal !== null) {
+      await ctx.use(setSummary(deps, record.slot, summaryOf(record, text)));
     }
   });
 }
@@ -76,7 +75,7 @@ export type Mode =
   | { readonly kind: 'follow'; readonly followUp: FollowUp };
 export interface Target {
   readonly slot: string;
-  readonly serverId: string | undefined;
+  readonly coreId: string | undefined;
   readonly mode: Mode;
   readonly key: string;
   readonly proof: string;

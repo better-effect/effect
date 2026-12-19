@@ -6,7 +6,7 @@ import type { JobOrderPorts } from './job-order.ts';
 import type { Line } from './launch-lines.ts';
 import { leaseUntilOf } from './model.ts';
 import type { JobName, SlotRecord } from './model.ts';
-import type { HerdrPort } from './ports.ts';
+import type { CorePort } from './ports.ts';
 import { startedAtOf } from './stop-policy.ts';
 import type { ClearOutcome, LaunchCause, SendOutcome } from './steps.ts';
 
@@ -39,7 +39,7 @@ export interface JobIntervals {
   readonly missing: readonly JobName[];
 }
 export interface JobPorts extends LeasePorts, JobOrderPorts {
-  readonly herdr: HerdrPort;
+  readonly core: CorePort;
   readonly intervals: JobIntervals;
   readonly send: (input: {
     readonly slot: string;

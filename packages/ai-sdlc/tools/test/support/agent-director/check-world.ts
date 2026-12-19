@@ -1,17 +1,15 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fakeClock, ok } from '@better-effect/kernel';
+import { fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../../agent-director/src/checks.ts';
 import { HARNESS_KINDS } from '../../../agent-director/src/model.ts';
 import type { HarnessKind } from '../../../agent-director/src/model.ts';
-import type { HarnessPort } from '../../../agent-director/src/ports.ts';
+import type { CoreContract, HarnessPort } from '../../../agent-director/src/ports.ts';
 import { fakeGit, FAKE_SHA } from './fake-git.ts';
 import type { FakeGit } from './fake-git.ts';
 import { fakeHarnesses } from './fake-harness.ts';
 import type { HarnessSeed } from './fake-harness.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore, FULL_DOC } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import { fakeExec } from './fake-runtime.ts';
 import type { ExecRule, FakeExec } from './fake-runtime.ts';
 import { fakeTracker } from './fake-tracker.ts';
@@ -32,12 +30,10 @@ export const POLICY_TEXT = [
   '- Same-vendor reviewer: Anthropic. An Anthropic model may review work by an Anthropic model. Never review your own work still holds.',
 ].join('\n');
 
-const SCHEMA_TEXT = readFileSync(path.join(import.meta.dirname, 'herdr-schema.json'), 'utf8');
-
-export const FULL_SCHEMA: unknown = Object.freeze(JSON.parse(SCHEMA_TEXT));
+export const FULL_SCHEMA: unknown = FULL_DOC;
 
 export const BASE = 'origin/main';
-export const STUB_HERDR_VERSION = '0.0.0-stub';
+export const STUB_CORE_VERSION = '0.0.0-stub';
 export const TELEMETRY_COMMAND: readonly string[] = Object.freeze([
   'bash',
   'telemetry.sh',
@@ -46,8 +42,8 @@ export const TELEMETRY_COMMAND: readonly string[] = Object.freeze([
 
 export interface WorldOverrides {
   readonly dryRun?: boolean;
-  readonly herdrDouble?: boolean;
-  readonly herdrVersion?: string;
+  readonly coreDouble?: boolean;
+  readonly coreVersion?: string;
   readonly baseRef?: string;
   readonly status?: readonly string[];
   readonly head?: string;
@@ -55,8 +51,7 @@ export interface WorldOverrides {
   readonly files?: Readonly<Record<string, string>>;
   readonly harnesses?: Partial<Record<HarnessKind, HarnessSeed>>;
   readonly telemetry?: ExecRule['output'];
-  readonly schema?: unknown;
-  readonly installed?: boolean;
+  readonly contract?: CoreContract;
   readonly canWrite?: boolean;
   readonly sweepLog?: number;
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -64,7 +59,7 @@ export interface WorldOverrides {
 
 export interface World {
   readonly clock: FakeClock;
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly git: FakeGit;
   readonly tracker: FakeTracker;
   readonly exec: FakeExec;
@@ -73,14 +68,13 @@ export interface World {
   readonly harnesses: readonly HarnessPort[];
 }
 
-function herdrOf(over: WorldOverrides): FakeHerdr {
-  const base = fakeHerdr({
-    installed: over.installed ?? true,
-    ...(over.herdrVersion === undefined && over.herdrDouble !== true
+function coreOf(over: WorldOverrides): FakeCore {
+  return fakeCore({
+    ...(over.contract === undefined ? {} : { contract: over.contract }),
+    ...(over.coreVersion === undefined && over.coreDouble !== true
       ? {}
-      : { version: over.herdrVersion ?? STUB_HERDR_VERSION }),
+      : { version: over.coreVersion ?? STUB_CORE_VERSION }),
   });
-  return { ...base, schema: () => async () => Promise.resolve(ok(over.schema ?? FULL_SCHEMA)) };
 }
 
 function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
@@ -116,7 +110,7 @@ function inputOf(over: WorldOverrides, baseRef: string): CheckInput {
     baseRef,
     repository: SAMPLE_REPOSITORY,
     dryRun: over.dryRun ?? false,
-    herdrDouble: over.herdrDouble ?? false,
+    coreDouble: over.coreDouble ?? false,
     config: sampleConfig(),
     env: over.env ?? {},
   };
@@ -125,7 +119,7 @@ function inputOf(over: WorldOverrides, baseRef: string): CheckInput {
 export function world(over: WorldOverrides = {}): World {
   const clock = fakeClock({ now: Date.UTC(2026, 11, 18, 10, 0, 0), sleep: 'virtual' });
   const baseRef = over.baseRef ?? BASE;
-  const herdr = herdrOf(over);
+  const core = coreOf(over);
   const git = gitOf(over, baseRef);
   const tracker = fakeTracker(
     {
@@ -142,12 +136,12 @@ export function world(over: WorldOverrides = {}): World {
   const harnesses = harnessesOf(over);
   return {
     clock,
-    herdr,
+    core,
     git,
     tracker,
     exec,
     harnesses,
     input: inputOf(over, baseRef),
-    deps: { herdr, tracker, git, exec, harnesses: () => harnesses },
+    deps: { core, tracker, git, exec, harnesses: () => harnesses },
   };
 }

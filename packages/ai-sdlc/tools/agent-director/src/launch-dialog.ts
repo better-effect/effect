@@ -5,11 +5,9 @@ import { bottomOf, DIALOGS, lastLine, matchDialog, showsDialog } from './dialogs
 import type { StateError } from './errors.ts';
 import { MAX_DIALOG_ANSWERS, patchRun } from './launch-kit.ts';
 import type { LaunchDeps } from './launch-kit.ts';
-import { DIALOG_SETTLE_MS, patchSession, recordOf, setToken } from './session-kit.ts';
+import { DIALOG_SETTLE_MS, patchSession, recordOf, setSummary } from './session-kit.ts';
 import type { DialogOutcome } from './steps.ts';
 import { tried } from './try-op.ts';
-
-const SCREEN = 'visible';
 
 function noticeOf(slot: string): string {
   return `block:${slot}`;
@@ -27,11 +25,11 @@ function tellPerson(deps: LaunchDeps, slot: string, screen: string): Op<void> {
     if (deps.notices.has(notice)) return;
     deps.notices.add(notice);
     const record = recordOf(deps, slot);
-    if (record?.herdr !== null && record !== undefined) {
+    if (record?.terminal !== null && record !== undefined) {
       const issue = record.run === null ? '' : `#${String(record.run.issue)} `;
-      await ctx.use(setToken(deps, record.herdr.paneId, `${issue}needs you`));
+      await ctx.use(setSummary(deps, record.slot, `${issue}needs you`));
     }
-    await ctx.use(tried(deps.herdr.notify(`agent-director: ${slot} is blocked`, lastLine(screen))));
+    deps.log.warn(`agent-director: ${slot} is blocked: ${lastLine(screen)}`);
     deps.log.event({ slot, event: 'blocked-unknown', detail: { screen: bottomOf(screen) } });
   });
 }
@@ -46,11 +44,11 @@ function answered(
     await ctx.use(
       patchRun(deps, slot, (run) => ({ ...run, dialogAnswers: run.dialogAnswers + 1 })),
     );
-    const sent = await ctx.use(tried(deps.herdr.sendKeys(slot, keys)));
+    const sent = await ctx.use(tried(deps.core.keys(slot, keys)));
     if (!sent.ok) return { kind: 'still-blocked' };
     deps.log.event({ slot, event: 'dialog-answered', detail: { dialog: name } });
     await deps.clock.sleep(DIALOG_SETTLE_MS, { signal: ctx.signal });
-    const after = await ctx.use(tried(deps.herdr.agent(slot)));
+    const after = await ctx.use(tried(deps.core.agent(slot)));
     const status = after.ok ? after.value?.status : undefined;
     return status === 'idle' || status === 'done'
       ? { kind: 'answered', dialog: name }
@@ -99,10 +97,10 @@ export function answerDialog(
   return op<{ errors: StateError }>('answer-dialog')(async (ctx): Promise<DialogOutcome> => {
     const { slot } = input;
     const key = recordOf(deps, slot)?.run?.runId ?? slot;
-    const found = await ctx.use(tried(deps.herdr.agent(slot)));
+    const found = await ctx.use(tried(deps.core.agent(slot)));
     if (!found.ok) return { kind: 'still-blocked' };
     if (found.value === undefined) return release(deps, key, slot);
-    const read = await ctx.use(tried(deps.herdr.read(slot, SCREEN)));
+    const read = await ctx.use(tried(deps.core.read(slot)));
     const screen = read.ok ? read.value : '';
     if (found.value.status !== 'blocked' && !showsDialog(screen)) {
       return release(deps, key, slot);

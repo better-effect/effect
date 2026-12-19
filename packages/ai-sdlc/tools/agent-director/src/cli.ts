@@ -4,7 +4,7 @@ import { causeOf, err, ok, op, panic } from '@better-effect/kernel';
 import type { Op, OpResult, Result } from '@better-effect/kernel';
 import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { checkHerdr, firstStop, isHerdrDouble, runChecks } from './checks.ts';
+import { checkCore, firstStop, isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
 import { readJobs } from './cli-jobs.ts';
@@ -14,7 +14,7 @@ import type { Declined, GitError, StateError } from './errors.ts';
 import { parseFlags } from './flags.ts';
 import { confirmAndMove } from './go-move.ts';
 import { harnessRegistry } from './harness/index.ts';
-import { HERDR_TESTED_VERSION } from './model.ts';
+import { CORE_TESTED_VERSION } from './model.ts';
 import type {
   Answer,
   AnswerLine,
@@ -31,7 +31,7 @@ import type {
   DirectorFiles,
   GitPort,
   HarnessPort,
-  HerdrPort,
+  CorePort,
   Prompter,
   TrackerPort,
 } from './ports.ts';
@@ -40,7 +40,7 @@ import type { JobSummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
-export const HERDR_VARIABLE = 'AGENT_DIRECTOR_HERDR';
+export const HC_VARIABLE = 'AGENT_DIRECTOR_HC';
 export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
 export const NO_DIRECTOR = 'contribute: no agent-director runs on this machine. Nothing to stop.';
 
@@ -58,7 +58,7 @@ export interface ContributeDeps {
   readonly mainCloneOf: (cwd: string) => Op<string, GitError>;
   readonly claudeSettings: () => Op<string | undefined, StateError>;
   readonly git: (mainClone: string) => GitPort;
-  readonly herdr: (command: Command) => HerdrPort;
+  readonly core: (command: Command) => CorePort;
   readonly tracker: (repository: string) => TrackerPort;
   readonly slotsOf: (
     answer: Answer,
@@ -142,10 +142,10 @@ function commandOf(
   flags: Flags,
   env: Environment,
 ): { readonly command: Command; readonly double: boolean } {
-  const named = (env[HERDR_VARIABLE] ?? '').trim();
-  if (flags.herdr !== undefined) return { command: flags.herdr, double: true };
+  const named = (env[HC_VARIABLE] ?? '').trim();
+  if (flags.hc !== undefined) return { command: flags.hc, double: true };
   return named === ''
-    ? { command: ['herdr'], double: false }
+    ? { command: ['hc'], double: false }
     : { command: named.split(/\s+/u), double: true };
 }
 
@@ -180,17 +180,21 @@ function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateErr
   });
 }
 
-function herdrGaps(herdr: HerdrPort, say: (line: string) => void): Op<ContributeEnd> {
-  const reported = map(checkHerdr(herdr), (gaps): ContributeEnd => {
-    for (const method of gaps.methods) say(`herdr contract: missing method ${method}`);
-    for (const field of gaps.fields) say(`herdr contract: missing field ${field}`);
-    const clean = gaps.methods.length === 0 && gaps.fields.length === 0;
-    if (clean) say('herdr contract: every method and field is there');
+function coreGaps(core: CorePort, say: (line: string) => void): Op<ContributeEnd> {
+  const reported = map(checkCore(core), (gaps): ContributeEnd => {
+    for (const method of gaps.methods) say(`herdr-core contract: missing method ${method}`);
+    for (const field of gaps.fields) say(`herdr-core contract: missing field ${field}`);
+    if (gaps.generation !== undefined) {
+      say(`herdr-core contract: generation ${String(gaps.generation)} is not generation 1`);
+    }
+    const clean =
+      gaps.methods.length === 0 && gaps.fields.length === 0 && gaps.generation === undefined;
+    if (clean) say('herdr-core contract: every method and field is there');
     return { kind: 'done', code: clean ? 0 : 1 };
   });
   return orElse(reported, (error): Op<ContributeEnd> => {
-    say(`herdr contract: ${error.message}`);
-    return constant('herdr-contract-failed', { kind: 'done', code: 1 });
+    say(`herdr-core contract: ${error.message}`);
+    return constant('core-contract-failed', { kind: 'done', code: 1 });
   });
 }
 
@@ -239,7 +243,7 @@ function summaryOf(input: {
   return summaryLines({
     ...rest,
     hold: saved?.hold,
-    tested: HERDR_TESTED_VERSION,
+    tested: CORE_TESTED_VERSION,
     ...(summary === undefined ? {} : { jobs: summary }),
   });
 }
@@ -251,7 +255,7 @@ function startPlan(
   return op<{ errors: CheckFailed | Declined | StateError }>('start-plan')(async (ctx) => {
     const { flags, config, mainClone, command } = start;
     const repository = await ctx.use(repositoryOfClone(mainClone, config, deps.files));
-    const herdr = deps.herdr(command);
+    const core = deps.core(command);
     const tracker = deps.tracker(repository);
     const report = await ctx.use(
       runChecks(
@@ -260,12 +264,12 @@ function startPlan(
           baseRef: flags.baseRef,
           repository,
           dryRun: flags.dryRun,
-          herdrDouble: start.double,
+          coreDouble: start.double,
           config,
           env: deps.env,
         },
         {
-          herdr,
+          core,
           tracker,
           git: deps.git(mainClone),
           exec: deps.exec,
@@ -327,11 +331,11 @@ function startPlan(
         mainClone,
         repository,
         login,
-        herdr: command,
+        core: command,
         answer,
         report,
         vendorPolicy: vendors,
-        herdrDouble: start.double && isHerdrDouble(report.herdrVersion),
+        coreDouble: start.double && isCoreDouble(report.coreVersion),
       },
       harnesses: harnessRegistry({
         exec: deps.exec,
@@ -365,7 +369,7 @@ export function contribute(
     }
     const config = await ctx.use(readConfig(flags, deps));
     const { command, double } = commandOf(flags, deps.env);
-    if (flags.checkHerdr) return ctx.use(herdrGaps(deps.herdr(command), deps.prompter.say));
+    if (flags.checkCore) return ctx.use(coreGaps(deps.core(command), deps.prompter.say));
     const mainClone = await ctx.use(
       mapError(
         deps.mainCloneOf(deps.cwd),

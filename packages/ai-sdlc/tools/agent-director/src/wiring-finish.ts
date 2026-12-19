@@ -113,7 +113,7 @@ export function finishDepsOf(c: WiringContext, input: { readonly commonDir: stri
         : { answer: found.kind, independence: null };
     },
     exec: c.deps.exec,
-    herdr: c.herdr,
+    core: c.core,
     beatOf: (slot) => c.memory.beats.get(slot),
     followUp: gateFollowUp(c),
     usageOf: (run) => usageFor(c, run),

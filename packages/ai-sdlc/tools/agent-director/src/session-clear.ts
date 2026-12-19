@@ -1,24 +1,25 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { CORE_LABELS } from './constants.ts';
 import { lastLine, matchDialog, showsDialog } from './dialogs.ts';
 import type { Dialog } from './dialogs.ts';
-import { HERDR_CODES } from './errors.ts';
-import type { HerdrError, StateError } from './errors.ts';
+import { CORE_CODES } from './errors.ts';
+import type { CoreError, StateError } from './errors.ts';
 import type { Agent } from './ports.ts';
 import {
   endHarness,
-  liveServer,
+  liveCore,
   nowIso,
   patchSession,
   recordOf,
-  setToken,
+  setSummary,
   startedHere,
 } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
-import { startInPane } from './session-start.ts';
+import { startSession } from './session-start.ts';
 import { patchSlot } from './state-cell.ts';
 import type { ClearInput, ClearOutcome } from './steps.ts';
-import { workspaceLabel } from './slots.ts';
+import { whereLabel } from './slots.ts';
 import type { Tried } from './try-op.ts';
 import { tried, valueOp } from './try-op.ts';
 
@@ -29,9 +30,8 @@ export const ESC_WAIT_MS = 10_000;
 export const RUN_ID_WORDS = 'Work order ';
 
 const DEFERRED = 'deferred' as const;
-const SCREEN = 'visible';
 
-type Reply<A> = Tried<A, HerdrError> | typeof DEFERRED;
+type Reply<A> = Tried<A, CoreError> | typeof DEFERRED;
 type Settled = 'idle' | 'gone' | 'waiting' | typeof DEFERRED;
 type Attempt = 'cleared' | 'gone' | 'failed' | 'waiting' | typeof DEFERRED;
 
@@ -39,13 +39,13 @@ function noticeKey(slot: string): string {
   return `clear:${slot}`;
 }
 
-function reply<A>(deps: SessionDeps, input: ClearInput, source: Op<A, HerdrError>): Op<Reply<A>> {
+function reply<A>(deps: SessionDeps, input: ClearInput, source: Op<A, CoreError>): Op<Reply<A>> {
   return op('clear-call')(async (ctx) => {
     if (input.deadline !== undefined && deps.clock.now() >= input.deadline) return DEFERRED;
     const result = await ctx.use(tried(source));
     if (result.ok) return result;
     const quiet =
-      result.error.code === HERDR_CODES.noAnswer || result.error.code === HERDR_CODES.notInstalled;
+      result.error.code === CORE_CODES.noAnswer || result.error.code === CORE_CODES.notInstalled;
     if (!quiet) return result;
     deps.log.event({
       slot: input.slot,
@@ -56,9 +56,10 @@ function reply<A>(deps: SessionDeps, input: ClearInput, source: Op<A, HerdrError
   });
 }
 
-function notify(deps: SessionDeps, slot: string, body: string): Op<void> {
-  return op('clear-notify')(async (ctx) => {
-    await ctx.use(tried(deps.herdr.notify(`agent-director: ${slot} waits for you`, body)));
+function tellPerson(deps: SessionDeps, slot: string, body: string): Op<void> {
+  return op('clear-tell-person')(async (ctx) => {
+    deps.log.warn(`agent-director: ${slot} waits for you: ${body}`);
+    await ctx.use(setSummary(deps, slot, 'needs you'));
   });
 }
 
@@ -67,7 +68,7 @@ function waitForPerson(deps: SessionDeps, input: ClearInput, screen: string): Op
     const key = noticeKey(input.slot);
     if (deps.notices.has(key)) return;
     deps.notices.add(key);
-    await ctx.use(notify(deps, input.slot, lastLine(screen)));
+    await ctx.use(tellPerson(deps, input.slot, lastLine(screen)));
   });
 }
 
@@ -83,7 +84,7 @@ function blockedScreen(
   answered: boolean,
 ): Op<'idle' | 'answered' | 'waiting' | typeof DEFERRED> {
   return op('clear-blocked-screen')(async (ctx) => {
-    const read = await ctx.use(reply(deps, input, deps.herdr.read(input.slot, SCREEN)));
+    const read = await ctx.use(reply(deps, input, deps.core.read(input.slot)));
     if (read === DEFERRED) return DEFERRED;
     const screen = read.ok ? read.value : '';
     if (agent.status !== 'blocked' && !showsDialog(screen)) return 'idle';
@@ -92,7 +93,7 @@ function blockedScreen(
       await ctx.use(waitForPerson(deps, input, screen));
       return 'waiting';
     }
-    const sent = await ctx.use(reply(deps, input, deps.herdr.sendKeys(input.slot, dialog.keys)));
+    const sent = await ctx.use(reply(deps, input, deps.core.keys(input.slot, dialog.keys)));
     return sent === DEFERRED ? DEFERRED : 'answered';
   });
 }
@@ -101,7 +102,7 @@ type Beat = Settled | 'wait' | 'unknown' | 'answered';
 
 function observe(deps: SessionDeps, input: ClearInput, answered: boolean): Op<Beat> {
   return op('clear-observe')(async (ctx) => {
-    const found = await ctx.use(reply(deps, input, deps.herdr.agent(input.slot)));
+    const found = await ctx.use(reply(deps, input, deps.core.agent(input.slot)));
     if (found === DEFERRED) return DEFERRED;
     const agent = found.ok ? found.value : undefined;
     if (agent === undefined) return 'gone';
@@ -113,7 +114,7 @@ function observe(deps: SessionDeps, input: ClearInput, answered: boolean): Op<Be
 
 function press(deps: SessionDeps, input: ClearInput): Op<typeof DEFERRED | 'pressed'> {
   return op('clear-press-escape')(async (ctx) => {
-    const sent = await ctx.use(reply(deps, input, deps.herdr.sendKeys(input.slot, ['esc'])));
+    const sent = await ctx.use(reply(deps, input, deps.core.keys(input.slot, ['esc'])));
     if (sent === DEFERRED) return DEFERRED;
     await deps.clock.sleep(ESC_WAIT_MS, { signal: ctx.signal });
     return 'pressed';
@@ -122,7 +123,7 @@ function press(deps: SessionDeps, input: ClearInput): Op<typeof DEFERRED | 'pres
 
 function unreadable(deps: SessionDeps, input: ClearInput): Op<'waiting' | typeof DEFERRED> {
   return op('clear-unreadable')(async (ctx) => {
-    const read = await ctx.use(reply(deps, input, deps.herdr.read(input.slot, SCREEN)));
+    const read = await ctx.use(reply(deps, input, deps.core.read(input.slot)));
     if (read === DEFERRED) return DEFERRED;
     await ctx.use(waitForPerson(deps, input, read.ok ? read.value : ''));
     return 'waiting';
@@ -163,30 +164,24 @@ function settle(deps: SessionDeps, input: ClearInput): Op<Settled> {
   });
 }
 
-function passed(
-  deps: SessionDeps,
-  input: ClearInput,
-  before: string | undefined,
-  now: Agent,
-): Op<boolean | typeof DEFERRED> {
+function passed(deps: SessionDeps, input: ClearInput, now: Agent): Op<boolean | typeof DEFERRED> {
   return op('clear-passed')(async (ctx) => {
-    if (before !== undefined && now.sessionRef !== undefined) return now.sessionRef !== before;
     if (now.status !== 'idle' && now.status !== 'done') return false;
-    const read = await ctx.use(reply(deps, input, deps.herdr.read(input.slot, SCREEN)));
+    const read = await ctx.use(reply(deps, input, deps.core.read(input.slot)));
     if (read === DEFERRED) return DEFERRED;
     return read.ok && !read.value.includes(input.proofText ?? RUN_ID_WORDS);
   });
 }
 
-function checked(deps: SessionDeps, input: ClearInput, before: string | undefined): Op<Attempt> {
+function checked(deps: SessionDeps, input: ClearInput): Op<Attempt> {
   return op('clear-check')(async (ctx) => {
     for (let round = 0; round < 2; round += 1) {
       await deps.clock.sleep(CLEAR_CHECK_MS, { signal: ctx.signal });
-      const found = await ctx.use(reply(deps, input, deps.herdr.agent(input.slot)));
+      const found = await ctx.use(reply(deps, input, deps.core.agent(input.slot)));
       if (found === DEFERRED) return DEFERRED;
       if (!found.ok) return 'failed';
       if (found.value === undefined) return 'gone';
-      const verdict = await ctx.use(passed(deps, input, before, found.value));
+      const verdict = await ctx.use(passed(deps, input, found.value));
       if (verdict === DEFERRED) return DEFERRED;
       if (verdict) return 'cleared';
     }
@@ -200,49 +195,35 @@ function attempt(deps: SessionDeps, input: ClearInput, again: boolean): Op<Attem
     if (record === undefined) return 'gone';
     const ready = await ctx.use(settle(deps, input));
     if (ready !== 'idle') return ready;
-    const found = await ctx.use(reply(deps, input, deps.herdr.agent(input.slot)));
+    const found = await ctx.use(reply(deps, input, deps.core.agent(input.slot)));
     if (found === DEFERRED) return DEFERRED;
     if (!found.ok || found.value === undefined) return 'gone';
-    const before = found.value.sessionRef;
     const sent = await ctx.use(
-      reply(
-        deps,
-        input,
-        deps.herdr.prompt(input.slot, deps.harnessOf(record.harness).clearCommand),
-      ),
+      reply(deps, input, deps.core.send(input.slot, deps.harnessOf(record.harness).clearCommand)),
     );
     if (sent === DEFERRED) return DEFERRED;
     if (!sent.ok) {
-      if (sent.error.code === HERDR_CODES.blocked && !again) {
+      if (sent.error.code === CORE_CODES.blocked && !again) {
         return ctx.use(attempt(deps, input, true));
       }
       return 'failed';
     }
-    return ctx.use(checked(deps, input, before));
+    return ctx.use(checked(deps, input));
   });
 }
 
 function clearedMark(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, StateError> {
   return op<{ errors: StateError }>('clear-mark')(async (ctx): Promise<ClearOutcome> => {
     deps.notices.delete(noticeKey(input.slot));
-    const found = await ctx.use(tried(deps.herdr.agent(input.slot)));
-    const ref = found.ok ? found.value?.sessionRef : undefined;
-    await ctx.use(
-      patchSession(deps, input.slot, {
-        state: 'cleared',
-        sessionRef: ref ?? null,
-        clearedAt: nowIso(deps),
-      }),
-    );
+    await ctx.use(patchSession(deps, input.slot, { state: 'cleared', clearedAt: nowIso(deps) }));
     const record = recordOf(deps, input.slot);
-    if (record?.herdr !== null && record !== undefined) {
-      await ctx.use(setToken(deps, record.herdr.paneId, 'free'));
+    if (record?.terminal !== null && record !== undefined) {
+      await ctx.use(setSummary(deps, record.slot, 'free'));
       const named = await ctx.use(
         tried(
-          deps.herdr.renameWorkspace(
-            record.herdr.workspaceId,
-            workspaceLabel(record.slot, record.model),
-          ),
+          deps.core.label(record.slot, {
+            [CORE_LABELS.where]: whereLabel(record.slot, record.model),
+          }),
         ),
       );
       if (!named.ok) {
@@ -264,7 +245,7 @@ function needsPerson(
 ): Op<ClearOutcome, StateError> {
   return op<{ errors: StateError }>('clear-needs-person')(async (ctx): Promise<ClearOutcome> => {
     await ctx.use(patchSession(deps, input.slot, { state: 'needs-person' }));
-    await ctx.use(notify(deps, input.slot, why));
+    await ctx.use(tellPerson(deps, input.slot, why));
     return 'needs-person';
   });
 }
@@ -288,17 +269,16 @@ function restarted(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, State
 function lastResort(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, StateError> {
   return op<{ errors: StateError }>('clear-last-resort')(async (ctx): Promise<ClearOutcome> => {
     const record = recordOf(deps, input.slot);
-    if (record === undefined || record.herdr === null) return 'skipped';
+    if (record === undefined || record.terminal === null) return 'skipped';
     if (input.deadline !== undefined && deps.clock.now() >= input.deadline) return DEFERRED;
     const ended = await ctx.use(endHarness(deps, { target: input.slot, harness: record.harness }));
     if (!ended) return ctx.use(needsPerson(deps, input, 'the harness did not exit'));
     const started = await ctx.use(
-      startInPane(deps, {
+      startSession(deps, {
         slot: input.slot,
         harness: (input.next ?? record).harness,
         model: (input.next ?? record).model,
-        paneId: record.herdr.paneId,
-        serverId: input.serverId,
+        coreId: input.coreId,
       }),
     );
     return started.start === 'ready'
@@ -332,7 +312,7 @@ export function clearSession(deps: SessionDeps, input: ClearInput): Op<ClearOutc
     const record = recordOf(deps, input.slot);
     const state = record?.session.state;
     if (record === undefined || (state !== 'used' && state !== 'lost')) return 'skipped';
-    const server = await ctx.use(liveServer(deps));
+    const server = await ctx.use(liveCore(deps));
     if (input.next !== undefined || state === 'lost' || !startedHere(record, server)) {
       return ctx.use(lastResort(deps, input));
     }

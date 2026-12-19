@@ -47,13 +47,12 @@ function watchStepOf(c: WiringContext): Steps['watchSlot'] {
     op<{ errors: StateError }>('wiring-watch-slot')(async (ctx) => {
       const record = c.cell.get().slots.find((each) => each.slot === input.slot);
       const run = record?.run;
-      if (record === undefined || run === null || run === undefined || record.herdr === null) {
+      if (record === undefined || run === null || run === undefined || record.terminal === null) {
         return ctx.fail(refused(input.slot, 'no running run'));
       }
       const view = runViewOf(run);
       const slot: SlotView = {
         agentName: record.slot,
-        paneId: record.herdr.paneId,
         run: view,
         worktree: run.worktree?.path,
         runDir: run.runDir,

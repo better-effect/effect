@@ -140,7 +140,7 @@ describe('claims: unit tests generated from this BDD description: Given a paused
     expect(r.tracker.refs()).toStrictEqual([REF]);
     const ports: RecoverPorts = {
       ...r.ports,
-      herdr: r.herdr,
+      core: r.core,
       breakerMs: 1_800_000,
       clear: () => async () => Promise.resolve({ kind: 'ok', value: undefined }),
       onContinue: () => undefined,

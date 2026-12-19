@@ -1,5 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
-import { ORDER_RULES, renderFollowUp, renderOrder } from '../agent-director/src/work-order-text.ts';
+import {
+  CORE_RULE,
+  ORDER_RULES,
+  renderFollowUp,
+  renderOrder,
+} from '../agent-director/src/work-order-text.ts';
 import { sampleOrder } from './support/agent-director/fixtures.ts';
 
 const HEADINGS = [
@@ -24,12 +29,12 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect([...at].toSorted((a, b) => a - b)).toStrictEqual(at);
   });
 
-  it('[ADWX-02] each rule is numbered from 1 to 9', () => {
+  it('[ADWX-02] each rule is numbered from 1 to 10', () => {
     const text = orderWith();
     for (const [at, rule] of ORDER_RULES.entries()) {
       expect(text).toContain(`${String(at + 1)}. ${rule}`);
     }
-    expect(ORDER_RULES).toHaveLength(9);
+    expect(ORDER_RULES).toHaveLength(10);
   });
 
   it('[ADWX-10] the rules hold the two hard rules of worktree.md: no clone, copy or worktree made or removed, and no token given to a command', () => {
@@ -37,6 +42,14 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain('Never make a clone, a copy of the repository or a worktree');
     expect(text).toContain('never remove a worktree');
     expect(text).toContain('Give a token to no command');
+  });
+
+  it('[ADWX-11] the rules forbid a worker to kill, remove, keep or restart a terminal of herdr-core and to end a session', () => {
+    const text = orderWith();
+    expect(CORE_RULE).toBe(
+      'Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.',
+    );
+    expect(text).toContain(`${String(ORDER_RULES.indexOf(CORE_RULE) + 1)}. ${CORE_RULE}`);
   });
 
   it('[ADWX-03] red names expectedRedFailures, a review state the independence, decide the two-part pick', () => {

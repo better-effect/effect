@@ -90,10 +90,8 @@ function inputOf(r: Rig, ends: BeatEnd[], patch: Partial<BeatInput> = {}): BeatI
     claimCommentId: CLAIM_ID,
   });
   return {
-    ...beatInputOf(
-      { ...r.ports, herdr: r.herdr, cell: r.cell, breakerMs: 5 * MIN },
-      claimed,
-      (end) => ends.push(end),
+    ...beatInputOf({ ...r.ports, core: r.core, cell: r.cell, breakerMs: 5 * MIN }, claimed, (end) =>
+      ends.push(end),
     ),
     ...patch,
   };
@@ -171,7 +169,7 @@ describe('beat: unit tests generated from this BDD description: Given a run that
       refs: [REF, 'claim/red-8'],
     });
     const ends: BeatEnd[] = [];
-    const base = { ...r.ports, herdr: r.herdr, cell: r.cell, breakerMs: 5 * MIN };
+    const base = { ...r.ports, core: r.core, cell: r.cell, breakerMs: 5 * MIN };
     const handles = [
       startBeat(
         beatInputOf(
@@ -288,7 +286,7 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     expect(names(r, 'editComment')).toBe(0);
     expect(names(r, 'postComment')).toBe(0);
     expect(
-      r.herdr.calls.filter((call) => call.method === 'sendKeys').map((call) => call.args),
+      r.core.calls.filter((call) => call.method === 'keys').map((call) => call.args),
     ).toStrictEqual([[SAMPLE_SLOT, ['esc']]]);
     expect(handle.ownership()).toBe('lost');
     const reads = names(r, 'comments');
@@ -371,7 +369,7 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     r.tracker.failNext('comments', 'outage');
     await handle.beatNow()({});
     await handle.beatNow()({});
-    expect(r.herdr.calls.filter((call) => call.method === 'sendKeys')).toHaveLength(1);
+    expect(r.core.calls.filter((call) => call.method === 'keys')).toHaveLength(1);
     expect(handle.ownership()).toBe('unknown');
     handle.stop();
   });

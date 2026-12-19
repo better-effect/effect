@@ -89,7 +89,7 @@ function bed(): Bed {
       ...quietSteps(),
       claimForFreeSlots: claimWhen(() => changed, sampleClaimed()),
       sendOrder: (input) => {
-        sent.push(input.serverId);
+        sent.push(input.coreId);
         return done({ kind: 'started', beat: true });
       },
     },
@@ -110,16 +110,16 @@ async function stop(held: Bed): Promise<void> {
   await held.driven.until(() => held.driven.end() !== undefined);
 }
 
-describe('loop server id: unit tests generated from this BDD description: Given a loop that reads the Herdr server id in its setup, When the id changes, disappears or cannot be read between two ticks, Then the loop reads it again at each tick, writes it to the state, names the change in an event, hands the new id to the steps and keeps the old id while Herdr does not answer', () => {
+describe('loop server id: unit tests generated from this BDD description: Given a loop that reads the herdr-core id in its setup, When the id changes, disappears or cannot be read between two ticks, Then the loop reads it again at each tick, writes it to the state, names the change in an event, hands the new id to the steps and keeps the old id while Herdr does not answer', () => {
   it('[ADSV-01] a new server id is written to the state, named in an event and given to the next order (valid)', async () => {
     const held = bed();
     await held.driven.until(() => false, 3);
-    held.parts.herdr.setServerID('server-2');
+    held.parts.core.setCoreID('server-2');
     held.open();
     expect(await held.driven.until(() => held.sent.length > 0)).toBe(true);
     expect(held.sent).toStrictEqual(['server-2']);
-    expect(held.parts.cell.get().herdrServer).toBe('server-2');
-    const changes = eventsOf(held.parts, 'herdr-server-changed');
+    expect(held.parts.cell.get().coreId).toBe('server-2');
+    const changes = eventsOf(held.parts, 'core-changed');
     expect(changes).toHaveLength(1);
     expect(changes[0]?.detail).toStrictEqual({ from: 'server-1', to: 'server-2' });
     await stop(held);
@@ -128,30 +128,30 @@ describe('loop server id: unit tests generated from this BDD description: Given 
   it('[ADSV-02] an id that does not change gives no event (valid)', async () => {
     const held = bed();
     await held.driven.until(() => false, 5);
-    expect(eventsOf(held.parts, 'herdr-server-changed')).toHaveLength(0);
-    expect(held.parts.cell.get().herdrServer).toBe('server-1');
+    expect(eventsOf(held.parts, 'core-changed')).toHaveLength(0);
+    expect(held.parts.cell.get().coreId).toBe('server-1');
     await stop(held);
   });
 
   it('[ADSV-03] a server that gives no id is an id of undefined for the steps and null in the state (invalid)', async () => {
     const held = bed();
     await held.driven.until(() => false, 3);
-    held.parts.herdr.setServerID(undefined);
+    held.parts.core.setCoreID(undefined);
     held.open();
     expect(await held.driven.until(() => held.sent.length > 0)).toBe(true);
     expect(held.sent).toStrictEqual([undefined]);
-    expect(held.parts.cell.get().herdrServer).toBeNull();
+    expect(held.parts.cell.get().coreId).toBeNull();
     await stop(held);
   });
 
   it('[ADSV-04] a read that fails keeps the old id and gives no event (exceptional)', async () => {
     const held = bed();
     await held.driven.until(() => false, 3);
-    for (let count = 0; count < 6; count += 1) held.parts.herdr.failNext('serverID', 'down');
+    for (let count = 0; count < 6; count += 1) held.parts.core.failNext('coreID', 'down');
     held.open();
     expect(await held.driven.until(() => held.sent.length > 0)).toBe(true);
     expect(held.sent).toStrictEqual(['server-1']);
-    expect(eventsOf(held.parts, 'herdr-server-changed')).toHaveLength(0);
+    expect(eventsOf(held.parts, 'core-changed')).toHaveLength(0);
     await stop(held);
   });
 
@@ -159,8 +159,8 @@ describe('loop server id: unit tests generated from this BDD description: Given 
     const held = bed();
     await held.driven.until(() => false, 2);
     const before = held.parts.cell.get().slots.map((slot) => slot.session.startedIn);
-    held.parts.herdr.setServerID('server-2');
-    await held.driven.until(() => held.parts.cell.get().herdrServer === 'server-2');
+    held.parts.core.setCoreID('server-2');
+    await held.driven.until(() => held.parts.cell.get().coreId === 'server-2');
     const after = held.parts.cell.get().slots.map((slot) => slot.session.startedIn);
     expect(after).toStrictEqual(before);
     expect(after.every((id) => id !== 'server-2')).toBe(true);

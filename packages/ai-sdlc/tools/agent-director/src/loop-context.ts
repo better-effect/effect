@@ -25,7 +25,7 @@ import type {
   Exec,
   GitPort,
   HarnessPort,
-  HerdrPort,
+  CorePort,
   Log,
   SignalPort,
   TrackerPort,
@@ -43,7 +43,7 @@ export interface ToolEntries {
 export interface WiringContext {
   readonly plan: StartPlan;
   readonly deps: Omit<LoopDeps, 'steps'>;
-  readonly herdr: HerdrPort;
+  readonly core: CorePort;
   readonly tracker: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;
@@ -63,7 +63,7 @@ export interface LoopDeps {
   readonly env: Environment;
   readonly harnesses: readonly HarnessPort[];
   readonly steps: (context: WiringContext) => Steps;
-  readonly herdr: (command: Command) => HerdrPort;
+  readonly core: (command: Command) => CorePort;
   readonly tracker: (repository: string) => TrackerPort;
   readonly git: (mainClone: string) => GitPort;
   readonly tools: ToolEntries;
@@ -114,7 +114,7 @@ export interface LoopMemory {
   shown: Map<string, string>;
   pending: ReadonlyMap<string, PendingChange>;
   retiring: readonly string[];
-  serverID: string | undefined;
+  coreID: string | undefined;
   signalsAtStart: number;
   ghSeen: number;
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
@@ -124,7 +124,7 @@ export interface LoopMemory {
   telemetryTask: Task<void, never> | undefined;
   jobsTask: Task<void, never> | undefined;
   missedTicks: number;
-  serverDownSince: number | undefined;
+  coreDownSince: number | undefined;
   silentSaid: boolean;
   releaseSaid: Set<string>;
 }
@@ -132,7 +132,7 @@ export interface LoopMemory {
 export interface LoopContext {
   readonly deps: LoopDeps;
   readonly plan: StartPlan;
-  readonly herdr: HerdrPort;
+  readonly core: CorePort;
   readonly tracker: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;
@@ -170,7 +170,7 @@ export function newMemory(): LoopMemory {
     shown: new Map(),
     pending: new Map(),
     retiring: [],
-    serverID: undefined,
+    coreID: undefined,
     signalsAtStart: 0,
     ghSeen: 0,
     base: undefined,
@@ -180,7 +180,7 @@ export function newMemory(): LoopMemory {
     telemetryTask: undefined,
     jobsTask: undefined,
     missedTicks: 0,
-    serverDownSince: undefined,
+    coreDownSince: undefined,
     silentSaid: false,
     releaseSaid: new Set(),
   };

@@ -10,7 +10,7 @@ import { sampleConfig } from './support/agent-director/fixtures.ts';
 const PROJECT = path.resolve(import.meta.dirname, '..');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const MAIN = path.join(PROJECT, 'agent-director/src/main.ts');
-const NO_HERDR_PATH = path.dirname(execPath);
+const NO_HC_PATH = path.dirname(execPath);
 const REPOSITORY_FILE = 'process/repository.md';
 
 interface Ended {
@@ -28,7 +28,7 @@ function started(
   const ended = spawnSync(execPath, [SOURCE_CONDITION, MAIN, ...args], {
     cwd: over.cwd ?? PROJECT,
     encoding: 'utf8',
-    env: { PATH: over.path ?? NO_HERDR_PATH, AGENT_DIRECTOR_HOME: path.join(work, 'home') },
+    env: { PATH: over.path ?? NO_HC_PATH, AGENT_DIRECTOR_HOME: path.join(work, 'home') },
   });
   return { status: ended.status, stdout: ended.stdout, stderr: ended.stderr };
 }
@@ -68,8 +68,8 @@ afterEach(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-describe('main: unit tests generated from this BDD description: Given the entry started as a process, When it gets help, a wrong flag, a machine with no herdr or a live lock, Then it ends with 0, 2, 1 or 5 and leaves nothing behind', () => {
-  it('[AD-MAIN-01] --help ends with 0 and prints the usage, with no herdr on PATH (valid)', () => {
+describe('main: unit tests generated from this BDD description: Given the entry started as a process, When it gets help, a wrong flag, a machine with no hc or a live lock, Then it ends with 0, 2, 1 or 5 and leaves nothing behind', () => {
+  it('[AD-MAIN-01] --help ends with 0 and prints the usage, with no hc on PATH (valid)', () => {
     expect(started(['--help'])).toStrictEqual({ status: 0, stdout: `${USAGE}\n`, stderr: '' });
     expect(started(['-h'])).toStrictEqual({ status: 0, stdout: `${USAGE}\n`, stderr: '' });
   });
@@ -81,14 +81,14 @@ describe('main: unit tests generated from this BDD description: Given the entry 
     expect(ended.stderr.startsWith("contribute: Unknown option '--nope'")).toBe(true);
   });
 
-  it('[AD-MAIN-03] in a temporary git repository with no herdr and no gh on PATH: exit 1, stderr holds "brew install herdr", no lock stays, and git status of the repository is unchanged (invalid)', () => {
+  it('[AD-MAIN-03] in a temporary git repository with no hc and no gh on PATH: exit 1, stderr holds the install fix, no lock stays, and git status of the repository is unchanged (invalid)', () => {
     const { repo, config } = repository();
     const before = porcelain(repo);
     const ended = started(['--config', config], { cwd: repo, path: limitedPath() });
     expect(ended.status).toBe(1);
-    expect(ended.stderr).toContain('brew install herdr');
+    expect(ended.stderr).toContain('install herdr-core (the hc command)');
     expect(ended.stdout).toContain(
-      'FAIL herdr installed: herdr is not installed. Fix: brew install herdr',
+      'FAIL herdr-core installed: hc is not installed. Fix: install herdr-core (the hc command)',
     );
     expect(existsSync(path.join(work, 'home', 'director.lock'))).toBe(false);
     expect(porcelain(repo)).toBe(before);
@@ -111,11 +111,11 @@ describe('main: unit tests generated from this BDD description: Given the entry 
       '--once',
       '--status',
       '--stop',
-      '--check-herdr',
+      '--check-core',
       '--first',
       '--only',
       '--jobs',
-      '--herdr',
+      '--hc',
       '--base-ref',
       '--config',
       '--max-items',

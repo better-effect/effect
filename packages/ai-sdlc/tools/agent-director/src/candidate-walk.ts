@@ -17,7 +17,7 @@ import type { Independence, SlotRecord } from './model.ts';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
 import type { Claimed } from './steps.ts';
-import { op, settle } from '@better-effect/kernel';
+import { op } from '@better-effect/kernel';
 
 export const PICK_STATES: readonly string[] = Object.freeze([...WORK_STATES, 'decide']);
 
@@ -196,7 +196,6 @@ function decided(
           ports.memory.said.add(key);
           const text = `another session works as ${slot.agentId} on #${String(line.number)}; choose another prefix`;
           ports.log.warn(text);
-          await ctx.use(settle(ports.herdr.notify('contribute', text)));
         }
         return { kind: 'stop' };
       }

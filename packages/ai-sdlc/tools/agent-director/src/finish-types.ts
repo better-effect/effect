@@ -11,7 +11,7 @@ import type { EffectDeps } from './effect-types.ts';
 import type { StateError, TrackerError } from './errors.ts';
 import type { GateCommands } from './gates.ts';
 import type { Command, FailureClass, Outcome, ReleaseReason, RunRecord } from './model.ts';
-import type { Exec, HerdrPort } from './ports.ts';
+import type { Exec, CorePort } from './ports.ts';
 import type { BeatHandle, Claimed, FollowUp, RunSummary } from './steps.ts';
 
 export type Stopping = 'none' | 'drain' | 'now';
@@ -51,7 +51,7 @@ export type FinishResult =
   | { readonly kind: 'no-run' };
 export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly exec: Exec;
-  readonly herdr: Pick<HerdrPort, 'notify'>;
+  readonly core: Pick<CorePort, 'label'>;
   readonly beatOf: (slot: string) => BeatHandle | undefined;
   readonly followUp: (input: {
     readonly slot: string;

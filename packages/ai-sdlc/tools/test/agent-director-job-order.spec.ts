@@ -12,7 +12,7 @@ import {
   eventsTail,
   jobLine,
   jobOrderText,
-  jobPaneEnv,
+  jobSessionEnv,
   jobUnset,
   logLines,
   parseJobResult,
@@ -25,7 +25,7 @@ import type {
   JobOrderPorts,
   TeamState,
 } from '../agent-director/src/job-order.ts';
-import { paneEnv } from '../agent-director/src/session-env.ts';
+import { sessionEnv } from '../agent-director/src/session-env.ts';
 import { stateCell } from '../agent-director/src/state-cell.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';
@@ -233,7 +233,7 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
 
   it('[JOR-05] a job pane keeps gh and git push and a worker pane does not (valid)', () => {
     const harness = fakeHarness('claude');
-    const job = jobPaneEnv({
+    const job = jobSessionEnv({
       nxCache: '/work/effect/.nx/cache',
       slot: 'mbp-sweep',
       job: 'sweep',
@@ -256,7 +256,7 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(unset).not.toContain('GITHUB_TOKEN');
     expect([...unset]).toStrictEqual([...unset].toSorted());
     expect(new Set(unset).size).toBe(unset.length);
-    const worker = paneEnv({ home: HOME, nxCache: '/n', slot: 's', model: 'm', harness });
+    const worker = sessionEnv({ home: HOME, nxCache: '/n', slot: 's', model: 'm', harness });
     expect('GH_CONFIG_DIR' in worker).toBe(true);
     expect(worker['GIT_CONFIG_KEY_0']).toBe('remote.origin.pushurl');
   });

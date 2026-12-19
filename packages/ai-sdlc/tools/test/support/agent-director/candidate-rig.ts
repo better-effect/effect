@@ -11,8 +11,8 @@ import { limitsOf } from '../../../agent-director/src/limits.ts';
 import type { DirectorState } from '../../../agent-director/src/model.ts';
 import { claimBody, comment, rig } from './claim-rig.ts';
 import type { Rig, RigSeed } from './claim-rig.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import {
   SAMPLE_AGENT,
   SAMPLE_SLOT,
@@ -26,7 +26,7 @@ export const OLD_ISO = '2026-12-17T10:00:00Z';
 export const WIP_TEXT = '- `wip-plan`: 15. The WIP limit.\n- `wip-code`: 10. The WIP limit.\n';
 
 export interface CandidateRig extends Rig {
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly memory: CandidateMemory;
   readonly reads: { count: number };
   readonly ports: CandidatePorts;
@@ -114,14 +114,13 @@ export interface CandidateSeed extends RigSeed {
 export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
   const state = seed.state ?? sampleState({ slots: [sampleSlot()] });
   const base = rig({ ...seed, issues: seed.issues ?? [redIssue(7)], state });
-  const herdr = fakeHerdr({
+  const core = fakeCore({
     agents: state.slots.map((slot) => ({
       name: slot.slot,
-      paneId: slot.herdr?.paneId ?? 'pane-1',
+      address: slot.terminal?.address ?? 't1',
       kind: 'claude',
       status: seed.status ?? 'idle',
-      sessionRef: 'session-1',
-      completionSeq: undefined,
+      turn: 0,
     })),
   });
   const memory = createCandidateMemory();
@@ -130,7 +129,7 @@ export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
   const text = seed.limitsText ?? WIP_TEXT;
   const ports: CandidatePorts = {
     ...base.ports,
-    herdr,
+    core,
     source: sourceOf(base, () => numbers, reads, seed.failure),
     policy: sampleVendorPolicy(),
     limits: limitsOf(text).limits,
@@ -139,7 +138,7 @@ export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
     once: seed.once ?? false,
     memory,
   };
-  return { ...base, herdr, memory, reads, ports };
+  return { ...base, core, memory, reads, ports };
 }
 
 export { SAMPLE_AGENT, SAMPLE_SLOT, claimBody, comment };

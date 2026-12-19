@@ -226,6 +226,17 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
     ).toStrictEqual({ 'setup-words': [`${FACT} names a product or a model`] });
   });
 
+  it('[PD-12e] the session core herdr-core outside a setup file is reported, and a setup file may name it', () => {
+    expect(
+      failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- The session core is herdr-core.\n` }),
+    ).toStrictEqual({ 'setup-words': [`${FACT} names a product or a model`] });
+    expect(
+      failuresWith({
+        [TRACKER]: `${SAMPLE[TRACKER] ?? ''}\n- The session core is herdr-core. The runner is agent-director.\n`,
+      }),
+    ).toStrictEqual({});
+  });
+
   it('[PD-12c] the runner package agent-director outside a setup file is reported', () => {
     expect(
       failuresWith({ [FACT]: `${SAMPLE[FACT] ?? ''}\n- The runner is agent-director.\n` }),

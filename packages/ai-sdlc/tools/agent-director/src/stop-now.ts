@@ -1,6 +1,7 @@
 import { all, any, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { CORE_LABELS } from './constants.ts';
 import type { StateError } from './errors.ts';
 import type { EndReason, SlotRecord } from './model.ts';
 import {
@@ -17,7 +18,7 @@ import { isReleased, releaseWithin } from './stop-release.ts';
 import type { EndReport, LiveClaim, RunControls, RunSummary, StopNowReport } from './steps.ts';
 
 const STOPPED_LINE =
-  'contribute: stopped. The sessions stay in Herdr. Start again with pnpm contribute.';
+  'contribute: stopped. The sessions stay in herdr-core. Start again with pnpm contribute.';
 
 function stopOne(ports: StopPorts, runs: RunControls, slot: SlotRecord): Op<LiveClaim | undefined> {
   return op('stop-one')(async (ctx) => {
@@ -31,14 +32,14 @@ function stopOne(ports: StopPorts, runs: RunControls, slot: SlotRecord): Op<Live
 function clearAll(ports: StopPorts, slots: readonly SlotRecord[]): Op<void> {
   return op('stop-clear-all')(async (ctx) => {
     const deadline = ports.clock.now() + CLEAR_BUDGET_MS;
-    const server = ports.state.get().herdrServer ?? undefined;
+    const server = ports.state.get().coreId ?? undefined;
     const clears = slots.map((slot) =>
       ports.clear({
         slot: slot.slot,
         proofText: undefined,
         next: undefined,
         deadline,
-        serverId: server,
+        coreId: server,
       }),
     );
     const done = await ctx.use(settle(timeout(all(clears), CLEAR_BUDGET_MS)));
@@ -103,11 +104,14 @@ export function stopNow(
 function sessionsStopped(ports: StopPorts): Op<void> {
   return op('stop-sessions-stopped')(async (ctx) => {
     for (const slot of ports.state.get().slots) {
-      if (slot.herdr === null) continue;
-      const { paneId: pane, workspaceId: workspace } = slot.herdr;
-      await ctx.use(settle(ports.herdr.setToken(pane, 'summary', 'stopped')));
+      if (slot.terminal === null) continue;
       await ctx.use(
-        settle(ports.herdr.renameWorkspace(workspace, `${slot.slot} ${slot.model} (stopped)`)),
+        settle(
+          ports.core.label(slot.slot, {
+            [CORE_LABELS.summary]: 'stopped',
+            [CORE_LABELS.where]: `${slot.slot} ${slot.model} (stopped)`,
+          }),
+        ),
       );
     }
   });

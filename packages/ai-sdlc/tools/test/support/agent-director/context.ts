@@ -10,8 +10,8 @@ import type { FakeFiles } from './fake-files.ts';
 import { fakeGit } from './fake-git.ts';
 import type { FakeGit } from './fake-git.ts';
 import { fakeHarnesses } from './fake-harness.ts';
-import { fakeHerdr } from './fake-herdr.ts';
-import type { FakeHerdr } from './fake-herdr.ts';
+import { fakeCore } from './fake-core.ts';
+import type { FakeCore } from './fake-core.ts';
 import { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 import type { FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
 import { fakeSteps } from './fake-steps.ts';
@@ -31,7 +31,7 @@ export interface TestDeps {
   readonly deps: LoopDeps;
   readonly plan: StartPlan;
   readonly clock: FakeClock;
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly tracker: FakeTracker;
   readonly git: FakeGit;
   readonly files: FakeFiles;
@@ -46,7 +46,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
   const clock = fakeClock({ now: over.now ?? SAMPLE_TIME, sleep: 'virtual' });
   const state = over.state ?? sampleState();
   const plan = samplePlan({ login: state.login, repository: state.repository });
-  const herdr = fakeHerdr(state.herdrServer === null ? {} : { serverId: state.herdrServer });
+  const core = fakeCore(state.coreId === null ? {} : { coreId: state.coreId });
   const tracker = fakeTracker(
     { repository: state.repository, login: state.login, sweepLog: state.sweepLog.issue },
     clock,
@@ -73,10 +73,10 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     harnesses: fakeHarnesses({}),
     steps: () => steps,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
-    herdr: () => herdr,
+    core: () => core,
     tracker: () => tracker,
     git: () => git,
     cell,
   };
-  return { deps, plan, clock, herdr, tracker, git, files, log, signals, exec, steps, cell };
+  return { deps, plan, clock, core, tracker, git, files, log, signals, exec, steps, cell };
 }

@@ -52,8 +52,8 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
         '--once',
         '--max-items-per-slot',
         '--base-ref',
-        '--herdr',
-        '--check-herdr',
+        '--hc',
+        '--check-core',
         '--dry-run',
         '--first',
       ]) {

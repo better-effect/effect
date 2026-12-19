@@ -13,7 +13,7 @@ import type {
   LoopMemory,
   WiringContext,
 } from './loop-context.ts';
-import { refreshServer } from './loop-server.ts';
+import { refreshCore } from './loop-core.ts';
 import { startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
@@ -22,7 +22,7 @@ import {
   launchJobs,
   launchTelemetry,
   launchWork,
-  refreshTokens,
+  refreshSummaries,
 } from './loop-work.ts';
 import { serialLock } from './serial-lock.ts';
 import type { DirectorState, EndReason, ExitCode, Knowledge, StartPlan } from './model.ts';
@@ -64,12 +64,12 @@ function begin(
     const cell = deps.cell ?? stateCell(deps.files.state, first);
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
-    const herdr = deps.herdr(plan.herdr);
+    const core = deps.core(plan.core);
     const tracker = deps.tracker(plan.repository);
     const wiring: WiringContext = {
       plan,
       deps,
-      herdr,
+      core,
       tracker,
       git,
       cell,
@@ -81,7 +81,7 @@ function begin(
     const context: LoopContext = {
       deps,
       plan,
-      herdr,
+      core,
       tracker,
       git,
       cell,
@@ -128,17 +128,14 @@ function setup(
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-setup')(async (task) => {
     const { plan, steps, deps } = context;
-    const server = await task.use(settle(context.herdr.serverID()));
-    memory.serverID = server.kind === 'ok' ? server.value : undefined;
-    await task.use(
-      context.cell.update((state) => ({ ...state, herdrServer: memory.serverID ?? null })),
-    );
+    const found = await task.use(settle(context.core.coreID()));
+    memory.coreID = found.kind === 'ok' ? found.value : undefined;
+    await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
     const ensured = await task.use(
       guard(() =>
         steps.ensureSlots({
           answer: plan.answer,
-          install: plan.report.integrationsToInstall,
-          serverId: memory.serverID,
+          coreId: memory.coreID,
           jobs: plan.flags.jobs,
         }),
       ),
@@ -171,7 +168,7 @@ function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
 
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-tick')(async (task) => {
-    await task.use(refreshServer(context, memory));
+    await task.use(refreshCore(context, memory));
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
@@ -184,12 +181,12 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
         kind: 'now',
         by: 'breaker',
         reason: 'error',
-        why: 'the Herdr server is down',
+        why: 'herdr-core is down',
       };
       memory.signal = signal;
       await task.use(context.steps.applyStop({ signal }));
     }
-    await task.use(refreshTokens(context, memory));
+    await task.use(refreshSummaries(context, memory));
     return undefined;
   });
 }

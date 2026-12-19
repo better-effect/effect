@@ -13,7 +13,7 @@ import { recoverAll, recoverDecision, resolvePending } from '../agent-director/s
 import type { RecoverAction, RecoverPorts } from '../agent-director/src/recover.ts';
 import type { Agent } from '../agent-director/src/ports.ts';
 import type { Claimed } from '../agent-director/src/steps.ts';
-import { fakeHerdr } from './support/agent-director/fake-herdr.ts';
+import { fakeCore } from './support/agent-director/fake-core.ts';
 import { OTHER_AGENT, claimBody, comment, rig } from './support/agent-director/claim-rig.ts';
 import type { Rig } from './support/agent-director/claim-rig.ts';
 import {
@@ -95,19 +95,18 @@ async function setup(input: {
       : [
           {
             name: SAMPLE_SLOT,
-            paneId: 'pane-1',
+            address: 't1',
             kind: 'claude',
             status: input.agent,
-            sessionRef: undefined,
-            completionSeq: undefined,
+            turn: 0,
           },
         ];
-  const herdr = fakeHerdr({ agents });
+  const core = fakeCore({ agents });
   const cleared: string[] = [];
   const continued: Claimed[] = [];
   const ports: RecoverPorts = {
     ...r.ports,
-    herdr,
+    core,
     breakerMs: 5 * MIN,
     clear: (slot) =>
       op('fake-clear')(async () => {
@@ -133,7 +132,7 @@ function count(s: Setup, method: string): number {
   return s.r.tracker.calls.filter((call) => call.method === method).length;
 }
 
-describe('recover: unit tests generated from this BDD description: Given the state file of an earlier life of the agent-director, When recoverAll runs at the start, Then each recorded run continues, finishes or is dropped by the facts of the tracker and Herdr, and an unclear read changes nothing', () => {
+describe('recover: unit tests generated from this BDD description: Given the state file of an earlier life of the agent-director, When recoverAll runs at the start, Then each recorded run continues, finishes or is dropped by the facts of the tracker and herdr-core, and an unclear read changes nothing', () => {
   it('[ADRC-01] a live recorded claim in phase ordered continues with one beat and no new claim marker', async () => {
     const s = await setup({ slot: slotOf('ordered', {}) });
     expect(await all(s)).toStrictEqual([{ kind: 'continue', slot: SAMPLE_SLOT, phase: 'ordered' }]);
@@ -190,7 +189,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.cleared).toStrictEqual([SAMPLE_SLOT]);
   });
 
-  it('[ADRC-07] a running run started in another Herdr server is finished as failed with session-lost', async () => {
+  it('[ADRC-07] a running run started in another life of herdr-core is finished as failed with session-lost', async () => {
     const used = slotOf(
       'running',
       {},
@@ -205,7 +204,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().slots[0]?.run?.cause).toBe('session-lost');
   });
 
-  it('[ADRC-08] a launched run with no agent in Herdr is session-lost', async () => {
+  it('[ADRC-08] a launched run with no agent in herdr-core is session-lost', async () => {
     const s = await setup({ slot: slotOf('launched', {}) });
     expect(await all(s)).toStrictEqual([
       { kind: 'finish', slot: SAMPLE_SLOT, outcome: 'failed', cause: 'session-lost' },
@@ -275,7 +274,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().counters.runs).toBe(1);
   });
 
-  it('[ADRC-14] an idle agent of a used session of this Herdr server, or a result file with no agent, keeps a run alive', async () => {
+  it('[ADRC-14] an idle agent of a used session of this life of herdr-core, or a result file with no agent, keeps a run alive', async () => {
     const used = slotOf(
       'running',
       {},
@@ -395,7 +394,7 @@ describe('recover: unit tests generated from this BDD description: Given the sta
       readFailed: false,
       refs: [REF],
       agent: undefined,
-      herdrServer: 'server-1',
+      coreId: 'server-1',
       resultExists: false,
       refCreated: false,
       now: SAMPLE_TIME,

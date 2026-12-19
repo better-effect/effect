@@ -29,12 +29,12 @@ import {
   SAMPLE_REPOSITORY,
 } from './support/agent-director/fixtures.ts';
 
-const TESTED = '0.9.5';
+const TESTED = '0.1.23';
 
 const REPORT: MachineReport = {
   lines: [],
   login: 'octo',
-  herdrVersion: TESTED,
+  coreVersion: TESTED,
   policy: undefined,
   usable: [
     {
@@ -48,7 +48,6 @@ const REPORT: MachineReport = {
       offer: { kept: [{ model: 'gpt-6-luna', vendor: 'OpenAI' }], dropped: [] },
     },
   ],
-  integrationsToInstall: [],
   telemetry: true,
 };
 
@@ -155,31 +154,31 @@ async function confirmed(replies: readonly string[]): Promise<{
 }
 
 describe('summary: unit tests generated from this BDD description: Given the report, the answer, the flags and the slots, When the summary is built and the contributor is asked to go, Then the summary names the login, the lines, the caps and the repository, and only the word go continues', () => {
-  it('[AD-SUM-01] the summary shows the login, both lines with vendor and count, the slots and the total; checkLine gives "FAIL herdr installed: … . Fix: brew install herdr" (valid)', () => {
+  it('[AD-SUM-01] the summary shows the login, both lines with vendor and count, the slots and the total; checkLine gives "FAIL herdr-core installed: … . Fix: install herdr-core (the hc command)" (valid)', () => {
     expect(summaryLines(input())).toStrictEqual([
       'Login: octo  Machine: mbp  Prefix: mbp',
       'claude  claude-sonnet-5-5  Anthropic  x2',
       'codex  gpt-6-luna  OpenAI  x1',
       'Slots: mbp-worker-1, mbp-worker-2, mbp-worker-3',
       'Workers: 3',
-      'Herdr 0.9.5',
+      'herdr-core 0.1.23',
       CODEX_WARNING,
       NO_CAP,
       'This run writes to better-effect/effect as octo.',
     ]);
     const failed: CheckLine = {
       id: '1',
-      name: 'herdr installed',
+      name: 'herdr-core installed',
       level: 'FAIL',
-      detail: 'herdr is not installed',
-      fix: 'brew install herdr',
+      detail: 'hc is not installed',
+      fix: 'install herdr-core (the hc command)',
       stops: true,
     };
     expect(checkLine(failed)).toBe(
-      'FAIL herdr installed: herdr is not installed. Fix: brew install herdr',
+      'FAIL herdr-core installed: hc is not installed. Fix: install herdr-core (the hc command)',
     );
-    expect(checkLine({ ...failed, level: 'OK', detail: '0.9.5', fix: undefined })).toBe(
-      'OK   herdr installed: 0.9.5',
+    expect(checkLine({ ...failed, level: 'OK', detail: '0.1.23', fix: undefined })).toBe(
+      'OK   herdr-core installed: 0.1.23',
     );
   });
 
@@ -255,20 +254,17 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     );
   });
 
-  it('[AD-SUM-08] another herdr version shows a WARN line (invalid)', () => {
-    const lines = summaryLines(
-      input({ report: { ...REPORT, herdrVersion: '0.8.0', integrationsToInstall: ['claude'] } }),
-    );
-    expect(lines).toContain('Herdr 0.8.0');
-    expect(lines).toContain('WARN Herdr 0.8.0 is not the tested version 0.9.5');
-    expect(lines).toContain('Herdr integration claude: will install');
+  it('[AD-SUM-08] another herdr-core version shows a WARN line (invalid)', () => {
+    const lines = summaryLines(input({ report: { ...REPORT, coreVersion: '0.8.0' } }));
+    expect(lines).toContain('herdr-core 0.8.0');
+    expect(lines).toContain('WARN herdr-core 0.8.0 is not the tested version 0.1.23');
   });
 
   it('[AD-SUM-09] the line "This run writes to <R> as <login>." is there, and with --dry-run the go line is not (valid)', () => {
     const lines = summaryLines(input({ flags: sampleFlags({ dryRun: true }) }));
     expect(lines).toContain('This run writes to better-effect/effect as octo.');
     expect(lines).toContain('Dry run: nothing is written to the tracker and no session starts.');
-    expect(lines).toContain('Herdr: not checked (--dry-run)');
+    expect(lines).toContain('herdr-core: not checked (--dry-run)');
     expect(lines.join('\n')).not.toContain('Type go');
   });
 

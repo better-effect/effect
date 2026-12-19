@@ -34,7 +34,7 @@ function slotOf(agentID: string, current: unknown, patch: Record<string, unknown
   return {
     agentId: agentID,
     phase: current === null ? 'free' : 'running',
-    herdr: { workspaceId: 'w', paneId: 'p' },
+    terminal: { name: 's', address: 't1' },
     session: { state: 'used' },
     run: current,
     ...patch,
@@ -52,7 +52,7 @@ function recordedRun(patch: Record<string, unknown> = {}): unknown {
   };
 }
 
-function stateText(slots: readonly unknown[], version = 1): string {
+function stateText(slots: readonly unknown[], version = 2): string {
   return JSON.stringify({ version, slots });
 }
 
@@ -183,8 +183,8 @@ describe('director-rows: unit tests generated from this BDD description: Given t
     expect(rows[0]?.issue).toBe(12);
   });
 
-  it('[WRD-06] a record of version 2 is no-data', () => {
-    expect(directorFactsOf(files(stateText([], 2)))).toBeUndefined();
+  it('[WRD-06] a record of version 1, written by an older runner, is no-data', () => {
+    expect(directorFactsOf(files(stateText([], 1)))).toBeUndefined();
     expect(directorFactsOf(files(undefined))).toBeUndefined();
   });
 
@@ -222,5 +222,16 @@ describe('director-rows: unit tests generated from this BDD description: Given t
     });
     expect(noSourceRead(only)).toBe(false);
     expect(noSourceRead({ ...only, director: undefined })).toBe(true);
+  });
+
+  it('[WRD-11] a recorded run is live with a terminal of herdr-core, a used session and a live lock, and not live with no terminal or a dead lock', () => {
+    const run = recordedRun();
+    const live = directorFactsOf(files(stateText([slotOf(AGENT, run)])))?.runs[0];
+    expect(live?.live).toBe(true);
+    const bare = directorFactsOf(files(stateText([slotOf(AGENT, run, { terminal: null })])))
+      ?.runs[0];
+    expect(bare?.live).toBe(false);
+    const dead = directorFactsOf(files(stateText([slotOf(AGENT, run)]), false))?.runs[0];
+    expect(dead?.live).toBe(false);
   });
 });

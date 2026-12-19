@@ -6,7 +6,7 @@ import { runStartOf } from './telemetry.ts';
 export const IDLE_GRACE_MS = 60_000;
 export const STUCK_LIMIT = 3;
 export const MISSED_TICKS_LIMIT = 5;
-export const SERVER_DOWN_MS = 120_000;
+export const CORE_DOWN_MS = 120_000;
 export const PROVIDER_VERDICTS: readonly string[] = Object.freeze([
   'provider-errors',
   'provider-stopped',
@@ -69,10 +69,10 @@ export interface Observed {
   readonly decision: WatchDecision;
   readonly memory: WatchMemory;
 }
-export type HerdrHealth =
+export type CoreHealth =
   | { readonly kind: 'ok' }
   | { readonly kind: 'silent'; readonly first: boolean }
-  | { readonly kind: 'server-down' };
+  | { readonly kind: 'core-down' };
 
 function timeOf(text: string | null): number | undefined {
   if (text === null) return undefined;
@@ -264,19 +264,15 @@ export function stuckCountAfter(count: number, cause: StuckReason | undefined): 
   return cause === undefined ? 0 : count + 1;
 }
 
-export function herdrHealthOf(input: {
+export function coreHealthOf(input: {
   readonly missedTicks: number;
-  readonly serverRuns: boolean | undefined;
-  readonly serverDownSince: number | undefined;
+  readonly coreRuns: boolean | undefined;
+  readonly coreDownSince: number | undefined;
   readonly now: number;
-}): HerdrHealth {
-  const { missedTicks, serverRuns, serverDownSince, now } = input;
-  if (
-    serverRuns === false &&
-    serverDownSince !== undefined &&
-    now - serverDownSince >= SERVER_DOWN_MS
-  ) {
-    return { kind: 'server-down' };
+}): CoreHealth {
+  const { missedTicks, coreRuns, coreDownSince, now } = input;
+  if (coreRuns === false && coreDownSince !== undefined && now - coreDownSince >= CORE_DOWN_MS) {
+    return { kind: 'core-down' };
   }
   if (missedTicks >= MISSED_TICKS_LIMIT) {
     return { kind: 'silent', first: missedTicks === MISSED_TICKS_LIMIT };

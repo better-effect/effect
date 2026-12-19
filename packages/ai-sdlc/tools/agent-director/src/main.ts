@@ -8,7 +8,7 @@ import { execOf } from './airlocks/exec.ts';
 import { ghCounter } from './gh-count.ts';
 import { directorFiles } from './airlocks/files.ts';
 import { gitPort, mainCloneOf } from './airlocks/git.ts';
-import { herdrPort } from './airlocks/herdr.ts';
+import { corePort } from './airlocks/core.ts';
 import { listenSignals } from './airlocks/signals.ts';
 import { terminalPrompter } from './airlocks/terminal.ts';
 import { trackerPort } from './airlocks/tracker.ts';
@@ -94,7 +94,7 @@ function entryOf(): Op<number, ContributeExit> {
     const filesFor = (scratchFolder: string, commonDir: string): ReturnType<typeof directorFiles> =>
       directorFiles({ home, commonDir, scratchFolder, pid: process.pid, isAlive });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
-    const herdr: ContributeDeps['herdr'] = (command) => herdrPort({ command, exec });
+    const core: ContributeDeps['core'] = (command) => corePort({ command, exec });
     const git: ContributeDeps['git'] = (clone) => gitPort({ mainClone: clone, exec });
     const tracker: ContributeDeps['tracker'] = (repository) =>
       trackerPort({
@@ -117,7 +117,7 @@ function entryOf(): Op<number, ContributeExit> {
       claudeSettings: () =>
         files.readText(path.join(claudeFolderOf(base, homedir()), 'settings.json')),
       git,
-      herdr,
+      core,
       tracker,
       slotsOf,
     };
@@ -158,7 +158,7 @@ function entryOf(): Op<number, ContributeExit> {
                 otel: otelEntry((specifier) => import.meta.resolve(specifier)),
                 worker: workerEntry((specifier) => import.meta.resolve(specifier)),
               },
-              herdr,
+              core,
               tracker,
               git,
               ghCalls: counter.calls,

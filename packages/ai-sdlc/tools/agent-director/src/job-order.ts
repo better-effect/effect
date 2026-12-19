@@ -16,6 +16,7 @@ import type { DirectorFiles, Exec, HarnessPort, Log, TrackerPort } from './ports
 import type { StateCell } from './state-cell.ts';
 import { tried } from './try-op.ts';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from './marker-lines.ts';
+import { CORE_RULE } from './work-order-text.ts';
 
 export const JOB_VARIABLE = 'AGENT_DIRECTOR_JOB';
 export const JOB_PHRASE: Readonly<Record<JobName, string>> = Object.freeze({
@@ -91,7 +92,7 @@ export interface WrittenOrder {
   readonly resultFile: string;
 }
 
-export function jobPaneEnv(input: {
+export function jobSessionEnv(input: {
   readonly nxCache: string;
   readonly slot: string;
   readonly job: JobName;
@@ -135,6 +136,7 @@ export function jobOrderText(input: JobOrderInput): string {
     '5. Do not claim, beat or release an item. Never change or delete a ref claim/job-*.',
     '6. Write your note as the task says.',
     `7. Write files only in ${runDir}, and in a worktree only when your task says so.`,
+    `8. ${CORE_RULE}`,
     '',
     '## How you end',
     `Write ${runDir}/${RUN_FILES.resultTemp}, then rename it to ${runDir}/${RUN_FILES.result}:`,

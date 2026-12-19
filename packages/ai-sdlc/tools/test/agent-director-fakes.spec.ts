@@ -5,15 +5,15 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { fakeClock, panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import type { HerdrError } from '../agent-director/src/errors.ts';
-import { HERDR_CODES, TrackerError } from '../agent-director/src/errors.ts';
+import type { CoreError } from '../agent-director/src/errors.ts';
+import { CORE_CODES, TrackerError } from '../agent-director/src/errors.ts';
 import { HARNESS_KINDS } from '../agent-director/src/model.ts';
 import { patchSlot } from '../agent-director/src/state-cell.ts';
 import { testDeps } from './support/agent-director/context.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
 import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';
-import { fakeHerdr } from './support/agent-director/fake-herdr.ts';
+import { fakeCore } from './support/agent-director/fake-core.ts';
 import { fakePrompter } from './support/agent-director/fake-prompter.ts';
 import { fakeExec, fakeLog, fakeSignals } from './support/agent-director/fake-runtime.ts';
 import { fakeSteps } from './support/agent-director/fake-steps.ts';
@@ -33,57 +33,64 @@ async function value<A, E>(operation: Op<A, E>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(result);
 }
 
-function codeOf(error: TrackerError | HerdrError): string {
+function codeOf(error: TrackerError | CoreError): string {
   return error instanceof TrackerError ? error.class : error.code;
 }
 
-async function failure<A>(operation: Op<A, TrackerError | HerdrError>): Promise<string> {
+async function failure<A>(operation: Op<A, TrackerError | CoreError>): Promise<string> {
   const result = await go(operation);
   return result.kind === 'failure' ? codeOf(result.error) : result.kind;
 }
 
 describe('fakes: unit tests generated from this BDD description: Given each fake, When it is used as its port, Then it keeps the rules that §A12 names and the race hooks act as C needs', () => {
-  it('[ADFK-01] a started agent is idle and sits in its pane', async () => {
-    const herdr = fakeHerdr();
-    const place = await value(herdr.createWorkspace({ cwd: '/clone', label: 'slot', env: {} }));
-    const agent = await value(
-      herdr.startAgent({
-        name: 'slot',
-        kind: 'claude',
-        paneId: place.paneId,
-        args: ['--model', 'm'],
-        timeout: 1000,
-      }),
-    );
-    expect(place).toStrictEqual({ workspaceId: 'ws-1', paneId: 'pane-1' });
-    expect(agent.status).toBe('idle');
-    expect(await value(herdr.agent('slot'))).toStrictEqual(agent);
-    expect(await value(herdr.read('slot', 'visible'))).toContain('claude model m');
+  it('[ADFK-01] an opened terminal holds a shell, and the harness line that is typed into it starts an idle agent', async () => {
+    const core = fakeCore();
+    const place = await value(core.open({ name: 'slot', cwd: '/clone', shell: 'zsh', where: 'w' }));
+    expect(place).toStrictEqual({ name: 'slot', address: 't1' });
+    expect(await value(core.agent('slot'))).toBeUndefined();
+    expect(await value(core.foreground('slot'))).toStrictEqual(['zsh']);
+    await value(core.send('slot', "'claude' '--model' 'm'"));
+    const agent = await value(core.agent('slot'));
+    expect(agent).toStrictEqual({
+      name: 'slot',
+      address: 't1',
+      kind: 'claude',
+      status: 'idle',
+      turn: 0,
+    });
+    expect(await value(core.read('slot'))).toContain('claude model m');
+    expect(core.labelsOf('slot')).toStrictEqual({
+      ad: 'agent-director',
+      'ad-slot': 'slot',
+      'ad-summary': 'free',
+      where: 'w',
+    });
   });
 
-  it('[ADFK-02] a prompt turns the agent to working and a set status reads back', async () => {
-    const herdr = fakeHerdr();
-    const place = await value(herdr.createWorkspace({ cwd: '/clone', label: 'a', env: {} }));
-    await value(
-      herdr.startAgent({ name: 'a', kind: 'codex', paneId: place.paneId, args: [], timeout: 1 }),
-    );
-    await value(herdr.prompt('a', 'do the work'));
-    expect((await value(herdr.agent('a')))?.status).toBe('working');
-    herdr.setStatus('a', 'done');
-    expect((await value(herdr.agent('a')))?.status).toBe('done');
-    expect(herdr.calls.map((call) => call.method)).toContain('prompt');
+  it('[ADFK-02] a text turns the agent to working, a set status reads back and the env line leaves its mark on the screen', async () => {
+    const core = fakeCore();
+    await value(core.open({ name: 'a', cwd: '/clone', shell: 'zsh', where: 'w' }));
+    await value(core.send('a', "export A='1' && printf 'ad-env-%s-%s\\n' ok n1"));
+    expect(await value(core.read('a'))).toContain('ad-env-ok-n1');
+    await value(core.send('a', "'codex'"));
+    await value(core.send('a', 'do the work'));
+    expect((await value(core.agent('a')))?.status).toBe('working');
+    expect((await value(core.agent('a')))?.turn).toBe(1);
+    core.setStatus('a', 'done');
+    expect((await value(core.agent('a')))?.status).toBe('done');
+    expect(core.calls.map((call) => call.method)).toContain('send');
   });
 
-  it('[ADFK-03] the clear command gives a new session reference and keeps the agent idle', async () => {
-    const herdr = fakeHerdr();
-    const place = await value(herdr.createWorkspace({ cwd: '/clone', label: 'a', env: {} }));
-    const started = await value(
-      herdr.startAgent({ name: 'a', kind: 'claude', paneId: place.paneId, args: [], timeout: 1 }),
-    );
-    await value(herdr.prompt('a', '/clear'));
-    const cleared = await value(herdr.agent('a'));
+  it('[ADFK-03] the clear command keeps the agent idle, bumps the turn and clears the screen', async () => {
+    const core = fakeCore();
+    await value(core.open({ name: 'a', cwd: '/clone', shell: 'zsh', where: 'w' }));
+    await value(core.send('a', "'claude'"));
+    core.setScreen('a', 'Work order r1');
+    await value(core.send('a', '/clear'));
+    const cleared = await value(core.agent('a'));
     expect(cleared?.status).toBe('idle');
-    expect(cleared?.sessionRef).not.toBe(started.sessionRef);
+    expect(cleared?.turn).toBe(1);
+    expect(await value(core.read('a'))).not.toContain('Work order');
   });
 
   it('[ADFK-04] a second createRef answers exists and a missing deleteRef answers gone', async () => {
@@ -190,7 +197,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(await value(codex.loginKind())).toBe('api-key');
     expect(await value(codex.models())).toStrictEqual(['m1']);
     expect(await value(fakeHarness('claude').installed())).toBe('1.0.0');
-    expect(fakeHarness('grok').verifiedWithHerdr).toBe(true);
+    expect(fakeHarness('grok').reportsStatus).toBe(true);
   });
 
   it('[ADFK-11] a prompter that reaches end or runs out of answers fails with a PromptError', async () => {
@@ -258,29 +265,34 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     ]);
     expect(parts.cell.get().slots.map((slot) => slot.runsDone)).toStrictEqual([1, 2]);
     expect(parts.files.written).toHaveLength(2);
-    expect(parts.deps.herdr(['herdr'])).toBe(parts.herdr);
+    expect(parts.deps.core(['hc'])).toBe(parts.core);
   });
 
-  it('[ADFK-15] two exit keys remove the agent, a failNext code is returned, and a close removes the agents of the workspace', async () => {
-    const herdr = fakeHerdr({ serverId: 'server-9' });
-    const place = await value(herdr.createWorkspace({ cwd: '/c', label: 'l', env: {} }));
-    await value(
-      herdr.startAgent({ name: 'a', kind: 'grok', paneId: place.paneId, args: [], timeout: 1 }),
+  it('[ADFK-15] two exit keys remove the agent, a failNext code is returned, a taken name fails and a foreign terminal takes no write', async () => {
+    const core = fakeCore({ coreId: 'server-9' });
+    await value(core.open({ name: 'a', cwd: '/c', shell: 'zsh', where: 'l' }));
+    await value(core.send('a', "'grok'"));
+    await value(core.keys('a', ['ctrl+c']));
+    expect(await value(core.agent('a'))).toBeDefined();
+    await value(core.keys('a', ['ctrl+c', 'ctrl+c']));
+    expect(await value(core.agent('a'))).toBeUndefined();
+    expect(await value(core.foreground('a'))).toStrictEqual(['zsh']);
+    expect(await value(core.coreID())).toBe('server-9');
+    core.failNext('send', CORE_CODES.notReady);
+    expect(await failure(core.send('a', 'x'))).toBe(CORE_CODES.notReady);
+    expect(await failure(core.send('b', 'x'))).toBe(CORE_CODES.notFound);
+    expect(await failure(core.open({ name: 'a', cwd: '/c', shell: 'zsh', where: 'l' }))).toBe(
+      CORE_CODES.nameTaken,
     );
-    await value(herdr.sendKeys('a', ['ctrl+c']));
-    expect(await value(herdr.agent('a'))).toBeDefined();
-    await value(herdr.sendKeys('a', ['ctrl+c', 'ctrl+c']));
-    expect(await value(herdr.agent('a'))).toBeUndefined();
-    expect(await value(herdr.serverID())).toBe('server-9');
-    herdr.failNext('prompt', HERDR_CODES.notReady);
-    expect(await failure(herdr.prompt('a', 'x'))).toBe(HERDR_CODES.notReady);
-    expect(await failure(herdr.prompt('a', 'x'))).toBe(HERDR_CODES.notFound);
-    await value(
-      herdr.startAgent({ name: 'b', kind: 'grok', paneId: place.paneId, args: [], timeout: 1 }),
-    );
-    await value(herdr.closeWorkspace(place.workspaceId));
-    expect(await value(herdr.agents())).toStrictEqual([]);
-    expect(await value(herdr.workspaces())).toStrictEqual([]);
+    core.addForeign('t9', 'x9');
+    expect(await failure(core.send('t9', 'x'))).toBe(CORE_CODES.notOurs);
+    expect(await failure(core.keys('t9', ['esc']))).toBe(CORE_CODES.notOurs);
+    expect(await failure(core.label('t9', { a: 'b' }))).toBe(CORE_CODES.notOurs);
+    const rows = await value(core.terminals());
+    expect(rows.map((row) => [row.name, row.address, row.ours])).toStrictEqual([
+      ['a', 't1', true],
+      ['t9', 'x9', false],
+    ]);
   });
 
   it('[ADFK-16] fake git keeps worktrees and marks, records pushes, and fails a taken path', async () => {

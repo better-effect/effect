@@ -17,7 +17,7 @@ export { askJobs } from './choose-jobs.ts';
 export { tickJobs, dueJobs, runJob, jobIntervals, jobMemory, isJobSlot } from './jobs.ts';
 export { jobSlotsOf } from './slots.ts';
 export { releaseJobLeases } from './stop.ts';
-export { jobPaneEnv, jobUnset } from './job-order.ts';
+export { jobSessionEnv, jobUnset } from './job-order.ts';
 export { leaseMemory } from './job-lease.ts';
 export { jobPortsOf, tickJobsOf } from './wiring-jobs.ts';
 export { harnessRegistry } from './harness/index.ts';
@@ -47,8 +47,8 @@ export { execOf } from './airlocks/exec.ts';
 export { directorFiles } from './airlocks/files.ts';
 export { terminalPrompter } from './airlocks/terminal.ts';
 export { listenSignals } from './airlocks/signals.ts';
-export { herdrPort } from './airlocks/herdr.ts';
-export { HERDR_FIELD_NAMES, HERDR_METHODS } from './airlocks/herdr-decode.ts';
+export { corePort } from './airlocks/core.ts';
+export { CORE_FIELDS, CORE_METHODS } from './airlocks/core-decode.ts';
 export { trackerPort } from './airlocks/tracker.ts';
 export { gitPort, mainCloneOf } from './airlocks/git.ts';
 
@@ -119,8 +119,8 @@ export {
   failLine,
   GateFailed,
   GitError,
-  HERDR_CODES,
-  HerdrError,
+  CORE_CODES,
+  CoreError,
   OwnershipLost,
   PromptError,
   ResultInvalid,
@@ -159,7 +159,7 @@ export type {
   FinishFlags,
   Flags,
   HarnessKind,
-  HerdrPlace,
+  TerminalPlace,
   Hold,
   HoldBy,
   HostInfo,
@@ -233,8 +233,7 @@ export type {
   ExecOutput,
   GitPort,
   HarnessPort,
-  HerdrPort,
-  Integration,
+  CorePort,
   LocalBranch,
   Log,
   LogEvent,
@@ -243,13 +242,11 @@ export type {
   ProcessEntry,
   Prompter,
   RunFolderPort,
-  ScreenSource,
   SignalPort,
   Signals,
   StateStore,
   StopFilePort,
   TrackerPort,
-  Workspace,
   WorktreeAdd,
   WorktreeEntry,
 } from './ports.ts';

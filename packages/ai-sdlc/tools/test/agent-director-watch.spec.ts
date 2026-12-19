@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { limitsOf } from '../agent-director/src/limits.ts';
 import type { AgentStatus, Limits } from '../agent-director/src/model.ts';
 import {
-  herdrHealthOf,
+  coreHealthOf,
   IDLE_GRACE_MS,
   memoryOf,
   nextMemory,
@@ -89,7 +89,7 @@ function ticksOf(
 }
 
 describe('watch: unit tests generated from this BDD description: Given the facts of a running run and the memory of earlier ticks, When observe runs, Then it gives the verdict of the first row that matches, never stops a long run that shows activity, nudges an idle slot twice, and never calls a port', () => {
-  it('[ADWA-02] row 0: Herdr gives no answer, the verdict is skip and the miss is counted', () => {
+  it('[ADWA-02] row 0: herdr-core gives no answer, the verdict is skip and the miss is counted', () => {
     const seen = lastOf(runOf(), [inputOf(TICK, { agent: { kind: 'no-answer' } })]);
     expect(seen.decision).toStrictEqual({ kind: 'skip' });
     expect(seen.memory.missedTicks).toBe(1);
@@ -277,30 +277,30 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     );
   });
 
-  it('[ADWA-19] herdrHealthOf: 5 misses are silent first, 6 are silent, a server down for 120 s is server-down', () => {
-    const base = { serverRuns: undefined, serverDownSince: undefined, now: START };
-    expect(herdrHealthOf({ ...base, missedTicks: 4 })).toStrictEqual({ kind: 'ok' });
-    expect(herdrHealthOf({ ...base, missedTicks: 5 })).toStrictEqual({
+  it('[ADWA-19] coreHealthOf: 5 misses are silent first, 6 are silent, a server down for 120 s is core-down', () => {
+    const base = { coreRuns: undefined, coreDownSince: undefined, now: START };
+    expect(coreHealthOf({ ...base, missedTicks: 4 })).toStrictEqual({ kind: 'ok' });
+    expect(coreHealthOf({ ...base, missedTicks: 5 })).toStrictEqual({
       kind: 'silent',
       first: true,
     });
-    expect(herdrHealthOf({ ...base, missedTicks: 6 })).toStrictEqual({
+    expect(coreHealthOf({ ...base, missedTicks: 6 })).toStrictEqual({
       kind: 'silent',
       first: false,
     });
     expect(
-      herdrHealthOf({
+      coreHealthOf({
         missedTicks: 5,
-        serverRuns: false,
-        serverDownSince: START - 120_000,
+        coreRuns: false,
+        coreDownSince: START - 120_000,
         now: START,
       }),
-    ).toStrictEqual({ kind: 'server-down' });
+    ).toStrictEqual({ kind: 'core-down' });
     expect(
-      herdrHealthOf({
+      coreHealthOf({
         missedTicks: 5,
-        serverRuns: false,
-        serverDownSince: START - 119_000,
+        coreRuns: false,
+        coreDownSince: START - 119_000,
         now: START,
       }).kind,
     ).toBe('silent');

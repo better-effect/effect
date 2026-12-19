@@ -5,12 +5,12 @@ import {
   ENV_MARK,
   envLine,
   keyVariablesOf,
-  paneEnv,
+  sessionEnv,
   provesModel,
   shellQuote,
 } from '../agent-director/src/session-env.ts';
 import { tried, valueOp } from '../agent-director/src/try-op.ts';
-import { HerdrError } from '../agent-director/src/errors.ts';
+import { CoreError } from '../agent-director/src/errors.ts';
 import { ok, settle } from '@better-effect/kernel';
 import type { HarnessKind } from '../agent-director/src/model.ts';
 import { HOME, NX_CACHE } from './support/agent-director/session-kit.ts';
@@ -20,8 +20,8 @@ const KEYS =
   'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL OPENROUTER_API_KEY DEEPSEEK_API_KEY ZAI_API_KEY ZHIPU_API_KEY GEMINI_API_KEY GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_TOKEN GITHUB_TOKEN NX_WORKSPACE_ROOT_PATH CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SSE_PORT VSCODE_IPC_HOOK VSCODE_IPC_HOOK_CLI VSCODE_GIT_IPC_HANDLE';
 const PRINT = "printf 'ad-env-%s-%s\\n' ok n1";
 
-function claudeEnv(): ReturnType<typeof paneEnv> {
-  return paneEnv({
+function claudeEnv(): ReturnType<typeof sessionEnv> {
+  return sessionEnv({
     home: HOME,
     nxCache: NX_CACHE,
     slot: 'mbp-worker-1',
@@ -60,7 +60,7 @@ describe('session environment: unit tests generated from this BDD description: G
   });
 
   it('[ADEV-03] OpenCode keeps its model in the exported line, quoted for the shell', () => {
-    const env = paneEnv({
+    const env = sessionEnv({
       home: HOME,
       nxCache: NX_CACHE,
       slot: 'mbp-worker-1',
@@ -151,7 +151,7 @@ describe('session environment: unit tests generated from this BDD description: G
   it('[ADEV-09] the try helper gives a value or the typed failure, and a defect stays a defect', async () => {
     const good = await tried(valueOp(5))({});
     expect(good).toStrictEqual(ok({ ok: true, value: 5 }));
-    const error = new HerdrError({ message: 'no', code: 'failed' });
+    const error = new CoreError({ message: 'no', code: 'failed' });
     const bad = await tried(async () => Promise.resolve({ kind: 'failure', error }))({});
     expect(bad).toStrictEqual(ok({ ok: false, error }));
     const boom = await settle(tried(async () => Promise.reject(new Error('boom'))))({});

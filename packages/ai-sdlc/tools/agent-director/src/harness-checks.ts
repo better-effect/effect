@@ -1,14 +1,14 @@
-import { all, map, orElse, timeout } from '@better-effect/core';
+import { all, map, timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { constant, firstLine, lateLine, limitText, lineOf } from './check-line.ts';
+import { constant, limitText, lineOf } from './check-line.ts';
 import type { CheckID, CheckLine } from './check-line.ts';
 import { keyVariablesSet } from './harness/index.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
 import type { Environment, HarnessKind } from './model.ts';
 import { offerOf } from './models-policy.ts';
 import type { ModelsPolicy, Offer } from './models-policy.ts';
-import type { HarnessPort, HerdrPort } from './ports.ts';
+import type { HarnessPort } from './ports.ts';
 
 export const PROBE_CONCURRENCY = 4;
 export const LOGIN_FIXES: Readonly<Record<HarnessKind, string>> = Object.freeze({
@@ -26,16 +26,13 @@ export interface UsableHarness {
 export interface HarnessChecksInput {
   readonly harnesses: readonly HarnessPort[];
   readonly policy: ModelsPolicy | undefined;
-  readonly herdr: HerdrPort;
-  readonly herdrReady: boolean;
-  readonly herdrDouble: boolean;
+  readonly coreDouble: boolean;
   readonly dryRun: boolean;
   readonly env: Environment;
 }
 export interface HarnessChecks {
   readonly lines: readonly CheckLine[];
   readonly usable: readonly UsableHarness[];
-  readonly integrationsToInstall: readonly HarnessKind[];
 }
 
 interface Judged<B> {
@@ -49,11 +46,6 @@ interface Installed {
   readonly harness: HarnessPort;
   readonly version: string;
 }
-interface IntegrationRead {
-  readonly lines: readonly CheckLine[];
-  readonly install: readonly HarnessKind[];
-}
-
 function probe<A, B>(
   harness: HarnessPort,
   id: CheckID,
@@ -127,34 +119,6 @@ function modelsProbe(harness: HarnessPort, policy: ModelsPolicy): Op<Probe<Offer
   });
 }
 
-function integrationLines(herdr: HerdrPort, kinds: readonly HarnessKind[]): Op<IntegrationRead> {
-  const failed = (detail: string): IntegrationRead => ({
-    lines: [lineOf('12', 'herdr integrations', 'FAIL', detail)],
-    install: [],
-  });
-  const read = map(herdr.integrations(), (list): IntegrationRead => {
-    const states = kinds.map((kind) => {
-      const entry = list.find((item) => item.kind === kind);
-      return { kind, current: entry !== undefined && entry.installed && !entry.outdated };
-    });
-    return {
-      lines: states.map(({ kind, current }) =>
-        current
-          ? lineOf('12', `${kind} integration`, 'OK', 'installed')
-          : lineOf('12', `${kind} integration`, 'WARN', 'will install'),
-      ),
-      install: states.filter(({ current }) => !current).map(({ kind }) => kind),
-    };
-  });
-  const guarded = orElse(read, (error) =>
-    constant('integrations-failed', failed(firstLine(error.message))),
-  );
-  return timeout(guarded, CHECK_LIMIT_MS, {
-    orElse: () =>
-      constant('integrations-late', failed(lateLine('12', 'herdr integrations').detail)),
-  });
-}
-
 function keyLine(found: readonly HarnessPort[], env: Environment): CheckLine {
   const hits = keyVariablesSet(found, env);
   if (hits.length === 0) return lineOf('9', 'key variables', 'OK', 'none is set');
@@ -175,23 +139,26 @@ function verifiedLines(
   if (input.dryRun) return { lines: [], kept: found };
   const marked = found.map((item) => ({
     item,
-    verified: item.harness.verifiedWithHerdr || input.herdrDouble,
+    verified: item.harness.reportsStatus || input.coreDouble,
   }));
   const lines = marked.map(({ item, verified }) =>
     verified
-      ? lineOf('8b', `${item.harness.kind} verified with Herdr`, 'OK', 'yes')
+      ? lineOf('8b', `${item.harness.kind} reports its status to herdr-core`, 'OK', 'yes')
       : lineOf(
           '8b',
-          `${item.harness.kind} verified with Herdr`,
+          `${item.harness.kind} reports its status to herdr-core`,
           'WARN',
-          `${item.harness.kind} is not verified with Herdr yet; left out`,
+          `${item.harness.kind} does not report its status to herdr-core yet; left out`,
         ),
   );
   const kept = marked.filter(({ verified }) => verified).map(({ item }) => item);
   return {
     lines:
       kept.length === 0
-        ? [...lines, lineOf('8b', 'harnesses', 'FAIL', 'no harness is verified with Herdr')]
+        ? [
+            ...lines,
+            lineOf('8b', 'harnesses', 'FAIL', 'no harness reports its status to herdr-core'),
+          ]
         : lines,
     kept,
   };
@@ -210,12 +177,11 @@ export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
       return {
         lines: [...lines, lineOf('8', 'harnesses', 'FAIL', 'no harness is installed')],
         usable: [],
-        integrationsToInstall: [],
       };
     }
     const verified = verifiedLines(found, input);
     lines.push(...verified.lines);
-    if (verified.kept.length === 0) return { lines, usable: [], integrationsToInstall: [] };
+    if (verified.kept.length === 0) return { lines, usable: [] };
     const names = verified.kept.map((item) => item.harness);
     lines.push(keyLine(names, input.env));
     const logins = await ctx.use(all(names.map(loginProbe), { concurrency: PROBE_CONCURRENCY }));
@@ -225,11 +191,10 @@ export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
       return {
         lines: [...lines, lineOf('10', 'harnesses', 'FAIL', 'no harness has a subscription login')],
         usable: [],
-        integrationsToInstall: [],
       };
     }
     const { policy } = input;
-    if (policy === undefined) return { lines, usable: [], integrationsToInstall: [] };
+    if (policy === undefined) return { lines, usable: [] };
     const modelled = await ctx.use(
       all(
         subscribed.map((item) => modelsProbe(item.harness, policy)),
@@ -242,25 +207,8 @@ export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
       return offer === undefined ? [] : [{ ...item, offer }];
     });
     if (usable.length === 0) {
-      return {
-        lines: [...lines, lineOf('11', 'harnesses', 'FAIL', 'no model to offer')],
-        usable,
-        integrationsToInstall: [],
-      };
+      return { lines: [...lines, lineOf('11', 'harnesses', 'FAIL', 'no model to offer')], usable };
     }
-    if (!input.herdrReady || input.dryRun) return { lines, usable, integrationsToInstall: [] };
-    const integrations = await ctx.use(
-      integrationLines(
-        input.herdr,
-        usable
-          .filter((item) => item.harness.herdrIntegration !== false)
-          .map((item) => item.harness.kind),
-      ),
-    );
-    return {
-      lines: [...lines, ...integrations.lines],
-      usable,
-      integrationsToInstall: integrations.install,
-    };
+    return { lines, usable };
   });
 }

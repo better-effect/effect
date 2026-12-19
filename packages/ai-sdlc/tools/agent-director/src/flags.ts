@@ -10,7 +10,7 @@ export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
 export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
-export const EXCLUSIVE_MESSAGE = 'choose one of --help, --stop, --status, --check-herdr';
+export const EXCLUSIVE_MESSAGE = 'choose one of --help, --stop, --status, --check-core';
 
 type Parsed<A> = OpResult<A, UsageError>;
 
@@ -60,7 +60,7 @@ function jobsOf(text: string | undefined): Parsed<readonly JobName[]> {
 function commandOf(text: string | undefined): Parsed<readonly string[] | undefined> {
   if (text === undefined) return ok(undefined);
   const words = text.trim().split(/\s+/u);
-  return words.some((word) => word === '') ? usage('--herdr needs a command') : ok(words);
+  return words.some((word) => word === '') ? usage('--hc needs a command') : ok(words);
 }
 
 function refOf(text: string | undefined): Parsed<string> {
@@ -93,7 +93,7 @@ const FIELDS: readonly Field[] = Object.freeze([
   (raw) => embed(issuesOf('--only', textOf(raw, 'only')), (only) => ({ only })),
   (raw) => embed(statesOf(textOf(raw, 'states')), (states) => ({ states })),
   (raw) => embed(jobsOf(textOf(raw, 'jobs')), (jobs) => ({ jobs })),
-  (raw) => embed(commandOf(textOf(raw, 'herdr')), (herdr) => ({ herdr })),
+  (raw) => embed(commandOf(textOf(raw, 'hc')), (hc) => ({ hc })),
   (raw) => embed(refOf(textOf(raw, 'base-ref')), (baseRef) => ({ baseRef })),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({
@@ -121,12 +121,12 @@ function baseOf(raw: Raw): Flags {
     anyReviewer: raw['any-reviewer'] === true,
     status: raw['status'] === true,
     stop: undefined,
-    checkHerdr: raw['check-herdr'] === true,
+    checkCore: raw['check-core'] === true,
     first: [],
     only: undefined,
     states: undefined,
     jobs: [],
-    herdr: undefined,
+    hc: undefined,
     baseRef: DEFAULT_BASE_REF,
     config: textOf(raw, 'config'),
     maxItems: undefined,
@@ -137,7 +137,7 @@ function baseOf(raw: Raw): Flags {
 }
 
 function modesOf(flags: Flags): number {
-  return [flags.help, flags.stop !== undefined, flags.status, flags.checkHerdr].filter(Boolean)
+  return [flags.help, flags.stop !== undefined, flags.status, flags.checkCore].filter(Boolean)
     .length;
 }
 
@@ -155,12 +155,12 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         'any-reviewer': { type: 'boolean' },
         status: { type: 'boolean' },
         stop: { type: 'boolean' },
-        'check-herdr': { type: 'boolean' },
+        'check-core': { type: 'boolean' },
         first: { type: 'string' },
         only: { type: 'string' },
         states: { type: 'string' },
         jobs: { type: 'string' },
-        herdr: { type: 'string' },
+        hc: { type: 'string' },
         'base-ref': { type: 'string' },
         config: { type: 'string' },
         'max-items': { type: 'string' },

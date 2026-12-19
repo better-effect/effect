@@ -1,12 +1,13 @@
 import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { isRecord, isString } from '@better-effect/kernel/guards';
-import type { StateError } from './errors.ts';
+import { CORE_LABELS } from './constants.ts';
+import type { CoreError, StateError } from './errors.ts';
 import { RUN_FILES } from './model.ts';
 import type { Limits } from './model.ts';
-import type { GitPort, HerdrPort, Log } from './ports.ts';
+import type { GitPort, CorePort, Log } from './ports.ts';
 import type { RunFiles } from './run-files.ts';
 import type { TelemetryCell } from './telemetry.ts';
 import { observe } from './watch.ts';
@@ -28,11 +29,10 @@ export const STOP_KEYS: readonly (readonly string[])[] = Object.freeze([
   Object.freeze(['ctrl+c']),
 ]);
 export const TAIL_LINES = 40;
-export const SUMMARY_TOKEN = 'summary';
 const MINUTE_MS = 60_000;
 
 export interface WatchContext {
-  readonly herdr: Pick<HerdrPort, 'agent' | 'read' | 'sendKeys' | 'setToken'>;
+  readonly core: Pick<CorePort, 'agent' | 'read' | 'keys' | 'label'>;
   readonly git: Pick<GitPort, 'head'>;
   readonly files: Pick<RunFiles, 'readText' | 'newestChange'>;
   readonly limits: Limits;
@@ -41,7 +41,6 @@ export interface WatchContext {
 }
 export interface SlotView {
   readonly agentName: string;
-  readonly paneId: string;
   readonly run: RunView;
   readonly worktree: string | undefined;
   readonly runDir: string;
@@ -69,7 +68,7 @@ export function resultStateOf(text: string | undefined, runID: string): ResultSt
 
 function agentViewOf(context: WatchContext, name: string): Op<AgentView> {
   return op('watch-agent-view')(async (ctx) => {
-    const read = await ctx.use(settle(context.herdr.agent(name)));
+    const read = await ctx.use(settle(context.core.agent(name)));
     if (read.kind !== 'ok') return { kind: 'no-answer' };
     return read.value === undefined
       ? { kind: 'gone' }
@@ -79,7 +78,7 @@ function agentViewOf(context: WatchContext, name: string): Op<AgentView> {
 
 function screenOf(context: WatchContext, name: string): Op<string | undefined> {
   return op('watch-screen')(async (ctx) => {
-    const read = await ctx.use(settle(context.herdr.read(name, 'visible')));
+    const read = await ctx.use(settle(context.core.read(name)));
     return read.kind === 'ok' ? read.value : undefined;
   });
 }
@@ -124,6 +123,13 @@ function say(
   context.log.event({ slot: slot.agentName, runId: slot.run.runId, event, detail });
 }
 
+function tailOf(context: WatchContext, name: string): Op<Result<string, CoreError>> {
+  return op('watch-tail')(async (ctx) => {
+    const history = await ctx.use(settle(context.core.read(name, TAIL_LINES)));
+    return history.kind === 'ok' ? history : ctx.use(settle(context.core.read(name)));
+  });
+}
+
 export function stopStuck(
   context: WatchContext,
   slot: SlotView,
@@ -133,7 +139,7 @@ export function stopStuck(
   return op('stop-stuck')(async (ctx) => {
     let stopped = false;
     for (const keys of STOP_KEYS) {
-      await ctx.use(settle(context.herdr.sendKeys(slot.agentName, keys)));
+      await ctx.use(settle(context.core.keys(slot.agentName, keys)));
       await ctx.sleep(STOP_WAIT_MS);
       const view = await ctx.use(agentViewOf(context, slot.agentName));
       if (view.kind === 'gone' || (view.kind === 'agent' && view.status !== 'working')) {
@@ -141,9 +147,7 @@ export function stopStuck(
         break;
       }
     }
-    const tail = await ctx.use(
-      settle(context.herdr.read(slot.agentName, 'recent-unwrapped', TAIL_LINES)),
-    );
+    const tail = await ctx.use(tailOf(context, slot.agentName));
     say(context, slot, 'stuck-stopped', {
       cause,
       ageMinutes: Math.floor((now - slot.run.startedAt) / MINUTE_MS),
@@ -184,7 +188,9 @@ function outcomeOf(
       case 'provider-wait':
         return waitOutcome(context, slot, decision, memory);
       case 'working':
-        await ctx.use(settle(context.herdr.setToken(slot.paneId, SUMMARY_TOKEN, decision.summary)));
+        await ctx.use(
+          settle(context.core.label(slot.agentName, { [CORE_LABELS.summary]: decision.summary })),
+        );
         return { kind: 'keep', memory, lastActivityAt: memory.screenChangedAt };
       case 'stuck': {
         const stopped = await ctx.use(stopStuck(context, slot, decision.cause, now));

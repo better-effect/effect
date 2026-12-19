@@ -70,10 +70,9 @@ export function jobSlot(
     role: job,
     vendor: 'claude',
     model: SAMPLE_MODEL,
-    herdr: { workspaceId: `ws-${slot}`, paneId: `pane-${slot}` },
+    terminal: { name: slot, address: `t-${slot}` },
     session: {
       state: 'cleared',
-      sessionRef: 'session-1',
       clearedAt: null,
       startedIn: 'server-1',
       lastTryAt: null,

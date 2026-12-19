@@ -45,8 +45,7 @@ export interface HarnessSeed {
   readonly models: () => Op<readonly string[]>;
   readonly startArgs: (model: string, slot: string) => readonly string[];
   readonly startEnv: (model: string) => Readonly<Record<string, string>>;
-  readonly verifiedWithHerdr?: boolean;
-  readonly herdrIntegration?: boolean;
+  readonly reportsStatus?: boolean;
   readonly modelProof?: Readonly<RegExp>;
 }
 
@@ -60,8 +59,7 @@ export function portOf(seed: HarnessSeed): HarnessPort {
     keyVariables: seed.keyVariables,
     clearCommand: seed.clearCommand,
     exitKeys: seed.exitKeys,
-    verifiedWithHerdr: seed.verifiedWithHerdr ?? false,
-    herdrIntegration: seed.herdrIntegration ?? true,
+    reportsStatus: seed.reportsStatus ?? false,
     modelProof: seed.modelProof,
     installed: () => installedVersion(seed.exec, seed.kind),
     loginKind: seed.loginKind,

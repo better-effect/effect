@@ -6,6 +6,7 @@ import { CHECK_LIMIT_MS } from './model.ts';
 export type CheckID =
   | '1'
   | '1b'
+  | '1c'
   | '2'
   | '2b'
   | '3'
@@ -20,7 +21,6 @@ export type CheckID =
   | '9'
   | '10'
   | '11'
-  | '12'
   | '13';
 export type CheckLevel = 'OK' | 'WARN' | 'FAIL';
 export interface CheckLine {

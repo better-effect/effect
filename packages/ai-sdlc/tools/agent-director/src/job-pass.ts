@@ -1,5 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { CORE_LABELS } from './constants.ts';
 import type { Usage } from './documents.ts';
 import type { StateError } from './errors.ts';
 import { releaseLease } from './job-beat.ts';
@@ -63,11 +64,8 @@ function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, St
       })),
     );
     const failed = `${String(JOB_FAILED_LIMIT)} failed passes of ${record.role} in a row.`;
-    await ctx.use(
-      settle(
-        ports.herdr.notify(`agent-director: ${input.slot}`, `${failed} A person looks at it.`),
-      ),
-    );
+    ports.log.warn(`agent-director: ${input.slot}: ${failed} A person looks at it.`);
+    await ctx.use(settle(ports.core.label(input.slot, { [CORE_LABELS.summary]: 'needs you' })));
     const self = leaseSelfOf(record);
     if (self === undefined) return;
     const now = ports.clock.now();

@@ -518,7 +518,11 @@ describe('finish: invalid input and refusals', () => {
     );
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
-    expect(bench.herdr.calls.filter((call) => call.method === 'notify')).toHaveLength(1);
+    expect(
+      bench.core.calls.filter(
+        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+      ),
+    ).toHaveLength(1);
     expect(count(bench, 'PLAN')).toBe(0);
     expect(slotOf(bench)?.session.state).toBe('needs-person');
     expect(bodies(bench).at(-1)).toContain('cause: session-pushed');
@@ -625,7 +629,7 @@ describe('finish: invalid input and refusals', () => {
   it('[FIN-30] never starts or closes a workspace and never notifies on a normal end', async () => {
     const bench = await started(completedSeed());
     await runFinish(bench);
-    expect(bench.herdr.calls).toHaveLength(0);
+    expect(bench.core.calls).toHaveLength(0);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import type { CheckFailed, HerdrError, StateError } from '../agent-director/src/errors.ts';
+import type { CheckFailed, CoreError, StateError } from '../agent-director/src/errors.ts';
 import type {
   Claimed,
   FinishResult,
@@ -399,7 +399,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const base = quietSteps();
     const parts = build({
       ensureSlots: (input) =>
-        op<{ errors: CheckFailed | HerdrError | StateError }>('ensure-retiring')(async (task) => {
+        op<{ errors: CheckFailed | CoreError | StateError }>('ensure-retiring')(async (task) => {
           const report = await task.use(base.ensureSlots(input));
           return { ...report, retiring: ['mbp-worker-1'] };
         }),

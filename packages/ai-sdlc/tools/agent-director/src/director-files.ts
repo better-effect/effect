@@ -2,6 +2,7 @@ import path from 'node:path';
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import {
   appendTextFile,
@@ -62,6 +63,13 @@ function invalid(file: string, problems: readonly string[]): StateError {
   return new StateError({ message: `${file}: ${problems.join('; ')}`, file, problems });
 }
 
+const OLDER_RUNNER =
+  'this state was written by an older runner (state version 1); remove the file once no runner runs';
+
+function isOlderState(value: unknown): boolean {
+  return isRecord(value) && value['version'] === 1;
+}
+
 function stateStore(input: DirectorFilesInput): StateStore {
   const stateFile = path.join(input.home, HOME_FILES.state);
   const lockFile = path.join(input.home, HOME_FILES.lock);
@@ -79,6 +87,7 @@ function stateStore(input: DirectorFilesInput): StateStore {
         if (text === undefined) return undefined;
         const parsed = parseJson(text);
         if (parsed.kind !== 'ok') return ctx.fail(invalid(stateFile, ['not JSON']));
+        if (isOlderState(parsed.value)) return ctx.fail(invalid(stateFile, [OLDER_RUNNER]));
         const problems = stateProblems(parsed.value);
         if (problems.length > 0 || !isDirectorState(parsed.value)) {
           return ctx.fail(invalid(stateFile, problems));

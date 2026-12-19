@@ -17,7 +17,7 @@ export const DIRECTOR_HOME_FOLDER: readonly string[] = Object.freeze([
   '.better-effect',
   'agent-director',
 ]);
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 export const LIVE_SESSION_STATES: readonly string[] = Object.freeze(['ready', 'cleared', 'used']);
 
 export function directorHome(env: Readonly<Record<string, string | undefined>>): string {
@@ -60,7 +60,7 @@ function fieldsOf(run: UnknownRecord): RunFields | undefined {
 
 function liveOf(slot: UnknownRecord, alive: boolean): boolean {
   const session = textOf(recordOf(slot, 'session') ?? {}, 'state') ?? '';
-  return alive && slot['herdr'] !== null && LIVE_SESSION_STATES.includes(session);
+  return alive && slot['terminal'] !== null && LIVE_SESSION_STATES.includes(session);
 }
 
 function recordedOf(slot: UnknownRecord, alive: boolean): RecordedRun | undefined {

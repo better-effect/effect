@@ -9,7 +9,6 @@ export interface HarnessSeed {
   readonly models?: readonly string[];
   readonly verified?: boolean;
   readonly modelProof?: RegExp;
-  readonly integration?: boolean;
 }
 
 interface Constants {
@@ -102,8 +101,7 @@ export function fakeHarness(kind: HarnessKind, seed: HarnessSeed = {}): HarnessP
     keyVariables: constants.keyVariables,
     clearCommand: constants.clearCommand,
     exitKeys: constants.exitKeys,
-    verifiedWithHerdr: seed.verified ?? true,
-    herdrIntegration: seed.integration ?? true,
+    reportsStatus: seed.verified ?? true,
     modelProof: seed.modelProof,
     installed: () => async () => Promise.resolve(ok(version)),
     loginKind: () => async () => Promise.resolve(ok(seed.login ?? 'subscription')),

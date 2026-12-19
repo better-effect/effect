@@ -51,7 +51,7 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(end?.lines.join('\n')).toContain(`on ${SAMPLE_MODEL}`);
     expect(parts.files.written).toHaveLength(0);
     expect(parts.tracker.calls).toStrictEqual([]);
-    expect(parts.herdr.calls).toStrictEqual([]);
+    expect(parts.core.calls).toStrictEqual([]);
   });
 
   it('[ADDR-02] two slots take two different items', async () => {

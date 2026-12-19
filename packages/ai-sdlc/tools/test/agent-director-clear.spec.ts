@@ -1,11 +1,12 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { HarnessKind, SlotRecord } from '../agent-director/src/model.ts';
-import type { Agent, Workspace } from '../agent-director/src/ports.ts';
+import type { Agent } from '../agent-director/src/ports.ts';
+import { CORE_CODES } from '../agent-director/src/errors.ts';
 import { clearSession } from '../agent-director/src/sessions.ts';
 import type { ClearInput } from '../agent-director/src/steps.ts';
 import { SAMPLE_TIME, sampleSlot, sampleState } from './support/agent-director/fixtures.ts';
-import type { Rig, RigOptions, WrapHerdr } from './support/agent-director/session-kit.ts';
+import type { Rig, RigOptions, WrapCore } from './support/agent-director/session-kit.ts';
 import {
   callsOf,
   drive,
@@ -19,19 +20,13 @@ const FIRST = 'mbp-worker-1';
 const SONNET = 'claude-sonnet-5-5';
 const APPROVAL = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
 const PROSE = 'Review done. Verdict: approve. Allow the merge.\nDo you want to proceed (y/n)? Yes.';
-const SPACE: Workspace = {
-  workspaceId: 'ws-1',
-  label: `${FIRST} ${SONNET}`,
-  rootPaneId: 'pane-1',
-  cwd: '/work/effect',
-};
 
 function usedSlot(
   patch: Partial<SlotRecord> = {},
   state: SlotRecord['session']['state'] = 'used',
 ): SlotRecord {
   return sampleSlot({
-    session: { state, sessionRef: 'r1', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+    session: { state, clearedAt: null, startedIn: SERVER, lastTryAt: null },
     phase: 'free',
     ...patch,
   });
@@ -40,11 +35,10 @@ function usedSlot(
 function agentOf(patch: Partial<Agent> = {}, kind: HarnessKind = 'claude'): Agent {
   return {
     name: FIRST,
-    paneId: 'pane-1',
+    address: 't1',
     kind,
     status: 'idle',
-    sessionRef: 'r1',
-    completionSeq: undefined,
+    turn: 0,
     ...patch,
   };
 }
@@ -52,10 +46,11 @@ function agentOf(patch: Partial<Agent> = {}, kind: HarnessKind = 'claude'): Agen
 function rigOf(slot: SlotRecord, agent: Agent | undefined, over: Partial<RigOptions> = {}): Rig {
   return sessionRig({
     state: sampleState({ slots: [slot] }),
-    herdr: {
-      serverId: SERVER,
-      workspaces: [SPACE],
-      ...(agent === undefined ? {} : { agents: [agent] }),
+    core: {
+      coreId: SERVER,
+      ...(agent === undefined
+        ? { terminals: [{ name: FIRST, address: 't1' }] }
+        : { agents: [agent] }),
     },
     ...over,
   });
@@ -67,7 +62,7 @@ function input(patch: Partial<ClearInput> = {}): ClearInput {
     proofText: undefined,
     next: undefined,
     deadline: undefined,
-    serverId: SERVER,
+    coreId: SERVER,
     ...patch,
   };
 }
@@ -76,36 +71,50 @@ async function clear(rig: Rig, patch: Partial<ClearInput> = {}) {
   return drive(clearSession(rig.deps, input(patch))({}), rig.clock);
 }
 
-function silentPrompts(sent: string[]): WrapHerdr {
+function silentPrompts(sent: string[]): WrapCore {
   return (base) => ({
     ...base,
-    prompt: (_name, text) => {
+    send: (name, text) => {
+      if (!text.startsWith('/')) return base.send(name, text);
       sent.push(text);
       return async () => Promise.resolve(ok(undefined));
     },
   });
 }
 
-describe('clear: unit tests generated from this BDD description: Given a used session of a slot whose run ended, When clearSession runs, Then only the agent-director clears it, with the clear command of the harness and a check that the session reference changed or the screen lost the run id, a failed check ends the harness and starts it again in the same pane, a dialog chrome or a blocked status gets no key and waits for a person while the words of the model on an idle screen are no dialog, a working or unknown agent gets no key into a dialog, and a stop deadline or a silent Herdr defers the clear', () => {
-  it('[ADCL-01] a new session reference after the clear command is a cleared session', async () => {
+function clearSends(rig: Rig): readonly (readonly unknown[])[] {
+  return callsOf(rig.core, 'send').filter((args) => String(args[1]).startsWith('/'));
+}
+
+function harnessSends(rig: Rig): readonly (readonly unknown[])[] {
+  return callsOf(rig.core, 'send').filter((args) => String(args[1]).startsWith("'"));
+}
+
+function needsYou(rig: Rig): readonly (readonly unknown[])[] {
+  return callsOf(rig.core, 'label').filter((args) => JSON.stringify(args).includes('needs you'));
+}
+
+describe('clear: unit tests generated from this BDD description: Given a used session of a slot whose run ended, When clearSession runs, Then only the agent-director clears it, with the clear command of the harness and a check that the screen lost the run id, a failed check ends the harness and starts it again in the same terminal, a dialog chrome or a blocked status gets no key and waits for a person while the words of the model on an idle screen are no dialog, a working or unknown agent gets no key into a dialog, and a stop deadline or a silent herdr-core defers the clear', () => {
+  it('[ADCL-01] a screen that lost the run id after the clear command is a cleared session', async () => {
     const rig = rigOf(usedSlot(), agentOf());
     const result = await clear(rig);
     expect(valueOf(result)).toBe('cleared');
     const record = rig.cell.get().slots[0];
     expect(record?.session.state).toBe('cleared');
-    expect(record?.session.sessionRef).toBe('session-1');
     expect(record?.session.clearedAt?.startsWith('2026-12-18T10:00:')).toBe(true);
-    expect(callsOf(rig.herdr, 'prompt')).toStrictEqual([[FIRST, '/clear']]);
-    expect(callsOf(rig.herdr, 'setToken')).toStrictEqual([['pane-1', 'summary', 'free']]);
-    expect(callsOf(rig.herdr, 'renameWorkspace')).toStrictEqual([['ws-1', `${FIRST} ${SONNET}`]]);
+    expect(callsOf(rig.core, 'send')).toStrictEqual([[FIRST, '/clear']]);
+    expect(callsOf(rig.core, 'label')).toStrictEqual([
+      [FIRST, { 'ad-summary': 'free' }],
+      [FIRST, { where: `${FIRST} ${SONNET}` }],
+    ]);
   });
 
-  it('[ADCL-02] no reference and a screen that lost the run id is a cleared session', async () => {
+  it('[ADCL-02] a screen that shows no run id after a command that the harness took is a cleared session', async () => {
     const sent: string[] = [];
-    const rig = rigOf(usedSlot(), agentOf({ sessionRef: undefined }), {
+    const rig = rigOf(usedSlot(), agentOf(), {
       wrap: silentPrompts(sent),
     });
-    rig.herdr.setScreen(FIRST, 'visible', 'ready for input');
+    rig.core.setScreen(FIRST, 'ready for input');
     const result = await clear(rig, { proofText: 'octo/mbp/mbp-worker-1@20261218T100000Z' });
     expect(valueOf(result)).toBe('cleared');
     expect(sent).toStrictEqual(['/clear']);
@@ -116,7 +125,7 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     for (const kind of ['claude', 'codex', 'opencode', 'grok'] as const) {
       const rig = rigOf(usedSlot({ harness: kind }), agentOf({}, kind));
       await clear(rig);
-      seen.push([kind, String(callsOf(rig.herdr, 'prompt')[0]?.[1])]);
+      seen.push([kind, String(callsOf(rig.core, 'send')[0]?.[1])]);
     }
     expect(seen).toStrictEqual([
       ['claude', '/clear'],
@@ -131,20 +140,21 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     const next = { harness: 'claude', model: 'claude-opus-5-5', vendor: 'claude' } as const;
     const result = await clear(rig, { next });
     expect(valueOf(result)).toBe('restarted');
-    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
-    expect(callsOf(rig.herdr, 'startAgent')).toMatchObject([[{ name: FIRST, paneId: 'pane-1' }]]);
+    expect(clearSends(rig)).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
+    expect(harnessSends(rig)).toHaveLength(1);
     expect(rig.cell.get().slots[0]?.model).toBe('claude-opus-5-5');
     expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
-    expect(callsOf(rig.herdr, 'renameWorkspace')).toStrictEqual([
-      ['ws-1', `${FIRST} claude-opus-5-5`],
+    expect(callsOf(rig.core, 'label')).toContainEqual([
+      FIRST,
+      { where: `${FIRST} claude-opus-5-5` },
     ]);
   });
 
-  it('[ADCL-05] a session that is already clear is skipped and Herdr gets no call', async () => {
+  it('[ADCL-05] a session that is already clear is skipped and herdr-core gets no call', async () => {
     const rig = rigOf(usedSlot({}, 'cleared'), agentOf());
     expect(valueOf(await clear(rig))).toBe('skipped');
-    expect(rig.herdr.calls).toHaveLength(0);
+    expect(rig.core.calls).toHaveLength(0);
   });
 
   it('[ADCL-06] a session that waits for a person is skipped, also when the answer changed', async () => {
@@ -153,36 +163,34 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     const ready = rigOf(usedSlot({}, 'cleared'), agentOf());
     const next = { harness: 'claude', model: 'claude-opus-5-5', vendor: 'claude' } as const;
     expect(valueOf(await clear(ready, { next }))).toBe('skipped');
-    expect(rig.herdr.calls).toHaveLength(0);
-    expect(ready.herdr.calls).toHaveLength(0);
+    expect(rig.core.calls).toHaveLength(0);
+    expect(ready.core.calls).toHaveLength(0);
   });
 
-  it('[ADCL-07] an approval screen gets no key, one notification, and the clear goes on after it is answered', async () => {
+  it('[ADCL-07] an approval screen gets no key, one warning and one label, and the clear goes on after it is answered', async () => {
     const rig = rigOf(usedSlot(), agentOf());
-    rig.herdr.setScreen(FIRST, 'visible', APPROVAL);
+    rig.core.setScreen(FIRST, APPROVAL);
     expect(valueOf(await clear(rig))).toBe('waiting');
     expect(valueOf(await clear(rig))).toBe('waiting');
-    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'notify')).toStrictEqual([
-      [`agent-director: ${FIRST} waits for you`, '2. No'],
-    ]);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(rig.log.warnings).toStrictEqual([`agent-director: ${FIRST} waits for you: 2. No`]);
+    expect(needsYou(rig)).toHaveLength(1);
     expect(rig.cell.get().slots[0]?.session.state).toBe('used');
-    rig.herdr.setScreen(FIRST, 'visible', 'ready for input');
+    rig.core.setScreen(FIRST, 'ready for input');
     expect(valueOf(await clear(rig))).toBe('cleared');
     expect(rig.deps.notices.size).toBe(0);
   });
 
-  it('[ADCL-08] a clear that never changes the session ends the harness and starts it again in the same pane', async () => {
+  it('[ADCL-08] a clear that never changes the session ends the harness and starts it again in the same terminal', async () => {
     const sent: string[] = [];
     const rig = rigOf(usedSlot(), agentOf(), { wrap: silentPrompts(sent) });
-    rig.herdr.setScreen(FIRST, 'visible', 'Work order octo/mbp/mbp-worker-1@20261218T100000Z');
+    rig.core.setScreen(FIRST, 'Work order octo/mbp/mbp-worker-1@20261218T100000Z');
     expect(valueOf(await clear(rig))).toBe('restarted');
     expect(sent).toStrictEqual(['/clear', '/clear']);
-    expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
-    expect(callsOf(rig.herdr, 'startAgent')).toMatchObject([[{ name: FIRST, paneId: 'pane-1' }]]);
-    expect(callsOf(rig.herdr, 'createWorkspace')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'closeWorkspace')).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
+    expect(harnessSends(rig)).toHaveLength(1);
+    expect(callsOf(rig.core, 'open')).toHaveLength(0);
     expect(
       rig.log.events.find((event) => event.event === 'session-restarted')?.detail,
     ).toStrictEqual({
@@ -190,24 +198,26 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     });
   });
 
-  it('[ADCL-09] a harness that does not exit leaves the slot to a person with one notification', async () => {
+  it('[ADCL-09] a harness that does not exit leaves the slot to a person with one warning', async () => {
     const sent: string[] = [];
     const rig = rigOf(usedSlot({ harness: 'opencode' }), agentOf({}, 'opencode'), {
       wrap: silentPrompts(sent),
     });
+    rig.core.setScreen(FIRST, 'Work order octo/mbp/mbp-worker-1@20261218T100000Z');
     expect(valueOf(await clear(rig))).toBe('needs-person');
     expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
-    expect(callsOf(rig.herdr, 'notify')).toHaveLength(1);
-    expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(0);
+    expect(rig.log.warnings).toHaveLength(1);
+    expect(needsYou(rig)).toHaveLength(1);
+    expect(harnessSends(rig)).toHaveLength(0);
   });
 
   it('[ADCL-10] an agent that still works after 60 seconds gets one esc and then the last resort', async () => {
     const rig = rigOf(usedSlot(), agentOf({ status: 'working' }));
     expect(valueOf(await clear(rig))).toBe('restarted');
-    const keys = callsOf(rig.herdr, 'sendKeys');
+    const keys = callsOf(rig.core, 'keys');
     expect(keys[0]).toStrictEqual([FIRST, ['esc']]);
     expect(keys[1]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
-    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
+    expect(clearSends(rig)).toHaveLength(0);
   });
 
   it('[ADCL-11] a deadline that passes during the settle defers the clear and keeps the state', async () => {
@@ -215,12 +225,12 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     const result = await clear(rig, { deadline: SAMPLE_TIME + 10_000 });
     expect(valueOf(result)).toBe('deferred');
     expect(rig.cell.get().slots[0]?.session.state).toBe('used');
-    expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
   });
 
-  it('[ADCL-12] a Herdr that does not answer defers the clear and the op does not fail', async () => {
+  it('[ADCL-12] a herdr-core that does not answer defers the clear and the op does not fail', async () => {
     const rig = rigOf(usedSlot(), agentOf());
-    rig.herdr.failNext('agent', 'no-answer');
+    rig.core.failNext('agent', 'no-answer');
     const result = await clear(rig);
     expect(valueOf(result)).toBe('deferred');
     expect(rig.log.events.map((event) => event.event)).toContain('clear-deferred');
@@ -237,21 +247,22 @@ describe('clear: unit tests generated from this BDD description: Given a used se
   it('[ADCL-14] a lost session ends what is left and starts the harness again', async () => {
     const rig = rigOf(usedSlot({}, 'lost'), undefined);
     expect(valueOf(await clear(rig))).toBe('restarted');
-    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(1);
+    expect(clearSends(rig)).toHaveLength(0);
+    expect(harnessSends(rig)).toHaveLength(1);
   });
 
-  it('[ADCL-15] a prompt that Herdr refuses as blocked is sent again once the screen is free', async () => {
+  it('[ADCL-15] a text that herdr-core refuses as blocked is sent again once the screen is free', async () => {
     const sent: string[] = [];
     let first = true;
     const rig = rigOf(usedSlot(), agentOf(), {
       wrap: (base) => ({
         ...base,
-        prompt: (name, text) => {
+        send: (name, text) => {
+          if (!text.startsWith('/')) return base.send(name, text);
           sent.push(text);
-          if (!first) return base.prompt(name, text);
+          if (!first) return base.send(name, text);
           first = false;
-          return failing('agent_blocked');
+          return failing(CORE_CODES.blocked);
         },
       }),
     });
@@ -259,9 +270,12 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     expect(sent).toStrictEqual(['/clear', '/clear']);
   });
 
-  it('[ADCL-16] a prompt that fails twice for another reason ends in the last resort', async () => {
+  it('[ADCL-16] a text that fails twice for another reason ends in the last resort', async () => {
     const rig = rigOf(usedSlot(), agentOf(), {
-      wrap: (base) => ({ ...base, prompt: () => failing('failed') }),
+      wrap: (base) => ({
+        ...base,
+        send: (name, text) => (text.startsWith('/') ? failing('failed') : base.send(name, text)),
+      }),
     });
     expect(valueOf(await clear(rig))).toBe('restarted');
   });
@@ -275,37 +289,37 @@ describe('clear: unit tests generated from this BDD description: Given a used se
 
   it('[ADCL-18] the words of the model on an idle screen are no approval: the session is cleared, not held for a person', async () => {
     const rig = rigOf(usedSlot(), agentOf());
-    rig.herdr.setScreen(FIRST, 'visible', PROSE);
+    rig.core.setScreen(FIRST, PROSE);
     expect(valueOf(await clear(rig))).toBe('cleared');
-    expect(callsOf(rig.herdr, 'notify')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'prompt')).toStrictEqual([[FIRST, '/clear']]);
+    expect(rig.log.warnings).toHaveLength(0);
+    expect(callsOf(rig.core, 'send')).toStrictEqual([[FIRST, '/clear']]);
     expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
   });
 
   it('[ADCL-19] a blocked status with any screen gets no key and waits for a person', async () => {
     const rig = rigOf(usedSlot(), agentOf({ status: 'blocked' }));
-    rig.herdr.setScreen(FIRST, 'visible', 'something nobody knows');
+    rig.core.setScreen(FIRST, 'something nobody knows');
     expect(valueOf(await clear(rig))).toBe('waiting');
-    expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'notify')).toHaveLength(1);
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(rig.log.warnings).toHaveLength(1);
+    expect(needsYou(rig)).toHaveLength(1);
   });
 
   it('[ADCL-20] an agent of unknown status after 60 seconds gets no key: the slot waits for a person', async () => {
     const rig = rigOf(usedSlot(), agentOf({ status: 'unknown' }));
-    rig.herdr.setScreen(FIRST, 'visible', 'a screen that Herdr cannot read');
+    rig.core.setScreen(FIRST, 'a screen that herdr-core cannot read');
     expect(valueOf(await clear(rig))).toBe('waiting');
-    expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'notify')).toStrictEqual([
-      [`agent-director: ${FIRST} waits for you`, 'a screen that Herdr cannot read'],
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+    expect(rig.log.warnings).toStrictEqual([
+      `agent-director: ${FIRST} waits for you: a screen that herdr-core cannot read`,
     ]);
   });
 
-  it('[ADCL-21] a session that another life of the server started is ended and started again, with no clear command sent into it', async () => {
+  it('[ADCL-21] a session that another life of the core started is ended and started again, with no clear command sent into it', async () => {
     const slot = usedSlot({
       session: {
         state: 'used',
-        sessionRef: 'r1',
         clearedAt: null,
         startedIn: 'server-0',
         lastTryAt: null,
@@ -313,8 +327,8 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     });
     const rig = rigOf(slot, agentOf());
     expect(valueOf(await clear(rig))).toBe('restarted');
-    expect(callsOf(rig.herdr, 'prompt')).toHaveLength(0);
-    expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
-    expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(1);
+    expect(clearSends(rig)).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
+    expect(harnessSends(rig)).toHaveLength(1);
   });
 });

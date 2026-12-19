@@ -90,12 +90,12 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(eventsOf(node, 'pass-ended')).toHaveLength(1);
   });
 
-  it('[JOB-03] after each pass clear gets the proof and Herdr gets no workspace create or close (valid)', async () => {
+  it('[JOB-03] after each pass clear gets the proof and herdr-core gets no terminal open (valid)', async () => {
     const { world, rig } = one('sweep', { passMs: 2 * MINUTE });
     await runFor(world, [rig], 12 * MINUTE);
     expect(rig.sim.clears.length).toBeGreaterThanOrEqual(2);
     expect(rig.sim.clears[0]?.proofText).toContain('Job order octo/mbp/mbp-sweep@');
-    const methods = rig.sim.herdr.calls.map((call) => call.method);
+    const methods = rig.sim.core.calls.map((call) => call.method);
     expect(methods).not.toContain('createWorkspace');
     expect(methods).not.toContain('closeWorkspace');
   });
@@ -157,13 +157,13 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(slotOf(node).runsDone).toBe(1);
   });
 
-  it('[JOB-08] no job slot: no tracker call, no Herdr call and no send (valid)', async () => {
+  it('[JOB-08] no job slot: no tracker call, no herdr-core call and no send (valid)', async () => {
     const world = jobWorld();
     const node = jobNode(world, sampleSlot());
     const rig = simRig(node);
     await tick(rig);
     expect(world.tracker.calls).toHaveLength(0);
-    expect(rig.sim.herdr.calls).toHaveLength(0);
+    expect(rig.sim.core.calls).toHaveLength(0);
     expect(rig.sim.sends).toHaveLength(0);
     expect(world.tracker.refs()).toStrictEqual([]);
   });
@@ -289,7 +289,11 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     await runFor(world, [rig], 20 * MINUTE);
     expect(rig.sim.sends).toHaveLength(3);
     expect(slotOf(node).session.state).toBe('needs-person');
-    expect(rig.sim.herdr.calls.filter((call) => call.method === 'notify')).toHaveLength(1);
+    expect(
+      rig.sim.core.calls.filter(
+        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+      ),
+    ).toHaveLength(1);
     expect(slotOf(node).run).toBeNull();
     expect(world.tracker.refs()).toStrictEqual([]);
     const created = calls(node, 'createRef');
@@ -399,8 +403,8 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
 });
 
 function sentKeys(rig: SimRig): readonly (readonly string[])[] {
-  return rig.sim.herdr.calls
-    .filter((call) => call.method === 'sendKeys')
+  return rig.sim.core.calls
+    .filter((call) => call.method === 'keys')
     .map((call) => (Array.isArray(call.args[1]) ? call.args[1].map(String) : []));
 }
 

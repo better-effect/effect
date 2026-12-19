@@ -52,7 +52,7 @@ import {
   askJobs,
   jobSummaryLines,
   releaseJobLeases,
-  jobPaneEnv,
+  jobSessionEnv,
   jobUnset,
   leaseMemory,
   jobPortsOf,
@@ -112,7 +112,7 @@ const EXPORTED: Readonly<Record<string, unknown>> = {
   askJobs,
   jobSummaryLines,
   releaseJobLeases,
-  jobPaneEnv,
+  jobSessionEnv,
   jobUnset,
   leaseMemory,
   jobPortsOf,
@@ -129,13 +129,13 @@ describe('index: unit tests generated from this BDD description: Given the packa
     expect(typeof runDirector).toBe('function');
     expect(typeof stepsOf).toBe('function');
     expect(typeof exitCodeOf).toBe('function');
-    expect(DOUBLE_MODEL_PROOF.test('herdr-double model claude-sonnet')).toBe(true);
+    expect(DOUBLE_MODEL_PROOF.test('core-double model claude-sonnet')).toBe(true);
   });
 
   it('[ADI-03] the double model proof accepts only the line of the double and names the model', () => {
-    expect(DOUBLE_MODEL_PROOF.test('herdr-double model')).toBe(false);
+    expect(DOUBLE_MODEL_PROOF.test('core-double model')).toBe(false);
     expect(DOUBLE_MODEL_PROOF.test('real model claude-sonnet')).toBe(false);
-    const found = DOUBLE_MODEL_PROOF.exec('herdr-double model gpt-6.3-astra');
+    const found = DOUBLE_MODEL_PROOF.exec('core-double model gpt-6.3-astra');
     expect(found?.groups?.['model']).toBe('gpt-6.3-astra');
   });
 

@@ -5,12 +5,21 @@ import type { HarnessPort } from './ports.ts';
 
 export type ShellKind = 'posix' | 'fish';
 
+const POSIX_SHELLS: readonly string[] = Object.freeze(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+export const DEFAULT_SHELL = '/bin/sh';
+
+export function shellKindOf(shellPath: string): ShellKind | undefined {
+  const name = shellPath.split('/').pop() ?? '';
+  if (name === 'fish') return 'fish';
+  return POSIX_SHELLS.includes(name) ? 'posix' : undefined;
+}
+
 export const ENV_WORD = 'ok';
 export const ENV_MARK = 'ad-env-ok';
 export const ENV_PRINT = 'ad-env-%s-%s';
 export const PUSH_GUARD = 'GIT_CONFIG_VALUE_0';
 
-export interface PaneEnvInput {
+export interface SessionEnvInput {
   readonly home: string;
   readonly nxCache: string;
   readonly slot: string;
@@ -26,7 +35,7 @@ export interface EnvLineInput {
   readonly guard?: boolean;
 }
 
-export function paneEnv(input: PaneEnvInput): Readonly<Record<string, string>> {
+export function sessionEnv(input: SessionEnvInput): Readonly<Record<string, string>> {
   return Object.freeze({
     GH_CONFIG_DIR: `${input.home}/${GH_EMPTY_FOLDER}`,
     GH_TOKEN: '',

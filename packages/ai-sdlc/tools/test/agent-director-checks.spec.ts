@@ -4,15 +4,15 @@ import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   BASE_REF_FIX,
-  contractGaps,
+  checkCore,
   firstStop,
-  HERDR_FIX,
-  isHerdrDouble,
+  HC_FIX,
+  isCoreDouble,
   runChecks,
-  checkHerdr,
+  SHELL_FIX,
 } from '../agent-director/src/checks.ts';
 import type { CheckLine, MachineReport } from '../agent-director/src/checks.ts';
-import { HERDR_FIELD_NAMES, HERDR_METHODS } from '../agent-director/src/herdr-decode.ts';
+import { CORE_FIELDS, CORE_METHODS } from '../agent-director/src/core-decode.ts';
 import { CHECK_LIMIT_MS } from '../agent-director/src/model.ts';
 import { world } from './support/agent-director/check-world.ts';
 import type { World, WorldOverrides } from './support/agent-director/check-world.ts';
@@ -60,12 +60,12 @@ function slow<A>(answer: A): Op<A> {
   });
 }
 
-describe('checks: unit tests generated from this BDD description: Given herdr, gh, git, the harnesses and the config, When the checks of the machine run, Then each check gives its line in order, a failed check stops the start with its fix, and a check that needs an earlier one is not printed', () => {
-  it('[AD-CHK-01] herdr, gh, a clean clone on origin/main and two harnesses pass every check (valid)', async () => {
+describe('checks: unit tests generated from this BDD description: Given core, gh, git, the harnesses and the config, When the checks of the machine run, Then each check gives its line in order, a failed check stops the start with its fix, and a check that needs an earlier one is not printed', () => {
+  it('[AD-CHK-01] core, gh, a clean clone on origin/main and two harnesses pass every check (valid)', async () => {
     const { report } = await checkedWorld();
     expect(firstStop(report)).toBeUndefined();
     expect(idsOf(report)).toStrictEqual(
-      ['1b', '1', '2', '2b', '3', '4', '5', '6', '7', '7b', '7c'].concat([
+      ['1b', '1c', '1', '2', '2b', '3', '4', '5', '6', '7', '7b', '7c'].concat([
         '8',
         '8',
         '8',
@@ -77,8 +77,6 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
         '10',
         '11',
         '11',
-        '12',
-        '12',
         '13',
       ]),
     );
@@ -86,31 +84,29 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
       report.lines.filter((line) => line.level === 'WARN').map((line) => line.name),
     ).toStrictEqual(['opencode installed', 'grok installed']);
     expect(report.login).toBe('octo');
-    expect(report.herdrVersion).toBe('0.0.0-fake');
+    expect(report.coreVersion).toBe('0.0.0-fake');
     expect(report.telemetry).toBe(true);
     expect(report.usable.map((item) => item.harness.kind)).toStrictEqual(['claude', 'codex']);
     expect(report.usable[1]?.offer.kept).toStrictEqual([{ model: 'gpt-6-luna', vendor: 'OpenAI' }]);
-    expect(report.integrationsToInstall).toStrictEqual([]);
     expect(report.policy?.reviewModel).toBe('gpt-6-luna');
   });
 
-  it('[AD-CHK-02] herdr is missing: one FAIL line with "brew install herdr", no line for 2, 2b and 12, and no write on any port (invalid)', async () => {
+  it('[AD-CHK-02] herdr-core is missing: one FAIL line with the install fix, no line for 2 and 2b, and no write on any port (invalid)', async () => {
     const w = world();
-    w.herdr.failNext('version', 'not-installed');
+    w.core.failNext('version', 'not-installed');
     const report = await value(w, runChecks(w.input, w.deps));
     expect(lineOf(report, '1')).toStrictEqual({
       id: '1',
-      name: 'herdr installed',
+      name: 'herdr-core installed',
       level: 'FAIL',
-      detail: 'herdr is not installed',
-      fix: HERDR_FIX,
+      detail: 'hc is not installed',
+      fix: HC_FIX,
       stops: true,
     });
     expect(idsOf(report)).not.toContain('2');
     expect(idsOf(report)).not.toContain('2b');
-    expect(idsOf(report)).not.toContain('12');
     expect(firstStop(report)?.id).toBe('1');
-    expect(w.herdr.calls.map((call) => call.method)).toStrictEqual(['version']);
+    expect(w.core.calls.map((call) => call.method)).toStrictEqual(['version']);
     expect(w.tracker.calls.map((call) => call.method)).toStrictEqual(['login', 'canWrite']);
     expect(w.git.calls.map((call) => call.method)).not.toContain('standOn');
   });
@@ -131,17 +127,17 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
 
   it('[AD-CHK-25] the double is the stub by its version only: a command that was given with a real version is no double (invalid)', async () => {
     const harnesses = { claude: { verified: false }, codex: { verified: false } };
-    const real = await checkedWorld({ harnesses, herdrDouble: true, herdrVersion: '1.4.0' });
+    const real = await checkedWorld({ harnesses, coreDouble: true, coreVersion: '1.4.0' });
     expect(real.report.usable).toStrictEqual([]);
-    expect(lineOf(real.report, '8b', 'claude verified with Herdr').level).toBe('WARN');
-    const stub = await checkedWorld({ harnesses, herdrDouble: true });
+    expect(lineOf(real.report, '8b', 'claude reports its status to herdr-core').level).toBe('WARN');
+    const stub = await checkedWorld({ harnesses, coreDouble: true });
     expect(stub.report.usable.map((item) => item.harness.kind)).toStrictEqual(['claude', 'codex']);
-    const unasked = await checkedWorld({ harnesses, herdrVersion: '0.0.0-stub' });
+    const unasked = await checkedWorld({ harnesses, coreVersion: '0.0.0-stub' });
     expect(unasked.report.usable).toStrictEqual([]);
-    expect(isHerdrDouble('0.0.0-stub')).toBe(true);
-    expect(isHerdrDouble('1.4.0')).toBe(false);
-    expect(isHerdrDouble('0.0.0-stubborn')).toBe(false);
-    expect(isHerdrDouble(undefined)).toBe(false);
+    expect(isCoreDouble('0.0.0-stub')).toBe(true);
+    expect(isCoreDouble('1.4.0')).toBe(false);
+    expect(isCoreDouble('0.0.0-stubborn')).toBe(false);
+    expect(isCoreDouble(undefined)).toBe(false);
   });
 
   it('[AD-CHK-26] the fix for a base ref with no file names no branch of an epic (invalid)', () => {
@@ -215,13 +211,15 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(firstStop(none.report)?.id).toBe('10');
   });
 
-  it('[AD-CHK-08] a harness with verifiedWithHerdr false is left out; with the double it is offered (invalid)', async () => {
+  it('[AD-CHK-08] a harness that does not report its status to herdr-core is left out; with the double it is offered (invalid)', async () => {
     const harnesses = { claude: { verified: false }, codex: { verified: false } };
     const left = await checkedWorld({ harnesses });
-    expect(lineOf(left.report, '8b', 'claude verified with Herdr').level).toBe('WARN');
-    expect(lineOf(left.report, '8b', 'harnesses').detail).toBe('no harness is verified with Herdr');
+    expect(lineOf(left.report, '8b', 'claude reports its status to herdr-core').level).toBe('WARN');
+    expect(lineOf(left.report, '8b', 'harnesses').detail).toBe(
+      'no harness reports its status to herdr-core',
+    );
     expect(left.report.usable).toStrictEqual([]);
-    const double = await checkedWorld({ harnesses, herdrDouble: true });
+    const double = await checkedWorld({ harnesses, coreDouble: true });
     expect(double.report.usable.map((item) => item.harness.kind)).toStrictEqual([
       'claude',
       'codex',
@@ -229,16 +227,19 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(firstStop(double.report)).toBeUndefined();
   });
 
-  it('[AD-CHK-09] the herdr schema lacks agent.start: FAIL names the method (invalid)', async () => {
+  it('[AD-CHK-09] the contract of herdr-core lacks terminal.run and the field labels: FAIL names both (invalid)', async () => {
     const { report } = await checkedWorld({
-      schema: { methods: HERDR_METHODS.filter((name) => name !== 'agent.start') },
+      contract: {
+        methods: CORE_METHODS.filter((name) => name !== 'terminal.run'),
+        generation: 1,
+        doc: { methods: CORE_METHODS.filter((name) => name !== 'terminal.run') },
+      },
     });
     const line = lineOf(report, '2b');
     expect(line.level).toBe('FAIL');
-    expect(
-      line.detail.startsWith('missing methods: agent.start; missing fields: result, error'),
-    ).toBe(true);
-    expect(line.fix).toBe('correct herdr-decode.ts for this version of herdr');
+    expect(line.detail.startsWith('missing methods: terminal.run; missing fields: ')).toBe(true);
+    expect(line.detail).toContain('labels');
+    expect(line.fix).toBe('correct core-decode.ts for this version of herdr-core');
   });
 
   it('[AD-CHK-10] the base ref holds no work order task: FAIL with the fix --base-ref (invalid)', async () => {
@@ -255,27 +256,27 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(idsOf(missing.report)).not.toContain('7b');
   });
 
-  it('[AD-CHK-11] the missing integration is WARN "will install" and does not stop (valid)', async () => {
-    const { report } = await checkedWorld({ installed: false });
-    expect(lineOf(report, '12', 'claude integration')).toStrictEqual({
-      id: '12',
-      name: 'claude integration',
-      level: 'WARN',
-      detail: 'will install',
-      fix: undefined,
-      stops: false,
+  it('[AD-CHK-11] $SHELL that is neither posix nor fish: FAIL 1c with the shell fix; a missing $SHELL falls back to /bin/sh and passes (invalid, valid)', async () => {
+    const bad = await checkedWorld({ env: { SHELL: '/usr/bin/nu' } });
+    expect(lineOf(bad.report, '1c')).toStrictEqual({
+      id: '1c',
+      name: 'shell',
+      level: 'FAIL',
+      detail: '$SHELL is /usr/bin/nu; the runner types posix or fish lines',
+      fix: SHELL_FIX,
+      stops: true,
     });
-    expect(report.integrationsToInstall).toStrictEqual(['claude', 'codex']);
-    expect(firstStop(report)).toBeUndefined();
+    const fish = await checkedWorld({ env: { SHELL: '/usr/bin/fish' } });
+    expect(lineOf(fish.report, '1c').detail).toBe('fish (fish)');
+    const none = await checkedWorld({ env: {} });
+    expect(lineOf(none.report, '1c').detail).toBe('sh (posix)');
+    expect(lineOf(none.report, '1c').level).toBe('OK');
   });
 
-  it('[AD-CHK-11B] a harness that needs no Herdr integration is not listed and not installed (valid)', async () => {
-    const { report } = await checkedWorld({
-      installed: false,
-      harnesses: { codex: { integration: false } },
-    });
-    expect(report.integrationsToInstall).toStrictEqual(['claude']);
-    expect(report.lines.map((line) => line.name)).not.toContain('codex integration');
+  it('[AD-CHK-11B] isCoreDouble holds only for the stub version of the double (valid, invalid)', () => {
+    expect(isCoreDouble('0.0.0-stub')).toBe(true);
+    expect(isCoreDouble('0.1.23')).toBe(false);
+    expect(isCoreDouble(undefined)).toBe(false);
   });
 
   it('[AD-CHK-12] a FAIL line of setup-otel is WARN "no usage numbers" and does not stop (valid)', async () => {
@@ -288,27 +289,27 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(failed.report.telemetry).toBe(false);
   });
 
-  it('[AD-CHK-13] --dry-run skips 1, 2, 2b, 8b and 12 (valid)', async () => {
+  it('[AD-CHK-13] --dry-run skips 1, 1c, 2, 2b and 8b (valid)', async () => {
     const { w, report } = await checkedWorld({
       dryRun: true,
       harnesses: { claude: { verified: false } },
     });
-    for (const id of ['1', '2', '2b', '8b', '12']) expect(idsOf(report)).not.toContain(id);
-    expect(report.herdrVersion).toBeUndefined();
+    for (const id of ['1', '1c', '2', '2b', '8b']) expect(idsOf(report)).not.toContain(id);
+    expect(report.coreVersion).toBeUndefined();
     expect(report.usable.map((item) => item.harness.kind)).toStrictEqual(['claude', 'codex']);
-    expect(w.herdr.calls).toStrictEqual([]);
+    expect(w.core.calls).toStrictEqual([]);
     expect(firstStop(report)).toBeUndefined();
   });
 
-  it('[AD-CHK-14] herdr status server does not answer in 20 s: FAIL "herdr server did not answer in 20 s" (exceptional)', async () => {
+  it('[AD-CHK-14] herdr-core does not answer in 20 s: FAIL "herdr-core answers did not answer in 20 s" (exceptional)', async () => {
     const w = world();
-    const herdr = { ...w.herdr, serverRuns: () => slow(true) };
-    const report = await late(w, runChecks(w.input, { ...w.deps, herdr }));
+    const core = { ...w.core, answers: () => slow(true) };
+    const report = await late(w, runChecks(w.input, { ...w.deps, core }));
     expect(lineOf(report, '2')).toStrictEqual({
       id: '2',
-      name: 'herdr server',
+      name: 'herdr-core answers',
       level: 'FAIL',
-      detail: 'herdr server did not answer in 20 s',
+      detail: 'herdr-core answers did not answer in 20 s',
       fix: undefined,
       stops: true,
     });
@@ -330,7 +331,7 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
       head: OTHER_SHA,
       env: { OPENAI_API_KEY: 'x' },
     });
-    w.herdr.failNext('version', 'failed');
+    w.core.failNext('version', 'failed');
     const report = await value(w, runChecks(w.input, w.deps));
     const failing = report.lines.filter((line) => line.stops).map((line) => line.id);
     expect(failing).toStrictEqual(['1', '4', '6', '7', '9']);
@@ -339,23 +340,16 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(lineOf(report, '4').detail).toBe('octo may not push to better-effect/effect');
   });
 
-  it('[AD-CHK-17] contractGaps finds methods in values and keys, fields in keys only, and stops at 100 000 nodes (valid, exceptional)', async () => {
-    expect(
-      contractGaps(
-        { list: ['a.run'], 'b.run': {}, nested: { field: 1 } },
-        ['a.run', 'b.run', 'c.run'],
-        ['field', 'a.run', 'other'],
-      ),
-    ).toStrictEqual({ methods: ['c.run'], fields: ['a.run', 'other'] });
-    const deep = { last: { 'late.run': true }, items: Array.from({ length: 100_001 }, () => ({})) };
-    expect(contractGaps(deep, ['late.run'], []).methods).toStrictEqual(['late.run']);
-    expect(contractGaps(undefined, ['x'], ['y'])).toStrictEqual({ methods: ['x'], fields: ['y'] });
+  it('[AD-CHK-17] checkCore reports no gap for the full contract, and every method and field for an empty one (valid, invalid)', async () => {
     const w = world();
-    expect(await value(w, checkHerdr(w.herdr))).toStrictEqual({ methods: [], fields: [] });
-    const bare = world({ schema: {} });
-    expect((await value(bare, checkHerdr(bare.herdr))).methods).toStrictEqual([...HERDR_METHODS]);
-    expect((await value(bare, checkHerdr(bare.herdr))).fields).toStrictEqual([
-      ...HERDR_FIELD_NAMES,
-    ]);
+    expect(await value(w, checkCore(w.core))).toStrictEqual({
+      methods: [],
+      fields: [],
+      generation: undefined,
+    });
+    const bare = world({ contract: { methods: [], generation: 1, doc: {} } });
+    const gaps = await value(bare, checkCore(bare.core));
+    expect(gaps.methods).toStrictEqual([...CORE_METHODS]);
+    expect(gaps.fields).toStrictEqual([...CORE_FIELDS]);
   });
 });

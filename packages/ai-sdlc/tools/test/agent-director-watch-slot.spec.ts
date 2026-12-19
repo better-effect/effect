@@ -15,8 +15,8 @@ import {
 import type { SlotView, WatchContext } from '../agent-director/src/watch-slot.ts';
 import { limitsOf } from '../agent-director/src/limits.ts';
 import { fakeGit, FAKE_SHA } from './support/agent-director/fake-git.ts';
-import { fakeHerdr } from './support/agent-director/fake-herdr.ts';
-import type { FakeHerdr } from './support/agent-director/fake-herdr.ts';
+import { fakeCore } from './support/agent-director/fake-core.ts';
+import type { FakeCore } from './support/agent-director/fake-core.ts';
 import { fakeLog } from './support/agent-director/fake-runtime.ts';
 import type { FakeLog } from './support/agent-director/fake-runtime.ts';
 import { SAMPLE_RUN, SAMPLE_RUN_DIR } from './support/agent-director/fixtures.ts';
@@ -26,17 +26,16 @@ import type { MemoryFolder } from './support/agent-director/run-folder-fake.ts';
 const START = Date.UTC(2026, 11, 18, 10);
 const MINUTE = 60_000;
 const NAME = 'octo/mbp/mbp-worker-1';
-const PANE = 'pane-1';
+const ADDRESS = 't1';
 const WORKTREE = '/fake/main/.worktrees/red-12';
 const RESULT = `${SAMPLE_RUN_DIR}/result.json`;
 const LIMITS = limitsOf('').limits;
 const AGENT: Agent = {
   name: NAME,
-  paneId: PANE,
+  address: ADDRESS,
   kind: 'claude',
   status: 'working',
-  sessionRef: undefined,
-  completionSeq: undefined,
+  turn: 0,
 };
 
 const RUN: RunView = {
@@ -50,7 +49,7 @@ const RUN: RunView = {
 };
 
 interface Parts {
-  readonly herdr: FakeHerdr;
+  readonly core: FakeCore;
   readonly files: MemoryFolder;
   readonly log: FakeLog;
   readonly context: WatchContext;
@@ -58,33 +57,32 @@ interface Parts {
 }
 
 function build(agents: readonly Agent[] = [AGENT], keys?: (count: number) => void): Parts {
-  const herdr = fakeHerdr({ agents });
+  const core = fakeCore({ agents });
   const files = memoryFolder();
   const log = fakeLog();
   let sent = 0;
   const wrapped = {
-    ...herdr,
-    sendKeys: (name: string, pressed: readonly string[]): ReturnType<FakeHerdr['sendKeys']> => {
+    ...core,
+    keys: (name: string, pressed: readonly string[]): ReturnType<FakeCore['keys']> => {
       sent += 1;
       keys?.(sent);
-      return herdr.sendKeys(name, pressed);
+      return core.keys(name, pressed);
     },
   };
   const context: WatchContext = {
-    herdr: wrapped,
+    core: wrapped,
     git: fakeGit(),
     files,
     limits: LIMITS,
     vendor: 'claude',
     log,
   };
-  return { herdr, files, log, context, clock: fakeClock({ now: START, sleep: 'virtual' }) };
+  return { core, files, log, context, clock: fakeClock({ now: START, sleep: 'virtual' }) };
 }
 
 function slotOf(patch: Partial<SlotView> = {}): SlotView {
   return {
     agentName: NAME,
-    paneId: PANE,
     run: RUN,
     worktree: WORKTREE,
     runDir: SAMPLE_RUN_DIR,
@@ -122,19 +120,19 @@ function hungTool(): SlotView {
   });
 }
 
-describe('watch-slot: unit tests generated from this BDD description: Given a slot with a running agent, a run folder and fake Herdr, git and files, When watchSlot runs one tick, Then a working slot keeps its token and activity time, a stuck slot gets two escapes and at most one ctrl+c and an event with the screen tail, a lost session or a silent Herdr is told apart, and a failed read of the run folder ends the run', () => {
+describe('watch-slot: unit tests generated from this BDD description: Given a slot with a running agent, a run folder and fake herdr-core, git and files, When watchSlot runs one tick, Then a working slot keeps its token and activity time, a stuck slot gets two escapes and at most one ctrl+c and an event with the screen tail, a lost session or a silent herdr-core is told apart, and a failed read of the run folder ends the run', () => {
   it('[ADSL-01] a working slot gets the summary token and a new activity time', async () => {
     const parts = build();
-    parts.herdr.setScreen(NAME, 'visible', 'first screen');
+    parts.core.setScreen(NAME, 'first screen');
     const memory = memoryOf(RUN, START);
     const outcome = await driven(
       parts.clock,
       watchSlot(parts.context, slotOf(), memory, START + 3 * MINUTE),
     );
-    const token = parts.herdr.calls.find((call) => call.method === 'setToken');
-    expect(token?.args).toStrictEqual([PANE, 'summary', '#12 red working 3m']);
+    const label = parts.core.calls.find((call) => call.method === 'label');
+    expect(label?.args).toStrictEqual([NAME, { 'ad-summary': '#12 red working 3m' }]);
     expect(outcome).toMatchObject({ kind: 'keep', lastActivityAt: START });
-    parts.herdr.setScreen(NAME, 'visible', 'second screen');
+    parts.core.setScreen(NAME, 'second screen');
     const next = outcome.kind === 'keep' ? outcome.memory : memory;
     const again = await driven(
       parts.clock,
@@ -171,15 +169,15 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
 
   it('[ADSL-05] a stuck run gets esc, 10 seconds, esc, 10 seconds, and then no ctrl+c', async () => {
     const parts = build([AGENT], (count) => {
-      if (count === 2) parts.herdr.setStatus(NAME, 'idle');
+      if (count === 2) parts.core.setStatus(NAME, 'idle');
     });
     const screen = Array.from({ length: 60 }, (_, at) => `line ${String(at + 1)}`).join('\n');
-    parts.herdr.setScreen(NAME, 'recent-unwrapped', screen);
+    parts.core.setScreen(NAME, screen);
     const stopped = await driven(
       parts.clock,
       stopStuck(parts.context, slotOf(), 'hung-model', START + 12 * MINUTE),
     );
-    const keys = parts.herdr.calls.filter((call) => call.method === 'sendKeys');
+    const keys = parts.core.calls.filter((call) => call.method === 'keys');
     expect(keys.map((call) => call.args)).toStrictEqual([
       [NAME, ['esc']],
       [NAME, ['esc']],
@@ -230,7 +228,7 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
       parts.clock,
       watchSlot(parts.context, hungTool(), memoryOf(RUN, START), START + 25 * MINUTE),
     );
-    const keys = parts.herdr.calls.filter((call) => call.method === 'sendKeys');
+    const keys = parts.core.calls.filter((call) => call.method === 'keys');
     expect(keys.map((call) => call.args)).toStrictEqual([
       [NAME, ['esc']],
       [NAME, ['esc']],
@@ -241,14 +239,14 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
 
   it('[ADSL-09] when the agent read fails the tick keeps the run, counts the miss and stops nothing', async () => {
     const parts = build();
-    parts.herdr.failNext('agent', 'failed');
+    parts.core.failNext('agent', 'failed');
     const outcome = await driven(
       parts.clock,
       watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
     );
     expect(outcome.kind).toBe('keep');
     expect(outcome.kind === 'keep' ? outcome.memory.missedTicks : -1).toBe(1);
-    expect(parts.herdr.calls.some((call) => call.method === 'sendKeys')).toBe(false);
+    expect(parts.core.calls.some((call) => call.method === 'keys')).toBe(false);
   });
 
   it('[ADSL-10] a failed read of the run folder ends the run as run-folder-unreadable', async () => {
@@ -261,9 +259,9 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     expect(outcome).toStrictEqual({ kind: 'end', cause: 'run-folder-unreadable', stopped: false });
   });
 
-  it('[ADSL-11] a failed setToken still keeps the run', async () => {
+  it('[ADSL-11] a failed label still keeps the run', async () => {
     const parts = build();
-    parts.herdr.failNext('setToken', 'failed');
+    parts.core.failNext('label', 'failed');
     const outcome = await driven(
       parts.clock,
       watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
@@ -271,7 +269,7 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     expect(outcome.kind).toBe('keep');
   });
 
-  it('[ADSL-12] an agent that Herdr does not know ends the run as session-lost with an event', async () => {
+  it('[ADSL-12] an agent that herdr-core does not know ends the run as session-lost with an event', async () => {
     const parts = build([]);
     const outcome = await driven(
       parts.clock,
@@ -303,7 +301,7 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
 
   it('[ADSL-14] readWatchFacts gives the head, the newest change of the run folder and the screen', async () => {
     const parts = build();
-    parts.herdr.setScreen(NAME, 'visible', 'on screen');
+    parts.core.setScreen(NAME, 'on screen');
     parts.files.texts.set(`${SAMPLE_RUN_DIR}/logs/prepare-1.log`, 'x');
     parts.files.times.set(`${SAMPLE_RUN_DIR}/logs/prepare-1.log`, 7);
     const facts = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));

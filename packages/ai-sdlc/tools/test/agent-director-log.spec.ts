@@ -49,10 +49,10 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
 
   it('[ADL-02] say and line give the prefixes, and warn goes to the error stream', () => {
     const { out, errors, log } = harness();
-    log.say('herdr is ready');
+    log.say('the core is ready');
     log.line('mbp-worker-1', 'claimed #7');
     log.warn('contribute: a warning');
-    expect(out).toStrictEqual(['contribute: herdr is ready', 'mbp-worker-1  claimed #7']);
+    expect(out).toStrictEqual(['contribute: the core is ready', 'mbp-worker-1  claimed #7']);
     expect(errors).toStrictEqual(['contribute: a warning']);
   });
 

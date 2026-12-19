@@ -22,7 +22,7 @@ import { markerPrefixesOf } from './route-facts.ts';
 import type { ProcessLayout } from './route-facts.ts';
 import { runFilesOf } from './run-files.ts';
 import type { RunFiles } from './run-files.ts';
-import type { ShellKind } from './session-env.ts';
+import { DEFAULT_SHELL, shellKindOf } from './session-env.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { patchSlot } from './state-cell.ts';
 import type { SweepDeps } from './sweep-log.ts';
@@ -40,7 +40,7 @@ import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
 
 export const DOUBLE_MODEL_PROOF: Readonly<RegExp> = Object.freeze(
-  /^herdr-double model (?<model>\S+)$/mu,
+  /^core-double model (?<model>\S+)$/mu,
 );
 
 export interface Owned {
@@ -59,13 +59,14 @@ export function layoutOf(c: WiringContext): ProcessLayout {
   return { folder: c.plan.config.processFolder, entry: c.plan.config.processEntry };
 }
 
-function shellOf(env: WiringContext['deps']['env']): ShellKind {
-  return path.basename(env['SHELL'] ?? '') === 'fish' ? 'fish' : 'posix';
+function shellPathOf(env: WiringContext['deps']['env']): string {
+  const given = env['SHELL'];
+  return given === undefined || given === '' ? DEFAULT_SHELL : given;
 }
 
 function harnessesOf(c: WiringContext): (kind: HarnessKind) => HarnessPort {
   const wrap = (harness: HarnessPort): HarnessPort =>
-    c.plan.herdrDouble && harness.modelProof === undefined
+    c.plan.coreDouble && harness.modelProof === undefined
       ? { ...harness, modelProof: DOUBLE_MODEL_PROOF }
       : harness;
   return (kind) => {
@@ -78,7 +79,7 @@ function harnessesOf(c: WiringContext): (kind: HarnessKind) => HarnessPort {
 
 export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDeps {
   return {
-    herdr: c.herdr,
+    core: c.core,
     tracker: c.tracker,
     harnessOf: harnessesOf(c),
     vendorOf: (model) => c.plan.vendorPolicy.vendorOf(model),
@@ -90,7 +91,8 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
       home: homeOf(c.deps.env, c.deps.host.userHome),
       nxCache: path.join(c.plan.mainClone, c.plan.config.nxCacheFolder),
     },
-    shell: shellOf(c.deps.env),
+    shellPath: shellPathOf(c.deps.env),
+    shell: shellKindOf(shellPathOf(c.deps.env)) ?? 'posix',
     notices,
   };
 }
@@ -113,7 +115,7 @@ export function beatPortsOf(c: WiringContext): BeatPorts {
   return {
     tracker: c.tracker,
     git: c.git,
-    herdr: c.herdr,
+    core: c.core,
     clock: c.deps.clock,
     log: c.deps.log,
     cell: c.cell,
@@ -139,14 +141,14 @@ function clearOf(
       proofText: c.memory.clearProof.get(slot),
       next: c.memory.pending.get(slot),
       deadline: undefined,
-      serverId: c.memory.serverID,
+      coreId: c.memory.coreID,
     });
 }
 
 export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverPorts {
   return {
     ...claimPortsOf(c),
-    herdr: c.herdr,
+    core: c.core,
     breakerMs: c.knowledge.limits.breaker,
     clear: clearOf(c, session),
     onContinue: (claimed) => {
@@ -159,7 +161,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   return {
     ...claimPortsOf(c),
-    herdr: c.herdr,
+    core: c.core,
     source:
       c.deps.board?.(c.plan.repository) ??
       pickBoardSource({ repository: c.plan.repository, env: c.deps.env }),
@@ -180,7 +182,7 @@ export function stopPortsOf(
 ): StopPorts {
   return {
     ...claimPortsOf(c),
-    herdr: c.herdr,
+    core: c.core,
     store: c.deps.files.state,
     stopFile: c.deps.files.stop,
     signals: c.deps.signals,
@@ -290,7 +292,7 @@ export function requestContextOf(
 
 export function watchContextOf(c: WiringContext, vendor: string): WatchContext {
   return {
-    herdr: c.herdr,
+    core: c.core,
     git: c.git,
     files: runFilesFor(c),
     limits: c.knowledge.limits,

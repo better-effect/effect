@@ -2,7 +2,7 @@
   "name": "@better-effect/tools-agent-director",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The agent-director runs pnpm contribute: it picks, claims and orders work for the harnesses that Herdr keeps, and ends each run.",
+  "description": "The agent-director runs pnpm contribute: it picks, claims and orders work for the harnesses that herdr-core keeps, and ends each run.",
   "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,

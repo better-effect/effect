@@ -64,14 +64,12 @@ async function value<A, E>(op: Op<A, E>): Promise<A> {
 }
 
 function calls(r: StopRig): readonly string[] {
-  return r.herdr.calls.map((call) => call.method);
+  return r.core.calls.map((call) => call.method);
 }
 
 function noBannedCalls(r: StopRig): void {
-  expect(calls(r)).not.toContain('closeWorkspace');
-  const keys = r.herdr.calls
-    .filter((call) => call.method === 'sendKeys')
-    .flatMap((call) => call.args);
+  expect(calls(r)).not.toContain('open');
+  const keys = r.core.calls.filter((call) => call.method === 'keys').flatMap((call) => call.args);
   expect(JSON.stringify(keys)).not.toContain('ctrl+c');
 }
 
@@ -398,7 +396,11 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(slotOf(r, 'mbp-worker-1')?.session.state).toBe('needs-person');
     const second = await value(checkBreakers(r.ports, { now: SAMPLE_TIME }));
     expect(second).toStrictEqual([]);
-    expect(calls(r).filter((name) => name === 'notify')).toHaveLength(1);
+    expect(
+      r.core.calls.filter(
+        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+      ),
+    ).toHaveLength(1);
   });
 
   it('[ADST-26] drain ends a claimed slot: abort, then finish failed with stopped-by-a-person, keep the worktree', async () => {
@@ -474,7 +476,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.beatsStopped).toHaveLength(2);
     expect(r.finished.map((each) => each.stopping)).toStrictEqual(['now', 'now']);
     expect(r.cleared).toHaveLength(2);
-    const keys = r.herdr.calls.filter((call) => call.method === 'sendKeys');
+    const keys = r.core.calls.filter((call) => call.method === 'keys');
     expect(keys.length).toBeGreaterThanOrEqual(2);
     expect(JSON.stringify(keys.map((call) => call.args))).toContain('esc');
     noBannedCalls(r);
@@ -484,7 +486,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const r = stopRig();
     const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
     expect(report.live).toStrictEqual([]);
-    expect(calls(r)).not.toContain('sendKeys');
+    expect(calls(r)).not.toContain('keys');
     expect(r.finished).toHaveLength(1);
     noBannedCalls(r);
   });
@@ -525,11 +527,11 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(report.exit).toBeUndefined();
   });
 
-  it('[ADST-35] herdr down: no esc and no clear failure, the release still goes out', async () => {
+  it('[ADST-35] herdr-core down: no esc and no clear failure, the release still goes out', async () => {
     const r = stopRig({ working: true });
-    r.herdr.failNext('agent', 'down');
+    r.core.failNext('agent', 'down');
     const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
-    expect(calls(r)).not.toContain('sendKeys');
+    expect(calls(r)).not.toContain('keys');
     expect(r.finished).toHaveLength(1);
     expect(report.live).toStrictEqual([]);
   });
@@ -563,14 +565,13 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.ended).toHaveLength(1);
     expect(r.ended[0]).toMatchObject({ reason: 'drain', liveClaims: [] });
     const names = calls(r);
-    expect(names).toContain('setToken');
-    expect(names).toContain('renameWorkspace');
+    expect(names).toContain('label');
     expect(r.cell.get().hold).toStrictEqual(hold);
     expect(slotOf(r, 'mbp-worker-1')).toMatchObject({ run: null, phase: 'free' });
     expect(await value(r.files.state.holder())).toBeUndefined();
-    expect(report.lines.some((text) => text.includes('stopped. The sessions stay in Herdr'))).toBe(
-      true,
-    );
+    expect(
+      report.lines.some((text) => text.includes('stopped. The sessions stay in herdr-core')),
+    ).toBe(true);
     expect(report.lines[0]).toContain('#7');
     noBannedCalls(r);
   });
@@ -613,10 +614,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(report.lines.some((text) => text.includes('#7 stays live'))).toBe(true);
   });
 
-  it('[ADST-41] herdr down at the end: the end line still goes out, the state is still written', async () => {
+  it('[ADST-41] herdr-core down at the end: the end line still goes out, the state is still written', async () => {
     const r = stopRig({ slots: [sampleSlot()] });
-    r.herdr.failNext('setToken', 'down');
-    r.herdr.failNext('renameWorkspace', 'down');
+    r.core.failNext('label', 'down');
     const report = await value(
       endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
     );
@@ -658,7 +658,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     await r.clock.advance(10_000);
     const report = await pending;
     expect(r.finished).toHaveLength(0);
-    expect(r.herdr.calls.some((call) => call.method === 'sendKeys')).toBe(true);
+    expect(r.core.calls.some((call) => call.method === 'keys')).toBe(true);
     expect(r.tracker.refs()).not.toContain('claim/job-sweep');
     expect(report.live).toStrictEqual([]);
     expect(

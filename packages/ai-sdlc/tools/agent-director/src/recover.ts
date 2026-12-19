@@ -9,7 +9,7 @@ import { newestOf } from './markers.ts';
 import type { ClaimMarker, ParsedMarker } from './markers.ts';
 import { RUN_FILES } from './model.ts';
 import type { Outcome, RunRecord, SlotRecord, WorkState } from './model.ts';
-import type { Agent, HerdrPort } from './ports.ts';
+import type { Agent, CorePort } from './ports.ts';
 import { patchSlot } from './state-cell.ts';
 import type { Claimed, RecoverAction } from './steps.ts';
 
@@ -20,7 +20,7 @@ export interface RecoverFacts {
   readonly readFailed: boolean;
   readonly refs: readonly string[];
   readonly agent: Agent | undefined;
-  readonly herdrServer: string | null;
+  readonly coreId: string | null;
   readonly resultExists: boolean;
   readonly refCreated: boolean;
   readonly now: number;
@@ -35,7 +35,7 @@ export interface RecoverPlan {
 }
 
 export interface PendingPorts extends ClaimPorts {
-  readonly herdr: HerdrPort;
+  readonly core: CorePort;
 }
 
 export interface RecoverPorts extends PendingPorts {
@@ -77,8 +77,9 @@ function pendingPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): Rec
 function sessionAlive(slot: SlotRecord, facts: RecoverFacts): boolean {
   if (facts.resultExists) return true;
   if (facts.agent === undefined) return false;
+  if (slot.terminal !== null && facts.agent.address !== slot.terminal.address) return false;
   if (facts.agent.status === 'working') return true;
-  return slot.session.state === 'used' && slot.session.startedIn === facts.herdrServer;
+  return slot.session.state === 'used' && slot.session.startedIn === facts.coreId;
 }
 
 function ownPlan(slot: SlotRecord, facts: RecoverFacts): RecoverPlan {
@@ -174,7 +175,7 @@ function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<Reco
   return op('recover-facts')(async (ctx) => {
     const comments = await ctx.use(tried(ports, () => ports.tracker.comments(run.issue)));
     const refs = await ctx.use(tried(ports, () => ports.tracker.claimRefs()));
-    const agent = await ctx.use(settle(ports.herdr.agent(slot.slot)));
+    const agent = await ctx.use(settle(ports.core.agent(slot.slot)));
     const result = await ctx.use(settle(ports.files.exists(run.runDir, RUN_FILES.result)));
     const created = await ctx.use(settle(ports.files.exists(run.runDir, RUN_FILES.refCreated)));
     return {
@@ -182,7 +183,7 @@ function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<Reco
       readFailed: !comments.ok,
       refs: refs.ok ? refs.value : [],
       agent: agent.kind === 'ok' ? agent.value : undefined,
-      herdrServer: ports.state.get().herdrServer,
+      coreId: ports.state.get().coreId,
       resultExists: result.kind === 'ok' && result.value,
       refCreated: created.kind === 'ok' && created.value,
       now: ports.clock.now(),

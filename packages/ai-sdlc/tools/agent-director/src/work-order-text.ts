@@ -22,6 +22,9 @@ export type FollowUpCause =
       readonly effectsDone: number;
     };
 
+export const CORE_RULE =
+  'Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.';
+
 export const ORDER_RULES: readonly string[] = Object.freeze([
   'Work only in the worktree. Write other files only in the run folder.',
   'Do not call `gh`. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
@@ -31,6 +34,7 @@ export const ORDER_RULES: readonly string[] = Object.freeze([
   'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
   'Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.',
   'Give a token to no command. A worker session has no token.',
+  CORE_RULE,
   'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
 ]);
 

@@ -1,6 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { TEAM_STOP_READ_EVERY_MS } from './constants.ts';
+import { CORE_LABELS, TEAM_STOP_READ_EVERY_MS } from './constants.ts';
 import type { StateError } from './errors.ts';
 import type { StopFilePort, TrackerPort } from './ports.ts';
 import { isoOf } from './model.ts';
@@ -99,10 +99,10 @@ export function applyStop(
   });
 }
 
-function notifyTripped(ports: StopPorts, slot: SlotRecord): Op<string> {
-  return op('stop-notify-tripped')(async (ctx) => {
+function tellTripped(ports: StopPorts, slot: SlotRecord): Op<string> {
+  return op('stop-tell-tripped')(async (ctx) => {
     const line = `${slot.slot}: 3 failed runs in a row. A person looks at it.`;
-    await ctx.use(settle(ports.herdr.notify('contribute', line)));
+    await ctx.use(settle(ports.core.label(slot.slot, { [CORE_LABELS.summary]: 'needs you' })));
     return line;
   });
 }
@@ -125,7 +125,7 @@ export function checkBreakers(
           session: { ...current.session, state: 'needs-person' },
         })),
       );
-      lines.push(await ctx.use(notifyTripped(ports, slot)));
+      lines.push(await ctx.use(tellTripped(ports, slot)));
     }
     return lines;
   });

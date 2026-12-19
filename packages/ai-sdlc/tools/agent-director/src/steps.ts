@@ -1,7 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type { BaseStand } from './base-stand.ts';
 import type { ItemSnapshot, Continuation, ResultEffect, ResultRequest } from './documents.ts';
-import type { CheckFailed, GitError, HerdrError, StateError, TrackerError } from './errors.ts';
+import type { CheckFailed, GitError, CoreError, StateError, TrackerError } from './errors.ts';
 import type { FinishRequest, FinishResult } from './finish-types.ts';
 import type { Answered } from './input-requests.ts';
 import type { StopSignal as AbortFlag } from './prepare.ts';
@@ -37,8 +37,7 @@ export interface SlotReport {
 }
 export interface EnsureInput {
   readonly answer: Answer;
-  readonly install: readonly HarnessKind[];
-  readonly serverId: string | undefined;
+  readonly coreId: string | undefined;
   readonly jobs?: readonly JobName[];
 }
 export interface EnsureReport {
@@ -60,7 +59,7 @@ export interface ClearInput {
     | { readonly harness: HarnessKind; readonly model: string; readonly vendor: string }
     | undefined;
   readonly deadline: number | undefined;
-  readonly serverId: string | undefined;
+  readonly coreId: string | undefined;
 }
 export type ClearOutcome =
   | 'skipped'
@@ -117,7 +116,7 @@ export interface OrderOverride {
 export interface SendInput {
   readonly slot: string;
   readonly ownership: Ownership;
-  readonly serverId: string | undefined;
+  readonly coreId: string | undefined;
   readonly order?: OrderOverride;
 }
 export interface Claimed {
@@ -252,10 +251,10 @@ export interface RequestsInput {
   readonly pickPosted: boolean;
 }
 export interface Steps {
-  ensureSlots: (input: EnsureInput) => Op<EnsureReport, CheckFailed | HerdrError | StateError>;
+  ensureSlots: (input: EnsureInput) => Op<EnsureReport, CheckFailed | CoreError | StateError>;
   retryStart: (input: {
     readonly slot: string;
-    readonly serverId: string | undefined;
+    readonly coreId: string | undefined;
   }) => Op<StartResult, StateError>;
   clearSession: (input: ClearInput) => Op<ClearOutcome, StateError>;
   postStartLine: (input: {

@@ -20,15 +20,15 @@ async function value<A, E>(op: Op<A, E>): Promise<A> {
 }
 
 function keysOf(r: StopRig): readonly string[] {
-  return r.herdr.calls
-    .filter((call) => call.method === 'sendKeys')
+  return r.core.calls
+    .filter((call) => call.method === 'keys')
     .map((call) => JSON.stringify(call.args));
 }
 
-describe('stop keys: unit tests generated from this BDD description: Given a stop of a slot whose pane shows a dialog, a model at work, or no readable screen, When the stop presses esc, Then esc goes only to a pane that shows the model working, no key goes into a dialog or an unreadable screen, and the slot of a dialog needs a person', () => {
+describe('stop keys: unit tests generated from this BDD description: Given a stop of a slot whose terminal shows a dialog, a model at work, or no readable screen, When the stop presses esc, Then esc goes only to a terminal that shows the model working, no key goes into a dialog or an unreadable screen, and the slot of a dialog needs a person', () => {
   it('[ADSK-01] a working agent with a plain screen gets esc (valid)', async () => {
     const r = stopRig({ working: true });
-    r.herdr.setScreen('mbp-worker-1', 'visible', 'Thinking... (esc to interrupt)');
+    r.core.setScreen('mbp-worker-1', 'Thinking... (esc to interrupt)');
     const slot = r.cell.get().slots[0];
     if (slot === undefined) return panic(new Error('no slot'));
     const pending = value(pressEscape(r.ports, slot));
@@ -41,7 +41,7 @@ describe('stop keys: unit tests generated from this BDD description: Given a sto
 
   it('[ADSK-02] a working agent whose screen shows an approval dialog gets no key and its session needs a person (invalid)', async () => {
     const r = stopRig({ working: true });
-    r.herdr.setScreen('mbp-worker-1', 'visible', DIALOG);
+    r.core.setScreen('mbp-worker-1', DIALOG);
     const slot = r.cell.get().slots[0];
     if (slot === undefined) return panic(new Error('no slot'));
     await value(pressEscape(r.ports, slot));
@@ -52,8 +52,8 @@ describe('stop keys: unit tests generated from this BDD description: Given a sto
 
   it('[ADSK-03] a blocked agent gets no key and its session needs a person (invalid)', async () => {
     const r = stopRig({ working: true });
-    r.herdr.setStatus('mbp-worker-1', 'blocked');
-    r.herdr.setScreen('mbp-worker-1', 'visible', 'A dialog nobody knows');
+    r.core.setStatus('mbp-worker-1', 'blocked');
+    r.core.setScreen('mbp-worker-1', 'A dialog nobody knows');
     const slot = r.cell.get().slots[0];
     if (slot === undefined) return panic(new Error('no slot'));
     await value(pressEscape(r.ports, slot));
@@ -63,7 +63,7 @@ describe('stop keys: unit tests generated from this BDD description: Given a sto
 
   it('[ADSK-04] a working agent whose screen cannot be read gets no key (exceptional)', async () => {
     const r = stopRig({ working: true });
-    r.herdr.failNext('read', 'down');
+    r.core.failNext('read', 'down');
     const slot = r.cell.get().slots[0];
     if (slot === undefined) return panic(new Error('no slot'));
     await value(pressEscape(r.ports, slot));
@@ -72,7 +72,7 @@ describe('stop keys: unit tests generated from this BDD description: Given a sto
 
   it('[ADSK-05] a stop now with a dialog on the pane still releases the claim and sends no key (valid)', async () => {
     const r = stopRig({ slots: [runningSlot('mbp-worker-1', 7)], working: true });
-    r.herdr.setScreen('mbp-worker-1', 'visible', DIALOG);
+    r.core.setScreen('mbp-worker-1', DIALOG);
     const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
     expect(report.live).toStrictEqual([]);
     expect(keysOf(r)).toStrictEqual([]);

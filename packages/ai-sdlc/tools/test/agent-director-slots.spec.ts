@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import {
   diffSlots,
-  isLabelOf,
   jobSlotName,
   jobSlotsOf,
   slotName,
@@ -9,7 +8,7 @@ import {
   summaryLines,
   usable,
   waiting,
-  workspaceLabel,
+  whereLabel,
 } from '../agent-director/src/slots.ts';
 import type { AnswerLine } from '../agent-director/src/model.ts';
 import type { JobChoice } from '../agent-director/src/choose.ts';
@@ -83,16 +82,11 @@ describe('slots: unit tests generated from this BDD description: Given an answer
     expect(result.value.map((plan) => plan.vendor)).toStrictEqual(['claude', 'claude', 'gpt']);
   });
 
-  it('[ADSL-02] the label of a workspace holds the slot and the model, and an extra text', () => {
-    expect(workspaceLabel('mbp-worker-1', 'claude-sonnet-5-5')).toBe(
-      'mbp-worker-1 claude-sonnet-5-5',
-    );
-    expect(workspaceLabel('mbp-worker-1', 'claude-sonnet-5-5', '#12 red')).toBe(
+  it('[ADSL-02] the where label of a terminal holds the slot and the model, and an extra text', () => {
+    expect(whereLabel('mbp-worker-1', 'claude-sonnet-5-5')).toBe('mbp-worker-1 claude-sonnet-5-5');
+    expect(whereLabel('mbp-worker-1', 'claude-sonnet-5-5', '#12 red')).toBe(
       'mbp-worker-1 claude-sonnet-5-5 #12 red',
     );
-    expect(isLabelOf('mbp-worker-1 claude-sonnet-5-5', 'mbp-worker-1')).toBe(true);
-    expect(isLabelOf('mbp-worker-1', 'mbp-worker-1')).toBe(true);
-    expect(isLabelOf('mbp-worker-10 x', 'mbp-worker-1')).toBe(false);
     expect(slotName('mbp', 3)).toBe('mbp-worker-3');
   });
 
@@ -121,7 +115,7 @@ describe('slots: unit tests generated from this BDD description: Given an answer
     expect(failure.message).toBe('the prefix is necessary (epic §A1, decision 18)');
   });
 
-  it('[ADSL-05] a prefix that breaks the Herdr name pattern is refused', () => {
+  it('[ADSL-05] a prefix that breaks the herdr-core name pattern is refused', () => {
     const failure = failureOf(slotsOf(sampleAnswer({ prefix: 'Team_1' }), vendorOf));
     expect(failure.check).toBe('slot-name');
     expect(failure.message).toBe('Team_1-worker-1 does not match [a-z][a-z0-9_-]{0,31}');

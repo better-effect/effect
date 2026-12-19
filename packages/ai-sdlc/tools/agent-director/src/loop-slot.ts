@@ -182,10 +182,7 @@ function endedEarly(
 
 function freeStep(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step {
   return current.session.state === 'not-started'
-    ? map(
-        context.steps.retryStart({ slot: current.slot, serverId: memory.serverID }),
-        () => undefined,
-      )
+    ? map(context.steps.retryStart({ slot: current.slot, coreId: memory.coreID }), () => undefined)
     : clearUsed(context, memory, current.slot);
 }
 
