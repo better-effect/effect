@@ -23,7 +23,7 @@ import { renderFollowUp, renderOrder } from './work-order-text.ts';
 import type { FollowUpCause } from './work-order-text.ts';
 import { makeWorktree, readWorktreeFacts, worktreePlan } from './worktree.ts';
 
-export { allowedEffectsOf, BASE_EFFECTS, orderOf, STATE_EFFECTS } from './order-build.ts';
+export { orderOf } from './order-build.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';
 
 export type Prepared =

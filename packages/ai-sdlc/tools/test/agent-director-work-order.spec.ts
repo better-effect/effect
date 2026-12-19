@@ -7,10 +7,11 @@ import type { WorkState } from '../agent-director/src/model.ts';
 import { HOOK_FILE } from '../agent-director/src/prepare.ts';
 import { RESULT_SCHEMA } from '../agent-director/src/result-schema.ts';
 import type { Marker } from '../agent-director/src/route-facts.ts';
+import { parseTransitions } from '../agent-director/src/transition-docs.ts';
+import { allowedEffectsOf as transitionEffectsOf } from '../agent-director/src/transition-rows.ts';
 import { serialLock } from '../agent-director/src/serial-lock.ts';
 import type { Claimed } from '../agent-director/src/steps.ts';
 import {
-  allowedEffectsOf,
   nextFollowUpIndex,
   prepareOrder,
   writeFollowUp,
@@ -18,6 +19,7 @@ import {
 import type { PrepareContext, Prepared } from '../agent-director/src/work-order.ts';
 import { ORDER_RULES } from '../agent-director/src/work-order-text.ts';
 import { parseWorkOrder } from '../agent-director/src/work-order-schema.ts';
+import { realTables } from './support/agent-director/real-tables.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
 import type { FakeGit } from './support/agent-director/fake-git.ts';
 import { fakeTracker } from './support/agent-director/fake-tracker.ts';
@@ -418,25 +420,34 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(out.kind === 'failed' ? out.cause : '').toBe('run-folder-unwritable');
   });
 
-  it('[ADWO-25] allowedEffectsOf keeps a label swap only when a row leaves the state, and close-issue only when a row closes', () => {
-    const swap = [{ key: 'a', file: 'f', from: ['red'], to: 'red-review', event: undefined }];
-    expect(allowedEffectsOf('red', swap)).toContain('swap-state-label');
-    expect(allowedEffectsOf('red', [])).not.toContain('swap-state-label');
-    expect(allowedEffectsOf('plan', swap)).not.toContain('close-issue');
-    expect(
-      allowedEffectsOf('plan', [
-        { key: 'c', file: 'f', from: ['plan'], to: 'closed', event: undefined },
-      ]),
-    ).toContain('close-issue');
-    expect(allowedEffectsOf('red', [])).toStrictEqual([
-      'push',
-      'open-pr',
-      'edit-pr-body',
-      'comment',
-      'file-issue',
-      'add-dependency',
-      'add-label',
-    ]);
+  it('[ADWO-25] allowedEffects of the order are the list of the transition rows, built from the real tables, for every state', async () => {
+    const real = parseTransitions(
+      realTables().map((text, index) => ({ file: `table-${String(index)}`, text })),
+    ).rows;
+    for (const state of WORK_STATE_NAMES) {
+      const b = bed({ state, remote: true });
+      const out = valueOf(await run(prepareOrder({ ...b.context, rows: real }, b.claimed)));
+      expect(out.kind === 'ordered' ? out.order.allowedEffects : []).toStrictEqual(
+        transitionEffectsOf(state),
+      );
+    }
+  });
+
+  it('[ADWO-27] the effects that the responsibility steps need are allowed: rerun-verdict in code review, close-issue in plan review, open-pr in green, swap-state-label in decide', async () => {
+    const real = parseTransitions(
+      realTables().map((text, index) => ({ file: `table-${String(index)}`, text })),
+    ).rows;
+    const needs: readonly (readonly [WorkState, string])[] = [
+      ['code-review', 'rerun-verdict'],
+      ['plan-review', 'close-issue'],
+      ['green', 'open-pr'],
+      ['decide', 'swap-state-label'],
+    ];
+    for (const [state, kind] of needs) {
+      const b = bed({ state, remote: true });
+      const out = valueOf(await run(prepareOrder({ ...b.context, rows: real }, b.claimed)));
+      expect(out.kind === 'ordered' ? out.order.allowedEffects : []).toContain(kind);
+    }
   });
 
   it('[ADWO-26] markers of a pull body: the frozen commit reaches the facts when an approving test verdict reviewed it', async () => {

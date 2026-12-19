@@ -1,13 +1,22 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { limitsOf } from '../../../ai-sdlc/tools/agent-director/src/limits.ts';
 import { markerTextsOf } from '../../../ai-sdlc/tools/agent-director/src/markers.ts';
+import { WORK_STATE_NAMES } from '../../../ai-sdlc/tools/agent-director/src/constants.ts';
 import {
   conditionOf,
   REQUIRED_INPUTS,
   ROUTE_LINES,
 } from '../../../ai-sdlc/tools/agent-director/src/route.ts';
+import {
+  parseTransitions,
+  stagesOf,
+} from '../../../ai-sdlc/tools/agent-director/src/transition-docs.ts';
+import {
+  allowedEffectsOf,
+  notWorkerRows,
+} from '../../../ai-sdlc/tools/agent-director/src/transition-rows.ts';
 import {
   markerKeyOf,
   markerPrefixesOf,
@@ -18,6 +27,14 @@ const ROUTES = 'ai-sdlc/routes';
 const MARKERS = 'ai-sdlc/common-knowledge/tracker/markers.md';
 const LIMITS = 'ai-sdlc/common-knowledge/limits.md';
 const INPUTS = 'ai-sdlc/common-knowledge/tracker/inputs-before-execution.md';
+const RESPONSIBILITIES = 'ai-sdlc/responsibilities';
+const TABLES: readonly string[] = [
+  'ai-sdlc/common-knowledge/states/transition-table.md',
+  'ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md',
+];
+const CONDITIONAL_EFFECTS: Readonly<Record<string, readonly string[]>> = {
+  decide: ['push', 'edit-issue-body'],
+};
 const ROUTE_FILES: readonly string[] = [
   'by-state',
   'in-plan',
@@ -37,6 +54,26 @@ function switchConditions(routeFile: string): readonly string[] {
     .split('\n')
     .filter((line) => line.startsWith('- '))
     .map((line) => conditionOf(line));
+}
+
+function effectsNeededBy(to: string, state: string): readonly string[] {
+  const closes = /^closed\b/u.test(to) ? ['close-issue'] : [];
+  const swaps = stagesOf(to).some((target) => target !== state && target !== 'approval')
+    ? ['swap-state-label']
+    : [];
+  return [...closes, ...swaps];
+}
+
+function effectsNamedIn(state: string): readonly string[] {
+  const folder = path.join(REPO_ROOT, RESPONSIBILITIES, state);
+  const texts = readdirSync(folder).map((file) => readFileSync(path.join(folder, file), 'utf8'));
+  return [
+    ...new Set(
+      texts.flatMap((text) =>
+        [...text.matchAll(/effect `([a-z-]+)`/gu)].map((match) => match[1] ?? ''),
+      ),
+    ),
+  ];
 }
 
 function inventoryOf(routeFile: string): readonly string[] {
@@ -105,5 +142,31 @@ describe('agent-director docs: unit tests generated from this BDD description: G
         if (key !== 'verdict-approved') expect(section).toContain(`tracker.markers:${key}`);
       }
     }
+  });
+
+  it('[ADDOC-08] each effect that a responsibility step of a state names is in the allowed effects of that state, except the effects that the step makes conditional', () => {
+    for (const state of WORK_STATE_NAMES) {
+      const allowed: readonly string[] = allowedEffectsOf(state);
+      const missing = effectsNamedIn(state).filter(
+        (kind) => !allowed.includes(kind) && !(CONDITIONAL_EFFECTS[state] ?? []).includes(kind),
+      );
+      expect([state, missing]).toStrictEqual([state, []]);
+    }
+  });
+
+  it('[ADDOC-09] a worker row of the real tables that leaves its state needs swap-state-label there, and a row that closes the issue needs close-issue, so both are allowed', () => {
+    const rows = parseTransitions(TABLES.map((file) => ({ file, text: read(file) }))).rows;
+    const skipped = new Set(notWorkerRows());
+    const missing = rows
+      .filter((entry) => !skipped.has(entry.key))
+      .flatMap((row) =>
+        WORK_STATE_NAMES.filter((name) => row.from.includes(name)).flatMap((state) => {
+          const allowed: readonly string[] = allowedEffectsOf(state);
+          return effectsNeededBy(row.to, state)
+            .filter((kind) => !allowed.includes(kind))
+            .map((kind) => `${row.key} ${state} ${kind}`);
+        }),
+      );
+    expect(missing).toStrictEqual([]);
   });
 });
