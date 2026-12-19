@@ -9,6 +9,7 @@ import type {
 } from './documents.ts';
 import type {
   ExecError,
+  CoreError,
   GitError,
   HerdrError,
   PromptError,
@@ -24,6 +25,7 @@ import type {
   HerdrPlace,
   JSONValue,
   LoginKind,
+  TerminalPlace,
 } from './model.ts';
 
 export interface Workspace {
@@ -44,6 +46,44 @@ export interface Agent {
   readonly status: AgentStatus;
   readonly sessionRef: string | undefined;
   readonly completionSeq: number | undefined;
+}
+export interface CoreAgent {
+  readonly name: string;
+  readonly address: string;
+  readonly kind: string;
+  readonly status: AgentStatus;
+  readonly turn: number;
+}
+export interface TerminalRow {
+  readonly name: string;
+  readonly address: string;
+  readonly ours: boolean;
+  readonly slot: string | undefined;
+  readonly agent: CoreAgent | undefined;
+}
+export interface CoreContract {
+  readonly methods: readonly string[];
+  readonly generation: number | undefined;
+  readonly doc: unknown;
+}
+export interface CorePort {
+  version: () => Op<string, CoreError>;
+  answers: () => Op<boolean, CoreError>;
+  coreID: () => Op<string | undefined, CoreError>;
+  contract: () => Op<CoreContract, CoreError>;
+  terminals: () => Op<readonly TerminalRow[], CoreError>;
+  open: (input: {
+    readonly name: string;
+    readonly cwd: string;
+    readonly shell: string;
+    readonly where: string;
+  }) => Op<TerminalPlace, CoreError>;
+  label: (name: string, labels: Readonly<Record<string, string>>) => Op<void, CoreError>;
+  send: (name: string, text: string) => Op<void, CoreError>;
+  keys: (name: string, keys: readonly string[]) => Op<void, CoreError>;
+  foreground: (name: string) => Op<readonly string[] | undefined, CoreError>;
+  agent: (name: string) => Op<CoreAgent | undefined, CoreError>;
+  read: (name: string, lines?: number) => Op<string, CoreError>;
 }
 export type ScreenSource = 'visible' | 'recent-unwrapped';
 export interface HerdrPort {

@@ -32,6 +32,11 @@ export class HerdrError extends NamedError('HerdrError')<{
   readonly code: string;
 }> {}
 
+export class CoreError extends NamedError('CoreError')<{
+  readonly message: string;
+  readonly code: string;
+}> {}
+
 export class TrackerError extends NamedError('TrackerError')<{
   readonly message: string;
   readonly class: FailureClass;
@@ -85,6 +90,23 @@ export const HERDR_CODES = Object.freeze({
   notReady: 'agent_not_ready',
   blocked: 'agent_blocked',
   stalled: 'agent_prompt_stalled',
+} as const);
+
+export const CORE_CODES = Object.freeze({
+  notInstalled: 'not-installed',
+  noAnswer: 'no-answer',
+  badJson: 'bad-json',
+  failed: 'failed',
+  notFound: 'not_found',
+  finished: 'finished',
+  blocked: 'blocked',
+  statusMismatch: 'status_mismatch',
+  nameTaken: 'name_taken',
+  unavailable: 'unavailable',
+  cancelled: 'cancelled',
+  notOurs: 'not_ours',
+  busy: 'busy',
+  notReady: 'not_ready',
 } as const);
 
 export type DirectorFailure =

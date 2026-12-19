@@ -152,6 +152,10 @@ export interface SweepLogRecord {
   readonly startCommentId: number | null;
   readonly endCommentId: number | null;
 }
+export interface TerminalPlace {
+  readonly name: string;
+  readonly address: string;
+}
 export interface HerdrPlace {
   readonly workspaceId: string;
   readonly paneId: string;
