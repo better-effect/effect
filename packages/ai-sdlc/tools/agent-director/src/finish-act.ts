@@ -233,9 +233,10 @@ function refusedStep(
       roundOrFail(a.d, held.slot.slot, held.run, {
         cause: 'effect-refused',
         lines: [
-          `effect ${String(end.index)} (${a.result.effects[end.index]?.kind ?? 'unknown'}) was refused: ${end.why}. Effects 0..${String(end.index - 1)} are done: keep them first, unchanged.`,
+          `effect ${String(end.index)} (${a.result.effects[end.index]?.kind ?? 'unknown'}) was refused: ${end.why}.`,
         ],
         files: [],
+        effectsDone: end.index,
       }),
     );
   });

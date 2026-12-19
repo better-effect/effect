@@ -64,6 +64,7 @@ export function roundOrFail(
     readonly cause: string;
     readonly lines: readonly string[];
     readonly files: readonly OrderInput[];
+    readonly effectsDone?: number;
   },
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-round')(async (ctx) => {
@@ -82,7 +83,13 @@ export function roundOrFail(
     await ctx.use(patchRun(d, slot, (record) => ({ ...record, gateRounds: round })));
     await ctx.use(patchSlot(d.state, slot, (record) => ({ ...record, phase: 'running' })));
     const followUp = await ctx.use(
-      d.followUp({ slot, kind: 'gate', lines: input.lines, files: input.files }),
+      d.followUp({
+        slot,
+        kind: input.effectsDone === undefined ? 'gate' : 'refused',
+        lines: input.lines,
+        files: input.files,
+        effectsDone: input.effectsDone ?? 0,
+      }),
     );
     return { kind: 'out', value: { kind: 'follow-up', followUp } };
   });

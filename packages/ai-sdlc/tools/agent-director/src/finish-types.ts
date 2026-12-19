@@ -55,9 +55,10 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly beatOf: (slot: string) => BeatHandle | undefined;
   readonly followUp: (input: {
     readonly slot: string;
-    readonly kind: 'gate';
+    readonly kind: 'gate' | 'refused';
     readonly lines: readonly string[];
     readonly files: readonly OrderInput[];
+    readonly effectsDone: number;
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (run: RunRecord) => Op<Usage>;
   readonly continuePaused: (slot: string) => Op<Claimed, StateError>;

@@ -174,6 +174,7 @@ function releaseStep(c: CloseInput, held: Held): Op<Released, StateError> {
         cause: 'release-not-clean',
         lines: ['The worktree is not clean: commit and push first, then write the result again.'],
         files: [],
+        effectsDone: held.run.effectsDone,
       }),
     );
     if (step.kind === 'out') return { kind: 'out', value: step.value };

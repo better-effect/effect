@@ -16,8 +16,7 @@ import type { RunRecord } from './model.ts';
 import { RUN_FILES } from './constants.ts';
 import { usageOf } from './telemetry.ts';
 import { tableOf } from './transitions.ts';
-import type { FollowUp } from './steps.ts';
-import { writeFollowUp } from './work-order.ts';
+import { writeRoundFollowUp } from './follow-up-write.ts';
 import { parseWorkOrder } from './work-order-schema.ts';
 import { continueOf } from './wiring-continue.ts';
 import { recordOf, runFilesFor, telemetryInputOf } from './wiring-deps.ts';
@@ -67,7 +66,7 @@ function orderOfRun(c: WiringContext, runDir: string): Op<WorkOrder | undefined,
 
 function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
   return (input) =>
-    op<{ errors: StateError }>('wiring-gate-follow-up')(async (ctx): Promise<FollowUp> => {
+    op<{ errors: StateError }>('wiring-gate-follow-up')(async (ctx) => {
       const run = recordOf(c, input.slot)?.run;
       const order =
         run === null || run === undefined ? undefined : await ctx.use(orderOfRun(c, run.runDir));
@@ -80,15 +79,7 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
           }),
         );
       }
-      const made = await ctx.use(
-        writeFollowUp(runFilesFor(c), order, {
-          kind: 'gate',
-          gate: input.lines[0] ?? 'gate',
-          log: input.files[0]?.path ?? '',
-          round: run.gateRounds,
-        }),
-      );
-      return { kind: 'gate', runId: run.runId, round: made.k, file: made.path };
+      return ctx.use(writeRoundFollowUp(runFilesFor(c), order, run, input));
     });
 }
 

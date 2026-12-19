@@ -41,7 +41,11 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
   readonly deps: FinishDeps;
   readonly exec: FakeExec;
   readonly herdr: FakeHerdr;
-  readonly followUps: { readonly lines: readonly string[]; readonly kind: string }[];
+  readonly followUps: {
+    readonly lines: readonly string[];
+    readonly kind: string;
+    readonly effectsDone: number;
+  }[];
   readonly beatLog: string[];
   readonly running: Set<string>;
   readonly state: WorkState;
@@ -73,7 +77,11 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   };
   const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['pnpm', 'nx', 'daemon'] }]);
   const herdr = fakeHerdr();
-  const followUps: { readonly lines: readonly string[]; readonly kind: string }[] = [];
+  const followUps: {
+    readonly lines: readonly string[];
+    readonly kind: string;
+    readonly effectsDone: number;
+  }[] = [];
   const beatLog: string[] = [];
   const running = new Set<string>();
   const deps: FinishDeps = {
@@ -92,7 +100,11 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       },
     }),
     followUp: (input) => {
-      followUps.push({ lines: input.lines, kind: input.kind });
+      followUps.push({
+        lines: input.lines,
+        kind: input.kind,
+        effectsDone: input.effectsDone,
+      });
       const value: FollowUp = {
         kind: 'gate',
         runId: b.input.run.runId,
