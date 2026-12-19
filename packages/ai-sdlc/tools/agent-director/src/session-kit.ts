@@ -74,10 +74,15 @@ export function setSummary(deps: SessionDeps, slot: string, value: string): Op<v
   });
 }
 
-export function liveCore(deps: SessionDeps): Op<string | undefined> {
-  return op('live-core')(async (ctx) => {
+export interface CoreSight {
+  readonly id: string | undefined;
+  readonly unread: boolean;
+}
+
+export function liveCore(deps: SessionDeps, cached: string | undefined): Op<CoreSight> {
+  return op('live-core')(async (ctx): Promise<CoreSight> => {
     const found = await ctx.use(tried(deps.core.coreID()));
-    return found.ok ? found.value : undefined;
+    return found.ok ? { id: found.value, unread: false } : { id: cached, unread: true };
   });
 }
 

@@ -127,8 +127,12 @@ const agentCheck: Check = (deps, facts) =>
     if (agent.kind !== facts.record.harness) {
       return softOf(deps, facts, 'another harness holds the terminal');
     }
-    const server = await ctx.use(liveCore(deps));
-    if (!startedHere(facts.record, server)) return ctx.use(restart(deps, facts));
+    const sight = await ctx.use(liveCore(deps, facts.input.coreId));
+    if (!startedHere(facts.record, sight.id)) {
+      if (sight.unread) return softOf(deps, facts, 'herdr-core id unread');
+      if (facts.input.mode.kind === 'follow') return softOf(deps, facts, 'session of another life');
+      return ctx.use(restart(deps, facts));
+    }
     return ctx.use(statusCheck(deps, facts, agent.status));
   });
 

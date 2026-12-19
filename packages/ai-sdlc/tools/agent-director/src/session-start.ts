@@ -148,7 +148,8 @@ function markTry(deps: SessionDeps, slot: string): Op<void, StateError> {
 export function startSession(deps: SessionDeps, given: StartInput): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('start-session')(async (ctx) => {
     await ctx.use(markTry(deps, given.slot));
-    const input: StartInput = { ...given, coreId: await ctx.use(liveCore(deps)) };
+    const sight = await ctx.use(liveCore(deps, given.coreId));
+    const input: StartInput = { ...given, coreId: sight.id };
     const shell = await ctx.use(shellReady(deps, input));
     if (!shell.go) return shell.result;
     const agent = await ctx.use(booted(deps, input));
@@ -196,15 +197,19 @@ export function retryStart(
     }
     const last = Date.parse(record.session.lastTryAt ?? '');
     if (!Number.isNaN(last) && deps.clock.now() - last < RETRY_START_MS) return notStarted('waits');
+    const sight = await ctx.use(liveCore(deps, input.coreId));
     const start: StartInput = {
       slot: input.slot,
       harness: record.harness,
       model: record.model,
-      coreId: await ctx.use(liveCore(deps)),
+      coreId: sight.id,
     };
     await ctx.use(markTry(deps, input.slot));
     const found = await ctx.use(tried(deps.core.agent(input.slot)));
     if (!found.ok) return notStarted(coreWhy(found.error.code));
-    return ctx.use(resume(deps, start, found.value, startedHere(record, start.coreId)));
+    const own = startedHere(record, start.coreId);
+    if (!own && sight.unread && found.value !== undefined)
+      return notStarted('herdr-core id unread');
+    return ctx.use(resume(deps, start, found.value, own));
   });
 }

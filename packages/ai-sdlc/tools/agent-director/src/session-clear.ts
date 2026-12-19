@@ -5,6 +5,7 @@ import { lastLine, matchDialog, showsDialog } from './dialogs.ts';
 import type { Dialog } from './dialogs.ts';
 import { CORE_CODES } from './errors.ts';
 import type { CoreError, StateError } from './errors.ts';
+import type { SlotRecord } from './model.ts';
 import type { Agent } from './ports.ts';
 import {
   endHarness,
@@ -15,7 +16,7 @@ import {
   setSummary,
   startedHere,
 } from './session-kit.ts';
-import type { SessionDeps } from './session-kit.ts';
+import type { CoreSight, SessionDeps } from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import { patchSlot } from './state-cell.ts';
 import type { ClearInput, ClearOutcome } from './steps.ts';
@@ -307,15 +308,25 @@ function afterAttempts(
   }
 }
 
+function ownershipOf(
+  record: SlotRecord,
+  input: ClearInput,
+  sight: CoreSight,
+): 'own' | 'foreign' | typeof DEFERRED {
+  if (input.next !== undefined || record.session.state === 'lost') return 'foreign';
+  if (startedHere(record, sight.id)) return 'own';
+  return sight.unread ? DEFERRED : 'foreign';
+}
+
 export function clearSession(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, StateError> {
   return op<{ errors: StateError }>('clear-session')(async (ctx): Promise<ClearOutcome> => {
     const record = recordOf(deps, input.slot);
     const state = record?.session.state;
     if (record === undefined || (state !== 'used' && state !== 'lost')) return 'skipped';
-    const server = await ctx.use(liveCore(deps));
-    if (input.next !== undefined || state === 'lost' || !startedHere(record, server)) {
-      return ctx.use(lastResort(deps, input));
-    }
+    const sight = await ctx.use(liveCore(deps, input.coreId));
+    const ownership = ownershipOf(record, input, sight);
+    if (ownership === DEFERRED) return DEFERRED;
+    if (ownership === 'foreign') return ctx.use(lastResort(deps, input));
     let outcome = await ctx.use(attempt(deps, input, false));
     if (outcome === 'failed') outcome = await ctx.use(attempt(deps, input, false));
     return ctx.use(afterAttempts(deps, input, outcome));
