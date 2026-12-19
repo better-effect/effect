@@ -3,8 +3,8 @@ import type { OpResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { parseArgs } from 'node:util';
 import { UsageError } from './errors.ts';
-import { DEFAULT_BASE_REF, JOB_NAMES } from './model.ts';
-import type { Flags, JobName } from './model.ts';
+import { DEFAULT_BASE_REF, JOB_NAMES, WORK_STATE_NAMES } from './model.ts';
+import type { Flags, JobName, WorkState } from './model.ts';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
@@ -35,6 +35,16 @@ function countOf(
   return pattern.test(text)
     ? ok(Number(text))
     : usage(`${name} needs a whole number of ${String(least)} or more`);
+}
+
+function statesOf(text: string | undefined): Parsed<readonly WorkState[] | undefined> {
+  if (text === undefined) return ok(undefined);
+  const named = text.split(',').map((word) => WORK_STATE_NAMES.find((state) => state === word));
+  const states = named.filter((state): state is WorkState => state !== undefined);
+  if (states.length !== named.length || new Set(states).size !== states.length) {
+    return usage(`--states needs names from ${WORK_STATE_NAMES.join(', ')}, each once`);
+  }
+  return ok(states);
 }
 
 function jobsOf(text: string | undefined): Parsed<readonly JobName[]> {
@@ -81,6 +91,7 @@ const FIELDS: readonly Field[] = Object.freeze([
   (raw, words) => embed(stopOf(raw['stop'] === true, words), (stop) => ({ stop })),
   (raw) => embed(issuesOf('--first', textOf(raw, 'first')), (list) => ({ first: list ?? [] })),
   (raw) => embed(issuesOf('--only', textOf(raw, 'only')), (only) => ({ only })),
+  (raw) => embed(statesOf(textOf(raw, 'states')), (states) => ({ states })),
   (raw) => embed(jobsOf(textOf(raw, 'jobs')), (jobs) => ({ jobs })),
   (raw) => embed(commandOf(textOf(raw, 'herdr')), (herdr) => ({ herdr })),
   (raw) => embed(refOf(textOf(raw, 'base-ref')), (baseRef) => ({ baseRef })),
@@ -112,6 +123,7 @@ function baseOf(raw: Raw): Flags {
     checkHerdr: raw['check-herdr'] === true,
     first: [],
     only: undefined,
+    states: undefined,
     jobs: [],
     herdr: undefined,
     baseRef: DEFAULT_BASE_REF,
@@ -144,6 +156,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         'check-herdr': { type: 'boolean' },
         first: { type: 'string' },
         only: { type: 'string' },
+        states: { type: 'string' },
         jobs: { type: 'string' },
         herdr: { type: 'string' },
         'base-ref': { type: 'string' },

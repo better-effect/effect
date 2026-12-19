@@ -167,6 +167,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     ...(flags.only === undefined
       ? []
       : [`Only: ${flags.only.map((n) => `#${String(n)}`).join(', ')}`]),
+    ...(flags.states === undefined ? [] : [`States: ${flags.states.join(', ')}`]),
     ...capLines(flags),
     `This run writes to ${input.repository} as ${answer.login}.`,
     ...(flags.dryRun ? ['Dry run: nothing is written to the tracker and no session starts.'] : []),

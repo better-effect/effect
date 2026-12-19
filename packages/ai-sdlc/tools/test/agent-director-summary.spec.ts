@@ -204,6 +204,12 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(found.said).toStrictEqual([NOTHING_STARTED]);
   });
 
+  it('[AD-SUM-05b] --states shows the allowed stages and no flag shows no line (valid)', () => {
+    const lines = summaryLines(input({ flags: sampleFlags({ states: ['plan', 'red'] }) }));
+    expect(lines).toContain('States: plan, red');
+    expect(summaryLines(input()).some((line) => line.startsWith('States:'))).toBe(false);
+  });
+
   it('[AD-SUM-05] --base-ref origin/issue-3562 --only 12 --max-items 1 shows the ref, the allow list and the cap (valid)', () => {
     const lines = summaryLines(
       input({

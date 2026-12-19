@@ -1,5 +1,5 @@
 import { NamedError } from '@better-effect/kernel';
-import { errorMessage, isString, propertyOf } from '@better-effect/kernel/guards';
+import { errorMessage, isBoolean, isString, propertyOf } from '@better-effect/kernel/guards';
 
 export class PickError extends NamedError('PickError')<{
   readonly message: string;
@@ -38,7 +38,13 @@ function isRateLimit(thrown: unknown): boolean {
   );
 }
 
-export function classify(args: readonly string[], thrown: unknown): GhFailure {
+export function classify(args: readonly string[], thrown: unknown, limit?: number): GhFailure {
+  if (limit !== undefined && propertyOf(thrown, 'killed', isBoolean) === true) {
+    return new PickError({
+      message: `gh ${args.join(' ')}: no end after ${String(limit)} ms`,
+      cause: thrown,
+    });
+  }
   const message = `gh ${args.join(' ')}: ${errorMessage(thrown)}`;
   return isRateLimit(thrown)
     ? new GhRateLimitError({ message, cause: thrown, transient: true })

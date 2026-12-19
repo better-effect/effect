@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from './errors.ts';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
-import { abortTasks, controlsOf, finishAll } from './loop-run.ts';
+import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
 import type { EndReason } from './model.ts';
 import type { StopSignal } from './steps.ts';
 import { onceDone } from './stop-policy.ts';
@@ -48,6 +48,7 @@ function drainStep(
 
 function stopNowStep(context: LoopContext, memory: LoopMemory): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('loop-stop-now')(async (task) => {
+    memory.signalsAtStart = countOf(context.deps);
     const report = await task.use(
       context.steps.stopNow({ runs: controlsOf(memory), signalsAtStart: memory.signalsAtStart }),
     );

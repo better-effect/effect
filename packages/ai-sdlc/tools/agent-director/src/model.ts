@@ -274,6 +274,7 @@ export interface Flags {
   readonly checkHerdr: boolean;
   readonly first: readonly number[];
   readonly only: readonly number[] | undefined;
+  readonly states: readonly WorkState[] | undefined;
   readonly jobs: readonly JobName[];
   readonly herdr: readonly string[] | undefined;
   readonly baseRef: string;

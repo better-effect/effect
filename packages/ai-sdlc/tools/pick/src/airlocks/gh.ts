@@ -9,20 +9,24 @@ import type { GhFailure } from '../gh-support.ts';
 export interface GhOptions {
   readonly token?: string;
   readonly command?: string;
+  readonly timeoutMs?: number;
 }
 
 export const GH_OUTPUT_LIMIT = 268_435_456;
+export const GH_LIMIT_MS = 60_000;
 const execFileAsync = Object.freeze(promisify(execFile));
 
 export function ghCall(args: readonly string[], options: GhOptions = {}): Op<string, GhFailure> {
-  const { token = '', command = 'gh' } = options;
+  const { token = '', command = 'gh', timeoutMs = GH_LIMIT_MS } = options;
   return airlock<GhFailure>({
-    classify: (thrown) => classify(args, thrown),
+    classify: (thrown) => classify(args, thrown, timeoutMs),
     retryOnError: false,
   })(async (signal) => {
     const answer = await execFileAsync(command, [...args], {
       encoding: 'utf8',
       signal,
+      timeout: timeoutMs,
+      killSignal: 'SIGKILL',
       maxBuffer: GH_OUTPUT_LIMIT,
       env: { ...plainEnvironment(), NO_COLOR: '1', ...(token === '' ? {} : { GH_TOKEN: token }) },
     });

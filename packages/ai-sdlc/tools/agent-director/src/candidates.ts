@@ -1,3 +1,4 @@
+import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
@@ -11,7 +12,7 @@ import {
   tokenOf,
   trackerDetails,
 } from '@better-effect/tools-pick';
-import type { GhFailure, Pick } from '@better-effect/tools-pick';
+import type { Cache, GhFailure, Pick } from '@better-effect/tools-pick';
 import { PICK_LIMIT, isFree, missingFirst, orderLines } from './candidate-order.ts';
 import type { BoardRead, BoardSource, CandidatePorts } from './candidate-ports.ts';
 import { noteOnce, walkLines, wipOf, workerOf } from './candidate-walk.ts';
@@ -34,13 +35,19 @@ export function pickBoardSource(input: {
   readonly env: Readonly<Record<string, string | undefined>>;
 }): BoardSource {
   let token: string | undefined;
+  let cache: Cache | undefined;
   return {
     board: (now) =>
       op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
         token ??= await ctx.use(tokenOf(input.env, readAuthToken));
-        const cache = openCache(fileStore(cacheFolder()), true);
-        const board = await ctx.use(loadBoard(input.repository, now, cache, token));
-        return { board, details: trackerDetails(input.repository, cache, token, board) };
+        cache ??= openCache(fileStore(cacheFolder()), false);
+        const open = cache;
+        const board = await ctx.use(loadBoard(input.repository, now, open, token));
+        return {
+          board,
+          details: trackerDetails(input.repository, open, token, board),
+          loads: () => open.stats(),
+        };
       }),
   };
 }
@@ -80,6 +87,8 @@ function setPickTime(
   });
 }
 
+export const BOARD_LIMIT_MS = 300_000;
+
 const EMPTY: ClaimTick = Object.freeze({
   claimed: Object.freeze([]),
   idle: Object.freeze([]),
@@ -102,11 +111,11 @@ function room(state: DirectorState): boolean {
 function boardFailed(
   ports: CandidatePorts,
   slots: readonly SlotRecord[],
-  now: number,
+  at: number,
   failure: 'pick' | 'rate-limited',
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-board-failed')(async (ctx) => {
-    if (slots.length > 0) await ctx.use(setPickTime(ports, slots, now + ports.limits.breaker));
+    if (slots.length > 0) await ctx.use(setPickTime(ports, slots, at));
     return { claimed: [], idle: [], boardFailure: failure, fatal: undefined };
   });
 }
@@ -121,17 +130,28 @@ function readBoard(
   now: number,
 ): Op<BoardOutcome, StateError> {
   return op<{ errors: StateError }>('candidate-read-board')(async (ctx) => {
-    const read = await ctx.use(settle(ports.source.board(now)));
-    if (read.kind === 'ok') return { kind: 'read', read: read.value };
+    const read = await ctx.use(settle(timeout(ports.source.board(now), BOARD_LIMIT_MS)));
+    if (read.kind === 'ok') {
+      const loads = read.value.loads?.();
+      if (loads !== undefined) {
+        ports.log.event({ event: 'board-read', detail: { loads: loads.calls, hits: loads.hits } });
+      }
+      return { kind: 'read', read: read.value };
+    }
     if (read.kind === 'failure') {
       const limited = read.error instanceof GhRateLimitError;
       ports.log.warn(`contribute: ${read.error.message}`);
+      const gap = limited ? ports.limits.breaker : ports.limits.pickWait;
       const tick = await ctx.use(
-        boardFailed(ports, limited ? free : [], now, limited ? 'rate-limited' : 'pick'),
+        boardFailed(ports, free, now + gap, limited ? 'rate-limited' : 'pick'),
       );
       return { kind: 'failed', tick };
     }
-    return { kind: 'failed', tick: await ctx.use(boardFailed(ports, free, now, 'pick')) };
+    ports.log.warn(`contribute: the board read did not end in ${String(BOARD_LIMIT_MS)} ms`);
+    return {
+      kind: 'failed',
+      tick: await ctx.use(boardFailed(ports, free, now + ports.limits.pickWait, 'pick')),
+    };
   });
 }
 
@@ -141,7 +161,8 @@ function serveSlot(
   slot: SlotRecord,
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
-    const picks = await ctx.use(choose(shared.board, workerOf(slot), shared.details, PICK_LIMIT));
+    const chosen = await ctx.use(choose(shared.board, workerOf(slot), shared.details, PICK_LIMIT));
+    const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);
     for (const number of missingFirst(picks, ports.first)) {
       noteOnce(ports, `first-${slot.slot}-${String(number)}`, () => {
         ports.log.say(`${slot.slot}: #${String(number)} is not pickable for ${slot.slot}`);
@@ -150,6 +171,9 @@ function serveSlot(
     const runID = runIDOf(slot.agentId, shared.now);
     const lines = orderLines(picks, ports.first);
     const walked = await ctx.use(walkLines(ports, shared, { slot, lines, runID }));
+    if (walked.kind === 'stop') {
+      await ctx.use(setPickTime(ports, [slot], shared.now + ports.limits.pickWait));
+    }
     if (walked.kind === 'none') {
       ports.memory.idleSeen.add(slot.slot);
       const retry = earliestDeferral(ports, picks, shared.now);

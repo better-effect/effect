@@ -10,6 +10,7 @@ export const USAGE: string = Object.freeze(
     '  --check-herdr                check the Herdr contract and print each field that is missing',
     '  --first <n,n>                work the listed items first',
     '  --only <n,n>                 work only the listed items',
+    '  --states <name,name>         claim only the listed stages: plan, plan-review, red, red-review, green, code-review, merge, decide',
     '  --jobs <name,name>           also run the single-job slots: sweep, watch, polish, heal',
     '  --herdr "<command>"          the command that starts herdr',
     '  --base-ref <ref>             the ref of the process files and the code (default origin/main)',
@@ -20,6 +21,6 @@ export const USAGE: string = Object.freeze(
     '  --max-prs <n>                stop after n pull requests (0 or more)',
     '  --help, -h                   print this text',
     '',
-    'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault, 5 already running, 130 stopped twice.',
+    'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault, 5 already running, 130 a further signal while it stops now.',
   ].join('\n'),
 );

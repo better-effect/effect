@@ -8,6 +8,7 @@ import type { PendingPorts } from './recover.ts';
 export interface BoardRead {
   readonly board: Board;
   readonly details: Details;
+  readonly loads?: () => { readonly hits: number; readonly calls: number };
 }
 
 export interface BoardSource {
@@ -27,6 +28,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly limitsText: string;
   readonly first: readonly number[];
   readonly once: boolean;
+  readonly states?: readonly string[];
   readonly memory: CandidateMemory;
 }
 

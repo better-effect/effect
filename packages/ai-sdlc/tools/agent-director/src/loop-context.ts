@@ -71,6 +71,7 @@ export interface LoopDeps {
   readonly board?: (repository: string) => BoardSource;
   readonly attempts?: AttemptLedger;
   readonly token?: () => Op<string, TrackerError>;
+  readonly ghCalls?: () => number;
 }
 
 export interface DirectorEnd {
@@ -115,6 +116,7 @@ export interface LoopMemory {
   retiring: readonly string[];
   serverID: string | undefined;
   signalsAtStart: number;
+  ghSeen: number;
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
   dirtySaid: string;
   newerSaid: boolean;
@@ -170,6 +172,7 @@ export function newMemory(): LoopMemory {
     retiring: [],
     serverID: undefined,
     signalsAtStart: 0,
+    ghSeen: 0,
     base: undefined,
     dirtySaid: '',
     newerSaid: false,

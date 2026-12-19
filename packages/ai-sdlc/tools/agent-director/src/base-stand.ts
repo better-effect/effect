@@ -18,10 +18,11 @@ export function standOnBase(git: GitPort, input: StandInput): Op<BaseStand, GitE
   return op<{ errors: GitError }>('stand-on-base')(async (ctx) => {
     await ctx.use(git.fetch());
     const dirty = await ctx.use(git.status(input.mainClone));
+    const pinned = input.startSha === '' ? input.baseRef : input.startSha;
     const mainSha = await ctx.use(
-      dirty.length > 0 ? git.head(input.mainClone) : git.standOn(input.baseRef),
+      dirty.length > 0 ? git.head(input.mainClone) : git.standOn(pinned),
     );
-    const changed = await ctx.use(git.changedFiles(input.startSha, 'HEAD', input.selfPaths));
+    const changed = await ctx.use(git.changedFiles(input.startSha, input.baseRef, input.selfPaths));
     return { mainSha, dirty, newerSelf: changed.length > 0 };
   });
 }

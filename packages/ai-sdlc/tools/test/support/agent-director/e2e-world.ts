@@ -52,6 +52,7 @@ export interface WorldOptions {
   readonly reuse?: World;
   readonly proof?: boolean;
   readonly seed?: Pick<TrackerSeed, 'comments' | 'refs'>;
+  readonly ghCalls?: () => number;
 }
 
 export interface World {
@@ -277,6 +278,7 @@ export function e2eWorld(options: WorldOptions): World {
     git: () => git,
     board: () => source,
     attempts: attempts(),
+    ...(options.ghCalls === undefined ? {} : { ghCalls: options.ghCalls }),
   };
   let end: DirectorEnd | undefined;
   let failure: string | undefined;

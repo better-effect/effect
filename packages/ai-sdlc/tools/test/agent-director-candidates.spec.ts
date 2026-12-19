@@ -483,12 +483,12 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(nextPick(r)).toBe(isoOf(r.clock.now() + r.ports.limits.breaker));
   });
 
-  it('[ADCA-27] any other board failure reports pick, prints a contribute line and picks again next tick', async () => {
+  it('[ADCA-27] any other board failure reports pick, prints a contribute line and picks again after pick-wait', async () => {
     const r = candidateRig({ failure: new PickError({ message: 'no token' }) });
     const result = await tick(r);
     expect(result.boardFailure).toBe('pick');
     expect(r.log.warnings.some((text) => text.startsWith('contribute:'))).toBe(true);
-    expect(nextPick(r)).toBeNull();
+    expect(nextPick(r)).toBe(isoOf(r.clock.now() + r.ports.limits.pickWait));
   });
 
   it('[ADCA-28] a lost ref race rejects the candidate and the next line is claimed with the same run id', async () => {

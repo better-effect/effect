@@ -168,6 +168,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     limitsText: c.knowledge.limitsText,
     first: c.plan.flags.first,
     once: c.plan.flags.once,
+    ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     memory: candidates,
   };
 }

@@ -80,24 +80,27 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'standOn',
       'changedFiles',
     ]);
+    expect(git.calls.find((call) => call.method === 'standOn')?.args).toStrictEqual(['start']);
     expect(stand).toStrictEqual({ mainSha: SHA, dirty: [], newerSelf: false });
   });
 
   it('[ADWT-02] a base ref of the feature branch is stood on, and a red item still gets a new branch from origin/main', async () => {
-    const git = fakeGit({ remote: { 'origin/issue-3562': 'e'.repeat(40) } });
+    const git = fakeGit({
+      remote: { 'origin/issue-3562': 'f'.repeat(40), ['e'.repeat(40)]: 'e'.repeat(40) },
+    });
     const stand = valueOf(
       await run(
         standOnBase(git, {
           mainClone: '/main',
           baseRef: 'origin/issue-3562',
-          startSha: 's',
+          startSha: 'e'.repeat(40),
           selfPaths: [],
         }),
       ),
     );
     expect(stand.mainSha).toBe('e'.repeat(40));
     expect(git.calls.find((call) => call.method === 'standOn')?.args).toStrictEqual([
-      'origin/issue-3562',
+      'e'.repeat(40),
     ]);
     expect(addOf(worktreePlan(facts())).form).toContain('"base":"origin/main"');
   });

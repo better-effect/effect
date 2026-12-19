@@ -15,7 +15,7 @@ import type {
 } from './loop-context.ts';
 import { refreshServer } from './loop-server.ts';
 import { startStateOf } from './loop-start.ts';
-import { abortTasks, controlsOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
+import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
   claimStep,
   healthStep,
@@ -159,6 +159,16 @@ function setup(
   });
 }
 
+function noteGhCalls(context: LoopContext, memory: LoopMemory): void {
+  const total = context.deps.ghCalls?.();
+  if (total === undefined || total === memory.ghSeen) return;
+  context.deps.log.event({
+    event: 'gh-calls',
+    detail: { tick: memory.tick, calls: total - memory.ghSeen, total },
+  });
+  memory.ghSeen = total;
+}
+
 function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-tick')(async (task) => {
     await task.use(refreshServer(context, memory));
@@ -166,6 +176,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
     await task.use(claimStep(context, memory));
+    noteGhCalls(context, memory);
     launchJobs(context, memory);
     launchTelemetry(context, memory);
     if (await task.use(healthStep(context, memory))) {
@@ -186,6 +197,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
 function faultEnd(context: LoopContext, memory: LoopMemory, why: string): Op<DirectorEnd> {
   return op('loop-fault')(async (task) => {
     context.deps.log.warn(failLine(`stopping after a fault: ${why}`, ''));
+    memory.signalsAtStart = countOf(context.deps);
     const stopped = await task.use(
       guard(() =>
         context.steps.stopNow({
@@ -224,11 +236,6 @@ function ticks(
   });
 }
 
-function countOf(deps: LoopDeps): number {
-  const counts = deps.signals.counts();
-  return counts.sigint + counts.sigterm;
-}
-
 export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, StateError> {
   return op<{ errors: StateError }>('run-director')(async (task) => {
     const known = await task.use(settle(knowledgeOfPlan(deps.files, plan)));
@@ -238,7 +245,6 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     }
     if (known.kind !== 'ok') return endOf(4, 'error', [failLine(messageOf(known), '')]);
     const memory = newMemory();
-    memory.signalsAtStart = countOf(deps);
     const started = await task.use(begin(plan, deps, known.value, memory));
     const early = await task.use(setup(started.context, memory, started.previous));
     if (early !== undefined) return early;

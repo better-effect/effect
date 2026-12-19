@@ -1,4 +1,11 @@
-export { GH_OUTPUT_LIMIT, ghCall, NO_TOKEN, readAuthToken, tokenOf } from './airlocks/gh.ts';
+export {
+  GH_LIMIT_MS,
+  GH_OUTPUT_LIMIT,
+  ghCall,
+  NO_TOKEN,
+  readAuthToken,
+  tokenOf,
+} from './airlocks/gh.ts';
 export type { GhOptions } from './airlocks/gh.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';

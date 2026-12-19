@@ -9,6 +9,11 @@ import type { EndReport, LiveClaim, RunControls } from './steps.ts';
 
 const DEFECT_CAUSE = 100;
 
+export function countOf(deps: LoopDeps): number {
+  const counts = deps.signals.counts();
+  return counts.sigint + counts.sigterm;
+}
+
 export function controlsOf(memory: LoopMemory): RunControls {
   return runControlsOf(memory);
 }

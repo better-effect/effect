@@ -85,6 +85,7 @@ export function sampleFlags(patch: Partial<Flags> = {}): Flags {
     checkHerdr: false,
     first: [],
     only: undefined,
+    states: undefined,
     jobs: [],
     herdr: undefined,
     baseRef: DEFAULT_BASE_REF,

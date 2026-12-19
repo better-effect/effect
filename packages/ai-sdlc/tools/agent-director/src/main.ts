@@ -5,6 +5,7 @@ import { mapError, orElse } from '@better-effect/core';
 import { DEFAULT_CLOCK, NamedError, op, runMain, settleSync } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { execOf } from './airlocks/exec.ts';
+import { ghCounter } from './gh-count.ts';
 import { directorFiles } from './airlocks/files.ts';
 import { gitPort, mainCloneOf } from './airlocks/git.ts';
 import { herdrPort } from './airlocks/herdr.ts';
@@ -82,6 +83,7 @@ function entryOf(): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-entry')(async (ctx) => {
     const base: Environment = env;
     const exec = execOf(base);
+    const counter = ghCounter();
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
@@ -101,7 +103,7 @@ function entryOf(): Op<number, ContributeExit> {
         git: ['git'],
         mainClone,
         bodyFolder: path.join(home, HOME_FILES.bodies),
-        exec,
+        exec: counter.wrap(exec),
       });
     const deps: ContributeDeps = {
       env: base,
@@ -159,6 +161,7 @@ function entryOf(): Op<number, ContributeExit> {
               herdr,
               tracker,
               git,
+              ghCalls: counter.calls,
             }),
             toExit,
           ),
