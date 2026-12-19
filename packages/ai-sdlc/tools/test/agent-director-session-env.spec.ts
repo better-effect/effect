@@ -1,3 +1,4 @@
+import { DENIED_NAMES } from '../agent-director/src/guarded-env.ts';
 import { describe, expect, it } from '@rstest/core';
 import { fakeHarness } from './support/agent-director/fake-harness.ts';
 import {
@@ -16,7 +17,7 @@ import { HOME, NX_CACHE } from './support/agent-director/session-kit.ts';
 
 const harnessOf = (kind: HarnessKind): ReturnType<typeof fakeHarness> => fakeHarness(kind);
 const KEYS =
-  'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL OPENROUTER_API_KEY DEEPSEEK_API_KEY ZAI_API_KEY ZHIPU_API_KEY GEMINI_API_KEY GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_TOKEN GITHUB_TOKEN';
+  'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL OPENROUTER_API_KEY DEEPSEEK_API_KEY ZAI_API_KEY ZHIPU_API_KEY GEMINI_API_KEY GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_TOKEN GITHUB_TOKEN NX_WORKSPACE_ROOT_PATH CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SSE_PORT VSCODE_IPC_HOOK VSCODE_IPC_HOOK_CLI VSCODE_GIT_IPC_HANDLE';
 const PRINT = "printf 'ad-env-%s-%s\\n' ok n1";
 
 function claudeEnv(): ReturnType<typeof paneEnv> {
@@ -94,7 +95,7 @@ describe('session environment: unit tests generated from this BDD description: G
     expect(names.join(' ')).toBe(KEYS);
     expect(new Set(names).size).toBe(names.length);
     const doubled = keyVariablesOf((kind) => ({ ...harnessOf(kind), keyVariables: ['GH_TOKEN'] }));
-    expect(doubled).toStrictEqual(['GH_TOKEN', 'GITHUB_TOKEN']);
+    expect(doubled).toStrictEqual(['GH_TOKEN', 'GITHUB_TOKEN', ...DENIED_NAMES]);
   });
 
   it('[ADEV-07] the model proof needs a matching line that holds the model id', () => {

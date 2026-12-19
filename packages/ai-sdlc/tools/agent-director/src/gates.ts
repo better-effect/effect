@@ -87,7 +87,13 @@ function failed(cause: string): Step {
   return { kind: 'failed', cause };
 }
 
-function runOf(g: Gate, name: string, command: Command, extra: Environment = {}): Op<Ran> {
+function runOf(
+  g: Gate,
+  name: string,
+  command: Command,
+  extra: Environment = {},
+  cwd: string = g.i.worktree,
+): Op<Ran> {
   return op('gate-command')(async (ctx) => {
     const [program = '', ...args] = command;
     const log = logOf(g, name);
@@ -96,7 +102,7 @@ function runOf(g: Gate, name: string, command: Command, extra: Environment = {})
         g.d.exec({
           command: program,
           args,
-          cwd: g.i.worktree,
+          cwd,
           env: { ...g.env, ...extra },
           timeout: GATE_LIMIT_MS,
           logFile: log,
@@ -288,7 +294,7 @@ function redScope(g: Gate, head: string): Op<Step> {
     }
     const [program = '', first = '', ...rest] = g.i.commands.redScope;
     const command = [program, '--conditions=@better-effect/source', first, ...rest, head];
-    const ran = await ctx.use(runOf(g, 'red-scope', command, extra));
+    const ran = await ctx.use(runOf(g, 'red-scope', command, extra, g.i.mainClone));
     const unread = `${ran.stdout}\n${ran.stderr}`.includes(RED_SCOPE_UNREAD);
     return ran.code === 0 && !unread
       ? { kind: 'ok' }

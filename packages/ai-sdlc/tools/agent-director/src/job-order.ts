@@ -5,6 +5,7 @@ import { parseJson } from '@better-effect/tools-io';
 import { RUN_FILES, SLOT_VARIABLE } from './constants.ts';
 import type { JobResult, TrackerComment } from './documents.ts';
 import { ResultInvalid } from './errors.ts';
+import { DENIED_NAMES } from './guarded-env.ts';
 import type { StateError } from './errors.ts';
 import { TEST_REQUEST, unsafeOf } from './launch-lines.ts';
 import type { Line } from './launch-lines.ts';
@@ -107,7 +108,9 @@ export function jobPaneEnv(input: {
 }
 
 export function jobUnset(harnesses: readonly HarnessPort[]): readonly string[] {
-  return [...new Set(harnesses.flatMap((harness) => harness.keyVariables))].toSorted();
+  return [
+    ...new Set([...harnesses.flatMap((harness) => harness.keyVariables), ...DENIED_NAMES]),
+  ].toSorted();
 }
 
 export function jobOrderText(input: JobOrderInput): string {

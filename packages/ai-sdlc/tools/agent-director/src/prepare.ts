@@ -2,6 +2,8 @@ import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ExecError } from './errors.ts';
+import { GH_EMPTY_FOLDER, guardVariables } from './guarded-env.ts';
+import type { Environment } from './model.ts';
 import type { Exec, ExecOutput } from './ports.ts';
 import type { RunFiles } from './run-files.ts';
 
@@ -46,11 +48,11 @@ export const PREPARE_LIMIT_MS = 7_200_000;
 export const HOOK_FILE = '.husky/_/pre-push';
 export const PREPARE_COMMAND = 'pnpm';
 
-export function prepareEnv(
-  mainClone: string,
-  nxCacheFolder: string,
-): Readonly<Record<string, string>> {
+export function prepareEnv(mainClone: string, nxCacheFolder: string): Environment {
   return Object.freeze({
+    ...guardVariables(`${mainClone}/${nxCacheFolder}/${GH_EMPTY_FOLDER}`),
+    GH_TOKEN: undefined,
+    GITHUB_TOKEN: undefined,
     NX_CACHE_DIRECTORY: `${mainClone}/${nxCacheFolder}`,
     NX_DAEMON: 'false',
     NX_NO_CLOUD: 'true',

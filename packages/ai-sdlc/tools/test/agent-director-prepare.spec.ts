@@ -42,6 +42,13 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     expect(exec.calls[0]?.timeout).toBeGreaterThanOrEqual(3_600_000);
     expect(out.kind).toBe('ready');
     expect(prepareEnv('/m', 'c')).toStrictEqual({
+      GH_CONFIG_DIR: '/m/c/gh-empty',
+      GH_PROMPT_DISABLED: '1',
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: 'remote.origin.pushurl',
+      GIT_CONFIG_VALUE_0: 'no-push://agent-director',
+      GH_TOKEN: undefined,
+      GITHUB_TOKEN: undefined,
       NX_CACHE_DIRECTORY: '/m/c',
       NX_DAEMON: 'false',
       NX_NO_CLOUD: 'true',

@@ -1,3 +1,4 @@
+import { GH_EMPTY_FOLDER, guardedEnv } from './guarded-env.ts';
 import type { Environment } from './model.ts';
 
 export type GateName =
@@ -27,7 +28,6 @@ export const PREFLIGHT_GROUPS: readonly string[] = Object.freeze([
 export const PREFLIGHT_LOG_DIR = '.nx/preflight-logs';
 export const SKIPPED_CLEAN_ROOM = 'clean-room check skipped';
 export const RED_SCOPE_UNREAD = 'the approved red-files list was not read';
-const SECRET_NAMES: readonly string[] = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN']);
 const TIMED_OUT: readonly string[] = Object.freeze(['Worker did not start within', 'ETIMEDOUT']);
 
 export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
@@ -133,7 +133,7 @@ export function gateEnv(
   cacheFolder = '.nx/cache',
 ): Environment {
   return {
-    ...Object.fromEntries(Object.entries(base).filter(([name]) => !SECRET_NAMES.includes(name))),
+    ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`),
     NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
     NX_DAEMON: 'false',
   };

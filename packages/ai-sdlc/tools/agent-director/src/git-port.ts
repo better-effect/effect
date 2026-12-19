@@ -224,7 +224,12 @@ export function gitPort(input: GitInput): GitPort {
   const push: GitPort['push'] = (cwd, refspec, env) =>
     op<{ errors: GitError }>('git-push')(async (ctx) => {
       await ctx.use(
-        out({ args: ['push', 'origin', refspec], cwd, env, timeout: GIT_PUSH_LIMIT_MS }),
+        out({
+          args: ['-c', 'core.hooksPath=/dev/null', 'push', 'origin', refspec],
+          cwd,
+          env,
+          timeout: GIT_PUSH_LIMIT_MS,
+        }),
       );
       return trimmed(await ctx.use(out({ args: ['rev-parse', sourceOf(refspec)], cwd })));
     });

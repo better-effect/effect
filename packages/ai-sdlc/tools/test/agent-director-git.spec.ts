@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -205,7 +205,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(readFileSync(counter, 'utf8')).toBe('xxx');
   });
 
-  it('[ADG-15] push sends the refspec with hooks on and returns the pushed sha', async () => {
+  it('[ADG-15] push sends the refspec with the hooks of the worktree off and returns the pushed sha', async () => {
     writeFileSync(path.join(main, 'more.txt'), 'x');
     sh(main, 'add', 'more.txt');
     sh(main, 'commit', '-m', 'second');
@@ -213,6 +213,17 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(sha).toBe(sh(main, 'rev-parse', 'HEAD'));
     expect(valueOf(await git.remoteHead('issue-9')({}))).toBe(sha);
     expect(valueOf(await git.remoteHead('no-such-branch')({}))).toBeUndefined();
+  });
+
+  it('[ADG-15b] push does not run a pre-push hook of the worktree, which a model may have written', async () => {
+    const hook = path.join(main, '.git', 'hooks', 'pre-push');
+    writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+    chmodSync(hook, 0o755);
+    writeFileSync(path.join(main, 'hooked.txt'), 'x');
+    sh(main, 'add', 'hooked.txt');
+    sh(main, 'commit', '-m', 'hooked');
+    const sha = valueOf(await git.push(main, 'HEAD:refs/heads/issue-10', {})({}));
+    expect(valueOf(await git.remoteHead('issue-10')({}))).toBe(sha);
   });
 
   it('[ADG-16] ownCommits, countCommits, changedFiles and diff read the range', async () => {

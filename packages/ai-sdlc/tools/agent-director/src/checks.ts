@@ -25,6 +25,8 @@ export const SERVER_FIX = 'run herdr once in a terminal, then detach with ctrl+b
 export const DECODE_FIX = 'correct herdr-decode.ts for this version of herdr';
 export const BASE_REF_FIX = 'git fetch origin, or pass --base-ref with a ref that holds this file';
 export const LOGIN_FIX = 'gh auth login';
+export const ENV_FIX =
+  'unset NX_WORKSPACE_ROOT_PATH, then start the director from a plain terminal and not from a tool that sets it';
 export const DIRTY_LINES = 10;
 export const SHA_LENGTH = 12;
 
@@ -75,6 +77,20 @@ function herdrInstalled(herdr: HerdrPort): Op<CheckLine> {
     ),
   );
   return within(failed, lateLine('1', name));
+}
+
+export function cleanEnvironmentLine(env: Environment): CheckLine {
+  const name = 'clean environment';
+  const root = env['NX_WORKSPACE_ROOT_PATH'];
+  return root === undefined || root === ''
+    ? lineOf('1b', name, 'OK', 'NX_WORKSPACE_ROOT_PATH is not set')
+    : lineOf(
+        '1b',
+        name,
+        'FAIL',
+        'NX_WORKSPACE_ROOT_PATH is set, so every nx run of a worktree would build the clone it names',
+        ENV_FIX,
+      );
 }
 
 function herdrServer(herdr: HerdrPort): Op<CheckLine> {
@@ -273,6 +289,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       lines.push(line);
       return line;
     };
+    add(cleanEnvironmentLine(input.env));
     const herdrVersion = input.dryRun ? undefined : await ctx.use(herdrLines(deps.herdr, add));
     const herdrReady = herdrVersion !== undefined;
     const loginLine = add(await ctx.use(ghLogin(deps.tracker)));

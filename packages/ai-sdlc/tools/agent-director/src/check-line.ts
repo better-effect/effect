@@ -5,6 +5,7 @@ import { CHECK_LIMIT_MS } from './model.ts';
 
 export type CheckID =
   | '1'
+  | '1b'
   | '2'
   | '2b'
   | '3'

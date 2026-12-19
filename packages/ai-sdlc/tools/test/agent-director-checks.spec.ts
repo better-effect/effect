@@ -65,7 +65,7 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     const { report } = await checkedWorld();
     expect(firstStop(report)).toBeUndefined();
     expect(idsOf(report)).toStrictEqual(
-      ['1', '2', '2b', '3', '4', '5', '6', '7', '7b', '7c'].concat([
+      ['1b', '1', '2', '2b', '3', '4', '5', '6', '7', '7b', '7c'].concat([
         '8',
         '8',
         '8',

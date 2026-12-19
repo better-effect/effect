@@ -303,6 +303,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const call = s.exec.calls.find((entry) => entry.args.includes('red-scope.ts'));
     expect(call?.args[0]).toBe('--conditions=@better-effect/source');
     expect(call?.args.at(-1)).toBe(FAKE_SHA);
+    expect(call?.cwd).toBe(SAMPLE_MAIN_CLONE);
     expect(call?.env).toMatchObject({
       GITHUB_TOKEN: 'tok',
       GITHUB_REPOSITORY: SAMPLE_REPOSITORY,
@@ -353,8 +354,43 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       NX_DAEMON: 'false',
       NX_CACHE_DIRECTORY: `${SAMPLE_MAIN_CLONE}/.nx/cache`,
     });
-    expect(call?.env).not.toHaveProperty('GH_TOKEN');
-    expect(call?.env).not.toHaveProperty('GITHUB_TOKEN');
+    expect(call?.env?.['GH_TOKEN']).toBeUndefined();
+    expect(call?.env?.['GITHUB_TOKEN']).toBeUndefined();
+  });
+
+  it('[GAT-21b] every gate runs without the Nx root, the messaging variables and any gh login, and cannot push', async () => {
+    const { s } = await gate({
+      env: {
+        NX_WORKSPACE_ROOT_PATH: '/main',
+        CLAUDECODE: '1',
+        CLAUDE_CODE_MESSAGING_SOCKET: '/tmp/s',
+        CLAUDE_CODE_MESSAGING_TOKEN: 'tok',
+        CLAUDE_CONFIG_DIR: '/cfg',
+      },
+    });
+    expect(s.exec.calls.length).toBeGreaterThan(0);
+    for (const call of s.exec.calls) {
+      expect(call.env?.['NX_WORKSPACE_ROOT_PATH']).toBeUndefined();
+      expect(call.env?.['CLAUDECODE']).toBeUndefined();
+      expect(call.env?.['CLAUDE_CODE_MESSAGING_SOCKET']).toBeUndefined();
+      expect(call.env?.['CLAUDE_CODE_MESSAGING_TOKEN']).toBeUndefined();
+      expect(call.env?.['GH_TOKEN']).toBeUndefined();
+      expect(call.env).toMatchObject({
+        CLAUDE_CONFIG_DIR: '/cfg',
+        GH_CONFIG_DIR: `${SAMPLE_MAIN_CLONE}/.nx/cache/gh-empty`,
+        GIT_CONFIG_VALUE_0: 'no-push://agent-director',
+      });
+    }
+  });
+
+  it('[GAT-21c] the red scope is the only gate that gets the token, and it runs from the main clone', async () => {
+    const { s } = await gate({
+      input: { state: 'red', pull: { number: 7, branch: 'issue-3570', body: '' } },
+    });
+    const withToken = s.exec.calls.filter((call) => call.env?.['GITHUB_TOKEN'] !== undefined);
+    expect(withToken.map((call) => call.cwd)).toStrictEqual([SAMPLE_MAIN_CLONE]);
+    const others = s.exec.calls.filter((call) => call.env?.['GITHUB_TOKEN'] === undefined);
+    expect(others.every((call) => call.cwd === WORKTREE)).toBe(true);
   });
 
   it('[GAT-22] turns a command that cannot start into a follow-up instead of a defect', async () => {

@@ -1,4 +1,5 @@
 import { HARNESS_KINDS, NO_PUSH_URL, SLOT_VARIABLE } from './constants.ts';
+import { CLEARED_TOKENS, DENIED_NAMES, GH_EMPTY_FOLDER } from './guarded-env.ts';
 import type { HarnessKind } from './model.ts';
 import type { HarnessPort } from './ports.ts';
 
@@ -7,9 +8,7 @@ export type ShellKind = 'posix' | 'fish';
 export const ENV_WORD = 'ok';
 export const ENV_MARK = 'ad-env-ok';
 export const ENV_PRINT = 'ad-env-%s-%s';
-export const GH_EMPTY_FOLDER = 'gh-empty';
 export const PUSH_GUARD = 'GIT_CONFIG_VALUE_0';
-export const CLEARED_TOKENS: readonly string[] = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN']);
 
 export interface PaneEnvInput {
   readonly home: string;
@@ -55,6 +54,7 @@ export function keyVariablesOf(harnessOf: (kind: HarnessKind) => HarnessPort): r
   const names = [
     ...HARNESS_KINDS.flatMap((kind) => harnessOf(kind).keyVariables),
     ...CLEARED_TOKENS,
+    ...DENIED_NAMES,
   ];
   return [...new Set(names)];
 }
