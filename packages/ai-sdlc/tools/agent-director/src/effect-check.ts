@@ -53,7 +53,7 @@ function fromRow(check: RowCheck): Verdict {
 }
 
 function checkComment(e: EffectOf<'comment'>, env: CheckEnv): Verdict {
-  const key = markerKeyNamed(e.marker);
+  const key = e.marker === 'none' ? 'none' : markerKeyNamed(e.marker);
   if (key === undefined) return refuse(`${e.marker} is no marker`);
   if (key !== 'none' && !eventMarkersOf(env.state, env.table).has(key)) {
     return refuse(`${key} is no event of ${env.state}`);

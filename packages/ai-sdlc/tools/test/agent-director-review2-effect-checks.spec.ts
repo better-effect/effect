@@ -182,6 +182,17 @@ describe('review-2 effect checks: unit tests generated from this BDD description
     );
   });
 
+  it('[RCK-04B] a comment with the marker none and an unmarked body is accepted, one with a marker line is refused', () => {
+    const none: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: 'none',
+      bodyFile: 'bodies/0.md',
+    };
+    expect(verdictOf({ state: 'plan', body: 'The answer to the finding.' }, none)).toBeUndefined();
+    expect(verdictOf({ state: 'plan', body: 'VERDICT: APPROVED\nROUND: 1' }, none)).toBeDefined();
+  });
+
   it('[RCK-05] m7: queue-pr is refused while wait:owner is on the issue', () => {
     const setup: Setup = {
       state: 'merge',
