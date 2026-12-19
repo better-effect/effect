@@ -91,6 +91,15 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
     });
   });
 
+  it('[AD-HRC-96] a terminal that is not live carries the reason of herdr-core, else its state; a live terminal carries none (valid, invalid)', () => {
+    expect(toTerminalRow(live({ state: 'finished', reason: 'killed' }))?.ended).toBe('killed');
+    expect(toTerminalRow(live({ state: 'finished' }))?.ended).toBe('finished');
+    expect(toTerminalRow(live({ state: 'finished', reason: '' }))?.ended).toBe('finished');
+    expect(toTerminalRow(live({ state: 'finished', reason: 7 }))?.ended).toBe('finished');
+    expect(toTerminalRow(live({ reason: 'killed' }))).not.toHaveProperty('ended');
+    expect(toTerminalRow(live({ state: undefined }))).not.toHaveProperty('ended');
+  });
+
   it('[AD-HRC-24] decodeReply keeps data.kind, falls back to failed, and rejects a line with a wrong jsonrpc shape (valid, invalid)', () => {
     const body = (extra: string): string => `{"jsonrpc":"2.0","id":1,${extra}}`;
     expect(decodeReply(body('"result":{"a":1}'))).toStrictEqual({ ok: { a: 1 } });

@@ -40,6 +40,7 @@ export interface TerminalRow {
   readonly slot: string | undefined;
   readonly space: string | undefined;
   readonly agent: Agent | undefined;
+  readonly ended?: string;
 }
 export interface CoreContract {
   readonly methods: readonly string[];

@@ -164,12 +164,21 @@ export function toAgent(terminal: unknown): Agent | undefined {
   };
 }
 
+export function endedOf(terminal: unknown): string | undefined {
+  const state = propertyOf(terminal, 'state', isString);
+  if (state === undefined || state === LIVE) return undefined;
+  const reason = propertyOf(terminal, 'reason', isString) ?? '';
+  return reason === '' ? state : reason;
+}
+
 export function toTerminalRow(terminal: unknown): TerminalRow | undefined {
   const name = propertyOf(terminal, 'name', isString);
   const address = propertyOf(terminal, 'address', isString);
   if (name === undefined || address === undefined) return undefined;
   const labels = labelsOf(terminal);
+  const ended = endedOf(terminal);
   return {
+    ...(ended === undefined ? {} : { ended }),
     name,
     address,
     ours: labels[CORE_LABELS.owner] === CORE_OWNER,

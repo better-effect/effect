@@ -51,6 +51,7 @@ export interface FakeCore extends CorePort {
   failNext: (method: keyof CorePort, code: string) => void;
   addForeign: (name: string, address?: string) => void;
   exitHarness: (name: string) => void;
+  endTerminal: (name: string, reason: string | undefined) => void;
   labelsOf: (name: string) => Readonly<Record<string, string>> | undefined;
   addressOf: (name: string) => string | undefined;
 }
@@ -62,6 +63,7 @@ interface Entry {
   foreground: readonly string[] | undefined;
   agent: { kind: string; status: AgentStatus; turn: number } | undefined;
   screen: string;
+  ended?: string;
 }
 
 const CLEAR_COMMANDS: readonly string[] = Object.freeze(['/clear', '/new']);
@@ -141,7 +143,7 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
     });
   }
   const agentOf = (entry: Entry): Agent | undefined =>
-    entry.agent === undefined
+    entry.agent === undefined || entry.ended !== undefined
       ? undefined
       : {
           name: entry.name,
@@ -157,6 +159,7 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
     slot: entry.labels[CORE_LABELS.slot],
     space: entry.labels[CORE_LABELS.space],
     agent: agentOf(entry),
+    ...(entry.ended === undefined ? {} : { ended: entry.ended }),
   });
   const find = (name: string): Entry | CoreError => entries.get(name) ?? missing(name);
   const ourEntry = (name: string): Entry | CoreError => {
@@ -166,7 +169,11 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
   };
   const withOurs = <A>(name: string, use: (entry: Entry) => A): OpResult<A, CoreError> => {
     const entry = ourEntry(name);
-    return entry instanceof CoreError ? err(entry) : ok(use(entry));
+    if (entry instanceof CoreError) return err(entry);
+    if (entry.ended !== undefined) {
+      return err(new CoreError({ message: `${name} has finished`, code: CORE_CODES.finished }));
+    }
+    return ok(use(entry));
   };
   const startAgent = (entry: Entry, line: string): boolean => {
     const words = wordsOf(line);
@@ -226,6 +233,17 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
       const entry = entries.get(name);
       if (entry !== undefined) exit(entry);
     },
+    endTerminal: (name, reason) => {
+      const entry = entries.get(name);
+      if (entry === undefined) return;
+      if (reason === undefined) {
+        entries.delete(name);
+        return;
+      }
+      entry.ended = reason;
+      entry.agent = undefined;
+      entry.foreground = undefined;
+    },
     labelsOf: (name) => entries.get(name)?.labels,
     addressOf: (name) => entries.get(name)?.address,
     version: () => b.invoke('version', [], () => ok(seed.version ?? VERSION)),
@@ -249,7 +267,7 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
           },
         ],
         () => {
-          if (entries.has(input.name)) {
+          if (entries.get(input.name)?.ended === undefined && entries.has(input.name)) {
             return err(new CoreError({ message: 'taken', code: CORE_CODES.nameTaken }));
           }
           add({ name: input.name, slot: input.name, foreground: [SHELL] });

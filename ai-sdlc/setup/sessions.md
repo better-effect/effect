@@ -28,3 +28,4 @@
 - `check-runner`: `pnpm contribute --check-core` It checks that herdr-core gives each method that the runner calls.
 
 </actions>
+- When the terminal of a slot ends or is gone, the runner opens a new terminal with the same name and writes its address to the state file. An open run stays open. The event log has `session-lost` with the reason that herdr-core gives. A new terminal gets a harness only when a shell is in the foreground. The runner waits up to 15 seconds for the shell. It ends a program only when it is a known harness.

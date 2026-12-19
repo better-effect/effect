@@ -4,6 +4,7 @@ import type { CoreError, StateError } from './errors.ts';
 import type { DirectorState, SlotRecord, TerminalPlace } from './model.ts';
 import type { Agent, TerminalRow } from './ports.ts';
 import { repairSpace } from './session-kit.ts';
+import { lostReasonOf, reopenTerminal } from './session-reopen.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
 import type { SlotChange, SlotPlan } from './slots.ts';
@@ -238,13 +239,35 @@ function placed(
   return placeSlot(deps, view, change, row);
 }
 
+function lostPlace(
+  deps: SessionDeps,
+  change: Exclude<Planned, { readonly kind: 'new' }>,
+  reason: string,
+): Op<Action, StateError> {
+  return op<{ errors: StateError }>('ensure-lost')(async (ctx) => {
+    await ctx.use(reopenTerminal(deps, change.record, reason));
+    return { kind: 'reuse', plan: change.plan, why: RECOVER_WHY };
+  });
+}
+
 export function decide(
   deps: SessionDeps,
   view: View,
   change: Planned,
 ): Op<Action, CoreError | StateError> {
   const { plan } = change;
-  const row = view.rows.find((each) => each.name === plan.slot);
+  const row = view.rows.find((each) => each.name === plan.slot && each.ended === undefined);
+  if (row === undefined && change.kind !== 'new' && change.record.terminal !== null) {
+    const lost = lostReasonOf(view.rows, plan.slot);
+    if (lost !== undefined && change.record.run !== null) return lostPlace(deps, change, lost);
+    if (lost !== undefined) {
+      deps.log.event({
+        slot: plan.slot,
+        event: 'session-lost',
+        detail: { reason: lost, reopened: true, from: change.record.terminal.address },
+      });
+    }
+  }
   if (row !== undefined && !row.ours) {
     return valueOp<Action>({ kind: 'blocked', plan, why: blockedWhy(plan.slot) });
   }

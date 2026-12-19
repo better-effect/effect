@@ -8,7 +8,9 @@ import type { Agent } from './ports.ts';
 import { jobSessionEnv, jobUnset } from './job-order.ts';
 import { booted, coreWhy, envProven, GO, notStarted, startDialogs, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
-import { idleShell, occupantOf } from './session-occupant.ts';
+import { idleShell, occupantOf, UNPROVEN } from './session-occupant.ts';
+import type { Proof as ShellProof } from './session-occupant.ts';
+import { reopened } from './session-reopen.ts';
 import { envLine, keyVariablesOf, provesModel, sessionEnv } from './session-env.ts';
 import type { EnvLineInput } from './session-env.ts';
 import {
@@ -21,6 +23,7 @@ import {
   POLL_MS,
   recordOf,
   RETRY_START_MS,
+  SHELL_WAIT_MS,
   setSummary,
   startedHere,
 } from './session-kit.ts';
@@ -105,16 +108,28 @@ function envOf(deps: SessionDeps, input: StartInput, nonce: string): EnvLineInpu
   };
 }
 
+function shellUp(deps: SessionDeps, slot: string): Op<ShellProof> {
+  return op('start-shell-up')(async (ctx): Promise<ShellProof> => {
+    const until = deps.clock.now() + SHELL_WAIT_MS;
+    for (;;) {
+      const proof = await ctx.use(idleShell(deps, slot));
+      if (proof.ok || proof.why !== UNPROVEN || deps.clock.now() >= until) return proof;
+      await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
+    }
+  });
+}
+
 function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
   return op<{ errors: StateError }>('start-shell')(async (ctx) => {
     const occupant = await ctx.use(occupantOf(deps, input.slot));
     if (!occupant.ok) return stop(notStarted(occupant.why));
     if (occupant.agent !== undefined) {
-      const kind = harnessKindOf(occupant.agent.kind) ?? input.harness;
+      const kind = harnessKindOf(occupant.agent.kind);
+      if (kind === undefined) return stop(notStarted('another program holds the terminal'));
       const ended = await ctx.use(endHarness(deps, { target: input.slot, harness: kind }));
       if (!ended) return stop(notStarted('another program holds the terminal'));
     }
-    const proof = await ctx.use(idleShell(deps, input.slot));
+    const proof = await ctx.use(shellUp(deps, input.slot));
     if (!proof.ok) return stop(notStarted(proof.why));
     const nonce = `${input.slot}-${deps.clock.now().toString(36)}`;
     const typed = await ctx.use(
@@ -150,6 +165,8 @@ export function startSession(deps: SessionDeps, given: StartInput): Op<StartResu
     await ctx.use(markTry(deps, given.slot));
     const sight = await ctx.use(liveCore(deps, given.coreId));
     const input: StartInput = { ...given, coreId: sight.id };
+    const place = await ctx.use(reopened(deps, input.slot));
+    if (!place.go) return place.result;
     const shell = await ctx.use(shellReady(deps, input));
     if (!shell.go) return shell.result;
     const agent = await ctx.use(booted(deps, input));
@@ -186,6 +203,21 @@ function resume(
   });
 }
 
+function retried(
+  deps: SessionDeps,
+  start: StartInput,
+  unread: boolean,
+): Op<StartResult, StateError> {
+  return op<{ errors: StateError }>('retry-start-found')(async (ctx) => {
+    const found = await ctx.use(tried(deps.core.agent(start.slot)));
+    if (!found.ok) return notStarted(coreWhy(found.error.code));
+    const record = recordOf(deps, start.slot);
+    const own = record !== undefined && startedHere(record, start.coreId);
+    if (!own && unread && found.value !== undefined) return notStarted('herdr-core id unread');
+    return ctx.use(resume(deps, start, found.value, own));
+  });
+}
+
 export function retryStart(
   deps: SessionDeps,
   input: { readonly slot: string; readonly coreId: string | undefined },
@@ -205,11 +237,8 @@ export function retryStart(
       coreId: sight.id,
     };
     await ctx.use(markTry(deps, input.slot));
-    const found = await ctx.use(tried(deps.core.agent(input.slot)));
-    if (!found.ok) return notStarted(coreWhy(found.error.code));
-    const own = startedHere(record, start.coreId);
-    if (!own && sight.unread && found.value !== undefined)
-      return notStarted('herdr-core id unread');
-    return ctx.use(resume(deps, start, found.value, own));
+    const place = await ctx.use(reopened(deps, input.slot));
+    if (!place.go) return place.result;
+    return ctx.use(retried(deps, start, sight.unread));
   });
 }
