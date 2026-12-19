@@ -360,7 +360,9 @@ describe('result: unit tests generated from this BDD description: Given the resu
       '/effects/1/from',
       '/effects/1/to',
     ]);
-    expect(problems[0]?.message).toContain('for example plan-review');
+    expect(problems[0]?.message).toBe(
+      'from is the name of the stage without the stage: prefix, for example plan-review',
+    );
     const plain = checkResult(
       resultOf({
         effects: [
