@@ -114,7 +114,7 @@ function failedCheck(result: Awaited<ReturnType<ReturnType<typeof checkSlotNames
 
 const PLANS = [planOf('mbp-worker-1'), planOf('mbp-worker-2')];
 
-describe('sweep log: unit tests generated from this BDD description: Given the sweep log of the team and the state file of this machine, When slot names are checked and the start line and the end line are posted, Then a name that another machine holds is refused before any Herdr call, one start line names the slots, each start line gets exactly one end line, a crash end line closes an earlier start of this machine only, a live start of another machine under the same machine name is refused and never closed, and a refused or lost post never loses a line and never posts an end line twice', () => {
+describe('sweep log: unit tests generated from this BDD description: Given the sweep log of the team and the state file of this machine, When slot names are checked and the start line and the end line are posted, Then a name that another machine holds is refused before any herdr-core call, one start line names the slots, each start line gets exactly one end line, a crash end line closes an earlier start of this machine only, a live start of another machine under the same machine name is refused and never closed, and a refused or lost post never loses a line and never posts an end line twice', () => {
   it('[ADSW-01] a free name passes and the number of the sweep log is written to the state', async () => {
     const rig = rigOf(
       sampleState({ sweepLog: { issue: 0, startCommentId: null, endCommentId: null } }),
