@@ -27,7 +27,13 @@ import {
   SAMPLE_RUN_DIR,
   SAMPLE_TIME,
 } from './support/agent-director/fixtures.ts';
-import { comment, MARKER_TEXTS, pullOf, valueOf } from './support/agent-director/route-fixtures.ts';
+import {
+  check,
+  comment,
+  MARKER_TEXTS,
+  pullOf,
+  valueOf,
+} from './support/agent-director/route-fixtures.ts';
 import {
   memoryFolder,
   recorded,
@@ -88,7 +94,7 @@ function bed(seed: Seed = {}): Bed {
         sampleIssue({ number: ISSUE, labels: [`stage:${state}`], title: 'the item' }),
         sampleIssue({ number: OTHER, labels: ['stage:plan'], title: 'other thing' }),
       ],
-      pulls: [pullOf({ number: PULL })],
+      pulls: [pullOf({ number: PULL, checks: [check('lint', 'failure')] })],
       comments: {
         [ISSUE]: [comment(1, 'PLAN READY round=1 planner=a', 1)],
         [OTHER]: [comment(2, 'a remark', 2)],
@@ -174,6 +180,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
       'pr-41-comments.json',
       'pr-41-reviews.json',
       'pr-41-review-comments.json',
+      'pr-41-checks.json',
     ]);
   });
 
@@ -365,6 +372,28 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
   });
 
+  it('[ADIR-21] an own-issue read that fails: the error goes to issue-<n>-r<round>.md and the first issue.md stays, and the failed request is listed', async () => {
+    const b = bed({ state: 'plan' });
+    b.files.texts.set(`${INPUTS}/issue.md`, 'the first inputs');
+    b.tracker.failNext('issue', 'outage');
+    const out = followUp(await answer(b, [{ kind: 'issue', number: ISSUE }]));
+    expect(b.files.texts.get(`${INPUTS}/issue.md`)).toBe('the first inputs');
+    expect(b.files.texts.get(`${INPUTS}/issue-12-r1.md`)).toContain('request failed');
+    expect(
+      out.cause.kind === 'inputs' ? out.cause.failed.map((item) => item.file) : [],
+    ).toStrictEqual([`${SAMPLE_RUN_DIR}/inputs/issue-12-r1.md`]);
+  });
+
+  it('[ADIR-22] a pr request writes the checks of the PR with their state and link, as the first inputs do', async () => {
+    const b = bed();
+    await answer(b, [{ kind: 'pr', number: PULL }]);
+    expect(names(b)).toContain('pr-41-checks.json');
+    const checks = b.files.texts.get(`${INPUTS}/pr-41-checks.json`) ?? '';
+    expect(checks).toContain('"name": "lint"');
+    expect(checks).toContain('"state": "failure"');
+    expect(b.files.texts.get(`${INPUTS}/pr-41.json`)).not.toContain('"checks"');
+  });
+
   it('[ADIR-18] askedOf and requestFilesOf name every kind of request', () => {
     const requests: readonly InputRequest[] = [
       { kind: 'issue', number: 1 },
@@ -381,7 +410,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
       'scratch-worktree issue-branch',
     ]);
     expect(requests.map((request) => requestFilesOf(request, 2).length)).toStrictEqual([
-      2, 4, 1, 1, 1,
+      2, 5, 1, 1, 1,
     ]);
   });
 });

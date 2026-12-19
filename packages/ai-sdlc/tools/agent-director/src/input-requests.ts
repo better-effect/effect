@@ -31,7 +31,7 @@ import type {
 import { markersOf } from './route-facts.ts';
 import { scratchGathered, scratchOf } from './scratch-request.ts';
 import type { ScratchRequest } from './scratch-request.ts';
-import { readSnapshot } from './snapshot.ts';
+import { checkStateOf, readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
 import { writeFollowUp } from './work-order.ts';
 import type { FollowUpCause } from './work-order-text.ts';
@@ -106,7 +106,7 @@ function gatherPull(
   request: PullRequestRef,
   names: readonly string[],
 ): Op<Gathered> {
-  const [first = '', second = '', third = '', fourth = ''] = names;
+  const [first = '', second = '', third = '', fourth = '', fifth = ''] = names;
   const label = `the PR #${String(request.number)}`;
   return op('gather-pr')(async (ctx) => {
     const pull = await ctx.use(read(context.tracker.pull(request.number)));
@@ -116,14 +116,15 @@ function gatherPull(
     const { reviews, reviewComments, checks, ...view } = pull.value;
     return {
       files: [
-        input(
-          first,
-          `${label}: number, title, body, state and head.`,
-          json({ ...view, checks: checks.length }),
-        ),
+        input(first, `${label}: number, title, body, state and head.`, json(view)),
         input(second, `Every comment of ${label}.`, json(comments.value)),
         input(third, `Every review of ${label}.`, json(reviews)),
         input(fourth, `Every inline review comment of ${label}.`, json(reviewComments)),
+        input(
+          fifth,
+          `Each check of the head of ${label}.`,
+          json(checks.map((c) => ({ name: c.name, state: checkStateOf(c), link: c.link }))),
+        ),
       ],
       failed: [],
     };
@@ -170,21 +171,13 @@ function gatherOther(
 
 type Own = Gathered | { readonly refused: string };
 
-function gatherOwn(context: RequestContext, run: RequestRun): Op<Own> {
+function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<Own> {
   const { order, claimed } = run;
-  const failedTo = (error: SnapshotUnreadable): Gathered => {
-    const name = 'issue.md';
-    return {
-      files: [
-        input(
-          name,
-          'The error of a request that failed.',
-          `request failed: ${error.failure}: ${error.message}\n`,
-        ),
-      ],
-      failed: [{ asked: `issue ${String(order.issue.number)}`, file: name }],
-    };
-  };
+  const name = `issue-${String(order.issue.number)}-r${String(round)}.md`;
+  const failedTo = (text: string): Gathered => ({
+    files: [input(name, 'The error of a request that failed.', `request failed: ${text}\n`)],
+    failed: [{ asked: `issue ${String(order.issue.number)}`, file: name }],
+  });
   const raw: Op<Own, SnapshotUnreadable | StateError> = op<{
     errors: SnapshotUnreadable | StateError;
   }>('gather-own')(async (ctx): Promise<Own> => {
@@ -217,8 +210,9 @@ function gatherOwn(context: RequestContext, run: RequestRun): Op<Own> {
     return { files, failed: [] };
   });
   return recover(raw, {
-    SnapshotUnreadable: (error: SnapshotUnreadable): Own => failedTo(error),
-    StateError: (): Own => ({ files: [], failed: [] }),
+    SnapshotUnreadable: (error: SnapshotUnreadable): Own =>
+      failedTo(`${error.failure}: ${error.message}`),
+    StateError: (error: StateError): Own => failedTo(`state: ${error.message}`),
   });
 }
 
@@ -231,11 +225,12 @@ function gatherFor(
   run: RequestRun,
   request: Exclude<InputRequest, ScratchRequest>,
   names: readonly string[],
+  round: number,
 ): Op<Own> {
   switch (request.kind) {
     case 'issue':
       return request.number === run.order.issue.number
-        ? gatherOwn(context, run)
+        ? gatherOwn(context, run, round)
         : gatherIssue(context, request, names);
     case 'pr':
       return gatherPull(context, request, names);
@@ -279,7 +274,7 @@ export function answerRequests(
       }
       searches += request.kind === 'search' ? 1 : 0;
       const names = requestFilesOf(request, round, searches);
-      const gathered = await ctx.use(gatherFor(context, run, request, names));
+      const gathered = await ctx.use(gatherFor(context, run, request, names, round));
       if ('refused' in gathered)
         return { kind: 'failed', cause: 'result-invalid', detail: gathered.refused };
       list.push(...gathered.files);

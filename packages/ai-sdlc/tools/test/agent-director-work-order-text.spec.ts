@@ -124,4 +124,27 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(text).toContain('result-2.json');
   });
+
+  it('[ADWX-11] a follow-up of a refusal names each reason, says which effects stay done and must come first again, and does not call it a gate', () => {
+    const text = renderFollowUp(sampleOrder(), 3, {
+      kind: 'refused',
+      lines: ['effect 2 (comment) was refused: the body file is outside the run folder.'],
+      effectsDone: 2,
+    });
+    expect(text).toContain('Your result was refused: effect 2 (comment) was refused');
+    expect(text).toContain('The first 2 effects are done');
+    expect(text).toContain('put them first again, unchanged and in the same order');
+    expect(text).not.toContain('The gate');
+    expect(text).not.toContain('Repair the cause in your worktree');
+    expect(text).toContain('result-2.json');
+  });
+
+  it('[ADWX-12] a follow-up of a refusal before any effect says that no effect is done', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'refused',
+      lines: ['the runId is not the run id of the order'],
+      effectsDone: 0,
+    });
+    expect(text).toContain('No effect is done');
+  });
 });

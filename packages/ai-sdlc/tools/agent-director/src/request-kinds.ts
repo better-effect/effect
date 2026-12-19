@@ -105,6 +105,7 @@ export function requestFilesOf(
         `${base}-comments.json`,
         `${base}-reviews.json`,
         `${base}-review-comments.json`,
+        `${base}-checks.json`,
       ];
     }
     case 'search':

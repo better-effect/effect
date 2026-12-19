@@ -15,7 +15,12 @@ export type FollowUpCause =
           }
         | undefined;
     }
-  | { readonly kind: 'gate'; readonly gate: string; readonly log: string; readonly round: number };
+  | { readonly kind: 'gate'; readonly gate: string; readonly log: string; readonly round: number }
+  | {
+      readonly kind: 'refused';
+      readonly lines: readonly string[];
+      readonly effectsDone: number;
+    };
 
 export const ORDER_RULES: readonly string[] = Object.freeze([
   'Work only in the worktree. Write other files only in the run folder.',
@@ -182,13 +187,31 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
   return lines;
 }
 
+function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readonly string[] {
+  const done =
+    cause.effectsDone === 0
+      ? 'No effect is done.'
+      : `The first ${String(cause.effectsDone)} effects are done: put them first again, unchanged and in the same order. The agent-director does not do them twice. Change only the refused effect and the effects after it.`;
+  return [`Your result was refused: ${cause.lines.join(' ')}`, done];
+}
+
+function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
+  switch (cause.kind) {
+    case 'inputs':
+      return inputsPart(cause);
+    case 'refused':
+      return refusedPart(cause);
+    case 'gate':
+      return [
+        `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
+      ];
+    default:
+      return cause satisfies never;
+  }
+}
+
 export function renderFollowUp(order: WorkOrder, k: number, cause: FollowUpCause): string {
-  const part =
-    cause.kind === 'inputs'
-      ? inputsPart(cause)
-      : [
-          `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
-        ];
+  const part = partOf(order, cause);
   return `${[
     `# Work order ${order.runId}, round ${String(k)}`,
     '',
