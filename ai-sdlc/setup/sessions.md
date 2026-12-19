@@ -15,12 +15,12 @@
 
 - `list`: `herdr agent list` It prints each session with its name, its pane and its status.
 - `read`: `herdr agent read <slot> --source recent-unwrapped --lines 120`
-- `status`: `herdr agent get <slot>` The status is `idle`, `working`, `blocked`, `done` or `unknown`.
+- `status`: `herdr agent get <slot>` It prints JSON. The field `agent_status` is `idle`, `working`, `blocked`, `done` or `unknown`.
 - `list-slots`: `pnpm contribute --status` It prints each slot of this machine with its run, its item and its phase.
 - `list-models`: `codex debug models`, `opencode models`, `grok models`. Claude Code prints no list: its models are the `claude-` ids of the models config file.
 - `stop-run`: `herdr agent send-keys <slot> esc` Only the runner and a person use it.
 - `attach`: `herdr agent attach <slot>` A person looks at one session. Detach with `ctrl+b q`.
 - `export-logs`: `cp ~/.claude/projects/<project>/<session>.jsonl <folder>/` for a session of Claude Code. For each other harness: `herdr agent read <slot> --source recent-unwrapped --lines 2000 > <folder>/<slot>.txt`.
-- `check`: `herdr status server` Exit code 0: the server runs.
+- `check`: `herdr status server --json` The field `running` is `true` when the server runs. The exit code is 0 also when the server is down.
 
 </actions>
