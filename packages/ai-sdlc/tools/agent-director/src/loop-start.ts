@@ -49,6 +49,6 @@ export function startStateOf(input: StartInput): DirectorState {
     cooldowns: kept?.cooldowns ?? [],
     hold: kept?.hold ?? null,
     sweepLog: kept?.sweepLog ?? { issue: 0, startCommentId: null, endCommentId: null },
-    slots: kept?.slots ?? [],
+    slots: (kept?.slots ?? []).map((slot) => ({ ...slot, failedInRow: 0, stuckInRow: 0 })),
   };
 }

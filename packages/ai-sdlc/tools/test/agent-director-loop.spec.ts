@@ -439,6 +439,27 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(other.slots).toStrictEqual([]);
   });
 
+  it('[ADLP-14B] a new start gives the slots of the same start a clean count of failed runs (exceptional)', () => {
+    const base = sampleState({});
+    const [first] = base.slots;
+    expect(first).toBeDefined();
+    const previous = {
+      ...base,
+      slots: base.slots.map((slot) => ({ ...slot, failedInRow: 3, stuckInRow: 2 })),
+    };
+    const kept = startStateOf({
+      plan: samplePlan(),
+      now: Date.UTC(2026, 11, 18, 12),
+      startSha: 'a',
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(kept.slots.map((slot) => [slot.failedInRow, slot.stuckInRow])).toStrictEqual(
+      previous.slots.map(() => [0, 0]),
+    );
+  });
+
   it('[ADLP-15] the start line gets the previous state and whether a hold may be lifted', async () => {
     const previous = sampleState({ hold: { at: '2026-12-18T09:00:00Z', by: 'stop-flag' } });
     const seen: { previous: DirectorState | undefined; liftHold: boolean }[] = [];
