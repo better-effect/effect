@@ -209,6 +209,25 @@ function workingObserved(
   return { decision: { kind: 'working', summary: summaryOf(run, 'working', now) }, memory };
 }
 
+export const AGENT_ERROR = 'agent-error';
+
+function errorObserved(input: WatchInput, memory: WatchMemory): Observed {
+  const { telemetry } = input;
+  const known = telemetry === 'no-data' ? undefined : providerObserved(telemetry, memory);
+  if (known !== undefined) return known;
+  if (input.result === 'this-run' || input.result === 'unreadable') {
+    return { decision: { kind: 'turn-ended' }, memory };
+  }
+  return {
+    decision: {
+      kind: 'provider-wait',
+      verdict: AGENT_ERROR,
+      first: memory.providerSaid !== AGENT_ERROR,
+    },
+    memory: { ...memory, providerSaid: AGENT_ERROR },
+  };
+}
+
 function statusObserved(
   run: RunView,
   input: WatchInput,
@@ -229,6 +248,8 @@ function statusObserved(
       );
     case 'working':
       return workingObserved(run, input, limits, memory);
+    case 'error':
+      return errorObserved(input, memory);
     case 'unknown':
       return input.now - memory.statusSince > limits.silence
         ? stuck('unknown-state', memory)

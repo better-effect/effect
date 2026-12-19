@@ -83,7 +83,7 @@ export type EndReason =
   | 'no-slot';
 export type StopKind = 'none' | 'drain' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
-export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'unknown';
+export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
 export type Independence = 'cross-vendor' | 'same-vendor' | 'granted';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;

@@ -25,12 +25,12 @@ const live = (overrides: Readonly<Record<string, unknown>>): Readonly<Record<str
   ...overrides,
 });
 
-describe('herdr-core decoding: unit tests generated from this BDD description: Given the JSON that herdr-core answers with, When the decoder reads a reply, a status, a terminal, a place or a read, Then it keeps what the director needs, maps each status word to one of five, and drops what is not a terminal', () => {
-  it('[AD-HRC-20] idle, working, done and blocked map to themselves, error maps to blocked, and null or an unknown word maps to unknown (valid, invalid)', () => {
-    for (const word of ['idle', 'working', 'done', 'blocked']) {
+describe('herdr-core decoding: unit tests generated from this BDD description: Given the JSON that herdr-core answers with, When the decoder reads a reply, a status, a terminal, a place or a read, Then it keeps what the director needs, maps each status word to one of six, and drops what is not a terminal', () => {
+  it('[AD-HRC-20] idle, working, done, blocked and error map to themselves, error is no longer a dialog, and null or an unknown word maps to unknown (valid, invalid)', () => {
+    for (const word of ['idle', 'working', 'done', 'blocked', 'error']) {
       expect(statusOf({ state: word })).toBe(word);
     }
-    expect(statusOf({ state: 'error', msg: 'x' })).toBe('blocked');
+    expect(statusOf({ state: 'error', msg: 'x' })).toBe('error');
     expect(statusOf(null)).toBe('unknown');
     expect(statusOf(undefined)).toBe('unknown');
     expect(statusOf({ state: 'thinking' })).toBe('unknown');

@@ -770,4 +770,20 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     });
     expect(rig.core.calls).toHaveLength(0);
   });
+
+  it('[ADSE-48] retryStart of an agent with the status error waits with no key and no prompt, and the slot stays not-started (invalid)', async () => {
+    const rig = existing(
+      { core: { coreId: SERVER, agents: [agentOf(FIRST, { status: 'error' })] } },
+      sampleSlot({
+        session: { state: 'not-started', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      }),
+    );
+    const result = await drive(
+      retryStart(rig.deps, { slot: FIRST, coreId: SERVER })({}),
+      rig.clock,
+    );
+    expect(valueOf(result)).toStrictEqual({ start: 'not-started', why: 'status error' });
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+  });
 });

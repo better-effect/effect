@@ -109,7 +109,7 @@ function observe(deps: SessionDeps, input: ClearInput, answered: boolean): Op<Be
     const agent = found.ok ? found.value : undefined;
     if (agent === undefined) return 'gone';
     if (agent.status === 'working') return 'wait';
-    if (agent.status === 'unknown') return 'unknown';
+    if (agent.status === 'unknown' || agent.status === 'error') return 'unknown';
     return ctx.use(blockedScreen(deps, input, agent, answered));
   });
 }

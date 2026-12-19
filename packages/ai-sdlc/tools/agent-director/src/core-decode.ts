@@ -62,7 +62,13 @@ export interface TerminalRead {
 
 const JSONRPC_VERSION = '2.0';
 const LIVE = 'live';
-const STATUSES: readonly AgentStatus[] = Object.freeze(['idle', 'working', 'blocked', 'done']);
+const STATUSES: readonly AgentStatus[] = Object.freeze([
+  'idle',
+  'working',
+  'blocked',
+  'done',
+  'error',
+]);
 const SHELLS: readonly string[] = Object.freeze([
   'sh',
   'bash',
@@ -113,7 +119,6 @@ export function isNotFound(code: string): boolean {
 
 export function statusOf(status: unknown): AgentStatus {
   const word = propertyOf(status, 'state', isString);
-  if (word === 'error') return 'blocked';
   return STATUSES.find((known) => known === word) ?? 'unknown';
 }
 

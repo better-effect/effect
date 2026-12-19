@@ -166,10 +166,9 @@ function resume(
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('retry-start-resume')(async (ctx) => {
     if (!own) return ctx.use(startSession(deps, start));
-    const status = agent?.status;
+    if (agent === undefined) return ctx.use(startSession(deps, start));
+    const status = agent.status;
     switch (status) {
-      case undefined:
-        return ctx.use(startSession(deps, start));
       case 'idle':
       case 'done':
         return ctx.use(proveAndMark(deps, start));
@@ -178,6 +177,7 @@ function resume(
         return mid.go ? ctx.use(proveAndMark(deps, start)) : mid.result;
       }
       case 'working':
+      case 'error':
       case 'unknown':
         return notStarted(`status ${status}`);
       default:

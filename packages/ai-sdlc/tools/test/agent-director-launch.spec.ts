@@ -673,9 +673,11 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(callsOf(missing.rig.core, 'send')).toHaveLength(0);
   });
 
-  it('[ADLA-25] a working agent, another harness in the terminal and a herdr-core error all wait with no prompt', async () => {
+  it('[ADLA-25] a working agent, an agent with the status error, another harness in the terminal and a herdr-core error all wait with no prompt', async () => {
     const working = bed({ agent: { status: 'working' } });
     expect(valueOf(await order(working))).toStrictEqual({ kind: 'waiting', why: 'status working' });
+    const failing = bed({ agent: { status: 'error' } });
+    expect(valueOf(await order(failing))).toStrictEqual({ kind: 'waiting', why: 'status error' });
     const other = bed({ agent: { kind: 'codex' } });
     expect(valueOf(await order(other))).toStrictEqual({
       kind: 'waiting',
@@ -687,7 +689,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       kind: 'waiting',
       why: 'herdr-core: no-answer',
     });
-    for (const held of [working, other, down]) {
+    for (const held of [working, failing, other, down]) {
       expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
     }
   });

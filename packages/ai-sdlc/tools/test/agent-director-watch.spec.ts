@@ -88,7 +88,7 @@ function ticksOf(
   return list;
 }
 
-describe('watch: unit tests generated from this BDD description: Given the facts of a running run and the memory of earlier ticks, When observe runs, Then it gives the verdict of the first row that matches, never stops a long run that shows activity, nudges an idle slot twice, and never calls a port', () => {
+describe('watch: unit tests generated from this BDD description: Given the facts of a running run and the memory of earlier ticks, When observe runs, Then it gives the verdict of the first row that matches, never stops a long run that shows activity, nudges an idle slot twice, treats the status error of herdr-core as a wait of the provider and never as a dialog, and never calls a port', () => {
   it('[ADWA-02] row 0: herdr-core gives no answer, the verdict is skip and the miss is counted', () => {
     const seen = lastOf(runOf(), [inputOf(TICK, { agent: { kind: 'no-answer' } })]);
     expect(seen.decision).toStrictEqual({ kind: 'skip' });
@@ -103,6 +103,40 @@ describe('watch: unit tests generated from this BDD description: Given the facts
 
   it('[ADWA-04] row 2: the agent is blocked', () => {
     expect(decisionOf(runOf(), [statusInput(TICK, 'blocked')])).toStrictEqual({ kind: 'blocked' });
+  });
+
+  it('[ADWA-31] the status error is no dialog: a provider verdict waits, a result file ends the turn, and any other error waits once with the event and keeps waiting with no stop and no nudge (valid, invalid)', () => {
+    const run = runOf();
+    for (const verdict of ['provider-errors', 'provider-stopped', 'usage-limit']) {
+      expect(
+        decisionOf(run, [statusInput(TICK, 'error', { telemetry: telemetryOf(verdict) })]),
+      ).toStrictEqual({ kind: 'provider-wait', verdict, first: true });
+    }
+    expect(decisionOf(run, [statusInput(TICK, 'error', { result: 'this-run' })])).toStrictEqual({
+      kind: 'turn-ended',
+    });
+    expect(decisionOf(run, [statusInput(TICK, 'error', { result: 'unreadable' })])).toStrictEqual({
+      kind: 'turn-ended',
+    });
+    const first = lastOf(run, [statusInput(TICK, 'error')]);
+    expect(first.decision).toStrictEqual({
+      kind: 'provider-wait',
+      verdict: 'agent-error',
+      first: true,
+    });
+    const later = lastOf(run, [statusInput(TICK, 'error')], first.memory);
+    expect(later.decision).toStrictEqual({
+      kind: 'provider-wait',
+      verdict: 'agent-error',
+      first: false,
+    });
+    const long = lastOf(
+      run,
+      ticksOf(TICK, 60 * MINUTE, (at) => statusInput(at, 'error')),
+    );
+    expect(long.decision).toMatchObject({ kind: 'provider-wait', verdict: 'agent-error' });
+    const other = decisionOf(run, [statusInput(TICK, 'error', { result: 'other-run' })]);
+    expect(other.kind).toBe('provider-wait');
   });
 
   it('[ADWA-30] the idle grace counts from the newest prompt, not from the status alone: an idle status that is older than 60 seconds but follows a prompt of 10 seconds ago gets no nudge', () => {

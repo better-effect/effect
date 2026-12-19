@@ -108,6 +108,7 @@ function statusCheck(
         dialog: await ctx.use(answerDialog(deps, { slot: facts.input.slot })),
       }));
     case 'working':
+    case 'error':
     case 'unknown':
       return valueOp<SendOutcome | undefined>(softOf(deps, facts, `status ${status}`));
     case 'idle':

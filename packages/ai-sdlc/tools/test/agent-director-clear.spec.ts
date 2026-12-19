@@ -316,6 +316,14 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     ]);
   });
 
+  it('[ADCL-22] an agent with the status error gets no key and no clear command: the slot waits for a person', async () => {
+    const rig = rigOf(usedSlot(), agentOf({ status: 'error' }));
+    rig.core.setScreen(FIRST, 'an error that herdr-core reports');
+    expect(valueOf(await clear(rig))).toBe('waiting');
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+  });
+
   it('[ADCL-21] a session that another life of the core started is ended and started again, with no clear command sent into it', async () => {
     const slot = usedSlot({
       session: {
