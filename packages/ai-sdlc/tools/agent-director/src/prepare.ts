@@ -73,6 +73,7 @@ function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
         cwd: input.worktree,
         env: prepareEnv(input.mainClone, input.nxCacheFolder),
         timeout: PREPARE_LIMIT_MS,
+        abort: input.signal,
       }),
       (output): Ran => ({ kind: 'ran', output }),
     ),

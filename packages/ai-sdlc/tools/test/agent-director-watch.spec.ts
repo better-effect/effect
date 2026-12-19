@@ -105,6 +105,20 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(decisionOf(runOf(), [statusInput(TICK, 'blocked')])).toStrictEqual({ kind: 'blocked' });
   });
 
+  it('[ADWA-30] the idle grace counts from the newest prompt, not from the status alone: an idle status that is older than 60 seconds but follows a prompt of 10 seconds ago gets no nudge', () => {
+    const run = runOf({ promptSentAt: START + 5 * MINUTE });
+    const early = lastOf(run, [
+      statusInput(0, 'idle'),
+      statusInput(5 * MINUTE + 10 * SECOND, 'idle'),
+    ]);
+    expect(early.decision.kind).toBe('working');
+    const late = lastOf(run, [
+      statusInput(0, 'idle'),
+      statusInput(5 * MINUTE + IDLE_GRACE_MS, 'idle'),
+    ]);
+    expect(late.decision).toStrictEqual({ kind: 'nudge', count: 1 });
+  });
+
   it('[ADWA-05] row 3: idle or done with a result of this run is the end of the turn', () => {
     expect(decisionOf(runOf(), [statusInput(TICK, 'idle', { result: 'this-run' })])).toStrictEqual({
       kind: 'turn-ended',

@@ -153,7 +153,7 @@ function idleObserved(run: RunView, input: WatchInput, memory: WatchMemory): Obs
   if (input.result === 'this-run' || input.result === 'unreadable') {
     return { decision: { kind: 'turn-ended' }, memory };
   }
-  const waited = input.now - memory.statusSince >= IDLE_GRACE_MS;
+  const waited = input.now - Math.max(memory.statusSince, run.promptSentAt) >= IDLE_GRACE_MS;
   const gap = memory.nudgedAt === undefined || input.now - memory.nudgedAt >= IDLE_GRACE_MS;
   if (!waited || !gap) return undefined;
   return run.nudges < MAX_NUDGES

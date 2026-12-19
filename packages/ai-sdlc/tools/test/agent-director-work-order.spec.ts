@@ -466,6 +466,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     const out = valueOf(await run(prepareOrder({ ...b.context, exec }, b.claimed)));
     expect(out.kind).toBe('stopped');
     expect(b.files.texts.has(ORDER_FILE)).toBe(false);
+    expect(exec.calls.every((call) => call.abort === b.controller.signal)).toBe(true);
   });
 
   it('[ADWO-22] a dirty main clone: the order holds the old main sha', async () => {
