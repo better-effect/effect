@@ -281,12 +281,18 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     expect(isCoreDouble(undefined)).toBe(false);
   });
 
-  it('[AD-CHK-12] a FAIL line of setup-otel is WARN "no usage numbers" and does not stop (valid)', async () => {
-    const { report } = await checkedWorld({ telemetry: { stdout: 'OK   a\nFAIL logs\n' } });
-    expect(lineOf(report, '13').level).toBe('WARN');
-    expect(lineOf(report, '13').detail).toBe('no usage numbers; see process/telemetry.md');
+  it('[AD-CHK-12] a FAIL line of a harness on the roster is enabled and checked again, and a check that stays red stops the run with the fix that names the doc (valid)', async () => {
+    const { report } = await checkedWorld({
+      telemetryRuns: [
+        { stdout: 'OK   a\nFAIL Codex (x)\n' },
+        { stdout: 'OK   a\nFAIL Codex (x)\n' },
+      ],
+    });
+    expect(lineOf(report, '13').level).toBe('FAIL');
+    expect(lineOf(report, '13').detail).toBe('not configured after the enable step (Codex (x))');
+    expect(lineOf(report, '13').fix).toBe('follow process/telemetry.md');
     expect(report.telemetry).toBe(false);
-    expect(firstStop(report)).toBeUndefined();
+    expect(firstStop(report)?.id).toBe('13');
     const failed = await checkedWorld({ telemetry: { code: 1 } });
     expect(failed.report.telemetry).toBe(false);
   });

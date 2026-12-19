@@ -34,6 +34,8 @@ The script does these steps:
 
 Then stop the runner and start it again. New sessions send events. A running session does not.
 
+The runner does this step for you. At each start, it runs the check below. A line `FAIL` of the collector, or of a harness that the runner can use, makes the runner run the script and then the check again, before it starts a session. The line `OK telemetry: enabled now (...)` names what was wrong. A `FAIL` of a harness that the runner cannot use, and a `FAIL` of the old session app, are not a reason to run the script. When the second check still fails, the runner stops and tells you to follow this file. With `--dry-run` the runner changes nothing and says what it would enable. The script and the check are the keys `telemetrySetup` and `telemetryCheck` of the config file of the runner.
+
 A second run changes nothing when all is in place.
 
 ## Settings that the script changes

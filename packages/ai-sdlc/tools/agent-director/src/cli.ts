@@ -101,6 +101,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     repositoryFile: text1(root, 'repositoryFile', 'repositoryFile'),
     workOrderTask: text1(root, 'workOrderTask', 'workOrderTask'),
     telemetryCheck: list(root, 'telemetryCheck'),
+    telemetrySetup: list(root, 'telemetrySetup'),
     telemetryDoc: text1(root, 'telemetryDoc', 'telemetryDoc'),
     processFolder: text1(root, 'processFolder', 'processFolder'),
     processEntry: text1(root, 'processEntry', 'processEntry'),

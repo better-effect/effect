@@ -51,6 +51,8 @@ export interface WorldOverrides {
   readonly files?: Readonly<Record<string, string>>;
   readonly harnesses?: Partial<Record<HarnessKind, HarnessSeed>>;
   readonly telemetry?: ExecRule['output'];
+  readonly telemetryRuns?: readonly ExecRule['output'][];
+  readonly telemetrySetup?: Pick<ExecRule, 'output' | 'error'>;
   readonly contract?: CoreContract;
   readonly canWrite?: boolean;
   readonly sweepLog?: number;
@@ -131,7 +133,18 @@ export function world(over: WorldOverrides = {}): World {
     clock,
   );
   const exec = fakeExec([
-    { match: [...TELEMETRY_COMMAND], output: over.telemetry ?? { stdout: 'OK   logs\n' } },
+    {
+      match: [...TELEMETRY_COMMAND],
+      output: over.telemetry ?? { stdout: 'OK   logs\n' },
+      ...(over.telemetryRuns === undefined
+        ? {}
+        : { outputs: over.telemetryRuns.map((run) => run ?? {}) }),
+    },
+    {
+      match: ['bash', 'telemetry.sh'],
+      output: { stdout: 'changed: Codex\n' },
+      ...over.telemetrySetup,
+    },
   ]);
   const harnesses = harnessesOf(over);
   return {

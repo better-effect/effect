@@ -47,6 +47,7 @@ export function sampleConfig(): DirectorConfig {
     repositoryFile: 'process/repository.md',
     workOrderTask: 'process/tasks/work-a-work-order.md',
     telemetryCheck: ['bash', 'telemetry.sh', '--check'],
+    telemetrySetup: ['bash', 'telemetry.sh'],
     telemetryDoc: 'process/telemetry.md',
     processFolder: 'process',
     processEntry: 'ENTRY.md',

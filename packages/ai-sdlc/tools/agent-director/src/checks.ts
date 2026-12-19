@@ -1,4 +1,4 @@
-import { map, orElse, timeout } from '@better-effect/core';
+import { map, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { checked, constant, firstLine, lateLine, lineOf, within } from './check-line.ts';
@@ -9,12 +9,12 @@ import { CORE_CODES } from './errors.ts';
 import type { CoreError } from './errors.ts';
 import { harnessChecks } from './harness-checks.ts';
 import type { UsableHarness } from './harness-checks.ts';
-import { CHECK_LIMIT_MS } from './model.ts';
 import type { DirectorConfig, Environment } from './model.ts';
 import { policyOf } from './models-policy.ts';
 import type { ModelsPolicy } from './models-policy.ts';
 import type { Exec, GitPort, HarnessPort, CorePort, TrackerPort } from './ports.ts';
 import { DEFAULT_SHELL, shellKindOf } from './session-env.ts';
+import { telemetryStep } from './telemetry-check.ts';
 
 export { checkCore };
 export type { ContractGaps, CoreGaps } from './contract-gaps.ts';
@@ -59,6 +59,7 @@ export interface MachineReport {
   readonly policy: ModelsPolicy | undefined;
   readonly usable: readonly UsableHarness[];
   readonly telemetry: boolean;
+  readonly telemetryEnabled?: string | undefined;
 }
 
 interface PolicyRead {
@@ -261,35 +262,6 @@ function modelsPolicy(input: CheckInput, git: GitPort): Op<PolicyRead> {
   return within(guarded, failed(lateLine('7c', name).detail));
 }
 
-interface Telemetry {
-  readonly line: CheckLine;
-  readonly ok: boolean;
-}
-
-function telemetryCheck(input: CheckInput, exec: Exec): Op<Telemetry> {
-  const name = 'telemetry';
-  const [command, ...args] = input.config.telemetryCheck;
-  const missing: Telemetry = {
-    line: lineOf('13', name, 'WARN', `no usage numbers; see ${input.config.telemetryDoc}`),
-    ok: false,
-  };
-  if (command === undefined) return constant('telemetry-missing', missing);
-  const ran = map(
-    exec({ command, args, cwd: input.mainClone, timeout: CHECK_LIMIT_MS }),
-    (output): Telemetry => {
-      const failing = output.stdout.split('\n').some((line) => line.startsWith('FAIL'));
-      return output.code === 0 && !failing
-        ? { line: lineOf('13', name, 'OK', 'usage numbers are there'), ok: true }
-        : missing;
-    },
-  );
-  return timeout(
-    orElse(ran, () => constant('telemetry-failed', missing)),
-    CHECK_LIMIT_MS,
-    { orElse: () => constant('telemetry-late', missing) },
-  );
-}
-
 function coreLines(core: CorePort, add: (line: CheckLine) => CheckLine): Op<string | undefined> {
   return op('core-lines')(async (ctx) => {
     const installed = add(await ctx.use(coreInstalled(core)));
@@ -333,7 +305,17 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       }),
     );
     lines.push(...harnesses.lines);
-    const telemetry = await ctx.use(telemetryCheck(input, deps.exec));
+    const telemetry = await ctx.use(
+      telemetryStep(
+        {
+          config: input.config,
+          mainClone: input.mainClone,
+          dryRun: input.dryRun,
+          roster: harnesses.usable.map((item) => item.harness.kind),
+        },
+        deps.exec,
+      ),
+    );
     lines.push(telemetry.line);
     return {
       lines,
@@ -342,6 +324,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       policy,
       usable: harnesses.usable,
       telemetry: telemetry.ok,
+      telemetryEnabled: telemetry.enabled,
     };
   });
 }

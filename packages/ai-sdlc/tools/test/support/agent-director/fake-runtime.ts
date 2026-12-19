@@ -70,6 +70,7 @@ export function fakeSignals(): FakeSignals {
 export interface ExecRule {
   readonly match: readonly string[];
   readonly output?: Partial<ExecOutput>;
+  readonly outputs?: readonly Partial<ExecOutput>[];
   readonly error?: ExecError['reason'];
   readonly delay?: number;
 }
@@ -90,6 +91,7 @@ function failure(input: ExecInput, reason: ExecError['reason']): ExecError {
 
 export function fakeExec(rules: readonly ExecRule[]): FakeExec {
   const calls: ExecInput[] = [];
+  const served = new Map<ExecRule, number>();
   const run: Exec = (input) => {
     const words = [input.command, ...input.args];
     const rule = rules.find((candidate) => candidate.match.every((word, at) => words[at] === word));
@@ -97,9 +99,11 @@ export function fakeExec(rules: readonly ExecRule[]): FakeExec {
       calls.push(input);
       if (rule === undefined) return ctx.fail(failure(input, 'not-installed'));
       if (rule.delay !== undefined) await ctx.sleep(rule.delay);
-      return rule.error === undefined
-        ? { ...NO_OUTPUT, ...rule.output }
-        : ctx.fail(failure(input, rule.error));
+      if (rule.error !== undefined) return ctx.fail(failure(input, rule.error));
+      const seen = (served.get(rule) ?? 0) + 1;
+      served.set(rule, seen);
+      const queued = rule.outputs?.[Math.min(seen, rule.outputs.length) - 1];
+      return { ...NO_OUTPUT, ...(queued ?? rule.output) };
     });
   };
   return Object.assign(run, { calls });

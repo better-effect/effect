@@ -289,6 +289,7 @@ export interface DirectorConfig {
   readonly repositoryFile: string;
   readonly workOrderTask: string;
   readonly telemetryCheck: Command;
+  readonly telemetrySetup: Command;
   readonly telemetryDoc: string;
   readonly processFolder: string;
   readonly processEntry: string;

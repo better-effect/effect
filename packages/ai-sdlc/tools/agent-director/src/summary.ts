@@ -75,6 +75,15 @@ function coreLines(input: SummaryInput): readonly string[] {
   ];
 }
 
+function telemetryLines(input: SummaryInput): readonly string[] {
+  const { telemetryEnabled } = input.report;
+  return telemetryEnabled === undefined
+    ? []
+    : [
+        `Telemetry: enabled now (${telemetryEnabled}). The setup script changed the settings of a harness. The sessions start after it and read the new settings.`,
+      ];
+}
+
 function capLines(flags: Flags): readonly string[] {
   const caps = [
     ...(flags.maxItems === undefined ? [] : [`--max-items ${String(flags.maxItems)}`]),
@@ -167,6 +176,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     `Workers: ${String(total)}`,
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
     ...coreLines(input),
+    ...telemetryLines(input),
     ...(flags.dryRun ? [] : [spaceLine(input.space)]),
     ...(hold === null || hold === undefined ? [] : [holdLine(hold)]),
     ...(flags.baseRef === DEFAULT_BASE_REF ? [] : [`Base ref: ${flags.baseRef}`]),

@@ -3,6 +3,7 @@
   "repositoryFile": "ai-sdlc/repository/config/repository.md",
   "workOrderTask": "ai-sdlc/tasks/work-a-work-order.md",
   "telemetryCheck": ["bash", "tools/scripts/setup-otel.sh", "--check"],
+  "telemetrySetup": ["bash", "tools/scripts/setup-otel.sh"],
   "telemetryDoc": "ai-sdlc/humans-readme/telemetry.md",
   "processFolder": "ai-sdlc",
   "processEntry": "AGENTS.md",
