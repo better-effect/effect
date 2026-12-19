@@ -6,7 +6,7 @@ import type { StateError } from '../errors.ts';
 import type { LoginKind } from '../model.ts';
 import type { Exec, HarnessPort } from '../ports.ts';
 import { tried, valueOp } from '../try-op.ts';
-import { EXIT_TWICE, noEnv, outputOf, portOf } from './shared.ts';
+import { ANY_LINE, EXIT_TWICE, noEnv, outputOf, portOf } from './shared.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -79,5 +79,7 @@ export function claudeHarness(input: {
       slot,
     ],
     startEnv: noEnv,
+    verifiedWithHerdr: true,
+    modelProof: ANY_LINE,
   });
 }

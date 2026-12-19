@@ -4,7 +4,7 @@ import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/g
 import { parseJson } from '@better-effect/tools-io';
 import type { LoginKind } from '../model.ts';
 import type { Exec, HarnessPort } from '../ports.ts';
-import { EXIT_TWICE, noEnv, outputOf, plainText, portOf } from './shared.ts';
+import { ANY_LINE, EXIT_TWICE, noEnv, outputOf, plainText, portOf } from './shared.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -72,5 +72,7 @@ export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
       '--dangerously-bypass-approvals-and-sandbox',
     ],
     startEnv: noEnv,
+    verifiedWithHerdr: true,
+    modelProof: ANY_LINE,
   });
 }

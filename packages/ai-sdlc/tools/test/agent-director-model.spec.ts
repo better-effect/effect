@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import {
   agentIDOf,
+  HERDR_TESTED_VERSION,
   homeOf,
   HOME_FOLDER,
   HOME_VARIABLE,
@@ -52,5 +53,9 @@ describe('model: unit tests generated from this BDD description: Given a login, 
 
   it('[ADM-08] the lease ends the lease time after the given time, in UTC without milliseconds', () => {
     expect(leaseUntilOf(TEN_OCLOCK, 1_800_000)).toBe('2026-12-18T10:30:00Z');
+  });
+
+  it('[ADM-20] the tested Herdr version is the 0.9.5 that the live check of phase 3a ran against', () => {
+    expect(HERDR_TESTED_VERSION).toBe('0.9.5');
   });
 });
