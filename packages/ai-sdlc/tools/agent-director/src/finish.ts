@@ -4,6 +4,7 @@ import type { StateError } from './errors.ts';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
 import { heldOf } from './finish-common.ts';
+import { madeOrderOf } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { patchSlot } from './state-cell.ts';
@@ -26,7 +27,10 @@ function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
     const held = heldOf(d, r.slot);
     if (held === undefined) return { kind: 'no-run' };
     await ctx.use(patchSlot(d.state, r.slot, (record) => ({ ...record, phase: 'finishing' })));
-    const order = await ctx.use(orderOf(d, held.run.runDir));
+    const stored = await ctx.use(orderOf(d, held.run.runDir));
+    const order =
+      stored ??
+      (r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined);
     const intake = await ctx.use(intakeOf(d, r, held, order));
     if (intake.kind === 'out') return intake.value;
     if (intake.kind === 'ending')

@@ -41,6 +41,7 @@ export function endingOf(patch: Partial<Ending> & Pick<Ending, 'outcome'>): Endi
     made: false,
     noWrite: false,
     kept: false,
+    moved: false,
     retry: undefined,
     stop: undefined,
     extra: [],

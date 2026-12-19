@@ -207,6 +207,7 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
             made: ending.made,
             cause: ending.cause,
             kept: ending.kept,
+            moved: ending.moved,
           },
           now,
           d.cooldownMs,

@@ -31,12 +31,15 @@ export const RELEASE_REASON_OF: Readonly<Record<Outcome, ReleaseReason | undefin
     'needs-input': undefined,
   });
 
+const STAYED: readonly Outcome[] = Object.freeze(['completed', 'handed-off', 'blocked']);
+
 export interface AfterEnd {
   readonly outcome: Outcome;
   readonly released: ReleaseReason | undefined;
   readonly made: boolean;
   readonly cause: string | undefined;
   readonly kept: boolean;
+  readonly moved: boolean;
 }
 
 function cooldownsOf(
@@ -47,7 +50,8 @@ function cooldownsOf(
   cooldownMs: number,
 ): DirectorState['cooldowns'] {
   const failed = end.outcome === 'failed';
-  if (!failed && !end.made && end.released !== 'stopped') return state.cooldowns;
+  const unmoved = !end.moved && STAYED.includes(end.outcome);
+  if (!failed && !end.made && !unmoved && end.released !== 'stopped') return state.cooldowns;
   const old = state.cooldowns.find((cooldown) => cooldown.issue === issue);
   const next = {
     issue,

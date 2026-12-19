@@ -7,6 +7,7 @@ import type {
   Hold,
   HoldBy,
   RunRecord,
+  SlotPhase,
   SlotRecord,
   StopKind,
 } from './model.ts';
@@ -95,8 +96,13 @@ function breakerSignal(why: string): StopSignal {
   return { kind: 'drain', by: 'breaker', reason: 'breaker', why };
 }
 
+const PREPARING: readonly SlotPhase[] = Object.freeze(['claimed', 'ordered', 'launched']);
+
 function itemCap(state: DirectorState): StopSignal | undefined {
   const { caps, counters } = state;
+  if (state.slots.some((slot) => slot.role === 'worker' && PREPARING.includes(slot.phase))) {
+    return undefined;
+  }
   if (caps.maxItems !== null && counters.runs >= caps.maxItems) {
     return capSignal(`--max-items ${String(caps.maxItems)} reached`);
   }

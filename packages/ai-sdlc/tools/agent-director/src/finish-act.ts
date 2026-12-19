@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from './attempt.ts';
-import type { OrderInput, ResultFile, WorkOrder } from './documents.ts';
+import type { EffectKind, OrderInput, ResultFile, WorkOrder } from './documents.ts';
 import { ownershipGate } from './effect-own.ts';
 import type { EffectDeps, EffectEnd } from './effect-types.ts';
 import { runEffects } from './effects.ts';
@@ -24,6 +24,12 @@ export interface ActInput {
 }
 type Stage = (a: ActInput, held: Held) => Op<Step, StateError>;
 
+const MOVING: readonly EffectKind[] = Object.freeze([
+  'swap-state-label',
+  'close-issue',
+  'queue-pr',
+  'enqueue-pr',
+]);
 const GO: Step = Object.freeze({ kind: 'go' });
 
 export function lostEnding(
@@ -333,6 +339,7 @@ export function act(a: ActInput): Op<Step, StateError> {
         cause: result.cause,
         routeLine: a.r.made?.routeLine,
         made: a.r.from === 'made',
+        moved: result.effects.some((effect) => MOVING.includes(effect.kind)),
         keepWorktree: a.r.keepWorktree ?? false,
         extra: a.r.traceExtra ?? [],
         read: result.trace.read,

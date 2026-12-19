@@ -321,10 +321,17 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       failures: 1,
       why: 'boom',
     });
-    const done = await started(completedSeed());
+    const done = await started(handoffSeed());
     await runFinish(done);
     expect(slotOf(done)?.failedInRow).toBe(0);
     expect(done.cell.get().cooldowns).toHaveLength(0);
+  });
+
+  it('[FIN-10b] a completed run that did not move the stage sets the item cooldown without a failure', async () => {
+    const stayed = await started(completedSeed());
+    await runFinish(stayed);
+    expect(slotOf(stayed)?.failedInRow).toBe(0);
+    expect(stayed.cell.get().cooldowns[0]).toMatchObject({ issue: ISSUE, failures: 0 });
   });
 
   it('[FIN-11] the summary names the slot, issue, state, outcome and tokens', async () => {
@@ -606,7 +613,14 @@ describe('finish: pure parts', () => {
       afterRun(
         state,
         'none',
-        { outcome: 'failed', released: 'stopped', made: false, cause: 'x', kept: false },
+        {
+          outcome: 'failed',
+          released: 'stopped',
+          made: false,
+          cause: 'x',
+          kept: false,
+          moved: false,
+        },
         0,
         1,
         1,

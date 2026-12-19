@@ -80,6 +80,7 @@ export interface Ending {
   readonly made: boolean;
   readonly noWrite: boolean;
   readonly kept: boolean;
+  readonly moved: boolean;
   readonly retry: string | undefined;
   readonly stop: string | undefined;
   readonly extra: readonly string[];
