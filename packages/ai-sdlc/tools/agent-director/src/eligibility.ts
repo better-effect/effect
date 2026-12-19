@@ -292,10 +292,13 @@ function levelOf(input: {
   readonly policy: VendorPolicy;
   readonly stage: ReviewStage;
   readonly authorVendor: string;
+  readonly workVendor: string | undefined;
   readonly barred: ReadonlySet<string>;
 }): Eligibility {
   const { m, worker, policy, stage, authorVendor } = input;
-  if (worker.vendor !== authorVendor) return { kind: 'yes', independence: 'cross-vendor' };
+  if (worker.vendor !== authorVendor && worker.vendor !== input.workVendor) {
+    return { kind: 'yes', independence: 'cross-vendor' };
+  }
   if (policy.sameVendorReviewers.includes(worker.vendor)) {
     return { kind: 'yes', independence: 'same-vendor' };
   }
@@ -318,6 +321,16 @@ function lateRound(
   return ofStage.some((verdict) => verdict.reviewer === undefined)
     ? { kind: 'unknown', why: 'a verdict of this stage names no reviewer' }
     : undefined;
+}
+
+function workVendorOf(
+  s: EligibilitySnapshot,
+  stage: ReviewStage,
+  policy: VendorPolicy,
+): string | undefined {
+  return stage === 'plan-review' || s.workModel === undefined
+    ? undefined
+    : policy.vendorOf(s.workModel);
 }
 
 function reviewEligibility(
@@ -344,7 +357,8 @@ function reviewEligibility(
     return { kind: 'no', why: `plan of ${authorVendor} goes to ${planVendor}` };
   }
   const barred = new Set([...contributors.ids, worker.agentId]);
-  return levelOf({ m, s, worker, policy, stage, authorVendor, barred });
+  const workVendor = workVendorOf(s, stage, policy);
+  return levelOf({ m, s, worker, policy, stage, authorVendor, workVendor, barred });
 }
 
 export function mayWork(

@@ -1,4 +1,4 @@
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import type { TrackerError } from './errors.ts';
@@ -11,6 +11,7 @@ import {
   toBlocker,
   toChecks,
   toComment,
+  toCommit,
   toIssue,
   toIssueRef,
   toPull,
@@ -18,6 +19,7 @@ import {
   toReview,
   unreadable,
 } from './tracker-decode.ts';
+import { modelOfMessage } from './commit-model.ts';
 import { runnerOf } from './tracker-run.ts';
 import { trackerWrites } from './tracker-writes.ts';
 
@@ -120,7 +122,26 @@ export function trackerPort(input: TrackerInput): TrackerPort {
           decodeAll(lines, toComment),
         ),
       );
-      return { ...base, checks, reviews, reviewComments };
+      const commits = await ctx.use(
+        settle(
+          pagedRows(
+            'commits',
+            `${api}/pulls/${String(n)}/commits?per_page=100`,
+            (lines) => decodeAll(lines, toCommit),
+            '.[] | {message: .commit.message, parents: (.parents | length)}',
+          ),
+        ),
+      );
+      const newest =
+        commits.kind === 'ok' ? commits.value.findLast((commit) => !commit.merge) : undefined;
+      const workModel = newest === undefined ? undefined : modelOfMessage(newest.message);
+      return {
+        ...base,
+        checks,
+        reviews,
+        reviewComments,
+        ...(workModel === undefined ? {} : { workModel }),
+      };
     });
   const openPullOf: TrackerPort['openPullOf'] = (branch) =>
     op<{ errors: TrackerError }>('open-pull-of')(async (ctx) => {

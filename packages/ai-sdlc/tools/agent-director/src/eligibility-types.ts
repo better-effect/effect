@@ -21,6 +21,7 @@ export interface EligibilitySnapshot {
   readonly issueComments: readonly EligibilityComment[];
   readonly pullComments: readonly EligibilityComment[];
   readonly reviews: readonly EligibilityComment[];
+  readonly workModel?: string;
 }
 export type ReviewStage = 'plan-review' | 'red-review' | 'code-review';
 export type Artifact = 'plan' | 'tests' | 'code';
