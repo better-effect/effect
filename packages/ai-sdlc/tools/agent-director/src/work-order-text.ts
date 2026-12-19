@@ -11,6 +11,7 @@ export type FollowUpCause =
             readonly path: string;
             readonly base: string;
             readonly conflicts: readonly string[];
+            readonly prepared: boolean;
           }
         | undefined;
     }
@@ -166,12 +167,14 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
     ),
   ];
   if (cause.scratch !== undefined) {
-    const conflicts =
-      cause.scratch.conflicts.length === 0
+    const { path, base, conflicts, prepared } = cause.scratch;
+    const state = prepared ? 'installed and built' : 'not installed and not built';
+    const stopped =
+      conflicts.length === 0
         ? ''
-        : ` The merge of main stopped with conflicts in: ${cause.scratch.conflicts.join(', ')}. Take the side of main, then run the generators again.`;
+        : ` The merge of main stopped with conflicts in: ${conflicts.join(', ')}. Take the side of main in each of them, install, and run the generators again.`;
     lines.push(
-      `- Your scratch worktree is \`${cause.scratch.path}\`, detached at \`${cause.scratch.base}\`, installed and built.${conflicts} The agent-director removes it at the end of the run.`,
+      `- Your scratch worktree is \`${path}\`, detached at \`${base}\`, ${state}.${stopped} The agent-director removes it at the end of the run.`,
     );
   }
   return lines;

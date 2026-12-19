@@ -90,6 +90,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         path: '/main/.worktrees/plan-7-scratch',
         base: 'origin/main',
         conflicts: ['a.ts'],
+        prepared: false,
       },
     });
     expect(text).toContain('# Work order octo/mbp/mbp-worker-1@20261218T100000Z, round 2');
@@ -99,6 +100,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'the request `failed-log 5` failed; the file holds the error. Decide without that input.',
     );
     expect(text).toContain('stopped with conflicts in: a.ts. Take the side of main');
+    expect(text).toContain('not installed and not built');
     expect(text).toContain('result-1.json');
     expect(text).toContain('Go on from where you stopped.');
   });

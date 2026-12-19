@@ -56,11 +56,15 @@ export interface Gathered {
 }
 export interface Scratched {
   readonly info:
-    | { readonly path: string; readonly base: string; readonly conflicts: readonly string[] }
+    | {
+        readonly path: string;
+        readonly base: string;
+        readonly conflicts: readonly string[];
+        readonly prepared: boolean;
+      }
     | undefined;
   readonly failed: readonly string[];
   readonly stopped: boolean;
-  readonly worktree: WorktreeRecord | undefined;
 }
 
 export const SEARCH_LIMIT = 20;

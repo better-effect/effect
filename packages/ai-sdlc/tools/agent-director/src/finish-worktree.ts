@@ -65,6 +65,7 @@ function keptReason(
   return op('worktree-kept-reason')(async (ctx) => {
     const process = await ctx.use(processReason(d, path));
     if (process !== undefined) return process;
+    if (run.worktree?.path !== path) return undefined;
     const status = await ctx.use(attempt(d.git.status(path)));
     if (status.kind === 'ok' && status.value.length > 0) {
       return `${String(status.value.length)} files are not committed`;
