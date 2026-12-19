@@ -58,7 +58,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(place).toStrictEqual({ workspaceId: 'ws-1', paneId: 'pane-1' });
     expect(agent.status).toBe('idle');
     expect(await value(herdr.agent('slot'))).toStrictEqual(agent);
-    expect(await value(herdr.read('slot', 'visible'))).toContain('--model m');
+    expect(await value(herdr.read('slot', 'visible'))).toContain('claude model m');
   });
 
   it('[ADFK-02] a prompt turns the agent to working and a set status reads back', async () => {

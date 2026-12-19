@@ -546,9 +546,11 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const real = await started([...WITH_CONFIG, '--herdr', 'node herdr.js'], [...REPLIES, 'go'], {
       world: { herdrVersion: '1.4.0' },
     });
-    const refused = errorOf(real);
-    expect(refused).toBeInstanceOf(CheckFailed);
-    expect(refused instanceof CheckFailed ? refused.message : '').toContain('verified with Herdr');
+    const kept = endOf(real);
+    expect(kept.kind === 'go' ? kept.plan.herdrDouble : undefined).toBe(false);
+    expect(real.prompter.said.some((line) => line.includes('claude verified with Herdr'))).toBe(
+      true,
+    );
     const stub = await started([...WITH_CONFIG, '--herdr', 'node stub.ts'], [...REPLIES, 'go']);
     const double = endOf(stub);
     expect(double.kind === 'go' ? double.plan.herdrDouble : undefined).toBe(true);
@@ -560,7 +562,8 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const unasked = await started(WITH_CONFIG, [...REPLIES, 'go'], {
       world: { herdrDouble: true },
     });
-    expect(errorOf(unasked)).toBeInstanceOf(CheckFailed);
+    const stayed = endOf(unasked);
+    expect(stayed.kind === 'go' ? stayed.plan.herdrDouble : undefined).toBe(false);
   });
 
   it('[AD-CLI-23] the settings of Claude Code reach the harness check: an apiKeyHelper leaves Claude out (invalid)', async () => {

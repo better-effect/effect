@@ -5,7 +5,7 @@ export {
   isNotFound,
   statusOf,
   toAgent,
-  toIntegration,
+  toIntegrations,
   toPlace,
   toWorkspace,
 } from '../herdr-decode.ts';

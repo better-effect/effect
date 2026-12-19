@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { LoginKind } from '../model.ts';
 import type { Exec, ExecOutput, HarnessPort } from '../ports.ts';
-import { EXIT_TWICE, noEnv, outputOf, plainText, portOf } from './shared.ts';
+import { ANY_LINE, EXIT_TWICE, noEnv, outputOf, plainText, portOf } from './shared.ts';
 
 export const GROK_DOCS = 'https://grok.com/product/build';
 export const GROK_KEY_VARIABLES: readonly string[] = Object.freeze(['XAI_API_KEY', 'GROK_API_KEY']);
@@ -55,5 +55,7 @@ export function grokHarness(input: { readonly exec: Exec }): HarnessPort {
       }),
     startArgs: (model) => ['-m', model, '--always-approve'],
     startEnv: noEnv,
+    verifiedWithHerdr: true,
+    modelProof: ANY_LINE,
   });
 }

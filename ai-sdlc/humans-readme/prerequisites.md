@@ -44,7 +44,7 @@ Repository settings: only squash merging is allowed, auto-merge is allowed, head
 
 The runner `pnpm contribute` starts each session in Herdr, a terminal workspace manager. Herdr replaces the old session app and its MCP server: no outside driver, no thread tools and no pairing.
 
-1. **Install Herdr.** `brew install herdr`. Start its server once with `herdr` in a terminal, then detach with `ctrl+b q`. `herdr status server` must end with 0.
+1. **Install Herdr.** `brew install herdr`. Start its server once with `herdr` in a terminal, then detach with `ctrl+b q`. `herdr status server --json` must print `"running":true`. Its exit code is 0 also when the server is down.
 2. **Check it.** `pnpm contribute --check-herdr` lists each method or field of Herdr that the runner needs and that is missing. It prints `herdr contract: every method and field is there` when none is missing, and ends with 0. It ends with 1 otherwise. The runner starts Herdr with the command `herdr`. `--herdr "<command>"` or the variable `AGENT_DIRECTOR_HERDR` names another command.
 3. **Log in each harness** with a subscription: Claude Code, Codex, OpenCode or Grok. The runner leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
 4. **Install the telemetry collector** (`ai-sdlc/humans-readme/telemetry.md`). Without it the runner starts and warns that it has no usage numbers.

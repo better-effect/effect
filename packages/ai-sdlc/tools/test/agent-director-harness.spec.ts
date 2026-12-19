@@ -331,7 +331,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
     return undefined;
   });
 
-  it('[AD-HAR-15] the registry has the four harnesses in order; verifiedWithHerdr is false and modelProof undefined for each (valid)', async () => {
+  it('[AD-HAR-15] the registry has the four harnesses in order; claude, codex and grok are verified with Herdr by a fake harness and opencode is not; each verified harness has a model proof that takes any line (valid)', async () => {
     const list = harnessRegistry({ exec: fakeExec([]), claudeModels: ['claude-opus-5-5'] });
     expect(list.map((harness) => harness.kind)).toStrictEqual([
       'claude',
@@ -340,16 +340,19 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'grok',
     ]);
     expect(list.map((harness) => harness.verifiedWithHerdr)).toStrictEqual([
+      true,
+      true,
       false,
-      false,
-      false,
-      false,
+      true,
     ]);
-    expect(list.map((harness) => harness.modelProof)).toStrictEqual([
+    expect(
+      list.map((harness) => harness.modelProof?.test('  ▝▜█████▛▘  Sonnet 5.5 · Max')),
+    ).toStrictEqual([true, true, undefined, true]);
+    expect(list.map((harness) => harness.modelProof?.test('   '))).toStrictEqual([
+      false,
+      false,
       undefined,
-      undefined,
-      undefined,
-      undefined,
+      false,
     ]);
     expect(harnessOf(list, 'grok')?.command).toBe('grok');
     expect(harnessOf([], 'grok')).toBeUndefined();

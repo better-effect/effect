@@ -125,15 +125,19 @@ export function startDialogs(deps: SessionDeps, input: StartInput): Op<Mid> {
   });
 }
 
-function proven(deps: SessionDeps, input: StartInput): Op<boolean> {
-  return op('start-proof')(async (ctx) => {
+type Proof = { readonly proven: true } | { readonly proven: false; readonly screen: string };
+
+function proven(deps: SessionDeps, input: StartInput): Op<Proof> {
+  return op('start-proof')(async (ctx): Promise<Proof> => {
     const proof = deps.harnessOf(input.harness).modelProof;
-    if (proof === undefined) return false;
+    if (proof === undefined) return { proven: false, screen: '' };
     const until = deps.clock.now() + PROOF_MS;
+    let screen = '';
     for (;;) {
       const read = await ctx.use(tried(deps.herdr.read(input.slot, SCREEN_LAST)));
-      if (read.ok && provesModel(read.value, proof, input.model)) return true;
-      if (deps.clock.now() >= until) return false;
+      if (read.ok) screen = read.value;
+      if (read.ok && provesModel(read.value, proof, input.model)) return { proven: true };
+      if (deps.clock.now() >= until) return { proven: false, screen };
       await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
     }
   });
@@ -141,7 +145,13 @@ function proven(deps: SessionDeps, input: StartInput): Op<boolean> {
 
 export function proveAndMark(deps: SessionDeps, input: StartInput): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('start-prove')(async (ctx) => {
-    if (!(await ctx.use(proven(deps, input)))) {
+    const proof = await ctx.use(proven(deps, input));
+    if (!proof.proven) {
+      deps.log.event({
+        slot: input.slot,
+        event: 'model-not-confirmed',
+        detail: { screen: bottomOf(proof.screen) },
+      });
       await ctx.use(endHarness(deps, { target: input.slot, harness: input.harness }));
       return notStarted('model not confirmed');
     }

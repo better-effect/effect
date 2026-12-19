@@ -101,13 +101,43 @@ describe('session environment: unit tests generated from this BDD description: G
   it('[ADEV-07] the model proof needs a matching line that holds the model id', () => {
     const proof = /claude/u;
     expect(
-      provesModel('welcome\nclaude --model claude-sonnet-5-5\n', proof, 'claude-sonnet-5-5'),
+      provesModel('welcome\n  ▘▘ ▝▝  claude-sonnet-5-5 · Claude Max\n', proof, 'claude-sonnet-5-5'),
     ).toBe(true);
     expect(
       provesModel('claude --model other\nsonnet-5-5 elsewhere', proof, 'claude-sonnet-5-5'),
     ).toBe(false);
     expect(provesModel('opencode glm-5 ready', /opencode/u, 'openrouter/glm-5')).toBe(true);
     expect(provesModel('CLAUDE-SONNET-5-5 claude', proof, 'claude-sonnet-5-5')).toBe(true);
+  });
+
+  it('[ADEV-11] the echo of the start command in the shell is no proof, because it holds the model id before the harness drew anything', () => {
+    const echo = '% claude --model claude-sonnet-5-5 --permission-mode bypassPermissions -n slot';
+    const any = /\S/u;
+    expect(provesModel(echo, any, 'claude-sonnet-5-5')).toBe(false);
+    expect(
+      provesModel('% codex -m gpt-6-luna -c model_reasoning_effort=high', any, 'gpt-6-luna'),
+    ).toBe(false);
+    expect(provesModel('% grok --model=grok-5 --always-approve', any, 'grok-5')).toBe(false);
+    expect(provesModel(`${echo}\nclaude-sonnet-5-5 · Claude Max`, any, 'claude-sonnet-5-5')).toBe(
+      true,
+    );
+  });
+
+  it('[ADEV-12] the model line of a harness that writes the display name of the model is a proof', () => {
+    const any = /\S/u;
+    expect(provesModel('Sonnet 5.5 · Claude Max', any, 'claude-sonnet-5-5')).toBe(true);
+    expect(provesModel('model:     gpt-6-luna   /model to change', any, 'gpt-6-luna')).toBe(true);
+    expect(provesModel('Sonnet 4.5 · Claude Max', any, 'claude-sonnet-5-5')).toBe(false);
+    expect(provesModel('Sonnet 5.55 · Claude Max', any, 'claude-sonnet-5-5')).toBe(false);
+    expect(provesModel('Opus 5.5 · Claude Max', any, 'claude-sonnet-5-5')).toBe(false);
+  });
+
+  it('[ADEV-13] a line with a flag that is not followed by the model id may still prove the model', () => {
+    const any = /\S/u;
+    expect(provesModel('--verbose on | claude-sonnet-5-5 ready', any, 'claude-sonnet-5-5')).toBe(
+      true,
+    );
+    expect(provesModel('model glm-5 --effort high', any, 'openrouter/glm-5')).toBe(true);
   });
 
   it('[ADEV-08] a missing proof pattern proves nothing, and a pattern with the flag g does not carry state', () => {
