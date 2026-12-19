@@ -327,6 +327,13 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(done.cell.get().cooldowns).toHaveLength(0);
   });
 
+  it('[FIN-10c] a run that a person stopped does not count against the slot (invalid)', async () => {
+    const stopped = await started(completedSeed());
+    await runFinish(stopped, { from: 'release', outcome: 'failed', cause: 'stopped-by-a-person' });
+    expect(slotOf(stopped)?.failedInRow).toBe(0);
+    expect(stopped.cell.get().counters.failedAt).toHaveLength(1);
+  });
+
   it('[FIN-10b] a completed run that did not move the stage sets the item cooldown without a failure', async () => {
     const stayed = await started(completedSeed());
     await runFinish(stayed);

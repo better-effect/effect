@@ -62,6 +62,13 @@ function cooldownsOf(
   return [...state.cooldowns.filter((cooldown) => cooldown.issue !== issue), next];
 }
 
+const NOT_THE_SLOT: readonly string[] = Object.freeze(['stopped-by-a-person']);
+
+function slotFailureOf(failed: boolean, cause: string | undefined, before: number): number {
+  if (!failed) return 0;
+  return cause !== undefined && NOT_THE_SLOT.includes(cause) ? before : before + 1;
+}
+
 export function afterRun(
   state: DirectorState,
   slot: string,
@@ -86,7 +93,7 @@ export function afterRun(
             ...item,
             run: null,
             phase: 'free',
-            failedInRow: failed ? item.failedInRow + 1 : 0,
+            failedInRow: slotFailureOf(failed, end.cause, item.failedInRow),
             nextPickAt: end.kept ? isoOf(now + breakerMs) : item.nextPickAt,
           }
         : item,
