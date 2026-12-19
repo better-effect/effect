@@ -80,6 +80,7 @@ export function sampleFlags(patch: Partial<Flags> = {}): Flags {
     setup: false,
     dryRun: false,
     once: false,
+    anyReviewer: false,
     status: false,
     stop: undefined,
     checkHerdr: false,

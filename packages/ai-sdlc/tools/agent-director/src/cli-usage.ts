@@ -5,6 +5,7 @@ export const USAGE: string = Object.freeze(
     '  --setup                      ask again which harnesses, models and workers to run',
     '  --dry-run                    run the checks and the pick; write nothing and start no session',
     '  --once                       stop after one run for each slot',
+    '  --any-reviewer               a worker may review the plan or the code of any vendor (never its own work)',
     '  --status                     print the state of the running agent-director',
     '  --stop [now]                 ask the running agent-director to drain, or to stop now',
     '  --check-herdr                check the Herdr contract and print each field that is missing',

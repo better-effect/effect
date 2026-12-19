@@ -269,6 +269,7 @@ export interface Flags {
   readonly setup: boolean;
   readonly dryRun: boolean;
   readonly once: boolean;
+  readonly anyReviewer: boolean;
   readonly status: boolean;
   readonly stop: 'drain' | 'now' | undefined;
   readonly checkHerdr: boolean;

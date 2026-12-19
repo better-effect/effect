@@ -293,7 +293,7 @@ function startPlan(
         { files: deps.files, tracker, ask },
       ),
     );
-    const vendors = vendorPolicyOf(policy);
+    const vendors = vendorPolicyOf(policy, flags.anyReviewer);
     const slots = deps.slotsOf(answer, (line) => vendors.vendorOf(line.model));
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));

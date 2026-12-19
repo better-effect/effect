@@ -260,6 +260,27 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     expect(why(s, worker(B, GROK), 'plan-review')).toBe('no: plan of OpenAI goes to Anthropic');
   });
 
+  it('[ADEL-23B] with any reviewer a plan of OpenAI may go to a worker of any vendor, but never to its own contributor', () => {
+    const open: VendorPolicy = {
+      ...POLICY,
+      sameVendorReviewers: ['OpenAI', 'Anthropic', 'xAI'],
+      planReviewerOf: () => undefined,
+    };
+    const s = snap([planReady(A, GPT)]);
+    expect(mayWork(s, worker(B, GROK), 'plan-review', open)).toStrictEqual({
+      kind: 'yes',
+      independence: 'cross-vendor',
+    });
+    expect(mayWork(s, worker(B, GPT), 'plan-review', open)).toStrictEqual({
+      kind: 'yes',
+      independence: 'same-vendor',
+    });
+    expect(mayWork(s, worker(A, GPT), 'plan-review', open)).toStrictEqual({
+      kind: 'no',
+      why: 'contributor',
+    });
+  });
+
   it('[ADEL-24] the same vendor with no reviewer rule and no grant may not review', () => {
     const s = snap([greenReady(A, GPT)]);
     expect(why(s, worker(B, GPT), 'code-review')).toBe('no: same vendor, no grant');

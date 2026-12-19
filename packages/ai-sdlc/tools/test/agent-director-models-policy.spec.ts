@@ -137,4 +137,19 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     expect(vendors.planReviewerOf('OpenAI')).toBe('Anthropic');
     expect(vendors.planReviewerOf('xAI')).toBeUndefined();
   });
+
+  it('[AD-POL-12] with any reviewer every vendor reviews the same vendor and no plan reviewer vendor is named (valid)', () => {
+    const vendors = vendorPolicyOf(policy(), true);
+    expect(vendors.vendorOf('gpt-6-luna')).toBe('OpenAI');
+    expect(vendors.vendorOf('mistral-large')).toBeUndefined();
+    expect(vendors.sameVendorReviewers).toStrictEqual([
+      'OpenAI',
+      'Anthropic',
+      'xAI',
+      'DeepSeek',
+      'Z.ai',
+    ]);
+    expect(vendors.planReviewerOf('OpenAI')).toBeUndefined();
+    expect(vendorPolicyOf(policy(), false).planReviewerOf('OpenAI')).toBe('Anthropic');
+  });
 });
