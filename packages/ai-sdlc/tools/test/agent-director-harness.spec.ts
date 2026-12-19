@@ -100,7 +100,7 @@ function wordsOf(calls: readonly ExecInput[]): readonly string[] {
   return calls.map((call) => [call.command, ...call.args].join(' '));
 }
 
-describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only and a failure never throws', () => {
+describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, and the two interrupts that end Claude Code, Codex and Grok go out in one key call', () => {
   it('[AD-HAR-01] each --version text gives its version: "2.1.352 (Claude Code)", "codex-cli 0.178.0", "opencode v2.5.1", "grok 1.0.112 (87734434fd21) [stable]" (valid)', async () => {
     const exec = fakeExec(versionRules());
     const found = await Promise.all(
@@ -327,7 +327,9 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '/new',
       '/clear',
     ]);
-    expect(claude.exitKeys).toStrictEqual([['ctrl+c'], ['ctrl+c']]);
+    expect(claude.exitKeys).toStrictEqual([['ctrl+c', 'ctrl+c']]);
+    expect(codex.exitKeys).toStrictEqual([['ctrl+c', 'ctrl+c']]);
+    expect(grok.exitKeys).toStrictEqual([['ctrl+c', 'ctrl+c']]);
     expect(opencode.exitKeys).toStrictEqual([['ctrl+c']]);
     expect(claude.docs).toBe('https://code.claude.com/docs/en/setup');
     expect(grok.docs).toBe('https://grok.com/product/build');

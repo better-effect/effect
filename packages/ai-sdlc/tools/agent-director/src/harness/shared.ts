@@ -70,7 +70,8 @@ export function portOf(seed: HarnessSeed): HarnessPort {
 }
 
 const INTERRUPT: readonly string[] = Object.freeze(['ctrl+c']);
-export const EXIT_TWICE: readonly (readonly string[])[] = Object.freeze([INTERRUPT, INTERRUPT]);
+const INTERRUPT_TWICE: readonly string[] = Object.freeze(['ctrl+c', 'ctrl+c']);
+export const EXIT_TWICE: readonly (readonly string[])[] = Object.freeze([INTERRUPT_TWICE]);
 export const EXIT_ONCE: readonly (readonly string[])[] = Object.freeze([INTERRUPT]);
 
 export function noEnv(): Readonly<Record<string, string>> {
