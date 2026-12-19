@@ -26,6 +26,7 @@ export interface FakeHerdr extends HerdrPort {
   setScreen: (name: string, source: ScreenSource, text: string) => void;
   failNext: (method: keyof HerdrPort, code: string) => void;
   setSessionRef: (name: string, ref: string) => void;
+  setForeground: (paneID: string, programs: readonly string[] | undefined) => void;
 }
 
 interface Entry {
@@ -36,6 +37,7 @@ interface Entry {
 const CLEAR_COMMANDS: readonly string[] = Object.freeze(['/clear', '/new']);
 const EXIT_KEYS: readonly string[] = Object.freeze(['ctrl+c', 'ctrl+c']);
 const VERSION = '0.0.0-fake';
+const SHELL = 'zsh';
 
 function missing(name: string): HerdrError {
   return new HerdrError({ message: `no agent ${name}`, code: HERDR_CODES.notFound });
@@ -50,6 +52,7 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
   const spaces = new Map<string, Workspace>();
   const paneSpace = new Map<string, string>();
   const entries = new Map<string, Entry>();
+  const foregrounds = new Map<string, readonly string[] | undefined>();
   let workspaceCount = (seed.workspaces ?? []).length;
   let sessionCount = 0;
   for (const space of seed.workspaces ?? []) {
@@ -62,7 +65,10 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
       screens: { visible: '', 'recent-unwrapped': '', detection: '' },
     });
   }
-  const find = (name: string): Entry | HerdrError => entries.get(name) ?? missing(name);
+  const byPane = (target: string): Entry | undefined =>
+    [...entries.values()].find((entry) => entry.agent.paneId === target);
+  const find = (name: string): Entry | HerdrError =>
+    entries.get(name) ?? byPane(name) ?? missing(name);
   const change = (name: string, patch: Partial<Agent>): void => {
     const entry = entries.get(name);
     if (entry !== undefined) entry.agent = { ...entry.agent, ...patch };
@@ -90,6 +96,9 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
     },
     setSessionRef: (name, ref) => {
       change(name, { sessionRef: ref });
+    },
+    setForeground: (paneID, programs) => {
+      foregrounds.set(paneID, programs);
     },
     version: () => b.invoke('version', [], () => ok(VERSION)),
     serverRuns: () => b.invoke('serverRuns', [], () => ok(true)),
@@ -141,9 +150,16 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
     waitOutput: (paneID, text, timeout) =>
       b.invoke('waitOutput', [paneID, text, timeout], () => done),
     setToken: (paneID, name, value) => b.invoke('setToken', [paneID, name, value], () => done),
+    foreground: (paneID) =>
+      b.invoke('foreground', [paneID], () => {
+        if (foregrounds.has(paneID)) return ok(foregrounds.get(paneID));
+        const there = [...entries.values()].find((entry) => entry.agent.paneId === paneID);
+        return ok([there === undefined ? SHELL : there.agent.kind]);
+      }),
     agents: () =>
       b.invoke('agents', [], () => ok([...entries.values()].map((entry) => entry.agent))),
-    agent: (name) => b.invoke('agent', [name], () => ok(entries.get(name)?.agent)),
+    agent: (name) =>
+      b.invoke('agent', [name], () => ok((entries.get(name) ?? byPane(name))?.agent)),
     startAgent: (input) =>
       b.invoke(
         'startAgent',
@@ -189,9 +205,9 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
       ),
     sendKeys: (name, keys) =>
       b.invoke('sendKeys', [name, keys], () =>
-        withAgent(name, () => {
+        withAgent(name, (entry) => {
           if (keys.length === EXIT_KEYS.length && keys.every((key, at) => key === EXIT_KEYS[at])) {
-            entries.delete(name);
+            entries.delete(entry.agent.name);
           }
         }),
       ),

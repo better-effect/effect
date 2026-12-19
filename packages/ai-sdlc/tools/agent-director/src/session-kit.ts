@@ -71,6 +71,17 @@ export function setToken(deps: SessionDeps, paneID: string, value: string): Op<v
   });
 }
 
+export function liveServer(deps: SessionDeps): Op<string | undefined> {
+  return op('live-server')(async (ctx) => {
+    const found = await ctx.use(tried(deps.herdr.serverID()));
+    return found.ok ? found.value : undefined;
+  });
+}
+
+export function startedHere(record: SlotRecord, server: string | undefined): boolean {
+  return server !== undefined && record.session.startedIn === server;
+}
+
 export function endHarness(
   deps: SessionDeps,
   input: { readonly target: string; readonly harness: HarnessKind },

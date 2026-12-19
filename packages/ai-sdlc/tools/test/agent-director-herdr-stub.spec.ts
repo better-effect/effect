@@ -93,7 +93,9 @@ describe('herdr stub: unit tests generated from this BDD description: Given the 
     const { port } = driven();
     expect(valueOf(await runOp(port.version()))).toBe('0.0.0-stub');
     expect(valueOf(await runOp(port.serverRuns()))).toBe(true);
-    expect(valueOf(await runOp(port.serverID()))).toBe('4242');
+    expect(valueOf(await runOp(port.serverID()))).toMatch(
+      new RegExp(`^${String(process.pid)}@.+`, 'u'),
+    );
   });
 
   it('[ADHS-04] the state is kept in the file between calls', async () => {

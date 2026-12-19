@@ -23,7 +23,6 @@ export interface StubAgent {
 
 export interface HerdrStubState {
   counter: number;
-  serverPid: number;
   workspaces: StubWorkspace[];
   agents: StubAgent[];
   panes: Record<string, string>;
@@ -55,6 +54,7 @@ export const STUB_METHODS: readonly string[] = Object.freeze([
   'pane.run',
   'pane.wait_output',
   'pane.report_metadata',
+  'pane.process_info',
   'notification.show',
 ]);
 const CLEAR_COMMANDS: readonly string[] = Object.freeze(['/clear', '/new']);
@@ -63,7 +63,6 @@ const EXIT_KEYS: readonly string[] = Object.freeze(['ctrl+c', 'ctrl+c']);
 export function emptyStubState(): HerdrStubState {
   return {
     counter: 0,
-    serverPid: 4242,
     workspaces: [],
     agents: [],
     panes: {},
@@ -220,6 +219,15 @@ function paneWait({ state, args }: Context): Reply {
     : fail('timeout', `no output ${text} in ${pane}`);
 }
 
+function paneProcessInfo({ state, args }: Context): Reply {
+  const pane = valueOf(args, '--pane') ?? '';
+  if (!(pane in state.panes)) return fail('not_found', `no pane ${pane}`);
+  const agent = state.agents.find((known) => known.paneId === pane);
+  return good({
+    foreground_processes: [{ pid: 1, name: agent === undefined ? 'zsh' : agent.kind }],
+  });
+}
+
 function paneToken({ state, args }: Context): Reply {
   const [name = '', value = ''] = (valueOf(args, '--token') ?? '').split('=');
   state.tokens[`${args[2] ?? ''}:${name}`] = value;
@@ -253,8 +261,12 @@ function writeResult(entry: StubScriptEntry): void {
   if (entry.result !== undefined) writeFileSync(entry.result.path, entry.result.text);
 }
 
+function isTarget(agent: StubAgent, target: string | undefined): boolean {
+  return agent.name === target || agent.paneId === target;
+}
+
 function agentGet({ state, script, args }: Context): Reply {
-  const agent = state.agents.find((known) => known.name === args[2]);
+  const agent = state.agents.find((known) => isTarget(known, args[2]));
   if (agent === undefined) return fail('not_found', `no agent ${args[2] ?? ''}`);
   const next = agent.queue.shift();
   if (next !== undefined) {
@@ -302,10 +314,10 @@ function workAgent(agent: StubAgent, entry: StubScriptEntry | undefined): Reply 
 
 function agentKeys({ state, args }: Context): Reply {
   const keys = args.slice(3);
-  const found = state.agents.some((known) => known.name === args[2]);
+  const found = state.agents.some((known) => isTarget(known, args[2]));
   if (!found) return fail('not_found', `no agent ${args[2] ?? ''}`);
   if (keys.length === EXIT_KEYS.length && keys.every((key, at) => key === EXIT_KEYS[at])) {
-    state.agents = state.agents.filter((known) => known.name !== args[2]);
+    state.agents = state.agents.filter((known) => !isTarget(known, args[2]));
   }
   return good();
 }
@@ -335,6 +347,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({
   'pane run': paneRun,
   'pane wait-output': paneWait,
   'pane report-metadata': paneToken,
+  'pane process-info': paneProcessInfo,
   'agent start': agentStart,
   'agent list': agentList,
   'agent get': agentGet,
@@ -344,7 +357,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = Object.freeze({
   'integration status': integrationStatus,
   'integration install': integrationInstall,
   'notification show': () => good(),
-  'status server': ({ state }) => good({ server: { pid: state.serverPid } }),
+  'status server': () => good({ server: { pid: process.ppid } }),
   'api schema': () => good({ methods: STUB_METHODS }),
 });
 

@@ -1,4 +1,11 @@
-import { isBoolean, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
+import {
+  isArray,
+  isBoolean,
+  isNumber,
+  isRecord,
+  isString,
+  propertyOf,
+} from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { HERDR_CODES } from './errors.ts';
 import type { AgentStatus, HerdrPlace } from './model.ts';
@@ -14,6 +21,7 @@ export const HERDR_METHODS: readonly string[] = Object.freeze([
   'pane.run',
   'pane.wait_output',
   'pane.report_metadata',
+  'pane.process_info',
   'notification.show',
 ]);
 
@@ -114,6 +122,29 @@ export function toIntegration(value: unknown): Integration | undefined {
     installed: propertyOf(value, 'installed', isBoolean) ?? false,
     outdated: propertyOf(value, 'outdated', isBoolean) ?? false,
   };
+}
+
+const FOREGROUND_KEYS: readonly string[] = Object.freeze([
+  'foreground_processes',
+  'processes',
+  'foreground',
+]);
+
+function programOf(item: unknown): string | undefined {
+  const named = propertyOf(item, 'name', isString);
+  if (named !== undefined) return named;
+  const command = isRecord(item) ? (item['cmdline'] ?? item['argv']) : undefined;
+  return isArray(command) ? command.find(isString) : propertyOf(item, 'cmdline', isString);
+}
+
+export function toForeground(value: unknown): readonly string[] | undefined {
+  const inner = isRecord(value) ? (value['process_info'] ?? value) : value;
+  const list = FOREGROUND_KEYS.map((key) => propertyOf(inner, key, isArray)).find(
+    (found) => found !== undefined,
+  );
+  if (list === undefined) return undefined;
+  const names = list.flatMap((item) => programOf(item) ?? []);
+  return names.length === list.length ? names : undefined;
 }
 
 export function toPlace(result: unknown): HerdrPlace | undefined {

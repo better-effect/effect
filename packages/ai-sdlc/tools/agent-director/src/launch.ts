@@ -10,6 +10,7 @@ import {
   mark,
   MAX_FOLLOW_SENDS,
   MAX_ORDER_SENDS,
+  NOT_IDLE,
   patchRecord,
   waiting,
 } from './launch-kit.ts';
@@ -82,6 +83,15 @@ function refused(deps: LaunchDeps, target: Target): Op<SendOutcome, StateError> 
   });
 }
 
+function unwritten(deps: LaunchDeps, target: Target, code: string): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('launch-unwritten')(async (ctx): Promise<SendOutcome> => {
+    if (target.mode.kind === 'order') {
+      await ctx.use(patchRecord(deps, target.slot, (record) => ({ ...record, phase: 'ordered' })));
+    }
+    return waiting(`herdr: ${code}`);
+  });
+}
+
 function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, StateError> {
   return op<{ errors: StateError }>('launch-dispatch')(
     async (ctx): Promise<SendOutcome | undefined> => {
@@ -94,7 +104,10 @@ function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, Stat
         return undefined;
       }
       if (sent.error.code === HERDR_CODES.blocked) return ctx.use(refused(deps, target));
-      await ctx.use(patchSession(deps, target.slot, { state: 'used' }));
+      if (sent.error.code === NOT_IDLE || sent.error.code === HERDR_CODES.notFound) {
+        return ctx.use(unwritten(deps, target, sent.error.code));
+      }
+      await ctx.use(delivered(deps, target));
       return undefined;
     },
   );
@@ -111,7 +124,7 @@ function resumed(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
       key: run.runId,
       proof: run.runId,
     };
-    return ctx.use(proven(deps, input, mode, target));
+    return ctx.use(proven(deps, input, mode, target, run.promptSentAt === null));
   });
 }
 
@@ -120,9 +133,10 @@ function proven(
   input: SendInput,
   mode: Mode,
   target: Target,
+  again: boolean,
 ): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('launch-proven')(async (ctx): Promise<SendOutcome> => {
-    const proved = await ctx.use(proveTurn(deps, target));
+    const proved = await ctx.use(proveTurn(deps, target, again));
     return proved.kind === 'resend' ? ctx.use(deliver(deps, input, mode)) : proved;
   });
 }
@@ -137,7 +151,7 @@ function deliver(deps: LaunchDeps, input: SendInput, mode: Mode): Op<SendOutcome
     if (!ready.go) return ready.outcome;
     const stop = await ctx.use(dispatch(deps, ready));
     if (stop !== undefined) return stop;
-    return ctx.use(proven(deps, input, mode, ready.target));
+    return ctx.use(proven(deps, input, mode, ready.target, mode.kind === 'follow'));
   });
 }
 

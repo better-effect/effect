@@ -64,6 +64,7 @@ export interface HerdrPort {
   runInPane: (paneId: string, command: string) => Op<void, HerdrError>;
   waitOutput: (paneId: string, text: string, timeout: number) => Op<void, HerdrError>;
   setToken: (paneId: string, name: string, value: string) => Op<void, HerdrError>;
+  foreground: (paneId: string) => Op<readonly string[] | undefined, HerdrError>;
   agents: () => Op<readonly Agent[], HerdrError>;
   agent: (name: string) => Op<Agent | undefined, HerdrError>;
   startAgent: (input: {

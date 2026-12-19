@@ -1,3 +1,4 @@
+import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { Answer } from '../agent-director/src/model.ts';
 import type { Agent, Workspace } from '../agent-director/src/ports.ts';
@@ -94,7 +95,7 @@ function blockedAtStart(screen: string): WrapHerdr {
   });
 }
 
-describe('sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake Herdr, When ensureSlots and retryStart run, Then one workspace and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a prompt, an existing session is reused only in the life of the Herdr server that started it, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog or a missing model proof gives no key and no false ready', () => {
+describe('sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake Herdr, When ensureSlots and retryStart run, Then one workspace and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a prompt, an existing session is reused only in the life of the Herdr server that started it, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog or a missing model proof gives no key and no false ready, nothing is typed into a pane that is not proven to hold an idle shell, a harness of another life of the server is never taken over, and no workspace is ever closed', () => {
   it('[ADSE-01] three slots on an empty Herdr are made and started', async () => {
     const rig = sessionRig();
     const answer = sampleAnswer({
@@ -201,7 +202,10 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
         lastTryAt: null,
       },
     });
-    const rig = existing({}, slot);
+    const rig = existing(
+      { herdr: { serverId: 's2', workspaces: [SPACE], agents: [agentOf(FIRST)] } },
+      slot,
+    );
     const result = await ensure(rig, answerOf(1), { serverId: 's2' });
     expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
     const methods = methodsOf(rig.herdr);
@@ -305,7 +309,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(0);
   });
 
-  it('[ADSE-16] a refused workspace create closes what this call made and keeps an earlier workspace', async () => {
+  it('[ADSE-16] a refused workspace create closes nothing, leaves what this call made for the next start and keeps an earlier workspace', async () => {
     let creates = 0;
     const rig = existing({
       wrap: (base) => ({
@@ -318,7 +322,8 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     });
     const result = await ensure(rig, answerOf(3));
     expect(result.kind === 'failure' ? result.error.name : 'none').toBe('HerdrError');
-    expect(callsOf(rig.herdr, 'closeWorkspace')).toStrictEqual([['ws-2']]);
+    expect(callsOf(rig.herdr, 'closeWorkspace')).toHaveLength(0);
+    expect(rig.log.events.some((event) => event.event === 'workspace-left')).toBe(true);
     expect(rig.cell.get().slots.map((slot) => slot.slot)).toStrictEqual([FIRST]);
   });
 
@@ -378,7 +383,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     expect(callsOf(rig.herdr, 'runInPane')).toHaveLength(0);
   });
 
-  it('[ADSE-21] a slot that is not in the answer closes with its workspace when it holds no run', async () => {
+  it('[ADSE-21] a slot that is not in the answer and holds no run leaves the state and keeps its workspace and session open', async () => {
     const gone = sampleSlot({
       slot: 'mbp-worker-9',
       herdr: { workspaceId: 'ws-9', paneId: 'pane-9' },
@@ -387,7 +392,13 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     await rig.cell.update((state) => ({ ...state, slots: [...state.slots, gone] }))({});
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.retiring).toStrictEqual([]);
-    expect(callsOf(rig.herdr, 'closeWorkspace')).toStrictEqual([['ws-9']]);
+    expect(callsOf(rig.herdr, 'closeWorkspace')).toHaveLength(0);
+    expect(valueOf(result)?.warnings).toStrictEqual([
+      'mbp-worker-9: left its Herdr workspace ws-9 open; a person closes it',
+    ]);
+    expect(rig.log.events.find((event) => event.event === 'slot-retired')?.slot).toBe(
+      'mbp-worker-9',
+    );
     expect(rig.cell.get().slots.map((slot) => slot.slot)).toStrictEqual([FIRST]);
   });
 
@@ -410,7 +421,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
         state: 'not-started',
         sessionRef: null,
         clearedAt: null,
-        startedIn: null,
+        startedIn: SERVER,
         lastTryAt: null,
       },
     });
@@ -449,7 +460,7 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
         state: 'not-started',
         sessionRef: null,
         clearedAt: null,
-        startedIn: null,
+        startedIn: SERVER,
         lastTryAt: null,
       },
     });
@@ -509,5 +520,172 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     rig.files.failNextWrite();
     const result = await ensure(rig, answerOf(1));
     expect(result.kind === 'failure' ? result.error.name : 'none').toBe('StateError');
+  });
+
+  it('[ADSE-29] an agent that only the list of agents shows in the pane is the occupant: it is ended before the environment line', async () => {
+    const hidden: WrapHerdr = (base) => ({
+      ...base,
+      agent: (name) =>
+        name === 'pane-1' ? async () => Promise.resolve(ok(undefined)) : base.agent(name),
+    });
+    const rig = sessionRig({
+      wrap: hidden,
+      herdr: { serverId: SERVER, workspaces: [SPACE], agents: [agentOf('someone-else')] },
+    });
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]?.start).toBe('ready');
+    expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual(['pane-1', ['ctrl+c', 'ctrl+c']]);
+    const methods = methodsOf(rig.herdr);
+    expect(methods.indexOf('sendKeys')).toBeLessThan(methods.indexOf('runInPane'));
+  });
+
+  it('[ADSE-30] a pane whose foreground is not a shell gets no typed line and the slot is not started', async () => {
+    const rig = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
+    rig.herdr.setForeground('pane-1', ['vim']);
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]).toStrictEqual({
+      slot: FIRST,
+      harness: 'claude',
+      model: SONNET,
+      start: 'not-started',
+      why: 'another program runs in the pane: vim',
+    });
+    expect(callsOf(rig.herdr, 'runInPane')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'sendKeys')).toHaveLength(0);
+  });
+
+  it('[ADSE-31] a pane whose foreground Herdr cannot tell is not proven idle: nothing is typed', async () => {
+    const rig = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
+    rig.herdr.setForeground('pane-1', undefined);
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]?.start).toBe('not-started');
+    expect(valueOf(result)?.reports[0]?.why).toBe('the pane is not proven to hold an idle shell');
+    expect(callsOf(rig.herdr, 'runInPane')).toHaveLength(0);
+  });
+
+  it('[ADSE-32] a refused foreground or agent list gives no typed line and names the Herdr code', async () => {
+    const first = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
+    first.herdr.failNext('foreground', 'failed');
+    expect(valueOf(await ensure(first, answerOf(1)))?.reports[0]?.why).toBe('herdr: failed');
+    expect(callsOf(first.herdr, 'runInPane')).toHaveLength(0);
+    let lists = 0;
+    const second = sessionRig({
+      herdr: { serverId: SERVER, workspaces: [SPACE] },
+      wrap: (base) => ({
+        ...base,
+        agents: () => {
+          lists += 1;
+          return lists === 1 ? base.agents() : failing('failed');
+        },
+      }),
+    });
+    expect(valueOf(await ensure(second, answerOf(1)))?.reports[0]?.why).toBe('herdr: failed');
+    expect(callsOf(second.herdr, 'runInPane')).toHaveLength(0);
+  });
+
+  it('[ADSE-33] a login shell and a shell with a path are shells', async () => {
+    for (const programs of [['-zsh'], ['/bin/bash'], ['fish', 'zsh'], []]) {
+      const rig = sessionRig({ herdr: { serverId: SERVER, workspaces: [SPACE] } });
+      rig.herdr.setForeground('pane-1', programs);
+      const result = await ensure(rig, answerOf(1));
+      expect(valueOf(result)?.reports[0]?.start).toBe('ready');
+      expect(callsOf(rig.herdr, 'runInPane')).toHaveLength(1);
+    }
+  });
+
+  it('[ADSE-34] retryStart never takes an idle agent that this life of the server did not start: it ends it and starts again', async () => {
+    for (const startedIn of [null, 'server-0']) {
+      const stuck = sampleSlot({
+        session: {
+          state: 'not-started',
+          sessionRef: null,
+          clearedAt: null,
+          startedIn,
+          lastTryAt: null,
+        },
+      });
+      const rig = existing({}, stuck);
+      rig.herdr.setScreen(FIRST, 'visible', `claude --model ${SONNET}`);
+      const result = await drive(
+        retryStart(rig.deps, { slot: FIRST, serverId: SERVER })({}),
+        rig.clock,
+      );
+      expect(valueOf(result)).toStrictEqual({ start: 'ready' });
+      const methods = methodsOf(rig.herdr);
+      expect(methods.indexOf('sendKeys')).toBeLessThan(methods.indexOf('runInPane'));
+      expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(1);
+      expect(rig.cell.get().slots[0]?.session.startedIn).toBe(SERVER);
+    }
+  });
+
+  it('[ADSE-35] the server id is read again: a restart between the ensure and the retry makes the agent foreign', async () => {
+    let id = SERVER;
+    const rig = existing(
+      {
+        wrap: (base) => ({ ...base, serverID: () => async () => Promise.resolve(ok(id)) }),
+      },
+      sampleSlot({
+        session: {
+          state: 'not-started',
+          sessionRef: null,
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      }),
+    );
+    rig.herdr.setScreen(FIRST, 'visible', `claude --model ${SONNET}`);
+    id = 'server-2';
+    const result = await drive(
+      retryStart(rig.deps, { slot: FIRST, serverId: SERVER })({}),
+      rig.clock,
+    );
+    expect(valueOf(result)).toStrictEqual({ start: 'ready' });
+    expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual(['pane-1', ['ctrl+c', 'ctrl+c']]);
+    expect(callsOf(rig.herdr, 'startAgent')).toHaveLength(1);
+    expect(rig.cell.get().slots[0]?.session.startedIn).toBe('server-2');
+  });
+
+  it('[ADSE-36] a Herdr that prints no server id never gets an agent adopted and the start records no id', async () => {
+    const rig = existing(
+      {
+        herdr: { workspaces: [SPACE], agents: [agentOf(FIRST)] },
+      },
+      sampleSlot({
+        session: {
+          state: 'not-started',
+          sessionRef: null,
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      }),
+    );
+    rig.herdr.setScreen(FIRST, 'visible', `claude --model ${SONNET}`);
+    const result = await drive(
+      retryStart(rig.deps, { slot: FIRST, serverId: undefined })({}),
+      rig.clock,
+    );
+    expect(valueOf(result)).toStrictEqual({ start: 'ready' });
+    expect(callsOf(rig.herdr, 'sendKeys')[0]).toStrictEqual(['pane-1', ['ctrl+c', 'ctrl+c']]);
+    expect(rig.cell.get().slots[0]?.session.startedIn).toBeNull();
+  });
+
+  it('[ADSE-37] a labelled workspace with no pane that can be read is not closed: the slot needs a person', async () => {
+    const left: Workspace = {
+      workspaceId: 'ws-7',
+      label: `${FIRST} ${SONNET}`,
+      rootPaneId: undefined,
+      cwd: '/work/effect',
+    };
+    const rig = sessionRig({ herdr: { serverId: SERVER, workspaces: [left] } });
+    const result = await ensure(rig, answerOf(1));
+    const report = valueOf(result)?.reports[0];
+    expect(report?.start).toBe('needs-person');
+    expect(report?.why).toBe('the Herdr workspace ws-7 has no pane that can be read');
+    expect(callsOf(rig.herdr, 'closeWorkspace')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'createWorkspace')).toHaveLength(0);
+    expect(callsOf(rig.herdr, 'runInPane')).toHaveLength(0);
   });
 });

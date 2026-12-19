@@ -15,7 +15,6 @@ export const PROOF_POLL_MS = 3_000;
 export const PROOF_WINDOW_MS = 30_000;
 export const ENTER_WINDOW_MS = 15_000;
 export const NOT_READY_MS = 300_000;
-export const ESC_SETTLE_MS = 10_000;
 export const MAX_ORDER_SENDS = 2;
 export const MAX_FOLLOW_SENDS = 2;
 export const MAX_DIALOG_ANSWERS = 3;
@@ -25,7 +24,6 @@ export const NOT_IDLE = 'agent_not_idle';
 export interface LaunchMemory {
   readonly firstTry: Map<string, number>;
   readonly blockedSince: Map<string, number>;
-  readonly escSent: Set<string>;
   readonly followSends: Map<string, number>;
 }
 export interface LaunchDeps extends SessionDeps {
@@ -39,7 +37,6 @@ export function launchMemory(): LaunchMemory {
   return {
     firstTry: new Map<string, number>(),
     blockedSince: new Map<string, number>(),
-    escSent: new Set<string>(),
     followSends: new Map<string, number>(),
   };
 }

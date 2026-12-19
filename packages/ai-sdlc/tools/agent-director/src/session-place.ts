@@ -22,7 +22,8 @@ export type Action =
       readonly workspaceId: string;
       readonly reason: Reason;
     }
-  | { readonly kind: 'start'; readonly plan: SlotPlan; readonly paneId: string };
+  | { readonly kind: 'start'; readonly plan: SlotPlan; readonly paneId: string }
+  | { readonly kind: 'blocked'; readonly plan: SlotPlan; readonly why: string };
 export interface Made {
   readonly workspaceId: string;
   readonly slot: string;
@@ -117,7 +118,11 @@ function sameAction(
   });
   if (agent.kind !== plan.harness) return restart('environment-unknown');
   if (record.session.state === 'needs-person' && record.run === null) return restart('person-go');
-  if (serverID !== undefined && record.session.startedIn === serverID) {
+  if (
+    serverID !== undefined &&
+    record.session.startedIn === serverID &&
+    record.session.state !== 'not-started'
+  ) {
     return { kind: 'reuse', plan, why: undefined };
   }
   return record.run === null
@@ -159,14 +164,11 @@ function paneOf(space: Workspace, record: SlotRecord | undefined): string | unde
 export function rollback(deps: SessionDeps, made: readonly Made[]): Op<void, StateError> {
   return op<{ errors: StateError }>('ensure-rollback')(async (ctx) => {
     for (const each of made) {
-      const closed = await ctx.use(tried(deps.herdr.closeWorkspace(each.workspaceId)));
-      if (!closed.ok) {
-        deps.log.event({
-          slot: each.slot,
-          event: 'close-failed',
-          detail: { code: closed.error.code },
-        });
-      }
+      deps.log.event({
+        slot: each.slot,
+        event: 'workspace-left',
+        detail: { workspaceId: each.workspaceId },
+      });
       const { previous } = each;
       await ctx.use(
         deps.book.update((state) =>
@@ -228,10 +230,11 @@ function placeSlot(
       return { kind: 'start', plan, paneId: pane };
     }
     if (space !== undefined) {
-      const closed = await ctx.use(tried(deps.herdr.closeWorkspace(space.workspaceId)));
-      if (!closed.ok) {
-        view.warnings.push(`${plan.slot}: the old workspace did not close (${closed.error.code})`);
-      }
+      return {
+        kind: 'blocked',
+        plan,
+        why: `the Herdr workspace ${space.workspaceId} has no pane that can be read`,
+      };
     }
     return ctx.use(create(deps, view, change));
   });

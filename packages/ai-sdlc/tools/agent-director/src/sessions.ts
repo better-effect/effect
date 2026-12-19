@@ -92,6 +92,8 @@ function started(
       return valueOp(reportOf(action.plan, 'reused', action.why));
     case 'restart':
       return restartOf(deps, action, serverID);
+    case 'blocked':
+      return valueOp(reportOf(action.plan, 'needs-person', action.why));
     case 'start':
       return op<{ errors: StateError }>('ensure-start')(async (ctx) => {
         return ctx.use(startReport(deps, action.plan, action.paneId, serverID));
@@ -116,10 +118,11 @@ function retire(
         continue;
       }
       if (record.herdr !== null) {
-        const closed = await ctx.use(tried(deps.herdr.closeWorkspace(record.herdr.workspaceId)));
-        if (!closed.ok)
-          view.warnings.push(`${record.slot}: the workspace did not close (${closed.error.code})`);
+        view.warnings.push(
+          `${record.slot}: left its Herdr workspace ${record.herdr.workspaceId} open; a person closes it`,
+        );
       }
+      deps.log.event({ slot: record.slot, event: 'slot-retired' });
       await ctx.use(deps.book.update((state) => removed(state, record.slot)));
     }
   });
