@@ -6,7 +6,7 @@ This document says how work moves through the team: the roles, the labels, the t
 
 ## Set-up
 
-One-time set-up (Herdr and the runner, per-machine tools; the merge queue, S-3, is done) and the items still to do (CI, branch protection, the GREEN hook, fragments, releases) are in `ai-sdlc/humans-readme/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
+One-time set-up (herdr-core and the runner, per-machine tools; the merge queue, S-3, is done) and the items still to do (CI, branch protection, the GREEN hook, fragments, releases) are in `ai-sdlc/humans-readme/prerequisites.md`. This document assumes the labels exist. Each S-item there names the fallback that applies until it lands.
 
 ## Open items (owner decides)
 
@@ -20,7 +20,7 @@ One-time set-up (Herdr and the runner, per-machine tools; the merge queue, S-3, 
   - Question: Does a Drive sync PR (it touches only `docs/architecture/**`) wait for the owner, as G0's "docs export pin" rule says?
   - Default used until decided: no: code review merges it like any PR
 - **O-5**
-  - Question: Herdr is young. If it breaks, do plain Claude Code and Codex sessions started by hand, each with the line of its work order, replace it?
+  - Question: herdr-core is young. If it breaks, do plain Claude Code and Codex sessions started by hand, each with the line of its work order, replace it?
   - Default used until decided: yes. The runner still writes the work order and reads the result file.
 
 ## Why it is built this way

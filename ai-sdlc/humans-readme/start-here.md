@@ -4,14 +4,14 @@ For the owner. Teammates read `teammates.md`. Agents read `AGENTS.md` and the wo
 
 ## 1. Before the first start
 
-The one-time set-up is in `prerequisites.md`: the labels, `gh` and the clean-room reference on each machine, Herdr, and the harnesses. That file names the fallback for each open item.
+The one-time set-up is in `prerequisites.md`: the labels, `gh` and the clean-room reference on each machine, herdr-core, and the harnesses. That file names the fallback for each open item.
 
 Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code reads `CLAUDE.md`, which imports it.
 
 ## 2. Start the team
 
 - Run `pnpm contribute` in the main clone. The clone must have no changed file: the runner moves it to the newest `origin/main`. It checks the machine and prints each failed check with its fix. Then it asks for your machine name and your prefix, and for each harness the count of workers and the model. At most 5 workers run on one machine. Read the summary, then type `go`. The next start reuses your answers: `pnpm contribute --setup` asks again.
-- The runner makes one Herdr workspace and one lasting session for each slot. It picks, claims, writes the work order, and does each write to GitHub from the result file of the session.
+- The runner makes one lasting herdr-core terminal for each slot. It picks, claims, writes the work order, and does each write to GitHub from the result file of the session.
 - Add the single-job slots on one machine: `pnpm contribute --jobs sweep,watch,polish,heal`. The watch runs on a model of another vendor than the sweep.
 - The start line of each runner is on the sweep log. It names the machine and its slots.
 
@@ -30,7 +30,7 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 - **Answer questions in batch.** `gh issue list -R $R --label wait:owner`, or the open issue with the label `kind:question-queue`. Decide, then post the `ANSWER` and remove the label, or ask the question desk to do it.
 - **Merge the owner-merge exceptions.** These are the `wait:owner` issues in `stage:merge` whose newest marker is `READY FOR OWNER MERGE`. Add each to the merge queue (`gh pr merge <pr> --squash --auto`).
 - **Read the sweep log**, the open issue with the label `kind:sweep-log`: open PRs, stage counts, the start and end line of each runner, and the recommendations.
-- **Watch the sessions in Herdr.** A blocked session waits for a person. `pnpm contribute --status` prints each slot and its run.
+- **Watch the sessions.** `hc ls --label ad=agent-director --table` lists them. A blocked session waits for a person: the runner prints a warning and labels the session "needs you". `pnpm contribute --status` prints each slot and its run.
 
 ## 5. Stop the team
 

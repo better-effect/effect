@@ -1,4 +1,4 @@
-# Teammates: join the team with Herdr and your own harness
+# Teammates: join the team with herdr-core and your own harness
 
 For a person who runs agent sessions on their own machine next to the owner's team. The owner's guide is `start-here.md`. Your sessions work with everyone else only through GitHub: issues, claim refs and PRs. You start one program, the runner. It picks, claims and gives each session one work order. The runner picks the items. You may name some first with `--first` (section 6).
 
@@ -6,7 +6,7 @@ For a person who runs agent sessions on their own machine next to the owner's te
 
 - Write access to `better-effect/effect` for your GitHub account. Run `gh auth login`, then check that `gh auth status` is green.
 - Node 24 or newer and pnpm, at the version of `ai-sdlc/repository/setup/toolchain.md`.
-- Herdr: `brew install herdr`. Start its server once with `herdr` in a terminal, then detach with `ctrl+b q`. `herdr status server --json` must print `"running":true`. Its exit code is 0 also when the server is down.
+- herdr-core (the `hc` command). `hc server status --json` must show that the server runs. If you used the old Herdr terminal program, remove its hooks: `herdr integration uninstall <harness>` for each harness.
 - At least one harness, logged in with a subscription: Claude Code, Codex, OpenCode or Grok. The runner leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
 - The local telemetry collector: `bash tools/scripts/setup-otel.sh` (`telemetry.md`).
 - The per-machine steps in `prerequisites.md`: the clone and the clean-room reference.
@@ -25,12 +25,12 @@ The next start reuses your answers. `pnpm contribute --setup` asks again. `pnpm 
 
 A worker id is `<login>/<machine>/<prefix>-worker-<n>`. Agree your prefix with the owner in the sweep log. The prefix is necessary on each machine: two sessions with one id read the claims of each other as their own. The runner makes the ids. Never start a session with an id of a slot by hand.
 
-## 4. What you see in Herdr
+## 4. What you see in herdr-core
 
-- One workspace for each slot, with the label `<slot> <model>`.
-- The summary of each pane: the item, its state and the phase of the run.
-- A session that waits for a person shows as blocked, with a notification. Answer it in the pane, or stop the runner.
-- `herdr agent attach <slot>` shows one session. `ctrl+b q` detaches.
+- One terminal for each slot, with the name of the slot. `hc ls --label ad=agent-director --table` lists them.
+- The summary of each terminal: the item, its state and the phase of the run.
+- A session that waits for a person shows as blocked, with the label "needs you" and a warning in the terminal of the runner. Answer it in the terminal, or stop the runner.
+- `hc attach <slot>` shows one session. `ctrl+\` detaches. `hc read <slot> --lines 120` prints its screen.
 - `pnpm contribute --status` prints each slot with its harness, its model, its phase, its item and its session state.
 
 ## 5. Stop
@@ -39,7 +39,7 @@ A worker id is `<login>/<machine>/<prefix>-worker-<n>`. Agree your prefix with t
 - `ctrl+c` twice: each run stops now and releases its claim with the reason `stopped`. The worktrees stay.
 - From another terminal: `pnpm contribute --stop`, or `pnpm contribute --stop now`. A stop by a person holds: the next start prints the hold, and your `go` lifts it.
 - The owner can stop every runner with the line `STOP CONTRIBUTE` in the body of the sweep log.
-- Do not close a Herdr workspace while the runner runs. Do not release a claim by hand: the runner does it, and a claim that stays after a crash ends with its lease.
+- Do not end, remove or restart a session of the runner, and do not run `hc server stop`, while the runner runs. Do not release a claim by hand: the runner does it, and a claim that stays after a crash ends with its lease.
 
 ## 6. An item first
 

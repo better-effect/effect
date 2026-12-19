@@ -40,12 +40,12 @@ Repository settings: only squash merging is allowed, auto-merge is allowed, head
 
 4. **Do not create** a `CLAUDE.local.md` or an `AGENTS.override.md`: they replace or hide the shared rules.
 
-## Herdr and the runner (every person who runs sessions)
+## herdr-core and the runner (every person who runs sessions)
 
-The runner `pnpm contribute` starts each session in Herdr, a terminal workspace manager. Herdr replaces the old session app and its MCP server: no outside driver, no thread tools and no pairing.
+The runner `pnpm contribute` starts each session in herdr-core, a program that keeps terminals alive. The runner talks to it through its API (`hc connect`): no outside driver, no thread tools and no pairing.
 
-1. **Install Herdr.** `brew install herdr`. Start its server once with `herdr` in a terminal, then detach with `ctrl+b q`. `herdr status server --json` must print `"running":true`. Its exit code is 0 also when the server is down.
-2. **Check it.** `pnpm contribute --check-herdr` lists each method or field of Herdr that the runner needs and that is missing. It prints `herdr contract: every method and field is there` when none is missing, and ends with 0. It ends with 1 otherwise. The runner starts Herdr with the command `herdr`. `--herdr "<command>"` or the variable `AGENT_DIRECTOR_HERDR` names another command.
+1. **Install herdr-core** (the `hc` command). `hc server status --json` must show that the server runs. If it does not run, start it before the runner. If you used the old Herdr terminal program, remove its hooks: `herdr integration uninstall <harness>` for each harness.
+2. **Check it.** `pnpm contribute --check-core` lists each method or field of herdr-core that the runner needs and that is missing. It prints `herdr-core contract: every method and field is there` when none is missing, and ends with 0. It ends with 1 otherwise. The runner opens the API with the command `hc connect`. `--hc "<command>"` or the variable `AGENT_DIRECTOR_HC` names another command.
 3. **Log in each harness** with a subscription: Claude Code, Codex, OpenCode or Grok. The runner leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
 4. **Install the telemetry collector** (`ai-sdlc/humans-readme/telemetry.md`). Without it the runner starts and warns that it has no usage numbers.
 5. **Start the runner.** `ai-sdlc/humans-readme/teammates.md` says how: `pnpm contribute`, the questions, the summary, `go`.
