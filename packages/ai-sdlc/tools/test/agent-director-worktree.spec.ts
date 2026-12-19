@@ -499,7 +499,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     const broken = fakeGit({ remote: { 'issue-12': SHA } });
     broken.failNext('fetch', 'fatal: unable to access origin');
     const failure = failureOf(await run(readWorktreeFacts(broken, memoryFolder(), input)));
-    expect(failure.message).toContain('fetch');
+    expect(failure.message).toBe('fake fetch failed');
   });
 
   it('[ADWT-22] a dirty main clone: no standOn, the old head and the lines', async () => {

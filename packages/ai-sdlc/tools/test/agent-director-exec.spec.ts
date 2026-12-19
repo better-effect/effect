@@ -147,7 +147,9 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const pid = Number(readFileSync(pidFile, 'utf8'));
     abort.aborted = true;
     const result = await running;
-    expect(execError(result).message).toContain('stopped');
+    expect(execError(result).message).toBe(
+      `${process.execPath}: stopped, the run no longer owns its worktree`,
+    );
     expect(await until(() => !isAlive(pid))).toBe(true);
   });
 

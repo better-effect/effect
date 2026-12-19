@@ -4,11 +4,8 @@ import { describe, expect, it } from '@rstest/core';
 import { limitsOf } from '../../../ai-sdlc/tools/agent-director/src/limits.ts';
 import { markerTextsOf } from '../../../ai-sdlc/tools/agent-director/src/markers.ts';
 import { WORK_STATE_NAMES } from '../../../ai-sdlc/tools/agent-director/src/constants.ts';
-import {
-  conditionOf,
-  REQUIRED_INPUTS,
-  ROUTE_LINES,
-} from '../../../ai-sdlc/tools/agent-director/src/route.ts';
+import { routeDocProblems } from '../../../ai-sdlc/tools/agent-director/src/route-docs.ts';
+import { REQUIRED_INPUTS, ROUTE_LINES } from '../../../ai-sdlc/tools/agent-director/src/route.ts';
 import {
   parseTransitions,
   stagesOf,
@@ -35,25 +32,16 @@ const TABLES: readonly string[] = [
 const CONDITIONAL_EFFECTS: Readonly<Record<string, readonly string[]>> = {
   decide: ['push', 'edit-issue-body'],
 };
-const ROUTE_FILES: readonly string[] = [
+const ROUTE_FILES = [
   'by-state',
   'in-plan',
   'in-plan-review',
   'in-code-review',
   'in-merge',
-];
+] as const;
 
 function read(file: string): string {
   return readFileSync(path.join(REPO_ROOT, file), 'utf8');
-}
-
-function switchConditions(routeFile: string): readonly string[] {
-  const text = read(`${ROUTES}/${routeFile}.md`);
-  const inside = /<switch>([\s\S]*?)<\/switch>/u.exec(text)?.[1] ?? '';
-  return inside
-    .split('\n')
-    .filter((line) => line.startsWith('- '))
-    .map((line) => conditionOf(line));
 }
 
 function effectsNeededBy(to: string, state: string): readonly string[] {
@@ -76,20 +64,32 @@ function effectsNamedIn(state: string): readonly string[] {
   ];
 }
 
-function inventoryOf(routeFile: string): readonly string[] {
-  return ROUTE_LINES.filter((line) => line.file === routeFile).map((line) => line.condition);
+const PROCESS_FOLDER = 'ai-sdlc';
+
+function problemsOf(
+  routeFile: (typeof ROUTE_FILES)[number],
+  text: string,
+  partial = false,
+): readonly string[] {
+  return routeDocProblems({
+    file: routeFile,
+    text,
+    folder: PROCESS_FOLDER,
+    lines: ROUTE_LINES,
+    partial,
+  });
 }
 
 describe('agent-director docs: unit tests generated from this BDD description: Given the route files, the markers file, the limits file and the inputs file of the process, When the agent-director code that mirrors them is compared with them, Then every switch line that the agent-director decides is in the inventory with the same words, no line of the inventory is stale, the marker prefixes come from the markers file, the limits file gives the watch limits and the inputs file names each input that the code requires', () => {
-  for (const routeFile of ['by-state', 'in-plan-review', 'in-code-review', 'in-merge']) {
-    it(`[ADDOC-01-${routeFile}] each switch line of ${routeFile}.md is in the inventory with the same condition, in the same order`, () => {
-      expect(switchConditions(routeFile)).toStrictEqual(inventoryOf(routeFile));
+  for (const routeFile of ['by-state', 'in-plan-review', 'in-code-review', 'in-merge'] as const) {
+    it(`[ADDOC-01-${routeFile}] each switch line of ${routeFile}.md is in the inventory with the same condition and the same file to read, in the same order`, () => {
+      expect(problemsOf(routeFile, read(`${ROUTES}/${routeFile}.md`))).toStrictEqual([]);
     });
   }
 
   it('[ADDOC-02] in-plan.md holds the closed line first, and the inventory names no other line of it', () => {
-    expect(switchConditions('in-plan')[0]).toBe(inventoryOf('in-plan')[0]);
-    expect(inventoryOf('in-plan')).toHaveLength(1);
+    expect(problemsOf('in-plan', read(`${ROUTES}/in-plan.md`), true)).toStrictEqual([]);
+    expect(ROUTE_LINES.filter((line) => line.file === 'in-plan')).toHaveLength(1);
   });
 
   it('[ADDOC-03] the inventory names only route files that the folder holds', () => {
@@ -100,11 +100,31 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     }
   });
 
-  it('[ADDOC-04] a switch line that the inventory does not hold is caught', () => {
-    const lines = switchConditions('in-merge');
-    expect([...lines, 'When something new'].toString()).not.toBe(
-      inventoryOf('in-merge').toString(),
+  it('[ADDOC-04] a doctored copy of a route file is caught by the inventory check: a new line, a changed file to read, a changed condition and a missing line are each named', () => {
+    const text = read(`${ROUTES}/in-merge.md`);
+    const added = text.replace(
+      '</switch>',
+      '- When something new: read `ai-sdlc/x.md`.\n\n</switch>',
     );
+    expect(problemsOf('in-merge', added)).toStrictEqual([
+      'in-merge: the inventory has no line for When something new -> x.md',
+    ]);
+    const retargeted = text.replace(
+      'read `ai-sdlc/responsibilities/merge/queue-a-merge.md`',
+      'read `ai-sdlc/routes/in-merge.md`',
+    );
+    expect(problemsOf('in-merge', retargeted)).toStrictEqual([
+      'in-merge: "Otherwise" reads routes/in-merge.md, the inventory has responsibilities/merge/queue-a-merge.md',
+    ]);
+    const renamed = text.replace('When the queue ejected the PR', 'When the queue dropped the PR');
+    expect(problemsOf('in-merge', renamed)).toStrictEqual([
+      'in-merge: line 3 is "When the queue dropped the PR", the inventory has "When the queue ejected the PR"',
+    ]);
+    const cut = text
+      .split('\n')
+      .filter((line) => !line.startsWith('- When the PR is not merge-ready'))
+      .join('\n');
+    expect(problemsOf('in-merge', cut).length).toBeGreaterThan(0);
   });
 
   it('[ADDOC-05] the markers file gives each comment marker the prefix that its first line has', () => {

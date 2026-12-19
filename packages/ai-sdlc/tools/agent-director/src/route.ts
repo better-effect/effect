@@ -211,7 +211,7 @@ function queuedOf(queue: QueueState | undefined): boolean {
 }
 
 function ejectedOf(queue: QueueState | undefined): boolean {
-  if (queue === undefined || queue.entry !== null) return false;
+  if (queue?.entry !== null) return false;
   const newest = queue.events.toSorted((a, b) => a.at.localeCompare(b.at)).at(-1);
   return newest?.kind === 'removed';
 }
