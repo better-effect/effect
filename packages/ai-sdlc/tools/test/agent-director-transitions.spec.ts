@@ -21,6 +21,7 @@ import {
   rowRules,
   tableOf,
 } from '../agent-director/src/transitions.ts';
+import { NO_EVIDENCE } from '../agent-director/src/swap-evidence.ts';
 import type { RowCheck, Stage, SwapFacts } from '../agent-director/src/transitions.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -50,6 +51,7 @@ function facts(patch: Partial<SwapFacts> = {}): SwapFacts {
     newestStageMarker: undefined,
     claimStageBeforeFrozenLine: undefined,
     postedMarkers: [],
+    evidence: NO_EVIDENCE,
     ...patch,
   };
 }
@@ -117,7 +119,15 @@ describe('transitions: unit tests generated from this BDD description: Given the
       e,
       'plan',
       TABLE,
-      facts({ label: 'plan', newestStageMarker: 'verdict-approved' }),
+      facts({
+        label: 'plan',
+        newestStageMarker: 'verdict-approved',
+        evidence: {
+          ...NO_EVIDENCE,
+          agentId: 'author',
+          newest: { key: 'verdict-approved', stage: 'plan-review', sha: '-', reviewer: 'reviewer' },
+        },
+      }),
     );
     expect(okOf(check)).toBe('plan-verdict-swap-repair');
   });

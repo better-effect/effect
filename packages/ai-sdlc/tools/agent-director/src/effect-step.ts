@@ -143,6 +143,7 @@ function extrasOf(
       prsOpened: base.counters.prsOpened,
       maxPrs: base.caps.maxPrs,
       hadIntent,
+      login: d.login,
     };
   });
 }

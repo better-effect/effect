@@ -100,6 +100,14 @@ export function groupLogFileOf(stdout: string, group: string): string | undefine
   return header?.slice(`--- ${group} (`.length, -') ---'.length);
 }
 
+export function failedSpecs(log: string): readonly string[] {
+  const files = log
+    .split(/\r?\n/u)
+    .filter((line) => /\bFAIL\b|\bfailed\b|[✗×]/u.test(line))
+    .flatMap((line) => [...line.matchAll(/[\w./@-]+\.spec\.ts/gu)].map((match) => match[0]));
+  return [...new Set(files)];
+}
+
 export function timedOutSpecs(log: string): readonly string[] {
   const files = log
     .split(/\r?\n/u)
