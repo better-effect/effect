@@ -1,6 +1,11 @@
 import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { checkStateOf, readSnapshot, SnapshotUnreadable } from '../agent-director/src/snapshot.ts';
+import {
+  checkStateOf,
+  readSnapshot,
+  SnapshotUnreadable,
+  unknownCheckWords,
+} from '../agent-director/src/snapshot.ts';
 import type { SnapshotInput } from '../agent-director/src/snapshot.ts';
 import { fakeTracker } from './support/agent-director/fake-tracker.ts';
 import { sampleIssue, SAMPLE_REPOSITORY, SAMPLE_TIME } from './support/agent-director/fixtures.ts';
@@ -86,6 +91,7 @@ describe('snapshot: unit tests generated from this BDD description: Given a fake
       'startup_failure',
       'FAILURE',
       'error',
+      'stale',
     ]) {
       expect(state(word)).toBe('failure');
     }
@@ -99,9 +105,28 @@ describe('snapshot: unit tests generated from this BDD description: Given a fake
       'requested',
       'expected',
       '',
+      'a-word-github-adds-later',
     ]) {
       expect(state(word)).toBe('pending');
     }
+  });
+
+  it('[ADSN-08] unknownCheckWords names each word of a check that no list knows, once, and no known word', () => {
+    expect(
+      unknownCheckWords(
+        pullOf({
+          checks: [
+            check('a', 'success'),
+            check('b', 'stale'),
+            check('c', 'blocked'),
+            check('d', 'BLOCKED'),
+            check('e', ''),
+            check('f', 'brand-new'),
+          ],
+        }),
+      ),
+    ).toStrictEqual(['blocked', 'brand-new']);
+    expect(unknownCheckWords(undefined)).toStrictEqual([]);
   });
 
   it('[ADSN-05] the run id of a check comes with the check from the tracker, so a list of failed runs needs no link parsing', async () => {

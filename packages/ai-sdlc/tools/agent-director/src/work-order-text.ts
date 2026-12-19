@@ -24,6 +24,8 @@ export const ORDER_RULES: readonly string[] = Object.freeze([
   'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.',
   'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.',
   'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
+  'Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.',
+  'Give a token to no command. A worker session has no token.',
   'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
 ]);
 

@@ -225,6 +225,25 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     ).toBe('responsibilities/code-review/review-code.md');
   });
 
+  it('[ADRT-41] an abbreviated sha of a verdict is the same commit as the head in code review and in merge, and a sha under seven characters is not', () => {
+    const short = HEAD.slice(0, 10);
+    expect(
+      entryPath(
+        route({
+          ...REVIEWING,
+          pullComments: [comment(2, APPROVED(short), 2)],
+          pull: pullOf({ checks: [check('review/verdict', 'success')] }),
+        }),
+      ),
+    ).toBe('responsibilities/code-review/approve-code.md');
+    expect(entryPath(route({ ...MERGING, pullComments: [comment(2, APPROVED(short), 2)] }))).toBe(
+      'routes/in-merge.md',
+    );
+    expect(
+      entryPath(route({ ...MERGING, pullComments: [comment(2, APPROVED(HEAD.slice(0, 6)), 2)] })),
+    ).toBe('responsibilities/merge/withdraw-a-merge-after-a-new-commit.md');
+  });
+
   it('[ADRT-22] code review with a check that still runs: handed-off waiting', () => {
     expect(
       entryPath(route({ ...REVIEWING, pull: pullOf({ checks: [check('test', 'in_progress')] }) })),

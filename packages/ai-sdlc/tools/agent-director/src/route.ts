@@ -1,6 +1,7 @@
 import type { ItemSnapshot, OrderEntry, QueueState } from './documents.ts';
 import type { WorkState } from './model.ts';
 import { WORK_STATE_NAMES } from './constants.ts';
+import { sameSha } from './sha.ts';
 import { checksOfState, checkStateOf } from './snapshot.ts';
 import {
   approvedShaOf,
@@ -109,8 +110,7 @@ function frozenProblem(snapshot: ItemSnapshot, markers: readonly Marker[]): stri
     return `frozen commit: no approving test verdict reviewed RED READY sha=${frozen.sha}`;
   }
   const named = frozenLineOf(snapshot.pull?.body ?? '');
-  const agrees =
-    named !== undefined && (frozen.sha.startsWith(named) || named.startsWith(frozen.sha));
+  const agrees = named !== undefined && sameSha(frozen.sha, named);
   return agrees
     ? undefined
     : `frozen line: the PR body names ${named ?? 'none'}, the frozen commit is ${frozen.sha} (${frozen.verdictUrl})`;
@@ -172,7 +172,7 @@ function approvedHeadOf(input: RouteInput): boolean {
   return (
     fields?.approved === true &&
     pull !== undefined &&
-    fields.sha === pull.headSha &&
+    sameSha(fields.sha, pull.headSha) &&
     status !== undefined &&
     checkStateOf(status) === 'success'
   );
@@ -218,7 +218,7 @@ function mergeRoute(input: RouteInput): RouteResult {
   const approved = approvedShaOf(input.markers);
   if (approved === undefined) return entryOf('route', 'routes/in-merge.md', L.queue);
   const head = snapshot.pull?.headSha;
-  if (head !== undefined && approved !== head) {
+  if (head !== undefined && !sameSha(approved, head)) {
     return entryOf(
       'responsibility',
       'responsibilities/merge/withdraw-a-merge-after-a-new-commit.md',

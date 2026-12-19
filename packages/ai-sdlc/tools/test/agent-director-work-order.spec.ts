@@ -277,6 +277,32 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     );
   });
 
+  it('[ADWO-30] a stale check is a failed check, and an unknown check word is read as pending and named in the note of the order', async () => {
+    const stale = await prepare({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'stale')] }),
+    });
+    expect(stale.out.kind === 'ordered' ? stale.out.order.facts.failedChecks : []).toStrictEqual([
+      'lint',
+    ]);
+    const waiting = await prepare({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'brand-new')] }),
+    });
+    expect(waiting.out.kind === 'no-model' ? waiting.out.result.summary : '').toContain(
+      'brand-new',
+    );
+    const working = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'brand-new')] }),
+    });
+    expect(working.out.kind === 'ordered' ? working.out.note : '').toContain('brand-new');
+    expect(working.out.kind === 'ordered' ? working.out.order.facts.runningChecks : 0).toBe(1);
+  });
+
   it('[ADWO-03] plan: no worktree, no exec, the plan route, and the newest marker is no claim, released or trace', async () => {
     const claim = comment(5, 'CLAIM stage=plan worker=a', 5);
     const { b, out } = await prepare({

@@ -24,12 +24,19 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect([...at].toSorted((a, b) => a - b)).toStrictEqual(at);
   });
 
-  it('[ADWX-02] each rule is numbered from 1 to 7', () => {
+  it('[ADWX-02] each rule is numbered from 1 to 9', () => {
     const text = orderWith();
     for (const [at, rule] of ORDER_RULES.entries()) {
       expect(text).toContain(`${String(at + 1)}. ${rule}`);
     }
-    expect(ORDER_RULES).toHaveLength(7);
+    expect(ORDER_RULES).toHaveLength(9);
+  });
+
+  it('[ADWX-10] the rules hold the two hard rules of worktree.md: no clone, copy or worktree made or removed, and no token given to a command', () => {
+    const text = orderWith();
+    expect(text).toContain('Never make a clone, a copy of the repository or a worktree');
+    expect(text).toContain('never remove a worktree');
+    expect(text).toContain('Give a token to no command');
   });
 
   it('[ADWX-03] red names expectedRedFailures, a review state the independence, decide the two-part pick', () => {
