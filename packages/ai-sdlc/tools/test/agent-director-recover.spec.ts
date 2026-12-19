@@ -82,6 +82,7 @@ async function setup(input: {
   readonly agent?: AgentStatus | undefined;
   readonly runFiles?: readonly string[];
   readonly state?: Partial<DirectorState>;
+  readonly address?: string;
 }): Promise<Setup> {
   const r = rig({
     state: sampleState({ slots: [input.slot], ...input.state }),
@@ -95,7 +96,7 @@ async function setup(input: {
       : [
           {
             name: SAMPLE_SLOT,
-            address: 't1',
+            address: input.address ?? 't1',
             kind: 'claude',
             status: input.agent,
             turn: 0,
@@ -284,6 +285,20 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect((await all(a))[0]?.kind).toBe('continue');
     const b = await setup({ slot: slotOf('running', {}), runFiles: ['result.json'] });
     expect((await all(b))[0]?.kind).toBe('continue');
+  });
+
+  it('[AD-HRC-91] an idle agent of a used session of this life that sits at another address than the recorded terminal does not keep the run alive: session-lost (invalid)', async () => {
+    const used = slotOf(
+      'running',
+      {},
+      { session: { ...sampleSlot().session, state: 'used', startedIn: 'server-1' } },
+    );
+    const moved = await setup({ slot: used, agent: 'idle', address: 't9' });
+    expect(await all(moved)).toStrictEqual([
+      { kind: 'finish', slot: SAMPLE_SLOT, outcome: 'failed', cause: 'session-lost' },
+    ]);
+    const same = await setup({ slot: used, agent: 'idle', address: 't1' });
+    expect((await all(same))[0]?.kind).toBe('continue');
   });
 
   it('[ADRC-15] a late beat that finds the claim lost finishes the run as ownership-lost', async () => {

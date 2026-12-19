@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import {
   CheckFailed,
+  CORE_CODES,
+  CoreError,
   Declined,
   DirectorRunning,
   exitCodeOf,
@@ -51,6 +53,33 @@ describe('errors: unit tests generated from this BDD description: Given each fai
       class: 'permission-denied',
       status: 403,
       write: true,
+    });
+  });
+
+  it('[AD-HRC-95] the codes of herdr-core are frozen, the kinds of the API keep their wire words, and a core error keeps its code in toJSON (valid)', () => {
+    expect(Object.isFrozen(CORE_CODES)).toBe(true);
+    expect([
+      CORE_CODES.notFound,
+      CORE_CODES.finished,
+      CORE_CODES.blocked,
+      CORE_CODES.statusMismatch,
+      CORE_CODES.nameTaken,
+      CORE_CODES.unavailable,
+      CORE_CODES.notOurs,
+    ]).toStrictEqual([
+      'not_found',
+      'finished',
+      'blocked',
+      'status_mismatch',
+      'name_taken',
+      'unavailable',
+      'not_ours',
+    ]);
+    const failure = new CoreError({ message: 'no terminal', code: CORE_CODES.notFound });
+    expect(failure.toJSON()).toStrictEqual({
+      name: 'CoreError',
+      message: 'no terminal',
+      code: 'not_found',
     });
   });
 });

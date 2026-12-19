@@ -1,11 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { op, run } from '@better-effect/kernel';
+import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   BASE_REF_FIX,
   checkCore,
   firstStop,
+  CORE_START_FIX,
+  DECODE_FIX,
   HC_FIX,
   isCoreDouble,
   runChecks,
@@ -14,7 +16,7 @@ import {
 import type { CheckLine, MachineReport } from '../agent-director/src/checks.ts';
 import { CORE_FIELDS, CORE_METHODS } from '../agent-director/src/core-decode.ts';
 import { CHECK_LIMIT_MS } from '../agent-director/src/model.ts';
-import { world } from './support/agent-director/check-world.ts';
+import { FULL_SCHEMA, world } from './support/agent-director/check-world.ts';
 import type { World, WorldOverrides } from './support/agent-director/check-world.ts';
 
 const FLUSHES = 10;
@@ -351,5 +353,53 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     const gaps = await value(bare, checkCore(bare.core));
     expect(gaps.methods).toStrictEqual([...CORE_METHODS]);
     expect(gaps.fields).toStrictEqual([...CORE_FIELDS]);
+  });
+
+  it('[AD-HRC-70] a herdr-core that is installed but does not answer gives FAIL 2 with the start fix and stops (invalid)', async () => {
+    const w = world();
+    const core = { ...w.core, answers: () => async () => Promise.resolve(ok(false)) };
+    const report = await value(w, runChecks(w.input, { ...w.deps, core }));
+    expect(lineOf(report, '2')).toStrictEqual({
+      id: '2',
+      name: 'herdr-core answers',
+      level: 'FAIL',
+      detail: 'herdr-core does not answer',
+      fix: CORE_START_FIX,
+      stops: true,
+    });
+    expect(firstStop(report)?.id).toBe('2');
+  });
+
+  it('[AD-HRC-71] a generation of herdr-core that is not generation 1 gives FAIL 2b that names the generation and the decode fix (invalid)', async () => {
+    const { report } = await checkedWorld({
+      contract: { methods: CORE_METHODS, generation: 2, doc: FULL_SCHEMA },
+    });
+    expect(lineOf(report, '2b')).toStrictEqual({
+      id: '2b',
+      name: 'herdr-core contract',
+      level: 'FAIL',
+      detail: 'generation 2',
+      fix: DECODE_FIX,
+      stops: true,
+    });
+    const none = await checkedWorld({
+      contract: { methods: CORE_METHODS, generation: undefined, doc: FULL_SCHEMA },
+    });
+    expect(lineOf(none.report, '2b').detail).toBe('generation 0');
+  });
+
+  it('[AD-HRC-72] any other failure of the version call gives FAIL 1 with its first line and no fix (exceptional)', async () => {
+    const w = world();
+    w.core.failNext('version', 'failed');
+    const report = await value(w, runChecks(w.input, w.deps));
+    expect(lineOf(report, '1')).toStrictEqual({
+      id: '1',
+      name: 'herdr-core installed',
+      level: 'FAIL',
+      detail: 'fake version failed: failed',
+      fix: undefined,
+      stops: true,
+    });
+    expect(idsOf(report)).not.toContain('2');
   });
 });

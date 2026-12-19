@@ -181,6 +181,13 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(text).toContain('You are sweep octo/mbp/mbp-sweep, model claude-sonnet-5-5.');
   });
 
+  it('[JOR-15] the rules forbid a job to kill, remove, keep or restart a terminal of herdr-core and to end a session (valid)', () => {
+    const text = jobOrderText(INPUT);
+    expect(text).toContain(
+      '8. Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.',
+    );
+  });
+
   it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {
     const phrases = ['run a sweep', 'watch the team', 'polish the process', 'heal the process'];
     for (const [at, job] of JOB_NAMES.entries()) {

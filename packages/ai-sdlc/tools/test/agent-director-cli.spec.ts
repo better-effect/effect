@@ -580,4 +580,52 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     });
     expect(found.prompter.said.some((line) => line.includes('claude login is api-key'))).toBe(true);
   });
+
+  it('[AD-HRC-80] the command of herdr-core is hc by default, the words of --hc when given, the words of AGENT_DIRECTOR_HC when only the variable is set, and --hc wins over the variable (valid)', async () => {
+    const plain = await started([...WITH_CONFIG, '--check-core'], []);
+    expect(plain.commands).toStrictEqual([['hc']]);
+    const flag = await started([...WITH_CONFIG, '--check-core', '--hc', 'node stub.ts --x'], []);
+    expect(flag.commands).toStrictEqual([['node', 'stub.ts', '--x']]);
+    const named = await started([...WITH_CONFIG, '--check-core'], [], {
+      env: { [HC_VARIABLE]: 'hc connect --session s1' },
+    });
+    expect(named.commands).toStrictEqual([['hc', 'connect', '--session', 's1']]);
+    const both = await started([...WITH_CONFIG, '--check-core', '--hc', 'node stub.ts'], [], {
+      env: { [HC_VARIABLE]: 'hc' },
+    });
+    expect(both.commands).toStrictEqual([['node', 'stub.ts']]);
+    const blank = await started([...WITH_CONFIG, '--check-core'], [], {
+      env: { [HC_VARIABLE]: '   ' },
+    });
+    expect(blank.commands).toStrictEqual([['hc']]);
+  });
+
+  it('[AD-HRC-81] --check-core with a herdr-core that fails the contract call prints the failure and ends with 1 (invalid)', async () => {
+    const w = world();
+    w.core.failNext('contract', 'no-answer');
+    const prompter = fakePrompter([]);
+    const files = filesOf();
+    const result = await run(
+      contribute([...WITH_CONFIG, '--check-core'], {
+        env: {},
+        cwd: SAMPLE_MAIN_CLONE,
+        host: 'mbp',
+        now: () => 0,
+        exec: fakeExec([...HARNESS_RULES]),
+        prompter,
+        files,
+        mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
+        claudeSettings: () => valueOp(undefined),
+        git: () => w.git,
+        core: () => w.core,
+        tracker: () => w.tracker,
+        slotsOf: () => ok([]),
+      }),
+      {},
+      { clock: w.clock },
+    );
+    expect(result).toStrictEqual({ kind: 'ok', value: { kind: 'done', code: 1 } });
+    expect(prompter.said).toStrictEqual(['herdr-core contract: fake contract failed: no-answer']);
+    expect(files.written).toStrictEqual([]);
+  });
 });
