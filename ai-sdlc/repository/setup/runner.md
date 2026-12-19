@@ -6,6 +6,7 @@
 - The run folder of a run is `ai-sdlc-scratchpad/<run id>` in the admin folder of the main clone, the folder that <action>vcs:scratchpad-dir</action> prints. It holds the work order, the inputs, the body files, the result file and the logs.
 - The exit codes: 0 a stop with no live claim, or a dry run or a status that ended; 1 a check of the machine failed and nothing started; 2 usage; 3 no "go"; 4 a fault after "go", after the stop; 5 another runner runs on this machine; 130 a second interrupt during the stop now, and the printed line names each claim that can still be live.
 - The command that starts Herdr is `herdr`. A person names another command with `--herdr "<command>"` or with the variable `AGENT_DIRECTOR_HERDR`.
+- The runner refuses to start when `NX_WORKSPACE_ROOT_PATH` is set: every Nx run of a worktree would then build the clone that the variable names. A pane, a gate, a prepare step and every command of the runner start without that variable, without the `CLAUDECODE` and `CLAUDE_CODE_*` variables and without `GH_TOKEN` and `GITHUB_TOKEN`. The gates and the prepare steps also run without a gh login and cannot push. Only the red scope check gets a token, and it runs from the main clone.
 - Each line for the person starts with the slot or with `contribute:`. A failed check ends with its fix.
 - Could be used in its place: any program that picks and claims by the same claim protocol, makes the work order, starts the sessions in the session tool and does the effects of the result file.
 
@@ -21,7 +22,8 @@
 - `start-limited`: `pnpm contribute --only <n>[,<n>] --max-items <n> --max-items-per-slot <n> --max-minutes <n> --max-prs <n>` Each flag works alone too. `--only` is the allow list of the pick.
 - `one-item`: `pnpm contribute --once` The runner stops after the first finished run.
 - `start-with-jobs`: `pnpm contribute --jobs <job>[,<job>]` The jobs are `sweep`, `watch`, `polish` and `heal`.
-- `start-on-ref`: `pnpm contribute --base-ref <ref>` The main clone stands on this ref in place of `origin/main`, for the process files and the code of the runner.
+- `start-on-ref`: `pnpm contribute --base-ref <ref>` The main clone stands on this ref in place of `origin/main`, for the process files and the code of the runner. The ref may be a sha. The runner pins the sha of the ref at "go", and the main clone stays on that sha for the whole run.
+- `start-states`: `pnpm contribute --states <state>[,<state>]` The slots claim only items in these stages: `plan`, `plan-review`, `red`, `red-review`, `green`, `code-review`, `merge` and `decide`. An item that moves to another stage is not claimed again in that run.
 - `check-session-tool`: `pnpm contribute --check-herdr` It checks that the session tool gives each method that the runner calls.
 - `stop-all`: add the line `STOP CONTRIBUTE` to the body of the open sweep log. Each runner of each machine drains and holds. `STOP CONTRIBUTE <prefix>` stops one machine. Only a person writes the line.
 

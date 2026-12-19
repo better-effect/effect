@@ -42,7 +42,7 @@ describe('final review stop: unit tests generated from this BDD description: Giv
     await world.until(() => prompts(world) > 0, 100);
     world.signals.send('SIGINT');
     await world.until(() => false, 4);
-    await world.files.stop.write('now flag\n')();
+    await world.files.stop.write('now flag\n')({});
     await world.until(() => world.end() !== undefined, 100);
     expect(world.end()).toMatchObject({ reason: 'now' });
     expect(words(world, 7)).toContain('RELEASED');

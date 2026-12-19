@@ -31,7 +31,7 @@
 - `gate-rounds`: 3. At most this many follow-ups for a failed gate, a refused effect or a wrong result file in one run.
 - `paused-rounds`: 3. A slot continues one item in at most this many paused runs in a row.
 - `pick-wait`: A free slot that found no line picks again every 5 minutes.
-- `item-cooldown`: After a run of an item that ended as failed, as stopped or with no model work, the runner of that machine claims the item again at most every 30 minutes. An item with 2 failed runs in one start is not claimed again in that start.
+- `item-cooldown`: After a run of an item that ended as failed, as stopped, with no model work or with the stage label of the item unchanged, the runner of that machine claims the item again at most every 30 minutes. An item with 2 failed runs in one start is not claimed again in that start.
 - `failed-runs`: 3 failed runs in a row stop a slot. 6 failed runs in 30 minutes, over all slots of a runner, stop the runner.
 - `breaker`: An outage breaker cools down for 5 minutes, or for the time that the response names when it is longer.
 - `quorum-passes`: 3. A decision issue whose vendor diversity is short in this many sweep passes goes to a person.

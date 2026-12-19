@@ -20,7 +20,7 @@
 - A check before the claim whose read fails makes the line a rejected candidate: take the next line (`ai-sdlc/common-knowledge/failures/failed-reads.md`).
 - When the tool prints that no item is free, or every claim is refused, there is no item.
 - The runner lists no issue by hand. No agent gives a slot an item. Only an order of a person to the runner puts an item first.
-- After a run of an item that ended as failed, as stopped or with no model work, the runner of that machine waits <fact>limits:item-cooldown</fact> before it claims the item again.
+- After a run of an item that ended as failed, as stopped, with no model work or with the stage label of the item unchanged, the runner of that machine waits <fact>limits:item-cooldown</fact> before it claims the item again.
 
 <setup>
 
