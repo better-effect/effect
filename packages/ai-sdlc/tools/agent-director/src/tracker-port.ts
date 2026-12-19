@@ -10,6 +10,7 @@ import {
   linesOf,
   toBlocker,
   toChecks,
+  toStatuses,
   toComment,
   toIssue,
   toIssueRef,
@@ -110,6 +111,14 @@ export function trackerPort(input: TrackerInput): TrackerPort {
           '.check_runs[]',
         ),
       );
+      const statuses = await ctx.use(
+        pagedRows(
+          'commit statuses',
+          `${api}/commits/${base.headSha}/status?per_page=100`,
+          toStatuses,
+          '.statuses[]',
+        ),
+      );
       const reviews = await ctx.use(
         pagedRows('reviews', `${api}/pulls/${String(n)}/reviews?per_page=100`, (lines) =>
           decodeAll(lines, toReview),
@@ -120,7 +129,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
           decodeAll(lines, toComment),
         ),
       );
-      return { ...base, checks, reviews, reviewComments };
+      return { ...base, checks: [...checks, ...statuses], reviews, reviewComments };
     });
   const openPullOf: TrackerPort['openPullOf'] = (branch) =>
     op<{ errors: TrackerError }>('open-pull-of')(async (ctx) => {

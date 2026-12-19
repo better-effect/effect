@@ -2,7 +2,7 @@ import { unreachable } from '@better-effect/core';
 import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { WORK_STATE_NAMES } from '../agent-director/src/constants.ts';
-import type { QueueState, TrackerComment } from '../agent-director/src/documents.ts';
+import type { PullCheck, QueueState, TrackerComment } from '../agent-director/src/documents.ts';
 import type { WorkState } from '../agent-director/src/model.ts';
 import { HOOK_FILE } from '../agent-director/src/prepare.ts';
 import { RESULT_SCHEMA } from '../agent-director/src/result-schema.ts';
@@ -70,6 +70,7 @@ interface Seed {
   readonly pull?: ReturnType<typeof pullOf>;
   readonly issueState?: 'open' | 'closed';
   readonly queue?: QueueState;
+  readonly statuses?: readonly PullCheck[];
   readonly remote?: boolean;
   readonly claimed?: Partial<Claimed>;
 }
@@ -120,6 +121,7 @@ function trackerOf(seed: Seed, needsPull: boolean): FakeTracker {
       pulls: needsPull ? [{ ...pull, reviewComments: [...(seed.pullComments ?? [])] }] : [],
       comments: { [ISSUE]: [...(seed.comments ?? REVIEW_COMMENTS[seed.state] ?? [])] },
       queues: seed.queue === undefined ? {} : { [PULL]: seed.queue },
+      commitStatuses: { [PULL]: seed.statuses ?? [] },
     },
     clock,
   );
@@ -253,6 +255,26 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
       });
       expect(out.kind === 'ordered' ? out.order.worktree?.baseSha : '').toBe(HEAD);
     }
+  });
+
+  it('[ADWO-29] code review of an approved head: the review/verdict commit status is read, so the approve responsibility is the entry, and with no status the review responsibility', async () => {
+    const approved = [comment(3, APPROVED(HEAD, 'code-review'), 3)];
+    const base = {
+      state: 'code-review',
+      remote: true,
+      pullComments: approved,
+    } as const;
+    const withStatus = await prepare({
+      ...base,
+      statuses: [check('review/verdict', 'success')],
+    });
+    const without = await prepare(base);
+    expect(withStatus.out.kind === 'ordered' ? withStatus.out.order.entry.path : '').toBe(
+      'ai-sdlc/responsibilities/code-review/approve-code.md',
+    );
+    expect(without.out.kind === 'ordered' ? without.out.order.entry.path : '').toBe(
+      'ai-sdlc/responsibilities/code-review/review-code.md',
+    );
   });
 
   it('[ADWO-03] plan: no worktree, no exec, the plan route, and the newest marker is no claim, released or trace', async () => {

@@ -38,7 +38,7 @@ export const WAIT_LABEL = 'wait:owner';
 export const STAGE_PREFIX = 'stage:';
 export const VERDICT_CHECK = 'review/verdict';
 export const RUNNING_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI', VERDICT_CHECK]);
-export const FAILED_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI']);
+export const FAILED_EXCLUDED: readonly string[] = Object.freeze(['Verdict', 'CI', VERDICT_CHECK]);
 
 function entryOf(
   kind: 'responsibility' | 'route',

@@ -217,6 +217,14 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     ).toBe('responsibilities/code-review/return-a-pr-with-a-failed-check.md');
   });
 
+  it('[ADRT-40] a failed review/verdict status is the verdict of the review, not a failed check of the code', () => {
+    expect(
+      entryPath(
+        route({ ...REVIEWING, pull: pullOf({ checks: [check('review/verdict', 'failure')] }) }),
+      ),
+    ).toBe('responsibilities/code-review/review-code.md');
+  });
+
   it('[ADRT-22] code review with a check that still runs: handed-off waiting', () => {
     expect(
       entryPath(route({ ...REVIEWING, pull: pullOf({ checks: [check('test', 'in_progress')] }) })),
