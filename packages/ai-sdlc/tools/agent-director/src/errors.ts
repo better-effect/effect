@@ -30,6 +30,7 @@ export class ExecError extends NamedError('ExecError')<{
 export class CoreError extends NamedError('CoreError')<{
   readonly message: string;
   readonly code: string;
+  readonly unwritten?: boolean;
 }> {}
 
 export class TrackerError extends NamedError('TrackerError')<{

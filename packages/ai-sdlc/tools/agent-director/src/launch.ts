@@ -105,6 +105,9 @@ function dispatch(deps: LaunchDeps, ready: Go): Op<SendOutcome | undefined, Stat
         await ctx.use(delivered(deps, target));
         return undefined;
       }
+      if (sent.error.unwritten === true) {
+        return ctx.use(unwritten(deps, target, sent.error.code));
+      }
       if (sent.error.code === CORE_CODES.blocked) return ctx.use(refused(deps, target));
       if (sent.error.code === CORE_CODES.statusMismatch || isNotFound(sent.error.code)) {
         return ctx.use(unwritten(deps, target, sent.error.code));

@@ -42,8 +42,8 @@ const EXEC_CODES: Readonly<Record<ExecError['reason'], string>> = Object.freeze(
   failed: CORE_CODES.failed,
 });
 
-function failure(message: string, code: string): CoreError {
-  return new CoreError({ message, code });
+function failure(message: string, code: string, unwritten = false): CoreError {
+  return new CoreError({ message, code, ...(unwritten ? { unwritten } : {}) });
 }
 
 function failedOutput(out: ExecOutput): CoreError {
@@ -98,12 +98,17 @@ function guarded<A>(
   act: (address: string) => Op<A, CoreError>,
 ): Op<A, CoreError> {
   return op<{ errors: CoreError }>('core-guarded')(async (ctx) => {
-    const found = await ctx.use(call(input, 'terminal.get', { terminal: name }));
-    const labels = propertyOf(found, 'labels', isRecord);
-    const address = propertyOf(found, 'address', isString);
+    const read = await ctx.use(tried(call(input, 'terminal.get', { terminal: name })));
+    if (!read.ok) return ctx.fail(failure(read.error.message, read.error.code, true));
+    const labels = propertyOf(read.value, 'labels', isRecord);
+    const address = propertyOf(read.value, 'address', isString);
     if (labels?.[CORE_LABELS.owner] !== CORE_OWNER || address === undefined) {
       return ctx.fail(
-        failure(`the terminal ${name} is not a terminal of the agent-director`, CORE_CODES.notOurs),
+        failure(
+          `the terminal ${name} is not a terminal of the agent-director`,
+          CORE_CODES.notOurs,
+          true,
+        ),
       );
     }
     return ctx.use(act(address));
