@@ -22,6 +22,8 @@ describe('sha: unit tests generated from this BDD description: Given two commit 
     expect(sameSha(FULL, '')).toBe(false);
     expect(sameSha('', '')).toBe(false);
     expect(sameSha('-', FULL)).toBe(false);
+    expect(sameSha(undefined, FULL)).toBe(false);
+    expect(sameSha(FULL, undefined)).toBe(false);
   });
 
   it('[ADSH-05] a different id with the same first characters is a different commit', () => {
