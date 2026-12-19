@@ -13,6 +13,17 @@ export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
   'OPENAI_BASE_URL',
 ]);
 export const CODEX_EFFORT = 'model_reasoning_effort=high';
+export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
+  'apps',
+  'plugins',
+  'remote_plugin',
+  'plugin_sharing',
+  'browser_use',
+  'browser_use_external',
+  'browser_use_full_cdp_access',
+  'computer_use',
+  'in_app_browser',
+]);
 
 const CHATGPT_LOGIN = 'Logged in using ChatGPT';
 const KEY_LOGIN: Readonly<RegExp> = Object.freeze(/API key/iu);
@@ -69,6 +80,7 @@ export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
       model,
       '-c',
       CODEX_EFFORT,
+      ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
       '--dangerously-bypass-approvals-and-sandbox',
     ],
     startEnv: noEnv,

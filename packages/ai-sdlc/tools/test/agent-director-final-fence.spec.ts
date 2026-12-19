@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { standOnBase } from '../agent-director/src/base-stand.ts';
+import { ExecError } from '../agent-director/src/errors.ts';
+import { CODEX_DISABLED_FEATURES, codexHarness } from '../agent-director/src/harness/codex.ts';
 import { USAGE } from '../agent-director/src/cli-usage.ts';
 import { parseFlags } from '../agent-director/src/flags.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
@@ -121,5 +123,37 @@ describe('final review fences: unit tests generated from this BDD description: G
 
   it('[FFN-08] the usage text names --states', () => {
     expect(USAGE).toContain('--states <name,name>');
+  });
+});
+
+describe('final review codex launch: unit tests generated from this BDD description: Given the start arguments of a Codex pane, When they are built for a model, Then the apps, the plugins, the browser and the computer use are disabled per run with --disable and no other config is overridden', () => {
+  it('[FCX-01] the disabled features are the connectors, the plugins, the browser and the computer use, each once', () => {
+    expect(CODEX_DISABLED_FEATURES).toStrictEqual([
+      'apps',
+      'plugins',
+      'remote_plugin',
+      'plugin_sharing',
+      'browser_use',
+      'browser_use_external',
+      'browser_use_full_cdp_access',
+      'computer_use',
+      'in_app_browser',
+    ]);
+    expect(new Set(CODEX_DISABLED_FEATURES).size).toBe(CODEX_DISABLED_FEATURES.length);
+  });
+
+  it('[FCX-02] each disabled feature is a --disable pair and the sandbox flag stays last', () => {
+    const args = codexHarness({
+      exec: () => async () =>
+        Promise.resolve({
+          kind: 'failure',
+          error: new ExecError({ message: 'x', command: [], reason: 'failed' }),
+        }),
+    }).startArgs('m', 's');
+    for (const feature of CODEX_DISABLED_FEATURES) {
+      expect(args[args.indexOf(feature) - 1]).toBe('--disable');
+    }
+    expect(args.at(-1)).toBe('--dangerously-bypass-approvals-and-sandbox');
+    expect(args.filter((arg) => arg === '-c')).toHaveLength(1);
   });
 });

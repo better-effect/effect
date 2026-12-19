@@ -130,6 +130,18 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.beats).toHaveLength(1);
   });
 
+  it('[EFX-05b] a push of a run with no worktree is refused and nothing is pushed from the main clone', async () => {
+    const bench = seedBench({
+      state: 'green',
+      effects: [{ kind: 'push' }],
+      run: { worktree: null },
+      noWorktree: true,
+    });
+    const end = await runBench(bench);
+    expect(end.kind).not.toBe('done');
+    expect(bench.git.pushes).toHaveLength(0);
+  });
+
   it('[EFX-06] pushes again with the run folder Nx cache after a FOREIGN KEY error', async () => {
     const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
     bench.git.failNext('push', 'FOREIGN KEY constraint failed');

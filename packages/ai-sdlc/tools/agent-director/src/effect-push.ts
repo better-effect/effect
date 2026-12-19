@@ -80,6 +80,11 @@ function confirmed(job: WriteJob, wt: string): Op<Pushed> {
 export function pushWrite(job: WriteJob): Out {
   return op<{ errors: GitError }>('write-push')(async (ctx) => {
     const wt = worktreeOf(job);
+    if (wt === '') {
+      return ctx.fail(
+        new GitError({ message: 'the run has no worktree to push from', args: [], stderr: '' }),
+      );
+    }
     const first = await ctx.use(firstPush(job, wt));
     const settled =
       first.kind === 'ok'

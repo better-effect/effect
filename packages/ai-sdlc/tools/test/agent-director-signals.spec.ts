@@ -13,6 +13,15 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     expect(port.counts()).toStrictEqual({ sigint: 2, sigterm: 1 });
   });
 
+  it('[ADSG-01b] SIGHUP of a closed terminal counts as a SIGTERM, so the director drains and does not die with live claims', () => {
+    const target = new EventEmitter();
+    const port = listenSignals(target);
+    target.emit('SIGHUP');
+    expect(port.counts()).toStrictEqual({ sigint: 0, sigterm: 1 });
+    port.close();
+    expect(target.listenerCount('SIGHUP')).toBe(0);
+  });
+
   it('[ADSG-02] arrival resolves at the next signal and not before', async () => {
     const target = new EventEmitter();
     const port = listenSignals(target);

@@ -1,7 +1,7 @@
 import process from 'node:process';
 import type { SignalPort, Signals } from './ports.ts';
 
-export type SignalName = 'SIGINT' | 'SIGTERM';
+export type SignalName = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
 
 export interface SignalTarget {
   readonly on: (name: SignalName, handler: () => void) => unknown;
@@ -12,7 +12,11 @@ export interface SignalListener extends SignalPort {
   readonly close: () => void;
 }
 
-export const WATCHED_SIGNALS: readonly SignalName[] = Object.freeze(['SIGINT', 'SIGTERM']);
+export const WATCHED_SIGNALS: readonly SignalName[] = Object.freeze([
+  'SIGINT',
+  'SIGTERM',
+  'SIGHUP',
+]);
 
 export function listenSignals(target: SignalTarget = process): SignalListener {
   const seen = { sigint: 0, sigterm: 0 };

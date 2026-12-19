@@ -8,6 +8,7 @@ import type { JobLease } from '../agent-director/src/job-lease.ts';
 import { Declined } from '../agent-director/src/errors.ts';
 import {
   checkLine,
+  CODEX_WARNING,
   confirm,
   GO_PROMPT,
   isGo,
@@ -162,6 +163,7 @@ describe('summary: unit tests generated from this BDD description: Given the rep
       'Slots: mbp-worker-1, mbp-worker-2, mbp-worker-3',
       'Workers: 3',
       'Herdr 0.9.5',
+      CODEX_WARNING,
       NO_CAP,
       'This run writes to better-effect/effect as octo.',
     ]);
@@ -202,6 +204,11 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(found.kind).toBe('failure');
     expect(found.error).toBeInstanceOf(Declined);
     expect(found.said).toStrictEqual([NOTHING_STARTED]);
+  });
+
+  it('[AD-SUM-05c] a codex line adds the warning about the config.toml of Codex, a claude line does not (valid)', () => {
+    const lines = summaryLines(input());
+    expect(lines.includes(CODEX_WARNING)).toBe(lines.some((line) => line.startsWith('codex ')));
   });
 
   it('[AD-SUM-05b] --states shows the allowed stages and no flag shows no line (valid)', () => {

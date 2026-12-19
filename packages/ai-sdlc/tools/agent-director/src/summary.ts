@@ -16,6 +16,9 @@ export const NOTHING_STARTED = 'Nothing started.';
 export const NO_CAP = 'no cap: the run goes on until a person stops it';
 export const LEVEL_WIDTH = 4;
 export const NO_STATE_FILE = 'contribute: no state file. No agent-director ran on this machine.';
+export const CODEX_WARNING =
+  'Codex starts with its apps, plugins, browser and computer use turned off. It still loads the mcp_servers and the developer_instructions of its own config.toml. Check that file before you go.';
+
 export const STATUS_HEADER: readonly string[] = Object.freeze([
   'slot',
   'harness',
@@ -167,6 +170,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     ...(flags.only === undefined
       ? []
       : [`Only: ${flags.only.map((n) => `#${String(n)}`).join(', ')}`]),
+    ...(answer.lines.some((line) => line.harness === 'codex') ? [CODEX_WARNING] : []),
     ...(flags.states === undefined ? [] : [`States: ${flags.states.join(', ')}`]),
     ...capLines(flags),
     `This run writes to ${input.repository} as ${answer.login}.`,

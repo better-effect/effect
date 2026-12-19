@@ -7,7 +7,12 @@ import type { HarnessKind } from '../agent-director/src/model.ts';
 import { StateError } from '../agent-director/src/errors.ts';
 import type { ExecInput } from '../agent-director/src/ports.ts';
 import { claudeHarness, claudeLoginKind } from '../agent-director/src/harness/claude.ts';
-import { codexHarness, codexLoginKind, codexModels } from '../agent-director/src/harness/codex.ts';
+import {
+  CODEX_DISABLED_FEATURES,
+  codexHarness,
+  codexLoginKind,
+  codexModels,
+} from '../agent-director/src/harness/codex.ts';
 import { grokHarness, grokLoginKind, grokModels } from '../agent-director/src/harness/grok.ts';
 import {
   harnessOf,
@@ -300,6 +305,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'gpt-6-luna',
       '-c',
       'model_reasoning_effort=high',
+      ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
       '--dangerously-bypass-approvals-and-sandbox',
     ]);
     expect(opencode.startArgs('m', 's')).toStrictEqual(['--auto']);

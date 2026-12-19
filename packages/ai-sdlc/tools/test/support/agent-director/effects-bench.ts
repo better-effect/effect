@@ -78,6 +78,7 @@ export interface BenchSeed {
   readonly noClaim?: boolean;
   readonly noReleaseReason?: boolean;
   readonly refs?: readonly string[];
+  readonly noWorktree?: boolean;
 }
 
 export function claimComment(id = CLAIM_ID, owner = SAMPLE_RUN, stage = 'plan'): TrackerComment {
@@ -250,12 +251,15 @@ export function seedBench(seed: BenchSeed = {}): Bench {
   const result = withoutReason(made, seed.noReleaseReason === true);
   const order = sampleOrder({
     state,
-    worktree: {
-      path: worktree,
-      branch: `issue-${String(SAMPLE_ISSUE)}`,
-      detached: false,
-      baseSha: SAMPLE_SHA,
-    },
+    worktree:
+      seed.noWorktree === true
+        ? null
+        : {
+            path: worktree,
+            branch: `issue-${String(SAMPLE_ISSUE)}`,
+            detached: false,
+            baseSha: SAMPLE_SHA,
+          },
   });
   const input: EffectInput = {
     slot: sampleSlot().slot,
