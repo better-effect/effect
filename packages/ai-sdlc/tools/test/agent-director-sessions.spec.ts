@@ -105,7 +105,7 @@ function firstIndex(rig: Rig, method: string, test: (args: readonly unknown[]) =
   return rig.core.calls.findIndex((call) => call.method === method && test(call.args));
 }
 
-describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, and no terminal is ever ended or closed", () => {
+describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, the address that herdr-core reports for a slot is the address that the state file keeps, and no terminal is ever ended or closed", () => {
   it('[ADSE-01] three slots on an empty herdr-core are opened and started', async () => {
     const rig = sessionRig();
     const answer = sampleAnswer({
@@ -719,6 +719,30 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(valueOf(kept)?.reports[0]?.start).toBe('reused');
     expect(valueOf(kept)?.reports[0]?.why).toContain('the recover decides');
     expect(callsOf(busy.core, 'keys')).toHaveLength(0);
+  });
+
+  it('[ADSE-47] a terminal that herdr-core shows at another address is written to the record, for a restart and for a reuse, and an unchanged address writes nothing (valid, invalid)', async () => {
+    const moved = sampleSlot({ terminal: { name: FIRST, address: 't1' } });
+    const idle = existing(
+      { core: { coreId: SERVER, agents: [agentOf(FIRST, { address: 't5' })] } },
+      moved,
+    );
+    await ensure(idle, answerOf(1));
+    expect(idle.cell.get().slots[0]?.terminal).toStrictEqual({ name: FIRST, address: 't5' });
+    expect(idle.log.events.find((event) => event.event === 'terminal-moved')?.detail).toStrictEqual(
+      { from: 't1', to: 't5' },
+    );
+    const busy = existing(
+      { core: { coreId: SERVER, agents: [agentOf(FIRST, { address: 't5' })] } },
+      sampleSlot({ terminal: { name: FIRST, address: 't1' }, run: sampleRun(), phase: 'running' }),
+    );
+    await ensure(busy, answerOf(1));
+    expect(busy.cell.get().slots[0]?.terminal).toStrictEqual({ name: FIRST, address: 't5' });
+    expect(busy.cell.get().slots[0]?.run).not.toBeNull();
+    const same = existing({}, sampleSlot({ terminal: { name: FIRST, address: 't1' } }));
+    await ensure(same, answerOf(1));
+    expect(same.cell.get().slots[0]?.terminal).toStrictEqual({ name: FIRST, address: 't1' });
+    expect(same.log.events.some((event) => event.event === 'terminal-moved')).toBe(false);
   });
 
   it('[AD-HRC-62] a slot with no terminal opens one with the labels of the director, and the harness label is set once the harness line is typed (valid)', async () => {

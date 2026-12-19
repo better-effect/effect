@@ -6,6 +6,7 @@ import type { Agent, TerminalRow } from './ports.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
 import type { SlotChange, SlotPlan } from './slots.ts';
+import { patchSlot } from './state-cell.ts';
 import { tried, valueOp } from './try-op.ts';
 
 export const RECOVER_WHY = 'another life of the session; the recover decides';
@@ -190,6 +191,31 @@ function placeSlot(
   });
 }
 
+function addressed(
+  deps: SessionDeps,
+  record: SlotRecord,
+  row: TerminalRow,
+  action: Action,
+): Op<Action, StateError> {
+  return op<{ errors: StateError }>('ensure-address')(async (ctx) => {
+    if (record.terminal?.address === row.address && record.terminal.name === row.name) {
+      return action;
+    }
+    deps.log.event({
+      slot: record.slot,
+      event: 'terminal-moved',
+      detail: { from: record.terminal?.address ?? '', to: row.address },
+    });
+    await ctx.use(
+      patchSlot(deps.book, record.slot, (held) => ({
+        ...held,
+        terminal: { name: row.name, address: row.address },
+      })),
+    );
+    return action;
+  });
+}
+
 export function blockedWhy(slot: string): string {
   return `a terminal named ${slot} is not the director's; a person renames or ends it`;
 }
@@ -205,7 +231,7 @@ export function decide(
     return valueOp<Action>({ kind: 'blocked', plan, why: blockedWhy(plan.slot) });
   }
   if (row?.agent !== undefined && change.kind !== 'new') {
-    return valueOp(agentAction(change, row, row.agent, view.coreId));
+    return addressed(deps, change.record, row, agentAction(change, row, row.agent, view.coreId));
   }
   if (change.kind !== 'new' && change.record.run !== null) {
     return valueOp<Action>({ kind: 'reuse', plan, why: RECOVER_WHY });
