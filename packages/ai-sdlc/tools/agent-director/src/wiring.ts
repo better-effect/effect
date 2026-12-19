@@ -137,7 +137,6 @@ export function stepsOf(c: WiringContext): Steps {
             {
               order,
               rounds: run.rounds,
-              scratch: run.worktree?.scratch === true ? run.worktree : undefined,
               pickPosted: input.pickPosted,
               claimed: recoveredClaimed(record, run),
             },

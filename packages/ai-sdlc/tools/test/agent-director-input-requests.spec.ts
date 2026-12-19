@@ -140,7 +140,6 @@ function bed(seed: Seed = {}): Bed {
   const runOf: RequestRun = {
     order: orderOf(state, seed.worktree === true),
     rounds: seed.rounds ?? 0,
-    scratch: undefined,
     pickPosted: seed.pickPosted ?? true,
     claimed: sampleClaimed({ state, issue: ISSUE }),
   };
@@ -292,14 +291,31 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(b.exec.calls).toHaveLength(0);
   });
 
-  it('[ADIR-13] a scratch worktree in a run that has a worktree: a note file says why, no worktree is added', async () => {
-    const b = bed({ worktree: true });
+  it('[ADIR-13] a review run that has a worktree gets a scratch worktree of its own in the scratch-worktrees folder, and its run worktree stays as it is', async () => {
+    const b = bed({ worktree: true, state: 'red-review' });
     const out = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]));
-    expect(b.files.texts.get(`${INPUTS}/scratch-worktree.txt`)).toContain(
-      'this run has a worktree',
-    );
+    const path = `${SAMPLE_RUN_DIR}/scratch-worktrees/red-review-12-scratch`;
+    expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
+      { kind: 'detached', path, commitish: 'origin/main' },
+    ]);
+    expect(b.files.texts.has(`${INPUTS}/scratch-worktree.txt`)).toBe(false);
+    expect(b.records.map((record) => record.worktree)).toStrictEqual([undefined]);
+    expect(out.cause.kind === 'inputs' ? out.cause.scratch?.path : '').toBe(path);
+    expect(path).not.toBe(b.runOf.order.worktree?.path);
+  });
+
+  it('[ADIR-23] a code-review run with a worktree and an issue branch on the remote gets a scratch on that branch (valid)', async () => {
+    const b = bed({ worktree: true, state: 'code-review' });
+    const out = followUp(await answer(b, [{ kind: 'scratch-worktree', base: 'issue-branch' }]));
+    expect(b.git.calls.map((call) => call.method)).toContain('addWorktree');
+    expect(out.cause.kind === 'inputs' ? out.cause.scratch?.base : '').toBe('issue-branch');
+  });
+
+  it('[ADIR-24] a review run with a worktree and no remote branch still gets the note and no worktree (invalid)', async () => {
+    const b = bed({ worktree: true, state: 'code-review', git: { remote: {} } });
+    await answer(b, [{ kind: 'scratch-worktree', base: 'issue-branch' }]);
+    expect(b.files.texts.get(`${INPUTS}/scratch-worktree.txt`)).toContain('no remote branch');
     expect(b.git.calls.map((call) => call.method)).not.toContain('addWorktree');
-    expect(out.cause.kind === 'inputs' ? out.cause.scratch : 'x').toBeUndefined();
   });
 
   it('[ADIR-14] a scratch worktree on a branch that is not on the remote: a note, no worktree', async () => {

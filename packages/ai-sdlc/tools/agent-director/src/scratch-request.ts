@@ -35,13 +35,10 @@ function scratchFailure(reason: string): Scratched {
 
 function preflight(
   context: RequestContext,
-  run: RequestRun,
   base: ScratchBase,
   branch: string,
 ): Op<string | undefined> {
   return op('scratch-preflight')(async (ctx) => {
-    const { worktree } = run.order;
-    if (worktree !== null) return `this run has a worktree: ${worktree.path}`;
     if (base === 'origin/main') return undefined;
     const remote = await ctx.use(attempt(context.git.remoteHead(branch)));
     return remote.ok && remote.value !== undefined ? undefined : `no remote branch ${branch}`;
@@ -107,7 +104,7 @@ export function scratchOf(
   const branch = order.pull?.branch ?? `issue-${String(order.issue.number)}`;
   const root = `${order.runDir}/${RUN_FILES.scratchFolder}`;
   return op<{ errors: StateError }>('scratch-worktree')(async (ctx) => {
-    const problem = await ctx.use(preflight(context, run, base, branch));
+    const problem = await ctx.use(preflight(context, base, branch));
     if (problem !== undefined) return scratchFailure(problem);
     const listed = await ctx.use(listedScratches(context.files, order.runDir));
     const same = listed.find((entry) => entry.base === base);

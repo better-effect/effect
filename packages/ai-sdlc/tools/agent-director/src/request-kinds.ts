@@ -33,7 +33,6 @@ export interface RequestContext {
 export interface RequestRun {
   readonly order: WorkOrder;
   readonly rounds: number;
-  readonly scratch?: WorktreeRecord | undefined;
   readonly pickPosted: boolean;
   readonly claimed: Claimed;
 }
