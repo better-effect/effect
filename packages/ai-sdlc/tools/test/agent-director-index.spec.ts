@@ -42,6 +42,21 @@ import {
   afterRun,
   traceBody,
   exitCodeOf,
+  tickJobs,
+  dueJobs,
+  runJob,
+  jobIntervals,
+  jobMemory,
+  isJobSlot,
+  jobSlotsOf,
+  askJobs,
+  jobSummaryLines,
+  releaseJobLeases,
+  jobPaneEnv,
+  jobUnset,
+  leaseMemory,
+  jobPortsOf,
+  tickJobsOf,
 } from '../agent-director/src/index.ts';
 
 const EXPORTED: Readonly<Record<string, unknown>> = {
@@ -87,6 +102,21 @@ const EXPORTED: Readonly<Record<string, unknown>> = {
   afterRun,
   traceBody,
   exitCodeOf,
+  tickJobs,
+  dueJobs,
+  runJob,
+  jobIntervals,
+  jobMemory,
+  isJobSlot,
+  jobSlotsOf,
+  askJobs,
+  jobSummaryLines,
+  releaseJobLeases,
+  jobPaneEnv,
+  jobUnset,
+  leaseMemory,
+  jobPortsOf,
+  tickJobsOf,
 };
 const NAMES: readonly string[] = Object.keys(EXPORTED);
 

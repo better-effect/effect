@@ -24,6 +24,7 @@ export interface EnvLineInput {
   readonly unset: readonly string[];
   readonly nonce: string;
   readonly shell: ShellKind;
+  readonly guard?: boolean;
 }
 
 export function paneEnv(input: PaneEnvInput): Readonly<Record<string, string>> {
@@ -71,8 +72,8 @@ export function envLine(input: EnvLineInput): string {
   if (shell === 'fish') {
     const sets = pairs.map(([name, value]) => `set -gx ${name} ${shellQuote(value, shell)}`);
     const unset = input.unset.length === 0 ? [] : [`set -e ${input.unset.join(' ')} 2>/dev/null`];
-    const guard = `test "$${PUSH_GUARD}" = ${NO_PUSH_URL}`;
-    return `${[...sets, ...unset, guard].join('; ')}; and ${print}`;
+    const guard = input.guard === false ? [] : [`test "$${PUSH_GUARD}" = ${NO_PUSH_URL}`];
+    return `${[...sets, ...unset, ...guard].join('; ')}; and ${print}`;
   }
   const sets = pairs.map(([name, value]) => `${name}=${shellQuote(value, shell)}`).join(' ');
   const unset = input.unset.length === 0 ? '' : ` && unset ${input.unset.join(' ')}`;

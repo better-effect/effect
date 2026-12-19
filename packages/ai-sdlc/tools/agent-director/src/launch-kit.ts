@@ -9,7 +9,7 @@ import type { DirectorState, RunRecord, SlotRecord } from './model.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { setToken } from './session-kit.ts';
 import { patchSlot } from './state-cell.ts';
-import type { FollowUp, LaunchCause, SendOutcome } from './steps.ts';
+import type { FollowUp, LaunchCause, OrderOverride, SendOutcome } from './steps.ts';
 
 export const PROOF_POLL_MS = 3_000;
 export const PROOF_WINDOW_MS = 30_000;
@@ -75,7 +75,7 @@ export function mark(deps: SessionDeps, record: SlotRecord, text: string): Op<vo
 }
 
 export type Mode =
-  | { readonly kind: 'order' }
+  | { readonly kind: 'order'; readonly explicit?: OrderOverride }
   | { readonly kind: 'follow'; readonly followUp: FollowUp };
 export interface Target {
   readonly slot: string;
@@ -98,6 +98,7 @@ export function runFile(run: RunRecord, name: string): string {
 }
 
 export function lineOf(record: SlotRecord, run: RunRecord, mode: Mode): Line {
+  if (mode.kind === 'order' && mode.explicit !== undefined) return mode.explicit.line;
   return mode.kind === 'order'
     ? orderLine({
         agentId: record.agentId,

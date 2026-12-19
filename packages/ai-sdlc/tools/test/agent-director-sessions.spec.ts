@@ -510,4 +510,65 @@ describe('sessions: unit tests generated from this BDD description: Given an ans
     const result = await ensure(rig, answerOf(1));
     expect(result.kind === 'failure' ? result.error.name : 'none').toBe('StateError');
   });
+
+  it('[ADSE-29] a chosen job gets a slot with its role, and its pane has the job variables and keeps gh and git push (valid)', async () => {
+    const rig = sessionRig();
+    const answer = sampleAnswer({
+      jobs: [{ job: 'sweep', harness: 'claude', model: SONNET, everyMinutes: 5 }],
+    });
+    const result = await drive(
+      ensureSlots(rig.deps, { answer, install: [], serverId: SERVER, jobs: ['sweep'] })({}),
+      rig.clock,
+    );
+    expect(valueOf(result)?.reports.map((report) => report.slot)).toStrictEqual([
+      'mbp-worker-1',
+      'mbp-sweep',
+    ]);
+    expect(rig.cell.get().slots.map((slot) => slot.role)).toStrictEqual(['worker', 'sweep']);
+    const lines = callsOf(rig.herdr, 'runInPane').map((call) => String(call[1]));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('GIT_CONFIG_KEY_0');
+    expect(lines[1]).toContain('AGENT_DIRECTOR_JOB');
+    expect(lines[1]).not.toContain('GH_CONFIG_DIR');
+    expect(lines[1]).not.toContain('GIT_CONFIG_KEY_0');
+  });
+
+  it('[ADSE-30] a job slot that the answer no longer names is retired like a worker slot (valid)', async () => {
+    const sweep = sampleSlot({ slot: 'mbp-sweep', role: 'sweep', herdr: null });
+    const rig = sessionRig({ state: sampleState({ slots: [sweep] }) });
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.retiring).toStrictEqual([]);
+    expect(rig.cell.get().slots.map((slot) => slot.slot)).toStrictEqual(['mbp-worker-1']);
+  });
+
+  it('[ADSE-31] a job slot with a run is not removed and ends its run first (exceptional)', async () => {
+    const sweep = sampleSlot({
+      slot: 'mbp-sweep',
+      role: 'sweep',
+      herdr: null,
+      run: sampleRun(),
+    });
+    const rig = sessionRig({ state: sampleState({ slots: [sweep] }) });
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.retiring).toStrictEqual(['mbp-sweep']);
+    expect(rig.cell.get().slots.map((slot) => slot.slot)).toContain('mbp-sweep');
+  });
+
+  it('[ADSE-32] a job whose model has no vendor fails with a CheckFailed that names the job (invalid)', async () => {
+    const rig = sessionRig();
+    const answer = sampleAnswer({
+      lines: [],
+      jobs: [{ job: 'watch', harness: 'claude', model: SONNET, everyMinutes: 15 }],
+    });
+    const result = await drive(
+      ensureSlots(
+        { ...rig.deps, vendorOf: () => undefined },
+        { answer, install: [], serverId: SERVER, jobs: ['watch'] },
+      )({}),
+      rig.clock,
+    );
+    expect(result.kind === 'failure' ? result.error.message : 'none').toContain(
+      'watch cannot start',
+    );
+  });
 });

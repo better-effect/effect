@@ -1,14 +1,16 @@
 import { all } from '@better-effect/core';
-import { op } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
-import type { CheckFailed, HerdrError, StateError } from './errors.ts';
+import { err, ok, op } from '@better-effect/kernel';
+import type { Op, OpResult } from '@better-effect/kernel';
+import { CheckFailed } from './errors.ts';
+import type { HerdrError, StateError } from './errors.ts';
+import type { JobChoice } from './choose.ts';
 import type { HarnessKind } from './model.ts';
 import { endHarness } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { decide, removed } from './session-place.ts';
 import type { Action, View } from './session-place.ts';
 import { startInPane } from './session-start.ts';
-import { diffSlots, slotsOf, workspaceLabel } from './slots.ts';
+import { SETUP_FIX, diffSlots, jobSlotsOf, slotsOf, workspaceLabel } from './slots.ts';
 import type { SlotPlan } from './slots.ts';
 import { patchSlot } from './state-cell.ts';
 import type { EnsureInput, EnsureReport, SlotReport } from './steps.ts';
@@ -109,7 +111,7 @@ function retire(
 ): Op<void, StateError> {
   return op<{ errors: StateError }>('ensure-retire')(async (ctx) => {
     for (const record of deps.book.get().slots) {
-      if (record.role !== 'worker' || planned.has(record.slot)) continue;
+      if (planned.has(record.slot)) continue;
       if (record.run !== null) {
         retiring.push(record.slot);
         view.warnings.push(`${record.slot} is not in your answer; it ends its run first`);
@@ -140,12 +142,44 @@ function installs(deps: SessionDeps, kinds: readonly HarnessKind[]): Op<readonly
   });
 }
 
+function jobPlansOf(
+  deps: SessionDeps,
+  input: EnsureInput,
+  workers: readonly SlotPlan[],
+): OpResult<readonly SlotPlan[], CheckFailed> {
+  const wanted = input.jobs ?? [];
+  const jobs: JobChoice[] = [];
+  for (const line of input.answer.jobs) {
+    if (!wanted.includes(line.job)) continue;
+    const vendor = deps.vendorOf(line.model);
+    if (vendor === undefined) {
+      return err(
+        new CheckFailed({
+          check: 'vendor',
+          message: `${line.model} has no vendor: ${line.job} cannot start`,
+          fix: SETUP_FIX,
+        }),
+      );
+    }
+    jobs.push({ ...line, vendor });
+  }
+  const made = jobSlotsOf({
+    login: input.answer.login,
+    machine: input.answer.machine,
+    prefix: input.answer.prefix,
+    jobs,
+  });
+  return made.kind === 'failure' ? made : ok([...workers, ...made.value]);
+}
+
 export function ensureSlots(
   deps: SessionDeps,
   input: EnsureInput,
 ): Op<EnsureReport, CheckFailed | HerdrError | StateError> {
   return op<{ errors: CheckFailed | HerdrError | StateError }>('ensure-slots')(async (ctx) => {
-    const plans = slotsOf(input.answer, (line) => deps.vendorOf(line.model));
+    const workers = slotsOf(input.answer, (line) => deps.vendorOf(line.model));
+    if (workers.kind === 'failure') return ctx.fail(workers.error);
+    const plans = jobPlansOf(deps, input, workers.value);
     if (plans.kind === 'failure') return ctx.fail(plans.error);
     const start = deps.book.get();
     const self = { login: start.login, machine: start.machine };

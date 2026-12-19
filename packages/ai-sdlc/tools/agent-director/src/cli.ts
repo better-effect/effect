@@ -7,6 +7,7 @@ import { parseJson } from '@better-effect/tools-io';
 import { checkHerdr, firstStop, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
+import { readJobs } from './cli-jobs.ts';
 import { CheckFailed, DirectorRunning, UsageError } from './errors.ts';
 import type { Declined, GitError, StateError } from './errors.ts';
 import { parseFlags } from './flags.ts';
@@ -17,6 +18,7 @@ import type {
   AnswerLine,
   Command,
   DirectorConfig,
+  DirectorState,
   Environment,
   Flags,
   StartPlan,
@@ -32,6 +34,7 @@ import type {
   TrackerPort,
 } from './ports.ts';
 import { checkLine, confirm, statusLines, summaryLines } from './summary.ts';
+import type { JobSummaryInput } from './summary.ts';
 
 export { parseFlags };
 
@@ -246,6 +249,24 @@ interface Start {
   readonly double: boolean;
 }
 
+function summaryOf(input: {
+  readonly report: MachineReport;
+  readonly answer: Answer;
+  readonly slots: readonly string[];
+  readonly flags: Flags;
+  readonly summary: JobSummaryInput | undefined;
+  readonly saved: DirectorState | undefined;
+  readonly repository: string;
+}): readonly string[] {
+  const { summary, saved, ...rest } = input;
+  return summaryLines({
+    ...rest,
+    hold: saved?.hold,
+    tested: HERDR_TESTED_VERSION,
+    ...(summary === undefined ? {} : { jobs: summary }),
+  });
+}
+
 function startPlan(
   start: Start,
   deps: ContributeDeps,
@@ -254,6 +275,7 @@ function startPlan(
     const { flags, config, mainClone, command } = start;
     const repository = await ctx.use(repositoryOfClone(mainClone, config, deps.files));
     const herdr = deps.herdr(command);
+    const tracker = deps.tracker(repository);
     const report = await ctx.use(
       runChecks(
         {
@@ -267,7 +289,7 @@ function startPlan(
         },
         {
           herdr,
-          tracker: deps.tracker(repository),
+          tracker,
           git: deps.git(mainClone),
           exec: deps.exec,
           harnesses: (claudeModels) => harnessRegistry({ exec: deps.exec, claudeModels }),
@@ -283,10 +305,14 @@ function startPlan(
         new CheckFailed({ check: 'checks', message: 'the checks gave no login', fix: '' }),
       );
     }
-    const answer = await ctx.use(
-      readOrAsk(
-        { setup: flags.setup, login, usable: report.usable, host: deps.host },
-        { prompter: deps.prompter, answers: deps.files.answers, now: deps.now },
+    const ask = { prompter: deps.prompter, answers: deps.files.answers, now: deps.now };
+    const read = await ctx.use(
+      readOrAsk({ setup: flags.setup, login, usable: report.usable, host: deps.host }, ask),
+    );
+    const { answer, summary } = await ctx.use(
+      readJobs(
+        { flags, config, mainClone, answer: read, report, repository },
+        { files: deps.files, tracker, ask },
       ),
     );
     const vendors = vendorPolicyOf(policy);
@@ -294,14 +320,15 @@ function startPlan(
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
     const saved = await ctx.use(deps.files.state.read());
-    for (const line of summaryLines({
+    const slotNames = slots.value.map((item) => item.slot);
+    for (const line of summaryOf({
       report,
       answer,
-      slots: slots.value.map((item) => item.slot),
+      slots: slotNames,
       flags,
-      hold: saved?.hold,
+      summary,
+      saved,
       repository,
-      tested: HERDR_TESTED_VERSION,
     })) {
       deps.prompter.say(line);
     }

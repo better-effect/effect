@@ -56,6 +56,7 @@ export interface WorldOverrides {
   readonly schema?: unknown;
   readonly installed?: boolean;
   readonly canWrite?: boolean;
+  readonly sweepLog?: number;
   readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -120,7 +121,12 @@ export function world(over: WorldOverrides = {}): World {
   const herdr = herdrOf(over);
   const git = gitOf(over, baseRef);
   const tracker = fakeTracker(
-    { repository: SAMPLE_REPOSITORY, login: 'octo', canWrite: over.canWrite ?? true },
+    {
+      repository: SAMPLE_REPOSITORY,
+      login: 'octo',
+      canWrite: over.canWrite ?? true,
+      ...(over.sweepLog === undefined ? {} : { sweepLog: over.sweepLog }),
+    },
     clock,
   );
   const exec = fakeExec([

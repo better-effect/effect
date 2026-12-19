@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { failLine } from './errors.ts';
+import { failLine, messageOf } from './errors.ts';
 import type { StateError, CheckFailed } from './errors.ts';
 import { knowledgeOfPlan } from './knowledge.ts';
 import { controlStep } from './loop-control.ts';
@@ -33,19 +33,6 @@ export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-cont
 
 function endOf(exit: ExitCode, reason: EndReason, lines: readonly string[]): DirectorEnd {
   return { exit, reason, lines };
-}
-
-function messageOf(result: Exclude<Result<unknown, unknown>, { kind: 'ok' }>): string {
-  switch (result.kind) {
-    case 'failure':
-      return String(Reflect.get(Object(result.error), 'message'));
-    case 'defect':
-      return String(result.defect);
-    case 'aborted':
-      return String(result.reason);
-    default:
-      return result satisfies never;
-  }
 }
 
 function guard<A, E>(make: () => Op<A, E>): Op<Result<A, E>> {
@@ -151,6 +138,7 @@ function setup(
           answer: plan.answer,
           install: plan.report.integrationsToInstall,
           serverId: memory.serverID,
+          jobs: plan.flags.jobs,
         }),
       ),
     );
