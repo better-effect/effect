@@ -97,6 +97,14 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(s.exec.calls.map((call) => call.command)).toContain('pnpm');
   });
 
+  it('[GAT-01B] the group lines are read from the log file when the exec keeps the output only there (exceptional)', async () => {
+    const { result } = await gate({
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: '' } }],
+      files: { [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`]: GOOD_PREFLIGHT },
+    });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+  });
+
   it('[GAT-02] returns a follow-up for clean-tree when files are uncommitted', async () => {
     const { result } = await gate({ git: { status: ['M a.ts', '?? b.ts'] } });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-tree' });

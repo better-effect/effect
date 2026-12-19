@@ -109,9 +109,11 @@ function runOf(
         }),
       ),
     );
-    return result.kind === 'ok'
-      ? { ...result.value, log }
-      : { code: -1, stdout: '', stderr: result.error.message, log };
+    if (result.kind !== 'ok') return { code: -1, stdout: '', stderr: result.error.message, log };
+    const read = await ctx.use(attempt(g.d.readText(log)));
+    const stdout =
+      read.kind === 'ok' && read.value !== undefined ? read.value : result.value.stdout;
+    return { ...result.value, stdout, log };
   });
 }
 
