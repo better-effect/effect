@@ -226,11 +226,7 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
       { match: ['api', 'schema'], stdout: JSON.stringify({ title: 'Herdr API' }) },
       {
         match: ['integration', 'status'],
-        stdout: answer({
-          integrations: [
-            { target: 'claude', state: 'current', available: true, command: 'c', label: 'C' },
-          ],
-        }),
+        stdout: 'claude: current (v11) (/home/octo/.claude/hooks/h.sh)\n',
       },
       { match: ['integration', 'install'], stdout: answer({}) },
       { match: ['workspace', 'list'], stdout: answer({ workspaces: [PLACE.workspace] }) },
@@ -241,7 +237,7 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
       { match: ['pane', 'wait-output'], stdout: answer({}) },
       { match: ['pane', 'report-metadata'], stdout: answer({}) },
       { match: ['agent', 'send-keys'], stdout: answer({}) },
-      { match: ['agent', 'read'], stdout: answer({ read: { text: 'ready' } }) },
+      { match: ['agent', 'read'], stdout: 'ready' },
       { match: ['notification', 'show'], stdout: answer({}) },
     ]);
     expect(valueOf(await runOp(port.version()))).toBe('1.2.3');
@@ -294,7 +290,7 @@ describe('herdr airlock: unit tests generated from this BDD description: Given a
   it('[ADH-13] a server that fails gives false, no id, and a read without lines sends no lines flag', async () => {
     const { port, calls } = stubbed([
       { match: ['status', 'server'], stderr: 'not running', exit: 1 },
-      { match: ['agent', 'read'], stdout: JSON.stringify({ result: 'plain text' }) },
+      { match: ['agent', 'read'], stdout: 'plain text' },
     ]);
     expect(valueOf(await runOp(port.serverRuns()))).toBe(false);
     expect(valueOf(await runOp(port.serverID()))).toBeUndefined();

@@ -80,6 +80,7 @@ export function herdrStubCommand(
 interface Reply {
   readonly out?: unknown;
   readonly raw?: unknown;
+  readonly text?: string;
   readonly error?: { readonly code: string; readonly message: string };
 }
 
@@ -88,6 +89,7 @@ const good = (type: string, body: Record<string, unknown> = {}): Reply => ({
   out: { type, ...body },
 });
 const bare = (raw: unknown): Reply => ({ raw });
+const plain = (text: string): Reply => ({ text });
 
 function isRecordLike(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -320,18 +322,7 @@ function agentRead({ state, args }: Context): Reply {
   const agent = state.agents.find((known) => known.name === args[2]);
   return agent === undefined
     ? fail('agent_not_found', `no agent ${args[2] ?? ''}`)
-    : good('pane_read', {
-        read: {
-          format: 'text',
-          pane_id: agent.paneId,
-          revision: 1,
-          source: valueOf(args, '--source') ?? 'visible',
-          tab_id: `${spaceOf(agent.paneId)}:t1`,
-          text: agent.screen,
-          truncated: false,
-          workspace_id: spaceOf(agent.paneId),
-        },
-      });
+    : plain(agent.screen);
 }
 
 function agentPrompt({ state, script, args }: Context): Reply {
@@ -395,15 +386,12 @@ function agentKeys({ state, args }: Context): Reply {
 }
 
 function integrationStatus({ state }: Context): Reply {
-  return good('integration_list', {
-    integrations: STUB_KINDS.map((kind) => ({
-      target: kind,
-      state: state.installed.includes(kind) ? 'current' : 'not_installed',
-      available: true,
-      command: kind,
-      label: kind,
-    })),
-  });
+  return plain(
+    STUB_KINDS.map(
+      (kind) =>
+        `${kind}: ${state.installed.includes(kind) ? 'current (v1)' : 'not installed'} (/home/stub/.${kind}/herdr-agent-state.sh)`,
+    ).join('\n'),
+  );
 }
 
 function integrationInstall({ state, args }: Context): Reply {
@@ -473,6 +461,10 @@ function mainOfStub(): void {
     args,
   });
   writeFileSync(stateFile, JSON.stringify(state));
+  if (reply.text !== undefined) {
+    stdout.write(reply.text);
+    return;
+  }
   if (reply.error === undefined) {
     stdout.write(`${JSON.stringify(reply.raw ?? { id: 'stub', result: reply.out })}\n`);
     return;

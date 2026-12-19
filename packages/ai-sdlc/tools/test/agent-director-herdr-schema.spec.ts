@@ -13,7 +13,6 @@ import {
   HERDR_METHODS,
   isNotFound,
   toAgent,
-  toIntegration,
   toPlace,
 } from '../agent-director/src/herdr-decode.ts';
 import type { HerdrPort } from '../agent-director/src/ports.ts';
@@ -136,26 +135,6 @@ describe('herdr schema alignment: unit tests generated from this BDD description
     expect(toAgent({ ...AGENT, agent: null })?.kind).toBe('');
   });
 
-  it('[ADHX-03] an integration is decoded from target and state', () => {
-    const base = { available: true, command: 'claude', label: 'Claude' };
-    expect(toIntegration({ ...base, target: 'claude', state: 'not_installed' })).toStrictEqual({
-      kind: 'claude',
-      installed: false,
-      outdated: false,
-    });
-    expect(toIntegration({ ...base, target: 'codex', state: 'current' })).toStrictEqual({
-      kind: 'codex',
-      installed: true,
-      outdated: false,
-    });
-    expect(toIntegration({ ...base, target: 'grok', state: 'outdated' })).toStrictEqual({
-      kind: 'grok',
-      installed: true,
-      outdated: true,
-    });
-    expect(toIntegration({ ...base, state: 'current' })).toBeUndefined();
-  });
-
   it('[ADHX-04] a workspace gets its root pane and folder from the panes of its active tab', async () => {
     const { port, calls } = stubbed([
       {
@@ -186,21 +165,8 @@ describe('herdr schema alignment: unit tests generated from this BDD description
     expect(toPlace({ type: 'workspace_created', workspace: WORKSPACE })).toBeUndefined();
   });
 
-  it('[ADHX-06] a read gives read.text of a pane_read answer', async () => {
-    const reading = {
-      type: 'pane_read',
-      read: {
-        format: 'text',
-        pane_id: 'w1:p1',
-        revision: 4,
-        source: 'visible',
-        tab_id: 'w1:t1',
-        text: 'screen text',
-        truncated: false,
-        workspace_id: 'w1',
-      },
-    };
-    const { port } = stubbed([{ match: ['agent', 'read'], stdout: answer(reading) }]);
+  it('[ADHX-06] a read gives the plain stdout of agent read, which is not a json answer', async () => {
+    const { port } = stubbed([{ match: ['agent', 'read'], stdout: 'screen text' }]);
     expect(valueOf(await runOp(port.read('s1', 'recent-unwrapped', 20)))).toBe('screen text');
   });
 

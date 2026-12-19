@@ -14,7 +14,7 @@ import {
   isNotFound,
   toAgent,
   toForeground,
-  toIntegration,
+  toIntegrations,
   toPane,
   toPlace,
   toWorkspace,
@@ -137,12 +137,11 @@ function recordOf(value: unknown, key: string): unknown {
   return isRecord(value) && isRecord(value[key]) ? value[key] : value;
 }
 
-function textOf(value: unknown): string | undefined {
-  if (isString(value)) return value;
-  return (
-    propertyOf(propertyOf(value, 'read', isRecord), 'text', isString) ??
-    propertyOf(value, 'text', isString)
-  );
+function stdoutOf(input: HerdrPortInput, args: readonly string[]): Op<string, HerdrError> {
+  return op<{ errors: HerdrError }>('herdr-stdout')(async (ctx) => {
+    const out = await ctx.use(raw(input, args, 0));
+    return out.code === 0 ? out.stdout : ctx.fail(failedOutput(out));
+  });
 }
 
 function runningSocketOf(out: ExecOutput): string | undefined {
@@ -258,8 +257,7 @@ export function herdrPort(input: HerdrPortInput): HerdrPort {
       map(raw(input, STATUS_SERVER, 0), (out) => runningSocketOf(out) !== undefined),
     serverID: () => serverIDOf(input),
     schema: () => schemaOf(input),
-    integrations: () =>
-      map(run(['integration', 'status']), (value) => listOf(value, 'integrations', toIntegration)),
+    integrations: () => map(stdoutOf(input, ['integration', 'status']), toIntegrations),
     installIntegration: (kind) => act(['integration', 'install', kind]),
     workspaces: () => workspacesOf(run),
     createWorkspace: (create) =>
@@ -320,18 +318,14 @@ export function herdrPort(input: HerdrPortInput): HerdrPort {
     prompt: (name, text) => act(['agent', 'prompt', name, text]),
     sendKeys: (name, keys) => act(['agent', 'send-keys', name, ...keys]),
     read: (name, source, lines) =>
-      decoded(
-        run([
-          'agent',
-          'read',
-          name,
-          '--source',
-          source,
-          ...(lines === undefined ? [] : ['--lines', String(lines)]),
-        ]),
-        textOf,
-        'text',
-      ),
+      stdoutOf(input, [
+        'agent',
+        'read',
+        name,
+        '--source',
+        source,
+        ...(lines === undefined ? [] : ['--lines', String(lines)]),
+      ]),
     notify: (title, body) =>
       act(['notification', 'show', title, '--body', body, '--sound', 'request']),
   };

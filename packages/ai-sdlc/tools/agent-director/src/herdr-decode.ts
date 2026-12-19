@@ -1,6 +1,7 @@
 import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { HERDR_CODES } from './errors.ts';
+import { plainText } from './harness/shared.ts';
 import type { AgentStatus, HerdrPlace } from './model.ts';
 import type { Agent, Integration, Workspace } from './ports.ts';
 
@@ -46,11 +47,6 @@ export const HERDR_FIELD_NAMES: readonly string[] = Object.freeze([
   'agent_session',
   'completion_seq',
   'value',
-  'integrations',
-  'target',
-  'state',
-  'read',
-  'text',
   'process_info',
   'foreground_processes',
 ]);
@@ -138,15 +134,26 @@ export function toPane(value: unknown): PaneRow | undefined {
   return { paneID, workspaceID, tabID, cwd: propertyOf(value, 'cwd', isString) ?? '' };
 }
 
-export function toIntegration(value: unknown): Integration | undefined {
-  const kind = propertyOf(value, 'target', isString);
-  if (kind === undefined) return undefined;
-  const state = propertyOf(value, 'state', isString);
-  return {
-    kind,
-    installed: state === 'current' || state === 'outdated',
-    outdated: state === 'outdated',
-  };
+const INTEGRATION_LINE: Readonly<RegExp> = Object.freeze(
+  /^(?<kind>\S+)(?: \(experimental\))?: (?<state>not installed|current|outdated|needs repair)\b/u,
+);
+
+export function toIntegrations(text: string): readonly Integration[] {
+  return plainText(text)
+    .split('\n')
+    .flatMap((line) => {
+      const groups = INTEGRATION_LINE.exec(line.trim())?.groups;
+      const kind = groups?.['kind'];
+      const state = groups?.['state'];
+      if (kind === undefined || state === undefined) return [];
+      return [
+        {
+          kind,
+          installed: state !== 'not installed',
+          outdated: state === 'outdated' || state === 'needs repair',
+        },
+      ];
+    });
 }
 
 export function toForeground(value: unknown): readonly string[] | undefined {
