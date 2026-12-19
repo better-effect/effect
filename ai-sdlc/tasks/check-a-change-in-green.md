@@ -9,6 +9,6 @@
 5. `ai-sdlc/responsibilities/green/commit-generator-output.md`
 6. In each file before this line, do the work only when its "When" section is true. Otherwise go to the next file.
 7. `ai-sdlc/responsibilities/green/replace-the-stubs.md`
-8. When no file before this line had a true "When" section, the change is complete: `ai-sdlc/responsibilities/green/run-the-preflight.md`.
+8. When no file before this line had a true "When" section, the change is complete: `ai-sdlc/responsibilities/green/commit-and-push.md`.
 
 </steps>

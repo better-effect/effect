@@ -28,7 +28,7 @@ The runner does each step of this flow, except where a step names the worker.
 ## No worktree and scratch worktrees
 
 - A plan, a plan review, a decision, a merge, a missed hand-off and a PR returned for a failed check start with no worktree. A step that only posts comments or changes labels needs none.
-- A scratch worktree is detached. Its names are `.worktrees/plan-<n>-scratch` and `.worktrees/plan-review-<n>-scratch`. Its base is `origin/main`, `origin/issue-<n>`, or `origin/issue-<n>` with <action>vcs:merge-main-no-commit</action>. The runner makes it when a result asks for it, marks it with the run id and sets it up as in step 2.
+- A scratch worktree is detached. Its name is `<state>-<n>-scratch`, in the folder `scratch/<run id>` of the folder `.worktrees`. Its base is `origin/main`, `origin/issue-<n>`, or `origin/issue-<n>` with <action>vcs:merge-main-no-commit</action>. The runner makes it when a result asks for it, marks it with the run id and sets it up as in step 2.
 - The runner never gives the worktree of a slot as a scratch worktree. A new scratch worktree costs about 10 minutes of install and build.
 - Before the removal of a scratch worktree, the runner stops the daemon of the build tool in it (<action>build:stop-daemon</action>): a daemon of a removed worktree keeps a stale project graph. It removes the scratch worktree with <action>vcs:remove-scratch-worktree</action>.
 - A command that needs a token gets it through the environment (<action>tracker:export-token</action>), never on the command line. A worker session gets no token.

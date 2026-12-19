@@ -10,7 +10,7 @@
 
 - Merge the main branch into your work branch. When an earlier run of yours left a merge in progress in your worktree, continue that merge: compare each file with both sides before you accept it.
 - Resolve the conflict as `merge-main.md` says. A conflict in a generated file, for example an API map or a doc page: take the side of main, then run its generator. Do not edit the output by hand.
-- Commit the merge with explicit paths, run the preflight, then add the effect `push`. The runner runs the gates of the state before the push.
+- Commit the merge with explicit paths, then add the effect `push`. The runner runs the gates of the state before the push.
 - An approved code review before the conflict does not carry over: the merge brings new code. Hand off to code review as for each other push, with the round that `ai-sdlc/common-knowledge/review/round-number.md` gives.
 
 </do>

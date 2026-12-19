@@ -14,7 +14,7 @@
 - A conflict in a fixture, a digest or a snapshot that a RED test of the issue pins with a value that only the GREEN code produces: do not take the side of main. The side of main holds the value that main computes now, and the RED test then passes. Measure the value again on a throwaway GREEN, as `ai-sdlc/responsibilities/red/accept-a-test-dispute.md` says, and commit the printed value. Run the spec, and check that it fails only for the reason the plan names.
 - A conflict in a generated file, for example the API report of a package (`etc/<package>.api.md`): do not join the two sides by hand. Take the side of main, then run the generator of the file, for example <action>build:api-report-write</action>, and commit its output.
 - The pre-commit hook can fail on the merge commit for a file that main added, for example a new spec of main that imports a name that the approved plan adds or moves. Do not skip the hook. Put into the merge commit the smallest part of the approved plan that makes the hook pass, for example the import or the export that the plan names. Keep the rest of the plan in its own commits. Name each part that you moved, and the merge commit, in the "tests ready" marker (`RED READY`).
-- Commit the merge and push. Write no new tests in this step.
+- Commit the merge and add the effect `push`. Write no new tests in this step.
 
 </do>
 

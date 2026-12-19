@@ -1,5 +1,6 @@
 # The test-scope check
 
+- The runner runs this check at each RED push, and sends a follow-up when it fails. A worker runs it only for a measurement.
 - <action>build:red-scope-check</action>. Give it the newest RED commit.
 - Run it from a worktree on the newest main, or on a branch that holds the newest main. The rules of the check are in its script, and a script from an old commit checks with old rules. A branch holds the newest main only when <action>vcs:holds-newest-main</action> exits 0. A merge of main from earlier the same day is not enough. When it exits 1, run the check from the main checkout on `origin/main` (<action>vcs:stand-on-main</action>): the check only reads files, so it needs no worktree. Give it the same RED commit.
 - It checks the files that changed from the fork point with main up to that commit. The word "since" in its output names that commit, as you gave it: `HEAD` gives `since HEAD`, and that is a full check.

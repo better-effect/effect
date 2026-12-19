@@ -1,6 +1,6 @@
 # A check fails only in CI
 
-- This file covers a check that fails on the PR in CI while the local preflight passes on the same head.
+- This file covers a check that fails on the PR in CI while the gates of the runner pass on the same head.
 - Read the failed checks in the input files of your work order.
 - Rerun the failed jobs once: add the effect `rerun-failed-jobs` with the run. Do not rerun them a second time. When the same failure shows on a clean `origin/main` in a scratch worktree (ask for one with the outcome `needs-input` and the request `scratch-worktree` with the base `origin/main`), skip the rerun: the cause is outside the PR.
 - The rerun passes: the failure was a flake. Answer the failed-check marker: add the effect `comment` with no marker, and name the run in it. Continue the hand-off of your state. You need no new commit.

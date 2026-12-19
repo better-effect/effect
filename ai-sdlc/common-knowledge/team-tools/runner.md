@@ -7,7 +7,7 @@
 - The claim, the beat, the takeover of an expired claim and the release: `ai-sdlc/common-knowledge/claiming/claiming-work.md`, `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`, `ai-sdlc/common-knowledge/claiming/write-fence-for-issue-n.md`.
 - The run id, the outcomes, the paused run and the finish once: `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`.
 - The worktree of an item, its prepare and its removal: `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md`.
-- The gates before a push: `ai-sdlc/common-knowledge/gates/gates.md`, `ai-sdlc/common-knowledge/gates/before-every-push.md`.
+- The gates before a push: `ai-sdlc/common-knowledge/gates/gates.md`, `ai-sdlc/common-knowledge/gates/before-every-push.md`, `ai-sdlc/common-knowledge/commands/preflight.md`, `ai-sdlc/common-knowledge/commands/red-scope-check.md`.
 - A failed read or write of the tracker, and its retry: `ai-sdlc/common-knowledge/failures/failure-classes.md`, `ai-sdlc/common-knowledge/failures/failed-reads.md`.
 - The trace note and the usage of a run: `ai-sdlc/common-knowledge/tracing/trace-note.md`, `ai-sdlc/common-knowledge/usage.md`.
 - The work order and the result file: `ai-sdlc/common-knowledge/team-tools/work-order.md`.

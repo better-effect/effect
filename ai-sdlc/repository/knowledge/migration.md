@@ -24,7 +24,7 @@ In a child of the dogfood epic (`ai-sdlc/repository/knowledge/sources.md`), befo
 
 ## Proof of no finding
 
-A dogfood child that converts a source file (`packages/*/src` or `tools/scripts`) adds no list entry. The `changed-lint` gate lints a file, with the full rule set without the type-assertion ban and `promise-function-async`, when a PR changes it. The child adds no `dogfood-*.spec.ts` case. Before the handoff, <action>build:changed-lint</action> must print a line with 0 findings.
+A dogfood child that converts a source file (`packages/*/src` or `tools/scripts`) adds no list entry. The `changed-lint` gate lints a file, with the full rule set without the type-assertion ban and `promise-function-async`, when a PR changes it. The child adds no `dogfood-*.spec.ts` case. The runner runs the `changed-lint` gate before the push, and sends each finding back as a follow-up.
 
 ## Every new lint rule or feature lands with a sweep issue under its epic
 

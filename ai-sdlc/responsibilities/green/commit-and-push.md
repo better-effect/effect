@@ -2,15 +2,17 @@
 
 <when>
 
-- The preflight passes.
+- All spec cases pass and no stub is left.
 
 </when>
 
 <do>
 
 - Stage explicit paths.
-- Commit with the message form for an implementation.
-- Add the effect `push` to the result. The runner runs the gates and pushes: `ai-sdlc/common-knowledge/team-tools/work-order.md`.
+- Commit with the message form for an implementation. Commit all work first: the PR size gate reads only commits.
+- Add the effect `push` to the result. Add it also when this run made no new commit, for example when the head is a merge of main that the tracker made. The runner runs the gates on the head, then pushes (`ai-sdlc/common-knowledge/team-tools/work-order.md`). Run no gate yourself.
+- When a gate fails, the runner sends a follow-up. It names the gate, and an input file holds the log. Fix the cause, commit, and write the result file again with the same effects.
+- When the log shows a failed spec that your change does not touch: ask for a scratch worktree with the outcome `needs-input` and the request `scratch-worktree` with the base `origin/main`, and run that spec there alone (<action>build:test-files-with-node</action>). When it fails there too, do `ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md`. When it passes there, your branch breaks it: fix it.
 
 </do>
 
@@ -18,6 +20,7 @@
 
 - Do not use a forbidden action of version control.
 - Do not make a new commit when an adopted PR already does what the plan says.
+- Do not skip a hook.
 
 </do-not>
 
@@ -31,5 +34,6 @@
 
 - `ai-sdlc/common-knowledge/commands/commit-messages.md`
 - `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
+- `ai-sdlc/common-knowledge/gates/a-gate-fails-only-in-files-that-match-origin-main.md`
 
 </knowledge>

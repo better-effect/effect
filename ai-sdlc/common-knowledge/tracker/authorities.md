@@ -17,7 +17,7 @@ The authority of each fact:
 - Decision: the decision record of `ai-sdlc/repository/knowledge/sources.md`. For one item, it is the <fact>tracker.markers:answer</fact> marker or the <fact>tracker.markers:approved-by-a-person</fact> marker. The writer is a person. A note of an agent that repeats the decision is a copy.
 - Dependency: the dependency in the tracker, <action>tracker:list-dependencies</action>. The writer is the agent that files or plans the item. A "Depends on" line in the issue body is a copy.
 - Waiting on a person: the label <fact>tracker.labels:waiting-on-a-person</fact>. The writer is an agent: the agent that asks the question adds it, and the agent that settles the question removes it.
-- Execution: the check runs of the tracker on the head sha, <action>tracker:read-pr</action>. The writer is CI. The `## Gate results` section of the PR body and a marker that reports a check are copies.
+- Execution: the check runs of the tracker on the head sha, <action>tracker:read-pr</action>. The writer is CI. A marker that reports a check is a copy.
 - History: the comments and the reviews of the issue and its PR, each with its `created_at` time. The writer is the agent or the person who posts it. An edit changes only `updated_at`, and it does not make a comment newer.
 
 Two samples:

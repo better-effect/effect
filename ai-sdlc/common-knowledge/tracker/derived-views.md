@@ -1,6 +1,6 @@
 # Derived views
 
-- A derived view is a copy of a fact: the stage label, the assignee, the tests-frozen line of the PR body, the verdict status, the gate results section, a "Depends on" line. `ai-sdlc/common-knowledge/tracker/authorities.md` names the authority of each.
+- A derived view is a copy of a fact: the stage label, the assignee, the tests-frozen line of the PR body, the verdict status, a "Depends on" line. `ai-sdlc/common-knowledge/tracker/authorities.md` names the authority of each.
 - Rebuild a derived view only from its authority. Never rebuild it from another copy.
 - A rebuild has three steps:
   1. Read the authority, and compute the value that the view must hold.
