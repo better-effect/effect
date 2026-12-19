@@ -17,8 +17,7 @@ import { exitCodeOf, failLine } from './errors.ts';
 import { makeLog } from './log.ts';
 import { HOME_FILES, homeOf } from './model.ts';
 import type { Environment } from './model.ts';
-import { runDryRun } from './dry-run.ts';
-import { runDirector } from './loop.ts';
+import { runPlan } from './contribute-run.ts';
 import { slotsOf } from './slots.ts';
 import { otelEntry } from './telemetry.ts';
 import { stepsOf } from './wiring.ts';
@@ -143,7 +142,7 @@ function entryOf(): Op<number, ContributeExit> {
       try {
         const ended = await ctx.use(
           mapError(
-            (end.plan.flags.dryRun ? runDryRun : runDirector)(end.plan, {
+            runPlan(end, {
               clock: DEFAULT_CLOCK,
               exec,
               files: loopFiles,
