@@ -31,6 +31,24 @@ function unit(call: Op<void, TrackerError>): Out {
   });
 }
 
+function addDependency(job: WriteJob, blocker: number): Out {
+  return op<{ errors: TrackerError }>('write-add-dependency')(async (ctx) => {
+    const n = job.i.order.issue.number;
+    const added = await ctx.use(job.d.tracker.addDependency(n, blocker));
+    if (added === 'cycle') {
+      return ctx.fail(
+        new TrackerError({
+          message: `#${String(blocker)} cannot block #${String(n)}: it would make a circular dependency`,
+          class: 'invalid-transition',
+          status: undefined,
+          write: true,
+        }),
+      );
+    }
+    return {};
+  });
+}
+
 function withPull(job: WriteJob, make: (pr: number) => Out): Out {
   const { pull } = job;
   return pull === undefined
@@ -102,7 +120,7 @@ function issueB(job: WriteJob, e: IssueB): Out {
     case 'file-issue':
       return fileIssue(job, e);
     case 'add-dependency':
-      return unit(tracker.addDependency(n, targetOf(e.blocker, job)));
+      return addDependency(job, targetOf(e.blocker, job));
     case 'remove-dependency':
       return unit(tracker.removeDependency(n, targetOf(e.blocker, job)));
     default:

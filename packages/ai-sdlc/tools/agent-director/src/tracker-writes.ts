@@ -43,6 +43,7 @@ export type WriteNames =
   | 'dismissReview';
 
 const ALREADY_TAKEN = 'already been taken';
+const CYCLE_TEXT: Readonly<RegExp> = Object.freeze(/circular|cycle/iu);
 const NUMBER_AT_END: Readonly<RegExp> = Object.freeze(/\/(\d+)\s*$/u);
 const ENQUEUE_MUTATION =
   'mutation($id:ID!,$sha:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}){mergeQueueEntry{state}}}';
@@ -115,11 +116,6 @@ export function trackerWrites(run: GhRun, repository: string): Pick<TrackerPort,
       ).trim();
       return sha === '' ? ctx.fail(unreadable(`head of pull ${String(pr)}`, true)) : sha;
     });
-  const takenIsDone = (made: Op<string, TrackerError>): Op<void, TrackerError> =>
-    recovering<undefined, undefined>(made, undefined, (error) =>
-      error.message.includes(ALREADY_TAKEN) ? { value: undefined } : undefined,
-    );
-
   const createRef: TrackerPort['createRef'] = (ref, sha) =>
     recovering<'created', 'exists'>(
       call(['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`]),
@@ -325,8 +321,8 @@ export function trackerWrites(run: GhRun, repository: string): Pick<TrackerPort,
     addDependency: (n, blocker) =>
       op<{ errors: TrackerError }>('add-dependency')(async (ctx) => {
         const id = await ctx.use(idOf(blocker));
-        await ctx.use(
-          takenIsDone(
+        return ctx.use(
+          recovering<'added', 'exists' | 'cycle'>(
             call([
               'api',
               '-X',
@@ -335,6 +331,11 @@ export function trackerWrites(run: GhRun, repository: string): Pick<TrackerPort,
               '-F',
               `issue_id=${String(id)}`,
             ]),
+            'added',
+            (error) => {
+              if (error.message.includes(ALREADY_TAKEN)) return { value: 'exists' };
+              return CYCLE_TEXT.test(error.message) ? { value: 'cycle' } : undefined;
+            },
           ),
         );
       }),

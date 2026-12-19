@@ -120,7 +120,7 @@ export function repairDependencyGap(
       if (!read.ok) return 'unknown';
       if (read.value.state !== 'open') continue;
       const wrote = await ctx.use(tried(ports, () => ports.tracker.addDependency(issue, number)));
-      if (!wrote.ok) return 'unknown';
+      if (!wrote.ok || wrote.value === 'cycle') return 'unknown';
       added = true;
     }
     return added ? 'added' : 'none';

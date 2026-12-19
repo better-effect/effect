@@ -343,11 +343,12 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('addDependency', [n, blocker], () => {
         const open = issues.get(blocker)?.state !== 'closed';
         const labels = issues.get(blocker)?.labels ?? [];
+        const known = (blockers.get(n) ?? []).some((x) => x.number === blocker);
         blockers.set(n, [
           ...(blockers.get(n) ?? []).filter((x) => x.number !== blocker),
           { number: blocker, open, labels },
         ]);
-        return done;
+        return ok(known ? ('exists' as const) : ('added' as const));
       }),
     removeDependency: (n, blocker) =>
       inv('removeDependency', [n, blocker], () => {

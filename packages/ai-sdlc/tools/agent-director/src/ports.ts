@@ -126,7 +126,7 @@ export interface TrackerPort {
     input: NewIssue,
   ) => Op<{ readonly number: number; readonly restId: number }, TrackerError>;
   addSubIssue: (parent: number, childRestId: number) => Op<void, TrackerError>;
-  addDependency: (n: number, blocker: number) => Op<void, TrackerError>;
+  addDependency: (n: number, blocker: number) => Op<'added' | 'exists' | 'cycle', TrackerError>;
   removeDependency: (n: number, blocker: number) => Op<void, TrackerError>;
   closeIssue: (
     n: number,

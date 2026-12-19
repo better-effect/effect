@@ -174,6 +174,38 @@ describe('tracker airlock: unit tests generated from this BDD description: Given
     ]);
   });
 
+  it('[ADT-20] addDependency answers added, exists for a blocker that is already taken and cycle for a circular dependency (valid, invalid)', async () => {
+    const added = stubbed([
+      { match: ['api', `${API}/issues/8`], stdout: '4242\n' },
+      { match: ['api', '-X', 'POST'], stdout: '{}' },
+    ]);
+    expect(valueOf(await portOn(added.command).addDependency(7, 8)({}))).toBe('added');
+    const taken = stubbed(
+      [
+        { match: ['api', `${API}/issues/8`], stdout: '4242\n' },
+        {
+          match: ['api', '-X', 'POST'],
+          stderr: 'gh: Validation Failed: issue_id has already been taken (HTTP 422)',
+          exit: 1,
+        },
+      ],
+      'gh-taken',
+    );
+    expect(valueOf(await portOn(taken.command).addDependency(7, 8)({}))).toBe('exists');
+    const circular = stubbed(
+      [
+        { match: ['api', `${API}/issues/8`], stdout: '4242\n' },
+        {
+          match: ['api', '-X', 'POST'],
+          stderr: 'gh: Validation Failed: would create a circular dependency (HTTP 422)',
+          exit: 1,
+        },
+      ],
+      'gh-circular',
+    );
+    expect(valueOf(await portOn(circular.command).addDependency(7, 8)({}))).toBe('cycle');
+  });
+
   it('[ADT-08] HTTP 403 without a rate limit text is permission-denied', async () => {
     const gh = stubbed([
       { match: ['api'], stderr: 'gh: Resource not accessible (HTTP 403)', exit: 1 },

@@ -13,14 +13,19 @@ import {
 } from './effect-kinds.ts';
 import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
 import { pushBack } from './effect-push.ts';
+import { VERDICT_CHECK } from './route.ts';
 
-function foundComment(job: WriteJob, n: number): Back {
+function isOwnPick(job: WriteJob, body: string): boolean {
+  return body.startsWith('PICK ') && body.includes(` run=${job.i.run.runId} `);
+}
+
+function foundComment(job: WriteJob, n: number, pick: boolean): Back {
   return op<{ errors: TrackerError }>('back-comment')(async (ctx) => {
     const list = await ctx.use(job.d.tracker.comments(n));
     const since = job.i.run.claimCommentId ?? 0;
+    const same = (body: string): boolean => (pick ? isOwnPick(job, body) : body === job.body);
     const found = list.findLast(
-      (comment) =>
-        comment.author === job.d.login && comment.body === job.body && comment.id > since,
+      (comment) => comment.author === job.d.login && same(comment.body) && comment.id > since,
     );
     return found === undefined ? undefined : { comment: found.id, url: found.url };
   });
@@ -45,6 +50,7 @@ function backPull(
     readonly body: string;
     readonly mergeState: string;
     readonly headSha: string;
+    readonly checks: readonly { readonly name: string; readonly status: string }[];
     readonly reviews: readonly {
       readonly commitId: string;
       readonly body: string;
@@ -63,7 +69,11 @@ function backIssueA(job: WriteJob, e: IssueA): Back {
   const own = job.i.order.issue.number;
   switch (e.kind) {
     case 'comment':
-      return foundComment(job, e.on === 'pr' ? (job.pull ?? 0) : targetOf(e.issue, job));
+      return foundComment(
+        job,
+        e.on === 'pr' ? (job.pull ?? 0) : targetOf(e.issue, job),
+        e.marker === 'pick',
+      );
     case 'swap-state-label':
       return backIssue(
         job,
@@ -123,7 +133,15 @@ function backPullA(job: WriteJob, e: PullA): Back {
         backPull(job, pr, (pull) => pull.reviews.some((review) => review.body === job.body)),
       );
     case 'verdict-status':
-      return nothing();
+      return backWithPull(job, (pr) =>
+        backPull(
+          job,
+          pr,
+          (pull) =>
+            pull.headSha === job.prHead &&
+            pull.checks.some((check) => check.name === VERDICT_CHECK && check.status === e.state),
+        ),
+      );
     default:
       return e satisfies never;
   }
