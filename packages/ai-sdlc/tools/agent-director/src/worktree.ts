@@ -5,6 +5,7 @@ import type { GitError, StateError } from './errors.ts';
 import type { WorkState, WorktreeRecord } from './model.ts';
 import type { GitPort, LocalBranch, WorktreeAdd } from './ports.ts';
 import type { RunFiles } from './run-files.ts';
+import { sameSha } from './sha.ts';
 import { attempt } from './serial-lock.ts';
 import type { SerialLock } from './serial-lock.ts';
 
@@ -16,6 +17,10 @@ export interface Continued {
   readonly name: string;
   readonly branch: string | undefined;
 }
+export interface PullHead {
+  readonly number: number;
+  readonly headSha: string;
+}
 export interface WorktreeFacts {
   readonly state: WorkState;
   readonly issue: number;
@@ -23,12 +28,14 @@ export interface WorktreeFacts {
   readonly root: string;
   readonly local: LocalBranch | undefined;
   readonly remoteSha: string | undefined;
+  readonly pull: PullHead | undefined;
   readonly taken: ReadonlySet<string>;
   readonly continued: Continued | undefined;
 }
 export type WorktreePlan =
   | { readonly kind: 'none' }
   | { readonly kind: 'no-name' }
+  | { readonly kind: 'refused'; readonly detail: string }
   | {
       readonly kind: 'reuse';
       readonly name: string;
@@ -41,6 +48,8 @@ export type WorktreePlan =
       readonly name: string;
       readonly add: WorktreeAdd;
       readonly fastForward: string | undefined;
+      readonly fetch: string | undefined;
+      readonly expectHead: string | undefined;
       readonly detached: boolean;
       readonly branch: string | null;
       readonly note: string | undefined;
@@ -66,6 +75,7 @@ export interface FactsInput {
   readonly state: WorkState;
   readonly issue: number;
   readonly branch: string;
+  readonly pull: PullHead | undefined;
   readonly continues: Continuation | undefined;
 }
 export interface MakeInput {
@@ -115,6 +125,8 @@ function detachedAdd(
     name,
     add: { kind: 'detached', path: `${facts.root}/${name}`, commitish },
     fastForward: undefined,
+    fetch: undefined,
+    expectHead: undefined,
     detached: true,
     branch: null,
     note,
@@ -133,6 +145,8 @@ function branchAdd(
     name,
     add: { kind: 'branch', path: `${facts.root}/${name}`, branch: facts.branch },
     fastForward,
+    fetch: undefined,
+    expectHead: undefined,
     detached: false,
     branch: facts.branch,
     note: undefined,
@@ -171,6 +185,28 @@ function ownedPlan(facts: WorktreeFacts, name: string, local: LocalBranch): Work
   return remote ? branchAdd(facts, name, 8, origin) : branchAdd(facts, name, 9, MAIN_REF);
 }
 
+function reviewPlan(facts: WorktreeFacts, name: string): WorktreePlan {
+  const { pull } = facts;
+  if (pull === undefined || pull.headSha === '') {
+    return {
+      kind: 'refused',
+      detail: `a ${facts.state} worktree needs the head of a pull request`,
+    };
+  }
+  return {
+    kind: 'add',
+    row: 2,
+    name,
+    add: { kind: 'detached', path: `${facts.root}/${name}`, commitish: pull.headSha },
+    fastForward: undefined,
+    fetch: `pull/${String(pull.number)}/head`,
+    expectHead: pull.headSha,
+    detached: true,
+    branch: null,
+    note: undefined,
+  };
+}
+
 export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
   if (NO_WORKTREE_STATES.includes(facts.state)) return { kind: 'none' };
   if (facts.continued !== undefined) {
@@ -183,14 +219,7 @@ export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
   }
   const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
   if (name === undefined) return { kind: 'no-name' };
-  if (DETACHED_STATES.includes(facts.state)) {
-    return detachedAdd(
-      facts,
-      name,
-      2,
-      facts.remoteSha === undefined ? MAIN_REF : `origin/${facts.branch}`,
-    );
-  }
+  if (DETACHED_STATES.includes(facts.state)) return reviewPlan(facts, name);
   if (facts.local === undefined) {
     if (facts.remoteSha === undefined) {
       return {
@@ -204,6 +233,8 @@ export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
           base: MAIN_REF,
         },
         fastForward: undefined,
+        fetch: undefined,
+        expectHead: undefined,
         detached: false,
         branch: facts.branch,
         note: undefined,
@@ -224,6 +255,8 @@ export function scratchPlan(input: ScratchInput): WorktreePlan {
     name,
     add: { kind: 'detached', path: `${input.root}/${name}`, commitish },
     fastForward: undefined,
+    fetch: undefined,
+    expectHead: undefined,
     detached: true,
     branch: null,
     note: undefined,
@@ -279,6 +312,7 @@ export function readWorktreeFacts(
       root: input.root,
       local,
       remoteSha,
+      pull: input.pull,
       taken,
       continued,
     };
@@ -332,6 +366,26 @@ function reuseWorktree(
   });
 }
 
+function fetchFirst(
+  git: GitPort,
+  plan: Extract<WorktreePlan, { kind: 'add' }>,
+): Op<WorktreeMade | undefined, StateError> {
+  return op<{ errors: StateError }>('fetch-before-add')(async (ctx) => {
+    if (plan.fetch === undefined) return undefined;
+    const fetched = await ctx.use(attempt(git.fetch(plan.fetch)));
+    return fetched.ok ? undefined : failed('worktree-add-failed', fetched.detail, undefined);
+  });
+}
+
+function headProblem(
+  plan: Extract<WorktreePlan, { kind: 'add' }>,
+  head: string,
+): string | undefined {
+  return plan.expectHead === undefined || sameSha(head, plan.expectHead)
+    ? undefined
+    : `the worktree is at ${head}, not at the pull head ${plan.expectHead}`;
+}
+
 function addWorktree(
   git: GitPort,
   lock: SerialLock,
@@ -340,6 +394,8 @@ function addWorktree(
 ): Op<WorktreeMade, StateError> {
   return op<{ errors: StateError }>('add-worktree')(async (ctx) => {
     const { path } = plan.add;
+    const refused = await ctx.use(fetchFirst(git, plan));
+    if (refused !== undefined) return refused;
     const added = await ctx.use(attempt(lock.run(git.addWorktree(plan.add))));
     if (!added.ok) return failed('worktree-add-failed', added.detail, undefined);
     const record = recordOf(plan, path, input.scratch);
@@ -354,9 +410,10 @@ function addWorktree(
       }
     }
     const head = await ctx.use(attempt(git.head(path)));
-    return head.ok
-      ? { kind: 'made', record, baseSha: head.value, note: plan.note }
-      : failed('worktree-add-failed', head.detail, record);
+    if (!head.ok) return failed('worktree-add-failed', head.detail, record);
+    const wrong = headProblem(plan, head.value);
+    if (wrong !== undefined) return failed('worktree-add-failed', wrong, record);
+    return { kind: 'made', record, baseSha: head.value, note: plan.note };
   });
 }
 
@@ -372,6 +429,8 @@ export function makeWorktree(
         return { kind: 'none' };
       case 'no-name':
         return failed('no-worktree-name', 'no free worktree name', undefined);
+      case 'refused':
+        return failed('worktree-add-failed', plan.detail, undefined);
       case 'reuse':
         return ctx.use(reuseWorktree(git, input, plan));
       case 'add':

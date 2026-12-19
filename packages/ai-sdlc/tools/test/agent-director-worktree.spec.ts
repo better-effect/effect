@@ -24,6 +24,7 @@ import { memoryFolder, recorded, settled } from './support/agent-director/run-fo
 const ROOT = '/main/.worktrees';
 const RUN = 'octo/mbp/mbp-worker-1@20261218T100000Z';
 const SHA = 'a'.repeat(40);
+const PULL_HEAD = 'd'.repeat(40);
 
 function facts(patch: Partial<WorktreeFacts> = {}): WorktreeFacts {
   return {
@@ -33,6 +34,7 @@ function facts(patch: Partial<WorktreeFacts> = {}): WorktreeFacts {
     root: ROOT,
     local: undefined,
     remoteSha: undefined,
+    pull: { number: 41, headSha: PULL_HEAD },
     taken: new Set(),
     continued: undefined,
     ...patch,
@@ -132,18 +134,102 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     });
   });
 
-  it('[ADWT-06] row 2: a review state is detached on origin/<b>', () => {
+  it('[ADWT-06] row 2: a review state is detached at the head of the pull request, with or without a remote branch', () => {
     for (const state of DETACHED_STATES) {
-      const out = addOf(worktreePlan(facts({ state, remoteSha: SHA })));
-      expect(out.form).toBe(
-        JSON.stringify({
-          kind: 'detached',
-          path: `${ROOT}/${state}-12`,
-          commitish: 'origin/issue-12',
-        }),
-      );
-      expect(out.detached).toBe(true);
+      for (const remoteSha of [SHA, undefined]) {
+        const plan = worktreePlan(facts({ state, remoteSha }));
+        const out = addOf(plan);
+        expect(out.form).toBe(
+          JSON.stringify({
+            kind: 'detached',
+            path: `${ROOT}/${state}-12`,
+            commitish: PULL_HEAD,
+          }),
+        );
+        expect(out.detached).toBe(true);
+        expect(plan.kind === 'add' ? [plan.fetch, plan.expectHead] : []).toStrictEqual([
+          'pull/41/head',
+          PULL_HEAD,
+        ]);
+      }
     }
+  });
+
+  it('[ADWT-40] a review state with no pull request or an empty head is refused, never planned on origin/main', () => {
+    for (const state of DETACHED_STATES) {
+      for (const pull of [undefined, { number: 41, headSha: '' }]) {
+        expect(worktreePlan(facts({ state, pull })).kind).toBe('refused');
+      }
+    }
+  });
+
+  it('[ADWT-41] makeWorktree of a refused plan fails with worktree-add-failed and adds nothing', async () => {
+    const git = fakeGit();
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts({ state: 'code-review', pull: undefined })),
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'failed' ? made.cause : '').toBe('worktree-add-failed');
+    expect(git.calls.map((call) => call.method)).toStrictEqual([]);
+  });
+
+  it('[ADWT-42] a review worktree: fetch of pull/<n>/head first, then the add, and a head that is not the pull head fails with the record kept', async () => {
+    const git = fakeGit({ head: PULL_HEAD });
+    const plan = worktreePlan(facts({ state: 'red-review' }));
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan,
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(git.calls.map((call) => call.method).slice(0, 2)).toStrictEqual([
+      'fetch',
+      'addWorktree',
+    ]);
+    expect(git.calls[0]?.args).toStrictEqual(['pull/41/head']);
+    expect(made.kind === 'made' ? made.baseSha : '').toBe(PULL_HEAD);
+    const moved = fakeGit({ head: SHA });
+    const wrong = valueOf(
+      await run(
+        makeWorktree(moved, serialLock(), {
+          plan: plan.kind === 'add' ? { ...plan, expectHead: SHA.replaceAll('a', 'e') } : plan,
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(wrong.kind === 'failed' ? [wrong.cause, wrong.record?.name] : []).toStrictEqual([
+      'worktree-add-failed',
+      'red-review-12',
+    ]);
+  });
+
+  it('[ADWT-43] a failed fetch of the pull head: worktree-add-failed with the git text and no add', async () => {
+    const git = fakeGit();
+    git.failNext('fetch', "fatal: couldn't find remote ref pull/41/head");
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts({ state: 'code-review' })),
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'failed' ? made.cause : '').toBe('worktree-add-failed');
+    expect(git.calls.map((call) => call.method)).toStrictEqual(['fetch']);
   });
 
   it('[ADWT-07] row 3: no local and no remote branch: a new branch from origin/main', () => {
@@ -360,6 +446,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
           state: 'red',
           issue: 12,
           branch: 'issue-12',
+          pull: undefined,
           continues: { runId: RUN, step: 's', head: 'h' },
         }),
       ),
@@ -381,6 +468,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
           state: 'red',
           issue: 12,
           branch: 'issue-12',
+          pull: undefined,
           continues: { runId: RUN, step: 's', head: 'h' },
         }),
       ),

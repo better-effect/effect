@@ -22,6 +22,7 @@ import { orderProblems } from './work-order-schema.ts';
 import { renderFollowUp, renderOrder } from './work-order-text.ts';
 import type { FollowUpCause } from './work-order-text.ts';
 import { makeWorktree, readWorktreeFacts, worktreePlan } from './worktree.ts';
+import type { PullHead } from './worktree.ts';
 
 export { orderOf } from './order-build.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';
@@ -145,7 +146,17 @@ type Tree =
     }
   | { readonly kind: 'end'; readonly end: Prepared };
 
-function treeOf(context: PrepareContext, claimed: Claimed, branch: string): Op<Tree, StateError> {
+function pullHeadOf(snapshot: ItemSnapshot): PullHead | undefined {
+  const { pull } = snapshot;
+  return pull === undefined ? undefined : { number: pull.number, headSha: pull.headSha };
+}
+
+function treeOf(
+  context: PrepareContext,
+  claimed: Claimed,
+  snapshot: ItemSnapshot,
+  branch: string,
+): Op<Tree, StateError> {
   const aborted = (): boolean => context.signal.aborted;
   const root = `${context.mainClone}/${context.worktreesFolder}`;
   return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
@@ -158,6 +169,7 @@ function treeOf(context: PrepareContext, claimed: Claimed, branch: string): Op<T
             state: claimed.state,
             issue: claimed.issue,
             branch,
+            pull: pullHeadOf(snapshot),
             continues: claimed.continues,
           }),
           (value) => ({ ok: true as const, value }),
@@ -267,7 +279,7 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     if (route.kind === 'no-model') return { kind: 'no-model', result: route.result };
     if (aborted()) return { kind: 'stopped', worktree: undefined };
     const branch = snapshot.pull?.branch ?? `issue-${String(claimed.issue)}`;
-    const tree = await ctx.use(treeOf(context, claimed, branch));
+    const tree = await ctx.use(treeOf(context, claimed, snapshot, branch));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(
       finishOrder(context, { claimed, snapshot, queue, markers, route, branch, tree }),

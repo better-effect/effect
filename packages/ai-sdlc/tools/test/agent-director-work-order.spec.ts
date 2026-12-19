@@ -141,7 +141,10 @@ function hookingExec(files: MemoryFolder): ScriptedExec {
 function bed(seed: Seed, given?: ScriptedExec): Bed {
   const needsPull = !NO_PULL_STATES.includes(seed.state);
   const tracker = trackerOf(seed, needsPull);
-  const git = fakeGit({ remote: seed.remote === true ? { 'issue-12': SAMPLE_SHA } : {} });
+  const git = fakeGit({
+    head: HEAD,
+    remote: seed.remote === true ? { 'issue-12': SAMPLE_SHA } : {},
+  });
   const files = memoryFolder({ [`${SAMPLE_RUN_DIR}/result.json`]: 'old' });
   const exec = given ?? hookingExec(files);
   const records: string[] = [];
@@ -215,14 +218,17 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     ]);
   });
 
-  it('[ADWO-02] code review with green checks and no verdict: detached on origin/issue-12, the review file, the diff listed', async () => {
+  it('[ADWO-02] code review with green checks and no verdict: detached at the pull head after a fetch of the pull ref, the review file, the diff listed', async () => {
     const { b, out } = await prepare({
       state: 'code-review',
       remote: true,
       pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
     });
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
-      { kind: 'detached', path: '/main/.worktrees/code-review-12', commitish: 'origin/issue-12' },
+      { kind: 'detached', path: '/main/.worktrees/code-review-12', commitish: HEAD },
+    ]);
+    expect(b.git.calls.find((call) => call.method === 'fetch')?.args).toStrictEqual([
+      'pull/41/head',
     ]);
     expect(out.kind === 'ordered' ? out.order.entry.path : '').toBe(
       'ai-sdlc/responsibilities/code-review/review-code.md',
@@ -230,6 +236,23 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).toContain(
       'diff.patch',
     );
+  });
+
+  it('[ADWO-28] a review state whose branch is not on origin (a fork or a deleted branch) is still detached at the pull head, never at origin/main', async () => {
+    for (const state of ['red-review', 'code-review'] as const) {
+      const { b, out } = await prepare({
+        state,
+        remote: false,
+        pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+      });
+      const add = b.git.calls.find((call) => call.method === 'addWorktree')?.args[0];
+      expect(add).toStrictEqual({
+        kind: 'detached',
+        path: `/main/.worktrees/${state}-12`,
+        commitish: HEAD,
+      });
+      expect(out.kind === 'ordered' ? out.order.worktree?.baseSha : '').toBe(HEAD);
+    }
   });
 
   it('[ADWO-03] plan: no worktree, no exec, the plan route, and the newest marker is no claim, released or trace', async () => {
