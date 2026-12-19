@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { run } from '@better-effect/kernel';
+import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { HARNESS_KINDS } from '../agent-director/src/model.ts';
 import type { HarnessKind } from '../agent-director/src/model.ts';
+import { StateError } from '../agent-director/src/errors.ts';
 import type { ExecInput } from '../agent-director/src/ports.ts';
 import { claudeHarness, claudeLoginKind } from '../agent-director/src/harness/claude.ts';
 import { codexHarness, codexLoginKind, codexModels } from '../agent-director/src/harness/codex.ts';
@@ -381,5 +382,71 @@ describe('harness: unit tests generated from this BDD description: Given the com
 
   it('[AD-HAR-18] plainText removes colour codes and carriage returns (valid)', () => {
     expect(plainText('\u001B[32mOK\u001B[0m\r\n')).toBe('OK\n');
+  });
+
+  it('[AD-HAR-16] a subscription login with an apiKeyHelper or an API key in the settings of Claude Code is an api-key login (invalid)', async () => {
+    const login = async (settings: string | undefined) => {
+      const exec = fakeExec([
+        { match: ['claude', 'auth', 'status', '--json'], output: { stdout: CLAUDE_STATUS } },
+      ]);
+      const harness = claudeHarness({
+        exec,
+        models: [],
+        settings: async () => Promise.resolve(ok(settings)),
+      });
+      return valueOf(harness.loginKind());
+    };
+    expect(await login(JSON.stringify({ apiKeyHelper: '/bin/echo key' }))).toBe('api-key');
+    expect(await login(JSON.stringify({ env: { ANTHROPIC_API_KEY: 'k' } }))).toBe('api-key');
+    expect(await login(JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: 'k' } }))).toBe('api-key');
+    expect(await login(JSON.stringify({ env: { CLAUDE_CODE_USE_BEDROCK: '1' } }))).toBe('api-key');
+  });
+
+  it('[AD-HAR-17] settings with no key, an empty key, no file, other values and a file that is no JSON object (valid, exceptional)', async () => {
+    const login = async (settings: string | undefined) => {
+      const exec = fakeExec([
+        { match: ['claude', 'auth', 'status', '--json'], output: { stdout: CLAUDE_STATUS } },
+      ]);
+      const harness = claudeHarness({
+        exec,
+        models: [],
+        settings: async () => Promise.resolve(ok(settings)),
+      });
+      return valueOf(harness.loginKind());
+    };
+    expect(await login(undefined)).toBe('subscription');
+    expect(await login(JSON.stringify({ model: 'opus', env: { FOO: 'bar' } }))).toBe(
+      'subscription',
+    );
+    expect(await login(JSON.stringify({ apiKeyHelper: '', env: { ANTHROPIC_API_KEY: '' } }))).toBe(
+      'subscription',
+    );
+    expect(await login('not json')).toBe('unknown');
+    expect(await login('[1]')).toBe('unknown');
+  });
+
+  it('[AD-HAR-18] a settings file that cannot be read is unknown and a logged-out Claude stays none (exceptional)', async () => {
+    const exec = fakeExec([
+      { match: ['claude', 'auth', 'status', '--json'], output: { stdout: CLAUDE_STATUS } },
+    ]);
+    const unreadable = claudeHarness({
+      exec,
+      models: [],
+      settings: async () =>
+        Promise.resolve(err(new StateError({ message: 'denied', file: '/x', problems: [] }))),
+    });
+    expect(await valueOf(unreadable.loginKind())).toBe('unknown');
+    const out = fakeExec([
+      {
+        match: ['claude', 'auth', 'status', '--json'],
+        output: { stdout: JSON.stringify({ loggedIn: false }) },
+      },
+    ]);
+    const none = claudeHarness({
+      exec: out,
+      models: [],
+      settings: async () => Promise.resolve(ok('{"apiKeyHelper":"x"}')),
+    });
+    expect(await valueOf(none.loginKind())).toBe('none');
   });
 });

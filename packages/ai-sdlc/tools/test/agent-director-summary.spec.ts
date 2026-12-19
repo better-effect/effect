@@ -271,7 +271,7 @@ describe('summary: unit tests generated from this BDD description: Given the rep
       ],
     });
     expect(statusLines(state)).toStrictEqual([
-      'A stop by a person holds since 2026-12-18T09:00:00Z.',
+      'A cap stop holds since 2026-12-18T09:00:00Z.',
       'slot          harness  model              phase  issue  session',
       'mbp-worker-1  claude   claude-sonnet-5-5  free   -      ready',
       'mbp-worker-2  codex    gpt-6-luna         free   -      ready',
@@ -337,6 +337,29 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     );
     expect(jobSummaryLines(jobInput({ leases: [expired] }))).toContain(
       'Lease sweep: free; this machine takes it after go.',
+    );
+  });
+
+  it('[AD-SUM-17] a go lifts the hold of a person, a cap and a breaker; a team stop on the sweep log holds until it is removed (valid, invalid)', () => {
+    const at = '2026-12-18T09:00:00Z';
+    for (const by of ['sigint', 'stop-flag', 'stop-file'] as const) {
+      expect(summaryLines(input({ hold: { at, by } }))).toContain(
+        `A stop by a person holds since ${at}. Your go lifts it.`,
+      );
+    }
+    expect(summaryLines(input({ hold: { at, by: 'cap' } }))).toContain(
+      `A cap stop holds since ${at}. Your go lifts it.`,
+    );
+    expect(summaryLines(input({ hold: { at, by: 'breaker' } }))).toContain(
+      `A breaker stop holds since ${at}. Your go lifts it.`,
+    );
+    const team = summaryLines(input({ hold: { at, by: 'sweep-log' } }));
+    expect(team).toContain(
+      `A team stop on the sweep log holds since ${at}. It holds until the team stop is removed.`,
+    );
+    expect(team.some((line) => line.includes('Your go lifts it'))).toBe(false);
+    expect(statusLines(sampleState({ hold: { at, by: 'sweep-log' } }))[0]).toBe(
+      `A team stop on the sweep log holds since ${at}.`,
     );
   });
 });

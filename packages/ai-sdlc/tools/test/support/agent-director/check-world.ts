@@ -37,6 +37,7 @@ export const FULL_SCHEMA: unknown = Object.freeze({
 });
 
 export const BASE = 'origin/main';
+export const STUB_HERDR_VERSION = '0.0.0-stub';
 export const TELEMETRY_COMMAND: readonly string[] = Object.freeze([
   'bash',
   'telemetry.sh',
@@ -46,6 +47,7 @@ export const TELEMETRY_COMMAND: readonly string[] = Object.freeze([
 export interface WorldOverrides {
   readonly dryRun?: boolean;
   readonly herdrDouble?: boolean;
+  readonly herdrVersion?: string;
   readonly baseRef?: string;
   readonly status?: readonly string[];
   readonly head?: string;
@@ -71,7 +73,12 @@ export interface World {
 }
 
 function herdrOf(over: WorldOverrides): FakeHerdr {
-  const base = fakeHerdr({ installed: over.installed ?? true });
+  const base = fakeHerdr({
+    installed: over.installed ?? true,
+    ...(over.herdrVersion === undefined && over.herdrDouble !== true
+      ? {}
+      : { version: over.herdrVersion ?? STUB_HERDR_VERSION }),
+  });
   return { ...base, schema: () => async () => Promise.resolve(ok(over.schema ?? FULL_SCHEMA)) };
 }
 

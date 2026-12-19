@@ -18,6 +18,7 @@ export interface HerdrSeed {
   readonly agents?: readonly Agent[];
   readonly serverId?: string;
   readonly installed?: boolean;
+  readonly version?: string;
 }
 
 export interface FakeHerdr extends HerdrPort {
@@ -100,7 +101,7 @@ export function fakeHerdr(seed: HerdrSeed = {}): FakeHerdr {
     setForeground: (paneID, programs) => {
       foregrounds.set(paneID, programs);
     },
-    version: () => b.invoke('version', [], () => ok(VERSION)),
+    version: () => b.invoke('version', [], () => ok(seed.version ?? VERSION)),
     serverRuns: () => b.invoke('serverRuns', [], () => ok(true)),
     serverID: () => b.invoke('serverID', [], () => ok(seed.serverId)),
     schema: () => b.invoke('schema', [], () => ok({})),

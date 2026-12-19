@@ -4,12 +4,13 @@ import { causeOf, err, ok, op, panic } from '@better-effect/kernel';
 import type { Op, OpResult, Result } from '@better-effect/kernel';
 import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { checkHerdr, firstStop, runChecks } from './checks.ts';
+import { checkHerdr, firstStop, isHerdrDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
 import { CheckFailed, DirectorRunning, UsageError } from './errors.ts';
 import type { Declined, GitError, StateError } from './errors.ts';
 import { parseFlags } from './flags.ts';
+import { confirmAndMove } from './go-move.ts';
 import { harnessRegistry } from './harness/index.ts';
 import { HERDR_TESTED_VERSION } from './model.ts';
 import type {
@@ -31,7 +32,7 @@ import type {
   Prompter,
   TrackerPort,
 } from './ports.ts';
-import { checkLine, confirm, statusLines, summaryLines } from './summary.ts';
+import { checkLine, statusLines, summaryLines } from './summary.ts';
 
 export { parseFlags };
 
@@ -41,7 +42,7 @@ export const USAGE: string = Object.freeze(
     '',
     '  --setup                      ask again which harnesses, models and workers to run',
     '  --dry-run                    run the checks and the pick; write nothing and start no session',
-    '  --once                       stop after one finished run',
+    '  --once                       stop after one run for each slot',
     '  --status                     print the state of the running agent-director',
     '  --stop [now]                 ask the running agent-director to drain, or to stop now',
     '  --check-herdr                check the Herdr contract and print each field that is missing',
@@ -77,6 +78,7 @@ export interface ContributeDeps {
   readonly prompter: Prompter;
   readonly files: DirectorFiles;
   readonly mainCloneOf: (cwd: string) => Op<string, GitError>;
+  readonly claudeSettings: () => Op<string | undefined, StateError>;
   readonly git: (mainClone: string) => GitPort;
   readonly herdr: (command: Command) => HerdrPort;
   readonly tracker: (repository: string) => TrackerPort;
@@ -270,7 +272,8 @@ function startPlan(
           tracker: deps.tracker(repository),
           git: deps.git(mainClone),
           exec: deps.exec,
-          harnesses: (claudeModels) => harnessRegistry({ exec: deps.exec, claudeModels }),
+          harnesses: (claudeModels) =>
+            harnessRegistry({ exec: deps.exec, claudeModels, settings: deps.claudeSettings() }),
         },
       ),
     );
@@ -305,7 +308,15 @@ function startPlan(
     })) {
       deps.prompter.say(line);
     }
-    if (!flags.dryRun) await ctx.use(confirm(deps.prompter));
+    await ctx.use(
+      confirmAndMove({
+        dryRun: flags.dryRun,
+        prompter: deps.prompter,
+        git: deps.git(mainClone),
+        mainClone,
+        baseRef: flags.baseRef,
+      }),
+    );
     return {
       kind: 'go',
       plan: {
@@ -318,9 +329,13 @@ function startPlan(
         answer,
         report,
         vendorPolicy: vendors,
-        herdrDouble: start.double,
+        herdrDouble: start.double && isHerdrDouble(report.herdrVersion),
       },
-      harnesses: harnessRegistry({ exec: deps.exec, claudeModels: policy.claudeModels }),
+      harnesses: harnessRegistry({
+        exec: deps.exec,
+        claudeModels: policy.claudeModels,
+        settings: deps.claudeSettings(),
+      }),
     };
   });
 }

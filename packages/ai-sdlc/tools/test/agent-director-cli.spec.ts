@@ -2,10 +2,17 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { contribute, decodeConfig, parseFlags, USAGE } from '../agent-director/src/cli.ts';
+import {
+  contribute,
+  decodeConfig,
+  HERDR_VARIABLE,
+  parseFlags,
+  USAGE,
+} from '../agent-director/src/cli.ts';
 import type { ContributeDeps, ContributeEnd } from '../agent-director/src/cli.ts';
 import {
   CheckFailed,
+  Declined,
   DirectorRunning,
   GitError,
   UsageError,
@@ -13,6 +20,8 @@ import {
 import { GO_PROMPT } from '../agent-director/src/summary.ts';
 import { DEFAULT_BASE_REF } from '../agent-director/src/model.ts';
 import type { Command } from '../agent-director/src/model.ts';
+import type { GitPort } from '../agent-director/src/ports.ts';
+import { valueOp } from '../agent-director/src/try-op.ts';
 import { world } from './support/agent-director/check-world.ts';
 import type { World, WorldOverrides } from './support/agent-director/check-world.ts';
 import { fakeFiles, FAKE_PID } from './support/agent-director/fake-files.ts';
@@ -54,6 +63,7 @@ const HARNESS_RULES: readonly ExecRule[] = [
 ];
 const REPLIES = ['', 'mbp', '1', '1', 'n', '1', '1'];
 const WITH_CONFIG = ['--config', CONFIG_FILE];
+const STUB_RUN = [...WITH_CONFIG, '--herdr', 'node stub.ts'];
 
 interface Started {
   readonly result: Result<ContributeEnd, unknown>;
@@ -80,9 +90,12 @@ async function started(
     readonly world?: WorldOverrides;
     readonly files?: FakeFiles;
     readonly env?: Readonly<Record<string, string | undefined>>;
+    readonly settings?: string;
+    readonly git?: (base: World['git']) => GitPort;
   } = {},
 ): Promise<Started> {
-  const w = world(over.world);
+  const asked = args.includes('--herdr') || (over.env?.[HERDR_VARIABLE] ?? '') !== '';
+  const w = world({ ...(asked ? { herdrDouble: true } : {}), ...over.world });
   const prompter = fakePrompter(replies);
   const files = over.files ?? filesOf();
   const commands: Command[] = [];
@@ -96,7 +109,8 @@ async function started(
     prompter,
     files,
     mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
-    git: () => w.git,
+    claudeSettings: () => valueOp(over.settings),
+    git: () => over.git?.(w.git) ?? w.git,
     herdr: (command) => {
       commands.push(command);
       return w.herdr;
@@ -341,6 +355,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         prompter,
         files,
         mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
+        claudeSettings: () => valueOp(undefined),
         git: () => w.git,
         herdr: () => w.herdr,
         tracker: () => w.tracker,
@@ -431,6 +446,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         exec: fakeExec([]),
         prompter,
         files: filesOf(),
+        claudeSettings: () => valueOp(undefined),
         mainCloneOf: () => async () =>
           Promise.resolve({
             kind: 'failure',
@@ -449,5 +465,72 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     if (result.error instanceof CheckFailed)
       expect(result.error.message).toBe('not inside the repository');
     return undefined;
+  });
+
+  it('[AD-CLI-16] the clone moves to the base ref only after go, once, and never in a dry run or after no (valid, invalid)', async () => {
+    const behind = { head: 'c'.repeat(40) };
+    const moved = await started(STUB_RUN, [...REPLIES, 'go'], { world: behind });
+    expect(endOf(moved).kind).toBe('go');
+    expect(moved.w.git.calls.filter((call) => call.method === 'standOn')).toHaveLength(1);
+    const declined = await started(STUB_RUN, [...REPLIES, 'no'], { world: behind });
+    expect(errorOf(declined)).toBeInstanceOf(Declined);
+    expect(declined.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    const dry = await started([...STUB_RUN, '--dry-run'], REPLIES, { world: behind });
+    expect(endOf(dry).kind).toBe('go');
+    expect(dry.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    const level = await started(STUB_RUN, [...REPLIES, 'go']);
+    expect(level.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+  });
+
+  it('[AD-CLI-17] a clone that became dirty after the checks is not moved at go and the person is told (exceptional)', async () => {
+    let reads = 0;
+    const found = await started(STUB_RUN, [...REPLIES, 'go'], {
+      world: { head: 'c'.repeat(40) },
+      git: (base) => ({
+        ...base,
+        status: (clone) => {
+          reads += 1;
+          return reads === 1 ? base.status(clone) : valueOp(['M src/a.ts']);
+        },
+      }),
+    });
+    expect(endOf(found).kind).toBe('go');
+    expect(found.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    expect(found.prompter.said).toContain(
+      'The main clone has changed files, so it does not move to the base ref.',
+    );
+  });
+
+  it('[AD-CLI-18] the usage says that --once is one run for each slot (valid)', () => {
+    expect(USAGE).toContain('--once                       stop after one run for each slot');
+    expect(USAGE).not.toContain('after one finished run');
+  });
+
+  it('[AD-CLI-19] the plan marks the Herdr double only when the command was given and Herdr answers as the stub (valid, invalid)', async () => {
+    const real = await started([...WITH_CONFIG, '--herdr', 'node herdr.js'], [...REPLIES, 'go'], {
+      world: { herdrVersion: '1.4.0' },
+    });
+    const refused = errorOf(real);
+    expect(refused).toBeInstanceOf(CheckFailed);
+    expect(refused instanceof CheckFailed ? refused.message : '').toContain('verified with Herdr');
+    const stub = await started([...WITH_CONFIG, '--herdr', 'node stub.ts'], [...REPLIES, 'go']);
+    const double = endOf(stub);
+    expect(double.kind === 'go' ? double.plan.herdrDouble : undefined).toBe(true);
+    const named = await started(WITH_CONFIG, [...REPLIES, 'go'], {
+      env: { [HERDR_VARIABLE]: 'node stub.ts' },
+    });
+    const viaEnv = endOf(named);
+    expect(viaEnv.kind === 'go' ? viaEnv.plan.herdrDouble : undefined).toBe(true);
+    const unasked = await started(WITH_CONFIG, [...REPLIES, 'go'], {
+      world: { herdrDouble: true },
+    });
+    expect(errorOf(unasked)).toBeInstanceOf(CheckFailed);
+  });
+
+  it('[AD-CLI-20] the settings of Claude Code reach the harness check: an apiKeyHelper leaves Claude out (invalid)', async () => {
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, {
+      settings: JSON.stringify({ apiKeyHelper: 'echo key' }),
+    });
+    expect(found.prompter.said.some((line) => line.includes('claude login is api-key'))).toBe(true);
   });
 });

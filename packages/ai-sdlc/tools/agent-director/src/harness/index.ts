@@ -1,3 +1,5 @@
+import type { Op } from '@better-effect/kernel';
+import type { StateError } from '../errors.ts';
 import { HARNESS_KINDS } from '../model.ts';
 import type { Environment, HarnessKind } from '../model.ts';
 import type { Exec, HarnessPort } from '../ports.ts';
@@ -9,6 +11,7 @@ import { opencodeHarness } from './opencode.ts';
 export interface HarnessInput {
   readonly exec: Exec;
   readonly claudeModels: readonly string[];
+  readonly settings?: Op<string | undefined, StateError>;
 }
 export interface KeyVariableHit {
   readonly name: string;
@@ -18,7 +21,11 @@ export interface KeyVariableHit {
 function harnessFor(kind: HarnessKind, input: HarnessInput): HarnessPort {
   switch (kind) {
     case 'claude':
-      return claudeHarness({ exec: input.exec, models: input.claudeModels });
+      return claudeHarness({
+        exec: input.exec,
+        models: input.claudeModels,
+        ...(input.settings === undefined ? {} : { settings: input.settings }),
+      });
     case 'codex':
       return codexHarness({ exec: input.exec });
     case 'opencode':
