@@ -161,7 +161,7 @@ const sessionCheck: Check = (deps, facts) => {
 
 function neededFile(facts: Facts): string | undefined {
   const { mode } = facts.input;
-  if (mode.kind === 'order') return runFile(facts.run, RUN_FILES.orderText);
+  if (mode.kind === 'order') return mode.explicit?.file ?? runFile(facts.run, RUN_FILES.orderText);
   return mode.followUp.kind === 'nudge' ? undefined : mode.followUp.file;
 }
 

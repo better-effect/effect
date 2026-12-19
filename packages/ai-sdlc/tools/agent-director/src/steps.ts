@@ -18,7 +18,7 @@ import type {
   Hold,
   HoldBy,
   Independence,
-  Limits,
+  JobName,
   Outcome,
   ReleaseReason,
   RunOutcome,
@@ -39,6 +39,7 @@ export interface EnsureInput {
   readonly answer: Answer;
   readonly install: readonly HarnessKind[];
   readonly serverId: string | undefined;
+  readonly jobs?: readonly JobName[];
 }
 export interface EnsureReport {
   readonly reports: readonly SlotReport[];
@@ -109,10 +110,15 @@ export type SendOutcome =
   | { readonly kind: 'waiting'; readonly why: string }
   | { readonly kind: 'blocked'; readonly dialog: DialogOutcome }
   | { readonly kind: 'failed'; readonly cause: LaunchCause };
+export interface OrderOverride {
+  readonly line: { readonly line: string; readonly proof: string };
+  readonly file: string;
+}
 export interface SendInput {
   readonly slot: string;
   readonly ownership: Ownership;
   readonly serverId: string | undefined;
+  readonly order?: OrderOverride;
 }
 export interface Claimed {
   readonly slot: string;
@@ -245,7 +251,6 @@ export interface RequestsInput {
   readonly requests: readonly ResultRequest[];
   readonly pickPosted: boolean;
 }
-export type JobIntervals = Readonly<Record<string, number>>;
 export interface Steps {
   ensureSlots: (input: EnsureInput) => Op<EnsureReport, CheckFailed | HerdrError | StateError>;
   retryStart: (input: {
@@ -303,6 +308,5 @@ export interface Steps {
     readonly runs: readonly { readonly agentId: string; readonly runId: string }[];
   }) => Op<ReadonlyMap<string, TelemetryCell>>;
   finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
-  jobIntervals: (input: { readonly limits: Limits }) => Op<JobIntervals>;
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
 }

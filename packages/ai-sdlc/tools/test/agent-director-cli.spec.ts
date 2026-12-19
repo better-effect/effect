@@ -450,4 +450,40 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       expect(result.error.message).toBe('not inside the repository');
     return undefined;
   });
+
+  it('[AD-CLI-20] --jobs sweep asks the job, saves it, prints its line and the warning, and the plan keeps the flag (valid)', async () => {
+    const found = await started(
+      [...WITH_CONFIG, '--herdr', 'node stub.ts', '--jobs', 'sweep'],
+      [...REPLIES, 'claude', '1', 'go'],
+    );
+    const end = endOf(found);
+    if (end.kind !== 'go') return unreachable('expected go');
+    expect(end.plan.flags.jobs).toStrictEqual(['sweep']);
+    expect(end.plan.answer.jobs.map((line) => line.job)).toStrictEqual(['sweep']);
+    expect(found.prompter.asked).toContain('Harness for the sweep job (claude, codex):');
+    expect(found.prompter.said.some((line) => line.startsWith('Job sweep  claude'))).toBe(true);
+    expect(found.prompter.said.some((line) => line.startsWith('WARN a job session keeps gh'))).toBe(
+      true,
+    );
+    expect(found.prompter.said.some((line) => line.startsWith('Lease sweep'))).toBe(false);
+    return undefined;
+  });
+
+  it('[AD-CLI-21] a dry run with --jobs sweep reads the lease of the log and prints that the lease is free (valid)', async () => {
+    const found = await started(
+      [...WITH_CONFIG, '--herdr', 'node stub.ts', '--dry-run', '--jobs', 'sweep'],
+      [...REPLIES, 'claude', '1'],
+      { world: { sweepLog: 900 } },
+    );
+    expect(endOf(found).kind).toBe('go');
+    expect(found.prompter.said).toContain('Lease sweep: free; this machine takes it after go.');
+    return undefined;
+  });
+
+  it('[AD-CLI-22] no --jobs and no saved job lines: nothing about jobs is asked or printed (valid)', async () => {
+    const found = await started([...WITH_CONFIG, '--herdr', 'node stub.ts'], [...REPLIES, 'go']);
+    expect(found.prompter.said.some((line) => line.startsWith('Job '))).toBe(false);
+    expect(found.prompter.asked.some((line) => line.includes('job'))).toBe(false);
+    return undefined;
+  });
 });

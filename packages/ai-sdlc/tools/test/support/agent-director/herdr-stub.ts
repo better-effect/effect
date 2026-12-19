@@ -1,6 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { argv, env, exit, stderr, stdout } from 'node:process';
 import type { Command } from '../../../agent-director/src/model.ts';
+import { isDoubleOrder, modelDouble } from './model-double.ts';
+import type { DoubleScript } from './model-double.ts';
 
 export interface StubWorkspace {
   workspaceId: string;
@@ -37,6 +40,7 @@ export interface StubScriptEntry {
   readonly screen?: string;
   readonly result?: { readonly path: string; readonly text: string };
   readonly notReady?: { readonly screen: string };
+  readonly modelDouble?: DoubleScript;
 }
 
 export type StubScript = Readonly<Record<string, StubScriptEntry>>;
@@ -237,7 +241,7 @@ function agentStart({ state, args }: Context): Reply {
     status: 'idle',
     sessionRef: nextID(state, 'sess-'),
     completionSeq: 0,
-    screen: `model: ${model}\n`,
+    screen: `herdr-double model ${model}\n`,
     model,
     queue: [],
   };
@@ -284,7 +288,30 @@ function agentPrompt({ state, script, args }: Context): Reply {
     return fail('agent_not_ready', 'the agent waits for a person');
   }
   state.prompts.push({ name: agent.name, text });
-  return CLEAR_COMMANDS.includes(text) ? clearAgent(state, agent) : workAgent(agent, entry);
+  if (CLEAR_COMMANDS.includes(text)) return clearAgent(state, agent);
+  const turn = state.prompts.filter(
+    (prompt) => prompt.name === agent.name && !CLEAR_COMMANDS.includes(prompt.text),
+  ).length;
+  runModelDouble(text, entry, turn);
+  return workAgent(agent, entry);
+}
+
+const ORDER_FILE = /(\/\S+?)\/work-order(?:-\d+)?\.md/u;
+
+function runModelDouble(text: string, entry: StubScriptEntry | undefined, turn: number): void {
+  const dir = ORDER_FILE.exec(text)?.[1];
+  const script = entry?.modelDouble;
+  if (dir === undefined || script === undefined) return;
+  const orderFile = path.join(dir, 'work-order.json');
+  if (!existsSync(orderFile)) return;
+  const parsed: unknown = JSON.parse(readFileSync(orderFile, 'utf8'));
+  if (!isDoubleOrder(parsed)) return;
+  const output = modelDouble(parsed, script, turn);
+  for (const [file, body] of Object.entries(output.files)) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    writeFileSync(path.join(dir, file), body);
+  }
+  if (output.result !== undefined) writeFileSync(path.join(dir, 'result.json'), output.result);
 }
 
 function clearAgent(state: HerdrStubState, agent: StubAgent): Reply {

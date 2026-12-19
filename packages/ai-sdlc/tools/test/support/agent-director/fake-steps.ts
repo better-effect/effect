@@ -41,7 +41,6 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     watchSlot: hook('watchSlot', set.watchSlot),
     readTelemetry: hook('readTelemetry', set.readTelemetry),
     finishRun: hook('finishRun', set.finishRun),
-    jobIntervals: hook('jobIntervals', set.jobIntervals),
     tickJobs: hook('tickJobs', set.tickJobs),
   };
 }

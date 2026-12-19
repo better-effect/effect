@@ -1,5 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { messageOf } from './errors.ts';
 import type { StateError } from './errors.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed } from './loop-finish.ts';
@@ -77,10 +78,13 @@ export function claimStep(context: LoopContext, memory: LoopMemory): Op<void, St
 }
 
 export function launchJobs(context: LoopContext, memory: LoopMemory): void {
-  if (memory.signal.kind !== 'none' || memory.jobsTask !== undefined) return;
+  if (stoppingNow(memory) || memory.jobsTask !== undefined) return;
   memory.jobsTask = memory.spawn(
     op('loop-jobs')(async (task) => {
-      await task.use(settle(context.steps.tickJobs({ retiring: memory.retiring })));
+      const ticked = await task.use(settle(context.steps.tickJobs({ retiring: memory.retiring })));
+      if (ticked.kind === 'failure' || ticked.kind === 'defect') {
+        context.deps.log.warn(`contribute: a job tick failed: ${messageOf(ticked)}`);
+      }
       memory.jobsTask = undefined;
     }),
   );
