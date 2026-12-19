@@ -9,6 +9,7 @@ import type { Flags, JobName, WorkState } from './model.ts';
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
 export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
+export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 export const EXCLUSIVE_MESSAGE = 'choose one of --help, --stop, --status, --check-core';
 
@@ -63,6 +64,11 @@ function commandOf(text: string | undefined): Parsed<readonly string[] | undefin
   return words.some((word) => word === '') ? usage('--hc needs a command') : ok(words);
 }
 
+function spaceOf(text: string | undefined): Parsed<string | undefined> {
+  if (text === undefined) return ok(undefined);
+  return SPACE_PATTERN.test(text) ? ok(text) : usage('--space needs the id of a space');
+}
+
 function refOf(text: string | undefined): Parsed<string> {
   if (text === undefined) return ok(DEFAULT_BASE_REF);
   return REF_PATTERN.test(text) ? ok(text) : usage('--base-ref needs a ref such as origin/main');
@@ -94,6 +100,7 @@ const FIELDS: readonly Field[] = Object.freeze([
   (raw) => embed(statesOf(textOf(raw, 'states')), (states) => ({ states })),
   (raw) => embed(jobsOf(textOf(raw, 'jobs')), (jobs) => ({ jobs })),
   (raw) => embed(commandOf(textOf(raw, 'hc')), (hc) => ({ hc })),
+  (raw) => embed(spaceOf(textOf(raw, 'space')), (space) => ({ space })),
   (raw) => embed(refOf(textOf(raw, 'base-ref')), (baseRef) => ({ baseRef })),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({
@@ -127,6 +134,7 @@ function baseOf(raw: Raw): Flags {
     states: undefined,
     jobs: [],
     hc: undefined,
+    space: undefined,
     baseRef: DEFAULT_BASE_REF,
     config: textOf(raw, 'config'),
     maxItems: undefined,
@@ -161,6 +169,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         states: { type: 'string' },
         jobs: { type: 'string' },
         hc: { type: 'string' },
+        space: { type: 'string' },
         'base-ref': { type: 'string' },
         config: { type: 'string' },
         'max-items': { type: 'string' },

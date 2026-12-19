@@ -35,6 +35,7 @@ import type {
   Prompter,
   TrackerPort,
 } from './ports.ts';
+import { spaceOf } from './space.ts';
 import { checkLine, statusLines, summaryLines } from './summary.ts';
 import type { JobSummaryInput } from './summary.ts';
 
@@ -238,6 +239,7 @@ function summaryOf(input: {
   readonly summary: JobSummaryInput | undefined;
   readonly saved: DirectorState | undefined;
   readonly repository: string;
+  readonly space: string | undefined;
 }): readonly string[] {
   const { summary, saved, ...rest } = input;
   return summaryLines({
@@ -302,6 +304,7 @@ function startPlan(
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
     const saved = await ctx.use(deps.files.state.read());
+    const space = await ctx.use(spaceOf({ flags, env: deps.env, core }));
     const slotNames = slots.value.map((item) => item.slot);
     for (const line of summaryOf({
       report,
@@ -311,6 +314,7 @@ function startPlan(
       summary,
       saved,
       repository,
+      space,
     })) {
       deps.prompter.say(line);
     }
@@ -336,6 +340,7 @@ function startPlan(
         report,
         vendorPolicy: vendors,
         coreDouble: start.double && isCoreDouble(report.coreVersion),
+        space,
       },
       harnesses: harnessRegistry({
         exec: deps.exec,

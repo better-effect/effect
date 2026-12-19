@@ -69,7 +69,10 @@ export const CORE_LABELS = Object.freeze({
   harness: 'ad-harness',
   summary: 'ad-summary',
   where: 'where',
+  space: 'herdr.space',
 } as const);
+export const SPACE_VARIABLE = 'AGENT_DIRECTOR_SPACE';
+export const TERMINAL_VARIABLE = 'HC_TERMINAL_ID';
 export const CORE_OWNER = 'agent-director';
 export const HOME_FILES = Object.freeze({
   answer: 'answer.json',

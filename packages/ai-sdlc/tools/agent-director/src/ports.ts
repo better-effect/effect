@@ -38,6 +38,7 @@ export interface TerminalRow {
   readonly address: string;
   readonly ours: boolean;
   readonly slot: string | undefined;
+  readonly space: string | undefined;
   readonly agent: Agent | undefined;
 }
 export interface CoreContract {
@@ -56,7 +57,9 @@ export interface CorePort {
     readonly cwd: string;
     readonly shell: string;
     readonly where: string;
+    readonly space?: string | undefined;
   }) => Op<TerminalPlace, CoreError>;
+  terminalLabels: (terminal: string) => Op<Readonly<Record<string, string>>, CoreError>;
   label: (name: string, labels: Readonly<Record<string, string>>) => Op<void, CoreError>;
   send: (name: string, text: string) => Op<void, CoreError>;
   keys: (name: string, keys: readonly string[]) => Op<void, CoreError>;

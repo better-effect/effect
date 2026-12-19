@@ -94,6 +94,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     shellPath: shellPathOf(c.deps.env),
     shell: shellKindOf(shellPathOf(c.deps.env)) ?? 'posix',
     notices,
+    space: c.plan.space,
   };
 }
 

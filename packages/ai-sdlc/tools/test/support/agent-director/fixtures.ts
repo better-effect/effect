@@ -89,6 +89,7 @@ export function sampleFlags(patch: Partial<Flags> = {}): Flags {
     states: undefined,
     jobs: [],
     hc: undefined,
+    space: undefined,
     baseRef: DEFAULT_BASE_REF,
     config: undefined,
     maxItems: undefined,
@@ -132,6 +133,7 @@ export function samplePlan(patch: Partial<StartPlan> = {}): StartPlan {
     report: { telemetry: true },
     vendorPolicy: sampleVendorPolicy(),
     coreDouble: false,
+    space: undefined,
     ...patch,
   };
 }

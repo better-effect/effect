@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { CoreError, StateError } from './errors.ts';
 import type { DirectorState, SlotRecord, TerminalPlace } from './model.ts';
 import type { Agent, TerminalRow } from './ports.ts';
+import { repairSpace } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
 import type { SlotChange, SlotPlan } from './slots.ts';
@@ -160,6 +161,7 @@ function create(
           cwd: deps.paths.mainClone,
           shell: deps.shellPath,
           where: whereLabel(plan.slot, plan.model),
+          space: deps.space,
         }),
       ),
     );
@@ -220,6 +222,22 @@ export function blockedWhy(slot: string): string {
   return `a terminal named ${slot} is not the director's; a person renames or ends it`;
 }
 
+function placed(
+  deps: SessionDeps,
+  view: View,
+  change: Planned,
+  row: TerminalRow | undefined,
+): Op<Action, CoreError | StateError> {
+  const { plan } = change;
+  if (row?.agent !== undefined && change.kind !== 'new') {
+    return addressed(deps, change.record, row, agentAction(change, row, row.agent, view.coreId));
+  }
+  if (change.kind !== 'new' && change.record.run !== null) {
+    return valueOp<Action>({ kind: 'reuse', plan, why: RECOVER_WHY });
+  }
+  return placeSlot(deps, view, change, row);
+}
+
 export function decide(
   deps: SessionDeps,
   view: View,
@@ -230,11 +248,11 @@ export function decide(
   if (row !== undefined && !row.ours) {
     return valueOp<Action>({ kind: 'blocked', plan, why: blockedWhy(plan.slot) });
   }
-  if (row?.agent !== undefined && change.kind !== 'new') {
-    return addressed(deps, change.record, row, agentAction(change, row, row.agent, view.coreId));
+  if (row !== undefined) {
+    return op<{ errors: CoreError | StateError }>('ensure-decide')(async (ctx) => {
+      await ctx.use(repairSpace(deps, plan.slot, row.space));
+      return ctx.use(placed(deps, view, change, row));
+    });
   }
-  if (change.kind !== 'new' && change.record.run !== null) {
-    return valueOp<Action>({ kind: 'reuse', plan, why: RECOVER_WHY });
-  }
-  return placeSlot(deps, view, change, row);
+  return placed(deps, view, change, row);
 }

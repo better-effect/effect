@@ -28,6 +28,7 @@ export interface SessionDeps {
   readonly paths: SessionPaths;
   readonly shell: ShellKind;
   readonly notices: Set<string>;
+  readonly space: string | undefined;
 }
 
 export const START_MS = 120_000;
@@ -77,6 +78,18 @@ export function setSummary(deps: SessionDeps, slot: string, value: string): Op<v
 export interface CoreSight {
   readonly id: string | undefined;
   readonly unread: boolean;
+}
+
+export function repairSpace(deps: SessionDeps, slot: string, shown: string | undefined): Op<void> {
+  return op('session-space')(async (ctx) => {
+    if (deps.space === undefined || shown === deps.space) return;
+    const set = await ctx.use(tried(deps.core.label(slot, { [CORE_LABELS.space]: deps.space })));
+    deps.log.event({
+      slot,
+      event: set.ok ? 'space-label-set' : 'space-label-failed',
+      detail: set.ok ? { space: deps.space } : { code: set.error.code, space: deps.space },
+    });
+  });
 }
 
 export function liveCore(deps: SessionDeps, cached: string | undefined): Op<CoreSight> {

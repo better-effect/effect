@@ -10,6 +10,7 @@ import type { JobLease } from './job-lease.ts';
 import { DEFAULT_BASE_REF } from './model.ts';
 import type { Answer, DirectorState, Flags, Hold, JobLine, SlotRecord } from './model.ts';
 import type { Prompter } from './ports.ts';
+import { spaceLine } from './space.ts';
 
 export const GO_PROMPT = 'Type go to start. Any other answer starts nothing.';
 export const NOTHING_STARTED = 'Nothing started.';
@@ -48,6 +49,7 @@ export interface SummaryInput {
   readonly hold: Hold | null | undefined;
   readonly repository: string;
   readonly tested: string;
+  readonly space: string | undefined;
 }
 
 export function checkLine(line: CheckLine): string {
@@ -165,6 +167,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     `Workers: ${String(total)}`,
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
     ...coreLines(input),
+    ...(flags.dryRun ? [] : [spaceLine(input.space)]),
     ...(hold === null || hold === undefined ? [] : [holdLine(hold)]),
     ...(flags.baseRef === DEFAULT_BASE_REF ? [] : [`Base ref: ${flags.baseRef}`]),
     ...(flags.only === undefined

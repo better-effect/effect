@@ -78,8 +78,12 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
       address: 't1',
       ours: true,
       slot: 's1',
+      space: undefined,
       agent: { name: 's1', address: 't1', kind: 'claude', status: 'idle', turn: 2 },
     });
+    expect(
+      toTerminalRow(live({ labels: { ad: 'agent-director', 'herdr.space': 'sp4' } }))?.space,
+    ).toBe('sp4');
     expect(toTerminalRow(live({ labels: { ad: 'someone-else', n: 4 } }))?.ours).toBe(false);
     expect(toAgent(live({ turn: undefined, status: null }))).toMatchObject({
       turn: 0,

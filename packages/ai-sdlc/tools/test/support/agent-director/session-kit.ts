@@ -38,6 +38,7 @@ export interface RigOptions {
   readonly shell?: 'posix' | 'fish';
   readonly wrap?: WrapCore;
   readonly noProof?: boolean;
+  readonly space?: string;
 }
 
 export interface Rig {
@@ -78,6 +79,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
     shell: options.shell ?? 'posix',
     shellPath: options.shell === 'fish' ? '/usr/bin/fish' : '/bin/zsh',
     notices: new Set<string>(),
+    space: options.space,
   };
   return { deps, clock, core, tracker, files, log, cell };
 }

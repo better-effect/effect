@@ -126,7 +126,7 @@ function foregroundOf(terminal: unknown): Readonly<Record<string, unknown>> | un
   return propertyOf(terminal, 'foreground', isRecord);
 }
 
-function labelsOf(terminal: unknown): Readonly<Record<string, string>> {
+export function labelsOf(terminal: unknown): Readonly<Record<string, string>> {
   const raw = propertyOf(terminal, 'labels', isRecord) ?? {};
   return Object.fromEntries(
     Object.entries(raw).flatMap(([key, value]) => (isString(value) ? [[key, value]] : [])),
@@ -169,6 +169,7 @@ export function toTerminalRow(terminal: unknown): TerminalRow | undefined {
     address,
     ours: labels[CORE_LABELS.owner] === CORE_OWNER,
     slot: labels[CORE_LABELS.slot],
+    space: labels[CORE_LABELS.space],
     agent: toAgent(terminal),
   };
 }

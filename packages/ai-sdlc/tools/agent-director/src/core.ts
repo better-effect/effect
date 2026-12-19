@@ -7,6 +7,7 @@ import {
   decodeFailure,
   decodeReply,
   isNotFound,
+  labelsOf,
   toAgent,
   toForeground,
   toPlace,
@@ -192,6 +193,7 @@ export function corePort(input: CorePortInput): CorePort {
                 [CORE_LABELS.slot]: open.name,
                 [CORE_LABELS.summary]: 'free',
                 [CORE_LABELS.where]: open.where,
+                ...(open.space === undefined ? {} : { [CORE_LABELS.space]: open.space }),
               },
               no_parent: true,
               no_notify: true,
@@ -205,6 +207,10 @@ export function corePort(input: CorePortInput): CorePort {
         }
         return place;
       }),
+    terminalLabels: (terminal) =>
+      op<{ errors: CoreError }>('core-terminal-labels')(async (ctx) =>
+        labelsOf(await ctx.use(call(input, 'terminal.get', { terminal }))),
+      ),
     label: (name, labels) =>
       op<{ errors: CoreError }>('core-label')(async (ctx) => {
         await ctx.use(

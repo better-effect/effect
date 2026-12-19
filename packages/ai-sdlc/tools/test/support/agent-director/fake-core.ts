@@ -25,6 +25,7 @@ export interface FakeTerminal {
   readonly address?: string;
   readonly ours?: boolean;
   readonly slot?: string;
+  readonly space?: string;
   readonly foreground?: readonly string[];
   readonly kind?: string;
   readonly status?: AgentStatus;
@@ -117,7 +118,13 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
     entries.set(terminal.name, {
       name: terminal.name,
       address: terminal.address ?? nextAddress(),
-      labels: terminal.ours === false ? {} : ownLabels(terminal.name, terminal.slot),
+      labels:
+        terminal.ours === false
+          ? {}
+          : {
+              ...ownLabels(terminal.name, terminal.slot),
+              ...(terminal.space === undefined ? {} : { [CORE_LABELS.space]: terminal.space }),
+            },
       foreground: terminal.foreground ?? [terminal.kind ?? SHELL],
       agent,
       screen: terminal.screen ?? '',
@@ -148,6 +155,7 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
     address: entry.address,
     ours: entry.labels[CORE_LABELS.owner] === CORE_OWNER,
     slot: entry.labels[CORE_LABELS.slot],
+    space: entry.labels[CORE_LABELS.space],
     agent: agentOf(entry),
   });
   const find = (name: string): Entry | CoreError => entries.get(name) ?? missing(name);
@@ -231,7 +239,15 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
     open: (input) =>
       b.invoke(
         'open',
-        [{ name: input.name, cwd: input.cwd, shell: input.shell, where: input.where }],
+        [
+          {
+            name: input.name,
+            cwd: input.cwd,
+            shell: input.shell,
+            where: input.where,
+            ...(input.space === undefined ? {} : { space: input.space }),
+          },
+        ],
         () => {
           if (entries.has(input.name)) {
             return err(new CoreError({ message: 'taken', code: CORE_CODES.nameTaken }));
@@ -240,9 +256,15 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
           const made = entries.get(input.name);
           if (made === undefined) return err(missing(input.name));
           made.labels[CORE_LABELS.where] = input.where;
+          if (input.space !== undefined) made.labels[CORE_LABELS.space] = input.space;
           return ok({ name: made.name, address: made.address });
         },
       ),
+    terminalLabels: (terminal) =>
+      b.invoke('terminalLabels', [terminal], () => {
+        const entry = find(terminal);
+        return entry instanceof CoreError ? err(entry) : ok({ ...entry.labels });
+      }),
     label: (name, labels) =>
       b.invoke('label', [name, labels], () =>
         withOurs(name, (entry) => {
