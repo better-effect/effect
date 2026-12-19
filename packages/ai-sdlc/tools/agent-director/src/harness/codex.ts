@@ -85,6 +85,7 @@ export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
     ],
     startEnv: noEnv,
     verifiedWithHerdr: true,
+    herdrIntegration: false,
     modelProof: ANY_LINE,
   });
 }

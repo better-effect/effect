@@ -345,6 +345,12 @@ describe('harness: unit tests generated from this BDD description: Given the com
       false,
       true,
     ]);
+    expect(list.map((harness) => harness.herdrIntegration)).toStrictEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
     expect(
       list.map((harness) => harness.modelProof?.test('  ▝▜█████▛▘  Sonnet 5.5 · Max')),
     ).toStrictEqual([true, true, undefined, true]);

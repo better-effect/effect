@@ -252,7 +252,9 @@ export function harnessChecks(input: HarnessChecksInput): Op<HarnessChecks> {
     const integrations = await ctx.use(
       integrationLines(
         input.herdr,
-        usable.map((item) => item.harness.kind),
+        usable
+          .filter((item) => item.harness.herdrIntegration !== false)
+          .map((item) => item.harness.kind),
       ),
     );
     return {

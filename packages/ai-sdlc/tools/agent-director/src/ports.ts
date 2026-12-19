@@ -203,6 +203,7 @@ export interface HarnessPort {
   readonly clearCommand: string;
   readonly exitKeys: readonly (readonly string[])[];
   readonly verifiedWithHerdr: boolean;
+  readonly herdrIntegration?: boolean;
   readonly modelProof: Readonly<RegExp> | undefined;
   installed: () => Op<string | undefined>;
   loginKind: () => Op<LoginKind>;

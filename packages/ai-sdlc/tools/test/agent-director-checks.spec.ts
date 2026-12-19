@@ -269,6 +269,15 @@ describe('checks: unit tests generated from this BDD description: Given herdr, g
     expect(firstStop(report)).toBeUndefined();
   });
 
+  it('[AD-CHK-11B] a harness that needs no Herdr integration is not listed and not installed (valid)', async () => {
+    const { report } = await checkedWorld({
+      installed: false,
+      harnesses: { codex: { integration: false } },
+    });
+    expect(report.integrationsToInstall).toStrictEqual(['claude']);
+    expect(report.lines.map((line) => line.name)).not.toContain('codex integration');
+  });
+
   it('[AD-CHK-12] a FAIL line of setup-otel is WARN "no usage numbers" and does not stop (valid)', async () => {
     const { report } = await checkedWorld({ telemetry: { stdout: 'OK   a\nFAIL logs\n' } });
     expect(lineOf(report, '13').level).toBe('WARN');
