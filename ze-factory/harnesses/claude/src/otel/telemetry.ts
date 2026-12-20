@@ -9,6 +9,7 @@ import {
   installedTarget,
   mergeFile,
   mergeIfPresent,
+  priorHomeOf,
   readDoc,
 } from '@better-effect/zf-harness-contract/otel';
 import type {
@@ -16,22 +17,32 @@ import type {
   OtelSetup,
   OtelTarget,
   Prior,
+  PriorHome,
   SetupError,
 } from '@better-effect/zf-harness-contract/otel';
 import { CLAUDE_ENV } from './setup-claude.ts';
 
 const NAME = 'Claude Code';
+const LEGACY_SECTION = 'claude';
 
 function settingsFile(setup: OtelSetup): string {
   return path.join(setup.paths.home, '.claude', 'settings.json');
 }
 
-function setClaude(doc: Doc, prior: Prior): void {
-  envSet(doc, prior, CLAUDE_ENV);
+function homeOf(setup: OtelSetup): PriorHome {
+  return priorHomeOf('claude', settingsFile(setup), LEGACY_SECTION);
 }
 
-function unsetClaude(doc: Doc, prior: Prior): void {
-  envUnset(doc, prior, CLAUDE_ENV);
+function setClaude(setup: OtelSetup): (doc: Doc, prior: Prior) => void {
+  return (doc, prior) => {
+    envSet(doc, prior, CLAUDE_ENV, homeOf(setup));
+  };
+}
+
+function unsetClaude(setup: OtelSetup): (doc: Doc, prior: Prior) => void {
+  return (doc, prior) => {
+    envUnset(doc, prior, CLAUDE_ENV, homeOf(setup));
+  };
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
@@ -48,11 +59,16 @@ function check(setup: OtelSetup): Op<void, SetupError> {
 }
 
 function enable(setup: OtelSetup): Op<void, SetupError> {
-  return mergeFile(setup, settingsFile(setup), setClaude, `${NAME} telemetry env`);
+  return mergeFile(setup, settingsFile(setup), setClaude(setup), `${NAME} telemetry env`);
 }
 
 function disable(setup: OtelSetup): Op<void, SetupError> {
-  return mergeIfPresent(setup, settingsFile(setup), unsetClaude, `removed ${NAME} telemetry env`);
+  return mergeIfPresent(
+    setup,
+    settingsFile(setup),
+    unsetClaude(setup),
+    `removed ${NAME} telemetry env`,
+  );
 }
 
 export const claudeTarget: OtelTarget = Object.freeze(

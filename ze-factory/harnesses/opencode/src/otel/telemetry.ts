@@ -7,14 +7,36 @@ import {
   installedTarget,
   mergeFile,
   mergeIfPresent,
-  opencodeHas,
-  opencodeSet,
-  opencodeUnset,
+  nestedHas,
+  nestedSet,
+  nestedUnset,
+  priorHomeOf,
   readDoc,
 } from '@better-effect/zf-harness-contract/otel';
-import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
+import type {
+  Doc,
+  OtelSetup,
+  OtelTarget,
+  Prior,
+  SetupError,
+} from '@better-effect/zf-harness-contract/otel';
 
 const NAME = 'OpenCode';
+const LEGACY_SECTION = 'opencode';
+const GROUP = 'experimental';
+const KEY = 'openTelemetry';
+
+function setOpencode(file: string): (doc: Doc, prior: Prior) => void {
+  return (doc, prior) => {
+    nestedSet(doc, prior, priorHomeOf('opencode', file, LEGACY_SECTION), GROUP, KEY, true);
+  };
+}
+
+function unsetOpencode(file: string): (doc: Doc, prior: Prior) => void {
+  return (doc, prior) => {
+    nestedUnset(doc, prior, priorHomeOf('opencode', file, LEGACY_SECTION), GROUP, KEY, true);
+  };
+}
 
 function configFolder(setup: OtelSetup): string {
   return path.join(setup.paths.home, '.config', 'opencode');
@@ -41,7 +63,7 @@ function check(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-check-opencode')(async (ctx) => {
     const file = await ctx.use(configFile(setup));
     const doc = await ctx.use(readDoc(setup, file));
-    if (opencodeHas(doc)) setup.report.pass(`${NAME} (${file})`);
+    if (nestedHas(doc, GROUP, KEY, true)) setup.report.pass(`${NAME} (${file})`);
     else setup.report.fail(`${NAME} (${file})`);
   });
 }
@@ -49,7 +71,7 @@ function check(setup: OtelSetup): Op<void, SetupError> {
 function enable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-enable-opencode')(async (ctx) => {
     const file = await ctx.use(configFile(setup));
-    await ctx.use(mergeFile(setup, file, opencodeSet, `${NAME} experimental.openTelemetry`));
+    await ctx.use(mergeFile(setup, file, setOpencode(file), `${NAME} experimental.openTelemetry`));
   });
 }
 
@@ -57,7 +79,12 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-disable-opencode')(async (ctx) => {
     const file = await ctx.use(configFile(setup));
     await ctx.use(
-      mergeIfPresent(setup, file, opencodeUnset, `removed ${NAME} experimental.openTelemetry`),
+      mergeIfPresent(
+        setup,
+        file,
+        unsetOpencode(file),
+        `removed ${NAME} experimental.openTelemetry`,
+      ),
     );
   });
 }

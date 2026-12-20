@@ -18,6 +18,7 @@ import {
   mergeFile,
   mergeIfPresent,
   parseLine,
+  priorHomeOf,
   readDoc,
   sameText,
   serviceOf,
@@ -199,11 +200,12 @@ describe('otel contract: unit tests generated from this BDD description: Given t
     const file = `${HOME}/.kit/settings.json`;
     const seed = { [file]: '{\n  "env": {\n    "KIT_ENABLE": "0"\n  }\n}\n' };
     const { setup, files } = setupOver(seed, lines);
+    const home = priorHomeOf('kit', file, undefined);
     const set = (doc: Record<string, unknown>, prior: Parameters<typeof envSet>[1]): void => {
-      envSet(doc, prior, VARS);
+      envSet(doc, prior, VARS, home);
     };
     const unset = (doc: Record<string, unknown>, prior: Parameters<typeof envUnset>[1]): void => {
-      envUnset(doc, prior, VARS);
+      envUnset(doc, prior, VARS, home);
     };
     await run(mergeFile(setup, file, set, 'kit env'));
     expect(JSON.parse(files.get(file) ?? '{}')).toStrictEqual({ env: { KIT_ENABLE: '1' } });

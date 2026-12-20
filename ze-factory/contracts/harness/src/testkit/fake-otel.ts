@@ -11,6 +11,7 @@ import {
   mergeFile,
   mergeIfPresent,
   NO_QUIRKS,
+  priorHomeOf,
   readDoc,
 } from '../otel/index.ts';
 import type {
@@ -19,6 +20,7 @@ import type {
   OtelSetup,
   OtelTarget,
   Prior,
+  PriorHome,
   SetupError,
   Vars,
 } from '../otel/index.ts';
@@ -28,12 +30,17 @@ const FAKE_ENV: Vars = Object.freeze({ FAKE_OTEL_ENABLED: '1' });
 export function fakeTarget(id: HarnessID, displayName: string): OtelTarget {
   const folder = (setup: OtelSetup): string => path.join(setup.paths.home, `.${id}`);
   const file = (setup: OtelSetup): string => path.join(folder(setup), 'settings.json');
-  const set = (doc: Doc, prior: Prior): void => {
-    envSet(doc, prior, FAKE_ENV);
-  };
-  const unset = (doc: Doc, prior: Prior): void => {
-    envUnset(doc, prior, FAKE_ENV);
-  };
+  const homeOf = (setup: OtelSetup): PriorHome => priorHomeOf(id, file(setup), undefined);
+  const set =
+    (setup: OtelSetup) =>
+    (doc: Doc, prior: Prior): void => {
+      envSet(doc, prior, FAKE_ENV, homeOf(setup));
+    };
+  const unset =
+    (setup: OtelSetup) =>
+    (doc: Doc, prior: Prior): void => {
+      envUnset(doc, prior, FAKE_ENV, homeOf(setup));
+    };
   return Object.freeze(
     installedTarget({
       id,
@@ -46,9 +53,9 @@ export function fakeTarget(id: HarnessID, displayName: string): OtelTarget {
           if (envHas(doc, FAKE_ENV)) setup.report.pass(line);
           else setup.report.fail(line);
         }),
-      enable: (setup) => mergeFile(setup, file(setup), set, `${displayName} telemetry env`),
+      enable: (setup) => mergeFile(setup, file(setup), set(setup), `${displayName} telemetry env`),
       disable: (setup) =>
-        mergeIfPresent(setup, file(setup), unset, `removed ${displayName} telemetry env`),
+        mergeIfPresent(setup, file(setup), unset(setup), `removed ${displayName} telemetry env`),
     }),
   );
 }
