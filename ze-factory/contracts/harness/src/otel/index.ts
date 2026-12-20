@@ -14,6 +14,8 @@ export {
   mergeFile,
   mergeIfPresent,
   readDoc,
+  rememberAbsent,
+  restoreText,
   sameText,
   step,
   trimmed,

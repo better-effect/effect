@@ -6,6 +6,8 @@ import {
   hasTool,
   installedTarget,
   PRIVATE_FILE,
+  rememberAbsent,
+  restoreText,
   step,
   trimmed,
   valueOf,
@@ -53,6 +55,7 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
       !hasBlock(current)
     )
       await ctx.use(step(system.writeText(priorFile(setup), otelOnly(current), PRIVATE_FILE)));
+    await ctx.use(rememberAbsent(setup, file));
     const rest = current === undefined ? '' : withoutOtel(current);
     const next = rest === '' ? CODEX_BLOCK : `${rest}\n\n${CODEX_BLOCK}`;
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} [otel]`));
@@ -68,7 +71,7 @@ function disable(setup: OtelSetup): Op<void, SetupError> {
       const prior = trimmed(valueOf(system.readText(priorFile(setup))) ?? '');
       const rest = withoutOtel(current);
       const next = prior === '' ? rest : `${rest}\n\n${prior}`;
-      await ctx.use(writeIfChanged(setup, file, next, `removed ${NAME} [otel]`));
+      await ctx.use(restoreText(setup, file, next, `removed ${NAME} [otel]`));
     }
     await ctx.use(step(system.removePath(priorFile(setup))));
   });

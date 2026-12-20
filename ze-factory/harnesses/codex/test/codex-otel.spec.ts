@@ -125,7 +125,7 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(bare.setup.report.failed).toBe(true);
   });
 
-  it('[CDO-06] a Codex home with no config file gets the block once, a second enable changes nothing, and disable leaves a blank file (valid, exceptional)', async () => {
+  it('[CDO-06] a Codex home with no config file gets the block once, a second enable changes nothing, and disable removes the file that enable created (valid, exceptional)', async () => {
     const bed = memorySetup(
       { [`${MEMORY_HOME}/.codex/history.jsonl`]: '' },
       { executable: (target) => target === `${MEMORY_BIN}/codex` },
@@ -138,6 +138,6 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(bed.lines).toStrictEqual([]);
     expect(bed.files.get(CONFIG)).toBe(first);
     await run(codexTarget.disable(bed.setup));
-    expect(bed.files.get(CONFIG)).toBe('\n');
+    expect(bed.files.has(CONFIG)).toBe(false);
   });
 });
