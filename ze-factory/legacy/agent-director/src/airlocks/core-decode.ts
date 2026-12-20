@@ -9,5 +9,10 @@ export {
   toPlace,
   toRead,
   toTerminalRow,
-} from '../core-decode.ts';
-export type { Reply, ReplyFailure, ReplyValue, TerminalRead } from '../core-decode.ts';
+} from '@better-effect/zf-session-host-herdr/internal/airlocks/core-decode.ts';
+export type {
+  Reply,
+  ReplyFailure,
+  ReplyValue,
+  TerminalRead,
+} from '@better-effect/zf-session-host-herdr/internal/airlocks/core-decode.ts';
