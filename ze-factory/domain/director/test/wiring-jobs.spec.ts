@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import type { LoopDeps } from '../agent-director/src/loop-context.ts';
-import { passViewOf } from '../agent-director/src/wiring-jobs.ts';
-import type { WatchOutcome } from '../agent-director/src/watch-slot.ts';
-import { memoryOf } from '../agent-director/src/watch.ts';
+import type { LoopDeps } from '../src/loop-context.ts';
+import { passViewOf } from '../src/wiring-jobs.ts';
+import type { WatchOutcome } from '../src/watch-slot.ts';
+import { memoryOf } from '../src/watch.ts';
 
 const memory = memoryOf(
   {
