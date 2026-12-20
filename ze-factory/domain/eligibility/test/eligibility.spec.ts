@@ -8,14 +8,14 @@ import {
   mayWork,
   roundOf,
   verdictsOf,
-} from '../agent-director/src/eligibility.ts';
+} from '../src/eligibility.ts';
 import type {
   EligibilityComment,
   EligibilitySnapshot,
   SlotWorker,
   VendorPolicy,
-} from '../agent-director/src/eligibility.ts';
-import type { WorkState } from '../agent-director/src/model.ts';
+} from '../src/eligibility.ts';
+import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
 
 const VENDORS: Readonly<Record<string, string>> = Object.freeze({
   gpt: 'OpenAI',
