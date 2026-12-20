@@ -3,9 +3,9 @@ import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ResultEffect } from '../agent-director/src/documents.ts';
-import { StateError } from '../agent-director/src/errors.ts';
-import type { MarkerKey } from '../agent-director/src/marker-keys.ts';
+import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { MarkerKey } from '@better-effect/zf-process-rules/internal/marker-keys.ts';
 import {
   allowedEffectsOf,
   checkClose,
@@ -20,11 +20,11 @@ import {
   releasePlan,
   rowRules,
   tableOf,
-} from '../agent-director/src/transitions.ts';
-import { NO_EVIDENCE } from '../agent-director/src/swap-evidence.ts';
-import type { RowCheck, Stage, SwapFacts } from '../agent-director/src/transitions.ts';
+} from '../src/transitions.ts';
+import { NO_EVIDENCE } from '@better-effect/zf-process-rules/internal/swap-evidence.ts';
+import type { RowCheck, Stage, SwapFacts } from '../src/transitions.ts';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..');
+const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const FILES = [
   'ai-sdlc/common-knowledge/states/transition-table.md',
   'ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md',
