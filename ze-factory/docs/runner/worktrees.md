@@ -70,3 +70,7 @@ The runner runs these steps in this order in each new worktree and scratch workt
 - `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
 - `read-process-start`: `TZ=UTC ps -o pid=,lstart=,command= -p <process id>` It prints the start time of the process in UTC, then its command. A plain `ps` prints the local time of the machine, and a worker converted it by hand.
+
+## The scratch worktrees of an order
+
+- The scratch worktrees: the runner makes each scratch worktree in the folder `scratch/<run id>` of the folder `.worktrees` of the main clone (a folder inside the data folder of version control breaks the declaration build of a package), and writes one line for it into the file `scratch-worktrees.jsonl` of the run folder: its path, its base and the files of a merge conflict. It makes a new scratch worktree for each base that you ask for, and removes all of them at the end of the run. Use one only for a measurement.

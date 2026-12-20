@@ -10,7 +10,7 @@
 - "Your inputs": one file for each read of the tracker, with one sentence about each. When the item names other issues (its blockers, and the numbers in its body and comments), `inputs/linked-issues.json` holds the number, title, state, stage label and newest marker line of each, at most 20. The issues that the newest verdict comment names come first after the blockers, so the limit never cuts them. In plan and plan review, the files `measurements.md`, `plan-base-check.txt` and `changed-lint.txt` hold the measurements that the runner ran in a scratch worktree before the order. Each file starts with its command line and its exit code, or says why the measurement did not run.
 - "Rules": rule 1 depends on the kind of the order. An order with a worktree says to work only in the worktree. A read-only order says to change no file of the repository, and to use a scratch worktree only for measurements: the scratch worktree that `inputs/measurements.md` names, or the one that the runner makes for a `scratch-worktree` request.
 - "How you answer": the path of the result file and of its schema, and the list of allowed effects. The list holds each kind of effect that the state of the item allows. Use no other kind.
-- The scratch worktrees: the runner makes each scratch worktree in the folder `scratch/<run id>` of the folder `.worktrees` of the main clone (a folder inside the data folder of version control breaks the declaration build of a package), and writes one line for it into the file `scratch-worktrees.jsonl` of the run folder: its path, its base and the files of a merge conflict. It makes a new scratch worktree for each base that you ask for, and removes all of them at the end of the run. Use one only for a measurement.
+- The scratch worktrees: use a scratch worktree only for a measurement.
 - A follow-up is a new text file of the same run. It names the new input files, the log of a failed gate, or the problems of your result file. Go on from where you stopped, and write the result file again.
 
 ## The result file
@@ -69,13 +69,6 @@
 
 ## The checks of the runner
 
-- The runner does an effect only when its kind is in the allowed effects of the work order. It checks each swap against the transition table, and refuses a swap that no row allows.
-- It refuses a body file outside the run folder, a first line that is not the text of its marker key, and each `claim`, `released` or `trace` marker. Only the runner writes those.
 - It checks the fields of a marker: your agent id in `worker=`, `planner=` or `reviewer=`, your model in `model=`, the round of the order, and in a ready marker the head that the `push` effect of the same list pushed.
-- It checks the result file itself: the `runId` is the run id of the order, `failed` and `blocked` have a `cause`, `requests` go only with `needs-input`, and `expectedRedFailures` is set only in a red run. `paused` and `needs-input` have no release reason. Each other outcome has one of its own, as the table above shows.
-- The reason of the result is the reason of the row of the swap, when the row names one. When the row releases before the swap, the swap is the last effect of the list. A marker that carries a commit (`tests-ready`, `implementation-ready`, `dispute-accepted`) comes after the `push` effect.
 - Write the independence level of a review into the verdict as the facts of the order give it.
-- Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
-- A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most <fact>limits:gate-rounds</fact> times in one run.
 - The effects before a refused one stay done. In the next result, put them first again, unchanged and in the same order. The runner knows that they are done and does not do them twice. Change only the refused effect and the effects after it.
-- A push by the session itself ends the run as `failed`.
