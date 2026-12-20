@@ -9,6 +9,8 @@
 5. no unanswered PR comment or review body: each one that asks a question or requests a change has a later reply that answers it. And no formal "Request changes" review stands: <action>tracker:review-decision</action> exits `0` and does not print `CHANGES_REQUESTED`.
 6. the account that queues the merge has the association `MEMBER` or `OWNER`. An agent on a `COLLABORATOR` account never queues a merge.
 
+In a worker run, the runner checks conditions 3 and 4, the approved head of condition 2 and the `CHANGES_REQUESTED` part of condition 5 before it queues the PR, and it refuses the effect `queue-pr` when one fails. The runner does not check the first part of condition 5: read `inputs/pr-comments.json` and `inputs/pr-reviews.json` for it.
+
 <setup>
 
 - `ai-sdlc/setup/tracker.md`

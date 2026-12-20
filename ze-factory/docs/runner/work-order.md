@@ -17,10 +17,11 @@ Package: `ze-factory/domain/work-order`. It does the input files of a work order
 
 ## The input files that replace a read of the tracker
 
-The runner reads the tracker before it writes the order, and it saves each read as a file in `inputs/`. A step reads the file in place of the call. The files are: `issue.md`, `issue-comments.json`, `markers.txt`, `claim-markers.txt`, `dependencies.json`, `linked-issues.json`, `pr.json`, `pr-comments.json`, `pr-reviews.json`, `pr-review-comments.json`, `pr-checks.json`, `failed-logs/<run>.log`, `files-changed.txt`, `diff.patch`, `queue-state.json` and `transitions.md`.
+The runner reads the tracker before it writes the order, and it saves each read as a file in `inputs/`. A step reads the file in place of the call. The files are: `issue.md`, `issue-comments.json`, `markers.txt`, `claim-markers.txt`, `dependencies.json`, `linked-issues.json`, `pr.json`, `pr-comments.json`, `pr-reviews.json`, `pr-review-comments.json`, `pr-checks.json`, `failed-logs/<run>.log`, `files-changed.txt`, `diff.patch`, `queue-state.json`, `next-question.json` and `transitions.md`.
 
 - The runner lists the failed checks of the PR and reads the log of each failed job, except the checks `Verdict`, `CI` and `review/verdict`. Each log goes to `failed-logs/<run>.log`, cut to its last lines.
 - It reads the blockers of the issue into `dependencies.json`.
+- It reads the newest question number into `next-question.json` (`newest`, `next`). When the read fails, the file holds `error` and the run goes on.
 - It reads all comments of the issue, and all comments and reviews of the PR, on all pages. The files `issue-comments.json`, `pr-comments.json`, `pr-reviews.json` and `pr-review-comments.json` hold them.
 - It reads the merge state of the PR into `pr.json` (`mergeState`).
 - It reads the state, the head and the merge queue entry of a PR in the merge queue into `queue-state.json`.
