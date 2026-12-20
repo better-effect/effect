@@ -8,6 +8,7 @@ import type { CheckEnv, CheckExtras, Refusal } from './effect-check.ts';
 import { resolvePlaceholders } from './effect-checks.ts';
 import type { LedgerRefs } from './effect-checks.ts';
 import { gather } from './effect-gather.ts';
+import { reviewFor } from './effect-review.ts';
 import type { Gathered } from './effect-gather.ts';
 import { appendLedger, entryFor } from '@better-effect/zf-state/internal/effect-ledger.ts';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state/internal/effect-ledger.ts';
@@ -131,6 +132,7 @@ function extrasOf(
   i: EffectInput,
   effect: ResultEffect,
   hadIntent: boolean,
+  pullNumber: number | undefined,
 ): Op<CheckExtras> {
   const branch = `issue-${String(i.order.issue.number)}`;
   return op('effect-extras')(async (ctx) => {
@@ -143,6 +145,7 @@ function extrasOf(
       effect.kind === 'open-pr' ? await ctx.use(attempt(d.tracker.openPullOf(branch))) : undefined;
     const remote =
       effect.kind === 'open-pr' ? await ctx.use(attempt(d.git.remoteHead(branch))) : undefined;
+    const review = await ctx.use(reviewFor(d.tracker, effect, pullNumber));
     return {
       openTitles: titles?.kind === 'ok' ? titles.value.map((issue) => issue.title) : [],
       remoteHasBranch: remote?.kind === 'ok' ? remote.value !== undefined : false,
@@ -151,6 +154,7 @@ function extrasOf(
       maxPrs: base.caps.maxPrs,
       hadIntent,
       login: d.login,
+      review,
     };
   });
 }
@@ -206,7 +210,9 @@ function checkStep(
   hadIntent: boolean,
 ): Op<EffectEnd | undefined> {
   return op('effect-check')(async (ctx) => {
-    const extras = await ctx.use(extrasOf(s.d, s.i, s.effect, hadIntent));
+    const extras = await ctx.use(
+      extrasOf(s.d, s.i, s.effect, hadIntent, s.run.pull ?? g.snapshot.pull?.number),
+    );
     const env: CheckEnv = {
       index: s.index,
       state: s.i.order.state,

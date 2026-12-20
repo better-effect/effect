@@ -19,6 +19,7 @@ import {
   toPull,
   toQueueState,
   toReview,
+  toThreadID,
   unreadable,
 } from './tracker-decode.ts';
 import { modelOfMessage } from '@better-effect/zf-model/internal/commit-model.ts';
@@ -29,6 +30,13 @@ export const TRACKER_LIMIT_MS = 60_000;
 export const FAILED_LOG_LINES = 400;
 const QUEUE_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}';
+
+const THREADS_FILTER =
+  '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)|{id}';
+
+function threadsQuery(owner: string, name: string, pr: number): string {
+  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved} pageInfo{hasNextPage endCursor}}}}}`;
+}
 
 export interface TrackerInput {
   readonly repository: string;
@@ -175,6 +183,44 @@ export function trackerPort(input: TrackerInput): TrackerPort {
       );
       return listed === '' || listed === 'null' ? undefined : Number(listed);
     });
+  const unresolvedThreads: TrackerPort['unresolvedThreads'] = (pr) =>
+    op<{ errors: TrackerError }>('unresolved-threads')(async (ctx) => {
+      const found = await ctx.use(
+        rows(
+          'review threads',
+          [
+            'api',
+            'graphql',
+            '--paginate',
+            '-f',
+            `query=${threadsQuery(owner, name, pr)}`,
+            '--jq',
+            THREADS_FILTER,
+          ],
+          (lines) => decodeAll(lines, toThreadID),
+        ),
+      );
+      return found.length;
+    });
+  const reviewDecision: TrackerPort['reviewDecision'] = (pr) =>
+    op<{ errors: TrackerError }>('review-decision')(async (ctx) => {
+      const decision = trimmed(
+        await ctx.use(
+          read([
+            'pr',
+            'view',
+            String(pr),
+            '-R',
+            repository,
+            '--json',
+            'reviewDecision',
+            '--jq',
+            '.reviewDecision',
+          ]),
+        ),
+      );
+      return decision === 'null' ? '' : decision;
+    });
   const sweepLog: TrackerPort['sweepLog'] = () =>
     op<{ errors: TrackerError }>('sweep-log')(async (ctx) => {
       const listed = trimmed(
@@ -241,6 +287,8 @@ export function trackerPort(input: TrackerInput): TrackerPort {
         ],
         toQueueState,
       ),
+    unresolvedThreads,
+    reviewDecision,
     dependencies: (n) =>
       pagedRows(
         'dependencies',

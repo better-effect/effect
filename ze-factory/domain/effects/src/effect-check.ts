@@ -11,6 +11,8 @@ import {
 } from './effect-checks.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
+import { reviewProblem } from './effect-review.ts';
+import type { ReviewRead } from './effect-review.ts';
 import type { EffectOf } from './effect-types.ts';
 import {
   approvedVerdict,
@@ -35,6 +37,7 @@ export interface CheckExtras {
   readonly maxPrs: number | null;
   readonly hadIntent: boolean;
   readonly login: string;
+  readonly review: ReviewRead | undefined;
 }
 export interface CheckEnv {
   readonly index: number;
@@ -144,9 +147,10 @@ function checkQueue(env: CheckEnv): Verdict {
     return refuse('the head is not the approved sha');
   }
   const state = snapshot.pull?.mergeState.toUpperCase() ?? '';
-  return facts.prDraft === true || state === 'DIRTY'
-    ? refuse('a draft or conflicting PR is not queued')
-    : undefined;
+  if (facts.prDraft === true || state === 'DIRTY') {
+    return refuse('a draft or conflicting PR is not queued');
+  }
+  return refuse(reviewProblem(env.extras.review));
 }
 
 function checkDismiss(e: EffectOf<'dismiss-review'>, env: CheckEnv): Verdict {
