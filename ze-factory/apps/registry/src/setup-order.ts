@@ -20,5 +20,7 @@ export function orderedTargets(
   ids: readonly string[],
   targets: readonly OtelTarget[],
 ): readonly OtelTarget[] {
-  return ids.flatMap((id) => targets.filter((target) => target.id === id));
+  const preferred = ids.flatMap((id) => targets.filter((target) => target.id === id));
+  const rest = targets.filter((target) => !ids.includes(target.id));
+  return [...preferred, ...rest];
 }

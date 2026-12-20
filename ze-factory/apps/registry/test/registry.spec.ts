@@ -6,11 +6,14 @@ import { describe, expect, it } from '@rstest/core';
 import {
   deniedOfFactories,
   HARNESSES,
+  orderedTargets,
   OTEL_ENTRIES,
   OTEL_TARGETS,
   pluginsOf,
   probeHost,
   SESSION_HOSTS,
+  SETUP_CHECK_ORDER,
+  SETUP_INSTALL_ORDER,
   targetsOf,
   telemetryOf,
 } from '../src/index.ts';
@@ -23,7 +26,7 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('registry: unit tests generated from this BDD description: Given the factories of the four harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are claude, codex, opencode and grok once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted and a duplicate id is a CheckFailed that names the id (ZFR-01, ZFR-02, ZFR-03, ZFR-04)', () => {
+describe('registry: unit tests generated from this BDD description: Given the factories of the four harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are claude, codex, opencode and grok once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07)', () => {
   it('[ZFR-01] the ids of the plugins are claude, codex, opencode and grok, once each, and the herdr session host is listed (valid)', () => {
     const found = pluginsOf(probeHost());
     expect(found.kind).toBe('ok');
@@ -107,5 +110,42 @@ describe('registry: unit tests generated from this BDD description: Given the fa
     expect(read.kind).toBe('failure');
     const exec = await run(host.exec({ command: 'x', args: [], timeout: 1 }));
     expect(exec.kind).toBe('failure');
+  });
+
+  it('[ZFR-06] every id of the registry is in the check order and in the install order, and the two known orders stay first (valid)', () => {
+    const ids = OTEL_TARGETS.map((target) => target.id);
+    const check = orderedTargets(SETUP_CHECK_ORDER, OTEL_TARGETS).map((target) => target.id);
+    const install = orderedTargets(SETUP_INSTALL_ORDER, OTEL_TARGETS).map((target) => target.id);
+    expect(check).toStrictEqual(['claude', 'codex', 'grok', 'opencode']);
+    expect(install).toStrictEqual(['claude', 'codex', 'opencode', 'grok']);
+    expect(check.toSorted()).toStrictEqual(ids.toSorted());
+    expect(install.toSorted()).toStrictEqual(ids.toSorted());
+  });
+
+  it('[ZFR-07] a fifth target is appended after the listed ones in registry order and is never dropped, and an empty target list gives an empty order (invalid, exceptional)', () => {
+    const pi = fakeHarness('pi').telemetry;
+    const po = fakeHarness('po').telemetry;
+    const withExtras = [...OTEL_TARGETS, pi, po];
+    expect(orderedTargets(SETUP_CHECK_ORDER, withExtras).map((target) => target.id)).toStrictEqual([
+      'claude',
+      'codex',
+      'grok',
+      'opencode',
+      'pi',
+      'po',
+    ]);
+    expect(
+      orderedTargets(SETUP_INSTALL_ORDER, withExtras).map((target) => target.id),
+    ).toStrictEqual(['claude', 'codex', 'opencode', 'grok', 'pi', 'po']);
+    expect(orderedTargets(['po'], withExtras).map((target) => target.id)).toStrictEqual([
+      'po',
+      'claude',
+      'codex',
+      'opencode',
+      'grok',
+      'pi',
+    ]);
+    expect(orderedTargets(SETUP_CHECK_ORDER, [])).toStrictEqual([]);
+    expect(orderedTargets([], [pi])).toStrictEqual([pi]);
   });
 });
