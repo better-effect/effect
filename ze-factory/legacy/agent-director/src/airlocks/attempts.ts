@@ -1,2 +1,2 @@
-export { attemptLedger } from '../attempt-ledger.ts';
-export type { AttemptLedgerInput } from '../attempt-ledger.ts';
+export { attemptLedger } from '@better-effect/zf-host-node/internal/airlocks/attempts.ts';
+export type { AttemptLedgerInput } from '@better-effect/zf-host-node/internal/airlocks/attempts.ts';

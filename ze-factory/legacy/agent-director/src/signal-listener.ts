@@ -1,53 +1,9 @@
-import process from 'node:process';
-import type { SignalPort, Signals } from './ports.ts';
-
-export type SignalName = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
-
-export interface SignalTarget {
-  readonly on: (name: SignalName, handler: () => void) => unknown;
-  readonly off: (name: SignalName, handler: () => void) => unknown;
-}
-
-export interface SignalListener extends SignalPort {
-  readonly close: () => void;
-}
-
-export const WATCHED_SIGNALS: readonly SignalName[] = Object.freeze([
-  'SIGINT',
-  'SIGTERM',
-  'SIGHUP',
-]);
-
-export function listenSignals(target: SignalTarget = process): SignalListener {
-  const seen = { sigint: 0, sigterm: 0 };
-  let waiting: (() => void)[] = [];
-  const handlers = new Map<SignalName, () => void>();
-  const handlerOf =
-    (name: SignalName): (() => void) =>
-    () => {
-      if (name === 'SIGINT') {
-        seen.sigint += 1;
-      } else {
-        seen.sigterm += 1;
-      }
-      const wake = waiting;
-      waiting = [];
-      for (const resolve of wake) resolve();
-    };
-  for (const name of WATCHED_SIGNALS) {
-    const handler = handlerOf(name);
-    handlers.set(name, handler);
-    target.on(name, handler);
-  }
-  return {
-    counts: (): Signals => ({ sigint: seen.sigint, sigterm: seen.sigterm }),
-    arrival: async () =>
-      new Promise<void>((resolve) => {
-        waiting.push(resolve);
-      }),
-    close: () => {
-      for (const [name, handler] of handlers) target.off(name, handler);
-      handlers.clear();
-    },
-  };
-}
+export {
+  WATCHED_SIGNALS,
+  listenSignals,
+} from '@better-effect/zf-host-node/internal/signal-listener.ts';
+export type {
+  SignalListener,
+  SignalName,
+  SignalTarget,
+} from '@better-effect/zf-host-node/internal/signal-listener.ts';
