@@ -1236,6 +1236,9 @@ importers:
       '@better-effect/zf-process-rules':
         specifier: workspace:*
         version: link:../process-rules
+      '@better-effect/zf-session-host-contract':
+        specifier: workspace:*
+        version: link:../../contracts/session-host
       '@better-effect/zf-sessions':
         specifier: workspace:*
         version: link:../sessions
