@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_CODES } from './errors.ts';
 import type { StateError } from './errors.ts';
-import { isNotFound } from './core-decode.ts';
+import { isNotFound } from './host-vocabulary.ts';
 import { answerDialog } from './launch-dialog.ts';
 import { gate } from './launch-gate.ts';
 import type { Ready } from './launch-gate.ts';

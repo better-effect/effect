@@ -48,7 +48,7 @@ export const MODULES: Readonly<Record<Owner, readonly string[]>> = Object.freeze
   ]),
   ports: Object.freeze(['exec-ran', 'ports']),
   'harness-contract': Object.freeze(['harness/shared']),
-  'session-host-contract': Object.freeze([]),
+  'session-host-contract': Object.freeze(['host-vocabulary']),
   'harness-claude': Object.freeze(['harness/claude']),
   'harness-codex': Object.freeze(['harness/codex']),
   'harness-grok': Object.freeze(['harness/grok']),

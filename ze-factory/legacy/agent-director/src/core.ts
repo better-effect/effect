@@ -6,7 +6,6 @@ import { CHECK_LIMIT_MS, CORE_GENERATION, CORE_LABELS, CORE_OWNER } from './cons
 import {
   decodeFailure,
   decodeReply,
-  isNotFound,
   labelsOf,
   toAgent,
   toForeground,
@@ -15,6 +14,8 @@ import {
   toTerminalRow,
 } from './core-decode.ts';
 import { CORE_CODES, CoreError } from './errors.ts';
+import { isNotFound } from './host-vocabulary.ts';
+import type { ProgramLookup } from './host-vocabulary.ts';
 import type { ExecError } from './errors.ts';
 import type { Command } from './model.ts';
 import type { CoreContract, CorePort, Exec, ExecOutput } from './ports.ts';
@@ -23,6 +24,7 @@ import { tried } from './try-op.ts';
 export interface CorePortInput {
   readonly command: Command;
   readonly exec: Exec;
+  readonly harnessOf: ProgramLookup;
   readonly timeout?: number;
 }
 
@@ -119,7 +121,7 @@ function guarded<A>(
 function agentOf(input: CorePortInput, name: string): Op<ReturnType<typeof toAgent>, CoreError> {
   return op<{ errors: CoreError }>('core-agent')(async (ctx) => {
     const found = await ctx.use(tried(call(input, 'terminal.get', { terminal: name })));
-    if (found.ok) return toAgent(found.value);
+    if (found.ok) return toAgent(found.value, input.harnessOf);
     return isNotFound(found.error.code) ? undefined : ctx.fail(found.error);
   });
 }
@@ -176,7 +178,7 @@ export function corePort(input: CorePortInput): CorePort {
       op<{ errors: CoreError }>('core-terminals')(async (ctx) => {
         const listed = await ctx.use(call(input, 'terminal.list', {}));
         const items = propertyOf(listed, 'terminals', isArray) ?? [];
-        return items.flatMap((item) => toTerminalRow(item) ?? []);
+        return items.flatMap((item) => toTerminalRow(item, input.harnessOf) ?? []);
       }),
     open: (open) =>
       op<{ errors: CoreError }>('core-open')(async (ctx) => {

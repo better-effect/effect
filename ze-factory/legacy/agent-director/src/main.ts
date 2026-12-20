@@ -16,6 +16,7 @@ import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeError, ContributeEnd } from './cli.ts';
 import { exitCodeOf, failLine } from './errors.ts';
 import { makeLog } from './log.ts';
+import { HARNESS_KINDS } from './constants.ts';
 import { HOME_FILES, homeOf } from './model.ts';
 import type { Environment } from './model.ts';
 import { runPlan } from './contribute-run.ts';
@@ -94,7 +95,12 @@ function entryOf(): Op<number, ContributeExit> {
     const filesFor = (scratchFolder: string, commonDir: string): ReturnType<typeof directorFiles> =>
       directorFiles({ home, commonDir, scratchFolder, pid: process.pid, isAlive });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
-    const core: ContributeDeps['core'] = (command) => corePort({ command, exec });
+    const core: ContributeDeps['core'] = (command) =>
+      corePort({
+        command,
+        exec,
+        harnessOf: (program) => HARNESS_KINDS.find((kind) => kind === program),
+      });
     const git: ContributeDeps['git'] = (clone) => gitPort({ mainClone: clone, exec });
     const tracker: ContributeDeps['tracker'] = (repository) =>
       trackerPort({

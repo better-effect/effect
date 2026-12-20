@@ -4,8 +4,6 @@ import {
   CORE_METHODS,
   decodeFailure,
   decodeReply,
-  isNotFound,
-  isShellName,
   statusOf,
   toAgent,
   toForeground,
@@ -13,6 +11,9 @@ import {
   toRead,
   toTerminalRow,
 } from '../agent-director/src/core-decode.ts';
+import { isNotFound, isShellName } from '../agent-director/src/host-vocabulary.ts';
+import type { ProgramLookup } from '../agent-director/src/host-vocabulary.ts';
+import { KNOWN_PROGRAMS } from './support/agent-director/fixtures.ts';
 
 const live = (overrides: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => ({
   name: 's1',
@@ -25,7 +26,7 @@ const live = (overrides: Readonly<Record<string, unknown>>): Readonly<Record<str
   ...overrides,
 });
 
-describe('herdr-core decoding: unit tests generated from this BDD description: Given the JSON that herdr-core answers with, When the decoder reads a reply, a status, a terminal, a place or a read, Then it keeps what the director needs, maps each status word to one of six, and drops what is not a terminal', () => {
+describe('herdr-core decoding: unit tests generated from this BDD description: Given the JSON that herdr-core answers with, When the decoder reads a reply, a status, a terminal, a place or a read, Then it keeps what the director needs, maps each status word to one of six, and drops what is not a terminal, and the harness of a program comes from the lookup that the caller gives and from no list of its own (AD-HRC-97, AD-HRC-98, AD-HRC-99)', () => {
   it('[AD-HRC-20] idle, working, done, blocked and error map to themselves, error is no longer a dialog, and null or an unknown word maps to unknown (valid, invalid)', () => {
     for (const word of ['idle', 'working', 'done', 'blocked', 'error']) {
       expect(statusOf({ state: word })).toBe(word);
@@ -38,16 +39,19 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
   });
 
   it('[AD-HRC-21] the kind is the basename of foreground.argv[0], else the ad-harness label, else empty (valid, invalid)', () => {
-    expect(toAgent(live({ foreground: { name: 'codex', argv: ['/x/bin/codex'] } }))?.kind).toBe(
-      'codex',
-    );
+    expect(
+      toAgent(live({ foreground: { name: 'codex', argv: ['/x/bin/codex'] } }), KNOWN_PROGRAMS)
+        ?.kind,
+    ).toBe('codex');
     const named = {
       foreground: { name: 'grok-1.0.116-macos-aarch64', argv: ['/x/grok-1.0.116-macos-aarch64'] },
       labels: { 'ad-harness': 'grok' },
     };
-    expect(toAgent(live(named))?.kind).toBe('grok');
-    expect(toAgent(live({ foreground: { name: 'node', argv: ['node'] } }))?.kind).toBe('');
-    expect(toAgent(live({ foreground: { name: 'node' } }))?.kind).toBe('');
+    expect(toAgent(live(named), KNOWN_PROGRAMS)?.kind).toBe('grok');
+    expect(
+      toAgent(live({ foreground: { name: 'node', argv: ['node'] } }), KNOWN_PROGRAMS)?.kind,
+    ).toBe('');
+    expect(toAgent(live({ foreground: { name: 'node' } }), KNOWN_PROGRAMS)?.kind).toBe('');
   });
 
   it('[AD-HRC-22] shell names, also with a leading dash or a folder, are shells, and node is not (valid)', () => {
@@ -56,23 +60,25 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
     expect(isShellName('bash')).toBe(true);
     expect(isShellName('node')).toBe(false);
     expect(isShellName('')).toBe(false);
-    expect(toAgent(live({ foreground: { name: '-zsh', argv: ['-zsh'] } }))).toBeUndefined();
+    expect(
+      toAgent(live({ foreground: { name: '-zsh', argv: ['-zsh'] } }), KNOWN_PROGRAMS),
+    ).toBeUndefined();
     expect(toForeground(live({}))).toStrictEqual(['claude']);
     expect(toForeground(live({ foreground: null }))).toBeUndefined();
     expect(toForeground('nope')).toBeUndefined();
   });
 
   it('[AD-HRC-23] a row with no address or no name is dropped, a finished terminal has no agent, and a non-object is dropped (invalid)', () => {
-    expect(toTerminalRow(live({ address: undefined }))).toBeUndefined();
-    expect(toTerminalRow(live({ name: null }))).toBeUndefined();
-    expect(toTerminalRow(7)).toBeUndefined();
-    expect(toTerminalRow(null)).toBeUndefined();
-    expect(toAgent(live({ state: 'finished', foreground: null }))).toBeUndefined();
-    expect(toAgent(live({ state: 'finished' }))).toBeUndefined();
-    expect(toAgent(live({ foreground: null }))).toBeUndefined();
-    expect(toAgent('nope')).toBeUndefined();
+    expect(toTerminalRow(live({ address: undefined }), KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toTerminalRow(live({ name: null }), KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toTerminalRow(7, KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toTerminalRow(null, KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toAgent(live({ state: 'finished', foreground: null }), KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toAgent(live({ state: 'finished' }), KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toAgent(live({ foreground: null }), KNOWN_PROGRAMS)).toBeUndefined();
+    expect(toAgent('nope', KNOWN_PROGRAMS)).toBeUndefined();
     expect(
-      toTerminalRow(live({ labels: { ad: 'agent-director', 'ad-slot': 's1' } })),
+      toTerminalRow(live({ labels: { ad: 'agent-director', 'ad-slot': 's1' } }), KNOWN_PROGRAMS),
     ).toStrictEqual({
       name: 's1',
       address: 't1',
@@ -82,22 +88,33 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
       agent: { name: 's1', address: 't1', kind: 'claude', status: 'idle', turn: 2 },
     });
     expect(
-      toTerminalRow(live({ labels: { ad: 'agent-director', 'herdr.space': 'sp4' } }))?.space,
+      toTerminalRow(
+        live({ labels: { ad: 'agent-director', 'herdr.space': 'sp4' } }),
+        KNOWN_PROGRAMS,
+      )?.space,
     ).toBe('sp4');
-    expect(toTerminalRow(live({ labels: { ad: 'someone-else', n: 4 } }))?.ours).toBe(false);
-    expect(toAgent(live({ turn: undefined, status: null }))).toMatchObject({
+    expect(
+      toTerminalRow(live({ labels: { ad: 'someone-else', n: 4 } }), KNOWN_PROGRAMS)?.ours,
+    ).toBe(false);
+    expect(toAgent(live({ turn: undefined, status: null }), KNOWN_PROGRAMS)).toMatchObject({
       turn: 0,
       status: 'unknown',
     });
   });
 
   it('[AD-HRC-96] a terminal that is not live carries the reason of herdr-core, else its state; a live terminal carries none (valid, invalid)', () => {
-    expect(toTerminalRow(live({ state: 'finished', reason: 'killed' }))?.ended).toBe('killed');
-    expect(toTerminalRow(live({ state: 'finished' }))?.ended).toBe('finished');
-    expect(toTerminalRow(live({ state: 'finished', reason: '' }))?.ended).toBe('finished');
-    expect(toTerminalRow(live({ state: 'finished', reason: 7 }))?.ended).toBe('finished');
-    expect(toTerminalRow(live({ reason: 'killed' }))).not.toHaveProperty('ended');
-    expect(toTerminalRow(live({ state: undefined }))).not.toHaveProperty('ended');
+    expect(
+      toTerminalRow(live({ state: 'finished', reason: 'killed' }), KNOWN_PROGRAMS)?.ended,
+    ).toBe('killed');
+    expect(toTerminalRow(live({ state: 'finished' }), KNOWN_PROGRAMS)?.ended).toBe('finished');
+    expect(toTerminalRow(live({ state: 'finished', reason: '' }), KNOWN_PROGRAMS)?.ended).toBe(
+      'finished',
+    );
+    expect(toTerminalRow(live({ state: 'finished', reason: 7 }), KNOWN_PROGRAMS)?.ended).toBe(
+      'finished',
+    );
+    expect(toTerminalRow(live({ reason: 'killed' }), KNOWN_PROGRAMS)).not.toHaveProperty('ended');
+    expect(toTerminalRow(live({ state: undefined }), KNOWN_PROGRAMS)).not.toHaveProperty('ended');
   });
 
   it('[AD-HRC-24] decodeReply keeps data.kind, falls back to failed, and rejects a line with a wrong jsonrpc shape (valid, invalid)', () => {
@@ -157,5 +174,34 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
     expect(CORE_FIELDS).toContain('turn');
     expect(new Set(CORE_METHODS).size).toBe(CORE_METHODS.length);
     expect(new Set(CORE_FIELDS).size).toBe(CORE_FIELDS.length);
+  });
+
+  it('[AD-HRC-97] a lookup that knows pi maps the argv program /x/bin/pi to pi, so the decoder holds no fixed list of harnesses (valid)', () => {
+    const known: ProgramLookup = (program) => (program === 'pi' ? 'pi' : undefined);
+    const terminal = live({ foreground: { name: 'pi', argv: ['/x/bin/pi'] } });
+    expect(toAgent(terminal, known)?.kind).toBe('pi');
+    expect(toAgent(terminal, KNOWN_PROGRAMS)?.kind).toBe('');
+    expect(toTerminalRow(terminal, known)?.agent?.kind).toBe('pi');
+  });
+
+  it('[AD-HRC-98] a lookup that knows nothing falls back to the ad-harness label, then to the empty kind (invalid)', () => {
+    const none: ProgramLookup = () => undefined;
+    const labelled = live({
+      labels: { 'ad-harness': 'codex' },
+      foreground: { name: 'node', argv: ['node'] },
+    });
+    expect(toAgent(labelled, none)?.kind).toBe('codex');
+    expect(toAgent(live({ foreground: { name: 'claude', argv: ['claude'] } }), none)?.kind).toBe(
+      '',
+    );
+  });
+
+  it('[AD-HRC-99] a lookup that answers undefined for every program and a terminal with no labels and no argv give the empty kind and no throw (exceptional)', () => {
+    const none: ProgramLookup = () => undefined;
+    expect(toAgent(live({ foreground: { name: 'node' } }), none)?.kind).toBe('');
+    expect(
+      toAgent(live({ labels: undefined, foreground: { name: 'node', argv: [] } }), none)?.kind,
+    ).toBe('');
+    expect(toTerminalRow(live({ foreground: { name: 'node' } }), none)?.agent?.kind).toBe('');
   });
 });

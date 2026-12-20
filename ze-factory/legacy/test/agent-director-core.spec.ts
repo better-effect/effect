@@ -8,6 +8,7 @@ import { CoreError } from '../agent-director/src/errors.ts';
 import type { CorePort } from '../agent-director/src/ports.ts';
 import { result, rpcError, scriptedExec } from './support/agent-director/core-exec.ts';
 import type { Scripted, Sent } from './support/agent-director/core-exec.ts';
+import { KNOWN_PROGRAMS } from './support/agent-director/fixtures.ts';
 import { valueOf } from './support/results.ts';
 
 const OURS = {
@@ -45,6 +46,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     const port = corePort({
       command: options.command ?? ['hc'],
       exec: scripted.exec,
+      harnessOf: KNOWN_PROGRAMS,
       ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
     });
     return { port, sent: scripted.sent };
@@ -111,6 +113,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     const empty = corePort({
       command: [],
       exec: scriptedExec(() => ({ kind: 'exec-error', reason: 'not-installed' })).exec,
+      harnessOf: KNOWN_PROGRAMS,
     });
     expect((await failureOf(empty.version())).code).toBe('not-installed');
     const late = rigged(() => ({ kind: 'exec-error', reason: 'timeout' }));

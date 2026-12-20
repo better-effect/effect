@@ -3,8 +3,6 @@ export {
   CORE_METHODS,
   decodeFailure,
   decodeReply,
-  isNotFound,
-  isShellName,
   statusOf,
   toAgent,
   toForeground,

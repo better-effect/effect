@@ -9,7 +9,7 @@ import { corePort } from '../agent-director/src/core.ts';
 import type { CorePort } from '../agent-director/src/ports.ts';
 import { hcStubCommand } from './support/agent-director/hc-stub.ts';
 import type { StubScript } from './support/agent-director/hc-stub.ts';
-import { sampleOrder } from './support/agent-director/fixtures.ts';
+import { KNOWN_PROGRAMS, sampleOrder } from './support/agent-director/fixtures.ts';
 import { valueOf } from './support/results.ts';
 
 const LIMIT = 10_000;
@@ -36,7 +36,10 @@ describe('herdr-core stub: unit tests generated from this BDD description: Given
     if (scriptFile !== undefined) writeFileSync(scriptFile, JSON.stringify(script));
     const stub = hcStubCommand(stateFile, scriptFile);
     const exec = execOf({ ...process.env, ...stub.env });
-    return { port: corePort({ command: stub.command, exec, timeout: LIMIT }), stateFile };
+    return {
+      port: corePort({ command: stub.command, exec, harnessOf: KNOWN_PROGRAMS, timeout: LIMIT }),
+      stateFile,
+    };
   };
 
   const opened = async (port: CorePort, name = 's1'): Promise<void> => {

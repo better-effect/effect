@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isShellName } from './core-decode.ts';
+import { isShellName } from './host-vocabulary.ts';
 import type { Agent } from './ports.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { tried } from './try-op.ts';

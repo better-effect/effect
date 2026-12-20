@@ -10,6 +10,7 @@ import { spaceLine, spaceOf } from '../agent-director/src/space.ts';
 import { result, scriptedExec } from './support/agent-director/core-exec.ts';
 import { fakeCore } from './support/agent-director/fake-core.ts';
 import {
+  KNOWN_PROGRAMS,
   sampleAnswer,
   sampleFlags,
   sampleSlot,
@@ -113,7 +114,7 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
 
   it('[ADSP-04] the adapter opens the terminal with the herdr.space label next to the labels of the director, and with no label when no space is known (valid)', async () => {
     const scripted = scriptedExec(() => result({ name: 's1', address: 't1' }));
-    const port = corePort({ command: ['hc'], exec: scripted.exec });
+    const port = corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS });
     const base = { name: 's1', cwd: '/repo', shell: 'zsh', where: 's1 model' };
     await runOp(port.open({ ...base, space: 'sp9' }));
     await runOp(port.open(base));
@@ -136,7 +137,7 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     const scripted = scriptedExec(() =>
       result({ name: 'x', address: 't4', labels: { 'herdr.space': 'sp2', n: 3 } }),
     );
-    const port = corePort({ command: ['hc'], exec: scripted.exec });
+    const port = corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS });
     expect(valueOf(await runOp(port.terminalLabels('t4')))).toStrictEqual({ 'herdr.space': 'sp2' });
     expect(scripted.sent.map((line) => [line.method, line.params])).toStrictEqual([
       ['terminal.get', { terminal: 't4' }],
@@ -144,6 +145,7 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     const down = corePort({
       command: ['hc'],
       exec: scriptedExec(() => ({ kind: 'exec-error', reason: 'timeout' })).exec,
+      harnessOf: KNOWN_PROGRAMS,
     });
     const failed = await runOp(down.terminalLabels('t4'));
     expect(failed.kind === 'failure' ? failed.error.code : unreachable('no failure')).toBe(

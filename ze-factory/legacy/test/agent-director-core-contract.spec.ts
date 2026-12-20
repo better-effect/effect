@@ -7,6 +7,7 @@ import { CORE_FIELDS, CORE_METHODS } from '../agent-director/src/core-decode.ts'
 import { checkCore, coreGaps, MAX_NODES } from '../agent-director/src/contract-gaps.ts';
 import { corePort } from '../agent-director/src/core.ts';
 import { result, scriptedExec } from './support/agent-director/core-exec.ts';
+import { KNOWN_PROGRAMS } from './support/agent-director/fixtures.ts';
 import { valueOf } from './support/results.ts';
 
 const FIXTURE = path.join(import.meta.dirname, 'support/agent-director/hc-openrpc.json');
@@ -85,7 +86,9 @@ describe('herdr-core contract: unit tests generated from this BDD description: G
         : result(doc),
     );
     const gaps = valueOf(
-      await runOp(checkCore(corePort({ command: ['hc'], exec: scripted.exec }))),
+      await runOp(
+        checkCore(corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS })),
+      ),
     );
     expect(gaps).toStrictEqual({ methods: [], fields: [], generation: undefined });
     expect(scripted.methods()).toStrictEqual(['hello', 'rpc.discover']);

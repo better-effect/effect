@@ -7,8 +7,10 @@ import {
   propertyOf,
 } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { CORE_LABELS, CORE_OWNER, HARNESS_KINDS } from './constants.ts';
+import { CORE_LABELS } from './constants.ts';
 import { CORE_CODES } from './errors.ts';
+import { isShellName, ownedBy } from './host-vocabulary.ts';
+import type { ProgramLookup } from './host-vocabulary.ts';
 import type { AgentStatus, TerminalPlace } from './model.ts';
 import type { Agent, TerminalRow } from './ports.ts';
 
@@ -69,19 +71,6 @@ const STATUSES: readonly AgentStatus[] = Object.freeze([
   'done',
   'error',
 ]);
-const SHELLS: readonly string[] = Object.freeze([
-  'sh',
-  'bash',
-  'zsh',
-  'fish',
-  'dash',
-  'ksh',
-  'tcsh',
-  'csh',
-  'nu',
-  'pwsh',
-  'elvish',
-]);
 
 function failureOf(error: Readonly<Record<string, unknown>>): ReplyFailure {
   const data = propertyOf(error, 'data', isRecord);
@@ -113,18 +102,9 @@ export function decodeFailure(text: string): ReplyFailure | undefined {
   return isRecord(error) ? failureOf(error) : undefined;
 }
 
-export function isNotFound(code: string): boolean {
-  return code === CORE_CODES.notFound || code === CORE_CODES.finished;
-}
-
 export function statusOf(status: unknown): AgentStatus {
   const word = propertyOf(status, 'state', isString);
   return STATUSES.find((known) => known === word) ?? 'unknown';
-}
-
-export function isShellName(program: string): boolean {
-  const name = program.replace(/^-/u, '').split('/').pop() ?? '';
-  return SHELLS.includes(name);
 }
 
 function foregroundOf(terminal: unknown): Readonly<Record<string, unknown>> | undefined {
@@ -138,15 +118,18 @@ export function labelsOf(terminal: unknown): Readonly<Record<string, string>> {
   );
 }
 
-function kindOf(terminal: unknown, foreground: Readonly<Record<string, unknown>>): string {
+function kindOf(
+  terminal: unknown,
+  foreground: Readonly<Record<string, unknown>>,
+  harnessOf: ProgramLookup,
+): string {
   const argv = propertyOf(foreground, 'argv', isArray) ?? [];
   const first = argv.find(isString) ?? '';
   const program = first.split('/').pop() ?? '';
-  const known = HARNESS_KINDS.find((kind) => kind === program);
-  return known ?? labelsOf(terminal)[CORE_LABELS.harness] ?? '';
+  return harnessOf(program) ?? labelsOf(terminal)[CORE_LABELS.harness] ?? '';
 }
 
-export function toAgent(terminal: unknown): Agent | undefined {
+export function toAgent(terminal: unknown, harnessOf: ProgramLookup): Agent | undefined {
   const name = propertyOf(terminal, 'name', isString);
   const address = propertyOf(terminal, 'address', isString);
   if (name === undefined || address === undefined) return undefined;
@@ -158,7 +141,7 @@ export function toAgent(terminal: unknown): Agent | undefined {
   return {
     name,
     address,
-    kind: kindOf(terminal, foreground),
+    kind: kindOf(terminal, foreground, harnessOf),
     status: statusOf(isRecord(terminal) ? terminal['status'] : undefined),
     turn: propertyOf(terminal, 'turn', isNumber) ?? 0,
   };
@@ -171,7 +154,10 @@ export function endedOf(terminal: unknown): string | undefined {
   return reason === '' ? state : reason;
 }
 
-export function toTerminalRow(terminal: unknown): TerminalRow | undefined {
+export function toTerminalRow(
+  terminal: unknown,
+  harnessOf: ProgramLookup,
+): TerminalRow | undefined {
   const name = propertyOf(terminal, 'name', isString);
   const address = propertyOf(terminal, 'address', isString);
   if (name === undefined || address === undefined) return undefined;
@@ -181,10 +167,10 @@ export function toTerminalRow(terminal: unknown): TerminalRow | undefined {
     ...(ended === undefined ? {} : { ended }),
     name,
     address,
-    ours: labels[CORE_LABELS.owner] === CORE_OWNER,
+    ours: ownedBy(labels),
     slot: labels[CORE_LABELS.slot],
     space: labels[CORE_LABELS.space],
-    agent: toAgent(terminal),
+    agent: toAgent(terminal, harnessOf),
   };
 }
 

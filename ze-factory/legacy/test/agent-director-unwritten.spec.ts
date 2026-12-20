@@ -11,6 +11,7 @@ import { valueOp } from '../agent-director/src/try-op.ts';
 import { result, rpcError, scriptedExec } from './support/agent-director/core-exec.ts';
 import type { Scripted, Sent } from './support/agent-director/core-exec.ts';
 import {
+  KNOWN_PROGRAMS,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   SAMPLE_SLOT,
@@ -96,7 +97,10 @@ describe('unwritten sends: unit tests generated from this BDD description: Given
     script: (sent: Sent) => Scripted,
   ): { readonly port: CorePort; readonly sent: Sent[] } => {
     const scripted = scriptedExec(script);
-    return { port: corePort({ command: ['hc'], exec: scripted.exec }), sent: scripted.sent };
+    return {
+      port: corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS }),
+      sent: scripted.sent,
+    };
   };
 
   it('[ADUW-01] a guard that fails or finds a terminal that is not ours marks the error unwritten, for send, keys and label (invalid)', async () => {

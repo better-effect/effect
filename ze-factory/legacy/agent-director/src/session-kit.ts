@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import type { StateError } from './errors.ts';
 import { CORE_LABELS } from './constants.ts';
-import { isNotFound } from './core-decode.ts';
+import { isNotFound } from './host-vocabulary.ts';
 import { HARNESS_KINDS, isoOf } from './model.ts';
 import type { DirectorState, HarnessKind, SessionRecord, SlotRecord } from './model.ts';
 import type { HarnessPort, CorePort, Log, TrackerPort } from './ports.ts';
