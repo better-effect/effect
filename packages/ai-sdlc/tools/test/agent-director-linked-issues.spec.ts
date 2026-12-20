@@ -38,7 +38,7 @@ function trackerWith(
   );
 }
 
-describe('linked-issues: unit tests generated from this BDD description: Given an item that names other issues in its blockers, its body and its comments, When the linked issues are read, Then the numbers come in the order blockers, body, newest comment, never the item or its PR, at most twenty, each issue gives its title, state, stage label and newest marker line, a failed read is recorded for that issue only, and an item that names none gives no file', () => {
+describe('linked-issues: unit tests generated from this BDD description: Given an item that names other issues in its blockers, its body and its comments, When the linked issues are read, Then the numbers come in the order blockers, the issues of the newest verdict, body, newest comment, never the item or its PR, at most twenty, each issue gives its title, state, stage label and newest marker line, a failed read is recorded for that issue only, and an item that names none gives no file', () => {
   it('[ADLI-01] blockers first, then the body in reading order, then the comments newest first, with no repeat, no item and no PR', () => {
     const snapshot = sampleSnapshot({
       issue: sampleIssue({ number: OWN, body: 'See #30 and #31, again #30 and #12.' }),
@@ -183,5 +183,72 @@ describe('linked-issues: unit tests generated from this BDD description: Given a
     expect(none.map((file) => file.name).includes('linked-issues.json')).toBe(false);
     const linked = named.find((file) => file.name === 'linked-issues.json');
     expect(linked?.path).toBe('inputs/linked-issues.json');
+  });
+
+  it('[ADLI-10] the issues that the newest verdict names are listed with the follow-up that an earlier comment filed, as in the case of #379', () => {
+    const snapshot = sampleSnapshot({
+      issue: sampleIssue({ number: 379, body: 'Blocked by #743 and #2729, see #2649 and #245.' }),
+      pull: undefined,
+      blockers: [
+        { number: 377, open: false, labels: [] },
+        { number: 1039, open: false, labels: [] },
+      ],
+      issueComments: [
+        comment(1, 'VERDICT: APPROVED\nROUND: 1\nsee #1970', 1),
+        comment(2, 'Follow-up filed: #3502', 2),
+        comment(
+          3,
+          'VERDICT: CHANGES_REQUESTED\nROUND: 2\n[follow-up #3502] base refresh, also #3449 and #3465',
+          3,
+        ),
+        comment(4, 'RELEASED stage=plan-review worker=a lease-until=none reason=handoff', 4),
+      ],
+    });
+    expect(linkedRefsOf(snapshot, MARKER_TEXTS)).toStrictEqual([
+      { number: 377, source: 'blocker' },
+      { number: 1039, source: 'blocker' },
+      { number: 3502, source: 'comment' },
+      { number: 3449, source: 'comment' },
+      { number: 3465, source: 'comment' },
+      { number: 743, source: 'body' },
+      { number: 2729, source: 'body' },
+      { number: 2649, source: 'body' },
+      { number: 245, source: 'body' },
+      { number: 1970, source: 'comment' },
+    ]);
+  });
+
+  it('[ADLI-11] a body that names thirty issues does not cut the issues of the newest verdict', () => {
+    const body = Array.from({ length: 30 }, (_, at) => `#${String(100 + at)}`).join(' ');
+    const snapshot = sampleSnapshot({
+      issue: sampleIssue({ number: OWN, body }),
+      pull: undefined,
+      issueComments: [comment(1, 'VERDICT: CHANGES_REQUESTED\nROUND: 1\n[follow-up #3502]', 1)],
+    });
+    const refs = linkedRefsOf(snapshot, MARKER_TEXTS);
+    expect(refs).toHaveLength(LINKED_LIMIT);
+    expect(refs[0]).toStrictEqual({ number: 3502, source: 'comment' });
+  });
+
+  it('[ADLI-12] a verdict that names no issue changes nothing, and a verdict that names only the item adds no row', () => {
+    const snapshot = sampleSnapshot({
+      issue: sampleIssue({ number: OWN, body: 'see #30' }),
+      pull: undefined,
+      issueComments: [comment(1, `VERDICT: APPROVED\nROUND: 1\nabout #${String(OWN)}`, 1)],
+    });
+    expect(linkedRefsOf(snapshot, MARKER_TEXTS)).toStrictEqual([{ number: 30, source: 'body' }]);
+  });
+
+  it('[ADLI-13] a linked-issues file read through the tracker holds the issue of the newest verdict with its state', async () => {
+    const tracker = trackerWith([sampleIssue({ number: 3502, title: 'follow-up', labels: [] })]);
+    const snapshot = sampleSnapshot({
+      issue: sampleIssue({ number: OWN, body: 'nothing here' }),
+      pull: undefined,
+      issueComments: [comment(1, 'VERDICT: CHANGES_REQUESTED\nROUND: 2\n[follow-up #3502]', 1)],
+    });
+    const rows = rowsOf(valueOf(await run(linkedIssuesText(tracker, MARKER_TEXTS, snapshot))));
+    expect(
+      rows.map((row) => [field(row, 'number'), field(row, 'title'), field(row, 'source')]),
+    ).toStrictEqual([[3502, 'follow-up', 'comment']]);
   });
 });

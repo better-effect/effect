@@ -41,7 +41,19 @@ function numbersIn(text: string): readonly number[] {
   return [...text.matchAll(referencePattern())].map((match) => Number(match[1]));
 }
 
-export function linkedRefsOf(snapshot: ItemSnapshot): readonly LinkedRef[] {
+const VERDICT_PREFIX = 'verdict-';
+
+function lastVerdictBody(texts: readonly MarkerText[], snapshot: ItemSnapshot): string {
+  const verdict = commentMarkersOf(texts, snapshot.issueComments).findLast((marker) =>
+    marker.key.startsWith(VERDICT_PREFIX),
+  );
+  return verdict === undefined ? '' : verdict.body;
+}
+
+export function linkedRefsOf(
+  snapshot: ItemSnapshot,
+  texts: readonly MarkerText[] = [],
+): readonly LinkedRef[] {
   const own = new Set<number>([snapshot.issue.number, snapshot.pull?.number ?? 0]);
   const seen = new Set<number>(own);
   const found: LinkedRef[] = [];
@@ -56,6 +68,7 @@ export function linkedRefsOf(snapshot: ItemSnapshot): readonly LinkedRef[] {
     snapshot.blockers.map((blocker) => blocker.number),
     'blocker',
   );
+  add(numbersIn(lastVerdictBody(texts, snapshot)), 'comment');
   add(numbersIn(snapshot.issue.body), 'body');
   const newestFirst = snapshot.issueComments.toSorted((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
@@ -99,7 +112,7 @@ export function linkedIssuesText(
   snapshot: ItemSnapshot,
 ): Op<string | undefined> {
   return op('linked-issues')(async (ctx) => {
-    const refs = linkedRefsOf(snapshot);
+    const refs = linkedRefsOf(snapshot, texts);
     if (refs.length === 0) return undefined;
     const rows: LinkedIssue[] = [];
     for (const ref of refs) rows.push(await ctx.use(readOne(tracker, texts, ref)));
