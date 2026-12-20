@@ -1,11 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { modelOfMessage } from '../agent-director/src/commit-model.ts';
-import { mayWork } from '../agent-director/src/eligibility.ts';
-import type {
-  EligibilitySnapshot,
-  SlotWorker,
-  VendorPolicy,
-} from '../agent-director/src/eligibility.ts';
+import { modelOfMessage } from '@better-effect/zf-model/internal/commit-model.ts';
+import { mayWork } from '../src/eligibility.ts';
+import type { EligibilitySnapshot, SlotWorker, VendorPolicy } from '../src/eligibility.ts';
 
 const VENDORS: Readonly<Record<string, string>> = Object.freeze({
   gpt: 'OpenAI',
