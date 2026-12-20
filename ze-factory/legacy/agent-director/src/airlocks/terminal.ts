@@ -1,2 +1,5 @@
-export { INPUT_ENDED, terminalPrompter } from '../terminal-prompter.ts';
-export type { Streams } from './terminal-io.ts';
+export {
+  INPUT_ENDED,
+  terminalPrompter,
+} from '@better-effect/zf-host-node/internal/airlocks/terminal.ts';
+export type { Streams } from '@better-effect/zf-host-node/internal/airlocks/terminal.ts';
