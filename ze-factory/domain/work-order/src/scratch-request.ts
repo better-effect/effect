@@ -109,6 +109,27 @@ function listedScratches(
   });
 }
 
+function stillUsable(context: ScratchContext, listed: ListedScratch): Op<boolean> {
+  return op('scratch-still-usable')(async (ctx) => {
+    if (listed.base === 'issue-branch-merged-with-main') return true;
+    const status = await ctx.use(attempt(context.git.status(listed.path)));
+    return status.ok && status.value.length === 0;
+  });
+}
+
+function reusable(
+  context: ScratchContext,
+  runDir: string,
+  base: ScratchBase,
+): Op<ListedScratch | undefined, StateError> {
+  return op<{ errors: StateError }>('scratch-reusable')(async (ctx) => {
+    const listed = await ctx.use(listedScratches(context.files, runDir));
+    const same = listed.findLast((entry) => entry.base === base);
+    if (same === undefined) return undefined;
+    return (await ctx.use(stillUsable(context, same))) ? same : undefined;
+  });
+}
+
 function noRecord(): Op<void, StateError> {
   return op<{ errors: StateError }>('scratch-no-record')(async () => Promise.resolve());
 }
@@ -123,8 +144,7 @@ export function scratchOf(
   return op<{ errors: StateError }>('scratch-worktree')(async (ctx) => {
     const problem = await ctx.use(preflight(context, base, branch));
     if (problem !== undefined) return scratchFailure(problem);
-    const listed = await ctx.use(listedScratches(context.files, target.runDir));
-    const same = listed.find((entry) => entry.base === base);
+    const same = await ctx.use(reusable(context, target.runDir, base));
     if (same !== undefined) return { info: same, failed: [], stopped: false };
     const taken = await ctx.use(
       recover(takenNamesOf(context.git, context.files, root), {

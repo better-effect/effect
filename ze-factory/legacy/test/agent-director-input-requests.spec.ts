@@ -392,6 +392,37 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
   });
 
+  it('[ADIR-20B] the same base again when the first scratch holds uncommitted changes: a fresh scratch is made and given, and a status read that fails also gives a fresh one (invalid, exceptional)', async () => {
+    const dirty = bed({ git: { remote: { 'issue-12': 'b'.repeat(40) }, status: [' M a.ts'] } });
+    const first = followUp(
+      await answer(dirty, [{ kind: 'scratch-worktree', base: 'origin/main' }]),
+    );
+    const again = followUp(
+      await answer(dirty, [{ kind: 'scratch-worktree', base: 'origin/main' }]),
+    );
+    const third = followUp(
+      await answer(dirty, [{ kind: 'scratch-worktree', base: 'origin/main' }]),
+    );
+    expect(
+      [first, again, third].map((out) =>
+        out.cause.kind === 'inputs' ? out.cause.scratch?.path : '',
+      ),
+    ).toStrictEqual([
+      `${SCRATCH}/plan-12-scratch`,
+      `${SCRATCH}/plan-12-scratch-2`,
+      `${SCRATCH}/plan-12-scratch-3`,
+    ]);
+    const failing = bed();
+    await answer(failing, [{ kind: 'scratch-worktree', base: 'origin/main' }]);
+    failing.git.failNext('status', 'fatal: not a work tree');
+    const next = followUp(
+      await answer(failing, [{ kind: 'scratch-worktree', base: 'origin/main' }]),
+    );
+    expect(next.cause.kind === 'inputs' ? next.cause.scratch?.path : '').toBe(
+      `${SCRATCH}/plan-12-scratch-2`,
+    );
+  });
+
   it('[ADIR-21] an own-issue read that fails: the error goes to issue-<n>-r<round>.md and the first issue.md stays, and the failed request is listed', async () => {
     const b = bed({ state: 'plan' });
     b.files.texts.set(`${INPUTS}/issue.md`, 'the first inputs');
