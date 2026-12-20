@@ -6,17 +6,15 @@ import type { GitError } from '../agent-director/src/errors.ts';
 import type { GitPort } from '../agent-director/src/ports.ts';
 import type { WorktreeRecord } from '../agent-director/src/model.ts';
 import { serialLock } from '../agent-director/src/serial-lock.ts';
+import { makeWorktree, readWorktreeFacts, standOnBase } from '../agent-director/src/worktree.ts';
 import {
   DETACHED_STATES,
-  makeWorktree,
   nameOf,
   NO_WORKTREE_STATES,
-  readWorktreeFacts,
   scratchPlan,
-  standOnBase,
   worktreePlan,
-} from '../agent-director/src/worktree.ts';
-import type { WorktreeFacts, WorktreePlan } from '../agent-director/src/worktree.ts';
+} from '../agent-director/src/worktree-plan.ts';
+import type { WorktreeFacts, WorktreePlan } from '../agent-director/src/worktree-plan.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
 import { failureOf, valueOf } from './support/agent-director/route-fixtures.ts';
 import { memoryFolder, recorded, settled } from './support/agent-director/run-folder-fake.ts';
@@ -61,7 +59,7 @@ function addOf(plan: WorktreePlan): {
 
 const LOCAL = { sha: 'b'.repeat(40), ownCommits: 0, checkedOutAt: undefined };
 
-describe('worktree: unit tests generated from this BDD description: Given the facts of an item and a fake git, When the base is stood on and the worktree is planned and made, Then the ten rows of worktree.md give their form, fast-forward and note, a taken name gets a suffix, one lock orders the git writes, and a failure keeps what was made', () => {
+describe('worktree: unit tests generated from this BDD description: Given the facts of an item and a fake git, When the base is stood on and the worktree is planned and made, Then the ten rows of worktree.md give their form, fast-forward and note, a taken name gets a suffix, one lock orders the git writes, and a failure keeps what was made, and the pure plan lives in worktree-plan.ts while the git work lives in worktree.ts (ADWT-45)', () => {
   it('[ADWT-01] a clean main clone: fetch, status, stand on the base ref, the sha of it', async () => {
     const git = fakeGit({ remote: { 'origin/main': SHA } });
     const stand = valueOf(
@@ -600,5 +598,28 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       ),
     );
     expect(error.message).toBe('no');
+  });
+
+  it('[ADWT-45] worktree.ts and worktree-plan.ts together export the names that worktree.ts exported before the split, each name once, the pure plan in worktree-plan.ts and the git work in worktree.ts (valid)', async () => {
+    const planned = Object.keys(await import('../agent-director/src/worktree-plan.ts')).toSorted();
+    const done = Object.keys(await import('../agent-director/src/worktree.ts')).toSorted();
+    expect(planned).toStrictEqual([
+      'DETACHED_STATES',
+      'MAIN_REF',
+      'NAME_SUFFIX_LIMIT',
+      'NO_WORKTREE_STATES',
+      'SCRATCH_SUBFOLDER',
+      'nameOf',
+      'scratchPlan',
+      'scratchRootOf',
+      'worktreePlan',
+    ]);
+    expect(done).toStrictEqual([
+      'makeWorktree',
+      'readWorktreeFacts',
+      'standOnBase',
+      'takenNamesOf',
+    ]);
+    expect(new Set([...planned, ...done]).size).toBe(planned.length + done.length);
   });
 });

@@ -4,7 +4,7 @@ import { attempt } from './attempt.ts';
 import type { StateError } from './errors.ts';
 import type { FinishDeps } from './finish-types.ts';
 import type { RunRecord } from './model.ts';
-import { scratchRootOf } from './worktree.ts';
+import { scratchRootOf } from './worktree-plan.ts';
 
 export type WorktreeEnd =
   | { readonly path: string; readonly kind: 'removed' | 'gone' }

@@ -27,7 +27,8 @@ export { prepareOrder, writeFollowUp, followUpOf, nextFollowUpIndex } from './wo
 export { standOnBase } from './base-stand.ts';
 export { serialLock } from './serial-lock.ts';
 export { prepareWorktree } from './prepare.ts';
-export { scratchPlan, makeWorktree } from './worktree.ts';
+export { makeWorktree } from './worktree.ts';
+export { scratchPlan } from './worktree-plan.ts';
 export { parseWorkOrder } from './work-order-schema.ts';
 export { decideCommentFiles } from './inputs.ts';
 export { watchSlot } from './watch-slot.ts';

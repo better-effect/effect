@@ -12,8 +12,9 @@ import type { WorkOrder } from './documents.ts';
 import type { WorkState } from './model.ts';
 import type { RunFiles } from './run-files.ts';
 import { attempt } from './serial-lock.ts';
-import { makeWorktree, scratchPlan, scratchRootOf, takenNamesOf } from './worktree.ts';
-import type { ScratchBase } from './worktree.ts';
+import { makeWorktree, takenNamesOf } from './worktree.ts';
+import { scratchPlan, scratchRootOf } from './worktree-plan.ts';
+import type { ScratchBase } from './worktree-plan.ts';
 
 const CONFLICT_CODES: readonly string[] = Object.freeze(['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']);
 

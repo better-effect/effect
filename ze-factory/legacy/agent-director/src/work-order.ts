@@ -26,8 +26,9 @@ import type { Claimed } from './claim-types.ts';
 import { orderProblems } from './work-order-schema.ts';
 import { renderFollowUp, renderOrder } from './work-order-text.ts';
 import type { FollowUpCause } from './work-order-text.ts';
-import { makeWorktree, readWorktreeFacts, worktreePlan } from './worktree.ts';
-import type { PullHead } from './worktree.ts';
+import { makeWorktree, readWorktreeFacts } from './worktree.ts';
+import { worktreePlan } from './worktree-plan.ts';
+import type { PullHead } from './worktree-plan.ts';
 
 export { orderOf } from './order-build.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';

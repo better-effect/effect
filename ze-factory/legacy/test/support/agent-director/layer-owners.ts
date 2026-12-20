@@ -127,7 +127,7 @@ export const MODULES: Readonly<Record<Owner, readonly string[]>> = Object.freeze
     'paused-eligibility',
     'recover',
   ]),
-  worktrees: Object.freeze(['base-stand', 'prepare', 'worktree']),
+  worktrees: Object.freeze(['base-stand', 'prepare', 'worktree', 'worktree-plan']),
   'work-order': Object.freeze([
     'follow-up-write',
     'input-requests',
