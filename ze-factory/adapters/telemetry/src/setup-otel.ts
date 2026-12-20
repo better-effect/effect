@@ -4,10 +4,6 @@ import { platformOf, removePath, SETUP_SYSTEM } from './airlocks/setup-system.ts
 import { SETUP_USAGE, step } from '@better-effect/zf-harness-contract/otel';
 import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { SetupError } from './errors.ts';
-import { claudeTarget } from './harnesses/claude/telemetry.ts';
-import { codexTarget } from './harnesses/codex/telemetry.ts';
-import { grokTarget } from './harnesses/grok/telemetry.ts';
-import { opencodeTarget } from './harnesses/opencode/telemetry.ts';
 import {
   checkCollector,
   installCollector,
@@ -16,40 +12,28 @@ import {
 } from './setup-collector.ts';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, modeOf, pathsOf, Report } from './setup-context.ts';
 import type { Env, Setup } from './setup-context.ts';
-import { t3Target } from './setup-t3.ts';
 
-export const TARGETS: readonly OtelTarget[] = Object.freeze([
-  claudeTarget,
-  codexTarget,
-  grokTarget,
-  opencodeTarget,
-  t3Target,
-]);
+export interface SetupOrder {
+  readonly check: readonly OtelTarget[];
+  readonly install: readonly OtelTarget[];
+}
 
-export const INSTALL_TARGETS: readonly OtelTarget[] = Object.freeze([
-  claudeTarget,
-  codexTarget,
-  opencodeTarget,
-  t3Target,
-  grokTarget,
-]);
-
-function check(setup: Setup): Op<void, SetupError> {
+function check(setup: Setup, order: SetupOrder): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-check')(async (ctx) => {
     setup.report.say('-- check');
     await ctx.use(checkCollector(setup));
-    for (const target of TARGETS) await ctx.use(target.check(setup));
+    for (const target of order.check) await ctx.use(target.check(setup));
     const seen = await ctx.use(servicesSeen(setup.paths.base));
     setup.report.say(`services seen: ${seen === '' ? 'none yet' : seen}`);
   });
 }
 
-function install(setup: Setup): Op<void, SetupError> {
+function install(setup: Setup, order: SetupOrder): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-install')(async (ctx) => {
     const { paths, report } = setup;
     await ctx.use(installCollector(setup));
-    for (const target of INSTALL_TARGETS) await ctx.use(target.enable(setup));
-    await ctx.use(check(setup));
+    for (const target of order.install) await ctx.use(target.enable(setup));
+    await ctx.use(check(setup, order));
     if (!report.changed) {
       report.say('Nothing changed.');
       return;
@@ -62,11 +46,11 @@ function install(setup: Setup): Op<void, SetupError> {
   });
 }
 
-function uninstall(setup: Setup): Op<void, SetupError> {
+function uninstall(setup: Setup, order: SetupOrder): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-uninstall')(async (ctx) => {
     const { paths, report } = setup;
     await ctx.use(removeCollector(setup));
-    for (const target of TARGETS) await ctx.use(target.disable(setup));
+    for (const target of order.check) await ctx.use(target.disable(setup));
     await ctx.use(step(removePath(paths.prior)));
     report.say('');
     report.say(
@@ -84,6 +68,7 @@ export function setupOtel(
   env: Env,
   now: number,
   print: (line: string) => void,
+  order: SetupOrder,
 ): Op<number, SetupError> {
   return op<{ errors: SetupError }>('setup-otel')(async (ctx) => {
     const mode = modeOf(args);
@@ -107,9 +92,9 @@ export function setupOtel(
       now,
       system: SETUP_SYSTEM,
     };
-    if (mode === 'install') await ctx.use(install(setup));
-    else if (mode === 'check') await ctx.use(check(setup));
-    else await ctx.use(uninstall(setup));
+    if (mode === 'install') await ctx.use(install(setup, order));
+    else if (mode === 'check') await ctx.use(check(setup, order));
+    else await ctx.use(uninstall(setup, order));
     return setup.report.failed ? EXIT_FAILED : EXIT_OK;
   });
 }

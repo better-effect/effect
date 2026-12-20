@@ -3,8 +3,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { DEFAULT_LIMITS, limitNameOf, report, verdictText } from '../src/index.ts';
-import type { Options, SessionTelemetry, Verdict } from '../src/index.ts';
+import {
+  DEFAULT_LIMITS,
+  limitNameOf,
+  report,
+  verdictText,
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import type {
+  Options,
+  SessionTelemetry,
+  Verdict,
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 
 const NOW = Date.parse('2026-12-16T15:00:00Z');
 const MINUTE = 60_000;
@@ -53,7 +63,7 @@ describe('[provider-stopped] a session that a provider error ended is stopped, n
       all: true,
       json: false,
     };
-    const outer = await run(report(options, NOW));
+    const outer = await run(report(ENTRIES, options, NOW));
     if (outer.kind !== 'ok' || outer.value.kind !== 'ok') return undefined;
     const sessions: readonly SessionTelemetry[] = outer.value.value.sessions;
     return sessions[0]?.verdict;

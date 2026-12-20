@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HARNESS_TELEMETRY } from './harnesses/index.ts';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import type { SessionTelemetry } from './model.ts';
 import { logRecordsOf } from './otlp.ts';
@@ -8,10 +8,6 @@ import { scanWindow } from './scan.ts';
 import { SERVER_SERVICE, stallOf, TOOL_SPAN_PREFIX } from './server.ts';
 import { sessionSpansOf, slowestSpans, toolSpansIn } from './slow.ts';
 import type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
-
-const TRACE_SERVICES: readonly string[] = Object.freeze(
-  HARNESS_TELEMETRY.flatMap((entry) => (entry.traces === undefined ? [] : [entry.traces.service])),
-);
 
 type Extras = Readonly<Record<string, SlowExtras>>;
 
@@ -30,6 +26,7 @@ function isWanted(line: string, sessions: readonly SessionTelemetry[]): boolean 
 }
 
 function addSpans(
+  services: readonly string[],
   line: string,
   parsed: unknown,
   sessions: readonly SessionTelemetry[],
@@ -38,7 +35,7 @@ function addSpans(
   const tools = line.includes(TOOL_SPAN_PREFIX);
   for (const session of sessions) {
     const id = session.key.sessionID;
-    const own = line.includes(id) ? sessionSpansOf(TRACE_SERVICES, parsed, id) : [];
+    const own = line.includes(id) ? sessionSpansOf(services, parsed, id) : [];
     const served = tools ? toolSpansIn(parsed, session.firstEventAt, session.lastEventAt) : [];
     spans.get(id)?.push(...own, ...served);
   }
@@ -63,10 +60,14 @@ function extrasOf(
 }
 
 export function slowExtrasOf(
+  entries: readonly HarnessTelemetry[],
   directory: string,
   since: number,
   sessions: readonly SessionTelemetry[],
 ): Op<Extras> {
+  const services = entries.flatMap((entry) =>
+    entry.traces === undefined ? [] : [entry.traces.service],
+  );
   return op('slow-extras')(async (ctx) => {
     const stalls: StallMark[] = [];
     const spans = new Map<string, SlowSpan[]>(
@@ -80,7 +81,7 @@ export function slowExtrasOf(
           if (line.includes(SERVER_SERVICE)) addStalls(parseLine(line), since, stalls);
         },
         (line) => {
-          if (isWanted(line, sessions)) addSpans(line, parseLine(line), sessions, spans);
+          if (isWanted(line, sessions)) addSpans(services, line, parseLine(line), sessions, spans);
         },
       ),
     );

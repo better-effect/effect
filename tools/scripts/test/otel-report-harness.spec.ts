@@ -6,15 +6,8 @@ import type { Op } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_LIMITS,
-  grokEvents,
-  grokSource,
   harnessSources,
-  messagesQuery,
-  opencodeEvents,
-  opencodeSource,
   USAGE_FILES,
-  partsQuery,
-  timeOfUpdate,
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import type {
   EventSource,
@@ -22,6 +15,18 @@ import type {
   SessionEvent,
   SessionTelemetry,
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import {
+  grokEvents,
+  timeOfUpdate,
+} from '../../../ze-factory/harnesses/grok/src/otel/session-events.ts';
+import { grokSource } from '../../../ze-factory/harnesses/grok/src/otel/usage.ts';
+import {
+  messagesQuery,
+  opencodeEvents,
+  partsQuery,
+} from '../../../ze-factory/harnesses/opencode/src/otel/events.ts';
+import { opencodeSource } from '../../../ze-factory/harnesses/opencode/src/otel/usage.ts';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 import { sessionDirectory } from '../../../ze-factory/apps/worker-report/src/airlocks/session-files.ts';
 import { reportOf } from './support/otel-report-ops.ts';
 
@@ -337,13 +342,16 @@ describe('otel-report harness readers', () => {
     expect(
       await eventsFrom(opencodeSource(path.join(directory, 'none.db'), USAGE_FILES)(0)),
     ).toEqual([]);
-    expect(harnessSources({})).toEqual([]);
-    const sources = harnessSources({ HOME: directory });
+    expect(harnessSources(ENTRIES, {})).toEqual([]);
+    const sources = harnessSources(ENTRIES, { HOME: directory });
     expect(sources).toHaveLength(2);
     const found = await Promise.all(sources.map(async (source) => eventsFrom(source(0))));
     expect(found.flat()).toEqual([]);
     expect(
-      harnessSources({ OPENCODE_DATABASE: path.join(directory, 'o.db'), GROK_SESSIONS: directory }),
+      harnessSources(ENTRIES, {
+        OPENCODE_DATABASE: path.join(directory, 'o.db'),
+        GROK_SESSIONS: directory,
+      }),
     ).toHaveLength(2);
   });
 

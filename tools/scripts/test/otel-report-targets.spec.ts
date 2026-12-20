@@ -1,19 +1,45 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { claudeTarget } from '../src/harnesses/claude/telemetry.ts';
-import { codexTarget } from '../src/harnesses/codex/telemetry.ts';
-import { grokTarget } from '../src/harnesses/grok/telemetry.ts';
-import { opencodeTarget } from '../src/harnesses/opencode/telemetry.ts';
-import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
-import { SETUP_SYSTEM } from '../src/airlocks/setup-system.ts';
-import { pathsOf, Report } from '../src/setup-context.ts';
-import type { Setup } from '../src/setup-context.ts';
-import { INSTALL_TARGETS, TARGETS } from '../src/setup-otel.ts';
-import { t3Target } from '../src/setup-t3.ts';
-import { writeFile } from './setup-fixture.ts';
+import {
+  claudeTarget,
+  codexTarget,
+  grokTarget,
+  opencodeTarget,
+  OTEL_TARGETS,
+  orderedTargets,
+  SETUP_CHECK_ORDER,
+  SETUP_INSTALL_ORDER,
+} from '../../../ze-factory/apps/registry/src/index.ts';
+import { SETUP_SYSTEM, t3Target } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { pathsOf, Report } from '../../../ze-factory/adapters/telemetry/src/setup-context.ts';
+import type { Setup } from '../../../ze-factory/adapters/telemetry/src/setup-context.ts';
+
+const TARGETS: readonly OtelTarget[] = orderedTargets(SETUP_CHECK_ORDER, [
+  ...OTEL_TARGETS,
+  t3Target,
+]);
+const INSTALL_TARGETS: readonly OtelTarget[] = orderedTargets(SETUP_INSTALL_ORDER, [
+  ...OTEL_TARGETS,
+  t3Target,
+]);
+
+type OtelTarget = typeof claudeTarget;
+
+function writeFile(file: string, content: string): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, content);
+}
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');
 const CLAUDE_FILE = '{\n  "theme": "dark"\n}\n';

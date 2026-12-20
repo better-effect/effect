@@ -4,8 +4,9 @@ import { logFilesSince, traceFilesSince } from './airlocks/otel-files.ts';
 import { scanInThreads } from './scan-pool.ts';
 import type { ScanRun } from './scan-pool.ts';
 import type { OtelReportError } from './errors.ts';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { baseEvent } from '@better-effect/zf-harness-contract/otel';
-import type { LeanScan, PromptLine, ScanJob, ScanKind } from './lean-model.ts';
+import type { LeanScan, PromptLine, ScanHarnesses, ScanJob, ScanKind } from './lean-model.ts';
 import type { SessionEvent, UsageEvent } from './model.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
 import { mergedUsage } from './usage.ts';
@@ -26,7 +27,12 @@ function promptEvent(prompt: PromptLine): SessionEvent {
   };
 }
 
-function leanOf(run: ScanRun, jobs: readonly ScanJob[], now: number): LeanScan {
+function leanOf(
+  entries: readonly HarnessTelemetry[],
+  run: ScanRun,
+  jobs: readonly ScanJob[],
+  now: number,
+): LeanScan {
   const logUsage: UsageEvent[] = [];
   const traceUsage: UsageEvent[] = [];
   const prompts: PromptLine[] = [];
@@ -43,7 +49,7 @@ function leanOf(run: ScanRun, jobs: readonly ScanJob[], now: number): LeanScan {
       prompts.push(...answer.value.prompts);
     }
   }
-  const folder = sessionFolder();
+  const folder = sessionFolder(entries);
   if (logsRead) {
     for (const event of prompts
       .map((prompt) => promptEvent(prompt))
@@ -55,12 +61,19 @@ function leanOf(run: ScanRun, jobs: readonly ScanJob[], now: number): LeanScan {
   return { sessions: folder.sessions(now, DEFAULT_LIMITS), usage: mergedUsage(logUsage, traces) };
 }
 
-export const leanScan = (directory: string, since: number, now: number): Op<LeanScan> =>
+export const leanScan = (
+  harnesses: ScanHarnesses,
+  directory: string,
+  since: number,
+  now: number,
+): Op<LeanScan> =>
   op('lean-scan')(async (ctx) => {
     const jobs = [
       ...jobsOf('logs', logFilesSince(directory, since), since),
       ...jobsOf('traces', traceFilesSince(directory, since), since),
     ];
-    const run = await ctx.use(op('scan-in-threads')(async () => await scanInThreads(jobs)));
-    return leanOf(run, jobs, now);
+    const run = await ctx.use(
+      op('scan-in-threads')(async () => await scanInThreads(harnesses, jobs)),
+    );
+    return leanOf(harnesses.entries, run, jobs, now);
   });

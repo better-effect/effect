@@ -10,6 +10,7 @@ import { defaultProcessRoot } from './airlocks/process-root.ts';
 import { withComparison } from './compare.ts';
 import { comparisonLines, comparisonSummary } from './compare-render.ts';
 import { OtelReportError } from './errors.ts';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { sessionEventOf } from './events.ts';
 import { parseFlags, textFlag } from './flags.ts';
 import type { FlagKinds } from './flags.ts';
@@ -124,6 +125,7 @@ type Read<A> = SyncResult<A, OtelReportError>;
 export type RecordTap = (record: LogRecord) => void;
 
 const eventsOf = (
+  entries: readonly HarnessTelemetry[],
   files: readonly string[],
   since: number,
   onRecord: RecordTap | undefined,
@@ -136,7 +138,7 @@ const eventsOf = (
         for (const record of logRecordsOf(parseLine(line))) {
           if (record.time < since) continue;
           onRecord?.(record);
-          const event = sessionEventOf(record);
+          const event = sessionEventOf(entries, record);
           if (event !== undefined) events.push(event);
         }
       });
@@ -171,13 +173,14 @@ function compareTail(result: Report, options: Options): readonly string[] {
 }
 
 const allEvents = (
+  entries: readonly HarnessTelemetry[],
   files: readonly string[],
   since: number,
   sources: readonly EventSource[],
   onRecord: RecordTap | undefined,
 ): Op<Read<SessionEvent[]>> =>
   op('allEvents')(async (ctx) => {
-    const logged = await ctx.use(eventsOf(files, since, onRecord));
+    const logged = await ctx.use(eventsOf(entries, files, since, onRecord));
     if (logged.kind !== 'ok') return logged;
     const more: SessionEvent[] = [];
     for (const source of sources) more.push(...(await ctx.use(source(since))));
@@ -185,11 +188,12 @@ const allEvents = (
   });
 
 const sessionsOf = (
+  entries: readonly HarnessTelemetry[],
   options: Options,
   now: number,
   events: readonly SessionEvent[],
 ): readonly SessionTelemetry[] => {
-  const folder = sessionFolder(options.layout);
+  const folder = sessionFolder(entries, options.layout);
   for (const event of events) folder.add(event);
   return folder
     .sessions(now, options.limits)
@@ -201,6 +205,7 @@ const sessionsOf = (
 };
 
 export const report = (
+  entries: readonly HarnessTelemetry[],
   options: Options,
   now: number,
   sources: readonly EventSource[] = [],
@@ -211,7 +216,7 @@ export const report = (
     const files = logFilesSince(options.directory, since);
     if (files.kind !== 'ok' && sources.length === 0) return files;
     const logs = files.kind === 'ok' ? files.value : [];
-    const events = await ctx.use(allEvents(logs, since, sources, onRecord));
+    const events = await ctx.use(allEvents(entries, logs, since, sources, onRecord));
     if (events.kind !== 'ok') return events;
     if (logs.length === 0 && events.value.length === 0) {
       return err(
@@ -220,22 +225,30 @@ export const report = (
         }),
       );
     }
-    const sessions = sessionsOf(options, now, events.value);
+    const sessions = sessionsOf(entries, options, now, events.value);
     const detail = options.slot !== undefined || options.session !== undefined;
     const slow = detail
-      ? await ctx.use(slowExtrasOf(options.directory, since, sessions))
+      ? await ctx.use(slowExtrasOf(entries, options.directory, since, sessions))
       : undefined;
     const base: Report = { now, window: options.window, files: logs, sessions };
     return ok(await ctx.use(compared(slow === undefined ? base : { ...base, slow }, options)));
   });
 
-function vendorText(result: Report, options: Options): string {
-  const rows = vendorRows(result.sessions);
+function vendorText(
+  entries: readonly HarnessTelemetry[],
+  result: Report,
+  options: Options,
+): string {
+  const rows = vendorRows(entries, result.sessions);
   return options.json ? JSON.stringify(rows, undefined, 1) : vendorTable(rows);
 }
 
-export function textOf(result: Report, options: Options): string {
-  if (options.vendors === true) return vendorText(result, options);
+export function textOf(
+  entries: readonly HarnessTelemetry[],
+  result: Report,
+  options: Options,
+): string {
+  if (options.vendors === true) return vendorText(entries, result, options);
   if (options.json) return JSON.stringify(result, undefined, 1);
   if (options.slot !== undefined || options.session !== undefined) {
     return [
@@ -261,6 +274,7 @@ export function textOf(result: Report, options: Options): string {
 }
 
 export const main = (
+  entries: readonly HarnessTelemetry[],
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
   now: number,
@@ -271,12 +285,12 @@ export const main = (
       console.error(USAGE);
       return EXIT_USAGE;
     }
-    const result = await ctx.use(report(options, now, harnessSources(env)));
+    const result = await ctx.use(report(entries, options, now, harnessSources(entries, env)));
     if (result.kind !== 'ok') {
       const reason = result.kind === 'failure' ? result.error.message : String(result.defect);
       console.error(`${LINE_PREFIX} ${reason}`);
       return EXIT_FAILURE;
     }
-    console.log(textOf(result.value, options));
+    console.log(textOf(entries, result.value, options));
     return EXIT_PASS;
   });

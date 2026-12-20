@@ -4,7 +4,7 @@ import {
   hasTelemetryTable,
   withGrokBlock,
   withoutGrokBlock,
-} from '../src/harnesses/grok/setup-grok.ts';
+} from '../src/otel/setup-grok.ts';
 
 const CONFIG = 'model = "grok-x"\n\n[ui]\ntheme = "dark"\n';
 

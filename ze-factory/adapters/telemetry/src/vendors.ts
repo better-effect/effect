@@ -1,3 +1,5 @@
+import { vendorOfModel } from '@better-effect/zf-harness-contract/otel';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 import type { SessionTelemetry } from './model.ts';
 import { columnsText } from './render.ts';
@@ -14,27 +16,13 @@ export interface VendorRow {
 
 export const COST_DIGITS = 2;
 
-function modelVendors(): readonly (readonly [RegExp, string])[] {
-  return [
-    [/^claude/u, 'anthropic'],
-    [/^(?:gpt|codex|o\d)/u, 'openai'],
-    [/^grok/u, 'xai'],
-    [/^glm/u, 'zhipu'],
-    [/^gemini/u, 'google'],
-  ];
+function harnessVendor(entries: readonly HarnessTelemetry[], harness: HarnessID): string {
+  return entries.find((entry) => entry.harness === harness)?.vendor ?? harness;
 }
 
-function harnessVendor(harness: HarnessID): string {
-  if (harness === 'claude') return 'anthropic';
-  if (harness === 'codex') return 'openai';
-  if (harness === 'grok') return 'xai';
-  return harness;
-}
-
-export function vendorOf(session: SessionTelemetry): string {
+export function vendorOf(entries: readonly HarnessTelemetry[], session: SessionTelemetry): string {
   const model = session.model ?? '';
-  const found = modelVendors().find(([pattern]) => pattern.test(model));
-  return found === undefined ? harnessVendor(session.key.harness) : found[1];
+  return vendorOfModel(model) ?? harnessVendor(entries, session.key.harness);
 }
 
 function emptyRow(vendor: string): VendorRow {
@@ -54,10 +42,13 @@ function added(row: VendorRow, session: SessionTelemetry): VendorRow {
   };
 }
 
-export function vendorRows(sessions: readonly SessionTelemetry[]): readonly VendorRow[] {
+export function vendorRows(
+  entries: readonly HarnessTelemetry[],
+  sessions: readonly SessionTelemetry[],
+): readonly VendorRow[] {
   const rows = new Map<string, VendorRow>();
   for (const session of sessions) {
-    const vendor = vendorOf(session);
+    const vendor = vendorOf(entries, session);
     rows.set(vendor, added(rows.get(vendor) ?? emptyRow(vendor), session));
   }
   return [...rows.values()].toSorted((first, second) => first.vendor.localeCompare(second.vendor));

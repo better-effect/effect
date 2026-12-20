@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { usageOfLine, usageOfRecord } from '../src/index.ts';
-import type { LogRecord } from '../src/index.ts';
+import { usageOfLine, usageOfRecord } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import type { LogRecord } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 
 const NOW = Date.parse('2026-12-16T09:35:00Z');
 const TRACES = path.resolve(
   import.meta.dirname,
-  '../../../apps/worker-report/test/fixtures/cost/traces.jsonl',
+  '../../../ze-factory/apps/worker-report/test/fixtures/cost/traces.jsonl',
 );
 
 function record(service: string, attributes: LogRecord['attributes']): LogRecord {
@@ -24,7 +25,7 @@ function traceLines(): readonly unknown[] {
 describe('[otel-report-usage] the tokens and the cost that each model call reports', () => {
   it('[WRC-08] reads the tokens and the cost of OpenCode from its spans, with the cached input apart', () => {
     const [first, second] = traceLines();
-    expect(usageOfLine(first)).toStrictEqual([
+    expect(usageOfLine(ENTRIES, first)).toStrictEqual([
       {
         harness: 'opencode',
         sessionID: 'ses_o1',
@@ -36,8 +37,8 @@ describe('[otel-report-usage] the tokens and the cost that each model call repor
         cost: 0.12,
       },
     ]);
-    expect(usageOfLine(second)).toHaveLength(1);
-    expect(usageOfLine(second)[0]).toMatchObject({
+    expect(usageOfLine(ENTRIES, second)).toHaveLength(1);
+    expect(usageOfLine(ENTRIES, second)[0]).toMatchObject({
       sessionID: 'ses_o2',
       cost: 0.05,
       tokensIn: 1000,
@@ -46,7 +47,7 @@ describe('[otel-report-usage] the tokens and the cost that each model call repor
 
   it('[WRC-08] reads no usage from a span of another service or a span with no usage', () => {
     expect(
-      usageOfLine({
+      usageOfLine(ENTRIES, {
         resourceSpans: [
           {
             resource: {
@@ -70,12 +71,13 @@ describe('[otel-report-usage] the tokens and the cost that each model call repor
         ],
       }),
     ).toStrictEqual([]);
-    expect(usageOfLine('not a trace line')).toStrictEqual([]);
+    expect(usageOfLine(ENTRIES, 'not a trace line')).toStrictEqual([]);
   });
 
   it('[WRC-09] reads a Claude model call with its cost, its cached input and its cache writes', () => {
     expect(
       usageOfRecord(
+        ENTRIES,
         record('claude-code', {
           'event.name': 'api_request',
           'session.id': 'c-1',
@@ -102,6 +104,7 @@ describe('[otel-report-usage] the tokens and the cost that each model call repor
   it('[WRC-09] reads a Codex model call with its input net of the cached input and with no cost', () => {
     expect(
       usageOfRecord(
+        ENTRIES,
         record('codex-app-server', {
           'event.name': 'codex.sse_event',
           'event.kind': 'response.completed',
@@ -127,10 +130,14 @@ describe('[otel-report-usage] the tokens and the cost that each model call repor
 
   it('[WRC-09] reads no usage from an event that is no finished model call, or has no session', () => {
     expect(
-      usageOfRecord(record('claude-code', { 'event.name': 'user_prompt', 'session.id': 'c-1' })),
+      usageOfRecord(
+        ENTRIES,
+        record('claude-code', { 'event.name': 'user_prompt', 'session.id': 'c-1' }),
+      ),
     ).toBeUndefined();
     expect(
       usageOfRecord(
+        ENTRIES,
         record('codex-app-server', {
           'event.name': 'codex.sse_event',
           'event.kind': 'response.output_text.delta',
@@ -139,7 +146,10 @@ describe('[otel-report-usage] the tokens and the cost that each model call repor
       ),
     ).toBeUndefined();
     expect(
-      usageOfRecord(record('claude-code', { 'event.name': 'api_request', input_tokens: '5' })),
+      usageOfRecord(
+        ENTRIES,
+        record('claude-code', { 'event.name': 'api_request', input_tokens: '5' }),
+      ),
     ).toBeUndefined();
   });
 });

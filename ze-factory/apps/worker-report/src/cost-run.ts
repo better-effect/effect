@@ -3,7 +3,9 @@ import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { leanScan } from '@better-effect/tools-otel-report';
 import type { SessionTelemetry, UsageEvent } from '@better-effect/tools-otel-report';
+import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import { readPrices } from './airlocks/prices.ts';
+import { scanWorker } from './scan-worker-path.ts';
 import { claimMarkers, pullOfIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
 import { claimWindowsOf, costText, costView } from './cost.ts';
@@ -70,7 +72,9 @@ export function slotsOf(
 
 export const costTelemetry = (directory: string, window: number, now: number): Op<CostTelemetry> =>
   op('cost-telemetry')(async (ctx) => {
-    const scan = await ctx.use(leanScan(directory, now - window, now));
+    const scan = await ctx.use(
+      leanScan({ entries: OTEL_ENTRIES, worker: scanWorker() }, directory, now - window, now),
+    );
     return { sessions: scan.sessions, usage: scan.usage };
   });
 

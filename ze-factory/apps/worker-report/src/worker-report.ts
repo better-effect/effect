@@ -9,6 +9,7 @@ import {
 } from '@better-effect/tools-otel-report';
 import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
+import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_REPOSITORY, ghCall } from '@better-effect/tools-pick';
 import { readDirectorFiles } from './airlocks/director-state.ts';
@@ -209,6 +210,7 @@ const sessionsOf = (
   op('sessionsOf')(async (ctx) => {
     const telemetry = await ctx.use(
       report(
+        OTEL_ENTRIES,
         {
           directory: options.directory ?? defaultDirectory(environment.env),
           window: options.window,
