@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -124,7 +124,28 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     );
   });
 
-  it('[ADEM-08] the config names the report tools and the self paths under ze-factory, and no command names the old folders', () => {
+  it('[ADEM-08B] every self path exists, and every package folder under ze-factory lies under a self path, so a newer runner on the base is seen wherever its code lives', () => {
+    const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
+    const selfPaths: readonly string[] =
+      typeof config === 'object' && config !== null && 'selfPaths' in config
+        ? (Array.isArray(config.selfPaths) ? config.selfPaths : []).map(String)
+        : [];
+    expect(selfPaths.filter((entry) => !existsSync(path.join(ROOT, entry)))).toStrictEqual([]);
+    const packages = readdirSync(path.join(ROOT, 'ze-factory'), { withFileTypes: true })
+      .filter((group) => group.isDirectory() && group.name !== 'node_modules')
+      .flatMap((group) =>
+        readdirSync(path.join(ROOT, 'ze-factory', group.name), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory() && entry.name !== 'node_modules')
+          .map((entry) => `ze-factory/${group.name}/${entry.name}`),
+      );
+    expect(packages.length).toBeGreaterThan(10);
+    const outside = packages.filter(
+      (folder) => !selfPaths.some((entry) => folder === entry || folder.startsWith(`${entry}/`)),
+    );
+    expect(outside).toStrictEqual([]);
+  });
+
+  it('[ADEM-08] the config names the report tools and, as self paths, the whole runner under ze-factory and its config folder, and no command names the old folders', () => {
     const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
     const record: Readonly<Record<string, unknown>> =
       typeof config === 'object' && config !== null ? { ...config } : {};
@@ -134,8 +155,8 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     expect(command('cleanRoom')).toContain('ze-factory');
     const selfPaths = record['selfPaths'];
     expect(Array.isArray(selfPaths) ? selfPaths : []).toEqual([
-      'ze-factory/legacy/agent-director',
-      'ze-factory/legacy/pick',
+      'ze-factory',
+      'tools/config/agent-director',
     ]);
     const text = JSON.stringify(record);
     expect(text).not.toContain('packages/ai-sdlc');
