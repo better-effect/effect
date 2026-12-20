@@ -1,6 +1,6 @@
 # Runner: effects, writes and failures
 
-Package: `ze-factory/domain/effects`. It does the result file, the effects, the write of each effect, the ownership check before a write and the retry of a failed call.
+Package: `ze-factory/domain/effects`. It does the result file, the effects, the write of each effect, the ownership check before an effect and the retry of a failed call. The finish of a run (the section "Runs: finish once") is in `ze-factory/domain/director`.
 
 ## Runs: finish once
 
@@ -8,7 +8,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 1. Read the newest `claim` or `released` marker of the item, and skip a stray `released` marker. When it is not the claim of the run and no `released` marker with the run id exists, the outcome is `ownership-lost`.
 2. Run `telemetry:self-check` in the worktree of the run first, as the line after this list says: the check comes before the release, never after it. Then release, when the outcome releases. Skip when a `released` marker with the run id is on the item.
-3. Remove the worktree, when the outcome removes it. Skip when `vcs:list-worktrees` does not list its path. Skip when `vcs:read-worktree-run` prints another run id. When it prints nothing, the worktree is the run's only when the state of the runner records that the run made it at that path. Skip as the worktree section above says for a process or uncommitted edits.
+3. Remove the worktree, when the outcome removes it. Skip when `vcs:list-worktrees` does not list its path. Skip when `vcs:read-worktree-run` prints another run id. When it prints nothing, the worktree is the run's only when the state of the runner records that the run made it at that path. Skip as `ze-factory/docs/runner/worktrees.md` says for a process or uncommitted edits.
 4. Post the trace note with the run id and the outcome. Skip when a `trace` marker with the run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
 5. Clear the session, and free the slot.
 
@@ -21,22 +21,18 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 ## Ownership before each write
 
-- A run that holds a claim on an item needs its ownership before each further write on that item: a push, a marker, a beat, a label, a dependency, a release, a close, and the delete of a claim ref. The trace note is the one exception: it changes no ownership.
-- Before such a write, verify your ownership with two reads:
-  1. The newest `claim` or `released` marker of the item: `tracker:read-newest-claim-marker`, or `tracker:read-issue` when its scope is open. On a decision issue before your pick, use no read that shows the comments: when the scope is open, your ownership is unknown.
-  2. The claim ref of your state: `vcs:list-remote-claims`.
-- Your ownership is verified when both reads succeed, the holder of the item is your claim with your run id, as the claim refs file says, and the claim ref exists.
-- Your ownership is lost when a read succeeds and shows another owner: the newest marker is a claim of another run, or a `released` marker that names your run id and that you did not post. A stray `released` marker that names another run id shows no other owner: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`. The outcome is `ownership-lost`, as the recovery of its class says.
-- Your ownership is unknown when either read fails. A claim ref alone does not verify it: the ref names the state, not the run.
-- While your ownership is unknown, suspend each write of the item. Push nothing, post no marker, beat no lease, move no label and delete no ref. Commit in your own worktree with the hooks when the commit passes them: a local commit is no write on the item.
-- Retry the reads within the budget of their class. A later read that succeeds decides:
-  - It shows your claim: your ownership is verified. Go on with the suspended write, as a new attempt.
-  - It shows another owner: the outcome is `ownership-lost`, for good. The run never pushes its suspended work, also when a still later read shows no owner.
-- The budget of the reads is used up and ownership is still unknown: the outcome is `failed` with no write on the item. Keep the worktree with its local commits. Post the trace note only when the tracker takes it. The lease ends, and a later run takes the claim over as an expired claim.
+- A run that holds a claim on an item needs its ownership before each effect of its result file. The runner checks it before each effect, with `ownershipGate` in `ze-factory/domain/effects/src/effect-own.ts`. It checks it again when a write fails and its retries are used up. The trace note is the one write with no check: it changes no ownership.
+- The check is one read: the comments of the item. The runner takes the newest `claim` or `released` marker, as the claim holder file defines it (`ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`).
+- Your ownership is verified when that newest marker has the run id of the run. A `released` marker with the run id that the run posted itself also counts: the release is done.
+- Your ownership is lost when the newest marker names another run, or no run holds the item. A `released` marker with the reason `lease-expired` and the run id of the run also means lost: another run took the claim over. The outcome is `ownership-lost`, as the recovery of its class says.
+- When the marker is the claim of the run, the runner also reads the claim refs (`tracker.claimRefs()`). When the ref of the claim is missing, it creates the ref again at the head of main. A failed ref read or a refused create changes nothing: the ref never decides the ownership.
+- Your ownership is unknown when the read of the comments fails. The runner retries the read within the budget of its class. Until the read succeeds, it writes nothing on the item: no push, no marker, no beat, no label and no delete of a ref. A local commit in the own worktree is no write on the item.
+  - A later read that succeeds decides. It shows the claim of the run: the runner goes on with the suspended effect, as a new attempt. It shows another owner: the outcome is `ownership-lost`, for good.
+- The budget of the read is used up and ownership is still unknown: the outcome is `failed` with no write on the item (`failed-no-write`). The worktree stays with its local commits. Post the trace note only when the tracker takes it. The lease ends, and a later run takes the claim over as an expired claim.
 
 ## Failed reads: a sample
 
-- Before a push, the claim ref of the run exists, and the read of the newest claim marker fails with a timeout. Ownership is unknown. No push occurs. The run waits for the breaker. The outcome is `ownership-lost`. The run never pushes its commits.
+- Before a push, the read of the comments fails with a timeout. Ownership is unknown. No push occurs. The runner retries the read within its budget. The budget is used up: the outcome is `failed` with no write on the item. The run never pushes its commits.
 
 ## Outage breaker: the wait
 

@@ -4,23 +4,23 @@ Package: `ze-factory/domain/work-order`. It does the input files of a work order
 
 ## Measurements before the order in plan and plan review
 
-- The runner made it at `origin/main`, installed and built it, and ran the base check and changed-lint in it before your order. Read those files first, and run a measurement again only after you change the plan text.
-- The runner ran `build:plan-base-check` on the saved body of the issue before your order.
-- In plan and plan review, the runner makes a scratch worktree at `origin/main` before your order. It runs the plan-base check and the changed-lint check in it, and writes the results into `inputs/`. `inputs/measurements.md` names the worktree. Read these files first. Run a measurement again only after you change the plan text.
+- In plan and plan review, the runner makes a scratch worktree at `origin/main` before the order. It installs and builds there, and runs the plan-base check (`build:plan-base-check`) on the saved body of the issue, and the changed-lint check on the files of the plan.
+- It writes the results into `inputs/`. `inputs/measurements.md` names the worktree. The model reads these files first and runs a measurement again only after it changes the plan text.
 
 ## The route of a decision issue
 
-- Run `tracker:read-newest-decision-marker`. When it prints a question, a disagreement or an agreement: the decision is not open for picks. When the newest is a question or a disagreement and the label `tracker.labels:waiting-on-a-person` is missing, add the effect `add-label` of that label. The outcome is `blocked` with the reason `blocked` and a `cause`. Go back to your task.
+- Before the runner builds a decide order, it reads the newest decision marker of the issue (`decideRoute` in `ze-factory/domain/work-order/src/route.ts`).
+- A question or a disagreement: the decision is not open for picks. The runner ends the run with no model. The outcome is `blocked`. It adds the label `tracker.labels:waiting-on-a-person` when it is missing.
+- An agreement of models: the runner ends the run with no model. The outcome is `blocked`.
+- A `picked-by` label of the vendor of the slot: the runner ends the run with no model. The outcome is `stopped`.
+- Otherwise the runner gives the order of `pick-an-option`.
 
 ## The input files that replace a read of the tracker
 
-The runner reads the tracker before it writes the order, and it saves each read as a file in `inputs/`. A step reads the file in place of the call. The files are: `issue.md`, `issue-comments.json`, `dependencies.json`, `linked-issues.json`, `pr.json`, `pr-comments.json`, `pr-reviews.json`, `pr-review-comments.json`, `pr-checks.json`, `failed-logs/<run>.log`, `files-changed.txt`, `diff.patch`, `queue-state.json` and `transitions.md`. The text that the steps had before follows.
+The runner reads the tracker before it writes the order, and it saves each read as a file in `inputs/`. A step reads the file in place of the call. The files are: `issue.md`, `issue-comments.json`, `markers.txt`, `claim-markers.txt`, `dependencies.json`, `linked-issues.json`, `pr.json`, `pr-comments.json`, `pr-reviews.json`, `pr-review-comments.json`, `pr-checks.json`, `failed-logs/<run>.log`, `files-changed.txt`, `diff.patch`, `queue-state.json` and `transitions.md`.
 
-- List the failed checks with `tracker:list-pr-checks`, read the log of each with `tracker:read-failed-log`,
-- read the log of each failed job (`tracker:list-pr-checks`)
-- No open issue blocks it in the tracker: `tracker:list-dependencies`.
-- They are comments on the issue and on its PR: `tracker:read-issue` and `tracker:read-pr` return all of them.
-- read the comments of both, on all pages, with `tracker:read-issue` and `tracker:read-pr`, and route
-- read `tracker:pr-merge-state`.
-- as `tracker:read-pr` lists it in `comments`
-- Check the head and the queue entry with `tracker:queue-state` (`headRefOid`, `mergeQueueEntry.state`); `gh pr view` has no `mergeQueueEntry` field. Check the issue with `tracker:read-issue-state`: open while the PR is queued, closed after the merge.
+- The runner lists the failed checks of the PR and reads the log of each failed job, except the checks `Verdict`, `CI` and `review/verdict`. Each log goes to `failed-logs/<run>.log`, cut to its last lines.
+- It reads the blockers of the issue into `dependencies.json`.
+- It reads all comments of the issue, and all comments and reviews of the PR, on all pages. The files `issue-comments.json`, `pr-comments.json`, `pr-reviews.json` and `pr-review-comments.json` hold them.
+- It reads the merge state of the PR into `pr.json` (`mergeState`).
+- It reads the state, the head and the merge queue entry of a PR in the merge queue into `queue-state.json`.

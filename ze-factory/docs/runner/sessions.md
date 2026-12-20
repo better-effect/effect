@@ -1,6 +1,6 @@
 # Runner: sessions and slots
 
-Package: `ze-factory/domain/sessions`. It does the slots, the terminals, the sessions and the clear after each item.
+Package: `ze-factory/domain/sessions`. It does the slots, the terminals, the sessions and the clear after each item. Each harness package names its own clear command: `ze-factory/harnesses/claude`, `ze-factory/harnesses/codex`, `ze-factory/harnesses/grok` and `ze-factory/harnesses/opencode`.
 
 ## Slots, terminals and the clear
 
