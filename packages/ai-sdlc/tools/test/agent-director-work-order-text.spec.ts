@@ -160,4 +160,34 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     });
     expect(text).toContain('No effect is done');
   });
+  it('[ADWX-13] the answer part names the marker keys of the state, the relative body file and one example comment effect', () => {
+    const lines = orderWith({ state: 'plan' }).split('\n');
+    expect(lines).toContain(
+      '- A `comment` effect has `on`, `marker` and `bodyFile`. `marker` is a key from this list, never the text of a marker: criterion-reworded, naming-handled, naming-handled-none, needs-a-person, none, plan-files-added, plan-ready, question, settled, verified. The key `none` is for a comment that starts with no marker word.',
+    );
+    expect(lines).toContain(
+      '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text that `ai-sdlc/common-knowledge/tracker/markers.md` gives for the key.',
+    );
+    expect(lines).toContain(
+      '- Example of a comment effect: `{"kind":"comment","on":"issue","marker":"settled","bodyFile":"bodies/settled.md"}`. The file `bodies/settled.md` starts with the line `SETTLED by DL-27: answer-plan-findings` and holds the text of the comment below it.',
+    );
+  });
+
+  it('[ADWX-14] the marker keys follow the state: a review state lists the verdict keys and no ready key', () => {
+    const line = orderWith({ state: 'plan-review' })
+      .split('\n')
+      .find((each) => each.startsWith('- A `comment` effect has'));
+    expect(line).toContain('verdict-approved, verdict-changes-requested');
+    expect(line).not.toContain('plan-ready');
+  });
+
+  it('[ADWX-15] every state but decide says that a needs-input result holds no effect, and decide says the pick instead', () => {
+    const rule =
+      '- A `needs-input` result holds no effect: the agent-director refuses it. Keep each effect for the result that you write after the inputs come.';
+    expect(orderWith({ state: 'plan' }).split('\n')).toContain(rule);
+    expect(orderWith({ state: 'green' }).split('\n')).toContain(rule);
+    const decide = orderWith({ state: 'decide' });
+    expect(decide.split('\n')).not.toContain(rule);
+    expect(decide).toContain('Your first result has the outcome `needs-input` and exactly');
+  });
 });

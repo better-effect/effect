@@ -13,7 +13,7 @@
 - For each step of your files that posts a comment, changes a label, changes a body, opens or changes a PR, files an issue, adds a dependency, queues a PR or pushes: write its text into a file of the run folder, and add one effect to the list. Keep the order of the steps.
 - Use only the kinds of effect in the list of allowed effects of the work order. A body file that names an issue or a comment of an earlier effect of the same list uses a placeholder, as the knowledge file says.
 - A follow-up names a refused effect: write the effects before it first again, unchanged and in the same order. Then write the repaired effect and the effects after it.
-- Keep the text of each marker as the markers file gives it. The first line of a body file is the first line of its marker.
+- Keep the text of each marker as the markers file gives it. The first line of a body file is the first line of its marker. The field `marker` of the effect holds the key of the marker, from the list in the work order, and never that line.
 - A commit that a later step needs on the remote: commit it in the worktree first, then add the effect `push` before the effect that needs it.
 - At the red step, when the tests fail on purpose, set the field of the expected red failures, and name the failing cases in the body of your ready marker.
 - For `needs-input`: name each read in the list of requests, and add no effect. The one exception is the pick of a decision, as the knowledge file says.

@@ -1,4 +1,5 @@
 import type { OrderInput, WorkOrder } from './documents.ts';
+import { allowedMarkersOf } from './transition-rows.ts';
 
 export type FollowUpCause =
   | {
@@ -113,6 +114,14 @@ function factLines(order: WorkOrder): readonly string[] {
   return lines;
 }
 
+function commentLines(order: WorkOrder): readonly string[] {
+  return [
+    `- A \`comment\` effect has \`on\`, \`marker\` and \`bodyFile\`. \`marker\` is a key from this list, never the text of a marker: ${allowedMarkersOf(order.state).join(', ')}. The key \`none\` is for a comment that starts with no marker word.`,
+    '- `bodyFile` is a path relative to the run folder, for example `bodies/settled.md`. The first line of that file is the text that `ai-sdlc/common-knowledge/tracker/markers.md` gives for the key.',
+    '- Example of a comment effect: `{"kind":"comment","on":"issue","marker":"settled","bodyFile":"bodies/settled.md"}`. The file `bodies/settled.md` starts with the line `SETTLED by DL-27: answer-plan-findings` and holds the text of the comment below it.',
+  ];
+}
+
 function answerLines(order: WorkOrder): readonly string[] {
   const lines = [
     '## How you answer',
@@ -122,10 +131,16 @@ function answerLines(order: WorkOrder): readonly string[] {
     `- \`version\` 1, \`runId\` \`${order.runId}\`.`,
     '- `outcome` with `releaseReason`: `completed` with `done`; `handed-off` with `handoff` or `waiting`; `blocked` with `blocked`; `failed` with `stopped`; `paused` and `needs-input` with none.',
     '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
-    `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. A \`comment\` names its \`marker\` key and a \`bodyFile\`; the first line of the body is the text of that marker. Never \`claim\`, \`released\` or \`trace\`.`,
+    `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
+    ...commentLines(order),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\`; \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     '- `trace.read`: each process file that you read, in order. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
   ];
+  if (order.state !== 'decide') {
+    lines.push(
+      '- A `needs-input` result holds no effect: the agent-director refuses it. Keep each effect for the result that you write after the inputs come.',
+    );
+  }
   if (order.state === 'red') {
     lines.push('- `expectedRedFailures`: true when your tests fail on purpose.');
   }

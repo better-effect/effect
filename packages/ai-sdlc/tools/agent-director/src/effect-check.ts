@@ -12,7 +12,7 @@ import {
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import type { EffectOf } from './effect-types.ts';
-import { approvedVerdict, roundOf } from './marker-keys.ts';
+import { approvedVerdict, markerKeyOf, roundOf } from './marker-keys.ts';
 import { eventMarkersOf } from './transition-rows.ts';
 import type { TransitionTable } from './transition-rows.ts';
 import { checkClose, checkSwap } from './transitions.ts';
@@ -52,11 +52,23 @@ function fromRow(check: RowCheck): Verdict {
   return check.kind === 'ok' ? undefined : refuse(check.why, check.invalidTransition);
 }
 
+function allowedKeysOf(env: CheckEnv): string {
+  return [...eventMarkersOf(env.state, env.table)].toSorted().join(', ');
+}
+
+function noMarkerWhy(marker: string, env: CheckEnv): string {
+  const keys = allowedKeysOf(env);
+  const written = markerKeyOf(marker);
+  const text =
+    written === undefined || written === 'never' ? '' : `, it is the first line of ${written}`;
+  return `${marker} is no marker${text}; use one of: ${keys}`;
+}
+
 function checkComment(e: EffectOf<'comment'>, env: CheckEnv): Verdict {
   const key = e.marker === 'none' ? 'none' : markerKeyNamed(e.marker);
-  if (key === undefined) return refuse(`${e.marker} is no marker`);
+  if (key === undefined) return refuse(noMarkerWhy(e.marker, env));
   if (key !== 'none' && !eventMarkersOf(env.state, env.table).has(key)) {
-    return refuse(`${key} is no event of ${env.state}`);
+    return refuse(`${key} is no event of ${env.state}; use one of: ${allowedKeysOf(env)}`);
   }
   const verdict = key === 'verdict-approved' || key === 'verdict-changes-requested';
   const want =

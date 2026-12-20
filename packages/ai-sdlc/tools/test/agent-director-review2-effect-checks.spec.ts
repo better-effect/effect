@@ -26,6 +26,8 @@ const HEAD = 'd'.repeat(40);
 const OLD = 'e'.repeat(40);
 const READY = 'a'.repeat(40);
 const LOGIN = 'octo';
+const PLAN_KEYS =
+  'criterion-reworded, naming-handled, naming-handled-none, needs-a-person, none, plan-files-added, plan-ready, question, settled, verified';
 
 function comment(
   id: number,
@@ -252,5 +254,58 @@ describe('review-2 effect checks: unit tests generated from this BDD description
     expect(
       grantLinkOf(snapshot, { stage: 'plan-review', agentId: SAMPLE_AGENT, head: undefined }),
     ).toBe('https://example.test/1');
+  });
+  it('[RCK-10] a marker field that holds the first line of a marker is refused with the key of that line and the keys of the state', () => {
+    const line = 'SETTLED by DL-27: answer-plan-findings.';
+    const text: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: line,
+      bodyFile: 'bodies/0.md',
+    };
+    expect(verdictOf({ state: 'plan', body: line }, text)).toStrictEqual({
+      why: `SETTLED by DL-27: answer-plan-findings. is no marker, it is the first line of settled; use one of: ${PLAN_KEYS}`,
+      invalid: false,
+      fail: undefined,
+    });
+  });
+
+  it('[RCK-11] a marker field with a word that is no key is refused with the keys of the state', () => {
+    const word: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: 'answer-plan-findings',
+      bodyFile: 'bodies/0.md',
+    };
+    expect(verdictOf({ state: 'plan', body: 'An answer.' }, word)).toStrictEqual({
+      why: `answer-plan-findings is no marker; use one of: ${PLAN_KEYS}`,
+      invalid: false,
+      fail: undefined,
+    });
+  });
+
+  it('[RCK-12] a key of another state is refused with the keys of this state', () => {
+    const other: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: 'tests-ready',
+      bodyFile: 'bodies/0.md',
+    };
+    expect(verdictOf({ state: 'plan', body: 'RED READY' }, other)).toStrictEqual({
+      why: `tests-ready is no event of plan; use one of: ${PLAN_KEYS}`,
+      invalid: false,
+      fail: undefined,
+    });
+  });
+
+  it('[RCK-13] the key settled with a body that starts with its marker line is accepted in plan', () => {
+    const settled: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: 'settled',
+      bodyFile: 'bodies/0.md',
+    };
+    const body = 'SETTLED by DL-27: answer-plan-findings.\nThe rule settles the helper.';
+    expect(verdictOf({ state: 'plan', body }, settled)).toBeUndefined();
   });
 });

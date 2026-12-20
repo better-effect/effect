@@ -257,3 +257,7 @@ export function eventMarkersOf(state: WorkState, table: TransitionTable): Readon
   }
   return markers;
 }
+
+export function allowedMarkersOf(state: WorkState): readonly MarkerKey[] {
+  return [...eventMarkersOf(state, tableOf())].toSorted();
+}
