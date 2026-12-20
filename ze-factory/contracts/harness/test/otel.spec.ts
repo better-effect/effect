@@ -25,7 +25,6 @@ import {
   SetupReport,
   text,
   trimmed,
-  vendorOfModel,
   withoutJsoncExtras,
   writeIfChanged,
 } from '../src/otel/index.ts';
@@ -69,7 +68,7 @@ function recorded(name: string, calls: string[]): () => Op<void> {
 
 const VARS = { KIT_ENABLE: '1' };
 
-describe('otel contract: unit tests generated from this BDD description: Given the OTel types and the pure helpers of the harness contract and an in-memory system, When records, attributes, model names, settings texts and setup steps go in, Then the OTLP readers give the attributes, the times and the lists and ignore bad input (OTL-01), the event kit gives blank events and zero for a bad number (OTL-02), a model name gives its vendor and an unknown model gives none (OTL-03), the settings text loses its comments and trailing commas and a bad line gives nothing (OTL-04), the text helpers cut trailing newlines (OTL-05), the setup report prints its lines and remembers a change and a failure (OTL-06), a write backs up the old text once and an unchanged text writes nothing (OTL-07), a merge keeps the prior value and gives it back (OTL-08), a missing tool is skipped by an installed target and a found tool is checked (OTL-09), and the in-memory system reads, writes, removes and reports a missing file with its name (OTL-10)', () => {
+describe('otel contract: unit tests generated from this BDD description: Given the OTel types and the pure helpers of the harness contract and an in-memory system, When records, attributes, model names, settings texts and setup steps go in, Then the OTLP readers give the attributes, the times and the lists and ignore bad input (OTL-01), the event kit gives blank events and zero for a bad number (OTL-02), the settings text loses its comments and trailing commas and a bad line gives nothing (OTL-04), the text helpers cut trailing newlines (OTL-05), the setup report prints its lines and remembers a change and a failure (OTL-06), a write backs up the old text once and an unchanged text writes nothing (OTL-07), a merge keeps the prior value and gives it back (OTL-08), a missing tool is skipped by an installed target and a found tool is checked (OTL-09), and the in-memory system reads, writes, removes and reports a missing file with its name (OTL-10)', () => {
   it('[OTL-01] the attribute list, the nanoseconds, the list of records and the service name are read, and bad values give the empty answer (valid, invalid)', () => {
     expect(
       attributesOf([
@@ -128,15 +127,6 @@ describe('otel contract: unit tests generated from this BDD description: Given t
         attributes: { tool_name: 'read', model: 'm', duration_ms: 4 },
       }),
     ).toStrictEqual({ ...base, name: 'read', model: 'm', duration: 4 });
-  });
-
-  it('[OTL-03] a model name gives its vendor from the table, and an unknown or blank model gives none (valid, invalid)', () => {
-    expect(
-      ['claude-opus-5-5', 'gpt-6', 'codex-x', 'o3', 'grok-4', 'glm-5', 'gemini-3'].map((model) =>
-        vendorOfModel(model),
-      ),
-    ).toStrictEqual(['anthropic', 'openai', 'openai', 'openai', 'xai', 'zhipu', 'google']);
-    expect([vendorOfModel('qwen-9'), vendorOfModel('')]).toStrictEqual([undefined, undefined]);
   });
 
   it('[OTL-04] a settings text loses its comments and trailing commas, a comment mark inside a string stays, and a line that is not JSON gives nothing (valid, invalid)', () => {

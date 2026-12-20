@@ -1,5 +1,6 @@
 import { NO_QUIRKS } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
+import { OPENCODE_ENV } from './setup-opencode.ts';
 import {
   OPENCODE_SERVICE,
   OPENCODE_TRACE_MARKS,
@@ -10,6 +11,11 @@ import {
 export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'opencode',
   vendor: 'opencode',
+  modelVendors: Object.freeze([
+    Object.freeze({ pattern: Object.freeze(/^glm/u), vendor: 'zhipu' }),
+    Object.freeze({ pattern: Object.freeze(/^gemini/u), vendor: 'google' }),
+  ]),
+  provider: Object.freeze({ driver: 'opencode', env: OPENCODE_ENV }),
   services: Object.freeze([OPENCODE_SERVICE]),
   quirks: NO_QUIRKS,
   logs: undefined,

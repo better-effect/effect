@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { platformOf, removePath, SETUP_SYSTEM } from './airlocks/setup-system.ts';
-import { SETUP_USAGE, step } from '@better-effect/zf-harness-contract/otel';
+import { step } from '@better-effect/zf-harness-contract/otel';
 import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { SetupError } from './errors.ts';
 import {
@@ -10,6 +10,7 @@ import {
   removeCollector,
   servicesSeen,
 } from './setup-collector.ts';
+import { SETUP_USAGE } from './setup-texts.ts';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, modeOf, pathsOf, Report } from './setup-context.ts';
 import type { Env, Setup } from './setup-context.ts';
 

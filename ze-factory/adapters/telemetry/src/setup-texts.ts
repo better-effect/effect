@@ -1,5 +1,3 @@
-import type { T3Want, Vars } from './setup-merges.ts';
-
 export const OTELCOL_VERSION = '0.167.0';
 export const LABEL = 'dev.better-effect.otelcol';
 export const SYSTEMD_UNIT = 'better-effect-otelcol.service';
@@ -24,39 +22,6 @@ export const SETUP_USAGE = `setup-otel: one local OpenTelemetry Collector per ma
 
 Nothing leaves the machine: the collector listens on 127.0.0.1 only and writes JSON lines
 to ~/.better-effect/otel/. The tool never prints, stores or passes a token.`;
-
-export const T3_OBSERVED = 'observability, grok and opencode environments';
-
-export const GROK_ENV: Vars = Object.freeze({
-  GROK_EXTERNAL_OTEL: '1',
-  OTEL_LOGS_EXPORTER: 'otlp',
-  OTEL_METRICS_EXPORTER: 'otlp',
-  OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf',
-  OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
-});
-
-export const OPENCODE_ENV: Vars = Object.freeze({
-  OTEL_TRACES_EXPORTER: 'otlp',
-  OTEL_LOGS_EXPORTER: 'otlp',
-  OTEL_METRICS_EXPORTER: 'otlp',
-  OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
-  OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
-});
-
-export const T3_WANT: T3Want = Object.freeze({
-  observability: Object.freeze(
-    Object.fromEntries(
-      ['Traces', 'Metrics', 'Logs'].map((signal) => [
-        `otlp${signal}Url`,
-        `http://127.0.0.1:4318/v1/${signal.toLowerCase()}`,
-      ]),
-    ),
-  ),
-  providers: Object.freeze({
-    grok: Object.freeze({ driver: 'grok', env: GROK_ENV }),
-    opencode: Object.freeze({ driver: 'opencode', env: OPENCODE_ENV }),
-  }),
-});
 
 export function collectorConfig(base: string, minSpanNanos: string): string {
   return `# Written by tools/scripts/setup-otel.sh. Loopback only. Nothing leaves this machine.

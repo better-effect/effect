@@ -38,6 +38,12 @@ describe('opencode otel: unit tests generated from this BDD description: Given t
     expect(opencodeTelemetry.vendor).toBe('opencode');
     expect(opencodeTelemetry.logs).toBeUndefined();
     expect(opencodeTelemetry.traces?.service).toBe('opencode');
+    expect(opencodeTelemetry.provider?.driver).toBe('opencode');
+    expect(opencodeTelemetry.provider?.env['OTEL_EXPORTER_OTLP_PROTOCOL']).toBe('http/json');
+    expect(opencodeTelemetry.modelVendors.map((each) => each.vendor)).toStrictEqual([
+      'zhipu',
+      'google',
+    ]);
     expect(opencodeTelemetry.services).toStrictEqual(['opencode']);
     expect(opencodeTelemetry.traces?.marks).toStrictEqual(['gen_ai.usage', 'opencode.usage']);
     expect(opencodeTarget.displayName).toBe('OpenCode');

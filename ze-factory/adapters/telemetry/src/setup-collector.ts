@@ -15,25 +15,27 @@ import {
   writeText,
 } from './airlocks/setup-system.ts';
 import {
-  collectorConfig,
   fileIs,
   holds,
-  HTTP,
-  LABEL,
-  launchdPlist,
   linesOf,
-  OTELCOL_SHA256,
-  OTELCOL_VERSION,
-  RELEASES,
   sameText,
-  selfTestBody,
   SetupError,
   step,
-  SYSTEMD_UNIT,
-  systemdUnit,
   valueOf,
   writeIfChanged,
 } from '@better-effect/zf-harness-contract/otel';
+import {
+  collectorConfig,
+  HTTP,
+  LABEL,
+  launchdPlist,
+  OTELCOL_SHA256,
+  OTELCOL_VERSION,
+  RELEASES,
+  selfTestBody,
+  SYSTEMD_UNIT,
+  systemdUnit,
+} from './setup-texts.ts';
 import { EXIT_FAILED, PRIVATE_FOLDER } from './setup-context.ts';
 import type { Paths, Report, Setup } from './setup-context.ts';
 import { NOT_FOUND_STATUS, ranOf } from './setup-probes.ts';

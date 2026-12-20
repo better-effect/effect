@@ -37,25 +37,6 @@ export {
   t3Unset,
 } from './setup-merges.ts';
 export type { Before, Doc, Prior, PriorHome, Provider, T3Want, Vars } from './setup-merges.ts';
-export {
-  collectorConfig,
-  DEFAULT_MIN_SPAN_NANOS,
-  GRPC,
-  GROK_ENV,
-  HTTP,
-  LABEL,
-  launchdPlist,
-  OPENCODE_ENV,
-  OTELCOL_SHA256,
-  OTELCOL_VERSION,
-  RELEASES,
-  selfTestBody,
-  SETUP_USAGE,
-  systemdUnit,
-  SYSTEMD_UNIT,
-  T3_OBSERVED,
-  T3_WANT,
-} from './setup-texts.ts';
 export { PRIVATE_FILE, SetupReport } from './target.ts';
 export type {
   Answer,
@@ -72,9 +53,9 @@ export type {
   HarnessQuirks,
   HarnessTelemetry,
   LogReader,
+  ModelVendor,
   NestedFile,
   TraceReader,
   UsageFiles,
   UsageSource,
 } from './usage.ts';
-export { MODEL_VENDORS, vendorOfModel } from './vendors.ts';

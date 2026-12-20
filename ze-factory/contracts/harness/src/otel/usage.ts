@@ -4,6 +4,7 @@ import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 import type { OtelReportError } from './errors.ts';
 import type { SessionEvent, UsageEvent } from './events.ts';
 import type { LogRecord } from './otlp.ts';
+import type { Provider } from './setup-merges.ts';
 import type { Env } from './target.ts';
 
 export const HOME_VARIABLE = 'HOME';
@@ -52,9 +53,16 @@ export const NO_QUIRKS: HarnessQuirks = Object.freeze({
   oneShotIsIdle: false,
 });
 
+export interface ModelVendor {
+  readonly pattern: Readonly<RegExp>;
+  readonly vendor: string;
+}
+
 export interface HarnessTelemetry {
   readonly harness: HarnessID;
   readonly vendor: string;
+  readonly modelVendors: readonly ModelVendor[];
+  readonly provider: Provider | undefined;
   readonly services: readonly string[];
   readonly quirks: HarnessQuirks;
   readonly logs: LogReader | undefined;

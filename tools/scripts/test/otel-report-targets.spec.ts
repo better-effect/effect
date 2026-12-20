@@ -16,15 +16,17 @@ import { codexTarget } from '../../../ze-factory/harnesses/codex/src/otel/index.
 import { grokTarget } from '../../../ze-factory/harnesses/grok/src/otel/index.ts';
 import { opencodeTarget } from '../../../ze-factory/harnesses/opencode/src/otel/index.ts';
 import {
+  OTEL_ENTRIES,
   OTEL_TARGETS,
   orderedTargets,
   SETUP_CHECK_ORDER,
   SETUP_INSTALL_ORDER,
 } from '../../../ze-factory/apps/registry/src/index.ts';
-import { SETUP_SYSTEM, t3Target } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { SETUP_SYSTEM, t3TargetFor } from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import { pathsOf, Report } from '../../../ze-factory/adapters/telemetry/src/setup-context.ts';
 import type { Setup } from '../../../ze-factory/adapters/telemetry/src/setup-context.ts';
 
+const t3Target = t3TargetFor(OTEL_ENTRIES);
 const TARGETS: readonly OtelTarget[] = orderedTargets(SETUP_CHECK_ORDER, [
   ...OTEL_TARGETS,
   t3Target,
