@@ -1,17 +1,19 @@
+import { linesOf } from '../../setup-files.ts';
+
 export const BLOCK_START = '# >>> better-effect otel';
 export const BLOCK_END = '# <<< better-effect otel';
+export const CODEX_BLOCK = `# >>> better-effect otel (tools/scripts/setup-otel.sh)
+[otel]
+environment = "better-effect"
+log_user_prompt = true
+exporter = { otlp-http = { endpoint = "http://127.0.0.1:4318/v1/logs", protocol = "binary" } }
+# <<< better-effect otel`;
 
 const TABLE_LINE: Readonly<RegExp> = Object.freeze(/^\s*\[/);
 const TABLE_OPEN: Readonly<RegExp> = Object.freeze(/^\s*\[+\s*/);
 const OTEL_TABLE: Readonly<RegExp> = Object.freeze(/^otel(\s*[\].]|"?\.)/);
 const OTEL_CLOSED: Readonly<RegExp> = Object.freeze(/^otel\s*\]/);
 const OTEL_HEADER: Readonly<RegExp> = Object.freeze(/^\s*\[otel[\].]/);
-const TRAILING_NEWLINES: Readonly<RegExp> = Object.freeze(/\n+$/);
-
-export function linesOf(text: string): readonly string[] {
-  const lines = text.split('\n');
-  return lines.at(-1) === '' ? lines.slice(0, -1) : lines;
-}
 
 function isOtelHeader(line: string): boolean {
   const header = line.replace(TABLE_OPEN, '');
@@ -58,12 +60,4 @@ export function hasBlock(text: string): boolean {
 
 export function otelTableCount(text: string): number {
   return linesOf(text).filter((line) => OTEL_HEADER.test(line)).length;
-}
-
-export function sameText(left: string, right: string): boolean {
-  return left.replace(TRAILING_NEWLINES, '') === right.replace(TRAILING_NEWLINES, '');
-}
-
-export function trimmed(text: string): string {
-  return text.replace(TRAILING_NEWLINES, '');
 }

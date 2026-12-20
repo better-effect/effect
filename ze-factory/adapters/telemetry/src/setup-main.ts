@@ -1,7 +1,8 @@
 import { argv, env } from 'node:process';
 import { op, runMain } from '@better-effect/kernel';
 import { SetupError } from './errors.ts';
-import { EXIT_OK, setupOtel } from './setup-otel.ts';
+import { EXIT_OK } from './setup-context.ts';
+import { setupOtel } from './setup-otel.ts';
 
 runMain(
   op<{ errors: SetupError }>('setup-otel-entry')(async (ctx) => {

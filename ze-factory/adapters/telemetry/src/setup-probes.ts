@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { SpawnSyncReturns } from 'node:child_process';
 import type { Answer, FileState } from './airlocks/setup-system.ts';
 
@@ -38,10 +37,6 @@ export function ranOf(ran: Answer<SpawnSyncReturns<string>>): Ran {
   }
   const { status, stdout, stderr } = ran.value;
   return { status: status ?? NOT_FOUND_STATUS, stdout, stderr };
-}
-
-export function opencodeCandidates(folder: string): readonly string[] {
-  return [path.join(folder, 'opencode.jsonc'), path.join(folder, 'opencode.json')];
 }
 
 export function cpuOf(cpu: string): Platform['cpu'] | undefined {

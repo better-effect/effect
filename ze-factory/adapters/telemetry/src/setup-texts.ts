@@ -25,16 +25,6 @@ export const SETUP_USAGE = `setup-otel: one local OpenTelemetry Collector per ma
 Nothing leaves the machine: the collector listens on 127.0.0.1 only and writes JSON lines
 to ~/.better-effect/otel/. The tool never prints, stores or passes a token.`;
 
-export const CLAUDE_ENV: Vars = Object.freeze({
-  CLAUDE_CODE_ENABLE_TELEMETRY: '1',
-  OTEL_LOGS_EXPORTER: 'otlp',
-  OTEL_METRICS_EXPORTER: 'otlp',
-  OTEL_EXPORTER_OTLP_PROTOCOL: 'grpc',
-  OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4317',
-  OTEL_LOG_USER_PROMPTS: '1',
-  OTEL_LOG_TOOL_DETAILS: '1',
-});
-
 export const GROK_ENV: Vars = Object.freeze({
   GROK_EXTERNAL_OTEL: '1',
   OTEL_LOGS_EXPORTER: 'otlp',
@@ -65,13 +55,6 @@ export const T3_WANT: T3Want = Object.freeze({
     opencode: Object.freeze({ driver: 'opencode', env: OPENCODE_ENV }),
   }),
 });
-
-export const CODEX_BLOCK = `# >>> better-effect otel (tools/scripts/setup-otel.sh)
-[otel]
-environment = "better-effect"
-log_user_prompt = true
-exporter = { otlp-http = { endpoint = "http://127.0.0.1:4318/v1/logs", protocol = "binary" } }
-# <<< better-effect otel`;
 
 export function collectorConfig(base: string, minSpanNanos: string): string {
   return `# Written by tools/scripts/setup-otel.sh. Loopback only. Nothing leaves this machine.
@@ -153,13 +136,3 @@ export function selfTestBody(id: string, nanos: string): string {
     ],
   });
 }
-
-export const GROK_BLOCK_START = '# >>> better-effect otel grok';
-export const GROK_BLOCK_END = '# <<< better-effect otel grok';
-export const GROK_BLOCK = `${GROK_BLOCK_START} (tools/scripts/setup-otel.sh)
-telemetry.otel_enabled = true
-telemetry.otel_metrics_exporter = "otlp"
-telemetry.otel_logs_exporter = "otlp"
-telemetry.otel_endpoint = "http://127.0.0.1:4318"
-telemetry.otel_protocol = "http/protobuf"
-${GROK_BLOCK_END}`;

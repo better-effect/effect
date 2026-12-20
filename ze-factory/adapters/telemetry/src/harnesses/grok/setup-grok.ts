@@ -1,5 +1,14 @@
-import { linesOf, trimmed } from './setup-codex.ts';
-import { GROK_BLOCK, GROK_BLOCK_END, GROK_BLOCK_START } from './setup-texts.ts';
+import { linesOf, trimmed } from '../../setup-files.ts';
+
+const GROK_BLOCK_START = '# >>> better-effect otel grok';
+const GROK_BLOCK_END = '# <<< better-effect otel grok';
+const GROK_BLOCK = `${GROK_BLOCK_START} (tools/scripts/setup-otel.sh)
+telemetry.otel_enabled = true
+telemetry.otel_metrics_exporter = "otlp"
+telemetry.otel_logs_exporter = "otlp"
+telemetry.otel_endpoint = "http://127.0.0.1:4318"
+telemetry.otel_protocol = "http/protobuf"
+${GROK_BLOCK_END}`;
 
 const TELEMETRY_TABLE: Readonly<RegExp> = Object.freeze(/^\s*\[+\s*telemetry\s*[\].]/u);
 const TELEMETRY_DOTTED: Readonly<RegExp> = Object.freeze(/^\s*telemetry\s*\./u);
