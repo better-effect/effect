@@ -258,8 +258,8 @@ export function trackerPort(input: TrackerInput): TrackerPort {
           QUESTION_COMMENTS,
         ]),
       );
-      const numbers = [queueText, titles, comments].flatMap((text) =>
-        Array.from(text.matchAll(questionNumber()), (match) => Number(match[1])),
+      const numbers = [queueText, titles, comments].flatMap((output) =>
+        Array.from(output.matchAll(questionNumber()), (match) => Number(match[1])),
       );
       return Math.max(0, ...numbers);
     });
