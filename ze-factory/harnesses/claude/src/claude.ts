@@ -1,0 +1,130 @@
+import path from 'node:path';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { isRecord, propertyOf, isBoolean, isString } from '@better-effect/kernel/guards';
+import { parseJson } from '@better-effect/tools-io';
+import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { LoginKind } from '@better-effect/zf-model/internal/model.ts';
+import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
+import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import type {
+  Dialog,
+  HarnessFactory,
+  HarnessHost,
+} from '@better-effect/zf-harness-contract/internal/contract.ts';
+import {
+  anyLineProof,
+  EXIT_TWICE,
+  noEnv,
+  outputOf,
+  pluginOf,
+} from '@better-effect/zf-harness-contract/internal/shared.ts';
+
+export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
+export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'CLAUDE_CODE_USE_FOUNDRY',
+]);
+
+export const CLAUDE_MODEL_ID: Readonly<RegExp> = Object.freeze(/^claude-[a-z0-9-]+$/u);
+export const CLAUDE_DENIED: DeniedVariables = Object.freeze({
+  names: Object.freeze([
+    'CLAUDECODE',
+    'CLAUDE_CODE_ENTRYPOINT',
+    'CLAUDE_CODE_MESSAGING_SOCKET',
+    'CLAUDE_CODE_MESSAGING_TOKEN',
+    'CLAUDE_CODE_SESSION_ID',
+    'CLAUDE_CODE_SSE_PORT',
+  ]),
+  prefixes: Object.freeze(['CLAUDE_CODE_']),
+});
+export const CLAUDE_DIALOGS: readonly Dialog[] = Object.freeze([
+  Object.freeze({
+    name: 'trust-folder',
+    patterns: Object.freeze([/Do you trust the files in this folder/u]),
+    keys: Object.freeze(['enter']),
+    when: 'start',
+  } satisfies Dialog),
+  Object.freeze({
+    name: 'bypass-warning',
+    patterns: Object.freeze([/Bypass Permissions mode/u, /Yes, I accept/u]),
+    keys: Object.freeze(['down', 'enter']),
+    when: 'start',
+  } satisfies Dialog),
+]);
+
+export function claudeLoginKind(stdout: string): LoginKind {
+  const parsed = parseJson(stdout);
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return 'unknown';
+  const status = parsed.value;
+  if (propertyOf(status, 'loggedIn', isBoolean) !== true) return 'none';
+  return propertyOf(status, 'authMethod', isString) === 'claude.ai' &&
+    propertyOf(status, 'apiProvider', isString) === 'firstParty'
+    ? 'subscription'
+    : 'api-key';
+}
+
+export type SettingsKind = 'clean' | 'key' | 'unreadable';
+
+function isSet(value: unknown): boolean {
+  return isString(value) && value.trim() !== '';
+}
+
+export function claudeSettingsKind(text: string | undefined): SettingsKind {
+  if (text === undefined) return 'clean';
+  const parsed = parseJson(text);
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return 'unreadable';
+  const env = parsed.value['env'];
+  const named = isRecord(env) && CLAUDE_KEY_VARIABLES.some((name) => isSet(env[name]));
+  return named || isSet(parsed.value['apiKeyHelper']) ? 'key' : 'clean';
+}
+
+function login(exec: Exec, settings: Op<string | undefined, StateError>): Op<LoginKind> {
+  return op('claude-login')(async (ctx) => {
+    const output = await ctx.use(outputOf(exec, 'claude', ['auth', 'status', '--json']));
+    const kind = output === undefined ? 'unknown' : claudeLoginKind(output.stdout);
+    if (kind !== 'subscription') return kind;
+    const read = await ctx.use(tried(settings));
+    if (!read.ok) return 'unknown';
+    const found = claudeSettingsKind(read.value);
+    if (found === 'unreadable') return 'unknown';
+    return found === 'key' ? 'api-key' : kind;
+  });
+}
+
+export function claudeSettingsPath(host: Pick<HarnessHost, 'env' | 'userHome'>): string {
+  const named = (host.env['CLAUDE_CONFIG_DIR'] ?? '').trim();
+  return path.join(named === '' ? path.join(host.userHome, '.claude') : named, 'settings.json');
+}
+
+export const claudeHarness: HarnessFactory = (host) =>
+  pluginOf({
+    id: 'claude',
+    displayName: 'Claude Code',
+    exec: host.exec,
+    docs: CLAUDE_DOCS,
+    loginFix: 'claude auth login',
+    keyVariables: CLAUDE_KEY_VARIABLES,
+    deniedVariables: CLAUDE_DENIED,
+    loginKind: () => login(host.exec, host.readText(claudeSettingsPath(host))),
+    modelList: () =>
+      op('claude-models')(async () => Promise.resolve(host.listedModels(CLAUDE_MODEL_ID))),
+    proof: anyLineProof(['claude-']),
+    startArgs: ({ model, slot }) => [
+      '--model',
+      model,
+      '--permission-mode',
+      'bypassPermissions',
+      '-n',
+      slot,
+    ],
+    startEnv: noEnv,
+    dialogs: CLAUDE_DIALOGS,
+    exitKeys: EXIT_TWICE,
+    reportsStatus: true,
+    clearCommand: '/clear',
+  });
