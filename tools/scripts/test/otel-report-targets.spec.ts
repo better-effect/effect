@@ -11,11 +11,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { run } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { claudeTarget } from '../../../ze-factory/harnesses/claude/src/otel/index.ts';
+import { codexTarget } from '../../../ze-factory/harnesses/codex/src/otel/index.ts';
+import { grokTarget } from '../../../ze-factory/harnesses/grok/src/otel/index.ts';
+import { opencodeTarget } from '../../../ze-factory/harnesses/opencode/src/otel/index.ts';
 import {
-  claudeTarget,
-  codexTarget,
-  grokTarget,
-  opencodeTarget,
   OTEL_TARGETS,
   orderedTargets,
   SETUP_CHECK_ORDER,

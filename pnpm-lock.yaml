@@ -972,6 +972,9 @@ importers:
       '@better-effect/zf-harness-opencode':
         specifier: workspace:*
         version: link:../../harnesses/opencode
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
       '@better-effect/zf-session-host-contract':
         specifier: workspace:*
         version: link:../../contracts/session-host
