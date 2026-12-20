@@ -3,8 +3,7 @@ import type { SyncResult } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import { OtelReportError } from './errors.ts';
 import type { PromptLine, ScanFile, ScanJob } from './lean-model.ts';
-import type { Harness } from './model.ts';
-import type { UsageEvent } from './usage.ts';
+import type { Harness, UsageEvent } from './model.ts';
 
 export interface Numbered<A> {
   readonly index: number;

@@ -3,8 +3,8 @@ import type { SyncResult } from '@better-effect/kernel';
 import type { OtelReportError } from '../errors.ts';
 import type { PromptLine, ScanFile, ScanJob } from '../lean-model.ts';
 import { LOG_MARKS, logReader, traceReader } from '../scan-lines.ts';
+import type { UsageEvent } from '../model.ts';
 import { TRACE_USAGE_MARKS } from '../usage.ts';
-import type { UsageEvent } from '../usage.ts';
 import { readMarkedLines } from './otel-files.ts';
 
 export function scanFile(job: ScanJob): SyncResult<ScanFile, OtelReportError> {

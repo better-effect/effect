@@ -1,7 +1,7 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { baseEvent } from './events.ts';
-import type { SessionEvent } from './model.ts';
+import { baseEvent } from '../../event-kit.ts';
+import type { SessionEvent } from '../../model.ts';
 
 export const TEXT_LIMIT = 2000;
 export const ENDED_STATUSES: readonly string[] = Object.freeze(['completed', 'error']);

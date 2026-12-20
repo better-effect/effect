@@ -146,3 +146,14 @@ export interface ReadComparison {
   readonly offPath: readonly string[];
   readonly outOfOrder: readonly OrderDeviation[];
 }
+
+export interface UsageEvent {
+  readonly harness: Harness;
+  readonly sessionID: string;
+  readonly time: number;
+  readonly model: string;
+  readonly tokensIn: number;
+  readonly tokensCached: number;
+  readonly tokensOut: number;
+  readonly cost: number;
+}

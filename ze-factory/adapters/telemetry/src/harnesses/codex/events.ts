@@ -1,0 +1,51 @@
+import { amount, blank, EVENT_NAME, text } from '../../event-kit.ts';
+import type { EventKind, SessionEvent } from '../../model.ts';
+import type { Attributes, LogRecord } from '../../otlp.ts';
+
+export const CODEX_SERVICE_PREFIX = 'codex';
+
+const HTTP_ERROR_FROM = 400;
+
+const CODEX_KINDS: Readonly<Record<string, EventKind>> = Object.freeze({
+  'codex.user_prompt': 'prompt',
+  'codex.tool_decision': 'tool-start',
+  'codex.tool_result': 'tool-end',
+  'codex.turn_ttft': 'first-token',
+});
+
+function codexModelEvent(base: SessionEvent, attributes: Attributes): SessionEvent {
+  const name = text(attributes, EVENT_NAME);
+  if (name === 'codex.sse_event' && text(attributes, 'event.kind') === 'response.completed') {
+    return {
+      ...base,
+      kind: 'model-end',
+      duration: 0,
+      tokensIn: amount(attributes, 'input_token_count'),
+      tokensOut: amount(attributes, 'output_token_count'),
+    };
+  }
+  const status = amount(attributes, 'http.response.status_code');
+  if (name === 'codex.api_request' && status >= HTTP_ERROR_FROM) {
+    return { ...base, kind: 'model-error', status: String(status) };
+  }
+  return base;
+}
+
+export function codexEvent(record: LogRecord, sessionID: string): SessionEvent {
+  const attributes = record.attributes;
+  const kind = CODEX_KINDS[text(attributes, EVENT_NAME)] ?? 'other';
+  const base = blank('codex', sessionID, record);
+  if (kind === 'prompt') return { ...base, kind, text: text(attributes, 'prompt') };
+  if (kind === 'tool-start') return { ...base, kind, id: text(attributes, 'call_id') };
+  if (kind === 'tool-end') {
+    return {
+      ...base,
+      kind,
+      id: text(attributes, 'call_id'),
+      text: text(attributes, 'arguments'),
+      status: text(attributes, 'success'),
+    };
+  }
+  if (kind === 'first-token') return { ...base, kind, firstToken: base.duration, duration: 0 };
+  return codexModelEvent(base, attributes);
+}

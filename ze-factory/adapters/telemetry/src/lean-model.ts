@@ -1,6 +1,4 @@
-import type { Harness } from './model.ts';
-import type { SessionTelemetry } from './model.ts';
-import type { UsageEvent } from './usage.ts';
+import type { Harness, SessionTelemetry, UsageEvent } from './model.ts';
 
 export type ScanKind = 'logs' | 'traces';
 

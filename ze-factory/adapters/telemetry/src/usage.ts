@@ -1,115 +1,32 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isRecord } from '@better-effect/kernel/guards';
-import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { parseLine } from './parse-line.ts';
-import { amount, harnessOf, text } from './events.ts';
-import type { Harness } from './model.ts';
-import { attributesOf, logRecordsOf, millisOfNanos } from './otlp.ts';
+import { logOwnerOf } from './events.ts';
+import { HARNESS_TELEMETRY } from './harnesses/index.ts';
+import type { UsageEvent } from './model.ts';
+import { logRecordsOf } from './otlp.ts';
 import type { LogRecord } from './otlp.ts';
 import { traceFilesSince } from './airlocks/otel-files.ts';
 import { scanMarkedLines, scanWindow } from './scan.ts';
-import { listOf } from './server.ts';
-import { OPENCODE_SERVICE, serviceOf } from './slow.ts';
 
-export const CLAUDE_REQUEST = 'api_request';
-export const CODEX_COMPLETED = 'codex.sse_event';
-export const CODEX_COMPLETED_KIND = 'response.completed';
+export const LOG_USAGE_MARKS: readonly string[] = Object.freeze(
+  HARNESS_TELEMETRY.flatMap((entry) => entry.logs?.marks ?? []),
+);
+export const TRACE_USAGE_MARKS: readonly string[] = Object.freeze(
+  HARNESS_TELEMETRY.flatMap((entry) => entry.traces?.marks ?? []),
+);
 export const USAGE_MARKS: readonly string[] = Object.freeze([
-  CLAUDE_REQUEST,
-  CODEX_COMPLETED,
-  'gen_ai.usage',
-  'opencode.usage',
+  ...LOG_USAGE_MARKS,
+  ...TRACE_USAGE_MARKS,
 ]);
 
-export interface UsageEvent {
-  readonly harness: Harness;
-  readonly sessionID: string;
-  readonly time: number;
-  readonly model: string;
-  readonly tokensIn: number;
-  readonly tokensCached: number;
-  readonly tokensOut: number;
-  readonly cost: number;
-}
-
-function claudeUsage(record: LogRecord): UsageEvent | undefined {
-  const { attributes } = record;
-  const sessionID = text(attributes, 'session.id');
-  if (sessionID === '') return undefined;
-  return {
-    harness: 'claude',
-    sessionID,
-    time: record.time,
-    model: text(attributes, 'model'),
-    tokensIn: amount(attributes, 'input_tokens') + amount(attributes, 'cache_creation_tokens'),
-    tokensCached: amount(attributes, 'cache_read_tokens'),
-    tokensOut: amount(attributes, 'output_tokens'),
-    cost: amount(attributes, 'cost_usd'),
-  };
-}
-
-function codexUsage(record: LogRecord): UsageEvent | undefined {
-  const { attributes } = record;
-  const sessionID = text(attributes, 'conversation.id');
-  if (sessionID === '') return undefined;
-  const cached = amount(attributes, 'cached_token_count');
-  return {
-    harness: 'codex',
-    sessionID,
-    time: record.time,
-    model: text(attributes, 'model'),
-    tokensIn: Math.max(0, amount(attributes, 'input_token_count') - cached),
-    tokensCached: cached,
-    tokensOut: amount(attributes, 'output_token_count'),
-    cost: 0,
-  };
-}
-
 export function usageOfRecord(record: LogRecord): UsageEvent | undefined {
-  const harness = harnessOf(record.service);
-  const name = text(record.attributes, 'event.name');
-  if (harness === 'claude' && name === CLAUDE_REQUEST) return claudeUsage(record);
-  const completed = text(record.attributes, 'event.kind') === CODEX_COMPLETED_KIND;
-  if (harness === 'codex' && name === CODEX_COMPLETED && completed) return codexUsage(record);
-  return undefined;
-}
-
-function spanUsage(span: UnknownRecord): readonly UsageEvent[] {
-  const attributes = attributesOf(span['attributes']);
-  const sessionID = text(attributes, 'session.id');
-  const input = amount(attributes, 'gen_ai.usage.input_tokens');
-  const cached = amount(attributes, 'gen_ai.usage.cache_read.input_tokens');
-  const output = amount(attributes, 'gen_ai.usage.output_tokens');
-  const cost = amount(attributes, 'opencode.usage.cost_usd');
-  if (sessionID === '' || input + cached + output + cost === 0) return [];
-  return [
-    {
-      harness: 'opencode',
-      sessionID,
-      time: millisOfNanos(span['endTimeUnixNano']),
-      model: text(attributes, 'gen_ai.request.model'),
-      tokensIn: Math.max(0, input - cached),
-      tokensCached: cached,
-      tokensOut: output,
-      cost,
-    },
-  ];
+  return logOwnerOf(record.service)?.logs.usage(record);
 }
 
 export function usageOfLine(line: unknown): readonly UsageEvent[] {
-  if (!isRecord(line)) return [];
-  return listOf(line, 'resourceSpans')
-    .filter((resourceSpans) => serviceOf(resourceSpans) === OPENCODE_SERVICE)
-    .flatMap((resourceSpans) => listOf(resourceSpans, 'scopeSpans'))
-    .flatMap((scopeSpans) => listOf(scopeSpans, 'spans'))
-    .flatMap((span) => spanUsage(span));
+  return HARNESS_TELEMETRY.flatMap((entry) => entry.traces?.usage(line) ?? []);
 }
-
-export const TRACE_USAGE_MARKS: readonly string[] = Object.freeze([
-  'gen_ai.usage',
-  'opencode.usage',
-]);
 
 const byTime = (first: UsageEvent, second: UsageEvent): number => first.time - second.time;
 

@@ -4,12 +4,11 @@ import { logFilesSince, traceFilesSince } from './airlocks/otel-files.ts';
 import { scanInThreads } from './scan-pool.ts';
 import type { ScanRun } from './scan-pool.ts';
 import type { OtelReportError } from './errors.ts';
-import { baseEvent } from './events.ts';
+import { baseEvent } from './event-kit.ts';
 import type { LeanScan, PromptLine, ScanJob, ScanKind } from './lean-model.ts';
-import type { SessionEvent } from './model.ts';
+import type { SessionEvent, UsageEvent } from './model.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';
 import { mergedUsage } from './usage.ts';
-import type { UsageEvent } from './usage.ts';
 
 function jobsOf(
   kind: ScanKind,

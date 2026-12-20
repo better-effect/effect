@@ -1,8 +1,9 @@
 export { OtelReportError } from './errors.ts';
-export { baseEvent, harnessOf, sessionEventOf } from './events.ts';
+export { baseEvent } from './event-kit.ts';
+export { harnessOf, sessionEventOf } from './events.ts';
 export { parseFlags, textFlag } from './flags.ts';
 export type { FlagKinds, FlagValues } from './flags.ts';
-export { grokEvents, timeOfUpdate } from './grok.ts';
+export { grokEvents, timeOfUpdate } from './harnesses/grok/session-events.ts';
 export type {
   EventKind,
   Harness,
@@ -16,10 +17,11 @@ export type {
   SessionTelemetry,
   SlowSplit,
   SlowTool,
+  UsageEvent,
   Verdict,
   WorkerRow,
 } from './model.ts';
-export { messagesQuery, opencodeEvents, partsQuery } from './opencode.ts';
+export { messagesQuery, opencodeEvents, partsQuery } from './harnesses/opencode/events.ts';
 export { attributesOf, logRecordsOf } from './otlp.ts';
 export type { Attributes, LogRecord } from './otlp.ts';
 export {
@@ -65,7 +67,9 @@ export {
 } from './expected-path.ts';
 export type { ExpectedPath, PathNode, PathNodeKind } from './expected-path.ts';
 export type { BranchDeviation, OrderDeviation, ReadComparison } from './model.ts';
-export { grokSource, harnessSources, opencodeSource } from './sources.ts';
+export { grokSource } from './harnesses/grok/usage.ts';
+export { opencodeSource } from './harnesses/opencode/usage.ts';
+export { harnessSources } from './sources.ts';
 export type { EventSource } from './sources.ts';
 export { serverLine, serverSpansOf, stallOf } from './server.ts';
 export type { ServerSpan, ServerTelemetry } from './server.ts';
@@ -81,7 +85,6 @@ export {
 } from './slow.ts';
 export type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
 export { mergedUsage, traceUsageEvents, usageEvents, usageOfLine, usageOfRecord } from './usage.ts';
-export type { UsageEvent } from './usage.ts';
 export { vendorOf, vendorRows, vendorTable } from './vendors.ts';
 export type { VendorRow } from './vendors.ts';
 export { scanInThreads } from './scan-pool.ts';
