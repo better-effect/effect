@@ -19,6 +19,7 @@ import {
   SAMPLE_ISSUE,
   SAMPLE_MODEL,
   SAMPLE_RUN,
+  SAMPLE_RUN_DIR,
   SAMPLE_SHA,
 } from './support/agent-director/fixtures.ts';
 
@@ -501,6 +502,25 @@ describe('effects: unit tests generated from this BDD description: Given the eff
       holderState: 'plan-review',
     });
     expect(ownerOf([], SAMPLE_RUN)).toStrictEqual({ kind: 'lost', holderState: undefined });
+  });
+
+  it('[EFX-36] reads a body file that the result names with an absolute path inside the run folder', async () => {
+    const absolute: ResultEffect = { ...readyComment, bodyFile: `${SAMPLE_RUN_DIR}/${BODY}` };
+    const bench = seedBench(planSeed({ effects: [absolute, handoffSwap] }));
+    const end = await runBench(bench, { [BODY]: PLAN_READY });
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
+    expect(bench.tracker.commentsOf(ISSUE).at(-1)?.body).toBe(PLAN_READY);
+  });
+
+  it('[EFX-37] refuses an effect whose body file is not in the run folder, and posts nothing', async () => {
+    const bench = seedBench(planSeed());
+    const end = await runBench(bench);
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 0,
+      why: `${BODY} does not exist in the run folder`,
+    });
+    expect(writes(bench)).toStrictEqual([]);
   });
 
   it('[EFX-33] reports no effect of an unknown kind as done without a write', async () => {

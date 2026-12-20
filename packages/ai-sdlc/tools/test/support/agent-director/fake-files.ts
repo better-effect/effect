@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { StateError } from '../../../agent-director/src/errors.ts';
@@ -41,7 +42,7 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
     <A>(act: () => OpResult<A, StateError>) =>
     async (): Promise<OpResult<A, StateError>> =>
       Promise.resolve(act());
-  const keyOf = (dir: string, name: string): string => `${dir}/${name}`;
+  const keyOf = (dir: string, name: string): string => path.join(dir, name);
   return {
     written,
     events,

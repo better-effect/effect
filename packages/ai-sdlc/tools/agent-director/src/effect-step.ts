@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from './attempt.ts';
@@ -13,6 +14,7 @@ import type { LedgerEntry, Receipt } from './effect-ledger.ts';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
+import { resolvedPathOf } from './result.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 
@@ -109,12 +111,17 @@ function bodyOf(
   i: EffectInput,
   effect: ResultEffect,
   refs: LedgerRefs,
-): Op<string | { readonly unresolved: readonly string[] }, StateError> {
+): Op<
+  string | { readonly unresolved: readonly string[] } | { readonly missing: string },
+  StateError
+> {
   const name = bodyNameOf(effect);
   return op<{ errors: StateError }>('effect-body')(async (ctx) => {
     if (name === undefined) return '';
-    const text = (await ctx.use(d.files.read(i.run.runDir, name))) ?? '';
-    const resolved = resolvePlaceholders(text, refs);
+    const inside = path.relative(i.run.runDir, resolvedPathOf(i.run.runDir, name));
+    const found = await ctx.use(d.files.read(i.run.runDir, inside));
+    if (found === undefined) return { missing: name };
+    const resolved = resolvePlaceholders(found, refs);
     return 'text' in resolved ? resolved.text : { unresolved: resolved.unresolved };
   });
 }
@@ -327,15 +334,25 @@ function guardStep(s: Step, g: Gathered, first: { guarded: boolean }): EffectEnd
   return cause === undefined ? undefined : failedEnd(s.index, cause);
 }
 
-function unresolvedEnd(index: number, unresolved: readonly string[]): EffectEnd {
-  return { kind: 'refused', index, why: `unresolved placeholders ${unresolved.join(' ')}` };
+function unresolvedEnd(
+  index: number,
+  body: { readonly unresolved: readonly string[] } | { readonly missing: string },
+): EffectEnd {
+  return {
+    kind: 'refused',
+    index,
+    why:
+      'missing' in body
+        ? `${body.missing} does not exist in the run folder`
+        : `unresolved placeholders ${body.unresolved.join(' ')}`,
+  };
 }
 
 export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-precheck')(async (ctx) => {
     const refs = refsOf(s.ledger);
     const body = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
-    if (typeof body !== 'string') return unresolvedEnd(s.index, body.unresolved);
+    if (typeof body !== 'string') return unresolvedEnd(s.index, body);
     const g = await ctx.use(gathered(s.d, s.i));
     if (g === undefined) return failedEnd(s.index, 'snapshot-unreadable');
     return ctx.use(checkStep(s, g, body, false));
@@ -351,7 +368,7 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
       return undefined;
     }
     const body = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
-    if (typeof body !== 'string') return { end: unresolvedEnd(s.index, body.unresolved) };
+    if (typeof body !== 'string') return { end: unresolvedEnd(s.index, body) };
     const g = await ctx.use(gathered(s.d, s.i));
     if (g === undefined) return { end: failedEnd(s.index, 'snapshot-unreadable') };
     const guarded = guardStep(s, g, first);
