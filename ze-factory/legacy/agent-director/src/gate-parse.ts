@@ -1,155 +1,22 @@
-import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED } from './guarded-env.ts';
-import type { DeniedVariables } from './guarded-env.ts';
-import type { Environment } from './model.ts';
-
-export type GateName =
-  | 'clean-tree'
-  | 'has-commits'
-  | 'remote-moved'
-  | 'preflight'
-  | 'red-lint-types'
-  | 'clean-room'
-  | 'red-scope'
-  | 'vocabulary';
-export interface GroupLine {
-  readonly name: string;
-  readonly seconds: number;
-  readonly ok: boolean;
-}
-export type PreflightVerdict =
-  | { readonly kind: 'pass' | 'red-check' }
-  | { readonly kind: 'fail'; readonly group: string };
-
-export const PREFLIGHT_GROUPS: readonly string[] = Object.freeze([
-  'build-lint',
-  'affected',
-  'repository',
-  'no-stubs',
-]);
-export const PREFLIGHT_LOG_DIR = '.nx/preflight-logs';
-export const SKIPPED_CLEAN_ROOM = 'clean-room check skipped';
-export const RED_SCOPE_UNREAD = 'the approved red-files list was not read';
-const TIMED_OUT: readonly string[] = Object.freeze(['Worker did not start within', 'ETIMEDOUT']);
-
-export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
-  return state === 'red'
-    ? [
-        'clean-tree',
-        'has-commits',
-        'remote-moved',
-        'preflight',
-        'red-lint-types',
-        'clean-room',
-        'red-scope',
-        'vocabulary',
-      ]
-    : ['clean-tree', 'has-commits', 'remote-moved', 'preflight', 'clean-room', 'vocabulary'];
-}
-
-export function parsePreflight(stdout: string): readonly GroupLine[] {
-  return stdout.split(/\r?\n/u).flatMap((line): readonly GroupLine[] => {
-    const match = /^(\S+)\s+(\d+\.\d)s {2}(ok|FAIL)$/u.exec(line);
-    return match?.[1] === undefined || match[2] === undefined
-      ? []
-      : [{ name: match[1], seconds: Number(match[2]), ok: match[3] === 'ok' }];
-  });
-}
-
-function groupVerdict(
-  state: 'red' | 'green',
-  name: string,
-  line: GroupLine | undefined,
-  expectedRedFailures: boolean,
-): 'ok' | 'red-check' | 'fail' {
-  if (line?.ok === true || (state === 'red' && name === 'no-stubs')) return 'ok';
-  const expected = state === 'red' && name === 'affected' && expectedRedFailures;
-  return expected && line !== undefined ? 'red-check' : 'fail';
-}
-
-export function preflightVerdict(
-  state: 'red' | 'green',
-  groups: readonly GroupLine[],
-  expectedRedFailures: boolean,
-): PreflightVerdict {
-  let redCheck = false;
-  for (const name of PREFLIGHT_GROUPS) {
-    const found = groupVerdict(
-      state,
-      name,
-      groups.find((group) => group.name === name),
-      expectedRedFailures,
-    );
-    if (found === 'fail') return { kind: 'fail', group: name };
-    redCheck ||= found === 'red-check';
-  }
-  return { kind: redCheck ? 'red-check' : 'pass' };
-}
-
-export function groupLogOf(stdout: string, group: string): string {
-  const lines = stdout.split(/\r?\n/u);
-  const start = lines.findIndex((line) => line.startsWith(`--- ${group} (`));
-  if (start < 0) return '';
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith('--- '));
-  return (end < 0 ? rest : rest.slice(0, end)).join('\n');
-}
-
-export function groupLogFileOf(stdout: string, group: string): string | undefined {
-  const header = stdout
-    .split(/\r?\n/u)
-    .find((line) => line.startsWith(`--- ${group} (`) && line.endsWith(') ---'));
-  return header?.slice(`--- ${group} (`.length, -') ---'.length);
-}
-
-export function failedSpecs(log: string): readonly string[] {
-  const files = log
-    .split(/\r?\n/u)
-    .filter((line) => /\bFAIL\b|\bfailed\b|[✗×]/u.test(line))
-    .flatMap((line) => [...line.matchAll(/[\w./@-]+\.spec\.ts/gu)].map((match) => match[0]));
-  return [...new Set(files)];
-}
-
-export function timedOutSpecs(log: string): readonly string[] {
-  const files = log
-    .split(/\r?\n/u)
-    .filter((line) => TIMED_OUT.some((text) => line.includes(text)))
-    .flatMap((line) => [...line.matchAll(/[\w./-]+\.spec\.ts/gu)].map((match) => match[0]));
-  return [...new Set(files)];
-}
-
-export function cleanRoomPassed(stdout: string): boolean {
-  return stdout.includes('clean-room: 0 shared lines') && !stdout.includes(SKIPPED_CLEAN_ROOM);
-}
-
-export function changedLintPassed(log: string): boolean {
-  const counts = [...log.matchAll(/changed-lint: .*?(\d+) findings/gu)].map((match) =>
-    Number(match[1]),
-  );
-  return counts.length > 0 && counts.every((count) => count === 0);
-}
-
-export function gateEnv(
-  base: Environment,
-  mainClone: string,
-  cacheFolder = '.nx/cache',
-  denied: DeniedVariables = NO_DENIED,
-): Environment {
-  return {
-    ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`, denied),
-    NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
-    NX_DAEMON: 'false',
-  };
-}
-
-export function sessionPushed(input: {
-  readonly remoteHead: string | undefined;
-  readonly runCommits: readonly string[];
-  readonly directorHead: string;
-}): string | undefined {
-  const { remoteHead } = input;
-  return remoteHead !== undefined &&
-    remoteHead !== input.directorHead &&
-    input.runCommits.includes(remoteHead)
-    ? remoteHead
-    : undefined;
-}
+export {
+  PREFLIGHT_GROUPS,
+  PREFLIGHT_LOG_DIR,
+  RED_SCOPE_UNREAD,
+  SKIPPED_CLEAN_ROOM,
+  changedLintPassed,
+  cleanRoomPassed,
+  failedSpecs,
+  gateEnv,
+  gatesOf,
+  groupLogFileOf,
+  groupLogOf,
+  parsePreflight,
+  preflightVerdict,
+  sessionPushed,
+  timedOutSpecs,
+} from '@better-effect/zf-gates/internal/gate-parse.ts';
+export type {
+  GateName,
+  GroupLine,
+  PreflightVerdict,
+} from '@better-effect/zf-gates/internal/gate-parse.ts';
