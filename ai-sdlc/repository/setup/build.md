@@ -2,7 +2,7 @@
 
 - The build tool is Nx, run through pnpm. Repository checks are Node scripts.
 - The host has no `timeout` command (`ai-sdlc/repository/setup/toolchain.md`). Do not wrap an action in it: the wrapped run exits 127. Start a long action in the background and use the time limit of the harness.
-- In the main clone, each Nx target can fail on duplicate project names: a harness can leave worktrees under `.claude/worktrees/`, and Nx reads their projects too. Do not edit `.nxignore` or `.gitignore`: they are tracked files. Run the action in your worktree under `.worktrees/`, or in a detached one on `origin/main` (<action>vcs:add-worktree-at-commit</action>, then <action>build:install</action>).
+- In the main clone, each Nx target can fail on duplicate project names: a harness can leave worktrees under `.claude/worktrees/`, and Nx reads their projects too. Do not edit `.nxignore` or `.gitignore`: they are tracked files. Run the action in your worktree under `.worktrees/`, or in a scratch worktree: request `scratch-worktree` with the base `origin/main`.
 - The key of an action is not the name of an Nx target. Use the command of the action. For example `no-stubs-check` runs the target `tools:no-stubs`, and `red-scope-check` runs a script, not a target.
 
 <actions>
@@ -10,14 +10,14 @@
 - `run-target`: `pnpm nx <target> <project>`
 - `run-manifest-script`: `pnpm --dir <folder of the manifest> run <script>` For `package.json` in the root, the folder is `.`.
 - `run-package-binary`: `pnpm dlx <package>` Never `npx`.
-- `install`: `pnpm install --frozen-lockfile --prefer-offline` Run it in the root of the worktree that will run the next command, for example the pick worktree, never in the root of the main clone. Check the current folder first.
-- `stop-daemon`: `pnpm nx daemon --stop` Run it in the root of the worktree whose daemon you stop.
-- `install-hooks`: `pnpm run prepare` Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
-- `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
+- `install`: `pnpm install --frozen-lockfile --prefer-offline` The runner runs it in each new worktree and scratch worktree.
+- `stop-daemon`: `pnpm nx daemon --stop` The runner runs it in a scratch worktree before it removes the scratch worktree.
+- `install-hooks`: `pnpm run prepare` The runner runs it in each new worktree and scratch worktree.
+- `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. The runner runs it in each new worktree and scratch worktree. The lint tests, the pre-commit hook and the clean-room tool need its `dist`.
 - `pre-commit-in-a-merge`: `git merge --no-commit origin/main`, then `git commit` The hook formats every staged file. It lints only the staged files whose staged content differs from `MERGE_HEAD` (`git diff --cached --name-only -z --no-renames --diff-filter=ACMR MERGE_HEAD`). A file that equals the version of main is not linted, because the touched-file rule counts only what the branch changed. Outside a merge the hook lints every staged file.
-- `build-core`: `pnpm nx run-many -t build -p core` A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
+- `build-core`: `pnpm nx run-many -t build -p core` The runner runs it in each new worktree and scratch worktree. `build-lint-plugin` does not build core.
 - `build-tool-declarations`: `pnpm exec tsc -b packages/tools/<tool>/tsconfig.lib.json` For an AI SDLC tool, the path is `ze-factory/legacy/<tool>/tsconfig.lib.json`. Run it after a change to the source of a tool package and before the type check of `tools/tsconfig.spec.json` or `ze-factory/legacy/tsconfig.spec.json`. That check reads the built `out-tsc` declarations of the tool packages, not their source. With old declarations, a wrong call in a spec gives no error.
-- `sync-website`: `pnpm nx run website:sync` Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
+- `sync-website`: `pnpm nx run website:sync` The runner runs it in each new worktree and scratch worktree.
 - `test-project`: `pnpm nx test <project>` It takes one project. `pnpm nx test a b c` runs `a:test` and gives the other words to the test runner as filters.
 - `build-projects`: `pnpm nx run-many -t build -p <project>,<project>` It builds several projects. `pnpm nx build <a> <b>` is wrong: the build tool gets `<b>` as an argument and refuses it.
 - `test-projects`: `pnpm nx run-many -t test -p <project>,<project>` It tests several projects.
@@ -62,7 +62,7 @@
 - `jscpd-check`: `pnpm nx run tools:jscpd --output-style=static`
 - `test-ids-check`: `node --conditions=@better-effect/source tools/scripts/check-test-ids.ts` It reads the specs of `packages/lint/test/rules`; `--specs <folder>` names another folder. It prints "check-test-ids: <n> rule ids named in <n> spec files". No gate runs it: not the hooks, not CI. At RED it can report a rule id that GREEN adds to the catalogue, or a rule with no running test yet. List each such line in the hand-off as expected at RED. Any other line is a defect of RED: fix it.
 - `run-tool-script`: `node --conditions=@better-effect/source tools/scripts/<script>.ts <arguments>` Use the flag for every script under `tools/scripts`. Without it, an import of a workspace package reads the built output or fails. Sample: `render-migration-guide.ts`.
-- `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not.
+- `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` The runner sets it for each session, each gate and each prepare step.
 - When a pre-push hook, or a run of a target such as `clean-room`, fails with an Nx SQLite foreign-key error, retry with a private `NX_CACHE_DIRECTORY` for the worktree. Put that folder in the run folder, outside the worktree: a folder inside the worktree makes the format check fail on it. Do not skip the hook.
 - When a target fails because the plugin workers of the build tool read a worktree that no longer exists, for example a removed proof worktree, the daemon of the build tool holds a stale project graph. Run the same action again with `NX_DAEMON=false` in front of it.
 - Node can print the warning "The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set". The warning is no failure and no cause of one. Do not change the variables for it.
