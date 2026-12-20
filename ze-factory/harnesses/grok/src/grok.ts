@@ -11,6 +11,7 @@ import {
   plainText,
   pluginOf,
 } from '@better-effect/zf-harness-contract/internal/shared.ts';
+import { grokTarget, grokTelemetry } from './otel/index.ts';
 
 export const GROK_DOCS = 'https://grok.com/product/build';
 export const GROK_KEY_VARIABLES: readonly string[] = Object.freeze(['XAI_API_KEY', 'GROK_API_KEY']);
@@ -67,4 +68,6 @@ export const grokHarness: HarnessFactory = (host) =>
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     clearCommand: '/clear',
+    telemetry: grokTarget,
+    usage: grokTelemetry,
   });

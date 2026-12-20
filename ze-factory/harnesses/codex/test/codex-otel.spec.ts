@@ -24,7 +24,7 @@ const COMPLETED = {
   output_token_count: 9,
 };
 
-describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05)', () => {
+describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06)', () => {
   it('[CDO-01] the entry names the harness, its vendor, both service names, its session key and both quirks (valid)', () => {
     expect(codexTelemetry.harness).toBe('codex');
     expect(codexTelemetry.vendor).toBe('openai');
@@ -123,5 +123,21 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
       `FAIL Codex (${CONFIG}: our block missing or 0 [otel] tables)`,
     ]);
     expect(bare.setup.report.failed).toBe(true);
+  });
+
+  it('[CDO-06] a Codex home with no config file gets the block once, a second enable changes nothing, and disable leaves a blank file (valid, exceptional)', async () => {
+    const bed = memorySetup(
+      { [`${MEMORY_HOME}/.codex/history.jsonl`]: '' },
+      { executable: (target) => target === `${MEMORY_BIN}/codex` },
+    );
+    await run(codexTarget.enable(bed.setup));
+    const first = bed.files.get(CONFIG);
+    expect(first?.startsWith('# >>> better-effect otel')).toBe(true);
+    bed.lines.length = 0;
+    await run(codexTarget.enable(bed.setup));
+    expect(bed.lines).toStrictEqual([]);
+    expect(bed.files.get(CONFIG)).toBe(first);
+    await run(codexTarget.disable(bed.setup));
+    expect(bed.files.get(CONFIG)).toBe('\n');
   });
 });
