@@ -13,7 +13,9 @@ import {
   shimProblems,
   targetOf,
 } from './zf-extract-plan.ts';
-import type { Edit, OwnerTable } from './zf-extract-plan.ts';
+import type { Edit, ImportRef, OwnerTable } from './zf-extract-plan.ts';
+import { splitEdits } from './zf-extract-split.ts';
+import type { SplitResult, Splits } from './zf-extract-split.ts';
 
 export interface MovePlan {
   readonly problems: readonly string[];
@@ -27,6 +29,7 @@ export interface MoveInput {
   readonly texts: ReadonlyMap<string, string>;
   readonly index: ReadonlyMap<string, string>;
   readonly extracted: ReadonlySet<string>;
+  readonly splits?: Splits;
 }
 
 export interface SpecInput {
@@ -35,6 +38,7 @@ export interface SpecInput {
   readonly text: string;
   readonly index: ReadonlyMap<string, string>;
   readonly extracted: ReadonlySet<string>;
+  readonly splits?: Splits;
 }
 
 export interface SpecPlan {
@@ -60,8 +64,14 @@ export function planMove(input: MoveInput): MovePlan {
   const rewritten = new Map<string, string>();
   for (const module of modules) {
     const text = texts.get(module) ?? '';
-    const edits: Edit[] = [];
+    const split = splitEdits(text, (specifier) => {
+      const target = resolveRelative(module, specifier);
+      return target === undefined ? undefined : input.splits?.get(target);
+    });
+    const edits: Edit[] = [...split.edits];
+    problems.push(...split.problems.map((line) => `${module}.ts -> ${line}`));
     for (const ref of importsOf(text)) {
+      if (split.handled.has(ref.start)) continue;
       const rewrite = rewriteSpecifier({
         from: module,
         specifier: ref.specifier,
@@ -89,24 +99,47 @@ export function planMove(input: MoveInput): MovePlan {
   return { problems, warnings, rewritten };
 }
 
+function specSplit(text: string, splits: Splits | undefined): SplitResult {
+  return splitEdits(text, (specifier) => {
+    const target = SPEC_IMPORT.exec(specifier)?.[1];
+    return target === undefined ? undefined : splits?.get(target);
+  });
+}
+
+function specEdit(
+  ref: ImportRef,
+  input: SpecInput,
+  problems: string[],
+  file: string,
+): Edit | undefined {
+  const { owner, index, extracted } = input;
+  const module = SPEC_IMPORT.exec(ref.specifier)?.[1];
+  const targetOwner = module === undefined ? undefined : index.get(module);
+  if (module === undefined || targetOwner === undefined) {
+    problems.push(`${file}: the import '${ref.specifier}' is not a module of agent-director/src`);
+    return undefined;
+  }
+  if (targetOwner === owner) {
+    return { start: ref.start, end: ref.end, text: `../src/${targetOf(module)}` };
+  }
+  if (extracted.has(module)) {
+    return { start: ref.start, end: ref.end, text: deepSpecifier(targetOwner, module) };
+  }
+  problems.push(`${file} -> ${module}.ts (${targetOwner})`);
+  return undefined;
+}
+
 export function planSpec(input: SpecInput): SpecPlan {
-  const { owner, name, text, index, extracted } = input;
+  const { name, text } = input;
   const problems: string[] = [];
-  const edits: Edit[] = [];
   const file = `agent-director-${name}.spec.ts`;
+  const split = specSplit(text, input.splits);
+  const edits: Edit[] = [...split.edits];
+  problems.push(...split.problems.map((line) => `${file} -> ${line}`));
   for (const ref of importsOf(text)) {
-    if (!ref.specifier.startsWith('.')) continue;
-    const module = SPEC_IMPORT.exec(ref.specifier)?.[1];
-    const targetOwner = module === undefined ? undefined : index.get(module);
-    if (module === undefined || targetOwner === undefined) {
-      problems.push(`${file}: the import '${ref.specifier}' is not a module of agent-director/src`);
-    } else if (targetOwner === owner) {
-      edits.push({ start: ref.start, end: ref.end, text: `../src/${targetOf(module)}` });
-    } else if (extracted.has(module)) {
-      edits.push({ start: ref.start, end: ref.end, text: deepSpecifier(targetOwner, module) });
-    } else {
-      problems.push(`${file} -> ${module}.ts (${targetOwner})`);
-    }
+    if (!ref.specifier.startsWith('.') || split.handled.has(ref.start)) continue;
+    const edit = specEdit(ref, input, problems, file);
+    if (edit !== undefined) edits.push(edit);
   }
   for (const found of handWarnings(text))
     problems.push(`${file}: fix by hand before the move: ${found}`);

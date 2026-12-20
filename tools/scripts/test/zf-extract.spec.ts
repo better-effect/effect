@@ -83,7 +83,7 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-describe('zf-extract: unit tests generated from this BDD description: Given a temp repo with a legacy folder and an owner table, When a worker moves an owner, writes shims, moves specs and checks, Then the moved files import only their own package or extracted packages, each old path re-exports exactly the old names, and a missing precondition stops the move (ZFX-01, ZFX-02, ZFX-03, ZFX-04, ZFX-05, ZFX-06, ZFX-07, ZFX-08, ZFX-09, ZFX-10)', () => {
+describe('zf-extract: unit tests generated from this BDD description: Given a temp repo with a legacy folder and an owner table, When a worker moves an owner, writes shims, moves specs and checks, Then the moved files import only their own package or extracted packages, each old path re-exports exactly the old names, and a missing precondition stops the move (ZFX-01, ZFX-02, ZFX-03, ZFX-04, ZFX-05, ZFX-06, ZFX-07, ZFX-08, ZFX-09, ZFX-10), and an import of a module whose shim has several targets is split by name, each binding going to the deep path of its own file (ZFX-11)', () => {
   it('[ZFX-01] a two-module owner moves under src, keeps its mutual import, and a later owner imports it through the package (valid)', () => {
     const root = repoWith();
     expect(exec(root, 'move', '--owner', 'model', '--dry-run')).toStrictEqual({
@@ -262,6 +262,48 @@ describe('zf-extract: unit tests generated from this BDD description: Given a te
     expect(exec(root, 'move', '--owner', 'model')).toStrictEqual({
       code: 2,
       lines: [`zf-extract: the owner table ${TABLE} is not readable`],
+    });
+  });
+
+  it('[ZFX-11] an import of a module with a multi-target shim is split by name into one import per target, and a default import or an unknown name stops the move (valid, invalid)', () => {
+    const shim =
+      "export { run } from '@better-effect/zf-ports/internal/exec.ts';\nexport type { Exec } from '@better-effect/zf-ports/internal/exec.ts';\nexport type { Tracker } from '@better-effect/zf-ports/internal/tracker.ts';\n";
+    const claim =
+      "import { run, type Exec } from './ports.ts';\nimport type { Tracker as Track } from './ports.ts';\nexport { run as again } from './ports.ts';\nexport const claimed = (e: Exec, t: Track): number => run(e, t);\n";
+    const root = repoWith({
+      [`${SRC}/ports.ts`]: shim,
+      [`${SRC}/claim.ts`]: claim,
+      [`${TESTS}/agent-director-claim.spec.ts`]:
+        "import type { Tracker } from '../agent-director/src/ports.ts';\nexport type T = Tracker;\n",
+    });
+    expect(exec(root, 'move', '--owner', 'claims').code).toBe(0);
+    expect(textOf(root, 'ze-factory/domain/claims/src/claim.ts')).toBe(
+      "import { run } from '@better-effect/zf-ports/internal/exec.ts';\nimport type { Exec } from '@better-effect/zf-ports/internal/exec.ts';\nimport type { Tracker as Track } from '@better-effect/zf-ports/internal/tracker.ts';\nexport { run as again } from '@better-effect/zf-ports/internal/exec.ts';\nexport const claimed = (e: Exec, t: Track): number => run(e, t);\n",
+    );
+    git(root, 'commit', '--quiet', '-m', 'claims');
+    expect(exec(root, 'specs', '--owner', 'claims', '--names', 'claim').code).toBe(0);
+    expect(textOf(root, 'ze-factory/domain/claims/test/claim.spec.ts')).toBe(
+      "import type { Tracker } from '@better-effect/zf-ports/internal/tracker.ts';\nexport type T = Tracker;\n",
+    );
+    const odd = repoWith({
+      [`${SRC}/ports.ts`]: shim,
+      [`${SRC}/claim.ts`]:
+        "import ports, { Nope } from './ports.ts';\nimport * as all from './ports.ts';\nexport const x = [ports, Nope, all];\n",
+    });
+    expect(exec(odd, 'move', '--owner', 'claims')).toStrictEqual({
+      code: 2,
+      lines: [
+        'claim.ts -> ./ports.ts: a default, namespace or star form of a split module',
+        'claim.ts -> ./ports.ts: a default, namespace or star form of a split module',
+      ],
+    });
+    const unknown = repoWith({
+      [`${SRC}/ports.ts`]: shim,
+      [`${SRC}/claim.ts`]: "import type { Nope } from './ports.ts';\nexport type X = Nope;\n",
+    });
+    expect(exec(unknown, 'move', '--owner', 'claims')).toStrictEqual({
+      code: 2,
+      lines: ["claim.ts -> ./ports.ts: 'Nope' is not exported by the split module"],
     });
   });
 });

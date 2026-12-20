@@ -26,6 +26,8 @@ import {
   shimText,
   targetOf,
 } from './zf-extract-plan.ts';
+import { splitOfShim } from './zf-extract-split.ts';
+import type { SplitMap, Splits } from './zf-extract-split.ts';
 
 type Place = readonly [module: string, to: string];
 
@@ -114,6 +116,16 @@ function extractedOf(context: Context): ReadonlySet<string> {
   return extracted;
 }
 
+function splitsOf(context: Context): Splits {
+  const splits = new Map<string, SplitMap>();
+  for (const module of context.index.keys()) {
+    const text = read(context.root, legacyFile(module));
+    const split = text !== undefined && isShimText(text) ? splitOfShim(text) : undefined;
+    if (split !== undefined) splits.set(module, split);
+  }
+  return splits;
+}
+
 function dirtyOutcome(context: Context, paths: readonly string[]): Outcome | undefined {
   const dirty = dirtyPaths(context.root, paths);
   if (dirty.kind !== 'ok') return failed(dirty) ?? stop();
@@ -156,6 +168,7 @@ function preflight(context: Context): MovePlan | Outcome {
     texts: legacyTexts(context, context.modules),
     index: context.index,
     extracted: extractedOf(context),
+    splits: splitsOf(context),
   });
   return plan.problems.length > 0 ? stop(...plan.problems) : plan;
 }
@@ -204,6 +217,7 @@ function specs(context: Context, names: readonly string[]): Outcome {
   );
   if (dirty !== undefined) return dirty;
   const extracted = extractedOf(context);
+  const splits = splitsOf(context);
   const plans = sources.map(([name, file]) => ({
     name,
     file,
@@ -213,6 +227,7 @@ function specs(context: Context, names: readonly string[]): Outcome {
       text: read(context.root, file) ?? '',
       index: context.index,
       extracted,
+      splits,
     }),
   }));
   const problems = plans.flatMap(({ plan }) => plan.problems);
