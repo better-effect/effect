@@ -119,7 +119,8 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     const broken = memorySetup({ [SETTINGS]: '{ not json' });
     const result = await run(claudeTarget.check(broken.setup));
     expect(result.kind).toBe('failure');
-    if (result.kind === 'failure') expect(result.error.message).toContain(SETTINGS);
+    if (result.kind === 'failure')
+      expect(result.error.message).toBe(`${SETTINGS}: the text is not JSON`);
     expect(broken.files.get(SETTINGS)).toBe('{ not json');
   });
 });
