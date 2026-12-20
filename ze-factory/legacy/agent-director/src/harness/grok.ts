@@ -1,8 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { LoginKind } from '../model.ts';
-import type { Exec, ExecOutput, HarnessPort } from '../ports.ts';
-import { ANY_LINE, EXIT_TWICE, noEnv, outputOf, plainText, portOf } from './shared.ts';
+import type { Exec, ExecOutput } from '../ports.ts';
+import type { HarnessFactory } from './contract.ts';
+import { anyLineProof, EXIT_TWICE, noEnv, outputOf, plainText, pluginOf } from './shared.ts';
 
 export const GROK_DOCS = 'https://grok.com/product/build';
 export const GROK_KEY_VARIABLES: readonly string[] = Object.freeze(['XAI_API_KEY', 'GROK_API_KEY']);
@@ -35,27 +36,28 @@ function listed(exec: Exec): Op<ExecOutput | undefined> {
   return outputOf(exec, 'grok', ['models']);
 }
 
-export function grokHarness(input: { readonly exec: Exec }): HarnessPort {
-  return portOf({
-    kind: 'grok',
-    exec: input.exec,
+export const grokHarness: HarnessFactory = (host) =>
+  pluginOf({
+    id: 'grok',
+    displayName: 'Grok',
+    exec: host.exec,
     docs: GROK_DOCS,
+    loginFix: 'grok login',
     keyVariables: GROK_KEY_VARIABLES,
-    clearCommand: '/clear',
-    exitKeys: EXIT_TWICE,
     loginKind: () =>
       op('grok-login')(async (ctx) => {
-        const output = await ctx.use(listed(input.exec));
+        const output = await ctx.use(listed(host.exec));
         return output === undefined ? 'unknown' : grokLoginKind(output.stdout);
       }),
-    models: () =>
+    modelList: () =>
       op('grok-models')(async (ctx) => {
-        const output = await ctx.use(listed(input.exec));
+        const output = await ctx.use(listed(host.exec));
         return output === undefined ? [] : grokModels(output.stdout);
       }),
-    startArgs: (model) => ['-m', model, '--always-approve'],
+    proof: anyLineProof(),
+    startArgs: ({ model }) => ['-m', model, '--always-approve'],
     startEnv: noEnv,
+    exitKeys: EXIT_TWICE,
     reportsStatus: true,
-    modelProof: ANY_LINE,
+    clearCommand: '/clear',
   });
-}

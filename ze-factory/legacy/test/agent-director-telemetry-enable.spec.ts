@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { firstStop, runChecks } from '../agent-director/src/checks.ts';
 import type { CheckLine, MachineReport } from '../agent-director/src/checks.ts';
-import { decodeConfig } from '../agent-director/src/cli.ts';
+import { decodeConfig } from '../agent-director/src/cli-config.ts';
 import { summaryLines } from '../agent-director/src/summary.ts';
 import { failuresOf, MAX_REASONS } from '../agent-director/src/telemetry-check.ts';
 import { world } from './support/agent-director/check-world.ts';
@@ -16,6 +16,7 @@ const CODEX_RED = {
   stdout: 'OK   Claude Code (env)\nFAIL Codex (~/.codex/config.toml: our block missing)\n',
   code: 1,
 };
+const KNOWN: readonly string[] = ['Claude Code', 'Codex', 'Grok', 'OpenCode'];
 const CHECK = ['bash', 'telemetry.sh', '--check'];
 const SETUP = ['bash', 'telemetry.sh'];
 
@@ -124,15 +125,15 @@ describe('telemetry enable: unit tests generated from this BDD description: Give
     expect(lineOf(fine.report).detail).toBe('configured');
   });
 
-  it('[ADTE-08] failuresOf reads only FAIL lines, maps each harness name to its kind and shortens a long list (valid, invalid)', () => {
+  it('[ADTE-08] failuresOf reads only FAIL lines, keeps a failure of a rostered harness by its display name and shortens a long list (valid, invalid)', () => {
     const text =
       'FAIL Claude Code (a)\nFAIL Codex (b)\nOK   Grok (c)\nFAILED nothing\nFAIL port 4317: nothing listens\n';
-    expect(failuresOf(text, ['claude'])).toStrictEqual([
+    expect(failuresOf(text, ['Claude Code'], KNOWN)).toStrictEqual([
       'Claude Code (a)',
       'port 4317: nothing listens',
     ]);
-    expect(failuresOf(text, [])).toStrictEqual(['port 4317: nothing listens']);
-    expect(failuresOf('', ['codex'])).toStrictEqual([]);
+    expect(failuresOf(text, [], KNOWN)).toStrictEqual(['port 4317: nothing listens']);
+    expect(failuresOf('', ['Codex'], KNOWN)).toStrictEqual([]);
     expect(MAX_REASONS).toBe(3);
   });
 
@@ -155,6 +156,7 @@ describe('telemetry enable: unit tests generated from this BDD description: Give
       repository: 'better-effect/effect',
       tested: '0.1.23',
       space: undefined,
+      notices: [],
     };
     const lines = summaryLines(base);
     expect(lines).toContain(

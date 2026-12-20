@@ -12,7 +12,7 @@ import { testDeps } from './support/agent-director/context.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
 import {
-  FOUR_HARNESS_IDS,
+  FAKE_HARNESS_IDS,
   fakeHarness,
   fakeHarnesses,
 } from './support/agent-director/fake-harness.ts';
@@ -173,9 +173,12 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
 
   it('[ADFK-10] the fake harnesses hold the constants of §A6 in the order of the kinds', () => {
     const all = fakeHarnesses({ codex: { version: null, login: 'api-key' } });
-    expect(all.map((harness) => harness.kind)).toStrictEqual([...FOUR_HARNESS_IDS]);
+    expect(all.map((harness) => harness.id)).toStrictEqual([...FAKE_HARNESS_IDS]);
     const [claude, codex, opencode, grok] = all;
-    expect(claude?.startArgs('claude-sonnet-5-5', 'mbp-1')).toStrictEqual([
+    expect(
+      claude?.session.startCommand({ model: 'claude-sonnet-5-5', slot: 'mbp-1' }),
+    ).toStrictEqual([
+      'claude',
       '--model',
       'claude-sonnet-5-5',
       '--permission-mode',
@@ -183,24 +186,29 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
       '-n',
       'mbp-1',
     ]);
-    expect([claude?.clearCommand, codex?.clearCommand, opencode?.clearCommand]).toStrictEqual([
+    expect([claude?.clear.command, codex?.clear.command, opencode?.clear.command]).toStrictEqual([
       '/clear',
       '/new',
       '/new',
     ]);
-    expect(grok?.startArgs('grok-4', 's')).toStrictEqual(['-m', 'grok-4', '--always-approve']);
-    expect(opencode?.startEnv('p/m')).toStrictEqual({
+    expect(grok?.session.startCommand({ model: 'grok-4', slot: 's' })).toStrictEqual([
+      'grok',
+      '-m',
+      'grok-4',
+      '--always-approve',
+    ]);
+    expect(opencode?.session.startEnv('p/m')).toStrictEqual({
       OPENCODE_CONFIG_CONTENT: '{"model":"p/m"}',
     });
   });
 
   it('[ADFK-19] a harness seed sets the version, the login kind and the models', async () => {
     const codex = fakeHarness('codex', { version: null, login: 'api-key', models: ['m1'] });
-    expect(await value(codex.installed())).toBeUndefined();
-    expect(await value(codex.loginKind())).toBe('api-key');
-    expect(await value(codex.models())).toStrictEqual(['m1']);
-    expect(await value(fakeHarness('claude').installed())).toBe('1.0.0');
-    expect(fakeHarness('grok').reportsStatus).toBe(true);
+    expect(await value(codex.install.installed())).toBeUndefined();
+    expect(await value(codex.auth.loginKind())).toBe('api-key');
+    expect(await value(codex.models.list())).toStrictEqual(['m1']);
+    expect(await value(fakeHarness('claude').install.installed())).toBe('1.0.0');
+    expect(fakeHarness('grok').session.reportsStatus).toBe(true);
   });
 
   it('[ADFK-11] a prompter that reaches end or runs out of answers fails with a PromptError', async () => {

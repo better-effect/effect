@@ -2,10 +2,11 @@ import { fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../../agent-director/src/checks.ts';
 import type { HarnessID } from '../../../agent-director/src/model.ts';
-import type { CoreContract, HarnessPort } from '../../../agent-director/src/ports.ts';
+import type { HarnessPlugin } from '../../../agent-director/src/harness/contract.ts';
+import type { CoreContract } from '../../../agent-director/src/ports.ts';
 import { fakeGit, FAKE_SHA } from './fake-git.ts';
 import type { FakeGit } from './fake-git.ts';
-import { FOUR_HARNESS_IDS, fakeHarnesses } from './fake-harness.ts';
+import { FAKE_HARNESS_IDS, fakeHarnesses } from './fake-harness.ts';
 import type { HarnessSeed } from './fake-harness.ts';
 import { fakeCore, FULL_DOC } from './fake-core.ts';
 import type { FakeCore } from './fake-core.ts';
@@ -66,7 +67,7 @@ export interface World {
   readonly exec: FakeExec;
   readonly input: CheckInput;
   readonly deps: CheckDeps;
-  readonly harnesses: readonly HarnessPort[];
+  readonly harnesses: readonly HarnessPlugin[];
 }
 
 function coreOf(over: WorldOverrides): FakeCore {
@@ -91,7 +92,7 @@ function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
   });
 }
 
-function harnessesOf(over: WorldOverrides): readonly HarnessPort[] {
+function harnessesOf(over: WorldOverrides): readonly HarnessPlugin[] {
   const seeds: Record<HarnessID, HarnessSeed> = {
     claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'] },
     codex: { models: ['gpt-6-luna', 'gpt-6-sol'] },
@@ -100,7 +101,7 @@ function harnessesOf(over: WorldOverrides): readonly HarnessPort[] {
   };
   return fakeHarnesses(
     Object.fromEntries(
-      FOUR_HARNESS_IDS.map((kind) => [kind, { ...seeds[kind], ...over.harnesses?.[kind] }]),
+      FAKE_HARNESS_IDS.map((kind) => [kind, { ...seeds[kind], ...over.harnesses?.[kind] }]),
     ),
   );
 }

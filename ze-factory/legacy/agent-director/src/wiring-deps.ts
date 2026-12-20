@@ -14,7 +14,7 @@ import type { LaunchDeps } from './launch.ts';
 import type { WiringContext } from './loop-context.ts';
 import { homeOf } from './model.ts';
 import type { HarnessID, SlotRecord, WorktreeRecord } from './model.ts';
-import type { HarnessPort } from './ports.ts';
+import type { HarnessPlugin } from './harness/contract.ts';
 import type { RequestContext } from './request-kinds.ts';
 import { markerPrefixesOf } from './route-facts.ts';
 import type { ProcessLayout } from './route-facts.ts';
@@ -63,10 +63,13 @@ function shellPathOf(env: WiringContext['deps']['env']): string {
   return given === undefined || given === '' ? DEFAULT_SHELL : given;
 }
 
-function harnessesOf(c: WiringContext): readonly HarnessPort[] {
+function harnessesOf(c: WiringContext): readonly HarnessPlugin[] {
   return c.deps.harnesses.map((harness) =>
-    c.plan.coreDouble && harness.modelProof === undefined
-      ? { ...harness, modelProof: DOUBLE_MODEL_PROOF }
+    c.plan.coreDouble && harness.models.proof === undefined
+      ? {
+          ...harness,
+          models: { ...harness.models, proof: { line: DOUBLE_MODEL_PROOF, prefixes: [] } },
+        }
       : harness,
   );
 }
@@ -75,7 +78,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
   const harnesses = harnessesOf(c);
   return {
     core: c.core,
-    harnessOf: (id: HarnessID) => harnesses.find((harness) => harness.kind === id),
+    harnessOf: (id: HarnessID) => harnesses.find((harness) => harness.id === id),
     harnesses,
     vendorOf: (model) => c.plan.vendorPolicy.vendorOf(model),
     book: c.cell,

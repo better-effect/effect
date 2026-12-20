@@ -3,8 +3,9 @@ import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import type { LoginKind } from '../model.ts';
-import type { Exec, HarnessPort } from '../ports.ts';
-import { ANY_LINE, EXIT_TWICE, noEnv, outputOf, plainText, portOf } from './shared.ts';
+import type { Exec } from '../ports.ts';
+import type { HarnessFactory } from './contract.ts';
+import { anyLineProof, EXIT_TWICE, noEnv, outputOf, plainText, pluginOf } from './shared.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -12,6 +13,8 @@ export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
   'CODEX_API_KEY',
   'OPENAI_BASE_URL',
 ]);
+export const CODEX_NOTICE =
+  'Codex starts with its apps, plugins, browser and computer use turned off. It still loads the mcp_servers and the developer_instructions of its own config.toml. Check that file before you go.';
 export const CODEX_EFFORT = 'model_reasoning_effort=high';
 export const CODEX_NO_UPDATE_CHECK = 'check_for_update_on_startup=false';
 export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
@@ -66,17 +69,18 @@ function models(exec: Exec): Op<readonly string[]> {
   });
 }
 
-export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
-  return portOf({
-    kind: 'codex',
-    exec: input.exec,
+export const codexHarness: HarnessFactory = (host) =>
+  pluginOf({
+    id: 'codex',
+    displayName: 'Codex',
+    exec: host.exec,
     docs: CODEX_DOCS,
+    loginFix: 'codex login',
     keyVariables: CODEX_KEY_VARIABLES,
-    clearCommand: '/new',
-    exitKeys: EXIT_TWICE,
-    loginKind: () => login(input.exec),
-    models: () => models(input.exec),
-    startArgs: (model) => [
+    loginKind: () => login(host.exec),
+    modelList: () => models(host.exec),
+    proof: anyLineProof(),
+    startArgs: ({ model }) => [
       '--no-daemon',
       '-m',
       model,
@@ -88,7 +92,8 @@ export function codexHarness(input: { readonly exec: Exec }): HarnessPort {
       '--dangerously-bypass-approvals-and-sandbox',
     ],
     startEnv: noEnv,
+    exitKeys: EXIT_TWICE,
     reportsStatus: true,
-    modelProof: ANY_LINE,
+    startNotice: CODEX_NOTICE,
+    clearCommand: '/new',
   });
-}

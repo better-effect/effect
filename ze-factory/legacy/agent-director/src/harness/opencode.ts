@@ -3,14 +3,22 @@ import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import type { LoginKind } from '../model.ts';
-import type { Exec, ExecOutput, HarnessPort } from '../ports.ts';
-import { CLAUDE_KEY_VARIABLES } from './claude.ts';
-import { CODEX_KEY_VARIABLES } from './codex.ts';
-import { GROK_KEY_VARIABLES } from './grok.ts';
-import { EXIT_ONCE, outputOf, plainText, portOf } from './shared.ts';
+import type { Exec, ExecOutput } from '../ports.ts';
+import type { HarnessFactory } from './contract.ts';
+import { EXIT_ONCE, outputOf, plainText, pluginOf } from './shared.ts';
 
 export const OPENCODE_DOCS = 'https://opencode.ai/docs';
-export const OPENCODE_OWN_KEY_VARIABLES: readonly string[] = Object.freeze([
+export const OPENCODE_KEY_VARIABLES: readonly string[] = Object.freeze([
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'CLAUDE_CODE_USE_FOUNDRY',
+  'OPENAI_API_KEY',
+  'CODEX_API_KEY',
+  'OPENAI_BASE_URL',
+  'XAI_API_KEY',
+  'GROK_API_KEY',
   'OPENROUTER_API_KEY',
   'DEEPSEEK_API_KEY',
   'ZAI_API_KEY',
@@ -18,14 +26,6 @@ export const OPENCODE_OWN_KEY_VARIABLES: readonly string[] = Object.freeze([
   'GEMINI_API_KEY',
   'GOOGLE_API_KEY',
 ]);
-export const OPENCODE_KEY_VARIABLES: readonly string[] = Object.freeze(
-  [
-    ...CLAUDE_KEY_VARIABLES,
-    ...CODEX_KEY_VARIABLES,
-    ...GROK_KEY_VARIABLES,
-    ...OPENCODE_OWN_KEY_VARIABLES,
-  ].filter((name, at, names) => names.indexOf(name) === at),
-);
 export const OPENCODE_SHARED_LOGIN: Readonly<Record<string, string>> = Object.freeze({
   'opencode-go': 'opencode',
 });
@@ -96,17 +96,24 @@ function models(exec: Exec): Op<readonly string[]> {
   });
 }
 
-export function opencodeHarness(input: { readonly exec: Exec }): HarnessPort {
-  return portOf({
-    kind: 'opencode',
-    exec: input.exec,
+export function stripVendor(model: string): string {
+  const slash = model.indexOf('/');
+  return slash === -1 ? model : model.slice(slash + 1);
+}
+
+export const opencodeHarness: HarnessFactory = (host) =>
+  pluginOf({
+    id: 'opencode',
+    displayName: 'OpenCode',
+    exec: host.exec,
     docs: OPENCODE_DOCS,
+    loginFix: 'opencode auth login',
     keyVariables: OPENCODE_KEY_VARIABLES,
-    clearCommand: '/new',
-    exitKeys: EXIT_ONCE,
-    loginKind: () => login(input.exec),
-    models: () => models(input.exec),
+    loginKind: () => login(host.exec),
+    modelList: () => models(host.exec),
+    normalize: stripVendor,
     startArgs: () => ['--auto'],
     startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
+    exitKeys: EXIT_ONCE,
+    clearCommand: '/new',
   });
-}

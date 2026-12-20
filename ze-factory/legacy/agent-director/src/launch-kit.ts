@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Dialog } from './dialogs.ts';
+import type { Dialog } from './harness/contract.ts';
 import type { StateError } from './errors.ts';
 import { RUN_FILES } from './constants.ts';
 import { followUpLine, orderLine } from './launch-lines.ts';

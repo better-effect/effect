@@ -17,6 +17,7 @@ import type { ExecRule, FakeExec, FakeLog } from './fake-runtime.ts';
 import { fakeCore } from './fake-core.ts';
 import type { FakeCore } from './fake-core.ts';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR, sampleClaimed, sampleOrder } from './fixtures.ts';
+import { NO_DENIED } from '../../../agent-director/src/guarded-env.ts';
 import type { WorkState } from '../../../agent-director/src/model.ts';
 import type { GitPort } from '../../../agent-director/src/ports.ts';
 
@@ -91,6 +92,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     log,
     git: guarded,
     exec,
+    denied: NO_DENIED,
     core,
     beatOf: () => ({
       beatNow: () => {

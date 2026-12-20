@@ -12,10 +12,10 @@ import { corePort } from './airlocks/core.ts';
 import { listenSignals } from './airlocks/signals.ts';
 import { terminalPrompter } from './airlocks/terminal.ts';
 import { trackerPort } from './airlocks/tracker.ts';
+import { deniedOfFactories, programLookup } from './cli-harnesses.ts';
 import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeError, ContributeEnd } from './cli.ts';
 import { exitCodeOf, failLine } from './errors.ts';
-import { REGISTERED_IDS } from './harness/index.ts';
 import { makeLog } from './log.ts';
 import { HOME_FILES, homeOf } from './model.ts';
 import type { Environment } from './model.ts';
@@ -55,11 +55,6 @@ function toExit(error: ContributeError): ContributeExit {
   return new ContributeExit({ code: exitCodeOf(error), line: lineOf(error) });
 }
 
-function claudeFolderOf(environment: Environment, user: string): string {
-  const named = (environment['CLAUDE_CONFIG_DIR'] ?? '').trim();
-  return named === '' ? path.join(user, '.claude') : named;
-}
-
 function isAlive(pid: number): boolean {
   return settleSync(() => process.kill(pid, 0)).kind === 'ok';
 }
@@ -83,7 +78,16 @@ function report(result: Result<number, ContributeExit>): void {
 function entryOf(): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-entry')(async (ctx) => {
     const base: Environment = env;
-    const exec = execOf(base);
+    const probed = deniedOfFactories();
+    if (probed.impure.length > 0) {
+      return ctx.fail(
+        new ContributeExit({
+          code: 1,
+          line: `contribute: harness ${probed.impure.join(', ')} runs a command while it is built`,
+        }),
+      );
+    }
+    const exec = execOf(base, { denied: probed.denied });
     const counter = ghCounter();
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
@@ -99,7 +103,7 @@ function entryOf(): Op<number, ContributeExit> {
       corePort({
         command,
         exec,
-        harnessOf: (program) => REGISTERED_IDS.find((id) => id === program),
+        harnessOf: programLookup(probed.ids),
       });
     const git: ContributeDeps['git'] = (clone) => gitPort({ mainClone: clone, exec });
     const tracker: ContributeDeps['tracker'] = (repository) =>
@@ -120,8 +124,7 @@ function entryOf(): Op<number, ContributeExit> {
       prompter: terminalPrompter({ input: stdin, output: stdout }),
       files,
       mainCloneOf: (from) => mainCloneOf({ cwd: from, exec }),
-      claudeSettings: () =>
-        files.readText(path.join(claudeFolderOf(base, homedir()), 'settings.json')),
+      userHome: homedir(),
       git,
       core,
       tracker,

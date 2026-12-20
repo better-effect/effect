@@ -2,14 +2,9 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import {
-  contribute,
-  decodeConfig,
-  HC_VARIABLE,
-  parseFlags,
-  USAGE,
-} from '../agent-director/src/cli.ts';
+import { contribute, HC_VARIABLE, parseFlags, USAGE } from '../agent-director/src/cli.ts';
 import type { ContributeDeps, ContributeEnd } from '../agent-director/src/cli.ts';
+import { decodeConfig } from '../agent-director/src/cli-config.ts';
 import {
   CheckFailed,
   Declined,
@@ -74,11 +69,14 @@ interface Started {
   readonly repositories: readonly string[];
 }
 
-function filesOf(): FakeFiles {
+const USER_HOME = '/home/octo';
+
+function filesOf(extra: Readonly<Record<string, string>> = {}): FakeFiles {
   return fakeFiles({
     texts: {
       [CONFIG_FILE]: JSON.stringify(sampleConfig()),
       [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+      ...extra,
     },
   });
 }
@@ -97,7 +95,11 @@ async function started(
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
   const w = world({ ...(asked ? { coreDouble: true } : {}), ...over.world });
   const prompter = fakePrompter(replies);
-  const files = over.files ?? filesOf();
+  const files =
+    over.files ??
+    filesOf(
+      over.settings === undefined ? {} : { [`${USER_HOME}/.claude/settings.json`]: over.settings },
+    );
   const commands: Command[] = [];
   const repositories: string[] = [];
   const deps: ContributeDeps = {
@@ -109,7 +111,7 @@ async function started(
     prompter,
     files,
     mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
-    claudeSettings: () => valueOp(over.settings),
+    userHome: USER_HOME,
     git: () => over.git?.(w.git) ?? w.git,
     core: (command) => {
       commands.push(command);
@@ -278,7 +280,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     ]);
     expect(end.plan.vendorPolicy.vendorOf('claude-sonnet-5-5')).toBe('Anthropic');
     expect(end.plan.report.telemetry).toBe(true);
-    expect(end.harnesses.map((harness) => harness.kind)).toStrictEqual([
+    expect(end.harnesses.map((harness) => harness.id)).toStrictEqual([
       'claude',
       'codex',
       'opencode',
@@ -359,7 +361,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         prompter,
         files,
         mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
-        claudeSettings: () => valueOp(undefined),
+        userHome: USER_HOME,
         git: () => w.git,
         core: () => w.core,
         tracker: () => w.tracker,
@@ -454,7 +456,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         exec: fakeExec([]),
         prompter,
         files: filesOf(),
-        claudeSettings: () => valueOp(undefined),
+        userHome: USER_HOME,
         mainCloneOf: () => async () =>
           Promise.resolve({
             kind: 'failure',
@@ -615,7 +617,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         prompter,
         files,
         mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
-        claudeSettings: () => valueOp(undefined),
+        userHome: USER_HOME,
         git: () => w.git,
         core: () => w.core,
         tracker: () => w.tracker,

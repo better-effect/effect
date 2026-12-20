@@ -1,19 +1,20 @@
 import path from 'node:path';
 import { map, mapError, orElse } from '@better-effect/core';
-import { causeOf, err, ok, op, panic } from '@better-effect/kernel';
-import type { Op, OpResult, Result } from '@better-effect/kernel';
-import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
-import { parseJson } from '@better-effect/tools-io';
+import { causeOf, op, panic } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
 import { checkCore, firstStop, isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
+import { decodeConfig } from './cli-config.ts';
 import { readJobs } from './cli-jobs.ts';
 import { USAGE } from './cli-usage.ts';
 import { CheckFailed, DirectorRunning, UsageError } from './errors.ts';
 import type { Declined, GitError, StateError } from './errors.ts';
 import { parseFlags } from './flags.ts';
 import { confirmAndMove } from './go-move.ts';
-import { harnessRegistry } from './harness/index.ts';
+import { noticesOf, pluginsOf } from './cli-harnesses.ts';
+import type { HarnessSource } from './cli-harnesses.ts';
+import type { HarnessPlugin } from './harness/contract.ts';
 import { CORE_TESTED_VERSION } from './model.ts';
 import type {
   Answer,
@@ -26,18 +27,10 @@ import type {
   StartPlan,
 } from './model.ts';
 import { repositoryOf, vendorPolicyOf } from './models-policy.ts';
-import type {
-  Exec,
-  DirectorFiles,
-  GitPort,
-  HarnessPort,
-  CorePort,
-  Prompter,
-  TrackerPort,
-} from './ports.ts';
+import type { Exec, DirectorFiles, GitPort, CorePort, Prompter, TrackerPort } from './ports.ts';
 import { spaceOf } from './space.ts';
 import { checkLine, statusLines, summaryLines } from './summary.ts';
-import type { JobSummaryInput } from './summary.ts';
+import type { HarnessNotice, JobSummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
@@ -57,7 +50,7 @@ export interface ContributeDeps {
   readonly prompter: Prompter;
   readonly files: DirectorFiles;
   readonly mainCloneOf: (cwd: string) => Op<string, GitError>;
-  readonly claudeSettings: () => Op<string | undefined, StateError>;
+  readonly userHome: string;
   readonly git: (mainClone: string) => GitPort;
   readonly core: (command: Command) => CorePort;
   readonly tracker: (repository: string) => TrackerPort;
@@ -71,69 +64,19 @@ export type ContributeEnd =
   | {
       readonly kind: 'go';
       readonly plan: StartPlan;
-      readonly harnesses: readonly HarnessPort[];
+      readonly harnesses: readonly HarnessPlugin[];
     };
 export type ContributeError = UsageError | CheckFailed | Declined | DirectorRunning | StateError;
 
 const DONE: ContributeEnd = Object.freeze({ kind: 'done', code: 0 });
 
-export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {
-  const parsed = parseJson(text);
-  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) {
-    return err(new UsageError({ message: 'the config file is not a JSON object' }));
-  }
-  const root = parsed.value;
-  const problems: string[] = [];
-  const text1 = (source: unknown, key: string, label: string): string => {
-    const found = propertyOf(source, key, isString);
-    if ((found?.trim() ?? '') === '') problems.push(label);
-    return found ?? '';
+function sourceOf(deps: ContributeDeps): HarnessSource {
+  return {
+    exec: deps.exec,
+    env: deps.env,
+    userHome: deps.userHome,
+    readText: deps.files.readText,
   };
-  const list = (source: unknown, key: string): readonly string[] => {
-    const found = propertyOf(source, key, isArray);
-    const words = (found ?? []).filter(isString);
-    if (words.length !== found?.length || words.length === 0) problems.push(key);
-    return words;
-  };
-  const jobs = root['jobTasks'];
-  const config: DirectorConfig = {
-    modelsFile: text1(root, 'modelsFile', 'modelsFile'),
-    repositoryFile: text1(root, 'repositoryFile', 'repositoryFile'),
-    workOrderTask: text1(root, 'workOrderTask', 'workOrderTask'),
-    telemetryCheck: list(root, 'telemetryCheck'),
-    telemetrySetup: list(root, 'telemetrySetup'),
-    telemetryDoc: text1(root, 'telemetryDoc', 'telemetryDoc'),
-    processFolder: text1(root, 'processFolder', 'processFolder'),
-    processEntry: text1(root, 'processEntry', 'processEntry'),
-    worktreesFolder: text1(root, 'worktreesFolder', 'worktreesFolder'),
-    scratchFolder: text1(root, 'scratchFolder', 'scratchFolder'),
-    nxCacheFolder: text1(root, 'nxCacheFolder', 'nxCacheFolder'),
-    limitsFile: text1(root, 'limitsFile', 'limitsFile'),
-    markersFile: text1(root, 'markersFile', 'markersFile'),
-    transitionFiles: list(root, 'transitionFiles'),
-    routeFiles: list(root, 'routeFiles'),
-    inputsBeforeExecutionFile: text1(
-      root,
-      'inputsBeforeExecutionFile',
-      'inputsBeforeExecutionFile',
-    ),
-    roundNumberFile: text1(root, 'roundNumberFile', 'roundNumberFile'),
-    otelReport: list(root, 'otelReport'),
-    workerReport: list(root, 'workerReport'),
-    redScope: list(root, 'redScope'),
-    cleanRoom: list(root, 'cleanRoom'),
-    attemptsFolder: text1(root, 'attemptsFolder', 'attemptsFolder'),
-    jobTasks: {
-      sweep: text1(jobs, 'sweep', 'jobTasks.sweep'),
-      watch: text1(jobs, 'watch', 'jobTasks.watch'),
-      polish: text1(jobs, 'polish', 'jobTasks.polish'),
-      heal: text1(jobs, 'heal', 'jobTasks.heal'),
-    },
-    selfPaths: list(root, 'selfPaths'),
-  };
-  return problems.length === 0
-    ? ok(config)
-    : err(new UsageError({ message: `the config file has no valid ${problems.join(', ')}` }));
 }
 
 function constant<A>(name: string, value: A): Op<A> {
@@ -241,6 +184,7 @@ function summaryOf(input: {
   readonly saved: DirectorState | undefined;
   readonly repository: string;
   readonly space: string | undefined;
+  readonly notices: readonly HarnessNotice[];
 }): readonly string[] {
   const { summary, saved, ...rest } = input;
   return summaryLines({
@@ -276,8 +220,7 @@ function startPlan(
           tracker,
           git: deps.git(mainClone),
           exec: deps.exec,
-          harnesses: (claudeModels) =>
-            harnessRegistry({ exec: deps.exec, claudeModels, settings: deps.claudeSettings() }),
+          harnesses: (listedIDs) => pluginsOf(sourceOf(deps), listedIDs),
         },
       ),
     );
@@ -300,6 +243,7 @@ function startPlan(
         { files: deps.files, tracker, ask },
       ),
     );
+    const harnesses = pluginsOf(sourceOf(deps), policy.listedIDs);
     const vendors = vendorPolicyOf(policy, flags.anyReviewer);
     const slots = deps.slotsOf(answer, (line) => vendors.vendorOf(line.model));
     if (slots.kind === 'failure') return ctx.fail(slots.error);
@@ -316,6 +260,7 @@ function startPlan(
       saved,
       repository,
       space,
+      notices: noticesOf(harnesses),
     })) {
       deps.prompter.say(line);
     }
@@ -343,11 +288,7 @@ function startPlan(
         coreDouble: start.double && isCoreDouble(report.coreVersion),
         space,
       },
-      harnesses: harnessRegistry({
-        exec: deps.exec,
-        claudeModels: policy.claudeModels,
-        settings: deps.claudeSettings(),
-      }),
+      harnesses,
     };
   });
 }

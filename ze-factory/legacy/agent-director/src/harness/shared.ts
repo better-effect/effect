@@ -2,7 +2,10 @@ import { orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { HarnessID, LoginKind } from '../model.ts';
-import type { Exec, ExecOutput, HarnessPort } from '../ports.ts';
+import type { Exec, ExecOutput } from '../ports.ts';
+import { NO_DENIED } from '../guarded-env.ts';
+import type { DeniedVariables } from '../guarded-env.ts';
+import type { Dialog, HarnessPlugin, HarnessStartInput, ModelProof } from './contract.ts';
 
 export const HARNESS_COMMAND_LIMIT_MS = 25_000;
 export const ESCAPE_CODE = 27;
@@ -34,38 +37,62 @@ export function installedVersion(exec: Exec, command: string): Op<string | undef
   });
 }
 
-export interface HarnessSeed {
-  readonly kind: HarnessID;
+export interface PluginSeed {
+  readonly id: HarnessID;
+  readonly displayName: string;
   readonly exec: Exec;
   readonly docs: string;
+  readonly loginFix: string;
   readonly keyVariables: readonly string[];
-  readonly clearCommand: string;
-  readonly exitKeys: readonly (readonly string[])[];
+  readonly deniedVariables?: DeniedVariables;
   readonly loginKind: () => Op<LoginKind>;
-  readonly models: () => Op<readonly string[]>;
-  readonly startArgs: (model: string, slot: string) => readonly string[];
+  readonly modelList: () => Op<readonly string[]>;
+  readonly normalize?: (model: string) => string;
+  readonly proof?: ModelProof;
+  readonly startArgs: (input: HarnessStartInput) => readonly string[];
   readonly startEnv: (model: string) => Readonly<Record<string, string>>;
+  readonly dialogs?: readonly Dialog[];
+  readonly exitKeys: readonly (readonly string[])[];
   readonly reportsStatus?: boolean;
-  readonly modelProof?: Readonly<RegExp>;
+  readonly startNotice?: string;
+  readonly clearCommand: string;
 }
 
 export const ANY_LINE: Readonly<RegExp> = Object.freeze(/\S/u);
 
-export function portOf(seed: HarnessSeed): HarnessPort {
+export function anyLineProof(prefixes: readonly string[] = []): ModelProof {
+  return Object.freeze({ line: ANY_LINE, prefixes: Object.freeze([...prefixes]) });
+}
+
+function identity(model: string): string {
+  return model;
+}
+
+export function pluginOf(seed: PluginSeed): HarnessPlugin {
   return {
-    kind: seed.kind,
-    command: seed.kind,
-    docs: seed.docs,
-    keyVariables: seed.keyVariables,
-    clearCommand: seed.clearCommand,
-    exitKeys: seed.exitKeys,
-    reportsStatus: seed.reportsStatus ?? false,
-    modelProof: seed.modelProof,
-    installed: () => installedVersion(seed.exec, seed.kind),
-    loginKind: seed.loginKind,
-    models: seed.models,
-    startArgs: seed.startArgs,
-    startEnv: seed.startEnv,
+    id: seed.id,
+    displayName: seed.displayName,
+    install: {
+      command: seed.id,
+      docs: seed.docs,
+      installed: () => installedVersion(seed.exec, seed.id),
+    },
+    auth: {
+      loginKind: seed.loginKind,
+      loginFix: seed.loginFix,
+      keyVariables: seed.keyVariables,
+      deniedVariables: seed.deniedVariables ?? NO_DENIED,
+    },
+    models: { list: seed.modelList, normalize: seed.normalize ?? identity, proof: seed.proof },
+    session: {
+      startCommand: (input) => [seed.id, ...seed.startArgs(input)],
+      startEnv: seed.startEnv,
+      dialogs: seed.dialogs ?? [],
+      exitKeys: seed.exitKeys,
+      reportsStatus: seed.reportsStatus ?? false,
+      startNotice: seed.startNotice,
+    },
+    clear: { command: seed.clearCommand },
   };
 }
 

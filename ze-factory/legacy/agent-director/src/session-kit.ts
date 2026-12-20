@@ -5,7 +5,9 @@ import { CORE_LABELS } from './constants.ts';
 import { isNotFound } from './host-vocabulary.ts';
 import { isoOf } from './model.ts';
 import type { DirectorState, HarnessID, SessionRecord, SlotRecord } from './model.ts';
-import type { HarnessPort, CorePort, Log } from './ports.ts';
+import type { Dialog } from './harness/contract.ts';
+import type { HarnessPlugin } from './harness/contract.ts';
+import type { CorePort, Log } from './ports.ts';
 import type { ShellKind } from './session-env.ts';
 import type { SlotOwner, SlotPlan } from './slots.ts';
 import type { StateCell } from './state-cell.ts';
@@ -20,8 +22,8 @@ export interface SessionPaths {
 export interface SessionDeps {
   readonly core: CorePort;
   readonly shellPath: string;
-  readonly harnessOf: (id: HarnessID) => HarnessPort | undefined;
-  readonly harnesses: readonly HarnessPort[];
+  readonly harnessOf: (id: HarnessID) => HarnessPlugin | undefined;
+  readonly harnesses: readonly HarnessPlugin[];
   readonly vendorOf: (model: string) => string | undefined;
   readonly book: StateCell;
   readonly clock: Clock;
@@ -49,6 +51,10 @@ export const HARNESS_APPEAR_MS = 5_000;
 export const MAX_START_DIALOGS = 3;
 export const RETRY_START_MS = 300_000;
 export const WHY_MAX = 200;
+
+export function dialogsOf(deps: SessionDeps, harness: HarnessID): readonly Dialog[] {
+  return deps.harnessOf(harness)?.session.dialogs ?? [];
+}
 
 export function unregisteredWhy(harness: HarnessID): string {
   return `harness ${harness} is not registered`;
@@ -115,7 +121,7 @@ export function endHarness(
   input: { readonly target: string; readonly harness: HarnessID },
 ): Op<boolean> {
   return op('end-harness')(async (ctx) => {
-    const groups = deps.harnessOf(input.harness)?.exitKeys ?? [];
+    const groups = deps.harnessOf(input.harness)?.session.exitKeys ?? [];
     for (const [at, group] of groups.entries()) {
       const sent = await ctx.use(tried(deps.core.keys(input.target, group)));
       if (!sent.ok) return isNotFound(sent.error.code);

@@ -20,9 +20,7 @@ import type {
   AgentStatus,
   DirectorState,
   Environment,
-  HarnessID,
   JSONValue,
-  LoginKind,
   TerminalPlace,
 } from './model.ts';
 
@@ -183,21 +181,6 @@ export interface GitPort {
   countCommits: (cwd: string, range: string) => Op<number, GitError>;
   ownCommits: (cwd: string, base: string) => Op<readonly string[], GitError>;
   push: (cwd: string, refspec: string, env: Environment) => Op<string, GitError>;
-}
-export interface HarnessPort {
-  readonly kind: HarnessID;
-  readonly command: string;
-  readonly docs: string;
-  readonly keyVariables: readonly string[];
-  readonly clearCommand: string;
-  readonly exitKeys: readonly (readonly string[])[];
-  readonly reportsStatus: boolean;
-  readonly modelProof: Readonly<RegExp> | undefined;
-  installed: () => Op<string | undefined>;
-  loginKind: () => Op<LoginKind>;
-  models: () => Op<readonly string[]>;
-  startArgs: (model: string, slot: string) => readonly string[];
-  startEnv: (model: string) => Readonly<Record<string, string>>;
 }
 export interface ExecInput {
   readonly command: string;

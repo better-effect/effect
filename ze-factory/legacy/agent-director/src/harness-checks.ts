@@ -3,28 +3,22 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { constant, limitText, lineOf } from './check-line.ts';
 import type { CheckID, CheckLine } from './check-line.ts';
-import { keyVariablesSet } from './harness/index.ts';
+import { keyVariablesSet } from './harness/contract.ts';
+import type { HarnessPlugin } from './harness/contract.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
-import type { Environment, HarnessID } from './model.ts';
+import type { Environment } from './model.ts';
 import { offerOf } from './models-policy.ts';
 import type { ModelsPolicy, Offer } from './models-policy.ts';
-import type { HarnessPort } from './ports.ts';
 
 export const PROBE_CONCURRENCY = 4;
-export const LOGIN_FIXES: Readonly<Record<HarnessID, string>> = Object.freeze({
-  claude: 'claude auth login',
-  codex: 'codex login',
-  opencode: 'opencode auth login',
-  grok: 'grok login',
-});
 
 export interface UsableHarness {
-  readonly harness: HarnessPort;
+  readonly harness: HarnessPlugin;
   readonly version: string;
   readonly offer: Offer;
 }
 export interface HarnessChecksInput {
-  readonly harnesses: readonly HarnessPort[];
+  readonly harnesses: readonly HarnessPlugin[];
   readonly policy: ModelsPolicy | undefined;
   readonly coreDouble: boolean;
   readonly dryRun: boolean;
@@ -40,14 +34,14 @@ interface Judged<B> {
   readonly kept: B | undefined;
 }
 interface Probe<B> extends Judged<B> {
-  readonly harness: HarnessPort;
+  readonly harness: HarnessPlugin;
 }
 interface Installed {
-  readonly harness: HarnessPort;
+  readonly harness: HarnessPlugin;
   readonly version: string;
 }
 function probe<A, B>(
-  harness: HarnessPort,
+  harness: HarnessPlugin,
   id: CheckID,
   name: string,
   work: Op<A>,
@@ -55,9 +49,9 @@ function probe<A, B>(
 ): Op<Probe<B>> {
   const late = lineOf(
     id,
-    `${harness.kind} ${name}`,
+    `${harness.id} ${name}`,
     'WARN',
-    `${harness.kind} did not answer in ${limitText()}; left out`,
+    `${harness.id} did not answer in ${limitText()}; left out`,
   );
   return timeout(
     map(work, (value) => ({ harness, ...judge(value) })),
@@ -66,18 +60,21 @@ function probe<A, B>(
   );
 }
 
-function installedProbe(harness: HarnessPort): Op<Probe<string>> {
-  const name = `${harness.kind} installed`;
-  return probe(harness, '8', 'installed', harness.installed(), (version): Judged<string> =>
+function installedProbe(harness: HarnessPlugin): Op<Probe<string>> {
+  const name = `${harness.id} installed`;
+  return probe(harness, '8', 'installed', harness.install.installed(), (version): Judged<string> =>
     version === undefined
-      ? { line: lineOf('8', name, 'WARN', `not found. Docs: ${harness.docs}`), kept: undefined }
+      ? {
+          line: lineOf('8', name, 'WARN', `not found. Docs: ${harness.install.docs}`),
+          kept: undefined,
+        }
       : { line: lineOf('8', name, 'OK', version), kept: version },
   );
 }
 
-function loginProbe(harness: HarnessPort): Op<Probe<true>> {
-  const name = `${harness.kind} login`;
-  return probe(harness, '10', 'login', harness.loginKind(), (kind): Judged<true> =>
+function loginProbe(harness: HarnessPlugin): Op<Probe<true>> {
+  const name = `${harness.id} login`;
+  return probe(harness, '10', 'login', harness.auth.loginKind(), (kind): Judged<true> =>
     kind === 'subscription'
       ? { line: lineOf('10', name, 'OK', 'subscription'), kept: true }
       : {
@@ -85,18 +82,18 @@ function loginProbe(harness: HarnessPort): Op<Probe<true>> {
             '10',
             name,
             'WARN',
-            `${harness.kind} login is ${kind}; left out`,
-            LOGIN_FIXES[harness.kind],
+            `${harness.id} login is ${kind}; left out`,
+            harness.auth.loginFix,
           ),
           kept: undefined,
         },
   );
 }
 
-function modelsProbe(harness: HarnessPort, policy: ModelsPolicy): Op<Probe<Offer>> {
-  const name = `${harness.kind} models`;
-  return probe(harness, '11', 'models', harness.models(), (listed): Judged<Offer> => {
-    const offer = offerOf(harness.kind, listed, policy);
+function modelsProbe(harness: HarnessPlugin, policy: ModelsPolicy): Op<Probe<Offer>> {
+  const name = `${harness.id} models`;
+  return probe(harness, '11', 'models', harness.models.list(), (listed): Judged<Offer> => {
+    const offer = offerOf(harness.models.normalize, listed, policy);
     return offer.kept.length === 0
       ? {
           line: lineOf(
@@ -119,7 +116,7 @@ function modelsProbe(harness: HarnessPort, policy: ModelsPolicy): Op<Probe<Offer
   });
 }
 
-function keyLine(found: readonly HarnessPort[], env: Environment): CheckLine {
+function keyLine(found: readonly HarnessPlugin[], env: Environment): CheckLine {
   const hits = keyVariablesSet(found, env);
   if (hits.length === 0) return lineOf('9', 'key variables', 'OK', 'none is set');
   const text = hits.map((hit) => `${hit.name} (${hit.harnesses.join(', ')})`).join(', ');
@@ -139,16 +136,16 @@ function verifiedLines(
   if (input.dryRun) return { lines: [], kept: found };
   const marked = found.map((item) => ({
     item,
-    verified: item.harness.reportsStatus || input.coreDouble,
+    verified: item.harness.session.reportsStatus || input.coreDouble,
   }));
   const lines = marked.map(({ item, verified }) =>
     verified
-      ? lineOf('8b', `${item.harness.kind} reports its status to herdr-core`, 'OK', 'yes')
+      ? lineOf('8b', `${item.harness.id} reports its status to herdr-core`, 'OK', 'yes')
       : lineOf(
           '8b',
-          `${item.harness.kind} reports its status to herdr-core`,
+          `${item.harness.id} reports its status to herdr-core`,
           'WARN',
-          `${item.harness.kind} does not report its status to herdr-core yet; left out`,
+          `${item.harness.id} does not report its status to herdr-core yet; left out`,
         ),
   );
   const kept = marked.filter(({ verified }) => verified).map(({ item }) => item);

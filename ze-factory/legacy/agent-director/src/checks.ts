@@ -12,7 +12,8 @@ import type { UsableHarness } from './harness-checks.ts';
 import type { DirectorConfig, Environment } from './model.ts';
 import { policyOf } from './models-policy.ts';
 import type { ModelsPolicy } from './models-policy.ts';
-import type { Exec, GitPort, HarnessPort, CorePort, TrackerPort } from './ports.ts';
+import type { HarnessPlugin } from './harness/contract.ts';
+import type { Exec, GitPort, CorePort, TrackerPort } from './ports.ts';
 import { DEFAULT_SHELL, shellKindOf } from './session-env.ts';
 import { telemetryStep } from './telemetry-check.ts';
 
@@ -50,7 +51,7 @@ export interface CheckDeps {
   readonly tracker: Pick<TrackerPort, 'login' | 'canWrite'>;
   readonly git: GitPort;
   readonly exec: Exec;
-  readonly harnesses: (claudeModels: readonly string[]) => readonly HarnessPort[];
+  readonly harnesses: (listedIDs: readonly string[]) => readonly HarnessPlugin[];
 }
 export interface MachineReport {
   readonly lines: readonly CheckLine[];
@@ -295,9 +296,10 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
       add(read.line);
       ({ policy } = read);
     }
+    const registry = deps.harnesses(policy?.listedIDs ?? []);
     const harnesses = await ctx.use(
       harnessChecks({
-        harnesses: deps.harnesses(policy?.claudeModels ?? []),
+        harnesses: registry,
         policy,
         coreDouble: input.coreDouble && isCoreDouble(coreVersion),
         dryRun: input.dryRun,
@@ -311,7 +313,8 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
           config: input.config,
           mainClone: input.mainClone,
           dryRun: input.dryRun,
-          roster: harnesses.usable.map((item) => item.harness.kind),
+          roster: harnesses.usable.map((item) => item.harness.displayName),
+          known: registry.map((item) => item.displayName),
         },
         deps.exec,
       ),

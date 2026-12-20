@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_LABELS } from './constants.ts';
 import { bottomOf, lastLine, matchDialog } from './dialogs.ts';
-import type { Dialog } from './dialogs.ts';
+import type { Dialog } from './harness/contract.ts';
 import { ENV_MARK, shellQuote } from './session-env.ts';
 import {
   DIALOG_PROBE_MS,
@@ -12,6 +12,7 @@ import {
   MAX_START_DIALOGS,
   PROOF_MS,
   POLL_MS,
+  dialogsOf,
   setSummary,
   START_MS,
   unregisteredWhy,
@@ -48,7 +49,8 @@ export function coreWhy(code: string): string {
 export function harnessLine(deps: SessionDeps, input: BootInput): string | undefined {
   const harness = deps.harnessOf(input.harness);
   if (harness === undefined) return undefined;
-  return [harness.command, ...harness.startArgs(input.model, input.slot)]
+  return harness.session
+    .startCommand({ model: input.model, slot: input.slot })
     .map((word) => shellQuote(word, deps.shell))
     .join(' ');
 }
@@ -115,7 +117,7 @@ export function startDialogs(deps: SessionDeps, input: BootInput): Op<Mid> {
     for (let round = 0; round < MAX_START_DIALOGS; round += 1) {
       const read = await ctx.use(tried(deps.core.read(input.slot)));
       if (!read.ok) return stop(notStarted(coreWhy(read.error.code)));
-      const dialog = matchDialog(read.value, input.harness, 'start');
+      const dialog = matchDialog(read.value, dialogsOf(deps, input.harness), 'start');
       if (dialog === undefined) return stop(await ctx.use(waitingFor(deps, input, read.value)));
       const sent = await ctx.use(tried(deps.core.keys(input.slot, dialog.keys)));
       if (!sent.ok) return stop(notStarted(coreWhy(sent.error.code)));
@@ -137,7 +139,9 @@ export function startDialogs(deps: SessionDeps, input: BootInput): Op<Mid> {
 function showsKnownDialog(deps: SessionDeps, input: BootInput): Op<boolean> {
   return op('start-known-dialog')(async (ctx) => {
     const read = await ctx.use(tried(deps.core.read(input.slot)));
-    return read.ok && matchDialog(read.value, input.harness, 'start') !== undefined;
+    return (
+      read.ok && matchDialog(read.value, dialogsOf(deps, input.harness), 'start') !== undefined
+    );
   });
 }
 

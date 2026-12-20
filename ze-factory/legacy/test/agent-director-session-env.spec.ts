@@ -1,4 +1,6 @@
-import { DENIED_NAMES } from '../agent-director/src/guarded-env.ts';
+import { deniedNamesOf } from '../agent-director/src/guarded-env.ts';
+import { CLAUDE_DENIED } from '../agent-director/src/harness/claude.ts';
+import type { ModelProof } from '../agent-director/src/harness/contract.ts';
 import { describe, expect, it } from '@rstest/core';
 import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';
 import {
@@ -18,6 +20,9 @@ import { ok, settle } from '@better-effect/kernel';
 import type { HarnessID } from '../agent-director/src/model.ts';
 import { HOME, NX_CACHE } from './support/agent-director/session-kit.ts';
 
+function withClaude(line: RegExp): ModelProof {
+  return { line, prefixes: ['claude-'] };
+}
 const harnessOf = (kind: HarnessID): ReturnType<typeof fakeHarness> => fakeHarness(kind);
 const KEYS =
   'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL OPENROUTER_API_KEY DEEPSEEK_API_KEY ZAI_API_KEY ZHIPU_API_KEY GEMINI_API_KEY GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_TOKEN GITHUB_TOKEN NX_WORKSPACE_ROOT_PATH CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SSE_PORT VSCODE_IPC_HOOK VSCODE_IPC_HOOK_CLI VSCODE_GIT_IPC_HANDLE';
@@ -98,26 +103,31 @@ describe('session environment: unit tests generated from this BDD description: G
     expect(names.join(' ')).toBe(KEYS);
     expect(new Set(names).size).toBe(names.length);
     const doubled = keyVariablesOf(
-      fakeHarnesses({}).map((harness) => ({ ...harness, keyVariables: ['GH_TOKEN'] })),
+      fakeHarnesses({}).map((harness) => ({
+        ...harness,
+        auth: { ...harness.auth, keyVariables: ['GH_TOKEN'] },
+      })),
     );
-    expect(doubled).toStrictEqual(['GH_TOKEN', 'GITHUB_TOKEN', ...DENIED_NAMES]);
+    expect(doubled).toStrictEqual(['GH_TOKEN', 'GITHUB_TOKEN', ...deniedNamesOf(CLAUDE_DENIED)]);
   });
 
   it('[ADEV-07] the model proof needs a matching line that holds the model id', () => {
-    const proof = /claude/u;
+    const proof = withClaude(/claude/u);
     expect(
       provesModel('welcome\n  ▘▘ ▝▝  claude-sonnet-5-5 · Claude Max\n', proof, 'claude-sonnet-5-5'),
     ).toBe(true);
     expect(
       provesModel('claude --model other\nsonnet-5-5 elsewhere', proof, 'claude-sonnet-5-5'),
     ).toBe(false);
-    expect(provesModel('opencode glm-5 ready', /opencode/u, 'openrouter/glm-5')).toBe(true);
+    expect(provesModel('opencode glm-5 ready', withClaude(/opencode/u), 'openrouter/glm-5')).toBe(
+      true,
+    );
     expect(provesModel('CLAUDE-SONNET-5-5 claude', proof, 'claude-sonnet-5-5')).toBe(true);
   });
 
   it('[ADEV-11] the echo of the start command in the shell is no proof, because it holds the model id before the harness drew anything', () => {
     const echo = '% claude --model claude-sonnet-5-5 --permission-mode bypassPermissions -n slot';
-    const any = /\S/u;
+    const any = withClaude(/\S/u);
     expect(provesModel(echo, any, 'claude-sonnet-5-5')).toBe(false);
     expect(
       provesModel('% codex -m gpt-6-luna -c model_reasoning_effort=high', any, 'gpt-6-luna'),
@@ -129,7 +139,7 @@ describe('session environment: unit tests generated from this BDD description: G
   });
 
   it('[ADEV-14] the echo of the quoted harness line is no proof, in a posix or a fish quoting, in one line or wrapped (invalid)', () => {
-    const any = /\S/u;
+    const any = withClaude(/\S/u);
     const posix = "'codex' '--no-daemon' '-m' 'gpt-6-luna' '-c' 'model_reasoning_effort=high'";
     expect(provesModel(posix, any, 'gpt-6-luna')).toBe(false);
     expect(provesModel("'claude' '--model' 'claude-sonnet-5-5'", any, 'claude-sonnet-5-5')).toBe(
@@ -143,7 +153,7 @@ describe('session environment: unit tests generated from this BDD description: G
   });
 
   it('[ADEV-12] the model line of a harness that writes the display name of the model is a proof', () => {
-    const any = /\S/u;
+    const any = withClaude(/\S/u);
     expect(provesModel('Sonnet 5.5 · Claude Max', any, 'claude-sonnet-5-5')).toBe(true);
     expect(provesModel('model:     gpt-6-luna   /model to change', any, 'gpt-6-luna')).toBe(true);
     expect(provesModel('Sonnet 4.5 · Claude Max', any, 'claude-sonnet-5-5')).toBe(false);
@@ -152,7 +162,7 @@ describe('session environment: unit tests generated from this BDD description: G
   });
 
   it('[ADEV-13] a line with a flag that is not followed by the model id may still prove the model', () => {
-    const any = /\S/u;
+    const any = withClaude(/\S/u);
     expect(provesModel('--verbose on | claude-sonnet-5-5 ready', any, 'claude-sonnet-5-5')).toBe(
       true,
     );
@@ -161,10 +171,10 @@ describe('session environment: unit tests generated from this BDD description: G
 
   it('[ADEV-08] a missing proof pattern proves nothing, and a pattern with the flag g does not carry state', () => {
     expect(provesModel('claude claude-sonnet-5-5', undefined, 'claude-sonnet-5-5')).toBe(false);
-    const sticky = /claude/gu;
+    const sticky = withClaude(/claude/gu);
     expect(provesModel('claude claude-sonnet-5-5', sticky, 'claude-sonnet-5-5')).toBe(true);
     expect(provesModel('claude claude-sonnet-5-5', sticky, 'claude-sonnet-5-5')).toBe(true);
-    expect(provesModel('', /claude/u, 'claude-sonnet-5-5')).toBe(false);
+    expect(provesModel('', withClaude(/claude/u), 'claude-sonnet-5-5')).toBe(false);
   });
 
   it('[ADEV-09] the try helper gives a value or the typed failure, and a defect stays a defect', async () => {
@@ -221,11 +231,20 @@ describe('session environment: unit tests generated from this BDD description: G
     expect(unset).toStrictEqual([...new Set(unset)].toSorted());
     expect(unset).toContain('ANTHROPIC_API_KEY');
     expect(unset).toContain('CODEX_API_KEY');
-    for (const name of DENIED_NAMES) expect(unset).toContain(name);
+    for (const name of deniedNamesOf(CLAUDE_DENIED)) expect(unset).toContain(name);
     expect(unset).not.toContain('GH_TOKEN');
   });
 
   it('[ADEV-17] jobUnset of no harness holds only the denied names, sorted (exceptional)', () => {
-    expect(jobUnset([])).toStrictEqual([...DENIED_NAMES].toSorted());
+    expect(jobUnset([])).toStrictEqual([...deniedNamesOf()].toSorted());
+  });
+
+  it('[ADEV-18] provesModel strips the prefixes of the proof: Sonnet 4.5 proves claude-sonnet-4-5 with the prefix claude-, does not without it, and no proof proves nothing (valid, invalid, exceptional)', () => {
+    const screen = 'Sonnet 4.5 · Claude Max';
+    expect(provesModel(screen, { line: /\S/u, prefixes: ['claude-'] }, 'claude-sonnet-4-5')).toBe(
+      true,
+    );
+    expect(provesModel(screen, { line: /\S/u, prefixes: [] }, 'claude-sonnet-4-5')).toBe(false);
+    expect(provesModel(screen, undefined, 'claude-sonnet-4-5')).toBe(false);
   });
 });

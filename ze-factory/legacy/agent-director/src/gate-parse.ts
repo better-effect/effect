@@ -1,4 +1,5 @@
-import { GH_EMPTY_FOLDER, guardedEnv } from './guarded-env.ts';
+import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED } from './guarded-env.ts';
+import type { DeniedVariables } from './guarded-env.ts';
 import type { Environment } from './model.ts';
 
 export type GateName =
@@ -131,9 +132,10 @@ export function gateEnv(
   base: Environment,
   mainClone: string,
   cacheFolder = '.nx/cache',
+  denied: DeniedVariables = NO_DENIED,
 ): Environment {
   return {
-    ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`),
+    ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`, denied),
     NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
     NX_DAEMON: 'false',
   };

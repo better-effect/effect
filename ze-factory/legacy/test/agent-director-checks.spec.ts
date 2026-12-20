@@ -88,7 +88,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     expect(report.login).toBe('octo');
     expect(report.coreVersion).toBe('0.0.0-fake');
     expect(report.telemetry).toBe(true);
-    expect(report.usable.map((item) => item.harness.kind)).toStrictEqual(['claude', 'codex']);
+    expect(report.usable.map((item) => item.harness.id)).toStrictEqual(['claude', 'codex']);
     expect(report.usable[1]?.offer.kept).toStrictEqual([{ model: 'gpt-6-luna', vendor: 'OpenAI' }]);
     expect(report.policy?.reviewModel).toBe('gpt-6-luna');
   });
@@ -133,7 +133,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     expect(real.report.usable).toStrictEqual([]);
     expect(lineOf(real.report, '8b', 'claude reports its status to herdr-core').level).toBe('WARN');
     const stub = await checkedWorld({ harnesses, coreDouble: true });
-    expect(stub.report.usable.map((item) => item.harness.kind)).toStrictEqual(['claude', 'codex']);
+    expect(stub.report.usable.map((item) => item.harness.id)).toStrictEqual(['claude', 'codex']);
     const unasked = await checkedWorld({ harnesses, coreVersion: '0.0.0-stub' });
     expect(unasked.report.usable).toStrictEqual([]);
     expect(isCoreDouble('0.0.0-stub')).toBe(true);
@@ -172,7 +172,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     const warns = report.lines.filter((line) => line.id === '8' && line.level === 'WARN');
     expect(warns).toHaveLength(4);
     expect(warns.map((line) => line.detail.split('Docs: ')[1])).toStrictEqual(
-      world().harnesses.map((harness) => harness.docs),
+      world().harnesses.map((harness) => harness.install.docs),
     );
     expect(report.lines.filter((line) => line.level === 'FAIL')).toStrictEqual([
       {
@@ -202,7 +202,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
       'claude login is api-key; left out',
     );
     expect(lineOf(left.report, '10', 'claude login').fix).toBe('claude auth login');
-    expect(left.report.usable.map((item) => item.harness.kind)).toStrictEqual(['codex']);
+    expect(left.report.usable.map((item) => item.harness.id)).toStrictEqual(['codex']);
     expect(firstStop(left.report)).toBeUndefined();
     const none = await checkedWorld({
       harnesses: { claude: { login: 'api-key' }, codex: { version: null } },
@@ -222,10 +222,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     );
     expect(left.report.usable).toStrictEqual([]);
     const double = await checkedWorld({ harnesses, coreDouble: true });
-    expect(double.report.usable.map((item) => item.harness.kind)).toStrictEqual([
-      'claude',
-      'codex',
-    ]);
+    expect(double.report.usable.map((item) => item.harness.id)).toStrictEqual(['claude', 'codex']);
     expect(firstStop(double.report)).toBeUndefined();
   });
 
@@ -304,7 +301,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     });
     for (const id of ['1', '1c', '2', '2b', '8b']) expect(idsOf(report)).not.toContain(id);
     expect(report.coreVersion).toBeUndefined();
-    expect(report.usable.map((item) => item.harness.kind)).toStrictEqual(['claude', 'codex']);
+    expect(report.usable.map((item) => item.harness.id)).toStrictEqual(['claude', 'codex']);
     expect(w.core.calls).toStrictEqual([]);
     expect(firstStop(report)).toBeUndefined();
   });

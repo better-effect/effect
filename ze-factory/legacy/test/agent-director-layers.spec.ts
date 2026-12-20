@@ -17,12 +17,6 @@ const KNOWN: Readonly<Record<string, string>> = Object.freeze({
     'W1/W2: the ledger types move to model',
   'director-files.ts (host-node) -> state-schema.ts (state)':
     'W1/W2: the DirectorState schema moves to model',
-  'harness/opencode.ts (harness-opencode) -> harness/claude.ts (harness-claude)':
-    'S3d: opencode declares its own key variables',
-  'harness/opencode.ts (harness-opencode) -> harness/codex.ts (harness-codex)':
-    'S3d: opencode declares its own key variables',
-  'harness/opencode.ts (harness-opencode) -> harness/grok.ts (harness-grok)':
-    'S3d: opencode declares its own key variables',
   'loop-context.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
   'loop-slot.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
   'loop-work.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,

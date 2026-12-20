@@ -5,6 +5,8 @@ import type { Op } from '@better-effect/kernel';
 import type { ExecError } from '../errors.ts';
 import { environmentOf, failureOf, runChild } from '../exec-run.ts';
 import type { ExecHost } from '../exec-run.ts';
+import { NO_DENIED } from '../guarded-env.ts';
+import type { DeniedVariables } from '../guarded-env.ts';
 import type { Environment } from '../model.ts';
 import type { ExecInput, ExecOutput } from '../ports.ts';
 
@@ -20,12 +22,19 @@ export function execCall(
   base: Environment,
   grace: number,
   input: ExecInput,
+  denied: DeniedVariables = NO_DENIED,
 ): Op<ExecOutput, ExecError> {
   return airlock<ExecError>({
     classify: (thrown) => failureOf(input, thrown),
     retryOnError: false,
   })(async (signal) => {
-    const output = await runChild(HOST, input, environmentOf(base, input.env), grace, signal);
+    const output = await runChild(
+      HOST,
+      input,
+      environmentOf(base, input.env, denied),
+      grace,
+      signal,
+    );
     signal.throwIfAborted();
     return output;
   });

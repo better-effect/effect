@@ -6,6 +6,7 @@ import { CODEX_DISABLED_FEATURES, codexHarness } from '../agent-director/src/har
 import { USAGE } from '../agent-director/src/cli-usage.ts';
 import { parseFlags } from '../agent-director/src/flags.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
+import { probeHost } from './support/agent-director/probe-host.ts';
 import { e2eWorld } from './support/agent-director/e2e-world.ts';
 import type { World } from './support/agent-director/e2e-world.ts';
 import { sampleFlags, sampleIssue, SAMPLE_SWEEP_LOG } from './support/agent-director/fixtures.ts';
@@ -143,13 +144,15 @@ describe('final review codex launch: unit tests generated from this BDD descript
   });
 
   it('[FCX-02] each disabled feature is a --disable pair and the sandbox flag stays last', () => {
-    const args = codexHarness({
-      exec: () => async () =>
-        Promise.resolve({
-          kind: 'failure',
-          error: new ExecError({ message: 'x', command: [], reason: 'failed' }),
-        }),
-    }).startArgs('m', 's');
+    const args = codexHarness(
+      probeHost({
+        exec: () => async () =>
+          Promise.resolve({
+            kind: 'failure',
+            error: new ExecError({ message: 'x', command: [], reason: 'failed' }),
+          }),
+      }),
+    ).session.startCommand({ model: 'm', slot: 's' });
     for (const feature of CODEX_DISABLED_FEATURES) {
       expect(args[args.indexOf(feature) - 1]).toBe('--disable');
     }

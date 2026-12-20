@@ -3,7 +3,8 @@ import type { Readable } from 'node:stream';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 import { ExecError } from './errors.ts';
-import { withoutDenied } from './guarded-env.ts';
+import { NO_DENIED, withoutDenied } from './guarded-env.ts';
+import type { DeniedVariables } from './guarded-env.ts';
 import type { Environment } from './model.ts';
 import type { ExecInput, ExecOutput } from './ports.ts';
 
@@ -33,8 +34,9 @@ interface Running {
 export function environmentOf(
   base: Environment,
   patch: Environment | undefined,
+  denied: DeniedVariables = NO_DENIED,
 ): NodeJS.ProcessEnv {
-  const merged: Environment = { ...withoutDenied(base), ...patch, [EXEC_COLOR_OFF]: '1' };
+  const merged: Environment = { ...withoutDenied(base, denied), ...patch, [EXEC_COLOR_OFF]: '1' };
   return Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined));
 }
 

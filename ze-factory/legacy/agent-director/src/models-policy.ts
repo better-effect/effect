@@ -2,7 +2,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { vendorOf } from '@better-effect/tools-pick';
 import { CheckFailed } from './errors.ts';
-import type { HarnessID, VendorPolicy } from './model.ts';
+import type { VendorPolicy } from './model.ts';
 
 export interface VendorPrefix {
   readonly prefix: string;
@@ -16,7 +16,7 @@ export interface ModelsPolicy {
   readonly vendors: readonly VendorPrefix[];
   readonly reviewModel: string;
   readonly unusedVendors: readonly string[];
-  readonly claudeModels: readonly string[];
+  readonly listedIDs: readonly string[];
   readonly sameVendorReviewers: readonly string[];
   readonly planReviews: readonly PlanReview[];
 }
@@ -45,12 +45,11 @@ export const POLICY_FIX = 'restore the line in models.md on the base ref';
 const NAME = '([A-Za-z][A-Za-z.]*[A-Za-z])';
 const VENDOR_PAIR = `\`([a-z0-9-]+)\` is ${NAME}`;
 const UNUSED = `The team uses no ${NAME}`;
-const CLAUDE_ID = '`(claude-[a-z0-9-]+)`';
+const LISTED_ID = '`([a-z][a-z0-9-]*-[a-z0-9.-]+)`';
 const SAME_VENDOR = `Same-vendor reviewer: ${NAME}`;
 const PLAN_REVIEW = `A plan that an? ${NAME} model wrote goes to an? ${NAME} plan reviewer`;
 const REVIEW_MODEL: Readonly<RegExp> = Object.freeze(/^- The review model[^`\n]*`([^`]+)`/mu);
 const REPOSITORY_LINE: Readonly<RegExp> = Object.freeze(/^- `R`: `([^`]+)`/mu);
-const CLAUDE_PREFIX = 'claude-';
 
 function missing(part: string): CheckFailed {
   return new CheckFailed({
@@ -111,9 +110,7 @@ export function policyOf(text: string): OpResult<ModelsPolicy, CheckFailed> {
     vendors,
     reviewModel,
     unusedVendors: unique(present(groupsOf(text, UNUSED, 1))),
-    claudeModels: unique(present(groupsOf(text, CLAUDE_ID, 1))).filter(
-      (id) => id.length > CLAUDE_PREFIX.length,
-    ),
+    listedIDs: unique(present(groupsOf(text, LISTED_ID, 1))),
     sameVendorReviewers: unique(present(groupsOf(text, SAME_VENDOR, 1))),
     planReviews: plansOf(text, vendors),
   });
@@ -132,18 +129,16 @@ export function repositoryOf(text: string): OpResult<string, CheckFailed> {
     : ok(named);
 }
 
-export function bareModel(harness: HarnessID, model: string): string {
-  if (harness !== 'opencode') return model;
-  const slash = model.indexOf('/');
-  return slash === -1 ? model : model.slice(slash + 1);
-}
-
 function vendorByPrefix(policy: ModelsPolicy, bare: string): string | undefined {
   return policy.vendors.find((known) => bare.startsWith(known.prefix))?.vendor;
 }
 
-export function mayChoose(harness: HarnessID, model: string, policy: ModelsPolicy): Choice {
-  const bare = bareModel(harness, model);
+export function mayChoose(
+  normalize: (model: string) => string,
+  model: string,
+  policy: ModelsPolicy,
+): Choice {
+  const bare = normalize(model);
   const lower = bare.toLowerCase();
   const unused = policy.unusedVendors.find((name) => lower.startsWith(name.toLowerCase()));
   if (unused !== undefined) return { ok: false, why: `the team uses no ${unused}` };
@@ -160,14 +155,14 @@ export function mayChoose(harness: HarnessID, model: string, policy: ModelsPolic
 }
 
 export function offerOf(
-  harness: HarnessID,
+  normalize: (model: string) => string,
   listed: readonly string[],
   policy: ModelsPolicy,
 ): Offer {
   const kept: OfferedModel[] = [];
   const dropped: DroppedModel[] = [];
   for (const model of unique(listed)) {
-    const choice = mayChoose(harness, model, policy);
+    const choice = mayChoose(normalize, model, policy);
     if (choice.ok) {
       kept.push({ model, vendor: choice.vendor });
     } else {

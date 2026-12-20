@@ -73,7 +73,7 @@ export function defaultMachine(host: string): string {
 }
 
 function lineProblem(line: AnswerLine, usable: readonly UsableHarness[]): string | undefined {
-  const found = usable.find((item) => item.harness.kind === line.harness);
+  const found = usable.find((item) => item.harness.id === line.harness);
   if (found === undefined) return `${line.harness} is not usable on this machine`;
   if (!found.offer.kept.some((item) => item.model === line.model)) {
     return `${line.harness} no longer offers ${line.model}`;
@@ -120,7 +120,7 @@ function harnessLines(
   total: number,
   prompter: Prompter,
 ): Op<readonly AnswerLine[], CheckFailed> {
-  const { kind } = item.harness;
+  const kind = item.harness.id;
   return op<{ errors: CheckFailed }>('ask-harness')(async (ctx) => {
     const lines: AnswerLine[] = [];
     let left = MAX_WORKERS - total;

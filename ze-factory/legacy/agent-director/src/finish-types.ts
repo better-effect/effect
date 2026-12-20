@@ -10,6 +10,7 @@ import type {
 import type { EffectDeps } from './effect-types.ts';
 import type { StateError, TrackerError } from './errors.ts';
 import type { GateCommands } from './gates.ts';
+import type { DeniedVariables } from './guarded-env.ts';
 import type { Command, FailureClass, Outcome, ReleaseReason, RunRecord } from './model.ts';
 import type { Exec, CorePort } from './ports.ts';
 import type { BeatHandle, Claimed } from './claim-types.ts';
@@ -54,6 +55,7 @@ export type FinishResult =
   | { readonly kind: 'no-run' };
 export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly exec: Exec;
+  readonly denied: DeniedVariables;
   readonly core: Pick<CorePort, 'label'>;
   readonly beatOf: (slot: string) => BeatHandle | undefined;
   readonly followUp: (input: {

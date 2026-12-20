@@ -11,6 +11,7 @@ import { mayWork } from './eligibility.ts';
 import { StateError, TrackerError } from './errors.ts';
 import type { AttemptLedger } from './effect-ledger.ts';
 import type { FinishDeps } from './finish-types.ts';
+import { deniedOf } from './harness/contract.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { RunRecord } from './model.ts';
 import { RUN_FILES } from './constants.ts';
@@ -98,6 +99,7 @@ export function finishDepsOf(c: WiringContext, input: { readonly commonDir: stri
     table: tableOf(),
     repository: c.plan.repository,
     env: c.deps.env,
+    denied: deniedOf(c.deps.harnesses.map((harness) => harness.auth.deniedVariables)),
     login: c.plan.login,
     breakerMs: limits.breaker,
     wait: () => CLAIM_WAIT_MS,

@@ -1,14 +1,21 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { RUN_FILES } from './constants.ts';
-import { DIALOGS, matchDialog, showsDialog } from './dialogs.ts';
+import { matchDialog, showsDialog } from './dialogs.ts';
 import type { StateError } from './errors.ts';
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import type { AgentStatus, RunRecord, SlotRecord } from './model.ts';
 import { clearSession } from './session-clear.ts';
-import { liveCore, patchSession, recordOf, RETRY_START_MS, startedHere } from './session-kit.ts';
+import {
+  dialogsOf,
+  liveCore,
+  patchSession,
+  recordOf,
+  RETRY_START_MS,
+  startedHere,
+} from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import type { Ownership, SendOutcome } from './launch-types.ts';
 import { tried, valueOp } from './try-op.ts';
@@ -192,7 +199,11 @@ const screenCheck: Check = (deps, facts) =>
   op<{ errors: StateError }>('gate-screen')(async (ctx): Promise<SendOutcome | undefined> => {
     const read = await ctx.use(tried(deps.core.read(facts.input.slot)));
     if (!read.ok) return softOf(deps, facts, `herdr-core: ${read.error.code}`);
-    const known = matchDialog(read.value, facts.record.harness, 'run', deps.dialogs ?? DIALOGS);
+    const known = matchDialog(
+      read.value,
+      deps.dialogs ?? dialogsOf(deps, facts.record.harness),
+      'run',
+    );
     if (known === undefined && !showsDialog(read.value)) return undefined;
     return {
       kind: 'blocked',

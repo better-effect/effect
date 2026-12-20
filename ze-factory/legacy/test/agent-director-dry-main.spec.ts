@@ -8,7 +8,6 @@ import type { GoEnd } from '../agent-director/src/contribute-run.ts';
 import type { LoopDeps } from '../agent-director/src/loop-context.ts';
 import { stepsOf } from '../agent-director/src/wiring.ts';
 import { GO_PROMPT } from '../agent-director/src/summary.ts';
-import { valueOp } from '../agent-director/src/try-op.ts';
 import { candidateRig, redIssue } from './support/agent-director/candidate-rig.ts';
 import { world } from './support/agent-director/check-world.ts';
 import { fakeFiles, FAKE_PID } from './support/agent-director/fake-files.ts';
@@ -109,7 +108,7 @@ async function dryMain(
     prompter,
     files,
     mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
-    claudeSettings: () => valueOp(undefined),
+    userHome: '/home/octo',
     git: () => w.git,
     core: () => w.core,
     tracker: () => w.tracker,

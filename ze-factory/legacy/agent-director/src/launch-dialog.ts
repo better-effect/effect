@@ -1,11 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Dialog } from './dialogs.ts';
-import { bottomOf, DIALOGS, lastLine, matchDialog, showsDialog } from './dialogs.ts';
+import { bottomOf, lastLine, matchDialog, showsDialog } from './dialogs.ts';
+import type { Dialog } from './harness/contract.ts';
 import type { StateError } from './errors.ts';
 import { MAX_DIALOG_ANSWERS, patchRun } from './launch-kit.ts';
 import type { LaunchDeps } from './launch-kit.ts';
-import { DIALOG_SETTLE_MS, patchSession, recordOf, setSummary } from './session-kit.ts';
+import { DIALOG_SETTLE_MS, dialogsOf, patchSession, recordOf, setSummary } from './session-kit.ts';
 import type { DialogOutcome } from './launch-types.ts';
 import { tried } from './try-op.ts';
 
@@ -75,7 +75,7 @@ function knownDialog(deps: LaunchDeps, slot: string, screen: string): Dialog | u
   if (record === undefined || (record.run?.dialogAnswers ?? 0) >= MAX_DIALOG_ANSWERS) {
     return undefined;
   }
-  return matchDialog(screen, record.harness, 'run', deps.dialogs ?? DIALOGS);
+  return matchDialog(screen, deps.dialogs ?? dialogsOf(deps, record.harness), 'run');
 }
 
 function handle(deps: LaunchDeps, slot: string, screen: string): Op<DialogOutcome, StateError> {

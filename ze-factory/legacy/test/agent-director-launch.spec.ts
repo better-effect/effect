@@ -1,7 +1,7 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { CORE_CODES } from '../agent-director/src/errors.ts';
-import type { Dialog } from '../agent-director/src/dialogs.ts';
+import type { Dialog } from '../agent-director/src/harness/contract.ts';
 import type { HarnessID, RunRecord, SlotRecord } from '../agent-director/src/model.ts';
 import type { Agent, CorePort } from '../agent-director/src/ports.ts';
 import {
@@ -50,7 +50,6 @@ const PROSE =
 const WELCOME = 'Welcome notice: press enter to continue';
 const EXIT_KEYS = ['ctrl+c', 'ctrl+c'] as const;
 const WELCOME_DIALOG: Dialog = {
-  harness: 'claude',
   name: 'welcome-notice',
   patterns: [/Welcome notice/u],
   keys: ['enter'],

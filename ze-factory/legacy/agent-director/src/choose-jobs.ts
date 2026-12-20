@@ -54,7 +54,7 @@ export function jobChoiceOf(
   usable: readonly UsableHarness[],
   minutes: Readonly<Record<JobName, number>>,
 ): JobChoice | undefined {
-  const found = usable.find((item) => item.harness.kind === line.harness);
+  const found = usable.find((item) => item.harness.id === line.harness);
   const offered = found?.offer.kept.find((item) => item.model === line.model);
   return offered === undefined
     ? undefined
@@ -100,7 +100,7 @@ function askOne(
   deps: AskDeps,
 ): Op<JobChoice, CheckFailed> {
   return op<{ errors: CheckFailed }>('ask-job')(async (ctx) => {
-    const kinds = input.usable.map((item) => item.harness.kind);
+    const kinds = input.usable.map((item) => item.harness.id);
     const kind = await ctx.use(
       ask(
         deps.prompter,
@@ -109,7 +109,7 @@ function askOne(
         kinds.join(', '),
       ),
     );
-    const models = input.usable.find((item) => item.harness.kind === kind)?.offer.kept ?? [];
+    const models = input.usable.find((item) => item.harness.id === kind)?.offer.kept ?? [];
     for (const [at, offered] of models.entries()) {
       deps.prompter.say(`  ${String(at + 1)}. ${offered.model} (${offered.vendor})`);
     }

@@ -2,12 +2,13 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_LABELS } from './constants.ts';
 import { lastLine, matchDialog, showsDialog } from './dialogs.ts';
-import type { Dialog } from './dialogs.ts';
+import type { Dialog } from './harness/contract.ts';
 import { CORE_CODES } from './errors.ts';
 import type { CoreError, StateError } from './errors.ts';
 import type { SlotRecord } from './model.ts';
 import type { Agent } from './ports.ts';
 import {
+  dialogsOf,
   endHarness,
   liveCore,
   nowIso,
@@ -77,7 +78,9 @@ function waitForPerson(deps: SessionDeps, input: ClearInput, screen: string): Op
 
 function dialogOf(deps: SessionDeps, slot: string, screen: string): Dialog | undefined {
   const record = recordOf(deps, slot);
-  return record === undefined ? undefined : matchDialog(screen, record.harness, 'run');
+  return record === undefined
+    ? undefined
+    : matchDialog(screen, dialogsOf(deps, record.harness), 'run');
 }
 
 function blockedScreen(
@@ -215,7 +218,7 @@ function attempt(deps: SessionDeps, input: ClearInput, again: boolean): Op<Attem
 
 function clearCommandOf(deps: SessionDeps, slot: string): string {
   const record = recordOf(deps, slot);
-  return record === undefined ? '' : (deps.harnessOf(record.harness)?.clearCommand ?? '');
+  return record === undefined ? '' : (deps.harnessOf(record.harness)?.clear.command ?? '');
 }
 
 function say(deps: SessionDeps, slot: string, event: string, detail: Record<string, string>): void {
@@ -274,7 +277,7 @@ function restarted(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, State
     });
     const record = recordOf(deps, input.slot);
     say(deps, input.slot, 'session-cleared', {
-      command: record === undefined ? '' : (deps.harnessOf(record.harness)?.command ?? ''),
+      command: record === undefined ? '' : (deps.harnessOf(record.harness)?.install.command ?? ''),
       how: 'restart',
     });
     return 'restarted';

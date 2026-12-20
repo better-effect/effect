@@ -20,6 +20,7 @@ import {
 } from './gate-parse.ts';
 import type { GateName, GroupLine } from './gate-parse.ts';
 import type { StateError, TrackerError } from './errors.ts';
+import type { DeniedVariables } from './guarded-env.ts';
 import type { Command, Environment } from './model.ts';
 import type { Exec, GitPort } from './ports.ts';
 
@@ -33,6 +34,7 @@ export interface GateDeps {
   readonly git: GitPort;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly env: Environment;
+  readonly denied: DeniedVariables;
 }
 export interface GateInput {
   readonly state: 'red' | 'green';
@@ -349,7 +351,7 @@ function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
 
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('run-gates')(async (ctx) => {
-    const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder) };
+    const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
     for (const name of gatesOf(i.state)) {
       const head = await ctx.use(attempt(d.git.head(i.worktree)));
       if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };

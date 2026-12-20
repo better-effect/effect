@@ -11,6 +11,7 @@ import type {
   Answer,
   DirectorState,
   Flags,
+  HarnessID,
   Hold,
   JobChoice,
   JobLine,
@@ -24,8 +25,6 @@ export const NOTHING_STARTED = 'Nothing started.';
 export const NO_CAP = 'no cap: the run goes on until a person stops it';
 export const LEVEL_WIDTH = 4;
 export const NO_STATE_FILE = 'contribute: no state file. No agent-director ran on this machine.';
-export const CODEX_WARNING =
-  'Codex starts with its apps, plugins, browser and computer use turned off. It still loads the mcp_servers and the developer_instructions of its own config.toml. Check that file before you go.';
 
 export const STATUS_HEADER: readonly string[] = Object.freeze([
   'slot',
@@ -47,6 +46,10 @@ export interface JobSummaryInput {
   readonly now: number;
 }
 
+export interface HarnessNotice {
+  readonly id: HarnessID;
+  readonly text: string;
+}
 export interface SummaryInput {
   readonly jobs?: JobSummaryInput;
   readonly report: MachineReport;
@@ -57,6 +60,7 @@ export interface SummaryInput {
   readonly repository: string;
   readonly tested: string;
   readonly space: string | undefined;
+  readonly notices: readonly HarnessNotice[];
 }
 
 export function checkLine(line: CheckLine): string {
@@ -64,8 +68,13 @@ export function checkLine(line: CheckLine): string {
   return line.fix === undefined ? text : `${text}. Fix: ${line.fix}`;
 }
 
+function noticesOf(answer: Answer, notices: readonly HarnessNotice[]): readonly string[] {
+  const used = notices.filter((notice) => answer.lines.some((line) => line.harness === notice.id));
+  return [...new Set(used.map((notice) => notice.text))];
+}
+
 function vendorOf(report: MachineReport, harness: string, model: string): string {
-  const offered = report.usable.find((item) => item.harness.kind === harness);
+  const offered = report.usable.find((item) => item.harness.id === harness);
   return offered?.offer.kept.find((item) => item.model === model)?.vendor ?? 'unknown';
 }
 
@@ -190,7 +199,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     ...(flags.only === undefined
       ? []
       : [`Only: ${flags.only.map((n) => `#${String(n)}`).join(', ')}`]),
-    ...(answer.lines.some((line) => line.harness === 'codex') ? [CODEX_WARNING] : []),
+    ...noticesOf(answer, input.notices),
     ...(flags.states === undefined ? [] : [`States: ${flags.states.join(', ')}`]),
     ...capLines(flags),
     `This run writes to ${input.repository} as ${answer.login}.`,

@@ -25,12 +25,12 @@ import type {
   DirectorFiles,
   Exec,
   GitPort,
-  HarnessPort,
   CorePort,
   Log,
   SignalPort,
   TrackerPort,
 } from './ports.ts';
+import type { HarnessPlugin } from './harness/contract.ts';
 import type { StateCell } from './state-cell.ts';
 import type { TelemetryCell } from './telemetry.ts';
 import type { WatchMemory } from './watch.ts';
@@ -62,7 +62,7 @@ export interface LoopDeps {
   readonly log: Log;
   readonly host: HostInfo;
   readonly env: Environment;
-  readonly harnesses: readonly HarnessPort[];
+  readonly harnesses: readonly HarnessPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => CorePort;
   readonly tracker: (repository: string) => TrackerPort;

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '../agent-director/src/errors.ts';
+import { CLAUDE_DENIED } from '../agent-director/src/harness/claude.ts';
 import { TrackerError } from '../agent-director/src/errors.ts';
 import { runGates, sessionPushCheck } from '../agent-director/src/gates.ts';
 import type { GateDeps, GateInput, GateResult } from '../agent-director/src/gates.ts';
@@ -59,6 +60,7 @@ function setup(s: Setup = {}) {
     git,
     readText: (file) => text(files[file])(),
     env: { PATH: '/bin', GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret2', ...s.env },
+    denied: CLAUDE_DENIED,
   };
   const input: GateInput = {
     state: 'green',

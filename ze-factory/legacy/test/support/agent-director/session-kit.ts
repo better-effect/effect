@@ -9,7 +9,7 @@ import { checkSlotNames } from '../../../agent-director/src/sweep-log.ts';
 import type { StateCell } from '../../../agent-director/src/state-cell.ts';
 import { fakeFiles } from './fake-files.ts';
 import type { FakeFiles } from './fake-files.ts';
-import { FOUR_HARNESS_IDS, fakeHarness } from './fake-harness.ts';
+import { FAKE_HARNESS_IDS, fakeHarness } from './fake-harness.ts';
 import type { HarnessSeed } from './fake-harness.ts';
 import { fakeCore } from './fake-core.ts';
 import type { FakeCore, CoreSeed } from './fake-core.ts';
@@ -82,7 +82,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
   const cell = stateCell(files.state, state);
   const seeds = options.harness ?? {};
   const written = new Map<string, string>();
-  const harnesses = (options.registered ?? FOUR_HARNESS_IDS).map((kind) =>
+  const harnesses = (options.registered ?? FAKE_HARNESS_IDS).map((kind) =>
     fakeHarness(kind, {
       ...(options.noProof === true ? {} : { modelProof: ANY_PROOF }),
       ...seeds[kind],
@@ -90,7 +90,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
   );
   const deps: SessionDeps = {
     core: options.wrap === undefined ? core : options.wrap(core),
-    harnessOf: (id) => harnesses.find((harness) => harness.kind === id),
+    harnessOf: (id) => harnesses.find((harness) => harness.id === id),
     harnesses,
     vendorOf: (model) => model.split('-')[0],
     book: cell,

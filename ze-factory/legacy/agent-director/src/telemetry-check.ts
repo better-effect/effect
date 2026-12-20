@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { constant, lineOf } from './check-line.ts';
 import type { CheckLine } from './check-line.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
-import type { Command, DirectorConfig, HarnessID } from './model.ts';
+import type { Command, DirectorConfig } from './model.ts';
 import type { Exec } from './ports.ts';
 
 export const SETUP_LIMIT_MS = 300_000;
@@ -12,12 +12,6 @@ export const MAX_REASONS = 3;
 
 const NAME = 'telemetry';
 const CHECK_ID = '13';
-const HARNESS_NAMES: Readonly<Record<HarnessID, string>> = Object.freeze({
-  claude: 'Claude Code',
-  codex: 'Codex',
-  grok: 'Grok',
-  opencode: 'OpenCode',
-});
 const FAIL_LINE: Readonly<RegExp> = Object.freeze(/^FAIL(\s|$)/u);
 const NOT_A_HARNESS: readonly string[] = Object.freeze(['T3 Code']);
 
@@ -25,7 +19,8 @@ export interface TelemetryInput {
   readonly config: DirectorConfig;
   readonly mainClone: string;
   readonly dryRun: boolean;
-  readonly roster: readonly HarnessID[];
+  readonly roster: readonly string[];
+  readonly known: readonly string[];
 }
 export interface TelemetryStep {
   readonly line: CheckLine;
@@ -41,9 +36,12 @@ function failLinesOf(stdout: string): readonly string[] {
   return stdout.split('\n').filter((line) => FAIL_LINE.test(line));
 }
 
-export function failuresOf(stdout: string, roster: readonly HarnessID[]): readonly string[] {
-  const wanted = roster.map((kind) => HARNESS_NAMES[kind]);
-  const named = [...Object.values(HARNESS_NAMES), ...NOT_A_HARNESS];
+export function failuresOf(
+  stdout: string,
+  wanted: readonly string[],
+  known: readonly string[],
+): readonly string[] {
+  const named = [...known, ...NOT_A_HARNESS];
   return failLinesOf(stdout)
     .map((line) => line.slice('FAIL'.length).trim())
     .filter((text) => {
@@ -69,7 +67,7 @@ function probe(
   const ran = map(
     exec({ command: program, args, cwd: input.mainClone, timeout: limit }),
     (output): readonly string[] => {
-      const failures = failuresOf(output.stdout, input.roster);
+      const failures = failuresOf(output.stdout, input.roster, input.known);
       if (failures.length > 0 || output.code === 0) return failures;
       if (failLinesOf(output.stdout).length > 0) return failures;
       return [`the command exited with ${String(output.code)}`];

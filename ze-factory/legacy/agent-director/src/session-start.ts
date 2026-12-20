@@ -3,7 +3,8 @@ import type { Op } from '@better-effect/kernel';
 import type { StateError } from './errors.ts';
 import { bottomOf } from './dialogs.ts';
 import type { HarnessID } from './model.ts';
-import type { Agent, HarnessPort } from './ports.ts';
+import type { HarnessPlugin } from './harness/contract.ts';
+import type { Agent } from './ports.ts';
 import { booted, coreWhy, envProven, GO, notStarted, startDialogs, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
 import { idleShell, occupantOf, UNPROVEN } from './session-occupant.ts';
@@ -48,7 +49,7 @@ type Proof = { readonly proven: true } | { readonly proven: false; readonly scre
 
 function proven(deps: SessionDeps, input: StartInput): Op<Proof> {
   return op('start-proof')(async (ctx): Promise<Proof> => {
-    const proof = deps.harnessOf(input.harness)?.modelProof;
+    const proof = deps.harnessOf(input.harness)?.models.proof;
     if (proof === undefined) return { proven: false, screen: '' };
     const until = deps.clock.now() + PROOF_MS;
     let screen = '';
@@ -88,7 +89,7 @@ export function proveAndMark(deps: SessionDeps, input: StartInput): Op<StartResu
 function envOf(
   deps: SessionDeps,
   input: StartInput,
-  harness: HarnessPort,
+  harness: HarnessPlugin,
   nonce: string,
 ): EnvLineInput {
   const role = recordOf(deps, input.slot)?.role ?? 'worker';

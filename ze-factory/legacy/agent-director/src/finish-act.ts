@@ -171,7 +171,7 @@ const gates: Stage = (a, held) =>
     const pull = await ctx.use(pullOf(a, held));
     const outcome = await ctx.use(
       runGates(
-        { exec: a.d.exec, git: a.d.git, readText: a.d.readText, env: a.d.env },
+        { exec: a.d.exec, git: a.d.git, readText: a.d.readText, env: a.d.env, denied: a.d.denied },
         gateInputOf(a, held, state, pull),
       ),
     );

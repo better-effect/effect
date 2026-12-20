@@ -3,26 +3,36 @@ import type { Environment } from './model.ts';
 
 export const GH_EMPTY_FOLDER = 'gh-empty';
 export const CLEARED_TOKENS: readonly string[] = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN']);
-export const DENIED_NAMES: readonly string[] = Object.freeze([
-  'NX_WORKSPACE_ROOT_PATH',
-  'CLAUDECODE',
-  'CLAUDE_CODE_ENTRYPOINT',
-  'CLAUDE_CODE_MESSAGING_SOCKET',
-  'CLAUDE_CODE_MESSAGING_TOKEN',
-  'CLAUDE_CODE_SESSION_ID',
-  'CLAUDE_CODE_SSE_PORT',
+export interface DeniedVariables {
+  readonly names: readonly string[];
+  readonly prefixes: readonly string[];
+}
+export const NO_DENIED: DeniedVariables = Object.freeze({
+  names: Object.freeze([]),
+  prefixes: Object.freeze([]),
+});
+const TOOL_NAMES: readonly string[] = Object.freeze(['NX_WORKSPACE_ROOT_PATH']);
+const EDITOR_NAMES: readonly string[] = Object.freeze([
   'VSCODE_IPC_HOOK',
   'VSCODE_IPC_HOOK_CLI',
   'VSCODE_GIT_IPC_HANDLE',
 ]);
-const DENIED_PREFIXES: readonly string[] = Object.freeze(['CLAUDE_CODE_', 'VSCODE_IPC_']);
+export const DENIED_NAMES: readonly string[] = Object.freeze([...TOOL_NAMES, ...EDITOR_NAMES]);
+const DENIED_PREFIXES: readonly string[] = Object.freeze(['VSCODE_IPC_']);
 
-export function deniedName(name: string): boolean {
-  return DENIED_NAMES.includes(name) || DENIED_PREFIXES.some((prefix) => name.startsWith(prefix));
+export function deniedNamesOf(extra: DeniedVariables = NO_DENIED): readonly string[] {
+  return [...TOOL_NAMES, ...extra.names, ...EDITOR_NAMES];
 }
 
-export function withoutDenied(base: Environment): Environment {
-  return Object.fromEntries(Object.entries(base).filter(([name]) => !deniedName(name)));
+export function deniedName(name: string, extra: DeniedVariables = NO_DENIED): boolean {
+  return (
+    deniedNamesOf(extra).includes(name) ||
+    [...DENIED_PREFIXES, ...extra.prefixes].some((prefix) => name.startsWith(prefix))
+  );
+}
+
+export function withoutDenied(base: Environment, extra: DeniedVariables = NO_DENIED): Environment {
+  return Object.fromEntries(Object.entries(base).filter(([name]) => !deniedName(name, extra)));
 }
 
 export function guardVariables(ghConfigDir: string): Readonly<Record<string, string>> {
@@ -35,9 +45,13 @@ export function guardVariables(ghConfigDir: string): Readonly<Record<string, str
   });
 }
 
-export function guardedEnv(base: Environment, ghConfigDir: string): Environment {
+export function guardedEnv(
+  base: Environment,
+  ghConfigDir: string,
+  extra: DeniedVariables = NO_DENIED,
+): Environment {
   return {
-    ...withoutDenied(base),
+    ...withoutDenied(base, extra),
     ...guardVariables(ghConfigDir),
     GH_TOKEN: undefined,
     GITHUB_TOKEN: undefined,

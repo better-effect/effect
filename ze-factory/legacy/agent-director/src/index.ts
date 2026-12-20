@@ -20,7 +20,7 @@ export { releaseJobLeases } from './stop.ts';
 export { jobSessionEnv, jobUnset } from './session-env.ts';
 export { leaseMemory } from './job-lease.ts';
 export { jobPortsOf, tickJobsOf } from './wiring-jobs.ts';
-export { harnessRegistry } from './harness/index.ts';
+export { HARNESSES, harnessRegistry } from './harness/index.ts';
 export { policyOf, mayChoose } from './models-policy.ts';
 
 export { prepareOrder, writeFollowUp, followUpOf, nextFollowUpIndex } from './work-order.ts';
@@ -233,7 +233,6 @@ export type {
   ExecInput,
   ExecOutput,
   GitPort,
-  HarnessPort,
   CorePort,
   LocalBranch,
   Log,

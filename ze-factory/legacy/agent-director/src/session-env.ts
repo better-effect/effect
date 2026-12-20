@@ -1,7 +1,8 @@
 import { NO_PUSH_URL, SLOT_VARIABLE } from './constants.ts';
-import { CLEARED_TOKENS, DENIED_NAMES, GH_EMPTY_FOLDER } from './guarded-env.ts';
+import { CLEARED_TOKENS, deniedNamesOf, GH_EMPTY_FOLDER } from './guarded-env.ts';
+import { deniedOf } from './harness/contract.ts';
+import type { HarnessPlugin, ModelProof } from './harness/contract.ts';
 import type { JobName } from './model.ts';
-import type { HarnessPort } from './ports.ts';
 
 export type ShellKind = 'posix' | 'fish';
 
@@ -24,7 +25,7 @@ export interface SessionEnvInput {
   readonly nxCache: string;
   readonly slot: string;
   readonly model: string;
-  readonly harness: HarnessPort;
+  readonly harness: HarnessPlugin;
 }
 
 export interface EnvLineInput {
@@ -47,7 +48,7 @@ export function sessionEnv(input: SessionEnvInput): Readonly<Record<string, stri
     NX_CACHE_DIRECTORY: input.nxCache,
     NX_DAEMON: 'false',
     [SLOT_VARIABLE]: input.slot,
-    ...input.harness.startEnv(input.model),
+    ...input.harness.session.startEnv(input.model),
   });
 }
 
@@ -59,11 +60,11 @@ export function shellQuote(value: string, shell: ShellKind): string {
   return `'${quoted}'`;
 }
 
-export function keyVariablesOf(harnesses: readonly HarnessPort[]): readonly string[] {
+export function keyVariablesOf(harnesses: readonly HarnessPlugin[]): readonly string[] {
   const names = [
-    ...harnesses.flatMap((harness) => harness.keyVariables),
+    ...harnesses.flatMap((harness) => harness.auth.keyVariables),
     ...CLEARED_TOKENS,
-    ...DENIED_NAMES,
+    ...deniedNamesOf(deniedOf(harnesses.map((harness) => harness.auth.deniedVariables))),
   ];
   return [...new Set(names)];
 }
@@ -90,7 +91,6 @@ export function envLine(input: EnvLineInput): string {
 }
 
 const NOT_WORD: Readonly<RegExp> = Object.freeze(/[^a-z0-9]+/u);
-const VENDOR_PREFIX = 'claude-';
 
 function dashed(text: string): string {
   return `-${text
@@ -104,10 +104,11 @@ function escaped(text: string): string {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 }
 
-function modelForms(model: string): readonly string[] {
+function modelForms(model: string, prefixes: readonly string[]): readonly string[] {
   const tail = (model.includes('/') ? model.slice(model.indexOf('/') + 1) : model).toLowerCase();
-  const bare = tail.startsWith(VENDOR_PREFIX) ? tail.slice(VENDOR_PREFIX.length) : tail;
-  return [...new Set([model.toLowerCase(), tail, bare])];
+  const bare = prefixes.find((prefix) => tail.startsWith(prefix));
+  const stripped = bare === undefined ? tail : tail.slice(bare.length);
+  return [...new Set([model.toLowerCase(), tail, stripped])];
 }
 
 function unquoted(line: string): string {
@@ -127,14 +128,10 @@ function typedAfterFlag(line: string, forms: readonly string[]): boolean {
   );
 }
 
-export function provesModel(
-  screen: string,
-  proof: Readonly<RegExp> | undefined,
-  model: string,
-): boolean {
+export function provesModel(screen: string, proof: ModelProof | undefined, model: string): boolean {
   if (proof === undefined) return false;
-  const matcher = new RegExp(proof.source, proof.flags.replaceAll(/[gy]/gu, ''));
-  const forms = modelForms(model);
+  const matcher = new RegExp(proof.line.source, proof.line.flags.replaceAll(/[gy]/gu, ''));
+  const forms = modelForms(model, proof.prefixes);
   const wanted = forms.map((form) => dashed(form));
   return screen
     .split(/\r?\n/u)
@@ -153,19 +150,22 @@ export function jobSessionEnv(input: {
   readonly slot: string;
   readonly job: JobName;
   readonly model: string;
-  readonly harness: HarnessPort;
+  readonly harness: HarnessPlugin;
 }): Readonly<Record<string, string>> {
   return Object.freeze({
     NX_CACHE_DIRECTORY: input.nxCache,
     NX_DAEMON: 'false',
     [SLOT_VARIABLE]: input.slot,
     [JOB_VARIABLE]: input.job,
-    ...input.harness.startEnv(input.model),
+    ...input.harness.session.startEnv(input.model),
   });
 }
 
-export function jobUnset(harnesses: readonly HarnessPort[]): readonly string[] {
+export function jobUnset(harnesses: readonly HarnessPlugin[]): readonly string[] {
   return [
-    ...new Set([...harnesses.flatMap((harness) => harness.keyVariables), ...DENIED_NAMES]),
+    ...new Set([
+      ...harnesses.flatMap((harness) => harness.auth.keyVariables),
+      ...deniedNamesOf(deniedOf(harnesses.map((harness) => harness.auth.deniedVariables))),
+    ]),
   ].toSorted();
 }

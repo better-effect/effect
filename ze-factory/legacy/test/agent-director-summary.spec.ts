@@ -7,7 +7,6 @@ import type { JobLease } from '../agent-director/src/job-lease.ts';
 import { Declined } from '../agent-director/src/errors.ts';
 import {
   checkLine,
-  CODEX_WARNING,
   confirm,
   GO_PROMPT,
   isGo,
@@ -18,7 +17,9 @@ import {
   summaryLines,
 } from '../agent-director/src/summary.ts';
 import type { JobSummaryInput, SummaryInput } from '../agent-director/src/summary.ts';
+import { codexHarness } from '../agent-director/src/harness/codex.ts';
 import { fakeHarness } from './support/agent-director/fake-harness.ts';
+import { probeHost } from './support/agent-director/probe-host.ts';
 import { fakePrompter } from './support/agent-director/fake-prompter.ts';
 import {
   sampleAnswer,
@@ -59,6 +60,9 @@ const ANSWER = sampleAnswer({
   ],
 });
 
+const CODEX_WARNING = codexHarness(probeHost()).session.startNotice ?? '';
+const NOTICES = [{ id: 'codex', text: CODEX_WARNING }];
+
 function input(over: Partial<SummaryInput> = {}): SummaryInput {
   return {
     report: REPORT,
@@ -69,6 +73,7 @@ function input(over: Partial<SummaryInput> = {}): SummaryInput {
     repository: SAMPLE_REPOSITORY,
     tested: TESTED,
     space: undefined,
+    notices: NOTICES,
     ...over,
   };
 }
@@ -384,5 +389,42 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(statusLines(sampleState({ hold: { at, by: 'sweep-log' } }))[0]).toBe(
       `A team stop on the sweep log holds since ${at}.`,
     );
+  });
+
+  it('[AD-SUM-18] two codex lines give one notice and no codex line gives none (valid, invalid)', () => {
+    const twice = sampleAnswer({
+      lines: [
+        { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
+        { harness: 'codex', model: 'gpt-6-sol', workers: 1 },
+      ],
+    });
+    expect(
+      summaryLines(input({ answer: twice })).filter((line) => line === CODEX_WARNING),
+    ).toHaveLength(1);
+    const claudeOnly = sampleAnswer({
+      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 }],
+    });
+    expect(summaryLines(input({ answer: claudeOnly })).includes(CODEX_WARNING)).toBe(false);
+    expect(CODEX_WARNING).not.toBe('');
+  });
+
+  it('[AD-SUM-19] a line of an unregistered harness gives no notice and no error, and two harnesses with a notice give both in registry order (exceptional)', () => {
+    const foreign = sampleAnswer({ lines: [{ harness: 'pi', model: 'pi-1', workers: 1 }] });
+    const lines = summaryLines(input({ answer: foreign }));
+    expect(lines.includes(CODEX_WARNING)).toBe(false);
+    expect(lines[1]).toBe('pi  pi-1  unknown  x1');
+    const both = sampleAnswer({
+      lines: [
+        { harness: 'grok', model: 'grok-4', workers: 1 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
+      ],
+    });
+    const notices = [
+      { id: 'codex', text: 'first' },
+      { id: 'grok', text: 'second' },
+    ];
+    const shown = summaryLines(input({ answer: both, notices }));
+    expect(shown.indexOf('first')).toBeGreaterThan(-1);
+    expect(shown.indexOf('first')).toBeLessThan(shown.indexOf('second'));
   });
 });
