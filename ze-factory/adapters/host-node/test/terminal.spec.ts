@@ -2,8 +2,8 @@ import { PassThrough } from 'node:stream';
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
-import { terminalPrompter } from '../agent-director/src/airlocks/terminal.ts';
-import { PromptError } from '../agent-director/src/errors.ts';
+import { terminalPrompter } from '../src/airlocks/terminal.ts';
+import { PromptError } from '@better-effect/zf-model/internal/errors.ts';
 
 function streams(): {
   readonly input: PassThrough;

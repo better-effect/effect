@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
-import { listenSignals } from '../agent-director/src/airlocks/signals.ts';
+import { listenSignals } from '../src/airlocks/signals.ts';
 
 describe('signals: unit tests generated from this BDD description: Given the listeners, When signals come, Then they are counted and never acted on', () => {
   it('[ADSG-01] SIGINT and SIGTERM are counted apart', () => {
