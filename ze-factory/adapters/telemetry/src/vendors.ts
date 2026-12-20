@@ -1,4 +1,3 @@
-import { vendorOfModel } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 import type { SessionTelemetry } from './model.ts';
@@ -20,9 +19,17 @@ function harnessVendor(entries: readonly HarnessTelemetry[], harness: HarnessID)
   return entries.find((entry) => entry.harness === harness)?.vendor ?? harness;
 }
 
+export function vendorOfModel(
+  entries: readonly HarnessTelemetry[],
+  model: string,
+): string | undefined {
+  return entries.flatMap((entry) => entry.modelVendors).find((known) => known.pattern.test(model))
+    ?.vendor;
+}
+
 export function vendorOf(entries: readonly HarnessTelemetry[], session: SessionTelemetry): string {
   const model = session.model ?? '';
-  return vendorOfModel(model) ?? harnessVendor(entries, session.key.harness);
+  return vendorOfModel(entries, model) ?? harnessVendor(entries, session.key.harness);
 }
 
 function emptyRow(vendor: string): VendorRow {

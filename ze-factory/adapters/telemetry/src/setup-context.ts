@@ -1,12 +1,8 @@
 import path from 'node:path';
-import {
-  DEFAULT_MIN_SPAN_NANOS,
-  LABEL,
-  SetupReport,
-  SYSTEMD_UNIT,
-} from '@better-effect/zf-harness-contract/otel';
+import { SetupReport } from '@better-effect/zf-harness-contract/otel';
 import type { Env, OtelPaths, OtelSetup } from '@better-effect/zf-harness-contract/otel';
 import type { Platform } from './setup-probes.ts';
+import { DEFAULT_MIN_SPAN_NANOS, LABEL, SYSTEMD_UNIT } from './setup-texts.ts';
 
 export { SetupReport as Report };
 export type { Env };

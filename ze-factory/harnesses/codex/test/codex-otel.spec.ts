@@ -39,6 +39,8 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
         codexTelemetry.logs?.ownsService(name),
       ),
     ).toStrictEqual([false, false, false, false, false, false]);
+    expect(codexTelemetry.provider).toBeUndefined();
+    expect(codexTelemetry.modelVendors.map((each) => each.vendor)).toStrictEqual(['openai']);
     expect(codexTelemetry.services).toStrictEqual(['codex_cli_rs', 'codex-app-server']);
     expect(codexTelemetry.logs?.sessionKey).toBe('conversation.id');
     expect(codexTelemetry.quirks).toStrictEqual({

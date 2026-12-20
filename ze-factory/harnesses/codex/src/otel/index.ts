@@ -5,6 +5,10 @@ import { CODEX_COMPLETED, codexUsage } from './usage.ts';
 export const codexTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'codex',
   vendor: 'openai',
+  modelVendors: Object.freeze([
+    Object.freeze({ pattern: Object.freeze(/^(?:gpt|codex|o\d)/u), vendor: 'openai' }),
+  ]),
+  provider: undefined,
   services: CODEX_SERVICES,
   quirks: Object.freeze({ slotPromptResetsReads: true, oneShotIsIdle: true }),
   logs: Object.freeze({

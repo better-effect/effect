@@ -54,7 +54,7 @@ export { SETUP_SYSTEM } from './airlocks/setup-system.ts';
 export { USAGE_FILES } from './airlocks/usage-files.ts';
 export { setupOtel } from './setup-otel.ts';
 export type { SetupOrder } from './setup-otel.ts';
-export { t3Target } from './setup-t3.ts';
+export { t3Observed, t3TargetFor, t3Want } from './setup-t3.ts';
 export { serveScan } from './airlocks/scan-worker.ts';
 export { compareReads, entryTaskOf, fileCounts, hasDeviation, withComparison } from './compare.ts';
 export type { FileCount } from './compare.ts';
@@ -95,7 +95,7 @@ export {
   usageOfRecord,
 } from './usage.ts';
 export { logMarks } from './scan-lines.ts';
-export { vendorOf, vendorRows, vendorTable } from './vendors.ts';
+export { vendorOf, vendorOfModel, vendorRows, vendorTable } from './vendors.ts';
 export type { VendorRow } from './vendors.ts';
 export { scanInThreads } from './scan-pool.ts';
 export type { ScanRun } from './scan-pool.ts';

@@ -7,6 +7,7 @@ import {
   report,
   textOf,
   vendorOf,
+  vendorOfModel,
   vendorRows,
   vendorTable,
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
@@ -205,5 +206,18 @@ describe('[otel-report-vendors] one line per vendor', () => {
         cost: 0,
       },
     ]);
+  });
+
+  it('[VND-06] names the vendor of a model from the model prefixes of the entries, gives none for an unknown or blank model, and none without entries', () => {
+    expect(
+      ['claude-opus-5-5', 'gpt-6', 'codex-x', 'o3', 'grok-4', 'glm-5', 'gemini-3'].map((model) =>
+        vendorOfModel(ENTRIES, model),
+      ),
+    ).toStrictEqual(['anthropic', 'openai', 'openai', 'openai', 'xai', 'zhipu', 'google']);
+    expect([vendorOfModel(ENTRIES, 'qwen-9'), vendorOfModel(ENTRIES, '')]).toStrictEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(vendorOfModel([], 'claude-opus-5-5')).toBeUndefined();
   });
 });

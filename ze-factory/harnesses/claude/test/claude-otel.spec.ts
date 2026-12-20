@@ -20,6 +20,8 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     expect(claudeTelemetry.vendor).toBe('anthropic');
     expect(claudeTelemetry.logs?.ownsService('claude-code')).toBe(true);
     expect(claudeTelemetry.logs?.ownsService('codex_cli_rs')).toBe(false);
+    expect(claudeTelemetry.provider).toBeUndefined();
+    expect(claudeTelemetry.modelVendors.map((each) => each.vendor)).toStrictEqual(['anthropic']);
     expect(claudeTelemetry.services).toStrictEqual(['claude-code']);
     expect(claudeTelemetry.logs?.sessionKey).toBe('session.id');
     expect(claudeTelemetry.traces).toBeUndefined();

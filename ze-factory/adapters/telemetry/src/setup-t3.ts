@@ -9,15 +9,17 @@ import {
   t3Missing,
   t3Set,
   t3Unset,
-  T3_OBSERVED,
-  T3_WANT,
 } from '@better-effect/zf-harness-contract/otel';
 import type {
   Doc,
+  HarnessTelemetry,
   OtelSetup,
   OtelTarget,
   Prior,
+  Provider,
   SetupError,
+  T3Want,
+  Vars,
 } from '@better-effect/zf-harness-contract/otel';
 
 const NAME = 'T3 Code';
@@ -28,12 +30,40 @@ function settingsFile(setup: OtelSetup): string {
   );
 }
 
-function setT3(doc: Doc, prior: Prior): void {
-  t3Set(doc, prior, T3_WANT);
+const SIGNALS: readonly string[] = Object.freeze(['Traces', 'Metrics', 'Logs']);
+const OBSERVABILITY: Vars = Object.freeze(
+  Object.fromEntries(
+    SIGNALS.map((signal) => [
+      `otlp${signal}Url`,
+      `http://127.0.0.1:4318/v1/${signal.toLowerCase()}`,
+    ]),
+  ),
+);
+
+function providersOf(
+  entries: readonly HarnessTelemetry[],
+): readonly (readonly [string, Provider])[] {
+  return entries
+    .flatMap((entry): readonly (readonly [string, Provider])[] =>
+      entry.provider === undefined ? [] : [[entry.harness, entry.provider]],
+    )
+    .toSorted(([first], [second]) => first.localeCompare(second));
 }
 
-function unsetT3(doc: Doc, prior: Prior): void {
-  t3Unset(doc, prior, T3_WANT);
+export function t3Want(entries: readonly HarnessTelemetry[]): T3Want {
+  return Object.freeze({
+    observability: OBSERVABILITY,
+    providers: Object.freeze(Object.fromEntries(providersOf(entries))),
+  });
+}
+
+export function t3Observed(entries: readonly HarnessTelemetry[]): string {
+  const names = providersOf(entries).map(([name]) => name);
+  const last = names.at(-1);
+  if (last === undefined) return 'observability';
+  const head = names.slice(0, -1);
+  const listed = head.length === 0 ? last : `${head.join(', ')} and ${last}`;
+  return `observability, ${listed} environments`;
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
@@ -43,44 +73,54 @@ function detect(setup: OtelSetup): Op<boolean> {
   });
 }
 
-function check(setup: OtelSetup): Op<void, SetupError> {
+function check(setup: OtelSetup, want: T3Want, observed: string): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-check-t3')(async (ctx) => {
     const { report } = setup;
     if (!(await ctx.use(detect(setup)))) {
       report.skip(`${NAME} settings not found`);
       return;
     }
-    const missing = t3Missing(await ctx.use(readDoc(setup, settingsFile(setup))), T3_WANT);
-    if (missing.length === 0) report.pass(`${NAME} (${T3_OBSERVED})`);
+    const missing = t3Missing(await ctx.use(readDoc(setup, settingsFile(setup))), want);
+    if (missing.length === 0) report.pass(`${NAME} (${observed})`);
     else report.fail(`${NAME}: missing ${missing.join(', ')}`);
   });
 }
 
-function enable(setup: OtelSetup): Op<void, SetupError> {
+function enable(setup: OtelSetup, want: T3Want): Op<void, SetupError> {
+  const set = (doc: Doc, prior: Prior): void => {
+    t3Set(doc, prior, want);
+  };
   return op<{ errors: SetupError }>('setup-otel-enable-t3')(async (ctx) => {
     const { report } = setup;
     if (await ctx.use(detect(setup)))
       await ctx.use(
-        mergeFile(setup, settingsFile(setup), setT3, 'T3 observability and provider environments'),
+        mergeFile(setup, settingsFile(setup), set, 'T3 observability and provider environments'),
       );
     else report.skip(`${NAME} settings not found (${settingsFile(setup)})`);
   });
 }
 
-function disable(setup: OtelSetup): Op<void, SetupError> {
+function disable(setup: OtelSetup, want: T3Want): Op<void, SetupError> {
+  const unset = (doc: Doc, prior: Prior): void => {
+    t3Unset(doc, prior, want);
+  };
   return mergeIfPresent(
     setup,
     settingsFile(setup),
-    unsetT3,
+    unset,
     'removed T3 observability and provider environments',
   );
 }
 
-export const t3Target: OtelTarget = Object.freeze({
-  id: 't3',
-  displayName: NAME,
-  detect,
-  check,
-  enable,
-  disable,
-});
+export function t3TargetFor(entries: readonly HarnessTelemetry[]): OtelTarget {
+  const want = t3Want(entries);
+  const observed = t3Observed(entries);
+  return Object.freeze({
+    id: 't3',
+    displayName: NAME,
+    detect,
+    check: (setup: OtelSetup) => check(setup, want, observed),
+    enable: (setup: OtelSetup) => enable(setup, want),
+    disable: (setup: OtelSetup) => disable(setup, want),
+  });
+}

@@ -1,4 +1,13 @@
 import { linesOf, trimmed } from '@better-effect/zf-harness-contract/otel';
+import type { Vars } from '@better-effect/zf-harness-contract/otel';
+
+export const GROK_ENV: Vars = Object.freeze({
+  GROK_EXTERNAL_OTEL: '1',
+  OTEL_LOGS_EXPORTER: 'otlp',
+  OTEL_METRICS_EXPORTER: 'otlp',
+  OTEL_EXPORTER_OTLP_PROTOCOL: 'http/protobuf',
+  OTEL_EXPORTER_OTLP_ENDPOINT: 'http://127.0.0.1:4318',
+});
 
 const GROK_BLOCK_START = '# >>> better-effect otel grok';
 const GROK_BLOCK_END = '# <<< better-effect otel grok';

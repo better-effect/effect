@@ -30,6 +30,9 @@ describe('grok otel: unit tests generated from this BDD description: Given the G
     expect(grokTelemetry.vendor).toBe('xai');
     expect(grokTelemetry.logs?.ownsService('grok-cli')).toBe(true);
     expect(grokTelemetry.logs?.ownsService('opencode')).toBe(false);
+    expect(grokTelemetry.provider?.driver).toBe('grok');
+    expect(grokTelemetry.provider?.env['GROK_EXTERNAL_OTEL']).toBe('1');
+    expect(grokTelemetry.modelVendors.map((each) => each.vendor)).toStrictEqual(['xai']);
     expect(grokTelemetry.services).toStrictEqual(['grok-cli']);
     expect(grokTelemetry.logs?.sessionKey).toBe('session.id');
     expect(grokTelemetry.traces).toBeUndefined();
