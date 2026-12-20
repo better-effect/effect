@@ -499,9 +499,9 @@ describe('harness: unit tests generated from this BDD description: Given the com
       'GEMINI_API_KEY',
       'GOOGLE_API_KEY',
     ];
-    const listed = opencode.auth.keyVariables;
-    expect(new Set(listed).size).toBe(listed.length);
-    expect(listed).toStrictEqual([
+    const keys = opencode.auth.keyVariables;
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys).toStrictEqual([
       ...claude.auth.keyVariables,
       ...codex.auth.keyVariables,
       ...grok.auth.keyVariables,
