@@ -1,12 +1,11 @@
-import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ItemSnapshot } from './documents.ts';
-import type { TrackerError } from './errors.ts';
 import type { TrackerPort } from './ports.ts';
 import { STAGE_PREFIX } from './route.ts';
 import { commentMarkersOf, SKIPPED_KEYS } from './route-facts.ts';
 import type { MarkerText } from './route-facts.ts';
+import { errorText, readOf } from './tracker-read.ts';
 
 export type LinkSource = 'blocker' | 'body' | 'comment';
 export interface LinkedRef {
@@ -65,31 +64,15 @@ export function linkedRefsOf(snapshot: ItemSnapshot): readonly LinkedRef[] {
   return found.slice(0, LINKED_LIMIT);
 }
 
-type Read<A> =
-  | { readonly ok: true; readonly value: A }
-  | { readonly ok: false; readonly text: string };
-
-function read<A>(source: Op<A, TrackerError>): Op<Read<A>> {
-  return recover(
-    map(source, (value): Read<A> => ({ ok: true, value })),
-    {
-      TrackerError: (error: TrackerError): Read<A> => ({
-        ok: false,
-        text: `${error.class}: ${error.message}`,
-      }),
-    },
-  );
-}
-
 function readOne(
   tracker: TrackerPort,
   texts: readonly MarkerText[],
   ref: LinkedRef,
 ): Op<LinkedIssue> {
   return op('read-linked-issue')(async (ctx) => {
-    const issue = await ctx.use(read(tracker.issue(ref.number)));
-    if (!issue.ok) return { number: ref.number, source: ref.source, error: issue.text };
-    const comments = await ctx.use(read(tracker.comments(ref.number)));
+    const issue = await ctx.use(readOf(tracker.issue(ref.number)));
+    if (!issue.ok) return { number: ref.number, source: ref.source, error: errorText(issue.error) };
+    const comments = await ctx.use(readOf(tracker.comments(ref.number)));
     const last = comments.ok
       ? commentMarkersOf(texts, comments.value).findLast(
           (marker) => !SKIPPED_KEYS.includes(marker.key),
@@ -105,7 +88,7 @@ function readOne(
         last === undefined
           ? null
           : { key: last.key, firstLine: last.firstLine, createdAt: last.createdAt, url: last.url },
-      lastMarkerError: comments.ok ? null : comments.text,
+      lastMarkerError: comments.ok ? null : errorText(comments.error),
     };
   });
 }

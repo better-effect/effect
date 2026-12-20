@@ -1,10 +1,11 @@
-import { map, recover } from '@better-effect/core';
+import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ExecError } from './errors.ts';
+import { ranOf } from './exec-ran.ts';
+import type { Ran } from './exec-ran.ts';
 import { GH_EMPTY_FOLDER, guardVariables } from './guarded-env.ts';
 import type { Environment } from './model.ts';
-import type { Exec, ExecOutput } from './ports.ts';
+import type { Exec } from './ports.ts';
 import type { RunFiles } from './run-files.ts';
 
 export interface PrepareStep {
@@ -25,9 +26,6 @@ export interface PrepareInput {
   readonly runDir: string;
   readonly signal: StopSignal;
 }
-type Ran =
-  | { readonly kind: 'ran'; readonly output: ExecOutput }
-  | { readonly kind: 'error'; readonly text: string };
 
 function prepareSteps(): readonly PrepareStep[] {
   return [
@@ -67,19 +65,15 @@ function logText(step: PrepareStep, attempt: number, ran: Ran): string {
 }
 
 function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
-  return recover(
-    map(
-      exec({
-        command: PREPARE_COMMAND,
-        args: step.args,
-        cwd: input.worktree,
-        env: prepareEnv(input.mainClone, input.nxCacheFolder),
-        timeout: PREPARE_LIMIT_MS,
-        abort: input.signal,
-      }),
-      (output): Ran => ({ kind: 'ran', output }),
-    ),
-    { ExecError: (error: ExecError): Ran => ({ kind: 'error', text: error.message }) },
+  return ranOf(
+    exec({
+      command: PREPARE_COMMAND,
+      args: step.args,
+      cwd: input.worktree,
+      env: prepareEnv(input.mainClone, input.nxCacheFolder),
+      timeout: PREPARE_LIMIT_MS,
+      abort: input.signal,
+    }),
   );
 }
 

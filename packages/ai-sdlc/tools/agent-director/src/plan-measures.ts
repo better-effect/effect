@@ -1,8 +1,10 @@
-import { map, recover } from '@better-effect/core';
+import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { OrderInput } from './documents.ts';
-import type { ExecError, StateError } from './errors.ts';
+import type { StateError } from './errors.ts';
+import { ranOf } from './exec-ran.ts';
+import type { Ran } from './exec-ran.ts';
 import { lastLines, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import {
@@ -22,7 +24,6 @@ import {
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
 import { prepareEnv } from './prepare.ts';
-import type { ExecOutput } from './ports.ts';
 import { input } from './request-kinds.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
@@ -30,9 +31,6 @@ import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
 export type Measured =
   | { readonly kind: 'stopped' }
   | { readonly kind: 'measured'; readonly refs: readonly OrderInput[] };
-type Ran =
-  | { readonly kind: 'ran'; readonly output: ExecOutput }
-  | { readonly kind: 'error'; readonly text: string };
 interface Step {
   readonly text: string;
   readonly status: string;
@@ -42,25 +40,21 @@ type Stepped = { readonly kind: 'stopped' } | ({ readonly kind: 'done' } & Step)
 const OUTPUT_LINES = 400;
 const APPEND_SCRIPT = 'for f in "$@"; do printf "\\n" >> "$f"; done';
 
-function ranOf(
+function ranIn(
   context: ScratchContext,
   cwd: string,
   command: string,
   args: readonly string[],
 ): Op<Ran> {
-  return recover(
-    map(
-      context.exec({
-        command,
-        args,
-        cwd,
-        env: prepareEnv(context.mainClone, context.nxCacheFolder),
-        timeout: MEASURE_LIMIT_MS,
-        abort: context.signal,
-      }),
-      (output): Ran => ({ kind: 'ran', output }),
-    ),
-    { ExecError: (error: ExecError): Ran => ({ kind: 'error', text: error.message }) },
+  return ranOf(
+    context.exec({
+      command,
+      args,
+      cwd,
+      env: prepareEnv(context.mainClone, context.nxCacheFolder),
+      timeout: MEASURE_LIMIT_MS,
+      abort: context.signal,
+    }),
   );
 }
 
@@ -89,7 +83,7 @@ function reportOf(line: string, cwd: string, ran: Ran, note?: string): string {
 
 function baseCheck(context: ScratchContext, cwd: string, issueFile: string): Op<Stepped> {
   return op('measure-base-check')(async (ctx) => {
-    const ran = await ctx.use(ranOf(context, cwd, 'pnpm', baseCheckArgs(issueFile)));
+    const ran = await ctx.use(ranIn(context, cwd, 'pnpm', baseCheckArgs(issueFile)));
     if (context.signal.aborted) return { kind: 'stopped' };
     return {
       kind: 'done',
@@ -124,11 +118,11 @@ function changedLint(context: ScratchContext, cwd: string, issueText: string): O
       return { kind: 'done', text: notRunText(LINT_LINE, why), status: `not run: ${why}` };
     }
     const appended = await ctx.use(
-      ranOf(context, cwd, 'sh', ['-c', APPEND_SCRIPT, 'sh', ...paths]),
+      ranIn(context, cwd, 'sh', ['-c', APPEND_SCRIPT, 'sh', ...paths]),
     );
     const appendFailed = appended.kind === 'error' || appended.output.code !== 0;
-    const lint = appendFailed ? undefined : await ctx.use(ranOf(context, cwd, 'pnpm', LINT_ARGS));
-    const restored = await ctx.use(ranOf(context, cwd, 'git', ['checkout', '--', ...paths]));
+    const lint = appendFailed ? undefined : await ctx.use(ranIn(context, cwd, 'pnpm', LINT_ARGS));
+    const restored = await ctx.use(ranIn(context, cwd, 'git', ['checkout', '--', ...paths]));
     if (context.signal.aborted) return { kind: 'stopped' };
     const restoreNote =
       restored.kind === 'ran' && restored.output.code === 0

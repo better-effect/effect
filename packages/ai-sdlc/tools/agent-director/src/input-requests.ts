@@ -1,7 +1,7 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError, TrackerError } from './errors.ts';
+import type { StateError } from './errors.ts';
 import {
   collectInputs,
   decideCommentFiles,
@@ -33,6 +33,8 @@ import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.t
 import type { ScratchRequest } from './scratch-request.ts';
 import { checkStateOf, readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
+import { readOf } from './tracker-read.ts';
+import type { Read } from './tracker-read.ts';
 import { writeFollowUp } from './work-order.ts';
 import type { FollowUpCause } from './work-order-text.ts';
 
@@ -47,17 +49,6 @@ function failedFile(
     name,
     'The error of a request that failed.',
     `request failed: ${error.class}: ${error.message}\n`,
-  );
-}
-
-type Read<A> =
-  | { readonly ok: true; readonly value: A }
-  | { readonly ok: false; readonly error: TrackerError };
-
-function read<A>(source: Op<A, TrackerError>): Op<Read<A>> {
-  return recover(
-    map(source, (value): Read<A> => ({ ok: true, value })),
-    { TrackerError: (error: TrackerError): Read<A> => ({ ok: false, error }) },
   );
 }
 
@@ -82,9 +73,9 @@ function gatherIssue(
   const [first = '', second = ''] = names;
   const label = `#${String(request.number)}`;
   return op('gather-issue')(async (ctx) => {
-    const issue = await ctx.use(read(context.tracker.issue(request.number)));
+    const issue = await ctx.use(readOf(context.tracker.issue(request.number)));
     if (!issue.ok) return asked(request, [first], issue);
-    const comments = await ctx.use(read(context.tracker.comments(request.number)));
+    const comments = await ctx.use(readOf(context.tracker.comments(request.number)));
     const head = input(
       first,
       `The title, state, labels and body of ${label}.`,
@@ -109,9 +100,9 @@ function gatherPull(
   const [first = '', second = '', third = '', fourth = '', fifth = ''] = names;
   const label = `the PR #${String(request.number)}`;
   return op('gather-pr')(async (ctx) => {
-    const pull = await ctx.use(read(context.tracker.pull(request.number)));
+    const pull = await ctx.use(readOf(context.tracker.pull(request.number)));
     if (!pull.ok) return asked(request, names, pull);
-    const comments = await ctx.use(read(context.tracker.pullComments(request.number)));
+    const comments = await ctx.use(readOf(context.tracker.pullComments(request.number)));
     if (!comments.ok) return asked(request, names, comments);
     const { reviews, reviewComments, checks, ...view } = pull.value;
     return {
@@ -139,7 +130,7 @@ function gatherOther(
   const [first = ''] = names;
   return op('gather-other')(async (ctx) => {
     if (request.kind === 'search') {
-      const found = await ctx.use(read(context.tracker.search(request.query)));
+      const found = await ctx.use(readOf(context.tracker.search(request.query)));
       return found.ok
         ? {
             files: [
@@ -153,7 +144,7 @@ function gatherOther(
           }
         : asked(request, names, found);
     }
-    const text = await ctx.use(read(context.tracker.failedLog(request.run)));
+    const text = await ctx.use(readOf(context.tracker.failedLog(request.run)));
     return text.ok
       ? {
           files: [
