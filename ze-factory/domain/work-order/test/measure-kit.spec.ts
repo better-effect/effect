@@ -5,7 +5,7 @@ import {
   notRunText,
   planFilesOf,
   reportText,
-} from '../agent-director/src/measure-kit.ts';
+} from '../src/measure-kit.ts';
 
 const FILE = '/main/.git/run/inputs/issue.md';
 
