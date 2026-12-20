@@ -9,7 +9,10 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../../../packages/core/tsconfig.lib.json"
+      "path": "../registry/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/harness/tsconfig.lib.json"
     },
     {
       "path": "../../legacy/pick/tsconfig.lib.json"
@@ -19,6 +22,9 @@
     },
     {
       "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/core/tsconfig.lib.json"
     }
   ]
 }

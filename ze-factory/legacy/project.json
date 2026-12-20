@@ -2,7 +2,7 @@
   "name": "ai-sdlc-tools",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
-  "tags": ["scope:tooling"],
+  "tags": ["scope:tooling", "zf:app"],
   "implicitDependencies": ["!tools", "tools-pick", "tools-process-docs", "tools-agent-director"],
   "targets": {
     "test": {

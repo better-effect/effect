@@ -1,0 +1,21 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "out-tsc/lib",
+    "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
+      "path": "../../legacy/pick/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/kernel/tsconfig.lib.json"
+    }
+  ]
+}

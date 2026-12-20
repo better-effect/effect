@@ -3,7 +3,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
   "sourceRoot": "ze-factory/apps/worker-report/src",
-  "tags": ["scope:tooling"],
+  "tags": ["scope:tooling", "zf:app"],
   "implicitDependencies": ["!tools"],
   "targets": {
     "run": {

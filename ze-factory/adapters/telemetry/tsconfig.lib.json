@@ -9,10 +9,28 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../../contracts/ports/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/model/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/harness/tsconfig.lib.json"
+    },
+    {
       "path": "../../legacy/process-docs/tsconfig.lib.json"
     },
     {
+      "path": "../../../packages/tools/io/tsconfig.lib.json"
+    },
+    {
       "path": "../../../packages/kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/testkit/tsconfig.lib.json"
     }
   ]
 }

@@ -3,7 +3,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
   "sourceRoot": "ze-factory/legacy/process-docs/src",
-  "tags": ["scope:tooling"],
+  "tags": ["scope:tooling", "zf:support"],
   "implicitDependencies": ["!tools"],
   "targets": {
     "run": {
