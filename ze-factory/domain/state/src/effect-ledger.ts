@@ -1,0 +1,92 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { isRecord } from '@better-effect/kernel/guards';
+import { parseJson } from '@better-effect/tools-io';
+import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { RunFolderPort } from '@better-effect/zf-ports/internal/files.ts';
+
+export interface Receipt {
+  readonly comment?: number;
+  readonly url?: string;
+  readonly issue?: number;
+  readonly pull?: number;
+  readonly head?: string;
+  readonly key?: string;
+}
+export interface LedgerEntry {
+  readonly index: number;
+  readonly phase: 'intent' | 'done';
+  readonly kind: string;
+  readonly at: string;
+  readonly receipt: Receipt;
+}
+
+export const LEDGER_FILE = 'effects.jsonl';
+
+function receiptOf(raw: unknown): Receipt {
+  if (!isRecord(raw)) return {};
+  const { comment, url, issue, pull, head, key } = raw;
+  return {
+    ...(typeof comment === 'number' ? { comment } : {}),
+    ...(typeof url === 'string' ? { url } : {}),
+    ...(typeof issue === 'number' ? { issue } : {}),
+    ...(typeof pull === 'number' ? { pull } : {}),
+    ...(typeof head === 'string' ? { head } : {}),
+    ...(typeof key === 'string' ? { key } : {}),
+  };
+}
+
+function entryOf(line: string): LedgerEntry | undefined {
+  const parsed = parseJson(line);
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const { index, phase, kind, at } = parsed.value;
+  if (typeof index !== 'number' || typeof kind !== 'string' || typeof at !== 'string') {
+    return undefined;
+  }
+  if (phase !== 'intent' && phase !== 'done') return undefined;
+  return { index, phase, kind, at, receipt: receiptOf(parsed.value['receipt']) };
+}
+
+export function ledgerOf(text: string | undefined): readonly LedgerEntry[] {
+  return (text ?? '')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .flatMap((line) => {
+      const entry = entryOf(line);
+      return entry === undefined ? [] : [entry];
+    });
+}
+
+export function readLedger(
+  files: RunFolderPort,
+  runDir: string,
+): Op<readonly LedgerEntry[], StateError> {
+  return op<{ errors: StateError }>('read-ledger')(async (ctx) =>
+    ledgerOf(await ctx.use(files.read(runDir, LEDGER_FILE))),
+  );
+}
+
+export function appendLedger(
+  files: RunFolderPort,
+  runDir: string,
+  entry: LedgerEntry,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('append-ledger')(async (ctx) => {
+    const before = (await ctx.use(files.read(runDir, LEDGER_FILE))) ?? '';
+    const separator = before === '' || before.endsWith('\n') ? '' : '\n';
+    await ctx.use(
+      files.write(runDir, LEDGER_FILE, `${before}${separator}${JSON.stringify(entry)}\n`),
+    );
+  });
+}
+
+export function entryFor(
+  ledger: readonly LedgerEntry[],
+  index: number,
+): { readonly intent: boolean; readonly done: LedgerEntry | undefined } {
+  const mine = ledger.filter((entry) => entry.index === index);
+  return {
+    intent: mine.some((entry) => entry.phase === 'intent'),
+    done: mine.find((entry) => entry.phase === 'done'),
+  };
+}
