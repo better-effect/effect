@@ -17,7 +17,7 @@ export { askJobs } from './choose-jobs.ts';
 export { tickJobs, dueJobs, runJob, jobIntervals, jobMemory, isJobSlot } from './jobs.ts';
 export { jobSlotsOf } from './slots.ts';
 export { releaseJobLeases } from './stop.ts';
-export { jobSessionEnv, jobUnset } from './job-order.ts';
+export { jobSessionEnv, jobUnset } from './session-env.ts';
 export { leaseMemory } from './job-lease.ts';
 export { jobPortsOf, tickJobsOf } from './wiring-jobs.ts';
 export { harnessRegistry } from './harness/index.ts';

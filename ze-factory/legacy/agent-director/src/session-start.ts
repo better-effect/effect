@@ -5,13 +5,19 @@ import type { StateError } from './errors.ts';
 import { bottomOf } from './dialogs.ts';
 import type { HarnessKind } from './model.ts';
 import type { Agent } from './ports.ts';
-import { jobSessionEnv, jobUnset } from './job-order.ts';
 import { booted, coreWhy, envProven, GO, notStarted, startDialogs, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
 import { idleShell, occupantOf, UNPROVEN } from './session-occupant.ts';
 import type { Proof as ShellProof } from './session-occupant.ts';
 import { reopened } from './session-reopen.ts';
-import { envLine, keyVariablesOf, provesModel, sessionEnv } from './session-env.ts';
+import {
+  envLine,
+  jobSessionEnv,
+  jobUnset,
+  keyVariablesOf,
+  provesModel,
+  sessionEnv,
+} from './session-env.ts';
 import type { EnvLineInput } from './session-env.ts';
 import {
   endHarness,

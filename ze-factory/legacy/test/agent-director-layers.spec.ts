@@ -23,15 +23,9 @@ const KNOWN: Readonly<Record<string, string>> = Object.freeze({
     'S3d: opencode declares its own key variables',
   'harness/opencode.ts (harness-opencode) -> harness/grok.ts (harness-grok)':
     'S3d: opencode declares its own key variables',
-  'job-kit.ts (jobs) -> stop-policy.ts (director)': 'S3c: startedAtOf moves to model',
   'loop-context.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
   'loop-slot.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
   'loop-work.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
-  'session-start.ts (sessions) -> job-order.ts (jobs)':
-    'S3c: the job environment moves to session-env',
-  'sessions.ts (sessions) -> choose.ts (cli)': 'S3c: JobChoice moves to model',
-  'sessions.ts (sessions) -> sweep-log.ts (jobs)': 'S3c: the slot name check is injected',
-  'slots.ts (sessions) -> choose.ts (cli)': 'S3c: JobChoice moves to model',
   'steps.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
   'watch-slot.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
   'watch.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,

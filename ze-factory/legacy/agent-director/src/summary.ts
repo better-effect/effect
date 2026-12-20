@@ -3,12 +3,19 @@ import type { Op } from '@better-effect/kernel';
 import { orElse } from '@better-effect/core';
 import { constant } from './check-line.ts';
 import type { CheckLine, MachineReport } from './checks.ts';
-import type { JobChoice } from './choose.ts';
 import { Declined } from './errors.ts';
 import { VENDOR_LINE, isLive, jobSlotNameOf, newestLease, twinOf } from './job-lease.ts';
 import type { JobLease } from './job-lease.ts';
 import { DEFAULT_BASE_REF } from './model.ts';
-import type { Answer, DirectorState, Flags, Hold, JobLine, SlotRecord } from './model.ts';
+import type {
+  Answer,
+  DirectorState,
+  Flags,
+  Hold,
+  JobChoice,
+  JobLine,
+  SlotRecord,
+} from './model.ts';
 import type { Prompter } from './ports.ts';
 import { spaceLine } from './space.ts';
 

@@ -4,8 +4,7 @@ import type { Op, OpResult } from '@better-effect/kernel';
 import { CORE_LABELS } from './constants.ts';
 import { CheckFailed } from './errors.ts';
 import type { CoreError, StateError } from './errors.ts';
-import type { JobChoice } from './choose.ts';
-import type { HarnessKind } from './model.ts';
+import type { HarnessKind, JobChoice } from './model.ts';
 import { endHarness } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { decide, removed } from './session-place.ts';
@@ -15,7 +14,6 @@ import { SETUP_FIX, diffSlots, jobSlotsOf, slotsOf, whereLabel } from './slots.t
 import type { SlotPlan } from './slots.ts';
 import { patchSlot } from './state-cell.ts';
 import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
-import { checkSlotNames } from './sweep-log.ts';
 import { tried, valueOp } from './try-op.ts';
 
 export { endHarness } from './session-kit.ts';
@@ -169,7 +167,7 @@ export function ensureSlots(
     if (plans.kind === 'failure') return ctx.fail(plans.error);
     const start = deps.book.get();
     const self = { login: start.login, machine: start.machine };
-    await ctx.use(checkSlotNames(deps, { plans: plans.value, self }));
+    await ctx.use(deps.checkNames({ plans: plans.value, self }));
     const warnings: string[] = [];
     const rows = await ctx.use(deps.core.terminals());
     const view: View = { rows, coreId: input.coreId, made: [], warnings };

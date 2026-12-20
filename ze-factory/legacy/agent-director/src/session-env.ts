@@ -1,6 +1,6 @@
 import { HARNESS_KINDS, NO_PUSH_URL, SLOT_VARIABLE } from './constants.ts';
 import { CLEARED_TOKENS, DENIED_NAMES, GH_EMPTY_FOLDER } from './guarded-env.ts';
-import type { HarnessKind } from './model.ts';
+import type { HarnessKind, JobName } from './model.ts';
 import type { HarnessPort } from './ports.ts';
 
 export type ShellKind = 'posix' | 'fish';
@@ -144,4 +144,28 @@ export function provesModel(
         !typedAfterFlag(line, forms) &&
         wanted.some((form) => dashed(line).includes(form)),
     );
+}
+
+export const JOB_VARIABLE = 'AGENT_DIRECTOR_JOB';
+
+export function jobSessionEnv(input: {
+  readonly nxCache: string;
+  readonly slot: string;
+  readonly job: JobName;
+  readonly model: string;
+  readonly harness: HarnessPort;
+}): Readonly<Record<string, string>> {
+  return Object.freeze({
+    NX_CACHE_DIRECTORY: input.nxCache,
+    NX_DAEMON: 'false',
+    [SLOT_VARIABLE]: input.slot,
+    [JOB_VARIABLE]: input.job,
+    ...input.harness.startEnv(input.model),
+  });
+}
+
+export function jobUnset(harnesses: readonly HarnessPort[]): readonly string[] {
+  return [
+    ...new Set([...harnesses.flatMap((harness) => harness.keyVariables), ...DENIED_NAMES]),
+  ].toSorted();
 }

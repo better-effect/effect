@@ -1,6 +1,6 @@
 import { NO_STOP } from './loop-context.ts';
 import { stopOrderIn } from './markers.ts';
-import { isoOf } from './model.ts';
+import { isoOf, startedAtOf } from './model.ts';
 import type {
   DirectorState,
   EndReason,
@@ -163,13 +163,6 @@ export function exitCodeOf(reason: EndReason): 0 | 4 {
 
 export function stoppingLine(running: number): string {
   return `contribute: stopping. ${String(running)} runs still work. Press Ctrl+C again to stop them now.`;
-}
-
-export function startedAtOf(runID: string): number | undefined {
-  const found = /@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u.exec(runID);
-  if (found === null) return undefined;
-  const [, year, month, day, hour, minute, second] = found.map(Number);
-  return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
 }
 
 export function minutesOf(run: RunRecord, now: number): number {

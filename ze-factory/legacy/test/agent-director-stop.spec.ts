@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isoOf, leaseUntilOf } from '../agent-director/src/model.ts';
+import { isoOf, leaseUntilOf, startedAtOf } from '../agent-director/src/model.ts';
 import type { RunRecord, SlotRecord } from '../agent-director/src/model.ts';
 import {
   FATAL_CLASSES,
@@ -30,7 +30,6 @@ import {
   teamStopLine,
 } from '../agent-director/src/stop.ts';
 import { leaseRecord } from '../agent-director/src/job-lease.ts';
-import { startedAtOf } from '../agent-director/src/stop-policy.ts';
 import type { StopSignal } from '../agent-director/src/steps.ts';
 import { jobSlot, leaseComment } from './support/agent-director/job-rig.ts';
 import { runningSlot, stopRig } from './support/agent-director/stop-rig.ts';

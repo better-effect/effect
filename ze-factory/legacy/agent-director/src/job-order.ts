@@ -2,23 +2,21 @@ import { all } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Clock, Op, OpResult } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES, SLOT_VARIABLE } from './constants.ts';
+import { RUN_FILES } from './constants.ts';
 import type { JobResult, TrackerComment } from './documents.ts';
 import { ResultInvalid } from './errors.ts';
-import { DENIED_NAMES } from './guarded-env.ts';
 import type { StateError } from './errors.ts';
 import { TEST_REQUEST, unsafeOf } from './launch-lines.ts';
 import type { Line } from './launch-lines.ts';
 import { HOME_FILES, isoOf } from './model.ts';
 import type { Command, DirectorState, JobName } from './model.ts';
 import { jobResultProblems } from './order-schema.ts';
-import type { DirectorFiles, Exec, HarnessPort, Log, TrackerPort } from './ports.ts';
+import type { DirectorFiles, Exec, Log, TrackerPort } from './ports.ts';
 import type { StateCell } from './state-cell.ts';
 import { tried } from './try-op.ts';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from './marker-lines.ts';
 import { CORE_RULE } from './work-order-text.ts';
 
-export const JOB_VARIABLE = 'AGENT_DIRECTOR_JOB';
 export const JOB_PHRASE: Readonly<Record<JobName, string>> = Object.freeze({
   sweep: 'run a sweep',
   watch: 'watch the team',
@@ -90,28 +88,6 @@ export interface JobOrderPorts {
 export interface WrittenOrder {
   readonly orderFile: string;
   readonly resultFile: string;
-}
-
-export function jobSessionEnv(input: {
-  readonly nxCache: string;
-  readonly slot: string;
-  readonly job: JobName;
-  readonly model: string;
-  readonly harness: HarnessPort;
-}): Readonly<Record<string, string>> {
-  return Object.freeze({
-    NX_CACHE_DIRECTORY: input.nxCache,
-    NX_DAEMON: 'false',
-    [SLOT_VARIABLE]: input.slot,
-    [JOB_VARIABLE]: input.job,
-    ...input.harness.startEnv(input.model),
-  });
-}
-
-export function jobUnset(harnesses: readonly HarnessPort[]): readonly string[] {
-  return [
-    ...new Set([...harnesses.flatMap((harness) => harness.keyVariables), ...DENIED_NAMES]),
-  ].toSorted();
 }
 
 export function jobOrderText(input: JobOrderInput): string {

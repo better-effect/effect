@@ -2,8 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
 import type { CheckLine, MachineReport } from '../agent-director/src/checks.ts';
-import type { JobChoice } from '../agent-director/src/choose.ts';
-import type { JobLine } from '../agent-director/src/model.ts';
+import type { JobChoice, JobLine } from '../agent-director/src/model.ts';
 import type { JobLease } from '../agent-director/src/job-lease.ts';
 import { Declined } from '../agent-director/src/errors.ts';
 import {

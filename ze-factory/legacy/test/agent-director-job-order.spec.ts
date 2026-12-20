@@ -12,8 +12,6 @@ import {
   eventsTail,
   jobLine,
   jobOrderText,
-  jobSessionEnv,
-  jobUnset,
   logLines,
   parseJobResult,
   runReport,
@@ -25,7 +23,7 @@ import type {
   JobOrderPorts,
   TeamState,
 } from '../agent-director/src/job-order.ts';
-import { sessionEnv } from '../agent-director/src/session-env.ts';
+import { jobSessionEnv, jobUnset, sessionEnv } from '../agent-director/src/session-env.ts';
 import { stateCell } from '../agent-director/src/state-cell.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';

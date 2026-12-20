@@ -1,12 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import type { StateError } from './errors.ts';
+import type { CheckFailed, StateError } from './errors.ts';
 import { CORE_LABELS } from './constants.ts';
 import { isNotFound } from './host-vocabulary.ts';
 import { HARNESS_KINDS, isoOf } from './model.ts';
 import type { DirectorState, HarnessKind, SessionRecord, SlotRecord } from './model.ts';
-import type { HarnessPort, CorePort, Log, TrackerPort } from './ports.ts';
+import type { HarnessPort, CorePort, Log } from './ports.ts';
 import type { ShellKind } from './session-env.ts';
+import type { SlotOwner, SlotPlan } from './slots.ts';
 import type { StateCell } from './state-cell.ts';
 import { patchSlot } from './state-cell.ts';
 import { tried } from './try-op.ts';
@@ -19,7 +20,6 @@ export interface SessionPaths {
 export interface SessionDeps {
   readonly core: CorePort;
   readonly shellPath: string;
-  readonly tracker: TrackerPort;
   readonly harnessOf: (kind: HarnessKind) => HarnessPort;
   readonly vendorOf: (model: string) => string | undefined;
   readonly book: StateCell;
@@ -30,6 +30,10 @@ export interface SessionDeps {
   readonly notices: Set<string>;
   readonly space: string | undefined;
   readonly writeText: (path: string, text: string) => Op<void, StateError>;
+  readonly checkNames: (input: {
+    readonly plans: readonly SlotPlan[];
+    readonly self: SlotOwner;
+  }) => Op<{ readonly log: number }, CheckFailed | StateError>;
 }
 
 export const START_MS = 120_000;

@@ -4,10 +4,9 @@ import type { GitError, StateError } from './errors.ts';
 import type { LeaseMemory, LeasePorts } from './job-lease.ts';
 import type { JobOrderPorts } from './job-order.ts';
 import type { Line } from './launch-lines.ts';
-import { leaseUntilOf } from './model.ts';
+import { leaseUntilOf, startedAtOf } from './model.ts';
 import type { JobName, SlotRecord } from './model.ts';
 import type { CorePort } from './ports.ts';
-import { startedAtOf } from './stop-policy.ts';
 import type { LaunchCause, SendOutcome } from './launch-types.ts';
 import type { ClearOutcome } from './session-types.ts';
 

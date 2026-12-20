@@ -8,16 +8,13 @@ import { CheckFailed } from './errors.ts';
 import type { StateError } from './errors.ts';
 import { VENDOR_LINE } from './job-lease.ts';
 import { HARNESS_KINDS, isoOf, JOB_NAMES } from './model.ts';
-import type { Answer, HarnessKind, JobLine, JobName } from './model.ts';
+import type { Answer, HarnessKind, JobChoice, JobLine, JobName } from './model.ts';
 
 export const JOB_VENDOR_SAY =
   'contribute: the watch runs on a model of another vendor than the sweep. Choose the watch again.';
 export const MAX_CLASHES = 3;
 export const JOBS_CHECK = 'jobs';
 
-export interface JobChoice extends JobLine {
-  readonly vendor: string;
-}
 export interface JobsInput {
   readonly jobs: readonly JobName[];
   readonly answer: Answer;

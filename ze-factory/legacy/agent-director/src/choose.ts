@@ -23,7 +23,6 @@ export {
   mergeJobLines,
   vendorClash,
 } from './choose-jobs.ts';
-export type { JobChoice } from './choose-jobs.ts';
 
 export const MACHINE_LENGTH = 16;
 export const HASH_LENGTH = 4;

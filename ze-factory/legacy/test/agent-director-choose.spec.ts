@@ -13,12 +13,11 @@ import {
   PREFIX_QUESTION,
   readOrAsk,
 } from '../agent-director/src/choose.ts';
-import type { JobChoice } from '../agent-director/src/choose.ts';
 import { VENDOR_LINE } from '../agent-director/src/job-lease.ts';
 import { CheckFailed } from '../agent-director/src/errors.ts';
 import type { StateError } from '../agent-director/src/errors.ts';
 import { MACHINE_PATTERN } from '../agent-director/src/model.ts';
-import type { Answer, JobName } from '../agent-director/src/model.ts';
+import type { Answer, JobChoice, JobName } from '../agent-director/src/model.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import type { FakeFiles } from './support/agent-director/fake-files.ts';
 import { fakeHarness } from './support/agent-director/fake-harness.ts';

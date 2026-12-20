@@ -111,6 +111,13 @@ export function runIDOf(agentID: string, time: number): string {
   return `${agentID}@${stampOf(time)}`;
 }
 
+export function startedAtOf(runID: string): number | undefined {
+  const found = /@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u.exec(runID);
+  if (found === null) return undefined;
+  const [, year, month, day, hour, minute, second] = found.map(Number);
+  return Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0, second ?? 0);
+}
+
 export function startIDOf(login: string, machine: string, time: number): string {
   return `${login}/${machine}@${stampOf(time)}`;
 }
@@ -252,6 +259,9 @@ export interface JobLine {
   readonly harness: HarnessKind;
   readonly model: string;
   readonly everyMinutes: number;
+}
+export interface JobChoice extends JobLine {
+  readonly vendor: string;
 }
 export interface Answer {
   readonly version: 1;

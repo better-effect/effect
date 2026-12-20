@@ -4,6 +4,9 @@ import { fakeHarness } from './support/agent-director/fake-harness.ts';
 import {
   ENV_MARK,
   envLine,
+  JOB_VARIABLE,
+  jobSessionEnv,
+  jobUnset,
   keyVariablesOf,
   sessionEnv,
   provesModel,
@@ -30,7 +33,7 @@ function claudeEnv(): ReturnType<typeof sessionEnv> {
   });
 }
 
-describe('session environment: unit tests generated from this BDD description: Given a slot, a model and a harness, When the environment of its pane and the line that sets it are made, Then gh has no login, git push has no target, every key variable is unset, the line holds no mark that it prints, a value is quoted for the shell, and the model proof reads one screen line and never takes the echo of the typed harness line, quoted or not, as a proof; and the try helper turns a failure into a value', () => {
+describe('session environment: unit tests generated from this BDD description: Given a slot, a model and a harness, When the environment of its pane and the line that sets it are made, Then a job pane gets its job variable and its unset list without duplicates (ADEV-15, ADEV-16, ADEV-17), gh has no login, git push has no target, every key variable is unset, the line holds no mark that it prints, a value is quoted for the shell, and the model proof reads one screen line and never takes the echo of the typed harness line, quoted or not, as a proof; and the try helper turns a failure into a value', () => {
   it('[ADEV-01] the pane environment holds the guards of the epic in their order', () => {
     expect(Object.entries(claudeEnv())).toStrictEqual([
       ['GH_CONFIG_DIR', `${HOME}/gh-empty`],
@@ -182,5 +185,45 @@ describe('session environment: unit tests generated from this BDD description: G
     });
     expect(line).not.toContain('test "$GIT_CONFIG_VALUE_0"');
     expect(line.endsWith(`; and ${PRINT}`)).toBe(true);
+  });
+
+  it('[ADEV-15] jobSessionEnv sets the cache, the slot, the job variable and the harness start env in that order and no gh or git guard (valid)', () => {
+    const env = jobSessionEnv({
+      nxCache: NX_CACHE,
+      slot: 'mbp-sweep',
+      job: 'sweep',
+      model: 'm',
+      harness: harnessOf('claude'),
+    });
+    expect(Object.entries(env)).toStrictEqual([
+      ['NX_CACHE_DIRECTORY', NX_CACHE],
+      ['NX_DAEMON', 'false'],
+      ['AGENT_DIRECTOR_SLOT', 'mbp-sweep'],
+      [JOB_VARIABLE, 'sweep'],
+    ]);
+    expect(JOB_VARIABLE).toBe('AGENT_DIRECTOR_JOB');
+    expect(Object.isFrozen(env)).toBe(true);
+    const opencode = jobSessionEnv({
+      nxCache: NX_CACHE,
+      slot: 'mbp-watch',
+      job: 'watch',
+      model: 'zai/glm-5',
+      harness: harnessOf('opencode'),
+    });
+    expect(opencode['AGENT_DIRECTOR_JOB']).toBe('watch');
+    expect(opencode['OPENCODE_CONFIG_CONTENT']).toBe(JSON.stringify({ model: 'zai/glm-5' }));
+  });
+
+  it('[ADEV-16] jobUnset lists each key variable and each denied name once, sorted, and duplicates of two harnesses collapse (invalid input: duplicates)', () => {
+    const unset = jobUnset([harnessOf('claude'), harnessOf('claude'), harnessOf('codex')]);
+    expect(unset).toStrictEqual([...new Set(unset)].toSorted());
+    expect(unset).toContain('ANTHROPIC_API_KEY');
+    expect(unset).toContain('CODEX_API_KEY');
+    for (const name of DENIED_NAMES) expect(unset).toContain(name);
+    expect(unset).not.toContain('GH_TOKEN');
+  });
+
+  it('[ADEV-17] jobUnset of no harness holds only the denied names, sorted (exceptional)', () => {
+    expect(jobUnset([])).toStrictEqual([...DENIED_NAMES].toSorted());
   });
 });

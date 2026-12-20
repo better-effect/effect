@@ -2,14 +2,25 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { SLOT_NAME_PATTERN } from './constants.ts';
 import { CheckFailed } from './errors.ts';
-import type { JobChoice } from './choose.ts';
 import { agentIDOf, JOB_NAMES } from './model.ts';
-import type { Answer, AnswerLine, HarnessKind, JobName, SlotRecord, SlotRole } from './model.ts';
+import type {
+  Answer,
+  AnswerLine,
+  HarnessKind,
+  JobChoice,
+  JobName,
+  SlotRecord,
+  SlotRole,
+} from './model.ts';
 import type { SlotReport } from './session-types.ts';
 
 export const SLOT_NAME_TEXT = '[a-z][a-z0-9_-]{0,31}';
 export const SETUP_FIX = 'pnpm contribute --setup';
 
+export interface SlotOwner {
+  readonly login: string;
+  readonly machine: string;
+}
 export interface SlotPlan {
   readonly slot: string;
   readonly agentId: string;

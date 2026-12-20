@@ -10,7 +10,7 @@ import { isoOf } from './model.ts';
 import type { DirectorState } from './model.ts';
 import type { Log, TrackerPort } from './ports.ts';
 import type { SlotReport } from './session-types.ts';
-import type { SlotPlan } from './slots.ts';
+import type { SlotOwner, SlotPlan } from './slots.ts';
 import { SETUP_FIX } from './slots.ts';
 import type { StateCell } from './state-cell.ts';
 import { tried } from './try-op.ts';
@@ -21,10 +21,6 @@ export const MACHINE_CHECK = 'machine-name';
 export const MACHINE_FIX = `${SETUP_FIX} with another machine name`;
 export const SWEEP_LOG_FIX = 'ask a person to open the sweep log (label kind:sweep-log)';
 
-export interface Self {
-  readonly login: string;
-  readonly machine: string;
-}
 export interface Taken {
   readonly slot: string;
   readonly login: string;
@@ -86,13 +82,13 @@ function isEnded(comments: readonly TrackerComment[], entry: StartEntry): boolea
   });
 }
 
-function isSelf(line: StartLineFields, self: Self): boolean {
+function isSelf(line: StartLineFields, self: SlotOwner): boolean {
   return line.login === self.login && line.machine === self.machine;
 }
 
 export function takenNames(
   comments: readonly TrackerComment[],
-  self: Self,
+  self: SlotOwner,
   now: number,
 ): readonly Taken[] {
   const recent = comments.filter(
@@ -121,7 +117,7 @@ function isLive(entry: StartEntry, now: number): boolean {
 
 export function openStarts(
   comments: readonly TrackerComment[],
-  self: Self,
+  self: SlotOwner,
   except: string,
   now: number,
 ): readonly StartLineFields[] {
@@ -139,7 +135,7 @@ export function openStarts(
 export function machineClashes(
   comments: readonly TrackerComment[],
   input: {
-    readonly self: Self;
+    readonly self: SlotOwner;
     readonly own: Own;
     readonly names: ReadonlySet<string>;
     readonly now: number;
@@ -163,7 +159,7 @@ function checkFailed(check: string, message: string, fix: string): CheckFailed {
   return new CheckFailed({ message, check, fix });
 }
 
-function clashMessage(self: Self, twins: readonly StartLineFields[]): string {
+function clashMessage(self: SlotOwner, twins: readonly StartLineFields[]): string {
   const starts = twins.map(
     (twin) => `${twin.startId} (${twin.slots.map((slot) => slot.slot).join(', ')})`,
   );
@@ -180,7 +176,7 @@ function takenMessage(taken: readonly Taken[]): string {
 
 export function checkSlotNames(
   deps: SweepDeps,
-  input: { readonly plans: readonly SlotPlan[]; readonly self: Self },
+  input: { readonly plans: readonly SlotPlan[]; readonly self: SlotOwner },
 ): Op<{ readonly log: number }, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('check-slot-names')(async (ctx) => {
     const found = await ctx.use(tried(deps.tracker.sweepLog()));

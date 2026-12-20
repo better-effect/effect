@@ -25,6 +25,7 @@ import type { RunFiles } from './run-files.ts';
 import { DEFAULT_SHELL, shellKindOf } from './session-env.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { patchSlot } from './state-cell.ts';
+import { checkSlotNames } from './sweep-log.ts';
 import type { SweepDeps } from './sweep-log.ts';
 import { createStopMemory } from './stop.ts';
 import type { StopPorts } from './stop.ts';
@@ -80,7 +81,6 @@ function harnessesOf(c: WiringContext): (kind: HarnessKind) => HarnessPort {
 export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDeps {
   return {
     core: c.core,
-    tracker: c.tracker,
     harnessOf: harnessesOf(c),
     vendorOf: (model) => c.plan.vendorPolicy.vendorOf(model),
     book: c.cell,
@@ -96,6 +96,11 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     notices,
     space: c.plan.space,
     writeText: runFilesFor(c).writeText,
+    checkNames: (input) =>
+      checkSlotNames(
+        { tracker: c.tracker, book: c.cell, clock: c.deps.clock, log: c.deps.log },
+        input,
+      ),
   };
 }
 

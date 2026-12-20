@@ -5,6 +5,7 @@ import type { DirectorState, HarnessKind } from '../../../agent-director/src/mod
 import type { CorePort } from '../../../agent-director/src/ports.ts';
 import type { SessionDeps } from '../../../agent-director/src/session-kit.ts';
 import { stateCell } from '../../../agent-director/src/state-cell.ts';
+import { checkSlotNames } from '../../../agent-director/src/sweep-log.ts';
 import type { StateCell } from '../../../agent-director/src/state-cell.ts';
 import { fakeFiles } from './fake-files.ts';
 import type { FakeFiles } from './fake-files.ts';
@@ -82,7 +83,6 @@ export function sessionRig(options: RigOptions = {}): Rig {
   const written = new Map<string, string>();
   const deps: SessionDeps = {
     core: options.wrap === undefined ? core : options.wrap(core),
-    tracker,
     harnessOf: (kind) =>
       fakeHarness(kind, {
         ...(options.noProof === true ? {} : { modelProof: ANY_PROOF }),
@@ -98,6 +98,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
     notices: new Set<string>(),
     space: options.space,
     writeText: (path, text) => writer(written, options.failWrite === true, path, text),
+    checkNames: (input) => checkSlotNames({ tracker, book: cell, clock, log }, input),
   };
   return { deps, clock, core, tracker, files, log, cell, written };
 }

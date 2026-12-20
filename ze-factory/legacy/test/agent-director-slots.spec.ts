@@ -10,8 +10,7 @@ import {
   waiting,
   whereLabel,
 } from '../agent-director/src/slots.ts';
-import type { AnswerLine } from '../agent-director/src/model.ts';
-import type { JobChoice } from '../agent-director/src/choose.ts';
+import type { AnswerLine, JobChoice } from '../agent-director/src/model.ts';
 import type { SlotPlan } from '../agent-director/src/slots.ts';
 import type { SlotReport } from '../agent-director/src/session-types.ts';
 import { sampleAnswer, sampleSlot } from './support/agent-director/fixtures.ts';

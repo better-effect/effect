@@ -1,8 +1,12 @@
-import { ok } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { CheckFailed, StateError } from '../agent-director/src/errors.ts';
 import type { Answer } from '../agent-director/src/model.ts';
 import type { Agent } from '../agent-director/src/ports.ts';
+import type { SessionDeps } from '../agent-director/src/session-kit.ts';
 import { ensureSlots, retryStart } from '../agent-director/src/sessions.ts';
+import type { SlotOwner, SlotPlan } from '../agent-director/src/slots.ts';
 import {
   sampleAnswer,
   sampleRun,
@@ -20,6 +24,27 @@ import {
   valueOf,
 } from './support/agent-director/session-kit.ts';
 import { SAMPLE_SWEEP_LOG } from './support/agent-director/fixtures.ts';
+
+type NameChecker = SessionDeps['checkNames'];
+
+interface NameCall {
+  readonly plans: readonly SlotPlan[];
+  readonly self: SlotOwner;
+  readonly methodsBefore: readonly string[];
+}
+
+function spiedNames(rig: Rig, answer: (call: NameCall) => ReturnType<NameChecker>) {
+  const calls: NameCall[] = [];
+  const checkNames: NameChecker = (input): ReturnType<NameChecker> => {
+    const call = { plans: input.plans, self: input.self, methodsBefore: methodsOf(rig.core) };
+    calls.push(call);
+    return answer(call);
+  };
+  return { calls, deps: { ...rig.deps, checkNames } satisfies SessionDeps };
+}
+
+const NAMES_OK = (): Op<{ readonly log: number }, CheckFailed | StateError> => async () =>
+  Promise.resolve(ok({ log: SAMPLE_SWEEP_LOG }));
 
 const SONNET = 'claude-sonnet-5-5';
 const TRUST = 'Do you trust the files in this folder?\n1. Yes\n2. No';
@@ -105,7 +130,7 @@ function firstIndex(rig: Rig, method: string, test: (args: readonly unknown[]) =
   return rig.core.calls.findIndex((call) => call.method === method && test(call.args));
 }
 
-describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, the address that herdr-core reports for a slot is the address that the state file keeps, and no terminal is ever ended or closed", () => {
+describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, the address that herdr-core reports for a slot is the address that the state file keeps, and no terminal is ever ended or closed, and the slot names are checked through the checkNames dependency before any terminal is read, a failure of that check stops the ensure with the same error (ADSE-49, ADSE-50, ADSE-51)", () => {
   it('[ADSE-01] three slots on an empty herdr-core are opened and started', async () => {
     const rig = sessionRig();
     const answer = sampleAnswer({
@@ -785,5 +810,53 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(valueOf(result)).toStrictEqual({ start: 'not-started', why: 'status error' });
     expect(callsOf(rig.core, 'keys')).toHaveLength(0);
     expect(callsOf(rig.core, 'send')).toHaveLength(0);
+  });
+
+  it('[ADSE-49] ensureSlots calls checkNames once with the plans and the owner from the state before it lists the terminals (valid)', async () => {
+    const rig = sessionRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const spied = spiedNames(rig, () => NAMES_OK());
+    const result = await drive(
+      ensureSlots(spied.deps, { answer: answerOf(1), coreId: SERVER })({}),
+      rig.clock,
+    );
+    expect(valueOf(result)?.reports.map((report) => report.slot)).toStrictEqual([FIRST]);
+    expect(spied.calls).toHaveLength(1);
+    expect(spied.calls[0]?.plans.map((plan) => plan.slot)).toStrictEqual([FIRST]);
+    expect(spied.calls[0]?.self).toStrictEqual({
+      login: rig.cell.get().login,
+      machine: rig.cell.get().machine,
+    });
+    expect(spied.calls[0]?.methodsBefore).toStrictEqual([]);
+    expect(methodsOf(rig.core)[0]).toBe('terminals');
+  });
+
+  it('[ADSE-50] when checkNames fails with CheckFailed, ensureSlots fails with the same error and starts no session (invalid)', async () => {
+    const rig = sessionRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const refused = new CheckFailed({
+      check: 'slot-taken',
+      message: 'mbp-worker-1 is taken by octo on other (start s1)',
+      fix: 'choose another prefix: pnpm contribute --setup',
+    });
+    const spied = spiedNames(rig, () => async () => Promise.resolve(err(refused)));
+    const result = await drive(
+      ensureSlots(spied.deps, { answer: answerOf(1), coreId: SERVER })({}),
+      rig.clock,
+    );
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(refused);
+    expect(rig.core.calls).toHaveLength(0);
+    expect(startsOf(rig)).toStrictEqual([]);
+  });
+
+  it('[ADSE-51] when checkNames fails with StateError, no terminal is read and the state file keeps no slot (exceptional)', async () => {
+    const rig = sessionRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const broken = new StateError({ message: 'disk full', file: 'state.json', problems: [] });
+    const spied = spiedNames(rig, () => async () => Promise.resolve(err(broken)));
+    const result = await drive(
+      ensureSlots(spied.deps, { answer: answerOf(1), coreId: SERVER })({}),
+      rig.clock,
+    );
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(broken);
+    expect(methodsOf(rig.core)).toStrictEqual([]);
+    expect(rig.cell.get().slots).toStrictEqual([]);
   });
 });
