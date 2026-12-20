@@ -1,4 +1,4 @@
-import { HARNESS_KINDS, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
+import { HARNESS_ID_PATTERN, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import type { Answer, DirectorState, HoldBy, Outcome, ReleaseReason } from './model.ts';
 import type { SessionState, SlotPhase } from './model.ts';
@@ -55,6 +55,7 @@ const RELEASE_REASONS = Object.freeze([
   'stopped',
 ] as const satisfies readonly ReleaseReason[]);
 const SLOT_NAME = '^[a-z][a-z0-9_-]{0,31}$';
+const HARNESS_ID = HARNESS_ID_PATTERN.source;
 
 const WORKTREE = Object.freeze(
   orNullRecord({
@@ -125,7 +126,7 @@ const SLOT = Object.freeze(
     slot: { type: 'string', pattern: SLOT_NAME },
     agentId: text(),
     role: choice(['worker', ...JOB_NAMES]),
-    harness: choice(HARNESS_KINDS),
+    harness: { type: 'string', pattern: HARNESS_ID },
     model: text(),
     vendor: text(),
     terminal: orNullRecord({ name: text(), address: text() }),
@@ -188,11 +189,17 @@ export const ANSWER_SCHEMA = Object.freeze(
       login: text(),
       machine: text(),
       prefix: text(),
-      lines: listOf(record({ harness: choice(HARNESS_KINDS), model: text(), workers: whole() })),
+      lines: listOf(
+        record({
+          harness: { type: 'string', pattern: HARNESS_ID },
+          model: text(),
+          workers: whole(),
+        }),
+      ),
       jobs: listOf(
         record({
           job: choice(JOB_NAMES),
-          harness: choice(HARNESS_KINDS),
+          harness: { type: 'string', pattern: HARNESS_ID },
           model: text(),
           everyMinutes: whole(),
         }),

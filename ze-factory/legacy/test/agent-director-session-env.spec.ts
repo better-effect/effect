@@ -1,6 +1,6 @@
 import { DENIED_NAMES } from '../agent-director/src/guarded-env.ts';
 import { describe, expect, it } from '@rstest/core';
-import { fakeHarness } from './support/agent-director/fake-harness.ts';
+import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';
 import {
   ENV_MARK,
   envLine,
@@ -15,10 +15,10 @@ import {
 import { tried, valueOp } from '../agent-director/src/try-op.ts';
 import { CoreError } from '../agent-director/src/errors.ts';
 import { ok, settle } from '@better-effect/kernel';
-import type { HarnessKind } from '../agent-director/src/model.ts';
+import type { HarnessID } from '../agent-director/src/model.ts';
 import { HOME, NX_CACHE } from './support/agent-director/session-kit.ts';
 
-const harnessOf = (kind: HarnessKind): ReturnType<typeof fakeHarness> => fakeHarness(kind);
+const harnessOf = (kind: HarnessID): ReturnType<typeof fakeHarness> => fakeHarness(kind);
 const KEYS =
   'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL OPENROUTER_API_KEY DEEPSEEK_API_KEY ZAI_API_KEY ZHIPU_API_KEY GEMINI_API_KEY GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_TOKEN GITHUB_TOKEN NX_WORKSPACE_ROOT_PATH CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SSE_PORT VSCODE_IPC_HOOK VSCODE_IPC_HOOK_CLI VSCODE_GIT_IPC_HANDLE';
 const PRINT = "printf 'ad-env-%s-%s\\n' ok n1";
@@ -52,7 +52,7 @@ describe('session environment: unit tests generated from this BDD description: G
   it('[ADEV-02] the posix line exports the values, unsets every key variable and prints the nonce', () => {
     const line = envLine({
       env: claudeEnv(),
-      unset: keyVariablesOf(harnessOf),
+      unset: keyVariablesOf(fakeHarnesses({})),
       nonce: 'n1',
       shell: 'posix',
     });
@@ -78,7 +78,7 @@ describe('session environment: unit tests generated from this BDD description: G
   it('[ADEV-04] the fish line uses set -gx, set -e, the push guard and then the print', () => {
     const line = envLine({
       env: claudeEnv(),
-      unset: keyVariablesOf(harnessOf),
+      unset: keyVariablesOf(fakeHarnesses({})),
       nonce: 'n1',
       shell: 'fish',
     });
@@ -94,10 +94,12 @@ describe('session environment: unit tests generated from this BDD description: G
   });
 
   it('[ADEV-06] the key variables of all four harnesses come once, then the two tokens', () => {
-    const names = keyVariablesOf(harnessOf);
+    const names = keyVariablesOf(fakeHarnesses({}));
     expect(names.join(' ')).toBe(KEYS);
     expect(new Set(names).size).toBe(names.length);
-    const doubled = keyVariablesOf((kind) => ({ ...harnessOf(kind), keyVariables: ['GH_TOKEN'] }));
+    const doubled = keyVariablesOf(
+      fakeHarnesses({}).map((harness) => ({ ...harness, keyVariables: ['GH_TOKEN'] })),
+    );
     expect(doubled).toStrictEqual(['GH_TOKEN', 'GITHUB_TOKEN', ...DENIED_NAMES]);
   });
 

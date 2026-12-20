@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { constant, lineOf } from './check-line.ts';
 import type { CheckLine } from './check-line.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
-import type { Command, DirectorConfig, HarnessKind } from './model.ts';
+import type { Command, DirectorConfig, HarnessID } from './model.ts';
 import type { Exec } from './ports.ts';
 
 export const SETUP_LIMIT_MS = 300_000;
@@ -12,7 +12,7 @@ export const MAX_REASONS = 3;
 
 const NAME = 'telemetry';
 const CHECK_ID = '13';
-const HARNESS_NAMES: Readonly<Record<HarnessKind, string>> = Object.freeze({
+const HARNESS_NAMES: Readonly<Record<HarnessID, string>> = Object.freeze({
   claude: 'Claude Code',
   codex: 'Codex',
   grok: 'Grok',
@@ -25,7 +25,7 @@ export interface TelemetryInput {
   readonly config: DirectorConfig;
   readonly mainClone: string;
   readonly dryRun: boolean;
-  readonly roster: readonly HarnessKind[];
+  readonly roster: readonly HarnessID[];
 }
 export interface TelemetryStep {
   readonly line: CheckLine;
@@ -41,7 +41,7 @@ function failLinesOf(stdout: string): readonly string[] {
   return stdout.split('\n').filter((line) => FAIL_LINE.test(line));
 }
 
-export function failuresOf(stdout: string, roster: readonly HarnessKind[]): readonly string[] {
+export function failuresOf(stdout: string, roster: readonly HarnessID[]): readonly string[] {
   const wanted = roster.map((kind) => HARNESS_NAMES[kind]);
   const named = [...Object.values(HARNESS_NAMES), ...NOT_A_HARNESS];
   return failLinesOf(stdout)

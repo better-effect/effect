@@ -4,7 +4,7 @@ import type { Op, OpResult } from '@better-effect/kernel';
 import { CORE_LABELS } from './constants.ts';
 import { CheckFailed } from './errors.ts';
 import type { CoreError, StateError } from './errors.ts';
-import type { HarnessKind, JobChoice } from './model.ts';
+import type { HarnessID, JobChoice } from './model.ts';
 import { endHarness } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { decide, removed } from './session-place.ts';
@@ -53,7 +53,7 @@ function restartOf(
   return op<{ errors: StateError }>('ensure-restart')(async (ctx) => {
     const { plan } = action;
     const old = deps.book.get().slots.find((each) => each.slot === plan.slot);
-    const harness: HarnessKind = old?.harness ?? plan.harness;
+    const harness: HarnessID = old?.harness ?? plan.harness;
     const ended = await ctx.use(endHarness(deps, { target: plan.slot, harness }));
     if (!ended) return reportOf(plan, 'not-started', 'the old harness did not exit');
     if (action.reason === 'answer-changed') {

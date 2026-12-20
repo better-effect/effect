@@ -1,8 +1,8 @@
-import type { Answer, HarnessKind, JobName } from './model.ts';
+import type { Answer, HarnessID, JobName } from './model.ts';
 
 export interface SlotReport {
   readonly slot: string;
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly start: 'ready' | 'reused' | 'needs-person' | 'not-started';
   readonly why: string | undefined;
@@ -17,7 +17,7 @@ export interface EnsureReport {
   readonly warnings: readonly string[];
   readonly pendingChange: ReadonlyMap<
     string,
-    { readonly harness: HarnessKind; readonly model: string; readonly vendor: string }
+    { readonly harness: HarnessID; readonly model: string; readonly vendor: string }
   >;
   readonly retiring: readonly string[];
 }
@@ -29,7 +29,7 @@ export interface ClearInput {
   readonly proofText: string | undefined;
   readonly transcript?: string | undefined;
   readonly next:
-    | { readonly harness: HarnessKind; readonly model: string; readonly vendor: string }
+    | { readonly harness: HarnessID; readonly model: string; readonly vendor: string }
     | undefined;
   readonly deadline: number | undefined;
   readonly coreId: string | undefined;

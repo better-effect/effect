@@ -1,7 +1,9 @@
 import { ok } from '@better-effect/kernel';
-import { HARNESS_KINDS } from '../../../agent-director/src/model.ts';
-import type { HarnessKind, LoginKind } from '../../../agent-director/src/model.ts';
+import type { HarnessID, LoginKind } from '../../../agent-director/src/model.ts';
 import type { HarnessPort } from '../../../agent-director/src/ports.ts';
+
+export const FOUR_HARNESS_IDS = Object.freeze(['claude', 'codex', 'opencode', 'grok'] as const);
+export type FourHarnessID = (typeof FOUR_HARNESS_IDS)[number];
 
 export interface HarnessSeed {
   readonly version?: string | null;
@@ -24,7 +26,7 @@ interface Constants {
 const NO_ENV = (): Readonly<Record<string, string>> => ({});
 const CONTROL_C_TWICE: readonly (readonly string[])[] = Object.freeze([['ctrl+c', 'ctrl+c']]);
 
-const CONSTANTS: Readonly<Record<HarnessKind, Constants>> = Object.freeze({
+const CONSTANTS: Readonly<Record<FourHarnessID, Constants>> = Object.freeze({
   claude: {
     command: 'claude',
     docs: 'https://docs.claude.com/en/docs/claude-code/setup',
@@ -91,8 +93,23 @@ const CONSTANTS: Readonly<Record<HarnessKind, Constants>> = Object.freeze({
 
 export const FAKE_VERSION = '1.0.0';
 
-export function fakeHarness(kind: HarnessKind, seed: HarnessSeed = {}): HarnessPort {
-  const constants = CONSTANTS[kind];
+function constantsOf(kind: HarnessID): Constants {
+  const known = FOUR_HARNESS_IDS.find((id) => id === kind);
+  return known === undefined
+    ? {
+        command: kind,
+        docs: `https://example.test/${kind}`,
+        keyVariables: [],
+        clearCommand: '/clear',
+        exitKeys: CONTROL_C_TWICE,
+        startArgs: (model) => ['-m', model],
+        startEnv: NO_ENV,
+      }
+    : CONSTANTS[known];
+}
+
+export function fakeHarness(kind: HarnessID, seed: HarnessSeed = {}): HarnessPort {
+  const constants = constantsOf(kind);
   const version = seed.version === undefined ? FAKE_VERSION : (seed.version ?? undefined);
   return {
     kind,
@@ -112,7 +129,7 @@ export function fakeHarness(kind: HarnessKind, seed: HarnessSeed = {}): HarnessP
 }
 
 export function fakeHarnesses(
-  seeds: Partial<Record<HarnessKind, HarnessSeed>>,
+  seeds: Partial<Record<HarnessID, HarnessSeed>>,
 ): readonly HarnessPort[] {
-  return HARNESS_KINDS.map((kind) => fakeHarness(kind, seeds[kind]));
+  return FOUR_HARNESS_IDS.map((kind) => fakeHarness(kind, seeds[kind]));
 }

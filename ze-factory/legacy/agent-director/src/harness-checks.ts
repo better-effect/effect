@@ -5,13 +5,13 @@ import { constant, limitText, lineOf } from './check-line.ts';
 import type { CheckID, CheckLine } from './check-line.ts';
 import { keyVariablesSet } from './harness/index.ts';
 import { CHECK_LIMIT_MS } from './model.ts';
-import type { Environment, HarnessKind } from './model.ts';
+import type { Environment, HarnessID } from './model.ts';
 import { offerOf } from './models-policy.ts';
 import type { ModelsPolicy, Offer } from './models-policy.ts';
 import type { HarnessPort } from './ports.ts';
 
 export const PROBE_CONCURRENCY = 4;
-export const LOGIN_FIXES: Readonly<Record<HarnessKind, string>> = Object.freeze({
+export const LOGIN_FIXES: Readonly<Record<HarnessID, string>> = Object.freeze({
   claude: 'claude auth login',
   codex: 'codex login',
   opencode: 'opencode auth login',

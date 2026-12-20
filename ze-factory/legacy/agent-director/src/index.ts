@@ -159,7 +159,7 @@ export type {
   FailureClass,
   FinishFlags,
   Flags,
-  HarnessKind,
+  HarnessID,
   TerminalPlace,
   Hold,
   HoldBy,

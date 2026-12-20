@@ -293,4 +293,20 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       parseJobLease('JOB LEASE job=nap holder=a model=b vendor=c lease-until=d run=none'),
     ).toBeUndefined();
   });
+
+  it('[ADMK-16] a start line whose slot holds a harness id that this build does not know is parsed with that id (valid)', () => {
+    const line = `CONTRIBUTE START ${AT} start=octo/mbp@20261218T094000Z login=octo machine=mbp prefix=mbp slots=s1:pi:model-x,s2:claude:claude-sonnet-5-5`;
+    expect(parseStartLine(line)?.slots).toStrictEqual([
+      { slot: 's1', harness: 'pi', model: 'model-x', suffix: '' },
+      { slot: 's2', harness: 'claude', model: 'claude-sonnet-5-5', suffix: '' },
+    ]);
+  });
+
+  it('[ADMK-17] a start line whose slot holds a harness id that is not a slug is not parsed (invalid)', () => {
+    const base = `CONTRIBUTE START ${AT} start=octo/mbp@20261218T094000Z login=octo machine=mbp prefix=mbp slots=`;
+    expect(parseStartLine(`${base}s1:Bad:m`)).toBeUndefined();
+    expect(parseStartLine(`${base}s1::m`)).toBeUndefined();
+    expect(parseStartLine(`${base}s1:9x:m`)).toBeUndefined();
+    expect(parseStartLine(`${base}s1:${'a'.repeat(33)}:m`)).toBeUndefined();
+  });
 });

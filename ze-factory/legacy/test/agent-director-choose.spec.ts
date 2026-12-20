@@ -13,6 +13,7 @@ import {
   PREFIX_QUESTION,
   readOrAsk,
 } from '../agent-director/src/choose.ts';
+import { jobChoiceOf } from '../agent-director/src/choose-jobs.ts';
 import { VENDOR_LINE } from '../agent-director/src/job-lease.ts';
 import { CheckFailed } from '../agent-director/src/errors.ts';
 import type { StateError } from '../agent-director/src/errors.ts';
@@ -382,8 +383,8 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     expect(found.writes).toHaveLength(0);
   });
 
-  it('[AD-CHO-21] a job item with the job clean or the harness vim is dropped and asked (exceptional)', async () => {
-    const raw = [SWEEP_LINE, { ...SWEEP_LINE, job: 'clean' }, { ...WATCH_LINE, harness: 'vim' }, 7];
+  it('[AD-CHO-21] a job item with the job clean or the malformed harness Vim is dropped, and a saved vim line that no usable harness offers is asked again (exceptional)', async () => {
+    const raw = [SWEEP_LINE, { ...SWEEP_LINE, job: 'clean' }, { ...WATCH_LINE, harness: 'Vim' }, 7];
     expect(decodeJobLines(raw)).toStrictEqual([SWEEP_LINE]);
     expect(decodeJobLines('x')).toStrictEqual([]);
     const text = JSON.stringify({
@@ -396,6 +397,16 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     const base = await asked(TWO_LINES, { saved: text });
     const found = await jobsAsked(['claude', '1'], ['sweep'], { answer: answerOf(base) });
     expect(found.prompter.asked).toHaveLength(2);
+  });
+
+  it('[AD-CHO-24] a saved job line with an unregistered harness id is decoded as foreign and offered no choice, a malformed id is dropped (invalid)', () => {
+    const foreign = { ...WATCH_LINE, harness: 'pi' };
+    expect(decodeJobLines([SWEEP_LINE, foreign])).toStrictEqual([SWEEP_LINE, foreign]);
+    expect(
+      jobChoiceOf(foreign, USABLE, { sweep: 5, watch: 15, polish: 30, heal: 30 }),
+    ).toBeUndefined();
+    expect(decodeJobLines([{ ...WATCH_LINE, harness: 'Pi' }])).toStrictEqual([]);
+    expect(decodeJobLines([{ ...WATCH_LINE, harness: '' }])).toStrictEqual([]);
   });
 
   it('[AD-CHO-22] the input ends during a job question: CheckFailed "run pnpm contribute --setup in a terminal" (exceptional)', async () => {

@@ -859,4 +859,27 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(methodsOf(rig.core)).toStrictEqual([]);
     expect(rig.cell.get().slots).toStrictEqual([]);
   });
+
+  it('[ADSE-52] a slot whose harness is not registered is not-started with the why harness pi is not registered and no command is sent (exceptional)', async () => {
+    const slot = sampleSlot({
+      harness: 'pi',
+      session: { state: 'not-started', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+    });
+    const rig = sessionRig({
+      state: sampleState({ slots: [slot] }),
+      core: { coreId: SERVER, agents: [] },
+      registered: ['claude', 'codex'],
+    });
+    const result = await drive(
+      retryStart(rig.deps, { slot: FIRST, coreId: SERVER })({}),
+      rig.clock,
+    );
+    expect(valueOf(result)).toStrictEqual({
+      start: 'not-started',
+      why: 'harness pi is not registered',
+    });
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('not-started');
+  });
 });

@@ -2,8 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HARNESS_KINDS } from '../agent-director/src/model.ts';
-import type { HarnessKind } from '../agent-director/src/model.ts';
+import { FOUR_HARNESS_IDS } from './support/agent-director/fake-harness.ts';
+import type { FourHarnessID } from './support/agent-director/fake-harness.ts';
 import { StateError } from '../agent-director/src/errors.ts';
 import type { ExecInput } from '../agent-director/src/ports.ts';
 import { claudeHarness, claudeLoginKind } from '../agent-director/src/harness/claude.ts';
@@ -77,7 +77,7 @@ const GROK_MODELS = [
   '',
 ].join('\n');
 
-const VERSIONS: Readonly<Record<HarnessKind, string>> = Object.freeze({
+const VERSIONS: Readonly<Record<FourHarnessID, string>> = Object.freeze({
   claude: '2.1.352 (Claude Code)',
   codex: 'codex-cli 0.178.0',
   opencode: 'opencode v2.5.1',
@@ -85,7 +85,7 @@ const VERSIONS: Readonly<Record<HarnessKind, string>> = Object.freeze({
 });
 
 function versionRules(): readonly ExecRule[] {
-  return HARNESS_KINDS.map((kind) => ({
+  return FOUR_HARNESS_IDS.map((kind) => ({
     match: [kind, '--version'],
     output: { stdout: `${VERSIONS[kind]}\n` },
   }));
@@ -104,7 +104,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
   it('[AD-HAR-01] each --version text gives its version: "2.1.352 (Claude Code)", "codex-cli 0.178.0", "opencode v2.5.1", "grok 1.0.112 (87734434fd21) [stable]" (valid)', async () => {
     const exec = fakeExec(versionRules());
     const found = await Promise.all(
-      HARNESS_KINDS.map(async (kind) => valueOf(installedVersion(exec, kind))),
+      FOUR_HARNESS_IDS.map(async (kind) => valueOf(installedVersion(exec, kind))),
     );
     expect(found).toStrictEqual(['2.1.352', '0.178.0', '2.5.1', '1.0.112']);
   });
@@ -379,7 +379,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
 
   it('[AD-HAR-17] a harness command that never ends is cut, and the port gives undefined, unknown or [] (exceptional)', async () => {
     const exec = fakeExec(
-      HARNESS_KINDS.flatMap((kind) => [{ match: [kind], error: 'timeout' as const }]),
+      FOUR_HARNESS_IDS.flatMap((kind) => [{ match: [kind], error: 'timeout' as const }]),
     );
     const list = harnessRegistry({ exec, claudeModels: [] });
     for (const harness of list) {

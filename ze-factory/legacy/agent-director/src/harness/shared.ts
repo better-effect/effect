@@ -1,7 +1,7 @@
 import { orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { HarnessKind, LoginKind } from '../model.ts';
+import type { HarnessID, LoginKind } from '../model.ts';
 import type { Exec, ExecOutput, HarnessPort } from '../ports.ts';
 
 export const HARNESS_COMMAND_LIMIT_MS = 25_000;
@@ -35,7 +35,7 @@ export function installedVersion(exec: Exec, command: string): Op<string | undef
 }
 
 export interface HarnessSeed {
-  readonly kind: HarnessKind;
+  readonly kind: HarnessID;
   readonly exec: Exec;
   readonly docs: string;
   readonly keyVariables: readonly string[];

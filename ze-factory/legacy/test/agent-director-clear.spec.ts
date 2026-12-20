@@ -1,6 +1,6 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { HarnessKind, SlotRecord } from '../agent-director/src/model.ts';
+import type { HarnessID, SlotRecord } from '../agent-director/src/model.ts';
 import type { Agent } from '../agent-director/src/ports.ts';
 import { CORE_CODES } from '../agent-director/src/errors.ts';
 import { clearSession } from '../agent-director/src/sessions.ts';
@@ -32,7 +32,7 @@ function usedSlot(
   });
 }
 
-function agentOf(patch: Partial<Agent> = {}, kind: HarnessKind = 'claude'): Agent {
+function agentOf(patch: Partial<Agent> = {}, kind: HarnessID = 'claude'): Agent {
   return {
     name: FIRST,
     address: 't1',
@@ -121,7 +121,7 @@ describe('clear: unit tests generated from this BDD description: Given a used se
   });
 
   it('[ADCL-03] the clear command is /new for Codex and OpenCode and /clear for Claude and Grok', async () => {
-    const seen: [HarnessKind, string][] = [];
+    const seen: [HarnessID, string][] = [];
     for (const kind of ['claude', 'codex', 'opencode', 'grok'] as const) {
       const rig = rigOf(usedSlot({ harness: kind }), agentOf({}, kind));
       await clear(rig);
@@ -338,5 +338,15 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     expect(clearSends(rig)).toHaveLength(0);
     expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
     expect(harnessSends(rig)).toHaveLength(1);
+  });
+
+  it('[ADCL-32] a used slot whose harness is not registered waits for a person and no key or command goes into the terminal (exceptional)', async () => {
+    const rig = rigOf(usedSlot({ harness: 'pi' }), agentOf({}, 'pi'), {
+      registered: ['claude', 'codex'],
+    });
+    expect(valueOf(await clear(rig))).toBe('needs-person');
+    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
   });
 });

@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
-import { panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { BeatPorts } from './beat.ts';
 import { pickBoardSource } from './candidates.ts';
@@ -9,13 +8,12 @@ import { CLAIM_WAIT_MS } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import type { StateError } from './errors.ts';
 import type { FinishDeps } from './finish-types.ts';
-import { WiringFault } from './errors.ts';
 import type { PrepareContext } from './order-build.ts';
 import { launchMemory } from './launch.ts';
 import type { LaunchDeps } from './launch.ts';
 import type { WiringContext } from './loop-context.ts';
 import { homeOf } from './model.ts';
-import type { HarnessKind, SlotRecord, WorktreeRecord } from './model.ts';
+import type { HarnessID, SlotRecord, WorktreeRecord } from './model.ts';
 import type { HarnessPort } from './ports.ts';
 import type { RequestContext } from './request-kinds.ts';
 import { markerPrefixesOf } from './route-facts.ts';
@@ -65,23 +63,20 @@ function shellPathOf(env: WiringContext['deps']['env']): string {
   return given === undefined || given === '' ? DEFAULT_SHELL : given;
 }
 
-function harnessesOf(c: WiringContext): (kind: HarnessKind) => HarnessPort {
-  const wrap = (harness: HarnessPort): HarnessPort =>
+function harnessesOf(c: WiringContext): readonly HarnessPort[] {
+  return c.deps.harnesses.map((harness) =>
     c.plan.coreDouble && harness.modelProof === undefined
       ? { ...harness, modelProof: DOUBLE_MODEL_PROOF }
-      : harness;
-  return (kind) => {
-    const found = c.deps.harnesses.find((harness) => harness.kind === kind);
-    return found === undefined
-      ? panic(new WiringFault({ message: `no harness ${kind}` }))
-      : wrap(found);
-  };
+      : harness,
+  );
 }
 
 export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDeps {
+  const harnesses = harnessesOf(c);
   return {
     core: c.core,
-    harnessOf: harnessesOf(c),
+    harnessOf: (id: HarnessID) => harnesses.find((harness) => harness.kind === id),
+    harnesses,
     vendorOf: (model) => c.plan.vendorPolicy.vendorOf(model),
     book: c.cell,
     clock: c.deps.clock,

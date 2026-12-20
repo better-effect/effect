@@ -3,8 +3,8 @@ import type { Clock, Op } from '@better-effect/kernel';
 import type { CheckFailed, StateError } from './errors.ts';
 import { CORE_LABELS } from './constants.ts';
 import { isNotFound } from './host-vocabulary.ts';
-import { HARNESS_KINDS, isoOf } from './model.ts';
-import type { DirectorState, HarnessKind, SessionRecord, SlotRecord } from './model.ts';
+import { isoOf } from './model.ts';
+import type { DirectorState, HarnessID, SessionRecord, SlotRecord } from './model.ts';
 import type { HarnessPort, CorePort, Log } from './ports.ts';
 import type { ShellKind } from './session-env.ts';
 import type { SlotOwner, SlotPlan } from './slots.ts';
@@ -20,7 +20,8 @@ export interface SessionPaths {
 export interface SessionDeps {
   readonly core: CorePort;
   readonly shellPath: string;
-  readonly harnessOf: (kind: HarnessKind) => HarnessPort;
+  readonly harnessOf: (id: HarnessID) => HarnessPort | undefined;
+  readonly harnesses: readonly HarnessPort[];
   readonly vendorOf: (model: string) => string | undefined;
   readonly book: StateCell;
   readonly clock: Clock;
@@ -49,16 +50,16 @@ export const MAX_START_DIALOGS = 3;
 export const RETRY_START_MS = 300_000;
 export const WHY_MAX = 200;
 
+export function unregisteredWhy(harness: HarnessID): string {
+  return `harness ${harness} is not registered`;
+}
+
 export function recordOf(deps: SessionDeps, slot: string): SlotRecord | undefined {
   return deps.book.get().slots.find((record) => record.slot === slot);
 }
 
 export function nowIso(deps: SessionDeps): string {
   return isoOf(deps.clock.now()).replace(/\.\d{3}Z$/u, 'Z');
-}
-
-export function harnessKindOf(kind: string): HarnessKind | undefined {
-  return HARNESS_KINDS.find((known) => known === kind);
 }
 
 export function patchSession(
@@ -111,10 +112,10 @@ export function startedHere(record: SlotRecord, core: string | undefined): boole
 
 export function endHarness(
   deps: SessionDeps,
-  input: { readonly target: string; readonly harness: HarnessKind },
+  input: { readonly target: string; readonly harness: HarnessID },
 ): Op<boolean> {
   return op('end-harness')(async (ctx) => {
-    const groups = deps.harnessOf(input.harness).exitKeys;
+    const groups = deps.harnessOf(input.harness)?.exitKeys ?? [];
     for (const [at, group] of groups.entries()) {
       const sent = await ctx.use(tried(deps.core.keys(input.target, group)));
       if (!sent.ok) return isNotFound(sent.error.code);

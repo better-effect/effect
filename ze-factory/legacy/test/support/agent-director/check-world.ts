@@ -1,12 +1,11 @@
 import { fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../../agent-director/src/checks.ts';
-import { HARNESS_KINDS } from '../../../agent-director/src/model.ts';
-import type { HarnessKind } from '../../../agent-director/src/model.ts';
+import type { HarnessID } from '../../../agent-director/src/model.ts';
 import type { CoreContract, HarnessPort } from '../../../agent-director/src/ports.ts';
 import { fakeGit, FAKE_SHA } from './fake-git.ts';
 import type { FakeGit } from './fake-git.ts';
-import { fakeHarnesses } from './fake-harness.ts';
+import { FOUR_HARNESS_IDS, fakeHarnesses } from './fake-harness.ts';
 import type { HarnessSeed } from './fake-harness.ts';
 import { fakeCore, FULL_DOC } from './fake-core.ts';
 import type { FakeCore } from './fake-core.ts';
@@ -49,7 +48,7 @@ export interface WorldOverrides {
   readonly head?: string;
   readonly baseSha?: string | null;
   readonly files?: Readonly<Record<string, string>>;
-  readonly harnesses?: Partial<Record<HarnessKind, HarnessSeed>>;
+  readonly harnesses?: Partial<Record<HarnessID, HarnessSeed>>;
   readonly telemetry?: ExecRule['output'];
   readonly telemetryRuns?: readonly ExecRule['output'][];
   readonly telemetrySetup?: Pick<ExecRule, 'output' | 'error'>;
@@ -93,7 +92,7 @@ function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
 }
 
 function harnessesOf(over: WorldOverrides): readonly HarnessPort[] {
-  const seeds: Record<HarnessKind, HarnessSeed> = {
+  const seeds: Record<HarnessID, HarnessSeed> = {
     claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'] },
     codex: { models: ['gpt-6-luna', 'gpt-6-sol'] },
     opencode: { version: null },
@@ -101,7 +100,7 @@ function harnessesOf(over: WorldOverrides): readonly HarnessPort[] {
   };
   return fakeHarnesses(
     Object.fromEntries(
-      HARNESS_KINDS.map((kind) => [kind, { ...seeds[kind], ...over.harnesses?.[kind] }]),
+      FOUR_HARNESS_IDS.map((kind) => [kind, { ...seeds[kind], ...over.harnesses?.[kind] }]),
     ),
   );
 }

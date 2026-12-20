@@ -27,10 +27,11 @@ import type {
   VendorPolicy,
 } from '../../../agent-director/src/model.ts';
 import type { Claimed } from '../../../agent-director/src/claim-types.ts';
+import { FOUR_HARNESS_IDS } from './fake-harness.ts';
 import type { ProgramLookup } from '../../../agent-director/src/host-vocabulary.ts';
 
 export const KNOWN_PROGRAMS: ProgramLookup = (program) =>
-  ['claude', 'codex', 'opencode', 'grok'].find((id) => id === program);
+  FOUR_HARNESS_IDS.find((id) => id === program);
 export const SAMPLE_TIME = Date.UTC(2026, 11, 18, 10, 0, 0);
 export const SAMPLE_ISO = '2026-12-18T10:00:00Z';
 export const SAMPLE_SHA = 'b'.repeat(40);

@@ -7,8 +7,8 @@ import type { UsableHarness } from './checks.ts';
 import { CheckFailed } from './errors.ts';
 import type { StateError } from './errors.ts';
 import { VENDOR_LINE } from './job-lease.ts';
-import { HARNESS_KINDS, isoOf, JOB_NAMES } from './model.ts';
-import type { Answer, HarnessKind, JobChoice, JobLine, JobName } from './model.ts';
+import { isHarnessID, isoOf, JOB_NAMES } from './model.ts';
+import type { Answer, JobChoice, JobLine, JobName } from './model.ts';
 
 export const JOB_VENDOR_SAY =
   'contribute: the watch runs on a model of another vendor than the sweep. Choose the watch again.';
@@ -31,14 +31,10 @@ function isJob(text: unknown): text is JobName {
   return JOB_NAMES.some((known) => known === text);
 }
 
-function isHarness(text: unknown): text is HarnessKind {
-  return HARNESS_KINDS.some((known) => known === text);
-}
-
 function jobLineOf(item: unknown): JobLine | undefined {
   if (!isRecord(item)) return undefined;
   const { job, harness, model, everyMinutes } = item;
-  if (!isJob(job) || !isHarness(harness)) return undefined;
+  if (!isJob(job) || !isHarnessID(harness)) return undefined;
   if (typeof model !== 'string' || typeof everyMinutes !== 'number') return undefined;
   return Number.isInteger(everyMinutes) ? { job, harness, model, everyMinutes } : undefined;
 }

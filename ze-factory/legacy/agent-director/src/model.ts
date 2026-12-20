@@ -1,9 +1,9 @@
 import path from 'node:path';
-import type { FAILURE_CLASSES, HARNESS_KINDS, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
-import { HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
+import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
 
 export {
-  HARNESS_KINDS,
+  HARNESS_ID_PATTERN,
   JOB_NAMES,
   WORK_STATE_NAMES,
   FAILURE_CLASSES,
@@ -53,7 +53,12 @@ export type JSONValue =
   | { readonly [key: string]: JSONValue };
 export type Command = readonly string[];
 
-export type HarnessKind = (typeof HARNESS_KINDS)[number];
+export type HarnessID = string;
+
+export function isHarnessID(text: unknown): text is HarnessID {
+  return typeof text === 'string' && HARNESS_ID_PATTERN.test(text);
+}
+
 export type JobName = (typeof JOB_NAMES)[number];
 export type SlotRole = 'worker' | JobName;
 export type WorkState = (typeof WORK_STATE_NAMES)[number];
@@ -218,7 +223,7 @@ export interface SlotRecord {
   readonly slot: string;
   readonly agentId: string;
   readonly role: SlotRole;
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly vendor: string;
   readonly terminal: TerminalPlace | null;
@@ -250,13 +255,13 @@ export interface DirectorState {
   readonly slots: readonly SlotRecord[];
 }
 export interface AnswerLine {
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly workers: number;
 }
 export interface JobLine {
   readonly job: JobName;
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly everyMinutes: number;
 }

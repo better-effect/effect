@@ -1,12 +1,13 @@
-import { HARNESS_KINDS, JOB_NAMES } from './constants.ts';
+import { JOB_NAMES } from './constants.ts';
 import { countOrNone, fieldsOf, firstLineOf, listOf, wordsOf } from './marker-fields.ts';
-import type { EndReason, HarnessKind, JobName } from './model.ts';
+import { isHarnessID } from './model.ts';
+import type { EndReason, HarnessID, JobName } from './model.ts';
 
 export type SlotSuffix = '' | 'not-started' | 'job';
 
 export interface StartSlot {
   readonly slot: string;
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly suffix: SlotSuffix;
 }
@@ -58,10 +59,6 @@ const END_REASONS: readonly string[] = Object.freeze([
 ]);
 const SUFFIXES: readonly string[] = Object.freeze(['not-started', 'job']);
 
-function isHarness(name: string): name is HarnessKind {
-  return HARNESS_KINDS.some((kind) => kind === name);
-}
-
 function isJob(name: string): name is JobName {
   return JOB_NAMES.some((job) => job === name);
 }
@@ -86,7 +83,7 @@ export function startLine(fields: StartLineFields): string {
 
 function parseSlot(entry: string): StartSlot | undefined {
   const [slot, harness, ...rest] = entry.split(':');
-  if (slot === undefined || harness === undefined || !isHarness(harness) || rest.length === 0) {
+  if (slot === undefined || harness === undefined || !isHarnessID(harness) || rest.length === 0) {
     return undefined;
   }
   const last = rest.at(-1) ?? '';

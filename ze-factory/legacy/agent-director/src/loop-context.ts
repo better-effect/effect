@@ -16,7 +16,7 @@ import type {
   Environment,
   ExitCode,
   EndReason,
-  HarnessKind,
+  HarnessID,
   HostInfo,
   Knowledge,
   StartPlan,
@@ -82,7 +82,7 @@ export interface DirectorEnd {
 }
 
 export interface PendingChange {
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly vendor: string;
 }

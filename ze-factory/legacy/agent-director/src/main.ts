@@ -15,8 +15,8 @@ import { trackerPort } from './airlocks/tracker.ts';
 import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeError, ContributeEnd } from './cli.ts';
 import { exitCodeOf, failLine } from './errors.ts';
+import { REGISTERED_IDS } from './harness/index.ts';
 import { makeLog } from './log.ts';
-import { HARNESS_KINDS } from './constants.ts';
 import { HOME_FILES, homeOf } from './model.ts';
 import type { Environment } from './model.ts';
 import { runPlan } from './contribute-run.ts';
@@ -99,7 +99,7 @@ function entryOf(): Op<number, ContributeExit> {
       corePort({
         command,
         exec,
-        harnessOf: (program) => HARNESS_KINDS.find((kind) => kind === program),
+        harnessOf: (program) => REGISTERED_IDS.find((id) => id === program),
       });
     const git: ContributeDeps['git'] = (clone) => gitPort({ mainClone: clone, exec });
     const tracker: ContributeDeps['tracker'] = (repository) =>

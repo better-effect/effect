@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HARNESS_KINDS } from './constants.ts';
 import type { StateError } from './errors.ts';
 import { bottomOf } from './dialogs.ts';
-import type { HarnessKind } from './model.ts';
-import type { Agent } from './ports.ts';
+import type { HarnessID } from './model.ts';
+import type { Agent, HarnessPort } from './ports.ts';
 import { booted, coreWhy, envProven, GO, notStarted, startDialogs, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
 import { idleShell, occupantOf, UNPROVEN } from './session-occupant.ts';
@@ -21,7 +20,6 @@ import {
 import type { EnvLineInput } from './session-env.ts';
 import {
   endHarness,
-  harnessKindOf,
   liveCore,
   nowIso,
   patchSession,
@@ -30,6 +28,7 @@ import {
   recordOf,
   RETRY_START_MS,
   SHELL_WAIT_MS,
+  unregisteredWhy,
   setSummary,
   startedHere,
 } from './session-kit.ts';
@@ -40,7 +39,7 @@ import { tried } from './try-op.ts';
 
 export interface StartInput {
   readonly slot: string;
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly coreId: string | undefined;
 }
@@ -49,7 +48,7 @@ type Proof = { readonly proven: true } | { readonly proven: false; readonly scre
 
 function proven(deps: SessionDeps, input: StartInput): Op<Proof> {
   return op('start-proof')(async (ctx): Promise<Proof> => {
-    const proof = deps.harnessOf(input.harness).modelProof;
+    const proof = deps.harnessOf(input.harness)?.modelProof;
     if (proof === undefined) return { proven: false, screen: '' };
     const until = deps.clock.now() + PROOF_MS;
     let screen = '';
@@ -86,9 +85,13 @@ export function proveAndMark(deps: SessionDeps, input: StartInput): Op<StartResu
   });
 }
 
-function envOf(deps: SessionDeps, input: StartInput, nonce: string): EnvLineInput {
+function envOf(
+  deps: SessionDeps,
+  input: StartInput,
+  harness: HarnessPort,
+  nonce: string,
+): EnvLineInput {
   const role = recordOf(deps, input.slot)?.role ?? 'worker';
-  const harness = deps.harnessOf(input.harness);
   if (role === 'worker') {
     const env = sessionEnv({
       home: deps.paths.home,
@@ -97,7 +100,7 @@ function envOf(deps: SessionDeps, input: StartInput, nonce: string): EnvLineInpu
       model: input.model,
       harness,
     });
-    return { env, unset: keyVariablesOf(deps.harnessOf), nonce, shell: deps.shell };
+    return { env, unset: keyVariablesOf(deps.harnesses), nonce, shell: deps.shell };
   }
   return {
     env: jobSessionEnv({
@@ -107,7 +110,7 @@ function envOf(deps: SessionDeps, input: StartInput, nonce: string): EnvLineInpu
       model: input.model,
       harness,
     }),
-    unset: jobUnset(HARNESS_KINDS.map((kind) => deps.harnessOf(kind))),
+    unset: jobUnset(deps.harnesses),
     nonce,
     shell: deps.shell,
     guard: false,
@@ -127,11 +130,15 @@ function shellUp(deps: SessionDeps, slot: string): Op<ShellProof> {
 
 function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
   return op<{ errors: StateError }>('start-shell')(async (ctx) => {
+    const harness = deps.harnessOf(input.harness);
+    if (harness === undefined) return stop(notStarted(unregisteredWhy(input.harness)));
     const occupant = await ctx.use(occupantOf(deps, input.slot));
     if (!occupant.ok) return stop(notStarted(occupant.why));
     if (occupant.agent !== undefined) {
-      const kind = harnessKindOf(occupant.agent.kind);
-      if (kind === undefined) return stop(notStarted('another program holds the terminal'));
+      const kind = occupant.agent.kind;
+      if (deps.harnessOf(kind) === undefined) {
+        return stop(notStarted('another program holds the terminal'));
+      }
       const ended = await ctx.use(endHarness(deps, { target: input.slot, harness: kind }));
       if (!ended) return stop(notStarted('another program holds the terminal'));
     }
@@ -139,7 +146,7 @@ function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
     if (!proof.ok) return stop(notStarted(proof.why));
     const nonce = `${input.slot}-${deps.clock.now().toString(36)}`;
     const typed = await ctx.use(
-      tried(deps.core.send(input.slot, envLine(envOf(deps, input, nonce)))),
+      tried(deps.core.send(input.slot, envLine(envOf(deps, input, harness, nonce)))),
     );
     if (!typed.ok) return stop(notStarted(coreWhy(typed.error.code)));
     const heard = await ctx.use(envProven(deps, input.slot, nonce));
@@ -169,6 +176,9 @@ function markTry(deps: SessionDeps, slot: string): Op<void, StateError> {
 export function startSession(deps: SessionDeps, given: StartInput): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('start-session')(async (ctx) => {
     await ctx.use(markTry(deps, given.slot));
+    if (deps.harnessOf(given.harness) === undefined) {
+      return notStarted(unregisteredWhy(given.harness));
+    }
     const sight = await ctx.use(liveCore(deps, given.coreId));
     const input: StartInput = { ...given, coreId: sight.id };
     const place = await ctx.use(reopened(deps, input.slot));

@@ -7,12 +7,15 @@ import { fakeClock, panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import type { CoreError } from '../agent-director/src/errors.ts';
 import { CORE_CODES, TrackerError } from '../agent-director/src/errors.ts';
-import { HARNESS_KINDS } from '../agent-director/src/model.ts';
 import { patchSlot } from '../agent-director/src/state-cell.ts';
 import { testDeps } from './support/agent-director/context.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
-import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';
+import {
+  FOUR_HARNESS_IDS,
+  fakeHarness,
+  fakeHarnesses,
+} from './support/agent-director/fake-harness.ts';
 import { fakeCore } from './support/agent-director/fake-core.ts';
 import { fakePrompter } from './support/agent-director/fake-prompter.ts';
 import { fakeExec, fakeLog, fakeSignals } from './support/agent-director/fake-runtime.ts';
@@ -170,7 +173,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
 
   it('[ADFK-10] the fake harnesses hold the constants of §A6 in the order of the kinds', () => {
     const all = fakeHarnesses({ codex: { version: null, login: 'api-key' } });
-    expect(all.map((harness) => harness.kind)).toStrictEqual([...HARNESS_KINDS]);
+    expect(all.map((harness) => harness.kind)).toStrictEqual([...FOUR_HARNESS_IDS]);
     const [claude, codex, opencode, grok] = all;
     expect(claude?.startArgs('claude-sonnet-5-5', 'mbp-1')).toStrictEqual([
       '--model',

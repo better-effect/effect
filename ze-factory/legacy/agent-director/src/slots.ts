@@ -6,7 +6,7 @@ import { agentIDOf, JOB_NAMES } from './model.ts';
 import type {
   Answer,
   AnswerLine,
-  HarnessKind,
+  HarnessID,
   JobChoice,
   JobName,
   SlotRecord,
@@ -25,7 +25,7 @@ export interface SlotPlan {
   readonly slot: string;
   readonly agentId: string;
   readonly role: SlotRole;
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
   readonly vendor: string;
 }

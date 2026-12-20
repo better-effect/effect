@@ -2,7 +2,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { vendorOf } from '@better-effect/tools-pick';
 import { CheckFailed } from './errors.ts';
-import type { HarnessKind, VendorPolicy } from './model.ts';
+import type { HarnessID, VendorPolicy } from './model.ts';
 
 export interface VendorPrefix {
   readonly prefix: string;
@@ -132,7 +132,7 @@ export function repositoryOf(text: string): OpResult<string, CheckFailed> {
     : ok(named);
 }
 
-export function bareModel(harness: HarnessKind, model: string): string {
+export function bareModel(harness: HarnessID, model: string): string {
   if (harness !== 'opencode') return model;
   const slash = model.indexOf('/');
   return slash === -1 ? model : model.slice(slash + 1);
@@ -142,7 +142,7 @@ function vendorByPrefix(policy: ModelsPolicy, bare: string): string | undefined 
   return policy.vendors.find((known) => bare.startsWith(known.prefix))?.vendor;
 }
 
-export function mayChoose(harness: HarnessKind, model: string, policy: ModelsPolicy): Choice {
+export function mayChoose(harness: HarnessID, model: string, policy: ModelsPolicy): Choice {
   const bare = bareModel(harness, model);
   const lower = bare.toLowerCase();
   const unused = policy.unusedVendors.find((name) => lower.startsWith(name.toLowerCase()));
@@ -160,7 +160,7 @@ export function mayChoose(harness: HarnessKind, model: string, policy: ModelsPol
 }
 
 export function offerOf(
-  harness: HarnessKind,
+  harness: HarnessID,
   listed: readonly string[],
   policy: ModelsPolicy,
 ): Offer {

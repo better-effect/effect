@@ -1,6 +1,6 @@
-import { HARNESS_KINDS, NO_PUSH_URL, SLOT_VARIABLE } from './constants.ts';
+import { NO_PUSH_URL, SLOT_VARIABLE } from './constants.ts';
 import { CLEARED_TOKENS, DENIED_NAMES, GH_EMPTY_FOLDER } from './guarded-env.ts';
-import type { HarnessKind, JobName } from './model.ts';
+import type { JobName } from './model.ts';
 import type { HarnessPort } from './ports.ts';
 
 export type ShellKind = 'posix' | 'fish';
@@ -59,9 +59,9 @@ export function shellQuote(value: string, shell: ShellKind): string {
   return `'${quoted}'`;
 }
 
-export function keyVariablesOf(harnessOf: (kind: HarnessKind) => HarnessPort): readonly string[] {
+export function keyVariablesOf(harnesses: readonly HarnessPort[]): readonly string[] {
   const names = [
-    ...HARNESS_KINDS.flatMap((kind) => harnessOf(kind).keyVariables),
+    ...harnesses.flatMap((harness) => harness.keyVariables),
     ...CLEARED_TOKENS,
     ...DENIED_NAMES,
   ];

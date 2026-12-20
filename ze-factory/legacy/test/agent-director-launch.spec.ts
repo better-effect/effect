@@ -2,7 +2,7 @@ import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { CORE_CODES } from '../agent-director/src/errors.ts';
 import type { Dialog } from '../agent-director/src/dialogs.ts';
-import type { HarnessKind, RunRecord, SlotRecord } from '../agent-director/src/model.ts';
+import type { HarnessID, RunRecord, SlotRecord } from '../agent-director/src/model.ts';
 import type { Agent, CorePort } from '../agent-director/src/ports.ts';
 import {
   answerDialog,
@@ -143,7 +143,7 @@ interface Setup {
   readonly wrap?: WrapCore;
   readonly dialogs?: readonly Dialog[];
   readonly silenceMs?: number;
-  readonly kind?: HarnessKind;
+  readonly kind?: HarnessID;
 }
 interface Bed {
   readonly rig: Rig;

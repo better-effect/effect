@@ -1,9 +1,9 @@
-import type { HarnessKind } from './model.ts';
+import type { HarnessID } from './model.ts';
 
 export type DialogWhen = 'start' | 'run' | 'any';
 export type DialogPhase = 'start' | 'run';
 export interface Dialog {
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly name: string;
   readonly patterns: readonly RegExp[];
   readonly keys: readonly string[];
@@ -66,7 +66,7 @@ export function bottomOf(screen: string, lines: number = BOTTOM_LINES): string {
 }
 
 export function dialogsFor(
-  harness: HarnessKind,
+  harness: HarnessID,
   phase: DialogPhase,
   list: readonly Dialog[] = DIALOGS,
 ): readonly Dialog[] {
@@ -77,7 +77,7 @@ export function dialogsFor(
 
 export function matchDialog(
   screen: string,
-  harness: HarnessKind,
+  harness: HarnessID,
   phase: DialogPhase,
   list: readonly Dialog[] = DIALOGS,
 ): Dialog | undefined {

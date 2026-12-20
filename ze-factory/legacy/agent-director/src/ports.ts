@@ -20,7 +20,7 @@ import type {
   AgentStatus,
   DirectorState,
   Environment,
-  HarnessKind,
+  HarnessID,
   JSONValue,
   LoginKind,
   TerminalPlace,
@@ -185,7 +185,7 @@ export interface GitPort {
   push: (cwd: string, refspec: string, env: Environment) => Op<string, GitError>;
 }
 export interface HarnessPort {
-  readonly kind: HarnessKind;
+  readonly kind: HarnessID;
   readonly command: string;
   readonly docs: string;
   readonly keyVariables: readonly string[];

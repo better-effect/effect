@@ -14,16 +14,17 @@ import {
   POLL_MS,
   setSummary,
   START_MS,
+  unregisteredWhy,
   WHY_MAX,
 } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
-import type { HarnessKind } from './model.ts';
+import type { HarnessID } from './model.ts';
 import type { StartResult } from './session-types.ts';
 import { tried } from './try-op.ts';
 
 export interface BootInput {
   readonly slot: string;
-  readonly harness: HarnessKind;
+  readonly harness: HarnessID;
   readonly model: string;
 }
 
@@ -44,8 +45,9 @@ export function coreWhy(code: string): string {
   return `herdr-core: ${code}`;
 }
 
-export function harnessLine(deps: SessionDeps, input: BootInput): string {
+export function harnessLine(deps: SessionDeps, input: BootInput): string | undefined {
   const harness = deps.harnessOf(input.harness);
+  if (harness === undefined) return undefined;
   return [harness.command, ...harness.startArgs(input.model, input.slot)]
     .map((word) => shellQuote(word, deps.shell))
     .join(' ');
@@ -141,7 +143,9 @@ function showsKnownDialog(deps: SessionDeps, input: BootInput): Op<boolean> {
 
 function typed(deps: SessionDeps, input: BootInput): Op<Mid> {
   return op('start-send-harness')(async (ctx) => {
-    const sent = await ctx.use(tried(deps.core.send(input.slot, harnessLine(deps, input))));
+    const line = harnessLine(deps, input);
+    if (line === undefined) return stop(notStarted(unregisteredWhy(input.harness)));
+    const sent = await ctx.use(tried(deps.core.send(input.slot, line)));
     if (!sent.ok) {
       return stop(notStarted(`${sent.error.code}: ${sent.error.message.slice(0, WHY_MAX)}`));
     }

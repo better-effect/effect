@@ -5,7 +5,7 @@ import { deniedName, guardedEnv, withoutDenied } from '../agent-director/src/gua
 import { envLine, jobUnset, keyVariablesOf } from '../agent-director/src/session-env.ts';
 import { prepareEnv } from '../agent-director/src/prepare.ts';
 import { gateEnv } from '../agent-director/src/gate-parse.ts';
-import { fakeHarness, fakeHarnesses } from './support/agent-director/fake-harness.ts';
+import { fakeHarnesses } from './support/agent-director/fake-harness.ts';
 
 const LEAKY = {
   PATH: '/bin',
@@ -90,7 +90,7 @@ describe('final review environment: unit tests generated from this BDD descripti
   });
 
   it('[FEN-07] the pane line of a worker and the job unset list unset every denied name', () => {
-    const unset = keyVariablesOf((kind) => fakeHarness(kind));
+    const unset = keyVariablesOf(fakeHarnesses({}));
     const line = envLine({ env: { NX_DAEMON: 'false' }, unset, nonce: 'n', shell: 'posix' });
     for (const name of [
       'NX_WORKSPACE_ROOT_PATH',

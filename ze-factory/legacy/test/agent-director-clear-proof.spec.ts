@@ -4,7 +4,7 @@ import { launchMemory, sendOrder } from '../agent-director/src/launch.ts';
 import type { LaunchDeps } from '../agent-director/src/launch.ts';
 import { newMemory } from '../agent-director/src/loop-context.ts';
 import { noteFinished } from '../agent-director/src/loop-memory.ts';
-import type { HarnessKind, SlotRecord } from '../agent-director/src/model.ts';
+import type { HarnessID, SlotRecord } from '../agent-director/src/model.ts';
 import { clearSession } from '../agent-director/src/sessions.ts';
 import { TRANSCRIPT_LINES } from '../agent-director/src/session-transcript.ts';
 import type { ClearInput } from '../agent-director/src/session-types.ts';
@@ -40,7 +40,7 @@ function usedSlot(patch: Partial<SlotRecord> = {}): SlotRecord {
 }
 
 function rigOf(slot: SlotRecord, over: Partial<RigOptions> = {}): Rig {
-  const kind: HarnessKind = slot.harness;
+  const kind: HarnessID = slot.harness;
   return sessionRig({
     state: sampleState({ slots: [slot] }),
     core: {
@@ -87,7 +87,7 @@ function indexOfCall(
 
 describe('clear proof and transcript: unit tests generated from this BDD description: Given a used session after a run, When the director clears it, Then the whole transcript of the run is saved to the run folder before the clear command is typed, a failed save is logged and never blocks the clear, every clear leaves the event session-cleared with the command and how it was proven, a clear that is not proven leaves session-clear-failed and then a restart that leaves session-cleared with how restart, and no work order goes to a session that is not proven cleared', () => {
   it('[ADCP-01] a proven clear writes session-cleared with the clear command of each harness and the proof by the screen (valid)', async () => {
-    const seen: [HarnessKind, unknown][] = [];
+    const seen: [HarnessID, unknown][] = [];
     for (const kind of ['claude', 'codex', 'opencode', 'grok'] as const) {
       const rig = rigOf(usedSlot({ harness: kind }));
       expect(valueOf(await clear(rig))).toBe('cleared');

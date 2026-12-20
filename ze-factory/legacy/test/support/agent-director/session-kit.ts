@@ -1,7 +1,7 @@
 import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock, Op, OpResult, Result } from '@better-effect/kernel';
 import { CORE_CODES, CoreError, StateError } from '../../../agent-director/src/errors.ts';
-import type { DirectorState, HarnessKind } from '../../../agent-director/src/model.ts';
+import type { DirectorState, HarnessID } from '../../../agent-director/src/model.ts';
 import type { CorePort } from '../../../agent-director/src/ports.ts';
 import type { SessionDeps } from '../../../agent-director/src/session-kit.ts';
 import { stateCell } from '../../../agent-director/src/state-cell.ts';
@@ -9,7 +9,7 @@ import { checkSlotNames } from '../../../agent-director/src/sweep-log.ts';
 import type { StateCell } from '../../../agent-director/src/state-cell.ts';
 import { fakeFiles } from './fake-files.ts';
 import type { FakeFiles } from './fake-files.ts';
-import { fakeHarness } from './fake-harness.ts';
+import { FOUR_HARNESS_IDS, fakeHarness } from './fake-harness.ts';
 import type { HarnessSeed } from './fake-harness.ts';
 import { fakeCore } from './fake-core.ts';
 import type { FakeCore, CoreSeed } from './fake-core.ts';
@@ -35,7 +35,8 @@ export type WrapCore = (base: FakeCore) => CorePort;
 export interface RigOptions {
   readonly state?: DirectorState;
   readonly core?: CoreSeed;
-  readonly harness?: Partial<Record<HarnessKind, HarnessSeed>>;
+  readonly harness?: Partial<Record<HarnessID, HarnessSeed>>;
+  readonly registered?: readonly HarnessID[];
   readonly shell?: 'posix' | 'fish';
   readonly wrap?: WrapCore;
   readonly noProof?: boolean;
@@ -81,13 +82,16 @@ export function sessionRig(options: RigOptions = {}): Rig {
   const cell = stateCell(files.state, state);
   const seeds = options.harness ?? {};
   const written = new Map<string, string>();
+  const harnesses = (options.registered ?? FOUR_HARNESS_IDS).map((kind) =>
+    fakeHarness(kind, {
+      ...(options.noProof === true ? {} : { modelProof: ANY_PROOF }),
+      ...seeds[kind],
+    }),
+  );
   const deps: SessionDeps = {
     core: options.wrap === undefined ? core : options.wrap(core),
-    harnessOf: (kind) =>
-      fakeHarness(kind, {
-        ...(options.noProof === true ? {} : { modelProof: ANY_PROOF }),
-        ...seeds[kind],
-      }),
+    harnessOf: (id) => harnesses.find((harness) => harness.kind === id),
+    harnesses,
     vendorOf: (model) => model.split('-')[0],
     book: cell,
     clock,

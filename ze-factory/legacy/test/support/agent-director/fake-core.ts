@@ -5,7 +5,6 @@ import type { OpResult } from '@better-effect/kernel';
 import { CORE_GENERATION, CORE_LABELS, CORE_OWNER } from '../../../agent-director/src/constants.ts';
 import { CORE_METHODS } from '../../../agent-director/src/core-decode.ts';
 import { CORE_CODES, CoreError } from '../../../agent-director/src/errors.ts';
-import { HARNESS_KINDS } from '../../../agent-director/src/model.ts';
 import type { AgentStatus } from '../../../agent-director/src/model.ts';
 import type {
   Agent,
@@ -14,6 +13,7 @@ import type {
   TerminalRow,
 } from '../../../agent-director/src/ports.ts';
 import { bench } from './fake-bench.ts';
+import { FOUR_HARNESS_IDS } from './fake-harness.ts';
 import type { Call } from './fake-bench.ts';
 
 export const FULL_DOC: unknown = Object.freeze(
@@ -177,7 +177,7 @@ export function fakeCore(seed: CoreSeed = {}): FakeCore {
   };
   const startAgent = (entry: Entry, line: string): boolean => {
     const words = wordsOf(line);
-    const kind = HARNESS_KINDS.find((candidate) => candidate === words[0]);
+    const kind = FOUR_HARNESS_IDS.find((candidate) => candidate === words[0]);
     if (kind === undefined) return false;
     entry.agent = { kind, status: 'idle', turn: 0 };
     entry.foreground = [kind];

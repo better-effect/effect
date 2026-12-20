@@ -1,12 +1,13 @@
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '../errors.ts';
-import { HARNESS_KINDS } from '../model.ts';
-import type { Environment, HarnessKind } from '../model.ts';
+import type { Environment, HarnessID } from '../model.ts';
 import type { Exec, HarnessPort } from '../ports.ts';
 import { claudeHarness } from './claude.ts';
 import { codexHarness } from './codex.ts';
 import { grokHarness } from './grok.ts';
 import { opencodeHarness } from './opencode.ts';
+
+export const REGISTERED_IDS = Object.freeze(['claude', 'codex', 'opencode', 'grok'] as const);
 
 export interface HarnessInput {
   readonly exec: Exec;
@@ -15,10 +16,10 @@ export interface HarnessInput {
 }
 export interface KeyVariableHit {
   readonly name: string;
-  readonly harnesses: readonly HarnessKind[];
+  readonly harnesses: readonly HarnessID[];
 }
 
-function harnessFor(kind: HarnessKind, input: HarnessInput): HarnessPort {
+function harnessFor(kind: (typeof REGISTERED_IDS)[number], input: HarnessInput): HarnessPort {
   switch (kind) {
     case 'claude':
       return claudeHarness({
@@ -38,12 +39,12 @@ function harnessFor(kind: HarnessKind, input: HarnessInput): HarnessPort {
 }
 
 export function harnessRegistry(input: HarnessInput): readonly HarnessPort[] {
-  return HARNESS_KINDS.map((kind) => harnessFor(kind, input));
+  return REGISTERED_IDS.map((kind) => harnessFor(kind, input));
 }
 
 export function harnessOf(
   registry: readonly HarnessPort[],
-  kind: HarnessKind,
+  kind: HarnessID,
 ): HarnessPort | undefined {
   return registry.find((harness) => harness.kind === kind);
 }
@@ -52,7 +53,7 @@ export function keyVariablesSet(
   harnesses: readonly HarnessPort[],
   env: Environment,
 ): readonly KeyVariableHit[] {
-  const hits = new Map<string, HarnessKind[]>();
+  const hits = new Map<string, HarnessID[]>();
   for (const harness of harnesses) {
     for (const name of harness.keyVariables) {
       if ((env[name]?.trim() ?? '') !== '')

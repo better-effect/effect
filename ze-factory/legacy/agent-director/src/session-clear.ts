@@ -15,6 +15,7 @@ import {
   recordOf,
   setSummary,
   startedHere,
+  unregisteredWhy,
 } from './session-kit.ts';
 import type { CoreSight, SessionDeps } from './session-kit.ts';
 import { saveTranscript } from './session-transcript.ts';
@@ -193,16 +194,14 @@ function checked(deps: SessionDeps, input: ClearInput): Op<Attempt> {
 
 function attempt(deps: SessionDeps, input: ClearInput, again: boolean): Op<Attempt> {
   return op('clear-attempt')(async (ctx) => {
-    const record = recordOf(deps, input.slot);
-    if (record === undefined) return 'gone';
+    const command = clearCommandOf(deps, input.slot);
+    if (command === '') return 'gone';
     const ready = await ctx.use(settle(deps, input));
     if (ready !== 'idle') return ready;
     const found = await ctx.use(reply(deps, input, deps.core.agent(input.slot)));
     if (found === DEFERRED) return DEFERRED;
     if (!found.ok || found.value === undefined) return 'gone';
-    const sent = await ctx.use(
-      reply(deps, input, deps.core.send(input.slot, deps.harnessOf(record.harness).clearCommand)),
-    );
+    const sent = await ctx.use(reply(deps, input, deps.core.send(input.slot, command)));
     if (sent === DEFERRED) return DEFERRED;
     if (!sent.ok) {
       if (sent.error.code === CORE_CODES.blocked && !again) {
@@ -216,7 +215,7 @@ function attempt(deps: SessionDeps, input: ClearInput, again: boolean): Op<Attem
 
 function clearCommandOf(deps: SessionDeps, slot: string): string {
   const record = recordOf(deps, slot);
-  return record === undefined ? '' : deps.harnessOf(record.harness).clearCommand;
+  return record === undefined ? '' : (deps.harnessOf(record.harness)?.clearCommand ?? '');
 }
 
 function say(deps: SessionDeps, slot: string, event: string, detail: Record<string, string>): void {
@@ -275,7 +274,7 @@ function restarted(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, State
     });
     const record = recordOf(deps, input.slot);
     say(deps, input.slot, 'session-cleared', {
-      command: record === undefined ? '' : deps.harnessOf(record.harness).command,
+      command: record === undefined ? '' : (deps.harnessOf(record.harness)?.command ?? ''),
       how: 'restart',
     });
     return 'restarted';
@@ -356,6 +355,9 @@ export function clearSession(deps: SessionDeps, input: ClearInput): Op<ClearOutc
     const record = recordOf(deps, input.slot);
     const state = record?.session.state;
     if (record === undefined || (state !== 'used' && state !== 'lost')) return 'skipped';
+    if (deps.harnessOf(record.harness) === undefined) {
+      return ctx.use(needsPerson(deps, input, unregisteredWhy(record.harness)));
+    }
     await ctx.use(transcribed(deps, input));
     const sight = await ctx.use(liveCore(deps, input.coreId));
     const ownership = ownershipOf(record, input, sight);

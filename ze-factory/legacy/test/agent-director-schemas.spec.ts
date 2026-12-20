@@ -179,4 +179,17 @@ describe('schemas: unit tests generated from this BDD description: Given a state
     expect(stateProblems(null)).toStrictEqual(['#: expected type object']);
     expect(isDirectorState('text')).toBe(false);
   });
+
+  it('[ADS-15] a state slot with an open harness id passes, and an id that is not a slug fails with the pointer of the field (valid, invalid)', () => {
+    const withHarness = (harness: string): ReturnType<typeof stateProblems> =>
+      stateProblems(sampleState({ slots: [sampleSlot({ harness })] }));
+    expect(withHarness('pi')).toStrictEqual([]);
+    expect(withHarness('claude')).toStrictEqual([]);
+    expect(withHarness('a'.repeat(32))).toStrictEqual([]);
+    for (const bad of ['Pi', '1x', '', 'a'.repeat(33), 'pi_x', 'pi x']) {
+      const problems = withHarness(bad);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain('#/slots/0/harness');
+    }
+  });
 });
