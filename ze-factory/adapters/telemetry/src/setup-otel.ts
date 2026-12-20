@@ -1,12 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { platformOf, removePath } from './airlocks/setup-system.ts';
+import { platformOf, removePath, SETUP_SYSTEM } from './airlocks/setup-system.ts';
+import { SETUP_USAGE, step } from '@better-effect/zf-harness-contract/otel';
+import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { SetupError } from './errors.ts';
 import { claudeTarget } from './harnesses/claude/telemetry.ts';
 import { codexTarget } from './harnesses/codex/telemetry.ts';
 import { grokTarget } from './harnesses/grok/telemetry.ts';
 import { opencodeTarget } from './harnesses/opencode/telemetry.ts';
-import type { OtelTarget } from './otel-target.ts';
 import {
   checkCollector,
   installCollector,
@@ -15,9 +16,7 @@ import {
 } from './setup-collector.ts';
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, modeOf, pathsOf, Report } from './setup-context.ts';
 import type { Env, Setup } from './setup-context.ts';
-import { step } from './setup-files.ts';
 import { t3Target } from './setup-t3.ts';
-import { SETUP_USAGE } from './setup-texts.ts';
 
 export const TARGETS: readonly OtelTarget[] = Object.freeze([
   claudeTarget,
@@ -69,7 +68,6 @@ function uninstall(setup: Setup): Op<void, SetupError> {
     await ctx.use(removeCollector(setup));
     for (const target of TARGETS) await ctx.use(target.disable(setup));
     await ctx.use(step(removePath(paths.prior)));
-    await ctx.use(step(removePath(paths.priorCodex)));
     report.say('');
     report.say(
       'The settings were removed key by key, and each value from before the install came back.',
@@ -104,8 +102,10 @@ export function setupOtel(
     const setup: Setup = {
       paths: pathsOf(env),
       platform,
+      env,
       report: new Report(print),
       now,
+      system: SETUP_SYSTEM,
     };
     if (mode === 'install') await ctx.use(install(setup));
     else if (mode === 'check') await ctx.use(check(setup));

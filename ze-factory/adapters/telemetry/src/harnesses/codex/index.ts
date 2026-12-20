@@ -1,11 +1,11 @@
-import type { HarnessTelemetry } from '../../harness-telemetry.ts';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { CODEX_SERVICE_PREFIX, codexEvent } from './events.ts';
-import { codexTarget } from './telemetry.ts';
 import { CODEX_COMPLETED, codexUsage } from './usage.ts';
 
 export const codexTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'codex',
-  target: codexTarget,
+  vendor: 'openai',
+  quirks: Object.freeze({ slotPromptResetsReads: true, oneShotIsIdle: true }),
   logs: Object.freeze({
     ownsService: (service: string): boolean => service.startsWith(CODEX_SERVICE_PREFIX),
     sessionKey: 'conversation.id',

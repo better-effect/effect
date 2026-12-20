@@ -1,4 +1,4 @@
-import { linesOf } from '../../setup-files.ts';
+import { linesOf } from '@better-effect/zf-harness-contract/otel';
 
 export const BLOCK_START = '# >>> better-effect otel';
 export const BLOCK_END = '# <<< better-effect otel';

@@ -12,7 +12,8 @@ import {
   vendorRows,
   vendorTable,
 } from '../src/index.ts';
-import type { Harness, Report, SessionTelemetry } from '../src/index.ts';
+import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { Report, SessionTelemetry } from '../src/index.ts';
 import { RECORDED, recordedLines, recordedText } from './recorded.ts';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
@@ -24,7 +25,7 @@ const LAYOUT_ARGS: readonly string[] = [
 ];
 
 function session(
-  harness: Harness,
+  harness: HarnessID,
   model: string | undefined,
   counts: Partial<SessionTelemetry['counts']> = {},
 ): SessionTelemetry {

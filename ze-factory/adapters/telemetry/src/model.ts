@@ -1,9 +1,11 @@
-export type Harness = 'claude' | 'codex' | 'opencode' | 'grok';
+import type { SessionKey } from '@better-effect/zf-harness-contract/otel';
 
-export interface SessionKey {
-  readonly harness: Harness;
-  readonly sessionID: string;
-}
+export type {
+  EventKind,
+  SessionEvent,
+  SessionKey,
+  UsageEvent,
+} from '@better-effect/zf-harness-contract/otel';
 
 export type SessionState =
   | { readonly kind: 'model'; readonly since: number }
@@ -100,32 +102,6 @@ export interface Limits {
   readonly providerErrors: number;
 }
 
-export type EventKind =
-  | 'prompt'
-  | 'model-end'
-  | 'model-error'
-  | 'first-token'
-  | 'tool-start'
-  | 'tool-end'
-  | 'response'
-  | 'other';
-
-export interface SessionEvent {
-  readonly key: SessionKey;
-  readonly time: number;
-  readonly kind: EventKind;
-  readonly name: string;
-  readonly id: string;
-  readonly text: string;
-  readonly model: string;
-  readonly status: string;
-  readonly duration: number;
-  readonly firstToken: number;
-  readonly tokensIn: number;
-  readonly tokensOut: number;
-  readonly cost: number;
-}
-
 export interface BranchDeviation {
   readonly route: string;
   readonly branches: readonly string[];
@@ -145,15 +121,4 @@ export interface ReadComparison {
   readonly twoBranches: readonly BranchDeviation[];
   readonly offPath: readonly string[];
   readonly outOfOrder: readonly OrderDeviation[];
-}
-
-export interface UsageEvent {
-  readonly harness: Harness;
-  readonly sessionID: string;
-  readonly time: number;
-  readonly model: string;
-  readonly tokensIn: number;
-  readonly tokensCached: number;
-  readonly tokensOut: number;
-  readonly cost: number;
 }

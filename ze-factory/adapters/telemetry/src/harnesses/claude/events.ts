@@ -1,6 +1,5 @@
-import { amount, blank, EVENT_NAME, text } from '../../event-kit.ts';
-import type { EventKind, SessionEvent } from '../../model.ts';
-import type { LogRecord } from '../../otlp.ts';
+import { amount, blank, EVENT_NAME, text } from '@better-effect/zf-harness-contract/otel';
+import type { EventKind, LogRecord, SessionEvent } from '@better-effect/zf-harness-contract/otel';
 
 export const CLAUDE_SERVICE = 'claude-code';
 

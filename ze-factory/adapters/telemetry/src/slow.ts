@@ -1,10 +1,14 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { attributesOf, millisOfNanos } from './otlp.ts';
-import { listOf, MILLIS_IN_SECOND, SERVER_SERVICE, TOOL_SPAN_PREFIX } from './server.ts';
+import {
+  attributesOf,
+  listOf,
+  millisOfNanos,
+  serviceOf,
+} from '@better-effect/zf-harness-contract/otel';
+import { MILLIS_IN_SECOND, SERVER_SERVICE, TOOL_SPAN_PREFIX } from './server.ts';
 
 export const SLOWEST_SPANS = 10;
-export const OPENCODE_SERVICE = 'opencode';
 export const SESSION_ATTRIBUTE = 'session.id';
 export const PERCENT = 100;
 
@@ -30,14 +34,6 @@ interface RawSpan {
   readonly span: UnknownRecord;
 }
 
-export function serviceOf(resourceSpans: UnknownRecord): string {
-  const resource = resourceSpans['resource'];
-  const name = attributesOf(isRecord(resource) ? resource['attributes'] : undefined)[
-    'service.name'
-  ];
-  return typeof name === 'string' ? name : '';
-}
-
 function rawSpansOf(line: unknown): readonly RawSpan[] {
   if (!isRecord(line)) return [];
   return listOf(line, 'resourceSpans').flatMap((resourceSpans) => {
@@ -56,9 +52,13 @@ function slowSpanOf(raw: RawSpan): readonly SlowSpan[] {
   return [{ service: raw.service, name, start, duration: Math.max(0, end - start) }];
 }
 
-export function sessionSpansOf(line: unknown, sessionID: string): readonly SlowSpan[] {
+export function sessionSpansOf(
+  services: readonly string[],
+  line: unknown,
+  sessionID: string,
+): readonly SlowSpan[] {
   return rawSpansOf(line)
-    .filter((raw) => raw.service === OPENCODE_SERVICE)
+    .filter((raw) => services.includes(raw.service))
     .filter((raw) => attributesOf(raw.span['attributes'])[SESSION_ATTRIBUTE] === sessionID)
     .flatMap((raw) => slowSpanOf(raw));
 }

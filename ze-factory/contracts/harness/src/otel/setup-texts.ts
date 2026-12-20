@@ -25,6 +25,8 @@ export const SETUP_USAGE = `setup-otel: one local OpenTelemetry Collector per ma
 Nothing leaves the machine: the collector listens on 127.0.0.1 only and writes JSON lines
 to ~/.better-effect/otel/. The tool never prints, stores or passes a token.`;
 
+export const T3_OBSERVED = 'observability, grok and opencode environments';
+
 export const GROK_ENV: Vars = Object.freeze({
   GROK_EXTERNAL_OTEL: '1',
   OTEL_LOGS_EXPORTER: 'otlp',

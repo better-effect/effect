@@ -1,4 +1,4 @@
-import type { HarnessTelemetry } from '../harness-telemetry.ts';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { claudeTelemetry } from './claude/index.ts';
 import { codexTelemetry } from './codex/index.ts';
 import { grokTelemetry } from './grok/index.ts';

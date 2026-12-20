@@ -1,4 +1,4 @@
-import type { Vars } from '../../setup-merges.ts';
+import type { Vars } from '@better-effect/zf-harness-contract/otel';
 
 export const CLAUDE_ENV: Vars = Object.freeze({
   CLAUDE_CODE_ENABLE_TELEMETRY: '1',

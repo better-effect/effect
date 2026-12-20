@@ -1,12 +1,11 @@
 export { OtelReportError } from './errors.ts';
-export { baseEvent } from './event-kit.ts';
+export { baseEvent } from '@better-effect/zf-harness-contract/otel';
 export { harnessOf, sessionEventOf } from './events.ts';
 export { parseFlags, textFlag } from './flags.ts';
 export type { FlagKinds, FlagValues } from './flags.ts';
 export { grokEvents, timeOfUpdate } from './harnesses/grok/session-events.ts';
 export type {
   EventKind,
-  Harness,
   Limits,
   ProcessFileRead,
   ReadHow,
@@ -53,6 +52,7 @@ export {
 export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
 export type { SessionFolder } from './sessions.ts';
 export { defaultProcessRoot } from './airlocks/process-root.ts';
+export { USAGE_FILES } from './airlocks/usage-files.ts';
 export { compareReads, entryTaskOf, fileCounts, hasDeviation, withComparison } from './compare.ts';
 export type { FileCount } from './compare.ts';
 export { comparisonLines, comparisonSummary } from './compare-render.ts';
@@ -75,7 +75,6 @@ export { serverLine, serverSpansOf, stallOf } from './server.ts';
 export type { ServerSpan, ServerTelemetry } from './server.ts';
 export { serverReport, serverRow } from './server-report.ts';
 export {
-  OPENCODE_SERVICE,
   SLOWEST_SPANS,
   sessionSpansOf,
   slowestSpans,

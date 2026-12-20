@@ -1,4 +1,4 @@
-import { linesOf, trimmed } from '../../setup-files.ts';
+import { linesOf, trimmed } from '@better-effect/zf-harness-contract/otel';
 
 const GROK_BLOCK_START = '# >>> better-effect otel grok';
 const GROK_BLOCK_END = '# <<< better-effect otel grok';

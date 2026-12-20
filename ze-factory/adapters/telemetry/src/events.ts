@@ -1,11 +1,10 @@
-import { text } from './event-kit.ts';
+import { text } from '@better-effect/zf-harness-contract/otel';
+import type { LogReader, LogRecord, SessionEvent } from '@better-effect/zf-harness-contract/otel';
+import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 import { HARNESS_TELEMETRY } from './harnesses/index.ts';
-import type { LogReader } from './harness-telemetry.ts';
-import type { Harness, SessionEvent } from './model.ts';
-import type { LogRecord } from './otlp.ts';
 
 interface LogOwner {
-  readonly harness: Harness;
+  readonly harness: HarnessID;
   readonly logs: LogReader;
 }
 
@@ -17,7 +16,7 @@ export function logOwnerOf(service: string): LogOwner | undefined {
   return undefined;
 }
 
-export function harnessOf(service: string): Harness | undefined {
+export function harnessOf(service: string): HarnessID | undefined {
   return logOwnerOf(service)?.harness;
 }
 

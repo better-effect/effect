@@ -2,17 +2,24 @@ import { join } from 'node:path';
 import { op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { queryRows } from '../../airlocks/harness-files.ts';
-import { amount, text } from '../../event-kit.ts';
-import { HOME_VARIABLE } from '../../harness-telemetry.ts';
-import type { UsageEvent } from '../../model.ts';
-import { attributesOf, millisOfNanos } from '../../otlp.ts';
-import { listOf } from '../../server.ts';
-import type { Env } from '../../setup-context.ts';
-import { OPENCODE_SERVICE, serviceOf } from '../../slow.ts';
-import type { UsageSource } from '../../usage-source.ts';
+import {
+  amount,
+  attributesOf,
+  HOME_VARIABLE,
+  listOf,
+  millisOfNanos,
+  serviceOf,
+  text,
+} from '@better-effect/zf-harness-contract/otel';
+import type {
+  Env,
+  UsageEvent,
+  UsageFiles,
+  UsageSource,
+} from '@better-effect/zf-harness-contract/otel';
 import { messagesQuery, opencodeEvents, partsQuery } from './events.ts';
 
+export const OPENCODE_SERVICE = 'opencode';
 export const OPENCODE_DATABASE_VARIABLE = 'OPENCODE_DATABASE';
 export const OPENCODE_TRACE_MARKS: readonly string[] = Object.freeze([
   'gen_ai.usage',
@@ -50,20 +57,20 @@ export function opencodeLineUsage(line: unknown): readonly UsageEvent[] {
     .flatMap((span) => spanUsage(span));
 }
 
-export function opencodeSource(file: string): UsageSource {
+export function opencodeSource(file: string, files: UsageFiles): UsageSource {
   return (since) =>
     op('opencodeSource')(async () => {
-      const messages = queryRows(file, messagesQuery(since));
-      const parts = queryRows(file, partsQuery(since));
+      const messages = files.queryRows(file, messagesQuery(since));
+      const parts = files.queryRows(file, partsQuery(since));
       if (messages.kind !== 'ok' || parts.kind !== 'ok') return Promise.resolve([]);
       return Promise.resolve(opencodeEvents(messages.value, parts.value));
     });
 }
 
-export function opencodeSources(env: Env): readonly UsageSource[] {
+export function opencodeSources(env: Env, files: UsageFiles): readonly UsageSource[] {
   const home = env[HOME_VARIABLE];
   const database =
     env[OPENCODE_DATABASE_VARIABLE] ??
     (home === undefined ? undefined : join(home, '.local', 'share', 'opencode', 'opencode.db'));
-  return database === undefined ? [] : [opencodeSource(database)];
+  return database === undefined ? [] : [opencodeSource(database, files)];
 }

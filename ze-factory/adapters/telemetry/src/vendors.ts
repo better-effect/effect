@@ -1,4 +1,5 @@
-import type { Harness, SessionTelemetry } from './model.ts';
+import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { SessionTelemetry } from './model.ts';
 import { columnsText } from './render.ts';
 
 export interface VendorRow {
@@ -23,7 +24,7 @@ function modelVendors(): readonly (readonly [RegExp, string])[] {
   ];
 }
 
-function harnessVendor(harness: Harness): string {
+function harnessVendor(harness: HarnessID): string {
   if (harness === 'claude') return 'anthropic';
   if (harness === 'codex') return 'openai';
   if (harness === 'grok') return 'xai';

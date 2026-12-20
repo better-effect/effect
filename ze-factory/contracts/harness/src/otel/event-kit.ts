@@ -1,4 +1,5 @@
-import type { SessionEvent, Harness } from './model.ts';
+import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { SessionEvent } from './events.ts';
 import type { Attributes, LogRecord } from './otlp.ts';
 
 export const EVENT_NAME = 'event.name';
@@ -13,7 +14,7 @@ export function amount(attributes: Attributes, key: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-export function baseEvent(harness: Harness, sessionID: string, time: number): SessionEvent {
+export function baseEvent(harness: HarnessID, sessionID: string, time: number): SessionEvent {
   return {
     key: { harness, sessionID },
     time,
@@ -31,7 +32,7 @@ export function baseEvent(harness: Harness, sessionID: string, time: number): Se
   };
 }
 
-export function blank(harness: Harness, sessionID: string, record: LogRecord): SessionEvent {
+export function blank(harness: HarnessID, sessionID: string, record: LogRecord): SessionEvent {
   return {
     ...baseEvent(harness, sessionID, record.time),
     name: text(record.attributes, 'tool_name'),

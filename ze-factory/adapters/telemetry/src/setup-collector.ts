@@ -14,23 +14,29 @@ import {
   tempFolder,
   writeText,
 } from './airlocks/setup-system.ts';
-import { SetupError } from './errors.ts';
-import { EXIT_FAILED, PRIVATE_FOLDER } from './setup-context.ts';
-import type { Paths, Report, Setup } from './setup-context.ts';
-import { linesOf, sameText, step, writeIfChanged } from './setup-files.ts';
-import { fileIs, holds, NOT_FOUND_STATUS, ranOf, valueOf } from './setup-probes.ts';
 import {
   collectorConfig,
+  fileIs,
+  holds,
   HTTP,
   LABEL,
   launchdPlist,
+  linesOf,
   OTELCOL_SHA256,
   OTELCOL_VERSION,
   RELEASES,
+  sameText,
   selfTestBody,
+  SetupError,
+  step,
   SYSTEMD_UNIT,
   systemdUnit,
-} from './setup-texts.ts';
+  valueOf,
+  writeIfChanged,
+} from '@better-effect/zf-harness-contract/otel';
+import { EXIT_FAILED, PRIVATE_FOLDER } from './setup-context.ts';
+import type { Paths, Report, Setup } from './setup-context.ts';
+import { NOT_FOUND_STATUS, ranOf } from './setup-probes.ts';
 
 const BINARY_MODE = 0o755;
 const SERVICE_SETTLE_MS = 2000;

@@ -1,36 +1,33 @@
 import { join } from 'node:path';
 import { op } from '@better-effect/kernel';
-import { grokSessionFiles } from '../../airlocks/harness-files.ts';
-import { readLines } from '../../airlocks/otel-files.ts';
-import { HOME_VARIABLE } from '../../harness-telemetry.ts';
-import { parseLine } from '../../parse-line.ts';
-import type { Env } from '../../setup-context.ts';
-import type { UsageSource } from '../../usage-source.ts';
+import { HOME_VARIABLE, parseLine } from '@better-effect/zf-harness-contract/otel';
+import type { Env, UsageFiles, UsageSource } from '@better-effect/zf-harness-contract/otel';
 import { grokEvents } from './session-events.ts';
 
 export const GROK_SESSIONS_VARIABLE = 'GROK_SESSIONS';
+export const GROK_UPDATES = 'updates.jsonl';
 
-export function grokSource(root: string): UsageSource {
+export function grokSource(root: string, files: UsageFiles): UsageSource {
   return (since) =>
     op('grokSource')(async () => {
-      const files = grokSessionFiles(root, since);
-      if (files.kind !== 'ok') return Promise.resolve([]);
+      const found = files.nestedFiles(root, GROK_UPDATES, since);
+      if (found.kind !== 'ok') return Promise.resolve([]);
       return Promise.resolve(
-        files.value.flatMap((found) => {
+        found.value.flatMap((entry) => {
           const lines: unknown[] = [];
-          const read = readLines(found.file, (line) => {
+          const read = files.readLines(entry.file, (line) => {
             if (line !== '') lines.push(parseLine(line));
           });
-          return read.kind === 'ok' ? grokEvents(lines, found.session) : [];
+          return read.kind === 'ok' ? grokEvents(lines, entry.session) : [];
         }),
       );
     });
 }
 
-export function grokSources(env: Env): readonly UsageSource[] {
+export function grokSources(env: Env, files: UsageFiles): readonly UsageSource[] {
   const home = env[HOME_VARIABLE];
   const sessions =
     env[GROK_SESSIONS_VARIABLE] ??
     (home === undefined ? undefined : join(home, '.grok', 'sessions'));
-  return sessions === undefined ? [] : [grokSource(sessions)];
+  return sessions === undefined ? [] : [grokSource(sessions, files)];
 }

@@ -144,7 +144,7 @@ describe('[otel-report-slow] the full slow line of one session', () => {
         },
       ]),
     );
-    expect(sessionSpansOf(line, 'ses_a')).toStrictEqual([
+    expect(sessionSpansOf(['opencode'], line, 'ses_a')).toStrictEqual([
       { service: 'opencode', name: 'Tool.execute', start: NOW - 10 * MINUTE, duration: 2500 },
       { service: 'opencode', name: 'LLM.stream', start: NOW - 9 * MINUTE, duration: 900 },
     ]);
@@ -158,7 +158,7 @@ describe('[otel-report-slow] the full slow line of one session', () => {
         },
       ]),
     );
-    expect(sessionSpansOf(other, 'ses_a')).toStrictEqual([]);
+    expect(sessionSpansOf(['opencode'], other, 'ses_a')).toStrictEqual([]);
   });
 
   it('[SLW-02] reads the tool spans of the T3 server that start and end inside the window of a session', () => {
@@ -255,7 +255,7 @@ describe('[otel-report-slow] the full slow line of one session', () => {
 
   it('[SLW-07] reads the slow spans of one OpenCode session and of the T3 server from the recorded traces', async () => {
     const lines = recordedLines('traces.jsonl');
-    const opencode = lines.flatMap((line) => sessionSpansOf(line, 's-23'));
+    const opencode = lines.flatMap((line) => sessionSpansOf(['opencode'], line, 's-23'));
     expect(opencode.map((item) => [item.name, item.duration])).toStrictEqual([
       ['SessionRunnerModel.select', 1],
       ['SessionContext.load', 1],

@@ -3,18 +3,17 @@ import type { SyncResult } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import { OtelReportError } from './errors.ts';
 import type { PromptLine, ScanFile, ScanJob } from './lean-model.ts';
-import type { Harness, UsageEvent } from './model.ts';
+import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { UsageEvent } from './model.ts';
 
 export interface Numbered<A> {
   readonly index: number;
   readonly value: A;
 }
 
-function harnessOf(value: unknown): Harness | undefined {
-  if (value === 'claude' || value === 'codex' || value === 'opencode' || value === 'grok') {
-    return value;
-  }
-  return undefined;
+function harnessOf(value: unknown): HarnessID | undefined {
+  return isHarnessID(value) ? value : undefined;
 }
 
 function promptOf(value: unknown): PromptLine | undefined {
