@@ -53,7 +53,8 @@ function enable(setup: OtelSetup): Op<void, SetupError> {
       !hasBlock(current)
     )
       await ctx.use(step(system.writeText(priorFile(setup), otelOnly(current), PRIVATE_FILE)));
-    const next = current === undefined ? CODEX_BLOCK : `${withoutOtel(current)}\n\n${CODEX_BLOCK}`;
+    const rest = current === undefined ? '' : withoutOtel(current);
+    const next = rest === '' ? CODEX_BLOCK : `${rest}\n\n${CODEX_BLOCK}`;
     await ctx.use(writeIfChanged(setup, file, next, `${NAME} [otel]`));
   });
 }
