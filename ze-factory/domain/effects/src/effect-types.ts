@@ -25,7 +25,7 @@ import type { Log } from '@better-effect/zf-ports/internal/log.ts';
 import type { RunFolderPort } from '@better-effect/zf-ports/internal/files.ts';
 import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
 import type { ItemSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import type { LedgerRefs } from './effect-checks.ts';
+import type { LedgerRefs } from './effect-placeholders.ts';
 import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
 
 export type ReleaseOutcome = 'released' | 'already' | 'lost' | 'not-clean' | 'unknown';
