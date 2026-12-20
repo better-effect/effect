@@ -9,7 +9,7 @@
 <do>
 
 - Check that the sweep log has a sweep note younger than the limit.
-- Check that the sweep log holds a live lease of the sweep job, of the heal job and of the polish job.
+- Check that the job lease lines in `inputs/team-state.json` hold a live lease of the sweep job, of the heal job and of the polish job.
 - When the note is too old, or no lease of a job is live: name the gap in the watch note. A runner that waits for a job takes the lease over by itself.
 - Log what you found.
 

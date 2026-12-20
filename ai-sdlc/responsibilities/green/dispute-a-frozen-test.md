@@ -14,7 +14,7 @@
 - When main added a case id that a frozen case also uses (`[DP-25]` on both sides), name both cases in the dispute. Do not pick the new id: the RED re-baseline gives the RED case the next free id on main.
 - Add the effect `push` for your work in progress. When the hook of the runner refuses the push for the test that the dispute names, the follow-up says so: add no effect `push`. Keep the commit on a local branch, and name the branch and the commit in the dispute marker. When the push passes, the work in progress is on the work branch: name the pushed head in the dispute marker. The frozen test can still fail there. Never skip the hook.
 - When your run already pushed a change to a frozen path, commit the file at the frozen commit again before the dispute. When a hook refuses that commit, for example because the frozen file imports a name that main removed, push nothing more. Name the pushed commit and the frozen path in the dispute marker: the RED author restores or repairs the file.
-- Move the issue back to red: add the effect `swap-state-label` of its row after the comment of the dispute. The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`): the RED author has the next step. The runner releases the claim at the place that the row of the transition table gives.
+- Move the issue back to red: add the effect `swap-state-label` of its row after the comment of the dispute. The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`): the RED author has the next step.
 
 </do>
 

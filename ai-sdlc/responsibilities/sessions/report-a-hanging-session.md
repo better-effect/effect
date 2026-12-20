@@ -10,7 +10,7 @@
 
 <do>
 
-- Name the machine, the slot and the time of its last beat in the sweep note. The start lines of the runners on the sweep log name the machine of each slot.
+- Name the machine, the slot and the time of its last beat in the sweep note. The start lines in `inputs/team-state.json` name the machine of each slot.
 
 </do>
 

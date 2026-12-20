@@ -3,13 +3,13 @@
 <when>
 
 - The watch runs.
-- A row of <action>telemetry:workers</action> holds `UNPUSHED` or `UNCOMMITTED`.
+- A row of the worker-report part of `inputs/team-state.json` holds `UNPUSHED` or `UNCOMMITTED`.
 
 </when>
 
 <do>
 
-- Read the row with <action>telemetry:workers</action> and `--issue <n>`. It gives the worktree, the files and the next step.
+- Read the row of the issue in the worker-report part of `inputs/team-state.json`. For its worktree, its files and its next step, run <action>telemetry:workers</action> with `--issue <n>`.
 - `UNPUSHED`, and the row has a worker: push the commits to the branch `issue-<n>`: run <action>vcs:push-detached</action> inside that worktree. Do it only when the newest claim marker of the issue names that worker, and the row holds `DIED`, `HUNG-TOOL` or `HUNG-MODEL`, or the last event of its session is older than <fact>limits:silence</fact>.
 - `UNCOMMITTED`: commit nothing. Post one comment on the issue with the path of the worktree and the list of the files. The worker that takes the claim over continues in that worktree.
 - A row with no worker: change nothing in its worktree.
