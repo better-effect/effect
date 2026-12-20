@@ -11,7 +11,6 @@
 <do>
 
 - Read the PR in the input files. When it is a draft, add the effect `mark-pr-ready` first. A draft cannot enter the merge queue, and the pick tool does not move a draft first.
-- The runner checks your claim before the marker goes out. When your claim ended, the runner ends the run as `ownership-lost` and adds no ready marker: a second ready marker for the same head duplicates the hand-off of the run that holds the claim (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
 - Add the effect `comment` with the marker <fact>tracker.markers:implementation-ready</fact>, after the effect `push` of the same list.
 - The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`). The runner releases the claim before the label swap and removes the worktree: a reviewer can claim a few seconds after the swap, and a released marker after its claim reads as the end of its claim.
 - Add the effect `swap-state-label` from `green` to `code-review`, with the row `green-handoff`.

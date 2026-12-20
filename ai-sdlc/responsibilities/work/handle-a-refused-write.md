@@ -43,6 +43,6 @@
 - `ai-sdlc/common-knowledge/failures/outage-breaker.md`
 - `ai-sdlc/common-knowledge/failures/failed-reads.md`
 - `ai-sdlc/common-knowledge/limits.md`
-- `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`
+- `ai-sdlc/common-knowledge/team-tools/work-order.md`
 
 </knowledge>

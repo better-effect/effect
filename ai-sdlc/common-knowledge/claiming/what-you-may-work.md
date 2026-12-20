@@ -5,8 +5,8 @@
 
 - Check eligibility on one snapshot of the item. A snapshot is one read of every marker and every verdict of the item, on all pages of the issue and of its PR. Every author marker is on the issue: `PLAN READY`, `VERIFIED`, `RED READY` and `GREEN READY`. The plan verdicts are on the issue. The verdicts of red review and code review are on the PR.
 - On the same snapshot, every check gives the same answer. The pick tool, the check before the claim and the check before the verdict use the same rules of this file.
-- When a page does not load, eligibility is unknown. Unknown means that you may not work the item. Take the next line. When you hold the claim, release it with the reason `stopped`.
-- A permission holds only for its snapshot. Read the item again before you post your verdict or your ready marker. When a new author marker, a new contributor or a new head is there, check again. The earlier permission does not carry over. When the new check says that you may not work the item, release the claim with the reason `stopped` and post no verdict.
+- When a page does not load, eligibility is unknown. Unknown means that you may not work the item. Take the next line. When you hold the claim, the outcome is `failed` with the release reason `stopped`.
+- A permission holds only for its snapshot. Read the item again before you post your verdict or your ready marker. When a new author marker, a new contributor or a new head is there, check again. The earlier permission does not carry over. When the new check says that you may not work the item, the outcome is `failed` with the release reason `stopped`, and you post no verdict.
 
 - The contributors of an artifact are the worker ids of every marker that wrote or changed it, in every round:
   - The plan: each <fact>tracker.markers:plan-ready</fact> marker, and the comment author of each <fact>tracker.markers:verified</fact> marker.

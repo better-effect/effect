@@ -10,10 +10,10 @@
 <do>
 
 - Read the issue again just before you write.
-- Post one question in the question format. Name the asker vendor, the represented vendors, the vendors of the roster and the missing count. Give ranked options, for example a person decides the question, or a person adds a slot of a missing vendor.
-- Mark the decision issue as waiting on a person.
+- Post one question in the question format. Name the asker vendor, the represented vendors, the vendors of the roster and the missing count. Give ranked options, for example a person decides the question, or a person adds a slot of a missing vendor. Add it as the effect `comment`.
+- Mark the decision issue as waiting on a person, as the effect `add-label`.
 - Leave the items that wait for it as they are.
-- When you hold a claim on the issue, release it as waiting.
+- In a worker run, the outcome is `handed-off` with the release reason `waiting`.
 
 </do>
 

@@ -2,9 +2,9 @@
 
 - The runner of a machine starts and holds the worker slots of that machine. It does each mechanical step of a run, and a worker session does only the judgement work of its work order.
 - The files below are the spec of the runner. No file on the path of a worker session names them.
-- The pick of a line, the checks before a claim, the cooldown of an item and the hold of a work limit: `ai-sdlc/common-knowledge/claiming/list-candidates.md`, `ai-sdlc/common-knowledge/claiming/pick-order.md`, `ai-sdlc/common-knowledge/claiming/pickable.md`, `ai-sdlc/common-knowledge/claiming/finish-before-start.md`, `ai-sdlc/common-knowledge/claiming/hotfix-preemption.md`, `ai-sdlc/common-knowledge/claiming/wip-limits.md`.
+- The pick of a line, the checks before a claim, the cooldown of an item and the hold of a work limit: `ze-factory/docs/runner/claims.md`. The order and the policy that stay: `ai-sdlc/common-knowledge/claiming/pick-order.md`, `ai-sdlc/common-knowledge/claiming/pickable.md`, `ai-sdlc/common-knowledge/claiming/finish-before-start.md`, `ai-sdlc/common-knowledge/claiming/hotfix-preemption.md`, `ai-sdlc/common-knowledge/claiming/wip-limits.md`.
 - Who may work an item, before the claim and before a verdict or a ready marker: `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`.
-- The claim, the beat, the takeover of an expired claim and the release: `ai-sdlc/common-knowledge/claiming/claiming-work.md`, `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`, `ai-sdlc/common-knowledge/claiming/write-fence-for-issue-n.md`.
+- The claim, the beat, the takeover of an expired claim and the release: `ze-factory/docs/runner/claims.md`. The rules of the holder and of the refs that stay: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`.
 - The run id, the outcomes, the paused run and the finish once: `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`.
 - The worktree of an item, its prepare and its removal: `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md`.
 - The gates before a push: `ai-sdlc/common-knowledge/gates/gates.md`, `ai-sdlc/common-knowledge/gates/before-every-push.md`, `ai-sdlc/common-knowledge/commands/preflight.md`, `ai-sdlc/common-knowledge/commands/red-scope-check.md`.

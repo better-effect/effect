@@ -1,0 +1,16 @@
+# The spec of the runner
+
+The runner (agent-director) does the mechanical work of a run. These files hold the rules that it follows. They moved here from `ai-sdlc/`, because a worker session does none of this work and no file on its path names them.
+
+How to read them:
+
+- "You" is the runner of one slot, unless a sentence says another subject.
+- A code is written as an id in backticks, for example `tracker:create-claim` or `limits:beat`. Resolve it as `ai-sdlc/common-knowledge/codes.md` says: the part before the colon is a file, and the part after it is the key of a line in that file.
+- A path that starts with `ai-sdlc/` names a process file that still holds a rule or a fact. The rows that the runner parses (the limits, the markers, the transition tables, the route files, the inputs file and the round number file) stay in `ai-sdlc/`.
+- A file of this folder is not a process doc. The process-docs check does not read it.
+
+The files:
+
+- `ze-factory/docs/runner/claims.md`: the claim, the lease, the beat, the takeover, the release, the pick list and the checks before a claim. Package: `ze-factory/domain/claims`.
+- `ze-factory/docs/runner/worktrees.md`: the worktree of a run, the scratch worktree, the prepare steps and the stand on the base. Package: `ze-factory/domain/worktrees`.
+- `ze-factory/docs/runner/effects-and-writes.md`: the result file, the effects, the write of each effect, the ownership check before a write and the retry of a failed call. Package: `ze-factory/domain/effects`.
