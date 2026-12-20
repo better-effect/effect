@@ -21,7 +21,7 @@
 
 - Commit only the RED scope: the test files, the stubs, the generated files, the changeset and the RED changes of the plan, with the message form for tests.
 - In a later round, add a new commit.
-- Add the effect `push` to the result. On an issue with the label <fact>tracker.labels:system-change</fact>, the runner pushes with <action>vcs:push-without-hook</action>.
+- Add the effect `push` to the result. The runner pushes after its gates; the gates replace the hook.
 
 </do>
 

@@ -10,3 +10,63 @@ Package: `ze-factory/domain/worktrees`. It does the worktree of a run, the scrat
 - An old worktree with no mark was made before the marks. Continue in it only when all three are true: the trace note of the paused run names its path, its HEAD is the commit that the checkpoint or the trace names, and no process works in it. Then mark it. Otherwise make a new worktree with the suffix `-2`.
 - A worktree with a process that the run did not start is not removed, also when the outcome removes it. A daemon of the build tool is no process of a run. A process is the run's only when its command is one that the run started, for example a gate of the run. End such a process, then list the processes again (`vcs:read-process-start` gives the start of each). Remove the worktree only when the list shows no process, or only a daemon of the build tool. Name the worktree and the process in the trace note.
 - A dirty worktree is never removed by the finish. It stays for recovery.
+
+## The flow of a worktree
+
+1. The runner makes the worktree with `vcs:add-worktree`, from the main clone (`vcs:main-clone-root`). RED creates the branch through the claim first, and later stages check it out.
+2. The runner sets up the worktree: first what this repository needs there (`ai-sdlc/repository/knowledge/checks.md`), then `build:install`, `build:build-lint-plugin` (lint hosts load the built plugin), `build:sync-website` (the website lint in the pre-push hook needs the generated `.astro` folder) and `build:install-hooks`. It marks the worktree with the run id (`vcs:mark-worktree-run`).
+3. The runner removes the worktree when the outcome of the run removes it (`vcs:remove-worktree`): the section "The worktree of a run" above.
+
+## The choice of the worktree
+
+- The name of the worktree of a claim is `<state of the claim>-<n>`, for example `red-review-<issue>`, also when a worktree of an earlier state of the issue exists. When the name is taken, add `-2`, then `-3`.
+- The worktree is under the `.worktrees/` folder of the main clone. There is no second clone, no copy of the repository and no worktree outside the main clone.
+- A branch `issue-<n>` exists only on the remote: the runner makes the worktree on it with `vcs:add-worktree`.
+- Before the runner makes the worktree, it compares a local branch `issue-<n>` with the remote branch `issue-<n>`, with `vcs:count-own-commits`. The upstream that the local branch tracks does not matter.
+- No branch `issue-<n>` exists, local or on the remote: the runner creates it from main with `vcs:add-worktree-new-branch`.
+- A local branch `issue-<n>` holds commits that are not on the remote: another session made them. The runner does not use or delete that branch. It makes a detached worktree on the remote branch with `vcs:add-worktree-detached` and pushes with `vcs:push-detached`.
+- A local branch `issue-<n>` holds commits that are not on main, and no remote branch `issue-<n>` exists: a run without a claim left them. The runner does not use, push or delete that branch. It makes a detached worktree on `origin/main` and pushes with `vcs:push-detached`. The trace note names the left branch and its commit.
+- A local branch `issue-<n>` is checked out in another worktree: the runner does not use or remove that worktree. It makes a detached worktree on the remote branch and pushes with `vcs:push-detached`.
+- A local branch `issue-<n>` is behind the remote one and holds no commit of its own: the runner makes the worktree on it, then fast-forwards it with `vcs:fast-forward`.
+- A branch `issue-<n>` that holds no commit of its own and sits on an older main: the runner fast-forwards it to main with `vcs:fast-forward`, with the branch `main`.
+- A worktree for the item already exists under `.worktrees/`: the runner uses it only as the section "The worktree of a run" above says. Otherwise it keeps its uncommitted edits and makes a new worktree with the suffix `-2`, from the remote branch.
+- A folder under `.worktrees/` that `vcs:list-worktrees` does not show is not a worktree. The runner does not use it and does not remove it. It uses the name with the suffix `-2`.
+
+## No worktree and scratch worktrees
+
+- A plan, a plan review, a decision, a merge, a missed hand-off and a PR returned for a failed check start with no worktree. A step that only posts comments or changes labels needs none.
+- A scratch worktree is detached. Its name is `<state>-<n>-scratch`, in the folder `scratch/<run id>` of the folder `.worktrees`. Its base is `origin/main`, `origin/issue-<n>`, or `origin/issue-<n>` with `vcs:merge-main-no-commit`. The runner makes it when a result asks for it. In plan and plan review it also makes one at `origin/main` before the order. It marks each one with the run id and sets it up as in step 2.
+- The runner never gives the worktree of a slot as a scratch worktree. A new scratch worktree costs about 10 minutes of install and build.
+- Before the removal of a scratch worktree, the runner stops the daemon of the build tool in it (`build:stop-daemon`): a daemon of a removed worktree keeps a stale project graph. It removes the scratch worktree with `vcs:remove-scratch-worktree`.
+- A command that needs a token gets it through the environment (`tracker:export-token`), never on the command line. A worker session gets no token.
+
+## The prepare steps
+
+The runner runs these steps in this order in each new worktree and scratch worktree: `install`, `build-lint-plugin`, `build-core`, `sync-website`, `install-hooks` (the actions of the build tool setup). The text that each action had in the setup file for a worker follows.
+
+- `install`: Run it in the root of the worktree that will run the next command, for example the pick worktree, never in the root of the main clone. Check the current folder first.
+- `stop-daemon`: Run it in the root of the worktree whose daemon you stop.
+- `install-hooks`: Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
+- `build-lint-plugin`: A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
+- `build-core`: A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
+- `sync-website`: Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
+
+## The branch of an issue
+
+- The first claim of the tests is the ref `claim/red-<n>` too. Make the branch `issue-<n>` after that claim. The branch is not a claim.
+
+## Version control actions of the runner for a worktree
+
+- The worktree actions take the path `.worktrees/<name>` relative to the current folder. Run them from the root of the main clone. Run from inside a linked worktree, they make a worktree nested in it.
+- Run each `add-worktree` action from the root of the main clone (`vcs:main-clone-root`). The path `.worktrees/<name>` is relative: from inside `.worktrees/` it makes `.worktrees/.worktrees/<name>`, and the build tool then sees each project twice and cannot read its project graph.
+- `add-worktree`: `git worktree add .worktrees/<name> <branch>`
+- `add-worktree-new-branch`: `git worktree add -b <branch> .worktrees/<name> origin/main`
+- `count-own-commits`: `git rev-list --count <base>..issue-<n>` The base is `origin/issue-<n>` when the remote branch exists, else `origin/main`. It prints how many commits the local branch holds that the base does not. 0: no commit of its own.
+- `remove-worktree`: `git worktree remove <path>` Run it, and each command after it, from the main clone. A shell whose current folder is the removed worktree cannot start the next command.
+- `remove-scratch-worktree`: `git worktree remove --force <path>` Use it only for a scratch worktree that this run made and that holds only throwaway edits of a measurement. The plain form refuses a worktree with uncommitted edits. Never use it on a worktree of another run.
+- `mark-worktree-run`: `printf '%s\n' "<run id>" > "$(git -C <worktree path> rev-parse --git-path run-id)"` It writes the run id into the admin folder of the worktree, outside the tree. The inner command prints an absolute path for a linked worktree. Use it as it is: do not put the worktree path in front of it.
+- `read-worktree-run`: `cat "$(git -C <worktree path> rev-parse --git-path run-id)" 2>/dev/null` It prints the run id of the run that owns the worktree. No output: no run marked it.
+- `scratchpad-dir`: `d="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-scratchpad/<run id>" && mkdir -p "$d" && printf '%s\n' "$d"` It prints the run folder of a run. The runner makes it. The folder is in the admin folder of the main clone, outside each tree, and the same path works from a linked worktree. In a linked worktree `.git` is a file, not a folder.
+- `list-worktrees`: `git worktree list --porcelain` Each `worktree <path>` line is a registered worktree.
+- `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
+- `read-process-start`: `TZ=UTC ps -o pid=,lstart=,command= -p <process id>` It prints the start time of the process in UTC, then its command. A plain `ps` prints the local time of the machine, and a worker converted it by hand.

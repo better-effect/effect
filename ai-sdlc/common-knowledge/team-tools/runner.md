@@ -6,7 +6,7 @@
 - Who may work an item, before the claim and before a verdict or a ready marker: `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`.
 - The claim, the beat, the takeover of an expired claim and the release: `ze-factory/docs/runner/claims.md`. The rules of the holder and of the refs that stay: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`.
 - The run id, the outcomes, the paused run and the finish once: `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`.
-- The worktree of an item, its prepare and its removal: `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md`.
+- The worktree of an item, its prepare and its removal: `ze-factory/docs/runner/worktrees.md`. The flow that a worker keeps: `ai-sdlc/common-knowledge/claiming/worktree-and-pull-request-flow.md`.
 - The gates before a push: `ai-sdlc/common-knowledge/gates/gates.md`, `ai-sdlc/common-knowledge/gates/before-every-push.md`, `ai-sdlc/common-knowledge/commands/preflight.md`, `ai-sdlc/common-knowledge/commands/red-scope-check.md`.
 - A failed read or write of the tracker, and its retry: `ai-sdlc/common-knowledge/failures/failure-classes.md`, `ai-sdlc/common-knowledge/failures/failed-reads.md`.
 - The trace note and the usage of a run: `ai-sdlc/common-knowledge/tracing/trace-note.md`, `ai-sdlc/common-knowledge/usage.md`.

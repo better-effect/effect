@@ -71,3 +71,15 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 ## Transition rows: a row done again
 
 - A run that does a row again reads each postcondition first and skips each one that holds, as the section "Finish once" of `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. When all hold, it reports the row complete and writes nothing.
+
+## The push of a result
+
+- The runner runs the gates, then `vcs:push-branch`, when the result asks for a `push` effect. Another session can push to `issue-<n>` during the claim, for example a merge of main. Before the push, the runner fetches the branch. When it holds commits that the worktree does not have, the runner stops the push and gives the work order back with the gate failure.
+
+## The push action: the cache folder after a refused hook
+
+- `push-branch` note: When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to the folder `.nx/cache` of your own worktree, as an absolute path. The shared cache of the main clone fails again. The hook can run for more than 10 minutes. GitHub can then close the connection (exit code 141), and the push is lost with no error line. After each push, run `read-remote-head`. When it does not print your commit, push again; the second hook run uses the cache. Run a push as a background task of your session and wait for its exit. Do not start it with `&` inside one shell call, and do not pipe it: the push ends with that call (exit code 141).
+
+## The push without the hook
+
+- `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
