@@ -102,7 +102,7 @@ function wordsOf(calls: readonly ExecInput[]): readonly string[] {
   return calls.map((call) => [call.command, ...call.args].join(' '));
 }
 
-describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, and the two interrupts that end Claude Code, Codex and Grok go out in one key call', () => {
+describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, and the two interrupts that end Claude Code, Codex and Grok go out in one key call, the OpenCode key list holds the key lists of the other three (AD-HAR-22), the names and the login fixes are the old words (AD-HAR-23), only OpenCode strips the vendor (AD-HAR-24), and the settings of Claude Code come from the config folder (AD-HAR-25)', () => {
   it('[AD-HAR-01] each --version text gives its version: "2.1.352 (Claude Code)", "codex-cli 0.178.0", "opencode v2.5.1", "grok 1.0.112 (87734434fd21) [stable]" (valid)', async () => {
     const exec = fakeExec(versionRules());
     const found = await Promise.all(
@@ -479,5 +479,95 @@ describe('harness: unit tests generated from this BDD description: Given the com
       }),
     );
     expect(await valueOf(none.auth.loginKind())).toBe('none');
+  });
+
+  it('[AD-HAR-22] the OpenCode key variables hold each key variable of Claude Code, Codex and Grok and its own six, once each (valid)', () => {
+    const [claude, codex, opencode, grok] = harnessRegistry(probeHost());
+    if (
+      claude === undefined ||
+      codex === undefined ||
+      opencode === undefined ||
+      grok === undefined
+    ) {
+      return unreachable('expected four harnesses');
+    }
+    const own = [
+      'OPENROUTER_API_KEY',
+      'DEEPSEEK_API_KEY',
+      'ZAI_API_KEY',
+      'ZHIPU_API_KEY',
+      'GEMINI_API_KEY',
+      'GOOGLE_API_KEY',
+    ];
+    const listed = opencode.auth.keyVariables;
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(listed).toStrictEqual([
+      ...claude.auth.keyVariables,
+      ...codex.auth.keyVariables,
+      ...grok.auth.keyVariables,
+      ...own,
+    ]);
+    return undefined;
+  });
+
+  it('[AD-HAR-23] the display name and the login fix of each harness equal the words that the preflight printed before the plugins (valid)', () => {
+    const list = harnessRegistry(probeHost());
+    expect(
+      list.map((harness) => [harness.id, harness.displayName, harness.auth.loginFix]),
+    ).toStrictEqual([
+      ['claude', 'Claude Code', 'claude auth login'],
+      ['codex', 'Codex', 'codex login'],
+      ['opencode', 'OpenCode', 'opencode auth login'],
+      ['grok', 'Grok', 'grok login'],
+    ]);
+  });
+
+  it('[AD-HAR-24] the OpenCode normalizer drops the text up to the first slash and the other harnesses keep the model as it is (valid, invalid)', () => {
+    const list = harnessRegistry(probeHost());
+    const [claude, codex, opencode, grok] = list;
+    if (
+      claude === undefined ||
+      codex === undefined ||
+      opencode === undefined ||
+      grok === undefined
+    ) {
+      return unreachable('expected four harnesses');
+    }
+    expect(opencode.models.normalize('opencode-go/glm-5')).toBe('glm-5');
+    expect(opencode.models.normalize('a/b/c')).toBe('b/c');
+    expect(opencode.models.normalize('glm-5')).toBe('glm-5');
+    expect(
+      [claude, codex, grok].map((harness) => harness.models.normalize('opencode-go/glm-5')),
+    ).toStrictEqual(['opencode-go/glm-5', 'opencode-go/glm-5', 'opencode-go/glm-5']);
+    return undefined;
+  });
+
+  it('[AD-HAR-25] the settings of Claude Code are read from CLAUDE_CONFIG_DIR when it is set and from the .claude folder of the home when it is blank or unset (valid, exceptional)', async () => {
+    const paths: string[] = [];
+    const exec = fakeExec([
+      { match: ['claude', 'auth', 'status', '--json'], output: { stdout: CLAUDE_STATUS } },
+    ]);
+    const login = async (env: Readonly<Record<string, string>>) => {
+      const harness = claudeHarness(
+        probeHost({
+          exec,
+          env,
+          userHome: '/home/octo',
+          readText: (file) => {
+            paths.push(file);
+            return async () => Promise.resolve(ok(undefined));
+          },
+        }),
+      );
+      return valueOf(harness.auth.loginKind());
+    };
+    expect(await login({ CLAUDE_CONFIG_DIR: ' /work/claude ' })).toBe('subscription');
+    expect(await login({ CLAUDE_CONFIG_DIR: '   ' })).toBe('subscription');
+    expect(await login({})).toBe('subscription');
+    expect(paths).toStrictEqual([
+      '/work/claude/settings.json',
+      '/home/octo/.claude/settings.json',
+      '/home/octo/.claude/settings.json',
+    ]);
   });
 });

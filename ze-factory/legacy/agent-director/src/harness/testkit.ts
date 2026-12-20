@@ -1,0 +1,235 @@
+import { op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { ExecError } from '../errors.ts';
+import type { StateError } from '../errors.ts';
+import { isHarnessID } from '../model.ts';
+import type { LoginKind } from '../model.ts';
+import type { Exec } from '../ports.ts';
+import { isSafeDialog, keyVariablesSet } from './contract.ts';
+import type { HarnessFactory, HarnessHost, HarnessPlugin } from './contract.ts';
+
+export interface KitOutput {
+  readonly code?: number;
+  readonly stdout?: string;
+  readonly stderr?: string;
+}
+export type KitOutputs = Readonly<Record<string, KitOutput>>;
+export interface KitLogin {
+  readonly outputs: KitOutputs;
+  readonly expected: LoginKind;
+}
+export interface KitFixtures {
+  readonly version: { readonly outputs: KitOutputs; readonly expected: string };
+  readonly logins: readonly KitLogin[];
+}
+export interface KitCase {
+  readonly id: string;
+  readonly name: string;
+  readonly run: () => Promise<string | undefined>;
+}
+
+interface Calls {
+  exec: number;
+  readText: number;
+}
+
+const SHELL_CHARACTERS: readonly string[] = Object.freeze([';', '&', '|', '`', '$(', '\n']);
+const MODEL_SAMPLES: readonly string[] = Object.freeze(['vendor/model-1', 'model-2']);
+
+function execOf(outputs: KitOutputs, calls: Calls): Exec {
+  return (input) => {
+    calls.exec += 1;
+    return op<{ errors: ExecError }>('kit-exec')(async (ctx) => {
+      const words = [input.command, ...input.args];
+      const found = outputs[words.join(' ')];
+      if (found === undefined) {
+        return Promise.resolve(
+          ctx.fail(
+            new ExecError({
+              message: `kit exec has no output: ${words.join(' ')}`,
+              command: words,
+              reason: 'not-installed',
+            }),
+          ),
+        );
+      }
+      return Promise.resolve({
+        code: found.code ?? 0,
+        stdout: found.stdout ?? '',
+        stderr: found.stderr ?? '',
+      });
+    });
+  };
+}
+
+function noFile(calls: Calls): (path: string) => Op<string | undefined, StateError> {
+  return () => {
+    calls.readText += 1;
+    return op<{ errors: StateError }>('kit-read')(async () => Promise.resolve(undefined));
+  };
+}
+
+function kitHost(outputs: KitOutputs, calls: Calls): HarnessHost {
+  return {
+    exec: execOf(outputs, calls),
+    env: {},
+    userHome: '/home/kit',
+    readText: noFile(calls),
+    listedModels: () => [],
+  };
+}
+
+function pluginOf(factory: HarnessFactory, outputs: KitOutputs = {}): HarnessPlugin {
+  return factory(kitHost(outputs, { exec: 0, readText: 0 }));
+}
+
+async function valueOf<A>(step: Op<A>): Promise<A | undefined> {
+  const result = await run(step);
+  return result.kind === 'ok' ? result.value : undefined;
+}
+
+function failing(outputs: KitOutputs): KitOutputs {
+  return Object.fromEntries(
+    Object.entries(outputs).map(([line, output]) => [line, { ...output, code: 1 }]),
+  );
+}
+
+function idCase(plugin: HarnessPlugin): string | undefined {
+  return isHarnessID(plugin.id) ? undefined : `the id ${JSON.stringify(plugin.id)} is not a slug`;
+}
+
+function docsCase(plugin: HarnessPlugin): string | undefined {
+  return plugin.install.docs.startsWith('https://')
+    ? undefined
+    : `the docs ${plugin.install.docs} do not start with https://`;
+}
+
+function wordsCase(plugin: HarnessPlugin): string | undefined {
+  if (plugin.displayName.trim() === '') return 'the display name is blank';
+  if (plugin.auth.loginFix.trim() === '') return 'the login fix is blank';
+  return plugin.auth.loginFix.startsWith(plugin.install.command)
+    ? undefined
+    : `the login fix ${plugin.auth.loginFix} does not start with ${plugin.install.command}`;
+}
+
+function startCase(plugin: HarnessPlugin): string | undefined {
+  const model = 'kit-model-1';
+  const command = plugin.session.startCommand({ model, slot: 'kit-slot-1' });
+  if (command[0] !== plugin.install.command) {
+    return `the start command starts with ${command[0] ?? 'nothing'}, not ${plugin.install.command}`;
+  }
+  const holdsModel =
+    command.includes(model) ||
+    Object.values(plugin.session.startEnv(model)).some((value) => value.includes(model));
+  if (!holdsModel) return 'the start command and the start environment do not hold the model';
+  const joined = command.join(' ');
+  const found = SHELL_CHARACTERS.find((character) => joined.includes(character));
+  return found === undefined
+    ? undefined
+    : `the start command holds the shell character ${JSON.stringify(found)}`;
+}
+
+function dialogsCase(plugin: HarnessPlugin): string | undefined {
+  const unsafe = plugin.session.dialogs.find((dialog) => !isSafeDialog(dialog));
+  return unsafe === undefined ? undefined : `the dialog ${unsafe.name} would answer a permission`;
+}
+
+function clearCase(plugin: HarnessPlugin): string | undefined {
+  if (!plugin.clear.command.startsWith('/')) return 'the clear command does not start with /';
+  const keys = plugin.session.exitKeys;
+  return keys.length > 0 && keys.every((group) => group.length > 0)
+    ? undefined
+    : 'the exit keys are empty';
+}
+
+function normalizeCase(plugin: HarnessPlugin): string | undefined {
+  const moved = MODEL_SAMPLES.find(
+    (sample) =>
+      plugin.models.normalize(plugin.models.normalize(sample)) !== plugin.models.normalize(sample),
+  );
+  return moved === undefined ? undefined : `normalize is not idempotent for ${moved}`;
+}
+
+function keyCase(plugin: HarnessPlugin): string | undefined {
+  const [name] = plugin.auth.keyVariables;
+  if (name === undefined) return undefined;
+  const hit = keyVariablesSet([plugin], { [name]: 'secret' });
+  if (hit.length !== 1 || hit[0]?.harnesses[0] !== plugin.id)
+    return `the key variable ${name} is not named when set`;
+  return keyVariablesSet([plugin], { [name]: '  ' }).length === 0
+    ? undefined
+    : `the key variable ${name} is named when blank`;
+}
+
+export function harnessContractCases(
+  factory: HarnessFactory,
+  fixtures: KitFixtures,
+): readonly KitCase[] {
+  const plugin = pluginOf(factory);
+  const label = (index: number): string => `HC-${plugin.id}-${String(index).padStart(2, '0')}`;
+  const plain = (
+    index: number,
+    name: string,
+    check: (built: HarnessPlugin) => string | undefined,
+  ): KitCase => ({
+    id: label(index),
+    name,
+    run: async () => Promise.resolve(check(plugin)),
+  });
+  return [
+    plain(1, 'the id is an open slug', idCase),
+    plain(2, 'the install docs are an https link', docsCase),
+    plain(3, 'the display name and the login fix are words of the harness', wordsCase),
+    {
+      id: label(4),
+      name: 'the installed version is read from the version output and a failing command gives none',
+      run: async () => {
+        const found = await valueOf(
+          pluginOf(factory, fixtures.version.outputs).install.installed(),
+        );
+        if (found !== fixtures.version.expected) {
+          return `the version is ${String(found)}, not ${fixtures.version.expected}`;
+        }
+        if (Object.keys(fixtures.version.outputs).length === 0) return undefined;
+        const lost = await valueOf(
+          pluginOf(factory, failing(fixtures.version.outputs)).install.installed(),
+        );
+        return lost === undefined ? undefined : `a failing command gives the version ${lost}`;
+      },
+    },
+    {
+      id: label(5),
+      name: 'each login output gives its login kind',
+      run: async () => {
+        for (const login of fixtures.logins) {
+          const kind = await valueOf(pluginOf(factory, login.outputs).auth.loginKind());
+          if (kind !== login.expected)
+            return `the login kind is ${String(kind)}, not ${login.expected}`;
+        }
+        return undefined;
+      },
+    },
+    plain(6, 'a set key variable is named and a blank one is not', keyCase),
+    plain(
+      7,
+      'the start command starts with the program, holds the model and holds no shell character',
+      startCase,
+    ),
+    plain(8, 'no dialog answers a permission', dialogsCase),
+    plain(9, 'the clear command is a slash command and the exit keys are not empty', clearCase),
+    {
+      id: label(10),
+      name: 'building the plugin runs no command and reads no file',
+      run: async () => {
+        const calls: Calls = { exec: 0, readText: 0 };
+        factory(kitHost({}, calls));
+        return Promise.resolve(
+          calls.exec === 0 && calls.readText === 0
+            ? undefined
+            : `building ran ${String(calls.exec)} commands and read ${String(calls.readText)} files`,
+        );
+      },
+    },
+    plain(11, 'the model normalizer gives the same text when it is applied twice', normalizeCase),
+  ];
+}

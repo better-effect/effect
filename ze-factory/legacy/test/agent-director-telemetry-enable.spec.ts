@@ -38,7 +38,7 @@ function commandsOf(w: World): readonly string[] {
   return w.exec.calls.map((call) => [call.command, ...call.args].join(' '));
 }
 
-describe('telemetry enable: unit tests generated from this BDD description: Given the check of telemetry and an enable command in the config, When the checks run, Then a configured machine says so and runs nothing else, a red check of the collector or of a harness on the roster runs the enable command and the check again before any session starts, a harness that is not on the roster is no reason to enable, a dry run enables nothing and says what it would enable, and a check that stays red stops the run with a fix that names the doc', () => {
+describe('telemetry enable: unit tests generated from this BDD description: Given the check of telemetry and an enable command in the config, When the checks run, Then a configured machine says so and runs nothing else, a red check of the collector or of a harness on the roster runs the enable command and the check again before any session starts, a harness that is not on the roster is no reason to enable, a dry run enables nothing and says what it would enable, a check that stays red stops the run with a fix that names the doc, and the failure filter keeps a name that no list holds and drops a known harness that is off the roster (ADTE-16, ADTE-17)', () => {
   it('[ADTE-01] a configured machine gets OK configured and the enable command never runs (valid)', async () => {
     const { w, report } = await checked({ telemetry: GOOD });
     expect(lineOf(report)).toStrictEqual({
@@ -178,5 +178,23 @@ describe('telemetry enable: unit tests generated from this BDD description: Give
     const empty = decodeConfig(JSON.stringify({ ...rest, telemetrySetup: [] }));
     expect(empty.kind).toBe('failure');
     expect(decodeConfig(JSON.stringify(sampleConfig())).kind).toBe('ok');
+  });
+
+  it('[ADTE-16] a failure of a harness that is not on the roster is dropped for each known display name, and a failure of a name that no list holds is kept (valid, invalid)', () => {
+    const text = 'FAIL OpenCode (x)\nFAIL Grok: no key\nFAIL T3 Code (y)\nFAIL Grokker (z)\n';
+    expect(failuresOf(text, ['Grok'], KNOWN)).toStrictEqual(['Grok: no key', 'Grokker (z)']);
+    expect(failuresOf(text, KNOWN, KNOWN)).toStrictEqual([
+      'OpenCode (x)',
+      'Grok: no key',
+      'Grokker (z)',
+    ]);
+  });
+
+  it('[ADTE-17] a failure of a harness that is registered later is kept while its display name is on the roster and dropped when it is known and off the roster (exceptional)', () => {
+    const text = 'FAIL Pi (config missing)\nFAIL Codex (b)\n';
+    const known = [...KNOWN, 'Pi'];
+    expect(failuresOf(text, ['Pi'], known)).toStrictEqual(['Pi (config missing)']);
+    expect(failuresOf(text, ['Codex'], known)).toStrictEqual(['Codex (b)']);
+    expect(failuresOf(text, [], KNOWN)).toStrictEqual(['Pi (config missing)']);
   });
 });

@@ -37,9 +37,20 @@ function sourcesWith(files: Readonly<Record<string, string>>): ReadonlyMap<strin
   return new Map(Object.entries(files));
 }
 
+const HARNESS_WORDS: Readonly<RegExp> = Object.freeze(/claude|codex|grok|opencode/iu);
+const HARNESS_HOME = (file: string): boolean =>
+  file.startsWith('harness/') || file === 'cli-harnesses.ts';
+
+function namedOutside(sources: ReadonlyMap<string, string>): readonly string[] {
+  return [...sources]
+    .filter(([file, text]) => !HARNESS_HOME(file) && HARNESS_WORDS.test(text))
+    .map(([file]) => file)
+    .toSorted();
+}
+
 const IMPORT_TEXT = (target: string): string => `import type { X } from './${target}';\n`;
 
-describe('layers: unit tests generated from this BDD description: Given the modules of ze-factory/legacy/agent-director/src and the package each one will move to, When the relative imports are scanned, Then every module has an owner (ADLY-01), the imports that point to a higher or forbidden sibling owner equal the explicit shrinking list of known edges, so a new upward import fails and a fixed edge left in the list fails too (ADLY-02), a claims module that imports the director and a harness that imports another harness are flagged while a downward import is not (ADLY-03), and a module without an owner and an import of a missing file are reported and not skipped (ADLY-04)', () => {
+describe('layers: unit tests generated from this BDD description: Given the modules of ze-factory/legacy/agent-director/src and the package each one will move to, When the relative imports are scanned, Then every module has an owner (ADLY-01), the imports that point to a higher or forbidden sibling owner equal the explicit shrinking list of known edges, so a new upward import fails and a fixed edge left in the list fails too (ADLY-02), a claims module that imports the director and a harness that imports another harness are flagged while a downward import is not (ADLY-03), a module without an owner and an import of a missing file are reported and not skipped (ADLY-04), and no module outside the harness folder and the harness list names a harness (ADLY-05)', () => {
   it('[ADLY-01] every module of the agent-director has an owner and no import points to a missing file (valid)', () => {
     expect(real.unowned).toEqual([]);
     expect(real.missing).toEqual([]);
@@ -98,5 +109,22 @@ describe('layers: unit tests generated from this BDD description: Given the modu
       ),
     ).toEqual(['../up.ts', './lazy.ts']);
     expect(importsOf('')).toEqual([]);
+  });
+
+  it('[ADLY-05] no module outside the harness folder and the harness list of the command line names Claude, Codex, Grok or OpenCode (valid, invalid)', () => {
+    const sources = sourcesOf(SOURCE);
+    expect(sources.size).toBeGreaterThan(100);
+    expect(namedOutside(sources)).toEqual([]);
+    expect(
+      namedOutside(
+        sourcesWith({
+          'steps.ts': "const a = 'Codex';\n",
+          'summary.ts': 'const CLAUDE_X = 1;\n',
+          'harness/codex.ts': "const a = 'codex';\n",
+          'cli-harnesses.ts': "const a = 'grok';\n",
+          'model.ts': 'const fine = 1;\n',
+        }),
+      ),
+    ).toEqual(['steps.ts', 'summary.ts']);
   });
 });

@@ -21,6 +21,19 @@ export { jobSessionEnv, jobUnset } from './session-env.ts';
 export { leaseMemory } from './job-lease.ts';
 export { jobPortsOf, tickJobsOf } from './wiring-jobs.ts';
 export { HARNESSES, harnessRegistry } from './harness/index.ts';
+export { harnessContractCases } from './harness/testkit.ts';
+export type { KitCase, KitFixtures, KitLogin, KitOutput, KitOutputs } from './harness/testkit.ts';
+export { fakeHarness, FAKE_HARNESS_IDS, FAKE_VERSION } from './harness/fake.ts';
+export type { FakeHarnessID, FakeSeed } from './harness/fake.ts';
+export type {
+  DeniedVariables,
+  Dialog,
+  HarnessFactory,
+  HarnessHost,
+  HarnessPlugin,
+  HarnessStartInput,
+  ModelProof,
+} from './harness/contract.ts';
 export { policyOf, mayChoose } from './models-policy.ts';
 
 export { prepareOrder, writeFollowUp, followUpOf, nextFollowUpIndex } from './work-order.ts';
