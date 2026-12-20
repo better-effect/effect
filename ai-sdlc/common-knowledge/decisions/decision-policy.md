@@ -79,7 +79,7 @@ Assumptions:
 - An evidence item is one of these:
   - A file at a commit: `<path>@<sha>`. Check it with <action>vcs:file-at-commit</action>.
   - A test at a commit: `<path>@<sha> test "<name of the test>"`. Check it with <action>vcs:text-at-commit</action> and the name.
-  - An issue of this repository: `#<n>`. Check it with <action>tracker:read-issue-without-comments</action>.
+  - An issue of this repository: `#<n>`. In a worker run, check it with an `issue` request of `needs-input`, or in `inputs/linked-issues.json` when the item names it. In a single-job session, use <action>tracker:read-issue-without-comments</action>.
 - The sha pins the artifact. It is the full sha of 40 characters. A branch name, such as `main`, or a short sha pins nothing. Cite a commit of main: a commit of a PR branch can be gone after the squash merge.
 - A pick counts only when its evidence list holds at least one item and each item passes its check. These picks are void: no evidence list, an empty list, an item with a branch name in place of a sha, and an item whose commit, file, test or issue does not exist.
 - The confidence is the field `confidence=` with one of the values `low`, `medium` and `high`. Any other value makes the pick void.

@@ -1,10 +1,10 @@
 # System change
 
-- An issue with the label <fact>tracker.labels:system-change</fact> changes a gate that the push hook runs. Its failing tests break that hook.
+- An issue with the label <fact>tracker.labels:system-change</fact> changes a gate that the runner runs before a push and that CI runs. Its failing tests can fail that gate.
 - The plan names the gate that breaks.
-- The writer of the tests commits them with hooks. It pushes them once with <action>vcs:push-without-hook</action>. This is the only push without hooks that the process allows.
+- The writer of the tests commits them with hooks and adds the effect `push`. A worker never pushes. The runner pushes after its gates, with the local hook switched off: <action>vcs:push-without-hook</action> is that push.
 - The <fact>tracker.markers:tests-ready</fact> marker adds `no-verify=<gate>`.
-- Every later push runs the hook. CI on the PR and the merge queue run every gate.
+- Every later push goes through the gates of the runner again. CI on the PR and the merge queue run every gate.
 - After `VERDICT: APPROVED`, nobody queues the PR. The code reviewer adds the label <fact>tracker.labels:waiting-on-a-person</fact>. A person approves the merge.
 
 <setup>
