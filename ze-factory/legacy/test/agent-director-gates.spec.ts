@@ -374,6 +374,85 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'red-scope' });
   });
 
+  it('[GAT-20A] the first RED push has no PR: the red scope gets the token, the repository, the issue branch and a body that links the issue (valid)', async () => {
+    const { result, s } = await gate({ input: { state: 'red', pull: undefined } });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    const call = s.exec.calls.find((entry) => entry.args.includes('red-scope.ts'));
+    expect(call?.cwd).toBe(SAMPLE_MAIN_CLONE);
+    expect(call?.env).toMatchObject({
+      GITHUB_TOKEN: 'tok',
+      GITHUB_REPOSITORY: SAMPLE_REPOSITORY,
+      GITHUB_HEAD_REF: 'issue-3570',
+      PR_BODY: 'Closes #3570',
+    });
+  });
+
+  it('[GAT-20B] the first RED push with a file outside the approved list fails with the red scope log (invalid)', async () => {
+    const { result } = await gate({
+      input: { state: 'red', pull: undefined },
+      rules: [
+        {
+          match: ['node', '--conditions=@better-effect/source'],
+          output: {
+            code: 1,
+            stdout:
+              'RED commits up to abcdef1 touch files outside the RED scope:\ntools/config/x.json',
+          },
+        },
+      ],
+    });
+    expect(result).toStrictEqual({
+      kind: 'follow-up',
+      gate: 'red-scope',
+      why: 'the red scope check failed',
+      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
+    });
+  });
+
+  it('[GAT-20C] the first RED push fails with gate-token when the token cannot be read, with no PR to blame (exceptional)', async () => {
+    const { result, s } = await gate({
+      input: {
+        state: 'red',
+        pull: undefined,
+        token: () => async () =>
+          Promise.resolve(
+            err(
+              new TrackerError({
+                message: 'no token',
+                class: 'outage',
+                status: undefined,
+                write: false,
+              }),
+            ),
+          ),
+      },
+    });
+    expect(result).toStrictEqual({ kind: 'failed', cause: 'gate-token: no token' });
+    expect(s.exec.calls.some((entry) => entry.args.includes('red-scope.ts'))).toBe(false);
+  });
+
+  it('[GAT-20D] the follow-up names the reason that the red scope check printed for the unread plan (exceptional)', async () => {
+    const reason = 'GitHub answered 502 for the comments of #3570';
+    const { result } = await gate({
+      input: { state: 'red', pull: undefined },
+      rules: [
+        {
+          match: ['node', '--conditions=@better-effect/source'],
+          output: {
+            code: 1,
+            stdout: `RED scope (DL-423): the approved red-files list was not read: ${reason}\nmore`,
+          },
+        },
+      ],
+    });
+    expect(result).toStrictEqual({
+      kind: 'follow-up',
+      gate: 'red-scope',
+      why: `the approved red-files list was not read: ${reason}`,
+      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
+    });
+  });
+
   it('[GAT-21] keeps the secrets out of the gate environment and pins the Nx cache', async () => {
     const { s } = await gate();
     const call = s.exec.calls.find((entry) => entry.command === 'pnpm');

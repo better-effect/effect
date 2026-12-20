@@ -287,27 +287,37 @@ function cleanRoom(g: Gate): Op<Step> {
   });
 }
 
+function unreadReason(output: string): string {
+  const at = output.indexOf(`${RED_SCOPE_UNREAD}: `);
+  if (at === -1) return RED_SCOPE_UNREAD;
+  const line = output.slice(at).split(/\r?\n/u)[0] ?? RED_SCOPE_UNREAD;
+  return line.trimEnd();
+}
+
+function redScopeEnv(i: GateInput, token: string): Environment {
+  return {
+    GITHUB_TOKEN: token,
+    GITHUB_REPOSITORY: i.repository,
+    GITHUB_HEAD_REF: i.pull?.branch ?? `issue-${String(i.issue)}`,
+    PR_BODY: i.pull?.body ?? `Closes #${String(i.issue)}`,
+  };
+}
+
 function redScope(g: Gate, head: string): Op<Step> {
   return op('gate-red-scope')(async (ctx) => {
-    const { pull } = g.i;
-    let extra: Environment = {};
-    if (pull !== undefined) {
-      const token = await ctx.use(attempt(g.i.token()));
-      if (token.kind === 'failed') return failed(`gate-token: ${token.error.message}`);
-      extra = {
-        GITHUB_TOKEN: token.value,
-        GITHUB_REPOSITORY: g.i.repository,
-        GITHUB_HEAD_REF: pull.branch,
-        PR_BODY: pull.body,
-      };
-    }
+    const token = await ctx.use(attempt(g.i.token()));
+    if (token.kind === 'failed') return failed(`gate-token: ${token.error.message}`);
+    const extra = redScopeEnv(g.i, token.value);
     const [program = '', first = '', ...rest] = g.i.commands.redScope;
     const command = [program, '--conditions=@better-effect/source', first, ...rest, head];
     const ran = await ctx.use(runOf(g, 'red-scope', command, extra, g.i.mainClone));
-    const unread = `${ran.stdout}\n${ran.stderr}`.includes(RED_SCOPE_UNREAD);
+    const output = `${ran.stdout}\n${ran.stderr}`;
+    const unread = output.includes(RED_SCOPE_UNREAD);
     return ran.code === 0 && !unread
       ? { kind: 'ok' }
-      : followUp('red-scope', unread ? RED_SCOPE_UNREAD : 'the red scope check failed', [ran.log]);
+      : followUp('red-scope', unread ? unreadReason(output) : 'the red scope check failed', [
+          ran.log,
+        ]);
   });
 }
 
