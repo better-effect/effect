@@ -1,0 +1,115 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { entryFor, readLedger } from '@better-effect/zf-state/internal/effect-ledger.ts';
+import type { LedgerEntry } from '@better-effect/zf-state/internal/effect-ledger.ts';
+import { ownershipGate } from './effect-own.ts';
+import { currentRun, oneEffect, precheck } from './effect-step.ts';
+import type { Step } from './effect-step.ts';
+import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
+import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { RunRecord } from '@better-effect/zf-model/internal/model.ts';
+
+export { readBack } from './effect-back.ts';
+export { readLedger } from '@better-effect/zf-state/internal/effect-ledger.ts';
+export { ownershipGate } from './effect-own.ts';
+export { retryLine } from './effect-retry.ts';
+export { isGuarded } from './effect-step.ts';
+export type { AttemptLedger } from '@better-effect/zf-ports/internal/attempts-port.ts';
+export type { LedgerEntry, Receipt } from '@better-effect/zf-state/internal/effect-ledger.ts';
+export type { Gate } from './effect-own.ts';
+export type {
+  EffectDeps,
+  EffectEnd,
+  EffectInput,
+  Eligibility,
+  ReleaseOutcome,
+} from './effect-types.ts';
+
+interface Before {
+  readonly end: EffectEnd | undefined;
+  readonly released: boolean;
+}
+
+function releasesAt(i: EffectInput, index: number): boolean {
+  return index === i.plan.at && i.plan.row?.release === 'before-swap';
+}
+
+function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before, StateError> {
+  return op<{ errors: StateError }>('release-before-swap')(async (ctx) => {
+    const reason = i.plan.reason;
+    if (reason === undefined) return { end: undefined, released: false };
+    const outcome = await ctx.use(d.release(reason));
+    if (outcome === 'lost') {
+      return { end: { kind: 'ownership-lost', index, holderState: undefined }, released: false };
+    }
+    if (outcome === 'unknown') {
+      return {
+        end: {
+          kind: 'failed-no-write',
+          index,
+          cause: 'release-unknown',
+          retry: undefined,
+          stop: undefined,
+        },
+        released: false,
+      };
+    }
+    return outcome === 'not-clean'
+      ? {
+          end: {
+            kind: 'refused',
+            index,
+            why: 'the worktree is not clean: commit and push first',
+          },
+          released: false,
+        }
+      : { end: undefined, released: true };
+  });
+}
+
+function gateBefore(d: EffectDeps, run: RunRecord, index: number): Op<EffectEnd | undefined> {
+  return op('gate-before-effect')(async (ctx) => {
+    const gate = await ctx.use(ownershipGate(d, run));
+    if (gate.kind === 'lost') {
+      return { kind: 'ownership-lost', index, holderState: gate.holderState };
+    }
+    return gate.kind === 'unknown-used-up'
+      ? { kind: 'failed-no-write', index, cause: gate.cls, retry: undefined, stop: undefined }
+      : undefined;
+  });
+}
+
+function beforeEffect(s: Step, released: boolean): Op<Before, StateError> {
+  return op<{ errors: StateError }>('before-effect')(async (ctx) => {
+    const { d, i, run, index } = s;
+    if (releasesAt(i, index)) {
+      const refused = entryFor(s.ledger, index).intent ? undefined : await ctx.use(precheck(s));
+      if (refused !== undefined) return { end: refused, released };
+      const made = await ctx.use(releaseBefore(d, i, index));
+      if (made.end !== undefined) return made;
+      return { end: await ctx.use(gateBefore(d, currentRun(d, i), index)), released: true };
+    }
+    return { end: await ctx.use(gateBefore(d, run, index)), released };
+  });
+}
+
+export function runEffects(d: EffectDeps, i: EffectInput): Op<EffectEnd, StateError> {
+  return op<{ errors: StateError }>('run-effects')(async (ctx) => {
+    const first = { guarded: false };
+    let released = i.run.finish.released;
+    const effects = i.result.effects;
+    for (let index = currentRun(d, i).effectsDone; index < effects.length; index += 1) {
+      const effect = effects[index];
+      if (effect === undefined) break;
+      const run = currentRun(d, i);
+      const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
+      const step: Step = { d, i, index, effect, ledger, run };
+      const before = await ctx.use(beforeEffect(step, released));
+      if (before.end !== undefined) return before.end;
+      released = before.released;
+      const stop = await ctx.use(oneEffect(step, first));
+      if (stop !== undefined) return stop.end;
+    }
+    return { kind: 'done', effectsDone: effects.length, released };
+  });
+}
