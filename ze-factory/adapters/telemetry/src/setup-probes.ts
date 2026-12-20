@@ -25,7 +25,11 @@ export function ranOf(ran: SyncResult<SpawnSyncReturns<string>, SetupError>): Ra
     };
   }
   const { status, stdout, stderr } = ran.value;
-  return { status: status ?? NOT_FOUND_STATUS, stdout, stderr };
+  return {
+    status: status ?? NOT_FOUND_STATUS,
+    stdout: typeof stdout === 'string' ? stdout : '',
+    stderr: typeof stderr === 'string' ? stderr : '',
+  };
 }
 
 export function cpuOf(cpu: string): Platform['cpu'] | undefined {

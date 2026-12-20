@@ -20,6 +20,12 @@
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
     },
     {
+      "path": "../ze-factory/harnesses/codex/tsconfig.lib.json"
+    },
+    {
+      "path": "../ze-factory/harnesses/claude/tsconfig.lib.json"
+    },
+    {
       "path": "../ze-factory/apps/worker-report/tsconfig.lib.json"
     },
     {
