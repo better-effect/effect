@@ -1,12 +1,4 @@
-import { parseJson } from '@better-effect/tools-io';
-import type { WorkOrder } from './documents.ts';
-import { isWorkOrder, workOrderProblems } from './order-schema.ts';
-
-export function orderProblems(value: unknown): readonly string[] {
-  return workOrderProblems(value);
-}
-
-export function parseWorkOrder(text: string): WorkOrder | undefined {
-  const parsed = parseJson(text);
-  return parsed.kind === 'ok' && isWorkOrder(parsed.value) ? parsed.value : undefined;
-}
+export {
+  orderProblems,
+  parseWorkOrder,
+} from '@better-effect/zf-work-order/internal/work-order-schema.ts';

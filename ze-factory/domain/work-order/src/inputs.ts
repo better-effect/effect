@@ -1,0 +1,272 @@
+import { map, recover } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import type {
+  IssueSnapshot,
+  ItemSnapshot,
+  OrderInput,
+  PullCheck,
+  QueueState,
+} from '@better-effect/zf-model/internal/documents.ts';
+import type { StateError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import { LINKED_FILE, LINKED_WHAT, linkedIssuesText } from './linked-issues.ts';
+import type { TransitionRow, WorkState } from '@better-effect/zf-model/internal/model.ts';
+import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
+import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import { FAILED_EXCLUDED } from './route.ts';
+import type { Marker, MarkerText } from '@better-effect/zf-process-rules/internal/route-facts.ts';
+import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
+import { attempt } from '@better-effect/zf-model/internal/serial-lock.ts';
+import { checkStateOf } from './snapshot.ts';
+
+export interface TransitionRowView extends TransitionRow {
+  readonly text?: string;
+}
+export interface InputFile {
+  readonly name: string;
+  readonly path: string;
+  readonly what: string;
+  readonly text: string;
+}
+export type DiffRead =
+  | { readonly kind: 'diff'; readonly patch: string; readonly files: readonly string[] }
+  | { readonly kind: 'unreadable'; readonly text: string };
+export interface InputFacts {
+  readonly state: WorkState;
+  readonly snapshot: ItemSnapshot;
+  readonly queue: QueueState | undefined;
+  readonly markers: readonly Marker[];
+  readonly rows: readonly TransitionRowView[];
+  readonly failedLogs: ReadonlyMap<number, string>;
+  readonly diff: DiffRead | undefined;
+  readonly linked?: string | undefined;
+}
+export interface CollectInput {
+  readonly state: WorkState;
+  readonly snapshot: ItemSnapshot;
+  readonly queue: QueueState | undefined;
+  readonly markers: readonly Marker[];
+  readonly markerTexts: readonly MarkerText[];
+  readonly rows: readonly TransitionRowView[];
+  readonly mainClone: string;
+  readonly branch: string;
+}
+
+export const FAILED_LOG_LINES = 400;
+export const INPUTS_FOLDER = 'inputs';
+const JSON_INDENT = 2;
+const CLAIM_KEYS: readonly string[] = Object.freeze(['claim', 'released']);
+
+function json(value: unknown): string {
+  return `${JSON.stringify(value, undefined, JSON_INDENT)}\n`;
+}
+
+function file(name: string, what: string, text: string): InputFile {
+  return { name, path: `${INPUTS_FOLDER}/${name}`, what, text };
+}
+
+export function lastLines(text: string, count: number): string {
+  const lines = text.split('\n');
+  return lines.length <= count ? text : lines.slice(lines.length - count).join('\n');
+}
+
+export function failedRuns(checks: readonly PullCheck[]): readonly number[] {
+  const ids = checks
+    .filter(
+      (check) =>
+        checkStateOf(check) === 'failure' &&
+        !FAILED_EXCLUDED.includes(check.name) &&
+        check.runId !== null,
+    )
+    .map((check) => check.runId)
+    .filter((id): id is number => id !== null);
+  return [...new Set(ids)];
+}
+
+export function issueText(issue: IssueSnapshot): string {
+  return `# #${String(issue.number)} ${issue.title}\n${issue.url}\nState: ${issue.state}. Labels: ${issue.labels.join(', ')}.\n\n${issue.body}\n`;
+}
+
+function issueFile(snapshot: ItemSnapshot): InputFile {
+  return file(
+    'issue.md',
+    'The title, state, labels and body of the issue.',
+    issueText(snapshot.issue),
+  );
+}
+
+export function decideCommentFiles(
+  snapshot: ItemSnapshot,
+  markers: readonly Marker[],
+): readonly InputFile[] {
+  const comments = snapshot.issueComments.map((c) => ({
+    id: c.id,
+    url: c.url,
+    author: c.author,
+    created: c.createdAt,
+    updated: c.updatedAt,
+    body: c.body,
+  }));
+  const lines = markers.map((m) => `${m.createdAt} ${m.key} ${m.on} ${m.url} ${m.firstLine}`);
+  const claims = markers
+    .filter((m) => CLAIM_KEYS.includes(m.key))
+    .map((m) => {
+      const updated = snapshot.issueComments.find((c) => c.id === m.id)?.updatedAt ?? m.createdAt;
+      return `${m.createdAt} ${String(m.id)} ${m.url} ${updated} ${m.firstLine}`;
+    });
+  return [
+    file('issue-comments.json', 'Every comment of the issue, oldest first.', json(comments)),
+    file(
+      'markers.txt',
+      'One line per marker of the issue and the PR, oldest first.',
+      `${lines.join('\n')}\n`,
+    ),
+    file(
+      'claim-markers.txt',
+      'The claim and released markers, oldest first.',
+      `${claims.join('\n')}\n`,
+    ),
+  ];
+}
+
+function pullFiles(snapshot: ItemSnapshot): readonly InputFile[] {
+  const { pull } = snapshot;
+  if (pull === undefined) return [];
+  const view = {
+    number: pull.number,
+    title: pull.title,
+    body: pull.body,
+    draft: pull.draft,
+    state: pull.state,
+    mergeable: pull.mergeable,
+    mergeState: pull.mergeState,
+    branch: pull.branch,
+    headSha: pull.headSha,
+  };
+  const checks = pull.checks.map((c) => ({ name: c.name, state: checkStateOf(c), link: c.link }));
+  return [
+    file(
+      'pr.json',
+      'The PR: number, title, body, draft, merge state, head branch and commit.',
+      json(view),
+    ),
+    file('pr-comments.json', 'Every comment of the PR.', json(snapshot.pullComments)),
+    file('pr-reviews.json', 'Every review of the PR.', json(pull.reviews)),
+    file(
+      'pr-review-comments.json',
+      'Every inline review comment of the PR.',
+      json(pull.reviewComments),
+    ),
+    file('pr-checks.json', 'Each check of the head.', json(checks)),
+  ];
+}
+
+function diffFiles(diff: DiffRead | undefined): readonly InputFile[] {
+  if (diff === undefined) return [];
+  const what = 'The change of the branch against main, and its file list.';
+  return diff.kind === 'diff'
+    ? [
+        file('diff.patch', what, diff.patch),
+        file('files-changed.txt', what, `${diff.files.join('\n')}\n`),
+      ]
+    : [file('files-changed.txt', what, `not readable: ${diff.text}\n`)];
+}
+
+function transitionsFile(state: WorkState, rows: readonly TransitionRowView[]): InputFile {
+  const own = rows.filter((row) => row.from.includes(state));
+  const body = own.map(
+    (row) =>
+      row.text ??
+      `- ${row.key}: ${row.from.join(', ')} to ${row.to}${row.event === undefined ? '' : ` on ${row.event}`}`,
+  );
+  return file(
+    'transitions.md',
+    'The rows of the transition table that start in this state.',
+    `# Rows whose From holds ${state}\n\n${body.join('\n')}\n`,
+  );
+}
+
+export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
+  const { state, snapshot } = facts;
+  const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
+  const transitions = transitionsFile(state, facts.rows);
+  const linked = facts.linked === undefined ? [] : [file(LINKED_FILE, LINKED_WHAT, facts.linked)];
+  if (state === 'decide') return [issueFile(snapshot), deps, ...linked, transitions];
+  const logs = [...facts.failedLogs].map(([run, text]) =>
+    file(`failed-logs/${String(run)}.log`, `The failed steps of CI run ${String(run)}.`, text),
+  );
+  return [
+    issueFile(snapshot),
+    ...decideCommentFiles(snapshot, facts.markers),
+    deps,
+    ...linked,
+    ...pullFiles(snapshot),
+    ...logs,
+    ...diffFiles(facts.diff),
+    ...(facts.queue === undefined
+      ? []
+      : [file('queue-state.json', 'The PR in the merge queue.', json(facts.queue))]),
+    transitions,
+  ];
+}
+
+function readLog(tracker: TrackerPort, run: number): Op<string> {
+  return recover(
+    map(tracker.failedLog(run), (text) => lastLines(text, FAILED_LOG_LINES)),
+    {
+      TrackerError: (error: TrackerError): string =>
+        `request failed: ${error.class}: ${error.message}\n`,
+    },
+  );
+}
+
+function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
+  return op('read-diff')(async (ctx) => {
+    const remote = await ctx.use(attempt(git.remoteHead(input.branch)));
+    if (!remote.ok || remote.value === undefined) return undefined;
+    const range = `origin/main...origin/${input.branch}`;
+    const patch = await ctx.use(attempt(git.diff(input.mainClone, range, false)));
+    const names = await ctx.use(attempt(git.diff(input.mainClone, range, true)));
+    if (!patch.ok) return { kind: 'unreadable', text: patch.detail };
+    if (!names.ok) return { kind: 'unreadable', text: names.detail };
+    return {
+      kind: 'diff',
+      patch: patch.value,
+      files: names.value.split('\n').filter((l) => l !== ''),
+    };
+  });
+}
+
+export function collectInputs(
+  tracker: TrackerPort,
+  git: GitPort,
+  input: CollectInput,
+): Op<readonly InputFile[]> {
+  return op('collect-inputs')(async (ctx) => {
+    const failedLogs = new Map<number, string>();
+    if (input.state !== 'decide') {
+      for (const run of failedRuns(input.snapshot.pull?.checks ?? [])) {
+        failedLogs.set(run, await ctx.use(readLog(tracker, run)));
+      }
+    }
+    const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
+    const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
+    return inputFilesOf({ ...input, failedLogs, diff, linked });
+  });
+}
+
+export function writeInputs(
+  files: RunFiles,
+  runDir: string,
+  list: readonly InputFile[],
+): Op<readonly OrderInput[], StateError> {
+  return op<{ errors: StateError }>('write-inputs')(async (ctx) => {
+    const refs: OrderInput[] = [];
+    for (const item of list) {
+      const path = `${runDir}/${item.path}`;
+      await ctx.use(files.writeText(path, item.text));
+      refs.push({ name: item.name, path, what: item.what });
+    }
+    return refs;
+  });
+}
