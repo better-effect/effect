@@ -1,5 +1,6 @@
-import { fakeClock } from '@better-effect/kernel';
+import { err, fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
+import { PickError } from '../../../pick/src/index.ts';
 import type { LoopDeps } from '../../../agent-director/src/loop.ts';
 import type { DirectorState, StartPlan } from '../../../agent-director/src/model.ts';
 import { stateCell } from '../../../agent-director/src/state-cell.ts';
@@ -81,6 +82,10 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     core: () => core,
     tracker: () => tracker,
     git: () => git,
+    board: () => ({
+      board: () => async () =>
+        Promise.resolve(err(new PickError({ message: 'this world has no board' }))),
+    }),
     cell,
   };
   return { deps, plan, clock, core, tracker, git, files, log, signals, exec, steps, cell };

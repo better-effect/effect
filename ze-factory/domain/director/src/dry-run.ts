@@ -8,7 +8,6 @@ import {
   orderLines,
 } from '@better-effect/zf-claims/internal/candidate-order.ts';
 import { PICK_STATES, wipOf } from '@better-effect/zf-claims/internal/candidate-walk.ts';
-import { pickBoardSource } from '@better-effect/zf-claims/internal/candidates.ts';
 import type { BoardRead } from '@better-effect/zf-claims/internal/candidates.ts';
 import { failLine } from '@better-effect/zf-model/internal/errors.ts';
 import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
@@ -71,9 +70,7 @@ export function runDryRun(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, Stat
       const why = known.kind === 'failure' ? known.error.message : known.kind;
       return failed(`dry run: the process knowledge cannot be read: ${why}`);
     }
-    const source =
-      deps.board?.(plan.repository) ??
-      pickBoardSource({ repository: plan.repository, env: deps.env });
+    const source = deps.board(plan.repository);
     const board = await task.use(settle(source.board(deps.clock.now())));
     if (board.kind !== 'ok') return failed('dry run: the board cannot be read');
     const reserved = new Set<number>();

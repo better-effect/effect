@@ -2,7 +2,6 @@ import path from 'node:path';
 import { map } from '@better-effect/core';
 import type { Op } from '@better-effect/kernel';
 import type { BeatPorts } from '@better-effect/zf-claims/internal/beat.ts';
-import { pickBoardSource } from '@better-effect/zf-claims/internal/candidates.ts';
 import type { CandidatePorts } from '@better-effect/zf-claims/internal/candidate-ports.ts';
 import { CLAIM_WAIT_MS } from '@better-effect/zf-claims/internal/claim-io.ts';
 import type { ClaimPorts } from '@better-effect/zf-claims/internal/claim-io.ts';
@@ -172,9 +171,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
   return {
     ...claimPortsOf(c),
     core: c.core,
-    source:
-      c.deps.board?.(c.plan.repository) ??
-      pickBoardSource({ repository: c.plan.repository, env: c.deps.env }),
+    source: c.deps.board(c.plan.repository),
     policy: c.plan.vendorPolicy,
     limits: c.knowledge.limits,
     limitsText: c.knowledge.limitsText,

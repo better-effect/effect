@@ -1,19 +1,10 @@
-import type { Board, Details, GhFailure } from '@better-effect/tools-pick';
-import type { Op } from '@better-effect/kernel';
+import type { BoardSource } from '@better-effect/zf-ports/internal/board.ts';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility/internal/eligibility.ts';
 import type { Limits } from '@better-effect/zf-model/internal/model.ts';
 import type { PendingPorts } from './recover.ts';
 
-export interface BoardRead {
-  readonly board: Board;
-  readonly details: Details;
-  readonly loads?: () => { readonly hits: number; readonly calls: number };
-}
-
-export interface BoardSource {
-  readonly board: (now: number) => Op<BoardRead, GhFailure>;
-}
+export type { BoardRead, BoardSource } from '@better-effect/zf-ports/internal/board.ts';
 
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;

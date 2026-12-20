@@ -1,20 +1,10 @@
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  GhRateLimitError,
-  cacheFolder,
-  choose,
-  fileStore,
-  loadBoard,
-  openCache,
-  readAuthToken,
-  tokenOf,
-  trackerDetails,
-} from '@better-effect/tools-pick';
-import type { Cache, GhFailure, Pick } from '@better-effect/tools-pick';
+import { GhRateLimitError, choose } from '@better-effect/tools-pick';
+import type { Pick } from '@better-effect/tools-pick';
 import { PICK_LIMIT, isFree, missingFirst, orderLines } from './candidate-order.ts';
-import type { BoardRead, BoardSource, CandidatePorts } from './candidate-ports.ts';
+import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { noteOnce, walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
@@ -29,28 +19,6 @@ export type { SnapshotRead } from './candidate-snapshot.ts';
 export { createCandidateMemory } from './candidate-ports.ts';
 export type { BoardRead, BoardSource, CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { PICK_STATES } from './candidate-walk.ts';
-
-export function pickBoardSource(input: {
-  readonly repository: string;
-  readonly env: Readonly<Record<string, string | undefined>>;
-}): BoardSource {
-  let token: string | undefined;
-  let cache: Cache | undefined;
-  return {
-    board: (now) =>
-      op<{ errors: GhFailure }>('pick-board')(async (ctx) => {
-        token ??= await ctx.use(tokenOf(input.env, readAuthToken));
-        cache ??= openCache(fileStore(cacheFolder()), false);
-        const open = cache;
-        const board = await ctx.use(loadBoard(input.repository, now, open, token));
-        return {
-          board,
-          details: trackerDetails(input.repository, open, token, board),
-          loads: () => open.stats(),
-        };
-      }),
-  };
-}
 
 function freeSlots(
   ports: CandidatePorts,

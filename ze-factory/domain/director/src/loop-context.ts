@@ -89,7 +89,7 @@ export interface LoopDeps {
   readonly git: (mainClone: string) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
-  readonly board?: (repository: string) => BoardSource;
+  readonly board: (repository: string) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly telemetry: TelemetryReaderOf;
   readonly token?: () => Op<string, TrackerError>;

@@ -19,6 +19,7 @@ import { HOME_FILES, homeOf } from '@better-effect/zf-model/internal/model.ts';
 import { HARNESSES, SESSION_HOSTS } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions/internal/slots.ts';
 import { makeLog } from '@better-effect/zf-state/internal/log.ts';
+import { pickBoardSource } from '@better-effect/zf-tracker-github/internal/board-source.ts';
 import { ghCounter } from '@better-effect/zf-tracker-github/internal/gh-count.ts';
 import { trackerPort } from '@better-effect/zf-tracker-github/internal/airlocks/tracker.ts';
 import { programLookup } from './cli-harnesses.ts';
@@ -144,6 +145,7 @@ function entryOf(): Op<number, ContributeExit> {
               core,
               tracker,
               git,
+              board: (repository) => pickBoardSource({ repository, env: base }),
               ghCalls: counter.calls,
             }),
             toExit,
