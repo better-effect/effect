@@ -6,6 +6,7 @@ import type { PromptLine, ScanFile, ScanJob } from './lean-model.ts';
 import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
 import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 import type { UsageEvent } from './model.ts';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 
 export interface Numbered<A> {
   readonly index: number;
@@ -82,4 +83,22 @@ export function answerOfMessage(
   const usage = listOf(message['usage'], usageOf);
   if (prompts === undefined || usage === undefined) return undefined;
   return { index: message['index'], value: ok({ prompts, usage }) };
+}
+
+export interface ScanWorkerData {
+  readonly harnesses: readonly string[];
+}
+
+export function workerDataOf(entries: readonly HarnessTelemetry[]): ScanWorkerData {
+  return { harnesses: entries.map((entry) => entry.harness) };
+}
+
+export function entriesOfWorkerData(
+  all: readonly HarnessTelemetry[],
+  data: unknown,
+): readonly HarnessTelemetry[] | undefined {
+  if (!isRecord(data) || !isArray(data['harnesses'])) return undefined;
+  const ids = data['harnesses'].filter(isString);
+  if (ids.length !== data['harnesses'].length) return undefined;
+  return all.filter((entry) => ids.includes(entry.harness));
 }

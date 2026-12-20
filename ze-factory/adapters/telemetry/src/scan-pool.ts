@@ -5,7 +5,7 @@ import type { OtelReportError } from './errors.ts';
 import type { ScanFile, ScanHarnesses, ScanJob } from './lean-model.ts';
 import { startScanWorker } from './airlocks/scan-worker-door.ts';
 import type { Worker } from 'node:worker_threads';
-import { answerOfMessage, jobMessage } from './lean-wire.ts';
+import { answerOfMessage, jobMessage, workerDataOf } from './lean-wire.ts';
 import { scanFile } from './airlocks/scan-file.ts';
 
 export type ScanAnswer = SyncResult<ScanFile, OtelReportError>;
@@ -49,7 +49,7 @@ export async function scanInThreads(
     };
 
     const start = (): void => {
-      const created = startScanWorker(harnesses.worker);
+      const created = startScanWorker(harnesses.worker, workerDataOf(harnesses.entries));
       if (created.kind !== 'ok') return;
       const worker = created.value;
       threads += 1;

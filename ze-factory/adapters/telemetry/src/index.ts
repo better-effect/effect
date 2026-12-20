@@ -98,6 +98,8 @@ export { logMarks } from './scan-lines.ts';
 export { vendorOf, vendorOfModel, vendorRows, vendorTable } from './vendors.ts';
 export type { VendorRow } from './vendors.ts';
 export { scanInThreads } from './scan-pool.ts';
+export { entriesOfWorkerData, workerDataOf } from './lean-wire.ts';
+export type { ScanWorkerData } from './lean-wire.ts';
 export type { ScanRun } from './scan-pool.ts';
 export { leanScan } from './lean-scan.ts';
 export { scanFile } from './airlocks/scan-file.ts';
