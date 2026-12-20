@@ -12,7 +12,7 @@
 - Read no comment of the issue before your pick is posted: other picks must stay hidden from you. The inputs of your work order hold the issue without its comments.
 - Read the body, the labels and the dependencies of the issue in the inputs of your work order.
 - Find the asker vendor in the body. When it is unknown, add no pick and go to the step that escalates an unreachable quorum.
-- Your vendor is the asker vendor, or a <fact>tracker.labels:picked-by</fact> label names your vendor: post no pick. The outcome is `failed` with the reason `stopped`. Go back to your task. The pick tool does not yet hide such a line.
+- Your vendor is the asker vendor: post no pick. The outcome is `failed` with the reason `stopped`. Go back to your task. The runner ends a run with no model when a <fact>tracker.labels:picked-by</fact> label names your vendor, so you never get that order.
 - Check the class of the decision. When it is not reversible, the question is on the list of what models never decide.
 - Check the body for a preference mark. When you find one, post no pick. The outcome is `failed` with the release reason `stopped`, and `cause` says that the body holds a preference mark: name no option. A decide run holds no effect `edit-issue-body`, and a `failed` result holds no effect at all: a person removes the mark.
 - Make your shown order from your run id. Weigh the options in that order.

@@ -13,7 +13,7 @@
 - A person approves or rejects each agreed decision at the question desk. The issue stays open until then.
 - Cite an agreed decision by the number of its issue. After the approval it has an id in the decision log. Then cite that id.
 - An agent that uses an agreed decision for another item adds that item to the list `Used by:`.
-- To find a decision, search both places: the decision log and the model decisions. Use <action>tracker:list-model-decisions</action>.
+- To find a decision, search both places: the decision log and the model decisions. In a worker run, ask for a `search` request of `needs-input`: it finds open issues by words in the title and body. In a single-job session, use <action>tracker:list-model-decisions</action>.
 - After a rejection: the pick stays in the record with the reason and the decision of the person. A new issue carries the change. Each open item on the list `Used by:` goes back to plan.
 - A merged item on the list `Used by:` stays merged. No agent reverts it on its own. The new issue names each merged PR, the compensating change and the check that proves it. That issue goes through plan and review as any issue.
 
