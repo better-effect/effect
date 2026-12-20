@@ -46,13 +46,17 @@ const NAMES_CODE = [
   'failed-logs/123.log',
   'diff.patch',
   'files-changed.txt',
+  'next-question.json',
   'transitions.md',
 ];
 
-function trackerWith(log: () => ReturnType<TrackerPort['failedLog']>): TrackerPort {
+function trackerWith(
+  log: () => ReturnType<TrackerPort['failedLog']>,
+  newest?: number,
+): TrackerPort {
   return {
     ...fakeTracker(
-      { repository: SAMPLE_REPOSITORY, login: 'octo' },
+      { repository: SAMPLE_REPOSITORY, login: 'octo', newestQuestion: newest },
       fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
     ),
     failedLog: log,
@@ -90,6 +94,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
           markerTexts: MARKER_TEXTS,
           mainClone: '/main',
           branch: 'issue-12',
+          questionQueue: 730,
         }),
       ),
     );
@@ -115,6 +120,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
             markerTexts: MARKER_TEXTS,
             mainClone: '/main',
             branch: 'issue-12',
+            questionQueue: 730,
           },
         ),
       ),
@@ -125,6 +131,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       'markers.txt',
       'claim-markers.txt',
       'dependencies.json',
+      'next-question.json',
       'transitions.md',
     ]);
   });
@@ -207,6 +214,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
             markerTexts: MARKER_TEXTS,
             mainClone: '/main',
             branch: 'issue-12',
+            questionQueue: 730,
           },
         ),
       ),
@@ -214,6 +222,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     expect(list.map((item) => item.name)).toStrictEqual([
       'issue.md',
       'dependencies.json',
+      'next-question.json',
       'transitions.md',
     ]);
     expect(list.some((item) => item.text.includes('PICK option=b'))).toBe(false);
@@ -255,6 +264,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
           markerTexts: MARKER_TEXTS,
           mainClone: '/main',
           branch: 'issue-12',
+          questionQueue: 730,
         }),
       ),
     );
@@ -283,6 +293,7 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
             markerTexts: MARKER_TEXTS,
             mainClone: '/main',
             branch: 'issue-12',
+            questionQueue: 730,
           },
         ),
       ),
@@ -333,5 +344,59 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       diff: undefined,
     });
     expect(merging.some((item) => item.name === 'queue-state.json')).toBe(true);
+  });
+  const questionFile = async (tracker: TrackerPort, state: 'plan' | 'decide') =>
+    valueOf(
+      await run(
+        collectInputs(tracker, gitWith(), {
+          state,
+          snapshot: itemOf(),
+          queue: undefined,
+          markers: [],
+          rows: [],
+          markerTexts: MARKER_TEXTS,
+          mainClone: '/main',
+          branch: 'issue-12',
+          questionQueue: 730,
+        }),
+      ),
+    ).find((item) => item.name === 'next-question.json');
+
+  it('[ADIN-13] next-question.json holds the newest question number and the next one, in a plan run and in a decide run (valid)', async () => {
+    const tracker = trackerWith(() => settled(ok('')), 41);
+    for (const state of ['plan', 'decide'] as const) {
+      const found = await questionFile(tracker, state);
+      expect(found?.path).toBe('inputs/next-question.json');
+      expect(found?.text).toBe('{\n  "newest": 41,\n  "next": 42\n}\n');
+    }
+  });
+
+  it('[ADIN-14] a tracker with no question yet gives the next number 1 (invalid: no number to count on)', async () => {
+    const found = await questionFile(
+      trackerWith(() => settled(ok(''))),
+      'plan',
+    );
+    expect(found?.text).toBe('{\n  "newest": 0,\n  "next": 1\n}\n');
+  });
+
+  it('[ADIN-15] a failed read puts null and the error into the file and the run goes on (exceptional)', async () => {
+    const failing: TrackerPort = {
+      ...trackerWith(() => settled(ok(''))),
+      newestQuestion: () =>
+        settled(
+          err(
+            new TrackerError({
+              message: 'bad gateway',
+              class: 'outage',
+              status: 502,
+              write: false,
+            }),
+          ),
+        ),
+    };
+    const found = await questionFile(failing, 'plan');
+    expect(found?.text).toBe(
+      '{\n  "newest": null,\n  "next": null,\n  "error": "outage: bad gateway"\n}\n',
+    );
   });
 });

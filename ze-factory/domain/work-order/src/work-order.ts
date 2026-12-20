@@ -294,6 +294,7 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
         rows: context.rows,
         mainClone: context.mainClone,
         branch: input.branch,
+        questionQueue: context.questionQueue,
       }),
     );
     const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, list)));

@@ -175,6 +175,7 @@ describe('linked-issues: unit tests generated from this BDD description: Given a
       rows: [],
       mainClone: '/main',
       branch: 'issue-12',
+      questionQueue: 730,
     });
     const git = fakeGit({ head: 'a'.repeat(40), remote: {} });
     const named = valueOf(await run(collectInputs(tracker, git, input('needs #30'))));

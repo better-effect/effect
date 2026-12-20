@@ -120,7 +120,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     expect(text).toContain('tools/config/agent-director/agent-director.json');
     const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
     expect(typeof config === 'object' && config !== null ? Object.keys(config) : []).toEqual(
-      expect.arrayContaining(['cleanRoom', 'attemptsFolder']),
+      expect.arrayContaining(['cleanRoom', 'attemptsFolder', 'questionQueue']),
     );
   });
 

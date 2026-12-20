@@ -172,6 +172,7 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
+    questionQueue: 730,
     base: { mainSha: 'f'.repeat(40), dirty: [], newerSelf: false },
     markerTexts: MARKER_TEXTS,
     rows: [
@@ -440,7 +441,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     });
     expect(
       open.out.kind === 'ordered' ? open.out.order.inputs.map((input) => input.name) : [],
-    ).toStrictEqual(['issue.md', 'dependencies.json', 'transitions.md']);
+    ).toStrictEqual(['issue.md', 'dependencies.json', 'next-question.json', 'transitions.md']);
     expect(open.out.kind === 'ordered' ? open.out.order.facts.newestMarker?.firstLine : 'x').toBe(
       '',
     );

@@ -68,6 +68,7 @@ export function sampleConfig(): DirectorConfig {
     redScope: ['node', 'red-scope.ts'],
     cleanRoom: ['node', 'clean-room.ts'],
     attemptsFolder: 'attempts',
+    questionQueue: 730,
     jobTasks: {
       sweep: 'process/tasks/sweep.md',
       watch: 'process/tasks/watch.md',

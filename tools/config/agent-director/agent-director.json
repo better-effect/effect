@@ -39,6 +39,7 @@
     "ze-factory"
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
+  "questionQueue": 730,
   "jobTasks": {
     "sweep": "ai-sdlc/tasks/run-a-sweep.md",
     "watch": "ai-sdlc/tasks/watch-the-team.md",
