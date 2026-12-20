@@ -322,6 +322,7 @@ export interface DirectorConfig {
   readonly redScope: Command;
   readonly cleanRoom: Command;
   readonly attemptsFolder: string;
+  readonly questionQueue: number;
   readonly jobTasks: Readonly<Record<JobName, string>>;
   readonly selfPaths: readonly string[];
   readonly harnesses?: readonly HarnessID[];

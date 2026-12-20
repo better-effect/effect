@@ -197,6 +197,7 @@ function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<
               rows: context.rows,
               mainClone: context.mainClone,
               branch: order.pull?.branch ?? `issue-${String(order.issue.number)}`,
+              questionQueue: context.questionQueue,
             }),
           );
     return { files, failed: [] };

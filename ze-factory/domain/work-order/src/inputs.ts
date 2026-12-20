@@ -18,6 +18,7 @@ import type { Marker, MarkerText } from '@better-effect/zf-process-rules/interna
 import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
 import { attempt } from '@better-effect/zf-model/internal/serial-lock.ts';
 import { checkStateOf } from './snapshot.ts';
+import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT, nextQuestionText } from './next-question.ts';
 
 export interface TransitionRowView extends TransitionRow {
   readonly text?: string;
@@ -40,6 +41,7 @@ export interface InputFacts {
   readonly failedLogs: ReadonlyMap<number, string>;
   readonly diff: DiffRead | undefined;
   readonly linked?: string | undefined;
+  readonly nextQuestion?: string | undefined;
 }
 export interface CollectInput {
   readonly state: WorkState;
@@ -50,6 +52,7 @@ export interface CollectInput {
   readonly rows: readonly TransitionRowView[];
   readonly mainClone: string;
   readonly branch: string;
+  readonly questionQueue: number;
 }
 
 export const FAILED_LOG_LINES = 400;
@@ -191,7 +194,11 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
   const transitions = transitionsFile(state, facts.rows);
   const linked = facts.linked === undefined ? [] : [file(LINKED_FILE, LINKED_WHAT, facts.linked)];
-  if (state === 'decide') return [issueFile(snapshot), deps, ...linked, transitions];
+  const question =
+    facts.nextQuestion === undefined
+      ? []
+      : [file(NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT, facts.nextQuestion)];
+  if (state === 'decide') return [issueFile(snapshot), deps, ...linked, ...question, transitions];
   const logs = [...facts.failedLogs].map(([run, text]) =>
     file(`failed-logs/${String(run)}.log`, `The failed steps of CI run ${String(run)}.`, text),
   );
@@ -206,6 +213,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     ...(facts.queue === undefined
       ? []
       : [file('queue-state.json', 'The PR in the merge queue.', json(facts.queue))]),
+    ...question,
     transitions,
   ];
 }
@@ -251,7 +259,8 @@ export function collectInputs(
     }
     const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
     const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
-    return inputFilesOf({ ...input, failedLogs, diff, linked });
+    const nextQuestion = await ctx.use(nextQuestionText(tracker, input.questionQueue));
+    return inputFilesOf({ ...input, failedLogs, diff, linked, nextQuestion });
   });
 }
 

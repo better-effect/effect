@@ -25,6 +25,7 @@ export interface TrackerPort {
   queueState: (pr: number) => Op<QueueState, TrackerError>;
   unresolvedThreads: (pr: number) => Op<number, TrackerError>;
   reviewDecision: (pr: number) => Op<string, TrackerError>;
+  newestQuestion: (queue: number) => Op<number, TrackerError>;
   dependencies: (n: number) => Op<readonly Blocker[], TrackerError>;
   claimRefs: () => Op<readonly string[], TrackerError>;
   createRef: (ref: string, sha: string) => Op<'created' | 'exists', TrackerError>;

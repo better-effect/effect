@@ -26,7 +26,7 @@ function failureOf<A>(result: Result<A, TrackerError>): TrackerError {
 
 const THREAD = (id: string): string => `${JSON.stringify({ id })}\n`;
 
-describe('tracker review reads: unit tests generated from this BDD description: Given a stub gh, When the runner reads the unresolved review threads and the review decision of a PR, Then it counts the threads of every page, passes the decision through, and fails with a class instead of counting an unreadable answer as zero', () => {
+describe('tracker review reads: unit tests generated from this BDD description: Given a stub gh, When the runner reads the unresolved review threads and the review decision of a PR, or the newest question number, Then it counts the threads of every page, passes the decision through, takes the highest Q number of the question queue, the decision issue titles and the recent question comments, and fails with a class instead of counting an unreadable answer as zero', () => {
   let folder = '';
 
   beforeEach(() => {
@@ -113,5 +113,46 @@ describe('tracker review reads: unit tests generated from this BDD description: 
     const gh = stubbed([{ match: ['pr', 'view'], stderr: 'HTTP 401: Bad credentials', exit: 1 }]);
     const failure = failureOf(await portOn(gh.command).reviewDecision(7)({}));
     expect(failure.class).toBe('credentials-lost');
+  });
+  const questionRules = (queue: string, titles: string, comments: string): readonly StubRule[] => [
+    { match: ['issue', 'view', '730'], stdout: queue },
+    { match: ['issue', 'list'], stdout: titles },
+    { match: ['api', '--paginate'], stdout: comments },
+  ];
+
+  it('[TRV-08] the newest question number is the highest Q number of the queue, the decision titles and the question comments (valid)', async () => {
+    const gh = stubbed(
+      questionRules(
+        '- Q7 waits\n- Q12 waits\n',
+        'Q9: pick a name\nQ31: a late one\n',
+        '"## Q28: a comment"\nQUESTION Q15 text\n',
+      ),
+    );
+    expect(valueOf(await portOn(gh.command).newestQuestion(730)({}))).toBe(31);
+    expect(gh.calls().map((call) => call.slice(0, 3))).toStrictEqual([
+      ['issue', 'view', '730'],
+      ['issue', 'list', '-R'],
+      ['api', '--paginate', expect.stringMatching(/^repos\/octo\/repo\/issues\/comments\?since=/u)],
+    ]);
+  });
+
+  it('[TRV-09] words that only look like a question number are not counted, and no number is zero (invalid)', async () => {
+    const gh = stubbed(
+      questionRules('QUESTION text, FAQ12, q44, Q-5, Q\n', 'no number here\n', ''),
+    );
+    expect(valueOf(await portOn(gh.command).newestQuestion(730)({}))).toBe(0);
+  });
+
+  it('[TRV-10] a failed read of any of the three sources is a failure of its class, never a smaller number (exceptional)', async () => {
+    const queue = stubbed([
+      { match: ['issue', 'view', '730'], stderr: 'HTTP 502: Bad Gateway', exit: 1 },
+    ]);
+    expect(failureOf(await portOn(queue.command).newestQuestion(730)({})).class).toBe('outage');
+    const comments = stubbed([
+      { match: ['issue', 'view'], stdout: 'Q3\n' },
+      { match: ['issue', 'list'], stdout: 'Q4\n' },
+      { match: ['api', '--paginate'], stderr: 'HTTP 502: Bad Gateway', exit: 1 },
+    ]);
+    expect(failureOf(await portOn(comments.command).newestQuestion(730)({})).class).toBe('outage');
   });
 });

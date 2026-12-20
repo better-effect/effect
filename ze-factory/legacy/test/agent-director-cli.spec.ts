@@ -447,6 +447,24 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
   });
 
+  it('[AD-CLI-14B] decodeConfig keeps the number of the question queue, and refuses one that is no positive whole number or is missing (valid, invalid)', () => {
+    const queue = decodeConfig(JSON.stringify({ ...sampleConfig(), questionQueue: 731 }));
+    expect(queue.kind === 'ok' ? queue.value.questionQueue : undefined).toBe(731);
+    for (const bad of [0, -3, 1.5, '730', null, true]) {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), questionQueue: bad }));
+      expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+        'the config file has no valid questionQueue',
+      );
+    }
+    const without = Object.fromEntries(
+      Object.entries(sampleConfig()).filter(([key]) => key !== 'questionQueue'),
+    );
+    const missing = decodeConfig(JSON.stringify(without));
+    expect(missing.kind === 'failure' ? missing.error.message : 'ok').toBe(
+      'the config file has no valid questionQueue',
+    );
+  });
+
   it('[AD-CLI-24] decodeConfig keeps the harnesses subset in the order of the file and leaves the key out when the file has none (valid)', () => {
     const none = decodeConfig(JSON.stringify(sampleConfig()));
     expect(none.kind === 'ok' ? Object.hasOwn(none.value, 'harnesses') : undefined).toBe(false);

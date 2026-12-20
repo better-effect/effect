@@ -28,6 +28,10 @@ import { trackerWrites } from './tracker-writes.ts';
 
 export const TRACKER_LIMIT_MS = 60_000;
 export const FAILED_LOG_LINES = 400;
+export const QUESTION_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const questionNumber = (): RegExp => /\bQ(\d+)/gu;
+const QUESTION_COMMENTS =
+  '.[] | select(.body | startswith("QUESTION") or startswith("## Q")) | .body';
 const QUEUE_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}';
 
@@ -221,6 +225,44 @@ export function trackerPort(input: TrackerInput): TrackerPort {
       );
       return decision === 'null' ? '' : decision;
     });
+  const newestQuestion: TrackerPort['newestQuestion'] = (queue) =>
+    op<{ errors: TrackerError }>('newest-question')(async (ctx) => {
+      const since = new Date(ctx.now() - QUESTION_WINDOW_MS).toISOString().replace(/\.\d+Z$/u, 'Z');
+      const queueText = await ctx.use(
+        read(['issue', 'view', String(queue), '-R', repository, '--json', 'body', '-q', '.body']),
+      );
+      const titles = await ctx.use(
+        read([
+          'issue',
+          'list',
+          '-R',
+          repository,
+          '--state',
+          'all',
+          '--label',
+          'kind:decision',
+          '--limit',
+          '100',
+          '--json',
+          'title',
+          '-q',
+          '.[].title',
+        ]),
+      );
+      const comments = await ctx.use(
+        read([
+          'api',
+          '--paginate',
+          `${api}/issues/comments?since=${since}&per_page=100`,
+          '--jq',
+          QUESTION_COMMENTS,
+        ]),
+      );
+      const numbers = [queueText, titles, comments].flatMap((text) =>
+        Array.from(text.matchAll(questionNumber()), (match) => Number(match[1])),
+      );
+      return Math.max(0, ...numbers);
+    });
   const sweepLog: TrackerPort['sweepLog'] = () =>
     op<{ errors: TrackerError }>('sweep-log')(async (ctx) => {
       const listed = trimmed(
@@ -289,6 +331,7 @@ export function trackerPort(input: TrackerInput): TrackerPort {
       ),
     unresolvedThreads,
     reviewDecision,
+    newestQuestion,
     dependencies: (n) =>
       pagedRows(
         'dependencies',

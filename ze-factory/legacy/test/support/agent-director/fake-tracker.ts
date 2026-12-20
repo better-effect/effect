@@ -29,6 +29,7 @@ export interface TrackerSeed {
   readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;
   readonly threads?: Readonly<Record<number, number>> | undefined;
   readonly decisions?: Readonly<Record<number, string>> | undefined;
+  readonly newestQuestion?: number | undefined;
 }
 
 export interface VerdictStatus {
@@ -67,6 +68,7 @@ const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'queueState',
     'unresolvedThreads',
     'reviewDecision',
+    'newestQuestion',
     'dependencies',
     'claimRefs',
     'sweepLog',
@@ -371,6 +373,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       ),
     unresolvedThreads: (pr) => inv('unresolvedThreads', [pr], () => ok(seed.threads?.[pr] ?? 0)),
     reviewDecision: (pr) => inv('reviewDecision', [pr], () => ok(seed.decisions?.[pr] ?? '')),
+    newestQuestion: (queue) => inv('newestQuestion', [queue], () => ok(seed.newestQuestion ?? 0)),
     queuePull: (pr) => inv('queuePull', [pr], () => done),
     enqueuePull: (pr) => inv('enqueuePull', [pr], () => done),
     updateBranch: (pr) => inv('updateBranch', [pr], () => done),

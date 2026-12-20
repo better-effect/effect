@@ -131,6 +131,7 @@ function bed(seed: Seed = {}): Bed {
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
+    questionQueue: 730,
     markerTexts: MARKER_TEXTS,
     rows: [{ key: 'r1', file: 'f', from: [state], to: 'closed', event: undefined }],
     signal: controller.signal,

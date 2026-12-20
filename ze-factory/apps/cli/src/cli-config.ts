@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
+import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import { UsageError } from '@better-effect/zf-model/internal/errors.ts';
 import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
@@ -23,6 +23,11 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     const words = (found ?? []).filter(isString);
     if (words.length !== found?.length || words.length === 0) problems.push(key);
     return words;
+  };
+  const count = (source: unknown, key: string): number => {
+    const found = propertyOf(source, key, isNumber);
+    if (found === undefined || !Number.isInteger(found) || found < 1) problems.push(key);
+    return found ?? 0;
   };
   const slugs = (source: unknown, key: string): readonly string[] | undefined => {
     if (!isRecord(source) || !Object.hasOwn(source, key)) return undefined;
@@ -64,6 +69,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     redScope: list(root, 'redScope'),
     cleanRoom: list(root, 'cleanRoom'),
     attemptsFolder: text1(root, 'attemptsFolder', 'attemptsFolder'),
+    questionQueue: count(root, 'questionQueue'),
     jobTasks: {
       sweep: text1(jobs, 'sweep', 'jobTasks.sweep'),
       watch: text1(jobs, 'watch', 'jobTasks.watch'),

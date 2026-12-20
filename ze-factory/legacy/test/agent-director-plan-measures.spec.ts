@@ -119,6 +119,7 @@ function bed(seed: Seed = {}): Bed {
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
+    questionQueue: 730,
     base: { mainSha: 'f'.repeat(40), dirty: [], newerSelf: false },
     markerTexts: MARKER_TEXTS,
     rows: [{ key: 'r1', file: 'f', from: [state], to: 'closed', event: undefined }],
