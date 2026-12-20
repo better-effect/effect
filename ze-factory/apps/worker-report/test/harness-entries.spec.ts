@@ -74,26 +74,26 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
   it('[HER-03] a harness with no entry has no session files even when the Codex day folders hold its session, an entry gets the home and the session, and a disk error is a failure (invalid, exceptional)', () => {
     const home = mkdtempSync(path.join(tmpdir(), 'worker-report-entries-'));
     folders.push(home);
-    const session = '019b0000-aaaa-7000-8000-000000000002';
+    const name = '019b0000-aaaa-7000-8000-000000000002';
     const day = path.join(home, '.codex', 'sessions', '2026', '12', '20');
     mkdirSync(day, { recursive: true });
-    writeFileSync(path.join(day, `rollout-${session}.jsonl`), '{"cwd":"/work/x"}\n');
-    expect(sessionDirectory(OTEL_ENTRIES, home, 'codex', session, NOW)).toStrictEqual({
+    writeFileSync(path.join(day, `rollout-${name}.jsonl`), '{"cwd":"/work/x"}\n');
+    expect(sessionDirectory(OTEL_ENTRIES, home, 'codex', name, NOW)).toStrictEqual({
       kind: 'ok',
       value: '/work/x',
     });
-    expect(sessionDirectory(OTEL_ENTRIES, home, 'pi', session, NOW)).toStrictEqual({
+    expect(sessionDirectory(OTEL_ENTRIES, home, 'pi', name, NOW)).toStrictEqual({
       kind: 'ok',
       value: undefined,
     });
-    expect(sessionDirectory([], home, 'codex', session, NOW)).toStrictEqual({
+    expect(sessionDirectory([], home, 'codex', name, NOW)).toStrictEqual({
       kind: 'ok',
       value: undefined,
     });
     const seen: string[] = [];
     const recording = entry('pi', {
-      sessionDirectory: (_files, given, name) => {
-        seen.push(`${given}|${name}`);
+      sessionDirectory: (_files, given, text) => {
+        seen.push(`${given}|${text}`);
         return '/work/pi';
       },
     });
