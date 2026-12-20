@@ -263,8 +263,8 @@ describe('otel contract: unit tests generated from this BDD description: Given t
     system.writeText('/a/d.txt', 'y');
     system.removePath('/a/b');
     expect([...files.keys()]).toStrictEqual(['/a/d.txt']);
-    const blank = system.parseSettings('/f', '  ');
-    expect(blank).toStrictEqual({ kind: 'ok', value: {} });
+    const emptySettings = system.parseSettings('/f', '  ');
+    expect(emptySettings).toStrictEqual({ kind: 'ok', value: {} });
     const listed = system.parseSettings('/f', '[1]');
     expect(listed.kind === 'failure' ? listed.error.message : '').toBe('/f is not a JSON object');
   });
