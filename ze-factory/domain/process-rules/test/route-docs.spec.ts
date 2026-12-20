@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { docLinesOf, routeDocProblems } from '../agent-director/src/route-docs.ts';
-import { targetOf } from '../agent-director/src/route-lines.ts';
-import type { RouteLine } from '../agent-director/src/route-lines.ts';
+import { docLinesOf, routeDocProblems } from '../src/route-docs.ts';
+import { targetOf } from '../src/route-lines.ts';
+import type { RouteLine } from '../src/route-lines.ts';
 
 const TEXT = [
   '# Route',
