@@ -41,6 +41,7 @@
 
 <knowledge>
 
+- `ai-sdlc/common-knowledge/commands/red-scope-check.md`
 - `ai-sdlc/repository/knowledge/stubs.md`
 - `ai-sdlc/repository/knowledge/scope.md`
 - `ai-sdlc/repository/knowledge/checks.md`

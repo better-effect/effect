@@ -35,6 +35,7 @@
 
 <knowledge>
 
+- `ai-sdlc/common-knowledge/commands/red-scope-check.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 - `ai-sdlc/common-knowledge/tracker/pr-body-lines.md`
 - `ai-sdlc/common-knowledge/pipeline/5w1h.md`
