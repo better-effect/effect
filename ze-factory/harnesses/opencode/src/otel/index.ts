@@ -10,6 +10,7 @@ import {
 export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'opencode',
   vendor: 'opencode',
+  services: Object.freeze([OPENCODE_SERVICE]),
   quirks: NO_QUIRKS,
   logs: undefined,
   traces: Object.freeze({

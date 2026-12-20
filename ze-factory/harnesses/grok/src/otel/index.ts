@@ -6,6 +6,7 @@ import { grokSources } from './usage.ts';
 export const grokTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'grok',
   vendor: 'xai',
+  services: Object.freeze([GROK_SERVICE]),
   quirks: NO_QUIRKS,
   logs: Object.freeze({
     ownsService: (service: string): boolean => service === GROK_SERVICE,

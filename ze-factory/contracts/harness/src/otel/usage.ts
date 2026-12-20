@@ -55,6 +55,7 @@ export const NO_QUIRKS: HarnessQuirks = Object.freeze({
 export interface HarnessTelemetry {
   readonly harness: HarnessID;
   readonly vendor: string;
+  readonly services: readonly string[];
   readonly quirks: HarnessQuirks;
   readonly logs: LogReader | undefined;
   readonly traces: TraceReader | undefined;

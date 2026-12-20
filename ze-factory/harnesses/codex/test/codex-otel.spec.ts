@@ -31,6 +31,15 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(codexTelemetry.logs?.ownsService('codex_cli_rs')).toBe(true);
     expect(codexTelemetry.logs?.ownsService('codex-app-server')).toBe(true);
     expect(codexTelemetry.logs?.ownsService('claude-code')).toBe(false);
+    expect(
+      ['codex', 'codex_exec', 'codex-tui'].map((name) => codexTelemetry.logs?.ownsService(name)),
+    ).toStrictEqual([true, true, true]);
+    expect(
+      ['codexia', 'codex!', 'Codex', 'xcodex', 'codex_', ''].map((name) =>
+        codexTelemetry.logs?.ownsService(name),
+      ),
+    ).toStrictEqual([false, false, false, false, false, false]);
+    expect(codexTelemetry.services).toStrictEqual(['codex_cli_rs', 'codex-app-server']);
     expect(codexTelemetry.logs?.sessionKey).toBe('conversation.id');
     expect(codexTelemetry.quirks).toStrictEqual({
       slotPromptResetsReads: true,

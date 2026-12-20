@@ -18,15 +18,43 @@ const FIXTURES: KitFixtures = {
       expected: 'subscription',
     },
   ],
-  otel: { seed: { '/home/kit/.config/opencode/opencode.json': '{\n  "theme": "dark"\n}\n' } },
+  otel: {
+    seed: { '/home/kit/.config/opencode/opencode.json': '{\n  "theme": "dark"\n}\n' },
+    records: [],
+    lines: [
+      {
+        resourceSpans: [
+          {
+            resource: { attributes: [{ key: 'service.name', value: { stringValue: 'opencode' } }] },
+            scopeSpans: [
+              {
+                spans: [
+                  {
+                    endTimeUnixNano: '1766224800000000000',
+                    attributes: [
+                      { key: 'session.id', value: { stringValue: 'ses-o' } },
+                      { key: 'gen_ai.request.model', value: { stringValue: 'model-x' } },
+                      { key: 'gen_ai.usage.input_tokens', value: { doubleValue: 100 } },
+                      { key: 'gen_ai.usage.output_tokens', value: { doubleValue: 20 } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    foreignServices: ['claude-code', 'codex_cli_rs', 'codex-app-server', 'grok-cli'],
+  },
 };
 
 const CASES = harnessContractCases(opencodeHarness, FIXTURES);
 
-describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the seventeen cases and each case passes (HC-opencode-01..17)', () => {
-  it('[HC-opencode-ids] the plugin gets the seventeen cases, numbered 01 to 17 (valid)', () => {
+describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty cases and each case passes (HC-opencode-01..20)', () => {
+  it('[HC-opencode-ids] the plugin gets the twenty cases, numbered 01 to 20 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 17 }, (_, index) => `HC-opencode-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 20 }, (_, index) => `HC-opencode-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

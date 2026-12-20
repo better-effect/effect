@@ -3,6 +3,8 @@ import { harnessContractCases } from '@better-effect/zf-harness-contract/interna
 import type { KitFixtures } from '@better-effect/zf-harness-contract/internal/testkit/cases.ts';
 import { codexHarness } from '../src/codex.ts';
 
+const NOW = Date.parse('2026-12-20T10:00:00Z');
+
 const FIXTURES: KitFixtures = {
   version: {
     outputs: { 'codex --version': { stdout: 'codex-cli 0.178.0\n' } },
@@ -15,15 +17,45 @@ const FIXTURES: KitFixtures = {
     },
     { outputs: { 'codex login status': { stdout: 'Not logged in\n' } }, expected: 'none' },
   ],
-  otel: { seed: { '/home/kit/.codex/config.toml': 'model = "gpt-x"\n' } },
+  otel: {
+    seed: { '/home/kit/.codex/config.toml': 'model = "gpt-x"\n' },
+    records: [
+      {
+        service: 'codex_cli_rs',
+        time: NOW,
+        body: '',
+        attributes: {
+          'event.name': 'codex.sse_event',
+          'event.kind': 'response.completed',
+          'conversation.id': 'conv-1',
+          model: 'gpt-x',
+          input_token_count: 100,
+          cached_token_count: 40,
+          output_token_count: 9,
+        },
+      },
+      {
+        service: 'codex-app-server',
+        time: NOW,
+        body: '',
+        attributes: {
+          'event.name': 'codex.user_prompt',
+          'conversation.id': 'conv-1',
+          prompt: 'go',
+        },
+      },
+    ],
+    lines: [],
+    foreignServices: ['claude-code', 'grok-cli', 'opencode', 'codexia', 'codex!'],
+  },
 };
 
 const CASES = harnessContractCases(codexHarness, FIXTURES);
 
-describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the seventeen cases and each case passes (HC-codex-01..17)', () => {
-  it('[HC-codex-ids] the plugin gets the seventeen cases, numbered 01 to 17 (valid)', () => {
+describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty cases and each case passes (HC-codex-01..20)', () => {
+  it('[HC-codex-ids] the plugin gets the twenty cases, numbered 01 to 20 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 17 }, (_, index) => `HC-codex-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 20 }, (_, index) => `HC-codex-${String(index + 1).padStart(2, '0')}`),
     );
   });
 
