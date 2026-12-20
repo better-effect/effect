@@ -40,6 +40,7 @@ export type WorktreePlan =
       readonly name: string;
       readonly add: WorktreeAdd;
       readonly fastForward: string | undefined;
+      readonly catchUp?: string;
       readonly fetch: string | undefined;
       readonly expectHead: string | undefined;
       readonly detached: boolean;
@@ -135,6 +136,7 @@ function branchAdd(
   name: string,
   row: number,
   fastForward: string | undefined,
+  catchUp?: string,
 ): WorktreePlan {
   return {
     kind: 'add',
@@ -142,6 +144,7 @@ function branchAdd(
     name,
     add: { kind: 'branch', path: `${facts.root}/${name}`, branch: facts.branch },
     fastForward,
+    ...(catchUp === undefined ? {} : { catchUp }),
     fetch: undefined,
     expectHead: undefined,
     detached: false,
@@ -179,7 +182,7 @@ function ownedPlan(facts: WorktreeFacts, name: string, local: LocalBranch): Work
           `local ${facts.branch} holds commits not on main, newest ${local.sha}; left as it is`,
         );
   }
-  return remote ? branchAdd(facts, name, 8, origin) : branchAdd(facts, name, 9, MAIN_REF);
+  return remote ? branchAdd(facts, name, 8, origin, MAIN_REF) : branchAdd(facts, name, 9, MAIN_REF);
 }
 
 function reviewPlan(facts: WorktreeFacts, name: string): WorktreePlan {
@@ -237,7 +240,7 @@ export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
         note: undefined,
       };
     }
-    return branchAdd(facts, name, 4, undefined);
+    return branchAdd(facts, name, 4, undefined, MAIN_REF);
   }
   return ownedPlan(facts, name, facts.local);
 }

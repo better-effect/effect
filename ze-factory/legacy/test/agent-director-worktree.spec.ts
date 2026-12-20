@@ -42,6 +42,7 @@ function facts(patch: Partial<WorktreeFacts> = {}): WorktreeFacts {
 function addOf(plan: WorktreePlan): {
   form: string;
   fastForward: string | undefined;
+  catchUp?: string | undefined;
   detached: boolean;
   note: string | undefined;
   name: string;
@@ -51,6 +52,7 @@ function addOf(plan: WorktreePlan): {
   return {
     form: JSON.stringify(plan.add),
     fastForward: plan.fastForward,
+    catchUp: plan.catchUp,
     detached: plan.detached,
     note: plan.note,
     name: plan.name,
@@ -285,6 +287,15 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
 
   it('[ADWT-13] row 9: no own commits and no remote: the branch, then a fast-forward to origin/main', () => {
     expect(addOf(worktreePlan(facts({ local: LOCAL }))).fastForward).toBe('origin/main');
+  });
+
+  it('[ADWT-13B] a branch that the remote holds catches up with origin/main when it has no work of its own, in rows 4 and 8, and rows without a remote name no catch-up (valid)', () => {
+    expect(addOf(worktreePlan(facts({ local: LOCAL, remoteSha: SHA }))).catchUp).toBe(
+      'origin/main',
+    );
+    expect(addOf(worktreePlan(facts({ remoteSha: SHA }))).catchUp).toBe('origin/main');
+    expect(addOf(worktreePlan(facts({ local: LOCAL }))).catchUp).toBeUndefined();
+    expect(addOf(worktreePlan(facts({}))).catchUp).toBeUndefined();
   });
 
   it('[ADWT-14] nameOf gives red-12, then red-12-2, then red-12-3', () => {
@@ -563,6 +574,35 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'worktree-add-failed',
       'red-12',
     ]);
+  });
+
+  it('[ADWT-24B] a remote branch with no local copy: the worktree is made and then catches up with origin/main by a fast-forward only merge (valid)', async () => {
+    const git = fakeGit();
+    const plan = worktreePlan(facts({ remoteSha: SHA }));
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan,
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind).toBe('made');
+    expect(
+      git.calls.filter((call) => call.method === 'merge').map((call) => call.args),
+    ).toStrictEqual([[`${ROOT}/red-12`, 'origin/main', 'ff-only']]);
+  });
+
+  it('[ADWT-24C] a branch with work of its own refuses the catch-up, and a catch-up that fails is no failure: the worktree is still made (invalid, exceptional)', async () => {
+    const refusing = fakeGit({ merge: 'conflict' });
+    const plan = worktreePlan(facts({ remoteSha: SHA }));
+    const input = { plan, runId: RUN, scratch: false, record: () => recorded() };
+    expect(valueOf(await run(makeWorktree(refusing, serialLock(), input))).kind).toBe('made');
+    const failing = fakeGit();
+    failing.failNext('merge', 'fatal: unable to read tree');
+    expect(valueOf(await run(makeWorktree(failing, serialLock(), input))).kind).toBe('made');
   });
 
   it('[ADWT-25] a fetch that fails: standOnBase fails with the git error', async () => {

@@ -166,6 +166,9 @@ function addWorktree(
         return failed('worktree-add-failed', `fast-forward to ${plan.fastForward} refused`, record);
       }
     }
+    if (plan.catchUp !== undefined) {
+      await ctx.use(attempt(git.merge(path, plan.catchUp, 'ff-only')));
+    }
     const head = await ctx.use(attempt(git.head(path)));
     if (!head.ok) return failed('worktree-add-failed', head.detail, record);
     const wrong = headProblem(plan, head.value);
