@@ -17,7 +17,23 @@ const CODEX_FIXTURES: KitFixtures = {
     },
     { outputs: { 'codex login status': { stdout: 'Not logged in\n' } }, expected: 'none' },
   ],
-  otel: { seed: { '/home/kit/.codex/config.toml': 'model = "gpt-x"\n' } },
+  otel: {
+    seed: { '/home/kit/.codex/config.toml': 'model = "gpt-x"\n' },
+    records: [
+      {
+        service: 'codex_cli_rs',
+        time: 0,
+        body: '',
+        attributes: {
+          'event.name': 'codex.user_prompt',
+          'conversation.id': 'conv-1',
+          prompt: 'go',
+        },
+      },
+    ],
+    lines: [],
+    foreignServices: ['claude-code', 'grok-cli', 'opencode', 'codexia'],
+  },
 };
 async function reasonsOf(cases: readonly KitCase[]): Promise<Readonly<Record<string, string>>> {
   const reasons: Record<string, string> = {};

@@ -26,7 +26,7 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('registry: unit tests generated from this BDD description: Given the factories of the four harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are claude, codex, opencode and grok once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07)', () => {
+describe('registry: unit tests generated from this BDD description: Given the factories of the four harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are claude, codex, opencode and grok once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped and every service name of every registered harness has exactly one owner and a name that only looks like it has none (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07, ZFR-08)', () => {
   it('[ZFR-01] the ids of the plugins are claude, codex, opencode and grok, once each, and the herdr session host is listed (valid)', () => {
     const found = pluginsOf(probeHost());
     expect(found.kind).toBe('ok');
@@ -147,5 +147,20 @@ describe('registry: unit tests generated from this BDD description: Given the fa
     ]);
     expect(orderedTargets(SETUP_CHECK_ORDER, [])).toStrictEqual([]);
     expect(orderedTargets([], [pi])).toStrictEqual([pi]);
+  });
+
+  it('[ZFR-08] every service name of every registered plugin has exactly one owner, and names that only look alike have none (valid, invalid)', () => {
+    const owners = (service: string): readonly string[] =>
+      OTEL_ENTRIES.filter(
+        (entry) => entry.logs?.ownsService(service) === true || entry.traces?.service === service,
+      ).map((entry) => entry.harness);
+    for (const entry of OTEL_ENTRIES) {
+      expect(entry.services.length).toBeGreaterThan(0);
+      for (const service of entry.services) expect(owners(service)).toStrictEqual([entry.harness]);
+    }
+    for (const alike of ['codexia', 'claude-codex', 'opencode-x', 'grok', 'claude']) {
+      expect(owners(alike)).toStrictEqual([]);
+    }
+    expect(owners('')).toStrictEqual([]);
   });
 });

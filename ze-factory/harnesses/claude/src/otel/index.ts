@@ -6,6 +6,7 @@ import { CLAUDE_REQUEST, claudeUsage } from './usage.ts';
 export const claudeTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'claude',
   vendor: 'anthropic',
+  services: Object.freeze([CLAUDE_SERVICE]),
   quirks: NO_QUIRKS,
   logs: Object.freeze({
     ownsService: (service: string): boolean => service === CLAUDE_SERVICE,

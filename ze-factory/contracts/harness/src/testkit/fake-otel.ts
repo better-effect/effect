@@ -64,6 +64,7 @@ export function fakeUsage(id: HarnessID): HarnessTelemetry {
   return Object.freeze({
     harness: id,
     vendor: id,
+    services: [],
     quirks: NO_QUIRKS,
     logs: undefined,
     traces: undefined,

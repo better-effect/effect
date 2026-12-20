@@ -6,7 +6,16 @@ import type {
   SessionEvent,
 } from '@better-effect/zf-harness-contract/otel';
 
-export const CODEX_SERVICE_PREFIX = 'codex';
+export const CODEX_SERVICES: readonly string[] = Object.freeze([
+  'codex_cli_rs',
+  'codex-app-server',
+]);
+
+const CODEX_SERVICE: Readonly<RegExp> = Object.freeze(/^codex(?:[_-][a-z0-9]+)*$/u);
+
+export function isCodexService(service: string): boolean {
+  return CODEX_SERVICE.test(service);
+}
 
 const HTTP_ERROR_FROM = 400;
 
