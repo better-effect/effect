@@ -21,6 +21,7 @@ import {
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import type { SessionTelemetry } from '@better-effect/tools-otel-report';
+import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import { PickError } from '@better-effect/tools-pick';
 import type { GhFailure } from '@better-effect/tools-pick';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
@@ -34,6 +35,7 @@ import {
   linksQueryFor,
   workerReport,
 } from '../src/index.ts';
+import { scanWorker } from '../src/scan-worker-path.ts';
 import type { GhRead } from '../src/index.ts';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
@@ -245,6 +247,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     const together = await run(costTelemetry(directory, window, NOW));
     const sessions = await run(
       report(
+        OTEL_ENTRIES,
         {
           directory,
           window,
@@ -257,7 +260,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
         NOW,
       ),
     );
-    const usage = await run(usageEvents(directory, NOW - window));
+    const usage = await run(usageEvents(OTEL_ENTRIES, directory, NOW - window));
     expect(together.kind).toBe('ok');
     expect(sessions.kind).toBe('ok');
     expect(usage.kind).toBe('ok');
@@ -297,7 +300,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     const needed = lines.filter((line) => MARKS.some((mark) => line.includes(mark)));
     expect(needed.length).toBeLessThan(lines.length);
     const parse = rs.spyOn(JSON, 'parse');
-    const answer = scanFile({ kind: 'logs', file, since: 0 });
+    const answer = scanFile(OTEL_ENTRIES, { kind: 'logs', file, since: 0 });
     const parsed = parse.mock.calls.length;
     parse.mockRestore();
     expect(answer.kind).toBe('ok');
@@ -308,8 +311,12 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
   });
 
   it('[WCS-10] returns the prompts and the usage of a log file and only the usage of a trace file', () => {
-    const logs = scanFile({ kind: 'logs', file: path.join(directory, 'logs.jsonl'), since: 0 });
-    const traces = scanFile({
+    const logs = scanFile(OTEL_ENTRIES, {
+      kind: 'logs',
+      file: path.join(directory, 'logs.jsonl'),
+      since: 0,
+    });
+    const traces = scanFile(OTEL_ENTRIES, {
       kind: 'traces',
       file: path.join(directory, 'traces.jsonl'),
       since: 0,
@@ -329,12 +336,12 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
       { kind: 'logs', file: path.join(directory, 'missing.jsonl'), since: 0 },
       { kind: 'logs', file: path.join(FIXTURES, 'logs-no-prompt.jsonl'), since: 0 },
     ] as const;
-    const result = await scanInThreads(jobs);
+    const result = await scanInThreads({ entries: OTEL_ENTRIES, worker: scanWorker() }, jobs);
     expect(result.answers).toHaveLength(jobs.length);
     expect(result.threads).toBe(Math.min(jobs.length, availableParallelism()));
     for (const [index, job] of jobs.entries()) {
       if (job.file.endsWith('missing.jsonl')) continue;
-      expect(result.answers[index]).toStrictEqual(scanFile(job));
+      expect(result.answers[index]).toStrictEqual(scanFile(OTEL_ENTRIES, job));
     }
     expect(result.answers[2]?.kind).toBe('failure');
   });
@@ -344,9 +351,12 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
     copyFileSync(path.join(FIXTURES, 'logs-no-prompt.jsonl'), extra);
     utimesSync(extra, (NOW + MINUTE) / 1000, (NOW + MINUTE) / 1000);
     const window = 1440 * MINUTE;
-    const lean = await run(leanScan(directory, NOW - window, NOW));
+    const lean = await run(
+      leanScan({ entries: OTEL_ENTRIES, worker: scanWorker() }, directory, NOW - window, NOW),
+    );
     const full = await run(
       report(
+        OTEL_ENTRIES,
         {
           directory,
           window,
@@ -359,7 +369,7 @@ describe('[worker-report-cost-speed-run] the cost run on the recorded fixtures',
         NOW,
       ),
     );
-    const usage = await run(usageEvents(directory, NOW - window));
+    const usage = await run(usageEvents(OTEL_ENTRIES, directory, NOW - window));
     expect(lean.kind).toBe('ok');
     expect(full.kind).toBe('ok');
     expect(usage.kind).toBe('ok');

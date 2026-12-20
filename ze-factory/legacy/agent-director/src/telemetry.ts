@@ -15,7 +15,7 @@ import type {
 
 export const TELEMETRY_TIMEOUT_MS = 60_000;
 export const MIN_WINDOW_MINUTES = 10;
-export const OTEL_PACKAGE = '@better-effect/tools-otel-report';
+export const OTEL_PACKAGE = '@better-effect/zf-cli';
 const MINUTE_MS = 60_000;
 
 export interface TelemetryInput {
@@ -37,7 +37,7 @@ interface SessionRow {
 }
 
 export function otelEntry(resolve: (specifier: string) => string): string {
-  return decodeURIComponent(new URL('./main.ts', resolve(OTEL_PACKAGE)).pathname);
+  return decodeURIComponent(new URL('./otel-report-main.ts', resolve(OTEL_PACKAGE)).pathname);
 }
 
 export function windowOf(starts: readonly number[], now: number): number {

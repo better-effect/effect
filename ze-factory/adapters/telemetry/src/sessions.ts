@@ -9,6 +9,8 @@ import type {
   Verdict,
 } from './model.ts';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
+import { NO_QUIRKS } from '@better-effect/zf-harness-contract/otel';
+import type { HarnessQuirks, HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { readsOf } from './reads.ts';
 
 export const DEFAULT_LIMITS: Limits = Object.freeze({
@@ -35,6 +37,7 @@ interface OpenTool {
 
 interface Fold {
   readonly key: SessionKey;
+  readonly quirks: HarnessQuirks;
   slot: string | undefined;
   brief: string | undefined;
   model: string | undefined;
@@ -74,9 +77,10 @@ function cut(text: string, length: number): string {
   return line.length > length ? `${line.slice(0, length)}…` : line;
 }
 
-function newFold(event: SessionEvent): Fold {
+function newFold(event: SessionEvent, quirks: HarnessQuirks): Fold {
   return {
     key: event.key,
+    quirks,
     slot: undefined,
     brief: undefined,
     model: undefined,
@@ -118,7 +122,7 @@ function addPrompt(fold: Fold, event: SessionEvent): void {
     fold.slot = slot ?? fold.slot;
     fold.brief = cut(event.text, BRIEF_LENGTH);
   }
-  if (fold.key.harness === 'codex' && slot !== undefined) {
+  if (fold.quirks.slotPromptResetsReads && slot !== undefined) {
     fold.reads = [];
     fold.readIDs.clear();
   }
@@ -231,7 +235,7 @@ export function verdictOf(
 }
 
 function isOneShot(fold: Fold): boolean {
-  return fold.key.harness === 'codex' && fold.toolCalls === 0 && fold.modelCalls <= 1;
+  return fold.quirks.oneShotIsIdle && fold.toolCalls === 0 && fold.modelCalls <= 1;
 }
 
 function telemetryOf(fold: Fold, now: number, limits: Limits): SessionTelemetry {
@@ -280,12 +284,17 @@ export interface SessionFolder {
   readonly sessions: (now: number, limits?: Limits) => readonly SessionTelemetry[];
 }
 
-export function sessionFolder(layout?: ProcessLayout): SessionFolder {
+export function sessionFolder(
+  entries: readonly HarnessTelemetry[],
+  layout?: ProcessLayout,
+): SessionFolder {
   const folds = new Map<string, Fold>();
+  const quirksOf = (harness: string): HarnessQuirks =>
+    entries.find((entry) => entry.harness === harness)?.quirks ?? NO_QUIRKS;
   return {
     add: (event) => {
       const id = `${event.key.harness}:${event.key.sessionID}`;
-      const fold = folds.get(id) ?? newFold(event);
+      const fold = folds.get(id) ?? newFold(event, quirksOf(event.key.harness));
       folds.set(id, fold);
       addEvent(fold, event, layout);
     },

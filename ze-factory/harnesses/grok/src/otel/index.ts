@@ -17,3 +17,4 @@ export const grokTelemetry: HarnessTelemetry = Object.freeze({
   traces: undefined,
   sources: grokSources,
 });
+export { grokTarget } from './telemetry.ts';

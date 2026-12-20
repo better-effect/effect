@@ -1,7 +1,7 @@
 import { err, ok, settleSync } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import { SetupError, withoutJsoncExtras } from '../otel/index.ts';
-import type { Answer, FileState, Settings, SetupSystem } from '../otel/index.ts';
+import { SetupError, SetupReport, withoutJsoncExtras } from '../otel/index.ts';
+import type { Answer, Env, FileState, OtelSetup, Settings, SetupSystem } from '../otel/index.ts';
 
 export interface MemorySystem {
   readonly system: SetupSystem;
@@ -51,4 +51,41 @@ export function memorySystem(
     parseSettings: parsed,
   };
   return { system, files };
+}
+
+export interface MemorySetup {
+  readonly setup: OtelSetup;
+  readonly files: Map<string, string>;
+  readonly lines: string[];
+}
+
+export const MEMORY_HOME = '/home/kit';
+export const MEMORY_BIN = '/kit/bin';
+
+export function memorySetup(
+  seed: Readonly<Record<string, string>>,
+  options: {
+    readonly executable?: (target: string) => boolean;
+    readonly env?: Env;
+    readonly now?: number;
+  } = {},
+): MemorySetup {
+  const memory = memorySystem(seed, options.executable);
+  const lines: string[] = [];
+  const setup: OtelSetup = {
+    paths: {
+      home: MEMORY_HOME,
+      base: `${MEMORY_HOME}/.better-effect/otel`,
+      backups: `${MEMORY_HOME}/.better-effect/otel/backups`,
+      prior: `${MEMORY_HOME}/.better-effect/otel/prior.json`,
+      searchPath: MEMORY_BIN,
+    },
+    env: options.env ?? {},
+    report: new SetupReport((line) => {
+      lines.push(line);
+    }),
+    now: options.now ?? Date.parse('2026-12-20T10:00:00Z'),
+    system: memory.system,
+  };
+  return { setup, files: memory.files, lines };
 }

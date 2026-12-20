@@ -26,6 +26,7 @@ import type {
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import { placesOf, readProcessDocs } from '../../../ze-factory/legacy/process-docs/src/index.ts';
 import { reportOf } from './support/otel-report-ops.ts';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
@@ -406,8 +407,10 @@ describe('otel-report compare', () => {
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toBeUndefined();
-      expect(textOf(result.value, options())).not.toContain('compare');
-      expect(textOf(result.value, options({ slot: 'worker-13' }))).not.toContain('compare');
+      expect(textOf(ENTRIES, result.value, options())).not.toContain('compare');
+      expect(textOf(ENTRIES, result.value, options({ slot: 'worker-13' }))).not.toContain(
+        'compare',
+      );
       expect(parseOptions(LAYOUT_ARGS, {})).not.toHaveProperty('compare');
     });
 
@@ -419,14 +422,16 @@ describe('otel-report compare', () => {
       expect(result.kind).toBe('ok');
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toMatchObject({ entry: WORK, skipped: [CLAIM] });
-      const detail = textOf(result.value, { ...chosen, slot: 'worker-13' });
+      const detail = textOf(ENTRIES, result.value, { ...chosen, slot: 'worker-13' });
       expect(detail).toContain(`  compare: entry ${WORK}, reached step 3 of 4`);
       expect(detail).toContain(`    skipped: ${CLAIM}`);
-      const table = textOf(result.value, chosen);
+      const table = textOf(ENTRIES, result.value, chosen);
       expect(table).toContain('compare: 1 sessions with an entry task, 1 with a deviation');
       expect(table).toContain(`  skipped 1  off-path 0  ${CLAIM}`);
-      expect(textOf(result.value, { ...chosen, all: true })).toContain('compare: 1 sessions');
-      const json: unknown = JSON.parse(textOf(result.value, { ...chosen, json: true }));
+      expect(textOf(ENTRIES, result.value, { ...chosen, all: true })).toContain(
+        'compare: 1 sessions',
+      );
+      const json: unknown = JSON.parse(textOf(ENTRIES, result.value, { ...chosen, json: true }));
       expect(json).toMatchObject({ sessions: [{ compare: { entry: WORK, skipped: [CLAIM] } }] });
     });
 
@@ -437,8 +442,8 @@ describe('otel-report compare', () => {
       if (result.kind !== 'ok') return;
       expect(result.value.sessions[0]?.compare).toBeUndefined();
       const line = `compare: the process files cannot be read under ${path.join(root, 'none')}`;
-      expect(textOf(result.value, chosen)).toContain(line);
-      expect(textOf(result.value, { ...chosen, slot: 'worker-13' })).toContain(line);
+      expect(textOf(ENTRIES, result.value, chosen)).toContain(line);
+      expect(textOf(ENTRIES, result.value, { ...chosen, slot: 'worker-13' })).toContain(line);
     });
   });
 });

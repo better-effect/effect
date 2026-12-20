@@ -112,9 +112,13 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
     expect(call?.args).toStrictEqual(otelArgs(input.entry, LAYOUT, 10, LIMITS));
   });
 
-  it('[ADTE-02] otelEntry resolves main.ts beside the package entry and decodes a space', () => {
-    expect(otelEntry(() => 'file:///r/packages/x/src/index.ts')).toBe('/r/packages/x/src/main.ts');
-    expect(otelEntry(() => 'file:///my%20repo/x/src/index.ts')).toBe('/my repo/x/src/main.ts');
+  it('[ADTE-02] otelEntry resolves otel-report-main.ts beside the package entry and decodes a space', () => {
+    expect(otelEntry(() => 'file:///r/packages/x/src/index.ts')).toBe(
+      '/r/packages/x/src/otel-report-main.ts',
+    );
+    expect(otelEntry(() => 'file:///my%20repo/x/src/index.ts')).toBe(
+      '/my repo/x/src/otel-report-main.ts',
+    );
   });
 
   it('[ADTE-03] startedAtOf reads the stamp of a run id', () => {

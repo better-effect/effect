@@ -3,7 +3,6 @@ export { baseEvent } from '@better-effect/zf-harness-contract/otel';
 export { harnessOf, sessionEventOf } from './events.ts';
 export { parseFlags, textFlag } from './flags.ts';
 export type { FlagKinds, FlagValues } from './flags.ts';
-export { grokEvents, timeOfUpdate } from './harnesses/grok/session-events.ts';
 export type {
   EventKind,
   Limits,
@@ -20,7 +19,6 @@ export type {
   Verdict,
   WorkerRow,
 } from './model.ts';
-export { messagesQuery, opencodeEvents, partsQuery } from './harnesses/opencode/events.ts';
 export { attributesOf, logRecordsOf } from './otlp.ts';
 export type { Attributes, LogRecord } from './otlp.ts';
 export {
@@ -52,7 +50,12 @@ export {
 export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
 export type { SessionFolder } from './sessions.ts';
 export { defaultProcessRoot } from './airlocks/process-root.ts';
+export { SETUP_SYSTEM } from './airlocks/setup-system.ts';
 export { USAGE_FILES } from './airlocks/usage-files.ts';
+export { setupOtel } from './setup-otel.ts';
+export type { SetupOrder } from './setup-otel.ts';
+export { t3Target } from './setup-t3.ts';
+export { serveScan } from './airlocks/scan-worker.ts';
 export { compareReads, entryTaskOf, fileCounts, hasDeviation, withComparison } from './compare.ts';
 export type { FileCount } from './compare.ts';
 export { comparisonLines, comparisonSummary } from './compare-render.ts';
@@ -67,8 +70,6 @@ export {
 } from './expected-path.ts';
 export type { ExpectedPath, PathNode, PathNodeKind } from './expected-path.ts';
 export type { BranchDeviation, OrderDeviation, ReadComparison } from './model.ts';
-export { grokSource } from './harnesses/grok/usage.ts';
-export { opencodeSource } from './harnesses/opencode/usage.ts';
 export { harnessSources } from './sources.ts';
 export type { EventSource } from './sources.ts';
 export { serverLine, serverSpansOf, stallOf } from './server.ts';
@@ -83,11 +84,28 @@ export {
   toolSpansIn,
 } from './slow.ts';
 export type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
-export { mergedUsage, traceUsageEvents, usageEvents, usageOfLine, usageOfRecord } from './usage.ts';
+export {
+  logUsageMarks,
+  mergedUsage,
+  traceUsageEvents,
+  traceUsageMarks,
+  usageEvents,
+  usageMarks,
+  usageOfLine,
+  usageOfRecord,
+} from './usage.ts';
+export { logMarks } from './scan-lines.ts';
 export { vendorOf, vendorRows, vendorTable } from './vendors.ts';
 export type { VendorRow } from './vendors.ts';
 export { scanInThreads } from './scan-pool.ts';
 export type { ScanRun } from './scan-pool.ts';
 export { leanScan } from './lean-scan.ts';
 export { scanFile } from './airlocks/scan-file.ts';
-export type { LeanScan, PromptLine, ScanFile, ScanJob, ScanKind } from './lean-model.ts';
+export type {
+  LeanScan,
+  PromptLine,
+  ScanFile,
+  ScanHarnesses,
+  ScanJob,
+  ScanKind,
+} from './lean-model.ts';

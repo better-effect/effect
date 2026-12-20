@@ -19,3 +19,4 @@ export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
   }),
   sources: opencodeSources,
 });
+export { opencodeTarget } from './telemetry.ts';

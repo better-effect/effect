@@ -3,18 +3,18 @@ import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_LIMITS,
-  grokEvents,
-  opencodeEvents,
   parseOptions,
   report,
   textOf,
   vendorOf,
   vendorRows,
   vendorTable,
-} from '../src/index.ts';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { Report, SessionTelemetry } from '../src/index.ts';
-import { RECORDED, recordedLines, recordedText } from './recorded.ts';
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import type { Report, SessionTelemetry } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { RECORDED, recordedLines, recordedText } from './support/otel-recorded.ts';
+import { grokEvents } from '../../../ze-factory/harnesses/grok/src/otel/session-events.ts';
+import { opencodeEvents } from '../../../ze-factory/harnesses/opencode/src/otel/events.ts';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const LAYOUT_ARGS: readonly string[] = [
@@ -25,7 +25,7 @@ const LAYOUT_ARGS: readonly string[] = [
 ];
 
 function session(
-  harness: HarnessID,
+  harness: string,
   model: string | undefined,
   counts: Partial<SessionTelemetry['counts']> = {},
 ): SessionTelemetry {
@@ -54,19 +54,19 @@ function session(
 
 describe('[otel-report-vendors] one line per vendor', () => {
   it('[VND-01] names the vendor from the model id, or from the harness when the model is unknown', () => {
-    expect(vendorOf(session('claude', 'claude-opus-5-5'))).toBe('anthropic');
-    expect(vendorOf(session('codex', 'gpt-6-luna'))).toBe('openai');
-    expect(vendorOf(session('codex', 'codex-auto-review'))).toBe('openai');
-    expect(vendorOf(session('grok', 'grok-4.7'))).toBe('xai');
-    expect(vendorOf(session('opencode', 'glm-5.3-flash'))).toBe('zhipu');
-    expect(vendorOf(session('opencode', 'gemini-3-pro'))).toBe('google');
-    expect(vendorOf(session('claude', undefined))).toBe('anthropic');
-    expect(vendorOf(session('opencode', undefined))).toBe('opencode');
-    expect(vendorOf(session('opencode', 'qwen-9'))).toBe('opencode');
+    expect(vendorOf(ENTRIES, session('claude', 'claude-opus-5-5'))).toBe('anthropic');
+    expect(vendorOf(ENTRIES, session('codex', 'gpt-6-luna'))).toBe('openai');
+    expect(vendorOf(ENTRIES, session('codex', 'codex-auto-review'))).toBe('openai');
+    expect(vendorOf(ENTRIES, session('grok', 'grok-4.7'))).toBe('xai');
+    expect(vendorOf(ENTRIES, session('opencode', 'glm-5.3-flash'))).toBe('zhipu');
+    expect(vendorOf(ENTRIES, session('opencode', 'gemini-3-pro'))).toBe('google');
+    expect(vendorOf(ENTRIES, session('claude', undefined))).toBe('anthropic');
+    expect(vendorOf(ENTRIES, session('opencode', undefined))).toBe('opencode');
+    expect(vendorOf(ENTRIES, session('opencode', 'qwen-9'))).toBe('opencode');
   });
 
   it('[VND-02] sums the sessions, errors, model calls, tokens and cost of each vendor', () => {
-    const rows = vendorRows([
+    const rows = vendorRows(ENTRIES, [
       session('claude', 'claude-opus-5-5', {
         modelCalls: 3,
         apiErrors: 1,
@@ -140,7 +140,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
       files: [],
       sessions: [session('grok', 'grok-4.7', { modelCalls: 1 })],
     };
-    expect(textOf(result, options).split('\n')[1]).toMatch(/^xai +1 +0 +1 +0\/0 +-$/u);
+    expect(textOf(ENTRIES, result, options).split('\n')[1]).toMatch(/^xai +1 +0 +1 +0\/0 +-$/u);
     expect(parseOptions([...LAYOUT_ARGS], {})?.vendors).toBe(false);
   });
 
@@ -159,7 +159,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
       json: false,
     };
     const result = await run(
-      report(options, NOW, [
+      report(ENTRIES, options, NOW, [
         () => op('grok')(async () => Promise.resolve(grok)),
         () => op('opencode')(async () => Promise.resolve(opencode)),
       ]),
@@ -167,7 +167,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
     expect(result.kind).toBe('ok');
     const inner =
       result.kind === 'ok' && result.value.kind === 'ok' ? result.value.value : undefined;
-    expect(vendorRows(inner?.sessions ?? [])).toStrictEqual([
+    expect(vendorRows(ENTRIES, inner?.sessions ?? [])).toStrictEqual([
       {
         vendor: 'anthropic',
         sessions: 1,

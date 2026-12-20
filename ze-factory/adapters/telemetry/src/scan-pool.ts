@@ -2,7 +2,7 @@ import { availableParallelism } from 'node:os';
 import { ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import type { OtelReportError } from './errors.ts';
-import type { ScanFile, ScanJob } from './lean-model.ts';
+import type { ScanFile, ScanHarnesses, ScanJob } from './lean-model.ts';
 import { startScanWorker } from './airlocks/scan-worker-door.ts';
 import type { Worker } from 'node:worker_threads';
 import { answerOfMessage, jobMessage } from './lean-wire.ts';
@@ -15,12 +15,15 @@ export interface ScanRun {
   readonly threads: number;
 }
 
-function inThisThread(job: ScanJob): ScanAnswer {
-  const again = scanFile(job);
+function inThisThread(harnesses: ScanHarnesses, job: ScanJob): ScanAnswer {
+  const again = scanFile(harnesses.entries, job);
   return again.kind === 'ok' ? ok(again.value) : again;
 }
 
-export async function scanInThreads(jobs: readonly ScanJob[]): Promise<ScanRun> {
+export async function scanInThreads(
+  harnesses: ScanHarnesses,
+  jobs: readonly ScanJob[],
+): Promise<ScanRun> {
   return await new Promise((resolve) => {
     const answers: (ScanAnswer | undefined)[] = jobs.map(() => undefined);
     let next = 0;
@@ -30,7 +33,7 @@ export async function scanInThreads(jobs: readonly ScanJob[]): Promise<ScanRun> 
     const finish = (): void => {
       if (live > 0) return;
       resolve({
-        answers: jobs.map((job, index) => answers[index] ?? inThisThread(job)),
+        answers: jobs.map((job, index) => answers[index] ?? inThisThread(harnesses, job)),
         threads,
       });
     };
@@ -46,7 +49,7 @@ export async function scanInThreads(jobs: readonly ScanJob[]): Promise<ScanRun> 
     };
 
     const start = (): void => {
-      const created = startScanWorker();
+      const created = startScanWorker(harnesses.worker);
       if (created.kind !== 'ok') return;
       const worker = created.value;
       threads += 1;

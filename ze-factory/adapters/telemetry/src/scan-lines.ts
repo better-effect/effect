@@ -1,12 +1,19 @@
+import { parseLine } from '@better-effect/zf-harness-contract/otel';
+import type {
+  HarnessTelemetry,
+  SessionEvent,
+  UsageEvent,
+} from '@better-effect/zf-harness-contract/otel';
 import { sessionEventOf } from './events.ts';
 import type { PromptLine } from './lean-model.ts';
-import type { SessionEvent, UsageEvent } from './model.ts';
 import { logRecordsOf } from './otlp.ts';
-import { parseLine } from '@better-effect/zf-harness-contract/otel';
-import { LOG_USAGE_MARKS, usageOfLine, usageOfRecord } from './usage.ts';
+import { logUsageMarks, usageOfLine, usageOfRecord } from './usage.ts';
 
 export const PROMPT_MARK = 'user_prompt';
-export const LOG_MARKS: readonly string[] = Object.freeze([PROMPT_MARK, ...LOG_USAGE_MARKS]);
+
+export function logMarks(entries: readonly HarnessTelemetry[]): readonly string[] {
+  return [PROMPT_MARK, ...logUsageMarks(entries)];
+}
 
 function promptOf(event: SessionEvent | undefined): PromptLine | undefined {
   if (event?.kind !== 'prompt') return undefined;
@@ -18,35 +25,51 @@ function promptOf(event: SessionEvent | undefined): PromptLine | undefined {
   };
 }
 
-function addLogLine(line: string, since: number, prompts: PromptLine[], usage: UsageEvent[]): void {
+function addLogLine(
+  entries: readonly HarnessTelemetry[],
+  line: string,
+  since: number,
+  prompts: PromptLine[],
+  usage: UsageEvent[],
+): void {
   if (line === '') return;
   for (const record of logRecordsOf(parseLine(line))) {
     if (record.time < since) continue;
-    const used = usageOfRecord(record);
+    const used = usageOfRecord(entries, record);
     if (used !== undefined) usage.push(used);
-    const prompt = promptOf(sessionEventOf(record));
+    const prompt = promptOf(sessionEventOf(entries, record));
     if (prompt !== undefined) prompts.push(prompt);
   }
 }
 
-function addTraceLine(line: string, since: number, usage: UsageEvent[]): void {
-  for (const event of usageOfLine(parseLine(line))) {
+function addTraceLine(
+  entries: readonly HarnessTelemetry[],
+  line: string,
+  since: number,
+  usage: UsageEvent[],
+): void {
+  for (const event of usageOfLine(entries, parseLine(line))) {
     if (event.time >= since) usage.push(event);
   }
 }
 
 export function logReader(
+  entries: readonly HarnessTelemetry[],
   since: number,
   prompts: PromptLine[],
   usage: UsageEvent[],
 ): (line: string) => void {
   return (line) => {
-    addLogLine(line, since, prompts, usage);
+    addLogLine(entries, line, since, prompts, usage);
   };
 }
 
-export function traceReader(since: number, usage: UsageEvent[]): (line: string) => void {
+export function traceReader(
+  entries: readonly HarnessTelemetry[],
+  since: number,
+  usage: UsageEvent[],
+): (line: string) => void {
   return (line) => {
-    addTraceLine(line, since, usage);
+    addTraceLine(entries, line, since, usage);
   };
 }

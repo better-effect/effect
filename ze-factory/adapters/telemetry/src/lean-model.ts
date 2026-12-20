@@ -1,5 +1,11 @@
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 import type { SessionTelemetry, UsageEvent } from './model.ts';
+
+export interface ScanHarnesses {
+  readonly entries: readonly HarnessTelemetry[];
+  readonly worker: string;
+}
 
 export type ScanKind = 'logs' | 'traces';
 

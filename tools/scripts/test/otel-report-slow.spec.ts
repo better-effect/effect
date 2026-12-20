@@ -12,9 +12,14 @@ import {
   t3Text,
   textOf,
   toolSpansIn,
-} from '../src/index.ts';
-import type { Options, Report, SlowSpan } from '../src/index.ts';
-import { RECORDED, recordedLines } from './recorded.ts';
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import type {
+  Options,
+  Report,
+  SlowSpan,
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { RECORDED, recordedLines } from './support/otel-recorded.ts';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;
@@ -121,7 +126,7 @@ describe('[otel-report-slow] the full slow line of one session', () => {
   }
 
   async function reportOf(more: Partial<Options>): Promise<Report | undefined> {
-    const outer = await run(report(options(more), NOW));
+    const outer = await run(report(ENTRIES, options(more), NOW));
     if (outer.kind !== 'ok') return undefined;
     return outer.value.kind === 'ok' ? outer.value.value : undefined;
   }
@@ -246,7 +251,7 @@ describe('[otel-report-slow] the full slow line of one session', () => {
       ],
     });
     if (result === undefined) return;
-    const detail = textOf(result, options({ slot: 'worker-13' }));
+    const detail = textOf(ENTRIES, result, options({ slot: 'worker-13' }));
     expect(detail).toMatch(/ {2}slow: model \d+%.*, t3 \d+% \(1 stall, longest 3\.0 s\)/u);
     expect(detail).toContain('    4.0 s  t3code-server  mcp.tool.read_issue');
     const table = await reportOf({});

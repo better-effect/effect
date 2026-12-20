@@ -24,7 +24,7 @@
   ],
   "inputsBeforeExecutionFile": "ai-sdlc/common-knowledge/tracker/inputs-before-execution.md",
   "roundNumberFile": "ai-sdlc/common-knowledge/review/round-number.md",
-  "otelReport": ["node", "ze-factory/adapters/telemetry/src/main.ts"],
+  "otelReport": ["node", "ze-factory/apps/cli/src/otel-report-main.ts"],
   "workerReport": ["node", "ze-factory/apps/worker-report/src/main.ts"],
   "redScope": ["node", "tools/scripts/check-red-scope.ts"],
   "cleanRoom": [

@@ -20,6 +20,7 @@ import type {
   SessionTelemetry,
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import { mainOf, reportOf } from './support/otel-report-ops.ts';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 
 const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });
 const LAYOUT_ARGS: readonly string[] = [
@@ -310,8 +311,10 @@ describe('otel-report', () => {
   it('[OTR-10] skips a record of an unknown service or with no session id', () => {
     const [unknown] = logRecordsOf(JSON.parse(line('t3code-server', [claude('s1', 1, 'x')])));
     const [noSession] = logRecordsOf(JSON.parse(line(CLAUDE, [record(1, { 'event.name': 'x' })])));
-    expect(unknown === undefined ? undefined : sessionEventOf(unknown)).toBeUndefined();
-    expect(noSession === undefined ? undefined : sessionEventOf(noSession)).toBeUndefined();
+    expect(unknown === undefined ? undefined : sessionEventOf(ENTRIES, unknown)).toBeUndefined();
+    expect(
+      noSession === undefined ? undefined : sessionEventOf(ENTRIES, noSession),
+    ).toBeUndefined();
   });
 
   it('[OTR-11] reads only the files that changed in the window, and drops records before it', async () => {
@@ -374,10 +377,10 @@ describe('otel-report', () => {
     expect(table.split('\n')[1]).toMatch(
       /^worker-13 +claude +s1aaaaaa +25m +tool Bash 25m +HUNG-TOOL Bash 25m/u,
     );
-    const detail = textOf(all.value, options({ slot: 'worker-13' }));
+    const detail = textOf(ENTRIES, all.value, options({ slot: 'worker-13' }));
     expect(detail).toContain('process files read: 1');
     expect(detail).toContain('shell  ai-sdlc/setup/build.md');
-    const json: unknown = JSON.parse(textOf(all.value, options({ json: true })));
+    const json: unknown = JSON.parse(textOf(ENTRIES, all.value, options({ json: true })));
     expect(json).toMatchObject({ now: NOW, sessions: [{ slot: 'worker-13' }] });
     expect(await mainOf([...LAYOUT_ARGS, '--dir', directory, '--window', '240'], {}, NOW)).toBe(
       EXIT_PASS,
@@ -413,13 +416,13 @@ describe('otel-report', () => {
     const all = await reportOf(options(), NOW);
     expect(all.kind).toBe('ok');
     if (all.kind !== 'ok') return;
-    const shown = textOf(all.value, options());
+    const shown = textOf(ENTRIES, all.value, options());
     expect(shown).toContain('newer');
     expect(shown).toContain('busy');
     expect(shown).not.toContain('older');
     expect(shown).not.toContain('probe');
     expect(shown).toContain('2 more idle sessions (--all)');
-    const every = textOf(all.value, options({ all: true }));
+    const every = textOf(ENTRIES, all.value, options({ all: true }));
     expect(every).toContain('older');
     expect(every).toContain('probe');
   });
