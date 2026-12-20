@@ -11,5 +11,8 @@ export {
   toPull,
   toQueueState,
   toReview,
-} from '../tracker-decode.ts';
-export type { PullBase, Row } from '../tracker-decode.ts';
+} from '@better-effect/zf-tracker-github/internal/airlocks/tracker-decode.ts';
+export type {
+  PullBase,
+  Row,
+} from '@better-effect/zf-tracker-github/internal/airlocks/tracker-decode.ts';
