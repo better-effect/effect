@@ -18,12 +18,13 @@ const FIXTURES: KitFixtures = {
       expected: 'subscription',
     },
   ],
+  otel: { seed: { '/home/kit/.config/opencode/opencode.json': '{\n  "theme": "dark"\n}\n' } },
 };
 
 const CASES = harnessContractCases(opencodeHarness, FIXTURES);
 
-describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the eleven cases and each case passes (HC-opencode-01..11)', () => {
-  it('[HC-opencode-ids] the plugin gets the eleven cases, numbered 01 to 11 (valid)', () => {
+describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the sixteen cases and each case passes (HC-opencode-01..16)', () => {
+  it('[HC-opencode-ids] the plugin gets the sixteen cases, numbered 01 to 16 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual([
       'HC-opencode-01',
       'HC-opencode-02',
@@ -36,6 +37,11 @@ describe('opencode contract: unit tests generated from this BDD description: Giv
       'HC-opencode-09',
       'HC-opencode-10',
       'HC-opencode-11',
+      'HC-opencode-12',
+      'HC-opencode-13',
+      'HC-opencode-14',
+      'HC-opencode-15',
+      'HC-opencode-16',
     ]);
   });
 

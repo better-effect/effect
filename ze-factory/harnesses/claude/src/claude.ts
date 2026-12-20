@@ -20,6 +20,7 @@ import {
   outputOf,
   pluginOf,
 } from '@better-effect/zf-harness-contract/internal/shared.ts';
+import { claudeTarget, claudeTelemetry } from './otel/index.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -127,4 +128,6 @@ export const claudeHarness: HarnessFactory = (host) =>
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     clearCommand: '/clear',
+    telemetry: claudeTarget,
+    usage: claudeTelemetry,
   });

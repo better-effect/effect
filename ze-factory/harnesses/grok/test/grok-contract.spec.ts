@@ -16,12 +16,13 @@ const FIXTURES: KitFixtures = {
     expected: '1.0.112',
   },
   logins: [{ outputs: { 'grok models': { stdout: GROK_MODELS } }, expected: 'subscription' }],
+  otel: { seed: { '/home/kit/.grok/config.toml': 'model = "grok-x"\n\n[ui]\ntheme = "dark"\n' } },
 };
 
 const CASES = harnessContractCases(grokHarness, FIXTURES);
 
-describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the eleven cases and each case passes (HC-grok-01..11)', () => {
-  it('[HC-grok-ids] the plugin gets the eleven cases, numbered 01 to 11 (valid)', () => {
+describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the sixteen cases and each case passes (HC-grok-01..16)', () => {
+  it('[HC-grok-ids] the plugin gets the sixteen cases, numbered 01 to 16 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual([
       'HC-grok-01',
       'HC-grok-02',
@@ -34,6 +35,11 @@ describe('grok contract: unit tests generated from this BDD description: Given t
       'HC-grok-09',
       'HC-grok-10',
       'HC-grok-11',
+      'HC-grok-12',
+      'HC-grok-13',
+      'HC-grok-14',
+      'HC-grok-15',
+      'HC-grok-16',
     ]);
   });
 

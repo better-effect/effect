@@ -6,6 +6,7 @@ import type { Exec, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts'
 import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
 import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
 import type { Dialog, HarnessPlugin, HarnessStartInput, ModelProof } from './contract.ts';
+import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
 export const HARNESS_COMMAND_LIMIT_MS = 25_000;
 export const ESCAPE_CODE = 27;
@@ -56,6 +57,8 @@ export interface PluginSeed {
   readonly reportsStatus?: boolean;
   readonly startNotice?: string;
   readonly clearCommand: string;
+  readonly telemetry: OtelTarget;
+  readonly usage: HarnessTelemetry;
 }
 
 export const ANY_LINE: Readonly<RegExp> = Object.freeze(/\S/u);
@@ -93,6 +96,8 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
       startNotice: seed.startNotice,
     },
     clear: { command: seed.clearCommand },
+    telemetry: seed.telemetry,
+    usage: seed.usage,
   };
 }
 

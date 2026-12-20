@@ -11,6 +11,7 @@ import {
   plainText,
   pluginOf,
 } from '@better-effect/zf-harness-contract/internal/shared.ts';
+import { opencodeTarget, opencodeTelemetry } from './otel/index.ts';
 
 export const OPENCODE_DOCS = 'https://opencode.ai/docs';
 export const OPENCODE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -121,4 +122,6 @@ export const opencodeHarness: HarnessFactory = (host) =>
     startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
     exitKeys: EXIT_ONCE,
     clearCommand: '/new',
+    telemetry: opencodeTarget,
+    usage: opencodeTelemetry,
   });

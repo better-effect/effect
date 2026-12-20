@@ -13,6 +13,7 @@ import {
   plainText,
   pluginOf,
 } from '@better-effect/zf-harness-contract/internal/shared.ts';
+import { codexTarget, codexTelemetry } from './otel/index.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -103,4 +104,6 @@ export const codexHarness: HarnessFactory = (host) =>
     reportsStatus: true,
     startNotice: CODEX_NOTICE,
     clearCommand: '/new',
+    telemetry: codexTarget,
+    usage: codexTelemetry,
   });

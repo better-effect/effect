@@ -15,12 +15,13 @@ const FIXTURES: KitFixtures = {
     },
     { outputs: { 'codex login status': { stdout: 'Not logged in\n' } }, expected: 'none' },
   ],
+  otel: { seed: { '/home/kit/.codex/config.toml': 'model = "gpt-x"\n' } },
 };
 
 const CASES = harnessContractCases(codexHarness, FIXTURES);
 
-describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the eleven cases and each case passes (HC-codex-01..11)', () => {
-  it('[HC-codex-ids] the plugin gets the eleven cases, numbered 01 to 11 (valid)', () => {
+describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the sixteen cases and each case passes (HC-codex-01..16)', () => {
+  it('[HC-codex-ids] the plugin gets the sixteen cases, numbered 01 to 16 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual([
       'HC-codex-01',
       'HC-codex-02',
@@ -33,6 +34,11 @@ describe('codex contract: unit tests generated from this BDD description: Given 
       'HC-codex-09',
       'HC-codex-10',
       'HC-codex-11',
+      'HC-codex-12',
+      'HC-codex-13',
+      'HC-codex-14',
+      'HC-codex-15',
+      'HC-codex-16',
     ]);
   });
 

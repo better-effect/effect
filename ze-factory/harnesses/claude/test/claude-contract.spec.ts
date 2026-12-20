@@ -24,12 +24,13 @@ const FIXTURES: KitFixtures = {
       expected: 'none',
     },
   ],
+  otel: { seed: { '/home/kit/.claude/settings.json': '{\n  "theme": "dark"\n}\n' } },
 };
 
 const CASES = harnessContractCases(claudeHarness, FIXTURES);
 
-describe('claude contract: unit tests generated from this BDD description: Given the contract kit and the Claude Code plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the eleven cases and each case passes (HC-claude-01..11)', () => {
-  it('[HC-claude-ids] the plugin gets the eleven cases, numbered 01 to 11 (valid)', () => {
+describe('claude contract: unit tests generated from this BDD description: Given the contract kit and the Claude Code plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the sixteen cases and each case passes (HC-claude-01..16)', () => {
+  it('[HC-claude-ids] the plugin gets the sixteen cases, numbered 01 to 16 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual([
       'HC-claude-01',
       'HC-claude-02',
@@ -42,6 +43,11 @@ describe('claude contract: unit tests generated from this BDD description: Given
       'HC-claude-09',
       'HC-claude-10',
       'HC-claude-11',
+      'HC-claude-12',
+      'HC-claude-13',
+      'HC-claude-14',
+      'HC-claude-15',
+      'HC-claude-16',
     ]);
   });
 

@@ -7,6 +7,8 @@ import type { LoginKind } from '@better-effect/zf-model/internal/model.ts';
 import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
 import { isSafeDialog, keyVariablesSet } from '../contract.ts';
 import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts';
+import { otelCases } from './otel-cases.ts';
+import type { KitOtel } from './otel-cases.ts';
 
 export interface KitOutput {
   readonly code?: number;
@@ -21,6 +23,7 @@ export interface KitLogin {
 export interface KitFixtures {
   readonly version: { readonly outputs: KitOutputs; readonly expected: string };
   readonly logins: readonly KitLogin[];
+  readonly otel?: KitOtel;
 }
 export interface KitCase {
   readonly id: string;
@@ -231,5 +234,10 @@ export function harnessContractCases(
       },
     },
     plain(11, 'the model normalizer gives the same text when it is applied twice', normalizeCase),
+    ...otelCases(plugin, fixtures.otel).map((each): KitCase => ({
+      id: label(each.index),
+      name: each.name,
+      run: each.check,
+    })),
   ];
 }

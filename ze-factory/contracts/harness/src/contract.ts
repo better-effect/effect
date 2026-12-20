@@ -9,6 +9,7 @@ import type {
   LoginKind,
 } from '@better-effect/zf-model/internal/model.ts';
 import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
 export type DialogWhen = 'start' | 'run' | 'any';
 export type DialogPhase = 'start' | 'run';
@@ -61,6 +62,8 @@ export interface HarnessPlugin {
     readonly startNotice: string | undefined;
   };
   readonly clear: { readonly command: string };
+  readonly telemetry: OtelTarget;
+  readonly usage: HarnessTelemetry;
 }
 export { NO_DENIED };
 export type { DeniedVariables };
