@@ -1,6 +1,6 @@
 import { run } from '@better-effect/core';
-import { main, report } from '../../../../packages/tools/otel-report/src/index.ts';
-import type { Report } from '../../../../packages/tools/otel-report/src/index.ts';
+import { main, report } from '../../../../ze-factory/adapters/telemetry/src/index.ts';
+import type { Report } from '../../../../ze-factory/adapters/telemetry/src/index.ts';
 import type { Result } from '@better-effect/core';
 import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 

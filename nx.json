@@ -29,7 +29,8 @@
       "{workspaceRoot}/packages/tools/lint-config/src/**/*",
       "{workspaceRoot}/packages/tools/io/src/**/*",
       "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/packages/*/package.json"
+      "{workspaceRoot}/packages/*/package.json",
+      "{workspaceRoot}/ze-factory/*/*/package.json"
     ]
   },
   "plugins": [

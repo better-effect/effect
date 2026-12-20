@@ -55,7 +55,6 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     expect(expandScope(['src', 'tool-package-src'], REPO_SCOPES)).toStrictEqual([
       'packages/*/src/**/*.ts',
       'packages/tools/*/src/**/*.ts',
-      'packages/ai-sdlc/tools/*/src/**/*.ts',
       'ze-factory/*/*/src/**/*.ts',
     ]);
     expect(REPO_SCOPES.kernel).toStrictEqual(['packages/kernel/**']);
@@ -66,8 +65,8 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     expect(globs).toContain('packages/lint/src/**/*.ts');
     expect(globs).toContain('packages/cli/src/**/*.ts');
     expect(globs).toContain('packages/kit/src/**/*.ts');
-    expect(globs).toContain('packages/tools/otel-report/src/**/*.ts');
-    expect(globs).toContain('packages/ai-sdlc/tools/process-docs/src/**/*.ts');
+    expect(globs).toContain('ze-factory/adapters/telemetry/src/**/*.ts');
+    expect(globs).toContain('ze-factory/legacy/process-docs/src/**/*.ts');
     expect(
       globs.filter((glob) => !glob.startsWith('packages/') && !glob.startsWith('ze-factory/')),
     ).toStrictEqual([]);

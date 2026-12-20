@@ -17,17 +17,14 @@ import {
   parseOptions,
   stepFiles,
   textOf,
-} from '../../../packages/tools/otel-report/src/index.ts';
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import type {
   Options,
   PathNode,
   ProcessFileRead,
   SessionTelemetry,
-} from '../../../packages/tools/otel-report/src/index.ts';
-import {
-  placesOf,
-  readProcessDocs,
-} from '../../../packages/ai-sdlc/tools/process-docs/src/index.ts';
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { placesOf, readProcessDocs } from '../../../ze-factory/legacy/process-docs/src/index.ts';
 import { reportOf } from './support/otel-report-ops.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');

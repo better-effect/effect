@@ -14,14 +14,14 @@ import {
   opencodeSource,
   partsQuery,
   timeOfUpdate,
-} from '../../../packages/tools/otel-report/src/index.ts';
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import type {
   EventSource,
   Options,
   SessionEvent,
   SessionTelemetry,
-} from '../../../packages/tools/otel-report/src/index.ts';
-import { sessionDirectory } from '../../../packages/tools/worker-report/src/airlocks/session-files.ts';
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { sessionDirectory } from '../../../ze-factory/apps/worker-report/src/airlocks/session-files.ts';
 import { reportOf } from './support/otel-report-ops.ts';
 
 const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });

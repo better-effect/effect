@@ -1,6 +1,9 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { SessionTelemetry, SlowTool } from '../../../packages/tools/otel-report/src/index.ts';
+import type {
+  SessionTelemetry,
+  SlowTool,
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import {
   aliveByLink,
   aliveOf,
@@ -20,7 +23,7 @@ import {
   slotRunsOfRows,
   slotVerdicts,
   wrongPlace,
-} from '../../../packages/tools/worker-report/src/index.ts';
+} from '../../../ze-factory/apps/worker-report/src/index.ts';
 import type {
   Claim,
   Facts,
@@ -28,7 +31,7 @@ import type {
   SlotRun,
   SlotRuns,
   Worktree,
-} from '../../../packages/tools/worker-report/src/index.ts';
+} from '../../../ze-factory/apps/worker-report/src/index.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;

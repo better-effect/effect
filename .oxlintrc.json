@@ -168,7 +168,6 @@
       "files": [
         "packages/*/src/**/*.ts",
         "packages/tools/*/src/**/*.ts",
-        "packages/ai-sdlc/tools/*/src/**/*.ts",
         "ze-factory/*/*/src/**/*.ts"
       ],
       "rules": {
@@ -181,13 +180,7 @@
       }
     },
     {
-      "files": [
-        "packages/cli/**",
-        "packages/lint/**",
-        "packages/tools/**",
-        "packages/ai-sdlc/tools/**",
-        "ze-factory/**"
-      ],
+      "files": ["packages/cli/**", "packages/lint/**", "packages/tools/**", "ze-factory/**"],
       "rules": {
         "@better-effect/core-mcwa-only": "off",
         "@better-effect/no-runtime-sniffing": "off"
@@ -214,9 +207,6 @@
     },
     {
       "files": [
-        "packages/ai-sdlc/tools/agent-director/src/**/*.ts",
-        "packages/ai-sdlc/tools/pick/src/**/*.ts",
-        "packages/ai-sdlc/tools/process-docs/src/**/*.ts",
         "packages/cache/src/**/*.ts",
         "packages/cli/src/**/*.ts",
         "packages/core/src/**/*.ts",
@@ -237,15 +227,18 @@
         "packages/tools/io/src/**/*.ts",
         "packages/tools/lint-config/src/**/*.ts",
         "packages/tools/lint-parity/src/**/*.ts",
-        "packages/tools/otel-report/src/**/*.ts",
         "packages/tools/package-check/src/**/*.ts",
         "packages/tools/plan-base-check/src/**/*.ts",
         "packages/tools/preflight/src/**/*.ts",
         "packages/tools/queue-verdict/src/**/*.ts",
         "packages/tools/release-version/src/**/*.ts",
         "packages/tools/test-support/src/**/*.ts",
-        "packages/tools/worker-report/src/**/*.ts",
-        "packages/wire/src/**/*.ts"
+        "packages/wire/src/**/*.ts",
+        "ze-factory/adapters/telemetry/src/**/*.ts",
+        "ze-factory/apps/worker-report/src/**/*.ts",
+        "ze-factory/legacy/agent-director/src/**/*.ts",
+        "ze-factory/legacy/pick/src/**/*.ts",
+        "ze-factory/legacy/process-docs/src/**/*.ts"
       ],
       "rules": {
         "@better-effect/no-repo-paths": [
@@ -264,12 +257,7 @@
       }
     },
     {
-      "files": [
-        "packages/*/src/**/*.ts",
-        "tools/**/*.ts",
-        "packages/ai-sdlc/tools/**/*.ts",
-        "ze-factory/**/*.ts"
-      ],
+      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts", "ze-factory/**/*.ts"],
       "rules": {
         "local/no-file-wide-disable": "error"
       }

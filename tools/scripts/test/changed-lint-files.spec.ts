@@ -107,17 +107,18 @@ describe('[changed-lint-files] the files a change touches', () => {
     expect(outside.filter(inScope)).toStrictEqual([]);
   });
 
-  it('[CLF-12] sources of an AI SDLC tool package and the AI SDLC tool tests are in scope, their config is not', () => {
+  it('[CLF-12] sources of an AI SDLC tool package and the AI SDLC tool tests under ze-factory/legacy are in scope, their config is not, and the old place is no longer a source', () => {
     const inside = [
-      'packages/ai-sdlc/tools/pick/src/x.ts',
-      'packages/ai-sdlc/tools/pick/src/airlocks/b.ts',
-      'packages/ai-sdlc/tools/test/x.spec.ts',
-      'packages/ai-sdlc/tools/test/support/y.ts',
+      'ze-factory/legacy/pick/src/x.ts',
+      'ze-factory/legacy/pick/src/airlocks/b.ts',
+      'ze-factory/legacy/test/x.spec.ts',
+      'ze-factory/legacy/test/support/y.ts',
     ];
     const outside = [
-      'packages/ai-sdlc/tools/rstest.config.ts',
-      'packages/ai-sdlc/tools/pick/project.json',
-      'packages/ai-sdlc/tools/test/fixtures/x.ts',
+      'ze-factory/legacy/rstest.config.ts',
+      'ze-factory/legacy/pick/project.json',
+      'ze-factory/legacy/test/fixtures/x.ts',
+      'packages/ai-sdlc/tools/pick/src/x.ts',
     ];
     expect(inside.filter(inScope)).toStrictEqual(inside);
     expect(outside.filter(inScope)).toStrictEqual([]);

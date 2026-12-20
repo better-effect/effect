@@ -392,57 +392,6 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  packages/ai-sdlc/tools/agent-director:
-    dependencies:
-      '@better-effect/core':
-        specifier: workspace:*
-        version: link:../../../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../../kernel
-      '@better-effect/schedule':
-        specifier: workspace:*
-        version: link:../../../schedule
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../../../tools/io
-      '@better-effect/tools-otel-report':
-        specifier: workspace:*
-        version: link:../../../tools/otel-report
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../pick
-      '@better-effect/tools-worker-report':
-        specifier: workspace:*
-        version: link:../../../tools/worker-report
-
-  packages/ai-sdlc/tools/pick:
-    dependencies:
-      '@better-effect/cache':
-        specifier: workspace:*
-        version: link:../../../cache
-      '@better-effect/core':
-        specifier: workspace:*
-        version: link:../../../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../../kernel
-      '@better-effect/schedule':
-        specifier: workspace:*
-        version: link:../../../schedule
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../../../tools/io
-
-  packages/ai-sdlc/tools/process-docs:
-    dependencies:
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../../kernel
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../../../tools/io
-
   packages/cache:
     devDependencies:
       '@better-effect/core':
@@ -632,7 +581,7 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../ai-sdlc/tools/pick
+        version: link:../../../ze-factory/legacy/pick
 
   packages/tools/global-changes:
     dependencies:
@@ -690,15 +639,6 @@ importers:
         specifier: workspace:*
         version: link:../../kernel
 
-  packages/tools/otel-report:
-    dependencies:
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../kernel
-      '@better-effect/tools-process-docs':
-        specifier: workspace:*
-        version: link:../../ai-sdlc/tools/process-docs
-
   packages/tools/package-check:
     dependencies:
       '@better-effect/kernel':
@@ -718,7 +658,7 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../ai-sdlc/tools/pick
+        version: link:../../../ze-factory/legacy/pick
 
   packages/tools/preflight:
     dependencies:
@@ -777,7 +717,7 @@ importers:
         version: link:../preflight
       '@better-effect/tools-process-docs':
         specifier: workspace:*
-        version: link:../../ai-sdlc/tools/process-docs
+        version: link:../../../ze-factory/legacy/process-docs
       '@better-effect/tools-test-support':
         specifier: workspace:*
         version: link:../test-support
@@ -792,21 +732,6 @@ importers:
         specifier: 'catalog:'
         version: 0.12.6
 
-  packages/tools/worker-report:
-    dependencies:
-      '@better-effect/core':
-        specifier: workspace:*
-        version: link:../../core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../kernel
-      '@better-effect/tools-otel-report':
-        specifier: workspace:*
-        version: link:../otel-report
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../../ai-sdlc/tools/pick
-
   packages/wire:
     devDependencies:
       '@better-effect/core':
@@ -815,6 +740,81 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../kernel
+
+  ze-factory/adapters/telemetry:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-process-docs':
+        specifier: workspace:*
+        version: link:../../legacy/process-docs
+
+  ze-factory/apps/worker-report:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-otel-report':
+        specifier: workspace:*
+        version: link:../../adapters/telemetry
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../legacy/pick
+
+  ze-factory/legacy/agent-director:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/schedule':
+        specifier: workspace:*
+        version: link:../../../packages/schedule
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+      '@better-effect/tools-otel-report':
+        specifier: workspace:*
+        version: link:../../adapters/telemetry
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
+      '@better-effect/tools-worker-report':
+        specifier: workspace:*
+        version: link:../../apps/worker-report
+
+  ze-factory/legacy/pick:
+    dependencies:
+      '@better-effect/cache':
+        specifier: workspace:*
+        version: link:../../../packages/cache
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/schedule':
+        specifier: workspace:*
+        version: link:../../../packages/schedule
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+
+  ze-factory/legacy/process-docs:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
 
 packages:
 

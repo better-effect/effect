@@ -3,18 +3,18 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
-import type { SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
-import { PickError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
-import type { GhFailure } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import type { SessionTelemetry } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { PickError } from '../../../ze-factory/legacy/pick/src/index.ts';
+import type { GhFailure } from '../../../ze-factory/legacy/pick/src/index.ts';
 import {
   claims,
   pullsByIssue,
-} from '../../../packages/tools/worker-report/src/airlocks/tracker.ts';
-import type { GhRead } from '../../../packages/tools/worker-report/src/airlocks/tracker.ts';
+} from '../../../ze-factory/apps/worker-report/src/airlocks/tracker.ts';
+import type { GhRead } from '../../../ze-factory/apps/worker-report/src/airlocks/tracker.ts';
 import {
   readTracker,
   workerReport,
-} from '../../../packages/tools/worker-report/src/worker-report.ts';
+} from '../../../ze-factory/apps/worker-report/src/worker-report.ts';
 import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import {
   claimOf,
@@ -41,13 +41,13 @@ import {
   textOfRows,
   USAGE,
   DEFAULT_DIAGNOSIS_LIMITS,
-} from '../../../packages/tools/worker-report/src/index.ts';
+} from '../../../ze-factory/apps/worker-report/src/index.ts';
 import type {
   Claim,
   Environment,
   Facts,
   Worktree,
-} from '../../../packages/tools/worker-report/src/index.ts';
+} from '../../../ze-factory/apps/worker-report/src/index.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;

@@ -30,9 +30,7 @@ const ARROW_END = /\s*=>$/u;
 const ALONE = /^[\s,]*$/u;
 
 export function isSourcePath(file: string): boolean {
-  return /^(?:packages\/(?:tools\/|ai-sdlc\/tools\/)?[^/]+|ze-factory\/[^/]+\/[^/]+)\/src\/.+\.ts$/u.test(
-    file,
-  );
+  return /^(?:packages\/(?:tools\/)?[^/]+|ze-factory\/[^/]+\/[^/]+)\/src\/.+\.ts$/u.test(file);
 }
 
 export function isToolScript(file: string): boolean {

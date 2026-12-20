@@ -15,7 +15,7 @@
       "path": "../../kernel/tsconfig.lib.json"
     },
     {
-      "path": "../../ai-sdlc/tools/agent-director/tsconfig.lib.json"
+      "path": "../../../ze-factory/legacy/agent-director/tsconfig.lib.json"
     },
     {
       "path": "../../core/tsconfig.lib.json"
@@ -24,7 +24,7 @@
       "path": "../test-support/tsconfig.lib.json"
     },
     {
-      "path": "../../ai-sdlc/tools/process-docs/tsconfig.lib.json"
+      "path": "../../../ze-factory/legacy/process-docs/tsconfig.lib.json"
     },
     {
       "path": "../preflight/tsconfig.lib.json"

@@ -17,7 +17,7 @@ import {
   USAGE,
 } from '../../../packages/tools/plan-base-check/src/index.ts';
 import type { Outcome, PlanSource } from '../../../packages/tools/plan-base-check/src/index.ts';
-import { GhRateLimitError } from '../../../packages/ai-sdlc/tools/pick/src/index.ts';
+import { GhRateLimitError } from '../../../ze-factory/legacy/pick/src/index.ts';
 import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { flagValue, nxRunArgs } from '../../../packages/tools/repo-checks/src/index.ts';
 

@@ -1,23 +1,26 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { limitsOf } from '../../../ai-sdlc/tools/agent-director/src/limits.ts';
-import { markerTextsOf } from '../../../ai-sdlc/tools/agent-director/src/markers.ts';
-import { WORK_STATE_NAMES } from '../../../ai-sdlc/tools/agent-director/src/constants.ts';
-import { routeDocProblems } from '../../../ai-sdlc/tools/agent-director/src/route-docs.ts';
-import { REQUIRED_INPUTS, ROUTE_LINES } from '../../../ai-sdlc/tools/agent-director/src/route.ts';
+import { limitsOf } from '../../../../ze-factory/legacy/agent-director/src/limits.ts';
+import { markerTextsOf } from '../../../../ze-factory/legacy/agent-director/src/markers.ts';
+import { WORK_STATE_NAMES } from '../../../../ze-factory/legacy/agent-director/src/constants.ts';
+import { routeDocProblems } from '../../../../ze-factory/legacy/agent-director/src/route-docs.ts';
+import {
+  REQUIRED_INPUTS,
+  ROUTE_LINES,
+} from '../../../../ze-factory/legacy/agent-director/src/route.ts';
 import {
   parseTransitions,
   stagesOf,
-} from '../../../ai-sdlc/tools/agent-director/src/transition-docs.ts';
+} from '../../../../ze-factory/legacy/agent-director/src/transition-docs.ts';
 import {
   allowedEffectsOf,
   notWorkerRows,
-} from '../../../ai-sdlc/tools/agent-director/src/transition-rows.ts';
+} from '../../../../ze-factory/legacy/agent-director/src/transition-rows.ts';
 import {
   markerKeyOf,
   markerPrefixesOf,
-} from '../../../ai-sdlc/tools/agent-director/src/route-facts.ts';
+} from '../../../../ze-factory/legacy/agent-director/src/route-facts.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const ROUTES = 'ai-sdlc/routes';

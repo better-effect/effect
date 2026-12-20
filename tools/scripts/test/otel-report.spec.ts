@@ -14,8 +14,11 @@ import {
   slotOf,
   tableOf,
   textOf,
-} from '../../../packages/tools/otel-report/src/index.ts';
-import type { Options, SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import type {
+  Options,
+  SessionTelemetry,
+} from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import { mainOf, reportOf } from './support/otel-report-ops.ts';
 
 const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });

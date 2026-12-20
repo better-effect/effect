@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { globSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +11,7 @@ const SPEC_FOLDERS: readonly string[] = ['scripts/test', 'lint-fixtures/test'];
 const GROUP_PREFIX = 'test-';
 const RUN_PREFIX = 'rstest run ';
 const FILTER_PATTERN = /^(?:scripts|lint-fixtures)\/test\/[\w./-]*$/u;
-const AI_SDLC_TOOLS = path.resolve(TOOLS_ROOT, '../packages/ai-sdlc/tools');
+const AI_SDLC_TOOLS = path.resolve(TOOLS_ROOT, '../ze-factory/legacy');
 const AGENT_DIRECTOR_PREFIX = 'agent-director-';
 const AI_SDLC_SUITES: readonly string[] = [
   'layout',
@@ -200,8 +201,7 @@ async function readAISdlcConfig(): Promise<SuiteConfig> {
   const url = pathToFileURL(path.join(AI_SDLC_TOOLS, 'rstest.config.ts')).href;
   const loaded: unknown = await import(url);
   const config = isRecord(loaded) ? loaded['default'] : undefined;
-  if (!isRecord(config))
-    assert.fail('packages/ai-sdlc/tools/rstest.config.ts has no default config');
+  if (!isRecord(config)) assert.fail('ze-factory/legacy/rstest.config.ts has no default config');
   const include = config['include'];
   return {
     include: Array.isArray(include) ? include.filter((item) => typeof item === 'string') : [],
@@ -214,7 +214,7 @@ function readJSON(file: string): unknown {
 }
 
 describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
-  it('[TG-11] the rstest config of packages/ai-sdlc/tools discovers its seven suites and the agent-director suites', async () => {
+  it('[TG-11] the rstest config of ze-factory/legacy discovers its seven suites and the agent-director suites', async () => {
     const aiSdlcConfig = await readAISdlcConfig();
     expect(aiSdlcConfig.exclude).toBeUndefined();
     const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>
@@ -237,5 +237,20 @@ describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools
     expect(optionOf(targets['process-trace'], 'command')).toBe(
       'nx run tools-process-docs:trace --logs={args.logs}',
     );
+  });
+
+  it('[TG-13] no tracked file stays at the old folders of the moved packages, so a stale copy cannot register a package again', () => {
+    const listed = spawnSync(
+      'git',
+      [
+        'ls-files',
+        'packages/ai-sdlc',
+        'packages/tools/otel-report',
+        'packages/tools/worker-report',
+      ],
+      { cwd: path.resolve(TOOLS_ROOT, '..'), encoding: 'utf8' },
+    );
+    expect(listed.status).toBe(0);
+    expect(listed.stdout.trim()).toBe('');
   });
 });

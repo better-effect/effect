@@ -1,0 +1,146 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { run } from '@better-effect/kernel';
+import { execOf } from '../agent-director/src/airlocks/exec.ts';
+import { HOME_FILES, HOME_VARIABLE } from '../agent-director/src/constants.ts';
+import { sampleState } from './support/agent-director/fixtures.ts';
+
+const ROOT = path.resolve(import.meta.dirname, '../../..');
+const MAIN = path.join(ROOT, 'ze-factory/legacy/agent-director/src/main.ts');
+const CONFIG = path.join(ROOT, 'tools/config/agent-director/agent-director.json');
+const E2E_TIMEOUT_MS = 60_000;
+
+interface Ended {
+  readonly code: number;
+  readonly text: string;
+}
+
+describe('agent-director main e2e: unit tests generated from this BDD description: Given a temp home and the real main.ts started by node, When the flags that need no GitHub are given, Then the process answers with the documented text and exit code', () => {
+  let home = '';
+
+  beforeEach(() => {
+    home = mkdtempSync(path.join(tmpdir(), 'ad-main-'));
+  });
+
+  afterEach(() => {
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  const started = async (args: readonly string[]): Promise<Ended> => {
+    const exec = execOf({ ...process.env, [HOME_VARIABLE]: home });
+    const result = await run(
+      exec({
+        command: process.execPath,
+        args: ['--conditions=@better-effect/source', MAIN, '--config', CONFIG, ...args],
+        cwd: ROOT,
+        timeout: E2E_TIMEOUT_MS,
+      }),
+    );
+    return result.kind === 'ok'
+      ? { code: result.value.code, text: `${result.value.stdout}${result.value.stderr}` }
+      : { code: -1, text: result.kind };
+  };
+
+  it(
+    '[ADEM-01] --help prints the usage with the flags of the runner and exits 0',
+    async () => {
+      const ended = await started(['--help']);
+      expect(ended.code).toBe(0);
+      for (const flag of [
+        '--once',
+        '--max-items-per-slot',
+        '--base-ref',
+        '--hc',
+        '--check-core',
+        '--dry-run',
+        '--first',
+      ]) {
+        expect(ended.text).toContain(flag);
+      }
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  it(
+    '[ADEM-02] an unknown flag exits 2 and names the flag',
+    async () => {
+      const ended = await started(['--bogus']);
+      expect(ended.code).toBe(2);
+      expect(ended.text).toContain('--bogus');
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  it(
+    '[ADEM-03] --status with no state file in the home exits 0 and says so',
+    async () => {
+      const ended = await started(['--status']);
+      expect(ended.code).toBe(0);
+      expect(ended.text).toContain('no state file');
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  it(
+    '[ADEM-04] --status reads the state file of AGENT_DIRECTOR_HOME',
+    async () => {
+      writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify(sampleState()));
+      const ended = await started(['--status']);
+      expect(ended.code).toBe(0);
+      expect(ended.text).toContain('mbp-worker-1');
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  it(
+    '[ADEM-05] --stop with no running director exits 0 and writes nothing',
+    async () => {
+      const ended = await started(['--stop']);
+      expect(ended.code).toBe(0);
+      expect(ended.text).toContain('Nothing to stop');
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  it(
+    '[ADEM-06] a flag with a wrong value exits 2 before anything is read',
+    async () => {
+      const ended = await started(['--max-items', 'many']);
+      expect(ended.code).toBe(2);
+    },
+    E2E_TIMEOUT_MS,
+  );
+
+  it('[ADEM-07] the root script runs this main.ts with the config file that exists', () => {
+    const scripts: unknown = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const text = JSON.stringify(scripts);
+    expect(text).toContain('ze-factory/legacy/agent-director/src/main.ts');
+    expect(text).toContain('tools/config/agent-director/agent-director.json');
+    const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
+    expect(typeof config === 'object' && config !== null ? Object.keys(config) : []).toEqual(
+      expect.arrayContaining(['cleanRoom', 'attemptsFolder']),
+    );
+  });
+
+  it('[ADEM-08] the config names the report tools and the self paths under ze-factory, and no command names the old folders', () => {
+    const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
+    const record: Readonly<Record<string, unknown>> =
+      typeof config === 'object' && config !== null ? { ...config } : {};
+    const command = (key: string): string => JSON.stringify(record[key]);
+    expect(command('otelReport')).toContain('ze-factory/adapters/telemetry/src/main.ts');
+    expect(command('workerReport')).toContain('ze-factory/apps/worker-report/src/main.ts');
+    expect(command('cleanRoom')).toContain('ze-factory');
+    const selfPaths = record['selfPaths'];
+    expect(Array.isArray(selfPaths) ? selfPaths : []).toEqual([
+      'ze-factory/legacy/agent-director',
+      'ze-factory/legacy/pick',
+    ]);
+    const text = JSON.stringify(record);
+    expect(text).not.toContain('packages/ai-sdlc');
+    expect(text).not.toContain('packages/tools/otel-report');
+    expect(text).not.toContain('packages/tools/worker-report');
+    expect(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).not.toContain('packages/ai-sdlc');
+  });
+});
