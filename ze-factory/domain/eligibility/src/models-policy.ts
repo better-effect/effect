@@ -182,6 +182,7 @@ export function vendorPolicyOf(policy: ModelsPolicy, anyReviewer = false): Vendo
       vendorOf: vendorOfModel,
       sameVendorReviewers: unique(policy.vendors.map((known) => known.vendor)),
       planReviewerOf: () => undefined,
+      unknownAuthorsAllowed: true,
     };
   }
   return {

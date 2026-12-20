@@ -380,6 +380,24 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     );
   });
 
+  it('[ADEL-39B] with any reviewer an author marker with no worker id no longer blocks the review, a known contributor is still refused, and a missing author model stays unknown', () => {
+    const open: VendorPolicy = { ...POLICY, unknownAuthorsAllowed: true };
+    const s = snap([`GREEN READY round=1 model=${GPT}`]);
+    expect(mayWork(s, worker(B, GROK), 'code-review', open)).toStrictEqual({
+      kind: 'yes',
+      independence: 'cross-vendor',
+    });
+    const mixed = snap([`GREEN READY round=1 worker=${B} model=${GPT}`]);
+    expect(mayWork(mixed, worker(B, GROK), 'code-review', open)).toStrictEqual({
+      kind: 'no',
+      why: 'contributor',
+    });
+    expect(mayWork(snap([]), worker(B, GROK), 'code-review', open)).toStrictEqual({
+      kind: 'unknown',
+      why: 'no author model',
+    });
+  });
+
   it('[ADEL-40] a verdict line that is neither approved nor changes requested is no verdict', () => {
     const s = snap(['VERDICT: MAYBE\nROUND: 1']);
     expect(verdictsOf(itemMarkers(s))).toHaveLength(0);

@@ -331,6 +331,7 @@ export interface VendorPolicy {
   readonly vendorOf: (model: string) => string | undefined;
   readonly sameVendorReviewers: readonly string[];
   readonly planReviewerOf: (authorVendor: string) => string | undefined;
+  readonly unknownAuthorsAllowed?: boolean;
 }
 export interface StartReport {
   readonly telemetry: boolean;

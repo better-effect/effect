@@ -157,6 +157,8 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     ]);
     expect(vendors.planReviewerOf('OpenAI')).toBeUndefined();
     expect(vendorPolicyOf(policy(), false).planReviewerOf('OpenAI')).toBe('Anthropic');
+    expect(vendors.unknownAuthorsAllowed).toBe(true);
+    expect(vendorPolicyOf(policy(), false).unknownAuthorsAllowed).toBeUndefined();
   });
 
   it('[AD-POL-13] listedIDs holds the claude ids of the real models.md and the Claude pattern selects the same list as the old claudeModels (valid)', async () => {

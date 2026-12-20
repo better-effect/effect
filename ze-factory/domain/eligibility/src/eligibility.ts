@@ -28,15 +28,17 @@ import type {
   MarkerWord,
   ItemMarker,
   Verdict,
-  Contributors,
 } from './eligibility-types.ts';
 
+import {
+  AUTHOR_WORDS,
+  contributorsOf,
+  knownContributors,
+  planClaimBefore,
+} from './contributors.ts';
+
+export { AUTHOR_WORDS, contributorsOf } from './contributors.ts';
 export const LATE_REVIEW_ROUND = 3;
-export const AUTHOR_WORDS: Readonly<Record<Artifact, readonly MarkerWord[]>> = Object.freeze({
-  plan: Object.freeze<MarkerWord[]>(['PLAN READY', 'VERIFIED']),
-  tests: Object.freeze<MarkerWord[]>(['RED READY', 'DISPUTE ACCEPTED']),
-  code: Object.freeze<MarkerWord[]>(['GREEN READY']),
-});
 export const STAGE_OF_WORD: Readonly<Record<string, ReviewStage>> = Object.freeze({
   'PLAN READY': 'plan-review',
   VERIFIED: 'plan-review',
@@ -64,7 +66,6 @@ const WORDS: readonly MarkerWord[] = Object.freeze([
 ]);
 const VERDICT_HEAD = 'VERDICT:';
 const VERDICT_LINES = 3;
-const NO_WORKER = 'author marker without a worker id';
 
 function wordOf(line: string): MarkerWord | undefined {
   if (line.startsWith(VERDICT_HEAD)) return 'VERDICT';
@@ -95,31 +96,6 @@ export function itemMarkers(s: EligibilitySnapshot): readonly ItemMarker[] {
     const gap = timeOf(a.createdAt) - timeOf(b.createdAt);
     return gap === 0 ? a.id - b.id : gap;
   });
-}
-
-function planClaimBefore(m: readonly ItemMarker[], marker: ItemMarker): ItemMarker | undefined {
-  const at = m.indexOf(marker);
-  return m
-    .slice(0, Math.max(at, 0))
-    .findLast((earlier) => earlier.word === 'CLAIM' && earlier.fields.get('stage') === 'plan');
-}
-
-function workerOf(marker: ItemMarker, key: string): string | undefined {
-  return marker.fields.get(key) ?? marker.fields.get('worker');
-}
-
-export function contributorsOf(m: readonly ItemMarker[], artifact: Artifact): Contributors {
-  const ids = new Set<string>();
-  for (const marker of m.filter((each) => AUTHOR_WORDS[artifact].includes(each.word))) {
-    const claim = marker.word === 'VERIFIED' ? planClaimBefore(m, marker) : undefined;
-    if (marker.word === 'VERIFIED' && claim === undefined) {
-      return { kind: 'unknown', why: 'VERIFIED with no plan claim' };
-    }
-    const id = claim === undefined ? workerOf(marker, 'planner') : claim.fields.get('worker');
-    if (id === undefined) return { kind: 'unknown', why: NO_WORKER };
-    ids.add(id);
-  }
-  return { kind: 'ok', ids };
 }
 
 function newestAuthor(m: readonly ItemMarker[], artifact: Artifact): ItemMarker | undefined {
@@ -345,7 +321,7 @@ function reviewEligibility(
 ): Eligibility {
   const m = itemMarkers(s);
   const artifact = REVIEW_ARTIFACT[stage];
-  const contributors = contributorsOf(m, artifact);
+  const contributors = knownContributors(m, artifact, policy);
   if (contributors.kind === 'unknown') return contributors;
   if (contributors.ids.has(worker.agentId)) return { kind: 'no', why: 'contributor' };
   const late = lateRound(verdictsOf(m), stage, worker.agentId);

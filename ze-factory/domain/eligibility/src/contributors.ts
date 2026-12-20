@@ -1,0 +1,48 @@
+import type { VendorPolicy } from '@better-effect/zf-model/internal/model.ts';
+import type { Artifact, Contributors, ItemMarker, MarkerWord } from './eligibility-types.ts';
+
+export const AUTHOR_WORDS: Readonly<Record<Artifact, readonly MarkerWord[]>> = Object.freeze({
+  plan: Object.freeze<MarkerWord[]>(['PLAN READY', 'VERIFIED']),
+  tests: Object.freeze<MarkerWord[]>(['RED READY', 'DISPUTE ACCEPTED']),
+  code: Object.freeze<MarkerWord[]>(['GREEN READY']),
+});
+const NO_WORKER = 'author marker without a worker id';
+
+export function planClaimBefore(
+  m: readonly ItemMarker[],
+  marker: ItemMarker,
+): ItemMarker | undefined {
+  const at = m.indexOf(marker);
+  return m
+    .slice(0, Math.max(at, 0))
+    .findLast((earlier) => earlier.word === 'CLAIM' && earlier.fields.get('stage') === 'plan');
+}
+
+function workerOf(marker: ItemMarker, key: string): string | undefined {
+  return marker.fields.get(key) ?? marker.fields.get('worker');
+}
+
+export function contributorsOf(m: readonly ItemMarker[], artifact: Artifact): Contributors {
+  const ids = new Set<string>();
+  for (const marker of m.filter((each) => AUTHOR_WORDS[artifact].includes(each.word))) {
+    const claim = marker.word === 'VERIFIED' ? planClaimBefore(m, marker) : undefined;
+    if (marker.word === 'VERIFIED' && claim === undefined) {
+      return { kind: 'unknown', why: 'VERIFIED with no plan claim' };
+    }
+    const id = claim === undefined ? workerOf(marker, 'planner') : claim.fields.get('worker');
+    if (id === undefined) return { kind: 'unknown', why: NO_WORKER };
+    ids.add(id);
+  }
+  return { kind: 'ok', ids };
+}
+
+export function knownContributors(
+  m: readonly ItemMarker[],
+  artifact: Artifact,
+  policy: VendorPolicy,
+): Contributors {
+  const read = contributorsOf(m, artifact);
+  return read.kind === 'unknown' && policy.unknownAuthorsAllowed === true
+    ? { kind: 'ok', ids: new Set<string>() }
+    : read;
+}
