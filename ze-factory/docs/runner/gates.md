@@ -14,7 +14,7 @@ Package: `ze-factory/domain/gates`. It does the checks that run before a push.
 
 ## The test-scope check
 
-- The runner runs the check at each RED push, with `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_HEAD_REF` and `PR_BODY` set. The action `build:red-scope-check-with-plan` sets all four in one command: it is the form for a person.
+- The runner runs the check at each RED push. It gives the gate the approved red-files list of the plan. The script reads that list only when `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `GITHUB_HEAD_REF` and `PR_BODY` are set. The action `build:red-scope-check-with-plan` sets all four in one command: it is the form for a person.
 - When the branch does not hold the newest main (`vcs:holds-newest-main` exits 1), run the check from the main checkout on `origin/main` (`vcs:stand-on-main`): the check only reads files, so it needs no worktree. Give it the same RED commit.
 - The check uses the newest verdict of the issue that has a line that starts with `stage=plan-review`. When the approving verdict has no such line, add it to that verdict: edit the comment with `tracker:edit-comment` and put the line below `ROUND:`, with the round, reviewer, models and sha that the verdict names. Change nothing else in the verdict. A worker cannot edit a comment, so a worker asks a person.
 
