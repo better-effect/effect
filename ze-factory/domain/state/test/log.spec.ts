@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { StateError } from '../agent-director/src/errors.ts';
-import { makeLog } from '../agent-director/src/log.ts';
+import { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { makeLog } from '../src/log.ts';
 
 const START = Date.UTC(2026, 11, 18, 10, 0, 0);
 
