@@ -34,7 +34,13 @@ import {
   trimmed,
   withoutOtel,
 } from './setup-codex.ts';
-import { hasGrokBlock, hasTelemetryTable, withGrokBlock, withoutGrokBlock } from './setup-grok.ts';
+import {
+  hasGrokBlock,
+  hasTelemetryTable,
+  ownTableHasOtel,
+  withGrokBlock,
+  withoutGrokBlock,
+} from './setup-grok.ts';
 import {
   envHas,
   envSet,
@@ -583,6 +589,8 @@ function checkGrok(setup: Setup): Op<void> {
     }
     const text = valueOf(readText(paths.grok)) ?? '';
     if (hasGrokBlock(text)) report.pass(`Grok (${paths.grok}, otel block in the config)`);
+    else if (ownTableHasOtel(text))
+      report.pass(`Grok (${paths.grok}, otel keys in its own [telemetry] table)`);
     else if (hasTelemetryTable(text))
       report.fail(
         `Grok (${paths.grok} has its own [telemetry] table: set the otel_* keys by hand)`,
@@ -649,7 +657,12 @@ function installGrok(setup: Setup): Op<void, SetupError> {
       report.skip('Grok is not installed');
       return;
     }
-    const next = withGrokBlock(valueOf(readText(paths.grok)) ?? '');
+    const current = valueOf(readText(paths.grok)) ?? '';
+    if (!hasGrokBlock(current) && ownTableHasOtel(current)) {
+      report.pass(`Grok (${paths.grok}, otel keys in its own [telemetry] table)`);
+      return;
+    }
+    const next = withGrokBlock(current);
     if (next === undefined) {
       report.fail(
         `Grok (${paths.grok} has its own [telemetry] table: set the otel_* keys by hand)`,
