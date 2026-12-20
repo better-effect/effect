@@ -17,7 +17,12 @@ import {
   writeFollowUp,
 } from '../agent-director/src/work-order.ts';
 import type { PrepareContext, Prepared } from '../agent-director/src/work-order.ts';
-import { ORDER_RULES } from '../agent-director/src/work-order-text.ts';
+import {
+  ORDER_RULES,
+  READ_ONLY_RULES,
+  WRITE_FIRST_RULE,
+  READ_ONLY_FIRST_RULE,
+} from '../agent-director/src/work-order-text.ts';
 import { parseWorkOrder } from '../agent-director/src/work-order-schema.ts';
 import { realTables } from './support/agent-director/real-tables.ts';
 import { fakeGit } from './support/agent-director/fake-git.ts';
@@ -196,7 +201,7 @@ async function prepare(
 const METHODS = (b: Bed): string[] => b.git.calls.map((call) => call.method);
 const ORDER_FILE = `${SAMPLE_RUN_DIR}/work-order.json`;
 
-describe('work-order: unit tests generated from this BDD description: Given a claimed item of one of the eight states and fakes for the tracker, git, exec and the run folder, When prepareOrder runs, Then the worktree is made and marked, the five commands run, the inputs and the order are written and the order passes the schema, a line with no model work returns its result with no worktree and no file, a failure keeps what was made, and a follow-up moves the old result aside', () => {
+describe('work-order: unit tests generated from this BDD description: Given a claimed item of one of the eight states and fakes for the tracker, git, exec and the run folder, When prepareOrder runs, Then the worktree is made and marked, the five commands run, the inputs and the order are written and the order passes the schema, a line with no model work returns its result with no worktree and no file, the rules of a read-only order and of a write order differ in rule 1, a failure keeps what was made, and a follow-up moves the old result aside', () => {
   it('[ADWO-01] red with no branch: a new branch from origin/main, marked, five commands, the red route', async () => {
     const { b, out } = await prepare({ state: 'red' });
     expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args).toStrictEqual([
@@ -539,6 +544,20 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
       pull: pullOf({ number: PULL, body: 'RED-SHA: abc1234' }),
     });
     expect(out.kind === 'ordered' ? out.order.facts.frozenSha : '').toBe('abc1234');
+  });
+
+  it('[ADWO-31] the rules follow the kind of the order: a read-only plan order and a plan-review order get the read-only first rule, a red order with a worktree gets the work-in-the-worktree rule', async () => {
+    const rulesOf = async (state: WorkState): Promise<readonly string[]> => {
+      const { out } = await prepare({ state });
+      return out.kind === 'ordered' ? out.order.rules : [];
+    };
+    expect(await rulesOf('plan')).toStrictEqual(READ_ONLY_RULES);
+    expect(await rulesOf('plan-review')).toStrictEqual(READ_ONLY_RULES);
+    expect(await rulesOf('red')).toStrictEqual(ORDER_RULES);
+    const { b } = await prepare({ state: 'plan' });
+    const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`) ?? '';
+    expect(text.split('\n')).toContain(`1. ${READ_ONLY_FIRST_RULE}`);
+    expect(text).not.toContain(WRITE_FIRST_RULE);
   });
 });
 

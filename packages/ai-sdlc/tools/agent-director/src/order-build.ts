@@ -21,7 +21,7 @@ import { checksOfState } from './snapshot.ts';
 import { allowedEffectsOf } from './transition-rows.ts';
 import type { StopSignal } from './prepare.ts';
 import type { Claimed } from './steps.ts';
-import { ORDER_RULES } from './work-order-text.ts';
+import { orderRulesOf } from './work-order-text.ts';
 import type { BaseStand } from './base-stand.ts';
 import type { Op } from '@better-effect/kernel';
 
@@ -142,6 +142,6 @@ export function orderOf(parts: OrderParts): WorkOrder {
     inputs: parts.inputs,
     allowedEffects: allowedEffectsOf(claimed.state),
     limits: { inputRounds: 5, gateRounds: 3 },
-    rules: ORDER_RULES,
+    rules: orderRulesOf(worktree === undefined),
   };
 }

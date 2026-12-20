@@ -1,9 +1,18 @@
+import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
+import { BODY_MAX } from '../agent-director/src/result.ts';
+import { rowRules } from '../agent-director/src/transition-rows.ts';
+import { WORK_STATE_NAMES } from '../agent-director/src/constants.ts';
 import {
   CORE_RULE,
   ORDER_RULES,
+  orderRulesOf,
+  READ_ONLY_FIRST_RULE,
+  READ_ONLY_RULES,
   renderFollowUp,
   renderOrder,
+  swapExampleOf,
+  WRITE_FIRST_RULE,
 } from '../agent-director/src/work-order-text.ts';
 import { sampleOrder } from './support/agent-director/fixtures.ts';
 
@@ -18,10 +27,10 @@ const HEADINGS = [
 ];
 
 function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
-  return renderOrder(sampleOrder({ rules: ORDER_RULES, ...patch }));
+  return renderOrder(sampleOrder({ rules: orderRulesOf(patch.worktree === null), ...patch }));
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the seven rules and the answer are named, a read-only run says so, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the seven rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -226,5 +235,63 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(ORDER_RULES[1]).toBe(
       'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
     );
+  });
+
+  it('[ADWX-19] the answer part states the size cap of a body file from the constant of the result check, and says to shorten a larger text, a plan too', () => {
+    expect(BODY_MAX).toBe(65_536);
+    expect(orderWith().split('\n')).toContain(
+      `- A body file holds 1 to ${String(BODY_MAX)} bytes. The agent-director refuses a file that is empty or larger, and it never cuts a file. When a text is larger, shorten it until the file fits: this holds for a plan too. Check the size of the file before you write the result file.`,
+    );
+  });
+
+  it('[ADWX-20] the answer part gives one swap example with bare stage names next to the comment example, and says that the stage prefix is refused', () => {
+    const lines = orderWith({ state: 'plan-review' }).split('\n');
+    expect(lines).toContain(
+      '- A `swap-state-label` effect has `from`, `to` and `row`. `from` and `to` are bare stage names: write `plan-review`, never `stage:plan-review`. The agent-director refuses a name with the `stage:` prefix. `row` is a key of the transition table in `inputs/transitions.md`.',
+    );
+    expect(lines).toContain(
+      '- Example of a swap effect: `{"kind":"swap-state-label","from":"plan-review","to":"plan","row":"plan-changes"}`. Put the comment effect of the marker of the row before it.',
+    );
+    const at = (needle: string): number => lines.findIndex((line) => line.includes(needle));
+    expect(at('Example of a comment effect')).toBeLessThan(at('Example of a swap effect'));
+  });
+
+  it('[ADWX-21] each example swap names a row of the transition table that starts in its state and ends in the stage of the example', () => {
+    const rows = rowRules();
+    for (const state of WORK_STATE_NAMES) {
+      const text = swapExampleOf(state);
+      if (text === undefined) continue;
+      const parsed: unknown = JSON.parse(text);
+      const example = isRecord(parsed) ? parsed : {};
+      const row = rows.find((candidate) => candidate.key === example['row']);
+      expect(row?.from.some((from) => from === state)).toBe(true);
+      expect(row?.to.some((to) => to === example['to'])).toBe(true);
+      expect(example['from']).toBe(state);
+      expect(String(example['to']).startsWith('stage:')).toBe(false);
+    }
+  });
+
+  it('[ADWX-22] decide has no swap example and an order that allows no swap names none', () => {
+    expect(swapExampleOf('decide')).toBeUndefined();
+    expect(orderWith({ state: 'decide' })).not.toContain('Example of a swap effect');
+    expect(orderWith({ allowedEffects: ['comment'] })).not.toContain('Example of a swap effect');
+  });
+
+  it('[ADWX-23] rule 1 follows the kind of the order: a read-only order changes no file of the repository and uses a scratch worktree only for measurements, a write order works in its worktree', () => {
+    expect(READ_ONLY_FIRST_RULE).toBe(
+      'Change no file of the repository. Use a scratch worktree only for measurements: the one that `inputs/measurements.md` names, or the one that the agent-director makes for your `scratch-worktree` request. Write other files only in the run folder.',
+    );
+    expect(WRITE_FIRST_RULE).toBe(
+      'Work only in the worktree. Write other files only in the run folder.',
+    );
+    expect(orderRulesOf(true)).toStrictEqual(READ_ONLY_RULES);
+    expect(orderRulesOf(false)).toStrictEqual(ORDER_RULES);
+    expect(READ_ONLY_RULES.slice(1)).toStrictEqual(ORDER_RULES.slice(1));
+    const readOnly = orderWith({ worktree: null }).split('\n');
+    expect(readOnly).toContain(`1. ${READ_ONLY_FIRST_RULE}`);
+    expect(readOnly).not.toContain(`1. ${WRITE_FIRST_RULE}`);
+    const write = orderWith().split('\n');
+    expect(write).toContain(`1. ${WRITE_FIRST_RULE}`);
+    expect(write).not.toContain(`1. ${READ_ONLY_FIRST_RULE}`);
   });
 });

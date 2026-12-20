@@ -1,5 +1,7 @@
 import type { OrderInput, WorkOrder } from './documents.ts';
 import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
+import type { WorkState } from './model.ts';
+import { BODY_MAX } from './result.ts';
 import { allowedMarkersOf } from './transition-rows.ts';
 
 export type FollowUpCause =
@@ -27,8 +29,11 @@ export type FollowUpCause =
 export const CORE_RULE =
   'Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.';
 
-export const ORDER_RULES: readonly string[] = Object.freeze([
-  'Work only in the worktree. Write other files only in the run folder.',
+export const WRITE_FIRST_RULE =
+  'Work only in the worktree. Write other files only in the run folder.';
+export const READ_ONLY_FIRST_RULE = `Change no file of the repository. Use a scratch worktree only for measurements: the one that \`inputs/${MEASURE_INDEX}\` names, or the one that the agent-director makes for your \`scratch-worktree\` request. Write other files only in the run folder.`;
+
+const SHARED_RULES: readonly string[] = Object.freeze([
   'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
   'Read each process file from the main clone, not from the worktree.',
   'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.',
@@ -39,6 +44,51 @@ export const ORDER_RULES: readonly string[] = Object.freeze([
   CORE_RULE,
   'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
 ]);
+
+export const ORDER_RULES: readonly string[] = Object.freeze([WRITE_FIRST_RULE, ...SHARED_RULES]);
+export const READ_ONLY_RULES: readonly string[] = Object.freeze([
+  READ_ONLY_FIRST_RULE,
+  ...SHARED_RULES,
+]);
+
+export function orderRulesOf(readOnly: boolean): readonly string[] {
+  return readOnly ? READ_ONLY_RULES : ORDER_RULES;
+}
+
+interface SwapExample {
+  readonly to: string;
+  readonly row: string;
+}
+
+function swapExampleOfState(state: WorkState): SwapExample | undefined {
+  switch (state) {
+    case 'plan':
+      return { to: 'plan-review', row: 'plan-handoff' };
+    case 'plan-review':
+      return { to: 'plan', row: 'plan-changes' };
+    case 'red':
+      return { to: 'red-review', row: 'red-handoff' };
+    case 'red-review':
+      return { to: 'red', row: 'tests-changes' };
+    case 'green':
+      return { to: 'code-review', row: 'green-handoff' };
+    case 'code-review':
+      return { to: 'green', row: 'code-changes' };
+    case 'merge':
+      return { to: 'green', row: 'merge-return' };
+    case 'decide':
+      return undefined;
+    default:
+      return state satisfies never;
+  }
+}
+
+export function swapExampleOf(state: WorkState): string | undefined {
+  const example = swapExampleOfState(state);
+  return example === undefined
+    ? undefined
+    : JSON.stringify({ kind: 'swap-state-label', from: state, to: example.to, row: example.row });
+}
 
 const NONE = 'none';
 
@@ -132,6 +182,21 @@ function commentLines(order: WorkOrder): readonly string[] {
   ];
 }
 
+function swapLines(order: WorkOrder): readonly string[] {
+  const example = swapExampleOf(order.state);
+  if (example === undefined || !order.allowedEffects.includes('swap-state-label')) return [];
+  return [
+    `- A \`swap-state-label\` effect has \`from\`, \`to\` and \`row\`. \`from\` and \`to\` are bare stage names: write \`${order.state}\`, never \`stage:${order.state}\`. The agent-director refuses a name with the \`stage:\` prefix. \`row\` is a key of the transition table in \`inputs/transitions.md\`.`,
+    `- Example of a swap effect: \`${example}\`. Put the comment effect of the marker of the row before it.`,
+  ];
+}
+
+function bodyLines(): readonly string[] {
+  return [
+    `- A body file holds 1 to ${String(BODY_MAX)} bytes. The agent-director refuses a file that is empty or larger, and it never cuts a file. When a text is larger, shorten it until the file fits: this holds for a plan too. Check the size of the file before you write the result file.`,
+  ];
+}
+
 function measureLines(order: WorkOrder): readonly string[] {
   if (measured(order) === undefined) return [];
   return [
@@ -152,6 +217,8 @@ function answerLines(order: WorkOrder): readonly string[] {
     '- `step`: the responsibility file that you worked in last, without `.md`. `summary`: at most 500 characters. `cause`: why, for `blocked`, `paused`, `failed`.',
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
     ...commentLines(order),
+    ...swapLines(order),
+    ...bodyLines(),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\`; \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     '- `trace.read`: each process file that you read, in order. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
   ];
