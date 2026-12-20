@@ -168,7 +168,8 @@
       "files": [
         "packages/*/src/**/*.ts",
         "packages/tools/*/src/**/*.ts",
-        "packages/ai-sdlc/tools/*/src/**/*.ts"
+        "packages/ai-sdlc/tools/*/src/**/*.ts",
+        "ze-factory/*/*/src/**/*.ts"
       ],
       "rules": {
         "@better-effect/core-mcwa-only": "error",
@@ -184,7 +185,8 @@
         "packages/cli/**",
         "packages/lint/**",
         "packages/tools/**",
-        "packages/ai-sdlc/tools/**"
+        "packages/ai-sdlc/tools/**",
+        "ze-factory/**"
       ],
       "rules": {
         "@better-effect/core-mcwa-only": "off",
@@ -249,7 +251,7 @@
         "@better-effect/no-repo-paths": [
           "error",
           {
-            "folders": ["ai-plans", "ai-sdlc", "apps", "docs", "packages", "tools"],
+            "folders": ["ai-plans", "ai-sdlc", "apps", "docs", "packages", "tools", "ze-factory"],
             "files": ["AGENTS.md", "CLAUDE.md", "nx.json", "pnpm-workspace.yaml"]
           }
         ]
@@ -262,7 +264,12 @@
       }
     },
     {
-      "files": ["packages/*/src/**/*.ts", "tools/**/*.ts", "packages/ai-sdlc/tools/**/*.ts"],
+      "files": [
+        "packages/*/src/**/*.ts",
+        "tools/**/*.ts",
+        "packages/ai-sdlc/tools/**/*.ts",
+        "ze-factory/**/*.ts"
+      ],
       "rules": {
         "local/no-file-wide-disable": "error"
       }

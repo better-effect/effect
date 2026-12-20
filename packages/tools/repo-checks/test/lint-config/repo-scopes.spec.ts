@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { expandScope } from '../../../../lint/src/repo/scopes.ts';
@@ -10,7 +10,7 @@ import { REPO_ROOT, REPO_SCOPES, renderOxlintrc } from './repo-scopes.ts';
 const OXLINTRC = '.oxlintrc.json';
 const REPO_CHECKS = 'packages/tools/repo-checks';
 const PACKAGES = (): readonly string[] =>
-  workspacePackages(REPO_ROOT, DISCOVERY.workspaceFile, DISCOVERY.packagesFolder);
+  workspacePackages(REPO_ROOT, DISCOVERY.workspaceFile, DISCOVERY.packagesFolders);
 const REGENERATE = 'pnpm run gen:lint-config';
 const STATIC_OXLINT_KEYS: readonly string[] = [
   'plugins',
@@ -56,6 +56,7 @@ describe('[lint-config] the repository lint config joins the rows with the repos
       'packages/*/src/**/*.ts',
       'packages/tools/*/src/**/*.ts',
       'packages/ai-sdlc/tools/*/src/**/*.ts',
+      'ze-factory/*/*/src/**/*.ts',
     ]);
     expect(REPO_SCOPES.kernel).toStrictEqual(['packages/kernel/**']);
   });
@@ -67,7 +68,9 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     expect(globs).toContain('packages/kit/src/**/*.ts');
     expect(globs).toContain('packages/tools/otel-report/src/**/*.ts');
     expect(globs).toContain('packages/ai-sdlc/tools/process-docs/src/**/*.ts');
-    expect(globs.filter((glob) => !glob.startsWith('packages/'))).toStrictEqual([]);
+    expect(
+      globs.filter((glob) => !glob.startsWith('packages/') && !glob.startsWith('ze-factory/')),
+    ).toStrictEqual([]);
     expect(globs).toStrictEqual(
       PACKAGES()
         .filter((folder) => folder !== REPO_CHECKS)
@@ -97,6 +100,34 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     expect(PACKAGES()).toContain(REPO_CHECKS);
     expect(DISCOVERY.layoutReaders).toStrictEqual([REPO_CHECKS]);
     expect(expandScope(PACKAGE_SRC, REPO_SCOPES)).not.toContain(`${REPO_CHECKS}/src/**/*.ts`);
+  });
+
+  it('[LC-07] the top-level folders hold ze-factory, and the discovery reads the packages folder and the ze-factory folder (valid)', () => {
+    expect(DISCOVERY.packagesFolders).toStrictEqual(['packages', 'ze-factory']);
+    expect(REPO_SCOPES['top-level-folders']).toContain('ze-factory');
+    expect(topLevelFolders(REPO_ROOT, DISCOVERY.workspaceFile)).toContain('ze-factory');
+  });
+
+  it('[LC-08] each ze-factory package folder with a manifest has its src glob in package-src, and no ze-factory glob there lacks a manifest (valid, invalid)', () => {
+    const globs = expandScope(PACKAGE_SRC, REPO_SCOPES);
+    const zeFactory = path.join(REPO_ROOT, 'ze-factory');
+    const manifested = (folder: string): boolean =>
+      existsSync(path.join(REPO_ROOT, folder, 'package.json'));
+    const folders = existsSync(zeFactory)
+      ? readdirSync(zeFactory, { withFileTypes: true })
+          .filter((group) => group.isDirectory())
+          .flatMap((group) =>
+            readdirSync(path.join(zeFactory, group.name), { withFileTypes: true })
+              .filter((entry) => entry.isDirectory())
+              .map((entry) => `ze-factory/${group.name}/${entry.name}`),
+          )
+          .filter(manifested)
+      : [];
+    expect(folders.filter((folder) => !globs.includes(`${folder}/src/**/*.ts`))).toStrictEqual([]);
+    const listed = globs
+      .filter((glob) => glob.startsWith('ze-factory/'))
+      .map((glob) => glob.replace('/src/**/*.ts', ''));
+    expect(listed.filter((folder) => !manifested(folder))).toStrictEqual([]);
   });
 
   it('[LC-04] no-duplicate-error-name gets the source globs and the named-error modules', () => {

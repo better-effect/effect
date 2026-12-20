@@ -34,7 +34,7 @@ const UNSPECIFIED_VALUES = new Set(['', 'set', 'unset', 'unspecified']);
 const USAGE =
   'usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>]';
 const HINT =
-  'A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or packages/ai-sdlc/tools/*/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
+  'A stub belongs in tools/scripts/*.ts, packages/*/src, packages/tools/*/src or packages/ai-sdlc/tools/*/src, ze-factory/<group>/<name>/src; a generated file needs generator= and gate= in .gitattributes on main; move any other file to GREEN, or ask for the plan to list it.';
 const NOT_CHECKED = 'no RED-SHA line: RED scope is not checked';
 const OUTSIDE_HEADING = 'RED scope (Q42, Q43): files outside RED scope since ';
 const IN_SCOPE_HEADING = 'RED scope (Q42, Q43): all files changed since ';
@@ -135,7 +135,7 @@ function numstatRecords(output: string): ReadonlyMap<string, readonly [string, s
   return records;
 }
 
-function sameJson(before: unknown, after: unknown): boolean {
+function sameJSON(before: unknown, after: unknown): boolean {
   return JSON.stringify(before) === JSON.stringify(after);
 }
 
@@ -147,14 +147,14 @@ function childrenOf(value: unknown): ReadonlyMap<string, unknown> | undefined {
 
 function gainsLastItem(before: unknown, after: unknown): boolean {
   if (Array.isArray(before) && Array.isArray(after) && after.length === before.length + 1) {
-    return sameJson(before, after.slice(0, before.length));
+    return sameJSON(before, after.slice(0, before.length));
   }
   const oldChildren = childrenOf(before);
   const newChildren = childrenOf(after);
   if (oldChildren === undefined || newChildren === undefined) return false;
-  if (!sameJson([...oldChildren.keys()], [...newChildren.keys()])) return false;
+  if (!sameJSON([...oldChildren.keys()], [...newChildren.keys()])) return false;
   const changed = [...oldChildren.keys()].filter(
-    (key) => !sameJson(oldChildren.get(key), newChildren.get(key)),
+    (key) => !sameJSON(oldChildren.get(key), newChildren.get(key)),
   );
   const [only] = changed;
   return (

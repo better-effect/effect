@@ -31,7 +31,11 @@
       "{workspaceRoot}/.oxfmtrc.json",
       "{workspaceRoot}/.tool-versions"
     ],
-    "toolsRepo": ["toolsRepoConfig", "{workspaceRoot}/packages/**/*"]
+    "toolsRepo": [
+      "toolsRepoConfig",
+      "{workspaceRoot}/packages/**/*",
+      "{workspaceRoot}/ze-factory/**/*"
+    ]
   },
   "targets": {
     "test-api-map": {
@@ -404,7 +408,13 @@
     "lint": {
       "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
-      "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
+      "inputs": [
+        "default",
+        "lintConfig",
+        "^production",
+        "{workspaceRoot}/packages/**/*.ts",
+        "{workspaceRoot}/ze-factory/**/*.ts"
+      ],
       "options": {
         "commands": [
           "oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",

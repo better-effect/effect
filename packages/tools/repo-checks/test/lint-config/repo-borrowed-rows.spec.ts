@@ -20,9 +20,11 @@ const SRC: readonly string[] = ['packages/*/src/**/*.ts'];
 const TOOL_PACKAGE_SRC: readonly string[] = [
   'packages/tools/*/src/**/*.ts',
   'packages/ai-sdlc/tools/*/src/**/*.ts',
+  'ze-factory/*/*/src/**/*.ts',
 ];
 const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
   'packages/**/*.ts',
+  'ze-factory/**/*.ts',
   'tools/config/**/*.ts',
   'tools/scripts/**/*.ts',
   'tools/lint-local/**/*.ts',
@@ -33,6 +35,7 @@ const STRICT_BOOLEAN_ROOT_FILES: readonly string[] = [
 ];
 const TOOLS: readonly string[] = ['tools/**/*.ts'];
 const AI_SDLC_TOOLS = 'packages/ai-sdlc/tools/**/*.ts';
+const ZE_FACTORY_FILES = 'ze-factory/**/*.ts';
 const STRICT_BOOLEAN_OPTIONS = {
   allowString: false,
   allowNumber: false,
@@ -186,7 +189,7 @@ describe('[repo-borrowed-rows][DL-224] the rows hold what changed-lint listed by
     const found = rowOf(FILE_WIDE);
     expect(found?.host).toStrictEqual(['oxlint']);
     expect(found?.internal).toMatchObject([
-      { gate: 'root', level: 'error', files: [...SRC, ...TOOLS, AI_SDLC_TOOLS] },
+      { gate: 'root', level: 'error', files: [...SRC, ...TOOLS, AI_SDLC_TOOLS, ZE_FACTORY_FILES] },
     ]);
     expect(found?.internal).toHaveLength(1);
   });

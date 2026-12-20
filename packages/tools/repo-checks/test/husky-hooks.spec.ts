@@ -157,18 +157,31 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
       'tools/lint-fixtures/test/a.ts',
       'tools/lint-fixtures/clean/a.ts',
       'tools/rstest.config.ts',
+      'ze-factory/legacy/agent-director/src/a.ts',
+      'ze-factory/contracts/model/test/a.spec.ts',
     ];
     const rejected = [
       'tools/lint-fixtures/violations/a.ts',
       'packages/core/README.md',
       'packages/core/package.json',
       'packages/core/src/a.js',
+      'ze-factory/README.md',
+      'ze-factory/contracts/model/package.json',
       'docs/example.ts',
       'src/a.ts',
     ];
     expect(accepted.filter((file) => !isLintTarget(file, scope))).toEqual([]);
     expect(rejected.filter((file) => isLintTarget(file, scope))).toEqual([]);
   });
+  it('[HK-12] the lint scope accepts a TypeScript file directly under ze-factory and rejects a JavaScript file there (exceptional)', () => {
+    const settings = hookSettingsOf(path.join(REPO_ROOT, HOOKS_CONFIG_FILE));
+    expect(settings).toBeDefined();
+    if (settings === undefined) return;
+    expect(isLintTarget('ze-factory/a.ts', settings.lintScope)).toBe(true);
+    expect(isLintTarget('ze-factory/a.js', settings.lintScope)).toBe(false);
+    expect(isLintTarget('ze-factory/legacy/a.mts', settings.lintScope)).toBe(false);
+  });
+
   it('[HK-11] the hooks config names the toolchain folder, the base, the push targets, the build project and the red scope script', () => {
     const settings = hookSettingsOf(path.join(REPO_ROOT, HOOKS_CONFIG_FILE));
     expect(settings).toMatchObject({

@@ -123,6 +123,26 @@ describe('[changed-lint-files] the files a change touches', () => {
     expect(outside.filter(inScope)).toStrictEqual([]);
   });
 
+  it('[CLF-13] sources and tests of a ze-factory package and the legacy tests are in scope, their config, manifests, fixtures and a third level are not', () => {
+    const inside = [
+      'ze-factory/legacy/agent-director/src/x.ts',
+      'ze-factory/legacy/test/x.spec.ts',
+      'ze-factory/legacy/test/support/y.ts',
+      'ze-factory/contracts/model/test/x.spec.ts',
+      'ze-factory/contracts/model/src/airlocks/b.ts',
+    ];
+    const outside = [
+      'ze-factory/legacy/rstest.config.ts',
+      'ze-factory/contracts/model/project.json',
+      'ze-factory/README.md',
+      'ze-factory/legacy/test/fixtures/x.ts',
+      'ze-factory/a/b/c/src/x.ts',
+      'ze-factory/x.ts',
+    ];
+    expect(inside.filter(inScope)).toStrictEqual(inside);
+    expect(outside.filter(inScope)).toStrictEqual([]);
+  });
+
   it('[CLF-11] sources and tests of an app are in scope', () => {
     const files = ['apps/website/src/x.ts', 'apps/website/test/x.spec.ts'];
     expect(files.filter(inScope)).toEqual(files);

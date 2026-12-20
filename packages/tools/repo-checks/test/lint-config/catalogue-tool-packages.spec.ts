@@ -11,6 +11,8 @@ import { REPO_SCOPES, repoRowOf as rowOf } from './repo-scopes.ts';
 const SRC_GLOB = 'packages/*/src/**/*.ts';
 const TOOL_SRC_GLOB = 'packages/tools/*/src/**/*.ts';
 const AI_SDLC_TOOL_SRC_GLOB = 'packages/ai-sdlc/tools/*/src/**/*.ts';
+const ZE_FACTORY_SRC_GLOB = 'ze-factory/*/*/src/**/*.ts';
+const ZE_FACTORY_TOOLING = 'ze-factory/**';
 const ROOT = fileURLToPath(new URL('../../../../..', import.meta.url));
 const TOOL_AIRLOCK_FILE = 'packages/tools/io/src/airlocks/io.ts';
 const TOOL_SOURCE_FILE = 'packages/tools/release-version/src/release.ts';
@@ -80,7 +82,9 @@ describe('[catalogue-tool-packages] tool packages under packages/tools are linte
     const runtimeOff = settingsOf('core-mcwa-only', 'changed').filter(
       (setting) => setting.level === 'off' && setting.files !== undefined,
     );
-    expect(missingFrom([...TOOLING_GLOBS, TOOL_PACKAGES], globsOf(runtimeOff))).toStrictEqual([]);
+    expect(
+      missingFrom([...TOOLING_GLOBS, TOOL_PACKAGES, ZE_FACTORY_TOOLING], globsOf(runtimeOff)),
+    ).toStrictEqual([]);
   });
 
   it('[CTP-03] [regression] the root gate rows name no tool package glob', () => {
@@ -98,7 +102,12 @@ describe('[catalogue-tool-packages] tool packages under packages/tools are linte
 
   it('[CTP-05] the glob order puts the tool package sources after the sources and before the tooling packages', () => {
     const sources = orderOf([SRC_GLOB]);
-    const toolSources = orderOf([SRC_GLOB, TOOL_SRC_GLOB, AI_SDLC_TOOL_SRC_GLOB]);
+    const toolSources = orderOf([
+      SRC_GLOB,
+      TOOL_SRC_GLOB,
+      AI_SDLC_TOOL_SRC_GLOB,
+      ZE_FACTORY_SRC_GLOB,
+    ]);
     const tooling = GLOB_ORDER.findIndex((known) => known.includes(TOOLING_GLOBS[0] ?? ''));
     expect(sources).toBeGreaterThanOrEqual(0);
     expect(tooling).toBeGreaterThanOrEqual(0);
