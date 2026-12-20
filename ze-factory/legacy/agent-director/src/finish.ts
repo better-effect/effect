@@ -1,18 +1,13 @@
-import { op } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
-import type { StateError } from './errors.ts';
-import { act } from './finish-act.ts';
-import { close } from './finish-close.ts';
-import { heldOf } from './finish-common.ts';
-import { madeOrderOf } from './finish-made.ts';
-import { intakeOf, orderOf } from './finish-intake.ts';
-import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
-import { patchSlot } from './state-cell.ts';
-
-export { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
-export { releaseClaim, selfCheck } from './finish-release.ts';
-export { removeWorktree } from './finish-worktree.ts';
-export { traceBody } from './finish-trace.ts';
+export {
+  RELEASE_OF,
+  WORKTREE_OF,
+  afterRun,
+  finishRun,
+  releaseClaim,
+  removeWorktree,
+  selfCheck,
+  traceBody,
+} from '@better-effect/zf-director/internal/finish.ts';
 export type {
   Ending,
   FinishDeps,
@@ -20,38 +15,4 @@ export type {
   FinishResult,
   MadeResult,
   Stopping,
-} from './finish-types.ts';
-
-function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
-  return op<{ errors: StateError }>('finish-run-inner')(async (ctx) => {
-    const held = heldOf(d, r.slot);
-    if (held === undefined) return { kind: 'no-run' };
-    await ctx.use(patchSlot(d.state, r.slot, (record) => ({ ...record, phase: 'finishing' })));
-    const stored = await ctx.use(orderOf(d, held.run.runDir));
-    const order =
-      stored ??
-      (r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined);
-    const intake = await ctx.use(intakeOf(d, r, held, order));
-    if (intake.kind === 'out') return intake.value;
-    if (intake.kind === 'ending')
-      return ctx.use(close({ d, r, slot: r.slot, ending: intake.ending }));
-    if (order === undefined) return { kind: 'no-run' };
-    const step = await ctx.use(act({ d, r, order, result: intake.result }));
-    if (step.kind === 'out') return step.value;
-    if (step.kind === 'ending') return ctx.use(close({ d, r, slot: r.slot, ending: step.ending }));
-    return { kind: 'no-run' };
-  });
-}
-
-export function finishRun(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
-  return op<{ errors: StateError }>('finish-run')(async (ctx) => {
-    if (d.running.has(r.slot)) return { kind: 'busy' };
-    if (heldOf(d, r.slot) === undefined) return { kind: 'no-run' };
-    d.running.add(r.slot);
-    try {
-      return await ctx.use(inner(d, r));
-    } finally {
-      d.running.delete(r.slot);
-    }
-  });
-}
+} from '@better-effect/zf-director/internal/finish.ts';
