@@ -83,3 +83,15 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 ## The push without the hook
 
 - `push-without-hook`: `git push --no-verify origin issue-<n>` Only for the one push of the tests of a system change.
+
+## The place of the release in a swap
+
+- The runner releases the claim at the place that the row of the swap gives. For the rows `plan-handoff`, `red-handoff` and `green-handoff` the release comes before the swap: a reviewer can claim a few seconds after it. For each other row it comes after the swap. The row `code-approve` keeps the claim through the swap and releases with the reason `waiting`.
+
+## The release of a hand-off
+
+- The runner releases the claim before the label swap: a reviewer can claim a few seconds after the swap, and a released marker after its claim reads as the end of its claim.
+- The runner releases the claim before the label swap and removes the worktree: a reviewer can claim a few seconds after the swap, and a released marker after its claim reads as the end of its claim.
+- The runner releases the claim before the label swap and keeps the work branch: a reviewer can claim a few seconds after the swap, and a released marker after its claim reads as the end of its claim.
+- The runner releases the claim at the place that the row of the transition table gives.
+- The runner keeps the claim through the swap and releases it after the swap. An approval is no hand-off: the rule "release before the swap" does not apply.

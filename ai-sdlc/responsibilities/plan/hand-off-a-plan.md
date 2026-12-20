@@ -14,7 +14,7 @@
 - The check reads only full paths. When the plan names files by a short name under a folder heading, also run <action>vcs:changed-since</action> with the Base sha and each such folder, and treat each printed file of the plan as above.
 - Add the effect `comment` with the marker <fact>tracker.markers:plan-ready</fact>.
 - When RED needs files beyond the paths that `red-scope` allows by default (test files, `packages/*/src` files, top-level `tools/scripts/*.ts` files, changesets, generated files and one-line additions), start the comment with the marker, then put the `red-files` block in that same comment. The block is an HTML comment: the line `<!-- red-files`, then one path per line with no list dash, then the line `-->`. A later round repeats the whole block, also when the file list did not change: copy it from the PLAN READY marker of the round before, then change it as the plan changed. The `red-scope` check reads only the block of the PLAN READY that the approving verdict follows.
-- The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`). The runner releases the claim before the label swap: a reviewer can claim a few seconds after the swap, and a released marker after its claim reads as the end of its claim.
+- The outcome is `handed-off` with the release reason `handoff` (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
 - Add the effect `swap-state-label` from `plan` to `plan-review`, with the row `plan-handoff`. It is the last effect of the list.
 
 </do>

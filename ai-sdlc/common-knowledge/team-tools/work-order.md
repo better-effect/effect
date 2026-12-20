@@ -78,5 +78,4 @@
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most <fact>limits:gate-rounds</fact> times in one run.
 - The effects before a refused one stay done. In the next result, put them first again, unchanged and in the same order. The runner knows that they are done and does not do them twice. Change only the refused effect and the effects after it.
-- The runner releases the claim at the place that the row of the swap gives. For the rows `plan-handoff`, `red-handoff` and `green-handoff` the release comes before the swap: a reviewer can claim a few seconds after it. For each other row it comes after the swap. The row `code-approve` keeps the claim through the swap and releases with the reason `waiting`.
 - A push by the session itself ends the run as `failed`.

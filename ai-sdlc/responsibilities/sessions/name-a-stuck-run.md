@@ -8,8 +8,8 @@
 
 <do>
 
-- Read the slots and the runs of this machine in the team state file of your job order. Read the verdicts of the sessions with <action>telemetry:workers</action>.
-- Read the start and end lines of each runner on the sweep log. A runner with a start line and no end line is live.
+- Read the slots and the runs of this machine in the team state file of your job order. Read the verdicts of the sessions in the worker-report part of `inputs/team-state.json`.
+- Read the start and end lines of each runner in `inputs/team-state.json`. A runner with a start line and no end line is live.
 - The runner of each machine stops the stuck runs of its own slots. So name a run here, and stop none.
 - Name a claim whose newest beat is older than <fact>limits:silence</fact> and whose machine posted no end line as a run that stays stuck on that machine.
 - Name a live runner whose slots hold no claim with a beat younger than <fact>limits:silence</fact> for <fact>limits:active-run</fact> as a runner that does no work.
