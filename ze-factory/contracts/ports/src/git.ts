@@ -1,0 +1,56 @@
+import type { Op } from '@better-effect/kernel';
+import type { GitError } from '@better-effect/zf-model/internal/errors.ts';
+import type { Environment } from '@better-effect/zf-model/internal/model.ts';
+
+export interface LocalBranch {
+  readonly sha: string;
+  readonly ownCommits: number;
+  readonly checkedOutAt: string | undefined;
+}
+export interface WorktreeEntry {
+  readonly path: string;
+  readonly head: string;
+  readonly branch: string | undefined;
+}
+export interface ProcessEntry {
+  readonly pid: number;
+  readonly command: string;
+}
+export type WorktreeAdd =
+  | {
+      readonly kind: 'new-branch';
+      readonly path: string;
+      readonly branch: string;
+      readonly base: string;
+    }
+  | { readonly kind: 'branch'; readonly path: string; readonly branch: string }
+  | { readonly kind: 'detached'; readonly path: string; readonly commitish: string };
+export type MergeMode = 'ff-only' | 'no-edit' | 'no-commit-no-ff';
+export interface GitPort {
+  commonDir: (cwd: string) => Op<string, GitError>;
+  fetch: (refspec?: string) => Op<void, GitError>;
+  status: (cwd: string) => Op<readonly string[], GitError>;
+  head: (cwd: string) => Op<string, GitError>;
+  standOn: (ref: string) => Op<string, GitError>;
+  revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;
+  showFile: (ref: string, path: string) => Op<string | undefined, GitError>;
+  changedFiles: (
+    from: string,
+    to: string,
+    paths: readonly string[],
+  ) => Op<readonly string[], GitError>;
+  diff: (cwd: string, range: string, namesOnly: boolean) => Op<string, GitError>;
+  remoteHead: (branch: string) => Op<string | undefined, GitError>;
+  localBranch: (branch: string) => Op<LocalBranch | undefined, GitError>;
+  worktrees: () => Op<readonly WorktreeEntry[], GitError>;
+  addWorktree: (input: WorktreeAdd) => Op<void, GitError>;
+  markWorktree: (path: string, runId: string) => Op<void, GitError>;
+  readWorktreeMark: (path: string) => Op<string | undefined, GitError>;
+  processesIn: (path: string) => Op<readonly ProcessEntry[], GitError>;
+  removeWorktree: (path: string, force: boolean) => Op<void, GitError>;
+  merge: (cwd: string, ref: string, mode: MergeMode) => Op<'merged' | 'conflict', GitError>;
+  abortMerge: (cwd: string) => Op<void, GitError>;
+  countCommits: (cwd: string, range: string) => Op<number, GitError>;
+  ownCommits: (cwd: string, base: string) => Op<readonly string[], GitError>;
+  push: (cwd: string, refspec: string, env: Environment) => Op<string, GitError>;
+}
