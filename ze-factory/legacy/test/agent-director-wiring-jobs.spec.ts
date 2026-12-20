@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import type { LoopDeps } from '../agent-director/src/loop-context.ts';
 import { passViewOf } from '../agent-director/src/wiring-jobs.ts';
 import type { WatchOutcome } from '../agent-director/src/watch-slot.ts';
 import { memoryOf } from '../agent-director/src/watch.ts';
@@ -16,7 +17,13 @@ const memory = memoryOf(
   0,
 );
 
-describe('wiring-jobs: unit tests generated from this BDD description: Given the outcome of a watch of a job pane, When it is mapped to the view of a job pass, Then a working or nudged pane is working, a blocked pane is blocked, a pane at the end of its turn is turn-ended, a lost session is lost and any other end is stuck with its cause', () => {
+type WithoutTelemetry = Omit<LoopDeps, 'telemetry'>;
+type WithoutAttempts = Omit<LoopDeps, 'attempts'>;
+
+const TELEMETRY_IS_REQUIRED: WithoutTelemetry extends LoopDeps ? true : false = false;
+const ATTEMPTS_ARE_REQUIRED: WithoutAttempts extends LoopDeps ? true : false = false;
+
+describe('wiring-jobs: unit tests generated from this BDD description: Given the outcome of a watch of a job pane, When it is mapped to the view of a job pass, Then a working or nudged pane is working, a blocked pane is blocked, a pane at the end of its turn is turn-ended, a lost session is lost and any other end is stuck with its cause, and a wiring without the telemetry reader or the attempt ledger of its caller does not compile', () => {
   it('[ADWJ-01] keep and nudge are working (valid)', () => {
     expect(passViewOf({ kind: 'keep', memory, lastActivityAt: 0 })).toStrictEqual({
       kind: 'working',
@@ -37,5 +44,13 @@ describe('wiring-jobs: unit tests generated from this BDD description: Given the
   it('[ADWJ-04] any other end is stuck and names its cause (invalid)', () => {
     const outcome: WatchOutcome = { kind: 'end', cause: 'no-result', stopped: false };
     expect(passViewOf(outcome)).toStrictEqual({ kind: 'stuck', why: 'no-result' });
+  });
+
+  it('[ADWJ-05] a wiring without telemetry is a type error: the typecheck of this file fails when LoopDeps.telemetry is optional (invalid, compile-time)', () => {
+    expect(TELEMETRY_IS_REQUIRED).toBe(false);
+  });
+
+  it('[ADWJ-06] a wiring without an attempt ledger is a type error: the typecheck of this file fails when LoopDeps.attempts is optional (invalid, compile-time)', () => {
+    expect(ATTEMPTS_ARE_REQUIRED).toBe(false);
   });
 });

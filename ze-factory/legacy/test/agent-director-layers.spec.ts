@@ -12,15 +12,7 @@ import {
 import type { Owner } from './support/agent-director/layers.ts';
 
 const SOURCE = path.resolve(import.meta.dirname, '../agent-director/src');
-const TELEMETRY_STEP = 'W5: the director takes a TelemetryReader from its caller';
-const KNOWN: Readonly<Record<string, string>> = Object.freeze({
-  'wiring-deps.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
-  'wiring-finish.ts (director) -> airlocks/attempts.ts (host-node)':
-    'W5: deps.attempts becomes required and the CLI builds it',
-  'wiring-finish.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
-  'wiring-jobs.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
-  'wiring.ts (director) -> telemetry.ts (telemetry)': TELEMETRY_STEP,
-});
+const KNOWN: Readonly<Record<string, string>> = Object.freeze({});
 
 const real = scanLayers(sourcesOf(SOURCE));
 

@@ -14,8 +14,10 @@ import { fakeCore } from './fake-core.ts';
 import type { FakeCore } from './fake-core.ts';
 import { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 import type { FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
+import { memoryAttempts } from './effects-bench.ts';
 import { fakeSteps } from './fake-steps.ts';
 import type { FakeSteps } from './fake-steps.ts';
+import { fakeTelemetry } from './fake-telemetry.ts';
 import { fakeTracker } from './fake-tracker.ts';
 import type { FakeTracker } from './fake-tracker.ts';
 import { SAMPLE_TIME, samplePlan, sampleState } from './fixtures.ts';
@@ -62,6 +64,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
   const exec = fakeExec([]);
   const steps = fakeSteps(over.steps ?? {});
   const cell = stateCell(files.state, state);
+  const attempts = memoryAttempts();
   const deps: LoopDeps = {
     clock,
     exec,
@@ -73,6 +76,8 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     harnesses: fakeHarnesses({}),
     steps: () => steps,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
+    attempts: () => attempts,
+    telemetry: fakeTelemetry().of,
     core: () => core,
     tracker: () => tracker,
     git: () => git,

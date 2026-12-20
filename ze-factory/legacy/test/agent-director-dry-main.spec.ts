@@ -13,7 +13,9 @@ import { world } from './support/agent-director/check-world.ts';
 import { fakeFiles, FAKE_PID } from './support/agent-director/fake-files.ts';
 import { fakePrompter } from './support/agent-director/fake-prompter.ts';
 import { fakeExec, fakeLog, fakeSignals } from './support/agent-director/fake-runtime.ts';
+import { memoryAttempts } from './support/agent-director/effects-bench.ts';
 import { fakeHarnesses } from './support/agent-director/fake-harness.ts';
+import { fakeTelemetry } from './support/agent-director/fake-telemetry.ts';
 import {
   sampleConfig,
   SAMPLE_MAIN_CLONE,
@@ -137,6 +139,8 @@ async function dryMain(
     harnesses: fakeHarnesses({}),
     steps: stepsOf,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
+    attempts: () => memoryAttempts(),
+    telemetry: fakeTelemetry().of,
     core: () => w.core,
     tracker: () => w.tracker,
     git: () => w.git,

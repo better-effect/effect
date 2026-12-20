@@ -6,14 +6,13 @@ import { jobIntervals, jobMemory, tickJobs } from './jobs.ts';
 import type { JobMemory, JobPorts, PassView } from './jobs.ts';
 import { homeOf } from './model.ts';
 import type { WiringContext } from './loop-context.ts';
-import { usageOf } from './telemetry.ts';
 import { clearSession } from './session-clear.ts';
 import type { LaunchDeps } from './launch-kit.ts';
 import { sendFollowUp, sendOrder } from './launch.ts';
 import type { SessionDeps } from './session-kit.ts';
 import type { Steps } from './steps.ts';
 import type { WatchOutcome } from './watch-slot.ts';
-import { telemetryInputOf } from './wiring-deps.ts';
+import { telemetryOf } from './wiring-deps.ts';
 
 export interface JobKit {
   readonly session: SessionDeps;
@@ -100,7 +99,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
         deadline: undefined,
         coreId: c.memory.coreID,
       }),
-    usageOf: (slot) => usageOf(telemetryInputOf(c), { agentId: agentOf(slot), runId: runOf(slot) }),
+    usageOf: (slot) => telemetryOf(c).usage({ agentId: agentOf(slot), runId: runOf(slot) }),
     standOnBase: () =>
       map(kit.stand({ startSha: c.cell.get().startSha }), (stand) => stand.mainSha),
   };

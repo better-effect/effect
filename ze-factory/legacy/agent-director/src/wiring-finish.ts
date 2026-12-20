@@ -3,7 +3,6 @@ import { mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { tokenOf, readAuthToken } from '@better-effect/tools-pick';
-import { attemptLedger } from './airlocks/attempts.ts';
 import { CLAIM_WAIT_MS } from './claim-io.ts';
 import type { WorkOrder } from './documents.ts';
 import { eligibilityView } from './candidate-snapshot.ts';
@@ -15,32 +14,17 @@ import { deniedOf } from './harness/contract.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { RunRecord } from './model.ts';
 import { RUN_FILES } from './constants.ts';
-import { usageOf } from './telemetry.ts';
 import { tableOf } from './transitions.ts';
 import { writeRoundFollowUp } from './follow-up-write.ts';
 import { parseWorkOrder } from './work-order-schema.ts';
 import { continueOf } from './wiring-continue.ts';
-import { recordOf, runFilesFor, telemetryInputOf } from './wiring-deps.ts';
+import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
 
 export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
-  if (c.deps.attempts !== undefined) return c.deps.attempts;
-  const via = <A>(use: (ledger: AttemptLedger) => Op<A, StateError>): Op<A, StateError> =>
-    op<{ errors: StateError }>('wiring-attempts')(async (ctx) =>
-      ctx.use(
-        use(
-          attemptLedger({
-            folder: path.join(commonDir, c.plan.config.attemptsFolder),
-            pid: c.deps.host.pid,
-          }),
-        ),
-      ),
-    );
-  return {
-    count: (issue, action) => via((ledger) => ledger.count(issue, action)),
-    read: (issue, action) => via((ledger) => ledger.read(issue, action)),
-    clear: (issue, action) => via((ledger) => ledger.clear(issue, action)),
-    clearItem: (issue) => via((ledger) => ledger.clearItem(issue)),
-  };
+  return c.deps.attempts({
+    folder: path.join(commonDir, c.plan.config.attemptsFolder),
+    pid: c.deps.host.pid,
+  });
 }
 
 function tokenOfWiring(c: WiringContext): () => Op<string, TrackerError> {
@@ -143,5 +127,5 @@ function usageFor(c: WiringContext, run: RunRecord): ReturnType<FinishDeps['usag
     ? op('wiring-usage-none')(async () =>
         Promise.resolve({ tokens: 'unknown' as const, cost: 'unknown' as const }),
       )
-    : usageOf(telemetryInputOf(c), { agentId: agent, runId: run.runId });
+    : telemetryOf(c).usage({ agentId: agent, runId: run.runId });
 }

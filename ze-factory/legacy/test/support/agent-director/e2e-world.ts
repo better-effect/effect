@@ -19,6 +19,7 @@ import { fakeCore } from './fake-core.ts';
 import type { FakeCore } from './fake-core.ts';
 import { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 import type { FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
+import { fakeTelemetry } from './fake-telemetry.ts';
 import { fakeTracker } from './fake-tracker.ts';
 import type { FakeTracker, TrackerSeed } from './fake-tracker.ts';
 import {
@@ -271,6 +272,7 @@ export function e2eWorld(options: WorldOptions): World {
   const log = fakeLog();
   const exec = fakeExec([]);
   const reads = { count: 0 };
+  const ledger = attempts();
   const source = sourceOf(
     { tracker },
     () => options.issues.map((issue) => issue.number),
@@ -292,7 +294,8 @@ export function e2eWorld(options: WorldOptions): World {
     tracker: () => tracker,
     git: () => git,
     board: () => source,
-    attempts: attempts(),
+    attempts: () => ledger,
+    telemetry: fakeTelemetry().of,
     ...(options.ghCalls === undefined ? {} : { ghCalls: options.ghCalls }),
   };
   let end: DirectorEnd | undefined;

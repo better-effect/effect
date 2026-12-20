@@ -4,6 +4,8 @@ import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
 import { DEFAULT_CLOCK, NamedError, op, runMain, settleSync } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
+import { telemetryReader } from '@better-effect/tools-otel-report/internal/director-reader.ts';
+import { attemptLedger } from './attempt-ledger.ts';
 import { execOf } from './airlocks/exec.ts';
 import { ghCounter } from './gh-count.ts';
 import { directorFiles } from './airlocks/files.ts';
@@ -136,6 +138,7 @@ function entryOf(): Op<number, ContributeExit> {
         return end.code === 0 ? 0 : ctx.fail(new ContributeExit({ code: end.code, line: '' }));
       }
       const signals = listenSignals();
+      const otel = otelEntry((specifier) => import.meta.resolve(specifier));
       const loopFiles = filesFor(
         end.plan.config.scratchFolder,
         path.join(end.plan.mainClone, '.git'),
@@ -163,10 +166,10 @@ function entryOf(): Op<number, ContributeExit> {
               env: base,
               harnesses: end.harnesses,
               steps: stepsOf,
-              tools: {
-                otel: otelEntry((specifier) => import.meta.resolve(specifier)),
-                worker: workerEntry((specifier) => import.meta.resolve(specifier)),
-              },
+              tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
+              attempts: attemptLedger,
+              telemetry: (scope) =>
+                telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
               core,
               tracker,
               git,

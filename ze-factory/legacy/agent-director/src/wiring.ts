@@ -16,7 +16,6 @@ import { answerRequests } from './input-requests.ts';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
-import { readTelemetry } from './telemetry.ts';
 import { RUN_FILES } from './constants.ts';
 import { parseWorkOrder } from './work-order-schema.ts';
 import type { Steps } from './steps.ts';
@@ -31,7 +30,7 @@ import {
   sessionDepsOf,
   startBeatOf,
   stopPortsOf,
-  telemetryInputOf,
+  telemetryOf,
   watchContextOf,
 } from './wiring-deps.ts';
 import { finishDepsOf } from './wiring-finish.ts';
@@ -144,7 +143,7 @@ export function stepsOf(c: WiringContext): Steps {
         );
       }),
     watchSlot: watch,
-    readTelemetry: (input) => readTelemetry(telemetryInputOf(c), input.runs),
+    readTelemetry: (input) => telemetryOf(c).read(input.runs),
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
   };

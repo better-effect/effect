@@ -19,6 +19,7 @@ import type {
   HarnessID,
   HostInfo,
   Knowledge,
+  Limits,
   StartPlan,
 } from './model.ts';
 import type {
@@ -32,7 +33,7 @@ import type {
 } from './ports.ts';
 import type { HarnessPlugin } from './harness/contract.ts';
 import type { StateCell } from './state-cell.ts';
-import type { TelemetryCache } from './telemetry-types.ts';
+import type { TelemetryCache, TelemetryLayout, TelemetryReader } from './telemetry-types.ts';
 import type { WatchMemory } from './watch.ts';
 import type { SerialLock } from './serial-lock.ts';
 
@@ -40,6 +41,20 @@ export interface ToolEntries {
   readonly otel: string;
   readonly worker: string;
 }
+
+export interface TelemetryScope {
+  readonly mainClone: string;
+  readonly layout: TelemetryLayout;
+  readonly limits: Limits;
+}
+
+export interface AttemptScope {
+  readonly folder: string;
+  readonly pid: number;
+}
+
+export type TelemetryReaderOf = (scope: TelemetryScope) => TelemetryReader;
+export type AttemptLedgerOf = (scope: AttemptScope) => AttemptLedger;
 
 export interface WiringContext {
   readonly plan: StartPlan;
@@ -70,7 +85,8 @@ export interface LoopDeps {
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
   readonly board?: (repository: string) => BoardSource;
-  readonly attempts?: AttemptLedger;
+  readonly attempts: AttemptLedgerOf;
+  readonly telemetry: TelemetryReaderOf;
   readonly token?: () => Op<string, TrackerError>;
   readonly ghCalls?: () => number;
 }

@@ -27,7 +27,7 @@ import { checkSlotNames } from './sweep-log.ts';
 import type { SweepDeps } from './sweep-log.ts';
 import { createStopMemory } from './stop.ts';
 import type { StopPorts } from './stop.ts';
-import type { TelemetryInput } from './telemetry.ts';
+import type { TelemetryReader } from './telemetry-types.ts';
 import type { WatchContext } from './watch-slot.ts';
 import type { Claimed } from './claim-types.ts';
 import type { RecoverPorts } from './recover.ts';
@@ -307,13 +307,10 @@ export function watchContextOf(c: WiringContext, vendor: string): WatchContext {
   };
 }
 
-export function telemetryInputOf(c: WiringContext): TelemetryInput {
-  return {
-    exec: c.deps.exec,
+export function telemetryOf(c: WiringContext): TelemetryReader {
+  return c.deps.telemetry({
     mainClone: c.plan.mainClone,
-    entry: c.deps.tools.otel,
     layout: layoutOf(c),
     limits: c.knowledge.limits,
-    now: c.deps.clock.now(),
-  };
+  });
 }
