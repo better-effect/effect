@@ -1,30 +1,8 @@
-export type Ownership = 'own' | 'lost' | 'unknown';
-export type LaunchCause =
-  | 'session-not-ready'
-  | 'session-lost'
-  | 'prompt-not-accepted'
-  | 'prompt-not-delivered'
-  | 'blocked-dialog'
-  | 'ownership-lost'
-  | 'unsafe-line';
-export type DialogOutcome =
-  | { readonly kind: 'released' }
-  | { readonly kind: 'answered'; readonly dialog: string }
-  | { readonly kind: 'still-blocked' }
-  | { readonly kind: 'waiting-person'; readonly since: number }
-  | { readonly kind: 'failed'; readonly cause: 'blocked-dialog' };
-export type SendOutcome =
-  | { readonly kind: 'started'; readonly beat: true }
-  | { readonly kind: 'waiting'; readonly why: string }
-  | { readonly kind: 'blocked'; readonly dialog: DialogOutcome }
-  | { readonly kind: 'failed'; readonly cause: LaunchCause };
-export interface OrderOverride {
-  readonly line: { readonly line: string; readonly proof: string };
-  readonly file: string;
-}
-export interface SendInput {
-  readonly slot: string;
-  readonly ownership: Ownership;
-  readonly coreId: string | undefined;
-  readonly order?: OrderOverride;
-}
+export type {
+  DialogOutcome,
+  LaunchCause,
+  OrderOverride,
+  Ownership,
+  SendInput,
+  SendOutcome,
+} from '@better-effect/zf-sessions/internal/launch-types.ts';

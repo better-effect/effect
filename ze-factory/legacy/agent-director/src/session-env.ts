@@ -1,171 +1,21 @@
-import { NO_PUSH_URL, SLOT_VARIABLE } from './constants.ts';
-import { CLEARED_TOKENS, deniedNamesOf, GH_EMPTY_FOLDER } from './guarded-env.ts';
-import { deniedOf } from './harness/contract.ts';
-import type { HarnessPlugin, ModelProof } from './harness/contract.ts';
-import type { JobName } from './model.ts';
-
-export type ShellKind = 'posix' | 'fish';
-
-const POSIX_SHELLS: readonly string[] = Object.freeze(['sh', 'bash', 'zsh', 'dash', 'ksh']);
-export const DEFAULT_SHELL = '/bin/sh';
-
-export function shellKindOf(shellPath: string): ShellKind | undefined {
-  const name = shellPath.split('/').pop() ?? '';
-  if (name === 'fish') return 'fish';
-  return POSIX_SHELLS.includes(name) ? 'posix' : undefined;
-}
-
-export const ENV_WORD = 'ok';
-export const ENV_MARK = 'ad-env-ok';
-export const ENV_PRINT = 'ad-env-%s-%s';
-export const PUSH_GUARD = 'GIT_CONFIG_VALUE_0';
-
-export interface SessionEnvInput {
-  readonly home: string;
-  readonly nxCache: string;
-  readonly slot: string;
-  readonly model: string;
-  readonly harness: HarnessPlugin;
-}
-
-export interface EnvLineInput {
-  readonly env: Readonly<Record<string, string>>;
-  readonly unset: readonly string[];
-  readonly nonce: string;
-  readonly shell: ShellKind;
-  readonly guard?: boolean;
-}
-
-export function sessionEnv(input: SessionEnvInput): Readonly<Record<string, string>> {
-  return Object.freeze({
-    GH_CONFIG_DIR: `${input.home}/${GH_EMPTY_FOLDER}`,
-    GH_TOKEN: '',
-    GITHUB_TOKEN: '',
-    GH_PROMPT_DISABLED: '1',
-    GIT_CONFIG_COUNT: '1',
-    GIT_CONFIG_KEY_0: 'remote.origin.pushurl',
-    GIT_CONFIG_VALUE_0: NO_PUSH_URL,
-    NX_CACHE_DIRECTORY: input.nxCache,
-    NX_DAEMON: 'false',
-    [SLOT_VARIABLE]: input.slot,
-    ...input.harness.session.startEnv(input.model),
-  });
-}
-
-export function shellQuote(value: string, shell: ShellKind): string {
-  const quoted =
-    shell === 'fish'
-      ? value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
-      : value.replaceAll("'", "'\\''");
-  return `'${quoted}'`;
-}
-
-export function keyVariablesOf(harnesses: readonly HarnessPlugin[]): readonly string[] {
-  const names = [
-    ...harnesses.flatMap((harness) => harness.auth.keyVariables),
-    ...CLEARED_TOKENS,
-    ...deniedNamesOf(deniedOf(harnesses.map((harness) => harness.auth.deniedVariables))),
-  ];
-  return [...new Set(names)];
-}
-
-function exported(env: Readonly<Record<string, string>>): readonly [string, string][] {
-  return Object.entries(env).filter(
-    ([name, value]) => !(CLEARED_TOKENS.includes(name) && value === ''),
-  );
-}
-
-export function envLine(input: EnvLineInput): string {
-  const { shell } = input;
-  const print = `printf '${ENV_PRINT}\\n' ${ENV_WORD} ${input.nonce}`;
-  const pairs = exported(input.env);
-  if (shell === 'fish') {
-    const sets = pairs.map(([name, value]) => `set -gx ${name} ${shellQuote(value, shell)}`);
-    const unset = input.unset.length === 0 ? [] : [`set -e ${input.unset.join(' ')} 2>/dev/null`];
-    const guard = input.guard === false ? [] : [`test "$${PUSH_GUARD}" = ${NO_PUSH_URL}`];
-    return `${[...sets, ...unset, ...guard].join('; ')}; and ${print}`;
-  }
-  const sets = pairs.map(([name, value]) => `${name}=${shellQuote(value, shell)}`).join(' ');
-  const unset = input.unset.length === 0 ? '' : ` && unset ${input.unset.join(' ')}`;
-  return `export ${sets}${unset} && ${print}`;
-}
-
-const NOT_WORD: Readonly<RegExp> = Object.freeze(/[^a-z0-9]+/u);
-
-function dashed(text: string): string {
-  return `-${text
-    .toLowerCase()
-    .split(NOT_WORD)
-    .filter((part) => part !== '')
-    .join('-')}-`;
-}
-
-function escaped(text: string): string {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
-}
-
-function modelForms(model: string, prefixes: readonly string[]): readonly string[] {
-  const tail = (model.includes('/') ? model.slice(model.indexOf('/') + 1) : model).toLowerCase();
-  const bare = prefixes.find((prefix) => tail.startsWith(prefix));
-  const stripped = bare === undefined ? tail : tail.slice(bare.length);
-  return [...new Set([model.toLowerCase(), tail, stripped])];
-}
-
-function unquoted(line: string): string {
-  return line.toLowerCase().replaceAll(/\\?['"]/gu, '');
-}
-
-function quotedWord(line: string, forms: readonly string[]): boolean {
-  const lower = line.toLowerCase();
-  return forms.some((form) => lower.includes(`'${form}'`));
-}
-
-function typedAfterFlag(line: string, forms: readonly string[]): boolean {
-  if (quotedWord(line, forms)) return true;
-  const flagged = forms.map((form) => escaped(form)).join('|');
-  return new RegExp(`(?:^|\\s)-{1,2}[a-z][a-z0-9-]*(?:\\s+|=)\\S*(?:${flagged})`, 'u').test(
-    unquoted(line),
-  );
-}
-
-export function provesModel(screen: string, proof: ModelProof | undefined, model: string): boolean {
-  if (proof === undefined) return false;
-  const matcher = new RegExp(proof.line.source, proof.line.flags.replaceAll(/[gy]/gu, ''));
-  const forms = modelForms(model, proof.prefixes);
-  const wanted = forms.map((form) => dashed(form));
-  return screen
-    .split(/\r?\n/u)
-    .some(
-      (line) =>
-        matcher.test(line) &&
-        !typedAfterFlag(line, forms) &&
-        wanted.some((form) => dashed(line).includes(form)),
-    );
-}
-
-export const JOB_VARIABLE = 'AGENT_DIRECTOR_JOB';
-
-export function jobSessionEnv(input: {
-  readonly nxCache: string;
-  readonly slot: string;
-  readonly job: JobName;
-  readonly model: string;
-  readonly harness: HarnessPlugin;
-}): Readonly<Record<string, string>> {
-  return Object.freeze({
-    NX_CACHE_DIRECTORY: input.nxCache,
-    NX_DAEMON: 'false',
-    [SLOT_VARIABLE]: input.slot,
-    [JOB_VARIABLE]: input.job,
-    ...input.harness.session.startEnv(input.model),
-  });
-}
-
-export function jobUnset(harnesses: readonly HarnessPlugin[]): readonly string[] {
-  return [
-    ...new Set([
-      ...harnesses.flatMap((harness) => harness.auth.keyVariables),
-      ...deniedNamesOf(deniedOf(harnesses.map((harness) => harness.auth.deniedVariables))),
-    ]),
-  ].toSorted();
-}
+export {
+  DEFAULT_SHELL,
+  ENV_MARK,
+  ENV_PRINT,
+  ENV_WORD,
+  JOB_VARIABLE,
+  PUSH_GUARD,
+  envLine,
+  jobSessionEnv,
+  jobUnset,
+  keyVariablesOf,
+  provesModel,
+  sessionEnv,
+  shellKindOf,
+  shellQuote,
+} from '@better-effect/zf-sessions/internal/session-env.ts';
+export type {
+  EnvLineInput,
+  SessionEnvInput,
+  ShellKind,
+} from '@better-effect/zf-sessions/internal/session-env.ts';
