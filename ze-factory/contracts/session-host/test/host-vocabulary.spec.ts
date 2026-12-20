@@ -1,10 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import {
-  isNotFound,
-  isShellName,
-  ownedBy,
-  SHELL_NAMES,
-} from '../agent-director/src/host-vocabulary.ts';
+import { isNotFound, isShellName, ownedBy, SHELL_NAMES } from '../src/host-vocabulary.ts';
 
 describe('host vocabulary: unit tests generated from this BDD description: Given the words of a session host that no harness and no host program changes, When a code, a program name or the labels of a terminal are asked, Then not_found and finished mean the terminal is gone and no other code does (ADHV-01, ADHV-02), a shell name is read through a leading dash and a folder and an empty name is no shell (ADHV-03), and only the label pair ad with agent-director marks a terminal as ours (ADHV-04)', () => {
   it('[ADHV-01] isNotFound is true for not_found and finished (valid)', () => {
