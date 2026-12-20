@@ -45,6 +45,17 @@ const NEVER_RESTORES: HarnessFactory = () => {
   };
 };
 
+const NEVER_ENABLES: HarnessFactory = () => {
+  const plain = fakeHarness('pi');
+  return {
+    ...plain,
+    telemetry: {
+      ...plain.telemetry,
+      enable: () => op<{ errors: SetupError }>('never-enables')(async () => Promise.resolve()),
+    },
+  };
+};
+
 const READS_OUTSIDE: HarnessFactory = () => {
   const plain = fakeHarness('pi');
   return {
@@ -90,27 +101,12 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the sixteen cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 16 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07)', () => {
-  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the sixteen cases (valid)', async () => {
+describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the seventeen cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 17 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07, HCK-08)', () => {
+  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the seventeen cases (valid)', async () => {
     const cases = harnessContractCases(() => fakeHarness('pi'), FAKE_FIXTURES);
-    expect(cases.map((each) => each.id.slice(-2))).toStrictEqual([
-      '01',
-      '02',
-      '03',
-      '04',
-      '05',
-      '06',
-      '07',
-      '08',
-      '09',
-      '10',
-      '11',
-      '12',
-      '13',
-      '14',
-      '15',
-      '16',
-    ]);
+    expect(cases.map((each) => each.id.slice(-2))).toStrictEqual(
+      Array.from({ length: 17 }, (_, index) => String(index + 1).padStart(2, '0')),
+    );
     expect(await reasonsOf(cases)).toStrictEqual({});
   });
 
@@ -134,17 +130,33 @@ describe('fake kit: unit tests generated from this BDD description: Given the co
     });
   });
 
-  it('[HCK-05] a check that passes on a blank home fails case 13 and case 14 with their reasons (invalid)', async () => {
-    const reasons = await reasonsOf(harnessContractCases(ALWAYS_PASSES, FAKE_FIXTURES));
-    expect(Object.keys(reasons)).toStrictEqual(['HC-pi-13', 'HC-pi-14']);
-    expect(reasons['HC-pi-13']).toBe(
-      'the check on a blank home printed ["OK   Pi telemetry"], not a FAIL line that names pi',
-    );
+  it('[HCK-05] a check that passes on a blank home fails case 13 and case 14 with their whole reasons (invalid)', async () => {
+    expect(await reasonsOf(harnessContractCases(ALWAYS_PASSES, FAKE_FIXTURES))).toStrictEqual({
+      'HC-pi-13':
+        'the check on a blank home printed ["OK   Pi telemetry"], not a FAIL line that names pi',
+      'HC-pi-14': 'the check after enable printed ["OK   Pi telemetry"]',
+    });
   });
 
-  it('[HCK-06] a disable that gives nothing back fails case 15 with the file that stays changed (invalid)', async () => {
+  it('[HCK-06] a disable that gives nothing back fails case 15 with the file that stays changed and case 17 with the file that stays on a blank home (invalid)', async () => {
     expect(await reasonsOf(harnessContractCases(NEVER_RESTORES, FAKE_FIXTURES))).toStrictEqual({
       'HC-pi-15': `disable did not give back ${SEED_FILE}`,
+      'HC-pi-17': `disable left the file ${SEED_FILE} on a blank home`,
+    });
+  });
+
+  it('[HCK-08] an enable that writes no file fails case 14 and case 17 with their reasons, and a fixture seed at another path does not hide a disable that gives nothing back (invalid, exceptional)', async () => {
+    expect(await reasonsOf(harnessContractCases(NEVER_ENABLES, FAKE_FIXTURES))).toStrictEqual({
+      'HC-pi-14': 'the enable changed no file outside the engine folder',
+      'HC-pi-17': 'the enable on a blank home wrote no file',
+    });
+    const elsewhere: KitFixtures = {
+      ...FAKE_FIXTURES,
+      otel: { seed: { '/home/kit/.other/x.json': '{}\n' } },
+    };
+    expect(await reasonsOf(harnessContractCases(NEVER_RESTORES, elsewhere))).toStrictEqual({
+      'HC-pi-15': `disable left the new file ${SEED_FILE}`,
+      'HC-pi-17': `disable left the file ${SEED_FILE} on a blank home`,
     });
   });
 

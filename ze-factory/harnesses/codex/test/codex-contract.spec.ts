@@ -20,26 +20,11 @@ const FIXTURES: KitFixtures = {
 
 const CASES = harnessContractCases(codexHarness, FIXTURES);
 
-describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the sixteen cases and each case passes (HC-codex-01..16)', () => {
-  it('[HC-codex-ids] the plugin gets the sixteen cases, numbered 01 to 16 (valid)', () => {
-    expect(CASES.map((each) => each.id)).toStrictEqual([
-      'HC-codex-01',
-      'HC-codex-02',
-      'HC-codex-03',
-      'HC-codex-04',
-      'HC-codex-05',
-      'HC-codex-06',
-      'HC-codex-07',
-      'HC-codex-08',
-      'HC-codex-09',
-      'HC-codex-10',
-      'HC-codex-11',
-      'HC-codex-12',
-      'HC-codex-13',
-      'HC-codex-14',
-      'HC-codex-15',
-      'HC-codex-16',
-    ]);
+describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the seventeen cases and each case passes (HC-codex-01..17)', () => {
+  it('[HC-codex-ids] the plugin gets the seventeen cases, numbered 01 to 17 (valid)', () => {
+    expect(CASES.map((each) => each.id)).toStrictEqual(
+      Array.from({ length: 17 }, (_, index) => `HC-codex-${String(index + 1).padStart(2, '0')}`),
+    );
   });
 
   it('[HC-codex-05-wrong] a login fixture with the wrong expected kind fails case 05 with a named reason and no other case (invalid)', async () => {

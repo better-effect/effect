@@ -10,6 +10,8 @@ export interface KitOtel {
   readonly seed: Readonly<Record<string, string>>;
 }
 
+const ENGINE_FILES = `${MEMORY_HOME}/.better-effect/`;
+
 interface OtelCase {
   readonly index: number;
   readonly name: string;
@@ -24,6 +26,22 @@ function bedOf(plugin: HarnessPlugin, seed: Readonly<Record<string, string>>): M
   return memorySetup(seed, {
     executable: (target) => target === `${MEMORY_BIN}/${plugin.install.command}`,
   });
+}
+
+function userFiles(files: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
+  return new Map([...files].filter(([file]) => !file.startsWith(ENGINE_FILES)));
+}
+
+function drift(
+  before: ReadonlyMap<string, string>,
+  after: ReadonlyMap<string, string>,
+): string | undefined {
+  for (const file of [...new Set([...before.keys(), ...after.keys()])].toSorted()) {
+    if (before.has(file) && after.get(file) !== before.get(file))
+      return `disable did not give back ${file}`;
+    if (!before.has(file)) return `disable left the new file ${file}`;
+  }
+  return undefined;
 }
 
 function namesCase(plugin: HarnessPlugin): string | undefined {
@@ -47,23 +65,13 @@ async function blankCheckCase(plugin: HarnessPlugin): Promise<string | undefined
     : `the check on a blank home printed ${JSON.stringify(bed.lines)}, not a FAIL line that names ${plugin.displayName}`;
 }
 
-async function enableCase(
+async function secondEnableCase(
   plugin: HarnessPlugin,
-  seed: Readonly<Record<string, string>>,
+  bed: MemorySetup,
 ): Promise<string | undefined> {
-  const bed = bedOf(plugin, seed);
-  const { telemetry } = plugin;
-  const enabled = await failedStep(telemetry.enable(bed.setup), 'the enable');
-  if (enabled !== undefined) return enabled;
-  bed.lines.length = 0;
-  const checked = await failedStep(telemetry.check(bed.setup), 'the check after enable');
-  if (checked !== undefined) return checked;
-  const passed = bed.lines.length === 1 && bed.lines[0]?.startsWith(`OK   ${plugin.displayName}`);
-  if (passed !== true || bed.setup.report.failed)
-    return `the check after enable printed ${JSON.stringify(bed.lines)}`;
   const after = JSON.stringify([...bed.files.entries()]);
   bed.lines.length = 0;
-  const again = await failedStep(telemetry.enable(bed.setup), 'the second enable');
+  const again = await failedStep(plugin.telemetry.enable(bed.setup), 'the second enable');
   if (again !== undefined) return again;
   if (bed.lines.length > 0) return `the second enable printed ${JSON.stringify(bed.lines)}`;
   return JSON.stringify([...bed.files.entries()]) === after
@@ -71,17 +79,54 @@ async function enableCase(
     : 'the second enable wrote a file';
 }
 
+async function enableCase(
+  plugin: HarnessPlugin,
+  seed: Readonly<Record<string, string>>,
+): Promise<string | undefined> {
+  const bed = bedOf(plugin, seed);
+  const { telemetry } = plugin;
+  const start = JSON.stringify([...userFiles(bed.files)]);
+  const enabled = await failedStep(telemetry.enable(bed.setup), 'the enable');
+  if (enabled !== undefined) return enabled;
+  if (JSON.stringify([...userFiles(bed.files)]) === start)
+    return 'the enable changed no file outside the engine folder';
+  bed.lines.length = 0;
+  const checked = await failedStep(telemetry.check(bed.setup), 'the check after enable');
+  if (checked !== undefined) return checked;
+  const passed = bed.lines.length === 1 && bed.lines[0]?.startsWith(`OK   ${plugin.displayName}`);
+  if (passed !== true || bed.setup.report.failed)
+    return `the check after enable printed ${JSON.stringify(bed.lines)}`;
+  return secondEnableCase(plugin, bed);
+}
+
 async function restoreCase(
   plugin: HarnessPlugin,
   seed: Readonly<Record<string, string>>,
 ): Promise<string | undefined> {
   const bed = bedOf(plugin, seed);
+  const start = userFiles(bed.files);
   const enabled = await failedStep(plugin.telemetry.enable(bed.setup), 'the enable');
   if (enabled !== undefined) return enabled;
   const disabled = await failedStep(plugin.telemetry.disable(bed.setup), 'the disable');
   if (disabled !== undefined) return disabled;
-  const changed = Object.entries(seed).find(([file, text]) => bed.files.get(file) !== text);
-  return changed === undefined ? undefined : `disable did not give back ${changed[0]}`;
+  return drift(start, userFiles(bed.files));
+}
+
+async function blankHomeCase(plugin: HarnessPlugin): Promise<string | undefined> {
+  const bed = bedOf(plugin, {});
+  const enabled = await failedStep(
+    plugin.telemetry.enable(bed.setup),
+    'the enable on a blank home',
+  );
+  if (enabled !== undefined) return enabled;
+  if (userFiles(bed.files).size === 0) return 'the enable on a blank home wrote no file';
+  const disabled = await failedStep(
+    plugin.telemetry.disable(bed.setup),
+    'the disable on a blank home',
+  );
+  if (disabled !== undefined) return disabled;
+  const [left] = [...userFiles(bed.files).keys()];
+  return left === undefined ? undefined : `disable left the file ${left} on a blank home`;
 }
 
 function recordingFiles(touched: string[]): UsageFiles {
@@ -116,8 +161,8 @@ async function usageCase(plugin: HarnessPlugin): Promise<string | undefined> {
   return outside === undefined ? undefined : `a usage source touched ${outside}, outside the home`;
 }
 
-export function otelCases(plugin: HarnessPlugin, otel: KitOtel | undefined): readonly OtelCase[] {
-  const seed = otel?.seed ?? {};
+export function otelCases(plugin: HarnessPlugin, otel: KitOtel): readonly OtelCase[] {
+  const { seed } = otel;
   return [
     {
       index: 12,
@@ -131,18 +176,23 @@ export function otelCases(plugin: HarnessPlugin, otel: KitOtel | undefined): rea
     },
     {
       index: 14,
-      name: 'the telemetry enable then check passes, and a second enable writes nothing',
+      name: 'the telemetry enable changes a file, the check then passes, and a second enable writes nothing',
       check: async () => enableCase(plugin, seed),
     },
     {
       index: 15,
-      name: 'the telemetry disable after enable gives the seeded files back byte for byte',
+      name: 'the telemetry disable after enable gives every file back byte for byte and leaves no new file',
       check: async () => restoreCase(plugin, seed),
     },
     {
       index: 16,
       name: 'the usage sources give no event for an absent store and touch no path outside the home',
       check: async () => usageCase(plugin),
+    },
+    {
+      index: 17,
+      name: 'the telemetry enable then disable on a blank home leaves no file behind',
+      check: async () => blankHomeCase(plugin),
     },
   ];
 }

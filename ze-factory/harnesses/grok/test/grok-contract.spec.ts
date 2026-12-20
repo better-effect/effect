@@ -21,26 +21,11 @@ const FIXTURES: KitFixtures = {
 
 const CASES = harnessContractCases(grokHarness, FIXTURES);
 
-describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the sixteen cases and each case passes (HC-grok-01..16)', () => {
-  it('[HC-grok-ids] the plugin gets the sixteen cases, numbered 01 to 16 (valid)', () => {
-    expect(CASES.map((each) => each.id)).toStrictEqual([
-      'HC-grok-01',
-      'HC-grok-02',
-      'HC-grok-03',
-      'HC-grok-04',
-      'HC-grok-05',
-      'HC-grok-06',
-      'HC-grok-07',
-      'HC-grok-08',
-      'HC-grok-09',
-      'HC-grok-10',
-      'HC-grok-11',
-      'HC-grok-12',
-      'HC-grok-13',
-      'HC-grok-14',
-      'HC-grok-15',
-      'HC-grok-16',
-    ]);
+describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the seventeen cases and each case passes (HC-grok-01..17)', () => {
+  it('[HC-grok-ids] the plugin gets the seventeen cases, numbered 01 to 17 (valid)', () => {
+    expect(CASES.map((each) => each.id)).toStrictEqual(
+      Array.from({ length: 17 }, (_, index) => `HC-grok-${String(index + 1).padStart(2, '0')}`),
+    );
   });
 
   it('[HC-grok-05-wrong] a login fixture with the wrong expected kind fails case 05 with a named reason and no other case (invalid)', async () => {

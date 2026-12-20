@@ -118,6 +118,23 @@ function hasEnvList(list: unknown, vars: Vars): boolean {
   );
 }
 
+const CREATED = 'created';
+
+export function markCreated(prior: Prior, file: string): void {
+  remember(prior, CREATED, file, undefined);
+}
+
+export function wasCreated(prior: Prior, file: string): boolean {
+  return wasAbsent(prior, CREATED, file);
+}
+
+export function forgetCreated(prior: Prior, file: string): void {
+  const files = prior[CREATED];
+  if (files === undefined) return;
+  Reflect.deleteProperty(files, file);
+  if (isEmpty(files)) Reflect.deleteProperty(prior, CREATED);
+}
+
 export interface PriorHome {
   readonly section: string;
   readonly legacy: string | undefined;

@@ -17,6 +17,7 @@ const CODEX_FIXTURES: KitFixtures = {
     },
     { outputs: { 'codex login status': { stdout: 'Not logged in\n' } }, expected: 'none' },
   ],
+  otel: { seed: { '/home/kit/.codex/config.toml': 'model = "gpt-x"\n' } },
 };
 async function reasonsOf(cases: readonly KitCase[]): Promise<Readonly<Record<string, string>>> {
   const reasons: Record<string, string> = {};

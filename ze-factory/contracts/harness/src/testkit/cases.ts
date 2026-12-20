@@ -23,7 +23,7 @@ export interface KitLogin {
 export interface KitFixtures {
   readonly version: { readonly outputs: KitOutputs; readonly expected: string };
   readonly logins: readonly KitLogin[];
-  readonly otel?: KitOtel;
+  readonly otel: KitOtel;
 }
 export interface KitCase {
   readonly id: string;

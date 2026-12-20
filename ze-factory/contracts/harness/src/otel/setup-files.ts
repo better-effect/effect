@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op, panic, yieldNow } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import type { SetupError } from './errors.ts';
-import { priorOf } from './setup-merges.ts';
+import { forgetCreated, markCreated, priorOf, wasCreated } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
 import { PRIVATE_FILE } from './target.ts';
 import type { Answer, FileState, OtelSetup, OtelTarget } from './target.ts';
@@ -96,11 +96,42 @@ function readPrior(setup: OtelSetup): Op<Prior, SetupError> {
   });
 }
 
-export function mergeFile(
+function writePrior(setup: OtelSetup, prior: Prior): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-write-prior')(async (ctx) => {
+    await ctx.use(
+      step(
+        setup.system.writeText(
+          setup.paths.prior,
+          `${JSON.stringify(prior, undefined, 2)}\n`,
+          PRIVATE_FILE,
+        ),
+      ),
+    );
+  });
+}
+
+function settle(
+  prior: Prior,
+  file: string,
+  absent: boolean,
+  unset: boolean,
+  changed: boolean,
+): boolean {
+  if (!unset) {
+    if (changed && absent) markCreated(prior, file);
+    return false;
+  }
+  const created = wasCreated(prior, file);
+  if (created) forgetCreated(prior, file);
+  return created;
+}
+
+function mergeDoc(
   setup: OtelSetup,
   file: string,
   change: DocChange,
   what: string,
+  unset: boolean,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-merge')(async (ctx) => {
     const { system } = setup;
@@ -110,21 +141,28 @@ export function mergeFile(
     const docBefore = JSON.stringify(doc);
     const priorBefore = JSON.stringify(prior);
     change(doc, prior);
-    if (JSON.stringify(prior) !== priorBefore)
-      await ctx.use(
-        step(
-          system.writeText(
-            setup.paths.prior,
-            `${JSON.stringify(prior, undefined, 2)}\n`,
-            PRIVATE_FILE,
-          ),
-        ),
-      );
-    if (JSON.stringify(doc) === docBefore) return;
+    const changed = JSON.stringify(doc) !== docBefore;
+    const created = settle(prior, file, text === undefined, unset, changed);
+    if (JSON.stringify(prior) !== priorBefore) await ctx.use(writePrior(setup, prior));
+    if (created && Object.keys(doc).length === 0) {
+      await ctx.use(step(system.removePath(file)));
+      setup.report.change(`${what} (${file})`);
+      return;
+    }
+    if (!changed) return;
     if (text !== undefined && text !== '') await ctx.use(backupText(setup, file, text));
     await ctx.use(step(system.writeText(file, `${JSON.stringify(doc, undefined, 2)}\n`)));
     setup.report.change(`${what} (${file})`);
   });
+}
+
+export function mergeFile(
+  setup: OtelSetup,
+  file: string,
+  change: DocChange,
+  what: string,
+): Op<void, SetupError> {
+  return mergeDoc(setup, file, change, what, false);
 }
 
 export function mergeIfPresent(
@@ -135,7 +173,40 @@ export function mergeIfPresent(
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-merge-present')(async (ctx) => {
     if (fileIs(setup.system.fileState(file), 'file'))
-      await ctx.use(mergeFile(setup, file, change, what));
+      await ctx.use(mergeDoc(setup, file, change, what, true));
+  });
+}
+
+export function rememberAbsent(setup: OtelSetup, file: string): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-remember-absent')(async (ctx) => {
+    if (valueOf(setup.system.readText(file)) !== undefined) return;
+    const prior = await ctx.use(readPrior(setup));
+    const before = JSON.stringify(prior);
+    markCreated(prior, file);
+    if (JSON.stringify(prior) !== before) await ctx.use(writePrior(setup, prior));
+  });
+}
+
+export function restoreText(
+  setup: OtelSetup,
+  file: string,
+  content: string,
+  what: string,
+): Op<void, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-restore-text')(async (ctx) => {
+    const prior = await ctx.use(readPrior(setup));
+    const created = wasCreated(prior, file);
+    if (created) {
+      forgetCreated(prior, file);
+      await ctx.use(writePrior(setup, prior));
+    }
+    const { system } = setup;
+    if (created && trimmed(content) === '' && valueOf(system.readText(file)) !== undefined) {
+      await ctx.use(step(system.removePath(file)));
+      setup.report.change(`${what} (${file})`);
+      return;
+    }
+    await ctx.use(writeIfChanged(setup, file, content, what));
   });
 }
 
