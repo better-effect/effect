@@ -23,6 +23,8 @@ export interface TrackerPort {
   pullComments: (pr: number) => Op<readonly TrackerComment[], TrackerError>;
   openPullOf: (branch: string) => Op<number | undefined, TrackerError>;
   queueState: (pr: number) => Op<QueueState, TrackerError>;
+  unresolvedThreads: (pr: number) => Op<number, TrackerError>;
+  reviewDecision: (pr: number) => Op<string, TrackerError>;
   dependencies: (n: number) => Op<readonly Blocker[], TrackerError>;
   claimRefs: () => Op<readonly string[], TrackerError>;
   createRef: (ref: string, sha: string) => Op<'created' | 'exists', TrackerError>;

@@ -79,6 +79,8 @@ export interface BenchSeed {
   readonly noReleaseReason?: boolean;
   readonly refs?: readonly string[];
   readonly noWorktree?: boolean;
+  readonly threads?: Readonly<Record<number, number>>;
+  readonly decisions?: Readonly<Record<number, string>>;
 }
 
 export function claimComment(id = CLAIM_ID, owner = SAMPLE_RUN, stage = 'plan'): TrackerComment {
@@ -195,6 +197,8 @@ export function seedBench(seed: BenchSeed = {}): Bench {
       issues: [sampleIssue({ labels: seed.labels ?? [`stage:${state}`], ...seed.issue })],
       pulls: seed.pulls ?? [],
       refs: seed.refs ?? [runRecord.claimRef],
+      threads: seed.threads,
+      decisions: seed.decisions,
       comments: {
         [SAMPLE_ISSUE]: [
           ...(seed.noClaim === true ? [] : [claimComment(CLAIM_ID, SAMPLE_RUN, state)]),

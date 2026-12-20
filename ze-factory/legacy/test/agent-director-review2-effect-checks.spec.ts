@@ -6,7 +6,7 @@ import type {
   TrackerReview,
 } from '../agent-director/src/documents.ts';
 import { checkEffect } from '../agent-director/src/effect-check.ts';
-import type { CheckEnv, Refusal } from '../agent-director/src/effect-check.ts';
+import type { CheckEnv, CheckExtras, Refusal } from '../agent-director/src/effect-check.ts';
 import { itemMarkersOf } from '../agent-director/src/effect-checks.ts';
 import type { CheckFacts } from '../agent-director/src/effect-checks.ts';
 import type { Gathered } from '../agent-director/src/effect-gather.ts';
@@ -85,7 +85,10 @@ interface Setup {
   readonly labels?: readonly string[];
   readonly before?: readonly ResultEffect[];
   readonly body?: string;
+  readonly review?: CheckExtras['review'];
 }
+
+const CLEAN: CheckExtras['review'] = { kind: 'read', unresolvedThreads: 0, decision: '' };
 
 const EMPTY: Required<Pick<Setup, 'issue' | 'pull' | 'reviews' | 'labels' | 'before' | 'body'>> =
   Object.freeze({ issue: [], pull: [], reviews: [], labels: [], before: [], body: '' });
@@ -135,6 +138,7 @@ function verdictOf(given: Setup, effect: ResultEffect): Refusal | undefined {
       maxPrs: null,
       hadIntent: false,
       login: LOGIN,
+      review: Object.hasOwn(given, 'review') ? setup.review : CLEAN,
     },
   };
   return checkEffect(effect, env);
@@ -203,6 +207,55 @@ describe('review-2 effect checks: unit tests generated from this BDD description
     };
     expect(verdictOf(setup, { kind: 'queue-pr' })?.why).toContain('waits on a person');
     expect(verdictOf({ ...setup, labels: [] }, { kind: 'queue-pr' })).toBeUndefined();
+  });
+
+  it('[RCK-05B] queue-pr with no open review thread and no standing request-changes decision is allowed (valid)', () => {
+    const setup: Setup = {
+      state: 'merge',
+      pull: [comment(1, approve)],
+      review: { kind: 'read', unresolvedThreads: 0, decision: 'APPROVED' },
+    };
+    expect(verdictOf(setup, { kind: 'queue-pr' })).toBeUndefined();
+  });
+
+  it('[RCK-05C] queue-pr is refused with the count of the unresolved review threads (invalid)', () => {
+    const base: Setup = { state: 'merge', pull: [comment(1, approve)] };
+    expect(
+      verdictOf(
+        { ...base, review: { kind: 'read', unresolvedThreads: 2, decision: '' } },
+        { kind: 'queue-pr' },
+      )?.why,
+    ).toBe('the PR has 2 unresolved review threads');
+    expect(
+      verdictOf(
+        { ...base, review: { kind: 'read', unresolvedThreads: 1, decision: '' } },
+        { kind: 'queue-pr' },
+      )?.why,
+    ).toBe('the PR has 1 unresolved review thread');
+  });
+
+  it('[RCK-05D] queue-pr is refused while a request-changes review stands (invalid)', () => {
+    const setup: Setup = {
+      state: 'merge',
+      pull: [comment(1, approve)],
+      review: { kind: 'read', unresolvedThreads: 0, decision: 'CHANGES_REQUESTED' },
+    };
+    expect(verdictOf(setup, { kind: 'queue-pr' })?.why).toBe(
+      'the review decision of the PR is CHANGES_REQUESTED',
+    );
+  });
+
+  it('[RCK-05E] queue-pr is refused with the reason when the review read failed, and when it was not made (exceptional)', () => {
+    const base: Setup = { state: 'merge', pull: [comment(1, approve)] };
+    expect(
+      verdictOf(
+        { ...base, review: { kind: 'unread', why: 'gh api graphql: HTTP 502' } },
+        { kind: 'queue-pr' },
+      )?.why,
+    ).toBe('the review state of the PR was not read: gh api graphql: HTTP 502');
+    expect(verdictOf({ ...base, review: undefined }, { kind: 'queue-pr' })?.why).toBe(
+      'the review state of the PR was not read: the item has no pull request',
+    );
   });
 
   it('[RCK-06] m6: a RED-SHA edit in red review with no approving verdict is refused', () => {

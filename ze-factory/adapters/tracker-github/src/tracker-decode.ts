@@ -245,6 +245,10 @@ export function toCommit(row: unknown): WorkCommit | undefined {
     : { message, merge: parents !== undefined && parents > 1 };
 }
 
+export function toThreadID(row: unknown): string | undefined {
+  return isRecord(row) ? textField(row, 'id') : undefined;
+}
+
 export function toReview(row: unknown): TrackerReview | undefined {
   if (!isRecord(row)) return undefined;
   const id = numberField(row, 'id');
