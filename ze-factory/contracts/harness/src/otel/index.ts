@@ -25,15 +25,16 @@ export {
   envHas,
   envSet,
   envUnset,
-  opencodeHas,
-  opencodeSet,
-  opencodeUnset,
+  nestedHas,
+  nestedSet,
+  nestedUnset,
+  priorHomeOf,
   priorOf,
   t3Missing,
   t3Set,
   t3Unset,
 } from './setup-merges.ts';
-export type { Before, Doc, Prior, Provider, T3Want, Vars } from './setup-merges.ts';
+export type { Before, Doc, Prior, PriorHome, Provider, T3Want, Vars } from './setup-merges.ts';
 export {
   collectorConfig,
   DEFAULT_MIN_SPAN_NANOS,

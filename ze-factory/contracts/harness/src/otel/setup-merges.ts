@@ -118,19 +118,37 @@ function hasEnvList(list: unknown, vars: Vars): boolean {
   );
 }
 
-export function envSet(doc: Doc, prior: Prior, want: Vars): void {
-  remember(prior, 'claude', 'env', doc);
+export interface PriorHome {
+  readonly section: string;
+  readonly legacy: string | undefined;
+}
+
+export function priorHomeOf(target: string, file: string, legacy: string | undefined): PriorHome {
+  return { section: `${target}@${file}`, legacy };
+}
+
+function sectionOf(prior: Prior, home: PriorHome): string {
+  if (Object.hasOwn(prior, home.section)) return home.section;
+  return home.legacy !== undefined && Object.hasOwn(prior, home.legacy)
+    ? home.legacy
+    : home.section;
+}
+
+export function envSet(doc: Doc, prior: Prior, want: Vars, home: PriorHome): void {
+  const section = sectionOf(prior, home);
+  remember(prior, section, 'env', doc);
   const env = recordAt(doc, 'env');
-  for (const key of Object.keys(want)) remember(prior, 'claude.env', key, env);
+  for (const key of Object.keys(want)) remember(prior, `${section}.env`, key, env);
   doc['env'] = { ...env, ...want };
 }
 
-export function envUnset(doc: Doc, prior: Prior, want: Vars): void {
+export function envUnset(doc: Doc, prior: Prior, want: Vars, home: PriorHome): void {
   const env = recordAt(doc, 'env');
   if (env === undefined) return;
+  const section = sectionOf(prior, home);
   for (const [key, value] of Object.entries(want))
-    if (env[key] === value) giveBack(prior, 'claude.env', env, key);
-  if (isEmpty(env) && recall(prior, 'claude', 'env')?.had !== true)
+    if (env[key] === value) giveBack(prior, `${section}.env`, env, key);
+  if (isEmpty(env) && recall(prior, section, 'env')?.had !== true)
     Reflect.deleteProperty(doc, 'env');
 }
 
@@ -139,24 +157,39 @@ export function envHas(doc: Doc, want: Vars): boolean {
   return Object.entries(want).every(([key, value]) => env?.[key] === value);
 }
 
-export function opencodeSet(doc: Doc, prior: Prior): void {
-  remember(prior, 'opencode', 'experimental', doc);
-  const experimental = recordAt(doc, 'experimental');
-  remember(prior, 'opencode.experimental', 'openTelemetry', experimental);
-  doc['experimental'] = { ...experimental, openTelemetry: true };
+export function nestedSet(
+  doc: Doc,
+  prior: Prior,
+  home: PriorHome,
+  group: string,
+  key: string,
+  value: unknown,
+): void {
+  const section = sectionOf(prior, home);
+  remember(prior, section, group, doc);
+  const holder = recordAt(doc, group);
+  remember(prior, `${section}.${group}`, key, holder);
+  doc[group] = { ...holder, [key]: value };
 }
 
-export function opencodeUnset(doc: Doc, prior: Prior): void {
-  const experimental = recordAt(doc, 'experimental');
-  if (experimental === undefined) return;
-  if (experimental['openTelemetry'] === true)
-    giveBack(prior, 'opencode.experimental', experimental, 'openTelemetry');
-  if (isEmpty(experimental) && recall(prior, 'opencode', 'experimental')?.had !== true)
-    Reflect.deleteProperty(doc, 'experimental');
+export function nestedUnset(
+  doc: Doc,
+  prior: Prior,
+  home: PriorHome,
+  group: string,
+  key: string,
+  value: unknown,
+): void {
+  const holder = recordAt(doc, group);
+  if (holder === undefined) return;
+  const section = sectionOf(prior, home);
+  if (holder[key] === value) giveBack(prior, `${section}.${group}`, holder, key);
+  if (isEmpty(holder) && recall(prior, section, group)?.had !== true)
+    Reflect.deleteProperty(doc, group);
 }
 
-export function opencodeHas(doc: Doc): boolean {
-  return recordAt(doc, 'experimental')?.['openTelemetry'] === true;
+export function nestedHas(doc: Doc, group: string, key: string, value: unknown): boolean {
+  return recordAt(doc, group)?.[key] === value;
 }
 
 export function t3Set(doc: Doc, prior: Prior, want: T3Want): void {
