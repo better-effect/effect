@@ -25,6 +25,6 @@
 - `ai-sdlc/common-knowledge/tracing/trace-note.md`
 - `ai-sdlc/common-knowledge/usage.md`
 - `ai-sdlc/common-knowledge/context.md`
-- `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`
+- `ai-sdlc/common-knowledge/team-tools/work-order.md`
 
 </knowledge>

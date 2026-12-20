@@ -2,7 +2,7 @@
 
 <when>
 
-- The tests fail for the right reason. Your claim is still yours.
+- The tests fail for the right reason.
 
 </when>
 

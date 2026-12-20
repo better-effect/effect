@@ -75,20 +75,15 @@ The route lines that move no stage:
 - The event names a marker by its key, as `ai-sdlc/common-knowledge/tracker/markers.md` does. A tool can write the key in camel case: `tests-ready` is TestsReady.
 - A rejected row posts no event. It can post the comment of a stop hand-off, but that comment is the event of another row.
 - A repair row posts no event. The event of the missed transition is on the item already.
-- Before you post an event, read the item. When the same marker of this round, posted after the claim marker of your run, is there, do not post it again.
 - Sample: a RED hand-off reads the remote head `abc123` and posts one tests-ready marker with `sha=abc123`. A second attempt after a timeout reads the issue, finds that marker, and posts none. A RED run whose remote head lacks its last commit posts no tests-ready marker.
 
 ## Postconditions
 
-- The default postconditions of each row:
-  - The event of the row is on the item once, after the claim marker of the run.
-  - The issue holds exactly one stage label, the To state of the row. A row whose To is "closed" leaves no stage label, and the issue is closed.
-  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the claim refs file says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
-  - Each line of the After field of the row holds.
+- The runner checks the default postconditions of each row: the event, the stage label and the release.
+- Each line of the After field of the row holds.
 - A row is complete when each postcondition holds.
 - A row is pending when its event is on the item and another postcondition does not hold. A pending row is no new state. The label still names the source.
 - The route of the source label finds the event as the newest marker and takes the repair row. The repair row writes only the missing postconditions.
-- A run that does a row again reads each postcondition first and skips each one that holds, as the section "Finish once" of `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. When all hold, it reports the row complete and writes nothing.
 - Sample: a RED run posts tests-ready and releases, and its swap does not land. The row is pending. The next red run takes the repair row `red-handoff-swap-repair`. It swaps the label and posts no marker. A replay after that reads the marker, the label `stage:red-review` and the release. It reports the row complete and writes nothing.
 
 ## Recovery

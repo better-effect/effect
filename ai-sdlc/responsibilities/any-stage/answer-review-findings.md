@@ -15,6 +15,7 @@
 - A "failed check" marker with no verdict after it: the failed check is the one finding. There is no review thread to answer. List the failed checks with <action>tracker:list-pr-checks</action>, read the log of each with <action>tracker:read-failed-log</action>, fix the cause, and add the effect `push`: the runner runs the gates before it pushes.
 - Before you add the effect `push`, fetch the PR branch and compare its head with your base. Another run can push the same fix while you work, for example a merge of main that clears a failed check. When the remote head already holds your fix, make no new commit: add the effect `push` anyway, so that the runner runs the gates on the remote head, and hand off with its sha.
 - A failed check whose cause a commit on main fixed: merge `origin/main` into the branch. That merge is the fix. Add the effect `push` for the merge commit.
+- When the remote branch holds a commit that you did not make, and its new commits only merge main: merge `origin/issue-<n>` into your branch, run your checks again and add the effect `push`. When your tree after that merge is the same as the remote head, make no new commit and add the effect `push` anyway. When a commit that is not a merge of main is there, stop: the runner pushes nothing.
 - A failed check that passes in the gates of the runner: follow `ai-sdlc/common-knowledge/gates/a-check-fails-only-in-ci.md`.
 
 </do>

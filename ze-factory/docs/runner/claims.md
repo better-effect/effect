@@ -1,0 +1,205 @@
+# Runner: claims, candidates and the pick
+
+Package: `ze-factory/domain/claims`. It does the claim, the lease, the beat, the takeover, the release, the pick list and the checks before a claim.
+
+## Claiming work
+
+- All agents can share one account of the tracker. So an assignee and a comment are not locks. When you give way to another claim, do not remove the assignee: on a shared account it is also the assignee of the other claim.
+- The agent id of a slot is `<login>/<machine>/<slot>`, as the runner makes it. Use it in each marker as it is written there.
+- The lock is the claim. `tracker:create-claim` refuses a claim that exists. Then another agent has the item: pick another one.
+- A refused claim with no live claim marker behind it: another agent is between its ref and its marker, or the ref is an orphan. You cannot tell which. Take the next line of the pick list. Do not delete that ref.
+- Read your claim ref back after you post your claim marker. When the ref is gone and your marker is still the newest claim or released marker, create the ref again. When that create is refused, another agent claimed after you: read the markers again and follow the newest one.
+- The name of a claim is `claim/<state>-<n>`. Every state uses this name, also the first run of the tests.
+- An issue holds claims of one state only: the state of its stage label. Two workers can create the claims of two states of one issue at the same moment, because the ref names differ. So after your create succeeds and before you post your marker, read the stage label with `tracker:read-issue`. When it is not the state of your claim, delete your ref (your create made it), post no marker, and take the next line. Only the claim of the labelled state stays. Read the claim markers too: a live claim of another run in any state also gives your claim back (one lease for each issue, `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`).
+- After a successful claim: post the `tracker.markers:claim` marker with `tracker:post-comment`, and assign the issue with `tracker:assign-issue`.
+- Post the claim marker only after the create of the claim succeeded. When you posted a claim marker and the create was refused, delete your marker with `tracker:delete-comment`. Do not edit it and post no `tracker.markers:released` marker: a released marker ends the claim of the agent that holds the ref. Then take the next line of the pick list.
+- The lease: `limits:lease`
+- A beat edits the one "claim" comment with `tracker:edit-comment`. It sets the new end of the lease, the step that you are in and your last pushed commit. The step is the name of the responsibility file that you work in, without `.md`, as the `tracker.markers:claim` marker says. A new claim names the entry file of the work order as its step, and the first beat after a result sets the step of the result. A beat posts no new comment. A new claim always posts its own new comment: never edit the claim comment of another agent or of a claim that ended.
+- Beat after each step of your work, and as `limits:beat` says.
+- The beat has its own timer, so a long process of the run does not stop it. Examples: the prepare of a worktree, the preflight, the push.
+- A claim is live while the end of its lease is in the future, and no newer `tracker.markers:released` marker ended it.
+- A live claim marker still reserves the issue if its claim ref is missing. Do not claim it until its lease expires or a newer released marker ends it.
+- When several claim markers are live, the newest claim or released marker decides who holds the issue; an older lease does not override a newer marker.
+- The newest marker is the one posted last (`created_at`). A beat edits an older claim comment and changes only its `updated_at`: it does not make that marker newer. When the earlier holder beats after your takeover claim, your claim still holds. That run ends at its next read of the newest marker.
+- A `tracker.markers:released` marker that is newer than the `tracker.markers:claim` marker and names its run id ends that claim, also when its lease is in the future. A released marker that names another run id is stray and ends nothing. A claim ref that stays behind a released claim is a released ref: it goes as the claim refs file says, after a wait and a second read. Which refs go, which stay, and how to read the holder: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`.
+- A claim with a lease in the past is free for any agent. There is no waiting time.
+- A claim belongs to one run, named by the `run=` field of its marker. A live claim with another run id is the claim of another worker, also when it has your agent id. How a run of your slot continues a claim of an earlier run of the slot: `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`. When the worktree of that earlier run holds commits that it did not push, they are part of the step: check them (no conflict markers, no uncommitted change), then go on from them and push them. Do not make them again.
+- To take over such a claim: read the newest `tracker.markers:claim` marker again. When its lease is still in the past, post the `tracker.markers:released` marker with the reason `lease-expired`, delete the claim with `tracker:delete-claim`, and create your own claim. When the claim ref is already gone, still post the released marker, then create your claim. Two agents can take over the same claim within seconds. When your create is refused, or a claim marker of another agent is newer than your released marker, the other agent took over first: take the next line of the pick list, and delete no ref.
+- After a takeover, start from the route of the state, by the newest marker that is not a claim, released or trace marker. The step in the old claim marker is the step of the other worker: do not start there. Make your own worktree with the suffix `-2` when the old one exists: a process of the old run can still work in it, and its uncommitted edits are not yours.
+- Before each beat and before each push, read the newest "claim" or `tracker.markers:released` marker of the item. When it is not the claim with your run id, your claim ended: stop and push nothing. The outcome is `ownership-lost` (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`).
+- When that read or the read of your claim ref fails, your ownership is unknown: push nothing and write nothing on the item (`ai-sdlc/common-knowledge/failures/failed-reads.md`).
+- When that newest marker is a claim of another agent for another state, delete your own claim ref. For the same state, the ref has the same name (`claim/<state>-<n>`) and can be the ref of the other agent: do not delete it. That agent reads its ref back and creates it again. In both cases post no `tracker.markers:released` marker. A released marker newer than that claim would end it.
+- If your claim ends while you have local unpushed commits, keep the branch, push nothing, and remove only your worktree.
+- To release: delete the claim, and post the `tracker.markers:released` marker with the reason `done`, `handoff`, `waiting`, `blocked` or `stopped`. `done` is for an item that needs no more work by any worker, for example an issue that your step closed. `handoff` follows a ready marker, a verdict or a `DISPUTE` marker: another worker has the next step. `waiting` is for an answer of a person or a merge, with no such marker. `blocked` is for a cause outside the item that stops its next step, such as an open issue or a tool that does not run. `stopped` is for a claim that you end with the next step still free for another worker, such as a line that you may not work (`what-you-may-work.md`), found only after the claim.
+
+## Claim holder and claim refs
+
+These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `released` markers. No other store holds a claim.
+
+### The key and the id of a claim
+
+- The key of a claim is the repository and the issue number. The repository is `R` of the tracker setup.
+- A ref, a marker, a label or a comment in another repository never claims an issue of `R`, also when the number is the same. The upstream repository has an issue 42 too. A claim on that issue does not reserve issue 42 of `R`, and a claim on issue 42 of `R` does not reserve it.
+- The id of a claim is the run id in the `run=` field of its claim marker.
+- The ref name names a state and an issue, not a claim. Two claims of one state, one after the other, use the same ref name. So a ref never proves which claim it serves.
+
+### The holder of an issue
+
+- Read every claim and released marker of the issue with `tracker:list-claim-markers`. It prints them oldest first.
+- A released marker matches a claim when its `run=` field is the run id of that claim. A claim marker with no `run=` field comes from before run ids: a released marker with no `run=` field, or with `run=none`, and the same `worker=` field matches it.
+- A released marker is stray when it does not match the newest claim marker before it. A stray ends no claim.
+- In every read of "the newest claim or released marker", skip each stray released marker. Read the marker before it.
+- Two markers of the same second: the comment with the lower id is the older.
+- The holder of the issue is the newest claim marker, when no matching released marker comes after it and its lease is in the future. Otherwise the issue has no holder.
+- `tracker:read-newest-claim-marker` prints only the newest line. When that line starts with `CLAIM `, it is the newest claim marker. When it starts with `RELEASED `, run `tracker:list-claim-markers` and check that it matches the newest claim marker before it.
+
+### Release only your own claim
+
+- A release names the claim that it ends. Its `run=` field is the run id of that claim. A takeover posts the released marker with the reason `lease-expired` and the run id of the old claim.
+- Before the first write of a release, read the claim markers. The delete of the ref and the released marker are the two writes. Then take the first case that holds:
+  1. A released marker with your run id matches your claim: your release is done. Write nothing. A retry after a lost response gives no second released marker.
+  2. The newest claim marker is your claim: delete your ref, then post the released marker with your run id. This holds also when your lease ended and no other run took the claim.
+  3. The newest claim marker is the claim of another run: your claim ended. Delete no ref and post no marker. The ref has the same name and serves that claim. The outcome is `ownership-lost`.
+- A run can take your claim over between your read and your delete, when your lease ended. Then your delete removes its ref, and your released marker is stray: it ends nothing.
+- At each beat, the holder reads its claim ref with `vcs:list-remote-claims`. When the holder is your claim and your ref is gone, create the ref again. When that create is refused, read the claim markers again and follow the holder.
+- Sample: run A holds `claim/red-<n>`, and its lease ends. Run B posts the released marker `lease-expired` with A's run id, deletes the ref, creates it again and posts its claim. A replays its release. Its read shows B's claim as the newest claim marker: case 3, A writes nothing. B stays the holder.
+- Sample: in the same race, A's delete and A's released marker land after B's claim. The released marker names A's run, and the newest claim marker before it is B's claim: it is stray. B skips it at its next beat and stays the holder. B finds its ref gone and creates it again.
+- Sample: A releases, and the response of the post is lost. A retries the release and reads the markers. A released marker with A's run id matches A's claim: case 1. The history holds one released marker.
+
+### One lease for each issue
+
+- An issue has at most one holder, in all states together. A live claim of any state blocks a claim of each other state of the issue, for every other run.
+- Before the create of your claim, read the holder. When it is a claim of another run, in any state, take the next line of the pick list.
+- After a delete of a ref of another run: when a claim marker of that state is newer than your read before the delete, leave the ref. It serves that claim. Take the next line.
+- After your create succeeds and before you post your marker, read the stage label and the claim markers again. When the label is not the state of your claim, or the holder is a claim of another run in any state, delete your ref, post no marker, and take the next line. Your create made that ref, so it goes.
+- A ref of another state with no live claim marker behind it does not block your claim. When its state has no claim marker at all, it is a ref that waits for its marker, or a quarantined ref. The check after its own create gives a waiting ref back, because only one state is the state of the label.
+- When two live claims of two states stand on one issue all the same, the newest claim marker holds. The other run follows the rules of claiming work for a claim of another state.
+- Sample. A green worker gets a green line for issue 42 from an old pick. Its read before the create shows the RED claim: it takes the next line. When it created `claim/green-<n>` before that read, the read after the create shows the RED claim. It deletes `claim/green-<n>` and posts no marker. The RED run stays the holder.
+- Sample: issue 42 of the upstream repository has a claim ref of its own. The green worker reads only `R`. That claim does not block issue 42 of `R`.
+
+## The refs that go
+
+- The refs that go, and the run that deletes each one:
+  - Your own ref, at your release, in case 2 of the release.
+  - Your own ref right after your create, when the check after the create gives the claim back.
+  - Your own ref when your claim ended and the holder is a claim of another state.
+  - An expired ref, in a takeover.
+  - A released ref, after the wait and the second read.
+  - A quarantined ref, by a person.
+- Each other ref stays.
+- Sample: the ref `claim/red-<n>` appears, and the issue holds no red claim marker. Run W has a pick line that ends with `(free claim ref: delete it, then claim)`. W sorts the ref as ambiguous. It deletes nothing and takes the next line. One minute later the creator posts its claim marker. The ref is owned now, and the next pick skips the issue as claimed. When no marker comes, the ref stays and the heal pass lists it.
+
+## List your candidates
+
+- You choose your own item from your own pick list. No agent and no note gives you an item. Two workers can see the same lines. Only the claim decides who gets a line.
+- Sample. You claim #<n>.
+- Sample: a worker whose prompt names only red skips a line in green.
+- The runner runs `pick:next` once for the free slots of its machine, with the agent id and the model of each slot. It adds every state and `decide` to the args, as `ai-sdlc/common-knowledge/decisions/decision-quorum.md` says. A run without `decide` lists no decision issue. A worker of the runner does every state: no slot skips a state.
+- A line that ends with `(your claim: continue at its step)` is a claim of your slot. It can belong to this run, to an earlier run that paused, or to an earlier run that is still alive. The run id of its claim marker decides, as `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. Such a line means your slot holds the item: take no other line of the list. When that section makes the outcome `idle`, end the run with no trace note. When that section says that the claim ended (a `trace` or `released` marker with its run id), the line is no claim of your slot: treat it as any other line, with the checks below, also when its state is not yours.
+- Otherwise take the first line. Claim its issue in the state that the line names. The tool puts the lines in the pick order, also across states. No active file lists that order: do not search for it, and do not use a file under `ai-sdlc/inbox/`.
+- When the claim is refused, take the next line. Do not delete the ref that refused you, also when no live claim marker stands behind it, for example when the newest marker is a `released` marker. Another worker can be between its ref and its marker (the section "Claiming work" above). You delete the ref of another run only in a take-over of an expired claim. A ref behind a released claim goes only as the claim refs file says for a released ref: after the wait and the second read.
+- The pick tool runs for minutes, so a line can be old. Before the claim, read the stage label of the issue and run `tracker:read-newest-claim-marker`. When the label is not the state that the line names, or the marker is a live claim of another worker, take the next line. A live claim with another run id is the claim of another run, also when it has your agent id: on a line without the `(your claim: continue at its step)` end, treat it as the claim of another worker. A `released` marker that matches the newest claim, or a claim marker with a lease in the past, is no live claim. A stray `released` marker changes nothing: claim the line, also when its claim ref is gone. The stage of that marker does not matter: claim in the state of the stage label, also when the marker names another stage, for example a `released` green marker after a dispute moved the issue to red. Do not run the tool again for one old line. When every line is old or refused, run the tool once more, with the flag `--no-cache` in its args: without it, the second run can serve the same cached lines. A line is old when a check before the claim skips it, for any reason: a changed stage label, a live claim, an open blocker, a `released` marker with the reason `blocked` while a decision issue that blocks the item is still open, or your own verdict or vendor. A `released` marker with the reason `blocked` and no open blocker does not make a line old: see the bullets below. Lines that the tool read from its cache count the same. When that second list gives no line either, there is no item.
+- The pick tool can list an issue with an open blocker that is no decision issue. Before the claim, run `tracker:list-dependencies` on the issue. When it prints an open issue without the label `kind:decision`, take the next line. In a review state, any open blocker skips the line (`ai-sdlc/common-knowledge/claiming/pickable.md`).
+- A line in plan, red or green can have an open decision issue as its blocker: the author states ignore it (`ai-sdlc/common-knowledge/claiming/pickable.md`). Read the newest `claim` or `released` marker of the line. When it is a `released` marker with the reason `blocked`, and a decision issue that blocks the item is still open, an earlier worker found that the next step needs the picks of that decision. Take the next line. Any open decision issue that blocks the item counts, also one that the release does not name, and also when the decision that the release names is answered. Do not claim it to read it again.
+- A `released` marker with the reason `blocked`, and no open issue blocks the item: the earlier worker did not record the cause. Do not skip the line for this. Claim it as usual. When the run reaches the same cause, its result records it as the blocked cases of `ai-sdlc/common-knowledge/team-tools/work-order.md` say: it files the decision and adds the dependency. The same holds when the marker names an open owner question (`Q<n>`) and the item has no `tracker.labels:waiting-on-a-person` label: claim it. When the question still has no answer, the result of the run adds the label, as the same blocked cases say, and the pick then skips the item. Do not skip the line with no claim. To tell whether the question has an answer, find the issue of the question with `tracker:find-question`: an answered question has the title `Owner decision Q<n> (DL-<m>): …`. Then run `tracker:read-newest-decision-marker` on the issue that asked it: an `ANSWER` marker newer than the question answers it. An `ANSWER` marker does not name the question id, so a text search for `ANSWER Q<n>` finds nothing.
+- A line in plan, red or green: when you wrote a review verdict with findings on the item, in any review stage, take the next line. A red-review verdict with findings excludes you from the green line too. You may not author the next round (`ai-sdlc/common-knowledge/claiming/what-you-may-work.md`). Your own author markers, for example a `PLAN READY` marker of an earlier round, do not skip the line: the author of a round may take the next round of that stage. A line in green: take the next line also when `ai-sdlc/common-knowledge/claiming/what-you-may-work.md` forbids you the code (a contributor of the tests). Make these checks before the claim create, on every marker of the item, not only on the newest marker. The pick tool can list such a line. The verdicts of red review and code review are on the PR, the plan verdicts on the issue: read the comments of both, on all pages, with `tracker:read-issue` and `tracker:read-pr`.
+- A line in merge whose PR is already in the merge queue: claim it as any other line. The route `ai-sdlc/routes/in-merge.md` checks the head and the queue entry, and releases with the reason `waiting`.
+- A line in plan review, red review or code review: before the claim, read the snapshot of the item and apply `ai-sdlc/common-knowledge/claiming/what-you-may-work.md`. When it says that you may not review, or when it cannot tell, take the next line. Every author marker is on the issue, also `RED READY` and `GREEN READY`. On a verify-only or delivered issue in plan review, the `VERIFIED` marker is the author marker. The pick tool can list such a line. When every line of the list is skipped for this reason, run the tool once more with the same states and `--limit 20` in its args, and take the first line that passes the checks: the default list shows only 5 lines, and the reviews that you may take can stand after them. When that list has no such line either, run the tool once more with `--states` set to your other states only, and take a line of that list. It is not an "old or refused" list. When every line of the list is skipped, some because you may not review them and some for another check, the two follow-up runs are one run: run the tool once more with the same states, and with both `--limit 20` and the flag `--no-cache` in its args. Take the first line that passes the checks. Do not narrow `--states` to one state first.
+- A line that ends with `(free claim ref: delete it, then claim)` has a claim ref with no live claim marker of its state. Sort the ref first, as `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md` says. An expired ref goes in a takeover, and a released ref goes after the wait and the second read. An ambiguous ref stays: take the next line. For an expired ref, run `tracker:read-newest-claim-marker` immediately before the delete: a claim marker can come seconds after the pick tool read the ref. When it is a live claim of another worker, do not delete the ref and take the next line. An old claim with your agent id and another run id is no different: its lapsed lease ends it (`ai-sdlc/common-knowledge/claiming/runs-and-slots.md`). A process of that run can still work in its worktree: do not use that worktree, and make your own with the suffix `-2`. Take the expired claim over: post the released marker `lease-expired` with the run id of the old claim, delete the ref, then claim. When the ref is already gone (another worker or the sweep deleted it), claim at once. Every claim ref points at a commit of main, so its sha does not tell an old ref from a new one. After the delete and your create, run `tracker:read-newest-claim-marker` again before you post your marker. When a claim marker of another worker is newer than the marker that you read before the delete, that worker made the ref that you deleted. Post no claim marker and leave the ref: it has the same name and now serves that claim (the section "Claiming work" above). Take the next line.
+- A hand-off releases the claim before the label swap, and a planner files a new issue before its `PLAN READY` and its swap. So a line can be seconds before its swap. When the newest claim or released marker is a `released` marker with the reason `handoff` and the stage label still names the state of that claim, or the issue is less than one minute old and has no claim marker: wait one minute and read the stage label again. When it moved, the line is old. When it did not move, claim the line: the route of the state finishes a missed swap.
+- A check before the claim whose read fails makes the line a rejected candidate: take the next line (`ai-sdlc/common-knowledge/failures/failed-reads.md`).
+- When the tool prints that no item is free, or every claim is refused, there is no item.
+- The runner lists no issue by hand. No agent gives a slot an item. Only an order of a person to the runner puts an item first.
+- After a run of an item that ended as failed, as stopped, with no model work or with the stage label of the item unchanged, the runner of that machine waits `limits:item-cooldown` before it claims the item again.
+
+## WIP limits: the check before a held line
+
+The pick tool sorts held lines last, but its lines do not say which line is held, and its list can be old. So before the runner claims a line of new work below P0:
+
+1. Read the limit that guards the line. When it is invalid, the line is held: see the section on valid limits.
+2. Count the guarded stages. When the count is below the limit, the line is not held. Claim it as usual.
+3. When the count is equal to the limit or above it, the line is held. Look again for a free line that is not held: run `pick:next` once more, with the flag `--no-cache` and the same states as the first run. Do not narrow `--states` to the stage of the held line: a line that is not held is often in another state of the slot, for example plan review.
+4. When that list has a free line that is not held, take it in place of the held line.
+5. When it has none, claim the held line as usual. The hold is soft: a held line is better than no work. A line that the slot cannot work is not free, for example a P0 line whose issue waits on another issue: skip it, and take the held line.
+
+- Run the check once for each line. Do not wait for a free place.
+- The check reads the board just before the claim. Two workers can pass it at the same moment, and a stage can go one item over its limit. That is accepted: the limit is soft.
+
+## WIP limits: an invalid limit
+
+- The runner names an invalid limit in the trace note of the run, as a `stop` line on the limits file. A person fixes the line.
+
+## WIP limits: samples of the check
+
+- The limit of plan review is 15, and 15 issues are in plan review. A planner's list starts with a P2 plan line with no PR. The line is held. The planner runs the pick tool again with `--no-cache`. The new list has a plan review line, which is not held, and the planner's states include plan review: the planner takes that line.
+- The same case, and the planner works only plan. The new list has no line that is not held. The planner claims the held P2 plan line.
+
+## Use the pick list
+
+- A line of a claim of the same slot is not ranked: the slot continues it first.
+- Take the lines in the order that `pick:next` prints them. Do not sort them again by hand.
+
+## A gap in the dependencies
+
+- A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list.
+
+## Hotfix: the check of a push
+
+- A push that is in progress when the emergency arrives finishes. Then the run verifies it: it runs `vcs:read-remote-head` and checks that the remote head is the commit that it pushed. Only then does the run go on.
+
+## Write fence for a work branch
+
+- A push is never forced. So a push lands only on top of the head that the agent built on.
+- The `tracker.markers:claim` marker carries the last pushed commit of its holder.
+- An agent that takes the item over starts from that commit.
+- When a push is refused as not a fast-forward: stop and push nothing.
+
+## Runs: the run id and the beat
+
+- The runner makes the run id: `<agent id>@<UTC start time as YYYYMMDDTHHMMSSZ>`, for example `<agent id>@20260101T090000Z`. It makes the run folder of the run with `vcs:scratchpad-dir` and writes the run id into it. A session never makes a run id.
+- A beat edits only the claim comment with the run id of the run. Never beat, release or finish a claim with another run id, also when it has the same agent id.
+
+## Runs: the outcomes
+
+Each run ends with exactly one outcome. The outcome sets the release, the worktree and the end of the run. The session names the outcome in its result file. The runner sets `ownership-lost` and `idle` itself, and `failed` for a cause that it finds.
+
+- `completed`: the step closed the issue, or the item needs no more work by any worker. Release with the reason `done`. Remove the worktree. Post the trace note.
+- `handed-off`: the run posted a ready marker, a verdict, a `DISPUTE` or a `MERGE WITHDRAWN` marker, or the next step waits on a person, a merge or a check that still runs. Release with the reason `handoff` or `waiting`. A wait for a review always releases: never keep a claim to wait. Remove the worktree. Post the trace note.
+- `blocked`: a cause outside the item stops its next step. Release with the reason `blocked`, after the effects that record the cause. Remove the worktree when it is clean. Post the trace note.
+- `paused`: the next step is still the slot's, and the turn ended before that step is done. Keep the claim and its lease. Do one last beat: it is the checkpoint, with the step and the last pushed commit. Keep the worktree. Post the trace note with `outcome=paused`. Then continue the item in a new run of the same slot, at most `limits:paused-rounds` times. After that the outcome is `failed`.
+- `failed`: the run cannot do its step, and the cause is in the run, not outside the item. Release with the reason `stopped`, so that the next step is free for any worker. Keep the worktree, also when it holds uncommitted edits. Post the trace note with the cause. A runner that cannot write any more posts nothing: its lease ends, and a later run takes the claim over as an expired claim.
+- `ownership-lost`: the newest `claim` or `released` marker of the item is not the claim of the run. A stray `released` marker does not count. Stop at once. Push nothing, post no ready marker, no verdict and no `released` marker, and delete no claim ref, except the own ref when the newest claim is in another state. Remove the worktree only when it is clean; the local commits stay on the local branch. Post the trace note.
+- `idle`: the slot holds no item. The pick list has no free line, every claim was refused, or the only line is a live claim of another run of the slot. Post no claim, make no worktree and post no trace note.
+
+## The lease of another run of a slot
+
+- A pick line that ends with `(your claim: continue at its step)` names a claim with the agent id of the slot. Read the `run=` field of its claim marker.
+- Its run id is the run id of the run: the claim is the run's. Go on at its step.
+- Another run id, and a `trace` marker with that run id and `outcome=paused` is on the item: that run ended and gave the claim to the slot. Post a new `claim` marker with the new run id and the step of the old marker. Keep the claim ref: it has the same name. Do not edit the old claim comment. Take over its worktree as the worktree section below says.
+- Another run id, and a `trace` or `released` marker with that run id and any other outcome is on the item: that claim ended. Treat the line as any other line of the pick list.
+- Another run id, no such receipt, and the lease is in the future: that run is live. Do not beat it and do not take it over. The slot is `idle`.
+- Another run id, no such receipt, and the lease is in the past: take the claim over as any expired claim.
+- A claim marker with no `run=` field comes from before run ids. No receipt can name its run, so only its lease decides: live means `idle`, past means an expired claim.
+- One exception lets a claim go before its lease ends: a run that beats for two hours with no new commit and no new comment on the item is stuck (`ai-sdlc/common-knowledge/healing/signs.md`). Only the heal process or the runner of its machine stops it.
+
+## A second pass of a missed move
+
+- A later run with an old pick line reads the stage label before its claim. The first pass moved the label, so the line is old: the run takes the next line. It creates no ref and posts no marker.
+
+## Tracker actions of the runner for a claim
+
+- `find-own-claim-comment`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select((.body | startswith("CLAIM ")) and (.body | contains("worker=<agent id> ")) and (.body | contains("run=<run id>"))) | .id' | grep -v '^$' | tail -1` It prints the REST id of the claim comment of your run, for `tracker:edit-comment`.
+- `delete-comment`: `gh api -X DELETE repos/$R/issues/comments/<comment id>` The comment id is the number after `#issuecomment-` in the comment URL. Delete only your own comment.
+- `find-own-claim-comment-graphql`: `gh issue view <n> -R $R --json comments --jq '.comments[] | select((.body | startswith("CLAIM ")) and (.body | contains("worker=<agent id> ")) and (.body | contains("run=<run id>"))) | .id' | grep -v '^$' | tail -1` It prints the node id (`IC_…`) of the claim comment of your run, for `tracker:edit-comment-graphql`. It goes through GraphQL.
+- `edit-comment-graphql`: `gh api graphql -f query='mutation($id:ID!,$body:String!){updateIssueComment(input:{id:$id,body:$body}){issueComment{url}}}' -f id=<node id> -F body=@<file>` The id is the node id (`IC_…`), not the REST id.
+- `delete-claim-graphql`: `gh api graphql -f query='mutation($id:ID!){deleteRef(input:{refId:$id}){clientMutationId}}' -f id="$(gh api graphql -f query='query{repository(owner:"<owner>",name:"<repo>"){ref(qualifiedName:"refs/heads/<claim-ref>"){id}}}' --jq .data.repository.ref.id)"`
+- `assign-issue`: `gh issue edit <n> -R $R --add-assignee @me`
+- `create-claim`: `gh api repos/$R/git/refs -f ref=refs/heads/<claim-ref> -f sha="$(git rev-parse origin/main)"` HTTP 422 "Reference already exists" means that another agent has the claim. Post the claim marker only when the create succeeded: join the create and the post with `&&` in one shell line, or run them as two calls. A post after a refused create put a false claim over the live claim of another worker.
+- `delete-claim`: `gh api -X DELETE repos/$R/git/refs/heads/<claim-ref>` HTTP 422 "Reference does not exist" means that the ref is gone already. That is the end state of the delete: no failure, no retry and no `stop` line. Go on with the next step, for example the released marker of the release step.
+- `read-newest-claim-marker`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | "\(.html_url) \(.created_at) \(.updated_at) \(.body | split("\n")[0])"' | grep -v '^$' | sort -k2,2 | tail -1` It prints the newest claim or released marker of issue <n>. The sort on `created_at` makes the newest line the last one, also when the pages come back in another order. No output means that the item has no claim or released marker. When the item does have one, the call was refused: run `tracker:list-comment-authors-graphql` and take the newest `CLAIM` or `RELEASED` line by its time. `updated_at` is the time of its newest beat. Without `--paginate` the call reads only the oldest 30 comments, and an old marker looks like the newest.
+- `find-claim`: `gh api repos/$R/git/matching-refs/heads/claim/ --jq '.[].ref | select(endswith("-<n>"))'` It prints the claim refs of issue `<n>`, in any state.
+- `list-claim-markers`: `gh api --paginate repos/$R/issues/<n>/comments --jq '.[] | select(.body | test("^(CLAIM|RELEASED) ")) | "\(.created_at) \(.id) \(.html_url) \(.updated_at) \(.body | split("\n")[0])"' | grep -v '^$' | sort -k1,1 -k2,2n` It prints every claim and released marker of issue <n>, oldest first, in any state.
+
+## Version control action of the runner for a claim ref
+
+- `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.

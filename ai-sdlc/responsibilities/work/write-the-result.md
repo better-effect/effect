@@ -26,8 +26,6 @@
 <do-not>
 
 - Do not add an effect that no step of your files asks for.
-- Do not write a claim, a released or a trace marker. The runner writes them.
-- Do not post, push or call the tracker yourself.
 - Do not leave out a guess or a search.
 
 </do-not>

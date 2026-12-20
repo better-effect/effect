@@ -49,9 +49,9 @@ These rules say who may pick an option of a decision issue, what a picker may re
 ## Hidden picks
 
 - A pick stays hidden from each worker that has not posted its own pick on that decision issue. This narrows the read permission of that worker. It does not narrow the read permission of any other role.
-- Before its pick, the worker reads the body, the labels and the dependencies of the issue with <action>tracker:read-issue-without-comments</action> and <action>tracker:list-dependencies</action>. It reads no comment of the issue. It does not use <action>tracker:read-issue</action>, which returns every comment. It reads no trace note, no sweep note and no quorum marker of the issue.
+- Before its pick, the worker reads only `inputs/issue.md` and `inputs/dependencies.json`. It reads no comment of the issue. It reads no trace note, no sweep note and no quorum marker of the issue.
 - No agent copies the option or the reason of a pick into another place: no prompt, no brief, no body of an issue, no sweep note, no watch note, no trace note of another issue, and no quorum marker. A note names a decision issue by its number, with counts and vendors only.
-- A picker posts its trace note after its pick. The trace note names its own option only.
+- The runner posts the trace note at the end of the run. The trace note names the own option of the picker only.
 - After the post, the picker may read every pick. The worker that resolves the decision and the person at the question desk read every pick, with each reason.
 - A worker that read a pick of the issue before its own post posts no pick. The outcome is `failed` with the release reason `stopped`. Its result names the read in a `stop` entry of the trace, without the option and the reason. Its vendor stays unrepresented, so a later run of its vendor may pick.
 - Sample: the pick of vendor B holds the reason "seed-7 rationale". The prompt of the worker of vendor C and its trace before its own post do not hold "seed-7". The worker of C posts its pick, reads the comments, finds two counted picks, and resolves. Now it reads "seed-7". The person at the question desk reads it too.

@@ -1,0 +1,73 @@
+# Runner: effects, writes and failures
+
+Package: `ze-factory/domain/effects`. It does the result file, the effects, the write of each effect, the ownership check before a write and the retry of a failed call.
+
+## Runs: finish once
+
+- The finish of a run is a list of steps in a fixed order. Each step reads its receipt first and skips when the receipt exists. So a second finish of the same run, for example after a crash of the runner, does each step at most once.
+
+1. Read the newest `claim` or `released` marker of the item, and skip a stray `released` marker. When it is not the claim of the run and no `released` marker with the run id exists, the outcome is `ownership-lost`.
+2. Run `telemetry:self-check` in the worktree of the run first, as the line after this list says: the check comes before the release, never after it. Then release, when the outcome releases. Skip when a `released` marker with the run id is on the item.
+3. Remove the worktree, when the outcome removes it. Skip when `vcs:list-worktrees` does not list its path. Skip when `vcs:read-worktree-run` prints another run id. When it prints nothing, the worktree is the run's only when the state of the runner records that the run made it at that path. Skip as the worktree section above says for a process or uncommitted edits.
+4. Post the trace note with the run id and the outcome. Skip when a `trace` marker with the run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
+5. Clear the session, and free the slot.
+
+- The self-check runs in the worktree of the run, before the release and before a removal. A scratch worktree is no worktree of the run: its throwaway edits are never `clean`. A run with no worktree, or with only a scratch worktree, skips the self-check, and the trace note says `self-check: no worktree`. Never run it in the main clone. The reasons `done` and `handoff` need `clean`: the session commits and the runner pushes first. For each other outcome, the trace note names the files that are not committed and the commits that are not pushed.
+- A crash between step 3 and step 4 leaves the worktree removed and no trace note. The second finish skips the release, skips the removal because the path is not listed or holds another run id, and posts the trace note once.
+
+## Failed reads: a check whose read fails
+
+- A check whose read fails counts as a check that failed. Before a claim, the line is a rejected candidate: take the next line of the pick list. During a step, stop the step, and follow the recovery of the class of the read.
+
+## Ownership before each write
+
+- A run that holds a claim on an item needs its ownership before each further write on that item: a push, a marker, a beat, a label, a dependency, a release, a close, and the delete of a claim ref. The trace note is the one exception: it changes no ownership.
+- Before such a write, verify your ownership with two reads:
+  1. The newest `claim` or `released` marker of the item: `tracker:read-newest-claim-marker`, or `tracker:read-issue` when its scope is open. On a decision issue before your pick, use no read that shows the comments: when the scope is open, your ownership is unknown.
+  2. The claim ref of your state: `vcs:list-remote-claims`.
+- Your ownership is verified when both reads succeed, the holder of the item is your claim with your run id, as the claim refs file says, and the claim ref exists.
+- Your ownership is lost when a read succeeds and shows another owner: the newest marker is a claim of another run, or a `released` marker that names your run id and that you did not post. A stray `released` marker that names another run id shows no other owner: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`. The outcome is `ownership-lost`, as the recovery of its class says.
+- Your ownership is unknown when either read fails. A claim ref alone does not verify it: the ref names the state, not the run.
+- While your ownership is unknown, suspend each write of the item. Push nothing, post no marker, beat no lease, move no label and delete no ref. Commit in your own worktree with the hooks when the commit passes them: a local commit is no write on the item.
+- Retry the reads within the budget of their class. A later read that succeeds decides:
+  - It shows your claim: your ownership is verified. Go on with the suspended write, as a new attempt.
+  - It shows another owner: the outcome is `ownership-lost`, for good. The run never pushes its suspended work, also when a still later read shows no owner.
+- The budget of the reads is used up and ownership is still unknown: the outcome is `failed` with no write on the item. Keep the worktree with its local commits. Post the trace note only when the tracker takes it. The lease ends, and a later run takes the claim over as an expired claim.
+
+## Failed reads: a sample
+
+- Before a push, the claim ref of the run exists, and the read of the newest claim marker fails with a timeout. Ownership is unknown. No push occurs. The run waits for the breaker. The outcome is `ownership-lost`. The run never pushes its commits.
+
+## Outage breaker: the wait
+
+- A run waits for the end of the cooldown only while it can keep its lease. When the breaker of the tracker scope that beats use is closed, beat as usual while you wait. When it is open, you cannot beat: wait only when the cooldown ends at least one beat interval before your lease ends (`limits:beat`).
+- When you cannot wait, end the run with no write to the item. The outcome is `failed`: keep the worktree, and let the lease end. The count of your operation stays in the ledger of the host.
+
+## Outage breaker: a sample of a beat
+
+- During the cooldown, a run wants to beat with a REST edit. It sends no request. It beats with the GraphQL form, because that scope is closed. A pick run in another worktree sends no request either.
+
+## Failure classes: the end of a count
+
+- Your run posts a `released` marker for the item: run `host-state:clear-item-attempts`.
+
+## Failure classes: samples of a beat, a push and a count
+
+- A beat of the claim comment fails with a 403 and the text "Resource not accessible by integration". The run edited the same comment 6 minutes before. The class is `credentials-lost`. The run exports the token and edits once more. Only when that edit fails too, the class is `permission-denied`.
+- A push is refused because the remote branch moved. The class is `stale`. The run fetches, reads the newest claim marker and the branch again, and decides the step again.
+- A run on issue 42 has an outage on a push, with a budget of 4. It attempts 3 times and pauses with the line `retry in handle-a-refused-write: outage vcs:push-branch attempt 3 of 4`. The next run of the slot resumes. It reads the count 3 and has one attempt left. That attempt fails too. The budget is used up, and the run releases with the reason `blocked`.
+
+## Transition rows: an event posts once
+
+- Before you post an event, read the item. When the same marker of this round, posted after the claim marker of your run, is there, do not post it again.
+
+## Transition rows: the default postconditions
+
+- The default postconditions of each row:
+  - The event of the row is on the item once, after the claim marker of the run.
+  - The issue holds exactly one stage label, the To state of the row. A row whose To is "closed" leaves no stage label, and the issue is closed.
+  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the claim refs file says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
+
+## Transition rows: a row done again
+
+- A run that does a row again reads each postcondition first and skips each one that holds, as the section "Finish once" of `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. When all hold, it reports the row complete and writes nothing.
