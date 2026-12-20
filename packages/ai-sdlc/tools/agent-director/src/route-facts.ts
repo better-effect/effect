@@ -148,6 +148,15 @@ function markerOf(
       };
 }
 
+export function commentMarkersOf(
+  texts: readonly MarkerText[],
+  comments: readonly TrackerComment[],
+): readonly Marker[] {
+  return comments
+    .flatMap((comment) => markerOf(texts, comment, { on: 'issue', kind: 'comment' }) ?? [])
+    .toSorted(byTime);
+}
+
 export function markersOf(texts: readonly MarkerText[], snapshot: ItemSnapshot): readonly Marker[] {
   const found: Marker[] = [];
   const add = (marker: Marker | undefined): void => {

@@ -303,14 +303,23 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     expect(working.out.kind === 'ordered' ? working.out.order.facts.runningChecks : 0).toBe(1);
   });
 
-  it('[ADWO-03] plan: no worktree, no exec, the plan route, and the newest marker is no claim, released or trace', async () => {
+  it('[ADWO-03] plan: no run worktree, a scratch worktree for the measurements, the plan route, and the newest marker is no claim, released or trace', async () => {
     const claim = comment(5, 'CLAIM stage=plan worker=a', 5);
     const { b, out } = await prepare({
       state: 'plan',
       comments: [READY('PLAN READY round=1 planner=a'), claim],
     });
-    expect(METHODS(b)).not.toContain('addWorktree');
-    expect(b.exec.calls).toHaveLength(0);
+    expect(
+      b.git.calls.filter((call) => call.method === 'addWorktree').map((call) => call.args),
+    ).toStrictEqual([
+      [
+        {
+          kind: 'detached',
+          path: '/main/.worktrees/scratch/octo-mbp-mbp-worker-1@20261218T100000Z/plan-12-scratch',
+          commitish: 'origin/main',
+        },
+      ],
+    ]);
     expect(
       out.kind === 'ordered'
         ? [out.order.entry.path, out.order.facts.newestMarker?.key, out.order.worktree]

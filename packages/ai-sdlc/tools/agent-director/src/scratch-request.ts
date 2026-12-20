@@ -7,13 +7,9 @@ import { RUN_FILES } from './constants.ts';
 import type { StateError } from './errors.ts';
 import { prepareWorktree } from './prepare.ts';
 import { input, SCRATCH_NOTE, askedOf } from './request-kinds.ts';
-import type {
-  Gathered,
-  InputRequest,
-  RequestContext,
-  RequestRun,
-  Scratched,
-} from './request-kinds.ts';
+import type { Gathered, InputRequest, RequestContext, Scratched } from './request-kinds.ts';
+import type { WorkOrder } from './documents.ts';
+import type { WorkState } from './model.ts';
 import type { RunFiles } from './run-files.ts';
 import { attempt } from './serial-lock.ts';
 import { makeWorktree, scratchPlan, scratchRootOf, takenNamesOf } from './worktree.ts';
@@ -22,6 +18,27 @@ import type { ScratchBase } from './worktree.ts';
 const CONFLICT_CODES: readonly string[] = Object.freeze(['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']);
 
 export type ScratchRequest = Extract<InputRequest, { kind: 'scratch-worktree' }>;
+export type ScratchContext = Pick<
+  RequestContext,
+  'git' | 'exec' | 'files' | 'lock' | 'mainClone' | 'worktreesFolder' | 'nxCacheFolder' | 'signal'
+>;
+export interface ScratchTarget {
+  readonly state: WorkState;
+  readonly issue: number;
+  readonly branch: string;
+  readonly runId: string;
+  readonly runDir: string;
+}
+
+export function scratchTargetOf(order: WorkOrder): ScratchTarget {
+  return {
+    state: order.state,
+    issue: order.issue.number,
+    branch: order.pull?.branch ?? `issue-${String(order.issue.number)}`,
+    runId: order.runId,
+    runDir: order.runDir,
+  };
+}
 
 function conflictsOf(lines: readonly string[]): readonly string[] {
   return lines
@@ -34,7 +51,7 @@ function scratchFailure(reason: string): Scratched {
 }
 
 function preflight(
-  context: RequestContext,
+  context: ScratchContext,
   base: ScratchBase,
   branch: string,
 ): Op<string | undefined> {
@@ -46,7 +63,7 @@ function preflight(
 }
 
 function conflictsAfterMerge(
-  context: RequestContext,
+  context: ScratchContext,
   path: string,
   base: ScratchBase,
 ): Op<readonly string[]> {
@@ -96,17 +113,16 @@ function noRecord(): Op<void, StateError> {
 }
 
 export function scratchOf(
-  context: RequestContext,
-  run: RequestRun,
+  context: ScratchContext,
+  target: ScratchTarget,
   base: ScratchBase,
 ): Op<Scratched, StateError> {
-  const { order } = run;
-  const branch = order.pull?.branch ?? `issue-${String(order.issue.number)}`;
-  const root = scratchRootOf(context.mainClone, context.worktreesFolder, order.runId);
+  const { branch } = target;
+  const root = scratchRootOf(context.mainClone, context.worktreesFolder, target.runId);
   return op<{ errors: StateError }>('scratch-worktree')(async (ctx) => {
     const problem = await ctx.use(preflight(context, base, branch));
     if (problem !== undefined) return scratchFailure(problem);
-    const listed = await ctx.use(listedScratches(context.files, order.runDir));
+    const listed = await ctx.use(listedScratches(context.files, target.runDir));
     const same = listed.find((entry) => entry.base === base);
     if (same !== undefined) return { info: same, failed: [], stopped: false };
     const taken = await ctx.use(
@@ -118,14 +134,14 @@ export function scratchOf(
     const made = await ctx.use(
       makeWorktree(context.git, context.lock, {
         plan: scratchPlan({
-          state: order.state,
-          issue: order.issue.number,
+          state: target.state,
+          issue: target.issue,
           branch,
           base,
           taken,
           root,
         }),
-        runId: order.runId,
+        runId: target.runId,
         scratch: true,
         record: noRecord,
       }),
@@ -142,7 +158,7 @@ export function scratchOf(
               worktree: path,
               mainClone: context.mainClone,
               nxCacheFolder: context.nxCacheFolder,
-              runDir: order.runDir,
+              runDir: target.runDir,
               signal: context.signal,
             }),
           );
@@ -157,7 +173,7 @@ export function scratchOf(
     const info: ListedScratch = { path, base, conflicts, prepared: prepared !== undefined };
     await ctx.use(
       context.files.appendText(
-        `${order.runDir}/${RUN_FILES.scratchList}`,
+        `${target.runDir}/${RUN_FILES.scratchList}`,
         `${JSON.stringify(info)}\n`,
       ),
     );

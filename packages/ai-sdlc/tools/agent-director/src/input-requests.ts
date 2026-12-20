@@ -29,7 +29,7 @@ import type {
   Scratched,
 } from './request-kinds.ts';
 import { markersOf } from './route-facts.ts';
-import { scratchGathered, scratchOf } from './scratch-request.ts';
+import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchRequest } from './scratch-request.ts';
 import { checkStateOf, readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
@@ -202,6 +202,7 @@ function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<
               snapshot: view.snapshot,
               queue: view.queue,
               markers,
+              markerTexts: context.markerTexts,
               rows: context.rows,
               mainClone: context.mainClone,
               branch: order.pull?.branch ?? `issue-${String(order.issue.number)}`,
@@ -265,7 +266,7 @@ export function answerRequests(
     for (const request of requests) {
       askedList.push(askedOf(request));
       if (request.kind === 'scratch-worktree') {
-        scratch = await ctx.use(scratchOf(context, run, request.base));
+        scratch = await ctx.use(scratchOf(context, scratchTargetOf(run.order), request.base));
         if (scratch.stopped) return { kind: 'stopped' };
         const gathered = scratchGathered(request, scratch);
         list.push(...gathered.files);

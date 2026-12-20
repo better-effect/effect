@@ -9,10 +9,11 @@ import type {
   QueueState,
 } from './documents.ts';
 import type { StateError, TrackerError } from './errors.ts';
+import { LINKED_FILE, LINKED_WHAT, linkedIssuesText } from './linked-issues.ts';
 import type { TransitionRow, WorkState } from './model.ts';
 import type { GitPort, TrackerPort } from './ports.ts';
 import { FAILED_EXCLUDED } from './route.ts';
-import type { Marker } from './route-facts.ts';
+import type { Marker, MarkerText } from './route-facts.ts';
 import type { RunFiles } from './run-files.ts';
 import { attempt } from './serial-lock.ts';
 import { checkStateOf } from './snapshot.ts';
@@ -37,12 +38,14 @@ export interface InputFacts {
   readonly rows: readonly TransitionRowView[];
   readonly failedLogs: ReadonlyMap<number, string>;
   readonly diff: DiffRead | undefined;
+  readonly linked?: string | undefined;
 }
 export interface CollectInput {
   readonly state: WorkState;
   readonly snapshot: ItemSnapshot;
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
+  readonly markerTexts: readonly MarkerText[];
   readonly rows: readonly TransitionRowView[];
   readonly mainClone: string;
   readonly branch: string;
@@ -186,7 +189,8 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   const { state, snapshot } = facts;
   const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
   const transitions = transitionsFile(state, facts.rows);
-  if (state === 'decide') return [issueFile(snapshot), deps, transitions];
+  const linked = facts.linked === undefined ? [] : [file(LINKED_FILE, LINKED_WHAT, facts.linked)];
+  if (state === 'decide') return [issueFile(snapshot), deps, ...linked, transitions];
   const logs = [...facts.failedLogs].map(([run, text]) =>
     file(`failed-logs/${String(run)}.log`, `The failed steps of CI run ${String(run)}.`, text),
   );
@@ -194,6 +198,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     issueFile(snapshot),
     ...decideCommentFiles(snapshot, facts.markers),
     deps,
+    ...linked,
     ...pullFiles(snapshot),
     ...logs,
     ...diffFiles(facts.diff),
@@ -244,7 +249,8 @@ export function collectInputs(
       }
     }
     const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
-    return inputFilesOf({ ...input, failedLogs, diff });
+    const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
+    return inputFilesOf({ ...input, failedLogs, diff, linked });
   });
 }
 

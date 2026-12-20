@@ -1,4 +1,5 @@
 import type { OrderInput, WorkOrder } from './documents.ts';
+import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
 import { allowedMarkersOf } from './transition-rows.ts';
 
 export type FollowUpCause =
@@ -28,7 +29,7 @@ export const CORE_RULE =
 
 export const ORDER_RULES: readonly string[] = Object.freeze([
   'Work only in the worktree. Write other files only in the run folder.',
-  'Do not call `gh`. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
+  'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
   'Read each process file from the main clone, not from the worktree.',
   'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.',
   'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.',
@@ -55,10 +56,19 @@ function whoLines(order: WorkOrder): readonly string[] {
   ];
 }
 
+function measured(order: WorkOrder): OrderInput | undefined {
+  return order.inputs.find((item) => item.name === MEASURE_INDEX);
+}
+
 function whereLines(order: WorkOrder): readonly string[] {
   const { worktree, pull } = order;
   const lines: string[] = ['## Where you work', ''];
-  if (worktree === null) {
+  const index = measured(order);
+  if (worktree === null && index !== undefined) {
+    lines.push(
+      `No worktree of your own: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. The agent-director made a scratch worktree and ran the measurements of this stage in it: \`${index.path}\` names the worktree. To run a command that builds, tests, installs or writes a file, use that scratch worktree. When it is missing, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
+    );
+  } else if (worktree === null) {
     lines.push(
       `No worktree: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. To run a command that builds, tests, installs or writes a file, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
     );
@@ -122,6 +132,15 @@ function commentLines(order: WorkOrder): readonly string[] {
   ];
 }
 
+function measureLines(order: WorkOrder): readonly string[] {
+  if (measured(order) === undefined) return [];
+  return [
+    '',
+    `The agent-director ran the measurements above before it wrote this order. Read these files first. Run a measurement again only after you change the plan text.`,
+    `To run the plan-base check again, run it on the saved body of the issue, from the root of the scratch worktree: \`${baseCheckLine(`${order.runDir}/inputs/${ISSUE_FILE}`)}\`. Never use \`--issue\`: it calls \`gh\`.`,
+  ];
+}
+
 function answerLines(order: WorkOrder): readonly string[] {
   const lines = [
     '## How you answer',
@@ -176,6 +195,7 @@ export function renderOrder(order: WorkOrder): string {
       ...(order.inputs.length === 0
         ? [NONE]
         : order.inputs.map((input) => `- \`${input.path}\`: ${input.what}`)),
+      ...measureLines(order),
     ],
     ['', '## Rules', '', ...order.rules.map((rule, at) => `${String(at + 1)}. ${rule}`)],
     ['', ...answerLines(order)],

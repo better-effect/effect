@@ -1,9 +1,14 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ItemSnapshot, QueueState, WorkOrder } from './documents.ts';
+import type { ItemSnapshot, OrderInput, QueueState, WorkOrder } from './documents.ts';
 import type { GitError, StateError } from './errors.ts';
 import { collectInputs, writeInputs } from './inputs.ts';
+import type { InputFile } from './inputs.ts';
+import { MEASURE_STATES } from './measure-kit.ts';
+import { measureInputs } from './plan-measures.ts';
+import type { Measured } from './plan-measures.ts';
+import type { ScratchTarget } from './scratch-request.ts';
 import type { WorktreeRecord } from './model.ts';
 import { RUN_FILES } from './constants.ts';
 import { orderOf } from './order-build.ts';
@@ -242,24 +247,70 @@ function noteOf(note: string | undefined, snapshot: ItemSnapshot): string | unde
   return note === undefined ? words : `${note}; ${words}`;
 }
 
-function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, StateError> {
-  const aborted = (): boolean => context.signal.aborted;
-  const { claimed, snapshot, queue, markers, route, tree } = input;
-  const { worktree } = tree;
-  return op<{ errors: StateError }>('finish-order')(async (ctx) => {
+function measuredOf(
+  context: PrepareContext,
+  claimed: Claimed,
+  branch: string,
+  list: readonly InputFile[],
+): Op<Measured | { readonly kind: 'unwritable'; readonly detail: string }> {
+  if (!MEASURE_STATES.includes(claimed.state)) {
+    return op('measure-none')(async () =>
+      Promise.resolve<Measured>({ kind: 'measured', refs: [] }),
+    );
+  }
+  const target: ScratchTarget = {
+    state: claimed.state,
+    issue: claimed.issue,
+    branch,
+    runId: claimed.runId,
+    runDir: claimed.runDir,
+  };
+  return recover(measureInputs(context, target, list), {
+    StateError: (error: StateError) => ({ kind: 'unwritable' as const, detail: error.message }),
+  });
+}
+
+type Inputs =
+  | { readonly kind: 'ready'; readonly inputs: readonly OrderInput[] }
+  | { readonly kind: 'end'; readonly end: Prepared };
+
+function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError> {
+  const { claimed, snapshot, queue, markers, tree } = input;
+  const record = tree.worktree?.record;
+  return op<{ errors: StateError }>('order-inputs')(async (ctx) => {
     const list = await ctx.use(
       collectInputs(context.tracker, context.git, {
         state: claimed.state,
         snapshot,
         queue,
         markers,
+        markerTexts: context.markerTexts,
         rows: context.rows,
         mainClone: context.mainClone,
         branch: input.branch,
       }),
     );
-    const inputs = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, list)));
-    if (!inputs.ok) return failed('run-folder-unwritable', inputs.detail, worktree?.record);
+    const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, list)));
+    if (!written.ok) {
+      return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };
+    }
+    const measured = await ctx.use(measuredOf(context, claimed, input.branch, list));
+    if (measured.kind === 'stopped')
+      return { kind: 'end', end: { kind: 'stopped', worktree: record } };
+    if (measured.kind === 'unwritable') {
+      return { kind: 'end', end: failed('run-folder-unwritable', measured.detail, record) };
+    }
+    return { kind: 'ready', inputs: [...written.value, ...measured.refs] };
+  });
+}
+
+function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, StateError> {
+  const aborted = (): boolean => context.signal.aborted;
+  const { claimed, snapshot, queue, markers, route, tree } = input;
+  const { worktree } = tree;
+  return op<{ errors: StateError }>('finish-order')(async (ctx) => {
+    const ready = await ctx.use(inputsOf(context, input));
+    if (ready.kind === 'end') return ready.end;
     const order = orderOf({
       context,
       claimed,
@@ -268,13 +319,13 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
       markers,
       entry: route.entry,
       worktree,
-      inputs: inputs.value,
+      inputs: ready.inputs,
     });
     const problems = orderProblems(order);
     if (problems.length > 0) return failed('order-invalid', problems.join('; '), worktree?.record);
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
-    const written = await ctx.use(unwritable(writeOrder(context.files, order)));
-    if (!written.ok) return failed('run-folder-unwritable', written.detail, worktree?.record);
+    const stored = await ctx.use(unwritable(writeOrder(context.files, order)));
+    if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
     return { kind: 'ordered', order, step: route.step, note: noteOf(tree.note, snapshot) };
   });
 }

@@ -190,4 +190,41 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(decide.split('\n')).not.toContain(rule);
     expect(decide).toContain('Your first result has the outcome `needs-input` and exactly');
   });
+
+  it('[ADWX-16] a read-only order with the measurement index names the scratch worktree through the index and gives the base check command on the saved body', () => {
+    const text = orderWith({
+      worktree: null,
+      inputs: [
+        {
+          name: 'measurements.md',
+          path: '/run/inputs/measurements.md',
+          what: 'The scratch worktree is `/w/scratch`.',
+        },
+      ],
+      runDir: '/run',
+    });
+    expect(text).toContain(
+      'No worktree of your own: this run is read only. Read the code in the main clone',
+    );
+    expect(text).toContain('`/run/inputs/measurements.md` names the worktree.');
+    expect(text.split('\n')).toContain(
+      'The agent-director ran the measurements above before it wrote this order. Read these files first. Run a measurement again only after you change the plan text.',
+    );
+    expect(text).toContain(
+      '`NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file /run/inputs/issue.md"`. Never use `--issue`: it calls `gh`.',
+    );
+  });
+
+  it('[ADWX-17] a read-only order with no measurement index keeps the request for a scratch worktree and has no measurement sentence', () => {
+    const text = orderWith({ worktree: null });
+    expect(text).toContain('No worktree: this run is read only.');
+    expect(text).not.toContain('ran the measurements above');
+    expect(text).not.toContain('plan-base-check');
+  });
+
+  it('[ADWX-18] rule 2 forbids gh also through a command that calls it', () => {
+    expect(ORDER_RULES[1]).toBe(
+      'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
+    );
+  });
 });
