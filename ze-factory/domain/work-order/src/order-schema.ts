@@ -1,0 +1,105 @@
+import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
+import type { JobResult, WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
+import { checkSchema } from '@better-effect/zf-model/internal/json-schema.ts';
+import {
+  choice,
+  flag,
+  listOf,
+  only,
+  orNull,
+  orNullRecord,
+  record,
+  schemaOf,
+  text,
+  whole,
+} from '@better-effect/zf-model/internal/schema-kit.ts';
+
+const NEWEST_MARKER = Object.freeze(
+  orNullRecord({
+    key: text(),
+    firstLine: text(),
+    url: text(),
+    createdAt: text(),
+    on: choice(['issue', 'pr']),
+  }),
+);
+
+const FACTS = Object.freeze(
+  record({
+    stageLabel: text(),
+    newestMarker: NEWEST_MARKER,
+    mergeState: orNull('string'),
+    failedChecks: listOf(text()),
+    runningChecks: whole(),
+    frozenSha: orNull('string'),
+    independence: choice(['cross-vendor', 'same-vendor', 'granted', null]),
+    blockers: listOf(record({ number: whole(), decision: flag() })),
+    continues: orNullRecord({ runId: text(), step: text(), head: text() }),
+  }),
+);
+
+export const WORK_ORDER_SCHEMA = Object.freeze(
+  schemaOf(
+    record({
+      version: only(1),
+      runId: text(),
+      agentId: text(),
+      model: text(),
+      vendor: text(),
+      repository: text(),
+      mainClone: text(),
+      mainSha: text(),
+      issue: record({ number: whole(), title: text(), url: text() }),
+      state: choice(WORK_STATE_NAMES),
+      round: orNull('integer'),
+      pull: orNullRecord({ number: whole(), branch: text(), headSha: text(), draft: flag() }),
+      worktree: orNullRecord({
+        path: text(),
+        branch: orNull('string'),
+        detached: flag(),
+        baseSha: text(),
+      }),
+      runDir: text(),
+      resultFile: text(),
+      resultSchema: text(),
+      entry: record({
+        kind: choice(['responsibility', 'route', 'task']),
+        path: text(),
+        line: text(),
+      }),
+      facts: FACTS,
+      inputs: listOf(record({ name: text(), path: text(), what: text() })),
+      allowedEffects: listOf(text()),
+      limits: record({ inputRounds: only(5), gateRounds: only(3) }),
+      rules: listOf(text()),
+    }),
+  ),
+);
+
+export const JOB_RESULT_SCHEMA = Object.freeze(
+  schemaOf(
+    record({
+      version: only(1),
+      runId: text(),
+      outcome: choice(['completed', 'failed']),
+      summary: text(),
+      note: text(),
+    }),
+  ),
+);
+
+export function workOrderProblems(value: unknown): readonly string[] {
+  return checkSchema(WORK_ORDER_SCHEMA, value);
+}
+
+export function jobResultProblems(value: unknown): readonly string[] {
+  return checkSchema(JOB_RESULT_SCHEMA, value);
+}
+
+export function isWorkOrder(value: unknown): value is WorkOrder {
+  return workOrderProblems(value).length === 0;
+}
+
+export function isJobResult(value: unknown): value is JobResult {
+  return jobResultProblems(value).length === 0;
+}
