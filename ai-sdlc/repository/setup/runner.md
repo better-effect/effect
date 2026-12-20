@@ -1,6 +1,6 @@
 # Setup: the runner
 
-- The runner is the package `packages/ai-sdlc/tools/agent-director`, the agent-director. The root script `contribute` starts it with the config file `tools/config/agent-director/agent-director.json`.
+- The runner is the package `ze-factory/legacy/agent-director`, the agent-director. The root script `contribute` starts it with the config file `tools/config/agent-director/agent-director.json`.
 - It runs on the machine of a person. A person starts it and stops it. One runner runs on one machine at a time.
 - Its home folder is `~/.better-effect/agent-director`, or the value of `AGENT_DIRECTOR_HOME`. It holds the answer file, the state file, the lock file, the stop file and the event log. Nothing of it is in the repository.
 - The run folder of a run is `ai-sdlc-scratchpad/<run id>` in the admin folder of the main clone, the folder that <action>vcs:scratchpad-dir</action> prints. It holds the work order, the inputs, the body files, the result file and the logs.
