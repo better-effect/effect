@@ -203,3 +203,7 @@ Each run ends with exactly one outcome. The outcome sets the release, the worktr
 ## Version control action of the runner for a claim ref
 
 - `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
+
+## Tracker action of the runner for a comment
+
+- `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`). `read-issue` gives node ids and no URL.
