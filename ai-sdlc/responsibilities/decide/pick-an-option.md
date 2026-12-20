@@ -10,7 +10,6 @@
 <do>
 
 - Read no comment of the issue before your pick is posted: other picks must stay hidden from you. The inputs of your work order hold the issue without its comments.
-- Run <action>tracker:read-newest-decision-marker</action>. When it prints a question, a disagreement or an agreement: the decision is not open for picks. When the newest is a question or a disagreement and the label <fact>tracker.labels:waiting-on-a-person</fact> is missing, add the effect `add-label` of that label. The outcome is `blocked` with the reason `blocked` and a `cause`. Go back to your task.
 - Read the body, the labels and the dependencies of the issue in the inputs of your work order.
 - Find the asker vendor in the body. When it is unknown, add no pick and go to the step that escalates an unreachable quorum.
 - Your vendor is the asker vendor, or a <fact>tracker.labels:picked-by</fact> label names your vendor: post no pick. The outcome is `failed` with the reason `stopped`. Go back to your task. The pick tool does not yet hide such a line.

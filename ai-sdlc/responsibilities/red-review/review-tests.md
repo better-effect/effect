@@ -3,7 +3,7 @@
 <when>
 
 - You hold the claim on an issue in red review.
-- No open issue blocks it in the tracker: <action>tracker:list-dependencies</action>.
+- No open issue blocks it: `inputs/dependencies.json`.
 
 </when>
 
