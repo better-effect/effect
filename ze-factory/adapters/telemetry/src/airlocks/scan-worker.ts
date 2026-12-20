@@ -8,11 +8,15 @@ import { answerMessage, jobOfMessage } from '../lean-wire.ts';
 import { scanFile } from './scan-file.ts';
 
 export function serveScan(
-  entries: readonly HarnessTelemetry[],
+  entries: readonly HarnessTelemetry[] | undefined,
   port: MessagePort | null,
 ): SyncResult<void, OtelReportError> {
   return airlockSync(() => {
     if (port === null) return;
+    if (entries === undefined) {
+      port.close();
+      return;
+    }
     port.on('message', (message: unknown) => {
       const job = jobOfMessage(message);
       if (job === undefined) {
