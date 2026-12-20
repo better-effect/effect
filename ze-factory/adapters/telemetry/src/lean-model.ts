@@ -1,4 +1,5 @@
-import type { Harness, SessionTelemetry, UsageEvent } from './model.ts';
+import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { SessionTelemetry, UsageEvent } from './model.ts';
 
 export type ScanKind = 'logs' | 'traces';
 
@@ -9,7 +10,7 @@ export interface ScanJob {
 }
 
 export interface PromptLine {
-  readonly harness: Harness;
+  readonly harness: HarnessID;
   readonly sessionID: string;
   readonly time: number;
   readonly text: string;

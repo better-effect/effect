@@ -7,7 +7,8 @@ import { claudeTarget } from '../src/harnesses/claude/telemetry.ts';
 import { codexTarget } from '../src/harnesses/codex/telemetry.ts';
 import { grokTarget } from '../src/harnesses/grok/telemetry.ts';
 import { opencodeTarget } from '../src/harnesses/opencode/telemetry.ts';
-import type { OtelTarget } from '../src/otel-target.ts';
+import type { OtelTarget } from '@better-effect/zf-harness-contract/otel';
+import { SETUP_SYSTEM } from '../src/airlocks/setup-system.ts';
 import { pathsOf, Report } from '../src/setup-context.ts';
 import type { Setup } from '../src/setup-context.ts';
 import { INSTALL_TARGETS, TARGETS } from '../src/setup-otel.ts';
@@ -49,17 +50,37 @@ function bedAt(root: string): Bed {
   };
   const setup: Setup = {
     paths: pathsOf(env),
+    env,
     platform: { os: 'linux', cpu: 'amd64', uid: 1000 },
     report: new Report((line) => {
       lines.push(line);
     }),
     now: NOW,
+    system: SETUP_SYSTEM,
   };
   return { root, home, setup, lines };
 }
 
+interface Files {
+  readonly claude: string;
+  readonly codex: string;
+  readonly grok: string;
+  readonly opencodeDir: string;
+  readonly t3: string;
+}
+
+function filesOfBed(bed: Bed): Files {
+  return {
+    claude: path.join(bed.home, '.claude', 'settings.json'),
+    codex: path.join(bed.home, '.codex', 'config.toml'),
+    grok: path.join(bed.home, '.grok', 'config.toml'),
+    opencodeDir: path.join(bed.home, '.config', 'opencode'),
+    t3: path.join(bed.root, 't3', 'settings.json'),
+  };
+}
+
 function seedAll(bed: Bed): void {
-  const { paths } = bed.setup;
+  const paths = filesOfBed(bed);
   writeFile(paths.claude, CLAUDE_FILE);
   writeFile(paths.codex, CODEX_FILE);
   writeFile(paths.grok, GROK_FILE);
@@ -143,7 +164,7 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
     const after = filesOf(root);
     bed.lines.length = 0;
     await ranAll(TARGETS, 'check', bed);
-    const { paths } = bed.setup;
+    const paths = filesOfBed(bed);
     expect(bed.lines).toStrictEqual([
       `OK   Claude Code (${paths.claude} env)`,
       `OK   Codex (${paths.codex}, one [otel] table)`,
@@ -164,7 +185,7 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
     await ranAll(INSTALL_TARGETS, 'enable', bed);
     expect(filesOf(root)).not.toStrictEqual(before);
     await ranAll(TARGETS, 'disable', bed);
-    const { paths } = bed.setup;
+    const paths = filesOfBed(bed);
     const restored = filesOf(root);
     for (const file of [
       paths.claude,
@@ -192,7 +213,7 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
       'SKIP Claude Code is not installed',
       'SKIP Codex is not installed',
       'SKIP OpenCode is not installed',
-      `SKIP T3 Code settings not found (${bed.setup.paths.t3})`,
+      `SKIP T3 Code settings not found (${filesOfBed(bed).t3})`,
       'SKIP Grok is not installed',
     ]);
     await ranAll(TARGETS, 'disable', bed);
@@ -202,7 +223,7 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
   });
 
   it('[OTT-05] a Grok config with its own telemetry table and no otel keys fails the check and the enable with the old line and is not rewritten (exceptional)', async () => {
-    const { paths } = bed.setup;
+    const paths = filesOfBed(bed);
     writeFile(paths.grok, GROK_OWN);
     const line = `FAIL Grok (${paths.grok} has its own [telemetry] table: set the otel_* keys by hand)`;
     await ran(grokTarget, 'check', bed);
@@ -216,7 +237,7 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
   });
 
   it('[OTT-06] a Grok config whose own telemetry table holds each otel key passes the check and the enable and stays as it was (valid)', async () => {
-    const { paths } = bed.setup;
+    const paths = filesOfBed(bed);
     writeFile(paths.grok, GROK_OWN_OTEL);
     const line = `OK   Grok (${paths.grok}, otel keys in its own [telemetry] table)`;
     await ran(grokTarget, 'check', bed);
@@ -227,7 +248,7 @@ describe('otel targets: unit tests generated from this BDD description: Given a 
   });
 
   it('[OTT-07] a settings file that is not JSON gives a failure that names the file, and the file stays as it was (exceptional)', async () => {
-    const { paths } = bed.setup;
+    const paths = filesOfBed(bed);
     writeFile(paths.claude, '{ not json');
     const result = await ran(claudeTarget, 'check', bed);
     expect(result.kind).toBe('failure');

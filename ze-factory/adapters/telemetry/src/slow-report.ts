@@ -1,12 +1,17 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { parseLine } from './parse-line.ts';
+import { HARNESS_TELEMETRY } from './harnesses/index.ts';
+import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import type { SessionTelemetry } from './model.ts';
 import { logRecordsOf } from './otlp.ts';
 import { scanWindow } from './scan.ts';
 import { SERVER_SERVICE, stallOf, TOOL_SPAN_PREFIX } from './server.ts';
 import { sessionSpansOf, slowestSpans, toolSpansIn } from './slow.ts';
 import type { SlowExtras, SlowSpan, StallMark } from './slow.ts';
+
+const TRACE_SERVICES: readonly string[] = Object.freeze(
+  HARNESS_TELEMETRY.flatMap((entry) => (entry.traces === undefined ? [] : [entry.traces.service])),
+);
 
 type Extras = Readonly<Record<string, SlowExtras>>;
 
@@ -33,7 +38,7 @@ function addSpans(
   const tools = line.includes(TOOL_SPAN_PREFIX);
   for (const session of sessions) {
     const id = session.key.sessionID;
-    const own = line.includes(id) ? sessionSpansOf(parsed, id) : [];
+    const own = line.includes(id) ? sessionSpansOf(TRACE_SERVICES, parsed, id) : [];
     const served = tools ? toolSpansIn(parsed, session.firstEventAt, session.lastEventAt) : [];
     spans.get(id)?.push(...own, ...served);
   }

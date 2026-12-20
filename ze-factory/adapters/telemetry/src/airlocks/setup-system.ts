@@ -23,21 +23,19 @@ import path from 'node:path';
 import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage, isRecord } from '@better-effect/kernel/guards';
-import { SetupError } from '../errors.ts';
-import { withoutJsoncExtras } from '../setup-jsonc.ts';
+import { SetupError, withoutJsoncExtras } from '@better-effect/zf-harness-contract/otel';
+import type { FileState, Settings, SetupSystem } from '@better-effect/zf-harness-contract/otel';
 import { cpuOf } from '../setup-probes.ts';
 import type { Platform } from '../setup-probes.ts';
+
+type Answer<A> = SyncResult<A, SetupError>;
 
 export const COMMAND_OUTPUT_LIMIT = 67_108_864;
 export const NOT_FOUND_STATUS = 127;
 
-export type Answer<A> = SyncResult<A, SetupError>;
-
 function attempt<A>(call: () => A): Answer<A> {
   return airlockSync(call, (thrown) => new SetupError({ message: errorMessage(thrown), code: 1 }));
 }
-
-export type FileState = 'file' | 'folder' | 'other' | 'missing';
 
 export function fileState(target: string): Answer<FileState> {
   return attempt(() => {
@@ -122,8 +120,6 @@ export function parseSettingsText(text: string, file: string): Answer<unknown> {
   );
 }
 
-export type Settings = Record<string, unknown>;
-
 export function readTail(file: string, limit: number): Answer<string | undefined> {
   return attempt(() => {
     if (statSync(file, { throwIfNoEntry: false })?.isFile() !== true) return undefined;
@@ -165,3 +161,12 @@ export function platformOf(): Answer<Platform> {
   if (cpu === undefined) return refused(`unsupported CPU: ${arch()}`);
   return { kind: 'ok', value: { os, cpu, uid: uid.kind === 'ok' ? uid.value : 0 } };
 }
+
+export const SETUP_SYSTEM: SetupSystem = Object.freeze({
+  fileState,
+  executableState,
+  readText,
+  writeText,
+  removePath,
+  parseSettings,
+});

@@ -1,23 +1,27 @@
 import path from 'node:path';
 import { op, panic, yieldNow } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
-import {
-  executableState,
-  fileState,
-  parseSettings,
-  readText,
-  writeText,
-} from './airlocks/setup-system.ts';
 import type { SetupError } from './errors.ts';
-import { PRIVATE_FILE } from './setup-context.ts';
-import type { Paths, Setup } from './setup-context.ts';
 import { priorOf } from './setup-merges.ts';
 import type { Doc, Prior } from './setup-merges.ts';
-import { fileIs, holds, valueOf } from './setup-probes.ts';
+import { PRIVATE_FILE } from './target.ts';
+import type { Answer, FileState, OtelSetup, OtelTarget } from './target.ts';
 
 const TRAILING_NEWLINES: Readonly<RegExp> = Object.freeze(/\n+$/);
 
 export type DocChange = (doc: Doc, prior: Prior) => void;
+
+export function fileIs(found: Answer<FileState>, state: FileState): boolean {
+  return found.kind === 'ok' && found.value === state;
+}
+
+export function holds(found: Answer<boolean>): boolean {
+  return found.kind === 'ok' && found.value;
+}
+
+export function valueOf<A>(found: Answer<A>): A | undefined {
+  return found.kind === 'ok' ? found.value : undefined;
+}
 
 export function linesOf(text: string): readonly string[] {
   const lines = text.split('\n');
@@ -46,58 +50,62 @@ function stampOf(now: number): string {
   return `${String(at.getFullYear())}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}`;
 }
 
-function backupName(setup: Setup, file: string): string {
+function backupName(setup: OtelSetup, file: string): string {
   const prefix = `${setup.paths.home}/`;
   const relative = file.startsWith(prefix) ? file.slice(prefix.length) : file;
   return (relative.startsWith('.') ? relative.slice(1) : relative).replaceAll('/', '__');
 }
 
-function backupText(setup: Setup, file: string, text: string): Op<void, SetupError> {
+function backupText(setup: OtelSetup, file: string, text: string): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-backup')(async (ctx) => {
+    const { system } = setup;
     const name = path.join(setup.paths.backups, backupName(setup, file));
-    if (!fileIs(fileState(`${name}.orig`), 'file'))
-      await ctx.use(step(writeText(`${name}.orig`, text)));
-    await ctx.use(step(writeText(`${name}.${stampOf(setup.now)}`, text)));
+    if (!fileIs(system.fileState(`${name}.orig`), 'file'))
+      await ctx.use(step(system.writeText(`${name}.orig`, text)));
+    await ctx.use(step(system.writeText(`${name}.${stampOf(setup.now)}`, text)));
   });
 }
 
 export function writeIfChanged(
-  setup: Setup,
+  setup: OtelSetup,
   file: string,
   content: string,
   what: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-write')(async (ctx) => {
-    const current = valueOf(readText(file));
+    const { system } = setup;
+    const current = valueOf(system.readText(file));
     if (current !== undefined && sameText(current, content)) return;
     if (current !== undefined) await ctx.use(backupText(setup, file, current));
-    await ctx.use(step(writeText(file, `${trimmed(content)}\n`)));
+    await ctx.use(step(system.writeText(file, `${trimmed(content)}\n`)));
     setup.report.change(`${what} (${file})`);
   });
 }
 
-export function readDoc(file: string): Op<Doc, SetupError> {
-  return op<{ errors: SetupError }>('setup-otel-read-doc')(async (ctx) =>
-    ctx.use(step(parseSettings(file, valueOf(readText(file))))),
-  );
+export function readDoc(setup: OtelSetup, file: string): Op<Doc, SetupError> {
+  return op<{ errors: SetupError }>('setup-otel-read-doc')(async (ctx) => {
+    const { system } = setup;
+    return ctx.use(step(system.parseSettings(file, valueOf(system.readText(file)))));
+  });
 }
 
-function readPrior(setup: Setup): Op<Prior, SetupError> {
+function readPrior(setup: OtelSetup): Op<Prior, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-read-prior')(async (ctx) => {
-    const doc = await ctx.use(readDoc(setup.paths.prior));
+    const doc = await ctx.use(readDoc(setup, setup.paths.prior));
     return priorOf(doc);
   });
 }
 
 export function mergeFile(
-  setup: Setup,
+  setup: OtelSetup,
   file: string,
   change: DocChange,
   what: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-merge')(async (ctx) => {
-    const text = valueOf(readText(file));
-    const doc = await ctx.use(step(parseSettings(file, text)));
+    const { system } = setup;
+    const text = valueOf(system.readText(file));
+    const doc = await ctx.use(step(system.parseSettings(file, text)));
     const prior = await ctx.use(readPrior(setup));
     const docBefore = JSON.stringify(doc);
     const priorBefore = JSON.stringify(prior);
@@ -105,36 +113,57 @@ export function mergeFile(
     if (JSON.stringify(prior) !== priorBefore)
       await ctx.use(
         step(
-          writeText(setup.paths.prior, `${JSON.stringify(prior, undefined, 2)}\n`, PRIVATE_FILE),
+          system.writeText(
+            setup.paths.prior,
+            `${JSON.stringify(prior, undefined, 2)}\n`,
+            PRIVATE_FILE,
+          ),
         ),
       );
     if (JSON.stringify(doc) === docBefore) return;
     if (text !== undefined && text !== '') await ctx.use(backupText(setup, file, text));
-    await ctx.use(step(writeText(file, `${JSON.stringify(doc, undefined, 2)}\n`)));
+    await ctx.use(step(system.writeText(file, `${JSON.stringify(doc, undefined, 2)}\n`)));
     setup.report.change(`${what} (${file})`);
   });
 }
 
 export function mergeIfPresent(
-  setup: Setup,
+  setup: OtelSetup,
   file: string,
   change: DocChange,
   what: string,
 ): Op<void, SetupError> {
   return op<{ errors: SetupError }>('setup-otel-merge-present')(async (ctx) => {
-    if (fileIs(fileState(file), 'file')) await ctx.use(mergeFile(setup, file, change, what));
+    if (fileIs(setup.system.fileState(file), 'file'))
+      await ctx.use(mergeFile(setup, file, change, what));
   });
 }
 
-export function hasTool(paths: Paths, name: string, folder: string): Op<boolean> {
+export function hasTool(setup: OtelSetup, name: string, folder: string): Op<boolean> {
   return op(`setup-otel-has-${name}`)(async ({ signal }) => {
     await yieldNow();
+    const { system, paths } = setup;
     return (
       !signal.aborted &&
       (paths.searchPath
         .split(path.delimiter)
-        .some((entry) => entry !== '' && holds(executableState(path.join(entry, name)))) ||
-        fileIs(fileState(folder), 'folder'))
+        .some((entry) => entry !== '' && holds(system.executableState(path.join(entry, name)))) ||
+        fileIs(system.fileState(folder), 'folder'))
     );
+  });
+}
+
+export function installedTarget(parts: OtelTarget): OtelTarget {
+  const whenInstalled =
+    (name: string, inner: (setup: OtelSetup) => Op<void, SetupError>) =>
+    (setup: OtelSetup): Op<void, SetupError> =>
+      op<{ errors: SetupError }>(`setup-otel-${name}-${parts.id}`)(async (ctx) => {
+        if (await ctx.use(parts.detect(setup))) await ctx.use(inner(setup));
+        else setup.report.skip(`${parts.displayName} is not installed`);
+      });
+  return Object.freeze({
+    ...parts,
+    check: whenInstalled('check', parts.check),
+    enable: whenInstalled('enable', parts.enable),
   });
 }

@@ -1,11 +1,21 @@
-import type { HarnessTelemetry } from '../../harness-telemetry.ts';
-import { opencodeTarget } from './telemetry.ts';
-import { OPENCODE_TRACE_MARKS, opencodeLineUsage, opencodeSources } from './usage.ts';
+import { NO_QUIRKS } from '@better-effect/zf-harness-contract/otel';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
+import {
+  OPENCODE_SERVICE,
+  OPENCODE_TRACE_MARKS,
+  opencodeLineUsage,
+  opencodeSources,
+} from './usage.ts';
 
 export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'opencode',
-  target: opencodeTarget,
+  vendor: 'opencode',
+  quirks: NO_QUIRKS,
   logs: undefined,
-  traces: Object.freeze({ marks: OPENCODE_TRACE_MARKS, usage: opencodeLineUsage }),
+  traces: Object.freeze({
+    service: OPENCODE_SERVICE,
+    marks: OPENCODE_TRACE_MARKS,
+    usage: opencodeLineUsage,
+  }),
   sources: opencodeSources,
 });

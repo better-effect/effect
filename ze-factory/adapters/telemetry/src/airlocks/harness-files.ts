@@ -3,11 +3,11 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
+import type { NestedFile } from '@better-effect/zf-harness-contract/otel';
 import type { OtelReportError } from '../errors.ts';
 import { failureOf } from '../failure-of.ts';
 
 export const SQLITE_OUTPUT_LIMIT = 268_435_456;
-export const GROK_UPDATES = 'updates.jsonl';
 
 export function queryRows(file: string, sql: string): SyncResult<unknown, OtelReportError> {
   if (!existsSync(file)) return { kind: 'ok', value: [] };
@@ -21,15 +21,11 @@ export function queryRows(file: string, sql: string): SyncResult<unknown, OtelRe
   }, failureOf);
 }
 
-export interface GrokSessionFile {
-  readonly session: string;
-  readonly file: string;
-}
-
-export function grokSessionFiles(
+export function nestedFiles(
   root: string,
+  name: string,
   since: number,
-): SyncResult<readonly GrokSessionFile[], OtelReportError> {
+): SyncResult<readonly NestedFile[], OtelReportError> {
   if (!existsSync(root)) return { kind: 'ok', value: [] };
   return airlockSync(
     () =>
@@ -40,7 +36,7 @@ export function grokSessionFiles(
             .filter((entry) => entry.isDirectory())
             .map((entry) => ({
               session: entry.name,
-              file: join(root, folder.name, entry.name, GROK_UPDATES),
+              file: join(root, folder.name, entry.name, name),
             })),
         )
         .filter((found) => existsSync(found.file) && statSync(found.file).mtimeMs >= since),

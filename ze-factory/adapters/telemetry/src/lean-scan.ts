@@ -4,7 +4,7 @@ import { logFilesSince, traceFilesSince } from './airlocks/otel-files.ts';
 import { scanInThreads } from './scan-pool.ts';
 import type { ScanRun } from './scan-pool.ts';
 import type { OtelReportError } from './errors.ts';
-import { baseEvent } from './event-kit.ts';
+import { baseEvent } from '@better-effect/zf-harness-contract/otel';
 import type { LeanScan, PromptLine, ScanJob, ScanKind } from './lean-model.ts';
 import type { SessionEvent, UsageEvent } from './model.ts';
 import { DEFAULT_LIMITS, sessionFolder } from './sessions.ts';

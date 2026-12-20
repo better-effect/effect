@@ -1,5 +1,6 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { USAGE_FILES } from '../src/airlocks/usage-files.ts';
 import { HARNESS_TELEMETRY } from '../src/harnesses/index.ts';
 import { harnessOf, sessionEventOf } from '../src/events.ts';
 import { harnessSources } from '../src/sources.ts';
@@ -27,12 +28,6 @@ describe('harness telemetry entries: unit tests generated from this BDD descript
     expect(owners('codex_cli_rs')).toStrictEqual(['codex']);
     expect(owners('grok-cli')).toStrictEqual(['grok']);
     expect(HARNESS_TELEMETRY.map((entry) => entry.harness)).toStrictEqual([
-      'claude',
-      'codex',
-      'opencode',
-      'grok',
-    ]);
-    expect(HARNESS_TELEMETRY.map((entry) => entry.target.id)).toStrictEqual([
       'claude',
       'codex',
       'opencode',
@@ -167,7 +162,9 @@ describe('harness telemetry entries: unit tests generated from this BDD descript
     expect(harnessSources({ GROK_SESSIONS: '/nonexistent/s' })).toHaveLength(1);
     expect(harnessSources({ OPENCODE_DATABASE: '/nonexistent/a.db' })).toHaveLength(1);
     expect(
-      HARNESS_TELEMETRY.map((entry) => entry.sources({ HOME: '/nonexistent-home' }).length),
+      HARNESS_TELEMETRY.map(
+        (entry) => entry.sources({ HOME: '/nonexistent-home' }, USAGE_FILES).length,
+      ),
     ).toStrictEqual([0, 0, 1, 1]);
     for (const source of harnessSources({ HOME: '/nonexistent-home' })) {
       const result = await run(source(0));

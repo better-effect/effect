@@ -1,6 +1,10 @@
-import { amount, blank, EVENT_NAME, text } from '../../event-kit.ts';
-import type { EventKind, SessionEvent } from '../../model.ts';
-import type { Attributes, LogRecord } from '../../otlp.ts';
+import { amount, blank, EVENT_NAME, text } from '@better-effect/zf-harness-contract/otel';
+import type {
+  Attributes,
+  EventKind,
+  LogRecord,
+  SessionEvent,
+} from '@better-effect/zf-harness-contract/otel';
 
 export const CODEX_SERVICE_PREFIX = 'codex';
 

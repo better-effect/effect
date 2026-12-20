@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { parseLine } from './parse-line.ts';
+import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import { parseOptions } from './otel-report.ts';
 import { logRecordsOf } from './otlp.ts';
 import { scanWindow } from './scan.ts';

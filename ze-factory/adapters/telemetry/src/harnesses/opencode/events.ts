@@ -1,7 +1,7 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { baseEvent } from '../../event-kit.ts';
-import type { SessionEvent } from '../../model.ts';
+import { baseEvent } from '@better-effect/zf-harness-contract/otel';
+import type { SessionEvent } from '@better-effect/zf-harness-contract/otel';
 
 export const TEXT_LIMIT = 2000;
 export const ENDED_STATUSES: readonly string[] = Object.freeze(['completed', 'error']);

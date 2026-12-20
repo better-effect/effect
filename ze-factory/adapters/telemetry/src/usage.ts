@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { parseLine } from './parse-line.ts';
+import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import { logOwnerOf } from './events.ts';
 import { HARNESS_TELEMETRY } from './harnesses/index.ts';
 import type { UsageEvent } from './model.ts';

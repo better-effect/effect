@@ -1,5 +1,6 @@
 import type { SpawnSyncReturns } from 'node:child_process';
-import type { Answer, FileState } from './airlocks/setup-system.ts';
+import type { SyncResult } from '@better-effect/kernel';
+import type { SetupError } from './errors.ts';
 
 export const NOT_FOUND_STATUS = 127;
 
@@ -15,19 +16,7 @@ export interface Platform {
   readonly uid: number;
 }
 
-export function fileIs(found: Answer<FileState>, state: FileState): boolean {
-  return found.kind === 'ok' && found.value === state;
-}
-
-export function holds(found: Answer<boolean>): boolean {
-  return found.kind === 'ok' && found.value;
-}
-
-export function valueOf<A>(found: Answer<A>): A | undefined {
-  return found.kind === 'ok' ? found.value : undefined;
-}
-
-export function ranOf(ran: Answer<SpawnSyncReturns<string>>): Ran {
+export function ranOf(ran: SyncResult<SpawnSyncReturns<string>, SetupError>): Ran {
   if (ran.kind !== 'ok') {
     return {
       status: NOT_FOUND_STATUS,

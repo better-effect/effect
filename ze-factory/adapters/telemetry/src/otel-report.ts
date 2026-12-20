@@ -5,7 +5,7 @@ import { placesOf, readProcessDocs } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import { logFilesSince, readLines } from './airlocks/otel-files.ts';
-import { parseLine } from './parse-line.ts';
+import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import { defaultProcessRoot } from './airlocks/process-root.ts';
 import { withComparison } from './compare.ts';
 import { comparisonLines, comparisonSummary } from './compare-render.ts';

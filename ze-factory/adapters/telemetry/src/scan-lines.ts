@@ -2,7 +2,7 @@ import { sessionEventOf } from './events.ts';
 import type { PromptLine } from './lean-model.ts';
 import type { SessionEvent, UsageEvent } from './model.ts';
 import { logRecordsOf } from './otlp.ts';
-import { parseLine } from './parse-line.ts';
+import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import { LOG_USAGE_MARKS, usageOfLine, usageOfRecord } from './usage.ts';
 
 export const PROMPT_MARK = 'user_prompt';

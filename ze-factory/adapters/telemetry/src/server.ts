@@ -1,6 +1,6 @@
-import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
-import { attributesOf, millisOfNanos } from './otlp.ts';
+import { attributesOf, listOf, millisOfNanos } from '@better-effect/zf-harness-contract/otel';
 import type { LogRecord } from './otlp.ts';
 
 export const SERVER_SERVICE = 't3code-server';
@@ -28,11 +28,6 @@ export function stallOf(record: LogRecord): number | undefined {
   if (record.service !== SERVER_SERVICE) return undefined;
   const millis = STALL.exec(record.body)?.groups?.['millis'];
   return millis === undefined ? undefined : Number(millis);
-}
-
-export function listOf(value: UnknownRecord, key: string): readonly UnknownRecord[] {
-  const list = value[key];
-  return isArray(list) ? list.filter((entry) => isRecord(entry)) : [];
 }
 
 function isFailed(span: UnknownRecord): boolean {

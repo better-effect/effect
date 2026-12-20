@@ -12,6 +12,7 @@ import {
   messagesQuery,
   opencodeEvents,
   opencodeSource,
+  USAGE_FILES,
   partsQuery,
   timeOfUpdate,
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
@@ -326,14 +327,16 @@ describe('otel-report harness readers', () => {
       path.join(folder, 'updates.jsonl'),
       `${JSON.stringify(update(3, 'user_message_chunk', { content: { text: BRIEF } }))}\nnot json\n\n`,
     );
-    const events = await eventsFrom(grokSource(root)(at(240)));
+    const events = await eventsFrom(grokSource(root, USAGE_FILES)(at(240)));
     expect(events.map((event) => event.kind)).toEqual(['prompt']);
-    expect(await eventsFrom(grokSource(root)(Date.now() + MINUTE))).toEqual([]);
-    expect(await eventsFrom(grokSource(path.join(directory, 'none'))(0))).toEqual([]);
+    expect(await eventsFrom(grokSource(root, USAGE_FILES)(Date.now() + MINUTE))).toEqual([]);
+    expect(await eventsFrom(grokSource(path.join(directory, 'none'), USAGE_FILES)(0))).toEqual([]);
   });
 
   it('[OTH-08] a missing OpenCode database or Grok folder gives no event and no failure; with no home there is no source', async () => {
-    expect(await eventsFrom(opencodeSource(path.join(directory, 'none.db'))(0))).toEqual([]);
+    expect(
+      await eventsFrom(opencodeSource(path.join(directory, 'none.db'), USAGE_FILES)(0)),
+    ).toEqual([]);
     expect(harnessSources({})).toEqual([]);
     const sources = harnessSources({ HOME: directory });
     expect(sources).toHaveLength(2);

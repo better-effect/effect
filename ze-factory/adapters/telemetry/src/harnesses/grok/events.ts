@@ -1,6 +1,5 @@
-import { blank } from '../../event-kit.ts';
-import type { SessionEvent } from '../../model.ts';
-import type { LogRecord } from '../../otlp.ts';
+import { blank } from '@better-effect/zf-harness-contract/otel';
+import type { LogRecord, SessionEvent } from '@better-effect/zf-harness-contract/otel';
 
 export const GROK_SERVICE = 'grok-cli';
 

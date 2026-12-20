@@ -1,6 +1,5 @@
-import { amount, EVENT_NAME, text } from '../../event-kit.ts';
-import type { UsageEvent } from '../../model.ts';
-import type { LogRecord } from '../../otlp.ts';
+import { amount, EVENT_NAME, text } from '@better-effect/zf-harness-contract/otel';
+import type { LogRecord, UsageEvent } from '@better-effect/zf-harness-contract/otel';
 
 export const CODEX_COMPLETED = 'codex.sse_event';
 
