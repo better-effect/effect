@@ -95,3 +95,13 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The runner releases the claim before the label swap and keeps the work branch: a reviewer can claim a few seconds after the swap, and a released marker after its claim reads as the end of its claim.
 - The runner releases the claim at the place that the row of the transition table gives.
 - The runner keeps the claim through the swap and releases it after the swap. An approval is no hand-off: the rule "release before the swap" does not apply.
+
+## The checks of the runner on a result
+
+- The runner does an effect only when its kind is in the allowed effects of the work order. It checks each swap against the transition table, and refuses a swap that no row allows.
+- It refuses a body file outside the run folder, a first line that is not the text of its marker key, and each `claim`, `released` or `trace` marker. Only the runner writes those.
+- It checks the result file itself: the `runId` is the run id of the order, `failed` and `blocked` have a `cause`, `requests` go only with `needs-input`, and `expectedRedFailures` is set only in a red run. `paused` and `needs-input` have no release reason. Each other outcome has one of its own, as the table above shows.
+- The reason of the result is the reason of the row of the swap, when the row names one. When the row releases before the swap, the swap is the last effect of the list. A marker that carries a commit (`tests-ready`, `implementation-ready`, `dispute-accepted`) comes after the `push` effect.
+- Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
+- A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
+- A push by the session itself ends the run as `failed`.
