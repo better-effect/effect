@@ -1,0 +1,79 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import {
+  forget,
+  isLive,
+  twinOf,
+  leaseEnd,
+  leasesOf,
+  lineFor,
+  newestLease,
+  olderLease,
+  readLeases,
+} from './job-lease.ts';
+import type { LeaseMemory, LeasePorts, LeaseSelf } from './job-lease.ts';
+import { isoOf } from '@better-effect/zf-model/internal/model.ts';
+import { LEASE_WINDOW_MS } from './job-lease.ts';
+import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+
+export type Confirmed = 'mine' | 'held' | 'vendor' | 'unread';
+
+export interface PostInput {
+  readonly self: LeaseSelf;
+  readonly issue: number;
+  readonly now: number;
+  readonly run: string | undefined;
+}
+
+export function postLease(
+  ports: LeasePorts,
+  memory: LeaseMemory,
+  input: PostInput,
+): Op<number | undefined> {
+  return op('lease-post')(async (ctx) => {
+    const { self, issue, now } = input;
+    const leaseUntil = leaseEnd(now);
+    const posted = await ctx.use(
+      tried(ports.tracker.postComment(issue, lineFor(self, { leaseUntil, run: input.run }))),
+    );
+    if (posted.ok) return posted.value.id;
+    ports.log.event({
+      slot: self.slot,
+      event: 'lease-post-failed',
+      detail: { class: posted.error.class, why: posted.error.message },
+    });
+    if (posted.error.class !== 'ambiguous-write') return undefined;
+    forget(memory);
+    const read = await ctx.use(tried(ports.tracker.comments(issue, isoOf(now - LEASE_WINDOW_MS))));
+    if (!read.ok) return undefined;
+    return leasesOf(read.value, issue, now).find(
+      (lease) =>
+        lease.holder === self.agentId && lease.job === self.job && lease.leaseUntil === leaseUntil,
+    )?.id;
+  });
+}
+
+export function confirmLease(
+  ports: LeasePorts,
+  memory: LeaseMemory,
+  input: {
+    readonly self: LeaseSelf;
+    readonly id: number;
+    readonly issue: number;
+    readonly now: number;
+  },
+): Op<Confirmed> {
+  return op('lease-confirm')(async (ctx) => {
+    const { self, id, now } = input;
+    forget(memory);
+    const read = await ctx.use(tried(readLeases(ports, memory, [input.issue], now)));
+    if (!read.ok) return 'unread';
+    const leases = read.value;
+    const newest = newestLease(leases, self.job);
+    if (newest !== undefined && newest.id !== id && isLive(newest, now)) return 'held';
+    const own = leases.find((lease) => lease.id === id);
+    const twin = twinOf(leases, self, now);
+    if (own !== undefined && twin !== undefined && olderLease(twin, own)) return 'vendor';
+    return 'mine';
+  });
+}

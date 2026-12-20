@@ -21,6 +21,9 @@
       "path": "../sessions/tsconfig.lib.json"
     },
     {
+      "path": "../../contracts/session-host/tsconfig.lib.json"
+    },
+    {
       "path": "../process-rules/tsconfig.lib.json"
     },
     {

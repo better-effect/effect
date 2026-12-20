@@ -35,6 +35,7 @@
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-ports": "workspace:*",
     "@better-effect/zf-process-rules": "workspace:*",
+    "@better-effect/zf-session-host-contract": "workspace:*",
     "@better-effect/zf-sessions": "workspace:*",
     "@better-effect/zf-state": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*",
