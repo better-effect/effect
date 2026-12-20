@@ -34,7 +34,7 @@ Package: `ze-factory/domain/worktrees`. It does the worktree of a run, the scrat
 
 ## No worktree and scratch worktrees
 
-- A plan, a plan review, a decision, a merge, a missed hand-off and a PR returned for a failed check start with no worktree. A step that only posts comments or changes labels needs none.
+- A plan, a plan review, a decision and a merge start with no worktree (`NO_WORKTREE_STATES` in `ze-factory/domain/worktrees/src/worktree-plan.ts`). A step that only posts comments or changes labels needs none.
 - A scratch worktree is detached. Its name is `<state>-<n>-scratch`, in the folder `scratch/<run id>` of the folder `.worktrees`. Its base is `origin/main`, `origin/issue-<n>`, or `origin/issue-<n>` with `vcs:merge-main-no-commit`. The runner makes it when a result asks for it. In plan and plan review it also makes one at `origin/main` before the order. It marks each one with the run id and sets it up as in step 2.
 - The runner never gives the worktree of a slot as a scratch worktree. A new scratch worktree costs about 10 minutes of install and build.
 - Before the removal of a scratch worktree, the runner stops the daemon of the build tool in it (`build:stop-daemon`): a daemon of a removed worktree keeps a stale project graph. It removes the scratch worktree with `vcs:remove-scratch-worktree`.
@@ -49,7 +49,7 @@ The runner runs these steps in this order in each new worktree and scratch workt
 - `install-hooks`: Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
 - `build-core`: A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
-- `sync-website`: Run it once in a new worktree. Without it, `website:lint` fails in the pre-push hook.
+- `sync-website`: Run it once in a new worktree. Without it, the website lint fails in the pre-push hook.
 
 ## The branch of an issue
 
