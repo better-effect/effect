@@ -289,6 +289,16 @@ describe('fake kit: unit tests generated from this BDD description: Given the co
     expect(await reasonsOf(harnessContractCases(throwing, READER_FIXTURES))).toStrictEqual({
       'HC-pi-20': 'the log event reader threw on a malformed record',
     });
+    const always = readersOf('pi', { event: () => panic('boom') });
+    expect(await reasonsOf(harnessContractCases(always, READER_FIXTURES))).toStrictEqual({
+      'HC-pi-18': 'the log event reader threw on a sample record',
+      'HC-pi-20': 'the log event reader threw on a malformed record',
+    });
+    const usageThrows = readersOf('pi', { usage: () => panic('boom') });
+    expect(await reasonsOf(harnessContractCases(usageThrows, READER_FIXTURES))).toStrictEqual({
+      'HC-pi-18': 'the log usage reader threw on a sample record',
+      'HC-pi-20': 'the log usage reader threw on a malformed record',
+    });
   });
 
   it('[HCK-12] a usage entry with a bad process name or a session lookup that finds a folder in an absent store, leaves the home or passes the session text to a query fails case 21 with its reason (invalid, exceptional)', async () => {
