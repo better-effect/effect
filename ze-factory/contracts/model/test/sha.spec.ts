@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { sameSha } from '../agent-director/src/sha.ts';
+import { sameSha } from '../src/sha.ts';
 
 const FULL = 'abcdef0123456789abcdef0123456789abcdef01';
 

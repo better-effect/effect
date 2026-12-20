@@ -11,8 +11,8 @@ import {
   StateError,
   TrackerError,
   UsageError,
-} from '../agent-director/src/errors.ts';
-import type { DirectorFailure } from '../agent-director/src/errors.ts';
+} from '../src/errors.ts';
+import type { DirectorFailure } from '../src/errors.ts';
 
 const EXPECTED: readonly (readonly [DirectorFailure, number])[] = [
   [new CheckFailed({ message: 'm', check: 'hc', fix: 'install herdr-core' }), 1],

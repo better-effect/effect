@@ -11,7 +11,7 @@ import {
   SLOT_NAME_PATTERN,
   stampOf,
   startIDOf,
-} from '../agent-director/src/model.ts';
+} from '../src/model.ts';
 
 const TEN_OCLOCK = Date.UTC(2026, 11, 18, 10, 0, 0);
 
