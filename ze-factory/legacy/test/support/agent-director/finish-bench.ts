@@ -8,7 +8,7 @@ import type {
 } from '../../../agent-director/src/finish-types.ts';
 import { finishRun } from '../../../agent-director/src/finish.ts';
 import type { StateError } from '../../../agent-director/src/errors.ts';
-import type { FollowUp } from '../../../agent-director/src/steps.ts';
+import type { FollowUp } from '../../../agent-director/src/follow-up-write.ts';
 import { allowedEffectsOf } from '../../../agent-director/src/transitions.ts';
 import { seedBench } from './effects-bench.ts';
 import type { Bench, BenchSeed } from './effects-bench.ts';

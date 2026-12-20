@@ -30,12 +30,12 @@ import { createStopMemory } from './stop.ts';
 import type { StopPorts } from './stop.ts';
 import type { TelemetryInput } from './telemetry.ts';
 import type { WatchContext } from './watch-slot.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 import type { RecoverPorts } from './recover.ts';
 import { startBeat, beatInputOf } from './beat.ts';
 import type { AttemptLedger } from './effect-ledger.ts';
 import { clearSession } from './session-clear.ts';
-import { postEndLine } from './sweep-log.ts';
+import { postEndLine } from './sweep-lines.ts';
 import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
 

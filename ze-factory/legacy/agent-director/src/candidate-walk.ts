@@ -16,7 +16,7 @@ import type { ClaimMarker } from './markers.ts';
 import type { Independence, SlotRecord } from './model.ts';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 import { op } from '@better-effect/kernel';
 
 export const PICK_STATES: readonly string[] = Object.freeze([...WORK_STATES, 'decide']);

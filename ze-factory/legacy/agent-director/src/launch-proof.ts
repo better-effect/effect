@@ -18,7 +18,7 @@ import {
 import type { LaunchDeps, Target } from './launch-kit.ts';
 import { nowIso, recordOf } from './session-kit.ts';
 import { patchSlot } from './state-cell.ts';
-import type { SendOutcome } from './steps.ts';
+import type { SendOutcome } from './launch-types.ts';
 import { tried, valueOp } from './try-op.ts';
 
 export type Proved = SendOutcome | { readonly kind: 'resend' };

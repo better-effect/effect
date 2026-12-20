@@ -12,7 +12,9 @@ import type { StateError, TrackerError } from './errors.ts';
 import type { GateCommands } from './gates.ts';
 import type { Command, FailureClass, Outcome, ReleaseReason, RunRecord } from './model.ts';
 import type { Exec, CorePort } from './ports.ts';
-import type { BeatHandle, Claimed, FollowUp, RunSummary } from './steps.ts';
+import type { BeatHandle, Claimed } from './claim-types.ts';
+import type { FollowUp } from './follow-up-write.ts';
+import type { RunSummary } from './steps.ts';
 
 export type Stopping = 'none' | 'drain' | 'now';
 export interface MadeResult {

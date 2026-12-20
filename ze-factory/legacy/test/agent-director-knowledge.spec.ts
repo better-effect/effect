@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { err } from '@better-effect/kernel';
 import { CheckFailed, StateError } from '../agent-director/src/errors.ts';
 import { knowledgeOf, KNOWLEDGE_FIX } from '../agent-director/src/knowledge.ts';
-import type { TransitionsRead } from '../agent-director/src/steps.ts';
+import type { TransitionsRead } from '../agent-director/src/knowledge.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';
 import { sampleConfig, SAMPLE_MAIN_CLONE } from './support/agent-director/fixtures.ts';
 

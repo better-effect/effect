@@ -4,8 +4,21 @@ import type { OrderInput, WorkOrder } from './documents.ts';
 import type { StateError } from './errors.ts';
 import type { RunRecord } from './model.ts';
 import type { RunFiles } from './run-files.ts';
-import type { FollowUp } from './steps.ts';
 import { writeFollowUp } from './work-order.ts';
+
+export type FollowUp =
+  | {
+      readonly kind: 'inputs' | 'gate';
+      readonly runId: string;
+      readonly round: number;
+      readonly file: string;
+    }
+  | {
+      readonly kind: 'nudge';
+      readonly runId: string;
+      readonly nudge: number;
+      readonly resultFile: string;
+    };
 
 export interface RoundFollowUp {
   readonly kind: 'gate' | 'refused';

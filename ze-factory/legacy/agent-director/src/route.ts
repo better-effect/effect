@@ -1,5 +1,11 @@
-import type { ItemSnapshot, OrderEntry, PullSnapshot, QueueState } from './documents.ts';
-import type { WorkState } from './model.ts';
+import type {
+  ItemSnapshot,
+  OrderEntry,
+  PullSnapshot,
+  QueueState,
+  ResultEffect,
+} from './documents.ts';
+import type { ReleaseReason, RunOutcome, WorkState } from './model.ts';
 import { WORK_STATE_NAMES } from './constants.ts';
 import { sameSha } from './sha.ts';
 import { checksOfState, checkStateOf } from './snapshot.ts';
@@ -15,11 +21,16 @@ import {
 import type { Marker } from './route-facts.ts';
 import { conditionOf, L, PICK, REQUIRED_INPUTS, ROUTE_LINES } from './route-lines.ts';
 import type { RequiredInput, RouteFile, RouteLine } from './route-lines.ts';
-import type { NoModelResult } from './steps.ts';
 
 export { conditionOf, REQUIRED_INPUTS, ROUTE_LINES };
 export type { RequiredInput, RouteFile, RouteLine };
 
+export interface NoModelResult {
+  readonly outcome: RunOutcome;
+  readonly releaseReason: ReleaseReason;
+  readonly effects: readonly ResultEffect[];
+  readonly routeLine: string;
+}
 export type Release = 'waiting' | 'blocked' | 'done' | 'stopped';
 export interface NoModelRoute extends NoModelResult {
   readonly step: string;

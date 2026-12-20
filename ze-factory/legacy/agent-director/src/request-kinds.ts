@@ -7,7 +7,7 @@ import type { MarkerText } from './route-facts.ts';
 import type { RunFiles } from './run-files.ts';
 import type { SerialLock } from './serial-lock.ts';
 import type { StopSignal } from './prepare.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 import type { FollowUpCause } from './work-order-text.ts';
 import type { Op } from '@better-effect/kernel';
 

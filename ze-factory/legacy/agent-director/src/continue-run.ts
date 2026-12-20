@@ -7,7 +7,7 @@ import type { ClaimPorts } from './claim-io.ts';
 import { StateError } from './errors.ts';
 import type { RunRecord, SlotRecord, VendorPolicy, WorkState } from './model.ts';
 import { pausedAnswer } from './paused-eligibility.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 
 export function refusal(slot: string, why: string): StateError {
   return new StateError({

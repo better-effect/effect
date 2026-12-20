@@ -10,7 +10,7 @@ import type { Independence, RetryBudget, WorkState } from './model.ts';
 import type { GitPort, Log, RunFolderPort, TrackerPort } from './ports.ts';
 import { withBudget } from './retry-budget.ts';
 import type { StateCell } from './state-cell.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 
 export const CLAIM_STEP = 'claim-an-item';
 export const CLAIM_WAIT_MS = 2000;

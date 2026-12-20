@@ -252,44 +252,49 @@ export type {
 } from './ports.ts';
 
 export type {
-  Abortable,
   BeatEnd,
   BeatHandle,
   BeatResult,
   Claimed,
   ClaimTick,
+  RecoverAction,
+} from './claim-types.ts';
+export type { FollowUp } from './follow-up-write.ts';
+export type { TransitionsRead } from './knowledge.ts';
+export type {
+  DialogOutcome,
+  LaunchCause,
+  Ownership,
+  SendInput,
+  SendOutcome,
+} from './launch-types.ts';
+export type { NoModelResult } from './route.ts';
+export type {
   ClearInput,
   ClearOutcome,
-  DialogOutcome,
-  EndLineInput,
-  EndLineResult,
-  EndReport,
   EnsureInput,
   EnsureReport,
+  SlotReport,
+  StartResult,
+} from './session-types.ts';
+export type { EndLineInput, EndLineResult } from './sweep-lines.ts';
+export type {
+  Abortable,
+  EndReport,
   FinishCause,
   FinishInput,
   FinishOutcome,
   FinishRequest,
   FinishResult,
-  FollowUp,
-  LaunchCause,
   LiveClaim,
-  NoModelResult,
   OrderOutcome,
   Answered,
-  Ownership,
-  RecoverAction,
   RunControls,
   RunSummary,
-  SendInput,
-  SendOutcome,
-  SlotReport,
-  StartResult,
   Steps,
   StopKindInput,
   StopNowReport,
   StopSignal,
-  TransitionsRead,
   WatchMemory,
   WatchOutcome,
 } from './steps.ts';

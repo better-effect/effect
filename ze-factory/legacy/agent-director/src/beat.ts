@@ -9,7 +9,7 @@ import type { FailureClass, RetryBudget, WorkState } from './model.ts';
 import type { GitPort, CorePort, Log, TrackerPort } from './ports.ts';
 import type { StateCell } from './state-cell.ts';
 import { patchSlot } from './state-cell.ts';
-import type { BeatEnd, BeatHandle, BeatResult, Claimed } from './steps.ts';
+import type { BeatEnd, BeatHandle, BeatResult, Claimed } from './claim-types.ts';
 
 export const BEAT_INTERVAL_MS = BEAT_EVERY_MS;
 export const UNKNOWN_RETRY_MS = BEAT_RETRY_MS;

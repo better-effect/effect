@@ -10,7 +10,7 @@ import type { Marker } from '../agent-director/src/route-facts.ts';
 import { parseTransitions } from '../agent-director/src/transition-docs.ts';
 import { allowedEffectsOf as transitionEffectsOf } from '../agent-director/src/transition-rows.ts';
 import { serialLock } from '../agent-director/src/serial-lock.ts';
-import type { Claimed } from '../agent-director/src/steps.ts';
+import type { Claimed } from '../agent-director/src/claim-types.ts';
 import {
   nextFollowUpIndex,
   prepareOrder,

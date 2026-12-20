@@ -3,7 +3,7 @@ import { continueRun, refusal } from './continue-run.ts';
 import type { FinishDeps } from './finish-types.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { RunRecord, SlotRecord, WorkState } from './model.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 import type { StateError } from './errors.ts';
 import { claimPortsOf, recordOf } from './wiring-deps.ts';
 

@@ -20,7 +20,7 @@ import type { CoreSight, SessionDeps } from './session-kit.ts';
 import { saveTranscript } from './session-transcript.ts';
 import { startSession } from './session-start.ts';
 import { patchSlot } from './state-cell.ts';
-import type { ClearInput, ClearOutcome } from './steps.ts';
+import type { ClearInput, ClearOutcome } from './session-types.ts';
 import { whereLabel } from './slots.ts';
 import type { Tried } from './try-op.ts';
 import { tried, valueOp } from './try-op.ts';

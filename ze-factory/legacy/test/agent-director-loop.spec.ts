@@ -2,8 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { op, panic, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import type { CheckFailed, CoreError, StateError } from '../agent-director/src/errors.ts';
+import type { Claimed } from '../agent-director/src/claim-types.ts';
 import type {
-  Claimed,
   FinishResult,
   Steps,
   WatchMemory,

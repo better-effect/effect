@@ -22,7 +22,7 @@ import { PICK_WAIT_MS } from '../agent-director/src/constants.ts';
 import { limitOf } from '../agent-director/src/limits.ts';
 import { releasedLine, traceText } from '../agent-director/src/markers.ts';
 import { isoOf } from '../agent-director/src/model.ts';
-import type { ClaimTick } from '../agent-director/src/steps.ts';
+import type { ClaimTick } from '../agent-director/src/claim-types.ts';
 import {
   EXPIRED_LEASE,
   LIVE_LEASE,

@@ -5,7 +5,7 @@ import { CheckFailed } from './errors.ts';
 import type { JobChoice } from './choose.ts';
 import { agentIDOf, JOB_NAMES } from './model.ts';
 import type { Answer, AnswerLine, HarnessKind, JobName, SlotRecord, SlotRole } from './model.ts';
-import type { SlotReport } from './steps.ts';
+import type { SlotReport } from './session-types.ts';
 
 export const SLOT_NAME_TEXT = '[a-z][a-z0-9_-]{0,31}';
 export const SETUP_FIX = 'pnpm contribute --setup';

@@ -4,7 +4,8 @@ import type { Result } from '@better-effect/kernel';
 import type { DirectorEnd } from '../agent-director/src/loop.ts';
 import { runDirector } from '../agent-director/src/loop.ts';
 import { TICK_MS } from '../agent-director/src/model.ts';
-import type { Claimed, Steps } from '../agent-director/src/steps.ts';
+import type { Claimed } from '../agent-director/src/claim-types.ts';
+import type { Steps } from '../agent-director/src/steps.ts';
 import { testDeps } from './support/agent-director/context.ts';
 import type { TestDeps } from './support/agent-director/context.ts';
 import {

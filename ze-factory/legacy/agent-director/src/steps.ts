@@ -1,172 +1,29 @@
 import type { Op } from '@better-effect/kernel';
 import type { BaseStand } from './base-stand.ts';
-import type { ItemSnapshot, Continuation, ResultEffect, ResultRequest } from './documents.ts';
+import type { BeatEnd, BeatHandle, Claimed, ClaimTick, RecoverAction } from './claim-types.ts';
+import type { ResultRequest } from './documents.ts';
 import type { CheckFailed, GitError, CoreError, StateError, TrackerError } from './errors.ts';
 import type { FinishRequest, FinishResult } from './finish-types.ts';
+import type { FollowUp } from './follow-up-write.ts';
 import type { Answered } from './input-requests.ts';
+import type { DialogOutcome, SendInput, SendOutcome } from './launch-types.ts';
+import type { DirectorState, EndReason, Hold, HoldBy, Outcome, StopKind } from './model.ts';
+import type { Signals } from './ports.ts';
 import type { StopSignal as AbortFlag } from './prepare.ts';
+import type {
+  ClearInput,
+  ClearOutcome,
+  EnsureInput,
+  EnsureReport,
+  SlotReport,
+  StartResult,
+} from './session-types.ts';
+import type { EndLineInput, EndLineResult } from './sweep-lines.ts';
 import type { TelemetryCell } from './telemetry.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 import type { Prepared } from './work-order.ts';
-import type {
-  Answer,
-  DirectorState,
-  EndReason,
-  FailureClass,
-  HarnessKind,
-  Hold,
-  HoldBy,
-  Independence,
-  JobName,
-  Outcome,
-  ReleaseReason,
-  RunOutcome,
-  StopKind,
-  TransitionRow,
-  WorkState,
-} from './model.ts';
-import type { Signals } from './ports.ts';
 
-export interface SlotReport {
-  readonly slot: string;
-  readonly harness: HarnessKind;
-  readonly model: string;
-  readonly start: 'ready' | 'reused' | 'needs-person' | 'not-started';
-  readonly why: string | undefined;
-}
-export interface EnsureInput {
-  readonly answer: Answer;
-  readonly coreId: string | undefined;
-  readonly jobs?: readonly JobName[];
-}
-export interface EnsureReport {
-  readonly reports: readonly SlotReport[];
-  readonly warnings: readonly string[];
-  readonly pendingChange: ReadonlyMap<
-    string,
-    { readonly harness: HarnessKind; readonly model: string; readonly vendor: string }
-  >;
-  readonly retiring: readonly string[];
-}
-export type StartResult =
-  | { readonly start: 'ready' }
-  | { readonly start: 'needs-person' | 'not-started'; readonly why: string };
-export interface ClearInput {
-  readonly slot: string;
-  readonly proofText: string | undefined;
-  readonly transcript?: string | undefined;
-  readonly next:
-    | { readonly harness: HarnessKind; readonly model: string; readonly vendor: string }
-    | undefined;
-  readonly deadline: number | undefined;
-  readonly coreId: string | undefined;
-}
-export type ClearOutcome =
-  | 'skipped'
-  | 'cleared'
-  | 'restarted'
-  | 'waiting'
-  | 'needs-person'
-  | 'deferred';
-export interface EndLineInput {
-  readonly reason: EndReason;
-  readonly outcomes: ReadonlyMap<string, number>;
-  readonly liveClaims: readonly number[] | 'unknown';
-}
-export type EndLineResult =
-  | { readonly kind: 'posted'; readonly id: number }
-  | { readonly kind: 'refused'; readonly line: string };
-export type Ownership = 'own' | 'lost' | 'unknown';
-export type LaunchCause =
-  | 'session-not-ready'
-  | 'session-lost'
-  | 'prompt-not-accepted'
-  | 'prompt-not-delivered'
-  | 'blocked-dialog'
-  | 'ownership-lost'
-  | 'unsafe-line';
-export type FollowUp =
-  | {
-      readonly kind: 'inputs' | 'gate';
-      readonly runId: string;
-      readonly round: number;
-      readonly file: string;
-    }
-  | {
-      readonly kind: 'nudge';
-      readonly runId: string;
-      readonly nudge: number;
-      readonly resultFile: string;
-    };
-export type DialogOutcome =
-  | { readonly kind: 'released' }
-  | { readonly kind: 'answered'; readonly dialog: string }
-  | { readonly kind: 'still-blocked' }
-  | { readonly kind: 'waiting-person'; readonly since: number }
-  | { readonly kind: 'failed'; readonly cause: 'blocked-dialog' };
-export type SendOutcome =
-  | { readonly kind: 'started'; readonly beat: true }
-  | { readonly kind: 'waiting'; readonly why: string }
-  | { readonly kind: 'blocked'; readonly dialog: DialogOutcome }
-  | { readonly kind: 'failed'; readonly cause: LaunchCause };
-export interface OrderOverride {
-  readonly line: { readonly line: string; readonly proof: string };
-  readonly file: string;
-}
-export interface SendInput {
-  readonly slot: string;
-  readonly ownership: Ownership;
-  readonly coreId: string | undefined;
-  readonly order?: OrderOverride;
-}
-export interface Claimed {
-  readonly slot: string;
-  readonly runId: string;
-  readonly runDir: string;
-  readonly issue: number;
-  readonly state: WorkState;
-  readonly pull: number | undefined;
-  readonly claimRef: string;
-  readonly claimCommentId: number;
-  readonly snapshot: ItemSnapshot;
-  readonly independence: Independence | null;
-  readonly continues: Continuation | undefined;
-}
-export interface ClaimTick {
-  readonly claimed: readonly Claimed[];
-  readonly idle: readonly string[];
-  readonly boardFailure: FailureClass | 'pick' | undefined;
-  readonly fatal: 'credentials-lost' | 'permission-denied' | undefined;
-}
-export type BeatResult =
-  | { readonly kind: 'beaten'; readonly leaseUntil: string }
-  | { readonly kind: 'unknown'; readonly failures: number }
-  | { readonly kind: 'lost'; readonly why: string }
-  | { readonly kind: 'stopped' };
-export interface BeatEnd {
-  readonly kind: 'ownership-lost' | 'ownership-unknown';
-  readonly why: string;
-}
-export interface BeatHandle {
-  readonly beatNow: () => Op<BeatResult>;
-  readonly ownership: () => 'verified' | 'unknown' | 'lost';
-  readonly stop: () => void;
-}
-export type RecoverAction =
-  | {
-      readonly kind: 'continue';
-      readonly slot: string;
-      readonly phase: 'claimed' | 'ordered' | 'launched' | 'running';
-    }
-  | {
-      readonly kind: 'finish';
-      readonly slot: string;
-      readonly outcome: Outcome | undefined;
-      readonly cause: string;
-    }
-  | { readonly kind: 'drop' | 'wait'; readonly slot: string; readonly why: string }
-  | { readonly kind: 'clear'; readonly slot: string };
 export interface StopSignal {
   readonly kind: StopKind;
   readonly by: HoldBy | undefined;
@@ -209,12 +66,6 @@ export interface EndReport {
   readonly endPosted: boolean;
   readonly lines: readonly string[];
 }
-export interface NoModelResult {
-  readonly outcome: RunOutcome;
-  readonly releaseReason: ReleaseReason;
-  readonly effects: readonly ResultEffect[];
-  readonly routeLine: string;
-}
 export type OrderOutcome = Prepared;
 export type FinishCause =
   | { readonly kind: 'turn-ended' | 'ownership-lost' | 'resume' }
@@ -231,10 +82,6 @@ export interface FinishOutcome {
   readonly summary: RunSummary | undefined;
 }
 export type { Answered, FinishRequest, FinishResult, WatchMemory, WatchOutcome };
-export interface TransitionsRead {
-  readonly rows: readonly TransitionRow[];
-  readonly problems: readonly string[];
-}
 export interface PrepareInput {
   readonly claimed: Claimed;
   readonly base: BaseStand;

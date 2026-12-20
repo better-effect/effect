@@ -14,7 +14,7 @@ import { startSession } from './session-start.ts';
 import { SETUP_FIX, diffSlots, jobSlotsOf, slotsOf, whereLabel } from './slots.ts';
 import type { SlotPlan } from './slots.ts';
 import { patchSlot } from './state-cell.ts';
-import type { EnsureInput, EnsureReport, SlotReport } from './steps.ts';
+import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
 import { checkSlotNames } from './sweep-log.ts';
 import { tried, valueOp } from './try-op.ts';
 

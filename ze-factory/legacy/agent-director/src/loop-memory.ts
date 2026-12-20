@@ -7,14 +7,8 @@ import { RUN_FILES } from './constants.ts';
 import { KILL_GRACE_MS } from './model.ts';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { finishRun } from './finish.ts';
-import type {
-  BeatEnd,
-  BeatHandle,
-  Claimed,
-  FinishInput,
-  FinishOutcome,
-  RunControls,
-} from './steps.ts';
+import type { BeatEnd, BeatHandle, Claimed } from './claim-types.ts';
+import type { FinishInput, FinishOutcome, RunControls } from './steps.ts';
 
 export type BeatStarter = (claimed: Claimed, onEnd: (end: BeatEnd) => void) => BeatHandle;
 

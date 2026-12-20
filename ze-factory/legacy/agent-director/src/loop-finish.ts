@@ -8,16 +8,10 @@ import { patchSlot } from './state-cell.ts';
 import type { SlotRecord } from './model.ts';
 import { stuckCountAfter } from './watch.ts';
 import type { StuckReason } from './watch.ts';
-import type {
-  Answered,
-  Claimed,
-  FinishRequest,
-  FinishResult,
-  FollowUp,
-  OrderOutcome,
-  Ownership,
-  SendOutcome,
-} from './steps.ts';
+import type { Claimed } from './claim-types.ts';
+import type { FollowUp } from './follow-up-write.ts';
+import type { Ownership, SendOutcome } from './launch-types.ts';
+import type { Answered, FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
 
 const MAX_CAUSE = 120;
 

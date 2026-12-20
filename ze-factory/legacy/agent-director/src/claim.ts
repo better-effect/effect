@@ -19,7 +19,7 @@ import { leaseUntilOf, RUN_FILES } from './model.ts';
 import type { WorkState } from './model.ts';
 import type { StateCell } from './state-cell.ts';
 import { patchSlot } from './state-cell.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 
 export {
   CLAIM_STEP,

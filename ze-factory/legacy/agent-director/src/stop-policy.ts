@@ -11,7 +11,8 @@ import type {
   SlotRecord,
   StopKind,
 } from './model.ts';
-import type { EndLineInput, LiveClaim, RunSummary, StopKindInput, StopSignal } from './steps.ts';
+import type { EndLineInput } from './sweep-lines.ts';
+import type { LiveClaim, RunSummary, StopKindInput, StopSignal } from './steps.ts';
 
 export const STATUS_EVERY_MS = 60_000;
 export const ESC_WAIT_MS = 10_000;

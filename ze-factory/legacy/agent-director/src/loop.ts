@@ -28,7 +28,8 @@ import { serialLock } from './serial-lock.ts';
 import type { DirectorState, EndReason, ExitCode, Knowledge, StartPlan } from './model.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from './state-cell.ts';
-import type { SlotReport, StopSignal } from './steps.ts';
+import type { SlotReport } from './session-types.ts';
+import type { StopSignal } from './steps.ts';
 
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 

@@ -13,7 +13,7 @@ import { claimLine } from '../agent-director/src/markers.ts';
 import { isoOf } from '../agent-director/src/model.ts';
 import type { DirectorState } from '../agent-director/src/model.ts';
 import { patchSlot } from '../agent-director/src/state-cell.ts';
-import type { BeatEnd } from '../agent-director/src/steps.ts';
+import type { BeatEnd } from '../agent-director/src/claim-types.ts';
 import {
   OTHER_AGENT,
   WORKER,

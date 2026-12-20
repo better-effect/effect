@@ -11,9 +11,9 @@ import { RUN_FILES } from './model.ts';
 import type { Outcome, RunRecord, SlotRecord, WorkState } from './model.ts';
 import type { Agent, CorePort } from './ports.ts';
 import { patchSlot } from './state-cell.ts';
-import type { Claimed, RecoverAction } from './steps.ts';
+import type { Claimed, RecoverAction } from './claim-types.ts';
 
-export type { RecoverAction } from './steps.ts';
+export type { RecoverAction } from './claim-types.ts';
 
 export interface RecoverFacts {
   readonly markers: readonly ParsedMarker[];

@@ -18,7 +18,7 @@ import {
 } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import type { HarnessKind } from './model.ts';
-import type { StartResult } from './steps.ts';
+import type { StartResult } from './session-types.ts';
 import { tried } from './try-op.ts';
 
 export interface BootInput {

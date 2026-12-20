@@ -22,7 +22,7 @@ import type { Marker } from './route-facts.ts';
 import type { RunFiles } from './run-files.ts';
 import { readSnapshot, unknownCheckWords } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 import { orderProblems } from './work-order-schema.ts';
 import { renderFollowUp, renderOrder } from './work-order-text.ts';
 import type { FollowUpCause } from './work-order-text.ts';

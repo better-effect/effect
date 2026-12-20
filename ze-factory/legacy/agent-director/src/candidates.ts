@@ -22,7 +22,7 @@ import { isoOf, runIDOf } from './model.ts';
 import type { DirectorState, SlotRecord } from './model.ts';
 import { resolvePending } from './recover.ts';
 import type { SlotWalk } from './candidate-walk.ts';
-import type { Claimed, ClaimTick } from './steps.ts';
+import type { Claimed, ClaimTick } from './claim-types.ts';
 
 export { readSnapshot } from './candidate-snapshot.ts';
 export type { SnapshotRead } from './candidate-snapshot.ts';

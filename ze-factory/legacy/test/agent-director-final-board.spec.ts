@@ -5,7 +5,7 @@ import type { GhFailure } from '../pick/src/index.ts';
 import { BOARD_LIMIT_MS, claimForFreeSlots } from '../agent-director/src/candidates.ts';
 import { ghCounter } from '../agent-director/src/gh-count.ts';
 import { isoOf } from '../agent-director/src/model.ts';
-import type { ClaimTick } from '../agent-director/src/steps.ts';
+import type { ClaimTick } from '../agent-director/src/claim-types.ts';
 import { claimBody, comment, LIVE_LEASE, OTHER_RUN } from './support/agent-director/claim-rig.ts';
 import { candidateRig, redIssue } from './support/agent-director/candidate-rig.ts';
 import type { CandidateRig } from './support/agent-director/candidate-rig.ts';

@@ -5,13 +5,17 @@ import type { Op } from '@better-effect/kernel';
 import { CheckFailed } from './errors.ts';
 import { limitsOf } from './limits.ts';
 import { markerTextsOf } from './markers.ts';
-import type { DirectorConfig, Knowledge } from './model.ts';
+import type { DirectorConfig, Knowledge, TransitionRow } from './model.ts';
 import type { DirectorFiles } from './ports.ts';
-import type { TransitionsRead } from './steps.ts';
 import { parseTransitions } from './transition-docs.ts';
 
 export const KNOWLEDGE_CHECK = 'knowledge';
 export const KNOWLEDGE_FIX = 'git fetch origin and stand on the base ref';
+
+export interface TransitionsRead {
+  readonly rows: readonly TransitionRow[];
+  readonly problems: readonly string[];
+}
 
 export interface KnowledgeInput {
   readonly files: DirectorFiles;

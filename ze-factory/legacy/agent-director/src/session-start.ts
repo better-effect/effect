@@ -28,7 +28,7 @@ import {
   startedHere,
 } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
-import type { StartResult } from './steps.ts';
+import type { StartResult } from './session-types.ts';
 import { patchSlot } from './state-cell.ts';
 import { tried } from './try-op.ts';
 

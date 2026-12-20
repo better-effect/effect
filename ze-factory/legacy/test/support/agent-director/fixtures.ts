@@ -26,7 +26,7 @@ import type {
   StartPlan,
   VendorPolicy,
 } from '../../../agent-director/src/model.ts';
-import type { Claimed } from '../../../agent-director/src/steps.ts';
+import type { Claimed } from '../../../agent-director/src/claim-types.ts';
 
 export const SAMPLE_TIME = Date.UTC(2026, 11, 18, 10, 0, 0);
 export const SAMPLE_ISO = '2026-12-18T10:00:00Z';

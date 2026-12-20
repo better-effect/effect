@@ -13,7 +13,7 @@ import {
 import type { AnswerLine } from '../agent-director/src/model.ts';
 import type { JobChoice } from '../agent-director/src/choose.ts';
 import type { SlotPlan } from '../agent-director/src/slots.ts';
-import type { SlotReport } from '../agent-director/src/steps.ts';
+import type { SlotReport } from '../agent-director/src/session-types.ts';
 import { sampleAnswer, sampleSlot } from './support/agent-director/fixtures.ts';
 
 const vendorOf = (line: AnswerLine): string | undefined => line.model.split('-')[0];

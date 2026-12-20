@@ -8,7 +8,8 @@ import { leaseUntilOf } from './model.ts';
 import type { JobName, SlotRecord } from './model.ts';
 import type { CorePort } from './ports.ts';
 import { startedAtOf } from './stop-policy.ts';
-import type { ClearOutcome, LaunchCause, SendOutcome } from './steps.ts';
+import type { LaunchCause, SendOutcome } from './launch-types.ts';
+import type { ClearOutcome } from './session-types.ts';
 
 export const MINUTE_MS = 60_000;
 export const MIN_PASS_MS = 1_800_000;

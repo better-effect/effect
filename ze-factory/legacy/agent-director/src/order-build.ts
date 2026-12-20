@@ -20,7 +20,7 @@ import type { SerialLock } from './serial-lock.ts';
 import { checksOfState } from './snapshot.ts';
 import { allowedEffectsOf } from './transition-rows.ts';
 import type { StopSignal } from './prepare.ts';
-import type { Claimed } from './steps.ts';
+import type { Claimed } from './claim-types.ts';
 import { orderRulesOf } from './work-order-text.ts';
 import type { BaseStand } from './base-stand.ts';
 import type { Op } from '@better-effect/kernel';

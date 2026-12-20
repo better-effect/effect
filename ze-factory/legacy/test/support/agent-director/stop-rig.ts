@@ -4,12 +4,11 @@ import type { StateError } from '../../../agent-director/src/errors.ts';
 import type { DirectorState, SlotRecord } from '../../../agent-director/src/model.ts';
 import { createStopMemory } from '../../../agent-director/src/stop.ts';
 import type { StopMemory, StopPorts } from '../../../agent-director/src/stop.ts';
+import type { BeatHandle } from '../../../agent-director/src/claim-types.ts';
+import type { ClearInput } from '../../../agent-director/src/session-types.ts';
+import type { EndLineInput, EndLineResult } from '../../../agent-director/src/sweep-lines.ts';
 import type {
   Abortable,
-  BeatHandle,
-  ClearInput,
-  EndLineInput,
-  EndLineResult,
   FinishInput,
   FinishOutcome,
   RunControls,

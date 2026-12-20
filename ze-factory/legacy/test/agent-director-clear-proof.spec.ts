@@ -7,7 +7,7 @@ import { noteFinished } from '../agent-director/src/loop-memory.ts';
 import type { HarnessKind, SlotRecord } from '../agent-director/src/model.ts';
 import { clearSession } from '../agent-director/src/sessions.ts';
 import { TRANSCRIPT_LINES } from '../agent-director/src/session-transcript.ts';
-import type { ClearInput } from '../agent-director/src/steps.ts';
+import type { ClearInput } from '../agent-director/src/session-types.ts';
 import { valueOp } from '../agent-director/src/try-op.ts';
 import {
   SAMPLE_RUN,

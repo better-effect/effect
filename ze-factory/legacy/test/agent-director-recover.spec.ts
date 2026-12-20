@@ -12,7 +12,7 @@ import type {
 import { recoverAll, recoverDecision, resolvePending } from '../agent-director/src/recover.ts';
 import type { RecoverAction, RecoverPorts } from '../agent-director/src/recover.ts';
 import type { Agent } from '../agent-director/src/ports.ts';
-import type { Claimed } from '../agent-director/src/steps.ts';
+import type { Claimed } from '../agent-director/src/claim-types.ts';
 import { fakeCore } from './support/agent-director/fake-core.ts';
 import { OTHER_AGENT, claimBody, comment, rig } from './support/agent-director/claim-rig.ts';
 import type { Rig } from './support/agent-director/claim-rig.ts';

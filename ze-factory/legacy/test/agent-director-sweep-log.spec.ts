@@ -5,13 +5,9 @@ import { CheckFailed } from '../agent-director/src/errors.ts';
 import { parseEndLine, parseStartLine } from '../agent-director/src/markers.ts';
 import type { DirectorState } from '../agent-director/src/model.ts';
 import { stateCell } from '../agent-director/src/state-cell.ts';
-import type { SlotReport } from '../agent-director/src/steps.ts';
-import {
-  checkSlotNames,
-  postEndLine,
-  postStartLine,
-  takenNames,
-} from '../agent-director/src/sweep-log.ts';
+import type { SlotReport } from '../agent-director/src/session-types.ts';
+import { postEndLine, postStartLine } from '../agent-director/src/sweep-lines.ts';
+import { checkSlotNames, takenNames } from '../agent-director/src/sweep-log.ts';
 import type { SweepDeps } from '../agent-director/src/sweep-log.ts';
 import type { SlotPlan } from '../agent-director/src/slots.ts';
 import { fakeFiles } from './support/agent-director/fake-files.ts';

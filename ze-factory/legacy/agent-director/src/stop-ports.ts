@@ -2,14 +2,9 @@ import type { Op } from '@better-effect/kernel';
 import type { StateError } from './errors.ts';
 import type { PendingPorts } from './recover.ts';
 import type { SignalPort, StateStore, StopFilePort } from './ports.ts';
-import type {
-  ClearInput,
-  ClearOutcome,
-  EndLineInput,
-  EndLineResult,
-  FinishInput,
-  FinishOutcome,
-} from './steps.ts';
+import type { ClearInput, ClearOutcome } from './session-types.ts';
+import type { EndLineInput, EndLineResult } from './sweep-lines.ts';
+import type { FinishInput, FinishOutcome } from './steps.ts';
 
 export interface StopMemory {
   lastTeamReadAt: number | undefined;

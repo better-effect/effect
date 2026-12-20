@@ -6,7 +6,7 @@ import type { StateError } from './errors.ts';
 import { MAX_DIALOG_ANSWERS, patchRun } from './launch-kit.ts';
 import type { LaunchDeps } from './launch-kit.ts';
 import { DIALOG_SETTLE_MS, patchSession, recordOf, setSummary } from './session-kit.ts';
-import type { DialogOutcome } from './steps.ts';
+import type { DialogOutcome } from './launch-types.ts';
 import { tried } from './try-op.ts';
 
 function noticeOf(slot: string): string {

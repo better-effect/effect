@@ -8,7 +8,8 @@ import type { AttemptLedger } from './effect-ledger.ts';
 import type { BaseStand } from './base-stand.ts';
 import type { GitError } from './errors.ts';
 import type { Result } from '@better-effect/kernel';
-import type { BeatEnd, BeatHandle, RunSummary, StopSignal, Steps } from './steps.ts';
+import type { BeatEnd, BeatHandle } from './claim-types.ts';
+import type { RunSummary, StopSignal, Steps } from './steps.ts';
 import type {
   Command,
   DirectorState,

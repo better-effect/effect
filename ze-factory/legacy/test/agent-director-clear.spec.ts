@@ -4,7 +4,7 @@ import type { HarnessKind, SlotRecord } from '../agent-director/src/model.ts';
 import type { Agent } from '../agent-director/src/ports.ts';
 import { CORE_CODES } from '../agent-director/src/errors.ts';
 import { clearSession } from '../agent-director/src/sessions.ts';
-import type { ClearInput } from '../agent-director/src/steps.ts';
+import type { ClearInput } from '../agent-director/src/session-types.ts';
 import { SAMPLE_TIME, sampleSlot, sampleState } from './support/agent-director/fixtures.ts';
 import type { Rig, RigOptions, WrapCore } from './support/agent-director/session-kit.ts';
 import {

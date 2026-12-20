@@ -10,7 +10,7 @@ import type { AgentStatus, RunRecord, SlotRecord } from './model.ts';
 import { clearSession } from './session-clear.ts';
 import { liveCore, patchSession, recordOf, RETRY_START_MS, startedHere } from './session-kit.ts';
 import { startSession } from './session-start.ts';
-import type { Ownership, SendOutcome } from './steps.ts';
+import type { Ownership, SendOutcome } from './launch-types.ts';
 import { tried, valueOp } from './try-op.ts';
 
 export interface GateInput {

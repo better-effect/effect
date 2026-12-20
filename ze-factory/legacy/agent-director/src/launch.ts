@@ -17,7 +17,8 @@ import {
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { proveTurn } from './launch-proof.ts';
 import { nowIso, patchSession, recordOf } from './session-kit.ts';
-import type { FollowUp, SendInput, SendOutcome } from './steps.ts';
+import type { FollowUp } from './follow-up-write.ts';
+import type { SendInput, SendOutcome } from './launch-types.ts';
 import { tried } from './try-op.ts';
 
 export { answerDialog } from './launch-dialog.ts';

@@ -1,4 +1,4 @@
-import type { FollowUp } from './steps.ts';
+import type { FollowUp } from './follow-up-write.ts';
 
 export const LINE_MAX = 2_000;
 export const TEST_REQUEST =
