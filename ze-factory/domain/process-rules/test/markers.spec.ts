@@ -15,8 +15,8 @@ import {
   startLine,
   stopOrderIn,
   traceText,
-} from '../agent-director/src/markers.ts';
-import type { ParsedMarker } from '../agent-director/src/markers.ts';
+} from '../src/markers.ts';
+import type { ParsedMarker } from '../src/markers.ts';
 
 const NOW = Date.UTC(2026, 11, 18, 10, 0, 0);
 const AGENT = 'octo/mbp/mbp-worker-1';
