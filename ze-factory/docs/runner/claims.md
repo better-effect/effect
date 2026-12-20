@@ -17,11 +17,11 @@ Package: `ze-factory/domain/claims`. It does the claim, the lease, the beat, the
 - A beat edits the one "claim" comment with `tracker:edit-comment`. It sets the new end of the lease, the step that you are in and your last pushed commit. The step is the name of the responsibility file that you work in, without `.md`, as the `tracker.markers:claim` marker says. A new claim names the entry file of the work order as its step, and the first beat after a result sets the step of the result. A beat posts no new comment. A new claim always posts its own new comment: never edit the claim comment of another agent or of a claim that ended.
 - Beat after each step of your work, and as `limits:beat` says.
 - The beat has its own timer, so a long process of the run does not stop it. Examples: the prepare of a worktree, the preflight, the push.
-- A claim is live while the end of its lease is in the future, and no newer `tracker.markers:released` marker ended it.
+- A claim is live as the claim holder file defines it (`ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`).
 - A live claim marker still reserves the issue if its claim ref is missing. Do not claim it until its lease expires or a newer released marker ends it.
 - When several claim markers are live, the newest claim or released marker decides who holds the issue; an older lease does not override a newer marker.
 - The newest marker is the one posted last (`created_at`). A beat edits an older claim comment and changes only its `updated_at`: it does not make that marker newer. When the earlier holder beats after your takeover claim, your claim still holds. That run ends at its next read of the newest marker.
-- A `tracker.markers:released` marker that is newer than the `tracker.markers:claim` marker and names its run id ends that claim, also when its lease is in the future. A released marker that names another run id is stray and ends nothing. A claim ref that stays behind a released claim is a released ref: it goes as the claim refs file says, after a wait and a second read. Which refs go, which stay, and how to read the holder: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`.
+- A `tracker.markers:released` marker that is newer than the `tracker.markers:claim` marker and names its run id ends that claim, also when its lease is in the future. A stray released marker ends nothing. A claim ref that stays behind a released claim is a released ref: it goes as the claim refs file says, after a wait and a second read. Which refs go, which stay, and how to read the holder: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`.
 - A claim with a lease in the past is free for any agent. There is no waiting time.
 - A claim belongs to one run, named by the `run=` field of its marker. A live claim with another run id is the claim of another worker, also when it has your agent id. How a run of your slot continues a claim of an earlier run of the slot: `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`. When the worktree of that earlier run holds commits that it did not push, they are part of the step: check them (no conflict markers, no uncommitted change), then go on from them and push them. Do not make them again.
 - To take over such a claim: read the newest `tracker.markers:claim` marker again. When its lease is still in the past, post the `tracker.markers:released` marker with the reason `lease-expired`, delete the claim with `tracker:delete-claim`, and create your own claim. When the claim ref is already gone, still post the released marker, then create your claim. Two agents can take over the same claim within seconds. When your create is refused, or a claim marker of another agent is newer than your released marker, the other agent took over first: take the next line of the pick list, and delete no ref.
@@ -46,11 +46,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 ### The holder of an issue
 
 - Read every claim and released marker of the issue with `tracker:list-claim-markers`. It prints them oldest first.
-- A released marker matches a claim when its `run=` field is the run id of that claim. A claim marker with no `run=` field comes from before run ids: a released marker with no `run=` field, or with `run=none`, and the same `worker=` field matches it.
-- A released marker is stray when it does not match the newest claim marker before it. A stray ends no claim.
-- In every read of "the newest claim or released marker", skip each stray released marker. Read the marker before it.
-- Two markers of the same second: the comment with the lower id is the older.
-- The holder of the issue is the newest claim marker, when no matching released marker comes after it and its lease is in the future. Otherwise the issue has no holder.
+- The definitions of the holder, a matching released marker, a stray released marker and the order of two markers of the same second are in `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`. The runner applies them in every read of "the newest claim or released marker".
 - `tracker:read-newest-claim-marker` prints only the newest line. When that line starts with `CLAIM `, it is the newest claim marker. When it starts with `RELEASED `, run `tracker:list-claim-markers` and check that it matches the newest claim marker before it.
 
 ### Release only your own claim
@@ -68,7 +64,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 
 ### One lease for each issue
 
-- An issue has at most one holder, in all states together. A live claim of any state blocks a claim of each other state of the issue, for every other run.
+- An issue has one lease in all states together, as the claim holder file defines it. The runner applies it in these steps.
 - Before the create of your claim, read the holder. When it is a claim of another run, in any state, take the next line of the pick list.
 - After a delete of a ref of another run: when a claim marker of that state is newer than your read before the delete, leave the ref. It serves that claim. Take the next line.
 - After your create succeeds and before you post your marker, read the stage label and the claim markers again. When the label is not the state of your claim, or the holder is a claim of another run in any state, delete your ref, post no marker, and take the next line. Your create made that ref, so it goes.
@@ -156,7 +152,7 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 
 ## Runs: the run id and the beat
 
-- The runner makes the run id: `<agent id>@<UTC start time as YYYYMMDDTHHMMSSZ>`, for example `<agent id>@20260101T090000Z`. It makes the run folder of the run with `vcs:scratchpad-dir` and writes the run id into it. A session never makes a run id.
+- The runner makes the run id. The format is in `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`. It makes the run folder of the run with `vcs:scratchpad-dir` and writes the run id into it. A session never makes a run id.
 - A beat edits only the claim comment with the run id of the run. Never beat, release or finish a claim with another run id, also when it has the same agent id.
 
 ## Runs: the outcomes
