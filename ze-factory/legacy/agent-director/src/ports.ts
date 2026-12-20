@@ -21,6 +21,6 @@ export type {
   CoreContract,
   CorePort,
   TerminalRow,
-} from '@better-effect/zf-ports/internal/session-host.ts';
+} from '@better-effect/zf-session-host-contract/internal/session-host.ts';
 export type { SignalPort, Signals } from '@better-effect/zf-ports/internal/signals.ts';
 export type { NewIssue, TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
