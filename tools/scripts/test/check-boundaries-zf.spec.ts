@@ -1,0 +1,160 @@
+import path from 'node:path';
+import { beforeAll, describe, expect, it } from '@rstest/core';
+import {
+  checkEdges,
+  parseGraph,
+  parseRules,
+} from '../../../packages/tools/check-boundaries/src/index.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+
+interface Proj {
+  readonly name: string;
+  readonly tags: readonly string[];
+}
+
+type Edge = readonly [source: string, target: string];
+
+const zf = (name: string, tag: string): Proj => ({ name, tags: ['scope:tooling', tag] });
+
+const MODEL = zf('model', 'zf:model');
+const CONTRACT = zf('contract', 'zf:contract');
+const HARNESS = zf('harness', 'zf:harness');
+const OTHER_HARNESS = zf('other-harness', 'zf:harness');
+const ADAPTER = zf('adapter', 'zf:adapter');
+const OTHER_ADAPTER = zf('other-adapter', 'zf:adapter');
+const DOMAIN = zf('domain', 'zf:domain');
+const OTHER_DOMAIN = zf('other-domain', 'zf:domain');
+const DIRECTOR = zf('director', 'zf:director');
+const TESTKIT = zf('testkit', 'zf:testkit');
+const APP = zf('app', 'zf:app');
+const SUPPORT = zf('support', 'zf:support');
+const IO: Proj = { name: 'tools-io', tags: ['scope:tooling'] };
+const LOOSE: Proj = { name: 'loose-tool', tags: ['scope:tooling'] };
+const KERNEL: Proj = { name: 'kernel', tags: ['scope:lib', 'type:kernel'] };
+const CORE: Proj = { name: 'core', tags: ['scope:lib', 'type:core'] };
+
+const REAL_RULES_FILE = path.resolve(import.meta.dirname, '../boundaries.json');
+const realRules: unknown[] = [];
+
+beforeAll(async () => {
+  const text = valueOf(await readText(REAL_RULES_FILE, 'boundaries.json'));
+  realRules.push(valueOf(await parseJson(text, 'boundaries.json')));
+});
+
+function violationsOf(projects: readonly Proj[], edges: readonly Edge[]): readonly string[] {
+  const graph = {
+    graph: {
+      nodes: Object.fromEntries(
+        projects.map((project) => [
+          project.name,
+          {
+            name: project.name,
+            type: 'lib',
+            data: { root: `x/${project.name}`, tags: [...project.tags] },
+          },
+        ]),
+      ),
+      dependencies: Object.fromEntries(
+        projects.map((project) => [
+          project.name,
+          edges
+            .filter(([source]) => source === project.name)
+            .map(([source, target]) => ({ source, target, type: 'static' })),
+        ]),
+      ),
+    },
+  };
+  return checkEdges(valueOf(parseGraph(graph)), valueOf(parseRules(realRules[0])));
+}
+
+function lineOf(source: Proj, target: Proj): string {
+  const tag = source.tags.find((candidate) => candidate.startsWith('zf:')) ?? 'no-zf-tag';
+  return `${source.name} -> ${target.name} violates rule ${tag}`;
+}
+
+describe('boundary rules of the zf tags: unit tests generated from this BDD description: Given the real boundaries.json and a graph of projects that carry one zf tag each, When the edges are checked, Then the layers may depend downward, the harness and adapter packages stay apart, and a tooling project without a zf tag is reachable only as tools-io (BD-26, BD-27, BD-28)', () => {
+  it('[BD-26] app reaches harness, adapter and director; director reaches domain; domain reaches domain; harness reaches contract and model; adapter reaches support (valid)', () => {
+    const projects = [
+      APP,
+      HARNESS,
+      ADAPTER,
+      DIRECTOR,
+      DOMAIN,
+      OTHER_DOMAIN,
+      CONTRACT,
+      MODEL,
+      SUPPORT,
+      TESTKIT,
+      IO,
+      KERNEL,
+      CORE,
+    ];
+    const edges: readonly Edge[] = [
+      ['app', 'harness'],
+      ['app', 'adapter'],
+      ['app', 'director'],
+      ['app', 'testkit'],
+      ['director', 'domain'],
+      ['domain', 'other-domain'],
+      ['domain', 'contract'],
+      ['domain', 'testkit'],
+      ['harness', 'contract'],
+      ['harness', 'model'],
+      ['harness', 'testkit'],
+      ['adapter', 'support'],
+      ['adapter', 'contract'],
+      ['contract', 'model'],
+      ['contract', 'support'],
+      ['testkit', 'domain'],
+      ['testkit', 'tools-io'],
+      ['support', 'tools-io'],
+      ['model', 'kernel'],
+      ['model', 'core'],
+    ];
+    expect(violationsOf(projects, edges)).toStrictEqual([]);
+  });
+
+  it('[BD-27] a harness does not reach a harness, an adapter does not reach an adapter or a domain, a domain does not reach a director or an adapter, a director does not reach an adapter or a harness, a model does not reach a contract, a contract does not reach a domain (invalid)', () => {
+    const projects = [
+      HARNESS,
+      OTHER_HARNESS,
+      ADAPTER,
+      OTHER_ADAPTER,
+      DOMAIN,
+      DIRECTOR,
+      MODEL,
+      CONTRACT,
+    ];
+    const cases: readonly (readonly [Proj, Proj])[] = [
+      [HARNESS, OTHER_HARNESS],
+      [ADAPTER, OTHER_ADAPTER],
+      [ADAPTER, DOMAIN],
+      [DOMAIN, DIRECTOR],
+      [DOMAIN, ADAPTER],
+      [DIRECTOR, ADAPTER],
+      [DIRECTOR, HARNESS],
+      [MODEL, CONTRACT],
+      [CONTRACT, DOMAIN],
+    ];
+    for (const [source, target] of cases) {
+      expect(violationsOf(projects, [[source.name, target.name]])).toStrictEqual([
+        lineOf(source, target),
+      ]);
+    }
+  });
+
+  it('[BD-28] a zf project does not reach a tooling project without a zf tag, reaches tools-io, and a plain tooling project keeps its one rule (exceptional)', () => {
+    const projects = [APP, DOMAIN, SUPPORT, IO, LOOSE, KERNEL];
+    expect(violationsOf(projects, [['domain', 'loose-tool']])).toStrictEqual([
+      lineOf(DOMAIN, LOOSE),
+    ]);
+    expect(violationsOf(projects, [['app', 'loose-tool']])).toStrictEqual([lineOf(APP, LOOSE)]);
+    expect(violationsOf(projects, [['support', 'loose-tool']])).toStrictEqual([
+      lineOf(SUPPORT, LOOSE),
+    ]);
+    expect(violationsOf(projects, [['domain', 'tools-io']])).toStrictEqual([]);
+    expect(violationsOf(projects, [['loose-tool', 'domain']])).toStrictEqual([]);
+    expect(violationsOf(projects, [['loose-tool', 'support']])).toStrictEqual([]);
+  });
+});
