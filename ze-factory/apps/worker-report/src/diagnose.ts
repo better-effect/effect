@@ -1,4 +1,5 @@
 import type { SessionTelemetry, Verdict, WorkerRow } from '@better-effect/tools-otel-report';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { nextOf } from './next-steps.ts';
 import {
   attendedVerdicts,
@@ -43,7 +44,6 @@ export const PULL_REQUEST_STAGES: readonly string[] = Object.freeze([
 ]);
 export const WORKTREE_NAME = Object.freeze(/^(?<stage>[a-z][a-z-]*?)-(?<issue>\d+)(?:-\d+)?$/u);
 export const ISSUE_BRANCH = Object.freeze(/^issue-(?<issue>\d+)$/u);
-export const SHARED_PROCESS_HARNESSES: readonly string[] = Object.freeze(['codex', 'opencode']);
 
 export { NEXT_STEPS } from './next-steps.ts';
 
@@ -73,14 +73,19 @@ function worktreeOfClaim(claim: Claim, worktrees: readonly Worktree[]): Worktree
     .toSorted((first, second) => second.path.localeCompare(first.path))[0];
 }
 
+function sharesProcess(entries: readonly HarnessTelemetry[], harness: string): boolean {
+  return entries.find((entry) => entry.harness === harness)?.quirks.sharedProcess === true;
+}
+
 export function isAlive(
+  entries: readonly HarnessTelemetry[],
   session: SessionTelemetry,
   directory: string | undefined,
   processes: readonly HarnessProcess[] | undefined,
 ): boolean | undefined {
   if (processes === undefined) return undefined;
   const own = processes.filter((process) => process.harness === session.key.harness);
-  if (SHARED_PROCESS_HARNESSES.includes(session.key.harness)) return own.length > 0;
+  if (sharesProcess(entries, session.key.harness)) return own.length > 0;
   if (directory === undefined) return undefined;
   return own.some((process) => process.directory === directory);
 }
@@ -125,11 +130,16 @@ export function newestClaimOf(
 }
 
 export function aliveOf(session: SessionTelemetry, facts: Facts): boolean | undefined {
-  if (SHARED_PROCESS_HARNESSES.includes(session.key.harness)) {
+  if (sharesProcess(facts.entries, session.key.harness)) {
     const linked = aliveByLink(linkOf(session, facts.links));
     if (linked !== undefined || facts.links !== undefined) return linked;
   }
-  return isAlive(session, facts.directories.get(session.key.sessionID), facts.processes);
+  return isAlive(
+    facts.entries,
+    session,
+    facts.directories.get(session.key.sessionID),
+    facts.processes,
+  );
 }
 
 function workVerdicts(

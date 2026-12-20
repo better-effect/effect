@@ -17,7 +17,6 @@ import type {
 } from './cost-model.ts';
 
 export const TOKENS_PER_PRICE = 1_000_000;
-export const HARNESSES: readonly string[] = Object.freeze(['claude', 'codex', 'opencode', 'grok']);
 export const TEAM_SLOT = Object.freeze(/^(?:[a-z0-9]+-)?(?:sweep|watch|polish|heal|desk)$/u);
 export const CONTEXT_MARK = Object.freeze(/\[[^\]]*\]$/u);
 export const DATE_MARK = Object.freeze(/-\d{8}$/u);
@@ -248,8 +247,11 @@ function totalOf(rows: readonly CostRow[]): CostTotal {
   };
 }
 
-function silentHarnesses(usage: readonly UsageEvent[]): readonly string[] {
-  return HARNESSES.filter(
+function silentHarnesses(
+  harnesses: readonly string[],
+  usage: readonly UsageEvent[],
+): readonly string[] {
+  return harnesses.filter(
     (harness) =>
       !usage.some(
         (event) =>
@@ -268,7 +270,7 @@ export function costView(input: CostInput): CostView {
     addUsage(bucket, input, usage);
   }
   const rows = sortedRows([...buckets].map(([label, bucket]) => rowOfBucket(label, bucket, input)));
-  return { rows, total: totalOf(rows), noTokens: silentHarnesses(input.usage) };
+  return { rows, total: totalOf(rows), noTokens: silentHarnesses(input.harnesses, input.usage) };
 }
 
 function harnessText(row: CostRow): string {

@@ -4,6 +4,7 @@ import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 import type { OtelReportError } from './errors.ts';
 import type { SessionEvent, UsageEvent } from './events.ts';
 import type { LogRecord } from './otlp.ts';
+import type { SessionDirectory } from './session-files.ts';
 import type { Provider } from './setup-merges.ts';
 import type { Env } from './target.ts';
 
@@ -46,11 +47,13 @@ export interface TraceReader {
 export interface HarnessQuirks {
   readonly slotPromptResetsReads: boolean;
   readonly oneShotIsIdle: boolean;
+  readonly sharedProcess: boolean;
 }
 
 export const NO_QUIRKS: HarnessQuirks = Object.freeze({
   slotPromptResetsReads: false,
   oneShotIsIdle: false,
+  sharedProcess: false,
 });
 
 export interface ModelVendor {
@@ -64,6 +67,8 @@ export interface HarnessTelemetry {
   readonly modelVendors: readonly ModelVendor[];
   readonly provider: Provider | undefined;
   readonly services: readonly string[];
+  readonly processNames: readonly string[];
+  readonly sessionDirectory: SessionDirectory;
   readonly quirks: HarnessQuirks;
   readonly logs: LogReader | undefined;
   readonly traces: TraceReader | undefined;

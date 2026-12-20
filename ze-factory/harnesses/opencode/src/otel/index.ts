@@ -1,5 +1,6 @@
 import { NO_QUIRKS } from '@better-effect/zf-harness-contract/otel';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
+import { opencodeSessionDirectory } from './session-directory.ts';
 import { OPENCODE_ENV } from './setup-opencode.ts';
 import {
   OPENCODE_SERVICE,
@@ -17,7 +18,9 @@ export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
   ]),
   provider: Object.freeze({ driver: 'opencode', env: OPENCODE_ENV }),
   services: Object.freeze([OPENCODE_SERVICE]),
-  quirks: NO_QUIRKS,
+  processNames: Object.freeze(['opencode']),
+  sessionDirectory: opencodeSessionDirectory,
+  quirks: Object.freeze({ ...NO_QUIRKS, sharedProcess: true }),
   logs: undefined,
   traces: Object.freeze({
     service: OPENCODE_SERVICE,

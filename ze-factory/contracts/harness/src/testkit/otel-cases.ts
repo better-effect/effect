@@ -1,8 +1,9 @@
+import path from 'node:path';
 import { err, ok, run, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { HarnessPlugin } from '../contract.ts';
 import { OtelReportError } from '../otel/index.ts';
-import type { LogRecord, UsageFiles } from '../otel/index.ts';
+import type { LogRecord, SessionFiles, UsageFiles } from '../otel/index.ts';
 import { MEMORY_BIN, MEMORY_HOME, memorySetup } from './memory-system.ts';
 import type { MemorySetup } from './memory-system.ts';
 
@@ -14,6 +15,12 @@ export interface KitOtel {
 }
 
 const KIT_SESSION = 'kit-session';
+const PROCESS_NAME: Readonly<RegExp> = Object.freeze(/^[\w.-]+$/u);
+const HOSTILE_SESSIONS: readonly string[] = Object.freeze([
+  KIT_SESSION,
+  '../../../etc/passwd',
+  "x' or 1=1",
+]);
 const MALFORMED_RECORDS: readonly LogRecord[] = Object.freeze([
   Object.freeze({ service: '', time: 0, body: '', attributes: Object.freeze({}) }),
   Object.freeze({
@@ -297,6 +304,50 @@ function malformedCase(plugin: HarnessPlugin): string | undefined {
   return malformedLogs(plugin) ?? malformedTraces(plugin);
 }
 
+function recordingSession(touched: string[], queries: string[], present: boolean): SessionFiles {
+  return {
+    exists: (file) => {
+      touched.push(file);
+      return present;
+    },
+    list: (folder) => {
+      touched.push(folder);
+      return present ? ['kit-folder', 'kit-file.jsonl'] : [];
+    },
+    head: (file) => {
+      touched.push(file);
+      return '';
+    },
+    queryDirectory: (database, sql) => {
+      touched.push(database);
+      queries.push(sql);
+      return undefined;
+    },
+  };
+}
+
+function filesCase(plugin: HarnessPlugin): string | undefined {
+  const { processNames, sessionDirectory } = plugin.usage;
+  if (processNames.length === 0) return 'the usage entry lists no process name';
+  const bad = processNames.find((name) => !PROCESS_NAME.test(name));
+  if (bad !== undefined)
+    return `the process name ${JSON.stringify(bad)} is not a plain command name`;
+  const absent = sessionDirectory(recordingSession([], [], false), MEMORY_HOME, KIT_SESSION, 0);
+  if (absent !== undefined) return `a session directory ${absent} is found in an absent store`;
+  const touched: string[] = [];
+  const queries: string[] = [];
+  const present = recordingSession(touched, queries, true);
+  for (const session of HOSTILE_SESSIONS) sessionDirectory(present, MEMORY_HOME, session, 0);
+  const outside = touched.find((file) => !path.normalize(file).startsWith(`${MEMORY_HOME}/`));
+  if (outside !== undefined) return `a session lookup touched ${outside}, outside the home`;
+  const injected = queries.find((sql) =>
+    HOSTILE_SESSIONS.slice(1).some((text) => sql.includes(text)),
+  );
+  return injected === undefined
+    ? undefined
+    : `a session lookup sent the session text to a query: ${injected}`;
+}
+
 export function otelCases(plugin: HarnessPlugin, otel: KitOtel): readonly OtelCase[] {
   const { seed } = otel;
   return [
@@ -344,6 +395,11 @@ export function otelCases(plugin: HarnessPlugin, otel: KitOtel): readonly OtelCa
       index: 20,
       name: 'the readers give an event of the plugin or no usage for a malformed record and do not throw',
       check: async () => Promise.resolve(malformedCase(plugin)),
+    },
+    {
+      index: 21,
+      name: 'the process names are plain command names, and the session lookup finds nothing in an absent store and stays inside the home',
+      check: async () => Promise.resolve(filesCase(plugin)),
     },
   ];
 }

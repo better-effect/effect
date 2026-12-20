@@ -371,14 +371,20 @@ describe('otel-report harness readers', () => {
     mkdirSync(path.join(directory, '.grok', 'sessions', GROK_FOLDER, GROK_SESSION), {
       recursive: true,
     });
-    expect(sessionDirectory(directory, 'grok', GROK_SESSION, NOW)).toStrictEqual(
+    expect(sessionDirectory(ENTRIES, directory, 'grok', GROK_SESSION, NOW)).toStrictEqual(
       ok('/Users/owner/work/effect'),
     );
-    expect(sessionDirectory(directory, 'grok', 'unknown', NOW)).toStrictEqual(ok(undefined));
-    expect(sessionDirectory(path.join(directory, 'none'), 'grok', GROK_SESSION, NOW)).toStrictEqual(
+    expect(sessionDirectory(ENTRIES, directory, 'grok', 'unknown', NOW)).toStrictEqual(
       ok(undefined),
     );
-    expect(sessionDirectory(directory, 'opencode', 'ses_1', NOW)).toStrictEqual(ok(undefined));
-    expect(sessionDirectory(directory, 'opencode', "x' or 1=1", NOW)).toStrictEqual(ok(undefined));
+    expect(
+      sessionDirectory(ENTRIES, path.join(directory, 'none'), 'grok', GROK_SESSION, NOW),
+    ).toStrictEqual(ok(undefined));
+    expect(sessionDirectory(ENTRIES, directory, 'opencode', 'ses_1', NOW)).toStrictEqual(
+      ok(undefined),
+    );
+    expect(sessionDirectory(ENTRIES, directory, 'opencode', "x' or 1=1", NOW)).toStrictEqual(
+      ok(undefined),
+    );
   });
 });

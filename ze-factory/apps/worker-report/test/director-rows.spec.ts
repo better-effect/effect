@@ -1,3 +1,4 @@
+import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -81,6 +82,7 @@ function session(slot: string): SessionTelemetry {
 function facts(director: Facts['director'], more: Partial<Facts> = {}): Facts {
   return {
     now: NOW,
+    entries: OTEL_ENTRIES,
     sessions: [],
     directories: new Map(),
     processes: [],

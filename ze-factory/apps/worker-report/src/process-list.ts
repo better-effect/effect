@@ -1,22 +1,20 @@
 import { basename } from 'node:path';
-
-export const HARNESS_COMMANDS: readonly string[] = Object.freeze([
-  'claude',
-  'codex',
-  'opencode',
-  'grok',
-]);
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 
 export interface ListedProcess {
   readonly pid: number;
   readonly harness: string;
 }
 
-export function parseProcessList(text: string): readonly ListedProcess[] {
+export function parseProcessList(
+  text: string,
+  entries: readonly HarnessTelemetry[],
+): readonly ListedProcess[] {
   return text.split('\n').flatMap((line) => {
     const [pid = '', command = ''] = line.trim().split(/\s+/u);
-    const harness = basename(command);
-    return HARNESS_COMMANDS.includes(harness) ? [{ pid: Number(pid), harness }] : [];
+    const name = basename(command);
+    const entry = entries.find((each) => each.processNames.includes(name));
+    return entry === undefined ? [] : [{ pid: Number(pid), harness: entry.harness }];
   });
 }
 

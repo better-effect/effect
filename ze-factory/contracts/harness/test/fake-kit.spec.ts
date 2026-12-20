@@ -5,7 +5,13 @@ import type { KitCase, KitFixtures } from '../src/testkit/cases.ts';
 import { fakeHarness, FAKE_VERSION } from '../src/testkit/fake.ts';
 import type { HarnessFactory, HarnessPlugin } from '../src/contract.ts';
 import { baseEvent } from '../src/otel/index.ts';
-import type { LogReader, LogRecord, SetupError, UsageEvent } from '../src/otel/index.ts';
+import type {
+  HarnessTelemetry,
+  LogReader,
+  LogRecord,
+  SetupError,
+  UsageEvent,
+} from '../src/otel/index.ts';
 import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
 
 const SEED_FILE = '/home/kit/.pi/settings.json';
@@ -155,11 +161,11 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the twenty cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 20 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07, HCK-08), and a log reader or a trace reader that gives rows of another harness, owns the services of another harness or throws on a malformed record fails case 18, 19 or 20 with its whole reason (HCK-09, HCK-10, HCK-11)', () => {
-  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the twenty cases (valid)', async () => {
+describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the twenty-one cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 21 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07, HCK-08), and a log reader or a trace reader that gives rows of another harness, owns the services of another harness or throws on a malformed record fails case 18, 19 or 20 with its whole reason (HCK-09, HCK-10, HCK-11), and a process name that is not a plain command name, a session lookup that finds a folder in an absent store, one that touches a path outside the home and one that sends the session text to a query fail case 21 with their reasons (HCK-12)', () => {
+  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the twenty-one cases (valid)', async () => {
     const cases = harnessContractCases(() => fakeHarness('pi'), FAKE_FIXTURES);
     expect(cases.map((each) => each.id.slice(-2))).toStrictEqual(
-      Array.from({ length: 20 }, (_, index) => String(index + 1).padStart(2, '0')),
+      Array.from({ length: 21 }, (_, index) => String(index + 1).padStart(2, '0')),
     );
     expect(await reasonsOf(cases)).toStrictEqual({});
   });
@@ -283,5 +289,43 @@ describe('fake kit: unit tests generated from this BDD description: Given the co
     expect(await reasonsOf(harnessContractCases(throwing, READER_FIXTURES))).toStrictEqual({
       'HC-pi-20': 'the log event reader threw on a malformed record',
     });
+  });
+
+  it('[HCK-12] a usage entry with a bad process name or a session lookup that finds a folder in an absent store, leaves the home or passes the session text to a query fails case 21 with its reason (invalid, exceptional)', async () => {
+    const withEntry =
+      (more: Partial<HarnessTelemetry>): HarnessFactory =>
+      () => {
+        const plain = fakeHarness('pi');
+        return { ...plain, usage: { ...plain.usage, ...more } };
+      };
+    const cases: readonly (readonly [Partial<HarnessTelemetry>, string])[] = [
+      [{ processNames: [] }, 'the usage entry lists no process name'],
+      [{ processNames: ['pi agent'] }, 'the process name "pi agent" is not a plain command name'],
+      [
+        { sessionDirectory: () => '/work/x' },
+        'a session directory /work/x is found in an absent store',
+      ],
+      [
+        {
+          sessionDirectory: (files, _home, session) =>
+            files.exists('/etc/passwd') && session === 'kit-session' ? undefined : undefined,
+        },
+        'a session lookup touched /etc/passwd, outside the home',
+      ],
+      [
+        {
+          sessionDirectory: (files, home, session) =>
+            files.queryDirectory(`${home}/db`, `select ${session}`),
+        },
+        'a session lookup sent the session text to a query: select ../../../etc/passwd',
+      ],
+    ];
+    for (const [more, reason] of cases)
+      expect(await reasonsOf(harnessContractCases(withEntry(more), FAKE_FIXTURES))).toStrictEqual({
+        'HC-pi-21': reason,
+      });
+    expect(
+      await reasonsOf(harnessContractCases(() => fakeHarness('pi'), FAKE_FIXTURES)),
+    ).toStrictEqual({});
   });
 });

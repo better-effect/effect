@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { SessionTelemetry } from '../../../ze-factory/adapters/telemetry/src/index.ts';
 import { PickError } from '../../../ze-factory/legacy/pick/src/index.ts';
@@ -96,6 +97,7 @@ function claim(more: Partial<Claim> = {}): Claim {
 function facts(more: Partial<Facts> = {}): Facts {
   return {
     now: NOW,
+    entries: ENTRIES,
     sessions: [session()],
     directories: new Map([['session-1', SESSION_FOLDER]]),
     processes: [{ pid: 1, harness: 'claude', directory: SESSION_FOLDER }],
@@ -329,13 +331,15 @@ describe('worker-report', () => {
 
   it('[WR-11] a session is alive when a process of its harness runs in its folder; Codex shares one process', () => {
     const own = [{ pid: 1, harness: 'claude', directory: SESSION_FOLDER }];
-    expect(isAlive(session(), SESSION_FOLDER, own)).toBe(true);
-    expect(isAlive(session(), '/elsewhere', own)).toBe(false);
-    expect(isAlive(session(), undefined, own)).toBeUndefined();
-    expect(isAlive(session(), SESSION_FOLDER, undefined)).toBeUndefined();
+    expect(isAlive(ENTRIES, session(), SESSION_FOLDER, own)).toBe(true);
+    expect(isAlive(ENTRIES, session(), '/elsewhere', own)).toBe(false);
+    expect(isAlive(ENTRIES, session(), undefined, own)).toBeUndefined();
+    expect(isAlive(ENTRIES, session(), SESSION_FOLDER, undefined)).toBeUndefined();
     const codex = session({ key: { harness: 'codex', sessionID: 'c1' } });
-    expect(isAlive(codex, undefined, [{ pid: 2, harness: 'codex', directory: '/' }])).toBe(true);
-    expect(isAlive(codex, undefined, own)).toBe(false);
+    expect(isAlive(ENTRIES, codex, undefined, [{ pid: 2, harness: 'codex', directory: '/' }])).toBe(
+      true,
+    );
+    expect(isAlive(ENTRIES, codex, undefined, own)).toBe(false);
   });
 
   it('[WR-12] reads the stage and the issue from a worktree name, and the issue from its branch', () => {
@@ -361,6 +365,7 @@ describe('worker-report', () => {
     expect(
       parseProcessList(
         '  10 /Users/x/.local/bin/claude --model=m\n  11 /bin/sh -c x\n  12 codex app-server\n',
+        ENTRIES,
       ),
     ).toEqual([
       { pid: 10, harness: 'claude' },

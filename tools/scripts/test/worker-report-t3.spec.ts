@@ -1,5 +1,6 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 import type {
   SessionTelemetry,
   SlowTool,
@@ -95,6 +96,7 @@ function slotRuns(more: Partial<SlotRuns> = {}): SlotRuns {
 function facts(more: Partial<Facts> = {}): Facts {
   return {
     now: NOW,
+    entries: ENTRIES,
     sessions: [session()],
     directories: new Map(),
     processes: [],

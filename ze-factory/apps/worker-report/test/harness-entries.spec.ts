@@ -1,0 +1,138 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from '@rstest/core';
+import type { SessionTelemetry } from '@better-effect/tools-otel-report';
+import { fakeHarness } from '@better-effect/zf-harness-contract/internal/testkit/fake.ts';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
+import { OTEL_ENTRIES } from '@better-effect/zf-registry';
+import { sessionDirectory } from '../src/airlocks/session-files.ts';
+import { costView } from '../src/cost.ts';
+import { isAlive, parseProcessList } from '../src/index.ts';
+
+const NOW = Date.parse('2026-12-20T10:00:00Z');
+const FOLDER = '/work/pi';
+
+function entry(id: 'pi' | 'po', more: Partial<HarnessTelemetry> = {}): HarnessTelemetry {
+  return { ...fakeHarness(id).usage, ...more };
+}
+
+const PI = entry('pi', { processNames: ['pi', 'pi-agent'] });
+const PO = entry('po', {
+  quirks: { slotPromptResetsReads: false, oneShotIsIdle: false, sharedProcess: true },
+});
+
+function session(harness: string): SessionTelemetry {
+  return {
+    key: { harness, sessionID: 's-1' },
+    slot: undefined,
+    brief: undefined,
+    model: undefined,
+    firstEventAt: NOW,
+    lastEventAt: NOW,
+    state: { kind: 'idle', since: NOW },
+    verdict: { kind: 'ok' },
+    counts: { modelCalls: 0, toolCalls: 0, apiErrors: 0, tokensIn: 0, tokensOut: 0, cost: 0 },
+    slow: { model: 0, tools: 0, firstToken: 0, slowestTools: [] },
+    reads: [],
+  };
+}
+
+const folders: string[] = [];
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+describe('harness entries in worker-report: unit tests generated from this BDD description: Given the usage entries that the caller passes to worker-report and no name of a harness in its code, When processes are listed, a session is judged alive, session files are looked up and the silent harnesses of a cost view are named, Then each process takes the harness of the entry that names its command and a command of no entry is dropped (HER-01), a session is alive by its own folder unless the entry says its harness shares one process (HER-02), a harness that no entry names has no session files, also when the Codex day folders hold its session, and a lookup that fails on the disk is a failure (HER-03), and the silent harnesses are the ones of the list that sends no tokens (HER-04)', () => {
+  it('[HER-01] a process takes the harness of the entry that names its command, and an unknown command, an empty text and an empty entry list give nothing (valid, invalid, exceptional)', () => {
+    const text = ' 10 /bin/pi --x\n 11 /usr/bin/pi-agent\n 12 /bin/po\n 13 /bin/sh -c x\n';
+    expect(parseProcessList(text, [PI, PO])).toStrictEqual([
+      { pid: 10, harness: 'pi' },
+      { pid: 11, harness: 'pi' },
+      { pid: 12, harness: 'po' },
+    ]);
+    expect(parseProcessList(text, [PO])).toStrictEqual([{ pid: 12, harness: 'po' }]);
+    expect(parseProcessList(text, [])).toStrictEqual([]);
+    expect(parseProcessList('', [PI])).toStrictEqual([]);
+    expect(parseProcessList(' 1 /bin/claude\n', [PI])).toStrictEqual([]);
+  });
+
+  it('[HER-02] a session is alive by the folder of its own process, and by any process of its harness when the entry says the harness shares one (valid, invalid)', () => {
+    const own = [{ pid: 1, harness: 'pi', directory: FOLDER }];
+    const entries = [PI, PO];
+    expect(isAlive(entries, session('pi'), FOLDER, own)).toBe(true);
+    expect(isAlive(entries, session('pi'), '/elsewhere', own)).toBe(false);
+    expect(isAlive(entries, session('pi'), undefined, own)).toBeUndefined();
+    const shared = [{ pid: 2, harness: 'po', directory: '/' }];
+    expect(isAlive(entries, session('po'), undefined, shared)).toBe(true);
+    expect(isAlive(entries, session('po'), undefined, own)).toBe(false);
+    expect(isAlive(entries, session('ghost'), undefined, shared)).toBeUndefined();
+    expect(isAlive(entries, session('pi'), FOLDER, undefined)).toBeUndefined();
+  });
+
+  it('[HER-03] a harness with no entry has no session files even when the Codex day folders hold its session, an entry gets the home and the session, and a disk error is a failure (invalid, exceptional)', () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'worker-report-entries-'));
+    folders.push(home);
+    const session = '019b0000-aaaa-7000-8000-000000000002';
+    const day = path.join(home, '.codex', 'sessions', '2026', '12', '20');
+    mkdirSync(day, { recursive: true });
+    writeFileSync(path.join(day, `rollout-${session}.jsonl`), '{"cwd":"/work/x"}\n');
+    expect(sessionDirectory(OTEL_ENTRIES, home, 'codex', session, NOW)).toStrictEqual({
+      kind: 'ok',
+      value: '/work/x',
+    });
+    expect(sessionDirectory(OTEL_ENTRIES, home, 'pi', session, NOW)).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
+    expect(sessionDirectory([], home, 'codex', session, NOW)).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
+    const seen: string[] = [];
+    const recording = entry('pi', {
+      sessionDirectory: (_files, given, name) => {
+        seen.push(`${given}|${name}`);
+        return '/work/pi';
+      },
+    });
+    expect(sessionDirectory([recording], home, 'pi', 'ses', NOW)).toStrictEqual({
+      kind: 'ok',
+      value: '/work/pi',
+    });
+    expect(seen).toStrictEqual([`${home}|ses`]);
+    const failing = entry('pi', {
+      sessionDirectory: (files) => files.list(path.join(home, 'nope')).at(0),
+    });
+    expect(sessionDirectory([failing], home, 'pi', 'ses', NOW).kind).toBe('failure');
+  });
+
+  it('[HER-04] the silent harnesses are the harnesses of the given list that sent no tokens, and none for an empty list (valid, exceptional)', () => {
+    const usage = [
+      {
+        harness: 'pi',
+        sessionID: 's',
+        time: NOW,
+        model: 'm',
+        tokensIn: 1,
+        tokensCached: 0,
+        tokensOut: 0,
+        cost: 0,
+      },
+    ];
+    const input = {
+      usage,
+      slots: new Map(),
+      windows: [],
+      pulls: new Map(),
+      prices: { models: {} },
+    };
+    expect(costView({ ...input, harnesses: ['pi', 'po', 'pu'] }).noTokens).toStrictEqual([
+      'po',
+      'pu',
+    ]);
+    expect(costView({ ...input, harnesses: ['pi'] }).noTokens).toStrictEqual([]);
+    expect(costView({ ...input, harnesses: [] }).noTokens).toStrictEqual([]);
+  });
+});

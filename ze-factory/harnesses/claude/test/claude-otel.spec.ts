@@ -28,6 +28,7 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     expect(claudeTelemetry.quirks).toStrictEqual({
       slotPromptResetsReads: false,
       oneShotIsIdle: false,
+      sharedProcess: false,
     });
     expect(claudeTarget.id).toBe('claude');
     expect(claudeTarget.displayName).toBe('Claude Code');

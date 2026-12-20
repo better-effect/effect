@@ -131,6 +131,7 @@ export const costReport = (request: CostRequest): Op<CostOutcome> =>
       all([costTelemetry(request.directory, request.window, request.now), githubOf(request)]),
     );
     const view = costView({
+      harnesses: OTEL_ENTRIES.map((entry) => entry.harness),
       usage,
       slots: slotsOf(sessions, usage, request),
       windows: windows ?? [],

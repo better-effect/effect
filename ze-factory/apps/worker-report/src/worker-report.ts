@@ -162,7 +162,7 @@ const directoriesOf = (
       if (seen.has(slot)) continue;
       seen.add(slot);
       const { harness, sessionID } = session.key;
-      const found = sessionDirectory(homedir(), harness, sessionID, now);
+      const found = sessionDirectory(OTEL_ENTRIES, homedir(), harness, sessionID, now);
       const directory = found.kind === 'ok' ? found.value : undefined;
       if (directory !== undefined) directories.set(sessionID, directory);
     }
@@ -226,7 +226,8 @@ const sessionsOf = (
     return telemetry.kind === 'ok' ? telemetry.value.sessions : undefined;
   });
 
-const processesOf = (): Op<readonly HarnessProcess[] | undefined> => harnessProcesses;
+const processesOf = (): Op<readonly HarnessProcess[] | undefined> =>
+  op('processesOf')(async (ctx) => ctx.use(harnessProcesses(OTEL_ENTRIES)));
 
 const directorOf = (environment: Environment): Op<DirectorFacts | undefined> =>
   op('directorOf')(async () => {
@@ -276,6 +277,7 @@ export const gatherFacts = (options: Options, environment: Environment): Op<Fact
     const { tracker, repository, runs } = found;
     return {
       now: environment.now,
+      entries: OTEL_ENTRIES,
       sessions: found.sessions,
       directories: await ctx.use(directoriesOf(found.sessions ?? [], environment.now)),
       processes: found.processes,
