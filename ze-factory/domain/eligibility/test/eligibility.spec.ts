@@ -396,6 +396,14 @@ describe('eligibility: unit tests generated from this BDD description: Given one
       kind: 'unknown',
       why: 'no author model',
     });
+    const bare = snap([`GREEN READY round=3 sha=${HEAD}`]);
+    expect(mayWork(bare, worker(B, GROK), 'code-review', open)).toStrictEqual({
+      kind: 'yes',
+      independence: 'same-vendor',
+    });
+    expect(why(bare, worker(B, GROK), 'code-review')).toBe(
+      'unknown: author marker without a worker id',
+    );
   });
 
   it('[ADEL-40] a verdict line that is neither approved nor changes requested is no verdict', () => {

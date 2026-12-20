@@ -313,6 +313,16 @@ function workVendorOf(
     : policy.vendorOf(s.workModel);
 }
 
+function noAuthorModel(
+  m: readonly ItemMarker[],
+  artifact: Artifact,
+  policy: VendorPolicy,
+): Eligibility {
+  return policy.unknownAuthorsAllowed === true && newestAuthor(m, artifact) !== undefined
+    ? { kind: 'yes', independence: 'same-vendor' }
+    : { kind: 'unknown', why: 'no author model' };
+}
+
 function reviewEligibility(
   s: EligibilitySnapshot,
   worker: SlotWorker,
@@ -327,7 +337,7 @@ function reviewEligibility(
   const late = lateRound(verdictsOf(m), stage, worker.agentId);
   if (late !== undefined) return late;
   const model = authorModelOf(m, artifact);
-  if (model === undefined) return { kind: 'unknown', why: 'no author model' };
+  if (model === undefined) return noAuthorModel(m, artifact, policy);
   const authorVendor = policy.vendorOf(model);
   if (authorVendor === undefined) {
     return { kind: 'no', why: 'author model has no vendor: ask a person' };
