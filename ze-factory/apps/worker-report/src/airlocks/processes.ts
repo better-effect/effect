@@ -1,7 +1,8 @@
 import { readlinkSync } from 'node:fs';
 import { platform } from 'node:process';
 import { airlockSync, ok } from '@better-effect/kernel';
-import type { Result, SyncResult } from '@better-effect/kernel';
+import type { Op, Result, SyncResult } from '@better-effect/kernel';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import type { WorkerReportError } from '../errors.ts';
 import { failureOf } from '../failure-of.ts';
 import type { HarnessProcess } from '../model.ts';
@@ -30,19 +31,21 @@ async function directoriesOf(
   return answer.kind === 'ok' ? ok(parseCwdList(answer.value.stdout)) : answer;
 }
 
-export async function harnessProcesses(): Promise<
-  Result<readonly HarnessProcess[] | undefined, never>
-> {
-  const listed = await execAnswer('ps', ['-axo', 'pid=,command=']);
-  if (listed.kind !== 'ok') return listed;
-  if (listed.value.failed) return ok(undefined);
-  const processes = parseProcessList(listed.value.stdout);
-  const directories = await directoriesOf(processes.map((process) => process.pid));
-  if (directories.kind !== 'ok') return directories;
-  return ok(
-    processes.map((process) => ({
-      ...process,
-      directory: directories.value.get(process.pid) ?? '',
-    })),
-  );
+export function harnessProcesses(
+  entries: readonly HarnessTelemetry[],
+): Op<readonly HarnessProcess[] | undefined> {
+  return async () => {
+    const listed = await execAnswer('ps', ['-axo', 'pid=,command=']);
+    if (listed.kind !== 'ok') return listed;
+    if (listed.value.failed) return ok(undefined);
+    const processes = parseProcessList(listed.value.stdout, entries);
+    const directories = await directoriesOf(processes.map((process) => process.pid));
+    if (directories.kind !== 'ok') return directories;
+    return ok(
+      processes.map((process) => ({
+        ...process,
+        directory: directories.value.get(process.pid) ?? '',
+      })),
+    );
+  };
 }

@@ -46,6 +46,7 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(codexTelemetry.quirks).toStrictEqual({
       slotPromptResetsReads: true,
       oneShotIsIdle: true,
+      sharedProcess: true,
     });
     expect(codexTarget.displayName).toBe('Codex');
   });

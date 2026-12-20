@@ -1,4 +1,5 @@
 import type { SessionTelemetry } from '@better-effect/tools-otel-report';
+import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 
 export interface Worktree {
   readonly path: string;
@@ -67,6 +68,7 @@ export interface DirectorFacts {
 
 export interface Facts {
   readonly now: number;
+  readonly entries: readonly HarnessTelemetry[];
   readonly sessions: readonly SessionTelemetry[] | undefined;
   readonly directories: ReadonlyMap<string, string>;
   readonly processes: readonly HarnessProcess[] | undefined;

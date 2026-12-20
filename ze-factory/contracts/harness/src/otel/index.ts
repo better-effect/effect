@@ -4,6 +4,8 @@ export type { EventKind, SessionEvent, SessionKey, UsageEvent } from './events.t
 export { attributesOf, listOf, millisOfNanos, scalarOf, serviceOf } from './otlp.ts';
 export type { Attributes, LogRecord } from './otlp.ts';
 export { parseLine } from './parse-line.ts';
+export { directoryIn, headDirectory, HEAD_SIZE, SESSION_NAME } from './session-files.ts';
+export type { SessionDirectory, SessionFiles } from './session-files.ts';
 export { withoutJsoncExtras } from './setup-jsonc.ts';
 export {
   fileIs,

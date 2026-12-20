@@ -5,6 +5,7 @@ import { op, run } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { PickError } from '@better-effect/tools-pick';
+import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import type { GhFailure } from '@better-effect/tools-pick';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
@@ -390,6 +391,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
 
   it('[WRC-07] gives a call to the newest window of its slot when two windows hold it, and to none when no window holds it', () => {
     const base: CostInput = {
+      harnesses: OTEL_ENTRIES.map((entry) => entry.harness),
       usage: [
         {
           harness: 'codex',

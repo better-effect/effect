@@ -52,10 +52,10 @@ const FIXTURES: KitFixtures = {
 
 const CASES = harnessContractCases(codexHarness, FIXTURES);
 
-describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty cases and each case passes (HC-codex-01..20)', () => {
-  it('[HC-codex-ids] the plugin gets the twenty cases, numbered 01 to 20 (valid)', () => {
+describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-one cases and each case passes (HC-codex-01..21)', () => {
+  it('[HC-codex-ids] the plugin gets the twenty-one cases, numbered 01 to 21 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 20 }, (_, index) => `HC-codex-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 21 }, (_, index) => `HC-codex-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

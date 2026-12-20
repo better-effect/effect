@@ -67,6 +67,8 @@ export function fakeUsage(id: HarnessID): HarnessTelemetry {
     modelVendors: [],
     provider: undefined,
     services: [],
+    processNames: [id],
+    sessionDirectory: () => undefined,
     quirks: NO_QUIRKS,
     logs: undefined,
     traces: undefined,

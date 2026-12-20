@@ -26,7 +26,7 @@ export {
   withStoreVersion,
 } from './runs-parse.ts';
 export type { RunFacts } from './runs-parse.ts';
-export { directoryIn } from './session-lookup.ts';
+export { directoryIn } from '@better-effect/zf-harness-contract/otel';
 export { DEFAULT_PRICES, readPrices } from './airlocks/prices.ts';
 export { claimMarkers, pullOfIssue } from './airlocks/tracker.ts';
 export { MARKER_PAGE_SIZE, MARKER_PAGES_AT_ONCE, claimOf, markersOf } from './claims-parse.ts';

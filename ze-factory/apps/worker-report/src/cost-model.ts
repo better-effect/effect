@@ -64,6 +64,7 @@ export interface CostView {
 }
 
 export interface CostInput {
+  readonly harnesses: readonly string[];
   readonly usage: readonly UsageEvent[];
   readonly slots: ReadonlyMap<string, string>;
   readonly windows: readonly ClaimWindow[];
