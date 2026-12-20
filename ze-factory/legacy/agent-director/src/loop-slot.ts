@@ -16,7 +16,7 @@ import { isoOf } from './model.ts';
 import type { RunRecord, SlotRecord } from './model.ts';
 import { recoveredClaimed } from './recover.ts';
 import { patchSlot } from './state-cell.ts';
-import { rowFor } from './telemetry.ts';
+import { rowFor } from './loop-telemetry.ts';
 import type { WatchMemory, StuckReason } from './watch.ts';
 import type { WatchOutcome } from './steps.ts';
 

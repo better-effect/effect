@@ -1,24 +1,10 @@
 import type { Op } from '@better-effect/kernel';
 import { map } from '@better-effect/core';
-import type { OrderInput, WorkOrder } from './documents.ts';
+import type { FollowUp, OrderInput, WorkOrder } from './documents.ts';
 import type { StateError } from './errors.ts';
 import type { RunRecord } from './model.ts';
 import type { RunFiles } from './run-files.ts';
 import { writeFollowUp } from './work-order.ts';
-
-export type FollowUp =
-  | {
-      readonly kind: 'inputs' | 'gate';
-      readonly runId: string;
-      readonly round: number;
-      readonly file: string;
-    }
-  | {
-      readonly kind: 'nudge';
-      readonly runId: string;
-      readonly nudge: number;
-      readonly resultFile: string;
-    };
 
 export interface RoundFollowUp {
   readonly kind: 'gate' | 'refused';

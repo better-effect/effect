@@ -12,6 +12,13 @@ const IMPORT_FROM: Readonly<RegExp> = Object.freeze(
   /\b(?:from|import)\s*\(?\s*'(\.{1,2}\/[^']+)'/gu,
 );
 
+const SHIM_FORM: Readonly<RegExp> = Object.freeze(
+  /^(?:export (?:type )?\{[^}]*\} from '@better-effect\/zf-[^']+';\s*)+$/u,
+);
+const PACKAGE_EXPORT: Readonly<RegExp> = Object.freeze(
+  /\bexport (?:type )?\{[^}]*\} from '@better-effect\/zf-/u,
+);
+
 const CONTRACTS: readonly Owner[] = Object.freeze([
   'model',
   'ports',
@@ -71,10 +78,30 @@ export function isUpward(from: Owner, to: Owner): boolean {
   return from !== to && !allowedOf(from).includes(to);
 }
 
+export function isShim(text: string): boolean {
+  return SHIM_FORM.test(text.trim());
+}
+
+export function isMixed(text: string): boolean {
+  return PACKAGE_EXPORT.test(text) && !isShim(text);
+}
+
 export interface LayerScan {
   readonly unowned: readonly string[];
   readonly missing: readonly string[];
   readonly upward: readonly string[];
+  readonly shims: readonly string[];
+  readonly mixed: readonly string[];
+}
+
+function filesWhere(
+  sources: ReadonlyMap<string, string>,
+  test: (text: string) => boolean,
+): readonly string[] {
+  return [...sources]
+    .filter(([, text]) => test(text))
+    .map(([file]) => file)
+    .toSorted();
 }
 
 export function scanLayers(
@@ -100,6 +127,8 @@ export function scanLayers(
     unowned: unowned.toSorted(),
     missing: missing.toSorted(),
     upward: upward.toSorted(),
+    shims: filesWhere(sources, isShim),
+    mixed: filesWhere(sources, isMixed),
   };
 }
 

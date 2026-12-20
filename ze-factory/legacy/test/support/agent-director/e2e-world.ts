@@ -2,7 +2,7 @@ import { fakeClock, op, run, settle } from '@better-effect/kernel';
 import type { FakeClock, Op, Result } from '@better-effect/kernel';
 import type { IssueSnapshot } from '../../../agent-director/src/documents.ts';
 import type { CoreError } from '../../../agent-director/src/errors.ts';
-import type { AttemptLedger } from '../../../agent-director/src/effect-ledger.ts';
+import type { AttemptLedger } from '../../../agent-director/src/attempts-port.ts';
 import type { DirectorEnd, LoopDeps } from '../../../agent-director/src/loop-context.ts';
 import { runDirector } from '../../../agent-director/src/loop.ts';
 import { TICK_MS } from '../../../agent-director/src/model.ts';

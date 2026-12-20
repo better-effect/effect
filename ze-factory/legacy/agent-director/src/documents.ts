@@ -111,6 +111,19 @@ export interface OrderInput {
   readonly path: string;
   readonly what: string;
 }
+export type FollowUp =
+  | {
+      readonly kind: 'inputs' | 'gate';
+      readonly runId: string;
+      readonly round: number;
+      readonly file: string;
+    }
+  | {
+      readonly kind: 'nudge';
+      readonly runId: string;
+      readonly nudge: number;
+      readonly resultFile: string;
+    };
 export interface OrderPull {
   readonly number: number;
   readonly branch: string;

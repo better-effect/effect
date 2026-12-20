@@ -1,6 +1,6 @@
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Usage, WorkOrder } from '../../../agent-director/src/documents.ts';
+import type { FollowUp, Usage, WorkOrder } from '../../../agent-director/src/documents.ts';
 import type {
   FinishDeps,
   FinishRequest,
@@ -8,7 +8,6 @@ import type {
 } from '../../../agent-director/src/finish-types.ts';
 import { finishRun } from '../../../agent-director/src/finish.ts';
 import type { StateError } from '../../../agent-director/src/errors.ts';
-import type { FollowUp } from '../../../agent-director/src/follow-up-write.ts';
 import { allowedEffectsOf } from '../../../agent-director/src/transitions.ts';
 import { seedBench } from './effects-bench.ts';
 import type { Bench, BenchSeed } from './effects-bench.ts';

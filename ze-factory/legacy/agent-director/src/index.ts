@@ -211,6 +211,7 @@ export type {
   Continuation,
   EffectKind,
   EntryKind,
+  FollowUp,
   IssueRef,
   IssueSnapshot,
   IssueTarget,
@@ -272,7 +273,6 @@ export type {
   ClaimTick,
   RecoverAction,
 } from './claim-types.ts';
-export type { FollowUp } from './follow-up-write.ts';
 export type { TransitionsRead } from './knowledge.ts';
 export type {
   DialogOutcome,

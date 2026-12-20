@@ -1,10 +1,9 @@
 import type { Op } from '@better-effect/kernel';
 import type { BaseStand } from './base-stand.ts';
 import type { BeatEnd, BeatHandle, Claimed, ClaimTick, RecoverAction } from './claim-types.ts';
-import type { ResultRequest } from './documents.ts';
+import type { FollowUp, ResultRequest } from './documents.ts';
 import type { CheckFailed, GitError, CoreError, StateError, TrackerError } from './errors.ts';
 import type { FinishRequest, FinishResult } from './finish-types.ts';
-import type { FollowUp } from './follow-up-write.ts';
 import type { Answered } from './input-requests.ts';
 import type { DialogOutcome, SendInput, SendOutcome } from './launch-types.ts';
 import type { DirectorState, EndReason, Hold, HoldBy, Outcome, StopKind } from './model.ts';
@@ -19,7 +18,7 @@ import type {
   StartResult,
 } from './session-types.ts';
 import type { EndLineInput, EndLineResult } from './sweep-lines.ts';
-import type { TelemetryCell } from './telemetry.ts';
+import type { TelemetryCell } from './telemetry-types.ts';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 import type { Prepared } from './work-order.ts';

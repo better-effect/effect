@@ -2,33 +2,22 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import type { TelemetryRow, Usage } from './documents.ts';
+import type { Usage } from './documents.ts';
+import { startedAtOf } from './model.ts';
 import type { Limits } from './model.ts';
 import type { Exec } from './ports.ts';
+import type {
+  TelemetryCell,
+  TelemetryLayout,
+  TelemetryReading,
+  TelemetryRun,
+} from './telemetry-types.ts';
 
 export const TELEMETRY_TIMEOUT_MS = 60_000;
-export const TELEMETRY_EVERY_MS = 60_000;
-export const TELEMETRY_STALE_MS = 180_000;
 export const MIN_WINDOW_MINUTES = 10;
 export const OTEL_PACKAGE = '@better-effect/tools-otel-report';
 const MINUTE_MS = 60_000;
-const RUN_STAMP: Readonly<RegExp> = Object.freeze(
-  /@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u,
-);
 
-export interface TelemetryReading extends TelemetryRow {
-  readonly lastEventAt: number;
-  readonly sessions: number;
-}
-export type TelemetryCell = TelemetryReading | 'no-data';
-export interface TelemetryLayout {
-  readonly folder: string;
-  readonly entry: string;
-}
-export interface TelemetryRun {
-  readonly agentId: string;
-  readonly runId: string;
-}
 export interface TelemetryInput {
   readonly exec: Exec;
   readonly mainClone: string;
@@ -37,11 +26,6 @@ export interface TelemetryInput {
   readonly limits: Limits;
   readonly now: number;
 }
-export interface TelemetryCache {
-  readonly at: number;
-  readonly rows: ReadonlyMap<string, TelemetryCell>;
-}
-
 interface SessionRow {
   readonly slot: string;
   readonly lastEventAt: number;
@@ -54,23 +38,6 @@ interface SessionRow {
 
 export function otelEntry(resolve: (specifier: string) => string): string {
   return decodeURIComponent(new URL('./main.ts', resolve(OTEL_PACKAGE)).pathname);
-}
-
-export function runStartOf(runID: string): number | undefined {
-  const found = RUN_STAMP.exec(runID);
-  if (found === null) return undefined;
-  const [year, month, day, hour, minute, second] = found.slice(1).map(Number);
-  if (
-    year === undefined ||
-    month === undefined ||
-    day === undefined ||
-    hour === undefined ||
-    minute === undefined ||
-    second === undefined
-  ) {
-    return undefined;
-  }
-  return Date.UTC(year, month - 1, day, hour, minute, second);
 }
 
 export function windowOf(starts: readonly number[], now: number): number {
@@ -171,7 +138,7 @@ export function readTelemetry(
 ): Op<ReadonlyMap<string, TelemetryCell>> {
   return op('read-telemetry')(async (ctx) => {
     const timed = runs.flatMap((run) => {
-      const startedAt = runStartOf(run.runId);
+      const startedAt = startedAtOf(run.runId);
       return startedAt === undefined ? [] : [{ agentId: run.agentId, startedAt }];
     });
     const cells = everyNoData(runs);
@@ -196,15 +163,6 @@ export function readTelemetry(
     for (const [agentID, reading] of rows) cells.set(agentID, reading);
     return cells;
   });
-}
-
-export function rowFor(
-  cache: TelemetryCache | undefined,
-  agentID: string,
-  now: number,
-): TelemetryCell {
-  if (cache === undefined || now - cache.at > TELEMETRY_STALE_MS) return 'no-data';
-  return cache.rows.get(agentID) ?? 'no-data';
 }
 
 export function usageOf(input: TelemetryInput, run: TelemetryRun): Op<Usage> {

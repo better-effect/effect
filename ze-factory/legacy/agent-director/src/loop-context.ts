@@ -4,7 +4,7 @@ import { createCandidateMemory } from './candidate-ports.ts';
 import type { BoardSource, CandidateMemory } from './candidate-ports.ts';
 import { WiringFault } from './errors.ts';
 import type { StateError, TrackerError } from './errors.ts';
-import type { AttemptLedger } from './effect-ledger.ts';
+import type { AttemptLedger } from './attempts-port.ts';
 import type { BaseStand } from './base-stand.ts';
 import type { GitError } from './errors.ts';
 import type { Result } from '@better-effect/kernel';
@@ -32,7 +32,7 @@ import type {
 } from './ports.ts';
 import type { HarnessPlugin } from './harness/contract.ts';
 import type { StateCell } from './state-cell.ts';
-import type { TelemetryCell } from './telemetry.ts';
+import type { TelemetryCache } from './telemetry-types.ts';
 import type { WatchMemory } from './watch.ts';
 import type { SerialLock } from './serial-lock.ts';
 
@@ -88,11 +88,6 @@ export interface PendingChange {
 }
 
 export type BaseRead = Result<BaseStand, GitError>;
-
-export interface TelemetryCache {
-  readonly at: number;
-  readonly rows: ReadonlyMap<string, TelemetryCell>;
-}
 
 export interface LoopMemory {
   tasks: Map<string, Task<void, never>>;

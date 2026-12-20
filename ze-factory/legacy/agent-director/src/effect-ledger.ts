@@ -5,12 +5,6 @@ import { parseJson } from '@better-effect/tools-io';
 import type { StateError } from './errors.ts';
 import type { RunFolderPort } from './ports.ts';
 
-export interface AttemptLedger {
-  readonly count: (issue: number, action: string) => Op<number, StateError>;
-  readonly read: (issue: number, action: string) => Op<number, StateError>;
-  readonly clear: (issue: number, action: string) => Op<void, StateError>;
-  readonly clearItem: (issue: number) => Op<void, StateError>;
-}
 export interface Receipt {
   readonly comment?: number;
   readonly url?: string;

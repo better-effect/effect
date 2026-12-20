@@ -9,7 +9,7 @@ import type { SlotRecord } from './model.ts';
 import { stuckCountAfter } from './watch.ts';
 import type { StuckReason } from './watch.ts';
 import type { Claimed } from './claim-types.ts';
-import type { FollowUp } from './follow-up-write.ts';
+import type { FollowUp } from './documents.ts';
 import type { Ownership, SendOutcome } from './launch-types.ts';
 import type { Answered, FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
 

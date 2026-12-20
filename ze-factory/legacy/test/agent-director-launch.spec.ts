@@ -15,7 +15,7 @@ import {
 } from '../agent-director/src/launch.ts';
 import type { LaunchDeps } from '../agent-director/src/launch.ts';
 import { TEST_REQUEST } from '../agent-director/src/launch-lines.ts';
-import type { FollowUp } from '../agent-director/src/follow-up-write.ts';
+import type { FollowUp } from '../agent-director/src/documents.ts';
 import type { Ownership } from '../agent-director/src/launch-types.ts';
 import { valueOp } from '../agent-director/src/try-op.ts';
 import type { FakeCore } from './support/agent-director/fake-core.ts';

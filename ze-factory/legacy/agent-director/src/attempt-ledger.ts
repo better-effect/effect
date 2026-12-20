@@ -8,7 +8,7 @@ import {
   removePathOf,
   writeAtomicFile,
 } from './airlocks/files-io.ts';
-import type { AttemptLedger } from './effect-ledger.ts';
+import type { AttemptLedger } from './attempts-port.ts';
 import type { StateError } from './errors.ts';
 
 export const LEDGER_FOLDER_MODE = 0o700;

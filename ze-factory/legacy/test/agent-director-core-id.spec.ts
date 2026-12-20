@@ -5,7 +5,7 @@ import type { Agent } from '../agent-director/src/ports.ts';
 import { launchMemory, sendFollowUp, sendOrder } from '../agent-director/src/launch.ts';
 import type { LaunchDeps } from '../agent-director/src/launch.ts';
 import { clearSession, retryStart } from '../agent-director/src/sessions.ts';
-import type { FollowUp } from '../agent-director/src/follow-up-write.ts';
+import type { FollowUp } from '../agent-director/src/documents.ts';
 import type { ClearInput } from '../agent-director/src/session-types.ts';
 import { valueOp } from '../agent-director/src/try-op.ts';
 import {

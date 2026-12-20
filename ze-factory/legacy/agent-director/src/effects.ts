@@ -14,7 +14,8 @@ export { readLedger } from './effect-ledger.ts';
 export { ownershipGate } from './effect-own.ts';
 export { retryLine } from './effect-retry.ts';
 export { isGuarded } from './effect-step.ts';
-export type { AttemptLedger, LedgerEntry, Receipt } from './effect-ledger.ts';
+export type { AttemptLedger } from './attempts-port.ts';
+export type { LedgerEntry, Receipt } from './effect-ledger.ts';
 export type { Gate } from './effect-own.ts';
 export type {
   EffectDeps,

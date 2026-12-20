@@ -9,7 +9,7 @@ import { RUN_FILES } from './model.ts';
 import type { Limits } from './model.ts';
 import type { GitPort, CorePort, Log } from './ports.ts';
 import type { RunFiles } from './run-files.ts';
-import type { TelemetryCell } from './telemetry.ts';
+import type { TelemetryCell } from './telemetry-types.ts';
 import { observe } from './watch.ts';
 import type {
   AgentView,

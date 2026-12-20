@@ -1,6 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS } from './constants.ts';
+import { CORE_LABELS, TELEMETRY_EVERY_MS } from './constants.ts';
 import { messageOf } from './errors.ts';
 import type { StateError } from './errors.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -9,7 +9,6 @@ import { startBeatOf } from './loop-finish.ts';
 import { slotTask } from './loop-slot.ts';
 import { MAX_WORKERS, RETRY_START_EVERY_MS } from './model.ts';
 import type { SlotRecord } from './model.ts';
-import { TELEMETRY_EVERY_MS } from './telemetry.ts';
 import { coreHealthOf } from './watch.ts';
 
 const HEALTH_MISSED = 1;

@@ -32,7 +32,7 @@ import type { WatchContext } from './watch-slot.ts';
 import type { Claimed } from './claim-types.ts';
 import type { RecoverPorts } from './recover.ts';
 import { startBeat, beatInputOf } from './beat.ts';
-import type { AttemptLedger } from './effect-ledger.ts';
+import type { AttemptLedger } from './attempts-port.ts';
 import { clearSession } from './session-clear.ts';
 import { postEndLine } from './sweep-lines.ts';
 import { stopFinishOf } from './loop-memory.ts';

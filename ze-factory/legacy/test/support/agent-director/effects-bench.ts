@@ -6,7 +6,7 @@ import type {
   ResultFile,
   TrackerComment,
 } from '../../../agent-director/src/documents.ts';
-import type { AttemptLedger } from '../../../agent-director/src/effect-ledger.ts';
+import type { AttemptLedger } from '../../../agent-director/src/attempts-port.ts';
 import type {
   EffectDeps,
   EffectEnd,

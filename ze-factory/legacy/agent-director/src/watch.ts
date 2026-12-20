@@ -1,7 +1,6 @@
 import type { TelemetryRow } from './documents.ts';
-import { MAX_NUDGES } from './model.ts';
+import { MAX_NUDGES, startedAtOf } from './model.ts';
 import type { AgentStatus, Limits, RunRecord } from './model.ts';
-import { runStartOf } from './telemetry.ts';
 
 export const IDLE_GRACE_MS = 60_000;
 export const STUCK_LIMIT = 3;
@@ -81,7 +80,7 @@ function timeOf(text: string | null): number | undefined {
 }
 
 export function runViewOf(run: RunRecord): RunView {
-  const startedAt = runStartOf(run.runId) ?? timeOf(run.phaseAt) ?? 0;
+  const startedAt = startedAtOf(run.runId) ?? timeOf(run.phaseAt) ?? 0;
   return {
     runId: run.runId,
     issue: run.issue,

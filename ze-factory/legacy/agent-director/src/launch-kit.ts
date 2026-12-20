@@ -9,7 +9,7 @@ import type { DirectorState, RunRecord, SlotRecord } from './model.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { setSummary } from './session-kit.ts';
 import { patchSlot } from './state-cell.ts';
-import type { FollowUp } from './follow-up-write.ts';
+import type { FollowUp } from './documents.ts';
 import type { LaunchCause, OrderOverride, SendOutcome } from './launch-types.ts';
 
 export const PROOF_POLL_MS = 3_000;

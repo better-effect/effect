@@ -3,26 +3,23 @@ import { panic, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { Usage } from '../agent-director/src/documents.ts';
+import { TELEMETRY_STALE_MS } from '../agent-director/src/constants.ts';
 import { limitsOf } from '../agent-director/src/limits.ts';
+import { rowFor } from '../agent-director/src/loop-telemetry.ts';
+import { startedAtOf } from '../agent-director/src/model.ts';
 import type { Limits } from '../agent-director/src/model.ts';
 import {
   MIN_WINDOW_MINUTES,
   otelArgs,
   otelEntry,
   readTelemetry,
-  rowFor,
   rowsOf,
-  runStartOf,
-  TELEMETRY_STALE_MS,
   TELEMETRY_TIMEOUT_MS,
   usageOf,
   windowOf,
 } from '../agent-director/src/telemetry.ts';
-import type {
-  TelemetryCache,
-  TelemetryCell,
-  TelemetryInput,
-} from '../agent-director/src/telemetry.ts';
+import type { TelemetryInput } from '../agent-director/src/telemetry.ts';
+import type { TelemetryCache, TelemetryCell } from '../agent-director/src/telemetry-types.ts';
 import { answeringExec } from './support/agent-director/run-folder-fake.ts';
 import type { Answer, ScriptedExec } from './support/agent-director/run-folder-fake.ts';
 
@@ -88,7 +85,7 @@ function cellOf(
   return cells.get(agent);
 }
 
-describe('telemetry: unit tests generated from this BDD description: Given the JSON of the report tool for the running slots, When readTelemetry or usageOf runs, Then each run gets the row of its slot, the tokens and cost of a run are the sums of its sessions in its window, and a slow, failed or unreadable report gives no-data for each run', () => {
+describe('telemetry: unit tests generated from this BDD description: Given the JSON of the report tool for the running slots, When readTelemetry or usageOf runs, Then each run gets the row of its slot, the tokens and cost of a run are the sums of its sessions in its window, a slow, failed or unreadable report gives no-data for each run, and the start time of a run id equals the value that the removed runStartOf gave (ADTE-18)', () => {
   it('[ADTE-01] otelArgs is the exact list and the exec gets node, the main clone and 60000 ms', async () => {
     expect(otelArgs('/r/main.ts', LAYOUT, 12, LIMITS)).toStrictEqual([
       '--conditions=@better-effect/source',
@@ -120,8 +117,8 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
     expect(otelEntry(() => 'file:///my%20repo/x/src/index.ts')).toBe('/my repo/x/src/main.ts');
   });
 
-  it('[ADTE-03] runStartOf reads the stamp of a run id', () => {
-    expect(runStartOf(RUN)).toBe(RUN_START);
+  it('[ADTE-03] startedAtOf reads the stamp of a run id', () => {
+    expect(startedAtOf(RUN)).toBe(RUN_START);
   });
 
   it('[ADTE-04] windowOf is at least 10 minutes and rounds up', () => {
@@ -239,5 +236,12 @@ describe('telemetry: unit tests generated from this BDD description: Given the J
     const cells = await valueOf(readTelemetry(input, []));
     expect(cells.size).toBe(0);
     expect(input.exec.calls).toHaveLength(0);
+  });
+
+  it('[ADTE-18] startedAtOf gives the value that runStartOf gave: a stamp reads to its time, an id without a stamp to undefined, and month 13 rolls into the next year (valid, invalid, exceptional)', () => {
+    expect(startedAtOf(`${AGENT}@20261218T100000Z`)).toBe(1797588000000);
+    expect(startedAtOf(AGENT)).toBeUndefined();
+    expect(startedAtOf(`${AGENT}@2026121T100000Z`)).toBeUndefined();
+    expect(startedAtOf(`${AGENT}@20261318T100000Z`)).toBe(1800266400000);
   });
 });

@@ -1,7 +1,7 @@
 import type { Clock, Op } from '@better-effect/kernel';
 import type { ResultEffect, ResultFile, WorkOrder } from './documents.ts';
 import type { ExecError, GitError, StateError, TrackerError } from './errors.ts';
-import type { AttemptLedger } from './effect-ledger.ts';
+import type { AttemptLedger } from './attempts-port.ts';
 import type { ReleasePlan, TransitionTable } from './transitions.ts';
 import type {
   Environment,
