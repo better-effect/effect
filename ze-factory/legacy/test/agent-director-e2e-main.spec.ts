@@ -8,7 +8,7 @@ import { HOME_FILES, HOME_VARIABLE } from '../agent-director/src/constants.ts';
 import { sampleState } from './support/agent-director/fixtures.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const MAIN = path.join(ROOT, 'ze-factory/legacy/agent-director/src/main.ts');
+const MAIN = path.join(ROOT, 'ze-factory/apps/cli/src/main.ts');
 const CONFIG = path.join(ROOT, 'tools/config/agent-director/agent-director.json');
 const E2E_TIMEOUT_MS = 60_000;
 
@@ -116,7 +116,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
   it('[ADEM-07] the root script runs this main.ts with the config file that exists', () => {
     const scripts: unknown = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const text = JSON.stringify(scripts);
-    expect(text).toContain('ze-factory/legacy/agent-director/src/main.ts');
+    expect(text).toContain('ze-factory/apps/cli/src/main.ts');
     expect(text).toContain('tools/config/agent-director/agent-director.json');
     const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
     expect(typeof config === 'object' && config !== null ? Object.keys(config) : []).toEqual(

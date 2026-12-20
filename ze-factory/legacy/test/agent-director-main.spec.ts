@@ -9,7 +9,7 @@ import { sampleConfig } from './support/agent-director/fixtures.ts';
 
 const PROJECT = path.resolve(import.meta.dirname, '..');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const MAIN = path.join(PROJECT, 'agent-director/src/main.ts');
+const MAIN = path.join(PROJECT, '../apps/cli/src/main.ts');
 const NO_HC_PATH = path.dirname(execPath);
 const REPOSITORY_FILE = 'process/repository.md';
 

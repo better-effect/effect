@@ -3,6 +3,7 @@ import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
 import { contribute } from '../agent-director/src/cli.ts';
 import type { ContributeDeps, ContributeEnd } from '../agent-director/src/cli.ts';
+import { HARNESSES } from '../agent-director/src/harness/index.ts';
 import { runPlan } from '../agent-director/src/contribute-run.ts';
 import type { GoEnd } from '../agent-director/src/contribute-run.ts';
 import type { LoopDeps } from '../agent-director/src/loop-context.ts';
@@ -111,6 +112,7 @@ async function dryMain(
     files,
     mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
     userHome: '/home/octo',
+    harnesses: HARNESSES,
     git: () => w.git,
     core: () => w.core,
     tracker: () => w.tracker,

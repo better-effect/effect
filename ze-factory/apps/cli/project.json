@@ -6,6 +6,14 @@
   "tags": ["scope:tooling", "zf:app"],
   "implicitDependencies": ["!tools"],
   "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node --conditions=@better-effect/source ze-factory/apps/cli/src/main.ts --config tools/config/agent-director/agent-director.json",
+        "cwd": "{workspaceRoot}"
+      }
+    },
     "test": {
       "executor": "nx:run-commands",
       "options": {

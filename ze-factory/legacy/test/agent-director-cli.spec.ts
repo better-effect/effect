@@ -4,6 +4,7 @@ import { ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { contribute, HC_VARIABLE, parseFlags, USAGE } from '../agent-director/src/cli.ts';
 import type { ContributeDeps, ContributeEnd } from '../agent-director/src/cli.ts';
+import { HARNESSES } from '../agent-director/src/harness/index.ts';
 import { decodeConfig } from '../agent-director/src/cli-config.ts';
 import {
   CheckFailed,
@@ -112,6 +113,7 @@ async function started(
     files,
     mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
     userHome: USER_HOME,
+    harnesses: HARNESSES,
     git: () => over.git?.(w.git) ?? w.git,
     core: (command) => {
       commands.push(command);
@@ -148,7 +150,7 @@ function flagsOf(args: readonly string[]): ReturnType<typeof parseFlags> {
   return parseFlags(args);
 }
 
-describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, and nothing is written before go', () => {
+describe('cli: unit tests generated from this BDD description: Given the flags and the ports of a machine, When pnpm contribute parses the flags and runs the flow up to go, Then each wrong flag is a usage error, the checks and the questions come in order, a config that names a harness that is not registered stops the flow before any port is used, and nothing is written before go', () => {
   it('[AD-CLI-01] every flag parses into Flags; --stop gives drain and --stop now gives now (valid)', () => {
     expect(flagsOf([])).toStrictEqual({ kind: 'ok', value: sampleFlags() });
     expect(
@@ -362,6 +364,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         files,
         mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
         userHome: USER_HOME,
+        harnesses: HARNESSES,
         git: () => w.git,
         core: () => w.core,
         tracker: () => w.tracker,
@@ -444,6 +447,55 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
   });
 
+  it('[AD-CLI-24] decodeConfig keeps the harnesses subset in the order of the file and leaves the key out when the file has none (valid)', () => {
+    const none = decodeConfig(JSON.stringify(sampleConfig()));
+    expect(none.kind === 'ok' ? Object.hasOwn(none.value, 'harnesses') : undefined).toBe(false);
+    const some = decodeConfig(
+      JSON.stringify({ ...sampleConfig(), harnesses: ['codex', 'claude'] }),
+    );
+    expect(some).toStrictEqual({
+      kind: 'ok',
+      value: { ...sampleConfig(), harnesses: ['codex', 'claude'] },
+    });
+  });
+
+  it('[AD-CLI-25] decodeConfig refuses a harnesses value that is empty, not a list, not slugs or has a repeated id (invalid)', () => {
+    for (const bad of [[], 'claude', [1], ['Not A Slug'], ['claude', 'claude'], null]) {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), harnesses: bad }));
+      expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+        'the config file has no valid harnesses',
+      );
+    }
+  });
+
+  it('[AD-CLI-26] a config that names a harness that is not registered ends with the usage error before any check, question or port is used (exceptional)', async () => {
+    const files = filesOf({
+      [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), harnesses: ['codex', 'pi'] }),
+    });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    const error = errorOf(found);
+    expect(error).toBeInstanceOf(UsageError);
+    expect(error instanceof UsageError ? error.message : '').toBe(
+      'harnesses names pi, which is not registered',
+    );
+    expect(found.prompter.said).toStrictEqual([]);
+    expect(found.prompter.asked).toStrictEqual([]);
+    expect(found.commands).toStrictEqual([]);
+    expect(found.repositories).toStrictEqual([]);
+    expect(found.w.git.calls).toStrictEqual([]);
+    expect(files.written).toStrictEqual([]);
+  });
+
+  it('[AD-CLI-27] a config that names one registered harness runs the checks for that harness only (valid)', async () => {
+    const files = filesOf({
+      [CONFIG_FILE]: JSON.stringify({ ...sampleConfig(), harnesses: ['codex'] }),
+    });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    const text = found.prompter.said.join('\n');
+    expect(text).toContain('codex');
+    expect(text).not.toContain('claude');
+  });
+
   it('[AD-CLI-15] a start outside a repository is a CheckFailed that names the clone (exceptional)', async () => {
     const w = world();
     const prompter = fakePrompter([]);
@@ -457,6 +509,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         prompter,
         files: filesOf(),
         userHome: USER_HOME,
+        harnesses: HARNESSES,
         mainCloneOf: () => async () =>
           Promise.resolve({
             kind: 'failure',
@@ -618,6 +671,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         files,
         mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
         userHome: USER_HOME,
+        harnesses: HARNESSES,
         git: () => w.git,
         core: () => w.core,
         tracker: () => w.tracker,

@@ -324,6 +324,7 @@ export interface DirectorConfig {
   readonly attemptsFolder: string;
   readonly jobTasks: Readonly<Record<JobName, string>>;
   readonly selfPaths: readonly string[];
+  readonly harnesses?: readonly HarnessID[];
 }
 export interface VendorPolicy {
   readonly vendorOf: (model: string) => string | undefined;

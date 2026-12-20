@@ -10,7 +10,7 @@
       "executor": "nx:run-commands",
       "cache": false,
       "options": {
-        "command": "node --conditions=@better-effect/source ze-factory/legacy/agent-director/src/main.ts --config tools/config/agent-director/agent-director.json",
+        "command": "node --conditions=@better-effect/source ze-factory/apps/cli/src/main.ts --config tools/config/agent-director/agent-director.json",
         "cwd": "{workspaceRoot}"
       }
     },
