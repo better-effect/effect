@@ -12,8 +12,8 @@ import type { FollowUp } from '../../../agent-director/src/steps.ts';
 import { allowedEffectsOf } from '../../../agent-director/src/transitions.ts';
 import { seedBench } from './effects-bench.ts';
 import type { Bench, BenchSeed } from './effects-bench.ts';
-import { fakeExec } from './fake-runtime.ts';
-import type { ExecRule, FakeExec } from './fake-runtime.ts';
+import { fakeExec, fakeLog } from './fake-runtime.ts';
+import type { ExecRule, FakeExec, FakeLog } from './fake-runtime.ts';
 import { fakeCore } from './fake-core.ts';
 import type { FakeCore } from './fake-core.ts';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR, sampleClaimed, sampleOrder } from './fixtures.ts';
@@ -41,6 +41,7 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
   readonly deps: FinishDeps;
   readonly exec: FakeExec;
   readonly core: FakeCore;
+  readonly log: FakeLog;
   readonly followUps: {
     readonly lines: readonly string[];
     readonly kind: string;
@@ -77,6 +78,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   };
   const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['pnpm', 'nx', 'daemon'] }]);
   const core = fakeCore();
+  const log = fakeLog();
   const followUps: {
     readonly lines: readonly string[];
     readonly kind: string;
@@ -86,6 +88,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   const running = new Set<string>();
   const deps: FinishDeps = {
     ...b.deps,
+    log,
     git: guarded,
     exec,
     core,
@@ -130,7 +133,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     processFolder: 'ai-sdlc',
     token: () => async () => Promise.resolve(ok('tok')),
   };
-  return { ...b, deps, exec, core, followUps, beatLog, running, state };
+  return { ...b, deps, exec, core, log, followUps, beatLog, running, state };
 }
 
 export async function prepareFiles(

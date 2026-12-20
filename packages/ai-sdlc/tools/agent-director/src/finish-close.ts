@@ -219,7 +219,12 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
       slot: c.slot,
       runId: held.run.runId,
       event: 'run-ended',
-      detail: { outcome: ending.outcome, cause: ending.cause ?? null, at: isoOf(now) },
+      detail: {
+        outcome: ending.outcome,
+        cause: ending.cause ?? null,
+        reason: ending.reason ?? ending.stop ?? null,
+        at: isoOf(now),
+      },
     });
     d.log.line(
       c.slot,

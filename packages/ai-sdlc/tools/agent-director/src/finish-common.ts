@@ -44,6 +44,7 @@ export function endingOf(patch: Partial<Ending> & Pick<Ending, 'outcome'>): Endi
     moved: false,
     retry: undefined,
     stop: undefined,
+    reason: undefined,
     extra: [],
     keepWorktree: false,
     read: [],
@@ -77,6 +78,7 @@ export function roundOrFail(
           outcome: 'failed',
           releaseReason: 'stopped',
           cause: input.cause,
+          reason: input.lines.join(' '),
           keepWorktree: true,
         }),
       };

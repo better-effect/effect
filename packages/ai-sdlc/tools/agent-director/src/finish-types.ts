@@ -85,6 +85,7 @@ export interface Ending {
   readonly moved: boolean;
   readonly retry: string | undefined;
   readonly stop: string | undefined;
+  readonly reason: string | undefined;
   readonly extra: readonly string[];
   readonly keepWorktree: boolean;
   readonly read: readonly string[];

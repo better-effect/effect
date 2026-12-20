@@ -46,6 +46,10 @@ async function started(
   return bench;
 }
 
+function endedOf(bench: FinishBench): Readonly<Record<string, unknown>> | undefined {
+  return bench.log.events.findLast((event) => event.event === 'run-ended')?.detail;
+}
+
 describe('refused follow-up: unit tests generated from this BDD description: Given a result that the finish refuses, an effect that is refused after some effects are done, a worktree that is not clean, or a failed gate, When the finish asks for a follow-up, Then a refusal is asked as the kind refused with the count of effects that are done, a gate stays the kind gate, and the written text says so', () => {
   it('[ADRF-01] a result that does not parse is a refused follow-up with no effect done (invalid)', async () => {
     const bench = await started(seedOf({ resultText: JSON.stringify({ version: 1, runId: 'x' }) }));
@@ -117,5 +121,51 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     expect(texts).toContain('Your result was refused: effect 1 (comment) was refused: no body.');
     expect(texts).toContain('The first 1 effects are done');
     expect(texts).toContain('The gate `The gate lint failed: x` failed');
+  });
+  it('[ADRF-06] the run-ended event of a run that ends on its last refused effect carries the message of the refusal (invalid)', async () => {
+    const bench = await started(seedOf({ run: { gateRounds: 3 } }), {
+      'bodies/0.md': `${PLAN_READY} {{issue:nope}}`,
+    });
+    expect(await runFinish(bench)).toMatchObject({
+      kind: 'finished',
+      summary: { outcome: 'failed' },
+    });
+    expect(endedOf(bench)).toStrictEqual({
+      outcome: 'failed',
+      cause: 'effect-refused',
+      reason: 'effect 0 (comment) was refused: unresolved placeholders {{issue:nope}}.',
+      at: endedOf(bench)?.['at'],
+    });
+  });
+
+  it('[ADRF-07] the run-ended event of a run that ends on a result file that is refused carries the problems (invalid)', async () => {
+    const bench = await started(
+      seedOf({ resultText: JSON.stringify({ version: 1, runId: 'x' }), run: { gateRounds: 3 } }),
+    );
+    expect(await runFinish(bench)).toMatchObject({
+      kind: 'finished',
+      summary: { outcome: 'failed' },
+    });
+    const ended = endedOf(bench);
+    expect(ended?.['cause']).toBe('result-invalid');
+    expect(ended?.['reason']).toBe(
+      [
+        'Your result file has 5 problems (round 4 of 3). Fix each one and write result.json again:',
+        '- : missing required property outcome',
+        '- : missing required property step',
+        '- : missing required property summary',
+        '- : missing required property effects',
+        '- : missing required property trace',
+      ].join('\n'),
+    );
+  });
+
+  it('[ADRF-08] the run-ended event of a run that ends with no refusal has a reason of null (valid)', async () => {
+    const bench = await started(seedOf({ effects: [] }));
+    expect(await runFinish(bench)).toMatchObject({
+      kind: 'finished',
+      summary: { outcome: 'handed-off' },
+    });
+    expect(endedOf(bench)?.['reason']).toBeNull();
   });
 });
