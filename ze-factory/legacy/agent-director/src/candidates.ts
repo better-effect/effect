@@ -3,7 +3,6 @@ export {
   PICK_STATES,
   claimForFreeSlots,
   createCandidateMemory,
-  pickBoardSource,
   readSnapshot,
 } from '@better-effect/zf-claims/internal/candidates.ts';
 export type {
