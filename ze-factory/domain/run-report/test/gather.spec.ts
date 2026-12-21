@@ -170,4 +170,84 @@ describe('run report gather: unit tests generated from this BDD description: Giv
     });
     expect(runsRootOf(parseEvents(odd).events)).toBeUndefined();
   });
+
+  it('[ADRR-42] a saved event that names its run id gives the root with no run end, and the root of an old event still comes from the run ends (valid)', () => {
+    const named = lineOf({
+      at: '2026-12-20T09:39:00.000Z',
+      event: 'transcript-saved',
+      runId: RUN,
+      detail: { path: `${DIR}/transcript.txt` },
+    });
+    expect(runsRootOf(parseEvents(named).events)).toBe('/repo/.git/scratch');
+  });
+
+  it('[ADRR-43] a run id that is not a run id is never read as a folder, even with a root, and counts as unreadable (invalid)', async () => {
+    const files = seeded();
+    const text = [
+      endLine({ run: '../../../etc/x@20261220T090000Z', at: '2026-12-20T09:40:00.000Z' }),
+      endLine({ run: 'o/m/../w1@20261220T090000Z', at: '2026-12-20T09:41:00.000Z' }),
+      endLine({ run: RUN, at: '2026-12-20T09:42:00.000Z' }),
+    ].join('\n');
+    const result = await gathered({
+      files,
+      eventsText: text,
+      runsRoot: '/repo/.git/scratch',
+      from: 0,
+      to: 1,
+    });
+    expect(result.unreadable).toBe(2);
+    expect(result.ends).toHaveLength(3);
+    const touched = files.calls.filter((call) => call.includes('etc') || call.includes('..'));
+    expect(touched).toStrictEqual([]);
+    expect(result.times[0]?.state).toBe('red-review');
+  });
+
+  it('[ADRR-44] a root that an event path gives must be absolute and plain, and the root of the config wins when it is given (invalid, exceptional)', async () => {
+    const lineFor = (file: string): string =>
+      lineOf({
+        at: '2026-12-20T09:39:00.000Z',
+        event: 'transcript-saved',
+        runId: RUN,
+        detail: { path: file },
+      });
+    expect(
+      runsRootOf(parseEvents(lineFor(`relative/${RUN}/transcript.txt`)).events),
+    ).toBeUndefined();
+    expect(
+      runsRootOf(parseEvents(lineFor(`/a/../b/${RUN}/transcript.txt`)).events),
+    ).toBeUndefined();
+    const files = seeded();
+    const text = [
+      lineFor(`/other/root/${RUN}/transcript.txt`),
+      endLine({ run: RUN, at: '2026-12-20T09:40:00.000Z' }),
+    ].join('\n');
+    const result = await gathered({
+      files,
+      eventsText: text,
+      runsRoot: '/repo/.git/scratch',
+      from: 0,
+      to: 1,
+    });
+    expect(result.times[0]?.state).toBe('red-review');
+    expect(files.calls.some((call) => call.includes('/other/root'))).toBe(false);
+  });
+
+  it('[ADRR-45] the report reads only the lines of the window: a broken line before it is no problem and a run that ended before it is not read (valid, exceptional)', async () => {
+    const files = seeded();
+    const text = [
+      '{"at":"2026-12-18T09:00:00.000Z","detail":{"broken":',
+      endLine({ run: 'o/m/old@20261218T090000Z', at: '2026-12-18T09:40:00.000Z' }),
+      endLine({ run: RUN, at: '2026-12-20T09:40:00.000Z' }),
+    ].join('\n');
+    const result = await gathered({
+      files,
+      eventsText: text,
+      runsRoot: '/repo/.git/scratch',
+      from: Date.UTC(2026, 11, 20),
+      to: Date.UTC(2026, 11, 21),
+    });
+    expect(result.unreadable).toBe(0);
+    expect(result.ends).toHaveLength(1);
+    expect(files.calls.some((call) => call.includes('old@'))).toBe(false);
+  });
 });

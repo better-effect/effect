@@ -6,6 +6,7 @@ import { UsageError, DEFAULT_BASE_REF, JOB_NAMES, WORK_STATE_NAMES } from '@bett
 import type { Flags, JobName, WorkState } from '@better-effect/zf-model';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
+const MAX_SINCE_HOURS = 24 * 366;
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
 export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
@@ -72,7 +73,13 @@ function sinceOf(raw: Raw): Parsed<number | undefined> {
   const text = textOf(raw, 'since');
   if (text === undefined) return ok(undefined);
   if (raw['report'] !== true) return usage('--since needs --report');
-  return countOf('--since', text, POSITIVE, 1);
+  const hours = countOf('--since', text, POSITIVE, 1);
+  if (hours.kind !== 'ok' || hours.value === undefined || hours.value <= MAX_SINCE_HOURS) {
+    return hours;
+  }
+  return usage(
+    `--since needs a whole number of hours from 1 to ${String(MAX_SINCE_HOURS)} (366 days)`,
+  );
 }
 
 function refOf(text: string | undefined): Parsed<string> {

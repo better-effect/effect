@@ -111,4 +111,28 @@ describe('run report events: unit tests generated from this BDD description: Giv
       ['even', [2, 4]],
     ]);
   });
+
+  it('[ADRR-40] with a window start, the lines before it are skipped by their time without being parsed, so a broken line before the window is not counted, and a broken line inside it is (valid, invalid)', () => {
+    const early = '{"at":"2026-12-19T10:00:00.000Z","slot":"w1","event":"x","detail":{"broken":';
+    const text = [early, ENDED, '{"at":"2026-12-20T10:00:00.000Z","detail":{"broken":', ENDED].join(
+      '\n',
+    );
+    const from = Date.parse('2026-12-20T00:00:00.000Z');
+    const windowed = parseEvents(text, from);
+    expect(windowed.events).toHaveLength(2);
+    expect(windowed.unreadable).toBe(1);
+    expect(parseEvents(text).unreadable).toBe(2);
+  });
+
+  it('[ADRR-41] a line that does not start with the time is parsed in full whatever the window, and a line at the start of the window is kept (exceptional)', () => {
+    const odd = '{"slot":"w1","at":"2026-12-10T10:00:00.000Z","event":"x","detail":{}}';
+    const edge = ENDED.replace(
+      '"2026-12-20T10:00:00.000Z","slot"',
+      '"2026-12-20T00:00:00.000Z","slot"',
+    );
+    const from = Date.parse('2026-12-20T00:00:00.000Z');
+    const parsed = parseEvents([odd, edge].join('\n'), from);
+    expect(parsed.events.map((event) => event.event)).toStrictEqual(['x', 'run-ended']);
+    expect(parsed.unreadable).toBe(0);
+  });
 });

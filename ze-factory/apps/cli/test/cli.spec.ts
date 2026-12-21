@@ -813,7 +813,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(USAGE).toContain('--report [--since <hours>]');
   });
 
-  it('[AD-CLI-35] --since with no --report, with 0 or with a word, and --report with another mode are usage errors (invalid)', () => {
+  it('[AD-CLI-35] --since with no --report, with 0, with a word or over 366 days, and --report with another mode are usage errors (invalid)', () => {
     const alone = flagsOf(['--since', '6']);
     if (alone.kind !== 'failure') return unreachable('expected a failure');
     expect(alone.error.message).toBe('--since needs --report');
@@ -821,6 +821,19 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     if (zero.kind !== 'failure') return unreachable('expected a failure');
     expect(zero.error.message).toBe('--since needs a whole number of 1 or more');
     expect(flagsOf(['--report', '--since', 'x']).kind).toBe('failure');
+    expect(flagsOf(['--report', '--since', '1e9']).kind).toBe('failure');
+    const limit = String(24 * 366);
+    expect(flagsOf(['--report', '--since', limit])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ report: true, sinceHours: 24 * 366 }),
+    });
+    for (const huge of [String(24 * 366 + 1), '99999999999999999999']) {
+      const over = flagsOf(['--report', '--since', huge]);
+      if (over.kind !== 'failure') return unreachable('expected a failure');
+      expect(over.error.message).toBe(
+        '--since needs a whole number of hours from 1 to 8784 (366 days)',
+      );
+    }
     expect(flagsOf(['--report', '--since']).kind).toBe('failure');
     expect(flagsOf(['--report', '--stop']).kind).toBe('failure');
     expect(flagsOf(['--report', '--help']).kind).toBe('failure');

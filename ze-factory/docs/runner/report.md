@@ -1,9 +1,10 @@
 # The report of the runs
 
-`pnpm contribute --report` prints a report of the runs of the last 24 hours. `pnpm contribute --report --since <hours>` changes the window. The flag starts no session and no run, claims nothing, takes no lock and needs no session host.
+`pnpm contribute --report` prints a report of the runs of the last 24 hours. `pnpm contribute --report --since <hours>` changes the window. The window is at most 8784 hours (366 days); a larger number is a usage error. The flag starts no session and no run, claims nothing, takes no lock and needs no session host.
 
 - The report reads the event log `events.jsonl` in the home folder of the runner and the run folders that the `run-ended` events name.
-- The run folders are under `<main clone>/.git/<scratchFolder>/`. The runner takes `scratchFolder` from the config file. Without a config file, it takes the folder from the path of a `transcript-saved` event.
+- The run folders are under `<main clone>/.git/<scratchFolder>/`. The runner takes `scratchFolder` from the config file. Without a config file, it takes the folder from the path of a `transcript-saved` event, only when the path is absolute, has no `..` part and ends with the run id of the event. The report reads a run folder only when its run id has the form `<login>/<machine>/<slot>@<YYYYMMDDTHHMMSSZ>` and the folder lies under the root. A run id that fails this is counted in `unreadable` and its folder is not read. A `transcript-saved` event has the field `runId` (an older event has none, and then the report matches the path with the run ends).
+- The report reads the file once and skips the lines before the window by the time at the start of each line, without parsing them. So a broken line before the window is not counted.
 - A broken line, a missing file or a missing run folder is counted in the line `unreadable: n`. It never stops the report.
 - Package: `ze-factory/domain/run-report`. The functions are pure. The package reads files through the run files port of `ze-factory/domain/state`.
 
@@ -13,7 +14,7 @@ The tables:
 - Time per state in minutes, as median and maximum: claim to order, order to first result, first result to accepted, accepted to run ended. The times are the time inside the run id and the file times of `work-order.md`, the first result file (`result-1.json`, or else `result.json`), `result-accepted.json` and `run-ended.json`.
 - Extra rounds: line 3 of each `work-order-N.md`, with each 40 hex sha as `<sha>` and each number as `N`. The groups are `refused effect`, `result file problems`, `gate failed` (counted by the name of the gate), `input request` and `other`.
 - Tokens: the sum and the median per state and per harness and model, and the three most expensive orders. The `run-ended` event carries `tokens`, `state`, `issue`, `harness` and `model` of the run. The count is `null` when the usage of the run is unknown. An older event has no count, so the report says how many orders have one.
-- Heavy queue: the jobs and the wait (median, 90th percentile, maximum, in seconds) by kind. A `heavy-ended` event has no kind, so the report takes it from the last `heavy-queued` event of the same slot that no `heavy-ended` event has used.
+- Heavy queue: the jobs and the wait (median, 90th percentile, maximum, in seconds) by kind. A `heavy-ended` event has the field `kind`. An older event has none, and then the report takes the kind from the last `heavy-queued` event of the same slot that no `heavy-ended` event has used.
 - Skips by reason: the `why` of the `line-skipped` events. Each reason that starts with `cooldown until` counts as `cooldown`.
 
 At the end of a normal run, the runner prints the short form of the same report for that run only: the orders by state and outcome and the tokens.

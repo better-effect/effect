@@ -29,11 +29,20 @@ function eventOf(value: unknown): ReportEvent | undefined {
   };
 }
 
-export function parseEvents(text: string | undefined): ParsedEvents {
+const HEAD_SIZE = 64;
+const AT_HEAD: Readonly<RegExp> = Object.freeze(/^\{"at":"([^"]+)"/u);
+
+function beforeWindow(line: string, from: number | undefined): boolean {
+  if (from === undefined) return false;
+  const stamp = AT_HEAD.exec(line.slice(0, HEAD_SIZE))?.[1];
+  return stamp !== undefined && Date.parse(stamp) < from;
+}
+
+export function parseEvents(text: string | undefined, from?: number): ParsedEvents {
   const events: ReportEvent[] = [];
   let unreadable = 0;
   for (const line of (text ?? '').split('\n')) {
-    if (line.trim() === '') continue;
+    if (line.trim() === '' || beforeWindow(line, from)) continue;
     const parsed = parseJson(line);
     const event = parsed.kind === 'ok' ? eventOf(parsed.value) : undefined;
     if (event === undefined) unreadable += 1;
