@@ -14,7 +14,12 @@ import type { SendOutcome } from '@better-effect/zf-sessions';
 import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
-import { RETRY_START_EVERY_MS, TICK_MS, isDirectorSideCause } from '@better-effect/zf-model';
+import {
+  BEAT_EVERY_MS,
+  RETRY_START_EVERY_MS,
+  TICK_MS,
+  isDirectorSideCause,
+} from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
@@ -633,5 +638,30 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(reasons).toStrictEqual(['no-slot']);
     expect(parts.log.warnings).toStrictEqual(['one warning']);
     expect(driven.failure()).toBeUndefined();
+  });
+
+  it('[ADLP-20] after go the loop starts one start beat, and a stop ends it with no beat after the end line (valid, exceptional)', async () => {
+    const order: string[] = [];
+    const parts = build({
+      beatStartLine: () => {
+        order.push('beat');
+        return done({ kind: 'edited', id: 1 });
+      },
+      endAll: () => {
+        order.push('end');
+        return done({ exit: 0, endPosted: true, lines: ['ended'] });
+      },
+    });
+    const driven = drive(parts);
+    expect(await driven.until(() => order.includes('beat'))).toBe(true);
+    expect(order).toStrictEqual(['beat']);
+    parts.signals.send('SIGINT');
+    expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
+    await driven.settled;
+    const afterEnd = order.length;
+    await parts.clock.advance(10 * BEAT_EVERY_MS);
+    expect(order).toHaveLength(afterEnd);
+    expect(order.at(-1)).toBe('end');
+    expect(order.filter((word) => word === 'end')).toHaveLength(1);
   });
 });
