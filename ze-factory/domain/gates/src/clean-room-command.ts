@@ -22,7 +22,7 @@ export function cleanRoomCommandOf(
         kept.push(word.replaceAll(MAIN_CLONE_MARK, place.mainClone));
         continue;
       }
-      const name = word.slice(PRESENT_MARK.length);
+      const name = word.slice(PRESENT_MARK.length).replaceAll(MAIN_CLONE_MARK, place.mainClone);
       if (await ctx.use(exists(path.join(place.worktree, name)))) kept.push(name);
     }
     return kept;

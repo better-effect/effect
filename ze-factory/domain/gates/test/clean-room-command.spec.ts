@@ -39,6 +39,14 @@ describe('clean-room command: unit tests generated from this BDD description: Gi
     ]);
   });
 
+  it('[CRC-03B] replaces the main clone mark in a kept marked word as well (valid)', async () => {
+    const words = [`${PRESENT_MARK}ze-factory`, `${PRESENT_MARK}{mainClone}`];
+    expect(await built(words, [`${WORKTREE}/ze-factory`, `${WORKTREE}${MAIN}`])).toEqual([
+      'ze-factory',
+      MAIN,
+    ]);
+  });
+
   it('[CRC-04] does not look in the main clone for a marked path (invalid)', async () => {
     expect(await built([`${PRESENT_MARK}ze-factory`], [`${MAIN}/ze-factory`])).toEqual([]);
   });
