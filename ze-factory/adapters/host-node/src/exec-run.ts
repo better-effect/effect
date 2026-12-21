@@ -7,7 +7,8 @@ import type { DeniedVariables, Environment } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 export const EXEC_OUTPUT_LIMIT = 268_435_456;
-export const EXEC_COLOR_OFF = 'NO_COLOR';
+export const EXEC_COLOR_OFF = 'FORCE_COLOR';
+export const EXEC_COLOR_CLASH = 'NO_COLOR';
 export const STOP_POLL_MS = 100;
 const MISSING_PROGRAM = 'ENOENT';
 
@@ -34,7 +35,12 @@ export function environmentOf(
   patch: Environment | undefined,
   denied: DeniedVariables = NO_DENIED,
 ): NodeJS.ProcessEnv {
-  const merged: Environment = { ...withoutDenied(base, denied), ...patch, [EXEC_COLOR_OFF]: '1' };
+  const merged: Environment = {
+    ...withoutDenied(base, denied),
+    ...patch,
+    [EXEC_COLOR_OFF]: '0',
+    [EXEC_COLOR_CLASH]: undefined,
+  };
   return Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== undefined));
 }
 

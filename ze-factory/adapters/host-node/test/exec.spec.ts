@@ -75,12 +75,20 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     expect(stub.calls()).toStrictEqual([['x']]);
   });
 
-  it('[ADX-03] the env patch removes a variable of the base and sets NO_COLOR', async () => {
+  it('[ADX-03] the env patch removes a variable of the base and turns the colours off with FORCE_COLOR 0', async () => {
     const exec = execOf({ GH_TOKEN: 'secret', KEEP: 'yes' });
     const script =
-      "process.stdout.write([process.env.GH_TOKEN, process.env.KEEP, process.env.NO_COLOR].join(','))";
+      "process.stdout.write([process.env.GH_TOKEN, process.env.KEEP, process.env.FORCE_COLOR].join(','))";
     const result = await runOp(exec({ ...node(script), env: { GH_TOKEN: undefined } }));
-    expect(valueOf(result).stdout).toBe(',yes,1');
+    expect(valueOf(result).stdout).toBe(',yes,0');
+  });
+
+  it('[ADX-03B] a child never gets NO_COLOR beside FORCE_COLOR, from the base or from a patch, so Node prints no warning into stderr (exceptional)', async () => {
+    const exec = execOf({ NO_COLOR: '1', FORCE_COLOR: 'true' });
+    const script =
+      "process.stdout.write([String(process.env.NO_COLOR), process.env.FORCE_COLOR].join(','))";
+    const result = await runOp(exec({ ...node(script), env: { NO_COLOR: '1' } }));
+    expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'undefined,0', stderr: '' });
   });
 
   it('[ADX-04] with a log file the output is appended to it and stdout and stderr are empty', async () => {

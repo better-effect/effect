@@ -70,7 +70,8 @@ describe('final review environment: unit tests generated from this BDD descripti
   it('[FEN-04] every exec of the director drops the denied names of its base and keeps an explicit patch', () => {
     const env = environmentOf(LEAKY, { NX_DAEMON: 'false' }, CLAUDE_DENIED);
     for (const name of DENIED) expect(env).not.toHaveProperty(name);
-    expect(env).toMatchObject({ PATH: '/bin', NX_DAEMON: 'false', NO_COLOR: '1' });
+    expect(env).toMatchObject({ PATH: '/bin', NX_DAEMON: 'false', FORCE_COLOR: '0' });
+    expect(env).not.toHaveProperty('NO_COLOR');
   });
 
   it('[FEN-05] the gate environment has neither the Nx root nor a token and pins the cache of the main clone', () => {
