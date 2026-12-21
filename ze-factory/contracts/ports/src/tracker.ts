@@ -1,6 +1,6 @@
 import type { Op } from '@better-effect/kernel';
-import type { Blocker } from '@better-effect/tools-pick';
 import type {
+  Blocker,
   IssueRef,
   IssueSnapshot,
   PullSnapshot,

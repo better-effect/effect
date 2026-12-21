@@ -1,5 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { Board, Details, GhFailure } from '@better-effect/tools-pick';
+import type { Board, BoardFailure, Details } from '@better-effect/zf-model';
 
 export interface BoardRead {
   readonly board: Board;
@@ -8,5 +8,5 @@ export interface BoardRead {
 }
 
 export interface BoardSource {
-  readonly board: (now: number) => Op<BoardRead, GhFailure>;
+  readonly board: (now: number) => Op<BoardRead, BoardFailure>;
 }

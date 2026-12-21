@@ -1038,9 +1038,6 @@ importers:
       '@better-effect/schedule':
         specifier: workspace:*
         version: link:../../../packages/schedule
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../../support/pick
 
   ze-factory/contracts/ports:
     dependencies:
@@ -1050,9 +1047,6 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../../support/pick
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../model
