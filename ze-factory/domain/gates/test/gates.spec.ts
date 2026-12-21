@@ -301,6 +301,51 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
+  it('[GAT-14B] the repository log holds no changed-lint count because nx hid the output of a passed task: the runner runs changed-lint itself, and 0 findings pass (valid)', async () => {
+    const { result, s } = await gate({
+      files: { [LINT_FILE]: 'NX   Successfully ran targets' },
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          output: { stdout: 'changed-lint: 1 files, 0 findings' },
+        },
+      ],
+    });
+    expect(result.kind).not.toBe('follow-up');
+    expect(
+      s.exec.calls
+        .filter((call) => call.args.includes('tools:changed-lint'))
+        .map((call) => call.args),
+    ).toStrictEqual([['nx', 'run', 'tools:changed-lint', '--output-style=static']]);
+  });
+
+  it('[GAT-14C] the runner own changed-lint run reports findings or exits with an error: a follow-up names changed-lint (invalid, exceptional)', async () => {
+    const found = await gate({
+      files: { [LINT_FILE]: '' },
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          output: { stdout: 'changed-lint: 1 files, 2 findings', code: 1 },
+        },
+      ],
+    });
+    expect(found.result).toMatchObject({
+      kind: 'follow-up',
+      gate: 'preflight',
+      why: 'changed-lint did not report 0 findings',
+    });
+    const broken = await gate({
+      files: { [LINT_FILE]: '' },
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          output: { stdout: 'changed-lint: 1 files, 0 findings', code: 1 },
+        },
+      ],
+    });
+    expect(broken.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+  });
+
   it('[GAT-15] returns a follow-up when changed-lint reports findings', async () => {
     const { result } = await gate({
       files: { [LINT_FILE]: 'changed-lint: scanned 3 files, 2 findings' },

@@ -4,6 +4,10 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 
 import {
+  CHANGED_LINT_COMMAND,
+  changedLintCounted,
+  GATE_LIMIT_MS,
+  sameSpec,
   PREFLIGHT_LOG_DIR,
   RED_SCOPE_UNREAD,
   changedLintPassed,
@@ -78,8 +82,6 @@ interface Ran {
   readonly stderr: string;
   readonly log: string;
 }
-
-const GATE_LIMIT_MS = 7_200_000;
 
 function logOf(g: Gate, name: string): string {
   return path.join(g.i.runDir, 'logs', `gate-${String(g.i.round)}-${name}.log`);
@@ -204,7 +206,10 @@ function repositoryLint(g: Gate): Op<boolean> {
   return op('gate-repository-lint')(async (ctx) => {
     const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'repository.log');
     const text = await ctx.use(attempt(g.d.readText(file)));
-    return text.kind === 'ok' && text.value !== undefined && changedLintPassed(text.value);
+    const log = text.kind === 'ok' && text.value !== undefined ? text.value : '';
+    if (changedLintCounted(log)) return changedLintPassed(log);
+    const own = await ctx.use(runOf(g, 'changed-lint', CHANGED_LINT_COMMAND));
+    return own.code === 0 && changedLintPassed(own.stdout);
   });
 }
 
@@ -218,10 +223,6 @@ function settledGroups(g: Gate, ran: Ran): Op<readonly GroupLine[]> {
     }
     return groups;
   });
-}
-
-function sameSpec(spec: string, changed: string): boolean {
-  return spec === changed || changed.endsWith(`/${spec}`) || spec.endsWith(`/${changed}`);
 }
 
 function redFailuresOutside(g: Gate, ran: Ran): Op<readonly string[]> {

@@ -120,6 +120,24 @@ export function cleanRoomPassed(stdout: string): boolean {
   return stdout.includes('clean-room: 0 shared lines') && !stdout.includes(SKIPPED_CLEAN_ROOM);
 }
 
+export const CHANGED_LINT_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'run',
+  'tools:changed-lint',
+  '--output-style=static',
+]);
+
+export const GATE_LIMIT_MS = 7_200_000;
+
+export function sameSpec(spec: string, changed: string): boolean {
+  return spec === changed || changed.endsWith(`/${spec}`) || spec.endsWith(`/${changed}`);
+}
+
+export function changedLintCounted(log: string): boolean {
+  return /changed-lint: .*?\d+ findings/u.test(log);
+}
+
 export function changedLintPassed(log: string): boolean {
   const counts = [...log.matchAll(/changed-lint: .*?(\d+) findings/gu)].map((match) =>
     Number(match[1]),
