@@ -9,6 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const TSCONFIG = JSON.stringify({
   compilerOptions: {
@@ -69,7 +70,9 @@ describe('consistent dep names', () => {
         'package.json': PACKAGE,
         ...files,
       });
-      const whole = await check(await projectInfo(dir), { strict: false, json: false }, realPorts);
+      const whole = await valueOfOp(
+        check(await projectInfo(dir), { strict: false, json: false }, realPorts),
+      );
       expect(whole.exitCode).toBe(1);
       expect(whole.findings.map((f) => f.rule)).toContain(DEP_NAMES_RULE);
     },

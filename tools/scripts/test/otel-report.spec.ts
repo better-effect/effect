@@ -8,17 +8,23 @@ import {
   EXIT_PASS,
   EXIT_USAGE,
   logRecordsOf,
-  main,
   parseOptions,
   processFilesIn,
-  report,
   sessionEventOf,
   slotOf,
   tableOf,
   textOf,
 } from '../../../packages/tools/otel-report/src/index.ts';
 import type { Options, SessionTelemetry } from '../../../packages/tools/otel-report/src/index.ts';
+import { mainOf, reportOf } from './support/otel-report-ops.ts';
 
+const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });
+const LAYOUT_ARGS: readonly string[] = [
+  '--process-folder',
+  LAYOUT.folder,
+  '--process-entry',
+  LAYOUT.entry,
+];
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
 const NANOS = 1_000_000n;
@@ -108,6 +114,7 @@ describe('otel-report', () => {
 
   function options(more: Partial<Options> = {}): Options {
     return {
+      layout: LAYOUT,
       directory,
       window: WINDOW,
       limits: DEFAULT_LIMITS,
@@ -123,9 +130,9 @@ describe('otel-report', () => {
     writeFileSync(path.join(directory, name), `${lines.join('\n')}\n`);
   }
 
-  function sessionsOf(lines: readonly string[]): readonly SessionTelemetry[] {
+  async function sessionsOf(lines: readonly string[]): Promise<readonly SessionTelemetry[]> {
     write(lines);
-    const result = report(options(), NOW);
+    const result = await reportOf(options(), NOW);
     expect(result.kind).toBe('ok');
     return result.kind === 'ok' ? result.value.sessions : [];
   }
@@ -154,8 +161,8 @@ describe('otel-report', () => {
     expect(slotOf('Reply with the word ok.')).toBeUndefined();
   });
 
-  it('[OTR-03] a tool decision with no result for 20 minutes gives HUNG-TOOL with the tool name', () => {
-    const sessions = sessionsOf([
+  it('[OTR-03] a tool decision with no result for 20 minutes gives HUNG-TOOL with the tool name', async () => {
+    const sessions = await sessionsOf([
       line(CLAUDE, [
         claude('s1', 30, 'user_prompt', { prompt: BRIEF }),
         claude('s1', 29, 'api_request', {
@@ -181,8 +188,8 @@ describe('otel-report', () => {
     });
   });
 
-  it('[OTR-04] a tool that got its result is not hung, and the session waits for the model', () => {
-    const sessions = sessionsOf([
+  it('[OTR-04] a tool that got its result is not hung, and the session waits for the model', async () => {
+    const sessions = await sessionsOf([
       line(CLAUDE, [
         claude('s1', 9, 'user_prompt', { prompt: BRIEF }),
         toolStart('s1', 8, 'Bash', 't1'),
@@ -195,8 +202,8 @@ describe('otel-report', () => {
     expect(sessions[0]?.slow.tools).toBe(40_000);
   });
 
-  it('[OTR-05] no event after a tool result for longer than the limit gives HUNG-MODEL', () => {
-    const sessions = sessionsOf([
+  it('[OTR-05] no event after a tool result for longer than the limit gives HUNG-MODEL', async () => {
+    const sessions = await sessionsOf([
       line(CLAUDE, [
         claude('s1', 40, 'user_prompt', { prompt: BRIEF }),
         toolStart('s1', 39, 'Read', 't1'),
@@ -206,8 +213,8 @@ describe('otel-report', () => {
     expect(sessions[0]?.verdict).toEqual({ kind: 'hung-model', age: 38 * MINUTE });
   });
 
-  it('[OTR-06] three API errors in a row give PROVIDER-ERRORS with the status code', () => {
-    const sessions = sessionsOf([
+  it('[OTR-06] three API errors in a row give PROVIDER-ERRORS with the status code', async () => {
+    const sessions = await sessionsOf([
       line(CLAUDE, [
         claude('s1', 6, 'user_prompt', { prompt: BRIEF }),
         claude('s1', 5, 'api_error', { status_code: '529' }),
@@ -219,8 +226,8 @@ describe('otel-report', () => {
     expect(sessions[0]?.counts.apiErrors).toBe(3);
   });
 
-  it('[OTR-07] a session that ended its turn with a response is idle and OK', () => {
-    const sessions = sessionsOf([
+  it('[OTR-07] a session that ended its turn with a response is idle and OK', async () => {
+    const sessions = await sessionsOf([
       line(CLAUDE, [
         claude('s1', 50, 'user_prompt', { prompt: BRIEF }),
         claude('s1', 49, 'api_request', { model: 'm' }),
@@ -231,8 +238,8 @@ describe('otel-report', () => {
     expect(sessions[0]?.verdict).toEqual({ kind: 'ok' });
   });
 
-  it('[OTR-08] lists the process files that a Claude session read, in order, with read and shell apart', () => {
-    const sessions = sessionsOf([
+  it('[OTR-08] lists the process files that a Claude session read, in order, with read and shell apart', async () => {
+    const sessions = await sessionsOf([
       line(CLAUDE, [
         claude('s1', 9, 'user_prompt', { prompt: `${BRIEF} Read AGENTS.md again.` }),
         toolStart('s1', 8, 'Read', 't1'),
@@ -255,8 +262,8 @@ describe('otel-report', () => {
     ]);
   });
 
-  it('[OTR-09] reads a Codex session by its conversation id, and cuts the read list at a new brief', () => {
-    const sessions = sessionsOf([
+  it('[OTR-09] reads a Codex session by its conversation id, and cuts the read list at a new brief', async () => {
+    const sessions = await sessionsOf([
       line(CODEX, [
         codex('c1', 30, 'codex.user_prompt', {
           prompt: 'You are worker worker-7, model x. Continue your work.',
@@ -304,7 +311,7 @@ describe('otel-report', () => {
     expect(noSession === undefined ? undefined : sessionEventOf(noSession)).toBeUndefined();
   });
 
-  it('[OTR-11] reads only the files that changed in the window, and drops records before it', () => {
+  it('[OTR-11] reads only the files that changed in the window, and drops records before it', async () => {
     write([
       line(CLAUDE, [
         claude('old', 500, 'user_prompt', { prompt: BRIEF }),
@@ -313,24 +320,26 @@ describe('otel-report', () => {
     ]);
     write(['not json', ''], 'logs-2026-12-14T09-00-00.000.jsonl');
     writeFileSync(path.join(directory, 'traces.jsonl'), 'x\n');
-    const result = report(options(), NOW);
+    const result = await reportOf(options(), NOW);
     expect(
       result.kind === 'ok' ? result.value.sessions.map((session) => session.key.sessionID) : [],
     ).toEqual(['new']);
     expect(result.kind === 'ok' ? result.value.files.length : 0).toBe(2);
   });
 
-  it('[OTR-12] fails with a typed error when no log file can be read', () => {
-    const empty = report(options(), NOW);
+  it('[OTR-12] fails with a typed error when no log file can be read', async () => {
+    const empty = await reportOf(options(), NOW);
     expect(empty.kind).toBe('failure');
-    const missing = report(options({ directory: path.join(directory, 'none') }), NOW);
+    const missing = await reportOf(options({ directory: path.join(directory, 'none') }), NOW);
     expect(missing.kind).toBe('failure');
-    expect(main(['--dir', path.join(directory, 'none')], {}, NOW)).toBe(EXIT_FAILURE);
+    expect(await mainOf([...LAYOUT_ARGS, '--dir', path.join(directory, 'none')], {}, NOW)).toBe(
+      EXIT_FAILURE,
+    );
   });
 
-  it('[OTR-13] parses the options and refuses an unknown flag or a bad number', () => {
+  it('[OTR-13] parses the options and refuses an unknown flag or a bad number', async () => {
     const parsed = parseOptions(
-      ['--window', '30', '--hung-tool', '5', '--slot', 'worker-13', '--json'],
+      [...LAYOUT_ARGS, '--window', '30', '--hung-tool', '5', '--slot', 'worker-13', '--json'],
       { BE_OTEL_HOME: '/otel' },
     );
     expect(parsed).toMatchObject({
@@ -340,19 +349,22 @@ describe('otel-report', () => {
       json: true,
     });
     expect(parsed?.limits.hungTool).toBe(5 * MINUTE);
-    expect(parseOptions(['--window', 'x'], {})).toBeUndefined();
+    expect(parseOptions([...LAYOUT_ARGS, '--window', 'x'], {})).toBeUndefined();
+    expect(parseOptions(['--window', '30'], {})).toBeUndefined();
+    expect(parseOptions(['--process-folder', LAYOUT.folder], {})).toBeUndefined();
+    expect(await mainOf(['--window', '30'], {}, NOW)).toBe(EXIT_USAGE);
     expect(parseOptions(['--nope'], {})).toBeUndefined();
-    expect(main(['--nope'], {}, NOW)).toBe(EXIT_USAGE);
+    expect(await mainOf([...LAYOUT_ARGS, '--nope'], {}, NOW)).toBe(EXIT_USAGE);
   });
 
-  it('[OTR-14] prints a table, the detail of one slot, and the same data as JSON', () => {
+  it('[OTR-14] prints a table, the detail of one slot, and the same data as JSON', async () => {
     write([
       line(CLAUDE, [
         claude('s1aaaaaaaaaa', 30, 'user_prompt', { prompt: BRIEF }),
         toolStart('s1aaaaaaaaaa', 25, 'Bash', 't1', { bash_command: 'cat ai-sdlc/setup/build.md' }),
       ]),
     ]);
-    const all = report(options(), NOW);
+    const all = await reportOf(options(), NOW);
     expect(all.kind).toBe('ok');
     if (all.kind !== 'ok') return;
     const table = tableOf(all.value.sessions, NOW);
@@ -364,11 +376,13 @@ describe('otel-report', () => {
     expect(detail).toContain('shell  ai-sdlc/setup/build.md');
     const json: unknown = JSON.parse(textOf(all.value, options({ json: true })));
     expect(json).toMatchObject({ now: NOW, sessions: [{ slot: 'worker-13' }] });
-    expect(main(['--dir', directory, '--window', '240'], {}, NOW)).toBe(EXIT_PASS);
+    expect(await mainOf([...LAYOUT_ARGS, '--dir', directory, '--window', '240'], {}, NOW)).toBe(
+      EXIT_PASS,
+    );
   });
 
-  it('[OTR-16] a Codex session with one model call and no tool is a one-shot call, not a hung run', () => {
-    const sessions = sessionsOf([
+  it('[OTR-16] a Codex session with one model call and no tool is a one-shot call, not a hung run', async () => {
+    const sessions = await sessionsOf([
       line(CODEX, [
         codex('c1', 40, 'codex.sse_event', {
           'event.kind': 'response.completed',
@@ -382,7 +396,7 @@ describe('otel-report', () => {
     expect(sessions[0]?.verdict).toEqual({ kind: 'ok' });
   });
 
-  it('[OTR-17] the table shows the newest session of each slot and each session that is not idle or not OK; --all shows every session', () => {
+  it('[OTR-17] the table shows the newest session of each slot and each session that is not idle or not OK; --all shows every session', async () => {
     write([
       line(CLAUDE, [
         claude('older', 50, 'user_prompt', { prompt: BRIEF }),
@@ -393,7 +407,7 @@ describe('otel-report', () => {
         claude('busy', 2, 'user_prompt', { prompt: 'no brief' }),
       ]),
     ]);
-    const all = report(options(), NOW);
+    const all = await reportOf(options(), NOW);
     expect(all.kind).toBe('ok');
     if (all.kind !== 'ok') return;
     const shown = textOf(all.value, options());
@@ -408,9 +422,14 @@ describe('otel-report', () => {
   });
 
   it('[OTR-15] finds each process file once in a text', () => {
-    expect(processFilesIn('cat ai-sdlc/a/b.md AGENTS.md ai-sdlc/a/b.md README.md')).toEqual([
+    expect(processFilesIn('cat ai-sdlc/a/b.md AGENTS.md ai-sdlc/a/b.md README.md', LAYOUT)).toEqual(
+      ['ai-sdlc/a/b.md', 'AGENTS.md'],
+    );
+  });
+
+  it('[OTR-18] a markdown file under packages/ai-sdlc is not a process file', () => {
+    expect(processFilesIn('cat packages/ai-sdlc/tools/README.md ai-sdlc/a/b.md', LAYOUT)).toEqual([
       'ai-sdlc/a/b.md',
-      'AGENTS.md',
     ]);
   });
 });

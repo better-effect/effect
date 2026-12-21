@@ -11,20 +11,17 @@ import {
   slugify,
 } from '../render-migration-guide.ts';
 import type { GuideInput } from '../render-migration-guide.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { guidePath, readOrEmpty, root } from './support/migration-guide.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const llmsPath = path.join(root, 'docs/agent-guide/llms-migration.txt');
 
 const MARKER_ORDER: readonly string[] = ['naming', 'rules', 'deviations', 'retired'];
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
 async function loadLint(): Promise<{
   readonly input: GuideInput;
-  readonly guideUrlBase: string;
+  readonly guideURLBase: string;
 }> {
   const mappingModule: unknown = await import(
     pathToFileURL(path.join(root, 'packages/lint/src/mapping.ts')).href
@@ -43,7 +40,7 @@ async function loadLint(): Promise<{
   );
   return {
     input: { mapping, catalogue, deviations },
-    guideUrlBase: base,
+    guideURLBase: base,
   };
 }
 
@@ -203,10 +200,10 @@ describe('migration guide', () => {
   });
 
   it('[MG-06] rule messages link into the guide file', async () => {
-    const { input, guideUrlBase } = await loadLint();
-    expect(guideUrlBase.endsWith('docs/migration/effect-to-better-effect.md')).toBe(true);
+    const { input, guideURLBase } = await loadLint();
+    expect(guideURLBase.endsWith('docs/migration/effect-to-better-effect.md')).toBe(true);
     const slugs = headingSlugs(readOrEmpty(guidePath));
-    const links = [...new Set(input.mapping.map((entry) => `${guideUrlBase}#${entry.anchor}`))];
+    const links = [...new Set(input.mapping.map((entry) => `${guideURLBase}#${entry.anchor}`))];
     const dead = links.filter((link) => !slugs.has(link.slice(link.indexOf('#') + 1)));
     expect(dead).toStrictEqual([]);
   });

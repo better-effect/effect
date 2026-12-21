@@ -4,13 +4,13 @@ import { pathToFileURL } from 'node:url';
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { ApiMapError } from './api-map-error.ts';
-import { parseJson } from './airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { byName, CATALOGUE_SOURCE, isRecord, MAPPING_SOURCE } from './api-map-model.ts';
 import type { Decision, Migration, Tracking, TrackingEntry, UpgradeRow } from './api-map-model.ts';
 import type { ExportMigrationError } from './export-migration-error.ts';
 import { BUNDLES_DIR, parseBundle, readBundles } from './render-export-migration.ts';
 import type { ModuleDoc } from './render-export-migration.ts';
-import { isUnknownList } from './unknown-list.ts';
+import { isUnknownList } from '@better-effect/tools-io/unknown-list';
 
 const INVALID_JSON_MESSAGE = 'invalid tracking.json: not valid JSON';
 

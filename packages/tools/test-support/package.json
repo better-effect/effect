@@ -1,0 +1,60 @@
+{
+  "name": "@better-effect/tools-test-support",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "Test helpers shared by the specs of the tool packages: console capture, git isolation, result matchers.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./api-map-results": {
+      "@better-effect/source": "./src/api-map-results.ts",
+      "types": "./src/api-map-results.ts",
+      "import": "./src/api-map-results.ts",
+      "default": "./src/api-map-results.ts"
+    },
+    "./console": {
+      "@better-effect/source": "./src/console.ts",
+      "types": "./src/console.ts",
+      "import": "./src/console.ts",
+      "default": "./src/console.ts"
+    },
+    "./console-capture": {
+      "@better-effect/source": "./src/console-capture.ts",
+      "types": "./src/console-capture.ts",
+      "import": "./src/console-capture.ts",
+      "default": "./src/console-capture.ts"
+    },
+    "./git-environment": {
+      "@better-effect/source": "./src/git-environment.ts",
+      "types": "./src/git-environment.ts",
+      "import": "./src/git-environment.ts",
+      "default": "./src/git-environment.ts"
+    },
+    "./isolated-git": {
+      "@better-effect/source": "./src/isolated-git.ts",
+      "types": "./src/isolated-git.ts",
+      "import": "./src/isolated-git.ts",
+      "default": "./src/isolated-git.ts"
+    },
+    "./matchers": {
+      "@better-effect/source": "./src/matchers.ts",
+      "types": "./src/matchers.ts",
+      "import": "./src/matchers.ts",
+      "default": "./src/matchers.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@better-effect/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@rstest/core": "catalog:"
+  },
+  "peerDependencies": {
+    "@rstest/core": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -15,6 +15,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const LATE_SOURCE = "import { Schedule } from 'effect/Schedule';\nexport const later = Schedule;\n";
 const DURATION_SOURCE = [
@@ -80,7 +81,7 @@ async function runAgent(
   hooks: CheckAgentHooks,
   ports = realPorts,
 ) {
-  return runCheckCommand(args, await projectInfo(dir), ports, hooks);
+  return valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 const withoutMember = (member: 'realpath' | 'link'): Ports => ({

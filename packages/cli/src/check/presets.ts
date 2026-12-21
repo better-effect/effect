@@ -1,3 +1,5 @@
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { relative, resolve, sep } from 'node:path';
 import { filesImportingEffect, listLintableFiles } from '../project.ts';
@@ -46,16 +48,17 @@ export function choosePresets(
   return effectFiles.some((file) => isInScope(file, scope)) ? EFFECT_PRESETS : PLAIN_PRESETS;
 }
 
-export async function detectPresets(
+export const detectPresets = (
   cwd: string,
   ports: Ports,
   scope: readonly string[],
-): Promise<DetectedPresets> {
-  const listed = await listLintableFiles(cwd, ports);
-  const inside = listed.filter((file) => isInScope(file, scope));
-  const effectFiles = await filesImportingEffect(cwd, inside, ports);
-  return { presets: choosePresets(effectFiles, scope), effectFiles };
-}
+): Op<DetectedPresets> =>
+  op('detectPresets')(async (ctx): Promise<DetectedPresets> => {
+    const listed = await ctx.use(listLintableFiles(cwd, ports));
+    const inside = listed.filter((file) => isInScope(file, scope));
+    const effectFiles = await ctx.use(filesImportingEffect(cwd, inside, ports));
+    return { presets: choosePresets(effectFiles, scope), effectFiles };
+  });
 
 export function stricterLevel(left: PresetLevel, right: PresetLevel): PresetLevel {
   return LEVEL_RANK[left] >= LEVEL_RANK[right] ? left : right;

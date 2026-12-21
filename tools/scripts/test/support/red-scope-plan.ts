@@ -22,7 +22,7 @@ export const VERDICT_AT = '2026-12-10T03:16:00Z';
 
 export const EDITED_AT = '2026-12-10T05:00:00Z';
 
-export const LISTED_JSON = 'tools/scripts/clean-room-allow.json';
+export const LISTED_JSON = 'tools/scripts/example-list.json';
 
 export const UNLISTED_JSON = 'tools/tsconfig.spec.json';
 

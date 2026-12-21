@@ -7,7 +7,7 @@
 - Ownership: free, or held by one run. The authority is the claim ref with the newest `claim` or `released` marker. A live claim names its run in the `run=` field.
 - Availability: available, waiting on a person, or blocked by an open dependency. A person wait is the label <fact>tracker.labels:waiting-on-a-person</fact>. An open dependency is an open issue that blocks the item in the tracker, <action>tracker:list-dependencies</action>, and that does not have the label <fact>tracker.labels:kind-decision</fact>.
 - Execution: the check runs of the tracker on the head sha of the PR: none, running, failed or passed. A draft PR counts as not ready. Read both with <action>tracker:read-pr</action>.
-- Artifact validity: each approval binds to the artifact that its verdict names. An approval is valid when its `sha=` field is the current head, or, for a plan, when no newer <fact>tracker.markers:plan-ready</fact> marker follows it. Otherwise it is void. The frozen commit is valid when the frozen-tests line names it.
+- Artifact validity: each approval binds to the artifact that its verdict names. An approval is valid when its `sha=` field is the current head, or, for a plan, when no newer <fact>tracker.markers:plan-ready</fact> marker follows it. Otherwise it is void. The frozen commit is valid when the tests-frozen line names it.
 - Decision: none, pending or decided. A decision is pending while an open issue with the label <fact>tracker.labels:kind-decision</fact> blocks the item in the tracker. It is decided when that issue is closed.
 
 ## Each dimension changes alone
@@ -38,7 +38,7 @@ Sample:
 
 - The author states are plan, red and green. The review states are plan review, red review, code review and merge.
 - Stage backlog: blocks every worker state. No worker picks a backlog issue.
-- Ownership held by a live claim of another run: blocks that state for every other run. It does not block another state.
+- Ownership held by a live claim of another run: blocks every state of the issue for every other run. An issue has one lease in all states together: `ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`.
 - Availability waiting on a person: blocks every state.
 - Availability blocked by an open dependency: blocks every state, the author states and the review states.
 - Decision pending: blocks the review states. It does not block the author states. This is the decision exception: an author may work while a decision issue is open. One limit holds. When the newest `claim` or `released` marker is a `released` marker with the reason `blocked`, and a decision issue that blocks the item is still open, the author state is blocked too.

@@ -1,15 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { cwd } from 'node:process';
-import { airlockSync } from '@better-effect/kernel';
-import { errorMessage } from '@better-effect/kernel/guards';
-import { OtelReportError } from '../errors.ts';
+import { airlockSync, ok } from '@better-effect/kernel';
+import type { SyncResult } from '@better-effect/kernel';
+import type { OtelReportError } from '../errors.ts';
+import { failureOf } from '../failure-of.ts';
 
-function failureOf(thrown: unknown): OtelReportError {
-  return new OtelReportError({ message: errorMessage(thrown), cause: thrown });
-}
-
-export function defaultProcessRoot(): string {
+export function defaultProcessRoot(): SyncResult<string, OtelReportError> {
   const folder = cwd();
   const common = airlockSync(
     () =>
@@ -23,5 +20,5 @@ export function defaultProcessRoot(): string {
       ).trim(),
     failureOf,
   );
-  return common.kind === 'ok' && common.value !== '' ? dirname(common.value) : folder;
+  return ok(common.kind === 'ok' && common.value !== '' ? dirname(common.value) : folder);
 }

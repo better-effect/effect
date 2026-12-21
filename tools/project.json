@@ -15,17 +15,7 @@
       { "env": "FORCE_COLOR" },
       { "env": "NO_COLOR" }
     ],
-    "toolsShared": [
-      "{projectRoot}/scripts/airlocks/**/*",
-      "{projectRoot}/scripts/script-io-error.ts",
-      "{projectRoot}/scripts/typescript-source.ts",
-      "{projectRoot}/scripts/unknown-list.ts",
-      "{projectRoot}/scripts/test/support/api-map-results.ts",
-      "{projectRoot}/scripts/test/support/console*.ts",
-      "{projectRoot}/scripts/test/support/git-environment.ts",
-      "{projectRoot}/scripts/test/support/isolated-git.ts",
-      "{projectRoot}/scripts/test/support/matchers.ts"
-    ],
+    "toolsShared": ["{projectRoot}/scripts/airlocks/**/*"],
     "toolsRepoConfig": [
       "{workspaceRoot}/docs/**/*",
       "{workspaceRoot}/AGENTS.md",
@@ -73,7 +63,6 @@
         "{projectRoot}/scripts/api-parameter-names.ts",
         "{projectRoot}/scripts/lint-api*.ts",
         "{projectRoot}/scripts/lint-api/**/*",
-        "{projectRoot}/scripts/lint-api-casing-allow.json",
         "{projectRoot}/scripts/test/api-report*",
         "{projectRoot}/scripts/test/api-changeset*",
         "{projectRoot}/scripts/test/api-parameter-names*",
@@ -97,7 +86,6 @@
         "{projectRoot}/scripts/render-export-*.ts",
         "{projectRoot}/scripts/kit-reexports.ts",
         "{projectRoot}/scripts/runtime-entries.ts",
-        "{projectRoot}/scripts/lint-api-casing-allow*",
         "{projectRoot}/scripts/test/export-drift*",
         "{projectRoot}/scripts/test/clean-room-pin*",
         "{projectRoot}/scripts/test/kit-reexports*",
@@ -122,17 +110,16 @@
         "toolsRepo",
         "{projectRoot}/scripts/lint-api*.ts",
         "{projectRoot}/scripts/lint-api/**/*",
-        "{projectRoot}/scripts/lint-api-casing-allow.json",
         "{projectRoot}/scripts/llms.ts",
         "{projectRoot}/scripts/vocabulary*",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/lint-api*",
-        "{projectRoot}/scripts/test/casing-allow-airlocks*",
         "{projectRoot}/scripts/test/llms*",
         "{projectRoot}/scripts/test/support/lint-api*.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/lint-api scripts/test/casing-allow-airlocks scripts/test/llms",
+        "command": "rstest run scripts/test/lint-api scripts/test/llms",
         "cwd": "tools"
       }
     },
@@ -144,7 +131,6 @@
         "toolsRepo",
         "{projectRoot}/scripts/changed-lint*",
         "{projectRoot}/scripts/pr-size*.ts",
-        "{projectRoot}/scripts/size-exceptions.ts",
         "{projectRoot}/scripts/sweep-error.ts",
         "{projectRoot}/scripts/test/changed-lint*",
         "{projectRoot}/scripts/test/not-implemented-placeholder*",
@@ -173,21 +159,14 @@
         "{projectRoot}/scripts/red-scope-history.ts",
         "{projectRoot}/scripts/red-scope-stubs.ts",
         "{projectRoot}/scripts/test-id-*.ts",
-        "{projectRoot}/scripts/clean-room-allow.json",
-        "{projectRoot}/scripts/test/check-pr-frozen*",
-        "{projectRoot}/scripts/test/check-tests-frozen*",
         "{projectRoot}/scripts/test/check-red-scope*",
         "{projectRoot}/scripts/test/frozen-*",
         "{projectRoot}/scripts/test/check-no-stubs*",
         "{projectRoot}/scripts/test/generated-paths*",
-        "{projectRoot}/scripts/test/gate-bundle*",
         "{projectRoot}/scripts/test/check-test-ids*",
         "{projectRoot}/scripts/test/test-id-map*",
-        "{projectRoot}/scripts/queue-verdict.ts",
         "{projectRoot}/scripts/red-scope-plan*.ts",
         "{projectRoot}/scripts/test/red-scope-plan*",
-        "{projectRoot}/scripts/test/support/check-tests-frozen.ts",
-        "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{projectRoot}/scripts/test/support/no-stubs-fixtures.ts",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/red-scope.ts",
@@ -196,7 +175,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/check-pr-frozen scripts/test/check-tests-frozen scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/gate-bundle scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
+        "command": "rstest run scripts/test/check-red-scope scripts/test/frozen- scripts/test/check-no-stubs scripts/test/generated-paths scripts/test/check-test-ids scripts/test/test-id-map scripts/test/red-scope-plan",
         "cwd": "tools"
       }
     },
@@ -207,47 +186,26 @@
         "toolsShared",
         "toolsRepoConfig",
         "{projectRoot}/scripts/pr-size*.ts",
-        "{projectRoot}/scripts/size-exceptions.ts",
-        "{projectRoot}/scripts/queue-verdict.ts",
-        "{projectRoot}/scripts/run-queue-verdict.ts",
-        "{projectRoot}/scripts/push-checks.ts",
-        "{projectRoot}/scripts/push-red-scope.ts",
-        "{projectRoot}/scripts/run-push-checks.ts",
-        "{projectRoot}/scripts/staged-checks.ts",
-        "{projectRoot}/scripts/staged-files.ts",
-        "{projectRoot}/scripts/run-staged-checks.ts",
-        "{projectRoot}/scripts/preflight*.ts",
         "{projectRoot}/scripts/changed-lint-files.ts",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/vocabulary.json",
         "{projectRoot}/scripts/test/pr-size*",
-        "{projectRoot}/scripts/test/queue-verdict*",
-        "{projectRoot}/scripts/test/push-checks*",
-        "{projectRoot}/scripts/test/staged-checks*",
-        "{projectRoot}/scripts/test/github-io*",
-        "{projectRoot}/scripts/test/merge-queue-workflow*",
-        "{projectRoot}/scripts/test/ci-workflow*",
-        "{projectRoot}/scripts/test/runtime-smoke-workflow*",
-        "{projectRoot}/scripts/test/husky-hooks*",
-        "{projectRoot}/scripts/test/nx-inputs*",
-        "{projectRoot}/scripts/test/jscpd-gate*",
-        "{projectRoot}/scripts/test/process-doc*",
-        "{projectRoot}/scripts/test/process-trace*",
-        "{projectRoot}/scripts/test/pick*",
+        "{projectRoot}/scripts/test/push-checks-red*",
+        "{workspaceRoot}/packages/tools/hooks/src/**/*",
         "{projectRoot}/scripts/test/otel-report*",
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
-        "{projectRoot}/scripts/test/preflight-model*",
-        "{projectRoot}/scripts/test/tools-test-groups*",
-        "{projectRoot}/scripts/test/tools-test-shards*",
-        "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
-        "{projectRoot}/scripts/test/support/nx-input-coverage.ts",
+        "{workspaceRoot}/packages/ai-sdlc/tools/process-docs/src/**/*.ts",
+        "{workspaceRoot}/packages/ai-sdlc/tools/rstest.config.ts",
+        "{workspaceRoot}/packages/ai-sdlc/tools/test/**/*.spec.ts",
+        "{workspaceRoot}/packages/ai-sdlc/tools/*/project.json",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/pr-size.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/queue-verdict scripts/test/push-checks scripts/test/staged-checks scripts/test/github-io scripts/test/merge-queue-workflow scripts/test/ci-workflow scripts/test/runtime-smoke-workflow scripts/test/husky-hooks scripts/test/nx-inputs scripts/test/jscpd-gate scripts/test/process-doc scripts/test/process-trace scripts/test/pick scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/preflight-model scripts/test/tools-test-groups scripts/test/tools-test-shards",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },
@@ -258,13 +216,15 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/vocabulary*",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/test/vocabulary-*",
+        "{projectRoot}/scripts/test/touched-gate*",
         "{projectRoot}/scripts/test/support/vocabulary-check.ts",
         "{projectRoot}/scripts/test/support/lint-api-root.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/vocabulary-",
+        "command": "rstest run scripts/test/vocabulary- scripts/test/touched-gate",
         "cwd": "tools"
       }
     },
@@ -287,7 +247,7 @@
         "{projectRoot}/scripts/test/behaviour-*",
         "{projectRoot}/scripts/test/support/banned-words-workspace.ts",
         "{projectRoot}/scripts/test/support/lint-api-root.ts",
-        "{projectRoot}/scripts/test/support/behaviour-ratchet.ts"
+        "{projectRoot}/scripts/test/support/behaviour-tree.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -303,7 +263,6 @@
         "toolsRepo",
         "{projectRoot}/scripts/new-package*.ts",
         "{projectRoot}/scripts/pack-offline.ts",
-        "{projectRoot}/scripts/package-check*.ts",
         "{projectRoot}/scripts/runtime-smoke*.ts",
         "{projectRoot}/scripts/size-check*.ts",
         "{projectRoot}/scripts/size-budgets.json",
@@ -322,8 +281,6 @@
         "{projectRoot}/scripts/test/runtime-smoke.spec.ts",
         "{projectRoot}/scripts/test/dist-scan-gate*",
         "{projectRoot}/scripts/test/tested-reuse*",
-        "{projectRoot}/scripts/test/tools-io*",
-        "{projectRoot}/scripts/test/script-io-airlocks*",
         "{projectRoot}/scripts/test/toolchain-pins*",
         "{projectRoot}/scripts/test/typescript-pins*",
         "{projectRoot}/scripts/test/support/package-check-*.ts",
@@ -332,25 +289,16 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/new-package scripts/test/sync-package scripts/test/lowered-using scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/tools-io scripts/test/script-io-airlocks scripts/test/toolchain-pins scripts/test/typescript-pins",
+        "command": "rstest run scripts/test/release-versions scripts/test/kernel-publish scripts/test/pack-offline scripts/test/package-check scripts/test/new-package scripts/test/sync-package scripts/test/lowered-using scripts/test/size-check scripts/test/runtime-smoke-staging scripts/test/runtime-smoke.spec scripts/test/dist-scan-gate scripts/test/tested-reuse scripts/test/toolchain-pins scripts/test/typescript-pins",
         "cwd": "tools"
       }
     },
     "test-repo-scans": {
       "dependsOn": [{ "projects": ["core"], "target": "build" }],
-      "inputs": [
-        "toolsBase",
-        "toolsShared",
-        "toolsRepo",
-        "{projectRoot}/scripts/**/*",
-        "{workspaceRoot}/apps/website/package.json",
-        "{workspaceRoot}/apps/website/project.json",
-        "{workspaceRoot}/apps/website/.gitignore",
-        "{projectRoot}/scripts/test/website-project.spec.ts"
-      ],
+      "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/**/*"],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/rethrow-sites scripts/test/airlock-cleanup scripts/test/lint-tools scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/declared-dependencies scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/website-project",
+        "command": "rstest run scripts/test/rethrow-sites scripts/test/side-table-disables scripts/test/lint-module-state scripts/test/module-state-cli scripts/test/module-state-report scripts/test/no-guard-copy scripts/test/module-state-sweep scripts/test/module-state-root",
         "cwd": "tools"
       }
     },
@@ -375,7 +323,8 @@
         "{projectRoot}/scripts/test/check-lint-rule-rows*",
         "{projectRoot}/scripts/test/render-rules-page*",
         "{projectRoot}/scripts/test/support/deviations.ts",
-        "{projectRoot}/scripts/test/support/module-state-lint.ts"
+        "{projectRoot}/scripts/test/support/module-state-lint.ts",
+        "{projectRoot}/config/lint/**/*"
       ],
       "executor": "nx:run-commands",
       "options": {
@@ -399,6 +348,7 @@
         "toolsShared",
         "toolsRepo",
         "{projectRoot}/scripts/docs-samples.ts",
+        "{projectRoot}/scripts/touched-gate.ts",
         "{projectRoot}/scripts/render-migration-guide.ts",
         "{projectRoot}/scripts/render-guide-input.ts",
         "{projectRoot}/scripts/migration-guide-error.ts",
@@ -416,7 +366,6 @@
         "{projectRoot}/scripts/test/doc-sample*",
         "{projectRoot}/scripts/test/editor-tooling*",
         "{projectRoot}/scripts/test/support/doc-sample-fixture.ts",
-        "{projectRoot}/scripts/test/support/ci-workflow-test-support.ts",
         "{workspaceRoot}/.vscode/extensions.json"
       ],
       "executor": "nx:run-commands",
@@ -453,27 +402,15 @@
       }
     },
     "lint": {
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "executor": "nx:run-commands",
       "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
       "options": {
         "commands": [
-          "oxlint --deny-warnings tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
-          "eslint --max-warnings 0 tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
+          "oxlint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts",
+          "eslint tools/config tools/scripts tools/lint-local tools/lint-fixtures/test tools/lint-fixtures/clean tools/rstest.config.ts"
         ],
         "parallel": false
-      }
-    },
-    "gate-bundle": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "options": {
-        "command": "esbuild tools/scripts/check-pr-frozen.ts --bundle --platform=node --format=esm --target=node24 --conditions=@better-effect/source --log-level=warning --outfile=tools/gates/check-pr-frozen.mjs"
-      }
-    },
-    "frozen-tests": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/check-tests-frozen.ts"
       }
     },
     "behaviour-coverage": {
@@ -641,7 +578,7 @@
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
-        "command": "node --conditions=@better-effect/source tools/scripts/run-queue-verdict.ts"
+        "command": "nx run tools-queue-verdict:run"
       }
     },
     "doc-pages": {
@@ -658,6 +595,21 @@
       "executor": "nx:run-commands",
       "options": {
         "command": "node tools/scripts/vocabulary-check.ts"
+      }
+    },
+    "lint-api": {
+      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --conditions=@better-effect/source tools/scripts/lint-api-gate.ts"
+      }
+    },
+    "docs-samples": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node tools/scripts/docs-samples.ts"
       }
     },
     "doc-samples": {

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { cleanRoots, makeTree, readRepoJson, REPO_ROOT } from './support/no-stubs-fixtures.ts';
+import { cleanRoots, makeTree, readRepoJSON, REPO_ROOT } from './support/no-stubs-fixtures.ts';
 
 const BASE = path.join(REPO_ROOT, 'tsconfig.base.json');
 const KERNEL_SOURCE = path.join(REPO_ROOT, 'packages/kernel/src/index.ts');
@@ -51,7 +51,7 @@ const configOptionCodes = (codes: readonly string[]): readonly string[] =>
 describe('tools/check-no-stubs declaration', () => {
   it('[NS-01] the global declaration file is gone and the base config lists no files', () => {
     expect(existsSync(REMOVED_DECLARATION)).toBe(false);
-    expect(readRepoJson('tsconfig.base.json')['files']).toBeUndefined();
+    expect(readRepoJSON('tsconfig.base.json')['files']).toBeUndefined();
   });
 
   it(

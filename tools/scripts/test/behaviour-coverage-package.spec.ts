@@ -3,8 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PACKAGE = 'packages/tools/behaviour-coverage';
@@ -14,15 +15,11 @@ const PROCESS_TIMEOUT_MS = 60_000;
 const LINT_LISTS: readonly string[] = Object.freeze([
   'eslint.config.ts',
   '.oxlintrc.json',
-  'packages/lint/src/catalogue/globs.ts',
+  'tools/config/lint/scopes.ts',
 ]);
 
 function textOf(file: string): string {
   return readFileSync(path.join(ROOT, file), 'utf8');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
 }
 
 function recordOf(value: unknown): Readonly<Record<string, unknown>> {
@@ -60,7 +57,9 @@ describe('behaviour-coverage package', () => {
         run: {
           cache: false,
           dependsOn: ['^build'],
-          options: { command: `node ${ENTRY} --base origin/main` },
+          options: {
+            command: `node ${ENTRY} --rows ai-plans/rows --ledger docs/specs/behaviour-ledger-all.jsonl --packages-root packages --base origin/main`,
+          },
         },
       },
     });

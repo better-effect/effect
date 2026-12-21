@@ -11,6 +11,7 @@ import {
   recordOf,
   stringsOf,
 } from './support/upgrade-polish-main-fixtures.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -30,7 +31,7 @@ describe('upgrade --polish on the real pipeline', () => {
         polish: { harness: launcherFor('codex', realPorts) },
         stages: { polish: async () => await Promise.reject(new TypeError(BROKEN)) },
       };
-      expect(await upgrade(options, fastPorts)).toBe(ExitCode.INTERNAL);
+      expect(await valueOfOp(upgrade(options, fastPorts))).toBe(ExitCode.INTERNAL);
       expect(stringsOf((await recordOf(dir))['notes'])).toContain(BROKEN);
     },
     PIPELINE_TEST_TIMEOUT_MS,
