@@ -47,6 +47,7 @@ const CONFIG: JobConfig = {
   },
   workerReport: ['node', 'worker.ts'],
   otelReport: ['node', 'otel.ts'],
+  hostRules: ['Do not touch a terminal of the session host that you did not open.'],
 };
 
 const INPUT: JobOrderInput = {
@@ -155,7 +156,7 @@ function isTeamState(candidate: unknown): candidate is TeamState {
 
 describe('job-order: unit tests generated from this BDD description: Feature: a job session gets its environment, its inputs, its order and one line, and answers with a small result file. Given a job, an agent id, a run folder and the reports of the team, When the order is made, Then the session reads the same parts word for word, each job line holds the phrase that the telemetry report knows, a result file is checked key by key, and every failed read leaves a partial input and no failure', () => {
   it('[JOR-01] jobOrderText holds the six parts, the task file of the job and the paths of the run folder (valid)', () => {
-    const text = jobOrderText(INPUT);
+    const text = jobOrderText(INPUT, CONFIG.hostRules);
     for (const part of [
       '# Job order ',
       '## Who you are',
@@ -173,11 +174,14 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(text).toContain('You are sweep octo/mbp/mbp-sweep, model claude-sonnet-5-5.');
   });
 
-  it('[JOR-15] the rules forbid a job to kill, remove, keep or restart a terminal of herdr-core and to end a session (valid)', () => {
-    const text = jobOrderText(INPUT);
-    expect(text).toContain(
-      '8. Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.',
-    );
+  it('[JOR-15] the rules of the session host stand as rule 8 and each further host rule gets the next number (valid)', () => {
+    const text = jobOrderText(INPUT, CONFIG.hostRules);
+    expect(text).toContain('8. Do not touch a terminal of the session host that you did not open.');
+    const two = jobOrderText(INPUT, ['first host rule', 'second host rule']);
+    expect(two).toContain('8. first host rule\n9. second host rule\n');
+    const none = jobOrderText(INPUT, []);
+    expect(none).not.toContain('8. ');
+    expect(none).toContain('7. Write files only in');
   });
 
   it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {

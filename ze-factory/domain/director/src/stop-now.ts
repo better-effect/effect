@@ -16,8 +16,9 @@ import type { StopPorts } from './stop-ports.ts';
 import { isReleased, releaseWithin } from './stop-release.ts';
 import type { EndReport, LiveClaim, RunControls, RunSummary, StopNowReport } from './steps.ts';
 
-const STOPPED_LINE =
-  'contribute: stopped. The sessions stay in herdr-core. Start again with pnpm contribute.';
+function stoppedLine(hostName: string): string {
+  return `contribute: stopped. The sessions stay in ${hostName}. Start again with pnpm contribute.`;
+}
 
 function stopOne(ports: StopPorts, runs: RunControls, slot: SlotRecord): Op<LiveClaim | undefined> {
   return op('stop-one')(async (ctx) => {
@@ -185,7 +186,7 @@ export function endAll(
     await ctx.use(settleState(ports));
     const lines = [
       ...runTable(input.ledger),
-      STOPPED_LINE,
+      stoppedLine(ports.core.name),
       ...live.map(liveClaimLine),
       ...leftLeases.map(leaseLeftLine),
     ];

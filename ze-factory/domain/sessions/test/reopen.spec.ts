@@ -135,7 +135,7 @@ describe('reopen: unit tests generated from this BDD description: Given a slot w
     const result = await retry(rig);
     expect(valueOf(result)).toStrictEqual({
       start: 'not-started',
-      why: 'herdr-core: unavailable',
+      why: 'fake-host: unavailable',
     });
     expect(callsOf(rig.core, 'send')).toHaveLength(0);
   });

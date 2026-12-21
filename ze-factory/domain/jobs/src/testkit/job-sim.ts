@@ -23,6 +23,9 @@ export const JOB_CONFIG: JobConfig = Object.freeze({
   }),
   workerReport: Object.freeze(['node', 'worker.ts']),
   otelReport: Object.freeze(['node', 'otel.ts']),
+  hostRules: Object.freeze([
+    'Do not touch another terminal of the session host. Never end or close a session.',
+  ]),
 });
 
 export interface Sim {

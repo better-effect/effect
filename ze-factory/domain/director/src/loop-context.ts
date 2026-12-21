@@ -34,7 +34,7 @@ import type {
 import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { Result } from '@better-effect/kernel';
 import type { RunSummary, StopSignal, Steps } from './steps.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
@@ -61,7 +61,7 @@ export type AttemptLedgerOf = (scope: AttemptScope) => AttemptLedger;
 export interface WiringContext {
   readonly plan: StartPlan;
   readonly deps: Omit<LoopDeps, 'steps'>;
-  readonly core: CorePort;
+  readonly core: SessionHost;
   readonly tracker: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;
@@ -81,7 +81,7 @@ export interface LoopDeps {
   readonly env: Environment;
   readonly harnesses: readonly HarnessPlugin[];
   readonly steps: (context: WiringContext) => Steps;
-  readonly core: (command: Command) => CorePort;
+  readonly core: (command: Command) => SessionHost;
   readonly tracker: (repository: string) => TrackerPort;
   readonly git: (mainClone: string) => GitPort;
   readonly tools: ToolEntries;
@@ -147,7 +147,7 @@ export interface LoopMemory {
 export interface LoopContext {
   readonly deps: LoopDeps;
   readonly plan: StartPlan;
-  readonly core: CorePort;
+  readonly core: SessionHost;
   readonly tracker: TrackerPort;
   readonly git: GitPort;
   readonly cell: StateCell;

@@ -6,7 +6,7 @@ import { isRecord, isString } from '@better-effect/kernel/guards';
 import { CORE_LABELS, RUN_FILES } from '@better-effect/zf-model';
 import type { CoreError, StateError, Limits } from '@better-effect/zf-model';
 import type { GitPort, Log, TelemetryCell } from '@better-effect/zf-ports';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { RunFiles } from '@better-effect/zf-state';
 import { observe } from './watch.ts';
 import type {
@@ -30,7 +30,7 @@ export const TAIL_LINES = 40;
 const MINUTE_MS = 60_000;
 
 export interface WatchContext {
-  readonly core: Pick<CorePort, 'agent' | 'read' | 'keys' | 'label'>;
+  readonly core: Pick<SessionHost, 'agent' | 'read' | 'keys' | 'label'>;
   readonly git: Pick<GitPort, 'head'>;
   readonly files: Pick<RunFiles, 'readText' | 'newestChange'>;
   readonly limits: Limits;

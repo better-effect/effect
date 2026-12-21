@@ -5,7 +5,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 export function refreshCore(context: LoopContext, memory: LoopMemory): Op<void, StateError> {
   return op<{ errors: StateError }>('loop-refresh-server')(async (task) => {
-    const read = await task.use(settle(context.core.coreID()));
+    const read = await task.use(settle(context.core.instanceID()));
     if (read.kind !== 'ok' || read.value === memory.coreID) return;
     const from = memory.coreID ?? null;
     memory.coreID = read.value;

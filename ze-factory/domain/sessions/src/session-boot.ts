@@ -41,8 +41,8 @@ export function stop(result: StartResult): Mid {
   return { go: false, result };
 }
 
-export function coreWhy(code: string): string {
-  return `herdr-core: ${code}`;
+export function coreWhy(deps: Pick<SessionDeps, 'core'>, code: string): string {
+  return `${deps.core.name}: ${code}`;
 }
 
 export function harnessLine(deps: SessionDeps, input: BootInput): string | undefined {
@@ -59,7 +59,7 @@ export function envProven(deps: SessionDeps, slot: string, nonce: string): Op<En
     const until = deps.clock.now() + ENV_WAIT_MS;
     for (;;) {
       const read = await ctx.use(tried(deps.core.read(slot)));
-      if (!read.ok) return { ok: false, why: coreWhy(read.error.code) };
+      if (!read.ok) return { ok: false, why: coreWhy(deps, read.error.code) };
       if (read.value.includes(`${ENV_MARK}-${nonce}`)) return { ok: true };
       if (deps.clock.now() >= until) {
         return { ok: false, why: 'the shell of the terminal did not answer' };
@@ -93,7 +93,7 @@ function settledAfter(deps: SessionDeps, input: BootInput, dialog: Dialog): Op<S
     const until = deps.clock.now() + PROOF_MS;
     for (;;) {
       const found = await ctx.use(tried(deps.core.agent(input.slot)));
-      if (!found.ok) return { kind: 'stop', result: notStarted(coreWhy(found.error.code)) };
+      if (!found.ok) return { kind: 'stop', result: notStarted(coreWhy(deps, found.error.code)) };
       const agent = found.value;
       if (agent === undefined) {
         return { kind: 'stop', result: notStarted(`the harness exited after ${dialog.name}`) };
@@ -115,11 +115,11 @@ export function startDialogs(deps: SessionDeps, input: BootInput): Op<Mid> {
   return op('start-dialogs')(async (ctx) => {
     for (let round = 0; round < MAX_START_DIALOGS; round += 1) {
       const read = await ctx.use(tried(deps.core.read(input.slot)));
-      if (!read.ok) return stop(notStarted(coreWhy(read.error.code)));
+      if (!read.ok) return stop(notStarted(coreWhy(deps, read.error.code)));
       const dialog = matchDialog(read.value, dialogsOf(deps, input.harness), 'start');
       if (dialog === undefined) return stop(await ctx.use(waitingFor(deps, input, read.value)));
       const sent = await ctx.use(tried(deps.core.keys(input.slot, dialog.keys)));
-      if (!sent.ok) return stop(notStarted(coreWhy(sent.error.code)));
+      if (!sent.ok) return stop(notStarted(coreWhy(deps, sent.error.code)));
       deps.log.event({
         slot: input.slot,
         event: 'dialog-answered',
@@ -181,7 +181,7 @@ function checkAgent(
 ): Op<Mid | undefined> {
   return op('start-check-agent')(async (ctx): Promise<Mid | undefined> => {
     const found = await ctx.use(tried(deps.core.agent(input.slot)));
-    if (!found.ok) return stop(notStarted(coreWhy(found.error.code)));
+    if (!found.ok) return stop(notStarted(coreWhy(deps, found.error.code)));
     const status = found.value?.status;
     if (status === undefined) {
       return deps.clock.now() - from >= HARNESS_APPEAR_MS

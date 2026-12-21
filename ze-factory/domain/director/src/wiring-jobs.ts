@@ -57,6 +57,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
       jobTasks: c.plan.config.jobTasks,
       workerReport: ['node', c.deps.tools.worker],
       otelReport: ['node', c.deps.tools.otel],
+      hostRules: c.core.workerRules,
     },
     core: c.core,
     intervals,

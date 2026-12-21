@@ -629,11 +629,11 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   it('[ADSE-41] a refused foreground or agent read gives no typed line and names the herdr-core code', async () => {
     const first = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
     first.core.failNext('foreground', 'failed');
-    expect(valueOf(await ensure(first, answerOf(1)))?.reports[0]?.why).toBe('herdr-core: failed');
+    expect(valueOf(await ensure(first, answerOf(1)))?.reports[0]?.why).toBe('fake-host: failed');
     expect(callsOf(first.core, 'send')).toHaveLength(0);
     const second = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
     second.core.failNext('agent', 'failed');
-    expect(valueOf(await ensure(second, answerOf(1)))?.reports[0]?.why).toBe('herdr-core: failed');
+    expect(valueOf(await ensure(second, answerOf(1)))?.reports[0]?.why).toBe('fake-host: failed');
     expect(callsOf(second.core, 'send')).toHaveLength(0);
   });
 
@@ -668,7 +668,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   it('[ADSE-44] the core id is read again: a restart between the ensure and the retry makes the agent foreign', async () => {
     let id = SERVER;
     const rig = existing(
-      { wrap: (base) => ({ ...base, coreID: () => async () => Promise.resolve(ok(id)) }) },
+      { wrap: (base) => ({ ...base, instanceID: () => async () => Promise.resolve(ok(id)) }) },
       sampleSlot({
         session: { state: 'not-started', clearedAt: null, startedIn: SERVER, lastTryAt: null },
       }),

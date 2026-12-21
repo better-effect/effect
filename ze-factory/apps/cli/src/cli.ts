@@ -2,18 +2,13 @@ import path from 'node:path';
 import { map, mapError, orElse } from '@better-effect/core';
 import { causeOf, op, panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { checkCore, firstStop, isCoreDouble, runChecks } from './checks.ts';
+import { firstStop, isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
 import { decodeConfig } from './cli-config.ts';
 import { readJobs } from './cli-jobs.ts';
 import { USAGE } from './cli-usage.ts';
-import {
-  CheckFailed,
-  DirectorRunning,
-  UsageError,
-  CORE_TESTED_VERSION,
-} from '@better-effect/zf-model';
+import { CheckFailed, DirectorRunning, UsageError } from '@better-effect/zf-model';
 import type {
   Declined,
   GitError,
@@ -34,14 +29,13 @@ import type { HarnessSource } from './cli-harnesses.ts';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
 import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { spaceOf } from '@better-effect/zf-sessions';
 import { checkLine, statusLines, summaryLines } from './summary.ts';
 import type { HarnessNotice, JobSummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
-export const HC_VARIABLE = 'AGENT_DIRECTOR_HC';
 export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
 export const NO_DIRECTOR = 'contribute: no agent-director runs on this machine. Nothing to stop.';
 
@@ -60,7 +54,8 @@ export interface ContributeDeps {
   readonly userHome: string;
   readonly harnesses: readonly HarnessFactory[];
   readonly git: (mainClone: string) => GitPort;
-  readonly core: (command: Command) => CorePort;
+  readonly sessionHost: SessionHostProfile;
+  readonly core: (command: Command) => SessionHost;
   readonly tracker: (repository: string) => TrackerPort;
   readonly slotsOf: (
     answer: Answer,
@@ -94,11 +89,12 @@ function constant<A>(name: string, value: A): Op<A> {
 function commandOf(
   flags: Flags,
   env: Environment,
+  host: SessionHostProfile,
 ): { readonly command: Command; readonly double: boolean } {
-  const named = (env[HC_VARIABLE] ?? '').trim();
+  const named = (env[host.variables.command] ?? '').trim();
   if (flags.hc !== undefined) return { command: flags.hc, double: true };
   return named === ''
-    ? { command: ['hc'], double: false }
+    ? { command: host.defaultCommand, double: false }
     : { command: named.split(/\s+/u), double: true };
 }
 
@@ -133,20 +129,21 @@ function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateErr
   });
 }
 
-function coreGaps(core: CorePort, say: (line: string) => void): Op<ContributeEnd> {
-  const reported = map(checkCore(core), (gaps): ContributeEnd => {
-    for (const method of gaps.methods) say(`herdr-core contract: missing method ${method}`);
-    for (const field of gaps.fields) say(`herdr-core contract: missing field ${field}`);
-    if (gaps.generation !== undefined) {
-      say(`herdr-core contract: generation ${String(gaps.generation)} is not generation 1`);
+function coreGaps(
+  input: { readonly core: SessionHost; readonly host: SessionHostProfile },
+  say: (line: string) => void,
+): Op<ContributeEnd> {
+  const { core, host } = input;
+  const reported = map(core.gaps(), (gaps): ContributeEnd => {
+    const clean = gaps.length === 0;
+    for (const gap of gaps) {
+      for (const line of gap.lines) say(`${host.displayName} contract: ${line}`);
     }
-    const clean =
-      gaps.methods.length === 0 && gaps.fields.length === 0 && gaps.generation === undefined;
-    if (clean) say('herdr-core contract: every method and field is there');
+    if (clean) say(`${host.displayName} contract: every method and field is there`);
     return { kind: 'done', code: clean ? 0 : 1 };
   });
   return orElse(reported, (error): Op<ContributeEnd> => {
-    say(`herdr-core contract: ${error.message}`);
+    say(`${host.displayName} contract: ${error.message}`);
     return constant('core-contract-failed', { kind: 'done', code: 1 });
   });
 }
@@ -185,6 +182,7 @@ interface Start {
 }
 
 function summaryOf(input: {
+  readonly host: SessionHostProfile;
   readonly report: MachineReport;
   readonly answer: Answer;
   readonly slots: readonly string[];
@@ -199,7 +197,6 @@ function summaryOf(input: {
   return summaryLines({
     ...rest,
     hold: saved?.hold,
-    tested: CORE_TESTED_VERSION,
     ...(summary === undefined ? {} : { jobs: summary }),
   });
 }
@@ -226,6 +223,7 @@ function startPlan(
         },
         {
           core,
+          host: deps.sessionHost,
           tracker,
           git: deps.git(mainClone),
           exec: deps.exec,
@@ -258,9 +256,10 @@ function startPlan(
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
     const saved = await ctx.use(deps.files.state.read());
-    const space = await ctx.use(spaceOf({ flags, env: deps.env, core }));
+    const space = await ctx.use(spaceOf({ flags, env: deps.env, core, host: deps.sessionHost }));
     const slotNames = slots.value.map((item) => item.slot);
     for (const line of summaryOf({
+      host: deps.sessionHost,
       report,
       answer,
       slots: slotNames,
@@ -327,8 +326,12 @@ export function contribute(
     const factories = selectFactories(deps.harnesses, config.harnesses);
     if (factories.kind === 'failure') return ctx.fail(factories.error);
     if (factories.kind !== 'ok') return panic(causeOf(factories));
-    const { command, double } = commandOf(flags, deps.env);
-    if (flags.checkCore) return ctx.use(coreGaps(deps.core(command), deps.prompter.say));
+    const { command, double } = commandOf(flags, deps.env, deps.sessionHost);
+    if (flags.checkCore) {
+      return ctx.use(
+        coreGaps({ core: deps.core(command), host: deps.sessionHost }, deps.prompter.say),
+      );
+    }
     const mainClone = await ctx.use(
       mapError(
         deps.mainCloneOf(deps.cwd),

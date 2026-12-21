@@ -6,7 +6,7 @@ import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { BEAT_EVERY_MS, BEAT_RETRY_MS, leaseUntilOf } from '@better-effect/zf-model';
 import type { GitPort, Log, TrackerPort } from '@better-effect/zf-ports';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
 import type { BeatEnd, BeatHandle, BeatResult, Claimed } from './claim-types.ts';
@@ -42,7 +42,7 @@ export interface BeatInput {
   readonly progress: () => { readonly step: string; readonly head: string };
   readonly tracker: TrackerPort;
   readonly git: GitPort;
-  readonly core: CorePort;
+  readonly core: SessionHost;
   readonly clock: Clock;
   readonly log: Log;
   readonly cell: StateCell;
@@ -56,7 +56,7 @@ export interface BeatInput {
 export interface BeatPorts {
   readonly tracker: TrackerPort;
   readonly git: GitPort;
-  readonly core: CorePort;
+  readonly core: SessionHost;
   readonly clock: Clock;
   readonly log: Log;
   readonly cell: StateCell;

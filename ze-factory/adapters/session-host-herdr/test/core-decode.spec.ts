@@ -84,14 +84,14 @@ describe('herdr-core decoding: unit tests generated from this BDD description: G
       address: 't1',
       ours: true,
       slot: 's1',
-      space: undefined,
+      placement: undefined,
       agent: { name: 's1', address: 't1', kind: 'claude', status: 'idle', turn: 2 },
     });
     expect(
       toTerminalRow(
         live({ labels: { ad: 'agent-director', 'herdr.space': 'sp4' } }),
         KNOWN_PROGRAMS,
-      )?.space,
+      )?.placement,
     ).toBe('sp4');
     expect(
       toTerminalRow(live({ labels: { ad: 'someone-else', n: 4 } }), KNOWN_PROGRAMS)?.ours,

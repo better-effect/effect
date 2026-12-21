@@ -1,10 +1,12 @@
 import { map, timeout } from '@better-effect/core';
 import type { Op, TimeoutLimitError } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
-import { CORE_GENERATION, CHECK_LIMIT_MS } from '@better-effect/zf-model';
+import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
+import { HERDR_GENERATION } from './herdr-profile.ts';
 import { CORE_FIELDS, CORE_METHODS } from './core-decode.ts';
 import type { CoreError } from '@better-effect/zf-model';
-import type { CoreContract, CorePort } from '@better-effect/zf-session-host-contract';
+import type { HostGap } from '@better-effect/zf-session-host-contract';
+import type { CoreContract, HerdrPort } from './herdr-port.ts';
 
 export const MAX_NODES = 100_000;
 
@@ -52,10 +54,43 @@ export function coreGaps(contract: CoreContract): CoreGaps {
       (name) => !offered.has(name) || (!seen.keys.has(name) && !seen.values.has(name)),
     ),
     fields: CORE_FIELDS.filter((name) => !seen.keys.has(name)),
-    generation: contract.generation === CORE_GENERATION ? undefined : (contract.generation ?? 0),
+    generation: contract.generation === HERDR_GENERATION ? undefined : (contract.generation ?? 0),
   };
 }
 
-export function checkCore(core: CorePort): Op<CoreGaps, CoreError | TimeoutLimitError> {
+export function gapsOf(gaps: CoreGaps): readonly HostGap[] {
+  return [
+    ...(gaps.methods.length === 0
+      ? []
+      : [
+          {
+            summary: `missing methods: ${gaps.methods.join(', ')}`,
+            lines: gaps.methods.map((method) => `missing method ${method}`),
+          },
+        ]),
+    ...(gaps.fields.length === 0
+      ? []
+      : [
+          {
+            summary: `missing fields: ${gaps.fields.join(', ')}`,
+            lines: gaps.fields.map((field) => `missing field ${field}`),
+          },
+        ]),
+    ...(gaps.generation === undefined
+      ? []
+      : [
+          {
+            summary: `generation ${String(gaps.generation)}`,
+            lines: [
+              `generation ${String(gaps.generation)} is not generation ${String(HERDR_GENERATION)}`,
+            ],
+          },
+        ]),
+  ];
+}
+
+export function checkCore(
+  core: Pick<HerdrPort, 'contract'>,
+): Op<CoreGaps, CoreError | TimeoutLimitError> {
   return timeout(map(core.contract(), coreGaps), CHECK_LIMIT_MS);
 }

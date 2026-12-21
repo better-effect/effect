@@ -7,8 +7,8 @@ import type {
   SlotRecord,
   TerminalPlace,
 } from '@better-effect/zf-model';
-import type { Agent, TerminalRow } from '@better-effect/zf-session-host-contract';
-import { repairSpace } from './session-kit.ts';
+import type { Agent, HostTerminal } from '@better-effect/zf-session-host-contract';
+import { repairPlacement } from './session-kit.ts';
 import { lostReasonOf, reopenTerminal } from './session-reopen.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
@@ -31,7 +31,7 @@ export interface Made {
   readonly previous: SlotRecord | undefined;
 }
 export interface View {
-  readonly rows: readonly TerminalRow[];
+  readonly rows: readonly HostTerminal[];
   readonly coreId: string | undefined;
   readonly made: Made[];
   readonly warnings: string[];
@@ -101,7 +101,7 @@ export function removed(state: DirectorState, slot: string): DirectorState {
 function sameAction(
   plan: SlotPlan,
   record: SlotRecord,
-  row: TerminalRow,
+  row: HostTerminal,
   agent: Agent,
   coreID: string | undefined,
 ): Action {
@@ -123,7 +123,7 @@ function sameAction(
 
 function agentAction(
   change: Exclude<Planned, { readonly kind: 'new' }>,
-  row: TerminalRow,
+  row: HostTerminal,
   agent: Agent,
   coreID: string | undefined,
 ): Action {
@@ -167,7 +167,7 @@ function create(
           cwd: deps.paths.mainClone,
           shell: deps.shellPath,
           where: whereLabel(plan.slot, plan.model),
-          space: deps.space,
+          placement: deps.placement,
         }),
       ),
     );
@@ -187,7 +187,7 @@ function placeSlot(
   deps: SessionDeps,
   view: View,
   change: Planned,
-  row: TerminalRow | undefined,
+  row: HostTerminal | undefined,
 ): Op<Action, CoreError | StateError> {
   return op<{ errors: CoreError | StateError }>('ensure-place')(async (ctx) => {
     const { plan } = change;
@@ -202,7 +202,7 @@ function placeSlot(
 function addressed(
   deps: SessionDeps,
   record: SlotRecord,
-  row: TerminalRow,
+  row: HostTerminal,
   action: Action,
 ): Op<Action, StateError> {
   return op<{ errors: StateError }>('ensure-address')(async (ctx) => {
@@ -232,7 +232,7 @@ function placed(
   deps: SessionDeps,
   view: View,
   change: Planned,
-  row: TerminalRow | undefined,
+  row: HostTerminal | undefined,
 ): Op<Action, CoreError | StateError> {
   const { plan } = change;
   if (row?.agent !== undefined && change.kind !== 'new') {
@@ -278,7 +278,7 @@ export function decide(
   }
   if (row !== undefined) {
     return op<{ errors: CoreError | StateError }>('ensure-decide')(async (ctx) => {
-      await ctx.use(repairSpace(deps, plan.slot, row.space));
+      await ctx.use(repairPlacement(deps, plan.slot, row.placement));
       return ctx.use(placed(deps, view, change, row));
     });
   }

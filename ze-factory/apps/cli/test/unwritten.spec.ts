@@ -6,7 +6,7 @@ import { corePort } from '@better-effect/zf-session-host-herdr';
 import { CoreError, valueOp } from '@better-effect/zf-model';
 import { launchMemory, sendOrder } from '@better-effect/zf-sessions';
 import type { LaunchDeps } from '@better-effect/zf-sessions';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import {
   result,
   rpcError,
@@ -90,7 +90,7 @@ async function order(rig: Rig) {
 describe('unwritten sends: unit tests generated from this BDD description: Given a send whose guard (terminal.get) fails before anything is typed, When the adapter and the launch handle the failure, Then the error says that nothing was written, the launch keeps the order unsent and waits for the next call, and a failure of the send itself is still treated as maybe written', () => {
   const rigged = (
     script: (sent: Sent) => Scripted,
-  ): { readonly port: CorePort; readonly sent: Sent[] } => {
+  ): { readonly port: SessionHost; readonly sent: Sent[] } => {
     const scripted = scriptedCore(script);
     return {
       port: corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS }),
@@ -148,7 +148,7 @@ describe('unwritten sends: unit tests generated from this BDD description: Given
     async (code) => {
       const rig = rigOf(guardFailed(code));
       const outcome = await order(rig);
-      expect(valueOf(outcome)).toStrictEqual({ kind: 'waiting', why: `herdr-core: ${code}` });
+      expect(valueOf(outcome)).toStrictEqual({ kind: 'waiting', why: `fake-host: ${code}` });
       const record = rig.cell.get().slots[0];
       expect(record?.phase).toBe('ordered');
       expect(record?.session.state).toBe('cleared');

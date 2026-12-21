@@ -128,7 +128,7 @@ function afterText(
   switch (recentText.seen) {
     case 'error':
       return op<{ errors: StateError }>('launch-proof-error')(async () =>
-        Promise.resolve(waiting(`herdr-core: ${recentText.code}`)),
+        Promise.resolve(waiting(`${deps.core.name}: ${recentText.code}`)),
       );
     case 'busy':
       return op<{ errors: StateError }>('launch-proof-busy')(async (ctx): Promise<Proved> => {

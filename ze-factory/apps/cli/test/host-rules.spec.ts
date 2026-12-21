@@ -1,0 +1,73 @@
+import { describe, expect, it } from '@rstest/core';
+import { jobOrderText } from '@better-effect/zf-jobs';
+import { herdrHost } from '@better-effect/zf-session-host-herdr';
+import {
+  SAMPLE_MAIN_CLONE,
+  SAMPLE_RUN,
+  SAMPLE_RUN_DIR,
+  KNOWN_PROGRAMS,
+  scriptedCore,
+} from '@better-effect/zf-testkit';
+import { orderRulesOf } from '@better-effect/zf-work-order';
+
+const HC_RULE =
+  'Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.';
+const GH_RULE =
+  'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.';
+const GATES_RULE =
+  'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.';
+
+function rulesOfHost(): readonly string[] {
+  const scripted = scriptedCore(() => ({ kind: 'exec-error', reason: 'not-installed' }));
+  return herdrHost.connect({
+    command: herdrHost.defaultCommand,
+    exec: scripted.exec,
+    harnessOf: KNOWN_PROGRAMS,
+  }).workerRules;
+}
+
+const JOB = {
+  job: 'sweep',
+  agentId: 'octo/mbp/mbp-sweep',
+  model: 'claude-sonnet-5-5',
+  runId: SAMPLE_RUN,
+  runDir: SAMPLE_RUN_DIR,
+  mainClone: SAMPLE_MAIN_CLONE,
+  taskFile: 'process/tasks/sweep.md',
+} as const;
+
+describe('worker rules of the session host: unit tests generated from this BDD description: Given the herdr-core session host plugin and the work order and job order texts that take the rules of the host, When the rules of a work order and the text of a job order are built with the rules of herdr-core, Then the rules are the same eleven rules in the same order as before the rules moved into the host, with the hc rule as rule 9 of a work order and rule 8 of a job order, and a host with no rule leaves the hc rule out so that the order names no host', () => {
+  it('[ADHR-01] the write rules of a work order for herdr-core are the eleven rules of before, with the hc rule as rule 9 (valid)', () => {
+    const rules = orderRulesOf(false, rulesOfHost());
+    expect(rules).toHaveLength(11);
+    expect(rules[0]).toBe('Work only in the worktree. Write other files only in the run folder.');
+    expect(rules[1]).toBe(GH_RULE);
+    expect(rules[8]).toBe(HC_RULE);
+    expect(rules[9]).toBe(GATES_RULE);
+    expect(rules[10]).toBe(
+      'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
+    );
+    expect(rules[7]).toBe('Give a token to no command. A worker session has no token.');
+  });
+
+  it('[ADHR-02] a read-only order differs from the write order only in rule 1 (valid)', () => {
+    const write = orderRulesOf(false, rulesOfHost());
+    const readOnly = orderRulesOf(true, rulesOfHost());
+    expect(readOnly).toHaveLength(11);
+    expect(readOnly.slice(1)).toStrictEqual(write.slice(1));
+    expect(readOnly[0]).not.toBe(write[0]);
+  });
+
+  it('[ADHR-03] the job order for herdr-core holds the hc rule as rule 8, right before How you end (valid)', () => {
+    const text = jobOrderText(JOB, rulesOfHost());
+    expect(text).toContain(
+      `7. Write files only in ${SAMPLE_RUN_DIR}, and in a worktree only when your task says so.\n8. ${HC_RULE}\n\n## How you end`,
+    );
+  });
+
+  it('[ADHR-04] a host with no rule gives orders that name no hc command (invalid, exceptional)', () => {
+    expect(orderRulesOf(false, []).join('\n')).not.toContain('hc ');
+    expect(jobOrderText(JOB, [])).not.toContain('hc ');
+    expect(orderRulesOf(false, [])).toHaveLength(10);
+  });
+});

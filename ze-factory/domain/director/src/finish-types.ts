@@ -20,7 +20,7 @@ import type {
 import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands } from '@better-effect/zf-gates';
 import type { Exec } from '@better-effect/zf-ports';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { BeatHandle, Claimed } from '@better-effect/zf-claims';
 import type { RunSummary } from './steps.ts';
 
@@ -63,7 +63,7 @@ export type FinishResult =
 export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly exec: Exec;
   readonly denied: DeniedVariables;
-  readonly core: Pick<CorePort, 'label'>;
+  readonly core: Pick<SessionHost, 'label'>;
   readonly beatOf: (slot: string) => BeatHandle | undefined;
   readonly followUp: (input: {
     readonly slot: string;

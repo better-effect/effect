@@ -111,7 +111,7 @@ describe('loop server id: unit tests generated from this BDD description: Given 
   it('[ADSV-01] a new server id is written to the state, named in an event and given to the next order (valid)', async () => {
     const held = bed();
     await held.driven.until(() => false, 3);
-    held.parts.core.setCoreID('server-2');
+    held.parts.core.setInstanceID('server-2');
     held.open();
     expect(await held.driven.until(() => held.sent.length > 0)).toBe(true);
     expect(held.sent).toStrictEqual(['server-2']);
@@ -133,7 +133,7 @@ describe('loop server id: unit tests generated from this BDD description: Given 
   it('[ADSV-03] a server that gives no id is an id of undefined for the steps and null in the state (invalid)', async () => {
     const held = bed();
     await held.driven.until(() => false, 3);
-    held.parts.core.setCoreID(undefined);
+    held.parts.core.setInstanceID(undefined);
     held.open();
     expect(await held.driven.until(() => held.sent.length > 0)).toBe(true);
     expect(held.sent).toStrictEqual([undefined]);
@@ -144,7 +144,7 @@ describe('loop server id: unit tests generated from this BDD description: Given 
   it('[ADSV-04] a read that fails keeps the old id and gives no event (exceptional)', async () => {
     const held = bed();
     await held.driven.until(() => false, 3);
-    for (let count = 0; count < 6; count += 1) held.parts.core.failNext('coreID', 'down');
+    for (let count = 0; count < 6; count += 1) held.parts.core.failNext('instanceID', 'down');
     held.open();
     expect(await held.driven.until(() => held.sent.length > 0)).toBe(true);
     expect(held.sent).toStrictEqual(['server-1']);
@@ -156,7 +156,7 @@ describe('loop server id: unit tests generated from this BDD description: Given 
     const held = bed();
     await held.driven.until(() => false, 2);
     const before = held.parts.cell.get().slots.map((slot) => slot.session.startedIn);
-    held.parts.core.setCoreID('server-2');
+    held.parts.core.setInstanceID('server-2');
     await held.driven.until(() => held.parts.cell.get().coreId === 'server-2');
     const after = held.parts.cell.get().slots.map((slot) => slot.session.startedIn);
     expect(after).toStrictEqual(before);

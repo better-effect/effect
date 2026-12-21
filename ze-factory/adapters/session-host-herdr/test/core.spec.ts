@@ -5,7 +5,7 @@ import type { Op, Result } from '@better-effect/kernel';
 import { CORE_METHODS } from '../src/core-decode.ts';
 import { corePort } from '../src/core.ts';
 import { CoreError } from '@better-effect/zf-model';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { HerdrPort } from '../src/herdr-port.ts';
 import { result, rpcError, scriptedCore, KNOWN_PROGRAMS, valueOf } from '@better-effect/zf-testkit';
 import type { Scripted, Sent } from '@better-effect/zf-testkit';
 
@@ -39,7 +39,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
   const rigged = (
     script: (sent: Sent) => Scripted,
     options: { readonly command?: readonly string[]; readonly timeout?: number } = {},
-  ): { readonly port: CorePort; readonly sent: Sent[] } => {
+  ): { readonly port: HerdrPort; readonly sent: Sent[] } => {
     const scripted = scriptedCore(script);
     const port = corePort({
       command: options.command ?? ['hc'],
@@ -55,7 +55,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
 
   it('[AD-HRC-01] each call runs the command words plus connect and writes one JSON-RPC line with the method and params (valid)', async () => {
     const { port, sent } = rigged(() => result({ core: { id: 'c1', name: 'box' } }));
-    expect(valueOf(await runOp(port.coreID()))).toBe('c1');
+    expect(valueOf(await runOp(port.instanceID()))).toBe('c1');
     expect(sent).toHaveLength(1);
     expect(sent[0]?.command).toBe('hc');
     expect(sent[0]?.args).toStrictEqual(['connect']);
@@ -266,7 +266,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     const missing = rigged(() => ({ kind: 'exec-error', reason: 'not-installed' }));
     expect((await failureOf(missing.port.answers())).code).toBe('not-installed');
     const none = rigged(() => result({}));
-    expect(valueOf(await runOp(none.port.coreID()))).toBeUndefined();
+    expect(valueOf(await runOp(none.port.instanceID()))).toBeUndefined();
     const hello = rigged(() => result({ version: '0.1.23' }));
     expect(valueOf(await runOp(hello.port.version()))).toBe('0.1.23');
     const bare = rigged(() => result({}));
@@ -293,7 +293,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     });
     valueOf(await runOp(port.version()));
     valueOf(await runOp(port.answers()));
-    valueOf(await runOp(port.coreID()));
+    valueOf(await runOp(port.instanceID()));
     valueOf(await runOp(port.contract()));
     valueOf(await runOp(port.terminals()));
     valueOf(await runOp(port.open({ name: 's1', cwd: '/r', shell: 'sh', where: 'w' })));

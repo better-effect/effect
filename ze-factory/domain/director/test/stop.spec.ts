@@ -569,7 +569,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(slotOf(r, 'mbp-worker-1')).toMatchObject({ run: null, phase: 'free' });
     expect(await value(r.files.state.holder())).toBeUndefined();
     expect(
-      report.lines.some((text) => text.includes('stopped. The sessions stay in herdr-core')),
+      report.lines.some((text) => text.includes('stopped. The sessions stay in fake-host')),
     ).toBe(true);
     expect(report.lines[0]).toContain('#7');
     noBannedCalls(r);

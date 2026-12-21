@@ -1,10 +1,9 @@
-import { mapError } from '@better-effect/core';
+import { map, mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import {
   CHECK_LIMIT_MS,
-  CORE_GENERATION,
   CORE_LABELS,
   CORE_OWNER,
   CORE_CODES,
@@ -22,11 +21,10 @@ import {
   toTerminalRow,
 } from './core-decode.ts';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
-import type {
-  ProgramLookup,
-  CoreContract,
-  CorePort,
-} from '@better-effect/zf-session-host-contract';
+import type { ProgramLookup } from '@better-effect/zf-session-host-contract';
+import { checkCore, gapsOf } from './contract-gaps.ts';
+import { HERDR_GENERATION, HERDR_LABELS, HERDR_NAME, HERDR_WORKER_RULES } from './herdr-profile.ts';
+import type { CoreContract, HerdrPort } from './herdr-port.ts';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 
@@ -150,7 +148,7 @@ function readOf(input: CorePortInput, name: string, lines: number): Op<string, C
 
 function contractOf(input: CorePortInput): Op<CoreContract, CoreError> {
   return op<{ errors: CoreError }>('core-contract')(async (ctx) => {
-    const hello = await ctx.use(call(input, 'hello', { generation: CORE_GENERATION }));
+    const hello = await ctx.use(call(input, 'hello', { generation: HERDR_GENERATION }));
     const doc = await ctx.use(call(input, 'rpc.discover', {}));
     const methods = propertyOf(hello, 'methods', isArray) ?? [];
     return {
@@ -169,20 +167,23 @@ function answersOf(input: CorePortInput): Op<boolean, CoreError> {
   });
 }
 
-export function corePort(input: CorePortInput): CorePort {
-  const port: CorePort = {
+export function corePort(input: CorePortInput): HerdrPort {
+  const port: HerdrPort = {
+    name: HERDR_NAME,
+    workerRules: HERDR_WORKER_RULES,
     version: () =>
       op<{ errors: CoreError }>('core-version')(async (ctx) => {
-        const hello = await ctx.use(call(input, 'hello', { generation: CORE_GENERATION }));
+        const hello = await ctx.use(call(input, 'hello', { generation: HERDR_GENERATION }));
         return propertyOf(hello, 'version', isString) ?? '';
       }),
     answers: () => answersOf(input),
-    coreID: () =>
+    instanceID: () =>
       op<{ errors: CoreError }>('core-id')(async (ctx) => {
         const status = await ctx.use(call(input, 'server.status', {}));
         return propertyOf(propertyOf(status, 'core', isRecord), 'id', isString);
       }),
     contract: () => contractOf(input),
+    gaps: () => map(checkCore({ contract: () => contractOf(input) }), gapsOf),
     terminals: () =>
       op<{ errors: CoreError }>('core-terminals')(async (ctx) => {
         const listed = await ctx.use(call(input, 'terminal.list', {}));
@@ -204,7 +205,7 @@ export function corePort(input: CorePortInput): CorePort {
                 [CORE_LABELS.slot]: open.name,
                 [CORE_LABELS.summary]: 'free',
                 [CORE_LABELS.where]: open.where,
-                ...(open.space === undefined ? {} : { [CORE_LABELS.space]: open.space }),
+                ...(open.placement === undefined ? {} : { [HERDR_LABELS.space]: open.placement }),
               },
               no_parent: true,
               no_notify: true,
@@ -222,6 +223,22 @@ export function corePort(input: CorePortInput): CorePort {
       op<{ errors: CoreError }>('core-terminal-labels')(async (ctx) =>
         labelsOf(await ctx.use(call(input, 'terminal.get', { terminal }))),
       ),
+    placementOf: (terminal) =>
+      op<{ errors: CoreError }>('core-placement')(
+        async (ctx) =>
+          labelsOf(await ctx.use(call(input, 'terminal.get', { terminal })))[HERDR_LABELS.space],
+      ),
+    place: (name, placement) =>
+      op<{ errors: CoreError }>('core-place')(async (ctx) => {
+        await ctx.use(
+          guarded(input, name, (address) =>
+            call(input, 'terminal.label', {
+              terminal: address,
+              labels: { [HERDR_LABELS.space]: placement },
+            }),
+          ),
+        );
+      }),
     label: (name, labels) =>
       op<{ errors: CoreError }>('core-label')(async (ctx) => {
         await ctx.use(

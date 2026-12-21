@@ -4,12 +4,9 @@ import { BODY_MAX } from '../src/result.ts';
 import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import {
-  CORE_RULE,
   GATES_RULE,
-  ORDER_RULES,
   orderRulesOf,
   READ_ONLY_FIRST_RULE,
-  READ_ONLY_RULES,
   renderFollowUp,
   renderOrder,
   swapExampleOf,
@@ -27,8 +24,14 @@ const HEADINGS = [
   '## How you answer',
 ];
 
+const HOST_RULE = 'Do not touch a terminal of the session host that you did not open.';
+const ORDER_RULES = orderRulesOf(false, [HOST_RULE]);
+const READ_ONLY_RULES = orderRulesOf(true, [HOST_RULE]);
+
 function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
-  return renderOrder(sampleOrder({ rules: orderRulesOf(patch.worktree === null), ...patch }));
+  return renderOrder(
+    sampleOrder({ rules: orderRulesOf(patch.worktree === null, [HOST_RULE]), ...patch }),
+  );
 }
 
 describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the seven rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
@@ -66,12 +69,15 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[ADWX-11] the rules forbid a worker to kill, remove, keep or restart a terminal of herdr-core and to end a session', () => {
+  it('[ADWX-11] the rules of the session host stand as rule 9, after the token rule and before the gate rule, and the work order names no host program itself (valid)', () => {
     const text = orderWith();
-    expect(CORE_RULE).toBe(
-      'Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.',
-    );
-    expect(text).toContain(`${String(ORDER_RULES.indexOf(CORE_RULE) + 1)}. ${CORE_RULE}`);
+    expect(ORDER_RULES.indexOf(HOST_RULE)).toBe(8);
+    expect(text).toContain(`9. ${HOST_RULE}`);
+    expect(text).toContain(`10. ${GATES_RULE}`);
+    const bare = orderRulesOf(false, []);
+    expect(bare).toHaveLength(10);
+    expect(bare.join('\n')).not.toMatch(/\bhc\b|herdr/iu);
+    expect(orderRulesOf(false, ['one', 'two']).slice(8, 10)).toStrictEqual(['one', 'two']);
   });
 
   it('[ADWX-03] red names expectedRedFailures, a review state the independence, decide the two-part pick', () => {
@@ -297,8 +303,8 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(WRITE_FIRST_RULE).toBe(
       'Work only in the worktree. Write other files only in the run folder.',
     );
-    expect(orderRulesOf(true)).toStrictEqual(READ_ONLY_RULES);
-    expect(orderRulesOf(false)).toStrictEqual(ORDER_RULES);
+    expect(orderRulesOf(true, [HOST_RULE])).toStrictEqual(READ_ONLY_RULES);
+    expect(orderRulesOf(false, [HOST_RULE])).toStrictEqual(ORDER_RULES);
     expect(READ_ONLY_RULES.slice(1)).toStrictEqual(ORDER_RULES.slice(1));
     const readOnly = orderWith({ worktree: null }).split('\n');
     expect(readOnly).toContain(`1. ${READ_ONLY_FIRST_RULE}`);

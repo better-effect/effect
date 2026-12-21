@@ -1,11 +1,11 @@
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { corePort } from '@better-effect/zf-session-host-herdr';
+import { corePort, herdrHost } from '@better-effect/zf-session-host-herdr';
 import { UsageError } from '@better-effect/zf-model';
 import { parseFlags } from '../src/flags.ts';
 import type { Answer } from '@better-effect/zf-model';
-import { ensureSlots, spaceLine, spaceOf } from '@better-effect/zf-sessions';
+import { ensureSlots, spaceOf } from '@better-effect/zf-sessions';
 import {
   result,
   scriptedCore,
@@ -28,7 +28,6 @@ import {
 
 const FIRST = 'mbp-worker-1';
 const SONNET = 'claude-sonnet-5-5';
-const SPACE_LABEL = 'herdr.space';
 
 function answerOf(): Answer {
   return sampleAnswer({ lines: [{ harness: 'claude', model: SONNET, workers: 1 }] });
@@ -43,14 +42,20 @@ function withTerminal(space: string | undefined, over: Partial<RigOptions> = {})
     state: sampleState({ slots: [sampleSlot()] }),
     core: {
       coreId: SERVER,
-      terminals: [{ name: FIRST, address: 't1', ...(space === undefined ? {} : { space }) }],
+      terminals: [
+        { name: FIRST, address: 't1', ...(space === undefined ? {} : { placement: space }) },
+      ],
     },
     ...over,
   });
 }
 
-function spaceLabels(rig: Rig): readonly (readonly unknown[])[] {
-  return callsOf(rig.core, 'label').filter((args) => JSON.stringify(args).includes(SPACE_LABEL));
+function placeCalls(rig: Rig): readonly (readonly unknown[])[] {
+  return callsOf(rig.core, 'place');
+}
+
+async function placementOf(rig: Rig, name: string): Promise<string | undefined> {
+  return valueOf(await runOp(rig.core.placementOf(name)));
 }
 
 describe("space: unit tests generated from this BDD description: Given a Herdr space that a person names with --space, with AGENT_DIRECTOR_SPACE, or through the terminal that runs the director, When the sessions are opened or reused, Then every slot terminal that the director opens carries the label herdr.space with the id, a reused terminal gets the label repaired when it is missing or differs, a terminal that is not the director's is never labelled, no label is written when no space is known, and the summary says whether the sessions show as tabs or stay hidden", () => {
@@ -73,26 +78,30 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
   it('[ADSP-02] the flag wins over the variable, the variable over the terminal, and a blank variable counts as none (valid)', async () => {
     const core = fakeSessionHost({
       coreId: SERVER,
-      terminals: [{ name: 'term-9', space: 'from-terminal' }],
+      terminals: [{ name: 'term-9', placement: 'from-terminal' }],
     });
     const env = { AGENT_DIRECTOR_SPACE: 'from-env', HC_TERMINAL_ID: 'term-9' };
     const flagged = sampleFlags({ space: 'from-flag' });
-    expect(valueOf(await runOp(spaceOf({ flags: flagged, env, core })))).toBe('from-flag');
-    expect(valueOf(await runOp(spaceOf({ flags: sampleFlags(), env, core })))).toBe('from-env');
+    expect(valueOf(await runOp(spaceOf({ flags: flagged, env, core, host: herdrHost })))).toBe(
+      'from-flag',
+    );
+    expect(
+      valueOf(await runOp(spaceOf({ flags: sampleFlags(), env, core, host: herdrHost }))),
+    ).toBe('from-env');
     expect(core.calls).toHaveLength(0);
     const blank = { AGENT_DIRECTOR_SPACE: '  ', HC_TERMINAL_ID: 'term-9' };
-    expect(valueOf(await runOp(spaceOf({ flags: sampleFlags(), env: blank, core })))).toBe(
-      'from-terminal',
-    );
+    expect(
+      valueOf(await runOp(spaceOf({ flags: sampleFlags(), env: blank, core, host: herdrHost }))),
+    ).toBe('from-terminal');
   });
 
   it('[ADSP-03] with neither flag nor variable the space is the herdr.space label of the terminal in HC_TERMINAL_ID; no label, no terminal, an unreadable terminal and a dry run give no space (valid, invalid, exceptional)', async () => {
     const core = fakeSessionHost({
       coreId: SERVER,
-      terminals: [{ name: 'term-9', space: 'sp3' }, { name: 'bare' }],
+      terminals: [{ name: 'term-9', placement: 'sp3' }, { name: 'bare' }],
     });
     const space = async (env: Readonly<Record<string, string | undefined>>, dryRun = false) =>
-      valueOf(await runOp(spaceOf({ flags: sampleFlags({ dryRun }), env, core })));
+      valueOf(await runOp(spaceOf({ flags: sampleFlags({ dryRun }), env, core, host: herdrHost })));
     expect(await space({ HC_TERMINAL_ID: 'term-9' })).toBe('sp3');
     expect(await space({ HC_TERMINAL_ID: 'bare' })).toBeUndefined();
     expect(await space({ HC_TERMINAL_ID: 'missing' })).toBeUndefined();
@@ -103,13 +112,18 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     expect(core.calls).toHaveLength(before);
     const broken = fakeSessionHost({
       coreId: SERVER,
-      terminals: [{ name: 'term-9', space: 'sp3' }],
+      terminals: [{ name: 'term-9', placement: 'sp3' }],
     });
-    broken.failNext('terminalLabels', 'no-answer');
+    broken.failNext('placementOf', 'no-answer');
     expect(
       valueOf(
         await runOp(
-          spaceOf({ flags: sampleFlags(), env: { HC_TERMINAL_ID: 'term-9' }, core: broken }),
+          spaceOf({
+            flags: sampleFlags(),
+            env: { HC_TERMINAL_ID: 'term-9' },
+            core: broken,
+            host: herdrHost,
+          }),
         ),
       ),
     ).toBeUndefined();
@@ -119,9 +133,9 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     const scripted = scriptedCore(() => result({ name: 's1', address: 't1' }));
     const port = corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS });
     const base = { name: 's1', cwd: '/repo', shell: 'zsh', where: 's1 model' };
-    await runOp(port.open({ ...base, space: 'sp9' }));
+    await runOp(port.open({ ...base, placement: 'sp9' }));
     await runOp(port.open(base));
-    await runOp(port.open({ ...base, space: undefined }));
+    await runOp(port.open({ ...base, placement: undefined }));
     const labels = scripted.sent.map((line) => line.params['labels']);
     expect(labels).toStrictEqual([
       {
@@ -157,38 +171,34 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
   });
 
   it('[ADSP-06] a new slot terminal is opened with the space, and carries the herdr.space label (valid)', async () => {
-    const rig = sessionRig({ space: 'sp1' });
+    const rig = sessionRig({ placement: 'sp1' });
     await ensure(rig);
     expect(callsOf(rig.core, 'open')).toHaveLength(1);
-    expect(callsOf(rig.core, 'open')[0]).toMatchObject([{ name: FIRST, space: 'sp1' }]);
-    expect(rig.core.labelsOf(FIRST)?.[SPACE_LABEL]).toBe('sp1');
+    expect(callsOf(rig.core, 'open')[0]).toMatchObject([{ name: FIRST, placement: 'sp1' }]);
+    expect(await placementOf(rig, FIRST)).toBe('sp1');
     expect(rig.core.labelsOf(FIRST)?.['ad']).toBe('agent-director');
-    expect(spaceLabels(rig)).toStrictEqual([]);
+    expect(placeCalls(rig)).toStrictEqual([]);
   });
 
   it('[ADSP-07] a reused terminal with no label or another label gets the label repaired, with one event; the right label writes nothing (valid)', async () => {
-    const missing = withTerminal(undefined, { space: 'sp1' });
+    const missing = withTerminal(undefined, { placement: 'sp1' });
     await ensure(missing);
-    expect(spaceLabels(missing)).toStrictEqual([[FIRST, { [SPACE_LABEL]: 'sp1' }]]);
-    expect(missing.core.labelsOf(FIRST)?.[SPACE_LABEL]).toBe('sp1');
+    expect(placeCalls(missing)).toStrictEqual([[FIRST, 'sp1']]);
+    expect(await placementOf(missing, FIRST)).toBe('sp1');
     expect(missing.log.events.filter((event) => event.event === 'space-label-set')).toHaveLength(1);
-    const other = withTerminal('old', { space: 'sp1' });
+    const other = withTerminal('old', { placement: 'sp1' });
     await ensure(other);
-    expect(other.core.labelsOf(FIRST)?.[SPACE_LABEL]).toBe('sp1');
-    const right = withTerminal('sp1', { space: 'sp1' });
+    expect(await placementOf(other, FIRST)).toBe('sp1');
+    const right = withTerminal('sp1', { placement: 'sp1' });
     await ensure(right);
-    expect(spaceLabels(right)).toStrictEqual([]);
+    expect(placeCalls(right)).toStrictEqual([]);
     expect(right.log.events.some((event) => event.event.startsWith('space-label'))).toBe(false);
   });
 
   it('[ADSP-08] a refused repair is logged and the slot still starts (exceptional)', async () => {
     const rig = withTerminal(undefined, {
-      space: 'sp1',
-      wrap: (base) => ({
-        ...base,
-        label: (name, labels) =>
-          SPACE_LABEL in labels ? failing('unavailable') : base.label(name, labels),
-      }),
+      placement: 'sp1',
+      wrap: (base) => ({ ...base, place: () => failing('unavailable') }),
     });
     const report = valueOf(await ensure(rig));
     expect(report?.reports[0]?.start).toBe('ready');
@@ -202,27 +212,29 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     expect(callsOf(fresh.core, 'open')[0]).toStrictEqual([
       { name: FIRST, cwd: '/work/effect', shell: '/bin/zsh', where: `${FIRST} ${SONNET}` },
     ]);
-    expect(fresh.core.labelsOf(FIRST)?.[SPACE_LABEL]).toBeUndefined();
+    expect(await placementOf(fresh, FIRST)).toBeUndefined();
     const kept = withTerminal('by-hand');
     await ensure(kept);
-    expect(spaceLabels(kept)).toStrictEqual([]);
-    expect(kept.core.labelsOf(FIRST)?.[SPACE_LABEL]).toBe('by-hand');
+    expect(placeCalls(kept)).toStrictEqual([]);
+    expect(await placementOf(kept, FIRST)).toBe('by-hand');
   });
 
   it("[ADSP-10] a terminal with the name of a slot that is not the director's gets no label (invalid; safety)", async () => {
     const rig = sessionRig({
       state: sampleState({ slots: [sampleSlot()] }),
       core: { coreId: SERVER, terminals: [{ name: FIRST, address: 't1', ours: false }] },
-      space: 'sp1',
+      placement: 'sp1',
     });
     const report = valueOf(await ensure(rig));
     expect(report?.reports[0]?.start).toBe('needs-person');
     expect(callsOf(rig.core, 'label')).toHaveLength(0);
+    expect(placeCalls(rig)).toHaveLength(0);
   });
 
   it('[ADSP-11] the line of the space names the id when known and names --space when not (valid, invalid)', () => {
-    expect(spaceLine('sp7')).toBe('Herdr window: each session shows as a tab in the space sp7.');
-    expect(spaceLine(undefined)).toBe(
+    const line = herdrHost.texts.placementLine;
+    expect(line('sp7')).toBe('Herdr window: each session shows as a tab in the space sp7.');
+    expect(line(undefined)).toBe(
       'Herdr window: the sessions stay hidden. Give --space <id> to show each one as a tab.',
     );
   });

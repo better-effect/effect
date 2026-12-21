@@ -15,7 +15,7 @@ import {
   terminalPrompter,
 } from '@better-effect/zf-host-node';
 import { HOME_FILES, homeOf } from '@better-effect/zf-model';
-import { HARNESSES, SESSION_HOSTS } from '@better-effect/zf-registry';
+import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { makeLog } from '@better-effect/zf-state';
 import { pickBoardSource, ghCounter, trackerPort } from '@better-effect/zf-tracker-github';
@@ -70,7 +70,7 @@ function entryOf(): Op<number, ContributeExit> {
       directorFiles({ home, commonDir, scratchFolder, pid: process.pid, isAlive });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
     const core: ContributeDeps['core'] = (command) =>
-      SESSION_HOSTS.herdr({
+      DEFAULT_SESSION_HOST.connect({
         command,
         exec,
         harnessOf: programLookup(ids),
@@ -97,6 +97,7 @@ function entryOf(): Op<number, ContributeExit> {
       userHome: homedir(),
       harnesses: HARNESSES,
       git,
+      sessionHost: DEFAULT_SESSION_HOST,
       core,
       tracker,
       slotsOf,
