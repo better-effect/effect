@@ -242,6 +242,31 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     expect(texts.get('plan-ready')).toBe('`PLAN READY round=<r> planner=<id> model=<model>`.');
   });
 
+  it('[ADMK-14B] a trace text with the outcome stopped parses, and an unknown outcome does not (valid, invalid)', () => {
+    const stopped = traceText({
+      worker: AGENT,
+      model: 'm',
+      run: RUN_A,
+      outcome: 'stopped',
+      offPath: 0,
+      tokens: 'unknown',
+      cost: 0,
+      read: [],
+      extra: [],
+    });
+    expect(parseMarker({ id: 3, createdAt: AT, body: stopped })).toMatchObject({
+      kind: 'trace',
+      outcome: 'stopped',
+    });
+    expect(
+      parseMarker({
+        id: 3,
+        createdAt: AT,
+        body: stopped.replace('outcome=stopped', 'outcome=lost-in-space'),
+      }),
+    ).toBeUndefined();
+  });
+
   it('[ADMK-14] a trace text and a released line print and parse by name', () => {
     const text = traceText({
       worker: AGENT,

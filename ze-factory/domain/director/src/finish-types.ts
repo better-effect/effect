@@ -36,7 +36,7 @@ export interface MadeResult {
 export interface FinishRequest {
   readonly slot: string;
   readonly from: 'result' | 'made' | 'release';
-  readonly outcome?: 'failed' | 'ownership-lost';
+  readonly outcome?: 'failed' | 'ownership-lost' | 'stopped';
   readonly cause?: string;
   readonly reason?: string;
   readonly made?: MadeResult;

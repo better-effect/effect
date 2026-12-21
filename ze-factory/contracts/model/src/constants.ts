@@ -61,6 +61,7 @@ export const START_BREAKER_WINDOW_MS = 1_800_000;
 export const DEFAULT_BASE_REF = 'origin/main';
 export const HOME_FOLDER = '.better-effect/agent-director';
 export const HOME_VARIABLE = 'AGENT_DIRECTOR_HOME';
+export const STATE_VERSION = 3;
 export const HEAVY_LANES_FOLDER = '.better-effect/heavy-lanes';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';
 export const NO_PUSH_URL = 'no-push://agent-director';

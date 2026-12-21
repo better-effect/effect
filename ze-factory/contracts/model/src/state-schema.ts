@@ -1,4 +1,4 @@
-import { HARNESS_ID_PATTERN, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
+import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import type { Answer, DirectorState, HoldBy, Outcome, ReleaseReason } from './model.ts';
 import type { SessionState, SlotPhase } from './model.ts';
@@ -46,6 +46,7 @@ const OUTCOMES = Object.freeze([
   'failed',
   'needs-input',
   'ownership-lost',
+  'stopped',
 ] as const satisfies readonly Outcome[]);
 const RELEASE_REASONS = Object.freeze([
   'done',
@@ -151,13 +152,22 @@ const CAPS = Object.freeze(
 );
 
 const COOLDOWN = Object.freeze(
-  record({ issue: whole(), until: text(), why: text(), failures: whole() }),
+  record(
+    {
+      issue: whole(),
+      until: text(),
+      why: text(),
+      failures: whole(),
+      director: record({ count: whole(), cause: text() }),
+    },
+    ['director'],
+  ),
 );
 
 export const STATE_SCHEMA = Object.freeze(
   schemaOf(
     record({
-      version: only(2),
+      version: only(STATE_VERSION),
       repository: text(),
       mainClone: text(),
       baseRef: text(),

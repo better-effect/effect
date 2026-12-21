@@ -1,6 +1,7 @@
 import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
 import type { Board, Pick } from '@better-effect/tools-pick';
 import type { Agent } from '@better-effect/zf-session-host-contract';
+import { skipWhyOf } from '@better-effect/zf-model';
 import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 
@@ -78,15 +79,11 @@ export function missingFirst(picks: readonly Pick[], first: readonly number[]): 
   return first.filter((number) => !picks.some((pick) => pick.number === number));
 }
 
-const FAILURES_BEFORE_SKIP = 2;
-
 function cooldownSkip(line: Pick, state: DirectorState, now: number): string | undefined {
   const cooldown = state.cooldowns.find((each) => each.issue === line.number);
   if (cooldown === undefined) return undefined;
   if (Date.parse(cooldown.until) > now) return `cooldown until ${cooldown.until}`;
-  return cooldown.failures >= FAILURES_BEFORE_SKIP
-    ? `failed ${String(cooldown.failures)} times`
-    : undefined;
+  return skipWhyOf(cooldown);
 }
 
 function prsSkip(line: Pick, state: DirectorState): string | undefined {

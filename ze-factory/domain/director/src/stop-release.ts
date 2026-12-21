@@ -20,7 +20,7 @@ export function finishStopped(
       settle(
         ports.finish({
           slot,
-          cause: { kind: 'failed', cause: STOP_CAUSE, outcome: 'failed' },
+          cause: { kind: 'failed', cause: STOP_CAUSE, outcome: 'stopped' },
           from: 'release',
           keepWorktree: true,
           stopping,

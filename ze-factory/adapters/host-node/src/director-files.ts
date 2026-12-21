@@ -22,6 +22,7 @@ import {
 import {
   StateError,
   HOME_FILES,
+  STATE_VERSION,
   runFolderOf,
   isAnswer,
   isDirectorState,
@@ -72,11 +73,13 @@ function invalid(file: string, problems: readonly string[]): StateError {
   return new StateError({ message: `${file}: ${problems.join('; ')}`, file, problems });
 }
 
-const OLDER_RUNNER =
-  'this state was written by an older runner (state version 1); remove the file once no runner runs';
+function olderRunner(version: number): string {
+  return `this state was written by an older runner (state version ${String(version)}); remove the file once no runner runs`;
+}
 
-function isOlderState(value: unknown): boolean {
-  return isRecord(value) && value['version'] === 1;
+function olderVersionOf(value: unknown): number | undefined {
+  const version = isRecord(value) ? value['version'] : undefined;
+  return typeof version === 'number' && version < STATE_VERSION ? version : undefined;
 }
 
 function stateStore(input: DirectorFilesInput): StateStore {
@@ -96,7 +99,8 @@ function stateStore(input: DirectorFilesInput): StateStore {
         if (text === undefined) return undefined;
         const parsed = parseJson(text);
         if (parsed.kind !== 'ok') return ctx.fail(invalid(stateFile, ['not JSON']));
-        if (isOlderState(parsed.value)) return ctx.fail(invalid(stateFile, [OLDER_RUNNER]));
+        const older = olderVersionOf(parsed.value);
+        if (older !== undefined) return ctx.fail(invalid(stateFile, [olderRunner(older)]));
         const problems = stateProblems(parsed.value);
         if (problems.length > 0 || !isDirectorState(parsed.value)) {
           return ctx.fail(invalid(stateFile, problems));

@@ -114,6 +114,7 @@ const OUTCOMES: readonly string[] = Object.freeze([
   'paused',
   'failed',
   'ownership-lost',
+  'stopped',
 ]);
 const NONE = 'none';
 
