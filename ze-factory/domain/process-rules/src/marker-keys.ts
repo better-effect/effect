@@ -194,7 +194,7 @@ const AUTHOR_WORDS: Readonly<Record<MarkerWord, MarkerKey>> = Object.freeze({
   DISPUTE: 'dispute',
 });
 
-export function markerKeyOf(firstLine: string): MarkerKey | 'never' | undefined {
+export function markerKeyOfLine(firstLine: string): MarkerKey | 'never' | undefined {
   const text = firstLine.replace(/\r$/u, '');
   const found = MARKER_LINES.find((entry) => entry.pattern.test(text));
   if (found !== undefined) return found.key;
@@ -222,7 +222,7 @@ export function itemMarkersOf(snapshot: ItemSnapshot): readonly ItemMarker[] {
   return [...issue, ...pull]
     .flatMap(({ comment, on }): readonly ItemMarker[] => {
       const firstLine = firstLineOf(comment.body);
-      const key = markerKeyOf(firstLine);
+      const key = markerKeyOfLine(firstLine);
       return key === undefined || key === 'never'
         ? []
         : [
@@ -241,7 +241,7 @@ export function itemMarkersOf(snapshot: ItemSnapshot): readonly ItemMarker[] {
     .toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 }
 
-export function roundOf(marker: ItemMarker): number | undefined {
+export function markerRoundOf(marker: ItemMarker): number | undefined {
   return countOrNone(marker.fields.get('round'));
 }
 
@@ -253,7 +253,7 @@ function nextRound(rounds: readonly number[]): number {
 export function expectedMarkerRound(markers: readonly ItemMarker[], word: MarkerWord): number {
   const key = AUTHOR_WORDS[word];
   return nextRound(
-    markers.filter((marker) => marker.key === key).map((marker) => roundOf(marker) ?? 0),
+    markers.filter((marker) => marker.key === key).map((marker) => markerRoundOf(marker) ?? 0),
   );
 }
 
@@ -265,7 +265,7 @@ export function expectedVerdictRound(markers: readonly ItemMarker[], stage: Revi
   return nextRound(
     markers
       .filter((marker) => isVerdict(marker) && marker.fields.get('stage') === stage)
-      .map((marker) => roundOf(marker) ?? 0),
+      .map((marker) => markerRoundOf(marker) ?? 0),
   );
 }
 

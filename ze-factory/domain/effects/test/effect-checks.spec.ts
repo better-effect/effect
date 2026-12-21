@@ -13,7 +13,7 @@ import {
   expectedMarkerRound,
   expectedVerdictRound,
   itemMarkersOf,
-  markerKeyOf,
+  markerKeyOfLine,
   MARKER_LINES,
   NEVER_POSTED,
   uncoveredKeys,
@@ -109,7 +109,7 @@ describe('effect-checks: unit tests generated from this BDD description: Given a
       expect(text, key).toBeDefined();
       const sample = /`([^`]+)`/u.exec(text ?? '')?.[1] ?? '';
       const line = sample.replaceAll('<low|medium|high>', 'low').replaceAll(/<[^>]*>/gu, 'x1');
-      expect(markerKeyOf(line), `${key}: ${line}`).toBe(key);
+      expect(markerKeyOfLine(line), `${key}: ${line}`).toBe(key);
     }
   });
 
@@ -231,7 +231,7 @@ describe('effect-checks: unit tests generated from this BDD description: Given a
       'ANSWER (owner, today): x',
       'REVIEW GRANT stage=x',
     ]) {
-      expect(markerKeyOf(line)).toBe('never');
+      expect(markerKeyOfLine(line)).toBe('never');
       expect(checkMarkerBody('plan-gap', line, factsOf())).toContain('agent-director only');
     }
     expect(NEVER_POSTED).toContain('review-grant');
@@ -422,7 +422,7 @@ describe('effect-checks: unit tests generated from this BDD description: Given a
   });
 
   it('[ECK-26] a CRLF first line is the same marker', () => {
-    expect(markerKeyOf('MERGE CONFLICT\r')).toBe('conflict');
+    expect(markerKeyOfLine('MERGE CONFLICT\r')).toBe('conflict');
     expect(checkMarkerBody('conflict', 'MERGE CONFLICT\r\nthe body', factsOf())).toBeUndefined();
   });
 

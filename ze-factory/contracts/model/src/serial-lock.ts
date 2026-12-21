@@ -10,7 +10,7 @@ export type Attempt<A> =
 export interface SerialLock {
   readonly run: <A, E>(work: Op<A, E>) => Op<A, E>;
 }
-export function attempt<A>(source: Op<A, GitError>): Op<Attempt<A>> {
+export function attemptGit<A>(source: Op<A, GitError>): Op<Attempt<A>> {
   return recover(
     map(source, (value): Attempt<A> => ({ ok: true, value })),
     {

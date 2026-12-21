@@ -5,7 +5,7 @@ import type { WorkState, WorktreeRecord } from '@better-effect/zf-model/internal
 import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
 import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
 import { sameSha } from '@better-effect/zf-model/internal/sha.ts';
-import { attempt } from '@better-effect/zf-model/internal/serial-lock.ts';
+import { attemptGit } from '@better-effect/zf-model/internal/serial-lock.ts';
 import type { SerialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
 import type {
   Continued,
@@ -107,7 +107,7 @@ function reuseWorktree(
   plan: Extract<WorktreePlan, { kind: 'reuse' }>,
 ): Op<WorktreeMade, StateError> {
   return op<{ errors: StateError }>('reuse-worktree')(async (ctx) => {
-    const marked = await ctx.use(attempt(git.markWorktree(plan.path, input.runId)));
+    const marked = await ctx.use(attemptGit(git.markWorktree(plan.path, input.runId)));
     if (!marked.ok) return failed('worktree-add-failed', marked.detail, undefined);
     const record: WorktreeRecord = {
       path: plan.path,
@@ -118,7 +118,7 @@ function reuseWorktree(
       madeByThisRun: false,
     };
     await ctx.use(input.record(record));
-    const head = await ctx.use(attempt(git.head(plan.path)));
+    const head = await ctx.use(attemptGit(git.head(plan.path)));
     return { kind: 'made', record, baseSha: head.ok ? head.value : '', note: undefined };
   });
 }
@@ -129,7 +129,7 @@ function fetchFirst(
 ): Op<WorktreeMade | undefined, StateError> {
   return op<{ errors: StateError }>('fetch-before-add')(async (ctx) => {
     if (plan.fetch === undefined) return undefined;
-    const fetched = await ctx.use(attempt(git.fetch(plan.fetch)));
+    const fetched = await ctx.use(attemptGit(git.fetch(plan.fetch)));
     return fetched.ok ? undefined : failed('worktree-add-failed', fetched.detail, undefined);
   });
 }
@@ -153,23 +153,23 @@ function addWorktree(
     const { path } = plan.add;
     const refused = await ctx.use(fetchFirst(git, plan));
     if (refused !== undefined) return refused;
-    const added = await ctx.use(attempt(lock.run(git.addWorktree(plan.add))));
+    const added = await ctx.use(attemptGit(lock.run(git.addWorktree(plan.add))));
     if (!added.ok) return failed('worktree-add-failed', added.detail, undefined);
     const record = recordOf(plan, path, input.scratch);
-    const marked = await ctx.use(attempt(git.markWorktree(path, input.runId)));
+    const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runId)));
     await ctx.use(input.record(record));
     if (!marked.ok) return failed('worktree-add-failed', marked.detail, record);
     if (plan.fastForward !== undefined) {
-      const forwarded = await ctx.use(attempt(git.merge(path, plan.fastForward, 'ff-only')));
+      const forwarded = await ctx.use(attemptGit(git.merge(path, plan.fastForward, 'ff-only')));
       if (!forwarded.ok) return failed('worktree-add-failed', forwarded.detail, record);
       if (forwarded.value === 'conflict') {
         return failed('worktree-add-failed', `fast-forward to ${plan.fastForward} refused`, record);
       }
     }
     if (plan.catchUp !== undefined) {
-      await ctx.use(attempt(git.merge(path, plan.catchUp, 'ff-only')));
+      await ctx.use(attemptGit(git.merge(path, plan.catchUp, 'ff-only')));
     }
-    const head = await ctx.use(attempt(git.head(path)));
+    const head = await ctx.use(attemptGit(git.head(path)));
     if (!head.ok) return failed('worktree-add-failed', head.detail, record);
     const wrong = headProblem(plan, head.value);
     if (wrong !== undefined) return failed('worktree-add-failed', wrong, record);

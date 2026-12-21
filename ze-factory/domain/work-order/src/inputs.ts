@@ -16,7 +16,7 @@ import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
 import { FAILED_EXCLUDED } from './route.ts';
 import type { Marker, MarkerText } from '@better-effect/zf-process-rules/internal/route-facts.ts';
 import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
-import { attempt } from '@better-effect/zf-model/internal/serial-lock.ts';
+import { attemptGit } from '@better-effect/zf-model/internal/serial-lock.ts';
 import { checkStateOf } from './snapshot.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT, nextQuestionText } from './next-question.ts';
 
@@ -230,11 +230,11 @@ function readLog(tracker: TrackerPort, run: number): Op<string> {
 
 function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
   return op('read-diff')(async (ctx) => {
-    const remote = await ctx.use(attempt(git.remoteHead(input.branch)));
+    const remote = await ctx.use(attemptGit(git.remoteHead(input.branch)));
     if (!remote.ok || remote.value === undefined) return undefined;
     const range = `origin/main...origin/${input.branch}`;
-    const patch = await ctx.use(attempt(git.diff(input.mainClone, range, false)));
-    const names = await ctx.use(attempt(git.diff(input.mainClone, range, true)));
+    const patch = await ctx.use(attemptGit(git.diff(input.mainClone, range, false)));
+    const names = await ctx.use(attemptGit(git.diff(input.mainClone, range, true)));
     if (!patch.ok) return { kind: 'unreadable', text: patch.detail };
     if (!names.ok) return { kind: 'unreadable', text: names.detail };
     return {
