@@ -10,6 +10,7 @@ import {
   fakeExec,
   fakeLog,
   SAMPLE_MAIN_CLONE,
+  SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   sampleOrder,
 } from '@better-effect/zf-testkit';
@@ -64,6 +65,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
           ? []
           : [{ path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' }],
       ...seed.git,
+      marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
     },
   });
   const guarded: GitPort = {

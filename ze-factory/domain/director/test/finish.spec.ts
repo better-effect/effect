@@ -8,6 +8,7 @@ import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {
   SAMPLE_AGENT,
   SAMPLE_ISSUE,
+  SAMPLE_MAIN_CLONE,
   SAMPLE_MODEL,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
@@ -16,6 +17,8 @@ import {
 
 const ISSUE = SAMPLE_ISSUE;
 const BODY = 'bodies/0.md';
+const OWN_MARK = { [WORKTREE]: SAMPLE_RUN };
+const SCRATCH = `${SAMPLE_MAIN_CLONE}/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}`;
 const PUSHED = { [`${WORKTREE} origin/issue-${String(ISSUE)}..HEAD`]: 0 };
 const PLAN_READY = `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`;
 const readyComment: ResultEffect = {
@@ -701,6 +704,89 @@ describe('finish: invalid input and refusals', () => {
     expect(bodies(bench).at(-1)).toContain(
       'worktree kept: /work/wt (the processes could not be listed)',
     );
+  });
+
+  it('[FIN-39] a worktree with no mark, with a mark that cannot be read, or with the mark of another run is kept and never removed (invalid)', async () => {
+    const none = await started(completedSeed({ git: { marks: {} } }));
+    none.git.failNext('readWorktreeMark', 'unreadable');
+    await runFinish(none);
+    expect(none.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(none).at(-1)).toContain('worktree kept: /work/wt (its mark could not be read)');
+    const bare = await started(completedSeed({ git: { marks: {} } }));
+    await runFinish(bare);
+    expect(bare.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(bare).at(-1)).toContain('worktree kept: /work/wt (it has no mark of this run)');
+    const other = await started(completedSeed({ git: { marks: { [WORKTREE]: 'x/y/z@1' } } }));
+    await runFinish(other);
+    expect(other.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(other).at(-1)).toContain('worktree kept: /work/wt (it belongs to another run)');
+  });
+
+  it('[FIN-40] a scratch worktree of the run is removed without force only when it is clean, holds no ignored work, runs no process and holds no commit that is not pushed (valid)', async () => {
+    const scratch = `${SCRATCH}/red-review-7`;
+    const bench = await started(
+      completedSeed({
+        git: {
+          worktrees: [
+            { path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' },
+            { path: scratch, head: 'b'.repeat(40), branch: undefined },
+          ],
+          marks: { ...OWN_MARK, [scratch]: SAMPLE_RUN },
+          ignored: { [scratch]: ['node_modules/', '.nx/'] },
+        },
+      }),
+    );
+    await runFinish(bench);
+    const removals = bench.git.calls.filter((call) => call.method === 'removeWorktree');
+    expect(removals.map((call) => call.args)).toStrictEqual([
+      [WORKTREE, false],
+      [scratch, false],
+    ]);
+  });
+
+  it('[FIN-41] a scratch worktree with an uncommitted file, an ignored work file, a process, unpushed commits, no mark or the mark of another run is kept (invalid)', async () => {
+    const scratch = `${SCRATCH}/red-review-7`;
+    const listed = [
+      { path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' },
+      { path: scratch, head: 'b'.repeat(40), branch: undefined },
+    ];
+    const marked = { ...OWN_MARK, [scratch]: SAMPLE_RUN };
+    const cases: readonly {
+      readonly name: string;
+      readonly git: NonNullable<FinishSeed['git']>;
+    }[] = [
+      { name: 'dirty', git: { statuses: { [scratch]: ['?? merge.txt'] } } },
+      { name: 'ignored', git: { ignored: { [scratch]: ['ai-plans/note.md'] } } },
+      {
+        name: 'process',
+        git: { processes: { [scratch]: [{ pid: 5, command: 'node server.js' }] } },
+      },
+      {
+        name: 'unpushed',
+        git: {
+          ranges: { [`${scratch} origin/main..HEAD`]: 2 },
+          remote: { 'issue-3562': 'c'.repeat(40) },
+        },
+      },
+      { name: 'no mark', git: { marks: OWN_MARK } },
+      { name: 'other run', git: { marks: { ...OWN_MARK, [scratch]: 'x/y/z@1' } } },
+    ];
+    for (const item of cases) {
+      const bench = await started(
+        completedSeed({
+          git: { worktrees: listed, marks: marked, ...item.git },
+        }),
+      );
+      await runFinish(bench);
+      const removed = bench.git.calls
+        .filter((call) => call.method === 'removeWorktree')
+        .map((call) => call.args[0]);
+      expect(removed.includes(scratch), item.name).toBe(false);
+      expect(
+        bench.git.calls.some((call) => call.method === 'removeWorktree' && call.args[1] === true),
+        item.name,
+      ).toBe(false);
+    }
   });
 
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
