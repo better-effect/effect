@@ -121,7 +121,9 @@ function reviewRefused(candidate: Candidate, markers: readonly Marker[], worker:
   const model = ready?.fields.get('model');
   return (
     sameWorker(ready?.fields.get(author[1]), worker) ||
-    (model !== undefined && vendorOf(model) === worker.vendor) ||
+    (worker.sameVendorAllowed !== true &&
+      model !== undefined &&
+      vendorOf(model) === worker.vendor) ||
     reviewedBefore(candidate, markers, worker)
   );
 }

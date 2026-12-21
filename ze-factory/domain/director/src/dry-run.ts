@@ -13,8 +13,14 @@ import type { SlotPlan } from '@better-effect/zf-sessions';
 
 export const DRY_RUN_HEAD = 'dry run: nothing is written to the tracker and no session starts';
 
-function workerOfPlan(slot: SlotPlan): Worker {
-  return { id: slot.agentId, model: slot.model, vendor: slot.vendor, states: PICK_STATES };
+function workerOfPlan(slot: SlotPlan, plan: StartPlan): Worker {
+  return {
+    id: slot.agentId,
+    model: slot.model,
+    vendor: slot.vendor,
+    states: PICK_STATES,
+    sameVendorAllowed: plan.vendorPolicy.unknownAuthorsAllowed === true,
+  };
 }
 
 function wanted(plan: StartPlan, line: Pick): boolean {
@@ -36,7 +42,9 @@ function pickFor(
   reserved: Set<number>,
 ): Op<readonly string[]> {
   return op('dry-run-pick')(async (ctx) => {
-    const picks = await ctx.use(choose(read.board, workerOfPlan(slot), read.details, PICK_LIMIT));
+    const picks = await ctx.use(
+      choose(read.board, workerOfPlan(slot, plan), read.details, PICK_LIMIT),
+    );
     const wip = wipOf(knowledge.limitsText);
     const lines = orderLines(picks, plan.flags.first).filter(
       (line) => wanted(plan, line) && !reserved.has(line.number),

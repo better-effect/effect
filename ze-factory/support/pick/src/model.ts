@@ -126,6 +126,7 @@ export interface Worker {
   readonly model: string;
   readonly vendor: string;
   readonly states: readonly string[];
+  readonly sameVendorAllowed?: boolean;
 }
 
 export interface Candidate {

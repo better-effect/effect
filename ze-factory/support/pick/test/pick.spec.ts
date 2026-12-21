@@ -230,6 +230,23 @@ describe('pick', () => {
     expect(numbers(await chosen(board(issues), LUNA, details(comments)))).toStrictEqual([3]);
   });
 
+  it('[PK-05B] a worker that may review work of its own vendor gets the review of another worker of that vendor, and never the review of its own work (valid, invalid)', async () => {
+    const issues = [
+      issue(1, ['stage:plan-review']),
+      issue(2, ['stage:plan-review']),
+      issue(3, ['stage:plan-review']),
+    ];
+    const comments = new Map([
+      [1, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=worker-1 model=gpt-6-luna')]],
+      [2, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=vl-luna-2 model=gpt-6-luna')]],
+      [3, [said('2026-12-12T19:00', 'PLAN READY round=1 planner=worker-5 model=grok-4.6')]],
+    ]);
+    const waived = { ...LUNA, sameVendorAllowed: true };
+    expect(numbers(await chosen(board(issues), waived, details(comments)))).toStrictEqual([2, 3]);
+    const plain = { ...LUNA, sameVendorAllowed: false };
+    expect(numbers(await chosen(board(issues), plain, details(comments)))).toStrictEqual([3]);
+  });
+
   it('[PK-06] skips the implementation of an issue whose tests the worker wrote', async () => {
     const issues = [issue(1, ['stage:green']), issue(2, ['stage:green'])];
     const comments = new Map([
