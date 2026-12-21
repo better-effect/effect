@@ -2,7 +2,7 @@ export { BOARD_CONFIG } from './config.ts';
 export { factoryBoardState, filterByContributor } from './model/board.ts';
 export { boardEvents } from './model/events.ts';
 export { jobRows } from './model/jobs.ts';
-export { heldIssues, markedComments, skippedComments } from './model/marked.ts';
+export { heldIssues, markedComments, skippedComments, slotIssues } from './model/marked.ts';
 export { pullRows } from './model/pulls.ts';
 export { runnerCards } from './model/runners.ts';
 export { dayTotals } from './model/totals.ts';

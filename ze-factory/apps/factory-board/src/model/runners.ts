@@ -10,12 +10,15 @@ import type { BoardComment, IssueFacts, MarkedComment, RunnerCard, SlotRow } fro
 type StartLine = NonNullable<ReturnType<typeof parseStartLine>>;
 type EndLine = NonNullable<ReturnType<typeof parseEndLine>>;
 
-function newestStarts(sweepComments: readonly BoardComment[], now: number): readonly StartLine[] {
+function startGroups(
+  sweepComments: readonly BoardComment[],
+  now: number,
+): readonly (readonly StartLine[])[] {
   const starts = sweepComments
-    .filter((comment) => timeOf(comment.createdAt) >= now - SWEEP_LOG_WINDOW_MS)
+    .filter((comment) => timeOf(comment.updatedAt) >= now - SWEEP_LOG_WINDOW_MS)
     .flatMap((comment) => parseStartLine(comment.body) ?? []);
-  return [...groupOf(starts, (start) => `${start.login}/${start.machine}`)].flatMap(([, group]) =>
-    group.toSorted((a, b) => timeOf(b.at) - timeOf(a.at)).slice(0, 1),
+  return [...groupOf(starts, (start) => `${start.login}/${start.machine}`).values()].map((group) =>
+    group.toSorted((a, b) => timeOf(b.at) - timeOf(a.at)),
   );
 }
 
@@ -110,8 +113,8 @@ export function runnerCards(
       return end === undefined ? [] : [[end.startId, end] as const];
     }),
   );
-  const cards = newestStarts(sweepComments, now).flatMap((start) =>
-    cardOf(start, ends.get(start.startId), marked, ctx),
+  const cards = startGroups(sweepComments, now).flatMap((group) =>
+    group.flatMap((start) => cardOf(start, ends.get(start.startId), marked, ctx)).slice(0, 1),
   );
   return [...cards, ...oldCards(marked, ctx)].toSorted(cardOrder);
 }

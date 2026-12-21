@@ -172,7 +172,7 @@ const ROW_ONE: SlotRow = {
   markerURL: urlOf(100, 384),
 };
 
-describe('factory board runners: unit tests generated from this BDD description: Given the comments of one repository and of its sweep log with CONTRIBUTE START, CONTRIBUTE END, JOB LEASE, CLAIM, RELEASED and TRACE lines and an input clock, When the runner cards are built, Then a start line with no end line and a live claim is the card "valorkin / mac" that RUNS with one row for each slot (FBM-01); a claim whose lease is past is EXPIRED (FBM-02); a slot whose newest marker is a RELEASED or TRACE is IDLE with its last item, and a slot with no marker since the start is IDLE "no run yet" (FBM-03); the newest marker is chosen by the update time of its comment (FBM-04); a start that is old, has no live lease and has no end line is NO STOP LINE, and a young start is RUNS (FBM-05); a fresh beat is RUNS and a stale beat is NO STOP LINE (FBM-22); a live job lease of the runner is RUNS (FBM-23); an end line gives STOPPED with its reason, runs and outcomes, and a live claim under it is EXPIRED with "claim left at stop" (FBM-06); a slot with :not-started is NOT STARTED and a slot with :job is JOB (FBM-07); an old worker id with no slash is a card "<author> / machine unknown" with harness "unknown" and no start line (FBM-08); one card is shown for each login and machine pair, an end older than 24 hours gives no card, and the cards are ordered with RUNS first and then by start time (FBM-09)', () => {
+describe('factory board runners: unit tests generated from this BDD description: Given the comments of one repository and of its sweep log with CONTRIBUTE START, CONTRIBUTE END, JOB LEASE, CLAIM, RELEASED and TRACE lines and an input clock, When the runner cards are built, Then a start line with no end line and a live claim is the card "valorkin / mac" that RUNS with one row for each slot (FBM-01); a claim whose lease is past is EXPIRED (FBM-02); a slot whose newest marker is a RELEASED or TRACE is IDLE with its last item, and a slot with no marker since the start is IDLE "no run yet" (FBM-03); the newest marker is chosen by the update time of its comment (FBM-04); a start that is old, has no live lease and has no end line is NO STOP LINE, and a young start is RUNS (FBM-05); a fresh beat is RUNS and a stale beat is NO STOP LINE (FBM-22); a live job lease of the runner is RUNS (FBM-23); an end line gives STOPPED with its reason, runs and outcomes, and a live claim under it is EXPIRED with "claim left at stop" (FBM-06); a slot with :not-started is NOT STARTED and a slot with :job is JOB (FBM-07); an old worker id with no slash is a card "<author> / machine unknown" with harness "unknown" and no start line (FBM-08); one card is shown for each login and machine pair, an end older than 24 hours gives no card, and the cards are ordered with RUNS first and then by start time (FBM-09); an old worker id belongs to the author of its CLAIM and TRACE lines and a lease-expired release written by another author joins the worker that it names (FBM-27); an IDLE row takes the item of the newest TRACE only when it is the newest marker or has the run of the newest marker (FBM-28); a start created more than 7 days ago keeps its card while it is updated, and an older open start gives the card when the newest start ended more than 24 hours ago (FBM-29)', () => {
   it('[FBM-01] a start line with four slots, no end line and a live claim is the card valorkin / mac with status RUNS and four rows, and hd-worker-1 WORKS on #384 with stage, step, 7-character head, lease and run start (valid)', () => {
     const card = cardOf(SCENE, 'valorkin');
     expect(card).toMatchObject({
@@ -678,5 +678,153 @@ describe('factory board runners: unit tests generated from this BDD description:
       ['viktoriialurie', undefined, 'NO START LINE'],
     ]);
     expect(cards.find((card) => card.login === 'valorkin')?.startID).toBe(START_ID);
+  });
+
+  it('[FBM-27] an old worker id belongs to the author of its CLAIM and TRACE lines, a RELEASED lease-expired that another author wrote for it joins the worker that it names, so the owner row is IDLE and not EXPIRED and the releasing author has no card, and a lease-expired release of a worker with no CLAIM or TRACE gives no card (valid and exceptional)', () => {
+    const claim = comment(
+      300,
+      2220,
+      'viktoriialurie',
+      claimBody(
+        'vl-luna-3',
+        '2026-12-21T17:00:00Z',
+        'in-red',
+        'none',
+        'vl-luna-3@20261221T160000Z',
+      ),
+      '2026-12-21T16:00:00Z',
+      '2026-12-21T17:30:00Z',
+    );
+    const takeover = comment(
+      301,
+      2220,
+      'valorkin',
+      'RELEASED stage=red worker=vl-luna-3 lease-until=none reason=lease-expired',
+      '2026-12-21T18:00:00Z',
+    );
+    const orphan = comment(
+      302,
+      2221,
+      'valorkin',
+      'RELEASED stage=red worker=vl-luna-4 lease-until=none reason=lease-expired',
+      '2026-12-21T18:10:00Z',
+    );
+    expect(rowOf(cardOf([claim], 'viktoriialurie'), 'vl-luna-3')?.status).toBe('EXPIRED');
+    const cards = cardsOf([claim, takeover, orphan]);
+    expect(cards.map((card) => card.login)).toStrictEqual(['viktoriialurie']);
+    expect(cards.at(0)?.rows).toStrictEqual([
+      {
+        slot: 'vl-luna-3',
+        agentID: 'vl-luna-3',
+        harness: 'unknown',
+        model: 'gpt-6-luna',
+        status: 'IDLE',
+        issue: 2220,
+        outcome: 'lease-expired',
+        markerURL: urlOf(301, 2220),
+      },
+    ]);
+  });
+
+  it('[FBM-28] an IDLE row takes its item from the newest TRACE only when that TRACE is the newest marker or has the run of the newest marker, and otherwise from the newest RELEASED with its issue and reason (valid and exceptional)', () => {
+    const worker = 'vl-luna-1';
+    const trace = (id: number, issue: number, run: string, at: string): BoardComment =>
+      comment(
+        id,
+        issue,
+        'valorkin',
+        `TRACE worker=${worker} model=gpt-6-luna run=${run} outcome=completed off-path=0 tokens=1 cost=0\nread: `,
+        at,
+      );
+    const released = (id: number, issue: number, run: string, at: string): BoardComment =>
+      comment(
+        id,
+        issue,
+        'valorkin',
+        `RELEASED stage=red worker=${worker} lease-until=none reason=handoff run=${run}`,
+        at,
+      );
+    const rowFor = (...comments: readonly BoardComment[]): SlotRow | undefined =>
+      rowOf(cardOf(comments, 'valorkin'), worker);
+    const runA = `${worker}@20261221T130000Z`;
+    const runB = `${worker}@20261221T143000Z`;
+    const later = rowFor(
+      trace(400, 1503, runA, '2026-12-21T14:00:00Z'),
+      released(401, 466, runB, '2026-12-21T14:39:26Z'),
+    );
+    expect(later).toMatchObject({ issue: 466, outcome: 'handoff', markerURL: urlOf(401, 466) });
+    const same = rowFor(
+      trace(402, 466, runB, '2026-12-21T14:00:00Z'),
+      released(403, 466, runB, '2026-12-21T14:39:26Z'),
+    );
+    expect(same).toMatchObject({ issue: 466, outcome: 'completed', markerURL: urlOf(402, 466) });
+    const newest = rowFor(
+      released(404, 466, runB, '2026-12-21T14:39:26Z'),
+      trace(405, 1503, runA, '2026-12-21T14:43:14Z'),
+    );
+    expect(newest).toMatchObject({
+      issue: 1503,
+      outcome: 'completed',
+      markerURL: urlOf(405, 1503),
+    });
+    const noRun = rowFor(
+      trace(406, 1503, runA, '2026-12-21T14:00:00Z'),
+      comment(
+        407,
+        466,
+        'valorkin',
+        `RELEASED stage=red worker=${worker} lease-until=none reason=waiting run=none`,
+        '2026-12-21T14:39:26Z',
+      ),
+    );
+    expect(noRun).toMatchObject({ issue: 466, outcome: 'waiting' });
+  });
+
+  it('[FBM-29] a start line created more than 7 days ago that is still open and updated inside the window keeps its card, and when the newest start of a runner gives no card because its end is older than 24 hours the older start that is still open gives the card (valid and exceptional)', () => {
+    const long = '2026-12-12T10:00:00Z';
+    const beat = '2026-12-21T18:50:00Z';
+    const open = comment(
+      9301,
+      SWEEP_LOG,
+      'valorkin',
+      startBody(long, 'valorkin', 'mac', ONE_SLOT, beat),
+      long,
+      beat,
+    );
+    const live = comment(
+      310,
+      384,
+      'valorkin',
+      claimBody(
+        'valorkin/mac/hd-worker-1',
+        '2026-12-21T19:21:48Z',
+        'in-red',
+        'none',
+        'valorkin/mac/hd-worker-1@20261221T173253Z',
+      ),
+      '2026-12-21T17:32:53Z',
+      '2026-12-21T18:51:48Z',
+    );
+    const long1 = cardOf([open, live], 'valorkin');
+    expect(long1).toMatchObject({ status: 'RUNS', startID: 'valorkin/mac@20261212T100000Z' });
+    expect(rowOf(long1, 'hd-worker-1')?.status).toBe('WORKS');
+    const first = '2026-12-17T09:00:00Z';
+    const second = '2026-12-18T10:00:00Z';
+    const ended = '2026-12-18T12:00:00Z';
+    const pair = [
+      comment(9302, SWEEP_LOG, 'bob', startBody(first, 'bob', 'mac', ONE_SLOT), first),
+      comment(9303, SWEEP_LOG, 'bob', startBody(second, 'bob', 'mac', ONE_SLOT), second),
+      comment(
+        9304,
+        SWEEP_LOG,
+        'bob',
+        endBody(ended, 'bob/mac@20261218T100000Z', 'bob', 'mac'),
+        ended,
+      ),
+    ];
+    const cards = cardsOf(pair);
+    expect(cards.map((card) => [card.login, card.status, card.startID])).toStrictEqual([
+      ['bob', 'NO STOP LINE', 'bob/mac@20261217T090000Z'],
+    ]);
   });
 });

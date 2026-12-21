@@ -9,6 +9,7 @@ export const EMPTY_MEMORY: ReaderMemory = Object.freeze({
   issues: Object.freeze([]),
   sweepLog: BOARD_CONFIG.sweepLog,
   questionsWaiting: undefined,
+  pullsTotal: undefined,
   etag: undefined,
   lastFullAt: undefined,
   status: Object.freeze({

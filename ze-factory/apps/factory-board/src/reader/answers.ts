@@ -17,6 +17,7 @@ export interface GraphAnswer {
   readonly issues: readonly IssueFacts[];
   readonly sweepLog: number | undefined;
   readonly questionsWaiting: number | undefined;
+  readonly pullsTotal: number | undefined;
 }
 
 interface Context {
@@ -26,6 +27,7 @@ interface Context {
 }
 
 const GHOST = 'ghost';
+const RATE_LIMITED = 'RATE_LIMITED';
 const VERDICT_CHECK = 'review/verdict';
 const PASSED_CONCLUSIONS: readonly string[] = Object.freeze(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 const RUNNING_STATES: readonly string[] = Object.freeze(['PENDING', 'EXPECTED']);
@@ -64,8 +66,9 @@ function loginOf(value: unknown, key: string): string {
 }
 
 function issueNumberOf(url: string): number | undefined {
-  const number = Number(url.split('/').at(-1));
-  return Number.isInteger(number) ? number : undefined;
+  const last = url.split('/').at(-1);
+  const number = Number(last);
+  return Number.isSafeInteger(number) && number > 0 && String(number) === last ? number : undefined;
 }
 
 function commentOf(value: unknown): BoardComment | undefined {
@@ -167,9 +170,17 @@ function pullOf(value: unknown): PullFacts | undefined {
   };
 }
 
+export function rateLimited(value: unknown): boolean {
+  const errors = at(value, ['errors'], isArray) ?? [];
+  return errors.some((error) => textOf(error, 'type') === RATE_LIMITED);
+}
+
 export function graphOf(value: unknown, numbers: readonly number[]): GraphAnswer | string {
-  const errors = at(value, ['errors'], isArray);
-  if (errors !== undefined) return textOf(errors.at(0), 'message') ?? 'GraphQL error';
+  const aliases = numbers.map((number) => `i${String(number)}`);
+  const errors = (at(value, ['errors'], isArray) ?? []).filter(
+    (error) => !aliases.includes(at(error, ['path', '1'], isString) ?? ''),
+  );
+  if (errors.length > 0) return textOf(errors.at(0), 'message') ?? 'GraphQL error';
   const repository = at(value, ['data', 'repository'], isRecord);
   const pulls = listOf(at(repository, ['pullRequests', 'nodes'], isArray), pullOf);
   if (pulls === undefined) return 'GraphQL answer has no pull requests';
@@ -181,6 +192,7 @@ export function graphOf(value: unknown, numbers: readonly number[]): GraphAnswer
     ),
     sweepLog: at(repository, ['sweepLog', 'nodes', '0', 'number'], isNumber),
     questionsWaiting: at(value, ['data', 'waiting', 'issueCount'], isNumber),
+    pullsTotal: at(repository, ['pullRequests', 'totalCount'], isNumber),
   };
 }
 

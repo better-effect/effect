@@ -70,8 +70,12 @@ export function markerRow(
     const works = liveClaim(newest, ctx.now) !== undefined;
     return claimRow(base, newest, newest.marker, ctx, { status: works ? 'WORKS' : 'EXPIRED' });
   }
-  const traces = markers.filter((entry) => entry.marker.kind === 'trace');
-  const item = newestFirst(traces, commentOf).at(0) ?? newest;
+  const trace = newestFirst(
+    markers.filter((entry) => entry.marker.kind === 'trace'),
+    commentOf,
+  ).at(0);
+  const sameRun = trace?.marker.kind === 'trace' && trace.marker.run === newest.marker.run;
+  const item = trace !== undefined && (newest.marker.kind === 'trace' || sameRun) ? trace : newest;
   return {
     ...base,
     status: 'IDLE',
@@ -120,19 +124,19 @@ function modelOf(entry: MarkedComment): string | undefined {
   return entry.marker.kind === 'released' ? undefined : entry.marker.model;
 }
 
-function workerRows(own: readonly MarkedComment[], ctx: SlotContext): readonly SlotRow[] {
-  return [...groupOf(own, (entry) => entry.marker.worker)]
-    .toSorted(([a], [b]) => textOrder(a, b))
-    .map(([worker, markers]) => {
-      const model = newestFirst(markers, commentOf)
-        .map(modelOf)
-        .find((name) => name !== undefined);
-      return markerRow(
-        { slot: worker, agentID: worker, harness: 'unknown', model: model ?? 'unknown' },
-        markers,
-        ctx,
-      );
-    });
+function ownerOf(markers: readonly MarkedComment[]): string | undefined {
+  const own = markers.filter(
+    ({ marker }) => marker.kind !== 'released' || marker.reason !== 'lease-expired',
+  );
+  return newestFirst(own, commentOf).at(0)?.comment.author;
+}
+
+function workerRow(worker: string, markers: readonly MarkedComment[], ctx: SlotContext): SlotRow {
+  const model = newestFirst(markers, commentOf)
+    .map(modelOf)
+    .find((name) => name !== undefined);
+  const base = { slot: worker, agentID: worker, harness: 'unknown', model: model ?? 'unknown' };
+  return markerRow(base, markers, ctx);
 }
 
 export function oldCards(
@@ -143,10 +147,16 @@ export function oldCards(
     (entry) =>
       !entry.marker.worker.includes('/') && timeOf(entry.comment.updatedAt) >= ctx.now - DAY_MS,
   );
-  return [...groupOf(recent, (entry) => entry.comment.author)].map(([login, own]) => ({
+  const workers = [...groupOf(recent, (entry) => entry.marker.worker)].flatMap(
+    ([worker, markers]) => {
+      const login = ownerOf(markers);
+      return login === undefined ? [] : [{ login, row: workerRow(worker, markers, ctx) }];
+    },
+  );
+  return [...groupOf(workers, (item) => item.login)].map(([login, items]) => ({
     login,
     machine: undefined,
     status: 'NO START LINE',
-    rows: workerRows(own, ctx),
+    rows: items.map((item) => item.row).toSorted((a, b) => textOrder(a.slot, b.slot)),
   }));
 }

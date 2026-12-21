@@ -2,10 +2,10 @@ import { errorMessage } from '@better-effect/kernel/guards';
 import { SWEEP_LOG_WINDOW_MS } from '@better-effect/zf-model';
 import { closedIssueOf } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG, DAY_MS, MAX_PAGES, PAGE_SIZE } from '../config.ts';
-import { heldIssues } from '../model/marked.ts';
+import { heldIssues, slotIssues } from '../model/marked.ts';
 import { given, newestFirst } from '../model/order.ts';
 import type { BoardComment, PullFacts } from '../model/types.ts';
-import { commentsOf, graphOf, mergeComments } from './answers.ts';
+import { commentsOf, graphOf, mergeComments, rateLimited } from './answers.ts';
 import type { GraphAnswer } from './answers.ts';
 import { delayAfter, readKindOf } from './policy.ts';
 import type {
@@ -64,11 +64,24 @@ function numberOf(text: string | null): number | undefined {
   return text === null || text === '' || !Number.isFinite(value) ? undefined : value;
 }
 
-function resetOf(headers: ResponseLike['headers'], now: number): number | undefined {
+function shownResetOf(headers: ResponseLike['headers'], now: number): number | undefined {
   const reset = numberOf(headers.get('x-ratelimit-reset'));
   const retry = numberOf(headers.get('retry-after'));
   if (reset !== undefined) return reset * MILLISECONDS;
   return retry === undefined ? undefined : now + retry * MILLISECONDS;
+}
+
+function waitUntilOf(headers: ResponseLike['headers'], now: number): number | undefined {
+  const retry = numberOf(headers.get('retry-after'));
+  const reset = numberOf(headers.get('x-ratelimit-reset'));
+  const spent = numberOf(headers.get('x-ratelimit-remaining')) === 0;
+  if (retry !== undefined) return now + retry * MILLISECONDS;
+  return spent && reset !== undefined ? reset * MILLISECONDS : undefined;
+}
+
+function limitedBy(status: number, headers: ResponseLike['headers']): boolean {
+  const spent = numberOf(headers.get('x-ratelimit-remaining')) === 0;
+  return status === 429 || spent || numberOf(headers.get('retry-after')) !== undefined;
 }
 
 function limitOf(headers: ResponseLike['headers'], now: number): RateLimit | undefined {
@@ -76,7 +89,7 @@ function limitOf(headers: ResponseLike['headers'], now: number): RateLimit | und
   const limit = numberOf(headers.get('x-ratelimit-limit'));
   return remaining === undefined || limit === undefined
     ? undefined
-    : { remaining, limit, resetAt: resetOf(headers, now) };
+    : { remaining, limit, resetAt: shownResetOf(headers, now) };
 }
 
 async function settled<T>(
@@ -94,8 +107,8 @@ async function replyOf(response: ResponseLike, now: number): Promise<Reply> {
   const { status, headers } = response;
   if (status === 304) return { kind: 'ok', status, headers, body: [] };
   if (status === 401) return { kind: 'token' };
-  if (status === 403 || status === 429) {
-    return { kind: 'limit', status, resetAt: resetOf(headers, now) };
+  if ((status === 403 || status === 429) && limitedBy(status, headers)) {
+    return { kind: 'limit', status, resetAt: waitUntilOf(headers, now) };
   }
   if (status !== 200) return { kind: 'http', status };
   const parsed = await settled(response.json());
@@ -115,7 +128,13 @@ function wireOf(deps: ReadDeps, now: number, held: RateLimit | undefined): Wire 
     if (!allowed(url)) return { kind: 'answer', message: `refused ${url}` };
     const method = extra.body === undefined ? 'GET' : 'POST';
     const headers = { ...base, ...extra.headers };
-    const init = { method, headers, ...given('body', extra.body), cache: 'no-store' } as const;
+    const init = {
+      method,
+      headers,
+      ...given('body', extra.body),
+      cache: 'no-store',
+      redirect: 'error',
+    } as const;
     const sent = await settled(deps.fetch(url, init));
     if (sent.kind === 'failed') return { kind: 'network', message: errorMessage(sent.reason) };
     limit = limitOf(sent.value.headers, now);
@@ -167,7 +186,7 @@ function queryOf(numbers: readonly number[]): string {
   return [
     'query($owner: String!, $name: String!, $search: String!) {',
     'repository(owner: $owner, name: $name) {',
-    'pullRequests(states: OPEN, first: 100) { nodes { number title url isDraft updatedAt body headRefOid author { login } labels(first: 20) { nodes { name } } closingIssuesReferences(first: 5) { nodes { number title labels(first: 20) { nodes { name } } } } commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state description } } } } } } } } }',
+    'pullRequests(states: OPEN, first: 100) { totalCount nodes { number title url isDraft updatedAt body headRefOid author { login } labels(first: 20) { nodes { name } } closingIssuesReferences(first: 5) { nodes { number title labels(first: 20) { nodes { name } } } } commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state description } } } } } } } } }',
     `sweepLog: issues(labels: ["${BOARD_CONFIG.sweepLogLabel}"], states: OPEN, first: 1) { nodes { number } }`,
     ...aliases,
     '}',
@@ -179,6 +198,7 @@ function queryOf(numbers: readonly number[]): string {
 async function graphRead(
   wire: Wire,
   numbers: readonly number[],
+  now: number,
 ): Promise<GraphAnswer | ReadFailure> {
   const { repo, apiRoot, waitLabel } = BOARD_CONFIG;
   const [owner, name] = repo.split('/');
@@ -189,6 +209,9 @@ async function graphRead(
     body,
   });
   if (reply.kind !== 'ok') return reply;
+  if (rateLimited(reply.body)) {
+    return { kind: 'limit', status: reply.status, resetAt: waitUntilOf(reply.headers, now) };
+  }
   const answer = graphOf(reply.body, numbers);
   return typeof answer === 'string' ? { kind: 'answer', message: answer } : answer;
 }
@@ -212,7 +235,8 @@ function numbersOf(
   const closes = pulls
     .filter((pull) => pull.closing.length === 0)
     .flatMap((pull) => closedIssueOf(pull.body) ?? []);
-  return [...new Set([...heldIssues(comments, now), ...closes])].toSorted((a, b) => a - b);
+  const all = [...heldIssues(comments, now), ...slotIssues(comments), ...closes];
+  return [...new Set(all)].toSorted((a, b) => a - b);
 }
 
 function sinceOf(memory: ReaderMemory, full: boolean, now: number): string {
@@ -236,7 +260,7 @@ async function gather(
   if (page.kind !== 'ok') return page;
   const held = full ? [] : memory.comments;
   const known = mergeComments(held, page.comments, memory.sweepLog, now);
-  const graph = await graphRead(wire, numbersOf(known, memory.pulls, now));
+  const graph = await graphRead(wire, numbersOf(known, memory.pulls, now), now);
   if (graph.kind !== 'ok') return graph;
   const sweepLog = graph.sweepLog ?? memory.sweepLog;
   const sweep = await sweepPage(wire, full, sweepLog, now);
@@ -259,6 +283,7 @@ export async function readOnce(deps: ReadDeps, memory: ReaderMemory): Promise<Re
           issues: got.graph.issues,
           sweepLog: got.sweepLog,
           questionsWaiting: got.graph.questionsWaiting,
+          pullsTotal: got.graph.pullsTotal,
           etag: got.etag,
           lastFullAt: full ? now : memory.lastFullAt,
           status: { ...memory.status, lastOkAt: now, failure: undefined },

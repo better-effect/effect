@@ -19,7 +19,7 @@ import type {
   ReadFailure,
   ReaderMemory,
 } from '../src/index.ts';
-import { DAY_MS, FULL_READ_MS, POLL_MS, STALE_MS } from '../src/config.ts';
+import { DAY_MS, FULL_READ_MS, MAX_PAGES, POLL_MS, STALE_MS } from '../src/config.ts';
 
 const NOW = Date.parse('2026-12-21T18:52:00Z');
 const TOKEN = 'ghp_test';
@@ -172,6 +172,8 @@ interface GqlOptions {
   readonly sweepLog?: number;
   readonly issues?: readonly { number: number; title: string; labels: readonly string[] }[];
   readonly waiting?: number;
+  readonly total?: number;
+  readonly errors?: readonly unknown[];
 }
 
 function gql(options: GqlOptions = {}): unknown {
@@ -188,12 +190,16 @@ function gql(options: GqlOptions = {}): unknown {
   return {
     data: {
       repository: {
-        pullRequests: { nodes: options.pulls ?? [] },
+        pullRequests: {
+          ...(options.total === undefined ? {} : { totalCount: options.total }),
+          nodes: options.pulls ?? [],
+        },
         sweepLog: { nodes: options.sweepLog === undefined ? [] : [{ number: options.sweepLog }] },
         ...aliases,
       },
       ...(options.waiting === undefined ? {} : { waiting: { issueCount: options.waiting } }),
     },
+    ...(options.errors === undefined ? {} : { errors: options.errors }),
   };
 }
 
@@ -226,6 +232,7 @@ function held(overrides: Partial<ReaderMemory> = {}): ReaderMemory {
     issues: [],
     sweepLog: 3050,
     questionsWaiting: 4,
+    pullsTotal: undefined,
     etag: undefined,
     lastFullAt: NOW - POLL_MS,
     status: { lastOkAt: NOW, failure: undefined, limit: undefined, nextAt: NOW + POLL_MS },
@@ -269,6 +276,7 @@ function expectRequestShape(calls: readonly Call[]): void {
     expect(headerOf(call, 'Authorization')).toBe(`Bearer ${TOKEN}`);
     expect(headerOf(call, 'Accept')).toBe('application/vnd.github+json');
     expect(call.init.cache).toBe('no-store');
+    expect(call.init.redirect).toBe('error');
     expect(call.init.method).toBe(kindOf(call.url) === 'graphql' ? 'POST' : 'GET');
   }
 }
@@ -277,7 +285,7 @@ function failureOf(memory: ReaderMemory): ReadFailure | undefined {
   return memory.status.failure;
 }
 
-describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, a token, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with Authorization, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); no token and a hidden tab send no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link to another host is not followed and the token goes only to api.github.com (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps all the old data (FBR-13)', () => {
+describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, a token, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with Authorization, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); no token and a hidden tab send no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link to another host is not followed and the token goes only to api.github.com (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps all the old data (FBR-13); a 403 is a limit only with retry-after or with no remaining requests and retry-after wins over the reset, any other 403 is an http failure (FBR-15); a GraphQL answer with data and an error on an issue alias is a success with that issue unknown, and a GraphQL error of type RATE_LIMITED is a limit failure (FBR-16); the query asks the issues of every worker row and the total of open pulls (FBR-17); an issue url that does not end in a positive integer fails the read as an answer (FBR-18); every request sets redirect to error (FBR-19); the comment pages stop at the cap with no failure (FBR-20)', () => {
   it('[FBR-01] the first read sends the paged repository comments with since of 24 hours, the sweep log comments with since of 7 days and one GraphQL call, each with the token, and keeps all the answers in the memory (valid)', async () => {
     const link = `<${API}/repositories/1/issues/comments?page=2>; rel="next", <${API}/repositories/1/issues/comments?page=5>; rel="last"`;
     const { fetch, calls } = fakeFetch(
@@ -338,6 +346,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
       issues: [{ number: 385, title: 'title of #385', labels: ['stage:red'] }],
       sweepLog: 3050,
       questionsWaiting: 4,
+      pullsTotal: undefined,
       etag: { url: calls.at(0)?.url, etag: 'W/"abc"' },
       lastFullAt: NOW,
       status: {
@@ -438,7 +447,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(boardStatus({ ...memory.status, lastOkAt: NOW - 10 * STALE_MS }, NOW)).toBe('LIVE');
   });
 
-  it('[FBR-05] a 403 or 429 is a limit failure whose reset comes from x-ratelimit-reset, else from retry-after, else is unknown, the next read waits until the reset but never less than 30 seconds, and any other bad status is an http failure (invalid and exceptional)', async () => {
+  it('[FBR-05] a 403 or 429 with x-ratelimit-remaining of 0 is a limit failure whose reset comes from x-ratelimit-reset, a retry-after gives the reset first, else it is unknown, the next read waits until the reset but never less than 30 seconds, and any other bad status is an http failure (invalid and exceptional)', async () => {
     const run = async (response: Response): Promise<ReaderMemory> => {
       const { fetch } = fakeFetch(routed({ repo: () => response }));
       return readOnce(depsOf(fetch), held());
@@ -825,5 +834,203 @@ describe('factory board reader: unit tests generated from this BDD description: 
         nextAt: NOW + POLL_MS,
       },
     });
+  });
+
+  it('[FBR-15] retry-after gives the reset first, x-ratelimit-reset only counts when x-ratelimit-remaining is 0, a 403 with neither is an http failure with its status and the normal 30 seconds, and a 429 with neither is a limit with no known reset (invalid and exceptional)', async () => {
+    const run = async (response: Response): Promise<ReaderMemory> =>
+      readOnce(depsOf(fakeFetch(routed({ repo: () => response })).fetch), held());
+    const reset = String((NOW + 3_000_000) / SECOND_MS);
+    const secondary = await run(
+      json(
+        {},
+        { 'retry-after': '60', 'x-ratelimit-remaining': '4000', 'x-ratelimit-reset': reset },
+        403,
+      ),
+    );
+    expect(failureOf(secondary)).toStrictEqual({
+      kind: 'limit',
+      status: 403,
+      resetAt: NOW + 60_000,
+    });
+    expect(delayAfter(secondary, NOW)).toBe(60_000);
+    const both = await run(
+      json(
+        {},
+        { 'retry-after': '90', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset },
+        429,
+      ),
+    );
+    expect(failureOf(both)).toStrictEqual({ kind: 'limit', status: 429, resetAt: NOW + 90_000 });
+    const access = await run(
+      json({}, { 'x-ratelimit-remaining': '4990', 'x-ratelimit-reset': reset }, 403),
+    );
+    expect(failureOf(access)).toStrictEqual({ kind: 'http', status: 403 });
+    expect(delayAfter(access, NOW)).toBe(POLL_MS);
+    expect(access.comments).toStrictEqual([C1, C2]);
+    expect(failureOf(await run(json({}, {}, 403)))).toStrictEqual({ kind: 'http', status: 403 });
+    const spent = await run(
+      json({}, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset }, 403),
+    );
+    expect(failureOf(spent)).toStrictEqual({
+      kind: 'limit',
+      status: 403,
+      resetAt: NOW + 3_000_000,
+    });
+    const quick = await run(
+      json({}, { 'x-ratelimit-remaining': '12', 'x-ratelimit-reset': reset }, 429),
+    );
+    expect(failureOf(quick)).toStrictEqual({ kind: 'limit', status: 429, resetAt: undefined });
+    expect(delayAfter(quick, NOW)).toBe(POLL_MS);
+  });
+
+  it('[FBR-16] a GraphQL answer with data and an error whose path is an issue alias is a success with that issue unknown, an error with another path still fails the read as an answer, and an error of type RATE_LIMITED is a limit failure with the reset of the headers (valid, invalid and exceptional)', async () => {
+    const fallback: PullFacts = { ...expectedPull(2), closing: [], body: 'Closes #3574' };
+    const missing = {
+      type: 'NOT_FOUND',
+      path: ['repository', 'i3574'],
+      message: 'Could not resolve to an Issue with the number of 3574.',
+    };
+    const asked = async (errors: readonly unknown[], headers = limits()): Promise<ReaderMemory> =>
+      readOnce(
+        depsOf(
+          fakeFetch(
+            routed({
+              graphql: () => json(gql({ pulls: [gqlPull(2)], sweepLog: 3050, errors }), headers),
+            }),
+          ).fetch,
+        ),
+        held({ pulls: [fallback] }),
+      );
+    const unknown = await asked([missing]);
+    expect(failureOf(unknown)).toBeUndefined();
+    expect(unknown.status.lastOkAt).toBe(NOW);
+    expect(unknown.pulls).toStrictEqual([expectedPull(2)]);
+    expect(unknown.issues).toStrictEqual([]);
+    const other = await asked([
+      missing,
+      { type: 'INTERNAL', path: ['repository', 'sweepLog'], message: 'boom' },
+    ]);
+    expect(failureOf(other)).toStrictEqual({ kind: 'answer', message: 'boom' });
+    const rootless = await asked([{ type: 'INTERNAL', message: 'no path' }]);
+    expect(failureOf(rootless)).toStrictEqual({ kind: 'answer', message: 'no path' });
+    const reset = NOW + 600_000;
+    const limited = await asked([{ type: 'RATE_LIMITED', message: 'API rate limit exceeded' }], {
+      'x-ratelimit-remaining': '0',
+      'x-ratelimit-limit': '5000',
+      'x-ratelimit-reset': String(reset / SECOND_MS),
+    });
+    expect(failureOf(limited)).toStrictEqual({ kind: 'limit', status: 200, resetAt: reset });
+    expect(delayAfter(limited, NOW)).toBe(600_000);
+    expect(limited.pulls).toStrictEqual([fallback]);
+    const retried = await asked([{ type: 'RATE_LIMITED', message: 'slow down' }], {
+      'retry-after': '45',
+    });
+    expect(failureOf(retried)).toStrictEqual({ kind: 'limit', status: 200, resetAt: NOW + 45_000 });
+  });
+
+  it('[FBR-17] the GraphQL query asks one issue alias for the issue of the newest marker and of the newest TRACE of every worker, also for an expired claim and for an idle worker, and reads the total count of the open pulls into the memory (valid and exceptional)', async () => {
+    const expired = {
+      ...make(
+        21,
+        500,
+        'CLAIM stage=red worker=vl-luna-1 model=gpt-6-luna lease-until=2026-12-21T17:00:00Z step=in-red head=none run=vl-luna-1@20261221T160000Z',
+        '2026-12-21T17:30:00Z',
+      ),
+    };
+    const idleTrace = make(
+      22,
+      600,
+      'TRACE worker=vl-luna-2 model=gpt-6-luna run=vl-luna-2@20261221T130000Z outcome=completed off-path=0 tokens=1 cost=0\nread: ',
+      '2026-12-21T14:00:00Z',
+    );
+    const idleRelease = make(
+      23,
+      601,
+      'RELEASED stage=red worker=vl-luna-2 lease-until=none reason=handoff run=none',
+      '2026-12-21T14:39:00Z',
+    );
+    const { fetch, calls } = fakeFetch(
+      routed({
+        repo: () => json([restOf(expired), restOf(idleTrace), restOf(idleRelease)]),
+        graphql: () =>
+          json(
+            gql({
+              pulls: [gqlPull(1)],
+              sweepLog: 3050,
+              total: 130,
+              issues: [
+                { number: 500, title: 'title of #500', labels: ['stage:red'] },
+                { number: 601, title: 'title of #601', labels: [] },
+              ],
+            }),
+          ),
+      }),
+    );
+    const next = await readOnce(depsOf(fetch), EMPTY_MEMORY);
+    const query = queryOf(calls.at(1));
+    expect(query).toContain('totalCount');
+    for (const number of [500, 600, 601]) {
+      expect(query).toContain(`i${String(number)}: issue(number: ${String(number)})`);
+    }
+    expect(next.issues.map((issue) => issue.number)).toStrictEqual([500, 601]);
+    expect(next.pullsTotal).toBe(130);
+    const noTotal = await readOnce(depsOf(fakeFetch(routed()).fetch), EMPTY_MEMORY);
+    expect(noTotal.pullsTotal).toBeUndefined();
+  });
+
+  it('[FBR-18] an issue url that is empty, ends in a slash, is zero, is negative, is no integer or has a sign or an exponent fails the read as an answer and keeps the data, while a positive integer is read (invalid and exceptional)', async () => {
+    const base = `${API}/repos/better-effect/effect/issues`;
+    for (const issueURL of [
+      `${base}/`,
+      base.replace('/issues', ''),
+      `${base}/0`,
+      `${base}/-1`,
+      `${base}/abc`,
+      `${base}/1e3`,
+      `${base}/+5`,
+      `${base}/12.5`,
+      '',
+    ]) {
+      const bad = { ...restOf(C1), issue_url: issueURL };
+      const failed = await readOnce(
+        depsOf(fakeFetch(routed({ repo: () => json([bad]) })).fetch),
+        held(),
+      );
+      expect(failureOf(failed)).toStrictEqual({
+        kind: 'answer',
+        message: 'the answer is no list of comments',
+      });
+      expect(failed.comments).toStrictEqual([C1, C2]);
+    }
+    const good = await readOnce(
+      depsOf(fakeFetch(routed({ repo: () => json([restOf(C3)]) })).fetch),
+      held(),
+    );
+    expect(failureOf(good)).toBeUndefined();
+    expect(good.comments.map((item) => item.issue)).toContain(384);
+  });
+
+  it('[FBR-19] every request of a read, for the comments, the sweep log and GraphQL, sets redirect to error (valid)', async () => {
+    const { fetch, calls } = fakeFetch(routed());
+    await readOnce(depsOf(fetch), EMPTY_MEMORY);
+    expect(calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql', 'sweep']);
+    expect(calls.map((call) => call.init.redirect)).toStrictEqual(['error', 'error', 'error']);
+  });
+
+  it('[FBR-20] the comment pages stop at 50 pages, the read is a success, and the comments of the 50 pages are kept while the next link of the last page is not followed (exceptional)', async () => {
+    const link = `<${API}/repos/better-effect/effect/issues/comments?page=next>; rel="next"`;
+    const { fetch, calls } = fakeFetch(
+      routed({
+        repo: (_call, index) =>
+          json([restOf(make(500 + index, 384, 'page text', '2026-12-21T18:40:00Z'))], {
+            ...limits(),
+            link,
+          }),
+      }),
+    );
+    const next = await readOnce(depsOf(fetch), EMPTY_MEMORY);
+    expect(calls.filter((call) => kindOf(call.url) === 'repo')).toHaveLength(MAX_PAGES);
+    expect(failureOf(next)).toBeUndefined();
+    expect(next.comments.filter((item) => item.issue === 384)).toHaveLength(MAX_PAGES);
   });
 });
