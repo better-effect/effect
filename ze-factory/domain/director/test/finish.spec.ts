@@ -600,6 +600,12 @@ describe('finish: invalid input and refusals', () => {
     const script = `${WORKTREE}/node_modules/.pnpm/nx@24.0.6/node_modules/nx/dist/src/daemon/server/start.js`;
     const bench = await started(
       completedSeed({
+        rules: [
+          {
+            match: ['ps', '-o', 'args=', '-p', '77'],
+            output: { stdout: `/usr/local/bin/node ${script}\n` },
+          },
+        ],
         git: {
           processes: { [WORKTREE]: [{ pid: 77, command: `/usr/local/bin/node ${script}` }] },
         },
@@ -608,6 +614,7 @@ describe('finish: invalid input and refusals', () => {
     await runFinish(bench);
     const words = bench.exec.calls.map((call) => [call.command, ...call.args].join(' '));
     expect(words.filter((line) => line.startsWith('kill'))).toStrictEqual(['kill -TERM 77']);
+    expect(words.indexOf('ps -o args= -p 77')).toBeLessThan(words.indexOf('kill -TERM 77'));
     expect(words.some((line) => line.includes('daemon'))).toBe(false);
   });
 

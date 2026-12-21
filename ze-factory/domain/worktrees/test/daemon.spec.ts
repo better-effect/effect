@@ -1,5 +1,8 @@
+import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { isBuildDaemon } from '../src/daemon.ts';
+import { fakeExec, fakeGit } from '@better-effect/zf-testkit';
+import type { ExecRule } from '@better-effect/zf-testkit';
+import { isBuildDaemon, stopBuildDaemons } from '../src/daemon.ts';
 
 const TREE = '/main/.worktrees/red-12';
 const PNPM_SCRIPT = `${TREE}/node_modules/.pnpm/nx@24.0.6/node_modules/nx/dist/src/daemon/server/start.js`;
@@ -40,5 +43,48 @@ describe('build daemon: unit tests generated from this BDD description: Given th
   it('[ADWT-82] an empty worktree name and a command line that is empty are no daemon (exceptional)', () => {
     expect(isBuildDaemon(`node ${PNPM_SCRIPT}`, '')).toBe(false);
     expect(isBuildDaemon('', TREE)).toBe(false);
+  });
+});
+
+const DAEMON_LINE = `/usr/local/bin/node ${PNPM_SCRIPT}`;
+
+async function stopped(fresh: ExecRule['output'] | 'not-installed') {
+  const rules: ExecRule[] =
+    fresh === 'not-installed'
+      ? [{ match: ['kill'] }]
+      : [{ match: ['ps', '-o', 'args=', '-p', '77'], output: fresh }, { match: ['kill'] }];
+  const exec = fakeExec(rules);
+  const git = fakeGit({ processes: { [TREE]: [{ pid: 77, command: DAEMON_LINE }] } });
+  await run(stopBuildDaemons(git, exec, TREE));
+  return exec.calls.map((call) => [call.command, ...call.args].join(' '));
+}
+
+describe('stop build daemons: unit tests generated from this BDD description: Given a process list that shows the build daemon of a worktree, When the runner stops the daemons of that worktree, Then it reads the command line of the pid again right before the signal and signals the pid only when that fresh line is still the daemon of the same worktree, so that a pid the system gave to another program in between is never signalled (ADWT-100)', () => {
+  it('[ADWT-100] the pid whose fresh command line is still the daemon of the worktree gets one SIGTERM, after the fresh read (valid)', async () => {
+    expect(await stopped({ code: 0, stdout: `${DAEMON_LINE}\n` })).toStrictEqual([
+      'ps -o args= -p 77',
+      'kill -TERM 77',
+    ]);
+  });
+
+  it('[ADWT-101] a pid whose fresh command line is another program, is gone, or cannot be read gets no signal (invalid)', async () => {
+    const reused = await stopped({ code: 0, stdout: `vim ${PNPM_SCRIPT}\n` });
+    expect(reused).toStrictEqual(['ps -o args= -p 77']);
+    const gone = await stopped({ code: 1, stdout: '' });
+    expect(gone).toStrictEqual(['ps -o args= -p 77']);
+    const broken = await stopped({ code: 2, stdout: '', stderr: 'ps: broken' });
+    expect(broken).toStrictEqual(['ps -o args= -p 77']);
+    const other = await stopped({
+      code: 0,
+      stdout: `node ${PNPM_SCRIPT.replace('red-12', 'red-13')}\n`,
+    });
+    expect(other).toStrictEqual(['ps -o args= -p 77']);
+  });
+
+  it('[ADWT-102] a ps that cannot start gives no signal, and a process list that is empty runs no command (exceptional)', async () => {
+    expect(await stopped('not-installed')).toStrictEqual(['ps -o args= -p 77']);
+    const exec = fakeExec([{ match: ['kill'] }]);
+    await run(stopBuildDaemons(fakeGit({}), exec, TREE));
+    expect(exec.calls).toStrictEqual([]);
   });
 });

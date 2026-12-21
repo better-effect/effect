@@ -23,6 +23,24 @@ export function isBuildDaemon(command: string, worktree: string): boolean {
   return pattern.test(command);
 }
 
+function freshLine(exec: Exec, worktree: string, pid: number): Op<string | undefined> {
+  return op('fresh-process-line')(async (ctx) => {
+    const ran = await ctx.use(
+      ranOf(
+        exec({
+          command: 'ps',
+          args: ['-o', 'args=', '-p', String(pid)],
+          cwd: worktree,
+          timeout: STOP_MS,
+        }),
+      ),
+    );
+    if (ran.kind !== 'ran' || ran.output.code !== 0) return undefined;
+    const line = ran.output.stdout.trim();
+    return line === '' ? undefined : line;
+  });
+}
+
 export function stopBuildDaemons(git: GitPort, exec: Exec, worktree: string): Op<void> {
   return op('stop-build-daemons')(async (ctx) => {
     const seen = await ctx.use(attemptGit(git.processesIn(worktree)));
@@ -30,6 +48,8 @@ export function stopBuildDaemons(git: GitPort, exec: Exec, worktree: string): Op
       ? seen.value.filter((entry) => isBuildDaemon(entry.command, worktree))
       : [];
     for (const daemon of daemons) {
+      const fresh = await ctx.use(freshLine(exec, worktree, daemon.pid));
+      if (fresh === undefined || !isBuildDaemon(fresh, worktree)) continue;
       await ctx.use(
         ranOf(
           exec({
