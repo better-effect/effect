@@ -52,11 +52,41 @@ describe('cli/effect-bridge-generate', () => {
     expect(STAND_IN_NAMES[4].callback).toBe('callback');
   });
 
-  it('[EBR-03] [regression] the major texts differ only in the public name table', () => {
-    const three = Object.values(STAND_IN_NAMES[3]);
-    const four = Object.values(STAND_IN_NAMES[4]);
-    expect(three).not.toStrictEqual(four);
-    expect(STAND_IN_NAMES[3].runPromiseExit).toBe(STAND_IN_NAMES[4].runPromiseExit);
+  it('[EBR-03] the major texts differ only in the public name table', async () => {
+    const three = await generate(3);
+    const four = await generate(4);
+    const textThree = await readFileText(three.dir, DEFAULT_BRIDGE_FILE);
+    const textFour = await readFileText(four.dir, DEFAULT_BRIDGE_FILE);
+    const namesThree = STAND_IN_NAMES[3];
+    const namesFour = STAND_IN_NAMES[4];
+
+    expect(namesThree).toStrictEqual({
+      callback: 'async',
+      succeed: 'succeed',
+      fail: 'fail',
+      die: 'die',
+      interrupt: 'interrupt',
+      runPromiseExit: 'runPromiseExit',
+      exitReader: 'isSuccess',
+      failReader: 'failures',
+      dieReader: 'defects',
+      interruptReader: 'isInterrupted',
+    });
+    expect(namesFour).toStrictEqual({
+      callback: 'callback',
+      succeed: 'succeed',
+      fail: 'fail',
+      die: 'die',
+      interrupt: 'interrupt',
+      runPromiseExit: 'runPromiseExit',
+      exitReader: 'match',
+      failReader: 'isFailReason',
+      dieReader: 'isDieReason',
+      interruptReader: 'isInterruptReason',
+    });
+    for (const name of Object.values(namesThree)) expect(textThree).toContain(name);
+    for (const name of Object.values(namesFour)) expect(textFour).toContain(name);
+    expect(normalizeNameTable(textThree, namesThree)).toBe(normalizeNameTable(textFour, namesFour));
   });
 
   it('[EBR-04] unsupported majors fail before any file is written', async () => {
@@ -67,7 +97,14 @@ describe('cli/effect-bridge-generate', () => {
       if (typeof major === 'string') Object.defineProperty(request, 'major', { value: major });
       const result = await run(generateBridge(project, request, realPorts));
       expect(result.kind).toBe('defect');
-      if (result.kind === 'defect') expect(result.defect).toBeInstanceOf(BridgeMajorError);
+      if (result.kind === 'defect') {
+        expect(result.defect).toBeInstanceOf(BridgeMajorError);
+        if (result.defect instanceof BridgeMajorError) {
+          expect(result.defect.message).toBe(
+            'Unsupported bridge major. Supported majors are 3 and 4.',
+          );
+        }
+      }
       await expect(lstat(join(dir, DEFAULT_BRIDGE_FILE))).rejects.toThrow();
     }
   });
@@ -137,7 +174,15 @@ describe('cli/effect-bridge-generate', () => {
         /@deprecated kept for Effect behaviour; remove when no longer needed \(compat: effect-bridge\)/g,
       ),
     ).toHaveLength(2);
-    expect(text).toContain('process state');
+    expect(text).toContain(
+      'State that the old runtime keeps per fiber (context values set for one fiber, log annotations) does not cross the bridge.',
+    );
+    expect(text).toContain(
+      'A resource opened on one side and closed on the other keeps its owner: the side that opened it closes it. The bridge never moves a finalizer across.',
+    );
+    expect(text).toContain(
+      'Spans: the bridge passes the current span context through, so a trace stays one trace, provided both sides use the same OpenTelemetry set-up (DV-22).',
+    );
     expect(text).not.toContain('process.cwd()');
     expect(text).not.toContain('/Users/');
     expect(text).not.toContain('better-effect/effect');
@@ -194,8 +239,8 @@ describe('cli/effect-bridge-generate', () => {
   });
 
   it('[EBR-13] the package entry and API report do not expose the bridge', async () => {
-    const index = await readFile(join(PACKAGES_DIR, 'src', 'index.ts'), 'utf8');
-    const report = await readFile(join(PACKAGES_DIR, 'etc', 'cli.api.md'), 'utf8');
+    const index = await readFile(join(PACKAGES_DIR, 'cli', 'src', 'index.ts'), 'utf8');
+    const report = await readFile(join(PACKAGES_DIR, 'cli', 'etc', 'cli.api.md'), 'utf8');
     expect(index).not.toMatch(/Bridge|effectFromOp/);
     expect(report).not.toMatch(/Bridge|effectFromOp/);
   });
@@ -214,4 +259,29 @@ describe('cli/effect-bridge-generate', () => {
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeNameTable(text: string, names: (typeof STAND_IN_NAMES)[3 | 4]): string {
+  const lines = text.split('\n');
+  const roles: readonly (keyof typeof names)[] = [
+    'callback',
+    'succeed',
+    'fail',
+    'die',
+    'interrupt',
+    'runPromiseExit',
+    'exitReader',
+    'failReader',
+    'dieReader',
+    'interruptReader',
+  ];
+  for (const role of roles) {
+    const name = names[role];
+    const matcher = new RegExp(`^\\s*${role}:\\s*(['"])${name}\\1,?\\s*$`);
+    const indexes = lines.flatMap((line, index) => (matcher.test(line) ? [index] : []));
+    expect(indexes).toHaveLength(1);
+    const index = indexes[0];
+    if (index !== undefined) lines[index] = `<${role}>`;
+  }
+  return lines.join('\n');
 }

@@ -77,9 +77,24 @@ const compound = (reasons) => ({ run: async ({ signal } = {}) => {
   return { _tag: 'Failure', cause: cause(reasons) };
 } });
 const callback = (register) => ({ run: () => new Promise((resolve, reject) => {
-  const complete = (value) => resolve(value);
-  try { const finalizer = register(complete); if (finalizer !== undefined) void finish(finalizer).catch(reject); }
-  catch (error) { reject(error); }
+  let finalizer;
+  let registered = false;
+  let completeCalled = false;
+  let completion;
+  const finishCallback = async (value) => {
+    try { if (finalizer !== undefined) await finish(finalizer); resolve(value); }
+    catch (error) { reject(error); }
+  };
+  const complete = (value) => {
+    completion = value;
+    completeCalled = true;
+    if (registered) void finishCallback(value);
+  };
+  try {
+    finalizer = register(complete);
+    registered = true;
+    if (completeCalled) void finishCallback(completion);
+  } catch (error) { reject(error); }
 }) });
 const Effect = {
   ${names.callback}: track('Effect.${names.callback}', callback),

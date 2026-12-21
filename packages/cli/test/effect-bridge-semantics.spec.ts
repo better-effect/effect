@@ -144,9 +144,9 @@ describe('cli/effect-bridge-semantics', () => {
       expect(
         runProbe(
           dir,
-          `import { op } from '@better-effect/core';\nimport { Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\ncontroller.abort('stop');\nconst effect = effectFromOp(op('abort')(async ({ signal }) => ({ kind: signal.aborted ? 'aborted' : 'ok' })), {});\nconst exit = await Effect.runPromiseExit(effect, { signal: controller.signal });\nprocess.stdout.write(JSON.stringify(exit));`,
+          `import { op } from '@better-effect/core';\nimport { Cause, Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\ncontroller.abort('stop');\nconst effect = effectFromOp(op('abort')(async ({ signal }) => ({ kind: signal.aborted ? 'aborted' : 'ok' })), {});\nconst exit = await Effect.runPromiseExit(effect, { signal: controller.signal });\nconst interrupted = ${major === 3 ? 'Cause.isInterrupted(exit.cause)' : 'exit.cause.reasons.some((reason) => Cause.isInterruptReason(reason))'};\nprocess.stdout.write(String(interrupted));`,
         ),
-      ).toContain('Failure');
+      ).toBe('true');
     },
   );
 
@@ -220,9 +220,9 @@ describe('cli/effect-bridge-semantics', () => {
       expect(
         runProbe(
           dir,
-          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\nconst effect = Effect[${JSON.stringify(callback)}]((resume) => { controller.signal.addEventListener('abort', () => resume(Effect.interrupt()), { once: true }); });\nconst pending = opFromEffect(effect, { errors: [] })({}, { signal: controller.signal });\ncontroller.abort('stop');\nprocess.stdout.write(JSON.stringify(await pending));`,
+          `import assert from 'node:assert/strict';\nimport { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\nlet finalized = false;\nconst effect = Effect[${JSON.stringify(callback)}]((resume) => { controller.signal.addEventListener('abort', () => resume(Effect.interrupt()), { once: true }); return Effect[${JSON.stringify(callback)}]((finish) => { setTimeout(() => { finalized = true; finish(Effect.succeed(undefined)); }, 5); }); });\nconst pending = opFromEffect(effect, { errors: [] })({}, { signal: controller.signal });\ncontroller.abort('stop');\nconst result = await pending;\nassert.equal(result.kind, 'aborted');\nassert.equal(finalized, true);\nprocess.stdout.write('ok');`,
         ),
-      ).toContain('aborted');
+      ).toBe('ok');
     },
   );
 
@@ -234,7 +234,11 @@ describe('cli/effect-bridge-semantics', () => {
         dir,
         `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nawait opFromEffect(Effect.succeed(1), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify((await import('effect')).calls));`,
       );
-      expect(output).toContain('runPromiseExit');
+      expect(JSON.parse(output)).toStrictEqual([
+        'Effect.succeed',
+        'Effect.runPromiseExit',
+        `Exit.${STAND_IN_NAMES[major].exitReader}`,
+      ]);
     },
   );
 
