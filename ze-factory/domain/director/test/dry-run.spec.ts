@@ -80,6 +80,19 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
     expect(end?.lines.join('\n')).not.toContain('would take #7');
   });
 
+  it('[ADDR-10] --states skips an item whose state is not listed, and a state that is listed is taken (invalid)', async () => {
+    const rig = candidateRig({ issues: [redIssue(7), redIssue(8)], numbers: [7, 8] });
+    const none = await dry(rig.ports.source, {
+      flags: sampleFlags({ dryRun: true, states: ['plan'] }),
+    });
+    expect(none.end?.lines.join('\n')).toContain('mbp-worker-1 has nothing to take');
+    expect(none.end?.lines.join('\n')).not.toContain('would take');
+    const red = await dry(rig.ports.source, {
+      flags: sampleFlags({ dryRun: true, states: ['red'] }),
+    });
+    expect(red.end?.lines.join('\n')).toContain('would take #7 (red)');
+  });
+
   it('[ADDR-05] --first puts the named item before the others', async () => {
     const rig = candidateRig({ issues: [redIssue(7), redIssue(8)], numbers: [7, 8] });
     const flags = sampleFlags({ dryRun: true, first: [8] });
