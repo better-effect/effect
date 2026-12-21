@@ -53,8 +53,17 @@ describe('the development live registry', () => {
     expect(records).toHaveLength(2);
     expect(records.map((record) => field(record, 'name'))).toStrictEqual(['outer', 'inner']);
     expect(field(records[0], 'state')).toBe('waiting');
+    expect(field(records[0], 'parent')).toBeUndefined();
+    expect(field(records[0], 'parentName')).toBeUndefined();
+    expect(field(records[1], 'parent')).toBe(field(records[0], 'id'));
     expect(field(records[1], 'parentName')).toBe('outer');
-    expect(typeof field(records[0], 'startedAt')).toBe('number');
+    const now = Date.now();
+    for (const record of records) {
+      const startedAt = field(record, 'startedAt');
+      expect(typeof startedAt).toBe('number');
+      expect(Number.isFinite(startedAt)).toBe(true);
+      if (typeof startedAt === 'number') expect(startedAt).toBeLessThanOrEqual(now);
+    }
   });
 
   it('[LVR-02] removes records after every ending', () => {
@@ -73,23 +82,30 @@ describe('the development live registry', () => {
   });
 
   it('[LVR-04] marks an aborted op as settling until its body ends', () => {
-    const records = recordsOf(probe('04').snapshots[0]);
+    const output = probe('04');
+    const records = recordsOf(output.snapshots[0]);
     expect(field(records[0], 'state')).toBe('settling');
     expect(field(records[0], 'abortReason')).toBe('stop');
+    expect(recordsOf(output.snapshots[1])).toStrictEqual([]);
   });
 
   it('[LVR-05] records scope spawned children under their caller', () => {
-    const records = recordsOf(probe('05').snapshots[0]);
+    const output = probe('05');
+    const records = recordsOf(output.snapshots[0]);
     expect(records).toHaveLength(3);
-    expect(records.slice(1).map((record) => field(record, 'parentName'))).toStrictEqual([
-      'outer',
-      'outer',
-    ]);
+    expect(records.map((record) => field(record, 'name'))).toStrictEqual(['outer', 'a', 'b']);
+    for (const child of records.slice(1)) {
+      expect(field(child, 'parent')).toBe(field(records[0], 'id'));
+      expect(field(child, 'parentName')).toBe('outer');
+    }
+    expect(recordsOf(output.snapshots[1])).toStrictEqual([]);
   });
 
   it('[LVR-06] leaves the registry empty without the development condition', () => {
+    const development = probe('06');
     const output = probe('06', false);
     expect(output.snapshots.every((snapshot) => recordsOf(snapshot).length === 0)).toBe(true);
+    expect(output.results).toStrictEqual(development.results);
     expect(output.resolved).toMatch(/live-registry-off\.ts$/u);
   });
 
@@ -109,9 +125,7 @@ describe('the development live registry', () => {
       const manifest: unknown = JSON.parse(manifestProcess.stdout);
       const imports = field(manifest, 'imports');
       const entry = field(imports, '#live-registry');
-      expect(field(field(entry, 'development'), 'default')).toBe(
-        './dist/internal/live-registry.js',
-      );
+      expect(field(entry, 'development')).toBe('./dist/internal/live-registry.js');
       expect(field(entry, 'default')).toBe('./dist/internal/live-registry-off.js');
       expect(field(entry, '@better-effect/source')).toBeUndefined();
       expect(field(manifest, 'exports')).toStrictEqual(
@@ -124,6 +138,18 @@ describe('the development live registry', () => {
 
   it('[LVR-08] returns frozen snapshots that stay unchanged', () => {
     const output = probe('08');
+    expect(output.snapshots).toHaveLength(3);
+    expect(
+      output.snapshots.every(
+        (snapshot) =>
+          field(snapshot, 'frozenArray') === true && field(snapshot, 'frozenRecords') === true,
+      ),
+    ).toBe(true);
+    const first = recordsOf(output.snapshots[0]);
+    expect(first.map((record) => field(record, 'name'))).toStrictEqual(['outer', 'inner']);
+    expect(field(first[0], 'state')).toBe('waiting');
+    expect(field(first[1], 'state')).toBe('running');
+    expect(recordsOf(output.snapshots[2])).toStrictEqual([]);
     expect(field(output.extra, 'sameArray')).toBe(false);
     expect(field(output.extra, 'frozenArray')).toBe(true);
     expect(field(output.extra, 'frozenRecord')).toBe(true);
@@ -131,9 +157,12 @@ describe('the development live registry', () => {
   });
 
   it('[LVR-09] tracks a child invoked through a run hook once', () => {
-    const records = recordsOf(probe('09').snapshots[0]);
+    const output = probe('09');
+    const records = recordsOf(output.snapshots[0]);
     expect(records).toHaveLength(2);
     expect(records.map((record) => field(record, 'name'))).toStrictEqual(['nested', 'inner']);
+    expect(field(records[1], 'parent')).toBe(field(records[0], 'id'));
+    expect(recordsOf(output.snapshots[1])).toStrictEqual([]);
   });
 
   it('[LVR-10] keeps an already aborted call out of the registry', () => {
@@ -148,6 +177,14 @@ describe('the development live registry', () => {
     expect(field(output.extra, 'secondReads')).toStrictEqual({ aborted: 1, reason: 1 });
     expect(field(recordsOf(output.snapshots[0])[0], 'state')).toBe('running');
     expect(field(recordsOf(output.snapshots[1])[0], 'state')).toBe('settling');
+    expect(output.results).toHaveLength(1);
+    expect(field(output.results[0], 'kind')).toBe('ok');
+    for (const snapshot of output.snapshots) {
+      for (const record of recordsOf(snapshot))
+        expect(field(record, 'abortReason')).toBeUndefined();
+    }
+    expect(field(output.results[0], 'abortReason')).toBeUndefined();
+    expect(recordsOf(output.snapshots[2])).toStrictEqual([]);
   });
 
   it('[LVR-12] copies a changing abort reason once per snapshot', () => {
@@ -159,9 +196,12 @@ describe('the development live registry', () => {
   });
 
   it('[LVR-13] keeps a detached child under its parent after the parent ends', () => {
-    const records = recordsOf(probe('13').snapshots[0]);
+    const output = probe('13');
+    const records = recordsOf(output.snapshots[0]);
     expect(records).toHaveLength(1);
     expect(field(records[0], 'name')).toBe('child');
+    expect(field(records[0], 'parent')).toBe(field(output.extra, 'outerKey'));
     expect(field(records[0], 'parentName')).toBe('outer');
+    expect(recordsOf(output.snapshots[1])).toStrictEqual([]);
   });
 });

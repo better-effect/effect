@@ -303,7 +303,10 @@ async function detached(): Promise<unknown> {
     await held.promise;
     return 'child';
   });
+  let outerKey: unknown;
   const outer = op('outer')(async (ctx) => {
+    const parent = (await records()).find((record) => valueAt(record, 'name') === 'outer');
+    outerKey = valueAt(parent, 'id');
     ctx.waitUntil(child);
     await Promise.resolve();
     return 'outer';
@@ -318,7 +321,7 @@ async function detached(): Promise<unknown> {
   held.resolve(undefined);
   await Promise.all(received);
   const done = await snapshot('done');
-  return { snapshots: [active, done], results: [result] };
+  return { snapshots: [active, done], results: [result], extra: { outerKey } };
 }
 
 const scenario = process.argv[2];

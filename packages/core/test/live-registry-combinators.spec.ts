@@ -45,11 +45,28 @@ function probe(scenario: string): ProbeOutput {
   return parsed;
 }
 
-function checkChildren(scenario: string, count: number): ProbeOutput {
+function names(records: readonly unknown[]): readonly unknown[] {
+  return records.map((record) => field(record, 'name'));
+}
+
+function checkChildren(
+  scenario: 'all' | 'race' | 'any',
+  afterFirst: readonly string[],
+): ProbeOutput {
   const output = probe(scenario);
-  const children = output.held.filter((record) => field(record, 'name') !== 'outer');
-  expect(children).toHaveLength(count);
+  expect(names(output.held)).toStrictEqual(['outer', 'first', 'second']);
+  const outer = output.held[0];
+  const children = output.held.slice(1);
+  expect(children).toHaveLength(2);
   for (const child of children) {
+    expect(field(child, 'parent')).toBe(field(outer, 'id'));
+    expect(field(child, 'parentName')).toBe('outer');
+  }
+  expect(names(output.afterFirst)).toStrictEqual(afterFirst);
+  const remainingChildren = output.afterFirst.filter((record) => field(record, 'name') !== 'outer');
+  for (const child of remainingChildren) {
+    expect(field(child, 'name')).toBe('second');
+    expect(field(child, 'parent')).toBe(field(outer, 'id'));
     expect(field(child, 'parentName')).toBe('outer');
   }
   expect(output.after).toStrictEqual([]);
@@ -59,36 +76,25 @@ function checkChildren(scenario: string, count: number): ProbeOutput {
 
 describe('live registry children under core combinators', () => {
   it('[LVR-14] records children of all and removes them after completion', () => {
-    const output = probe('all');
+    const output = checkChildren('all', ['outer', 'second']);
     expect(output.resolved).toMatch(/kernel\/src\/internal\/live-registry\.ts$/u);
-    expect(output.held.filter((record) => field(record, 'parentName') === 'outer')).toHaveLength(2);
-    expect(output.afterFirst.filter((record) => field(record, 'name') === 'second')).toHaveLength(
-      1,
-    );
-    expect(output.after).toStrictEqual([]);
-    expect(field(output.result, 'kind')).toBe('ok');
   });
 
   it('[LVR-15] keeps the race loser until its held body ends', () => {
-    const output = probe('race');
-    expect(output.afterFirst.filter((record) => field(record, 'name') === 'second')).toHaveLength(
-      1,
-    );
-    expect(output.after).toStrictEqual([]);
-    expect(field(output.result, 'kind')).toBe('ok');
+    expect(field(checkChildren('race', ['second']).result, 'kind')).toBe('ok');
   });
 
   it('[LVR-16] keeps the any loser until its held body ends', () => {
-    const output = probe('any');
-    expect(output.afterFirst.filter((record) => field(record, 'name') === 'second')).toHaveLength(
-      1,
-    );
-    expect(output.after).toStrictEqual([]);
-    expect(field(output.result, 'kind')).toBe('ok');
+    expect(field(checkChildren('any', ['second']).result, 'kind')).toBe('ok');
   });
 
   it('[LVR-17] records a timeout child under its caller', () => {
-    const output = checkChildren('timeout', 1);
+    const output = probe('timeout');
+    expect(names(output.held)).toStrictEqual(['outer', 'first']);
+    expect(field(output.held[1], 'parent')).toBe(field(output.held[0], 'id'));
+    expect(field(output.held[1], 'parentName')).toBe('outer');
+    expect(output.afterFirst).toStrictEqual([]);
     expect(output.after).toStrictEqual([]);
+    expect(field(output.result, 'kind')).toBe('ok');
   });
 });
