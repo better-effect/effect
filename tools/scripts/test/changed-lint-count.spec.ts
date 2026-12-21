@@ -24,7 +24,7 @@ afterAll(cleanup);
 
 describe('[changed-lint] the --files mode counts the findings of the named files', () => {
   it(
-    '[CLF-01] two named files print one count line each, in the order of the arguments, and exit 0',
+    '[CLC-01] two named files print one count line each, in the order of the arguments, and exit 0',
     () => {
       const fixture = repository({ [MEMO]: MEMO_TEXT });
       const result = run(fixture, FILES_FLAG, MEMO, OTHER);
@@ -38,7 +38,7 @@ describe('[changed-lint] the --files mode counts the findings of the named files
   );
 
   it(
-    '[CLF-02] the same files named in the other order print in that order, and a path named twice prints one line',
+    '[CLC-02] the same files named in the other order print in that order, and a path named twice prints one line',
     () => {
       const fixture = repository({ [MEMO]: MEMO_TEXT });
       const result = run(fixture, FILES_FLAG, OTHER, MEMO, MEMO);
@@ -52,7 +52,7 @@ describe('[changed-lint] the --files mode counts the findings of the named files
   );
 
   it(
-    '[CLF-03] a file with a finding committed on the base and not changed since is counted',
+    '[CLC-03] a file with a finding committed on the base and not changed since is counted',
     () => {
       const fixture = repository({ [OLD]: FINDING });
       expectPass(
@@ -64,7 +64,7 @@ describe('[changed-lint] the --files mode counts the findings of the named files
   );
 
   it(
-    '[CLF-04] --files with no path prints the usage line on stderr, exits 2 and prints nothing on stdout',
+    '[CLC-04] --files with no path prints the usage line on stderr, exits 2 and prints nothing on stdout',
     () => {
       const fixture = repository({ [MEMO]: CLEAN });
       const result = run(fixture, FILES_FLAG);
@@ -76,7 +76,7 @@ describe('[changed-lint] the --files mode counts the findings of the named files
   );
 
   it(
-    '[CLF-05] a missing path, a path outside the repository and a path outside the changed-lint scope are each refused with its reason and no count line',
+    '[CLC-05] a missing path, a path outside the repository and a path outside the changed-lint scope are each refused with its reason and no count line',
     () => {
       const fixture = repository({ [MEMO]: CLEAN, [DOCS]: CLEAN });
       expectRefusal(run(fixture, FILES_FLAG, MISSING), /does not exist/);
@@ -90,7 +90,7 @@ describe('[changed-lint] the --files mode counts the findings of the named files
   );
 
   it(
-    '[CLF-06] [regression] --base origin/main on a fixture with one changed clean file still prints the summary line',
+    '[CLC-06] [regression] --base origin/main on a fixture with one changed clean file still prints the summary line',
     () => {
       const fixture = changed({ [MEMO]: CLEAN });
       expectPass(run(fixture, '--base', 'origin/main'), 'changed-lint: 1 files, 0 findings');

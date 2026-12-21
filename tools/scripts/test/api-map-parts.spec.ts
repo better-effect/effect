@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import type { ExportInfo, SpecEntry } from '../api-map.ts';
 import { buildReport, generate, main, parseTracking, renderPackage, SPEC_MAP } from '../api-map.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 let root = '';
 const capture = useConsoleCapture();

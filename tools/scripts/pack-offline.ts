@@ -4,9 +4,9 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
-import { parseJson, readBytes, runCommand } from './airlocks/script-io.ts';
-import type { ScriptIoError } from './script-io-error.ts';
-import { isUnknownList } from './unknown-list.ts';
+import { parseJson, readBytes, runCommand } from '@better-effect/tools-io/script-io';
+import type { ScriptIoError } from '@better-effect/tools-io/script-io-error';
+import { isUnknownList } from '@better-effect/tools-io/unknown-list';
 import { isRecord, outcomeMessage } from '@better-effect/kernel/guards';
 
 export const DEFAULT_OUT_DIR = 'artifacts';

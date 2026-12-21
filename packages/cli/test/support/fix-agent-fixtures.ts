@@ -1,13 +1,17 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { op } from '@better-effect/core';
+import type { ValueOf } from '@better-effect/core';
 import { expect } from '@rstest/core';
 import { check, runCheckCommand } from '../../src/check.ts';
 import type { CheckAgentHooks } from '../../src/check/fix-agent.ts';
-import { nodeExec } from '../../src/airlocks/node.ts';
+import { nodeExec } from '../../src/node-host.ts';
 import type { HarnessName, PolishHarness, PolishRequest } from '../../src/polish.ts';
 import type { ExecResult, Ports } from '../../src/ports.ts';
+import type { CheckResult } from '../../src/types.ts';
 import { makeProject, projectInfo, readFileText, realPorts, writeTree } from './project.ts';
+import { valueOfOp } from './op-value.ts';
 
 export const AGENT_TEST_TIMEOUT_MS = 300_000;
 
@@ -137,8 +141,8 @@ export async function runAgent(
   args: readonly string[],
   hooks: CheckAgentHooks,
   ports: Ports = quickPorts,
-): ReturnType<typeof runCheckCommand> {
-  return runCheckCommand(args, await projectInfo(dir), ports, hooks);
+): Promise<ValueOf<ReturnType<typeof runCheckCommand>>> {
+  return valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
 }
 
 export const isCheckout = (cwd: string): boolean => basename(cwd).startsWith('.be-agent-');
@@ -195,10 +199,11 @@ export async function expectBytes(
 }
 
 export function checkAfter(before: (cwd: string) => Promise<void> | void): typeof check {
-  return async (project, options, ports, plugin) => {
-    await before(project.cwd);
-    return check(project, options, ports, plugin);
-  };
+  return (project, options, ports, plugin) =>
+    op('check-after')(async (ctx): Promise<CheckResult> => {
+      await before(project.cwd);
+      return ctx.use(check(project, options, ports, plugin));
+    });
 }
 
 export const noProgressLine = (batch: number): string =>

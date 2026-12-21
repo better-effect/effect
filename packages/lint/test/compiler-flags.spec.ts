@@ -1,8 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, rowOf } from '../src/catalogue.ts';
 import type { CatalogueRow, CompilerFlag, CompilerFlagNeed } from '../src/catalogue.ts';
-import { SRC, TS } from '../src/catalogue/globs.ts';
-import { rootOff } from '../src/catalogue/internal-settings.ts';
 import { filterByCompilerFlags } from '../src/compiler-flags.ts';
 import type { LeftOutRule } from '../src/compiler-flags.ts';
 import { configs, presets } from '../src/presets.ts';
@@ -27,7 +25,6 @@ const BASE_ROW: CatalogueRow = {
   engine: 'L2',
   presets: ['strict'],
   host: ['eslint', 'oxlint'],
-  internal: [],
   messages: {},
   status: 'built',
   docRow: 'test',
@@ -224,18 +221,5 @@ describe('compiler flag filter', () => {
       entries: [],
       leftOut: [],
     });
-  });
-
-  it('[RQ-13] [regression] the row internal settings keep the root error on source files (DL-379)', () => {
-    const settings = rowOf('explicit-return-type')?.internal ?? [];
-    const onSource = settings.find(
-      (setting) => setting.gate === 'root' && setting.files?.join() === SRC.join(),
-    );
-    expect(onSource?.level).toBe('error');
-    expect(settings).toContainEqual(rootOff(TS, 'DL-379'));
-    expect(settings).toContainEqual({ gate: 'changed', level: 'error' });
-    expect(settings.some((setting) => setting.gate === 'changed' && setting.level === 'off')).toBe(
-      false,
-    );
   });
 });

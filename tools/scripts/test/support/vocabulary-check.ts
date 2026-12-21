@@ -12,14 +12,13 @@ import {
   surfaceOccurrences,
 } from '../../vocabulary-check.ts';
 import type { Finding, Occurrence } from '../../vocabulary-check.ts';
-import { useIsolatedGit } from './git-environment.ts';
+import { useIsolatedGit } from '@better-effect/tools-test-support/git-environment';
 import { createFixtureRoot, removeFixtureRoots } from './lint-api-root.ts';
 import type { FixturePackage } from './lint-api-root.ts';
 
 export type Entry = Readonly<Record<string, unknown>>;
 
 export const VOCABULARY = 'tools/scripts/vocabulary.json';
-export const ALLOW = 'tools/scripts/vocabulary-allow.json';
 export const TABLE = 'docs/naming/vocabulary-table.md';
 export const INDEX = 'packages/demo/src/index.ts';
 const G4 = 'docs/architecture/arc42/G4-glossary.md';
@@ -62,7 +61,7 @@ export function entry(banned: string, where?: readonly Entry[], more: Entry = {}
   };
 }
 
-export function V(entries: readonly Entry[], top: Entry = {}): string {
+export function vocabularyOf(entries: readonly Entry[], top: Entry = {}): string {
   const ids = entries.flatMap(({ decision }) =>
     typeof decision === 'string' ? decision.split(',') : [],
   );
@@ -95,25 +94,33 @@ export function makeRoot(
   const root = createFixtureRoot(packages);
   writeFiles(root, files);
   git(root, ['init', '-q']);
+  git(root, [
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'base',
+  ]);
   git(root, ['add', '.']);
   return root;
 }
 
 export interface CheckFiles {
   readonly vocabulary: string;
-  readonly allow?: readonly Entry[] | string;
   readonly table?: string;
   readonly g4?: string;
   readonly files?: Readonly<Record<string, string>>;
 }
 
 export function checkRoot(setup: CheckFiles): string {
-  const allow = setup.allow ?? [];
   return makeRoot(
     { demo: 'export const ok = 1;\n' },
     {
       [VOCABULARY]: setup.vocabulary,
-      [ALLOW]: typeof allow === 'string' ? allow : JSON.stringify(allow),
       [TABLE]: setup.table ?? renderTable(parseVocabulary(setup.vocabulary)),
       [G4]: setup.g4 ?? '# Glossary\n\n## Vocabulary\n',
       ...setup.files,
@@ -127,23 +134,20 @@ export interface Run {
   readonly err: string;
 }
 
-export async function run(
-  root: string,
-  today = '2026-12-02',
-  args: readonly string[] = [],
-): Promise<Run> {
+export async function run(root: string, args: readonly string[] = []): Promise<Run> {
   const out: string[] = [];
   const err: string[] = [];
-  const streams: readonly (readonly ['log' | 'error', string[]])[] = [
+  const streams: readonly (readonly ['log' | 'error' | 'warn', string[]])[] = [
     ['log', out],
     ['error', err],
+    ['warn', err],
   ];
   for (const [method, lines] of streams) {
     rs.spyOn(console, method).mockImplementation((...values: unknown[]) => {
       lines.push(values.join(' '));
     });
   }
-  const code = await main(args, root, today);
+  const code = await main(['--base', 'HEAD', ...args], root);
   rs.restoreAllMocks();
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
@@ -152,7 +156,7 @@ export function find(
   entries: readonly Entry[],
   occurrences: readonly Occurrence[],
 ): readonly Finding[] {
-  return findBanned(parseVocabulary(V(entries)), occurrences);
+  return findBanned(parseVocabulary(vocabularyOf(entries)), occurrences);
 }
 
 export function inSurface(root: string, entries: readonly Entry[]): readonly Finding[] {

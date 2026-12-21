@@ -20,6 +20,7 @@ import type {
   RegistryLoader,
   WorkspaceReader,
 } from '../tested-reuse.ts';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(REPO_ROOT, 'tools/scripts/tested-reuse.ts');
@@ -156,11 +157,7 @@ const namesIn = (cases: readonly CollectedCase[] | undefined, file: string): rea
     .map((found) => found.name)
     .toSorted();
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
-}
-
-async function templateIds(): Promise<readonly string[]> {
+async function templateIDs(): Promise<readonly string[]> {
   const loaded: unknown = await import(pathToFileURL(GENERATE).href);
   const templates = isRecord(loaded) ? loaded['TEMPLATES'] : undefined;
   return isRecord(templates) ? Object.keys(templates) : [];
@@ -340,7 +337,7 @@ describe('tested-reuse runner', () => {
         listPackageDirs: () => ['cli', 'sync'],
         readText: (file) => disk.readText(file),
       };
-      const recipes = (await templateIds()).map(recipe);
+      const recipes = (await templateIDs()).map(recipe);
       const report = testedReuse(reader, rstestLister(RUNNER, REPO_ROOT), recipes);
       expect(report.failed).toEqual([]);
       expect(report.packages).toBe(2);

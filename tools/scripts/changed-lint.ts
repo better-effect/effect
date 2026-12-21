@@ -4,9 +4,7 @@ import process, { argv, cwd, env } from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
-import local from '../lint-local/plugin.ts';
-import { createSweeper } from './airlocks/eslint-fix.ts';
-import { OXLINT_SUFFIX } from './airlocks/oxlint-fix.ts';
+import local from '../lint-local/local.plugin.ts';
 import {
   DEFAULT_BASE,
   EXIT_FINDINGS,
@@ -16,11 +14,17 @@ import {
   sweepRange,
 } from './changed-lint-files.ts';
 import type { SweepRange } from './changed-lint-files.ts';
-import { directiveFindings, readListed } from './changed-lint-listed.ts';
 import { oxlintDirectiveSet } from './changed-lint-oxlint-directives.ts';
 import { publicExportsOf } from './changed-lint-public.ts';
 import { changedBlocks, changedHints, changedSet } from './changed-lint-rules.ts';
-import { SWEEP_TRAILER, missingFixOf, settled, verifySweeps } from './changed-lint-sweep.ts';
+import {
+  OXLINT_SUFFIX,
+  SWEEP_TRAILER,
+  createSweeper,
+  missingFixOf,
+  settled,
+  verifySweeps,
+} from './changed-lint-sweep.ts';
 import type { Outcome } from './changed-lint-sweep.ts';
 import { isRecordOrArray } from '@better-effect/kernel/guards';
 
@@ -32,13 +36,12 @@ const SWEEP_FLAG = '--sweep';
 const OXLINT_SWEEP_FLAG = '--sweep-oxlint';
 const USAGE = `${NAME}: usage: node --conditions=@better-effect/source tools/scripts/changed-lint.ts [${BASE_FLAG} <ref>] | ${FILES_FLAG} <file>... | ${SWEEP_FLAG} <rule id> <file>... | ${OXLINT_SWEEP_FLAG} <rule id> <file>...`;
 const CONFIG_FILE = 'eslint.config.ts';
-const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/index.ts');
+const LINT_ENTRY = path.resolve(import.meta.dirname, '../../packages/lint/src/lint.plugin.ts');
 
 type Configured =
   | {
       readonly ok: true;
       readonly changed: Pass;
-      readonly listed: Pass;
     }
   | { readonly ok: false; readonly reason: string };
 
@@ -144,7 +147,6 @@ async function configOf(root: string): Promise<Configured> {
   return {
     ok: true,
     changed: { root, config: [...base, ...rules, ...directives], hints },
-    listed: { root, config: [...base, ...rules, ...directives], hints },
   };
 }
 
@@ -180,27 +182,6 @@ async function lintChanged(
   for (const line of [...notices, ...failures]) say(line);
   const code = await lint(pass, remaining);
   return { ok: true, value: { code: failures.length > 0 ? EXIT_FINDINGS : code, remaining } };
-}
-
-async function lintListed(
-  pass: Pass,
-  listed: readonly string[],
-  linted: readonly string[],
-): Promise<number> {
-  const problems = await directiveFindings(pass.root, listed);
-  const present = listed.filter(
-    (file) => existsSync(path.join(pass.root, file)) && !linted.includes(file),
-  );
-  const eslint = new ESLint({
-    cwd: pass.root,
-    overrideConfigFile: true,
-    overrideConfig: [...pass.config],
-  });
-  const results = present.length === 0 ? [] : await eslint.lintFiles([...present]);
-  const lines = [...problems, ...report(pass, results)];
-  for (const line of lines) say(line);
-  say(`${NAME}: listed ${String(listed.length)} files, ${String(lines.length)} findings`);
-  return lines.length === 0 ? 0 : EXIT_FINDINGS;
 }
 
 function isOutside(root: string, target: string): boolean {
@@ -290,9 +271,7 @@ function commandOf(args: readonly string[]): Command | undefined {
 }
 
 async function lintRun(root: string, range: SweepRange, files: readonly string[]): Promise<number> {
-  const listed = await readListed(root);
-  if (!listed.ok) return refuse(listed.reason);
-  if (files.length === 0 && listed.files.length === 0) {
+  if (files.length === 0) {
     say(`${NAME}: 0 files`);
     return 0;
   }
@@ -300,10 +279,7 @@ async function lintRun(root: string, range: SweepRange, files: readonly string[]
   if (!configured.ok) return refuse(configured.reason);
   const outcome = await lintChanged(configured.changed, range, files);
   if (!outcome.ok) return refuse(outcome.reason);
-  const { code, remaining } = outcome.value;
-  if (listed.files.length === 0) return code;
-  const second = await lintListed(configured.listed, listed.files, remaining);
-  return code === 0 ? second : EXIT_FINDINGS;
+  return outcome.value.code;
 }
 
 async function changedRun(root: string, base: string): Promise<number> {

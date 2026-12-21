@@ -7,7 +7,7 @@ import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
 import type { ChangedBlock } from '../changed-lint-rules.ts';
-import { writeTree } from './support/isolated-git.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
 
 const NO_SHADOW = '@typescript-eslint/no-shadow';
 const OPTIONAL_CHAIN = '@typescript-eslint/prefer-optional-chain';

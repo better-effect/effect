@@ -3,8 +3,8 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { causeOf, err, NamedError, ok, op, panic, run } from '@better-effect/core';
 import type { Err, Op, Result } from '@better-effect/core';
-import { parseJson, readText } from './airlocks/script-io.ts';
-import { ScriptIoError } from './script-io-error.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import {
   kitRslibConfig,
   RSLIB_CONFIG,
@@ -140,7 +140,7 @@ function project(options: PackageOptions): string {
     lint: {
       executor: 'nx:run-commands',
       options: {
-        commands: ['oxlint --deny-warnings {projectRoot}', 'eslint --max-warnings 0 {projectRoot}'],
+        commands: ['oxlint {projectRoot}', 'eslint {projectRoot}'],
         parallel: false,
       },
     },

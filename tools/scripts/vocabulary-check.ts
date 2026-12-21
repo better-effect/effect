@@ -1,14 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { argv } from 'node:process';
+import { argv, env } from 'node:process';
 import { panic } from '@better-effect/core';
-import { gitSync } from './airlocks/git.ts';
+import { gitSync } from '@better-effect/tools-io/git';
+import { EXIT_SETUP } from './changed-lint-files.ts';
+import { BASE_FLAG, baseOf, touchedGate } from './touched-gate.ts';
 import { checkVocabulary } from './airlocks/vocabulary-io.ts';
 import { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
-import { applyAllow, findBanned, formatFinding, isLive, matchesGlob } from './vocabulary-match.ts';
+import { findBanned, formatFinding } from './vocabulary-match.ts';
 import {
-  ALLOW_FILE,
-  EXCLUDED_DOCS,
   G4_FILE,
   G4_HEADING,
   G4_ISSUE,
@@ -16,17 +16,15 @@ import {
   VOCABULARY_FILE,
   fail,
 } from './vocabulary-model.ts';
-import type { AllowEntry, Finding, Occurrence, Vocabulary } from './vocabulary-model.ts';
-import { parseAllow, parseVocabulary } from './vocabulary-parse.ts';
+import type { Occurrence, Vocabulary } from './vocabulary-model.ts';
+import { parseVocabulary } from './vocabulary-parse.ts';
 import { specOccurrences, surfaceOccurrences } from './vocabulary-surface.ts';
 import { checkG4, renderTable } from './vocabulary-table.ts';
 
 export {
-  ALLOW_FILE,
   CODE_FENCES,
   DECISION_ID,
   DEFAULT_WHERE,
-  EXCLUDED_DOCS,
   G4_FILE,
   G4_HEADING,
   G4_ISSUE,
@@ -42,7 +40,6 @@ export {
   VocabularyError,
 } from './vocabulary-model.ts';
 export type {
-  AllowEntry,
   Finding,
   Occurrence,
   Scope,
@@ -51,8 +48,8 @@ export type {
   VocabularyEntry,
 } from './vocabulary-model.ts';
 export { docOccurrences, subpathOccurrences } from './vocabulary-docs.ts';
-export { applyAllow, findBanned, formatFinding } from './vocabulary-match.ts';
-export { parseAllow, parseVocabulary } from './vocabulary-parse.ts';
+export { findBanned, formatFinding } from './vocabulary-match.ts';
+export { parseVocabulary } from './vocabulary-parse.ts';
 export { specOccurrences, surfaceOccurrences } from './vocabulary-surface.ts';
 export { checkG4, renderTable } from './vocabulary-table.ts';
 
@@ -66,10 +63,7 @@ function trackedDocuments(root: string): readonly string[] {
       `listing the tracked files failed in ${root}: the vocabulary check reads the tracked documents`,
     );
   }
-  return listed.value
-    .split('\0')
-    .filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file))
-    .filter((file) => !matchesGlob(EXCLUDED_DOCS, file));
+  return listed.value.split('\0').filter((file) => DOC_FILE.test(file) || LLMS_FILE.test(file));
 }
 
 function documentOccurrences(root: string): readonly Occurrence[] {
@@ -83,42 +77,12 @@ function readIfPresent(file: string): string | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
-interface Inputs {
-  readonly vocabulary: Vocabulary;
-  readonly allow: readonly AllowEntry[];
-}
-
-function load(root: string): Inputs {
+function load(root: string): Vocabulary {
   const vocabularyText = readIfPresent(path.join(root, VOCABULARY_FILE));
   if (vocabularyText === undefined) {
     return fail(`${VOCABULARY_FILE} is missing: the vocabulary check reads it`);
   }
-  const allowText = readIfPresent(path.join(root, ALLOW_FILE));
-  return {
-    vocabulary: parseVocabulary(vocabularyText),
-    allow: allowText === undefined ? [] : parseAllow(allowText),
-  };
-}
-
-function reportAllow(
-  allow: readonly AllowEntry[],
-  findings: readonly Finding[],
-  today: string,
-): void {
-  for (const [index, entry] of allow.entries()) {
-    const at = String(index);
-    if (!isLive(entry, today)) {
-      console.error(`vocabulary allow entry ${at} expired on ${entry.expires}`);
-      continue;
-    }
-    console.error(
-      `warning: vocabulary allow entry ${at} (${entry.path}) tolerates ${entry.names.join(', ')} until ${entry.expires}: ${entry.reason}`,
-    );
-    for (const name of entry.names) {
-      const used = findings.some((found) => found.file === entry.path && found.name === name);
-      if (!used) console.log(`notice: allow entry ${at} name ${name} matched nothing`);
-    }
-  }
+  return parseVocabulary(vocabularyText);
 }
 
 function checkTable(root: string, table: string): boolean {
@@ -150,28 +114,28 @@ function checkGlossary(root: string, vocabulary: Vocabulary, table: string): boo
   return true;
 }
 
-function scanRoot(root: string, inputs: Inputs, today: string): boolean {
+function scanRoot(root: string, vocabulary: Vocabulary, base: string): number {
   const occurrences = [
     ...surfaceOccurrences(root),
     ...specOccurrences(root),
     ...documentOccurrences(root),
     ...subpathOccurrences(root),
   ];
-  const findings = findBanned(inputs.vocabulary, occurrences);
-  const { reported, tolerated } = applyAllow(findings, inputs.allow, today);
-  for (const finding of reported) console.error(formatFinding(finding));
-  reportAllow(inputs.allow, findings, today);
-  const review = inputs.vocabulary.entries.filter((entry) => entry.where.length === 0).length;
-  console.log(
-    `vocabulary: ${String(occurrences.length)} names, ${String(reported.length)} findings, ${String(tolerated.length)} tolerated`,
-  );
-  console.log(`${String(review)} entries are review only`);
-  return reported.length === 0 && inputs.allow.every((entry) => isLive(entry, today));
+  const review = vocabulary.entries.filter((entry) => entry.where.length === 0).length;
+  console.log(`${String(occurrences.length)} names, ${String(review)} entries are review only`);
+  return touchedGate({
+    label: 'vocabulary',
+    findings: findBanned(vocabulary, occurrences),
+    format: formatFinding,
+    root,
+    base,
+    environment: env,
+  });
 }
 
-function execute(args: readonly string[], root: string, today: string): number {
-  const inputs = load(root);
-  const table = renderTable(inputs.vocabulary);
+function execute(args: readonly string[], root: string): number {
+  const vocabulary = load(root);
+  const table = renderTable(vocabulary);
   if (args.includes('--write')) {
     const file = path.join(root, TABLE_FILE);
     mkdirSync(path.dirname(file), { recursive: true });
@@ -179,23 +143,23 @@ function execute(args: readonly string[], root: string, today: string): number {
     console.log(`wrote ${TABLE_FILE}`);
     return 0;
   }
-  const clean = scanRoot(root, inputs, today);
+  const scanned = scanRoot(root, vocabulary, baseOf(args));
   const fresh = checkTable(root, table);
-  const mirrored = checkGlossary(root, inputs.vocabulary, table);
-  return clean && fresh && mirrored ? 0 : 1;
+  const mirrored = checkGlossary(root, vocabulary, table);
+  if (scanned === EXIT_SETUP) return EXIT_SETUP;
+  return scanned === 0 && fresh && mirrored ? 0 : 1;
 }
 
-export async function main(
-  args: readonly string[],
-  cwd: string,
-  today: string = new Date().toISOString().slice(0, 10),
-): Promise<number> {
-  const unknown = args.filter((arg) => arg !== '--write');
+export async function main(args: readonly string[], cwd: string): Promise<number> {
+  const baseAt = args.indexOf(BASE_FLAG);
+  const unknown = args.filter(
+    (arg, at) => arg !== '--write' && arg !== BASE_FLAG && !(baseAt !== -1 && at === baseAt + 1),
+  );
   if (unknown.length > 0) {
     console.error(`unknown option: ${unknown.join(' ')}`);
     return Promise.resolve(2);
   }
-  const done = checkVocabulary(() => execute(args, cwd, today));
+  const done = checkVocabulary(() => execute(args, cwd));
   if (done.kind === 'failure') {
     console.error(done.error.message);
     return Promise.resolve(2);
