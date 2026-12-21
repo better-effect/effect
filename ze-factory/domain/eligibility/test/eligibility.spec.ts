@@ -426,6 +426,30 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     }
   });
 
+  it('[ADEL-39D] with any reviewer and no author model a reviewer of the vendor of the work commit still needs a same-vendor slot or a grant (invalid)', () => {
+    const open: VendorPolicy = { ...POLICY, unknownAuthorsAllowed: true };
+    const bare = `GREEN READY round=3 sha=${HEAD}`;
+    const s = snap([bare], { workModel: GPT });
+    expect(mayWork(s, worker(B, GPT), 'code-review', open)).toStrictEqual({
+      kind: 'no',
+      why: 'same vendor, no grant',
+    });
+    expect(mayWork(s, worker(B, GROK), 'code-review', open)).toStrictEqual({
+      kind: 'yes',
+      independence: 'same-vendor',
+    });
+    const granted = snap([bare, grant('code-review', HEAD, B, C)], { workModel: GPT });
+    expect(mayWork(granted, worker(B, GPT), 'code-review', open)).toStrictEqual({
+      kind: 'yes',
+      independence: 'granted',
+    });
+    const anthropic = snap([bare], { workModel: OPUS });
+    expect(mayWork(anthropic, worker(B, SONNET), 'code-review', open)).toStrictEqual({
+      kind: 'yes',
+      independence: 'same-vendor',
+    });
+  });
+
   it('[ADEL-40] a verdict line that is neither approved nor changes requested is no verdict', () => {
     const s = snap(['VERDICT: MAYBE\nROUND: 1']);
     expect(verdictsOf(itemMarkers(s))).toHaveLength(0);

@@ -309,14 +309,24 @@ function workVendorOf(
     : policy.vendorOf(s.workModel);
 }
 
-function noAuthorModel(
-  m: readonly ItemMarker[],
-  artifact: Artifact,
-  policy: VendorPolicy,
-): Eligibility {
-  return policy.unknownAuthorsAllowed === true && newestAuthor(m, artifact) !== undefined
-    ? { kind: 'yes', independence: 'same-vendor' }
-    : { kind: 'unknown', why: 'no author model' };
+function noAuthorModel(input: {
+  readonly m: readonly ItemMarker[];
+  readonly s: EligibilitySnapshot;
+  readonly worker: SlotWorker;
+  readonly policy: VendorPolicy;
+  readonly stage: ReviewStage;
+  readonly barred: ReadonlySet<string>;
+}): Eligibility {
+  const { m, s, worker, policy, stage, barred } = input;
+  const artifact = REVIEW_ARTIFACT[stage];
+  if (policy.unknownAuthorsAllowed !== true || newestAuthor(m, artifact) === undefined) {
+    return { kind: 'unknown', why: 'no author model' };
+  }
+  const workVendor = workVendorOf(s, stage, policy);
+  if (workVendor === undefined || worker.vendor !== workVendor) {
+    return { kind: 'yes', independence: 'same-vendor' };
+  }
+  return levelOf({ m, s, worker, policy, stage, authorVendor: workVendor, workVendor, barred });
 }
 
 function reviewEligibility(
@@ -333,7 +343,8 @@ function reviewEligibility(
   const late = lateRound(verdictsOf(m), stage, worker.agentId);
   if (late !== undefined) return late;
   const model = authorModelOf(m, artifact);
-  if (model === undefined) return noAuthorModel(m, artifact, policy);
+  const barred = new Set([...contributors.ids, worker.agentId]);
+  if (model === undefined) return noAuthorModel({ m, s, worker, policy, stage, barred });
   const authorVendor = policy.vendorOf(model);
   if (authorVendor === undefined) {
     return { kind: 'no', why: 'author model has no vendor: ask a person' };
@@ -342,7 +353,6 @@ function reviewEligibility(
   if (planVendor !== undefined && planVendor !== worker.vendor) {
     return { kind: 'no', why: `plan of ${authorVendor} goes to ${planVendor}` };
   }
-  const barred = new Set([...contributors.ids, worker.agentId]);
   const workVendor = workVendorOf(s, stage, policy);
   return levelOf({ m, s, worker, policy, stage, authorVendor, workVendor, barred });
 }
