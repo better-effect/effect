@@ -150,6 +150,7 @@ async function dryMain(
     tracker: () => w.tracker,
     git: () => w.git,
     board: () => board.ports.source,
+    token: () => async () => Promise.resolve(ok('tok')),
   };
   const ended = hand
     ? await run(runPlan(end satisfies GoEnd, loop), {}, { clock: w.clock })

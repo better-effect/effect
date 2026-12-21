@@ -1,4 +1,4 @@
-import { err, fakeClock } from '@better-effect/kernel';
+import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import type { LoopDeps } from '../../src/loop.ts';
@@ -97,6 +97,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
       board: () => async () =>
         Promise.resolve(err(new PickError({ message: 'this world has no board' }))),
     }),
+    token: () => async () => Promise.resolve(ok('tok')),
     cell,
   };
   return { deps, plan, clock, core, tracker, git, files, log, signals, exec, steps, cell };

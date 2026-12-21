@@ -1,4 +1,4 @@
-import { fakeClock, op, run, settle } from '@better-effect/kernel';
+import { fakeClock, ok, op, run, settle } from '@better-effect/kernel';
 import type { FakeClock, Op, Result } from '@better-effect/kernel';
 import type { IssueSnapshot, CoreError, DirectorState, StartPlan } from '@better-effect/zf-model';
 import type { AttemptLedger } from '@better-effect/zf-ports';
@@ -305,6 +305,7 @@ export function e2eWorld(options: WorldOptions): World {
     board: () => source,
     attempts: () => ledger,
     telemetry: fakeTelemetry().of,
+    token: () => async () => Promise.resolve(ok('tok')),
     ...(options.ghCalls === undefined ? {} : { ghCalls: options.ghCalls }),
   };
   let end: DirectorEnd | undefined;

@@ -1,12 +1,10 @@
 import path from 'node:path';
-import { mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { tokenOf, readAuthToken } from '@better-effect/tools-pick';
 import { CLAIM_WAIT_MS, eligibilityView } from '@better-effect/zf-claims';
 import type { WorkOrder, RunRecord } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
-import { StateError, TrackerError, RUN_FILES, serialLock } from '@better-effect/zf-model';
+import { StateError, RUN_FILES, serialLock } from '@better-effect/zf-model';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
@@ -21,21 +19,6 @@ export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
     folder: path.join(commonDir, c.plan.config.attemptsFolder),
     pid: c.deps.host.pid,
   });
-}
-
-function tokenOfWiring(c: WiringContext): () => Op<string, TrackerError> {
-  return () =>
-    c.deps.token?.() ??
-    mapError(
-      tokenOf(c.deps.env, readAuthToken),
-      (failure) =>
-        new TrackerError({
-          message: `no GitHub token: ${failure.message}`,
-          class: 'credentials-lost',
-          status: undefined,
-          write: false,
-        }),
-    );
 }
 
 function orderOfRun(c: WiringContext, runDir: string): Op<WorkOrder | undefined, StateError> {
@@ -66,7 +49,6 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
 
 export function finishDepsOf(c: WiringContext, input: { readonly commonDir: string }): FinishDeps {
   const { limits } = c.knowledge;
-  const token = tokenOfWiring(c);
   return {
     tracker: c.tracker,
     git: c.git,
@@ -115,7 +97,7 @@ export function finishDepsOf(c: WiringContext, input: { readonly commonDir: stri
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,
-    token,
+    token: c.deps.token,
   };
 }
 

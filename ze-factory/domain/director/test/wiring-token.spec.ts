@@ -1,0 +1,59 @@
+import { describe, expect, it } from '@rstest/core';
+import { err, ok, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { TrackerError, serialLock } from '@better-effect/zf-model';
+import { sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
+import { newMemory } from '../src/loop-context.ts';
+import type { WiringContext } from '../src/loop-context.ts';
+import { finishDepsOf } from '../src/wiring-finish.ts';
+import { testDeps } from './support/context.ts';
+
+const COMMON_DIR = '/clone/.git';
+
+function contextOf(token: () => Op<string, TrackerError>): WiringContext {
+  const base = testDeps({ state: sampleState() });
+  return {
+    plan: base.plan,
+    deps: { ...base.deps, token },
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge(),
+    lock: serialLock(),
+    memory: newMemory(),
+    commonDir: COMMON_DIR,
+  };
+}
+
+describe('wiring-token: unit tests generated from this BDD description: Given a wiring context whose token port comes from the caller, When the finish deps are built, Then the token of the finish deps is the token port of the caller, a failure of the port reaches the finish deps unchanged, and an empty token is passed on as it is', () => {
+  it('[ADWK-01] the finish deps read the token through the port of the caller (valid)', async () => {
+    let reads = 0;
+    const c = contextOf(() => {
+      reads += 1;
+      return async () => Promise.resolve(ok('from-port'));
+    });
+    expect(await run(finishDepsOf(c, { commonDir: COMMON_DIR }).token())).toStrictEqual(
+      ok('from-port'),
+    );
+    expect(reads).toBe(1);
+  });
+
+  it('[ADWK-02] a failure of the port reaches the finish deps with the same tracker error (invalid)', async () => {
+    const failure = new TrackerError({
+      message: 'no GitHub token: nothing',
+      class: 'credentials-lost',
+      status: undefined,
+      write: false,
+    });
+    const c = contextOf(() => async () => Promise.resolve(err(failure)));
+    expect(await run(finishDepsOf(c, { commonDir: COMMON_DIR }).token())).toStrictEqual(
+      err(failure),
+    );
+  });
+
+  it('[ADWK-03] an empty token of the port is passed on without a check or a fallback (exceptional)', async () => {
+    const c = contextOf(() => async () => Promise.resolve(ok('')));
+    expect(await run(finishDepsOf(c, { commonDir: COMMON_DIR }).token())).toStrictEqual(ok(''));
+  });
+});
