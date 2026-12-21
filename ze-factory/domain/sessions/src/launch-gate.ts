@@ -130,7 +130,7 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
       }),
     );
     if (started.start === 'ready') return undefined;
-    if (started.screen !== undefined) return ctx.use(kept(deps, facts, started));
+    if ((started.screen?.trim() ?? '') !== '') return ctx.use(kept(deps, facts, started));
     return softOf(deps, facts, `session: ${started.why}`);
   });
 }
