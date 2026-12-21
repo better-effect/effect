@@ -280,12 +280,12 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
       { match: ['-d', 'cwd'], stderr: 'lsof: unsupported', exit: 2 },
     ]);
     const failed = failureOf(await portOn({ lsof: broken.command }).processesIn(wt)({}));
-    expect(failed.message).toContain('lsof: unsupported');
+    expect(failed.message).toBe('git -d cwd: lsof: unsupported');
     const warned = writeStubCommand(path.join(root, 'lsof-warned'), [
       { match: ['-d', 'cwd'], stdout: '', stderr: 'lsof: permission denied', exit: 1 },
     ]);
-    expect(failureOf(await portOn({ lsof: warned.command }).processesIn(wt)({})).message).toContain(
-      'lsof: permission denied',
+    expect(failureOf(await portOn({ lsof: warned.command }).processesIn(wt)({})).message).toBe(
+      'git -d cwd: lsof: permission denied',
     );
     const missing = ['/nonexistent/lsof-never'];
     failureOf(await portOn({ lsof: missing }).processesIn(wt)({}));
