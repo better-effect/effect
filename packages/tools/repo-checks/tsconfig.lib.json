@@ -30,7 +30,7 @@
       "path": "../test-support/tsconfig.lib.json"
     },
     {
-      "path": "../../../ze-factory/legacy/process-docs/tsconfig.lib.json"
+      "path": "../../../ze-factory/support/process-docs/tsconfig.lib.json"
     },
     {
       "path": "../preflight/tsconfig.lib.json"

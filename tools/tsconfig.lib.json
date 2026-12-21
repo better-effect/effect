@@ -38,7 +38,7 @@
       "path": "../ze-factory/apps/registry/tsconfig.lib.json"
     },
     {
-      "path": "../ze-factory/legacy/process-docs/tsconfig.lib.json"
+      "path": "../ze-factory/support/process-docs/tsconfig.lib.json"
     },
     {
       "path": "../ze-factory/adapters/telemetry/tsconfig.lib.json"
@@ -53,7 +53,7 @@
       "path": "../packages/tools/dependencies-migration/tsconfig.lib.json"
     },
     {
-      "path": "../ze-factory/legacy/pick/tsconfig.lib.json"
+      "path": "../ze-factory/support/pick/tsconfig.lib.json"
     },
     {
       "path": "../packages/tools/clean-room/tsconfig.lib.json"

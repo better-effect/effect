@@ -12,7 +12,7 @@ import {
   ghCallWithRetry,
   GhRateLimitError,
   PickError,
-} from '../pick/src/index.ts';
+} from '../src/index.ts';
 
 const COUNT = "require('node:fs').appendFileSync(process.argv[1], 'x\\n');";
 const RATE_LIMITED = 'gh: HTTP 403: API rate limit exceeded';

@@ -2,15 +2,16 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
-import { USAGE as PICK_USAGE } from '../pick/src/index.ts';
-import { TRACE_USAGE, USAGE as DOCS_USAGE } from '../process-docs/src/index.ts';
+import { USAGE as PICK_USAGE } from '@better-effect/tools-pick';
+import { TRACE_USAGE, USAGE as DOCS_USAGE } from '../src/index.ts';
 
 const PROJECT = path.resolve(import.meta.dirname, '..');
+const PICK_PROJECT = path.resolve(import.meta.dirname, '../../pick');
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const EXIT_USAGE = 2;
-const PICK_MAIN = path.join(PROJECT, 'pick/src/main.ts');
-const DOCS_MAIN = path.join(PROJECT, 'process-docs/src/main.ts');
-const TRACE_MAIN = path.join(PROJECT, 'process-docs/src/trace-main.ts');
+const PICK_MAIN = path.join(PICK_PROJECT, 'src/main.ts');
+const DOCS_MAIN = path.join(PROJECT, 'src/main.ts');
+const TRACE_MAIN = path.join(PROJECT, 'src/trace-main.ts');
 
 interface Ended {
   readonly status: number | null;

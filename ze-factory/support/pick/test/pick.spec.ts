@@ -18,11 +18,11 @@ import {
   tokenOf,
   USAGE,
   vendorOf,
-} from '../pick/src/index.ts';
-import { isConflicted } from '../pick/src/model.ts';
-import { trackerDetails } from '../pick/src/tracker.ts';
-import { BOARD_MAX_AGE } from '../pick/src/cache.ts';
-import { PickError } from '../pick/src/gh-support.ts';
+} from '../src/index.ts';
+import { isConflicted } from '../src/model.ts';
+import { trackerDetails } from '../src/tracker.ts';
+import { BOARD_MAX_AGE } from '../src/cache.ts';
+import { PickError } from '../src/gh-support.ts';
 import type {
   Blocker,
   Board,
@@ -36,7 +36,7 @@ import type {
   PullRequest,
   Sources,
   Worker,
-} from '../pick/src/index.ts';
+} from '../src/index.ts';
 import { valueOf } from './support/results.ts';
 
 const NOW = Date.parse('2026-12-12T20:00:00Z');

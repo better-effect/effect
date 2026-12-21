@@ -19,6 +19,9 @@
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-io": "workspace:*"
   },
+  "devDependencies": {
+    "@better-effect/tools-pick": "workspace:*"
+  },
   "engines": {
     "node": ">=24"
   }

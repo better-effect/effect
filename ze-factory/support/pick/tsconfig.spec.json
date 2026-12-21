@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": ".",
     "outDir": "out-tsc/spec",
@@ -10,7 +10,8 @@
   },
   "include": ["test/**/*.ts", "rstest.config.ts"],
   "references": [
-    { "path": "./pick/tsconfig.lib.json" },
-    { "path": "./process-docs/tsconfig.lib.json" }
+    {
+      "path": "./tsconfig.lib.json"
+    }
   ]
 }

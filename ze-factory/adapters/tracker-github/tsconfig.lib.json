@@ -15,7 +15,7 @@
       "path": "../../contracts/model/tsconfig.lib.json"
     },
     {
-      "path": "../../legacy/pick/tsconfig.lib.json"
+      "path": "../../support/pick/tsconfig.lib.json"
     },
     {
       "path": "../../../packages/tools/io/tsconfig.lib.json"

@@ -11,17 +11,11 @@ const SPEC_FOLDERS: readonly string[] = ['scripts/test', 'lint-fixtures/test'];
 const GROUP_PREFIX = 'test-';
 const RUN_PREFIX = 'rstest run ';
 const FILTER_PATTERN = /^(?:scripts|lint-fixtures)\/test\/[\w./-]*$/u;
-const AI_SDLC_TOOLS = path.resolve(TOOLS_ROOT, '../ze-factory/legacy');
-const AGENT_DIRECTOR_PREFIX = 'agent-director-';
-const AI_SDLC_SUITES: readonly string[] = [
-  'layout',
-  'm2',
-  'pick',
-  'pick-cache',
-  'pick-gh',
-  'process-doc',
-  'process-trace',
-];
+const SUPPORT = path.resolve(TOOLS_ROOT, '../ze-factory/support');
+const PICK = path.join(SUPPORT, 'pick');
+const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
+const PICK_SUITES: readonly string[] = ['pick', 'pick-cache', 'pick-gh'];
+const PROCESS_DOCS_SUITES: readonly string[] = ['m2', 'process-doc', 'process-trace'];
 
 type JSONValue = Readonly<Record<string, unknown>>;
 type Groups = ReadonlyMap<string, readonly string[]>;
@@ -197,11 +191,11 @@ interface SuiteConfig {
   readonly exclude?: unknown;
 }
 
-async function readAISdlcConfig(): Promise<SuiteConfig> {
-  const url = pathToFileURL(path.join(AI_SDLC_TOOLS, 'rstest.config.ts')).href;
+async function readSuiteConfig(folder: string): Promise<SuiteConfig> {
+  const url = pathToFileURL(path.join(folder, 'rstest.config.ts')).href;
   const loaded: unknown = await import(url);
   const config = isRecord(loaded) ? loaded['default'] : undefined;
-  if (!isRecord(config)) assert.fail('ze-factory/legacy/rstest.config.ts has no default config');
+  if (!isRecord(config)) assert.fail(`${folder}/rstest.config.ts has no default config`);
   const include = config['include'];
   return {
     include: Array.isArray(include) ? include.filter((item) => typeof item === 'string') : [],
@@ -214,23 +208,22 @@ function readJSON(file: string): unknown {
 }
 
 describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
-  it('[TG-11] the rstest config of ze-factory/legacy discovers its seven suites and no agent-director suite', async () => {
-    const aiSdlcConfig = await readAISdlcConfig();
-    expect(aiSdlcConfig.exclude).toBeUndefined();
-    const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>
-      globSync(pattern, { cwd: AI_SDLC_TOOLS }),
-    );
-    const names = [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
-    const director = names.filter((name) => name.startsWith(AGENT_DIRECTOR_PREFIX));
-    expect(director).toStrictEqual([]);
-    expect(names.filter((name) => !director.includes(name))).toStrictEqual(AI_SDLC_SUITES);
+  it('[TG-11] the rstest configs of pick and process-docs discover their own suites and exclude nothing', async () => {
+    const suitesOf = async (folder: string): Promise<readonly string[]> => {
+      const config = await readSuiteConfig(folder);
+      expect(config.exclude).toBeUndefined();
+      const found = (config.include ?? []).flatMap((pattern) => globSync(pattern, { cwd: folder }));
+      return [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
+    };
+    expect(await suitesOf(PICK)).toStrictEqual(PICK_SUITES);
+    expect(await suitesOf(PROCESS_DOCS)).toStrictEqual(PROCESS_DOCS_SUITES);
   });
 
   it('[TG-12] the Nx names of pick and process-docs and the wrappers tools:process-docs and tools:process-trace stay', () => {
-    expect(readJSON(path.join(AI_SDLC_TOOLS, 'pick/project.json'))).toMatchObject({
+    expect(readJSON(path.join(PICK, 'project.json'))).toMatchObject({
       name: 'tools-pick',
     });
-    expect(readJSON(path.join(AI_SDLC_TOOLS, 'process-docs/project.json'))).toMatchObject({
+    expect(readJSON(path.join(PROCESS_DOCS, 'project.json'))).toMatchObject({
       name: 'tools-process-docs',
     });
     expect(optionOf(targets['process-docs'], 'command')).toBe('nx run tools-process-docs:run');

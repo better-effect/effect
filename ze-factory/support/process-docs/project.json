@@ -2,7 +2,7 @@
   "name": "tools-process-docs",
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
-  "sourceRoot": "ze-factory/legacy/process-docs/src",
+  "sourceRoot": "ze-factory/support/process-docs/src",
   "tags": ["scope:tooling", "zf:support"],
   "implicitDependencies": ["!tools"],
   "targets": {
@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node ze-factory/legacy/process-docs/src/main.ts --folder ai-sdlc --entry AGENTS.md",
+        "command": "node ze-factory/support/process-docs/src/main.ts --folder ai-sdlc --entry AGENTS.md",
         "cwd": "{workspaceRoot}"
       }
     },
@@ -20,8 +20,27 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node ze-factory/legacy/process-docs/src/trace-main.ts --folder ai-sdlc --entry AGENTS.md {args.logs}",
+        "command": "node ze-factory/support/process-docs/src/trace-main.ts --folder ai-sdlc --entry AGENTS.md {args.logs}",
         "cwd": "{workspaceRoot}"
+      }
+    },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "FORCE_COLOR"
+        },
+        {
+          "env": "NO_COLOR"
+        },
+        "{workspaceRoot}/AGENTS.md",
+        "{workspaceRoot}/ai-sdlc/**/*"
+      ],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rstest run",
+        "cwd": "{projectRoot}"
       }
     },
     "lint": {

@@ -66,7 +66,7 @@ describe('[lint-config] the repository lint config joins the rows with the repos
     expect(globs).toContain('packages/cli/src/**/*.ts');
     expect(globs).toContain('packages/kit/src/**/*.ts');
     expect(globs).toContain('ze-factory/adapters/telemetry/src/**/*.ts');
-    expect(globs).toContain('ze-factory/legacy/process-docs/src/**/*.ts');
+    expect(globs).toContain('ze-factory/support/process-docs/src/**/*.ts');
     expect(
       globs.filter((glob) => !glob.startsWith('packages/') && !glob.startsWith('ze-factory/')),
     ).toStrictEqual([]);

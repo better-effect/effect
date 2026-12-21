@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe('ze-factory tags: unit tests generated from this BDD description: Given every project.json under ze-factory, When its tags are read, Then each has scope:tooling and exactly one zf:* tag from the known set, and its folder group matches the tag (ZFT-01, ZFT-02, ZFT-03, ZFT-04)', () => {
   it('[ZFT-01] every project under ze-factory has scope:tooling and exactly one zf tag, and the folder group matches it (valid)', () => {
-    expect(projectFolders().length).toBeGreaterThanOrEqual(31);
+    expect(projectFolders().length).toBeGreaterThanOrEqual(30);
     expect(projectProblems()).toStrictEqual([]);
   });
 
@@ -49,9 +49,7 @@ describe('ze-factory tags: unit tests generated from this BDD description: Given
       'apps/registry': 'zf:app',
       'support/testkit': 'zf:testkit',
       'support/pick': 'zf:support',
-      legacy: 'zf:app',
-      'legacy/pick': 'zf:support',
-      'legacy/process-docs': 'zf:support',
+      'support/process-docs': 'zf:support',
     };
     for (const [folder, tag] of Object.entries(folders)) {
       expect(expectedTagOf(folder)).toBe(tag);
@@ -89,9 +87,6 @@ describe('ze-factory tags: unit tests generated from this BDD description: Given
     ]);
     expect(tagProblems('domain/state', JSON.stringify({ name: 'x' }))).toStrictEqual([
       'ze-factory/domain/state: project.json has no readable tags list',
-    ]);
-    expect(tagProblems('legacy/other', tagsText(['scope:tooling', 'zf:app']))).toStrictEqual([
-      'ze-factory/legacy/other: the tag is zf:app, the folder group expects a known group',
     ]);
     expect(tagProblems('extra/thing', tagsText(['scope:tooling', 'zf:app']))).toStrictEqual([
       'ze-factory/extra/thing: the tag is zf:app, the folder group expects a known group',

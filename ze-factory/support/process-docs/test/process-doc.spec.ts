@@ -17,8 +17,8 @@ import {
   switchProblems,
   taskProblems,
   USAGE,
-} from '../process-docs/src/index.ts';
-import type { Check } from '../process-docs/src/index.ts';
+} from '../src/index.ts';
+import type { Check } from '../src/index.ts';
 
 const ENTRY = 'GUIDE.md';
 const LAYOUT = Object.freeze({ folder: 'handbook', entry: ENTRY });

@@ -179,7 +179,7 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
     if (settings === undefined) return;
     expect(isLintTarget('ze-factory/a.ts', settings.lintScope)).toBe(true);
     expect(isLintTarget('ze-factory/a.js', settings.lintScope)).toBe(false);
-    expect(isLintTarget('ze-factory/legacy/a.mts', settings.lintScope)).toBe(false);
+    expect(isLintTarget('ze-factory/support/a.mts', settings.lintScope)).toBe(false);
   });
 
   it('[HK-11] the hooks config names the toolchain folder, the base, the push targets, the build project and the red scope script', () => {

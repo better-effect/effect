@@ -24,7 +24,7 @@ import type {
   ProcessFileRead,
   SessionTelemetry,
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { placesOf, readProcessDocs } from '../../../ze-factory/legacy/process-docs/src/index.ts';
+import { placesOf, readProcessDocs } from '../../../ze-factory/support/process-docs/src/index.ts';
 import { reportOf } from './support/otel-report-ops.ts';
 import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 

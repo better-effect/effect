@@ -9,7 +9,7 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../../legacy/pick/tsconfig.lib.json"
+      "path": "../../support/pick/tsconfig.lib.json"
     },
     {
       "path": "../../../packages/schedule/tsconfig.lib.json"

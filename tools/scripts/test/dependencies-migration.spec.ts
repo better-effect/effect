@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { GhRateLimitError, PickError } from '../../../ze-factory/legacy/pick/src/index.ts';
-import type { GhFailure } from '../../../ze-factory/legacy/pick/src/index.ts';
+import { GhRateLimitError, PickError } from '../../../ze-factory/support/pick/src/index.ts';
+import type { GhFailure } from '../../../ze-factory/support/pick/src/index.ts';
 import {
   dependsOn,
   EXIT_FAILURE,
