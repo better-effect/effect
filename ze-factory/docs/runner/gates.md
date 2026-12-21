@@ -46,7 +46,7 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 
 - A stop now drops each job that waits. The dropped command fails with the text `heavy-queue: dropped (stop)`.
 - A drain keeps the gate job that waits. The run still has its result to gate and push. A drain drops only the prepare jobs of a run that it aborts.
-- A job that already runs keeps today's rule. A running gate command runs to its end. Then the gates stop with the cause `stopped-by-a-person`.
+- A job that already runs keeps today's rule. A running gate command runs to its end. Then the gates stop with the cause `stopped-by-a-person`, and the run ends as `stopped`.
 
 ## Gate order
 

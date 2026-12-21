@@ -3,7 +3,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { isRecord, isString } from '@better-effect/kernel/guards';
-import { CORE_LABELS, RUN_FILES } from '@better-effect/zf-model';
+import { CORE_LABELS, NO_WORK_CAUSE, RUN_FILES } from '@better-effect/zf-model';
 import type { CoreError, StateError, Limits } from '@better-effect/zf-model';
 import type { GitPort, Log, TelemetryCell } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
@@ -51,7 +51,12 @@ export type WatchOutcome =
   | { readonly kind: 'turn-ended'; readonly memory: WatchMemory }
   | {
       readonly kind: 'end';
-      readonly cause: 'session-lost' | 'no-result' | 'run-folder-unreadable' | StuckReason;
+      readonly cause:
+        | 'session-lost'
+        | 'no-result'
+        | typeof NO_WORK_CAUSE
+        | 'run-folder-unreadable'
+        | StuckReason;
       readonly stopped: boolean;
     };
 
@@ -173,6 +178,42 @@ function waitOutcome(
   return { kind: 'keep', memory, lastActivityAt: last ?? memory.screenChangedAt };
 }
 
+type PlainDecision = Exclude<
+  WatchDecision,
+  { readonly kind: 'skip' | 'provider-wait' | 'working' | 'stuck' }
+>;
+
+function isPlain(decision: WatchDecision): decision is PlainDecision {
+  return !['skip', 'provider-wait', 'working', 'stuck'].includes(decision.kind);
+}
+
+function plainOutcome(
+  context: WatchContext,
+  slot: SlotView,
+  input: { readonly decision: PlainDecision; readonly memory: WatchMemory },
+): WatchOutcome {
+  const { decision, memory } = input;
+  switch (decision.kind) {
+    case 'session-lost':
+    case 'no-result':
+    case 'no-work':
+      say(context, slot, decision.kind, { run: slot.run.runId });
+      return {
+        kind: 'end',
+        cause: decision.kind === 'no-work' ? NO_WORK_CAUSE : decision.kind,
+        stopped: false,
+      };
+    case 'nudge':
+      return { kind: 'nudge', count: decision.count, memory };
+    case 'blocked':
+      return { kind: 'blocked', memory };
+    case 'turn-ended':
+      return { kind: 'turn-ended', memory };
+    default:
+      return decision satisfies never;
+  }
+}
+
 function outcomeOf(
   context: WatchContext,
   slot: SlotView,
@@ -181,6 +222,7 @@ function outcomeOf(
 ): Op<WatchOutcome> {
   const { decision, memory } = seen;
   return op('watch-outcome')(async (ctx): Promise<WatchOutcome> => {
+    if (isPlain(decision)) return plainOutcome(context, slot, { decision, memory });
     switch (decision.kind) {
       case 'skip':
       case 'provider-wait':
@@ -194,16 +236,6 @@ function outcomeOf(
         const stopped = await ctx.use(stopStuck(context, slot, decision.cause, now));
         return { kind: 'end', cause: decision.cause, stopped };
       }
-      case 'session-lost':
-      case 'no-result':
-        say(context, slot, decision.kind, { run: slot.run.runId });
-        return { kind: 'end', cause: decision.kind, stopped: false };
-      case 'nudge':
-        return { kind: 'nudge', count: decision.count, memory };
-      case 'blocked':
-        return { kind: 'blocked', memory };
-      case 'turn-ended':
-        return { kind: 'turn-ended', memory };
       default:
         return decision satisfies never;
     }

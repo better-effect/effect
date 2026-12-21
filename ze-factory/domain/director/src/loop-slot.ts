@@ -23,6 +23,7 @@ type Step = Op<void, StateError>;
 const NOT_STUCK: readonly string[] = Object.freeze([
   'session-lost',
   'no-result',
+  'no-result-no-work',
   'run-folder-unreadable',
 ]);
 
@@ -149,7 +150,9 @@ function resume(
   run: RunRecord,
 ): Step {
   const outcome =
-    run.outcome === 'failed' || run.outcome === 'ownership-lost' ? run.outcome : undefined;
+    run.outcome === 'failed' || run.outcome === 'ownership-lost' || run.outcome === 'stopped'
+      ? run.outcome
+      : undefined;
   return finishSlot(context, memory, record.slot, {
     from: run.outcome === null ? 'result' : 'release',
     cause: 'resume',

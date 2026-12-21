@@ -14,6 +14,7 @@ import {
 import { claimForFreeSlots } from '../src/candidates.ts';
 import { PICK_WAIT_MS, isoOf } from '@better-effect/zf-model';
 import { limitOf, releasedLine, traceText } from '@better-effect/zf-process-rules';
+import type { Cooldown } from '@better-effect/zf-model';
 import type { ClaimTick } from '../src/claim-types.ts';
 import {
   EXPIRED_LEASE,
@@ -38,6 +39,7 @@ import {
 } from '@better-effect/zf-testkit';
 
 const REF = 'claim/red-7';
+const CHEAP = { now: SAMPLE_TIME, fingerprint: undefined };
 const LEASE_PAST_AT = '2026-12-18T08:30:00Z';
 
 async function tick(r: CandidateRig, exclude: readonly string[] = []): Promise<ClaimTick> {
@@ -49,6 +51,10 @@ async function tick(r: CandidateRig, exclude: readonly string[] = []): Promise<C
 
 function nextPick(r: CandidateRig, slot = SAMPLE_SLOT): string | null | undefined {
   return r.cell.get().slots.find((each) => each.slot === slot)?.nextPickAt;
+}
+
+function skipsOf(r: CandidateRig): readonly unknown[] {
+  return r.log.events.filter((e) => e.event === 'line-skipped').map((e) => e.detail?.['why']);
 }
 
 function methods(r: CandidateRig): readonly string[] {
@@ -378,6 +384,101 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect((await tick(prs)).claimed).toStrictEqual([]);
   });
 
+  it('[ADCA-15B] an item that the model failed twice is skipped with failed 2 times, and one that the agent-director failed twice with its own text (valid)', async () => {
+    const past = isoOf(SAMPLE_TIME - 1000);
+    const model = candidateRig({
+      fingerprint: 'fp-1',
+      state: sampleState({
+        cooldowns: [{ issue: 7, until: past, why: 'result-invalid', failures: 2 }],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(model)).claimed).toStrictEqual([]);
+    const director = candidateRig({
+      fingerprint: 'fp-1',
+      state: sampleState({
+        cooldowns: [
+          {
+            issue: 7,
+            until: past,
+            why: 'start-exited',
+            failures: 0,
+            director: { count: 2, fingerprint: 'fp-1', cause: 'start-exited' },
+          },
+        ],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(director)).claimed).toStrictEqual([]);
+    expect(skipsOf(model)).toStrictEqual(['failed 2 times']);
+    expect(skipsOf(director)).toStrictEqual(['the agent-director failed 2 times: start-exited']);
+  });
+
+  it('[ADCA-15C] director failures of another director code, of a director with no fingerprint and of an old file are forgiven, and the item is claimed at once (invalid)', async () => {
+    const past = isoOf(SAMPLE_TIME - 1000);
+    const cases: readonly {
+      readonly fingerprint: string | undefined;
+      readonly cooldown: Cooldown;
+    }[] = [
+      {
+        fingerprint: 'fp-2',
+        cooldown: {
+          issue: 7,
+          until: past,
+          why: 'start-exited',
+          failures: 0,
+          director: { count: 3, fingerprint: 'fp-1', cause: 'start-exited' },
+        },
+      },
+      {
+        fingerprint: undefined,
+        cooldown: {
+          issue: 7,
+          until: past,
+          why: 'start-exited',
+          failures: 0,
+          director: { count: 3, fingerprint: 'fp-1', cause: 'start-exited' },
+        },
+      },
+      {
+        fingerprint: 'fp-1',
+        cooldown: {
+          issue: 7,
+          until: past,
+          why: 'prepare-failed: pnpm nx run website:sync',
+          failures: 2,
+        },
+      },
+    ];
+    for (const each of cases) {
+      const r = candidateRig({
+        ...(each.fingerprint === undefined ? {} : { fingerprint: each.fingerprint }),
+        state: sampleState({ cooldowns: [each.cooldown], slots: [sampleSlot()] }),
+      });
+      expect((await tick(r)).claimed).toHaveLength(1);
+    }
+  });
+
+  it('[ADCA-15D] a cooldown that has not ended still shows its end, also for director failures (exceptional)', async () => {
+    const r = candidateRig({
+      fingerprint: 'fp-1',
+      state: sampleState({
+        cooldowns: [
+          {
+            issue: 7,
+            until: isoOf(SAMPLE_TIME + 600_000),
+            why: 'start-exited',
+            failures: 0,
+            director: { count: 2, fingerprint: 'fp-1', cause: 'start-exited' },
+          },
+        ],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(r)).claimed).toStrictEqual([]);
+    expect(skipsOf(r)).toStrictEqual([`cooldown until ${isoOf(SAMPLE_TIME + 600_000)}`]);
+  });
+
   it('[ADCA-16] a live claim of another worker skips the line and the slot is idle', async () => {
     const r = candidateRig({
       comments: {
@@ -675,15 +776,9 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-35] cheapSkip names a line reserved in this tick or held as a run by another slot', () => {
     const other = sampleSlot({ slot: 'mbp-worker-2', run: sampleRun({ issue: 7 }) });
     const state = sampleState({ slots: [sampleSlot(), other] });
-    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), SAMPLE_TIME)).toContain(
-      'another slot',
-    );
-    expect(cheapSkip(line(), sampleSlot(), state, new Set(), SAMPLE_TIME)).toContain(
-      'mbp-worker-2',
-    );
-    expect(
-      cheapSkip(line({ number: 8 }), sampleSlot(), state, new Set(), SAMPLE_TIME),
-    ).toBeUndefined();
+    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), CHEAP)).toContain('another slot');
+    expect(cheapSkip(line(), sampleSlot(), state, new Set(), CHEAP)).toContain('mbp-worker-2');
+    expect(cheapSkip(line({ number: 8 }), sampleSlot(), state, new Set(), CHEAP)).toBeUndefined();
   });
 
   it('[ADCA-36] readSnapshot reads the issue, comments, pull, pull comments, dependencies and refs in order; a failure names the read and drops the rest', async () => {

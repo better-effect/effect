@@ -370,11 +370,32 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(read.missing).toContain('silent-run');
   });
 
-  it('[ADWA-24] idle, two nudges done and 60 seconds more give no-result', () => {
+  it('[ADWA-24] idle, two nudges done and 60 seconds more, with a screen that changed after the prompt, give no-result', () => {
+    const run = runOf({ nudges: 2 });
+    const seen = decisionOf(run, [
+      statusInput(TICK, 'working', { screen: 'first' }),
+      statusInput(TICK * 2, 'working', { screen: 'second' }),
+      statusInput(TICK * 3, 'idle', { screen: 'second' }),
+      statusInput(TICK * 3 + IDLE_GRACE_MS, 'idle', { screen: 'second' }),
+    ]);
+    expect(seen).toStrictEqual({ kind: 'no-result' });
+  });
+
+  it('[ADWA-24B] idle, two nudges done and 60 seconds more, with a screen that never changed after the prompt, give no-work (invalid)', () => {
     const run = runOf({ nudges: 2 });
     const seen = decisionOf(run, [
       statusInput(TICK, 'idle'),
       statusInput(TICK + IDLE_GRACE_MS, 'idle'),
+    ]);
+    expect(seen).toStrictEqual({ kind: 'no-work' });
+  });
+
+  it('[ADWA-24C] a head that moved since the start is work, so the end is no-result and no no-work (exceptional)', () => {
+    const run = runOf({ nudges: 2 });
+    const seen = decisionOf(run, [
+      statusInput(TICK, 'idle', { head: 'aaa' }),
+      statusInput(TICK * 2, 'idle', { head: 'bbb' }),
+      statusInput(TICK * 2 + IDLE_GRACE_MS, 'idle', { head: 'bbb' }),
     ]);
     expect(seen).toStrictEqual({ kind: 'no-result' });
   });

@@ -125,6 +125,16 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(await valueOf(runnerOf(empty.c)())).toBeUndefined();
   });
 
+  it('[ADWG-09] a runner that the caller gives is the one that the gate runtime and the pick share, so the versions are read once for both (valid)', async () => {
+    const shared = contextOf();
+    const runner = runnerOf(shared.c);
+    const gating = gatingOf(shared.c, runner);
+    const first = await valueOf(gating.runner());
+    const second = await valueOf(runner());
+    expect(second).toBe(first);
+    expect(shared.exec.calls).toHaveLength(2);
+  });
+
   it('[ADWG-05] the gate runtime holds the queue of the loop, and a pass that one slot saves is reused by another slot of the same process (valid)', async () => {
     const { c } = contextOf({ env: { [HOME_VARIABLE]: '/runner-home' } });
     const gating = gatingOf(c);

@@ -402,7 +402,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     ).toHaveLength(1);
   });
 
-  it('[ADST-26] drain ends a claimed slot: abort, then finish failed with stopped-by-a-person, keep the worktree', async () => {
+  it('[ADST-26] drain ends a claimed slot: abort, then finish stopped with stopped-by-a-person, keep the worktree', async () => {
     const r = stopRig({
       slots: [runningSlot('mbp-worker-1', 7, { phase: 'claimed' }), runningSlot('mbp-worker-2', 8)],
     });
@@ -411,7 +411,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.finished).toHaveLength(1);
     expect(r.finished[0]).toMatchObject({
       slot: 'mbp-worker-1',
-      cause: { kind: 'failed', cause: 'stopped-by-a-person' },
+      cause: { kind: 'failed', cause: 'stopped-by-a-person', outcome: 'stopped' },
       from: 'release',
       keepWorktree: true,
       stopping: 'drain',

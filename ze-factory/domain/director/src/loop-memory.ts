@@ -1,7 +1,7 @@
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model';
+import type { Outcome, StateError } from '@better-effect/zf-model';
 import type { LoopMemory, WiringContext } from './loop-context.ts';
 import { RUN_FILES, KILL_GRACE_MS } from '@better-effect/zf-model';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
@@ -69,6 +69,10 @@ export function quiesced<A, E>(
   });
 }
 
+function requestOutcomeOf(outcome: Outcome | undefined): NonNullable<FinishRequest['outcome']> {
+  return outcome === 'ownership-lost' || outcome === 'stopped' ? outcome : 'failed';
+}
+
 export function requestOf(input: FinishInput): FinishRequest {
   const { slot, keepWorktree, stopping } = input;
   const cause = input.cause;
@@ -77,7 +81,7 @@ export function requestOf(input: FinishInput): FinishRequest {
       return {
         slot,
         from: 'release',
-        outcome: cause.outcome === 'ownership-lost' ? 'ownership-lost' : 'failed',
+        outcome: requestOutcomeOf(cause.outcome),
         cause: cause.cause,
         keepWorktree,
         stopping,

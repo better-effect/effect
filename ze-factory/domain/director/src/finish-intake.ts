@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES } from '@better-effect/zf-model';
+import { RUN_FILES, STOP_CAUSE } from '@better-effect/zf-model';
 import type { ResultEffect, ResultFile, WorkOrder, StateError } from '@better-effect/zf-model';
 import { endingOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -165,9 +165,9 @@ export function intakeOf(
       ? {
           kind: 'ending',
           ending: endingOf({
-            outcome: 'failed',
+            outcome: 'stopped',
             releaseReason: 'stopped',
-            cause: 'stopped-by-a-person',
+            cause: STOP_CAUSE,
             keepWorktree: true,
           }),
         }

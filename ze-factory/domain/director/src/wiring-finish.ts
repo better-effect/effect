@@ -52,7 +52,11 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
 
 export function finishDepsOf(
   c: WiringContext,
-  input: { readonly commonDir: string; readonly session: SessionDeps },
+  input: {
+    readonly commonDir: string;
+    readonly session: SessionDeps;
+    readonly runner?: () => Op<string | undefined>;
+  },
 ): FinishDeps {
   const { limits } = c.knowledge;
   return {
@@ -98,7 +102,7 @@ export function finishDepsOf(
       }),
     readText: (file) => c.deps.files.readText(file),
     exists: (file) => c.deps.files.exists(file),
-    gating: gatingOf(c),
+    gating: gatingOf(c, input.runner),
     running: c.memory.finishing,
     mainClone: c.plan.mainClone,
     worktreesFolder: c.plan.config.worktreesFolder,

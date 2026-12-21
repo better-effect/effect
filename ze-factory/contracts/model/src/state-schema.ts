@@ -46,6 +46,7 @@ const OUTCOMES = Object.freeze([
   'failed',
   'needs-input',
   'ownership-lost',
+  'stopped',
 ] as const satisfies readonly Outcome[]);
 const RELEASE_REASONS = Object.freeze([
   'done',
@@ -151,7 +152,16 @@ const CAPS = Object.freeze(
 );
 
 const COOLDOWN = Object.freeze(
-  record({ issue: whole(), until: text(), why: text(), failures: whole() }),
+  record(
+    {
+      issue: whole(),
+      until: text(),
+      why: text(),
+      failures: whole(),
+      director: record({ count: whole(), fingerprint: text(), cause: text() }),
+    },
+    ['director'],
+  ),
 );
 
 export const STATE_SCHEMA = Object.freeze(

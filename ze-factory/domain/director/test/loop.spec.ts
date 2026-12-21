@@ -457,6 +457,31 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     ]);
   });
 
+  it('[ADLP-14D] a new start drops the director failures of a cooldown too, so an item that the agent-director failed twice is tried again (exceptional)', () => {
+    const previous = sampleState({
+      cooldowns: [
+        {
+          issue: 7,
+          until: '2026-12-18T11:00:00Z',
+          why: 'start-exited',
+          failures: 1,
+          director: { count: 2, fingerprint: 'fp', cause: 'start-exited' },
+        },
+      ],
+    });
+    const kept = startStateOf({
+      plan: samplePlan(),
+      now: Date.UTC(2026, 11, 18, 12),
+      startSha: 'a',
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(kept.cooldowns).toStrictEqual([
+      { issue: 7, until: '2026-12-18T11:00:00Z', why: 'start-exited', failures: 0 },
+    ]);
+  });
+
   it('[ADLP-14B] a new start gives the slots of the same start a clean count of failed runs (exceptional)', () => {
     const base = sampleState({});
     const [first] = base.slots;

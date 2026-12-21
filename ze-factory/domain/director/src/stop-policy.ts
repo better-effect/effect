@@ -27,7 +27,7 @@ export const FATAL_CLASSES: readonly string[] = Object.freeze([
   'credentials-lost',
   'permission-denied',
 ]);
-export const STOP_CAUSE = 'stopped-by-a-person';
+export { STOP_CAUSE } from '@better-effect/zf-model';
 
 const RANK: Readonly<Record<StopKind, number>> = Object.freeze({ none: 0, drain: 1, now: 2 });
 const MINUTE_MS = 60_000;

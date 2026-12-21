@@ -192,7 +192,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     const end = await finished;
     expect(eventsOf(log, 'heavy-dropped')).toBe(1);
     expect(bench.git.pushes).toHaveLength(0);
-    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
     expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').toContain(
       'cause: stopped-by-a-person',
     );
@@ -232,7 +232,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     expect(eventsOf(log, 'heavy-dropped')).toBe(0);
     expect(eventsOf(log, 'heavy-queued')).toBe(1);
     expect(bench.git.pushes).toHaveLength(0);
-    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
     expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').toContain(
       'cause: stopped-by-a-person',
     );

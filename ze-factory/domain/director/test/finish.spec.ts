@@ -1,6 +1,6 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
+import type { DirectorState, ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
@@ -75,6 +75,13 @@ function count(bench: FinishBench, word: string): number {
 
 function slotOf(bench: FinishBench) {
   return bench.cell.get().slots[0];
+}
+
+async function seedCooldowns(
+  bench: FinishBench,
+  cooldowns: DirectorState['cooldowns'],
+): Promise<void> {
+  await bench.cell.update((state) => ({ ...state, cooldowns }))({});
 }
 
 function mutating(bench: FinishBench): readonly string[] {
@@ -227,7 +234,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     const bench = await started(completedSeed());
     const end = await runFinish(bench, {
       from: 'release',
-      outcome: 'failed',
+      outcome: 'stopped',
       cause: 'stopped-by-a-person',
       keepWorktree: true,
     });
@@ -238,14 +245,14 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(bench.git.calls.some((call) => call.method === 'push')).toBe(false);
   });
 
-  it('[FIN-08] a paused result under a drain ends failed as stopped and does not continue', async () => {
+  it('[FIN-08] a paused result under a drain ends as stopped and does not continue', async () => {
     const bench = await started(
       completedSeed({ noReleaseReason: true, result: { outcome: 'paused' } }),
     );
     const end = await runFinish(bench, { stopping: 'drain' });
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bodies(bench)[1]).toContain('reason=stopped');
-    expect(bodies(bench).at(-1)).toContain('outcome=failed');
+    expect(bodies(bench).at(-1)).toContain('outcome=stopped');
   });
 
   it('[FIN-09] each outcome gives its release reason and worktree rule', async () => {
@@ -382,11 +389,74 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(done.cell.get().cooldowns).toHaveLength(0);
   });
 
-  it('[FIN-10c] a run that a person stopped does not count against the slot (invalid)', async () => {
+  it('[FIN-10c] a run that a drain stopped counts as no failure: no failed run, no slot failure and no cooldown (invalid)', async () => {
     const stopped = await started(completedSeed());
-    await runFinish(stopped, { from: 'release', outcome: 'failed', cause: 'stopped-by-a-person' });
+    const end = await runFinish(stopped, {
+      from: 'release',
+      outcome: 'stopped',
+      cause: 'stopped-by-a-person',
+    });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
     expect(slotOf(stopped)?.failedInRow).toBe(0);
-    expect(stopped.cell.get().counters.failedAt).toHaveLength(1);
+    expect(stopped.cell.get().counters.failedAt).toStrictEqual([]);
+    expect(stopped.cell.get().cooldowns).toStrictEqual([]);
+    expect(bodies(stopped)[1]).toContain('reason=stopped');
+    expect(bodies(stopped).at(-1)).toContain('outcome=stopped');
+  });
+
+  it('[FIN-10d] a stopped run leaves the cooldown and the failure count of an earlier run as they were (exceptional)', async () => {
+    const stopped = await started(completedSeed());
+    const before = { issue: ISSUE, until: '2026-12-21T10:00:00.000Z', why: 'boom', failures: 1 };
+    await seedCooldowns(stopped, [before]);
+    await runFinish(stopped, { from: 'release', outcome: 'stopped', cause: 'stopped-by-a-person' });
+    expect(stopped.cell.get().cooldowns).toStrictEqual([before]);
+  });
+
+  it('[FIN-10e] a failure that the director makes is stored with the fingerprint and adds no model failure (valid)', async () => {
+    const failed = await started(completedSeed({ runner: 'fp-1' }));
+    await runFinish(failed, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
+    expect(failed.cell.get().cooldowns[0]).toMatchObject({
+      issue: ISSUE,
+      failures: 0,
+      why: 'session-not-ready',
+      director: { count: 1, fingerprint: 'fp-1', cause: 'session-not-ready' },
+    });
+  });
+
+  it('[FIN-10f] a second director failure of the same code counts up and a model failure counts apart from it (valid)', async () => {
+    const failed = await started(completedSeed({ runner: 'fp-1' }));
+    await runFinish(failed, { from: 'release', outcome: 'failed', cause: 'start-exited' });
+    const again = await started(completedSeed({ runner: 'fp-1' }));
+    await seedCooldowns(again, failed.cell.get().cooldowns);
+    await runFinish(again, { from: 'release', outcome: 'failed', cause: 'prepare-failed: x' });
+    expect(again.cell.get().cooldowns[0]).toMatchObject({
+      failures: 0,
+      director: { count: 2, fingerprint: 'fp-1', cause: 'prepare-failed: x' },
+    });
+    const model = await started(completedSeed({ runner: 'fp-1' }));
+    await seedCooldowns(model, again.cell.get().cooldowns);
+    await runFinish(model, { from: 'release', outcome: 'failed', cause: 'result-invalid' });
+    expect(model.cell.get().cooldowns[0]).toMatchObject({
+      failures: 1,
+      director: { count: 2, fingerprint: 'fp-1' },
+    });
+  });
+
+  it('[FIN-10g] a director failure with no fingerprint counts for nobody, and an old director-side entry does not add to a new model failure (exceptional)', async () => {
+    const dirty = await started(completedSeed());
+    await runFinish(dirty, { from: 'release', outcome: 'failed', cause: 'start-exited' });
+    expect(dirty.cell.get().cooldowns[0]).toMatchObject({
+      issue: ISSUE,
+      why: 'start-exited',
+      failures: 0,
+    });
+    expect(dirty.cell.get().cooldowns[0]?.director).toBeUndefined();
+    const old = await started(completedSeed());
+    await seedCooldowns(old, [
+      { issue: ISSUE, until: '2026-12-21T10:00:00.000Z', why: 'session-not-ready', failures: 2 },
+    ]);
+    await runFinish(old, { from: 'release', outcome: 'failed', cause: 'result-invalid' });
+    expect(old.cell.get().cooldowns[0]).toMatchObject({ failures: 1, why: 'result-invalid' });
   });
 
   it('[FIN-10b] a completed run that did not move the stage sets the item cooldown without a failure', async () => {
@@ -892,6 +962,7 @@ describe('finish: pure parts', () => {
           cause: 'x',
           kept: false,
           moved: false,
+          fingerprint: undefined,
         },
         0,
         1,

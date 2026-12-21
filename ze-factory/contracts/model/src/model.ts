@@ -72,7 +72,7 @@ export type ResultOutcome =
   | 'paused'
   | 'failed'
   | 'needs-input';
-export type Outcome = ResultOutcome | 'ownership-lost';
+export type Outcome = ResultOutcome | 'ownership-lost' | 'stopped';
 export type RunOutcome = Exclude<Outcome, 'needs-input'>;
 export type ReleaseReason = 'done' | 'handoff' | 'waiting' | 'blocked' | 'stopped';
 export type MarkerReleaseReason = ReleaseReason | 'lease-expired';
@@ -169,11 +169,17 @@ export interface Counters {
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
 }
+export interface DirectorFailures {
+  readonly count: number;
+  readonly fingerprint: string;
+  readonly cause: string;
+}
 export interface Cooldown {
   readonly issue: number;
   readonly until: string;
   readonly why: string;
   readonly failures: number;
+  readonly director?: DirectorFailures;
 }
 export interface Hold {
   readonly at: string;

@@ -22,6 +22,7 @@ export const PICK_STATES: readonly string[] = Object.freeze([...WORK_STATES, 'de
 
 export interface Shared {
   readonly now: number;
+  readonly fingerprint: string | undefined;
   readonly board: Board;
   readonly details: Details;
   readonly wip: Wip;
@@ -267,7 +268,10 @@ export function walkLines(
     const { slot, runID } = input;
     const heldLines: Pick[] = [];
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
-      const why = cheapSkip(line, slot, ports.state.get(), shared.reserved, shared.now);
+      const why = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
+        now: shared.now,
+        fingerprint: shared.fingerprint,
+      });
       if (why !== undefined) return skipped(ports, slot, line, why);
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
       if (hold.kind !== 'free') {

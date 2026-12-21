@@ -1,6 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, MAX_PAUSED_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
+import {
+  attempt,
+  isDirectorSideCause,
+  isoOf,
+  MAX_PAUSED_ROUNDS,
+  RUN_FILES,
+} from '@better-effect/zf-model';
 import type { StateError, FailureClass, RunOutcome } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
@@ -239,6 +245,10 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
         d.files.write(held.run.runDir, RUN_FILES.ended, endedText(held.run.runId, isoOf(now))),
       ),
     );
+    const fingerprint =
+      ending.outcome === 'failed' && isDirectorSideCause(ending.cause)
+        ? await ctx.use(d.gating.runner())
+        : undefined;
     await ctx.use(
       d.state.update((state) =>
         afterRun(
@@ -251,6 +261,7 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
             cause: ending.cause,
             kept: ending.kept,
             moved: ending.moved,
+            fingerprint,
           },
           now,
           d.cooldownMs,

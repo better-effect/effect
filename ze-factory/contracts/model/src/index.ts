@@ -9,6 +9,18 @@ export type {
   Details,
 } from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
+export {
+  DIRECTOR_SIDE_CAUSES,
+  DIRECTOR_SIDE_PREFIXES,
+  FAILURES_BEFORE_SKIP,
+  NO_WORK_CAUSE,
+  STOP_CAUSE,
+  countedFailures,
+  directorFailuresAfter,
+  isDirectorSideCause,
+  skipWhyOf,
+} from './director-fault.ts';
+export type { FailureCount } from './director-fault.ts';
 export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
 export {
   DEFAULT_HEAL_MAIN_CLONE,
@@ -130,6 +142,8 @@ export type {
   AnswerLine,
   Caps,
   Command,
+  Cooldown,
+  DirectorFailures,
   DirectorState,
   EndReason,
   Environment,
