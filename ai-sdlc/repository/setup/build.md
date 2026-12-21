@@ -16,7 +16,7 @@
 - `build-lint-plugin`: `pnpm nx run-many -t build -p lint` It also builds `@better-effect/kernel`. The runner runs it in each new worktree and scratch worktree. The lint tests, the pre-commit hook and the clean-room tool need its `dist`.
 - `pre-commit-in-a-merge`: `git merge --no-commit origin/main`, then `git commit` The hook formats every staged file. It lints only the staged files whose staged content differs from `MERGE_HEAD` (`git diff --cached --name-only -z --no-renames --diff-filter=ACMR MERGE_HEAD`). A file that equals the version of main is not linted, because the touched-file rule counts only what the branch changed. Outside a merge the hook lints every staged file.
 - `build-core`: `pnpm nx run-many -t build -p core` The runner runs it in each new worktree and scratch worktree. `build-lint-plugin` does not build core.
-- `build-tool-declarations`: `pnpm exec tsc -b packages/tools/<tool>/tsconfig.lib.json` For an AI SDLC tool, the path is `ze-factory/legacy/<tool>/tsconfig.lib.json`. Run it after a change to the source of a tool package and before the type check of `tools/tsconfig.spec.json` or `ze-factory/legacy/tsconfig.spec.json`. That check reads the built `out-tsc` declarations of the tool packages, not their source. With old declarations, a wrong call in a spec gives no error.
+- `build-tool-declarations`: `pnpm exec tsc -b packages/tools/<tool>/tsconfig.lib.json` For an AI SDLC tool, the path is `ze-factory/support/<tool>/tsconfig.lib.json`. Run it after a change to the source of a tool package and before the type check of `tools/tsconfig.spec.json` or the `tsconfig.spec.json` of a package under `ze-factory`. That check reads the built `out-tsc` declarations of the tool packages, not their source. With old declarations, a wrong call in a spec gives no error.
 - `sync-website`: `pnpm nx run website:sync` The runner runs it in each new worktree and scratch worktree.
 - `test-project`: `pnpm nx test <project>` It takes one project. `pnpm nx test a b c` runs `a:test` and gives the other words to the test runner as filters.
 - `build-projects`: `pnpm nx run-many -t build -p <project>,<project>` It builds several projects. `pnpm nx build <a> <b>` is wrong: the build tool gets `<b>` as an argument and refuses it.
@@ -67,7 +67,7 @@
 - When a target fails because the plugin workers of the build tool read a worktree that no longer exists, for example a removed proof worktree, the daemon of the build tool holds a stale project graph. Run the same action again with `NX_DAEMON=false` in front of it.
 - Node can print the warning "The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set". The warning is no failure and no cause of one. Do not change the variables for it.
 - `process-trace`: `pnpm nx run tools:process-trace --logs=<folder>`
-- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static --skip-nx-cache` A result from the Nx cache can omit the line and hide a new problem. It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `ze-factory/legacy/process-docs`.
+- `process-docs-check`: `pnpm nx run tools-process-docs:run --output-style=static --skip-nx-cache` A result from the Nx cache can omit the line and hide a new problem. It must print "process-docs: 0 problems". The target `tools:process-docs` runs the same check, but it hides that line. The source is in `ze-factory/support/process-docs`.
 - `view-package`: `npm view <package>`
 
 </actions>

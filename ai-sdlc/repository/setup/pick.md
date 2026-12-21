@@ -1,6 +1,6 @@
 # Setup: the pick tool
 
-- The pick tool is the package `ze-factory/legacy/pick`. It reads the labels, the GitHub dependencies, the claims and the markers in the tracker.
+- The pick tool is the package `ze-factory/support/pick`. It reads the labels, the GitHub dependencies, the claims and the markers in the tracker.
 - It applies the rules of what is pickable and the pick order. The runner calls it, and applies the rules of what a slot may work on top of it.
 - One exception: the tool reads the claim ref, not the claim markers. It can list an item, or print `free claim ref: delete it, then claim`, while a claim marker of another agent is live. The runner reads the newest claim or released marker of the item before a claim.
 - The tool deletes no ref. It prints `free claim ref: delete it, then claim` for each claim ref of the line's state that has no live claim marker of that state: an expired claim, a released claim, or no claim marker at all. It reads only the markers of the line's state, so it lists a line while a claim of another state is live. It ends a claim at each newer released marker of that state, also a stray one. It hides a review line whose verdict is newer than its author marker, also when the label swap was missed. The runner reads the holder and sorts the ref as the claim refs file says.
