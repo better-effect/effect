@@ -5,6 +5,7 @@ import { RUN_FILES, runFolderOf } from '@better-effect/zf-model';
 import type { DirectorState } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 
+export { endedText } from '@better-effect/zf-model';
 export type RunStanding = 'live' | 'ended' | 'unknown';
 export type StandingOf = (runID: string) => Op<RunStanding>;
 
@@ -13,10 +14,6 @@ export interface StandingInput {
   readonly files: RunFiles;
   readonly commonDir: string;
   readonly scratchFolder: string;
-}
-
-export function endedText(runID: string, at: string): string {
-  return `${runID}\n${at}\n`;
 }
 
 function endedFor(text: string | undefined, runID: string): boolean {

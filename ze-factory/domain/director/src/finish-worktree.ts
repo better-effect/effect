@@ -8,6 +8,7 @@ import {
   isBuildDaemon,
   scratchRootOf,
   stopBuildDaemons,
+  workIgnored,
 } from '@better-effect/zf-worktrees';
 import type { WorktreeMode } from './finish-state.ts';
 
@@ -25,11 +26,8 @@ function processReason(d: FinishDeps, path: string): Op<string | undefined> {
   return op('worktree-process-reason')(async (ctx) => {
     await ctx.use(stopBuildDaemons(d.git, d.exec, path));
     const processes = await ctx.use(attempt(d.git.processesIn(path)));
-    const left =
-      processes.kind === 'ok'
-        ? processes.value.filter((entry) => !isBuildDaemon(entry.command, path))
-        : [];
-    const first = left[0];
+    if (processes.kind !== 'ok') return 'the processes could not be listed';
+    const first = processes.value.find((entry) => !isBuildDaemon(entry.command, path));
     return first === undefined
       ? undefined
       : `process ${String(first.pid)} ${first.command} still works in it`;
@@ -41,13 +39,10 @@ function unpushedReason(d: FinishDeps, run: RunRecord, path: string): Op<string 
     const head = await ctx.use(attempt(d.git.head(path)));
     const remote = await ctx.use(attempt(d.git.remoteHead(`issue-${String(run.issue)}`)));
     const commits = await ctx.use(attempt(d.git.countCommits(path, 'origin/main..HEAD')));
-    const unpushed =
-      commits.kind === 'ok' &&
-      commits.value > 0 &&
-      head.kind === 'ok' &&
-      remote.kind === 'ok' &&
-      remote.value !== head.value;
-    return unpushed ? 'commits are not pushed' : undefined;
+    if (head.kind !== 'ok' || remote.kind !== 'ok' || commits.kind !== 'ok') {
+      return 'the commits could not be counted';
+    }
+    return commits.value > 0 && remote.value !== head.value ? 'commits are not pushed' : undefined;
   });
 }
 
@@ -67,6 +62,39 @@ function workReason(d: FinishDeps, run: RunRecord, path: string): Op<string | un
   });
 }
 
+function statusReason(d: FinishDeps, path: string): Op<string | undefined> {
+  return op('worktree-status-reason')(async (ctx) => {
+    const status = await ctx.use(attempt(d.git.status(path)));
+    if (status.kind !== 'ok') return 'the changed files could not be listed';
+    return status.value.length > 0
+      ? `${String(status.value.length)} files are not committed`
+      : undefined;
+  });
+}
+
+function ignoredReason(d: FinishDeps, path: string): Op<string | undefined> {
+  return op('worktree-ignored-reason')(async (ctx) => {
+    const ignored = await ctx.use(attempt(d.git.ignored(path)));
+    if (ignored.kind !== 'ok') return 'the ignored files could not be listed';
+    const work = workIgnored(ignored.value);
+    return work.length > 0 ? `${String(work.length)} ignored files are not committed` : undefined;
+  });
+}
+
+function commitsReason(
+  d: FinishDeps,
+  run: RunRecord,
+  path: string,
+  mode: Exclude<WorktreeMode, 'keep'>,
+): Op<string | undefined> {
+  if (run.worktree?.path !== path || mode === 'remove-when-clean') {
+    return unpushedReason(d, run, path);
+  }
+  return mode === 'remove-unless-work'
+    ? workReason(d, run, path)
+    : op('worktree-no-commit-check')(async () => Promise.resolve(undefined));
+}
+
 function keptReason(
   d: FinishDeps,
   run: RunRecord,
@@ -76,13 +104,20 @@ function keptReason(
   return op('worktree-kept-reason')(async (ctx) => {
     const process = await ctx.use(processReason(d, path));
     if (process !== undefined) return process;
-    if (run.worktree?.path !== path) return undefined;
-    const status = await ctx.use(attempt(d.git.status(path)));
-    if (status.kind === 'ok' && status.value.length > 0) {
-      return `${String(status.value.length)} files are not committed`;
-    }
-    if (mode === 'remove-unless-work') return ctx.use(workReason(d, run, path));
-    return mode === 'remove-when-clean' ? ctx.use(unpushedReason(d, run, path)) : undefined;
+    const status = await ctx.use(statusReason(d, path));
+    if (status !== undefined) return status;
+    const ignored = await ctx.use(ignoredReason(d, path));
+    if (ignored !== undefined) return ignored;
+    return ctx.use(commitsReason(d, run, path, mode));
+  });
+}
+
+function markReason(d: FinishDeps, run: RunRecord, path: string): Op<string | undefined> {
+  return op('worktree-mark-reason')(async (ctx) => {
+    const mark = await ctx.use(attempt(d.git.readWorktreeMark(path)));
+    if (mark.kind !== 'ok') return 'its mark could not be read';
+    if (mark.value === undefined) return 'it has no mark of this run';
+    return mark.value === run.runId ? undefined : 'it belongs to another run';
   });
 }
 
@@ -97,14 +132,10 @@ function removeOne(
     if (listed.kind === 'ok' && !listed.value.some((entry) => entry.path === path)) {
       return { path, kind: 'gone' };
     }
-    const mark = await ctx.use(attempt(d.git.readWorktreeMark(path)));
-    if (mark.kind === 'ok' && mark.value !== undefined && mark.value !== run.runId) {
-      return { path, kind: 'kept', why: 'it belongs to another run' };
-    }
-    const why = await ctx.use(keptReason(d, run, path, mode));
+    const why =
+      (await ctx.use(markReason(d, run, path))) ?? (await ctx.use(keptReason(d, run, path, mode)));
     if (why !== undefined) return { path, kind: 'kept', why };
-    const scratch = run.worktree?.path !== path;
-    const removed = await ctx.use(attempt(d.git.removeWorktree(path, scratch)));
+    const removed = await ctx.use(attempt(d.git.removeWorktree(path, false)));
     return removed.kind === 'ok'
       ? { path, kind: 'removed' }
       : { path, kind: 'kept', why: removed.error.message };

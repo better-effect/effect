@@ -105,6 +105,7 @@ export { SCHEMA_KEYWORDS, checkSchema, frozenSchema } from './json-schema.ts';
 export { countOrNone, fieldsOf, firstLineOf, markerListOf, wordsOf } from './marker-fields.ts';
 export {
   agentIDOf,
+  endedText,
   homeOf,
   instanceIDOf,
   isHarnessID,

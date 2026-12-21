@@ -105,6 +105,10 @@ function optionalOf(raw: GitRaw, missing: (output: ExecOutput) => boolean) {
     });
 }
 
+function lsofFound(output: ExecOutput): boolean {
+  return output.stdout.trim() !== '' || output.stderr.trim() === '';
+}
+
 function trimmed(output: string): string {
   return output.trim();
 }
@@ -224,7 +228,12 @@ export function gitPort(input: GitInput): GitPort {
   const processesIn: GitPort['processesIn'] = (folder) =>
     op<{ errors: GitError }>('git-processes-in')(async (ctx) => {
       const lister = rawOf(input.exec, input.lsof ?? ['lsof']);
-      const output = await ctx.use(lister({ args: ['-d', 'cwd'], cwd: mainClone }));
+      const call = { args: ['-d', 'cwd'], cwd: mainClone };
+      const output = await ctx.use(lister(call));
+      const listed = output.code === 0 || (output.code === 1 && lsofFound(output));
+      if (!listed) {
+        return ctx.fail(gitFailure(call.args, output.stderr, `lsof exit ${String(output.code)}`));
+      }
       const found: ProcessEntry[] = [];
       for (const entry of processesOf(output.stdout, folder)) {
         const line = await ctx.use(argsOf(entry));

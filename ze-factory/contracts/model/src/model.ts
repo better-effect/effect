@@ -147,6 +147,10 @@ export function runFolderOf(commonDir: string, scratchFolder: string, runID: str
   return path.join(commonDir, scratchFolder, ...runID.split('/'));
 }
 
+export function endedText(runID: string, at: string): string {
+  return `${runID}\n${at}\n`;
+}
+
 export function homeOf(env: Environment, userHome: string): string {
   const named = env[HOME_VARIABLE];
   return named !== undefined && named.trim() !== '' ? named : path.join(userHome, HOME_FOLDER);

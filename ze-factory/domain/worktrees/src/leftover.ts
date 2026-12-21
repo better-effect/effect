@@ -173,15 +173,17 @@ function ownedIdle(
   });
 }
 
-function candidateOf(
+function inspectedCandidate(
   git: GitPort,
-  scope: LeftoverScope,
-  input: { readonly entry: WorktreeEntry; readonly branch: string; readonly remote: boolean },
+  input: {
+    readonly entry: WorktreeEntry;
+    readonly branch: string;
+    readonly remote: boolean;
+    readonly mark: string;
+  },
 ): Op<Candidate | undefined> {
-  return op('leftover-candidate')(async (ctx) => {
-    const { entry } = input;
-    const mark = await ctx.use(ownedIdle(git, scope, entry));
-    if (mark === undefined) return undefined;
+  return op('leftover-inspected-candidate')(async (ctx) => {
+    const { entry, mark } = input;
     const work = await ctx.use(inspectWork(git, { path: entry.path, ...input }));
     if (work.kind === 'unknown') return undefined;
     return {
@@ -192,6 +194,18 @@ function candidateOf(
       mark,
       work,
     };
+  });
+}
+
+function candidateOf(
+  git: GitPort,
+  scope: LeftoverScope,
+  input: { readonly entry: WorktreeEntry; readonly branch: string; readonly remote: boolean },
+): Op<Candidate | undefined> {
+  return op('leftover-candidate')(async (ctx) => {
+    const mark = await ctx.use(ownedIdle(git, scope, input.entry));
+    if (mark === undefined) return undefined;
+    return ctx.use(inspectedCandidate(git, { ...input, mark }));
   });
 }
 
@@ -311,12 +325,13 @@ function pruneOne(
   entry: WorktreeEntry,
 ): Op<Pruned | undefined> {
   return op('prune-one-leftover')(async (ctx) => {
-    if ((await ctx.use(ownedIdle(git, scope, entry))) === undefined) return undefined;
+    const mark = await ctx.use(ownedIdle(git, scope, entry));
+    if (mark === undefined) return undefined;
     const branch = `issue-${issueOfName(nameOf(entry.path)) ?? ''}`;
     const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
     if (!remote.ok) return undefined;
     const candidate = await ctx.use(
-      candidateOf(git, scope, { entry, branch, remote: remote.value !== undefined }),
+      inspectedCandidate(git, { entry, branch, remote: remote.value !== undefined, mark }),
     );
     if (candidate === undefined || holdsWork(candidate.work)) return undefined;
     return ctx.use(removeEmpty(git, scope, candidate));

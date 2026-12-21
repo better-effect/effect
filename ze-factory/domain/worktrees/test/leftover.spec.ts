@@ -2,7 +2,7 @@ import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { GitError, serialLock } from '@better-effect/zf-model';
-import type { WorkState } from '@better-effect/zf-model';
+import type { SerialLock, WorkState } from '@better-effect/zf-model';
 import type { GitPort, ProcessEntry, WorktreeEntry } from '@better-effect/zf-ports';
 import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
@@ -467,7 +467,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     }
   });
 
-  it('[ADWT-88] an otherwise empty leftover with only build and cache folders ignored is pruned: node_modules, .nx, dist, out-tsc, coverage, .rslib, tmp and the generated .husky/_ are no work, also deeper in the tree (valid)', async () => {
+  it('[ADWT-88] an otherwise empty leftover with only build and cache folders ignored is pruned: node_modules, .nx, dist, out-tsc, coverage, .rslib, .astro, a tsbuildinfo file and the generated .husky/_ are no work, also deeper in the tree (valid)', async () => {
     const ignored = [
       'node_modules/',
       '.nx/',
@@ -477,7 +477,8 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       'packages/core/node_modules/',
       'coverage/',
       '.rslib/',
-      'tmp/',
+      '.astro/',
+      'packages/core/tsconfig.lib.tsbuildinfo',
     ];
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0, ignored }]);
     const facts = await inputOf(git).read();
@@ -516,30 +517,42 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
   });
 
   it.each(['dirty', 'busy', 'live'] as const)(
-    '[ADWT-94] the inspection is made again inside the lock right before the remove: a leftover that became %s in the meantime is not removed, in the read of the item and in the start prune (exceptional)',
+    '[ADWT-94] the inspection is made again while the lock is held, right before the remove: a leftover that became %s only after the first look is not removed, in the read of the item and in the start prune (exceptional)',
     async (change) => {
       for (const mode of ['facts', 'start'] as const) {
         const base = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
-        let statusCalls = 0;
-        let processCalls = 0;
-        let standingCalls = 0;
+        const inner = serialLock();
+        const seen: { readonly name: string; readonly held: boolean }[] = [];
+        let held = false;
+        const lock: SerialLock = {
+          run: <A, E>(work: Op<A, E>): Op<A, E> =>
+            inner.run(
+              op<{ errors: E }>('held-lock')(async (ctx) => {
+                held = true;
+                try {
+                  return await ctx.use(work);
+                } finally {
+                  held = false;
+                }
+              }),
+            ),
+        };
+        const note = (name: string): boolean => {
+          seen.push({ name, held });
+          return held;
+        };
+        const busy: readonly ProcessEntry[] = [{ pid: 9, command: 'node build.js' }];
         const git: GitPort = {
           ...base,
-          status: (cwd) => {
-            statusCalls += 1;
-            return change === 'dirty' && statusCalls > 1 ? given(['?? new.ts']) : base.status(cwd);
-          },
-          processesIn: (cwd) => {
-            processCalls += 1;
-            const busy: readonly ProcessEntry[] = [{ pid: 9, command: 'node build.js' }];
-            return change === 'busy' && processCalls > 1 ? given(busy) : base.processesIn(cwd);
-          },
+          status: (cwd) =>
+            note('status') && change === 'dirty' ? given(['?? new.ts']) : base.status(cwd),
+          processesIn: (cwd) =>
+            note('processesIn') && change === 'busy' ? given(busy) : base.processesIn(cwd),
         };
         const scope = scopeOf({
-          standing: (runID) => {
-            standingCalls += 1;
-            return standing({}, change === 'live' && standingCalls > 1 ? 'live' : 'ended')(runID);
-          },
+          lock,
+          standing: (runID) =>
+            standing({}, note('standing') && change === 'live' ? 'live' : 'ended')(runID),
         });
         if (mode === 'facts') {
           const facts = await inputOf(git, { scope }).read();
@@ -550,6 +563,14 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
           );
           expect(pruned).toStrictEqual([]);
         }
+        const names = ['status', 'processesIn', 'standing'];
+        const inside = (name: string): number =>
+          seen.filter((each) => each.name === name && each.held).length;
+        const outside = (name: string): number =>
+          seen.filter((each) => each.name === name && !each.held).length;
+        const reached = { dirty: [1, 1, 1], busy: [0, 1, 1], live: [0, 0, 1] }[change];
+        expect(names.map(inside), `${mode} inside`).toStrictEqual(reached);
+        expect(names.map(outside), `${mode} outside`).toStrictEqual([1, 1, 1]);
         expect(base.calls.map((call) => call.method)).not.toContain('removeWorktree');
       }
     },

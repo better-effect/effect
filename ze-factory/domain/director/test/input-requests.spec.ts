@@ -351,7 +351,7 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     expect(out.kind).toBe('stopped');
   });
 
-  it('[ADIR-19] a scratch worktree with uncommitted edits is removed at the finish of the run, forced, with no dirty check', async () => {
+  it('[ADIR-19] a scratch worktree with uncommitted edits is kept at the finish of the run and is never removed by force (invalid)', async () => {
     const b = bed({
       git: { remote: { 'issue-12': 'b'.repeat(40) }, status: ['?? measurement.ts'] },
     });
@@ -366,10 +366,33 @@ describe('input-requests: unit tests generated from this BDD description: Given 
         ),
       ),
     );
+    expect(ends).toStrictEqual([
+      {
+        path: `${SCRATCH}/plan-12-scratch`,
+        kind: 'kept',
+        why: '1 files are not committed',
+      },
+    ]);
+    expect(b.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+  });
+
+  it('[ADIR-19B] a clean scratch worktree of the run is removed at the finish of the run, with no force (valid)', async () => {
+    const b = bed({ git: { remote: { 'issue-12': 'b'.repeat(40) } } });
+    await answer(b, [{ kind: 'scratch-worktree', base: 'origin/main' }]);
+    const finish = finishBench();
+    const ends = valueOf(
+      await run(
+        removeWorktree(
+          { ...finish.deps, git: b.git, mainClone: '/main' },
+          sampleRun({ runDir: SAMPLE_RUN_DIR }),
+          'remove',
+        ),
+      ),
+    );
     expect(ends.map((end) => end.kind)).toStrictEqual(['removed']);
     expect(b.git.calls.find((call) => call.method === 'removeWorktree')?.args).toStrictEqual([
       `${SCRATCH}/plan-12-scratch`,
-      true,
+      false,
     ]);
   });
 

@@ -5,6 +5,7 @@ import { ranOf } from '@better-effect/zf-ports';
 import type { Exec, GitPort } from '@better-effect/zf-ports';
 
 const STOP_MS = 10_000;
+const NODE_PROGRAM: string = Object.freeze(String.raw`(?:\S*/)?node`);
 const SERVER_SCRIPT: string = Object.freeze(
   String.raw`(?:\S*/)?nx/(?:dist/)?src/daemon/server/start\.js`,
 );
@@ -16,10 +17,28 @@ function escaped(text: string): string {
 export function isBuildDaemon(command: string, worktree: string): boolean {
   if (worktree === '') return false;
   const pattern = new RegExp(
-    `(?:^|\\s)${escaped(worktree)}/node_modules/${SERVER_SCRIPT}(?:\\s|$)`,
+    `^${NODE_PROGRAM}(?:\\s+-\\S*)*\\s+${escaped(worktree)}/node_modules/${SERVER_SCRIPT}(?:\\s|$)`,
     'u',
   );
   return pattern.test(command);
+}
+
+function freshLine(exec: Exec, worktree: string, pid: number): Op<string | undefined> {
+  return op('fresh-process-line')(async (ctx) => {
+    const ran = await ctx.use(
+      ranOf(
+        exec({
+          command: 'ps',
+          args: ['-o', 'args=', '-p', String(pid)],
+          cwd: worktree,
+          timeout: STOP_MS,
+        }),
+      ),
+    );
+    if (ran.kind !== 'ran' || ran.output.code !== 0) return undefined;
+    const line = ran.output.stdout.trim();
+    return line === '' ? undefined : line;
+  });
 }
 
 export function stopBuildDaemons(git: GitPort, exec: Exec, worktree: string): Op<void> {
@@ -29,6 +48,8 @@ export function stopBuildDaemons(git: GitPort, exec: Exec, worktree: string): Op
       ? seen.value.filter((entry) => isBuildDaemon(entry.command, worktree))
       : [];
     for (const daemon of daemons) {
+      const fresh = await ctx.use(freshLine(exec, worktree, daemon.pid));
+      if (fresh === undefined || !isBuildDaemon(fresh, worktree)) continue;
       await ctx.use(
         ranOf(
           exec({
