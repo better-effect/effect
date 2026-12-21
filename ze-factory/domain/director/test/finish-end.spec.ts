@@ -1,7 +1,26 @@
 import { describe, expect, it } from '@rstest/core';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
-import { SAMPLE_ISSUE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
+import { run } from '@better-effect/kernel';
+import { roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
+import {
+  SAMPLE_ISSUE,
+  SAMPLE_MAIN_CLONE,
+  SAMPLE_RUN,
+  SAMPLE_RUN_DIR,
+  SAMPLE_SLOT,
+} from '@better-effect/zf-testkit';
+
+const SLOT_ROOM = slotRoomPathOf(SAMPLE_MAIN_CLONE, '.worktrees', SAMPLE_SLOT);
+const RUN_ROOM = roomPathOf(SAMPLE_MAIN_CLONE, '.worktrees', SAMPLE_RUN);
+
+function roomSeed(marks: Readonly<Record<string, string>>): FinishSeed {
+  return completedSeed({
+    endOutcome: 'needs-person',
+    run: { worktree: null },
+    git: { worktrees: [], marks },
+  });
+}
 
 function completedSeed(patch: FinishSeed = {}): FinishSeed {
   return {
@@ -97,5 +116,34 @@ describe('finish end of the harness: unit tests generated from this BDD descript
     await runFinish(bench);
     expect(bench.ended).toStrictEqual([]);
     expect(bench.timeline[0]).toMatch(/^processesIn/u);
+  });
+
+  it('[FIN-80] a worker run with no worktree whose harness did not exit keeps the room of its slot and the trace names that path (valid)', async () => {
+    const bench = await started(roomSeed({ [SLOT_ROOM]: SAMPLE_RUN }));
+    await runFinish(bench);
+    expect(removals(bench)).toBe(0);
+    expect(lastTrace(bench)).toContain(`worktree kept: ${SLOT_ROOM} (the harness did not exit)`);
+  });
+
+  it('[FIN-81] a worker run whose slot room carries no mark of this run, or whose mark cannot be read, names the room of its own run (invalid, exceptional)', async () => {
+    const foreign = await started(roomSeed({ [SLOT_ROOM]: 'another-run' }));
+    await runFinish(foreign);
+    expect(lastTrace(foreign)).toContain(`worktree kept: ${RUN_ROOM} (the harness did not exit)`);
+    const unread = await started(roomSeed({ [SLOT_ROOM]: SAMPLE_RUN }));
+    unread.git.failNext('readWorktreeMark', 'cannot read run-id');
+    await runFinish(unread);
+    expect(lastTrace(unread)).toContain(`worktree kept: ${RUN_ROOM} (the harness did not exit)`);
+  });
+
+  it('[FIN-82] a job run keeps and names the room of its own run, even when a slot room carries the same mark (valid)', async () => {
+    const bench = await started(roomSeed({ [SLOT_ROOM]: SAMPLE_RUN }));
+    await run(
+      bench.cell.update((state) => ({
+        ...state,
+        slots: state.slots.map((slot) => ({ ...slot, role: 'sweep' as const })),
+      })),
+    );
+    await runFinish(bench);
+    expect(lastTrace(bench)).toContain(`worktree kept: ${RUN_ROOM} (the harness did not exit)`);
   });
 });

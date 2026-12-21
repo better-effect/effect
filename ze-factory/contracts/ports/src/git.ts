@@ -1,6 +1,9 @@
 import type { Op } from '@better-effect/kernel';
 import type { GitError, Environment } from '@better-effect/zf-model';
 
+export const GIT_NO_HOOKS: readonly string[] = Object.freeze(['-c', 'core.hooksPath=/dev/null']);
+export const GIT_NO_FSMONITOR: readonly string[] = Object.freeze(['-c', 'core.fsmonitor=false']);
+
 export interface LocalBranch {
   readonly sha: string;
   readonly ownCommits: number;
@@ -34,6 +37,12 @@ export interface GitPort {
   diffCached: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   diffWorking: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   operationIn: (cwd: string) => Op<string | undefined, GitError>;
+  stageAll: (cwd: string) => Op<void, GitError>;
+  diffCachedRaw: (cwd: string) => Op<string, GitError>;
+  writePatch: (cwd: string, file: string) => Op<void, GitError>;
+  checkPatchApplied: (cwd: string, file: string) => Op<void, GitError>;
+  readGitFile: (cwd: string, name: string) => Op<string | undefined, GitError>;
+  writeGitFile: (cwd: string, name: string, text: string) => Op<void, GitError>;
   restorePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
   standOn: (ref: string) => Op<string, GitError>;

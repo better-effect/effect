@@ -2,7 +2,14 @@ import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
-import { fakeGit, fakeLog, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
+import {
+  FAKE_SHA,
+  fakeGit,
+  fakeLog,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
 import type { RunStanding } from '@better-effect/zf-worktrees';
 import { pruneAtStart } from '../src/wiring-leftovers.ts';
 
@@ -19,9 +26,11 @@ function worldOf(
     readonly commits: number;
     readonly instance?: string;
   }[],
+  extra: Parameters<typeof fakeGit>[0] = {},
 ): ReturnType<typeof fakeGit> {
   const at = (name: string): string => `${ROOT}/${name}`;
   return fakeGit({
+    ...extra,
     worktrees: trees.map((tree) => ({
       path: at(tree.name),
       head: 'c'.repeat(40),
@@ -49,6 +58,8 @@ async function start(
   git: ReturnType<typeof fakeGit>,
   live: string | undefined,
   standing: Readonly<Record<string, RunStanding>> = {},
+  saved: { runID: string; name: string }[] = [],
+  patchAt: string | null = '/runs/a.patch',
 ): Promise<ReturnType<typeof fakeLog>> {
   const log = fakeLog();
   const worktree =
@@ -71,6 +82,15 @@ async function start(
       standing: standingOf(standing),
       state: sampleState({ slots: [sampleSlot({ run: sampleRun({ worktree }) })] }),
       root: ROOT,
+      legacyRoot: '/main/.git/ai-sdlc-scratchpad',
+      sinkOf: (runID) => ({
+        fileOf: (name) =>
+          op('file-of')(async () => {
+            saved.push({ runID, name });
+            return Promise.resolve(patchAt ?? undefined);
+          }),
+        seal: () => op('seal')(async () => Promise.resolve(true)),
+      }),
     }),
   );
   return log;
@@ -182,5 +202,82 @@ describe('start prune: unit tests generated from this BDD description: Given the
       },
     });
     expect(log.events).toHaveLength(2);
+  });
+
+  it('[ADLS-07] an owned clean scratch of an ended run is removed with a plain remove and logged, and one with changes is saved for the run of its mark, then removed with force, with a second event naming the patch (valid)', async () => {
+    const clean = `scratch/${MINE.replaceAll('/', '-')}/plan-4-scratch`;
+    const dirty = `scratch/${MINE.replaceAll('/', '-')}/red-5-scratch`;
+    const git = worldOf(
+      [
+        { name: clean, mark: MINE, commits: 0 },
+        { name: dirty, mark: MINE, commits: 0 },
+      ],
+      { statuses: { [`${ROOT}/${dirty}`]: ['?? x.txt'] } },
+    );
+    const saved: { runID: string; name: string }[] = [];
+    const log = await start(git, undefined, {}, saved);
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([
+      [`${ROOT}/${clean}`, false],
+      [`${ROOT}/${dirty}`, true],
+    ]);
+    expect(saved).toStrictEqual([{ runID: MINE, name: 'red-5-scratch' }]);
+    expect(log.events).toStrictEqual([
+      {
+        event: 'leftover-worktree-removed',
+        detail: {
+          path: `${ROOT}/${clean}`,
+          name: 'plan-4-scratch',
+          why: 'it holds no commit and no change of its own',
+        },
+      },
+      {
+        event: 'leftover-worktree-removed',
+        detail: {
+          path: `${ROOT}/${dirty}`,
+          name: 'red-5-scratch',
+          why: 'its changes are saved in /runs/a.patch',
+        },
+      },
+      {
+        event: 'scratch-patch-saved',
+        detail: { path: `${ROOT}/${dirty}`, patch: '/runs/a.patch', base: FAKE_SHA },
+      },
+    ]);
+  });
+
+  it('[ADLS-08] a scratch of a live run, of another runner or of another person, and a scratch with a process stay and log nothing (invalid)', async () => {
+    const live = 'octo/mbp/mbp-worker-2@20261218T090000Z';
+    const git = worldOf(
+      [
+        { name: 'scratch/a/red-5-scratch', mark: live, commits: 0 },
+        { name: 'scratch/b/red-5-scratch', mark: MINE, commits: 0, instance: 'inst-b' },
+        { name: 'scratch/c/red-5-scratch', mark: OTHER, commits: 0 },
+        { name: 'scratch/d/red-5-scratch', mark: MINE, commits: 0 },
+      ],
+      { processes: { [`${ROOT}/scratch/d/red-5-scratch`]: [{ pid: 3, command: 'node x.js' }] } },
+    );
+    const log = await start(git, undefined, { [live]: 'live' });
+    expect(git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(log.events).toStrictEqual([]);
+  });
+
+  it('[ADLS-09] a scratch with changes whose patch cannot be saved stays and one event tells why, and nothing is forced (exceptional)', async () => {
+    const dirty = 'scratch/x/red-5-scratch';
+    const git = worldOf([{ name: dirty, mark: MINE, commits: 0 }], {
+      statuses: { [`${ROOT}/${dirty}`]: ['?? x.txt'] },
+    });
+    const log = await start(git, undefined, {}, [], null);
+    expect(git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(log.events).toStrictEqual([
+      {
+        event: 'scratch-kept',
+        detail: {
+          path: `${ROOT}/${dirty}`,
+          reason: `no place for the patch of ${ROOT}/${dirty} is known`,
+        },
+      },
+    ]);
   });
 });

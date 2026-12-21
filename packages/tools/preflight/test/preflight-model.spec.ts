@@ -1,3 +1,5 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import {
@@ -8,15 +10,17 @@ import {
   mainCloneOf,
   preflightEnv,
   resultLine,
+  runInOrder,
   secondsOf,
   tailOf,
 } from '../src/preflight-model.ts';
+import { main } from '../src/main.ts';
 
 const SETTINGS = { cacheDir: '.nx/cache', gitDirName: '.git' };
 const COMMON_DIR = '/work/effect/.git';
 const ROOT = '/work/effect/.claude/worktrees/issue-1';
 
-describe('preflight model', () => {
+describe('preflight model: unit tests generated from this BDD description: Given the groups of a preflight config, When the preflight runs them in one worktree, Then each group runs after the one before it ended, a failed group does not stop the next one, a group that cannot start ends the run, the results keep the order of the config, and the report lines, the tails and the exit code stay as they were', () => {
   it('[PF-01] derives the shared cache folder from the main clone git folder', () => {
     expect(mainCloneOf(`${COMMON_DIR}\n`, SETTINGS.gitDirName)).toBe('/work/effect');
     expect(cacheDirOf(COMMON_DIR, SETTINGS)).toBe(path.join('/work/effect', '.nx', 'cache'));
@@ -83,5 +87,95 @@ describe('preflight model', () => {
     expect(exitCodeOf([ok, ok])).toBe(0);
     expect(exitCodeOf([ok, { name: 'b', code: 3, seconds: 1 }])).toBe(1);
     expect(exitCodeOf([])).toBe(0);
+  });
+
+  it('[PF-15] a second group starts only after the first group ended, and the results keep the order of the groups (valid)', async () => {
+    const events: string[] = [];
+    const slow = async (name: string): Promise<string> => {
+      events.push(`start ${name}`);
+      for (let tick = 0; tick < (name === 'a' ? 20 : 1); tick += 1) await Promise.resolve();
+      events.push(`end ${name}`);
+      return name;
+    };
+    const results = await runInOrder(['a', 'b', 'c'], slow);
+    expect(results).toStrictEqual(['a', 'b', 'c']);
+    expect(events).toStrictEqual(['start a', 'end a', 'start b', 'end b', 'start c', 'end c']);
+  });
+
+  it('[PF-16] a group that fails does not stop the groups after it, so the report names every failure (invalid)', async () => {
+    const seen: string[] = [];
+    const results = await runInOrder(['a', 'b', 'c'], async (name) => {
+      seen.push(name);
+      return Promise.resolve({ name, code: name === 'a' ? 1 : 0, seconds: 0 });
+    });
+    expect(seen).toStrictEqual(['a', 'b', 'c']);
+    expect(exitCodeOf(results)).toBe(1);
+  });
+
+  it('[PF-17] no group means no result and no call (valid)', async () => {
+    let calls = 0;
+    const results = await runInOrder([], async () => {
+      calls += 1;
+      return Promise.resolve(0);
+    });
+    expect(results).toStrictEqual([]);
+    expect(calls).toBe(0);
+  });
+
+  it('[PF-18] a runner that rejects ends the run at once and no later group starts (exceptional)', async () => {
+    const started: string[] = [];
+    await expect(
+      runInOrder(['a', 'b', 'c'], async (name) => {
+        started.push(name);
+        return name === 'b' ? Promise.reject(new Error('spawn failed')) : Promise.resolve(name);
+      }),
+    ).rejects.toThrow('spawn failed');
+    expect(started).toStrictEqual(['a', 'b']);
+  });
+
+  it('[PF-19] the real preflight starts the second group only after the first group exited, even when the first one is slower (valid)', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'preflight-order-'));
+    const trace = path.join(root, 'trace.txt');
+    const script = (name: string, waitMs: number): readonly string[] => [
+      '-e',
+      `const fs=require('fs');fs.appendFileSync(${JSON.stringify(trace)},'start ${name}\\n');setTimeout(()=>{fs.appendFileSync(${JSON.stringify(trace)},'end ${name}\\n');},${String(waitMs)});`,
+    ];
+    try {
+      const code = await main(root, {
+        cacheDir: '.nx/cache',
+        logDir: 'logs',
+        gitDirName: '.git',
+        groups: [
+          { name: 'first', command: 'node', args: script('first', 300), env: {} },
+          { name: 'second', command: 'node', args: script('second', 1), env: {} },
+        ],
+      });
+      expect(code).toBe(0);
+      expect(readFileSync(trace, 'utf8')).toBe(
+        'start first\nend first\nstart second\nend second\n',
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('[PF-20] the real preflight runs the next group after a failed one, and a command that does not exist fails its group only (invalid, exceptional)', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'preflight-fail-'));
+    try {
+      const code = await main(root, {
+        cacheDir: '.nx/cache',
+        logDir: 'logs',
+        gitDirName: '.git',
+        groups: [
+          { name: 'missing', command: 'no-such-command-for-preflight', args: [], env: {} },
+          { name: 'bad', command: 'node', args: ['-e', 'process.exit(3)'], env: {} },
+          { name: 'good', command: 'node', args: ['-e', ''], env: {} },
+        ],
+      });
+      expect(code).toBe(1);
+      expect(readFileSync(path.join(root, 'logs', 'good.log'), 'utf8')).toBe('');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

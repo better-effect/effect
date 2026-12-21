@@ -691,6 +691,23 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     ]);
   });
 
+  it('[ADWT-68] the start prune leaves an owned empty leftover alone while a rebase, merge, am, cherry-pick or bisect is in progress in it, and still removes the others (invalid)', async () => {
+    const busy = worldOf(
+      [
+        { path: PATH, mark: OLD_RUN, commits: 0 },
+        { path: `${ROOT}/red-13`, mark: OLD_RUN, commits: 0 },
+      ],
+      { operations: { [PATH]: 'rebase-merge' } },
+    );
+    const pruned = valueOf(
+      await run(pruneLeftovers(busy, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(pruned.map((each) => each.name)).toStrictEqual(['red-13']);
+    expect(
+      busy.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[`${ROOT}/red-13`, false]]);
+  });
+
   it('[ADWT-67] ownerOf takes the login and machine of a run id, and a mark is owned only with that prefix and a run id stamp (valid, invalid)', () => {
     expect(ownerOf(NEW_RUN)).toBe(OWNER);
     expect(ownerOf('no-slash@20261218T090000Z')).toBe('');
