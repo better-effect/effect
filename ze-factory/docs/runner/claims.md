@@ -153,11 +153,11 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - `wait-owner`: the item has the label `wait:owner`.
 - `blocker`: an open blocker stops the line, or the runner added a dependency from the Depends on line.
 - `blocked-decision`: the item waits on an open decision.
-- `vendor-rule`: the models policy refuses this vendor for this item.
+- `vendor-rule`: the models policy refuses this vendor for this item. A refusal of every vendor is `unknown`.
 - `cooldown`: the item is in its cooldown, it failed too many times in this start, or a hand-off or a new issue waits one minute.
 - `process-polish`: the item has the label `kind:process-polish`.
 - `not-pickable`: the pick tool does not list the item on fresh data, the item is not on `--only`, `--max-prs` is reached, or an independence rule bars this worker, for example it wrote the findings or it is a contributor.
-- `unknown`: a read failed, the state is unknown, or the rules cannot tell.
+- `unknown`: a read failed, a write failed, the state is unknown, or the rules cannot tell. The rules cannot tell when the asker vendor is unknown or the author model has no vendor, because the item then refuses every vendor.
 - `empty-list`: the pick list holds no line for this slot.
 
 ## A gap in the dependencies

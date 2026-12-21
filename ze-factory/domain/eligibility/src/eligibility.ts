@@ -198,7 +198,7 @@ export function askerVendorOf(body: string): string | undefined {
 function decideEligibility(s: EligibilitySnapshot, worker: SlotWorker): Eligibility {
   const asker = askerVendorOf(s.body);
   const own = worker.vendor.toLowerCase();
-  if (asker === undefined) return refused('vendor-rule', 'asker vendor unknown');
+  if (asker === undefined) return refused('unknown', 'asker vendor unknown');
   if (asker === own) return refused('vendor-rule', 'asker vendor');
   if (s.labels.some((label) => label.toLowerCase() === `picked-by:${own}`)) {
     return refused('vendor-rule', 'vendor represented');
@@ -348,7 +348,7 @@ function reviewEligibility(
   if (model === undefined) return noAuthorModel({ m, s, worker, policy, stage, barred });
   const authorVendor = policy.vendorOf(model);
   if (authorVendor === undefined) {
-    return refused('vendor-rule', 'author model has no vendor: ask a person');
+    return refused('unknown', 'author model has no vendor: ask a person');
   }
   const planVendor = stage === 'plan-review' ? policy.planReviewerOf(authorVendor) : undefined;
   if (planVendor !== undefined && planVendor !== worker.vendor) {

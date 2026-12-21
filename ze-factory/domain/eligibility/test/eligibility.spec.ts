@@ -465,14 +465,14 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     expect(verdictsOf(itemMarkers(s))).toHaveLength(0);
   });
 
-  it('[ADEL-41] each refusal carries its code and its text of today: the vendor rules are vendor-rule, the independence rules that are not about the vendor are not-pickable (valid)', () => {
+  it('[ADEL-41] each refusal carries its code and its text of today: the vendor rules are vendor-rule, the two refusals that bar every vendor are unknown, the independence rules that are not about the vendor are not-pickable (valid)', () => {
     const open = (body: string, labels: readonly string[] = []): EligibilitySnapshot =>
       snap([], { body, labels });
     const table: readonly (readonly [string, string])[] = [
       [coded(open('Asker-vendor: xAI'), worker(B, GROK), 'decide'), 'vendor-rule asker vendor'],
       [
         coded(open('Asker-vendor: OpenAI\nAsker-vendor: xAI'), worker(B, SONNET), 'decide'),
-        'vendor-rule asker vendor unknown',
+        'unknown asker vendor unknown',
       ],
       [
         coded(open('Asker-vendor: OpenAI', ['picked-by:xAI']), worker(B, GROK), 'decide'),
@@ -484,7 +484,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
       ],
       [
         coded(snap([greenReady(A, 'glm-5')]), worker(B, GROK), 'code-review'),
-        'vendor-rule author model has no vendor: ask a person',
+        'unknown author model has no vendor: ask a person',
       ],
       [
         coded(snap([planReady(A, GPT)]), worker(B, GROK), 'plan-review'),
