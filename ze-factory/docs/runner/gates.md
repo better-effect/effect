@@ -26,5 +26,41 @@ All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The b
 
 Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not. The runner sets it for each session, each gate and each prepare step.
 
-- The runner runs the gates of one slot at a time. A second slot that asks for a push waits until the gates of the first end: two preflights at the same time make specs time out.
 - A command of the runner gets `FORCE_COLOR=0` and never `NO_COLOR`. Nx sets `FORCE_COLOR` for its tasks, and Node prints a warning into stderr when both are set: that warning fails a spec that compares stderr.
+
+## The heavy queue
+
+- The runner has one heavy queue (`ze-factory/domain/heavy-queue`). A heavy command waits there for its turn before it starts. A heavy command is a `pnpm` command or a rerun of the specs that timed out.
+- The gates, the prepare steps and the plan measures of all slots use the same queue. Git commands, the red-scope check and the clean-room check never wait.
+- With the width 1 of the config, no two heavy commands of the runner run at the same time. Two preflights at the same time make specs time out.
+- Jobs start in the order in which they arrive. A slot has one running job at a time. The next command of a slot goes to the back of the line.
+- Another runner home on the same machine takes its turn through the lane files in `~/.better-effect/heavy-lanes`. A lane is free when its holder is gone or its file is older than 3 hours.
+- The queue logs the events `heavy-queued`, `heavy-started`, `heavy-ended` and `heavy-dropped`. A job that waits longer than `heavyQueue.slowWaitMinutes` of the config (10 minutes by default) also says so on the console.
+- Only the heavy command waits. The checks that read git run while another slot runs its preflight.
+
+### Stop
+
+- A stop now drops each job that waits. The dropped command fails with the text `heavy-queue: dropped (stop)`.
+- A drain keeps the gate job that waits. The run still has its result to gate and push. A drain drops only the prepare jobs of a run that it aborts.
+- A job that already runs keeps today's rule. A running gate command runs to its end. Then the gates stop with the cause `stopped-by-a-person`.
+
+## Gate order
+
+- The cheap gates run first. The first gate that fails ends the run, so a failed cheap gate never starts the preflight.
+- RED order: `clean-tree`, `has-commits`, `remote-moved`, `red-scope`, `clean-room`, `changed-lint`, `vocabulary`, `preflight`, `red-lint-types`.
+- GREEN order: `clean-tree`, `has-commits`, `remote-moved`, `clean-room`, `changed-lint`, `vocabulary`, `preflight`.
+- `red-lint-types` runs after the preflight because the build cache is warm by then.
+- The worker gets the text `The gate <name> failed: <why>` for each failed gate. A failed `changed-lint` gate names `changed-lint`, with the same why text as before: `changed-lint did not report 0 findings`.
+- The repository group of the preflight reports changed-lint too. When it reports findings, the `preflight` gate fails with the same why text. When it reports no count, the earlier `changed-lint` gate stands.
+
+## The pass cache
+
+- The runner keeps a pass of a gate that passed. The same commit then does not run the gate again after a failed round of another gate.
+- Four gates are cached: `changed-lint`, `vocabulary`, `preflight` and `red-lint-types`. They read only the commit and `origin/main`.
+- Five gates never are: `clean-tree`, `has-commits` and `remote-moved` read the remote and take milliseconds. `red-scope` reads the tracker. `clean-room` reads `ai-plans/upstream` of the main clone, which is outside the commit.
+- A pass has this key: the gate, the config, the head, the sha of `origin/main` and the runner fingerprint. The config is a hash of the command. For the preflight it also holds the state and `expectedRedFailures`. A pass is reused only when the whole key is equal.
+- The runner fingerprint is the tree sha of each path of `selfPaths` at the start commit of the runner. It is undefined, and the cache is off, when the start commit is empty or the main clone was not clean at the start.
+- The runner saves a pass only when the gate passed, the tree is clean, the head did not change while the gate ran and no person stopped the run. It never saves a failed result.
+- A reused pass skips the gate. The runner logs the event `gate-pass-reused`. The trace of the run gets the line `<gate>: passed earlier at <time>`.
+- The passes are in `<runner home>/gate-passes.json`, with at most 300 entries. An entry older than 14 days is dropped when the file is written.
+- A store that cannot be read or written means no cache. It never fails a gate.
