@@ -419,7 +419,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
   it('[ADLP-14] the start state keeps the hold, the cooldowns and the slots of the same start', () => {
     const previous = sampleState({
       hold: { at: '2026-12-18T09:00:00Z', by: 'stop-flag' },
-      cooldowns: [{ issue: 7, until: '2026-12-18T11:00:00Z', why: 'failed', failures: 1 }],
+      cooldowns: [{ issue: 7, until: '2026-12-18T11:00:00Z', why: 'failed', failures: 0 }],
     });
     const plan = samplePlan({ flags: { ...samplePlan().flags, maxItems: 2 } });
     const input = {
@@ -438,6 +438,23 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const other = startStateOf({ ...input, previous: { ...previous, repository: 'other/repo' } });
     expect(other.hold).toBeNull();
     expect(other.slots).toStrictEqual([]);
+  });
+
+  it('[ADLP-14C] a new start keeps the time of a cooldown and gives the issue a clean count of failures, so an issue that failed twice is tried again (exceptional)', () => {
+    const previous = sampleState({
+      cooldowns: [{ issue: 7, until: '2026-12-18T11:00:00Z', why: 'gate', failures: 2 }],
+    });
+    const kept = startStateOf({
+      plan: samplePlan(),
+      now: Date.UTC(2026, 11, 18, 12),
+      startSha: 'a',
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(kept.cooldowns).toStrictEqual([
+      { issue: 7, until: '2026-12-18T11:00:00Z', why: 'gate', failures: 0 },
+    ]);
   });
 
   it('[ADLP-14B] a new start gives the slots of the same start a clean count of failed runs (exceptional)', () => {

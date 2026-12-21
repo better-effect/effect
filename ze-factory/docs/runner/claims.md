@@ -107,6 +107,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 - When the tool prints that no item is free, or every claim is refused, there is no item.
 - The runner lists no issue by hand. No agent gives a slot an item. Only an order of a person to the runner puts an item first.
 - After a run of an item that ended as failed, as stopped, with no model work or with the stage label of the item unchanged, the runner of that machine waits `limits:item-cooldown` before it claims the item again.
+- After two failed runs of an item in one start, the runner of that machine does not claim the item again in that start. The next start gives each item a clean count of failures.
 
 ## WIP limits: the check before a held line
 

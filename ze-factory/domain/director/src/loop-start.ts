@@ -46,7 +46,7 @@ export function startStateOf(input: StartInput): DirectorState {
     coreId: null,
     caps: capsOf(plan.flags),
     counters: { runs: 0, prsOpened: 0, failedAt: [] },
-    cooldowns: kept?.cooldowns ?? [],
+    cooldowns: (kept?.cooldowns ?? []).map((cooldown) => ({ ...cooldown, failures: 0 })),
     hold: kept?.hold ?? null,
     sweepLog: kept?.sweepLog ?? { issue: 0, startCommentId: null, endCommentId: null },
     slots: (kept?.slots ?? []).map((slot) => ({ ...slot, failedInRow: 0, stuckInRow: 0 })),
