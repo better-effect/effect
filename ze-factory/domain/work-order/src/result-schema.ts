@@ -194,3 +194,14 @@ export function resultProblems(value: unknown): readonly string[] {
 export function isResultFile(value: unknown): value is ResultFile {
   return resultProblems(value).length === 0;
 }
+
+const EFFECTS_OPTIONAL: readonly string[] = Object.freeze(['paused', 'failed', 'needs-input']);
+
+export function withDefaultEffects(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  if ('effects' in value || !('outcome' in value)) return value;
+  const { outcome } = value;
+  return typeof outcome === 'string' && EFFECTS_OPTIONAL.includes(outcome)
+    ? { ...value, effects: [] }
+    : value;
+}

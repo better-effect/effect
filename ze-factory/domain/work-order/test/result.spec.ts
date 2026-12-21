@@ -127,6 +127,30 @@ describe('result: unit tests generated from this BDD description: Given the resu
     expect(read).toMatchObject({ kind: 'ok', value: { kind: 'ok' } });
   });
 
+  it('[RES-01B] a needs-input result that leaves out the effects list is read as one with no effects, while a handed-off result without it is refused with the name of the property, and a result with no outcome is not changed (valid, invalid, exceptional)', async () => {
+    const { effects: dropped, ...bare } = resultOf({
+      outcome: 'needs-input',
+      releaseReason: null,
+      effects: [],
+      requests: [{ kind: 'issue', number: 3562 }],
+    });
+    expect(dropped).toStrictEqual([]);
+    const asked = await readWith(JSON.stringify(bare));
+    expect(asked).toMatchObject({ kind: 'ok', value: { kind: 'ok', result: { effects: [] } } });
+    const { effects: gone, ...handed } = resultOf();
+    expect(gone.length).toBeGreaterThan(0);
+    const refused = await readWith(JSON.stringify(handed));
+    expect(refused).toMatchObject({
+      kind: 'ok',
+      value: {
+        kind: 'invalid',
+        problems: [{ path: '', message: 'missing required property effects' }],
+      },
+    });
+    const empty = await readWith('{}');
+    expect(empty).toMatchObject({ kind: 'ok', value: { kind: 'invalid' } });
+  });
+
   it('[RES-02] the first decide result holds the pick and the own picked-by label only', () => {
     const result = resultOf({
       outcome: 'needs-input',
