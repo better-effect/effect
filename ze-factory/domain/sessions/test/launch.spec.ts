@@ -14,7 +14,7 @@ import {
   unsafeOf,
 } from '../src/launch.ts';
 import type { LaunchDeps } from '../src/launch.ts';
-import { TEST_REQUEST } from '../src/launch-lines.ts';
+import { ROUTE_NOTE, TEST_REQUEST } from '../src/launch-lines.ts';
 import type { Ownership } from '../src/launch-types.ts';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import {
@@ -292,7 +292,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(orderPrompts(held.rig.core)).toStrictEqual([
       [
         SAMPLE_SLOT,
-        `You are worker ${SAMPLE_AGENT}, model ${SAMPLE_MODEL}. Work order ${SAMPLE_RUN}: read the file ${ORDER_FILE} and do exactly what it says. ${TEST_REQUEST}`,
+        `You are worker ${SAMPLE_AGENT}, model ${SAMPLE_MODEL}. Work order ${SAMPLE_RUN}: read the file ${ORDER_FILE} and do exactly what it says. ${ROUTE_NOTE} ${TEST_REQUEST}`,
       ],
     ]);
     expect(slotOf(held)?.phase).toBe('running');
@@ -313,7 +313,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       workOrder: ORDER_FILE,
     });
     expect(made).toStrictEqual({
-      line: `You are worker ${SAMPLE_AGENT}, model ${SAMPLE_MODEL}. Work order ${SAMPLE_RUN}: read the file ${ORDER_FILE} and do exactly what it says. ${TEST_REQUEST}`,
+      line: `You are worker ${SAMPLE_AGENT}, model ${SAMPLE_MODEL}. Work order ${SAMPLE_RUN}: read the file ${ORDER_FILE} and do exactly what it says. ${ROUTE_NOTE} ${TEST_REQUEST}`,
       proof: SAMPLE_RUN,
     });
     expect('line' in made && unsafeOf(made.line)).toStrictEqual([]);
