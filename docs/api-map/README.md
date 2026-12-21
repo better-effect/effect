@@ -14,7 +14,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | Spec | Package entry | State | Built | Missing | Draft | Extra |
 | --- | --- | --- | --- | --- | --- | --- |
 | [cache](cache.md) | `@better-effect/cache` `.` | compared | 5 | 10 | 0 | 4 |
-| [codemod](codemod.md) |  | no package yet | 0 | 30 | 0 | 0 |
+| [codemod](codemod.md) |  | no package yet | 0 | 28 | 0 | 0 |
 | [config](config.md) |  | no package yet | 0 | 19 | 0 | 0 |
 | [core](core.md) | `@better-effect/core` `.` | compared | 72 | 11 | 0 | 31 |
 | [core-shim](core-shim.md) | `@better-effect/core` `./shim` | package.json "exports" has no "./shim" entry | 0 | 1 | 0 | 0 |
@@ -38,7 +38,7 @@ Each package page has one table per kind (functions, classes, constants, enums, 
 | [sync](sync.md) | `@better-effect/sync` `.` | compared | 0 | 23 | 0 | 0 |
 | [test](test.md) | `@better-effect/test` `.` | compared | 5 | 5 | 0 | 1 |
 | [wire](wire.md) | `@better-effect/wire` `.` | compared | 13 | 15 | 0 | 1 |
-| **total** | | | 128 | 191 | 171 | 91 |
+| **total** | | | 128 | 189 | 171 | 91 |
 
 Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kernel`, `@better-effect/kit`.
 
@@ -51,6 +51,8 @@ Packages on main without a spec file: `@better-effect/cli`, `@better-effect/kern
 
 ## tracking entries without an export
 
+- codemod: EjectOptions
+- codemod: EjectReport
 - codemod: eject
 - codemod: init
 - codemod: mappings
