@@ -82,7 +82,7 @@ describe('session end: unit tests generated from this BDD description: Given a s
     rig.core.setScreen(FIRST, 'the whole run');
     await end(rig, { transcript: TRANSCRIPT });
     await end(rig, { transcript: TRANSCRIPT });
-    expect(rig.written.get(TRANSCRIPT)).toBe('the whole run');
+    expect(rig.written.get(TRANSCRIPT)).toBe('the whole run\n');
     expect(eventNames(rig).filter((name) => name === 'transcript-saved')).toHaveLength(1);
     const methods = rig.core.calls.map((call) => call.method);
     expect(methods.indexOf('read')).toBeLessThan(methods.indexOf('keys'));
@@ -238,5 +238,70 @@ describe('session end: unit tests generated from this BDD description: Given a s
     const result = await end(rig);
     expect(valueOf(result)).toBe('ended');
     expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
+  });
+  it('[ADEN-30] the final save keeps the lines that the watch collected and adds the lines of the last read that are new, and says so in the event (valid)', async () => {
+    const collected = Array.from({ length: 100 }, (_, index) => `row ${String(index + 1)}`);
+    const rig = rigOf(usedSlot(), agentOf(), {
+      seeded: { [TRANSCRIPT]: `${collected.join('\n')}\n` },
+    });
+    rig.core.setScreen(FIRST, collected.slice(70).concat(['row 101', 'row 102']).join('\n'));
+    await end(rig, { transcript: TRANSCRIPT });
+    expect(rig.written.get(TRANSCRIPT)).toBe(
+      `${collected.concat(['row 101', 'row 102']).join('\n')}\n`,
+    );
+    expect(
+      rig.log.events.find((event) => event.event === 'transcript-saved')?.detail,
+    ).toStrictEqual({
+      path: TRANSCRIPT,
+      lines: 102,
+      cut: false,
+      collected: 100,
+      history: 20_000,
+    });
+  });
+
+  it('[ADEN-31] a history over the cap is cut to the last lines and the event says that it was cut (valid)', async () => {
+    const history = Array.from({ length: 20_050 }, (_, index) => `row ${String(index + 1)}`);
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({
+        ...base,
+        read: () => async () => Promise.resolve(ok(history.join('\n'))),
+      }),
+    });
+    await end(rig, { transcript: TRANSCRIPT });
+    const saved = (rig.written.get(TRANSCRIPT) ?? '').trimEnd().split('\n');
+    expect(saved).toHaveLength(20_000);
+    expect(saved[0]).toBe('row 51');
+    expect(
+      rig.log.events.find((event) => event.event === 'transcript-saved')?.detail,
+    ).toMatchObject({ lines: 20_000, cut: true });
+  });
+
+  it('[ADEN-32] a history that is busy is read again with fewer lines, and then as the screen only (invalid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({
+        ...base,
+        read: (name, lines) =>
+          lines === undefined || lines === 0 ? base.read(name, lines) : failing('busy'),
+      }),
+    });
+    rig.core.setScreen(FIRST, 'only the screen');
+    await end(rig, { transcript: TRANSCRIPT });
+    expect(rig.written.get(TRANSCRIPT)).toBe('only the screen\n');
+    expect(
+      rig.log.events.find((event) => event.event === 'transcript-saved')?.detail,
+    ).toMatchObject({ history: 0 });
+  });
+
+  it('[ADEN-33] a read that fails with another code saves nothing and says why, and the end goes on (exceptional)', async () => {
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({ ...base, read: () => failing(CORE_CODES.noAnswer) }),
+    });
+    const result = await end(rig, { transcript: TRANSCRIPT });
+    expect(valueOf(result)).toBe('ended');
+    expect(rig.written.has(TRANSCRIPT)).toBe(false);
+    expect(
+      rig.log.events.find((event) => event.event === 'transcript-save-failed')?.detail,
+    ).toStrictEqual({ reason: CORE_CODES.noAnswer, path: TRANSCRIPT });
   });
 });

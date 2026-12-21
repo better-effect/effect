@@ -1110,7 +1110,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const typed = sends.filter(sourcesEnv);
     expect(typed).toHaveLength(1);
     expect(typed[0]?.startsWith(`. '${file}' && printf 'ad-env-%s-%s\\n' ok `)).toBe(true);
-    expect(sends.some((text) => text.includes('export '))).toBe(false);
+    expect(sends.some((line) => line.includes('export '))).toBe(false);
   });
 
   it('[ADLA-51] an env file that cannot be written falls back to the long line, with the failure in the log (invalid)', async () => {

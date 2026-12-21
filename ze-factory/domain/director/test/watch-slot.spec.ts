@@ -317,4 +317,69 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     );
     expect(noTree.head).toBeUndefined();
   });
+  it('[ADSL-15] each tick appends only the lines that are new since the last screen to the transcript file, with one read per tick (valid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    const lines = (from: number, to: number): string[] =>
+      Array.from({ length: to - from + 1 }, (_, index) => `row ${String(from + index)}`);
+    parts.core.setScreen(NAME, lines(1, 40).join('\n'));
+    const first = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe(`${lines(1, 40).join('\n')}\n`);
+    parts.core.setScreen(NAME, lines(4, 43).join('\n'));
+    const memory = first.kind === 'keep' ? first.memory : memoryOf(RUN, START);
+    const second = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memory, START + 2 * MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe(`${lines(1, 43).join('\n')}\n`);
+    const again = second.kind === 'keep' ? second.memory : memory;
+    await driven(parts.clock, watchSlot(parts.context, slotOf(), again, START + 3 * MINUTE));
+    expect(parts.files.texts.get(file)).toBe(`${lines(1, 43).join('\n')}\n`);
+    expect(parts.core.calls.filter((call) => call.method === 'read')).toHaveLength(3);
+  });
+
+  it('[ADSL-16] a director that starts again has no screen in memory and does not repeat the lines that the file already holds (valid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    parts.files.texts.set(file, 'a\nb\nc\n');
+    parts.core.setScreen(NAME, 'b\nc\nd');
+    await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe('a\nb\nc\nd\n');
+  });
+
+  it('[ADSL-17] a screen that cannot be read adds nothing and a refused append still keeps the run (invalid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    parts.core.failNext('read', 'no-answer');
+    const quiet = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(quiet.kind).toBe('keep');
+    expect(parts.files.texts.has(file)).toBe(false);
+    parts.core.setScreen(NAME, 'one line');
+    parts.files.failNext('appendText');
+    const refused = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(refused.kind).toBe('keep');
+    expect(parts.files.texts.has(file)).toBe(false);
+  });
+
+  it('[ADSL-18] an empty screen adds nothing to the transcript (exceptional)', async () => {
+    const parts = build();
+    parts.core.setScreen(NAME, '\n\n');
+    await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.has(`${SAMPLE_RUN_DIR}/transcript.txt`)).toBe(false);
+  });
 });

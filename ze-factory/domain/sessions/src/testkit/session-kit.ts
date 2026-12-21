@@ -46,6 +46,7 @@ export interface RigOptions {
   readonly placement?: string;
   readonly place?: HarnessPlace | null;
   readonly failWrite?: boolean;
+  readonly seeded?: Readonly<Record<string, string>>;
   readonly checkNames?: SessionDeps['checkNames'];
 }
 
@@ -76,6 +77,10 @@ function writer(
 
 const allowedNames: SessionDeps['checkNames'] = () => async () => Promise.resolve(ok({ log: 0 }));
 
+function writtenOf(options: RigOptions): Map<string, string> {
+  return new Map<string, string>(Object.entries(options.seeded ?? {}));
+}
+
 export function sessionRig(options: RigOptions = {}): Rig {
   const state = options.state ?? sampleState({ slots: [] });
   const clock = fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' });
@@ -88,7 +93,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
   );
   const cell = stateCell(files.state, state);
   const seeds = options.harness ?? {};
-  const written = new Map<string, string>();
+  const written = writtenOf(options);
   const harnesses = (options.registered ?? FAKE_HARNESS_IDS).map((kind) =>
     fakeHarness(kind, {
       ...(options.noProof === true ? {} : { modelProof: ANY_PROOF }),
@@ -111,6 +116,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
     placeOf: () => async () =>
       Promise.resolve(ok(options.place === null ? undefined : (options.place ?? RIG_PLACE))),
     writeText: (path, text) => writer(written, options.failWrite === true, path, text),
+    readText: (path) => async () => Promise.resolve(ok(written.get(path))),
     checkNames: options.checkNames ?? allowedNames,
   };
   return { deps, clock, core, tracker, files, log, cell, written };

@@ -41,6 +41,14 @@ export {
 export type { SessionDeps } from './session-kit.ts';
 export { retryStart } from './session-start.ts';
 export { TRANSCRIPT_LINES } from './session-transcript.ts';
+export {
+  TRANSCRIPT_CAP,
+  TRANSCRIPT_TAIL,
+  capLines,
+  linesOfText,
+  mergeTranscript,
+  newLinesOf,
+} from './transcript-lines.ts';
 export type {
   EndInput,
   EndOutcome,

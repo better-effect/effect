@@ -90,6 +90,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     placement: c.plan.placement,
     placeOf: placeFor(c),
     writeText: runFilesFor(c).writeText,
+    readText: runFilesFor(c).readText,
     checkNames: (input) =>
       checkSlotNames(
         { tracker: c.tracker, book: c.cell, clock: c.deps.clock, log: c.deps.log },
