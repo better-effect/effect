@@ -41,9 +41,7 @@ export function fillPass(state: JobTraceState, runID: string, usage: Usage): voi
   state.tokens += filledBy(state.tokensUnknown, runID, usage.tokens);
   state.cost += filledBy(state.costUnknown, runID, usage.cost);
   const newest = state.newest;
-  if (newest !== undefined && newest.facts.run.runId === runID) {
-    state.newest = { facts: newest.facts, usage };
-  }
+  if (newest?.facts.run.runId === runID) state.newest = { facts: newest.facts, usage };
 }
 
 export function passesOf(state: JobTraceState): PassesTotals {
