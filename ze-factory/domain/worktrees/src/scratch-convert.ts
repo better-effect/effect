@@ -6,7 +6,7 @@ import { isRegularChange } from './scratch-raw.ts';
 import type { RawEntry } from './scratch-raw.ts';
 import type { Staged } from './scratch-keep.ts';
 
-const OFF_VALUES: readonly string[] = Object.freeze(['false', 'no', 'off', '0']);
+const SAFE_AUTOCRLF: readonly string[] = Object.freeze(['false', 'no', 'off', '0', 'input']);
 const BASE = 'HEAD';
 
 interface Setting {
@@ -51,7 +51,7 @@ function configsOf(git: GitPort, path: string): Op<Configs> {
   return op('scratch-convert-config')(async (ctx) => {
     const auto = await ctx.use(attemptGit(git.configValue(path, 'core.autocrlf')));
     if (!auto.ok) return { reason: `the config of ${path} cannot be read: ${auto.detail}` };
-    if (auto.value !== undefined && !OFF_VALUES.includes(auto.value.toLowerCase())) {
+    if (auto.value !== undefined && !SAFE_AUTOCRLF.includes(auto.value.toLowerCase())) {
       return {
         reason: `${path} sits in a repository whose core.autocrlf is ${auto.value}, which converts line ends when a file is restored`,
       };

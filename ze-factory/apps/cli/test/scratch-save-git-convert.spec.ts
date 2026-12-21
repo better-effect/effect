@@ -40,7 +40,7 @@ function sh(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-describe('scratch save on real git, round three: unit tests generated from this BDD description. Given a main clone with its own attributes and config and a detached scratch worktree with real git. When the runner saves the changes of the scratch and removes it with force. Then the patch holds the raw bytes of the disk, so any path that a restore in a fresh worktree would convert again keeps the scratch whole: an eol, ident, filter or working-tree-encoding attribute, a text rule beside core.eol=crlf, and core.autocrlf set to true or input. A path with no such rule is removed and comes back byte for byte after git apply --whitespace=nowarn at the base. A forced removal that fails never drops the placed patch or its side file, because it may have deleted files already. A nested repository below an ignored build folder keeps the scratch, only the pnpm virtual store is skipped, and old stage folders are removed at the start of a save.', () => {
+describe('scratch save on real git, round three: unit tests generated from this BDD description. Given a main clone with its own attributes and config and a detached scratch worktree with real git. When the runner saves the changes of the scratch and removes it with force. Then the patch holds the raw bytes of the disk, so any path that a restore in a fresh worktree would convert again keeps the scratch whole: an eol, ident, filter or working-tree-encoding attribute, a text rule beside core.eol=crlf, and core.autocrlf set to true, while input converts only into the index and keeps nothing. A path with no such rule is removed and comes back byte for byte after git apply --whitespace=nowarn at the base. A forced removal that fails never drops the placed patch or its side file, because it may have deleted files already. A nested repository below an ignored build folder keeps the scratch, only the pnpm virtual store is skipped, and old stage folders are removed at the start of a save.', () => {
   let root = '';
   let main = '';
   let git: GitPort;
@@ -122,8 +122,8 @@ describe('scratch save on real git, round three: unit tests generated from this 
     expect(await keptWhole(scratch, 'new.txt', 'lf1\nlf2\n')).toContain('eol rule');
   });
 
-  it('[ADS3-02] a new LF file in a repository whose config sets core.autocrlf to true or input keeps the scratch, and false does not (invalid, valid)', async () => {
-    for (const value of ['true', 'input']) {
+  it('[ADS3-02] a new LF file in a repository whose config sets core.autocrlf to true keeps the scratch, and false does not (invalid, valid)', async () => {
+    for (const value of ['true']) {
       sh(main, 'config', 'core.autocrlf', value);
       const scratch = worktree(`scratch-autocrlf-${value}`);
       writeFileSync(path.join(scratch, 'lf.txt'), 'x\ny\n');
@@ -133,6 +133,27 @@ describe('scratch save on real git, round three: unit tests generated from this 
     const plain = worktree('scratch-autocrlf-false');
     writeFileSync(path.join(plain, 'lf.txt'), 'x\ny\n');
     expect(await outcomeOf(plain)).toBe('removed');
+  });
+
+  it('[ADS3-13] core.autocrlf=input alone does not keep the scratch, and an LF, a CRLF and a mixed file come back byte for byte after the documented restore in a fresh worktree with the same config (valid)', async () => {
+    sh(main, 'config', 'core.autocrlf', 'input');
+    const scratch = worktree('scratch-input');
+    const files: Readonly<Record<string, string>> = {
+      'lf.txt': 'x\ny\n',
+      'crlf.txt': 'x\r\ny\r\n',
+      'tracked.txt': 'a\r\nb\nc\r\n',
+    };
+    for (const [name, text] of Object.entries(files)) writeFileSync(path.join(scratch, name), text);
+    const before = Object.keys(files).map((name) =>
+      sh(scratch, 'hash-object', '--no-filters', name),
+    );
+    expect(await outcomeOf(scratch)).toBe('removed');
+    const fresh = restored(scratch, 'scratch-input');
+    const after = Object.keys(files).map((name) => sh(fresh, 'hash-object', '--no-filters', name));
+    expect(after).toStrictEqual(before);
+    for (const [name, text] of Object.entries(files)) {
+      expect(readFileSync(path.join(fresh, name), 'latin1')).toBe(text);
+    }
   });
 
   it('[ADS3-03] a new file with an ident rule keeps the scratch, because a restore would expand the Id keyword (invalid)', async () => {

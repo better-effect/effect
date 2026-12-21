@@ -37,7 +37,7 @@ function withRow(name: string, value: string): string {
   return PLAIN.replace(`${name}\0unspecified`, `${name}\0${value}`);
 }
 
-describe('conversionReason: unit tests generated from this BDD description. Given the changed regular files of a staged scratch, the attributes that git check-attr reports for them in the work tree and at the base commit, and core.autocrlf and core.eol. When the runner asks whether a restore of the raw bytes could convert them again. Then core.autocrlf other than false keeps the scratch, a filter, ident or working-tree-encoding attribute that is set to a value keeps it, an eol attribute with any value keeps it, a text attribute that is set or auto keeps it only beside core.eol=crlf, and a path with none of these does not. A failed or broken read keeps it, and a scratch with no changed regular file asks nothing.', () => {
+describe('conversionReason: unit tests generated from this BDD description. Given the changed regular files of a staged scratch, the attributes that git check-attr reports for them in the work tree and at the base commit, and core.autocrlf and core.eol. When the runner asks whether a restore of the raw bytes could convert them again. Then core.autocrlf true or any other value but a false word and input keeps the scratch, because input converts only on the way into the index, a filter, ident or working-tree-encoding attribute that is set to a value keeps it, an eol attribute with any value keeps it, a text attribute that is set or auto keeps it only beside core.eol=crlf, and a path with none of these does not. A failed or broken read keeps it, and a scratch with no changed regular file asks nothing.', () => {
   it('[ADCV-01] a path with no conversion rule and no crlf config gives no reason, and the work tree and the base are both asked (valid)', async () => {
     const { reason, git } = await reasonOf({ attributes: { [PATH]: PLAIN } });
     expect(reason).toBeUndefined();
@@ -51,8 +51,8 @@ describe('conversionReason: unit tests generated from this BDD description. Give
     ).toStrictEqual(['core.autocrlf', 'core.eol']);
   });
 
-  it('[ADCV-02] core.autocrlf true, input or any value but a false word keeps the scratch, and false, no, off, 0 and unset do not (invalid, valid)', async () => {
-    for (const value of ['true', 'input', 'TRUE', 'yes', 'garbage', '']) {
+  it('[ADCV-02] core.autocrlf true or any value but a false word and input keeps the scratch, and false, no, off, 0, input and unset do not (invalid, valid)', async () => {
+    for (const value of ['true', 'TRUE', 'yes', 'garbage', '']) {
       const { reason } = await reasonOf({
         attributes: { [PATH]: PLAIN },
         config: { 'core.autocrlf': value },
@@ -61,7 +61,7 @@ describe('conversionReason: unit tests generated from this BDD description. Give
         `${PATH} sits in a repository whose core.autocrlf is ${value}, which converts line ends when a file is restored`,
       );
     }
-    for (const value of ['false', 'no', 'off', '0', 'FALSE']) {
+    for (const value of ['false', 'no', 'off', '0', 'FALSE', 'input', 'Input']) {
       const { reason } = await reasonOf({
         attributes: { [PATH]: PLAIN },
         config: { 'core.autocrlf': value },
