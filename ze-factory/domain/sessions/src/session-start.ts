@@ -2,12 +2,10 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, HarnessID } from '@better-effect/zf-model';
 import { bottomOf } from './dialogs.ts';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import type { Agent } from '@better-effect/zf-session-host-contract';
-import { booted, coreWhy, envProven, GO, notStarted, startDialogs, stop } from './session-boot.ts';
+import type { HarnessPlace, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import { booted, coreWhy, envProven, GO, notStarted, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
-import { idleShell, occupantOf, UNPROVEN } from './session-occupant.ts';
-import type { Proof as ShellProof } from './session-occupant.ts';
+import { occupantOf, shellUp } from './session-occupant.ts';
 import { reopened } from './session-reopen.ts';
 import {
   envLine,
@@ -27,12 +25,11 @@ import {
   POLL_MS,
   recordOf,
   RETRY_START_MS,
-  SHELL_WAIT_MS,
   unregisteredWhy,
   setSummary,
   startedHere,
 } from './session-kit.ts';
-import type { SessionDeps } from './session-kit.ts';
+import type { CoreSight, SessionDeps } from './session-kit.ts';
 import type { StartResult } from './session-types.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import { tried } from '@better-effect/zf-model';
@@ -42,6 +39,7 @@ export interface StartInput {
   readonly harness: HarnessID;
   readonly model: string;
   readonly coreId: string | undefined;
+  readonly place: HarnessPlace;
 }
 
 type Proof = { readonly proven: true } | { readonly proven: false; readonly screen: string };
@@ -117,17 +115,6 @@ function envOf(
   };
 }
 
-function shellUp(deps: SessionDeps, slot: string): Op<ShellProof> {
-  return op('start-shell-up')(async (ctx): Promise<ShellProof> => {
-    const until = deps.clock.now() + SHELL_WAIT_MS;
-    for (;;) {
-      const proof = await ctx.use(idleShell(deps, slot));
-      if (proof.ok || proof.why !== UNPROVEN || deps.clock.now() >= until) return proof;
-      await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
-    }
-  });
-}
-
 function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
   return op<{ errors: StateError }>('start-shell')(async (ctx) => {
     const harness = deps.harnessOf(input.harness);
@@ -191,47 +178,61 @@ export function startSession(deps: SessionDeps, given: StartInput): Op<StartResu
   });
 }
 
-function resume(
-  deps: SessionDeps,
-  start: StartInput,
-  agent: Agent | undefined,
-  own: boolean,
-): Op<StartResult, StateError> {
-  return op<{ errors: StateError }>('retry-start-resume')(async (ctx) => {
-    if (!own) return ctx.use(startSession(deps, start));
-    if (agent === undefined) return ctx.use(startSession(deps, start));
-    const status = agent.status;
-    switch (status) {
-      case 'idle':
-      case 'done':
-        return ctx.use(proveAndMark(deps, start));
-      case 'blocked': {
-        const mid = await ctx.use(startDialogs(deps, start));
-        return mid.go ? ctx.use(proveAndMark(deps, start)) : mid.result;
-      }
-      case 'working':
-      case 'error':
-      case 'unknown':
-        return notStarted(`status ${status}`);
-      default:
-        return status satisfies never;
+function vacate(deps: SessionDeps, slot: string, sight: CoreSight): Op<Mid, StateError> {
+  return op<{ errors: StateError }>('prepare-vacate')(async (ctx) => {
+    const occupant = await ctx.use(occupantOf(deps, slot));
+    if (!occupant.ok) return stop(notStarted(occupant.why));
+    const agent = occupant.agent;
+    if (agent === undefined) return GO;
+    if (deps.harnessOf(agent.kind) === undefined) {
+      return stop(notStarted('another program holds the terminal'));
     }
+    const record = recordOf(deps, slot);
+    const own = record !== undefined && startedHere(record, sight.id);
+    if (!own && sight.unread) return stop(notStarted(`${deps.core.name} id unread`));
+    const ended = await ctx.use(endHarness(deps, { target: slot, harness: agent.kind }));
+    return ended ? GO : stop(notStarted('another program holds the terminal'));
   });
 }
 
-function retried(
+function preparing(
   deps: SessionDeps,
-  start: StartInput,
-  unread: boolean,
+  slot: string,
+  coreID: string | undefined,
 ): Op<StartResult, StateError> {
-  return op<{ errors: StateError }>('retry-start-found')(async (ctx) => {
-    const found = await ctx.use(tried(deps.core.agent(start.slot)));
-    if (!found.ok) return notStarted(coreWhy(deps, found.error.code));
-    const record = recordOf(deps, start.slot);
-    const own = record !== undefined && startedHere(record, start.coreId);
-    if (!own && unread && found.value !== undefined)
-      return notStarted(`${deps.core.name} id unread`);
-    return ctx.use(resume(deps, start, found.value, own));
+  return op<{ errors: StateError }>('prepare-terminal')(async (ctx): Promise<StartResult> => {
+    const sight = await ctx.use(liveCore(deps, coreID));
+    const reopenedAt = await ctx.use(reopened(deps, slot));
+    if (!reopenedAt.go) return reopenedAt.result;
+    const vacated = await ctx.use(vacate(deps, slot, sight));
+    if (!vacated.go) return vacated.result;
+    const proof = await ctx.use(shellUp(deps, slot));
+    if (!proof.ok) return notStarted(proof.why);
+    await ctx.use(setSummary(deps, slot, 'free'));
+    await ctx.use(
+      patchSession(deps, slot, {
+        state: 'cleared',
+        clearedAt: nowIso(deps),
+        startedIn: sight.id ?? null,
+      }),
+    );
+    return { start: 'ready' };
+  });
+}
+
+export function prepareSession(
+  deps: SessionDeps,
+  input: { readonly slot: string; readonly coreId: string | undefined },
+): Op<StartResult, StateError> {
+  return op<{ errors: StateError }>('prepare-session')(async (ctx) => {
+    const record = recordOf(deps, input.slot);
+    if (record === undefined || record.terminal === null) {
+      return notStarted('no terminal for the slot');
+    }
+    if (deps.harnessOf(record.harness) === undefined) {
+      return notStarted(unregisteredWhy(record.harness));
+    }
+    return ctx.use(preparing(deps, input.slot, input.coreId));
   });
 }
 
@@ -246,16 +247,7 @@ export function retryStart(
     }
     const last = Date.parse(record.session.lastTryAt ?? '');
     if (!Number.isNaN(last) && deps.clock.now() - last < RETRY_START_MS) return notStarted('waits');
-    const sight = await ctx.use(liveCore(deps, input.coreId));
-    const start: StartInput = {
-      slot: input.slot,
-      harness: record.harness,
-      model: record.model,
-      coreId: sight.id,
-    };
     await ctx.use(markTry(deps, input.slot));
-    const place = await ctx.use(reopened(deps, input.slot));
-    if (!place.go) return place.result;
-    return ctx.use(retried(deps, start, sight.unread));
+    return ctx.use(prepareSession(deps, input));
   });
 }

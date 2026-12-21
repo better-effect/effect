@@ -1,0 +1,204 @@
+import { ok } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import type { HarnessID, SlotRecord } from '@better-effect/zf-model';
+import { CORE_CODES } from '@better-effect/zf-model';
+import type { Agent } from '@better-effect/zf-session-host-contract';
+import { endSession } from '../src/session-end.ts';
+import type { EndInput } from '../src/session-types.ts';
+import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
+import type { Rig, RigOptions } from '../src/testkit/session-kit.ts';
+import {
+  callsOf,
+  drive,
+  failing,
+  SERVER,
+  sessionRig,
+  valueOf,
+} from '../src/testkit/session-kit.ts';
+
+const FIRST = 'mbp-worker-1';
+const SONNET = 'claude-sonnet-5-5';
+const TRANSCRIPT = '/runs/one/transcript.txt';
+const EXIT = [FIRST, ['ctrl+c', 'ctrl+c']];
+
+function usedSlot(patch: Partial<SlotRecord> = {}): SlotRecord {
+  return sampleSlot({
+    session: { state: 'used', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+    phase: 'free',
+    ...patch,
+  });
+}
+
+function agentOf(patch: Partial<Agent> = {}, kind: HarnessID = 'claude'): Agent {
+  return { name: FIRST, address: 't1', kind, status: 'idle', turn: 0, ...patch };
+}
+
+function rigOf(slot: SlotRecord, agent: Agent | undefined, over: Partial<RigOptions> = {}): Rig {
+  return sessionRig({
+    state: sampleState({ slots: [slot] }),
+    core: {
+      coreId: SERVER,
+      ...(agent === undefined
+        ? { terminals: [{ name: FIRST, address: 't1' }] }
+        : { agents: [agentOf({ ...agent })] }),
+    },
+    ...over,
+  });
+}
+
+function input(patch: Partial<EndInput> = {}): EndInput {
+  return { slot: FIRST, next: undefined, deadline: undefined, coreId: SERVER, ...patch };
+}
+
+async function end(rig: Rig, patch: Partial<EndInput> = {}) {
+  return drive(endSession(rig.deps, input(patch))({}), rig.clock);
+}
+
+function eventNames(rig: Rig): readonly string[] {
+  return rig.log.events.map((event) => event.event);
+}
+
+describe('session end: unit tests generated from this BDD description: Given a slot whose harness works in a folder that the director prepared, When endSession runs after the run, Then the harness gets only its own exit keys, the end is proven by the session host through the agent that is gone and an idle shell, the transcript is saved once before the keys, a harness that does not exit after two rounds needs a person and the worktree stays, a stop deadline or a silent session host defers the end, a program that is no known harness is left alone, and the slot is free again only after the proof', () => {
+  it('[ADEN-01] a used session with an idle harness gets the exit keys, then the slot is free with the label and the event (valid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('ended');
+    const record = rig.cell.get().slots[0];
+    expect(record?.session.state).toBe('cleared');
+    expect(record?.session.clearedAt?.startsWith('2026-12-18T10:00:')).toBe(true);
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([EXIT]);
+    expect(callsOf(rig.core, 'send')).toStrictEqual([]);
+    expect(callsOf(rig.core, 'label')).toStrictEqual([
+      [FIRST, { 'ad-summary': 'free' }],
+      [FIRST, { where: `${FIRST} ${SONNET}` }],
+    ]);
+    expect(rig.log.events.find((event) => event.event === 'session-ended')?.detail).toStrictEqual({
+      how: 'exit-keys',
+    });
+  });
+
+  it('[ADEN-02] the transcript is saved once before the keys, also when the end is asked again (valid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    rig.core.setScreen(FIRST, 'the whole run');
+    await end(rig, { transcript: TRANSCRIPT });
+    await end(rig, { transcript: TRANSCRIPT });
+    expect(rig.written.get(TRANSCRIPT)).toBe('the whole run');
+    expect(eventNames(rig).filter((name) => name === 'transcript-saved')).toHaveLength(1);
+    const methods = rig.core.calls.map((call) => call.method);
+    expect(methods.indexOf('read')).toBeLessThan(methods.indexOf('keys'));
+  });
+
+  it('[ADEN-03] a harness that does not exit after two rounds needs a person: the state, the summary, the warning and the event say so (invalid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({ ...base, keys: () => async () => Promise.resolve(ok(undefined)) }),
+    });
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('needs-person');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
+    expect(callsOf(rig.core, 'label')).toStrictEqual([[FIRST, { 'ad-summary': 'needs you' }]]);
+    expect(rig.log.warnings).toStrictEqual([
+      `agent-director: ${FIRST} waits for you: the harness did not exit`,
+    ]);
+    expect(
+      rig.log.events.find((event) => event.event === 'session-end-failed')?.detail,
+    ).toStrictEqual({ reason: 'the harness did not exit' });
+    expect(eventNames(rig)).not.toContain('session-ended');
+  });
+
+  it('[ADEN-04] a deadline that passed defers the end and touches nothing (exceptional)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    const result = await end(rig, { deadline: rig.clock.now() });
+    expect(valueOf(result)).toBe('deferred');
+    expect(rig.core.calls).toStrictEqual([]);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('used');
+  });
+
+  it('[ADEN-05] a slot that is not in the state or has no terminal is skipped, and a terminal that is gone makes the slot not started (exceptional)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    expect(valueOf(await end(rig, { slot: 'nobody' }))).toBe('skipped');
+    const bare = rigOf(usedSlot({ terminal: null }), undefined);
+    expect(valueOf(await end(bare))).toBe('skipped');
+    expect(bare.core.calls).toStrictEqual([]);
+    const gone = rigOf(usedSlot(), undefined);
+    gone.core.endTerminal(FIRST, undefined);
+    expect(valueOf(await end(gone))).toBe('ended');
+    expect(gone.cell.get().slots[0]?.session.state).toBe('not-started');
+    expect(gone.log.events.find((event) => event.event === 'session-ended')?.detail).toStrictEqual({
+      how: 'terminal-gone',
+    });
+  });
+
+  it('[ADEN-06] a pending change of the answer is applied after the end, with the new where label (valid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    await end(rig, { next: { harness: 'codex', model: 'gpt-6-luna', vendor: 'gpt' } });
+    expect(rig.cell.get().slots[0]).toMatchObject({
+      harness: 'codex',
+      model: 'gpt-6-luna',
+      vendor: 'gpt',
+      session: { state: 'cleared' },
+    });
+    expect(callsOf(rig.core, 'label')).toContainEqual([FIRST, { where: `${FIRST} gpt-6-luna` }]);
+  });
+
+  it('[ADEN-07] a program that is no known harness is left alone: no key, no state change (invalid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf({}, 'opencode'), { registered: ['claude', 'codex'] });
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('skipped');
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('used');
+    expect(eventNames(rig)).toContain('session-end-skipped');
+  });
+
+  it('[ADEN-08] a session host that does not answer defers the end and types no key (exceptional)', async () => {
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({ ...base, agent: () => failing(CORE_CODES.noAnswer) }),
+    });
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('deferred');
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+    expect(eventNames(rig)).toContain('session-end-deferred');
+  });
+
+  it('[ADEN-09] a program that stays in the foreground after the harness is gone needs a person and the slot is not free (invalid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: (base) => ({
+        ...base,
+        keys: (name, keys) => async () => {
+          const sent = await base.keys(name, keys)({});
+          base.setForeground(name, ['vim']);
+          return sent;
+        },
+      }),
+    });
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('needs-person');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
+    expect(
+      rig.log.events.find((event) => event.event === 'session-end-failed')?.detail,
+    ).toStrictEqual({ reason: 'another program runs in the terminal: vim' });
+  });
+
+  it('[ADEN-10] a slot with no harness running is freed with no key and the event says it was gone already (valid)', async () => {
+    const rig = rigOf(usedSlot(), undefined);
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('ended');
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
+    expect(rig.log.events.find((event) => event.event === 'session-ended')?.detail).toStrictEqual({
+      how: 'already-gone',
+    });
+  });
+
+  it('[ADEN-11] a slot whose harness is not registered needs a person and no key is typed (invalid)', async () => {
+    const rig = rigOf(usedSlot({ harness: 'pi' }), undefined, { registered: ['claude'] });
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('needs-person');
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+  });
+
+  it('[ADEN-12] the harness that quits at the first exit keys needs no second round (valid)', async () => {
+    const rig = rigOf(usedSlot(), agentOf());
+    await end(rig);
+    expect(callsOf(rig.core, 'keys')).toHaveLength(1);
+  });
+});

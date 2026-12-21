@@ -65,6 +65,21 @@ export function shellQuote(value: string, shell: ShellKind): string {
   return `'${quoted}'`;
 }
 
+export const LAUNCHER_SHELL = '/bin/sh';
+export const LAUNCHER_SCRIPT = 'cd "$1" && shift && exec "$@"';
+export const LAUNCHER_NAME = 'ad-start';
+
+export function launchLine(command: readonly string[], root: string, shell: ShellKind): string {
+  return [
+    LAUNCHER_SHELL,
+    '-c',
+    shellQuote(LAUNCHER_SCRIPT, shell),
+    LAUNCHER_NAME,
+    shellQuote(root, shell),
+    ...command.map((word) => shellQuote(word, shell)),
+  ].join(' ');
+}
+
 export function keyVariablesOf(harnesses: readonly HarnessPlugin[]): readonly string[] {
   const names = [
     ...harnesses.flatMap((harness) => harness.auth.keyVariables),

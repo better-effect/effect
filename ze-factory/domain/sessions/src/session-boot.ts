@@ -2,8 +2,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_LABELS, tried } from '@better-effect/zf-model';
 import { bottomOf, lastLine, matchDialog } from './dialogs.ts';
-import type { Dialog } from '@better-effect/zf-harness-contract';
-import { ENV_MARK, shellQuote } from './session-env.ts';
+import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
+import { ENV_MARK, launchLine } from './session-env.ts';
 import {
   DIALOG_PROBE_MS,
   DIALOG_SETTLE_MS,
@@ -26,6 +26,7 @@ export interface BootInput {
   readonly slot: string;
   readonly harness: HarnessID;
   readonly model: string;
+  readonly place: HarnessPlace;
 }
 
 export type Mid = { readonly go: true } | { readonly go: false; readonly result: StartResult };
@@ -48,10 +49,12 @@ export function coreWhy(deps: Pick<SessionDeps, 'core'>, code: string): string {
 export function harnessLine(deps: SessionDeps, input: BootInput): string | undefined {
   const harness = deps.harnessOf(input.harness);
   if (harness === undefined) return undefined;
-  return harness.session
-    .startCommand({ model: input.model, slot: input.slot })
-    .map((word) => shellQuote(word, deps.shell))
-    .join(' ');
+  const command = harness.session.startCommand({
+    model: input.model,
+    slot: input.slot,
+    place: input.place,
+  });
+  return launchLine(command, input.place.root, deps.shell);
 }
 
 export function envProven(deps: SessionDeps, slot: string, nonce: string): Op<EnvProof> {

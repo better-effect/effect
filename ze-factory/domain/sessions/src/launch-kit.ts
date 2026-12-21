@@ -29,6 +29,7 @@ export interface LaunchMemory {
   readonly firstTry: Map<string, number>;
   readonly blockedSince: Map<string, number>;
   readonly followSends: Map<string, number>;
+  readonly starts: Map<string, number>;
 }
 export interface LaunchDeps extends SessionDeps {
   readonly exists: (path: string) => Op<boolean>;
@@ -42,6 +43,7 @@ export function launchMemory(): LaunchMemory {
     firstTry: new Map<string, number>(),
     blockedSince: new Map<string, number>(),
     followSends: new Map<string, number>(),
+    starts: new Map<string, number>(),
   };
 }
 

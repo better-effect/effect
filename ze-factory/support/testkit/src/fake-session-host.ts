@@ -50,6 +50,7 @@ export interface FakeSessionHost extends SessionHost {
   endTerminal: (name: string, reason: string | undefined) => void;
   labelsOf: (name: string) => Readonly<Record<string, string>> | undefined;
   addressOf: (name: string) => string | undefined;
+  cwdOf: (name: string) => string | undefined;
   snapshotOf: (name: string) => string | undefined;
 }
 
@@ -61,6 +62,7 @@ interface Entry {
   foreground: readonly string[] | undefined;
   agent: { kind: string; status: AgentStatus; turn: number } | undefined;
   screen: string;
+  cwd?: string;
   ended?: string;
 }
 
@@ -72,6 +74,7 @@ const RULES: readonly string[] = Object.freeze([
   'Do not touch another terminal of the session host. Never end or close a session.',
 ]);
 const SHELL = 'zsh';
+const LAUNCHER = '/bin/sh -c ';
 const ENV_PRINT: Readonly<RegExp> = Object.freeze(/printf 'ad-env-%s-%s\\n' (\S+) (\S+)/u);
 
 function missing(name: string): CoreError {
@@ -184,7 +187,10 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
     return ok(use(entry));
   };
   const startAgent = (entry: Entry, line: string): boolean => {
-    const words = wordsOf(line);
+    const quoted = wordsOf(line);
+    const launched = line.startsWith(LAUNCHER);
+    const words = launched ? quoted.slice(2) : quoted;
+    if (launched && quoted[1] !== undefined) entry.cwd = quoted[1];
     const kind = FAKE_KINDS.find((candidate) => candidate === words[0]);
     if (kind === undefined) return false;
     entry.agent = { kind, status: 'idle', turn: 0 };
@@ -259,6 +265,7 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
     },
     labelsOf: (name) => entries.get(name)?.labels,
     addressOf: (name) => entries.get(name)?.address,
+    cwdOf: (name) => entries.get(name)?.cwd,
     snapshotOf: (name) => {
       const entry = entries.get(name);
       return entry === undefined ? undefined : JSON.stringify(entry);

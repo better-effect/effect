@@ -2,7 +2,7 @@
   "name": "@better-effect/zf-sessions",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The session slots: start, clear, launch and the dialog engine.",
+  "description": "The session slots: terminals, start, end, launch and the dialog engine.",
   "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,

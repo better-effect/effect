@@ -7,7 +7,8 @@ import { endHarness } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { decide, removed } from './session-place.ts';
 import type { Action, View } from './session-place.ts';
-import { startSession } from './session-start.ts';
+import { endSession } from './session-end.ts';
+import { prepareSession } from './session-start.ts';
 import { SETUP_FIX, diffSlots, jobSlotsOf, slotsOf, whereLabel } from './slots.ts';
 import type { SlotPlan } from './slots.ts';
 import { patchSlot } from '@better-effect/zf-state';
@@ -15,8 +16,8 @@ import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
 
 export { endHarness } from './session-kit.ts';
 export type { SessionDeps, SessionPaths } from './session-kit.ts';
-export { clearSession } from './session-clear.ts';
-export { retryStart, startSession } from './session-start.ts';
+export { endSession } from './session-end.ts';
+export { prepareSession, retryStart, startSession } from './session-start.ts';
 
 export const WORKER_LIMIT = 5;
 
@@ -30,15 +31,38 @@ function startReport(
   coreID: string | undefined,
 ): Op<SlotReport, StateError> {
   return op<{ errors: StateError }>('ensure-start-report')(async (ctx) => {
-    const result = await ctx.use(
-      startSession(deps, {
-        slot: plan.slot,
-        harness: plan.harness,
-        model: plan.model,
+    const result = await ctx.use(prepareSession(deps, { slot: plan.slot, coreId: coreID }));
+    return reportOf(plan, result.start, result.start === 'ready' ? undefined : result.why);
+  });
+}
+
+const LIVE_PHASES: readonly string[] = Object.freeze(['launched', 'running', 'finishing']);
+
+function reuseOf(
+  deps: SessionDeps,
+  action: Extract<Action, { readonly kind: 'reuse' }>,
+  coreID: string | undefined,
+): Op<SlotReport, StateError> {
+  return op<{ errors: StateError }>('ensure-reuse')(async (ctx) => {
+    const record = deps.book.get().slots.find((each) => each.slot === action.plan.slot);
+    if (record === undefined || LIVE_PHASES.includes(record.phase)) {
+      return reportOf(action.plan, 'reused', action.why);
+    }
+    const found = await ctx.use(tried(deps.core.agent(record.slot)));
+    if (!found.ok || found.value === undefined) {
+      return reportOf(action.plan, 'reused', action.why);
+    }
+    const ended = await ctx.use(
+      endSession(deps, {
+        slot: record.slot,
+        next: undefined,
+        deadline: undefined,
         coreId: coreID,
       }),
     );
-    return reportOf(plan, result.start, result.start === 'ready' ? undefined : result.why);
+    return ended === 'needs-person'
+      ? reportOf(action.plan, 'needs-person', 'the old harness did not exit')
+      : reportOf(action.plan, 'reused', action.why);
   });
 }
 
@@ -84,7 +108,7 @@ function started(
 ): Op<SlotReport, StateError> {
   switch (action.kind) {
     case 'reuse':
-      return valueOp(reportOf(action.plan, 'reused', action.why));
+      return reuseOf(deps, action, coreID);
     case 'restart':
       return restartOf(deps, action, coreID);
     case 'blocked':

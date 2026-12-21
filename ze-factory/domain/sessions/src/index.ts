@@ -20,7 +20,7 @@ export type {
   SendOutcome,
 } from './launch-types.ts';
 export { sendFollowUp, sendOrder } from './launch.ts';
-export { clearSession } from './session-clear.ts';
+export { endSession } from './session-end.ts';
 export {
   DEFAULT_SHELL,
   ENV_MARK,
@@ -29,6 +29,7 @@ export {
   jobSessionEnv,
   jobUnset,
   keyVariablesOf,
+  launchLine,
   provesModel,
   sessionEnv,
   shellKindOf,
@@ -38,8 +39,8 @@ export type { SessionDeps } from './session-kit.ts';
 export { retryStart } from './session-start.ts';
 export { TRANSCRIPT_LINES } from './session-transcript.ts';
 export type {
-  ClearInput,
-  ClearOutcome,
+  EndInput,
+  EndOutcome,
   EnsureInput,
   EnsureReport,
   SlotReport,

@@ -4,14 +4,19 @@ import { booted, coreWhy, envProven, harnessLine, startDialogs } from '../src/se
 import type { BootInput } from '../src/session-boot.ts';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';
-import { callsOf, drive, failing, SERVER } from '../src/testkit/session-kit.ts';
+import { callsOf, drive, failing, RIG_PLACE, SERVER } from '../src/testkit/session-kit.ts';
 import { dialogRig } from './support/dialog-rig.ts';
 
 const FIRST = 'mbp-worker-1';
 const SONNET = 'claude-sonnet-5-5';
 const TRUST = 'Do you trust the files in this folder?\n1. Yes\n2. No';
 const UNKNOWN = 'Choose a theme\n 1. Dark\n 2. Light';
-const INPUT: BootInput = { slot: FIRST, harness: 'claude', model: SONNET };
+function typedHarness(text: string): boolean {
+  return text.startsWith('/bin/sh -c ') && text.includes("'claude'");
+}
+
+const INPUT: BootInput = { slot: FIRST, harness: 'claude', model: SONNET, place: RIG_PLACE };
+const LAUNCHER = `/bin/sh -c 'cd "$1" && shift && exec "$@"' ad-start '${RIG_PLACE.root}'`;
 
 function shellRig(over: { readonly wrap?: WrapCore; readonly shell?: 'posix' | 'fish' } = {}): Rig {
   return dialogRig({
@@ -26,7 +31,7 @@ function afterHarnessLine(act: (base: Parameters<WrapCore>[0], name: string) => 
   return (base) => ({
     ...base,
     send: (name, text) => async () => {
-      if (!text.startsWith("'claude'")) return base.send(name, text)({});
+      if (!typedHarness(text)) return base.send(name, text)({});
       const sent = await base.send(name, text)({});
       act(base, name);
       return sent;
@@ -55,10 +60,10 @@ function both(...list: readonly WrapCore[]): WrapCore {
 }
 
 describe('session boot: unit tests generated from this BDD description: Given a terminal that holds a login shell, When the environment line is proven and the harness line is typed, Then each word of the harness line is quoted, the shell must print the mark of the nonce, a status that stays unknown is read from the screen, a known start dialog gets its keys, an unknown dialog needs a person, and a harness that does not appear or does not settle gives a reason and no false start', () => {
-  it('[AD-HRC-50] the harness line is the command and each start argument, each word in single quotes (valid)', () => {
+  it('[AD-HRC-50] the harness line is the launcher with the root of the place, the command and each start argument, each word in single quotes (valid)', () => {
     const rig = shellRig();
     expect(harnessLine(rig.deps, INPUT)).toBe(
-      `'claude' '--model' '${SONNET}' '--permission-mode' 'bypassPermissions' '-n' '${FIRST}'`,
+      `${LAUNCHER} 'claude' '--model' '${SONNET}' '--permission-mode' 'bypassPermissions' '-n' '${FIRST}' '--add-dir' '${RIG_PLACE.writable[0] ?? ''}' '--add-dir' '${RIG_PLACE.writable[1] ?? ''}'`,
     );
     expect(coreWhy(rig.deps, 'not_found')).toBe('fake-host: not_found');
   });
@@ -105,9 +110,7 @@ describe('session boot: unit tests generated from this BDD description: Given a 
       wrap: (base) => ({
         ...base,
         send: (name, text) =>
-          text.startsWith("'claude'")
-            ? async () => Promise.resolve(ok(undefined))
-            : base.send(name, text),
+          typedHarness(text) ? async () => Promise.resolve(ok(undefined)) : base.send(name, text),
       }),
     });
     const result = await drive(booted(rig.deps, INPUT)({}), rig.clock);
