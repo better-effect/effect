@@ -43,10 +43,10 @@ const FIXTURES: KitFixtures = {
 
 const CASES = harnessContractCases(grokHarness, FIXTURES);
 
-describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-three cases and each case passes (HC-grok-01..23)', () => {
-  it('[HC-grok-ids] the plugin gets the twenty-three cases, numbered 01 to 23 (valid)', () => {
+describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-six cases and each case passes (HC-grok-01..26)', () => {
+  it('[HC-grok-ids] the plugin gets the twenty-six cases, numbered 01 to 26 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 23 }, (_, index) => `HC-grok-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 26 }, (_, index) => `HC-grok-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

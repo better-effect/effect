@@ -14,6 +14,7 @@ import {
   outputOf,
   markerClearProof,
   pluginOf,
+  addDirsOf,
 } from '@better-effect/zf-harness-contract';
 import { claudeTarget, claudeTelemetry } from './otel/index.ts';
 import { CLAUDE_BINARY } from './binary.ts';
@@ -112,18 +113,20 @@ export const claudeHarness: HarnessFactory = (host) =>
     modelList: () =>
       op('claude-models')(async () => Promise.resolve(host.listedModels(CLAUDE_MODEL_ID))),
     proof: anyLineProof(['claude-']),
-    startArgs: ({ model, slot }) => [
+    startArgs: ({ model, slot, place }) => [
       '--model',
       model,
       '--permission-mode',
       'bypassPermissions',
       '-n',
       slot,
+      ...addDirsOf(place),
     ],
     startEnv: noEnv,
     dialogs: CLAUDE_DIALOGS,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
+    sandbox: 'none',
     clearCommand: '/clear',
     clearProof: markerClearProof,
     telemetry: claudeTarget,

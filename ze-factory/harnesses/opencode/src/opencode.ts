@@ -11,6 +11,7 @@ import {
   outputOf,
   plainText,
   pluginOf,
+  rootWordsOf,
 } from '@better-effect/zf-harness-contract';
 import { opencodeTarget, opencodeTelemetry } from './otel/index.ts';
 import { OPENCODE_BINARY } from './binary.ts';
@@ -121,9 +122,13 @@ export const opencodeHarness: HarnessFactory = (host) =>
     loginKind: () => login(host.exec),
     modelList: () => models(host.exec),
     normalize: stripVendor,
-    startArgs: () => ['--auto'],
+    startArgs: ({ place }) => [
+      '--auto',
+      ...(place === undefined ? [] : ['--standalone', ...rootWordsOf(place)]),
+    ],
     startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
     exitKeys: EXIT_ONCE,
+    sandbox: 'none',
     clearCommand: '/new',
     clearProof: markerClearProof,
     telemetry: opencodeTarget,

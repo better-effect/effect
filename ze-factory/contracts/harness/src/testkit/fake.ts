@@ -1,7 +1,14 @@
 import { ok } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import { NO_DENIED } from '@better-effect/zf-model';
-import type { ClearProof, Dialog, HarnessPlugin } from '../contract.ts';
+import type {
+  ClearProof,
+  Dialog,
+  HarnessPlace,
+  HarnessPlugin,
+  SandboxSupport,
+} from '../contract.ts';
+import { addDirsOf, rootWordsOf } from '../place.ts';
 import { markerClearProof } from '../clear-proof.ts';
 import { fakeTarget, fakeUsage } from './fake-otel.ts';
 
@@ -29,7 +36,8 @@ interface Constants {
   readonly proofPrefixes: readonly string[];
   readonly clearCommand: string;
   readonly exitKeys: readonly (readonly string[])[];
-  readonly startArgs: (model: string, slot: string) => readonly string[];
+  readonly sandbox: SandboxSupport;
+  readonly startArgs: (model: string, slot: string, place?: HarnessPlace) => readonly string[];
   readonly startEnv: (model: string) => Readonly<Record<string, string>>;
 }
 
@@ -64,13 +72,15 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     proofPrefixes: Object.freeze(['claude-']),
     clearCommand: '/clear',
     exitKeys: CONTROL_C_TWICE,
-    startArgs: (model, slot) => [
+    sandbox: 'none',
+    startArgs: (model, slot, place) => [
       '--model',
       model,
       '--permission-mode',
       'bypassPermissions',
       '-n',
       slot,
+      ...addDirsOf(place),
     ],
     startEnv: NO_ENV,
   }),
@@ -85,12 +95,22 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     proofPrefixes: NO_STRINGS,
     clearCommand: '/new',
     exitKeys: CONTROL_C_TWICE,
-    startArgs: (model) => [
+    sandbox: 'writes-confined',
+    startArgs: (model, _slot, place) => [
       '-m',
       model,
       '-c',
       'model_reasoning_effort="high"',
-      '--dangerously-bypass-approvals-and-sandbox',
+      ...(place === undefined
+        ? ['--dangerously-bypass-approvals-and-sandbox']
+        : [
+            ...rootWordsOf(place, '-C'),
+            '--sandbox',
+            'workspace-write',
+            '--ask-for-approval',
+            'never',
+            ...addDirsOf(place),
+          ]),
     ],
     startEnv: NO_ENV,
   }),
@@ -112,7 +132,12 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     proofPrefixes: NO_STRINGS,
     clearCommand: '/new',
     exitKeys: Object.freeze([Object.freeze(['ctrl+c'])]),
-    startArgs: () => ['--auto'],
+    sandbox: 'none',
+    startArgs: (_model, _slot, place) => [
+      '--auto',
+      ...(place === undefined ? [] : ['--standalone']),
+      ...rootWordsOf(place),
+    ],
     startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
   }),
   grok: Object.freeze<Constants>({
@@ -126,7 +151,15 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     proofPrefixes: NO_STRINGS,
     clearCommand: '/clear',
     exitKeys: CONTROL_C_TWICE,
-    startArgs: (model) => ['-m', model, '--always-approve'],
+    sandbox: 'writes-confined',
+    startArgs: (model, _slot, place) => [
+      '-m',
+      model,
+      '--always-approve',
+      ...(place === undefined
+        ? []
+        : [...rootWordsOf(place, '--cwd'), '--sandbox', 'enabled', ...addDirsOf(place)]),
+    ],
     startEnv: NO_ENV,
   }),
 });
@@ -145,6 +178,7 @@ function constantsOf(id: HarnessID): Constants {
         proofPrefixes: [],
         clearCommand: '/clear',
         exitKeys: CONTROL_C_TWICE,
+        sandbox: 'none',
         startArgs: (model) => ['-m', model],
         startEnv: NO_ENV,
       }
@@ -182,11 +216,15 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
           : { line: seed.modelProof, prefixes: constants.proofPrefixes },
     },
     session: {
-      startCommand: ({ model, slot }) => [binary, ...constants.startArgs(model, slot)],
+      startCommand: ({ model, slot, place }) => [
+        binary,
+        ...constants.startArgs(model, slot, place),
+      ],
       startEnv: constants.startEnv,
       dialogs: seed.dialogs ?? constants.dialogs,
       exitKeys: constants.exitKeys,
       reportsStatus: seed.verified ?? true,
+      sandbox: constants.sandbox,
       startNotice: undefined,
     },
     clear: { command: constants.clearCommand, proof: seed.clearProof ?? markerClearProof },

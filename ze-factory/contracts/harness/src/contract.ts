@@ -30,9 +30,15 @@ export interface HarnessHost {
   readonly readText: (path: string) => Op<string | undefined, StateError>;
   readonly listedModels: (pattern: Readonly<RegExp>) => readonly string[];
 }
+export interface HarnessPlace {
+  readonly root: string;
+  readonly writable: readonly string[];
+}
+export type SandboxSupport = 'writes-confined' | 'none';
 export interface HarnessStartInput {
   readonly model: string;
   readonly slot: string;
+  readonly place?: HarnessPlace | undefined;
 }
 export type ClearVerdict = 'cleared' | 'not-cleared' | 'unknown';
 export interface ClearScreen {
@@ -65,6 +71,7 @@ export interface HarnessPlugin {
     readonly dialogs: readonly Dialog[];
     readonly exitKeys: readonly (readonly string[])[];
     readonly reportsStatus: boolean;
+    readonly sandbox: SandboxSupport;
     readonly startNotice: string | undefined;
   };
   readonly clear: {

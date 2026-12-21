@@ -13,7 +13,10 @@ import {
   plainText,
   markerClearProof,
   pluginOf,
+  addDirsOf,
+  rootWordsOf,
 } from '@better-effect/zf-harness-contract';
+import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import { codexTarget, codexTelemetry } from './otel/index.ts';
 import { CODEX_BINARY } from './binary.ts';
 
@@ -39,6 +42,9 @@ export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
   'in_app_browser',
 ]);
 
+const CODEX_UNSANDBOXED = '--dangerously-bypass-approvals-and-sandbox';
+const CODEX_SANDBOX = 'workspace-write';
+const CODEX_APPROVAL = 'never';
 const CHATGPT_LOGIN = 'Logged in using ChatGPT';
 const KEY_LOGIN: Readonly<RegExp> = Object.freeze(/API key/iu);
 const NOT_LOGGED_IN: Readonly<RegExp> = Object.freeze(/Not logged in/iu);
@@ -79,6 +85,18 @@ function models(exec: Exec): Op<readonly string[]> {
   });
 }
 
+function sandboxWords(place: HarnessPlace | undefined): readonly string[] {
+  if (place === undefined) return [CODEX_UNSANDBOXED];
+  return [
+    ...rootWordsOf(place, '-C'),
+    '--sandbox',
+    CODEX_SANDBOX,
+    '--ask-for-approval',
+    CODEX_APPROVAL,
+    ...addDirsOf(place),
+  ];
+}
+
 export const codexHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'codex',
@@ -91,7 +109,7 @@ export const codexHarness: HarnessFactory = (host) =>
     loginKind: () => login(host.exec),
     modelList: () => models(host.exec),
     proof: anyLineProof(),
-    startArgs: ({ model }) => [
+    startArgs: ({ model, place }) => [
       '--no-daemon',
       '-m',
       model,
@@ -100,11 +118,12 @@ export const codexHarness: HarnessFactory = (host) =>
       '-c',
       CODEX_NO_UPDATE_CHECK,
       ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
-      '--dangerously-bypass-approvals-and-sandbox',
+      ...sandboxWords(place),
     ],
     startEnv: noEnv,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
+    sandbox: 'writes-confined',
     startNotice: CODEX_NOTICE,
     clearCommand: '/new',
     clearProof: markerClearProof,

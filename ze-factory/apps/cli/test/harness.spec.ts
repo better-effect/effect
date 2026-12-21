@@ -100,7 +100,7 @@ function wordsOf(calls: readonly ExecInput[]): readonly string[] {
   return calls.map((call) => [call.command, ...call.args].join(' '));
 }
 
-describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, and the two interrupts that end Claude Code, Codex and Grok go out in one key call, the OpenCode key list holds the key lists of the other three (AD-HAR-22), the names and the login fixes are the old words (AD-HAR-23), only OpenCode strips the vendor (AD-HAR-24), and the settings of Claude Code come from the config folder (AD-HAR-25)', () => {
+describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, a start with no place builds the same command as before and codex keeps its bypass word (AD-HAR-14a), a start with a place confines writes for codex and grok, adds the folders for Claude Code and gives OpenCode its root, with a path with a space kept as one word (AD-HAR-14b), a relative root or folder is left out (AD-HAR-14c), and the two interrupts that end Claude Code, Codex and Grok go out in one key call, the OpenCode key list holds the key lists of the other three (AD-HAR-22), the names and the login fixes are the old words (AD-HAR-23), only OpenCode strips the vendor (AD-HAR-24), and the settings of Claude Code come from the config folder (AD-HAR-25)', () => {
   it('[AD-HAR-01] each --version text gives its version: "2.1.352 (Claude Code)", "codex-cli 0.178.0", "opencode v2.5.1", "grok 1.0.112 (87734434fd21) [stable]" (valid)', async () => {
     const exec = fakeExec(versionRules());
     const found = await Promise.all(
@@ -348,6 +348,155 @@ describe('harness: unit tests generated from this BDD description: Given the com
     expect(opencode.session.exitKeys).toStrictEqual([['ctrl+c']]);
     expect(claude.install.docs).toBe('https://code.claude.com/docs/en/setup');
     expect(grok.install.docs).toBe('https://grok.com/product/build');
+    return undefined;
+  });
+
+  it('[AD-HAR-14a] with no place, or an explicitly undefined place, each harness builds the same start command as before, and codex keeps the bypass word (valid)', () => {
+    const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
+    if (
+      claude === undefined ||
+      codex === undefined ||
+      opencode === undefined ||
+      grok === undefined
+    ) {
+      return unreachable('expected four harnesses');
+    }
+    const plain = { model: 'm', slot: 's' };
+    const none = { ...plain, place: undefined };
+    for (const harness of [claude, codex, opencode, grok]) {
+      expect(harness.session.startCommand(none)).toStrictEqual(harness.session.startCommand(plain));
+    }
+    expect(codex.session.startCommand(plain).slice(-1)).toStrictEqual([
+      '--dangerously-bypass-approvals-and-sandbox',
+    ]);
+    expect(opencode.session.startCommand(plain)).toStrictEqual(['opencode', '--auto']);
+    expect(grok.session.startCommand(plain)).toStrictEqual(['grok', '-m', 'm', '--always-approve']);
+    expect(claude.session.startCommand(plain)).toStrictEqual([
+      'claude',
+      '--model',
+      'm',
+      '--permission-mode',
+      'bypassPermissions',
+      '-n',
+      's',
+    ]);
+    return undefined;
+  });
+
+  it('[AD-HAR-14b] with a place, codex and grok confine writes to the writable folders, claude adds the folders and opencode takes the root, and a path with a space stays one word (valid)', () => {
+    const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
+    if (
+      claude === undefined ||
+      codex === undefined ||
+      opencode === undefined ||
+      grok === undefined
+    ) {
+      return unreachable('expected four harnesses');
+    }
+    const place = {
+      root: '/work/tree a',
+      writable: ['/work/tree a', '/work/run', '/main/.git/objects'],
+    };
+    const input = { model: 'm', slot: 's', place };
+    const folders = [
+      '--add-dir',
+      '/work/tree a',
+      '--add-dir',
+      '/work/run',
+      '--add-dir',
+      '/main/.git/objects',
+    ];
+    expect(claude.session.startCommand(input)).toStrictEqual([
+      'claude',
+      '--model',
+      'm',
+      '--permission-mode',
+      'bypassPermissions',
+      '-n',
+      's',
+      ...folders,
+    ]);
+    expect(codex.session.startCommand(input)).toStrictEqual([
+      'codex',
+      '--no-daemon',
+      '-m',
+      'm',
+      '-c',
+      'model_reasoning_effort=high',
+      '-c',
+      'check_for_update_on_startup=false',
+      ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
+      '-C',
+      '/work/tree a',
+      '--sandbox',
+      'workspace-write',
+      '--ask-for-approval',
+      'never',
+      ...folders,
+    ]);
+    expect(grok.session.startCommand(input)).toStrictEqual([
+      'grok',
+      '-m',
+      'm',
+      '--always-approve',
+      '--cwd',
+      '/work/tree a',
+      '--sandbox',
+      'enabled',
+      ...folders,
+    ]);
+    expect(opencode.session.startCommand(input)).toStrictEqual([
+      'opencode',
+      '--auto',
+      '--standalone',
+      '/work/tree a',
+    ]);
+    expect([claude, codex, opencode, grok].map((harness) => harness.session.sandbox)).toStrictEqual(
+      ['none', 'writes-confined', 'none', 'writes-confined'],
+    );
+    expect(codex.session.startCommand(input)).not.toContain(
+      '--dangerously-bypass-approvals-and-sandbox',
+    );
+    return undefined;
+  });
+
+  it('[AD-HAR-14c] a relative root is left out and a relative or repeated writable folder is dropped, while the sandbox words stay (invalid, exceptional)', () => {
+    const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
+    if (
+      claude === undefined ||
+      codex === undefined ||
+      opencode === undefined ||
+      grok === undefined
+    ) {
+      return unreachable('expected four harnesses');
+    }
+    const place = { root: 'tree', writable: ['run', '/work/run', '/work/run'] };
+    const input = { model: 'm', slot: 's', place };
+    const tail = ['--add-dir', '/work/run'];
+    expect(claude.session.startCommand(input).slice(-2)).toStrictEqual(tail);
+    expect(claude.session.startCommand(input)).not.toContain('run');
+    expect(codex.session.startCommand(input).slice(-6)).toStrictEqual([
+      '--sandbox',
+      'workspace-write',
+      '--ask-for-approval',
+      'never',
+      ...tail,
+    ]);
+    expect(codex.session.startCommand(input)).not.toContain('-C');
+    expect(grok.session.startCommand(input).slice(-4)).toStrictEqual([
+      '--sandbox',
+      'enabled',
+      ...tail,
+    ]);
+    expect(grok.session.startCommand(input)).not.toContain('--cwd');
+    expect(opencode.session.startCommand(input)).toStrictEqual([
+      'opencode',
+      '--auto',
+      '--standalone',
+    ]);
+    expect(
+      grok.session.startCommand({ model: 'm', slot: 's', place: { root: '/r', writable: [] } }),
+    ).toStrictEqual(['grok', '-m', 'm', '--always-approve', '--cwd', '/r', '--sandbox', 'enabled']);
     return undefined;
   });
 
