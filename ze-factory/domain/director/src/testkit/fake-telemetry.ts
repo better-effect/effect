@@ -1,5 +1,6 @@
 import { ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { gapUsage } from '@better-effect/zf-model';
 import type { Usage } from '@better-effect/zf-model';
 import type { TelemetryScope, TelemetryReaderOf } from '../loop-context.ts';
 import type { TelemetryCell, TelemetryReader, TelemetryRun } from '@better-effect/zf-ports';
@@ -16,7 +17,7 @@ export interface TelemetrySeed {
   readonly usage?: (run: TelemetryRun) => Op<Usage>;
 }
 
-const UNKNOWN_USAGE: Usage = Object.freeze({ tokens: 'unknown', cost: 'unknown' });
+const UNKNOWN_USAGE: Usage = Object.freeze(gapUsage('no-telemetry', 'unknown'));
 
 export function fakeTelemetry(seed: TelemetrySeed = {}): FakeTelemetry {
   const scopes: TelemetryScope[] = [];

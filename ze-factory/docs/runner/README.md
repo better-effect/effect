@@ -16,7 +16,7 @@ The files:
 - `ze-factory/docs/runner/worktrees.md`: the worktree of a run, the scratch worktree, the prepare steps and the stand on the base. Package: `ze-factory/domain/worktrees`.
 - `ze-factory/docs/runner/effects-and-writes.md`: the result file, the effects, the write of each effect, the ownership check before a write and the retry of a failed call. Package: `ze-factory/domain/effects`. The finish of a run is in `ze-factory/domain/director`.
 - `ze-factory/docs/runner/gates.md`: the checks that run before a push. Package: `ze-factory/domain/gates`.
-- `ze-factory/docs/runner/telemetry-and-usage.md`: the trace note, the usage of a run and the telemetry self-check. Package: `ze-factory/domain/director`. The usage reader is in `ze-factory/adapters/telemetry`.
+- `ze-factory/docs/runner/telemetry-and-usage.md`: the trace note, the usage of a run and the telemetry self-check. Package: `ze-factory/domain/director`. The usage reader is in `ze-factory/adapters/telemetry`. `ze-factory/support/pricing` holds the price table and the cost function.
 - `ze-factory/docs/runner/work-order.md`: the input files of a work order, the measurements that run before an order and the checks of a result file. Package: `ze-factory/domain/work-order`.
 - `ze-factory/docs/runner/jobs.md`: the job lease, the team state and the sweep log. Package: `ze-factory/domain/jobs`.
 - `ze-factory/docs/runner/report.md`: the report of the runs (`pnpm contribute --report`). Package: `ze-factory/domain/run-report`.

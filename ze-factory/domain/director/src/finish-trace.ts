@@ -1,5 +1,6 @@
-import type { OffPath, Usage, RunOutcome } from '@better-effect/zf-model';
+import type { OffPath, Usage, RunOutcome, StepSpan } from '@better-effect/zf-model';
 import { traceText } from '@better-effect/zf-process-rules';
+import type { TraceRecord } from '@better-effect/zf-process-rules';
 
 export interface TraceInput {
   readonly agentId: string;
@@ -8,6 +9,8 @@ export interface TraceInput {
   readonly outcome: RunOutcome;
   readonly offPath: readonly OffPath[];
   readonly usage: Usage;
+  readonly record: TraceRecord;
+  readonly steps: readonly StepSpan[];
   readonly read: readonly string[];
   readonly selfCheck: string;
   readonly cause: string | undefined;
@@ -25,8 +28,9 @@ export function traceBody(i: TraceInput): string {
     run: i.runId,
     outcome: i.outcome,
     offPath: i.offPath.length,
-    tokens: i.usage.tokens,
-    cost: i.usage.cost,
+    usage: i.usage,
+    record: i.record,
+    steps: i.steps,
     read: i.read.map((file) => {
       const prefix = `${i.processFolder}/`;
       return file.startsWith(prefix) ? file.slice(prefix.length) : file;

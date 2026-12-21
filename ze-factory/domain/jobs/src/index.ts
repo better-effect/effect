@@ -1,5 +1,6 @@
 export { releaseLease } from './job-beat.ts';
-export type { JobMemory, JobPorts, PassView } from './job-kit.ts';
+export type { JobMemory, JobPorts, JobUsageInput, PassView, PostedTrace } from './job-kit.ts';
+export { jobTraceBody } from './job-trace.ts';
 export {
   VENDOR_LINE,
   isLive,

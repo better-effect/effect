@@ -57,6 +57,7 @@ export type {
   LogReader,
   ModelVendor,
   NestedFile,
+  TokenReports,
   TraceReader,
   UsageFiles,
   UsageSource,

@@ -14,3 +14,4 @@ export {
   valueOf,
 } from './route-fixtures.ts';
 export type { ItemSeed } from './route-fixtures.ts';
+export { SAMPLE_RECORD, SAMPLE_STEPS, sampleTraceFields } from './trace-fixtures.ts';

@@ -70,7 +70,13 @@ export function quietSteps(): Steps {
     standOnBase: () => done({ mainSha: 'a', dirty: [], newerSelf: false }),
     healMainClone: () => done({ kind: 'clean' }),
     prepareOrder: () =>
-      done({ kind: 'ordered', order: sampleOrder(), step: 'read', note: undefined }),
+      done({
+        kind: 'ordered',
+        order: sampleOrder(),
+        step: 'read',
+        note: undefined,
+        stageSince: null,
+      }),
     answerRequests: () => done({ kind: 'stopped' }),
     watchSlot: () =>
       done({

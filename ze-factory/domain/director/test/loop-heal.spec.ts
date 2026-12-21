@@ -258,7 +258,13 @@ function loopRig(
     healMainClone: () => done(HEALED),
     prepareOrder: (input) => {
       bases.push(input.base);
-      return done({ kind: 'ordered', order: sampleOrder(), step: 'read', note: undefined });
+      return done({
+        kind: 'ordered',
+        order: sampleOrder(),
+        step: 'read',
+        note: undefined,
+        stageSince: null,
+      });
     },
   };
   return { parts: testDeps({ steps, texts: TEXTS, git, plan }), bases, reads: () => reads };

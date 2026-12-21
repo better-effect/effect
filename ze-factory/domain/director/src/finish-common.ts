@@ -1,13 +1,23 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { MAX_GATE_ROUNDS } from '@better-effect/zf-model';
-import type { OrderInput, StateError, RunRecord, SlotRecord } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, roundClosed } from '@better-effect/zf-model';
+import type {
+  OrderInput,
+  StateError,
+  RunRecord,
+  RunTiming,
+  SlotRecord,
+} from '@better-effect/zf-model';
 import type { Ending, FinishDeps, FinishResult } from './finish-types.ts';
 import { patchSlot } from '@better-effect/zf-state';
 
 export interface Held {
   readonly slot: SlotRecord;
   readonly run: RunRecord;
+}
+
+export function timed(run: RunRecord, timing: RunTiming | undefined): RunRecord {
+  return timing === undefined ? run : { ...run, timing };
 }
 
 export function heldOf(d: FinishDeps, slot: string): Held | undefined {
@@ -29,6 +39,10 @@ export function patchRun(
       ),
     );
   });
+}
+
+export function closeRound(d: FinishDeps, slot: string): Op<void, StateError> {
+  return patchRun(d, slot, (run) => timed(run, roundClosed(run.timing, d.clock.now())));
 }
 
 export function endingOf(patch: Partial<Ending> & Pick<Ending, 'outcome'>): Ending {

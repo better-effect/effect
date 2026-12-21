@@ -111,10 +111,13 @@ function hungTool(): SlotView {
       state: 'tool',
       verdict: 'hung-tool',
       tokensIn: 0,
+      tokensCached: 0,
       tokensOut: 0,
       cost: 0,
+      unpriced: [],
       lastEventAt: 0,
       sessions: 1,
+      pricesChecked: undefined,
     },
   });
 }
@@ -204,10 +207,13 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
         state: 'model',
         verdict: 'provider-errors',
         tokensIn: 0,
+        tokensCached: 0,
         tokensOut: 0,
         cost: 0,
+        unpriced: [],
         lastEventAt: 0,
         sessions: 1,
+        pricesChecked: undefined,
       },
     });
     const first = await driven(

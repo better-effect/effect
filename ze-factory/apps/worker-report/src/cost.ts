@@ -1,7 +1,6 @@
-import { isRecord } from '@better-effect/kernel/guards';
-import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { columnsText } from '@better-effect/tools-otel-report';
 import type { UsageEvent } from '@better-effect/tools-otel-report';
+import { usageCost } from '@better-effect/zf-pricing';
 import type {
   ClaimMarker,
   ClaimWindow,
@@ -10,86 +9,14 @@ import type {
   CostRowKind,
   CostTotal,
   CostView,
-  LongContextRates,
-  PriceRates,
-  PriceRow,
-  PriceTable,
 } from './cost-model.ts';
 
-export const TOKENS_PER_PRICE = 1_000_000;
 export const TEAM_SLOT = Object.freeze(/^(?:[a-z0-9]+-)?(?:sweep|watch|polish|heal|desk)$/u);
-export const CONTEXT_MARK = Object.freeze(/\[[^\]]*\]$/u);
-export const DATE_MARK = Object.freeze(/-\d{8}$/u);
 export const MARKER_FIELD = '(?<key>[\\w-]+)=(?<value>\\S+)';
 export const COST_DIGITS = 2;
 export const NO_PRICE = 'no-price';
 export const TEAM_LABEL = 'team';
 export const NOT_LINKED_LABEL = 'not linked';
-
-function rateOf(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
-}
-
-function ratesOf(row: UnknownRecord): PriceRates | undefined {
-  const input = rateOf(row['input']);
-  const cachedInput = rateOf(row['cachedInput']);
-  const output = rateOf(row['output']);
-  if (input === undefined || cachedInput === undefined || output === undefined) return undefined;
-  return { input, cachedInput, output };
-}
-
-function longContextOf(value: unknown): LongContextRates | undefined {
-  if (!isRecord(value)) return undefined;
-  const rates = ratesOf(value);
-  const above = rateOf(value['above']);
-  return rates === undefined || above === undefined ? undefined : { ...rates, above };
-}
-
-function rowOf(value: unknown): PriceRow | undefined {
-  if (!isRecord(value)) return undefined;
-  const rates = ratesOf(value);
-  if (rates === undefined) return undefined;
-  if (value['longContext'] === undefined) return rates;
-  const longContext = longContextOf(value['longContext']);
-  return longContext === undefined ? undefined : { ...rates, longContext };
-}
-
-export function parsePrices(value: unknown): PriceTable | undefined {
-  if (!isRecord(value) || !isRecord(value['models'])) return undefined;
-  const models: Record<string, PriceRow> = {};
-  for (const [model, entry] of Object.entries(value['models'])) {
-    const row = rowOf(entry);
-    if (row === undefined) return undefined;
-    models[model] = row;
-  }
-  return { models: Object.freeze(models) };
-}
-
-export function priceOf(table: PriceTable, model: string): PriceRow | undefined {
-  const plain = model.replace(CONTEXT_MARK, '').replace(DATE_MARK, '');
-  const name = Object.hasOwn(table.models, model) ? model : plain;
-  return Object.hasOwn(table.models, name) ? table.models[name] : undefined;
-}
-
-function ratesFor(price: PriceRow, prompt: number): PriceRates {
-  const long = price.longContext;
-  return long !== undefined && prompt > long.above ? long : price;
-}
-
-export function usageCost(table: PriceTable, usage: UsageEvent): number | undefined {
-  if (usage.cost > 0) return usage.cost;
-  const tokens = usage.tokensIn + usage.tokensCached + usage.tokensOut;
-  if (tokens === 0) return 0;
-  const price = priceOf(table, usage.model);
-  if (price === undefined) return undefined;
-  const rates = ratesFor(price, usage.tokensIn + usage.tokensCached);
-  return (
-    (usage.tokensIn * rates.input +
-      usage.tokensCached * rates.cachedInput +
-      usage.tokensOut * rates.output) /
-    TOKENS_PER_PRICE
-  );
-}
 
 interface ParsedMarker {
   readonly marker: ClaimMarker;

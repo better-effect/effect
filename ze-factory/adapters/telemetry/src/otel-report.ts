@@ -4,6 +4,8 @@ import { err, ok, op } from '@better-effect/kernel';
 import { placesOf, readProcessDocs } from '@better-effect/tools-process-docs';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import type { Op, SyncResult } from '@better-effect/kernel';
+import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
+import type { PriceTable } from '@better-effect/zf-pricing';
 import { logFilesSince, readLines } from './airlocks/otel-files.ts';
 import { parseLine } from '@better-effect/zf-harness-contract/otel';
 import { defaultProcessRoot } from './airlocks/process-root.ts';
@@ -47,6 +49,7 @@ export interface Options {
   readonly compare?: boolean;
   readonly processRoot?: string;
   readonly layout?: ProcessLayout;
+  readonly prices?: PriceTable;
 }
 
 export interface Report {
@@ -56,6 +59,7 @@ export interface Report {
   readonly sessions: readonly SessionTelemetry[];
   readonly slow?: Readonly<Record<string, SlowExtras>>;
   readonly compareProblem?: string;
+  readonly prices?: { readonly checked: string };
 }
 
 export function defaultDirectory(env: Readonly<Record<string, string | undefined>>): string {
@@ -193,7 +197,7 @@ const sessionsOf = (
   now: number,
   events: readonly SessionEvent[],
 ): readonly SessionTelemetry[] => {
-  const folder = sessionFolder(entries, options.layout);
+  const folder = sessionFolder(entries, options.layout, options.prices);
   for (const event of events) folder.add(event);
   return folder
     .sessions(now, options.limits)
@@ -203,6 +207,10 @@ const sessionsOf = (
         options.session === undefined || session.key.sessionID.startsWith(options.session),
     );
 };
+
+function pricedOf(options: Options): Pick<Report, 'prices'> {
+  return options.prices === undefined ? {} : { prices: { checked: options.prices.checked } };
+}
 
 export const report = (
   entries: readonly HarnessTelemetry[],
@@ -230,7 +238,13 @@ export const report = (
     const slow = detail
       ? await ctx.use(slowExtrasOf(entries, options.directory, since, sessions))
       : undefined;
-    const base: Report = { now, window: options.window, files: logs, sessions };
+    const base: Report = {
+      now,
+      window: options.window,
+      files: logs,
+      sessions,
+      ...pricedOf(options),
+    };
     return ok(await ctx.use(compared(slow === undefined ? base : { ...base, slow }, options)));
   });
 
@@ -280,11 +294,13 @@ export const main = (
   now: number,
 ): Op<number> =>
   op('otel-report')(async (ctx) => {
-    const options = parseOptions(args, env);
-    if (options === undefined) {
+    const parsed = parseOptions(args, env);
+    if (parsed === undefined) {
       console.error(USAGE);
       return EXIT_USAGE;
     }
+    const prices = readPrices(DEFAULT_PRICES);
+    const options = prices.kind === 'ok' ? { ...parsed, prices: prices.value } : parsed;
     const result = await ctx.use(report(entries, options, now, harnessSources(entries, env)));
     if (result.kind !== 'ok') {
       const reason = result.kind === 'failure' ? result.error.message : String(result.defect);

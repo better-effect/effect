@@ -1,9 +1,10 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model';
+import { gapUsage, valueOp } from '@better-effect/zf-model';
+import type { StateError, Usage } from '@better-effect/zf-model';
 import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
-import type { JobMemory, JobPorts, PassView } from '@better-effect/zf-jobs';
+import type { JobMemory, JobPorts, JobUsageInput, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
 import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
@@ -12,7 +13,9 @@ import { instanceOf } from './wiring-leftovers.ts';
 import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { Steps } from './steps.ts';
 import type { WatchOutcome } from './watch-slot.ts';
-import { telemetryOf } from './wiring-deps.ts';
+import { afterPosted } from './finish-usage.ts';
+import type { LateDeps } from './finish-usage.ts';
+import { usageOfRun } from './wiring-finish.ts';
 
 export interface JobKit {
   readonly session: SessionDeps;
@@ -68,12 +71,35 @@ export function passViewOf(outcome: WatchOutcome): PassView {
   }
 }
 
+function lateDepsOf(c: WiringContext): LateDeps {
+  return {
+    clock: c.deps.clock,
+    log: c.deps.log,
+    tracker: c.tracker,
+    usageUnknown: c.memory.usageUnknown,
+    stopping: () => c.memory.signal.kind !== 'none',
+    later: (key, work) => {
+      c.memory.start(key, work);
+    },
+  };
+}
+
+function jobUsageOf(c: WiringContext, input: JobUsageInput): Op<Usage> {
+  const record = c.cell.get().slots.find((each) => each.slot === input.slot);
+  if (record === undefined) {
+    return valueOp(gapUsage('no-slot', c.plan.pricesChecked));
+  }
+  return usageOfRun(c, {
+    agentId: record.agentId,
+    harness: record.harness,
+    model: record.model,
+    run: input.run,
+    endedAt: input.endedAt,
+  });
+}
+
 export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
   const intervals = jobIntervals(c.knowledge.limitsText);
-  const agentOf = (slot: string): string =>
-    c.cell.get().slots.find((record) => record.slot === slot)?.agentId ?? slot;
-  const runOf = (slot: string): string =>
-    c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
   return {
     state: c.cell,
     tracker: c.tracker,
@@ -122,7 +148,8 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
         passViewOf,
       ),
     clear: (slot) => endJob(c, kit.session, slot),
-    usageOf: (slot) => telemetryOf(c).usage({ agentId: agentOf(slot), runId: runOf(slot) }),
+    usageOf: (input) => jobUsageOf(c, input),
+    tracePosted: (trace) => afterPosted(lateDepsOf(c), trace),
     standOnBase: () =>
       map(kit.stand({ startSha: c.cell.get().startSha }), (stand) => stand.mainSha),
   };

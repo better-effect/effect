@@ -17,7 +17,7 @@ export const DIRECTOR_HOME_FOLDER: readonly string[] = Object.freeze([
   '.better-effect',
   'agent-director',
 ]);
-export const STATE_VERSION = 2;
+export const STATE_VERSIONS: readonly number[] = Object.freeze([2, 3]);
 export const LIVE_SESSION_STATES: readonly string[] = Object.freeze(['ready', 'cleared', 'used']);
 
 export function directorHome(env: Readonly<Record<string, string | undefined>>): string {
@@ -89,7 +89,8 @@ export function directorFactsOf(files: DirectorFiles): DirectorFacts | undefined
   const parsed = settleSync((): unknown => JSON.parse(text));
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
   const { version, slots } = parsed.value;
-  if (version !== STATE_VERSION || !isArray(slots)) return undefined;
+  if (typeof version !== 'number' || !STATE_VERSIONS.includes(version) || !isArray(slots))
+    return undefined;
   const listed = slots.filter((slot): slot is UnknownRecord => isRecord(slot));
   return {
     alive: files.lockAlive,

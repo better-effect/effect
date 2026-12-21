@@ -32,7 +32,16 @@ function session(harness: string): SessionTelemetry {
     lastEventAt: NOW,
     state: { kind: 'idle', since: NOW },
     verdict: { kind: 'ok' },
-    counts: { modelCalls: 0, toolCalls: 0, apiErrors: 0, tokensIn: 0, tokensOut: 0, cost: 0 },
+    counts: {
+      modelCalls: 0,
+      toolCalls: 0,
+      apiErrors: 0,
+      tokensIn: 0,
+      tokensCached: 0,
+      tokensOut: 0,
+      cost: 0,
+      unpriced: [],
+    },
     slow: { model: 0, tools: 0, firstToken: 0, slowestTools: [] },
     reads: [],
   };
@@ -126,7 +135,7 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
       slots: new Map(),
       windows: [],
       pulls: new Map(),
-      prices: { models: {} },
+      prices: { checked: '2026-12-21', models: {} },
     };
     expect(costView({ ...input, harnesses: ['pi', 'po', 'pu'] }).noTokens).toStrictEqual([
       'po',

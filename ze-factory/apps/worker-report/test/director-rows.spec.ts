@@ -73,7 +73,16 @@ function session(slot: string): SessionTelemetry {
     lastEventAt: NOW - MINUTE,
     state: { kind: 'idle', since: NOW - MINUTE },
     verdict: { kind: 'ok' },
-    counts: { modelCalls: 1, toolCalls: 1, apiErrors: 0, tokensIn: 1, tokensOut: 1, cost: 0 },
+    counts: {
+      modelCalls: 1,
+      toolCalls: 1,
+      apiErrors: 0,
+      tokensIn: 1,
+      tokensCached: 0,
+      tokensOut: 1,
+      cost: 0,
+      unpriced: [],
+    },
     slow: { model: 0, tools: 0, firstToken: 0, slowestTools: [] },
     reads: [],
   };
@@ -235,5 +244,14 @@ describe('director-rows: unit tests generated from this BDD description: Given t
     expect(bare?.live).toBe(false);
     const dead = directorFactsOf(files(stateText([slotOf(AGENT, recorded)]), false))?.runs[0];
     expect(dead?.live).toBe(false);
+  });
+
+  it('[WRD-12] a record of version 2 or 3 is read, and a record of version 1 or 4 is no-data (valid, invalid)', () => {
+    const slots = [slotOf(AGENT, recordedRun())];
+    expect(directorFactsOf(files(stateText(slots, 2)))?.runs).toHaveLength(1);
+    expect(directorFactsOf(files(stateText(slots, 3)))?.runs).toHaveLength(1);
+    expect(directorFactsOf(files(stateText(slots, 1)))).toBeUndefined();
+    expect(directorFactsOf(files(stateText(slots, 4)))).toBeUndefined();
+    expect(directorFactsOf(files(stateText(slots, 0)))).toBeUndefined();
   });
 });

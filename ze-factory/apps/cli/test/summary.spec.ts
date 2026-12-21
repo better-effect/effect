@@ -427,4 +427,11 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(shown.indexOf('first')).toBeGreaterThan(-1);
     expect(shown.indexOf('first')).toBeLessThan(shown.indexOf('second'));
   });
+
+  it('[AD-SUM-20] the summary lists --allow-unpriced among the flags of the start when it is set, and not otherwise (valid)', () => {
+    const plain = summaryLines(input({}));
+    expect(plain.some((line) => line.includes('--allow-unpriced'))).toBe(false);
+    const flagged = summaryLines(input({ flags: sampleFlags({ allowUnpriced: true }) }));
+    expect(flagged).toContain('Cap: --allow-unpriced');
+  });
 });

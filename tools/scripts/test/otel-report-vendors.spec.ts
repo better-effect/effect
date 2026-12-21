@@ -44,8 +44,10 @@ function session(
       toolCalls: 0,
       apiErrors: 0,
       tokensIn: 0,
+      tokensCached: 0,
       tokensOut: 0,
       cost: 0,
+      unpriced: [],
       ...counts,
     },
     slow: { model: 0, tools: 0, firstToken: 0, slowestTools: [] },
@@ -72,12 +74,14 @@ describe('[otel-report-vendors] one line per vendor', () => {
         modelCalls: 3,
         apiErrors: 1,
         tokensIn: 10,
+        tokensCached: 30,
         tokensOut: 5,
         cost: 1.5,
       }),
       session('claude', 'claude-haiku-5-5', {
         modelCalls: 2,
         tokensIn: 4,
+        tokensCached: 6,
         tokensOut: 2,
         cost: 0.25,
       }),
@@ -90,6 +94,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
         errors: 1,
         modelCalls: 5,
         tokensIn: 14,
+        tokensCached: 36,
         tokensOut: 7,
         cost: 1.75,
       },
@@ -99,6 +104,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
         errors: 0,
         modelCalls: 7,
         tokensIn: 100,
+        tokensCached: 0,
         tokensOut: 9,
         cost: 0,
       },
@@ -113,6 +119,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
         errors: 1,
         modelCalls: 5,
         tokensIn: 14,
+        tokensCached: 36,
         tokensOut: 7,
         cost: 1.75,
       },
@@ -122,13 +129,14 @@ describe('[otel-report-vendors] one line per vendor', () => {
         errors: 0,
         modelCalls: 7,
         tokensIn: 100,
+        tokensCached: 0,
         tokensOut: 9,
         cost: 0,
       },
     ]).split('\n');
-    expect(table[0]).toMatch(/^vendor +sessions +errors +model +tokens in\/out +cost$/u);
-    expect(table[1]).toMatch(/^anthropic +2 +1 +5 +14\/7 +1\.75$/u);
-    expect(table[2]).toMatch(/^openai +1 +0 +7 +100\/9 +-$/u);
+    expect(table[0]).toMatch(/^vendor +sessions +errors +model +tokens in\/cached\/out +cost$/u);
+    expect(table[1]).toMatch(/^anthropic +2 +1 +5 +14\/36\/7 +1\.75$/u);
+    expect(table[2]).toMatch(/^openai +1 +0 +7 +100\/0\/9 +-$/u);
   });
 
   it('[VND-04] --vendors prints the vendor table in place of the session table', () => {
@@ -141,7 +149,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
       files: [],
       sessions: [session('grok', 'grok-4.7', { modelCalls: 1 })],
     };
-    expect(textOf(ENTRIES, result, options).split('\n')[1]).toMatch(/^xai +1 +0 +1 +0\/0 +-$/u);
+    expect(textOf(ENTRIES, result, options).split('\n')[1]).toMatch(/^xai +1 +0 +1 +0\/0\/0 +-$/u);
     expect(parseOptions([...LAYOUT_ARGS], {})?.vendors).toBe(false);
   });
 
@@ -175,6 +183,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
         errors: 1,
         modelCalls: 0,
         tokensIn: 0,
+        tokensCached: 0,
         tokensOut: 0,
         cost: 0,
       },
@@ -183,7 +192,8 @@ describe('[otel-report-vendors] one line per vendor', () => {
         sessions: 3,
         errors: 0,
         modelCalls: 2,
-        tokensIn: 262_327,
+        tokensIn: 4167,
+        tokensCached: 258_160,
         tokensOut: 1294,
         cost: 0,
       },
@@ -193,6 +203,7 @@ describe('[otel-report-vendors] one line per vendor', () => {
         errors: 0,
         modelCalls: 0,
         tokensIn: 0,
+        tokensCached: 0,
         tokensOut: 0,
         cost: 0,
       },
@@ -201,7 +212,8 @@ describe('[otel-report-vendors] one line per vendor', () => {
         sessions: 2,
         errors: 0,
         modelCalls: 1,
-        tokensIn: 24_762,
+        tokensIn: 14_650,
+        tokensCached: 10_112,
         tokensOut: 61,
         cost: 0,
       },
@@ -219,5 +231,25 @@ describe('[otel-report-vendors] one line per vendor', () => {
       undefined,
     ]);
     expect(vendorOfModel([], 'claude-opus-5-5')).toBeUndefined();
+  });
+
+  it('[VND-07] sums the cached tokens of each vendor and keeps them out of the fresh input (valid, exceptional)', () => {
+    const rows = vendorRows(ENTRIES, [
+      session('codex', 'gpt-6-luna', { tokensIn: 5, tokensCached: 95, tokensOut: 1 }),
+      session('codex', 'gpt-6-luna', { tokensIn: 0, tokensCached: 0, tokensOut: 0 }),
+    ]);
+    expect(rows).toStrictEqual([
+      {
+        vendor: 'openai',
+        sessions: 2,
+        errors: 0,
+        modelCalls: 0,
+        tokensIn: 5,
+        tokensCached: 95,
+        tokensOut: 1,
+        cost: 0,
+      },
+    ]);
+    expect(vendorRows(ENTRIES, [])).toStrictEqual([]);
   });
 });

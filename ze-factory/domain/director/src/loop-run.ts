@@ -103,7 +103,13 @@ export function finishAll(
   return op('loop-end-all')(async (task) => {
     await settleTasks(memory);
     return task.use(
-      context.steps.endAll({ reason, ledger: memory.ledger, live, runs: controlsOf(memory) }),
+      context.steps.endAll({
+        reason,
+        ledger: memory.ledger,
+        live,
+        runs: controlsOf(memory),
+        usageUnknown: memory.usageUnknown.size,
+      }),
     );
   });
 }

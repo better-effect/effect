@@ -1,10 +1,22 @@
 import { op, run, scope, settle } from '@better-effect/kernel';
 import type { Clock, Op, Scope } from '@better-effect/kernel';
 import { markersOf, refAfterLoss, refIsIn, tried } from './claim-io.ts';
-import type { TrackerError, FailureClass, RetryBudget, WorkState } from '@better-effect/zf-model';
+import type {
+  TrackerError,
+  FailureClass,
+  RetryBudget,
+  RunRecord,
+  WorkState,
+} from '@better-effect/zf-model';
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
-import { BEAT_EVERY_MS, BEAT_RETRY_MS, leaseUntilOf } from '@better-effect/zf-model';
+import {
+  BEAT_EVERY_MS,
+  BEAT_RETRY_MS,
+  isoOf,
+  leaseUntilOf,
+  withStep,
+} from '@better-effect/zf-model';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { StateCell } from '@better-effect/zf-state';
@@ -173,6 +185,11 @@ function editLease(
   });
 }
 
+function stepped(record: RunRecord, step: string, now: number): RunRecord {
+  const timing = withStep(record.timing, step, isoOf(now));
+  return timing === undefined ? record : { ...record, timing };
+}
+
 function verifiedStep(
   input: BeatInput,
   own: OwnershipRead & { readonly kind: 'verified' },
@@ -187,7 +204,8 @@ function verifiedStep(
       if (made === 'lost')
         return ctx.use(lostStep(input, undefined, 'the claim ref is held by another claim'));
     }
-    const leaseUntil = leaseUntilOf(input.clock.now(), input.leaseMs);
+    const now = input.clock.now();
+    const leaseUntil = leaseUntilOf(now, input.leaseMs);
     const progress = input.progress();
     const line = claimLine({
       stage: input.state,
@@ -204,7 +222,9 @@ function verifiedStep(
     const stored = await ctx.use(
       settle(
         patchSlot(input.cell, input.slot, (slot) =>
-          slot.run === null ? slot : { ...slot, run: { ...slot.run, leaseUntil } },
+          slot.run === null
+            ? slot
+            : { ...slot, run: stepped({ ...slot.run, leaseUntil }, progress.step, now) },
         ),
       ),
     );

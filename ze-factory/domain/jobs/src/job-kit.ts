@@ -1,5 +1,12 @@
 import type { Op } from '@better-effect/kernel';
-import type { Usage, GitError, StateError, JobName, SlotRecord } from '@better-effect/zf-model';
+import type {
+  Usage,
+  GitError,
+  RunRecord,
+  StateError,
+  JobName,
+  SlotRecord,
+} from '@better-effect/zf-model';
 import type { LeaseMemory, LeasePorts } from './job-lease.ts';
 import type { JobOrderPorts } from './job-order.ts';
 import type { Line, LaunchCause, SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
@@ -50,12 +57,47 @@ export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   }) => Op<SendOutcome, StateError>;
   readonly observe: (slot: string) => Op<PassView, StateError>;
   readonly clear: (slot: string, proofText: string) => Op<EndOutcome, StateError>;
-  readonly usageOf: (slot: string, startedAt: number) => Op<Usage>;
+  readonly usageOf: (input: JobUsageInput) => Op<Usage>;
+  readonly tracePosted: (trace: PostedTrace) => Op<void>;
   readonly standOnBase: () => Op<string, GitError>;
+}
+export interface JobUsageInput {
+  readonly slot: string;
+  readonly run: RunRecord;
+  readonly endedAt: number;
+}
+export interface PostedTrace {
+  readonly slot: string;
+  readonly runId: string;
+  readonly commentId: number;
+  readonly endedAt: number;
+  readonly usage: Usage;
+  readonly read: () => Op<Usage>;
+  readonly rebuild: (usage: Usage) => string;
+}
+export interface JobTraceFacts {
+  readonly record: SlotRecord;
+  readonly run: RunRecord;
+  readonly input: Pick<EndInput, 'outcome' | 'cause'>;
+  readonly now: number;
+}
+export interface NewestPass {
+  readonly facts: JobTraceFacts;
+  readonly usage: Usage;
+}
+export interface JobTraceState {
+  commentId: number | undefined;
+  count: number;
+  tokens: number;
+  cost: number;
+  readonly tokensUnknown: Set<string>;
+  readonly costUnknown: Set<string>;
+  newest: NewestPass | undefined;
 }
 export interface JobMemory {
   readonly lease: LeaseMemory;
   readonly running: Set<string>;
+  readonly traces: Map<string, JobTraceState>;
 }
 export interface EndInput {
   readonly slot: string;

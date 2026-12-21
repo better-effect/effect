@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS, STOP_CAUSE } from '@better-effect/zf-model';
+import { attempt, CORE_LABELS, STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
 import type {
   EffectKind,
   OrderInput,
@@ -10,7 +10,7 @@ import type {
 } from '@better-effect/zf-model';
 import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects';
-import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
+import { endingOf, heldOf, patchRun, roundOrFail, timed } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { releaseClaim } from './finish-release.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
@@ -168,13 +168,31 @@ function nothingToPush(a: ActInput, held: Held, at: number): Op<Step, StateError
   });
 }
 
-function gateDepsOf(a: ActInput, held: Held, runner: string | undefined): GateDeps {
+interface Tally {
+  waitedMs: number;
+}
+
+function gateDepsOf(
+  a: ActInput,
+  held: Held,
+  input: { readonly runner: string | undefined; readonly tally: Tally },
+): GateDeps {
   const { d } = a;
   const slot = held.slot.slot;
+  const { runner, tally } = input;
   return {
     exec: queuedExec(
       d.gating.queue,
-      { kind: 'gate', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
+      {
+        kind: 'gate',
+        slot,
+        issue: held.run.issue,
+        cancelled: () => d.stopped(slot),
+        noteWait: (waitMs) => {
+          tally.waitedMs += waitMs;
+          return patchRun(d, slot, (run) => timed(run, withWait(run.timing, waitMs)));
+        },
+      },
       d.exec,
     ),
     git: d.git,
@@ -189,6 +207,16 @@ function gateDepsOf(a: ActInput, held: Held, runner: string | undefined): GateDe
   };
 }
 
+function gatesTimed(
+  a: ActInput,
+  held: Held,
+  input: { readonly startedAt: number; readonly tally: Tally; readonly outcome: GateResult },
+): Op<void, StateError> {
+  const ms = a.d.clock.now() - input.startedAt - input.tally.waitedMs;
+  const refused = input.outcome.kind === 'follow-up' ? input.outcome.gate : undefined;
+  return patchRun(a.d, held.slot.slot, (run) => timed(run, withGates(run.timing, ms, refused)));
+}
+
 const gates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
@@ -196,9 +224,12 @@ const gates: Stage = (a, held) =>
     if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
     const pull = await ctx.use(pullOf(a, held));
     const runner = await ctx.use(a.d.gating.runner());
+    const tally: Tally = { waitedMs: 0 };
+    const startedAt = a.d.clock.now();
     const outcome = await ctx.use(
-      runGates(gateDepsOf(a, held, runner), gateInputOf(a, held, state, pull)),
+      runGates(gateDepsOf(a, held, { runner, tally }), gateInputOf(a, held, state, pull)),
     );
+    await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));
     if (outcome.kind === 'pass') return { kind: 'go', extra: outcome.notes };
     if (outcome.kind === 'nothing-to-push') return ctx.use(nothingToPush(a, held, at));
     if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));

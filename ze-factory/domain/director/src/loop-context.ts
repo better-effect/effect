@@ -128,6 +128,7 @@ export interface LoopMemory {
   ended: Map<string, BeatEnd>;
   watch: Map<string, WatchMemory>;
   finishing: Set<string>;
+  usageUnknown: Set<string>;
   endTranscript: Map<string, string>;
   defects: Map<string, number>;
   defected: Map<string, string>;
@@ -188,6 +189,7 @@ export function newMemory(): LoopMemory {
     ended: new Map(),
     watch: new Map(),
     finishing: new Set(),
+    usageUnknown: new Set(),
     endTranscript: new Map(),
     defects: new Map(),
     defected: new Map(),

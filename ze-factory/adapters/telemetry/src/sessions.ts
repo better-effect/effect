@@ -10,6 +10,8 @@ import type {
 } from './model.ts';
 import type { ProcessLayout } from '@better-effect/tools-process-docs';
 import { NO_QUIRKS } from '@better-effect/zf-harness-contract/otel';
+import { usageCost } from '@better-effect/zf-pricing';
+import type { PriceTable } from '@better-effect/zf-pricing';
 import type { HarnessQuirks, HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { readsOf } from './reads.ts';
 
@@ -51,8 +53,10 @@ interface Fold {
   toolCalls: number;
   apiErrors: number;
   tokensIn: number;
+  tokensCached: number;
   tokensOut: number;
   cost: number;
+  readonly unpriced: Map<string, number>;
   modelTime: number;
   toolTime: number;
   firstTokenTotal: number;
@@ -94,8 +98,10 @@ function newFold(event: SessionEvent, quirks: HarnessQuirks): Fold {
     toolCalls: 0,
     apiErrors: 0,
     tokensIn: 0,
+    tokensCached: 0,
     tokensOut: 0,
     cost: 0,
+    unpriced: new Map(),
     modelTime: 0,
     toolTime: 0,
     firstTokenTotal: 0,
@@ -135,12 +141,34 @@ function addFirstToken(fold: Fold, value: number): void {
   fold.firstTokenCount += 1;
 }
 
-function addModelEnd(fold: Fold, event: SessionEvent): void {
+function priceEvent(fold: Fold, event: SessionEvent, prices: PriceTable | undefined): void {
+  const model = event.model === '' ? (fold.model ?? '') : event.model;
+  const counts = {
+    model,
+    tokensIn: event.tokensIn,
+    tokensCacheWrite: event.tokensCacheWrite,
+    tokensCached: event.tokensCached,
+    tokensOut: event.tokensOut,
+  };
+  const cost = prices === undefined ? undefined : usageCost(prices, counts);
+  if (cost !== undefined) {
+    fold.cost += cost;
+    return;
+  }
+  const name = model === '' ? 'unknown-model' : model;
+  fold.unpriced.set(
+    name,
+    (fold.unpriced.get(name) ?? 0) + event.tokensIn + event.tokensCached + event.tokensOut,
+  );
+}
+
+function addModelEnd(fold: Fold, event: SessionEvent, prices: PriceTable | undefined): void {
   fold.modelCalls += 1;
   fold.errorsInRow = 0;
   fold.tokensIn += event.tokensIn;
+  fold.tokensCached += event.tokensCached;
   fold.tokensOut += event.tokensOut;
-  fold.cost += event.cost;
+  priceEvent(fold, event, prices);
   fold.modelTime += event.duration;
   addFirstToken(fold, event.firstToken);
   fold.waitingSince = undefined;
@@ -162,7 +190,12 @@ function addToolEnd(fold: Fold, event: SessionEvent, layout: ProcessLayout | und
   if (fold.open.size === 0) fold.waitingSince = event.time;
 }
 
-function addEvent(fold: Fold, event: SessionEvent, layout: ProcessLayout | undefined): void {
+function addEvent(
+  fold: Fold,
+  event: SessionEvent,
+  layout: ProcessLayout | undefined,
+  prices: PriceTable | undefined,
+): void {
   fold.lastEventAt = Math.max(fold.lastEventAt, event.time);
   fold.firstEventAt = Math.min(fold.firstEventAt, event.time);
   if (event.model !== '') fold.model = event.model;
@@ -171,7 +204,7 @@ function addEvent(fold: Fold, event: SessionEvent, layout: ProcessLayout | undef
       addPrompt(fold, event);
       break;
     case 'model-end':
-      addModelEnd(fold, event);
+      addModelEnd(fold, event, prices);
       break;
     case 'model-error':
       fold.apiErrors += 1;
@@ -266,8 +299,12 @@ function telemetryOf(fold: Fold, now: number, limits: Limits): SessionTelemetry 
       toolCalls: fold.toolCalls,
       apiErrors: fold.apiErrors,
       tokensIn: fold.tokensIn,
+      tokensCached: fold.tokensCached,
       tokensOut: fold.tokensOut,
       cost: fold.cost,
+      unpriced: [...fold.unpriced]
+        .map(([model, tokens]) => ({ model, tokens }))
+        .toSorted((a, b) => a.model.localeCompare(b.model)),
     },
     slow: {
       model: fold.modelTime,
@@ -287,6 +324,7 @@ export interface SessionFolder {
 export function sessionFolder(
   entries: readonly HarnessTelemetry[],
   layout?: ProcessLayout,
+  prices?: PriceTable,
 ): SessionFolder {
   const folds = new Map<string, Fold>();
   const quirksOf = (harness: string): HarnessQuirks =>
@@ -296,7 +334,7 @@ export function sessionFolder(
       const id = `${event.key.harness}:${event.key.sessionID}`;
       const fold = folds.get(id) ?? newFold(event, quirksOf(event.key.harness));
       folds.set(id, fold);
-      addEvent(fold, event, layout);
+      addEvent(fold, event, layout, prices);
     },
     sessions: (now, limits = DEFAULT_LIMITS) =>
       [...folds.values()]

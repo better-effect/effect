@@ -133,7 +133,15 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     const ended = eventsOf(node, 'pass-ended')[0];
     expect(ended?.detail?.['outcome']).toBe('completed');
     expect(ended?.detail?.['minutes']).toBe(2);
-    expect(ended?.detail?.['usage']).toStrictEqual({ tokens: 10, cost: 0 });
+    expect(ended?.detail?.['usage']).toStrictEqual({
+      tokens: 10,
+      tokensIn: 4,
+      tokensCached: 5,
+      tokensOut: 1,
+      cost: 0,
+      price: 'sim',
+      usage: 'reported',
+    });
     expect(ended?.detail?.['note']).toBe('none');
     expect(slotOf(node).failedInRow).toBe(0);
     expect(slotOf(node).runsDone).toBe(1);

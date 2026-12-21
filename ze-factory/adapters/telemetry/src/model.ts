@@ -1,4 +1,5 @@
 import type { SessionKey } from '@better-effect/zf-harness-contract/otel';
+import type { UnpricedUse } from '@better-effect/zf-model';
 
 export type {
   EventKind,
@@ -52,8 +53,10 @@ export interface SessionCounts {
   readonly toolCalls: number;
   readonly apiErrors: number;
   readonly tokensIn: number;
+  readonly tokensCached: number;
   readonly tokensOut: number;
   readonly cost: number;
+  readonly unpriced: readonly UnpricedUse[];
 }
 
 export interface SlowTool {

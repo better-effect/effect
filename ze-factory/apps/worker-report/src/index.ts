@@ -8,7 +8,7 @@ export {
   LIVE_SESSION_STATES,
   recordedIssues,
   recordedRunOf,
-  STATE_VERSION,
+  STATE_VERSIONS,
   unattendedRuns,
 } from './director-rows.ts';
 export { parseWorktreeList } from './worktree-list.ts';
@@ -27,7 +27,6 @@ export {
 } from './runs-parse.ts';
 export type { RunFacts } from './runs-parse.ts';
 export { directoryIn } from '@better-effect/zf-harness-contract/otel';
-export { DEFAULT_PRICES, readPrices } from './airlocks/prices.ts';
 export { claimMarkers, pullOfIssue } from './airlocks/tracker.ts';
 export { MARKER_PAGE_SIZE, MARKER_PAGES_AT_ONCE, claimOf, markersOf } from './claims-parse.ts';
 export type { GhRead } from './airlocks/tracker.ts';
@@ -92,7 +91,7 @@ export {
 } from './worker-report.ts';
 export type { Environment, Options, Outcome, TrackerFacts } from './worker-report.ts';
 export { workerServerRow } from './server-row.ts';
-export { claimWindowsOf, costText, costView, parsePrices, priceOf, usageCost } from './cost.ts';
+export { claimWindowsOf, costText, costView } from './cost.ts';
 export type {
   ClaimMarker,
   ClaimWindow,
@@ -101,10 +100,6 @@ export type {
   CostRowKind,
   CostTotal,
   CostView,
-  LongContextRates,
-  PriceRates,
-  PriceRow,
-  PriceTable,
 } from './cost-model.ts';
 export { PULL_CONCURRENCY, costTelemetry } from './cost-run.ts';
 export type { CostTelemetry } from './cost-run.ts';

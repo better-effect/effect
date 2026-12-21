@@ -22,7 +22,8 @@
     "@better-effect/tools-process-docs": "workspace:*",
     "@better-effect/zf-harness-contract": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
-    "@better-effect/zf-ports": "workspace:*"
+    "@better-effect/zf-ports": "workspace:*",
+    "@better-effect/zf-pricing": "workspace:*"
   },
   "devDependencies": {
     "@better-effect/zf-testkit": "workspace:*"

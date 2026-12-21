@@ -44,6 +44,7 @@ import {
   HEAD,
   MARKER_TEXTS,
   pullOf,
+  stampOf,
   valueOf,
 } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
@@ -708,5 +709,38 @@ describe('work-order upfront scratch: unit tests generated from this BDD descrip
     expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).not.toContain(
       SCRATCH_INPUT,
     );
+  });
+});
+
+describe('work-order stage time: unit tests generated from this BDD description: Given an item with or without stage markers, When prepareOrder runs, Then the result carries the time of the newest stage marker or null, both for an order and for a line with no model work', () => {
+  it('[ADWO-74] an order carries the time of the newest stage marker of the item as stageSince, and null when the item has none (valid)', async () => {
+    const marked = await prepare({ state: 'plan-review' });
+    expect(marked.out.kind === 'ordered' ? marked.out.stageSince : 'no order').toBe(stampOf(1));
+    const bare = await prepare({ state: 'plan' });
+    expect(bare.out.kind === 'ordered' ? bare.out.stageSince : 'no order').toBeNull();
+    const newest = await prepare({
+      state: 'plan-review',
+      comments: [
+        comment(1, 'PLAN READY round=1 planner=a', 1),
+        comment(2, 'PLAN READY round=2 planner=a', 9),
+      ],
+    });
+    expect(newest.out.kind === 'ordered' ? newest.out.stageSince : 'no order').toBe(stampOf(9));
+  });
+
+  it('[ADWO-75] a line with no model work carries the stageSince of its newest stage marker (valid)', async () => {
+    const waiting = await prepare({
+      state: 'code-review',
+      pull: pullOf({ number: PULL, checks: [check('test', 'in_progress')] }),
+    });
+    expect(waiting.out.kind === 'no-model' ? waiting.out.stageSince : 'ordered').toBe(stampOf(1));
+  });
+
+  it('[ADWO-76] a preparation that cannot read the issue fails and carries no stageSince (exceptional)', async () => {
+    const b = bed({ state: 'plan-review' });
+    b.tracker.failNext('comments', 'outage');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(out.kind).toBe('failed');
+    expect(out).not.toHaveProperty('stageSince');
   });
 });
