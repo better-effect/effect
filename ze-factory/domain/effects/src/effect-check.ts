@@ -15,7 +15,6 @@ import type { Gathered } from './effect-gather.ts';
 import { reviewProblem } from './effect-review.ts';
 import type { ReviewRead } from './effect-review.ts';
 import type { EffectOf } from './effect-types.ts';
-import type { MarkerKey } from './effect-checks.ts';
 import {
   approvedVerdict,
   markerKeyOfLine,
@@ -78,9 +77,13 @@ function noMarkerWhy(marker: string, env: CheckEnv): string {
   return `${marker} is no marker${text}; use one of: ${keys}`;
 }
 
-function wantedOn(key: MarkerKey | 'none', env: CheckEnv): 'pr' | 'issue' {
-  const verdict = key === 'verdict-approved' || key === 'verdict-changes-requested';
-  return verdict && (env.state === 'red-review' || env.state === 'code-review') ? 'pr' : 'issue';
+const READY_KEYS: readonly string[] = Object.freeze(['tests-ready', 'implementation-ready']);
+const UNPUSHED_WHY =
+  'the run has commits that are not pushed: put a push effect before this marker';
+
+function unpushedWhy(key: string, env: CheckEnv): string | undefined {
+  const pushed = env.before.some((effect) => effect.kind === 'push');
+  return READY_KEYS.includes(key) && env.g.facts.unpushed && !pushed ? UNPUSHED_WHY : undefined;
 }
 
 function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdict {
@@ -89,10 +92,10 @@ function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdi
   if (key !== 'none' && !eventMarkersOf(env.state, env.table).has(key)) {
     return refuse(`${key} is no event of ${env.state}; use one of: ${allowedKeysOf(env)}`);
   }
-  const want = wantedOn(key, env);
-  if (e.on !== want) return refuse(`${key} goes on the ${want}, not on the ${e.on}`);
+  const line = checkMarkerLine(key, env.body);
+  if (line !== undefined) return refuse(line);
   return refuse(
-    full ? checkMarkerBody(key, env.body, env.g.facts) : checkMarkerLine(key, env.body),
+    unpushedWhy(key, env) ?? (full ? checkMarkerBody(key, env.body, env.g.facts) : undefined),
   );
 }
 
@@ -113,15 +116,22 @@ function jsonOf(text: string): unknown {
   return parsed.kind === 'ok' ? parsed.value : undefined;
 }
 
-function verdictOf(env: CheckEnv): PlannedVerdict | undefined {
-  if (env.planned !== undefined) return env.planned;
-  const posted = env.g.markers.findLast(
+export function verdictFrom(
+  g: Gathered,
+  planned: PlannedVerdict | undefined,
+): PlannedVerdict | undefined {
+  if (planned !== undefined) return planned;
+  const posted = g.markers.findLast(
     (marker) => marker.key === 'verdict-approved' || marker.key === 'verdict-changes-requested',
   );
   const round = posted === undefined ? undefined : markerRoundOf(posted);
   return posted === undefined || round === undefined
     ? undefined
     : { approved: posted.key === 'verdict-approved', round };
+}
+
+function verdictOf(env: CheckEnv): PlannedVerdict | undefined {
+  return verdictFrom(env.g, env.planned);
 }
 
 function checkStatus(e: EffectOf<'verdict-status'>, env: CheckEnv): Verdict {

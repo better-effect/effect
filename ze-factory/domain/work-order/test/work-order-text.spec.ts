@@ -355,4 +355,42 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(rules).toContain(mainCloneRuleOf(spaced));
     expect(mainCloneRuleOf(spaced)).toContain(`git -C ${spaced} ...`);
   });
+
+  it('[ADWX-26] the answer part says what the director sets, where a result writes and when the outcome is blocked, in every state (valid)', () => {
+    for (const state of WORK_STATE_NAMES) {
+      const text = orderWith({ state });
+      const part = text.slice(text.indexOf('## How you answer'));
+      expect(part).toContain(
+        '- The agent-director sets `worker`, `planner`, `reviewer`, `model` and `round` of a marker line, and the same fields in the description of a `verdict-status`. You may write any value there. It sets the `sha` of `RED READY` and `GREEN READY` from the `push` effect of the same result: put that `push` before the marker.',
+      );
+      expect(part).toContain(
+        '- A result writes only to issue #3562 and to its PR. To say something about another issue, put it in the body of a comment or in `summary`.',
+      );
+      expect(part).toContain(
+        '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
+      );
+    }
+  });
+
+  it('[ADWX-27] the issue number in the answer part is the issue of the order, and the lines are not in the part of the rules (exceptional)', () => {
+    const base = sampleOrder();
+    const text = renderOrder(
+      sampleOrder({ issue: { ...base.issue, number: 77 }, rules: ORDER_RULES }),
+    );
+    expect(text).toContain('A result writes only to issue #77 and to its PR.');
+    const rules = text.slice(text.indexOf('## Rules'), text.indexOf('## How you answer'));
+    expect(rules).not.toContain('The agent-director sets `worker`');
+  });
+
+  it('[ADWX-28] the lines of the answer part say nothing false: a claim of the model is named as checked, not set (invalid)', () => {
+    const text = orderWith();
+    expect(text).toContain(
+      'It never sets a claim of yours, such as the `sha` of a verdict: it checks that.',
+    );
+    expect(text).not.toContain('sets the `sha` of a verdict');
+    expect(text).not.toContain('any value there, and the `sha`');
+    expect(text).toContain(
+      'A run with commits that are not pushed and no `push` before the marker is refused.',
+    );
+  });
 });

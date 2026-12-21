@@ -12,6 +12,7 @@ import {
   targetOf,
 } from './effect-kinds.ts';
 import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
+import { bodySigOf } from './effect-normalize.ts';
 import { pushBack } from './effect-push.ts';
 import { VERDICT_CHECK } from '@better-effect/zf-work-order';
 
@@ -19,11 +20,16 @@ function isOwnPick(job: WriteJob, body: string): boolean {
   return body.startsWith('PICK ') && body.includes(` run=${job.i.run.runId} `);
 }
 
+function signedAs(job: WriteJob, body: string): boolean {
+  return job.signed?.includes(bodySigOf(body)) ?? false;
+}
+
 function foundComment(job: WriteJob, n: number, pick: boolean): Back {
   return op<{ errors: TrackerError }>('back-comment')(async (ctx) => {
     const list = await ctx.use(job.d.tracker.comments(n));
     const since = job.i.run.claimCommentId ?? 0;
-    const same = (body: string): boolean => (pick ? isOwnPick(job, body) : body === job.body);
+    const same = (body: string): boolean =>
+      pick ? isOwnPick(job, body) : body === job.body || signedAs(job, body);
     const found = list.findLast(
       (comment) => comment.author === job.d.login && same(comment.body) && comment.id > since,
     );

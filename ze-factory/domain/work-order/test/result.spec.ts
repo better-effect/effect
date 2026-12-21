@@ -327,6 +327,21 @@ describe('result: unit tests generated from this BDD description: Given the resu
     ).toStrictEqual([]);
   });
 
+  it('[RES-21B] expectedRedFailures false or absent outside red is accepted and true stays a problem in every other state (valid, invalid)', () => {
+    expect(checkResult(resultOf({ expectedRedFailures: false }), contextOf())).toStrictEqual([]);
+    expect(checkResult(resultOf({}), contextOf())).toStrictEqual([]);
+    expect(
+      checkResult(resultOf({ expectedRedFailures: false }), contextOf({ state: 'red' })),
+    ).toStrictEqual([]);
+    const refused = checkResult(
+      resultOf({ expectedRedFailures: true }),
+      contextOf({ state: 'plan' }),
+    );
+    expect(refused).toStrictEqual([
+      { path: '/expectedRedFailures', message: 'only a red run can expect failures' },
+    ]);
+  });
+
   it('[RES-22] no file is missing', async () => {
     expect(await readWith(undefined)).toStrictEqual({ kind: 'ok', value: { kind: 'missing' } });
   });

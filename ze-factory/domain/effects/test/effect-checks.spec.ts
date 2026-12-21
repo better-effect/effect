@@ -61,6 +61,7 @@ function factsOf(
     pushedHead: PUSHED,
     remoteHead: undefined,
     runCommits: [PUSHED, OTHER],
+    unpushed: false,
     mainSha: SAMPLE_SHA,
     scratchBases: [],
     prHead: HEAD,

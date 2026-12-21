@@ -42,6 +42,7 @@ export interface CheckFacts {
   readonly pushedHead: string | undefined;
   readonly remoteHead: string | undefined;
   readonly runCommits: readonly string[];
+  readonly unpushed: boolean;
   readonly mainSha: string;
   readonly scratchBases: readonly string[];
   readonly prHead: string | undefined;
