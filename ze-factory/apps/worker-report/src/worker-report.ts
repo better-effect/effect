@@ -9,13 +9,13 @@ import {
 } from '@better-effect/tools-otel-report';
 import type { FlagKinds, SessionTelemetry, WorkerRow } from '@better-effect/tools-otel-report';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
+import { DEFAULT_PRICES } from '@better-effect/zf-pricing';
 import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_REPOSITORY, ghCall } from '@better-effect/tools-pick';
 import { readDirectorFiles } from './airlocks/director-state.ts';
 import { gitRun } from './airlocks/git.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
-import { DEFAULT_PRICES } from './airlocks/prices.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';

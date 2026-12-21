@@ -126,7 +126,7 @@ describe('harness entries in worker-report: unit tests generated from this BDD d
       slots: new Map(),
       windows: [],
       pulls: new Map(),
-      prices: { models: {} },
+      prices: { checked: '2026-12-21', models: {} },
     };
     expect(costView({ ...input, harnesses: ['pi', 'po', 'pu'] }).noTokens).toStrictEqual([
       'po',

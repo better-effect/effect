@@ -1,6 +1,7 @@
 {
   "currency": "USD",
   "unit": "per million tokens",
+  "checked": "2026-12-21",
   "models": {
     "claude-opus-5-5": {
       "input": 4,

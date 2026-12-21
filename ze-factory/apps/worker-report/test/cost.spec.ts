@@ -1,4 +1,11 @@
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { op, run } from '@better-effect/kernel';
@@ -15,19 +22,17 @@ import {
   claimWindowsOf,
   costView,
   parseOptions,
-  parsePrices,
-  priceOf,
-  usageCost,
   workerReport,
 } from '../src/index.ts';
-import type { ClaimMarker, CostInput, GhRead, PriceTable } from '../src/index.ts';
+import type { ClaimMarker, CostInput, GhRead } from '../src/index.ts';
+import { parsePrices, priceOf, usageCost } from '@better-effect/zf-pricing';
+import type { PriceTable, TokenCounts } from '@better-effect/zf-pricing';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const MINUTE = 60_000;
 const COST_FIXTURES = path.resolve(import.meta.dirname, 'fixtures/cost');
 const PRICES = path.join(COST_FIXTURES, 'prices.json');
 const RUNS = path.join(COST_FIXTURES, 'runs.json');
-const PACKAGE_PRICES = path.resolve(import.meta.dirname, '../prices.json');
 const REPOSITORY = 'better-effect/effect';
 const PULLS: Readonly<Record<string, string>> = { '100': '3601', '101': '', '102': '3602' };
 
@@ -41,7 +46,7 @@ function json(file: string): unknown {
 }
 
 function table(): PriceTable {
-  return parsePrices(json(PRICES)) ?? { models: {} };
+  return parsePrices(json(PRICES)) ?? { checked: '', models: {} };
 }
 
 function reading(markers: string | undefined): GhRead {
@@ -58,6 +63,15 @@ function reading(markers: string | undefined): GhRead {
       Promise.resolve(ctx.fail(new PickError({ message: 'gh failed' }))),
     );
   };
+}
+
+function counts(
+  model: string,
+  tokensIn: number,
+  tokensCached: number,
+  tokensOut: number,
+): TokenCounts {
+  return { model, tokensIn, tokensCached, tokensOut };
 }
 
 function rowOf(view: unknown, label: string): UnknownRecord {
@@ -133,7 +147,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       tokensOut: 11_300,
       noPrice: ['gpt-7-test'],
     });
-    expect(rowOf(view, '#100')['cost']).toBeCloseTo(2.0088, 6);
+    expect(rowOf(view, '#100')['cost']).toBeCloseTo(0.0368, 6);
     expect(rowOf(view, '#101')).toMatchObject({
       issue: 101,
       sessions: 1,
@@ -143,7 +157,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       noPrice: [],
     });
     expect(rowOf(view, '#101')['pullRequest']).toBeUndefined();
-    expect(rowOf(view, '#101')['cost']).toBeCloseTo(0.3, 6);
+    expect(rowOf(view, '#101')['cost']).toBeCloseTo(0.0052, 6);
     expect(rowOf(view, '#102')).toMatchObject({
       issue: 102,
       pullRequest: 3602,
@@ -152,7 +166,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       tokensCached: 251_500,
       tokensOut: 2300,
     });
-    expect(rowOf(view, '#102')['cost']).toBeCloseTo(0.1365, 6);
+    expect(rowOf(view, '#102')['cost']).toBeCloseTo(0.02065, 6);
   });
 
   it('[WRC-01] prints a table with one line for each issue', async () => {
@@ -166,78 +180,23 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
 
   it('[WRC-02] prices a session with tokens and no cost from the table by model, with its cached input at its own price', async () => {
     const view = await viewOf();
-    expect(rowOf(view, '#102')['cost']).toBeCloseTo(0.0165 + 0.12, 6);
-    expect(rowOf(view, '#100')['cost']).toBeCloseTo(1.5 + 0.5 + 0.0088, 6);
+    expect(rowOf(view, '#102')['cost']).toBeCloseTo(0.02065, 6);
+    expect(rowOf(view, '#100')['cost']).toBeCloseTo(0.018 + 0.01 + 0.0088, 6);
     const prices = table();
-    expect(
-      usageCost(prices, {
-        harness: 'codex',
-        sessionID: 'x',
-        time: NOW,
-        model: 'gpt-6-luna',
-        tokensIn: 20_000,
-        tokensCached: 180_000,
-        tokensOut: 10_000,
-        cost: 0,
-      }),
-    ).toBeCloseTo(0.0088, 9);
-    expect(
-      usageCost(prices, {
-        harness: 'claude',
-        sessionID: 'x',
-        time: NOW,
-        model: 'claude-opus-5-5',
-        tokensIn: 400,
-        tokensCached: 10_000,
-        tokensOut: 80,
-        cost: 0,
-      }),
-    ).toBeCloseTo(0.0052, 9);
+    expect(usageCost(prices, counts('gpt-6-luna', 20_000, 180_000, 10_000))).toBeCloseTo(0.0088, 9);
+    expect(usageCost(prices, counts('claude-opus-5-5', 400, 10_000, 80))).toBeCloseTo(0.0052, 9);
   });
 
   it('[WRC-02] uses the long-context rates for a call whose whole prompt is over the threshold', () => {
-    expect(
-      usageCost(table(), {
-        harness: 'codex',
-        sessionID: 'x',
-        time: NOW,
-        model: 'gpt-6-luna',
-        tokensIn: 50_000,
-        tokensCached: 250_000,
-        tokensOut: 2000,
-        cost: 0,
-      }),
-    ).toBeCloseTo(0.0165, 9);
+    expect(usageCost(table(), counts('gpt-6-luna', 50_000, 250_000, 2000))).toBeCloseTo(0.0165, 9);
   });
 
-  it('[WRC-02] keeps the reported cost of a call and ignores the table for it', () => {
-    expect(
-      usageCost(table(), {
-        harness: 'claude',
-        sessionID: 'x',
-        time: NOW,
-        model: 'claude-opus-5-5',
-        tokensIn: 400,
-        tokensCached: 10_000,
-        tokensOut: 80,
-        cost: 0.3,
-      }),
-    ).toBe(0.3);
+  it('[WRC-15] prices a Claude call that reports a cost of 0.3 from the table, so that each harness has one measure', () => {
+    expect(usageCost(table(), counts('claude-opus-5-5', 400, 10_000, 80))).toBeCloseTo(0.0052, 9);
   });
 
   it('[WRC-02] gives no price for a model that the table does not name, and never 0', async () => {
-    expect(
-      usageCost(table(), {
-        harness: 'codex',
-        sessionID: 'x',
-        time: NOW,
-        model: 'gpt-7-test',
-        tokensIn: 50_000,
-        tokensCached: 0,
-        tokensOut: 1000,
-        cost: 0,
-      }),
-    ).toBeUndefined();
+    expect(usageCost(table(), counts('gpt-7-test', 50_000, 0, 1000))).toBeUndefined();
     expect(priceOf(table(), 'gpt-7-test')).toBeUndefined();
     const outcome = await outcomeOf([]);
     expect(outcome.text.split('\n').find((line) => line.startsWith('#100'))).toContain(
@@ -281,7 +240,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       tokensCached: 20_000,
       tokensOut: 250,
     });
-    expect(row['cost']).toBeCloseTo(0.4 + 0.00055 + 0.05, 6);
+    expect(row['cost']).toBeCloseTo(0.0054 + 0.00055 + 0.003, 6);
     const outcome = await outcomeOf([]);
     expect(outcome.text.split('\n').find((line) => line.startsWith('not linked'))).toContain(
       'claude 1, codex 1, opencode 1',
@@ -296,7 +255,7 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       0,
     );
     expect(totalOf(view)['cost']).toBeCloseTo(sum, 9);
-    expect(totalOf(view)['cost']).toBeCloseTo(4.89585, 6);
+    expect(totalOf(view)['cost']).toBeCloseTo(0.0906, 6);
     expect(totalOf(view)).toMatchObject({
       tokensIn: 131_500,
       tokensCached: 631_500,
@@ -313,8 +272,8 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
       tokensIn: 3000,
       tokensCached: 90_000,
       tokensOut: 400,
-      cost: 2,
     });
+    expect(rowOf(view, 'team')['cost']).toBeCloseTo(0.019, 9);
     const text = (await outcomeOf([])).text;
     expect(text.split('\n').filter((line) => line.startsWith('team'))).toHaveLength(1);
   });
@@ -325,10 +284,10 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
     expect((await outcomeOf([])).text).toContain('no tokens: grok');
   });
 
-  it('[WRC-06] covers a Claude session with a cost, a Codex session priced by the table, a model with no price and a session with no link', async () => {
+  it('[WRC-06] covers a Claude session that reports a cost and is priced by the table, a Codex session priced by the table, a model with no price and a session with no link', async () => {
     const text = (await outcomeOf([])).text;
-    expect(text.split('\n').find((line) => line.startsWith('#101'))).toMatch(/\b0\.30\b/u);
-    expect(text.split('\n').find((line) => line.startsWith('#102'))).toMatch(/\b0\.14\b/u);
+    expect(text.split('\n').find((line) => line.startsWith('#101'))).toMatch(/\b0\.01\b/u);
+    expect(text.split('\n').find((line) => line.startsWith('#102'))).toMatch(/\b0\.02\b/u);
     expect(text.split('\n').find((line) => line.startsWith('#100'))).toContain(
       'no-price gpt-7-test',
     );
@@ -449,47 +408,6 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
     expect(outcome.text).toMatch(/^not linked\s/mu);
   });
 
-  it('[WRC-10] ships a price table for the models of the telemetry, with the source of each vendor', () => {
-    const file = json(PACKAGE_PRICES);
-    const prices = parsePrices(file);
-    expect(prices).toBeDefined();
-    expect(Object.keys(prices?.models ?? {}).toSorted()).toStrictEqual([
-      'claude-fable-5-2',
-      'claude-haiku-5-5',
-      'claude-opus-5-5',
-      'claude-sonnet-5-5',
-      'glm-5.3-flash',
-      'gpt-6-luna',
-      'gpt-6.3-astra',
-    ]);
-    expect(prices?.models['claude-opus-5-5']).toStrictEqual({
-      input: 4,
-      cachedInput: 0.2,
-      output: 20,
-    });
-    expect(prices?.models['claude-sonnet-5-5']).toStrictEqual({
-      input: 2,
-      cachedInput: 0.1,
-      output: 10,
-    });
-    expect(prices?.models['claude-fable-5-2']).toStrictEqual({
-      input: 8,
-      cachedInput: 0.2,
-      output: 40,
-    });
-    expect(prices?.models['claude-haiku-5-5']).toStrictEqual({
-      input: 0.1,
-      cachedInput: 0.01,
-      output: 0.5,
-      longContext: { above: 100_000, input: 0.5, cachedInput: 0.05, output: 2.5 },
-    });
-    expect(prices?.models['gpt-6-luna']?.cachedInput).toBe(0.01);
-    expect(JSON.stringify(file)).toContain(
-      'https://platform.claude.com/docs/en/about-claude/pricing',
-    );
-    expect(JSON.stringify(file)).toContain('https://developers.openai.com/docs/models/gpt-6-luna');
-  });
-
   it('[WRC-11] takes the cost view and the price table from flags, over a day of telemetry', () => {
     expect(parseOptions(['--cost', '--prices', 'p.json', '--window', '60'])).toMatchObject({
       cost: true,
@@ -499,6 +417,17 @@ describe('[worker-report-cost] the cost view of each issue at the API list price
     expect(parseOptions(['--cost'])).toMatchObject({ cost: true, window: 1440 * MINUTE });
     expect(USAGE).toContain('[--cost]');
     expect(USAGE).toContain('[--prices <file>]');
+  });
+
+  it('[WRC-16] fails with the message of the price reader when a table given by --prices has no checked date (invalid)', async () => {
+    const undated = path.join(directory, 'undated.json');
+    writeFileSync(
+      undated,
+      JSON.stringify({ models: { m: { input: 1, cachedInput: 0.1, output: 2 } } }),
+    );
+    const outcome = await outcomeOf([], reading(claims), undated);
+    expect(outcome.code).toBe(EXIT_FAILURE);
+    expect(outcome.text).toContain(`the price table ${undated} has no checked date`);
   });
 
   it('[WRC-12] [regression] keeps the window of two hours when the cost view is not asked for', () => {

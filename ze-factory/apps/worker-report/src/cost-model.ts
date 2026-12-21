@@ -1,22 +1,5 @@
 import type { UsageEvent } from '@better-effect/tools-otel-report';
-
-export interface PriceRates {
-  readonly input: number;
-  readonly cachedInput: number;
-  readonly output: number;
-}
-
-export interface LongContextRates extends PriceRates {
-  readonly above: number;
-}
-
-export interface PriceRow extends PriceRates {
-  readonly longContext?: LongContextRates | undefined;
-}
-
-export interface PriceTable {
-  readonly models: Readonly<Record<string, PriceRow>>;
-}
+import type { PriceTable } from '@better-effect/zf-pricing';
 
 export interface ClaimMarker {
   readonly issue: number;
