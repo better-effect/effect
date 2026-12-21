@@ -142,3 +142,40 @@ The runner runs these steps in this order in each new worktree and scratch workt
 - `removeRoom` removes the room only when all of these are true: the mark names this run, the instance names this runner, `git status` is clean, no ignored path is work (build output is no work, as in "Who owns a worktree"), and the room holds no commit that `origin/main` lacks.
 - A check that cannot be made keeps the room. `removeRoom` returns the reason, and the runner names it in the trace.
 - The finish ends the harness process before it runs these checks. A process that stays in the room is a reason to keep it, as for any worktree.
+
+## Stray changes in the main clone
+
+The main clone is read only for a worker. The work order says so (rule 9). A worker can still break the rule, for example with a git command that has no `-C <worktree path>`. Then changes appear in the main clone while the worker edits its worktree. The director heals this clone. Code: `loop-heal.ts` in `ze-factory/domain/director/src`, and `main-clone-heal.ts` and `stray-plan.ts` in `ze-factory/domain/worktrees/src`.
+
+When the heal runs:
+
+- The director reads the status of the main clone when the loop starts. It heals only when that status was empty. When the clone was dirty at start, or the read failed, it never heals. It logs `main-clone-dirty` as before.
+- The heal starts when the base stand of a tick lists changed paths. It runs at most once for each tick, under the same serial lock as the worktree preparation.
+- After a failed heal, the director does not try again for the same list of changed paths. It tries again when the list changes.
+
+What the director saves:
+
+- It makes the folder `<runner home>/main-clone-strays/<UTC time>`, for example `main-clone-strays/20261221T100509Z`.
+- It writes `staged.patch` (`git diff --cached --binary`) and `working.patch` (`git diff --binary`) into it.
+- It writes `status.txt`, with the status letters and the path of each entry.
+- It writes `untracked.txt` with the list of untracked files, and copies each file into `untracked/<path>`.
+- Any save step that fails stops the heal. A tracked path with two empty patches also stops it. Nothing is restored in both cases.
+
+What the director restores, only after the whole save:
+
+- It runs `git restore --source=HEAD --staged --worktree -- <paths>` with the tracked paths that the status listed. A staged rename lists two paths, and it restores both. It takes the paths literally, so a name with `*` or a leading `:` is no pattern.
+- It moves each untracked file out of the clone. It removes the file only when its copy in the strays folder is the same, byte for byte.
+- It reads the status again. An empty status logs `main-clone-healed` with the file count and the folder, and prints one line that names the folder. Any other result logs `main-clone-heal-failed` with the reason.
+
+What the director never does:
+
+- It never runs `git reset --hard`, `git clean`, `git stash` or `git checkout .`.
+- It never touches an ignored file, and never touches a path that the status did not list.
+- It refuses a path that is absolute, that leaves the clone, that is inside `.git` or that is a folder, for example a nested repository. The heal then fails and changes nothing.
+
+How to apply a saved change again:
+
+1. Go to the folder that the log line names.
+2. Run `git apply --index staged.patch` in the clone where you want the staged change.
+3. Run `git apply working.patch` for the changes that were not staged.
+4. Copy the files from `untracked/` back where you want them.

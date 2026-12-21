@@ -36,6 +36,9 @@ export interface GitSeed {
   readonly logs?: Readonly<Record<string, readonly string[]>>;
   readonly own?: readonly string[];
   readonly diff?: string;
+  readonly strayStatuses?: readonly string[];
+  readonly diffCached?: string;
+  readonly diffWorking?: string;
 }
 
 export interface PushRecord {
@@ -58,6 +61,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   let head = seed.head ?? FAKE_SHA;
   let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
   const inv = b.invoke;
+  let strayReads = 0;
   const done = ok(undefined);
   const shaOf = (ref: string): string | undefined =>
     seed.remote?.[ref] ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
@@ -93,6 +97,16 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     commonDir: (cwd) => inv('commonDir', [cwd], () => ok(seed.commonDir ?? '/fake/main/.git')),
     fetch: (refspec) => inv('fetch', refspec === undefined ? [] : [refspec], () => done),
     status: (cwd) => inv('status', [cwd], () => ok(seed.statuses?.[cwd] ?? seed.status ?? [])),
+    strayStatus: (cwd) =>
+      inv('strayStatus', [cwd], () => {
+        const list = seed.strayStatuses ?? [];
+        const text = list[Math.min(strayReads, list.length - 1)] ?? '';
+        strayReads += 1;
+        return ok(text);
+      }),
+    diffCached: (cwd) => inv('diffCached', [cwd], () => ok(seed.diffCached ?? '')),
+    diffWorking: (cwd) => inv('diffWorking', [cwd], () => ok(seed.diffWorking ?? '')),
+    restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
     standOn: (ref) =>

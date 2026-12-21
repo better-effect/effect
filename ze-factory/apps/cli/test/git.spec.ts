@@ -18,7 +18,7 @@ import { gitPort, mainCloneOf } from '@better-effect/zf-git';
 import { GitError } from '@better-effect/zf-model';
 import type { Command } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
-import { writeStubCommand } from '@better-effect/zf-testkit';
+import { scriptedExec, writeStubCommand } from '@better-effect/zf-testkit';
 
 const ENVIRONMENT = Object.freeze({
   ...process.env,
@@ -367,5 +367,81 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   it('[ADG-18] log of a range that git cannot resolve fails with the git text (exceptional)', async () => {
     const result = await git.log(main, 'origin/no-such-branch..HEAD')({});
     expect(result.kind).toBe('failure');
+  });
+
+  it('[ADG-19] strayStatus prints the NUL separated status with each untracked file and no ignored file, diffCached and diffWorking print binary safe patches, and restorePaths brings the listed paths back from HEAD and leaves the others (valid)', async () => {
+    writeFileSync(path.join(main, '.gitignore'), 'ignored.txt\n');
+    sh(main, 'add', '.gitignore');
+    sh(main, 'commit', '-m', 'ignore');
+    writeFileSync(path.join(main, 'file.txt'), 'one\nstaged\n');
+    sh(main, 'add', 'file.txt');
+    writeFileSync(path.join(main, 'file.txt'), 'one\nstaged\nworking\n');
+    writeFileSync(path.join(main, 'new file.txt'), 'added\n');
+    sh(main, 'add', 'new file.txt');
+    mkdirSync(path.join(main, 'dir'));
+    writeFileSync(path.join(main, 'dir', 'in.txt'), 'u\n');
+    writeFileSync(path.join(main, 'ignored.txt'), 'i\n');
+    expect(valueOf(await git.strayStatus(main)({})).split('\0')).toStrictEqual([
+      'MM file.txt',
+      'A  new file.txt',
+      '?? dir/in.txt',
+      '',
+    ]);
+    expect(valueOf(await git.diffCached(main)({}))).toContain('+staged');
+    expect(valueOf(await git.diffCached(main)({}))).toContain('+++ b/new file.txt');
+    expect(valueOf(await git.diffWorking(main)({}))).toContain('+working');
+    valueOf(await git.restorePaths(main, ['file.txt', 'new file.txt'])({}));
+    expect(valueOf(await git.strayStatus(main)({})).split('\0')).toStrictEqual([
+      '?? dir/in.txt',
+      '',
+    ]);
+    expect(readFileSync(path.join(main, 'file.txt'), 'utf8')).toBe('one\n');
+    expect(readFileSync(path.join(main, 'ignored.txt'), 'utf8')).toBe('i\n');
+    expect(readFileSync(path.join(main, 'dir', 'in.txt'), 'utf8')).toBe('u\n');
+  });
+
+  it('[ADG-20] restorePaths runs one restore command with the listed paths after a double dash, taken literally, and no reset, clean, stash or checkout (valid)', async () => {
+    const exec = scriptedExec();
+    const recorded = gitPort({ mainClone: main, exec });
+    valueOf(await recorded.restorePaths(main, ['a b.txt', '*.ts', ':(top)x', '-n'])({}));
+    expect(exec.calls).toHaveLength(1);
+    const [call] = exec.calls;
+    expect(call?.command).toBe('git');
+    expect(call?.cwd).toBe(main);
+    expect(call?.args).toStrictEqual([
+      '--literal-pathspecs',
+      'restore',
+      '--source=HEAD',
+      '--staged',
+      '--worktree',
+      '--',
+      'a b.txt',
+      '*.ts',
+      ':(top)x',
+      '-n',
+    ]);
+    const joined = (call?.args ?? []).join(' ');
+    for (const word of ['reset', 'clean', 'stash', 'checkout']) {
+      expect(joined).not.toContain(word);
+    }
+  });
+
+  it('[ADG-21] restorePaths with no path runs no command, and a path git does not know fails with a GitError that restores nothing (invalid, exceptional)', async () => {
+    const exec = scriptedExec();
+    const recorded = gitPort({ mainClone: main, exec });
+    valueOf(await recorded.restorePaths(main, [])({}));
+    expect(exec.calls).toHaveLength(0);
+    writeFileSync(path.join(main, 'file.txt'), 'one\nlocal\n');
+    const result = await git.restorePaths(main, ['file.txt', 'no-such-file.txt'])({});
+    expect(failureOf(result)).toBeInstanceOf(GitError);
+    expect(readFileSync(path.join(main, 'file.txt'), 'utf8')).toBe('one\nlocal\n');
+  });
+
+  it('[ADG-22] strayStatus, diffCached and diffWorking of a folder that is no repository fail with a GitError (exceptional)', async () => {
+    const outside = path.join(root, 'outside');
+    mkdirSync(outside);
+    for (const read of [git.strayStatus, git.diffCached, git.diffWorking]) {
+      expect(failureOf(await read(outside)({}))).toBeInstanceOf(GitError);
+    }
   });
 });

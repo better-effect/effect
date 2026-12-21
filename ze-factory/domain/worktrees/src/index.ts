@@ -15,3 +15,7 @@ export { endedText, runStandingOf } from './standing.ts';
 export type { RunStanding, StandingInput, StandingOf } from './standing.ts';
 export { makeRoom, removeRoom, roomPathOf, ROOM_FOLDER } from './room.ts';
 export type { RoomInput, RoomMade, RoomOwner, RoomRemoved } from './room.ts';
+export { healMainClone } from './main-clone-heal.ts';
+export type { HealInput, HealOutcome } from './main-clone-heal.ts';
+export { parseStrayStatus, STRAYS_FOLDER, strayFolderOf, strayPlanOf } from './stray-plan.ts';
+export type { StrayEntry, StrayPlan, StrayPlanResult } from './stray-plan.ts';

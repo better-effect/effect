@@ -1,7 +1,10 @@
 import {
   appendFileSync,
+  closeSync,
+  constants,
   linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -132,5 +135,29 @@ export function newestChangeOf(folder: string): Op<number | undefined, StateErro
       return newest;
     };
     return newestIn(folder);
+  });
+}
+
+export function bytesOfFile(file: string): Op<Buffer, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => {
+    const handle = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      return readFileSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+  });
+}
+
+export function writeStrayFile(to: string, bytes: Buffer, mode: number): Op<void, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(to, thrown),
+    retryOnError: false,
+  })(() => {
+    mkdirSync(path.dirname(to), { recursive: true, mode });
+    writeFileSync(to, bytes, PRIVATE_WRITE);
   });
 }

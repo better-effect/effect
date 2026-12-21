@@ -48,10 +48,18 @@ const RULES_AFTER_HOST: readonly string[] = Object.freeze([
   'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
 ]);
 
-export function orderRulesOf(readOnly: boolean, hostRules: readonly string[]): readonly string[] {
+export function mainCloneRuleOf(worktreePath: string): string {
+  return `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${worktreePath}\`: write \`git -C ${worktreePath} ...\`. Never stage, check out, restore or apply anything in the main clone.`;
+}
+
+export function orderRulesOf(
+  worktreePath: string | null,
+  hostRules: readonly string[],
+): readonly string[] {
   return Object.freeze([
-    readOnly ? READ_ONLY_FIRST_RULE : WRITE_FIRST_RULE,
+    worktreePath === null ? READ_ONLY_FIRST_RULE : WRITE_FIRST_RULE,
     ...RULES_BEFORE_HOST,
+    ...(worktreePath === null ? [] : [mainCloneRuleOf(worktreePath)]),
     ...hostRules,
     ...RULES_AFTER_HOST,
   ]);

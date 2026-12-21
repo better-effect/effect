@@ -50,8 +50,9 @@ import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 
 const HOST_RULE = 'Do not touch a terminal of the session host that you did not open.';
-const ORDER_RULES = orderRulesOf(false, [HOST_RULE]);
-const READ_ONLY_RULES = orderRulesOf(true, [HOST_RULE]);
+const RED_WORKTREE = '/main/.worktrees/red-12';
+const ORDER_RULES = orderRulesOf(RED_WORKTREE, [HOST_RULE]);
+const READ_ONLY_RULES = orderRulesOf(null, [HOST_RULE]);
 
 const APPROVED = (sha: string, stage: string): string =>
   `VERDICT: APPROVED\nROUND: 1\nstage=${stage} reviewer=octo sha=${sha}`;

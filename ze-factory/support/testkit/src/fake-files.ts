@@ -12,13 +12,16 @@ export interface FilesSeed {
   readonly lockPid?: number;
   readonly stop?: string;
   readonly pid?: number;
+  readonly strayFiles?: Readonly<Record<string, string>>;
 }
 
 export interface FakeFiles extends DirectorFiles {
   readonly written: readonly DirectorState[];
   readonly events: readonly string[];
+  readonly movedStrays: readonly string[];
   runFiles: () => Readonly<Record<string, string>>;
   failNextWrite: () => void;
+  failNextCopy: () => void;
 }
 
 export const FAKE_PID = 4242;
@@ -38,6 +41,9 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
   let stop = seed.stop;
   let lockPid = seed.lockPid;
   let failWrite = false;
+  let failCopy = false;
+  const movedStrays: string[] = [];
+  const strays = new Map<string, string>(Object.entries(seed.strayFiles ?? {}));
   const wrap =
     <A>(act: () => OpResult<A, StateError>) =>
     async (): Promise<OpResult<A, StateError>> =>
@@ -46,9 +52,13 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
   return {
     written,
     events,
+    movedStrays,
     runFiles: () => Object.fromEntries(runs),
     failNextWrite: () => {
       failWrite = true;
+    },
+    failNextCopy: () => {
+      failCopy = true;
     },
     readText: (file) => wrap(() => ok(seed.texts?.[file])),
     exists: (file) => async () =>
@@ -142,6 +152,29 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
         ),
       newestChange: (dir) =>
         wrap(() => ok([...runs.keys()].some((key) => key.startsWith(`${dir}/`)) ? 0 : undefined)),
+    },
+    strays: {
+      copy: (from, to) =>
+        wrap(() => {
+          if (failCopy) {
+            failCopy = false;
+            return err(fault(from, 'fake copy failed'));
+          }
+          const text = strays.get(from);
+          if (text === undefined) return err(fault(from, 'no such file'));
+          runs.set(to, text);
+          return ok(undefined);
+        }),
+      moveCopied: (from, copy) =>
+        wrap(() => {
+          const text = strays.get(from);
+          if (text === undefined || runs.get(copy) !== text) {
+            return err(fault(from, 'the copy differs from the file'));
+          }
+          strays.delete(from);
+          movedStrays.push(from);
+          return ok(undefined);
+        }),
     },
     appendEvent: (line) =>
       wrap(() => {

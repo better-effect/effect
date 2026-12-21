@@ -134,6 +134,9 @@ export interface LoopMemory {
   ghSeen: number;
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
   dirtySaid: string;
+  cleanAtStart: boolean;
+  healTick: number;
+  healFailedFor: string;
   newerSaid: boolean;
   telemetry: TelemetryCache | undefined;
   telemetryTask: Task<void, never> | undefined;
@@ -191,6 +194,9 @@ export function newMemory(): LoopMemory {
     ghSeen: 0,
     base: undefined,
     dirtySaid: '',
+    cleanAtStart: false,
+    healTick: -1,
+    healFailedFor: '',
     newerSaid: false,
     telemetry: undefined,
     telemetryTask: undefined,

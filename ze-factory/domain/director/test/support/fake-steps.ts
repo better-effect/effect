@@ -36,6 +36,7 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     stopNow: hook('stopNow', set.stopNow),
     endAll: hook('endAll', set.endAll),
     standOnBase: hook('standOnBase', set.standOnBase),
+    healMainClone: hook('healMainClone', set.healMainClone),
     prepareOrder: hook('prepareOrder', set.prepareOrder),
     answerRequests: hook('answerRequests', set.answerRequests),
     watchSlot: hook('watchSlot', set.watchSlot),

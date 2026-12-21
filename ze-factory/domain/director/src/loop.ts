@@ -22,6 +22,7 @@ import type {
   WiringContext,
 } from './loop-context.ts';
 import { refreshCore } from './loop-core.ts';
+import { cleanAtStartOf } from './loop-heal.ts';
 import { startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
@@ -60,6 +61,7 @@ function begin(
     const previous = await task.use(deps.files.state.read());
     const head = await task.use(settle(git.head(plan.mainClone)));
     const common = await task.use(settle(git.commonDir(plan.mainClone)));
+    memory.cleanAtStart = await task.use(cleanAtStartOf(git, plan.mainClone));
     const first = startStateOf({
       plan,
       previous,

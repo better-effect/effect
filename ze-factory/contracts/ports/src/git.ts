@@ -30,6 +30,10 @@ export interface GitPort {
   fetch: (refspec?: string) => Op<void, GitError>;
   status: (cwd: string) => Op<readonly string[], GitError>;
   ignored: (cwd: string) => Op<readonly string[], GitError>;
+  strayStatus: (cwd: string) => Op<string, GitError>;
+  diffCached: (cwd: string) => Op<string, GitError>;
+  diffWorking: (cwd: string) => Op<string, GitError>;
+  restorePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;

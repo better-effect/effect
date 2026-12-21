@@ -2,7 +2,7 @@ import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { madeOf, noteBase, standOnce } from './loop-base.ts';
+import { madeOf, noteBase, standHealed } from './loop-base.ts';
 import { dropBeat, noteFinished, startBeatFor } from './loop-memory.ts';
 import { patchSlot } from '@better-effect/zf-state';
 import { stuckCountAfter } from './watch.ts';
@@ -315,7 +315,7 @@ function afterPrepare(
 export function prepareClaimed(context: LoopContext, memory: LoopMemory, claimed: Claimed): Step {
   return op<{ errors: StateError }>('slot-prepare')(async (task) => {
     const slot = claimed.slot;
-    const base = await standOnce(context, memory);
+    const base = await task.use(standHealed(context, memory));
     if (base.kind === 'defect' || base.kind === 'aborted') return panic(causeOf(base));
     if (base.kind === 'failure') {
       await task.use(

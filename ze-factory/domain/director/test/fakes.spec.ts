@@ -35,6 +35,6 @@ describe('director fakes: unit tests generated from this BDD description: Given 
     expect(steps.mayLiftHold({ hold: null, teamStop: undefined })).toBe(true);
     expect(() => steps.tickJobs({ retiring: [] })).toThrow('fake step tickJobs is not set');
     expect(steps.calls).toStrictEqual(['mayLiftHold', 'tickJobs']);
-    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(27);
+    expect(Object.keys(steps).filter((key) => key !== 'calls')).toHaveLength(28);
   });
 });
