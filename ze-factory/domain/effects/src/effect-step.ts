@@ -13,7 +13,7 @@ import { appendLedger, entryFor, patchSlot } from '@better-effect/zf-state';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
-import { signatureOf } from './effect-applied.ts';
+import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
@@ -286,12 +286,17 @@ function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void, StateE
   });
 }
 
-function afterIntent(s: Step, job: WriteJob): Op<boolean, StateError> {
+function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', StateError> {
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
+    if (!wrote) return 'open';
+    const signed = intentSignOf(s.ledger, s.index);
+    if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, s.effect)))) {
+      return { end: keptEnd(s.index) };
+    }
     const back = await ctx.use(attempt(readBack(job)));
-    if (back.kind !== 'ok' || back.value === undefined) return false;
+    if (back.kind !== 'ok' || back.value === undefined) return 'open';
     await ctx.use(landedEntry(s, back.value, true));
-    return true;
+    return undefined;
   });
 }
 
@@ -328,7 +333,8 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
     const job = jobOf(s, g, body, refs);
-    if (mine.intent && (await ctx.use(afterIntent(s, job)))) return undefined;
+    const resumed = await ctx.use(afterIntent(s, job, mine.intent));
+    if (resumed !== 'open') return resumed;
     const ended =
       (await ctx.use(checkStep(s, g, body, mine.intent))) ??
       (await ctx.use(writeStep(s, g, body, refs)));

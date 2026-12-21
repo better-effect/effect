@@ -119,6 +119,17 @@ function stuckOnScreen(screen: string): Layer {
   });
 }
 
+function screenAfterStart(screen: string): Layer {
+  return (inner, base) => ({
+    ...inner,
+    send: (name, text) => async (ctx) => {
+      const result = await inner.send(name, text)(ctx);
+      if (text.startsWith('/bin/sh -c ') && text.includes("'claude'")) base.setScreen(name, screen);
+      return result;
+    },
+  });
+}
+
 const dropAfterPrompt: Layer = (inner, base) => ({
   ...inner,
   send: (name, text) => async (ctx) => {
@@ -906,6 +917,53 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.session.state).toBe('needs-person');
     expect(held.rig.written.has(START_SCREEN_FILE)).toBe(true);
     expect(orderPrompts(held.rig.core)).toHaveLength(0);
+  });
+
+  it('[ADLA-43] a start whose proof read gives a blank screen uses the second start try and holds no person (invalid)', async () => {
+    const held = bed({
+      agent: null,
+      harness: { claude: { modelProof: /never-on-screen/u } },
+      wrap: layers(screenAfterStart('')),
+    });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session: model not confirmed' });
+    expect(slotOf(held)?.session.state).not.toBe('needs-person');
+    expect(held.rig.written.has(START_SCREEN_FILE)).toBe(false);
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'session: model not confirmed' });
+    expect(harnessStarts(held.rig.core)).toHaveLength(2);
+    expect(held.rig.deps.notices.has(`hold:${SAMPLE_SLOT}`)).toBe(false);
+  });
+
+  it('[ADLA-44] a start that does not confirm the model on a screen with text holds the slot once, saves the screen and tries no second start (invalid)', async () => {
+    const held = bed({
+      agent: null,
+      harness: { claude: { modelProof: /never-on-screen/u } },
+      wrap: layers(screenAfterStart('Some text that nobody knows')),
+    });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'failed', cause: 'start-needs-person' });
+    expect(held.rig.written.get(START_SCREEN_FILE)).toBe('Some text that nobody knows');
+    expect(slotOf(held)?.session.state).toBe('needs-person');
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-45] two starts with a blank proof screen end the order as session-not-ready after the five minutes (exceptional)', async () => {
+    const held = bed({
+      agent: null,
+      harness: { claude: { modelProof: /never-on-screen/u } },
+      wrap: layers(screenAfterStart('  \n ')),
+    });
+    await order(held);
+    await order(held);
+    const third = await order(held);
+    expect(valueOf(third)).toStrictEqual({ kind: 'waiting', why: 'session start tries used' });
+    await held.rig.clock.advance(300_000);
+    const late = await order(held);
+    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(harnessStarts(held.rig.core)).toHaveLength(2);
+    expect(held.rig.written.has(START_SCREEN_FILE)).toBe(false);
   });
 
   it('[ADLA-42] a screen that cannot be saved still holds the slot and fails the order, with the failure in the log (exceptional)', async () => {
