@@ -685,6 +685,17 @@ describe('finish: invalid input and refusals', () => {
     expect(clean.git.calls.some((call) => call.method === 'removeWorktree')).toBe(true);
   });
 
+  it('[FIN-38] a process list that cannot be read keeps the worktree and the trace says the processes could not be listed (exceptional)', async () => {
+    const bench = await started(completedSeed());
+    bench.git.failNext('processesIn', 'lsof: not found');
+    bench.git.failNext('processesIn', 'lsof: not found');
+    await runFinish(bench);
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(bench).at(-1)).toContain(
+      'worktree kept: /work/wt (the processes could not be listed)',
+    );
+  });
+
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
     const bench = await started(completedSeed({ usage: { tokens: 'unknown', cost: 'unknown' } }));
     const end = await runFinish(bench);

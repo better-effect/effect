@@ -252,6 +252,45 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(found).toStrictEqual([{ pid: 2, command: 'node' }]);
   });
 
+  it('[ADG-10c] processesIn gives no process when lsof exits 1 with no output and no text, and keeps the lines that lsof prints when it exits 1 with warnings (valid)', async () => {
+    const wt = path.join(root, 'wt-s');
+    const none = writeStubCommand(path.join(root, 'lsof-none'), [
+      { match: ['-d', 'cwd'], stdout: '', exit: 1 },
+    ]);
+    expect(valueOf(await portOn({ lsof: none.command }).processesIn(wt)({}))).toStrictEqual([]);
+    const partial = writeStubCommand(path.join(root, 'lsof-partial'), [
+      {
+        match: ['-d', 'cwd'],
+        stdout: `node 5 octo cwd DIR 1,2 128 3 ${wt}\n`,
+        stderr: 'lsof: WARNING: can not stat() fuse file system',
+        exit: 1,
+      },
+    ]);
+    const ps = writeStubCommand(path.join(root, 'ps-s'), [
+      { match: ['-o', 'args=', '-p', '5'], stdout: 'node build.js\n' },
+    ]);
+    expect(
+      valueOf(await portOn({ lsof: partial.command, ps: ps.command }).processesIn(wt)({})),
+    ).toStrictEqual([{ pid: 5, command: 'node build.js' }]);
+  });
+
+  it('[ADG-10d] processesIn fails when lsof cannot start, exits above 1, or exits 1 with an error text and no output, so that the caller cannot read an unknown as no process (invalid)', async () => {
+    const wt = path.join(root, 'wt-t');
+    const broken = writeStubCommand(path.join(root, 'lsof-broken'), [
+      { match: ['-d', 'cwd'], stderr: 'lsof: unsupported', exit: 2 },
+    ]);
+    const failed = failureOf(await portOn({ lsof: broken.command }).processesIn(wt)({}));
+    expect(failed.message).toContain('lsof: unsupported');
+    const warned = writeStubCommand(path.join(root, 'lsof-warned'), [
+      { match: ['-d', 'cwd'], stdout: '', stderr: 'lsof: permission denied', exit: 1 },
+    ]);
+    expect(failureOf(await portOn({ lsof: warned.command }).processesIn(wt)({})).message).toContain(
+      'lsof: permission denied',
+    );
+    const missing = ['/nonexistent/lsof-never'];
+    failureOf(await portOn({ lsof: missing }).processesIn(wt)({}));
+  });
+
   it('[ADG-11] mainCloneOf finds the main clone from a linked worktree', async () => {
     const wt = path.join(root, 'wt-r');
     valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));

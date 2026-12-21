@@ -26,11 +26,8 @@ function processReason(d: FinishDeps, path: string): Op<string | undefined> {
   return op('worktree-process-reason')(async (ctx) => {
     await ctx.use(stopBuildDaemons(d.git, d.exec, path));
     const processes = await ctx.use(attempt(d.git.processesIn(path)));
-    const left =
-      processes.kind === 'ok'
-        ? processes.value.filter((entry) => !isBuildDaemon(entry.command, path))
-        : [];
-    const first = left[0];
+    if (processes.kind !== 'ok') return 'the processes could not be listed';
+    const first = processes.value.find((entry) => !isBuildDaemon(entry.command, path));
     return first === undefined
       ? undefined
       : `process ${String(first.pid)} ${first.command} still works in it`;
