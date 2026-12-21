@@ -9,6 +9,7 @@ import {
   realPorts,
   writeTree,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const AGENT_TEST_TIMEOUT_MS = 300_000;
 const PACKAGE_TEXT = JSON.stringify({
@@ -21,6 +22,7 @@ const NAMED_ERROR = 'export const found = 1;\n';
 const SOURCE_FILE = 'src/a.ts';
 const TEST_FILE = 'src/a.spec.ts';
 const RULE_LINE = `${SOURCE_FILE}:2: @better-effect/no-generic-error: `;
+const EXPECTED_BATCH_LINE = `${RULE_LINE}A bare \`new Error(...)\` in app code has no name to recover by and no typed fields. Fix: Declare \`class X extends NamedError('X')<{ ... }> {}\` in the same file, under a short name that says what went wrong, and \`fail(new X(...))\`; \`new TypeError(...)\` / \`new AggregateError(...)\` stay allowed, and tests are exempt`;
 const AGENT_ARGS: readonly string[] = ['--fix', '--yes', '--agent=claude'];
 
 function git(dir: string, ...args: readonly string[]): string {
@@ -70,7 +72,9 @@ async function runWith(files: Readonly<Record<string, string>>) {
   const dir = await gitProject(files);
   const { harness, requests } = scriptedHarness();
   const hooks = { harness, env: await pathWith('claude') };
-  const outcome = await runCheckCommand(AGENT_ARGS, await projectInfo(dir), realPorts, hooks);
+  const outcome = await valueOfOp(
+    runCheckCommand(AGENT_ARGS, await projectInfo(dir), realPorts, hooks),
+  );
   return { dir, outcome, requests };
 }
 
@@ -81,9 +85,7 @@ describe('check --fix hands a bare Error to the agent', { timeout: AGENT_TEST_TI
     const { requests } = await runWith({ [SOURCE_FILE]: BARE_ERROR });
     expect(requests).toHaveLength(1);
     const batch = requests[0]?.batch ?? '';
-    expect(batch).toContain(RULE_LINE);
-    expect(batch).toContain("class X extends NamedError('X')<{ ... }> {}");
-    expect(batch).toContain('in the same file, under a short name that says what went wrong');
+    expect(batch).toContain(EXPECTED_BATCH_LINE);
   });
 
   it('[GE-02] [regression] a bare Error that the agent replaces is committed as one batch', async () => {
