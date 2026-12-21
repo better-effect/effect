@@ -4,6 +4,7 @@ import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-mod
 import type { GitError, SerialLock, WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
+import { operationReason } from './operation.ts';
 import { workIgnored } from './ignored.ts';
 import type { StandingOf } from './standing.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
@@ -331,6 +332,7 @@ function pruneOne(
   return op('prune-one-leftover')(async (ctx) => {
     const mark = await ctx.use(ownedIdle(git, scope, entry));
     if (mark === undefined) return undefined;
+    if ((await ctx.use(operationReason(git, entry.path))) !== undefined) return undefined;
     const branch = `issue-${issueOfName(nameOf(entry.path)) ?? ''}`;
     const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
     if (!remote.ok) return undefined;

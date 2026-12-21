@@ -13,9 +13,9 @@ import {
   runStandingOf,
   scratchRootOf,
 } from '@better-effect/zf-worktrees';
-import type { ScratchPatch, ScratchPruneEnd, StandingOf } from '@better-effect/zf-worktrees';
+import type { PatchSink, ScratchPruneEnd, StandingOf } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
-import { patchSaverOf } from './wiring-scratch-patch.ts';
+import { sinkFactoryOf } from './wiring-scratch-patch.ts';
 import type { EndReport } from './steps.ts';
 
 export interface StartPruneInput {
@@ -27,7 +27,7 @@ export interface StartPruneInput {
   readonly standing: StandingOf;
   readonly root: string;
   readonly legacyRoot: string;
-  readonly savePatch: (input: ScratchPatch) => Op<string | undefined>;
+  readonly sinkOf: (runID: string) => PatchSink;
 }
 
 export function pruneAtStart(input: StartPruneInput): Op<void> {
@@ -49,7 +49,7 @@ export function pruneAtStart(input: StartPruneInput): Op<void> {
         root: input.root,
         keep,
         legacyRoot: input.legacyRoot,
-        save: input.savePatch,
+        sinkOf: input.sinkOf,
       }),
     );
     for (const each of [...issues, ...rooms]) {
@@ -72,7 +72,10 @@ function logScratchEnd(log: Log, end: ScratchPruneEnd): void {
     detail: { path: end.path, name: end.name, why: end.why },
   });
   if (end.patch !== undefined) {
-    log.event({ event: 'scratch-patch-saved', detail: { path: end.path, patch: end.patch } });
+    log.event({
+      event: 'scratch-patch-saved',
+      detail: { path: end.path, patch: end.patch, base: end.base ?? '' },
+    });
   }
 }
 
@@ -126,7 +129,7 @@ export function startPruneOf(c: WiringContext, files: RunFiles): StartPruneInput
     standing: standingOf(c, files),
     root: `${mainClone}/${config.worktreesFolder}`,
     legacyRoot: path.join(c.commonDir, config.scratchFolder),
-    savePatch: patchSaverOf(files, {
+    sinkOf: sinkFactoryOf(files, {
       runFolder: (runID) => runFolderOf(c.commonDir, config.scratchFolder, runID),
       scratchRoot: (runID) => scratchRootOf(mainClone, config.worktreesFolder, runID),
     }),

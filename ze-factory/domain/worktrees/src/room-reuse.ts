@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -20,7 +21,8 @@ import type { RoomVerdict } from './room.ts';
 import { MAIN_REF, SCRATCH_SUBFOLDER, scratchRootOf } from './worktree-plan.ts';
 
 export const SLOT_ROOM_PREFIX = 'slot-';
-export const ROOM_PREPARED_FILE = '.nx/room-prepared';
+export const ROOM_PREPARED_FILE = 'room-prepared';
+export const MODULES_FILE = 'node_modules/.modules.yaml';
 const SLOT_ROOM_DEPTH = 2;
 
 export interface RoomPrepare {
@@ -32,6 +34,7 @@ export interface RoomAsk {
   readonly instance: string;
   readonly path: string;
   readonly fallback: string;
+  readonly built: readonly string[];
   readonly files: RunFiles;
   readonly prepare: RoomPrepare | undefined;
 }
@@ -190,18 +193,51 @@ function placeRoom(
   });
 }
 
-function markerOf(files: RunFiles, path: string): Op<string | undefined> {
-  return recover(files.readText(`${path}/${ROOM_PREPARED_FILE}`), {
-    StateError: (): undefined => undefined,
+function modulesHashOf(files: RunFiles, path: string): Op<string | undefined> {
+  return op('room-modules-hash')(async (ctx) => {
+    const text = await ctx.use(
+      recover(files.readText(`${path}/${MODULES_FILE}`), {
+        StateError: (): undefined => undefined,
+      }),
+    );
+    return text === undefined ? undefined : createHash('sha256').update(text).digest('hex');
   });
 }
 
-function isPrepared(git: GitPort, files: RunFiles, path: string): Op<boolean> {
+function builtThere(files: RunFiles, path: string, built: readonly string[]): Op<boolean> {
+  return op('room-built-there')(async (ctx) => {
+    for (const entry of built) {
+      const there = await ctx.use(
+        recover(files.exists(`${path}/${entry}`), { StateError: (): boolean => false }),
+      );
+      if (!there) return false;
+    }
+    return true;
+  });
+}
+
+function isPrepared(git: GitPort, ask: RoomAsk, path: string): Op<boolean> {
   return op('room-is-prepared')(async (ctx) => {
-    const marker = await ctx.use(markerOf(files, path));
-    if (marker === undefined) return false;
+    const marker = await ctx.use(attemptGit(git.readGitFile(path, ROOM_PREPARED_FILE)));
+    if (!marker.ok || marker.value === undefined) return false;
+    const [sha = '', hash = ''] = marker.value.split('\n');
     const head = await ctx.use(attemptGit(git.head(path)));
-    return head.ok && marker.trim() === head.value;
+    if (!head.ok || sha.trim() !== head.value) return false;
+    const current = await ctx.use(modulesHashOf(ask.files, path));
+    if (current === undefined || current !== hash.trim()) return false;
+    return ctx.use(builtThere(ask.files, path, ask.built));
+  });
+}
+
+function markPrepared(git: GitPort, files: RunFiles, path: string): Op<boolean> {
+  return op('room-mark-prepared')(async (ctx) => {
+    const head = await ctx.use(attemptGit(git.head(path)));
+    const hash = await ctx.use(modulesHashOf(files, path));
+    if (!head.ok || hash === undefined) return false;
+    const written = await ctx.use(
+      attemptGit(git.writeGitFile(path, ROOM_PREPARED_FILE, `${head.value}\n${hash}\n`)),
+    );
+    return written.ok;
   });
 }
 
@@ -226,15 +262,8 @@ function prepareInPlace(
         kept: placed.kept,
       };
     }
-    const head = await ctx.use(attemptGit(git.head(path)));
-    if (head.ok) {
-      await ctx.use(
-        recover(ask.files.writeText(`${path}/${ROOM_PREPARED_FILE}`, `${head.value}\n`), {
-          StateError: (): undefined => undefined,
-        }),
-      );
-    }
-    return { kind: 'ready', path, how: placed.how, prepared: head.ok, kept: placed.kept };
+    const prepared = await ctx.use(markPrepared(git, ask.files, path));
+    return { kind: 'ready', path, how: placed.how, prepared, kept: placed.kept };
   });
 }
 
@@ -251,7 +280,7 @@ export function acquireRoom(
     }
     const placed = await ctx.use(placeRoom(git, lock, { ask, main: main.value }));
     if (placed.kind === 'failed') return placed;
-    const prepared = await ctx.use(isPrepared(git, ask.files, placed.path));
+    const prepared = await ctx.use(isPrepared(git, ask, placed.path));
     if (prepared || ask.prepare === undefined) {
       return { kind: 'ready', path: placed.path, how: placed.how, prepared, kept: placed.kept };
     }

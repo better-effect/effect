@@ -20,7 +20,8 @@ import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import type { GatePass, GatePassStore } from '@better-effect/zf-gates';
 import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
-import { NO_DENIED, valueOp } from '@better-effect/zf-model';
+import { attempt, NO_DENIED, valueOp } from '@better-effect/zf-model';
+import type { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 
@@ -44,6 +45,7 @@ export interface FinishSeed extends BenchSeed {
   readonly passes?: GatePassStore;
   readonly runner?: string;
   readonly texts?: Readonly<Record<string, string>>;
+  readonly patchText?: string;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -119,6 +121,16 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       timeline.push(`removeWorktree ${path}`);
       return b.git.removeWorktree(path, force);
     },
+    writePatch: (cwd, file) =>
+      op<{ errors: GitError }>('bench-write-patch')(async (ctx) => {
+        await ctx.use(b.git.writePatch(cwd, file));
+        const at = file.lastIndexOf('/');
+        await ctx.use(
+          attempt(
+            b.files.runs.write(file.slice(0, at), file.slice(at + 1), seed.patchText ?? 'diff\n'),
+          ),
+        );
+      }),
     markWorktree: (path, runID, instance) => {
       seed.crash?.();
       return b.git.markWorktree(path, runID, instance);

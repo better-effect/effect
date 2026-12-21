@@ -6,13 +6,14 @@ import { input } from './request-kinds.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
 import type { Measured } from './plan-measures.ts';
+import { SCRATCH_END_TEXT } from './work-order-text.ts';
 
 export const UPFRONT_STATES: readonly WorkState[] = Object.freeze(['red-review']);
 export const UPFRONT_BASE = 'issue-branch';
 export const UPFRONT_INDEX = 'scratch-worktree.md';
 
 function upfrontText(path: string): string {
-  return `Your scratch worktree is \`${path}\`, detached at \`${UPFRONT_BASE}\`, installed and built. The agent-director made it before your order and removes it at the end of the run. A request \`scratch-worktree\` with the base \`${UPFRONT_BASE}\` answers with this folder again while it holds no change.\n`;
+  return `Your scratch worktree is \`${path}\`, detached at \`${UPFRONT_BASE}\`, installed and built. The agent-director made it before your order. ${SCRATCH_END_TEXT} A request \`scratch-worktree\` with the base \`${UPFRONT_BASE}\` answers with this folder again while it holds no change.\n`;
 }
 
 export function upfrontInputs(

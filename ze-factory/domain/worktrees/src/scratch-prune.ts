@@ -4,19 +4,16 @@ import { attemptGit } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { inspectedCandidate, ownedIdle, removeEmpty } from './leftover.ts';
 import type { Candidate, LeftoverScope, PruneInput } from './leftover.ts';
+import { operationReason } from './operation.ts';
 import { saveThenRemoveScratch } from './scratch-save.ts';
+import type { PatchSink } from './scratch-save.ts';
 import { SCRATCH_SUBFOLDER } from './worktree-plan.ts';
 
 export const LEGACY_SCRATCH_FOLDER = 'scratch-worktrees';
 
-export interface ScratchPatch {
-  readonly runID: string;
-  readonly name: string;
-  readonly patch: string;
-}
 export interface ScratchPruneInput extends PruneInput {
   readonly legacyRoot: string;
-  readonly save: (input: ScratchPatch) => Op<string | undefined>;
+  readonly sinkOf: (runID: string) => PatchSink;
 }
 export type ScratchPruneEnd =
   | {
@@ -25,6 +22,7 @@ export type ScratchPruneEnd =
       readonly name: string;
       readonly why: string;
       readonly patch: string | undefined;
+      readonly base: string | undefined;
     }
   | {
       readonly kind: 'kept';
@@ -74,7 +72,8 @@ function dirtyEnd(
       saveThenRemoveScratch(git, {
         path: entry.path,
         lock: scope.lock,
-        save: (patch) => input.save({ runID: mark, name, patch }),
+        name,
+        sink: input.sinkOf(mark),
       }),
     );
     return saved.kind === 'removed'
@@ -84,6 +83,7 @@ function dirtyEnd(
           name,
           why: `its changes are saved in ${saved.patch}`,
           patch: saved.patch,
+          base: saved.base,
         }
       : kept(entry, saved.reason);
   });
@@ -103,7 +103,14 @@ function endOf(
     const gone = await ctx.use(removeEmpty(git, scope, found));
     return gone === undefined
       ? undefined
-      : { kind: 'removed', path: gone.path, name: gone.name, why: NO_CHANGE, patch: undefined };
+      : {
+          kind: 'removed',
+          path: gone.path,
+          name: gone.name,
+          why: NO_CHANGE,
+          patch: undefined,
+          base: undefined,
+        };
   });
 }
 
@@ -116,6 +123,8 @@ function pruneScratch(
   return op('prune-one-scratch')(async (ctx) => {
     const mark = await ctx.use(ownedIdle(git, scope, entry));
     if (mark === undefined) return undefined;
+    const busy = await ctx.use(operationReason(git, entry.path));
+    if (busy !== undefined) return kept(entry, busy);
     const branch = `issue-${issueOfScratch(nameOf(entry.path)) ?? ''}`;
     const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
     if (!remote.ok) return kept(entry, 'the remote branch could not be read');

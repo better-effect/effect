@@ -41,7 +41,8 @@ const BASE_KEY = `pnpm nx run tools-plan-base-check:run --output-style=static --
 const LINT_KEY = 'pnpm nx run tools:changed-lint --output-style=static';
 const APPEND_KEY =
   'sh -c for f in "$@"; do printf "\\n" >> "$f"; done sh packages/a/src/x.ts packages/a/test/x.spec.ts';
-const RESTORE_KEY = 'git checkout -- packages/a/src/x.ts packages/a/test/x.spec.ts';
+const RESTORE_KEY =
+  'git -c core.hooksPath=/dev/null -c core.fsmonitor=false checkout -- packages/a/src/x.ts packages/a/test/x.spec.ts';
 const PREPARE = [
   'pnpm install --frozen-lockfile --prefer-offline',
   'pnpm nx run-many -t build -p lint',
@@ -116,6 +117,7 @@ function bed(seed: Seed = {}): Bed {
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
+    builtFiles: [],
     questionQueue: 730,
     hostRules: [],
     base: { mainSha: 'f'.repeat(40), dirty: [], newerSelf: false },

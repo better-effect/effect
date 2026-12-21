@@ -2,7 +2,7 @@ import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
-import { ranOf } from '@better-effect/zf-ports';
+import { GIT_NO_FSMONITOR, GIT_NO_HOOKS, ranOf } from '@better-effect/zf-ports';
 import type { Ran } from '@better-effect/zf-ports';
 import { lastLines, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
@@ -122,7 +122,15 @@ function changedLint(context: ScratchContext, cwd: string, issueText: string): O
     );
     const appendFailed = appended.kind === 'error' || appended.output.code !== 0;
     const lint = appendFailed ? undefined : await ctx.use(ranIn(context, cwd, 'pnpm', LINT_ARGS));
-    const restored = await ctx.use(ranIn(context, cwd, 'git', ['checkout', '--', ...paths]));
+    const restored = await ctx.use(
+      ranIn(context, cwd, 'git', [
+        ...GIT_NO_HOOKS,
+        ...GIT_NO_FSMONITOR,
+        'checkout',
+        '--',
+        ...paths,
+      ]),
+    );
     if (context.signal.aborted) return { kind: 'stopped' };
     const restoreNote =
       restored.kind === 'ran' && restored.output.code === 0

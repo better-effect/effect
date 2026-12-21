@@ -2,8 +2,15 @@ import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
-import { fakeGit, fakeLog, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import type { RunStanding, ScratchPatch } from '@better-effect/zf-worktrees';
+import {
+  FAKE_SHA,
+  fakeGit,
+  fakeLog,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import type { RunStanding } from '@better-effect/zf-worktrees';
 import { pruneAtStart } from '../src/wiring-leftovers.ts';
 
 const ROOT = '/main/.worktrees';
@@ -51,7 +58,7 @@ async function start(
   git: ReturnType<typeof fakeGit>,
   live: string | undefined,
   standing: Readonly<Record<string, RunStanding>> = {},
-  saved: ScratchPatch[] = [],
+  saved: { runID: string; name: string }[] = [],
   patchAt: string | null = '/runs/a.patch',
 ): Promise<ReturnType<typeof fakeLog>> {
   const log = fakeLog();
@@ -76,11 +83,14 @@ async function start(
       state: sampleState({ slots: [sampleSlot({ run: sampleRun({ worktree }) })] }),
       root: ROOT,
       legacyRoot: '/main/.git/ai-sdlc-scratchpad',
-      savePatch: (input) =>
-        op('save-patch')(async () => {
-          saved.push(input);
-          return Promise.resolve(patchAt ?? undefined);
-        }),
+      sinkOf: (runID) => ({
+        fileOf: (name) =>
+          op('file-of')(async () => {
+            saved.push({ runID, name });
+            return Promise.resolve(patchAt ?? undefined);
+          }),
+        seal: () => op('seal')(async () => Promise.resolve(true)),
+      }),
     }),
   );
   return log;
@@ -202,9 +212,9 @@ describe('start prune: unit tests generated from this BDD description: Given the
         { name: clean, mark: MINE, commits: 0 },
         { name: dirty, mark: MINE, commits: 0 },
       ],
-      { statuses: { [`${ROOT}/${dirty}`]: ['?? x.txt'] }, diffCached: 'diff --git a/x b/x\n+1\n' },
+      { statuses: { [`${ROOT}/${dirty}`]: ['?? x.txt'] } },
     );
-    const saved: ScratchPatch[] = [];
+    const saved: { runID: string; name: string }[] = [];
     const log = await start(git, undefined, {}, saved);
     expect(
       git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
@@ -212,9 +222,7 @@ describe('start prune: unit tests generated from this BDD description: Given the
       [`${ROOT}/${clean}`, false],
       [`${ROOT}/${dirty}`, true],
     ]);
-    expect(saved).toStrictEqual([
-      { runID: MINE, name: 'red-5-scratch', patch: 'diff --git a/x b/x\n+1\n' },
-    ]);
+    expect(saved).toStrictEqual([{ runID: MINE, name: 'red-5-scratch' }]);
     expect(log.events).toStrictEqual([
       {
         event: 'leftover-worktree-removed',
@@ -234,7 +242,7 @@ describe('start prune: unit tests generated from this BDD description: Given the
       },
       {
         event: 'scratch-patch-saved',
-        detail: { path: `${ROOT}/${dirty}`, patch: '/runs/a.patch' },
+        detail: { path: `${ROOT}/${dirty}`, patch: '/runs/a.patch', base: FAKE_SHA },
       },
     ]);
   });
@@ -259,7 +267,6 @@ describe('start prune: unit tests generated from this BDD description: Given the
     const dirty = 'scratch/x/red-5-scratch';
     const git = worldOf([{ name: dirty, mark: MINE, commits: 0 }], {
       statuses: { [`${ROOT}/${dirty}`]: ['?? x.txt'] },
-      diffCached: 'diff --git a/x b/x\n+1\n',
     });
     const log = await start(git, undefined, {}, [], null);
     expect(git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
@@ -268,7 +275,7 @@ describe('start prune: unit tests generated from this BDD description: Given the
         event: 'scratch-kept',
         detail: {
           path: `${ROOT}/${dirty}`,
-          reason: `the patch of ${ROOT}/${dirty} was not saved or not read back`,
+          reason: `no place for the patch of ${ROOT}/${dirty} is known`,
         },
       },
     ]);

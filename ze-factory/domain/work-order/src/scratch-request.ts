@@ -31,6 +31,7 @@ export type ScratchContext = Pick<
   | 'mainClone'
   | 'worktreesFolder'
   | 'nxCacheFolder'
+  | 'builtFiles'
   | 'signal'
 > & { readonly log?: Log };
 export interface ScratchTarget {

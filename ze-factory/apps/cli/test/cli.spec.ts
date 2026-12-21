@@ -450,6 +450,24 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     );
   });
 
+  it('[AD-CLI-14C] decodeConfig keeps the list of built files that a prepared room must hold, and refuses one that is missing, empty or not a list of texts (valid, invalid, exceptional)', () => {
+    const kept = decodeConfig(JSON.stringify({ ...sampleConfig(), builtFiles: ['a/dist/x.js'] }));
+    expect(kept.kind === 'ok' ? kept.value.builtFiles : undefined).toStrictEqual(['a/dist/x.js']);
+    for (const bad of [[], [1], 'a', null]) {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), builtFiles: bad }));
+      expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+        'the config file has no valid builtFiles',
+      );
+    }
+    const without = Object.fromEntries(
+      Object.entries(sampleConfig()).filter(([key]) => key !== 'builtFiles'),
+    );
+    const missing = decodeConfig(JSON.stringify(without));
+    expect(missing.kind === 'failure' ? missing.error.message : 'ok').toBe(
+      'the config file has no valid builtFiles',
+    );
+  });
+
   it('[AD-CLI-14B] decodeConfig keeps the number of the question queue, and refuses one that is no positive whole number or is missing (valid, invalid)', () => {
     const queue = decodeConfig(JSON.stringify({ ...sampleConfig(), questionQueue: 731 }));
     expect(queue.kind === 'ok' ? queue.value.questionQueue : undefined).toBe(731);

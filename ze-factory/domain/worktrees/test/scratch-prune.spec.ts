@@ -2,11 +2,11 @@ import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
-import { fakeGit } from '@better-effect/zf-testkit';
+import { FAKE_SHA, fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import type { LeftoverScope } from '../src/leftover.ts';
 import { pruneScratches } from '../src/scratch-prune.ts';
-import type { ScratchPatch, ScratchPruneEnd, ScratchPruneInput } from '../src/scratch-prune.ts';
+import type { ScratchPruneEnd, ScratchPruneInput } from '../src/scratch-prune.ts';
 import type { RunStanding } from '../src/standing.ts';
 
 const MAIN = '/main';
@@ -21,7 +21,6 @@ const RUN_FOLDER = `${ROOT}/scratch/${RUN.replaceAll('/', '-')}`;
 const SCRATCH = `${RUN_FOLDER}/red-12-scratch`;
 const LEGACY = `${ROOT}/plan-2-scratch-2`;
 const OLDEST = `${LEGACY_ROOT}/octo/mbp/mbp-worker-1@20261219T072507Z/scratch-worktrees/plan-review-3060-scratch`;
-const PATCH = 'diff --git a/x.txt b/x.txt\n+one\n';
 
 function standing(of: Readonly<Record<string, RunStanding>> = {}, fallback: RunStanding = 'ended') {
   return (runID: string): Op<RunStanding> =>
@@ -44,28 +43,30 @@ function world(
     ],
     marks: Object.fromEntries(paths.map((path) => [path, RUN])),
     instances: Object.fromEntries(paths.map((path) => [path, INSTANCE])),
-    diffCached: PATCH,
     ...patch,
   });
 }
 
 interface Saves {
-  readonly asked: ScratchPatch[];
+  readonly asked: { readonly runID: string; readonly name: string }[];
   readonly input: ScratchPruneInput;
 }
 
 function inputOf(result: string | null = '/runs/saved.patch', keep: string[] = []): Saves {
-  const asked: ScratchPatch[] = [];
+  const asked: { runID: string; name: string }[] = [];
   return {
     asked,
     input: {
       root: ROOT,
       keep: new Set(keep),
       legacyRoot: LEGACY_ROOT,
-      save: (request) => async () => {
-        asked.push(request);
-        return Promise.resolve(ok(result ?? undefined));
-      },
+      sinkOf: (runID) => ({
+        fileOf: (name) => async () => {
+          asked.push({ runID, name });
+          return Promise.resolve(ok(result ?? undefined));
+        },
+        seal: () => async () => Promise.resolve(ok(true)),
+      }),
     },
   };
 }
@@ -93,6 +94,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
         name: 'red-12-scratch',
         why: 'it holds no commit and no change of its own',
         patch: undefined,
+        base: undefined,
       },
     ]);
     expect(removes(git)).toStrictEqual([[SCRATCH, false]]);
@@ -109,13 +111,14 @@ describe('scratch prune at start: unit tests generated from this BDD description
         name: 'red-12-scratch',
         why: 'its changes are saved in /runs/saved.patch',
         patch: '/runs/saved.patch',
+        base: FAKE_SHA,
       },
     ]);
-    expect(saves.asked).toStrictEqual([{ runID: RUN, name: 'red-12-scratch', patch: PATCH }]);
+    expect(saves.asked).toStrictEqual([{ runID: RUN, name: 'red-12-scratch' }]);
     expect(removes(git)).toStrictEqual([[SCRATCH, true]]);
     const order = git.calls.map((call) => call.method);
-    expect(order.indexOf('stageAll')).toBeLessThan(order.indexOf('diffCached'));
-    expect(order.indexOf('diffCached')).toBeLessThan(order.indexOf('removeWorktree'));
+    expect(order.indexOf('stageAll')).toBeLessThan(order.indexOf('writePatch'));
+    expect(order.indexOf('checkPatchApplied')).toBeLessThan(order.indexOf('removeWorktree'));
   });
 
   it('[ADSP-03] the three places of scratch worktrees are pruned, and a path outside them, a deeper path, a room, a branch worktree and a name that is no scratch stay (valid, invalid)', async () => {
@@ -205,20 +208,27 @@ describe('scratch prune at start: unit tests generated from this BDD description
         kind: 'kept',
         path: SCRATCH,
         name: 'red-12-scratch',
-        reason: `the patch of ${SCRATCH} was not saved or not read back`,
+        reason: `no place for the patch of ${SCRATCH} is known`,
       },
     ]);
     expect(removes(unsaved)).toStrictEqual([]);
-    const empty = world({ ...dirty, diffCached: '' });
+    const empty = world({ ...dirty, rawCached: '' });
     expect((await pruned(empty, inputOf())).map((end) => end.kind)).toStrictEqual(['kept']);
     expect(removes(empty)).toStrictEqual([]);
-    for (const method of ['stageAll', 'diffCached'] as const) {
+    for (const method of [
+      'stageAll',
+      'diffCachedRaw',
+      'writePatch',
+      'checkPatchApplied',
+    ] as const) {
       const git = world(dirty);
       git.failNext(method, 'broken');
       const saves = inputOf();
       expect((await pruned(git, saves)).map((end) => end.kind)).toStrictEqual(['kept']);
       expect(removes(git)).toStrictEqual([]);
-      expect(saves.asked).toStrictEqual([]);
+      expect(saves.asked.length > 0).toBe(
+        method === 'writePatch' || method === 'checkPatchApplied',
+      );
     }
   });
 
@@ -249,5 +259,56 @@ describe('scratch prune at start: unit tests generated from this BDD description
     git.failNext('removeWorktree', 'locked');
     expect(await pruned(git, inputOf())).toStrictEqual([]);
     expect(removes(git)).toStrictEqual([[SCRATCH, false]]);
+  });
+
+  it('[ADSP-10] a scratch with a rebase, merge, am, cherry-pick or bisect in progress stays with a reason, clean or not, and nothing is written or removed (invalid)', async () => {
+    for (const statuses of [{}, { [SCRATCH]: ['?? x.txt'] }]) {
+      for (const operation of ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'BISECT_LOG']) {
+        const git = world({ statuses, operations: { [SCRATCH]: operation } });
+        const saves = inputOf();
+        expect(await pruned(git, saves)).toStrictEqual([
+          {
+            kind: 'kept',
+            path: SCRATCH,
+            name: 'red-12-scratch',
+            reason: `an operation is in progress in it (${operation})`,
+          },
+        ]);
+        expect(removes(git)).toStrictEqual([]);
+        expect(saves.asked).toStrictEqual([]);
+      }
+    }
+  });
+
+  it('[ADSP-11] a scratch that holds a nested repository stays with a reason and is never forced (invalid)', async () => {
+    const git = world({
+      statuses: { [SCRATCH]: ['?? nested/'] },
+      rawCached: ':000000 160000 0000000 1111111 A\tnested\n',
+    });
+    const saves = inputOf();
+    expect(await pruned(git, saves)).toStrictEqual([
+      {
+        kind: 'kept',
+        path: SCRATCH,
+        name: 'red-12-scratch',
+        reason: `${SCRATCH} holds a nested repository or worktree that a patch cannot hold`,
+      },
+    ]);
+    expect(removes(git)).toStrictEqual([]);
+    expect(saves.asked).toStrictEqual([]);
+  });
+
+  it('[ADSP-12] an operation state that cannot be read keeps the scratch with a reason (exceptional)', async () => {
+    const git = world();
+    git.failNext('operationIn', 'fatal: not a git repository');
+    expect(await pruned(git, inputOf())).toStrictEqual([
+      {
+        kind: 'kept',
+        path: SCRATCH,
+        name: 'red-12-scratch',
+        reason: 'its operation state cannot be read: fatal: not a git repository',
+      },
+    ]);
+    expect(removes(git)).toStrictEqual([]);
   });
 });

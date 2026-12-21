@@ -75,6 +75,7 @@ function bed(
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
+    builtFiles: [],
     signal: controller.signal,
   };
   return { context, git, exec, files, controller };
@@ -99,7 +100,7 @@ describe('upfront scratch worktree: unit tests generated from this BDD descripti
       UPFRONT_INDEX,
     ]);
     expect(b.files.texts.get(`${SAMPLE_RUN_DIR}/inputs/${UPFRONT_INDEX}`)).toBe(
-      `Your scratch worktree is \`${FIRST}\`, detached at \`issue-branch\`, installed and built. The agent-director made it before your order and removes it at the end of the run. A request \`scratch-worktree\` with the base \`issue-branch\` answers with this folder again while it holds no change.\n`,
+      `Your scratch worktree is \`${FIRST}\`, detached at \`issue-branch\`, installed and built. The agent-director made it before your order. The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order. A request \`scratch-worktree\` with the base \`issue-branch\` answers with this folder again while it holds no change.\n`,
     );
   });
 

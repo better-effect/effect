@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
@@ -7,6 +8,7 @@ import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { HOOK_FILE } from '../src/prepare.ts';
 import { roomPathOf } from '../src/room.ts';
 import {
+  MODULES_FILE,
   ROOM_PREPARED_FILE,
   acquireRoom,
   isSlotRoomPath,
@@ -25,8 +27,27 @@ const SLOT_ROOM = slotRoomPathOf(MAIN_CLONE, '.worktrees', SLOT);
 const RUN_ROOM = roomPathOf(MAIN_CLONE, '.worktrees', RUN);
 const MAIN = 'a'.repeat(40);
 const MOVED = 'b'.repeat(40);
-const HOOKED = { [`${SLOT_ROOM}/${HOOK_FILE}`]: 'hook', [`${RUN_ROOM}/${HOOK_FILE}`]: 'hook' };
-const MARKER = `${SLOT_ROOM}/${ROOM_PREPARED_FILE}`;
+const BUILT_ENTRIES = ['dist-a/index.js', 'dist-b/main.js'];
+const MODULES_TEXT = 'layout: hoisted';
+const HASH = createHash('sha256').update(MODULES_TEXT).digest('hex');
+function preparedFiles(room: string): Record<string, string> {
+  const files: Record<string, string> = {
+    [`${room}/${HOOK_FILE}`]: 'hook',
+    [`${room}/${MODULES_FILE}`]: MODULES_TEXT,
+  };
+  for (const entry of BUILT_ENTRIES) files[`${room}/${entry}`] = 'built';
+  return files;
+}
+
+function without(files: Readonly<Record<string, string>>, ...keys: string[]) {
+  return Object.fromEntries(Object.entries(files).filter(([key]) => !keys.includes(key)));
+}
+
+const HOOKED: Readonly<Record<string, string>> = {
+  ...preparedFiles(SLOT_ROOM),
+  ...preparedFiles(RUN_ROOM),
+};
+const PREPARED = { [`${SLOT_ROOM}::${ROOM_PREPARED_FILE}`]: `${MAIN}\n${HASH}\n` };
 const FIVE = 5;
 
 function gitWith(patch: Parameters<typeof fakeGit>[0] = {}): ReturnType<typeof fakeGit> {
@@ -42,6 +63,7 @@ function carriedGit(patch: Parameters<typeof fakeGit>[0] = {}): ReturnType<typeo
     worktrees: [{ path: SLOT_ROOM, head: MAIN, branch: undefined }],
     marks: { [SLOT_ROOM]: OLD_RUN },
     instances: { [SLOT_ROOM]: INSTANCE },
+    gitFiles: PREPARED,
     ...patch,
   });
 }
@@ -56,6 +78,7 @@ function askOf(
     instance: INSTANCE,
     path: SLOT_ROOM,
     fallback: RUN_ROOM,
+    built: BUILT_ENTRIES,
     files,
     prepare:
       exec === undefined
@@ -70,6 +93,10 @@ function askOf(
             },
           },
   };
+}
+
+async function markerOf(git: ReturnType<typeof fakeGit>): Promise<string | undefined> {
+  return valueOf(await run(git.readGitFile(SLOT_ROOM, ROOM_PREPARED_FILE)));
 }
 
 function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
@@ -100,12 +127,12 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     });
     expect(exec.calls).toHaveLength(FIVE);
     expect(exec.calls.every((call) => call.cwd === SLOT_ROOM)).toBe(true);
-    expect(files.texts.get(MARKER)).toBe(`${MAIN}\n`);
+    expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
 
   it('[ADRU-03] a room of an earlier order that is clean, detached at the current main and prepared is marked with the new run and used with no add and no prepare (valid)', async () => {
     const git = carriedGit();
-    const files = memoryFolder({ ...HOOKED, [MARKER]: `${MAIN}\n` });
+    const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
     const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(got).toStrictEqual({
@@ -125,7 +152,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
 
   it('[ADRU-04] a room that this run already holds is used again with no mark, no add and no prepare (valid)', async () => {
     const git = carriedGit({ marks: { [SLOT_ROOM]: RUN } });
-    const files = memoryFolder({ ...HOOKED, [MARKER]: `${MAIN}\n` });
+    const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
     const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'same-run', prepared: true });
@@ -138,7 +165,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     const git = carriedGit({
       worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: undefined }],
     });
-    const files = memoryFolder({ ...HOOKED, [MARKER]: `${MOVED}\n` });
+    const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
     const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(got).toStrictEqual({
@@ -152,7 +179,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
       { method: 'removeWorktree', args: [SLOT_ROOM, false] },
     ]);
     expect(exec.calls).toHaveLength(FIVE);
-    expect(files.texts.get(MARKER)).toBe(`${MAIN}\n`);
+    expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
 
   it('[ADRU-06] a room on a branch is not reused even when its head is main, it is removed and made again (invalid)', async () => {
@@ -179,7 +206,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
 
   it('[ADRU-08] a room with an ignored file outside the build folders is kept and is not reused, while an ignored build folder does not count (invalid)', async () => {
     const dirty = carriedGit({ ignored: { [SLOT_ROOM]: ['notes/todo.txt'] } });
-    const files = memoryFolder({ ...HOOKED, [MARKER]: `${MAIN}\n` });
+    const files = memoryFolder(HOOKED);
     const got = valueOf(await run(acquireRoom(dirty, serialLock(), askOf(files))));
     expect(got).toMatchObject({ kind: 'ready', path: RUN_ROOM, how: 'made' });
     expect(methods(dirty)).not.toContain('removeWorktree');
@@ -228,23 +255,25 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
   });
 
   it('[ADRU-11] a clean room with no marker is used with no add and prepared in place, and the marker is written (valid)', async () => {
-    const git = carriedGit();
+    const git = carriedGit({ gitFiles: {} });
     const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
     const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused', prepared: true });
     expect(exec.calls).toHaveLength(FIVE);
     expect(methods(git)).not.toContain('addWorktree');
-    expect(files.texts.get(MARKER)).toBe(`${MAIN}\n`);
+    expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
 
   it('[ADRU-12] a marker with another sha than the head of the room does not count as prepared (invalid)', async () => {
-    const git = carriedGit();
-    const files = memoryFolder({ ...HOOKED, [MARKER]: `${MOVED}\n` });
+    const git = carriedGit({
+      gitFiles: { [`${SLOT_ROOM}::${ROOM_PREPARED_FILE}`]: `${MOVED}\n${HASH}\n` },
+    });
+    const files = memoryFolder(HOOKED);
     const exec = scriptedExec();
     valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(exec.calls).toHaveLength(FIVE);
-    expect(files.texts.get(MARKER)).toBe(`${MAIN}\n`);
+    expect(await markerOf(git)).toBe(`${MAIN}\n${HASH}\n`);
   });
 
   it('[ADRU-13] with no prepare asked an unprepared room is returned as it is and prepared false (valid)', async () => {
@@ -271,7 +300,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
       log: '/main/.git/scratch/run/logs/prepare-1.log',
       kept: [],
     });
-    expect(files.texts.has(MARKER)).toBe(false);
+    expect(await markerOf(git)).toBeUndefined();
   });
 
   it('[ADRU-15] a stop during the prepare is reported as stopped and writes no marker (exceptional)', async () => {
@@ -290,7 +319,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
       await run(acquireRoom(git, serialLock(), askOf(files, exec, controller.signal))),
     );
     expect(got).toStrictEqual({ kind: 'stopped', path: SLOT_ROOM });
-    expect(files.texts.has(MARKER)).toBe(false);
+    expect(await markerOf(git)).toBeUndefined();
   });
 
   it('[ADRU-16] an origin/main that cannot be read or resolved, or a worktree list that cannot be read, fails the acquire before any change (exceptional)', async () => {
@@ -368,5 +397,85 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(
       valueOf(await run(retireRooms(retired, serialLock(), { root: ROOT, instance: INSTANCE }))),
     ).toStrictEqual([]);
+  });
+
+  it('[ADRU-21] the marker lives in the git folder of the room with the head and the hash of the module list, and no file of the work tree carries it (valid, invalid)', async () => {
+    const git = gitWith();
+    const files = memoryFolder(HOOKED);
+    valueOf(await run(acquireRoom(git, serialLock(), askOf(files, scriptedExec()))));
+    expect(git.calls.filter((call) => call.method === 'writeGitFile')).toStrictEqual([
+      {
+        method: 'writeGitFile',
+        args: [SLOT_ROOM, ROOM_PREPARED_FILE, `${MAIN}\n${HASH}\n`],
+      },
+    ]);
+    expect([...files.texts.keys()].some((key) => key.endsWith(ROOM_PREPARED_FILE))).toBe(false);
+    expect(files.calls.some((call) => call.includes('.nx/room-prepared'))).toBe(false);
+  });
+
+  it('[ADRU-22] a marker file that a model writes into the work tree is no proof, only the marker in the git folder counts (invalid)', async () => {
+    const git = carriedGit({ gitFiles: {} });
+    const files = memoryFolder({ ...HOOKED, [`${SLOT_ROOM}/.nx/room-prepared`]: `${MAIN}\n` });
+    const exec = scriptedExec();
+    valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
+    expect(exec.calls).toHaveLength(FIVE);
+  });
+
+  it('[ADRU-23] a changed module list is prepared again in place with no failure, and the marker holds the new hash (invalid)', async () => {
+    const git = carriedGit();
+    const files = memoryFolder({ ...HOOKED, [`${SLOT_ROOM}/${MODULES_FILE}`]: 'layout: other' });
+    const exec = scriptedExec();
+    const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused', prepared: true });
+    expect(exec.calls).toHaveLength(FIVE);
+    const fresh = createHash('sha256').update('layout: other').digest('hex');
+    expect(await markerOf(git)).toBe(`${MAIN}\n${fresh}\n`);
+  });
+
+  it('[ADRU-24] a missing built entry of a package that the prepare builds, one by one, is prepared again in place with no failure (invalid)', async () => {
+    for (const entry of BUILT_ENTRIES) {
+      const git = carriedGit();
+      const seeded = without(HOOKED, `${SLOT_ROOM}/${entry}`);
+      const exec = scriptedExec();
+      const got = valueOf(
+        await run(acquireRoom(git, serialLock(), askOf(memoryFolder(seeded), exec))),
+      );
+      expect(got, entry).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused' });
+      expect(exec.calls, entry).toHaveLength(FIVE);
+    }
+  });
+
+  it('[ADRU-25] a room with no module list is not marked after the prepare and is reported as not prepared, and a marker that cannot be read counts as not prepared (exceptional)', async () => {
+    const bare = carriedGit({ gitFiles: {} });
+    const seeded = without(HOOKED, `${SLOT_ROOM}/${MODULES_FILE}`);
+    const got = valueOf(
+      await run(acquireRoom(bare, serialLock(), askOf(memoryFolder(seeded), scriptedExec()))),
+    );
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, prepared: false });
+    expect(await markerOf(bare)).toBeUndefined();
+    const unread = carriedGit();
+    unread.failNext('readGitFile', 'cannot read');
+    const exec = scriptedExec();
+    valueOf(await run(acquireRoom(unread, serialLock(), askOf(memoryFolder(HOOKED), exec))));
+    expect(exec.calls).toHaveLength(FIVE);
+  });
+
+  it('[ADRU-26] a marker that cannot be written leaves the room ready and not prepared, and the next order prepares it again (exceptional)', async () => {
+    const git = carriedGit({ gitFiles: {} });
+    git.failNext('writeGitFile', 'disk full');
+    const got = valueOf(
+      await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED), scriptedExec()))),
+    );
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, prepared: false });
+  });
+
+  it('[ADRU-27] with no built entry asked a room is reused on the marker and the module list alone (valid)', async () => {
+    const git = carriedGit();
+    const seeded = without(HOOKED, ...BUILT_ENTRIES.map((entry) => `${SLOT_ROOM}/${entry}`));
+    const exec = scriptedExec();
+    const ask = { ...askOf(memoryFolder(seeded), exec), built: [] };
+    const got = valueOf(await run(acquireRoom(git, serialLock(), ask)));
+    expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused', prepared: true });
+    expect(exec.calls).toHaveLength(0);
   });
 });

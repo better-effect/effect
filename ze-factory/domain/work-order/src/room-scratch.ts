@@ -50,6 +50,7 @@ export function roomScratchOf(
         instance: context.instance,
         path: slotRoomPathOf(context.mainClone, context.worktreesFolder, target.slot),
         fallback: roomPathOf(context.mainClone, context.worktreesFolder, target.runId),
+        built: context.builtFiles,
         files: context.files,
         prepare: {
           exec: context.exec,

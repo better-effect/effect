@@ -175,6 +175,7 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
+    builtFiles: [],
     questionQueue: 730,
     hostRules: [HOST_RULE],
     base: { mainSha: 'f'.repeat(40), dirty: [], newerSelf: false },

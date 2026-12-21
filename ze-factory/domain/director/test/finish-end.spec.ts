@@ -118,14 +118,14 @@ describe('finish end of the harness: unit tests generated from this BDD descript
     expect(bench.timeline[0]).toMatch(/^processesIn/u);
   });
 
-  it('[FIN-54] a worker run with no worktree whose harness did not exit keeps the room of its slot and the trace names that path (valid)', async () => {
+  it('[FIN-80] a worker run with no worktree whose harness did not exit keeps the room of its slot and the trace names that path (valid)', async () => {
     const bench = await started(roomSeed({ [SLOT_ROOM]: SAMPLE_RUN }));
     await runFinish(bench);
     expect(removals(bench)).toBe(0);
     expect(lastTrace(bench)).toContain(`worktree kept: ${SLOT_ROOM} (the harness did not exit)`);
   });
 
-  it('[FIN-55] a worker run whose slot room carries no mark of this run, or whose mark cannot be read, names the room of its own run (invalid, exceptional)', async () => {
+  it('[FIN-81] a worker run whose slot room carries no mark of this run, or whose mark cannot be read, names the room of its own run (invalid, exceptional)', async () => {
     const foreign = await started(roomSeed({ [SLOT_ROOM]: 'another-run' }));
     await runFinish(foreign);
     expect(lastTrace(foreign)).toContain(`worktree kept: ${RUN_ROOM} (the harness did not exit)`);
@@ -135,7 +135,7 @@ describe('finish end of the harness: unit tests generated from this BDD descript
     expect(lastTrace(unread)).toContain(`worktree kept: ${RUN_ROOM} (the harness did not exit)`);
   });
 
-  it('[FIN-56] a job run keeps and names the room of its own run, even when a slot room carries the same mark (valid)', async () => {
+  it('[FIN-82] a job run keeps and names the room of its own run, even when a slot room carries the same mark (valid)', async () => {
     const bench = await started(roomSeed({ [SLOT_ROOM]: SAMPLE_RUN }));
     await run(
       bench.cell.update((state) => ({

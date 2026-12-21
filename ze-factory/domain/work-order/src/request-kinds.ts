@@ -31,6 +31,7 @@ export interface RequestContext {
   readonly mainClone: string;
   readonly worktreesFolder: string;
   readonly nxCacheFolder: string;
+  readonly builtFiles: readonly string[];
   readonly questionQueue: number;
   readonly markerTexts: readonly MarkerText[];
   readonly rows: readonly TransitionRowView[];

@@ -113,6 +113,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     nxCacheFolder: text1(root, 'nxCacheFolder', 'nxCacheFolder'),
     limitsFile: text1(root, 'limitsFile', 'limitsFile'),
     markersFile: text1(root, 'markersFile', 'markersFile'),
+    builtFiles: list(root, 'builtFiles'),
     transitionFiles: list(root, 'transitionFiles'),
     routeFiles: list(root, 'routeFiles'),
     inputsBeforeExecutionFile: text1(
