@@ -420,6 +420,31 @@ describe('input-requests: unit tests generated from this BDD description: Given 
     );
   });
 
+  it('[ADIR-20C] a later request for the same base reuses the fresh clean scratch that was made after a dirty one, and makes no third one (valid)', async () => {
+    const b = bed();
+    const dirtyAt = `${SCRATCH}/plan-12-scratch`;
+    const dirty = fakeGit({ status: [' M a.ts'] });
+    const git: FakeGit = {
+      ...b.git,
+      status: (cwd) => (cwd === dirtyAt ? dirty.status(cwd) : b.git.status(cwd)),
+    };
+    const context: RequestContext = { ...b.context, git };
+    const ask = async (): Promise<string | undefined> => {
+      const out = followUp(
+        valueOf(
+          await run(
+            answerRequests(context, b.runOf, [{ kind: 'scratch-worktree', base: 'origin/main' }]),
+          ),
+        ),
+      );
+      return out.cause.kind === 'inputs' ? out.cause.scratch?.path : undefined;
+    };
+    expect(await ask()).toBe(dirtyAt);
+    expect(await ask()).toBe(`${dirtyAt}-2`);
+    expect(await ask()).toBe(`${dirtyAt}-2`);
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(2);
+  });
+
   it('[ADIR-21] an own-issue read that fails: the error goes to issue-<n>-r<round>.md and the first issue.md stays, and the failed request is listed', async () => {
     const b = bed({ state: 'plan' });
     b.files.texts.set(`${INPUTS}/issue.md`, 'the first inputs');
