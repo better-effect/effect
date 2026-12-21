@@ -2,6 +2,7 @@ import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { CODEX_SERVICES, codexEvent, isCodexService } from './events.ts';
 import { codexSessionDirectory } from './session-directory.ts';
 import { CODEX_COMPLETED, codexUsage } from './usage.ts';
+import { CODEX_BINARY } from '../binary.ts';
 
 export const codexTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'codex',
@@ -11,7 +12,7 @@ export const codexTelemetry: HarnessTelemetry = Object.freeze({
   ]),
   provider: undefined,
   services: CODEX_SERVICES,
-  processNames: Object.freeze(['codex']),
+  processNames: Object.freeze([CODEX_BINARY]),
   sessionDirectory: codexSessionDirectory,
   quirks: Object.freeze({
     slotPromptResetsReads: true,

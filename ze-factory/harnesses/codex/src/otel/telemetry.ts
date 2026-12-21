@@ -15,6 +15,7 @@ import {
 } from '@better-effect/zf-harness-contract/otel';
 import type { OtelSetup, OtelTarget, SetupError } from '@better-effect/zf-harness-contract/otel';
 import { CODEX_BLOCK, hasBlock, otelOnly, otelTableCount, withoutOtel } from './setup-codex.ts';
+import { CODEX_BINARY } from '../binary.ts';
 
 const NAME = 'Codex';
 const PRIOR_FILE = 'prior-codex-otel.toml';
@@ -29,7 +30,7 @@ function priorFile(setup: OtelSetup): string {
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
-  return hasTool(setup, 'codex', path.dirname(configFile(setup)));
+  return hasTool(setup, CODEX_BINARY, path.dirname(configFile(setup)));
 }
 
 function check(setup: OtelSetup): Op<void, SetupError> {

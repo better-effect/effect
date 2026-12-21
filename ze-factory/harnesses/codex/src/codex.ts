@@ -11,9 +11,11 @@ import {
   noEnv,
   outputOf,
   plainText,
+  markerClearProof,
   pluginOf,
 } from '@better-effect/zf-harness-contract';
 import { codexTarget, codexTelemetry } from './otel/index.ts';
+import { CODEX_BINARY } from './binary.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -62,17 +64,17 @@ export function codexModels(stdout: string): readonly string[] | undefined {
 
 function login(exec: Exec): Op<LoginKind> {
   return op('codex-login')(async (ctx) => {
-    const output = await ctx.use(outputOf(exec, 'codex', ['login', 'status']));
+    const output = await ctx.use(outputOf(exec, CODEX_BINARY, ['login', 'status']));
     return output === undefined ? 'unknown' : codexLoginKind(`${output.stdout}\n${output.stderr}`);
   });
 }
 
 function models(exec: Exec): Op<readonly string[]> {
   return op('codex-models')(async (ctx) => {
-    const first = await ctx.use(outputOf(exec, 'codex', ['debug', 'models']));
+    const first = await ctx.use(outputOf(exec, CODEX_BINARY, ['debug', 'models']));
     const listed = first === undefined ? undefined : codexModels(first.stdout);
     if (listed !== undefined) return listed;
-    const bundled = await ctx.use(outputOf(exec, 'codex', ['debug', 'models', '--bundled']));
+    const bundled = await ctx.use(outputOf(exec, CODEX_BINARY, ['debug', 'models', '--bundled']));
     return (bundled === undefined ? undefined : codexModels(bundled.stdout)) ?? [];
   });
 }
@@ -80,6 +82,7 @@ function models(exec: Exec): Op<readonly string[]> {
 export const codexHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'codex',
+    binary: CODEX_BINARY,
     displayName: 'Codex',
     exec: host.exec,
     docs: CODEX_DOCS,
@@ -104,6 +107,7 @@ export const codexHarness: HarnessFactory = (host) =>
     reportsStatus: true,
     startNotice: CODEX_NOTICE,
     clearCommand: '/new',
+    clearProof: markerClearProof,
     telemetry: codexTarget,
     usage: codexTelemetry,
   });

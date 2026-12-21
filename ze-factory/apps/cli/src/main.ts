@@ -62,7 +62,7 @@ function entryOf(): Op<number, ContributeExit> {
     const phase = phaseOne({ factories: HARNESSES, base, buildExec: execOf });
     if (phase.kind === 'failure') return ctx.fail(phase.error);
     if (phase.kind !== 'ok') return panic(causeOf(phase));
-    const { exec, ids } = phase.value;
+    const { exec, plugins } = phase.value;
     const counter = ghCounter();
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
@@ -78,7 +78,7 @@ function entryOf(): Op<number, ContributeExit> {
       SESSION_HOSTS.herdr({
         command,
         exec,
-        harnessOf: programLookup(ids),
+        harnessOf: programLookup(plugins),
       });
     const git: ContributeDeps['git'] = (clone) => gitPort({ mainClone: clone, exec });
     const tracker: ContributeDeps['tracker'] = (repository) =>

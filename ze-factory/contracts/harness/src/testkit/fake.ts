@@ -1,10 +1,14 @@
 import { ok } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import { NO_DENIED } from '@better-effect/zf-model';
-import type { Dialog, HarnessPlugin } from '../contract.ts';
+import type { ClearProof, Dialog, HarnessPlugin } from '../contract.ts';
+import { markerClearProof } from '../clear-proof.ts';
 import { fakeTarget, fakeUsage } from './fake-otel.ts';
 
 export interface FakeSeed {
+  readonly binary?: string;
+  readonly processNames?: readonly string[];
+  readonly clearProof?: ClearProof;
   readonly version?: string | null;
   readonly login?: LoginKind;
   readonly models?: readonly string[];
@@ -147,23 +151,28 @@ function constantsOf(id: HarnessID): Constants {
     : CONSTANTS[known];
 }
 
+function authOf(seed: FakeSeed, constants: Constants, binary: string): HarnessPlugin['auth'] {
+  return {
+    loginKind: () => async () => Promise.resolve(ok(seed.login ?? 'subscription')),
+    loginFix: seed.binary === undefined ? constants.loginFix : `${binary} login`,
+    keyVariables: constants.keyVariables,
+    deniedVariables: seed.denied ?? constants.denied,
+  };
+}
+
 export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
   const constants = constantsOf(id);
   const version = seed.version === undefined ? FAKE_VERSION : (seed.version ?? undefined);
+  const binary = seed.binary ?? id;
   return {
     id,
     displayName: constants.displayName,
     install: {
-      command: id,
+      binary,
       docs: constants.docs,
       installed: () => async () => Promise.resolve(ok(version)),
     },
-    auth: {
-      loginKind: () => async () => Promise.resolve(ok(seed.login ?? 'subscription')),
-      loginFix: constants.loginFix,
-      keyVariables: constants.keyVariables,
-      deniedVariables: seed.denied ?? constants.denied,
-    },
+    auth: authOf(seed, constants, binary),
     models: {
       list: () => async () => Promise.resolve(ok(seed.models ?? [`${id}-fake-model`])),
       normalize: constants.normalize,
@@ -173,16 +182,16 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
           : { line: seed.modelProof, prefixes: constants.proofPrefixes },
     },
     session: {
-      startCommand: ({ model, slot }) => [id, ...constants.startArgs(model, slot)],
+      startCommand: ({ model, slot }) => [binary, ...constants.startArgs(model, slot)],
       startEnv: constants.startEnv,
       dialogs: seed.dialogs ?? constants.dialogs,
       exitKeys: constants.exitKeys,
       reportsStatus: seed.verified ?? true,
       startNotice: undefined,
     },
-    clear: { command: constants.clearCommand },
-    telemetry: fakeTarget(id, constants.displayName),
-    usage: fakeUsage(id),
+    clear: { command: constants.clearCommand, proof: seed.clearProof ?? markerClearProof },
+    telemetry: fakeTarget(id, constants.displayName, binary),
+    usage: fakeUsage(id, seed.processNames ?? [binary]),
   };
 }
 

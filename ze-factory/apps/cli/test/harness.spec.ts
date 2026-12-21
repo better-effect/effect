@@ -376,7 +376,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       undefined,
       false,
     ]);
-    expect(harnessOf(list, 'grok')?.install.command).toBe('grok');
+    expect(harnessOf(list, 'grok')?.install.binary).toBe('grok');
     expect(harnessOf([], 'grok')).toBeUndefined();
     const claude = harnessOf(list, 'claude');
     if (claude === undefined) return unreachable('expected claude');

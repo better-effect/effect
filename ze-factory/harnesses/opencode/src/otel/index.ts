@@ -8,6 +8,7 @@ import {
   opencodeLineUsage,
   opencodeSources,
 } from './usage.ts';
+import { OPENCODE_BINARY } from '../binary.ts';
 
 export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
   harness: 'opencode',
@@ -18,7 +19,7 @@ export const opencodeTelemetry: HarnessTelemetry = Object.freeze({
   ]),
   provider: Object.freeze({ driver: 'opencode', env: OPENCODE_ENV }),
   services: Object.freeze([OPENCODE_SERVICE]),
-  processNames: Object.freeze(['opencode']),
+  processNames: Object.freeze([OPENCODE_BINARY]),
   sessionDirectory: opencodeSessionDirectory,
   quirks: Object.freeze({ ...NO_QUIRKS, sharedProcess: true }),
   logs: undefined,

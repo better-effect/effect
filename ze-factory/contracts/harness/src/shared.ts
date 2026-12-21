@@ -4,7 +4,13 @@ import type { Op } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { NO_DENIED } from '@better-effect/zf-model';
-import type { Dialog, HarnessPlugin, HarnessStartInput, ModelProof } from './contract.ts';
+import type {
+  ClearProof,
+  Dialog,
+  HarnessPlugin,
+  HarnessStartInput,
+  ModelProof,
+} from './contract.ts';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
 export const HARNESS_COMMAND_LIMIT_MS = 25_000;
@@ -39,6 +45,7 @@ export function installedVersion(exec: Exec, command: string): Op<string | undef
 
 export interface PluginSeed {
   readonly id: HarnessID;
+  readonly binary: string;
   readonly displayName: string;
   readonly exec: Exec;
   readonly docs: string;
@@ -56,6 +63,7 @@ export interface PluginSeed {
   readonly reportsStatus?: boolean;
   readonly startNotice?: string;
   readonly clearCommand: string;
+  readonly clearProof: ClearProof;
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;
 }
@@ -75,9 +83,9 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
     id: seed.id,
     displayName: seed.displayName,
     install: {
-      command: seed.id,
+      binary: seed.binary,
       docs: seed.docs,
-      installed: () => installedVersion(seed.exec, seed.id),
+      installed: () => installedVersion(seed.exec, seed.binary),
     },
     auth: {
       loginKind: seed.loginKind,
@@ -87,14 +95,14 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
     },
     models: { list: seed.modelList, normalize: seed.normalize ?? identity, proof: seed.proof },
     session: {
-      startCommand: (input) => [seed.id, ...seed.startArgs(input)],
+      startCommand: (input) => [seed.binary, ...seed.startArgs(input)],
       startEnv: seed.startEnv,
       dialogs: seed.dialogs ?? [],
       exitKeys: seed.exitKeys,
       reportsStatus: seed.reportsStatus ?? false,
       startNotice: seed.startNotice,
     },
-    clear: { command: seed.clearCommand },
+    clear: { command: seed.clearCommand, proof: seed.clearProof },
     telemetry: seed.telemetry,
     usage: seed.usage,
   };

@@ -9,9 +9,11 @@ import {
   noEnv,
   outputOf,
   plainText,
+  markerClearProof,
   pluginOf,
 } from '@better-effect/zf-harness-contract';
 import { grokTarget, grokTelemetry } from './otel/index.ts';
+import { GROK_BINARY } from './binary.ts';
 
 export const GROK_DOCS = 'https://grok.com/product/build';
 export const GROK_KEY_VARIABLES: readonly string[] = Object.freeze(['XAI_API_KEY', 'GROK_API_KEY']);
@@ -41,12 +43,13 @@ export function grokModels(stdout: string): readonly string[] {
 }
 
 function listed(exec: Exec): Op<ExecOutput | undefined> {
-  return outputOf(exec, 'grok', ['models']);
+  return outputOf(exec, GROK_BINARY, ['models']);
 }
 
 export const grokHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'grok',
+    binary: GROK_BINARY,
     displayName: 'Grok',
     exec: host.exec,
     docs: GROK_DOCS,
@@ -68,6 +71,7 @@ export const grokHarness: HarnessFactory = (host) =>
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     clearCommand: '/clear',
+    clearProof: markerClearProof,
     telemetry: grokTarget,
     usage: grokTelemetry,
   });

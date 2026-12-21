@@ -20,6 +20,7 @@ import type {
   Prior,
   SetupError,
 } from '@better-effect/zf-harness-contract/otel';
+import { OPENCODE_BINARY } from '../binary.ts';
 
 const NAME = 'OpenCode';
 const LEGACY_SECTION = 'opencode';
@@ -56,7 +57,7 @@ function configFile(setup: OtelSetup): Op<string> {
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
-  return hasTool(setup, 'opencode', configFolder(setup));
+  return hasTool(setup, OPENCODE_BINARY, configFolder(setup));
 }
 
 function check(setup: OtelSetup): Op<void, SetupError> {

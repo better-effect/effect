@@ -94,7 +94,7 @@ function needsYou(rig: Rig): readonly (readonly unknown[])[] {
   return callsOf(rig.core, 'label').filter((args) => JSON.stringify(args).includes('needs you'));
 }
 
-describe('clear: unit tests generated from this BDD description: Given a used session of a slot whose run ended, When clearSession runs, Then only the agent-director clears it, with the clear command of the harness and a check that the screen lost the run id, a failed check ends the harness and starts it again in the same terminal, a dialog chrome or a blocked status gets no key and waits for a person while the words of the model on an idle screen are no dialog, a working or unknown agent gets no key into a dialog, and a stop deadline or a silent herdr-core defers the clear', () => {
+describe('clear: unit tests generated from this BDD description: Given a used session of a slot whose run ended, When clearSession runs, Then only the agent-director clears it, with the clear command of the harness and a check by the plugin of the harness that the screen lost the run id, a failed check ends the harness and starts it again in the same terminal, a dialog chrome or a blocked status gets no key and waits for a person while the words of the model on an idle screen are no dialog, a working or unknown agent gets no key into a dialog, a stop deadline or a silent herdr-core defers the clear, and the verdict of the plugin of the harness decides whether the screen proves the clear (ADCL-33, ADCL-34, ADCL-35)', () => {
   it('[ADCL-01] a screen that lost the run id after the clear command is a cleared session', async () => {
     const rig = rigOf(usedSlot(), agentOf());
     const result = await clear(rig);
@@ -348,5 +348,59 @@ describe('clear: unit tests generated from this BDD description: Given a used se
     expect(callsOf(rig.core, 'keys')).toHaveLength(0);
     expect(callsOf(rig.core, 'send')).toHaveLength(0);
     expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
+  });
+
+  it('[ADCL-33] the verdict of the plugin decides: a plugin that calls a screen with the run id cleared gets a cleared session, and the plugin gets the screen and the run id (valid)', async () => {
+    const seen: { screen: string; marker: string }[] = [];
+    const sent: string[] = [];
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: silentPrompts(sent),
+      harness: {
+        claude: {
+          clearProof: (given) => {
+            seen.push(given);
+            return 'cleared';
+          },
+        },
+      },
+    });
+    rig.core.setScreen(FIRST, 'banner with octo/mbp/mbp-worker-1@20261218T100000Z');
+    const result = await clear(rig, { proofText: 'octo/mbp/mbp-worker-1@20261218T100000Z' });
+    expect(valueOf(result)).toBe('cleared');
+    expect(seen[0]).toStrictEqual({
+      screen: 'banner with octo/mbp/mbp-worker-1@20261218T100000Z',
+      marker: 'octo/mbp/mbp-worker-1@20261218T100000Z',
+    });
+  });
+
+  it('[ADCL-34] a plugin that calls a clean screen not cleared sends the session to the last resort, and without a run id the plugin gets the words of a work order (invalid)', async () => {
+    const seen: string[] = [];
+    const sent: string[] = [];
+    const rig = rigOf(usedSlot(), agentOf(), {
+      wrap: silentPrompts(sent),
+      harness: {
+        claude: {
+          clearProof: (given) => {
+            seen.push(given.marker);
+            return 'not-cleared';
+          },
+        },
+      },
+    });
+    rig.core.setScreen(FIRST, 'ready for input');
+    expect(valueOf(await clear(rig))).toBe('restarted');
+    expect(new Set(seen)).toStrictEqual(new Set(['Work order ']));
+    expect(
+      rig.log.events.find((event) => event.event === 'session-clear-failed')?.detail,
+    ).toStrictEqual({ command: '/clear', reason: 'the screen kept the run id' });
+  });
+
+  it('[ADCL-35] a blank screen after the command gives no proof, so the session is not called cleared and the harness is started again (exceptional)', async () => {
+    const sent: string[] = [];
+    const rig = rigOf(usedSlot(), agentOf(), { wrap: silentPrompts(sent) });
+    rig.core.setScreen(FIRST, '  \n');
+    expect(valueOf(await clear(rig))).toBe('restarted');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
+    expect(rig.log.events.map((event) => event.event)).toContain('session-clear-failed');
   });
 });
