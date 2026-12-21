@@ -47,10 +47,16 @@ const CHECK_COMMAND = SOURCE_COMMAND;
 const CHECK_TARGET: Target = { executor: 'nx:run-commands', options: { command: CHECK_COMMAND } };
 
 const CLI_ROOTLESS_MANIFEST = JSON.stringify({
-  name: '@better-effect/demo',
+  name: '@better-effect/cli',
   exports: { './package.json': './package.json' },
   publishConfig: { exports: { './package.json': './package.json' } },
   bin: { 'better-effect': './dist/main.js' },
+});
+
+const ROOTLESS_DEMO_MANIFEST = JSON.stringify({
+  name: '@better-effect/demo',
+  exports: { './package.json': './package.json' },
+  publishConfig: { exports: { './package.json': './package.json' } },
 });
 
 const WRITE_TARGET: Target = {
@@ -222,7 +228,13 @@ describe('api-report: the repository gate', { timeout: CHECK_TIMEOUT_MS }, () =>
     expect(valueOf(await reportProblems(root))).toStrictEqual([]);
   });
 
-  it('[AR-23] a published package with no root export stays out of the report gate (valid)', async () => {
+  it('[AR-23] a published non-CLI package with no root export stays in the report gate (valid)', async () => {
+    const root = gateTree({ manifest: ROOTLESS_DEMO_MANIFEST });
+    expect(valueOf(await reportedPackages(root))).toStrictEqual(['demo']);
+    expect(valueOf(await reportProblems(root))).toStrictEqual([]);
+  });
+
+  it('[AR-26] [regression] a rootless CLI package stays out of the report gate (valid)', async () => {
     const root = gateTree({ manifest: CLI_ROOTLESS_MANIFEST, noReport: true });
     expect(valueOf(await reportedPackages(root))).toStrictEqual([]);
     expect(valueOf(await reportProblems(root))).toStrictEqual([]);
