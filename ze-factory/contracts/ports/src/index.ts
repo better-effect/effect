@@ -1,5 +1,6 @@
 export type { AttemptLedger } from './attempts-port.ts';
 export type { BoardRead, BoardSource } from './board.ts';
+export type { ClaimRefsPort } from './claim-refs-port.ts';
 export { ranOf } from './exec-ran.ts';
 export type { Ran } from './exec-ran.ts';
 export type { Exec, ExecInput, ExecOutput } from './exec.ts';
@@ -18,8 +19,11 @@ export type {
   WorktreeAdd,
   WorktreeEntry,
 } from './git.ts';
+export type { IssueTrackerPort, NewIssue } from './issue-tracker-port.ts';
 export type { Log, LogEvent } from './log.ts';
+export type { MergeQueuePort } from './merge-queue-port.ts';
 export type { Prompter } from './prompter.ts';
+export type { PullRequestPort } from './pull-request-port.ts';
 export type { SignalPort, Signals } from './signals.ts';
 export type {
   TelemetryCache,
@@ -29,4 +33,13 @@ export type {
   TelemetryReading,
   TelemetryRun,
 } from './telemetry-types.ts';
+export {
+  CLAIM_REFS_METHODS,
+  ISSUE_TRACKER_METHODS,
+  MERGE_QUEUE_METHODS,
+  PULL_REQUEST_METHODS,
+  TRACKER_CONCERNS,
+  TRACKER_METHODS,
+} from './tracker-concerns.ts';
+export type { TrackerConcern } from './tracker-concerns.ts';
 export type { TrackerPort } from './tracker.ts';

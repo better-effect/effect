@@ -1,0 +1,46 @@
+import type { Op } from '@better-effect/kernel';
+import type {
+  Blocker,
+  IssueRef,
+  IssueSnapshot,
+  TrackerComment,
+  TrackerError,
+} from '@better-effect/zf-model';
+
+export interface NewIssue {
+  readonly title: string;
+  readonly body: string;
+  readonly labels: readonly string[];
+}
+export interface IssueTrackerPort {
+  login: () => Op<string, TrackerError>;
+  canWrite: () => Op<boolean, TrackerError>;
+  issue: (n: number) => Op<IssueSnapshot, TrackerError>;
+  comments: (n: number, since?: string) => Op<readonly TrackerComment[], TrackerError>;
+  newestQuestion: (queue: number) => Op<number, TrackerError>;
+  dependencies: (n: number) => Op<readonly Blocker[], TrackerError>;
+  postComment: (
+    n: number,
+    body: string,
+  ) => Op<{ readonly id: number; readonly url: string }, TrackerError>;
+  editComment: (id: number, body: string) => Op<void, TrackerError>;
+  deleteComment: (id: number) => Op<void, TrackerError>;
+  assign: (n: number) => Op<void, TrackerError>;
+  swapLabel: (n: number, from: string, to: string) => Op<void, TrackerError>;
+  addLabel: (n: number, label: string) => Op<void, TrackerError>;
+  removeLabel: (n: number, label: string) => Op<void, TrackerError>;
+  editIssueBody: (n: number, body: string) => Op<void, TrackerError>;
+  fileIssue: (
+    input: NewIssue,
+  ) => Op<{ readonly number: number; readonly restId: number }, TrackerError>;
+  addSubIssue: (parent: number, childRestId: number) => Op<void, TrackerError>;
+  addDependency: (n: number, blocker: number) => Op<'added' | 'exists' | 'cycle', TrackerError>;
+  removeDependency: (n: number, blocker: number) => Op<void, TrackerError>;
+  closeIssue: (
+    n: number,
+    reason: 'completed' | 'not planned',
+    comment: string,
+  ) => Op<void, TrackerError>;
+  sweepLog: () => Op<{ readonly number: number } | undefined, TrackerError>;
+  search: (query: string) => Op<readonly IssueRef[], TrackerError>;
+}

@@ -19,3 +19,15 @@ The files:
 - `ze-factory/docs/runner/telemetry-and-usage.md`: the trace note, the usage of a run and the telemetry self-check. Package: `ze-factory/domain/director`. The usage reader is in `ze-factory/adapters/telemetry`.
 - `ze-factory/docs/runner/work-order.md`: the input files of a work order, the measurements that run before an order and the checks of a result file. Package: `ze-factory/domain/work-order`.
 - `ze-factory/docs/runner/jobs.md`: the job lease, the team state and the sweep log. Package: `ze-factory/domain/jobs`.
+
+The ports of the tracker:
+
+- The contract `ze-factory/contracts/ports` splits the tracker into four ports. Each port has one concern. `TrackerPort` is the intersection of the four, so a wiring that holds the whole tracker still compiles.
+- `IssueTrackerPort` (`ze-factory/contracts/ports/src/issue-tracker-port.ts`): the login, the issues, their labels, comments, dependencies and sub-issues, the search, the sweep log issue and the newest question number. The GitHub module is `githubIssues`.
+- `ClaimRefsPort` (`ze-factory/contracts/ports/src/claim-refs-port.ts`): the refs of the claims on the host. It lists, creates and deletes them. The GitHub module is `githubClaimRefs`. It lists with git in the main clone and writes with the API.
+- `PullRequestPort` (`ze-factory/contracts/ports/src/pull-request-port.ts`): the pull requests. It reads the snapshot, the threads, the decision and the log of a failed check. It opens a pull request, marks it ready, edits the body, posts and dismisses reviews, sets the verdict status, updates the branch and reruns checks. The GitHub module is `githubPullRequests`.
+- `MergeQueuePort` (`ze-factory/contracts/ports/src/merge-queue-port.ts`): the state of the merge queue, the auto-merge and the enqueue. The GitHub module is `githubMergeQueue`.
+- `ze-factory/adapters/tracker-github` builds the four modules with one `GhRun` and composes them in `trackerPort`. A second host replaces one module and keeps the other three.
+- A function of a domain package takes only the ports that it uses. The director holds the whole `TrackerPort` and passes it on. The effects hold the whole `TrackerPort`, because the writes of an effect use all four ports.
+- `ze-factory/contracts/ports/src/tracker-concerns.ts` lists the methods of each port. The spec `ze-factory/contracts/ports/test/tracker-concerns.spec.ts` fails when a method is in two ports. The type of the list fails to compile when `TrackerPort` gains a method that no port holds.
+- `ze-factory/support/testkit` holds the contract kit of the ports (`trackerContractList`). The cases cover the valid, the invalid and the exceptional calls of each port. The fake tracker passes them. A second host runs the same cases with its own rig.

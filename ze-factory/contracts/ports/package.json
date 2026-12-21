@@ -2,7 +2,7 @@
   "name": "@better-effect/zf-ports",
   "version": "0.1.0-alpha.0",
   "private": true,
-  "description": "The seams that have one implementation each: exec, tracker, git, files, prompter, signals, log and telemetry reading.",
+  "description": "The seams that have one implementation each: exec, the four tracker ports (issues, claim refs, pull requests, merge queue), git, files, prompter, signals, log and telemetry reading.",
   "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,

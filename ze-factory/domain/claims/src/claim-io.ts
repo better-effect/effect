@@ -12,7 +12,14 @@ import type {
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
-import type { GitPort, Log, RunFolderPort, TrackerPort } from '@better-effect/zf-ports';
+import type {
+  ClaimRefsPort,
+  GitPort,
+  IssueTrackerPort,
+  Log,
+  PullRequestPort,
+  RunFolderPort,
+} from '@better-effect/zf-ports';
 import { withBudget } from '@better-effect/zf-model';
 import type { StateCell } from '@better-effect/zf-state';
 import type { Claimed } from './claim-types.ts';
@@ -22,7 +29,7 @@ export const CLAIM_WAIT_MS = 2000;
 const REF_PREFIX = 'refs/heads/';
 
 export interface ClaimPorts {
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort & ClaimRefsPort & PullRequestPort;
   readonly git: GitPort;
   readonly files: RunFolderPort;
   readonly clock: Clock;

@@ -11,7 +11,7 @@ import type {
   SlotRecord,
 } from '@better-effect/zf-model';
 import { jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
-import type { GitPort, Log, TrackerPort } from '@better-effect/zf-ports';
+import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -68,7 +68,7 @@ export interface LeaseMemory {
 }
 export interface LeasePorts {
   readonly state: StateCell;
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort & ClaimRefsPort;
   readonly git: GitPort;
   readonly clock: Clock;
   readonly log: Log;

@@ -15,7 +15,7 @@ import type {
 import { leasesOf, jobIntervals } from '@better-effect/zf-jobs';
 import type { JobLease } from '@better-effect/zf-jobs';
 import { agentIDOf } from '@better-effect/zf-model';
-import type { DirectorFiles, TrackerPort } from '@better-effect/zf-ports';
+import type { DirectorFiles, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { JobSummaryInput } from './summary.ts';
 
 export interface JobStart {
@@ -28,7 +28,7 @@ export interface JobStart {
 }
 export interface JobDeps {
   readonly files: DirectorFiles;
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort;
   readonly ask: AskDeps;
 }
 export interface JobsRead {
@@ -36,7 +36,7 @@ export interface JobsRead {
   readonly summary: JobSummaryInput | undefined;
 }
 
-function leasesRead(tracker: TrackerPort, now: number): Op<readonly JobLease[] | undefined> {
+function leasesRead(tracker: IssueTrackerPort, now: number): Op<readonly JobLease[] | undefined> {
   return op('read-job-leases')(async (ctx) => {
     const log = await ctx.use(settle(tracker.sweepLog()));
     if (log.kind !== 'ok' || log.value === undefined) return undefined;

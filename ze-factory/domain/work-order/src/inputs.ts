@@ -13,7 +13,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { LINKED_FILE, LINKED_WHAT, linkedIssuesText } from './linked-issues.ts';
-import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
+import type { GitPort, IssueTrackerPort, PullRequestPort } from '@better-effect/zf-ports';
 import { FAILED_EXCLUDED } from './route.ts';
 import type { Marker, MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -219,7 +219,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   ];
 }
 
-function readLog(tracker: TrackerPort, run: number): Op<string> {
+function readLog(tracker: PullRequestPort, run: number): Op<string> {
   return recover(
     map(tracker.failedLog(run), (text) => lastLines(text, FAILED_LOG_LINES)),
     {
@@ -247,7 +247,7 @@ function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
 }
 
 export function collectInputs(
-  tracker: TrackerPort,
+  tracker: IssueTrackerPort & PullRequestPort,
   git: GitPort,
   input: CollectInput,
 ): Op<readonly InputFile[]> {

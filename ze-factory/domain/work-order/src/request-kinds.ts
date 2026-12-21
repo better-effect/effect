@@ -6,7 +6,13 @@ import type {
   SerialLock,
 } from '@better-effect/zf-model';
 import type { InputFile, TransitionRowView } from './inputs.ts';
-import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
+import type {
+  Exec,
+  GitPort,
+  IssueTrackerPort,
+  MergeQueuePort,
+  PullRequestPort,
+} from '@better-effect/zf-ports';
 import type { MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import type { StopSignal } from '@better-effect/zf-worktrees';
@@ -16,7 +22,7 @@ import type { Op } from '@better-effect/kernel';
 
 export type InputRequest = ResultRequest;
 export interface RequestContext {
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort;
   readonly git: GitPort;
   readonly exec: Exec;
   readonly files: RunFiles;

@@ -4,7 +4,7 @@ import { LEASE_MS, SWEEP_LOG_WINDOW_MS, CheckFailed, isoOf, tried } from '@bette
 import type { TrackerComment, StateError, DirectorState } from '@better-effect/zf-model';
 import { parseEndLine, parseStartLine, startLine } from '@better-effect/zf-process-rules';
 import type { StartLineFields, StartSlot } from '@better-effect/zf-process-rules';
-import type { Log, TrackerPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { SlotReport, SlotOwner, SlotPlan } from '@better-effect/zf-sessions';
 import { SETUP_FIX } from '@better-effect/zf-sessions';
 import type { StateCell } from '@better-effect/zf-state';
@@ -22,7 +22,7 @@ export interface Taken {
   readonly startId: string;
 }
 export interface SweepDeps {
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort;
   readonly book: StateCell;
   readonly clock: Clock;
   readonly log: Log;

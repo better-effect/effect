@@ -1,5 +1,11 @@
 export { ghAuthToken } from './auth-token.ts';
 export { pickBoardSource } from './board-source.ts';
 export { ghCounter } from './gh-count.ts';
+export type { GhContext, GhRun, GhRunOptions } from './gh-tools.ts';
+export { githubClaimRefs } from './github-claim-refs.ts';
+export type { ClaimRefsContext } from './github-claim-refs.ts';
+export { githubIssues } from './github-issues.ts';
+export { githubMergeQueue } from './github-merge-queue.ts';
+export { githubPullRequests } from './github-pull-requests.ts';
 export { classOf } from './tracker-decode.ts';
 export { trackerPort } from './tracker-port.ts';

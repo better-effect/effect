@@ -1,14 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorText, readOf } from '@better-effect/zf-model';
-import type { TrackerPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort } from '@better-effect/zf-ports';
 
 export const NEXT_QUESTION_FILE = 'next-question.json';
 export const NEXT_QUESTION_WHAT =
   'The newest question number that the tracker holds (`newest`) and the number for your question (`next`, written as Q<next>). When the read failed, both are null and `error` says why.';
 const JSON_INDENT = 2;
 
-export function nextQuestionText(tracker: TrackerPort, queue: number): Op<string> {
+export function nextQuestionText(tracker: IssueTrackerPort, queue: number): Op<string> {
   return op('next-question')(async (ctx) => {
     const read = await ctx.use(readOf(tracker.newestQuestion(queue)));
     const body = read.ok

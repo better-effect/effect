@@ -2,7 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { CORE_LABELS, TEAM_STOP_READ_EVERY_MS, isoOf } from '@better-effect/zf-model';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
-import type { StopFilePort, TrackerPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort, StopFilePort } from '@better-effect/zf-ports';
 import { resolvePending } from '@better-effect/zf-claims';
 import { finishStopped } from './stop-release.ts';
 import {
@@ -50,7 +50,7 @@ export function requestStop(files: StopFilePort, word: 'drain' | 'now'): Op<void
 
 export function readTeamStop(
   ports: {
-    readonly tracker: TrackerPort;
+    readonly tracker: IssueTrackerPort;
     readonly state: StateCell;
     readonly clock: Clock;
     readonly memory: StopMemory;

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ItemSnapshot } from '@better-effect/zf-model';
-import type { TrackerPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import { STAGE_PREFIX } from './route.ts';
 import { commentMarkersOf, SKIPPED_KEYS } from '@better-effect/zf-process-rules';
 import type { MarkerText } from '@better-effect/zf-process-rules';
@@ -78,7 +78,7 @@ export function linkedRefsOf(
 }
 
 function readOne(
-  tracker: TrackerPort,
+  tracker: IssueTrackerPort,
   texts: readonly MarkerText[],
   ref: LinkedRef,
 ): Op<LinkedIssue> {
@@ -107,7 +107,7 @@ function readOne(
 }
 
 export function linkedIssuesText(
-  tracker: TrackerPort,
+  tracker: IssueTrackerPort,
   texts: readonly MarkerText[],
   snapshot: ItemSnapshot,
 ): Op<string | undefined> {

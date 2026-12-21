@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { WORK_STATE_NAMES, attempt, withBudget } from '@better-effect/zf-model';
 import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
+import type { ClaimRefsPort, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { EffectDeps } from './effect-types.ts';
 import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
 import type { ParsedMarker, Stage } from '@better-effect/zf-process-rules';
@@ -13,7 +14,9 @@ export type Gate =
   | { readonly kind: 'verified' }
   | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
   | { readonly kind: 'unknown-used-up'; readonly cls: FailureClass };
-type OwnerDeps = Pick<EffectDeps, 'tracker' | 'git' | 'budgets' | 'wait'>;
+type OwnerDeps = Pick<EffectDeps, 'git' | 'budgets' | 'wait'> & {
+  readonly tracker: IssueTrackerPort & ClaimRefsPort;
+};
 
 export function workStateOf(text: string): WorkState | undefined {
   return WORK_STATE_NAMES.find((name) => name === text);
@@ -41,10 +44,7 @@ export function ownerOf(markers: readonly ParsedMarker[], run: string): OwnerRea
   };
 }
 
-export function readOwner(
-  tracker: OwnerDeps['tracker'],
-  run: RunRecord,
-): Op<OwnerRead, TrackerError> {
+export function readOwner(tracker: IssueTrackerPort, run: RunRecord): Op<OwnerRead, TrackerError> {
   return op<{ errors: TrackerError }>('read-owner')(async (ctx) =>
     ownerOf(markersOf(await ctx.use(tracker.comments(run.issue))), run.runId),
   );

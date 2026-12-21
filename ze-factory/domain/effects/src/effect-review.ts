@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { ResultEffect } from '@better-effect/zf-model';
-import type { TrackerPort } from '@better-effect/zf-ports';
+import type { PullRequestPort } from '@better-effect/zf-ports';
 
 export type ReviewRead =
   | {
@@ -16,7 +16,7 @@ const REQUEST_CHANGES = 'CHANGES_REQUESTED';
 const NOT_READ = 'the review state of the PR was not read';
 const NO_PULL = 'the item has no pull request';
 
-function readReview(tracker: TrackerPort, pr: number): Op<ReviewRead> {
+function readReview(tracker: PullRequestPort, pr: number): Op<ReviewRead> {
   return op('effect-review-read')(async (ctx) => {
     const threads = await ctx.use(attempt(tracker.unresolvedThreads(pr)));
     if (threads.kind === 'failed') return { kind: 'unread', why: threads.error.message };
@@ -27,7 +27,7 @@ function readReview(tracker: TrackerPort, pr: number): Op<ReviewRead> {
 }
 
 export function reviewFor(
-  tracker: TrackerPort,
+  tracker: PullRequestPort,
   effect: ResultEffect,
   pull: number | undefined,
 ): Op<ReviewRead | undefined> {
