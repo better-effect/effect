@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { attemptGit } from '@better-effect/zf-model';
 import type { RunRecord, StateError } from '@better-effect/zf-model';
 import { runFilesOf } from '@better-effect/zf-state';
 import { gitDirGuardOf, unsafePathWhyOf } from '@better-effect/zf-harness-contract';
@@ -14,8 +15,6 @@ import {
 } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
 import { instanceOf } from './wiring-leftovers.ts';
-
-export const GITDIR_LINE: Readonly<RegExp> = Object.freeze(/^gitdir:\s*(?<dir>\S.*?)\s*$/mu);
 
 export interface PlaceFacts {
   readonly mainClone: string;
@@ -56,12 +55,16 @@ function holds(folder: string, target: string): boolean {
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
-function gitDirRefusal(facts: PlaceFacts): string | undefined {
-  if (facts.gitDir === undefined) return undefined;
+function underWorktrees(facts: PlaceFacts, dir: string | undefined): string | undefined {
+  if (dir === undefined) return undefined;
   const parent = path.resolve(facts.commonDir, 'worktrees');
-  return path.dirname(path.resolve(facts.gitDir)) === parent
+  return path.dirname(path.resolve(dir)) === parent
     ? undefined
-    : `the git directory ${facts.gitDir} is not directly under ${parent}`;
+    : `the git directory ${dir} is not directly under ${parent}`;
+}
+
+function gitDirRefusal(facts: PlaceFacts): string | undefined {
+  return underWorktrees(facts, facts.gitDir) ?? underWorktrees(facts, facts.guardDir);
 }
 
 function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): string | undefined {
@@ -104,18 +107,21 @@ export function placeOfFacts(
   if (facts.worktree !== undefined && facts.gitDir === undefined) {
     return { kind: 'refused', why: `the git directory of ${facts.worktree} cannot be read` };
   }
+  const guard = facts.guardDir ?? facts.gitDir;
+  if (confine && guard === undefined) {
+    return { kind: 'refused', why: `the git directory to guard for ${root} is not known` };
+  }
   const writable = writableOf(facts, root);
   const why = refusal(facts, root, writable);
   return why === undefined
-    ? placeWith({ root, writable, confine, guard: facts.guardDir ?? facts.gitDir })
+    ? placeWith({ root, writable, confine, guard })
     : { kind: 'refused', why };
 }
 
-function gitDirOf(c: WiringContext, worktree: string): Op<string | undefined, StateError> {
+function gitDirOf(c: WiringContext, folder: string): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('place-git-dir')(async (ctx) => {
-    const text = await ctx.use(c.deps.files.readText(`${worktree}/.git`));
-    const dir = text === undefined ? undefined : GITDIR_LINE.exec(text)?.groups?.['dir'];
-    return dir === undefined ? undefined : path.resolve(worktree, dir);
+    const admin = await ctx.use(attemptGit(c.git.adminDir(folder)));
+    return admin.ok ? admin.value : undefined;
   });
 }
 

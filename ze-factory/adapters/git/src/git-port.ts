@@ -1,15 +1,12 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
-import { asResult, causeOf, ok, op, panic } from '@better-effect/kernel';
+import { ok, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { errorMessage } from '@better-effect/kernel/guards';
-import {
-  pathExists,
-  readText,
-  REPOSITORY_LOCAL_VARIABLES,
-  writeFile,
-} from '@better-effect/tools-io';
-import { GitError } from '@better-effect/zf-model';
+import { pathExists, readText, writeFile } from '@better-effect/tools-io';
+import type { GitError } from '@better-effect/zf-model';
+import { adminTools } from './git-admin.ts';
+import { checkedOf, gitFailure, optionalOf, rawOf, trimmed } from './git-call.ts';
+import { stageMethods } from './git-stage.ts';
 import {
   firstColumn,
   ignoredOf,
@@ -19,7 +16,7 @@ import {
   sourceOf,
   worktreesOf,
 } from './git-parse.ts';
-import type { Command, Environment } from '@better-effect/zf-model';
+import type { Command } from '@better-effect/zf-model';
 import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type {
   Exec,
@@ -30,7 +27,7 @@ import type {
   WorktreeAdd,
 } from '@better-effect/zf-ports';
 
-export const GIT_LIMIT_MS = 60_000;
+export { GIT_LIMIT_MS } from './git-call.ts';
 export const GIT_FETCH_LIMIT_MS = 120_000;
 export const GIT_PUSH_LIMIT_MS = 1_800_000;
 export const FETCH_RETRIES = 2;
@@ -64,6 +61,8 @@ export const OPERATION_MARKS: readonly string[] = Object.freeze([
   'BISECT_LOG',
   'rebase-merge',
   'rebase-apply',
+  'sequencer',
+  'BISECT_START',
 ]);
 export const DIFF_ARGS: readonly string[] = Object.freeze([
   ...NO_FSMONITOR,
@@ -100,75 +99,8 @@ export interface GitInput {
   readonly ps?: Command;
 }
 
-interface GitCall {
-  readonly args: readonly string[];
-  readonly cwd?: string;
-  readonly env?: Environment;
-  readonly timeout?: number;
-}
-
-type GitRaw = (call: GitCall) => Op<ExecOutput, GitError>;
-type GitOut = (call: GitCall) => Op<string, GitError>;
-
-const LOCAL_ENVIRONMENT: Environment = Object.freeze(
-  Object.fromEntries(REPOSITORY_LOCAL_VARIABLES.map((name) => [name, undefined])),
-);
-
-function gitFailure(args: readonly string[], stderr: string, fallback: string): GitError {
-  const line = stderr.trim().split('\n')[0] ?? '';
-  const message = `git ${args.join(' ')}: ${line === '' ? fallback : line}`;
-  return new GitError({ message, args, stderr });
-}
-
-function rawOf(exec: Exec, command: Command): GitRaw {
-  const [program = '', ...fixed] = command;
-  return (call) =>
-    op<{ errors: GitError }>('git-call')(async (ctx) => {
-      const args = [...fixed, ...call.args];
-      const result = await ctx.use(
-        asResult(
-          exec({
-            command: program,
-            args,
-            ...(call.cwd === undefined ? {} : { cwd: call.cwd }),
-            env: { ...LOCAL_ENVIRONMENT, ...call.env },
-            timeout: call.timeout ?? GIT_LIMIT_MS,
-          }),
-        ),
-      );
-      if (result.kind === 'ok') return result.value;
-      if (result.kind !== 'failure') return panic(causeOf(result));
-      return ctx.fail(gitFailure(call.args, '', errorMessage(result.error)));
-    });
-}
-
-function checkedOf(raw: GitRaw): GitOut {
-  return (call) =>
-    op<{ errors: GitError }>('git-checked')(async (ctx) => {
-      const output = await ctx.use(raw(call));
-      return output.code === 0
-        ? output.stdout
-        : ctx.fail(gitFailure(call.args, output.stderr, `exit ${String(output.code)}`));
-    });
-}
-
-function optionalOf(raw: GitRaw, missing: (output: ExecOutput) => boolean) {
-  return (call: GitCall): Op<string | undefined, GitError> =>
-    op<{ errors: GitError }>('git-optional')(async (ctx) => {
-      const output = await ctx.use(raw(call));
-      if (output.code === 0) return output.stdout;
-      return missing(output)
-        ? undefined
-        : ctx.fail(gitFailure(call.args, output.stderr, `exit ${String(output.code)}`));
-    });
-}
-
 function lsofFound(output: ExecOutput): boolean {
   return output.stdout.trim() !== '' || output.stderr.trim() === '';
-}
-
-function trimmed(output: string): string {
-  return output.trim();
 }
 
 function worktreeArgs(input: WorktreeAdd): readonly string[] {
@@ -182,16 +114,6 @@ function worktreeArgs(input: WorktreeAdd): readonly string[] {
     default:
       return input satisfies never;
   }
-}
-
-function gitFileOf(out: GitOut, folder: string, name: string): Op<string, GitError> {
-  return map(out({ args: ['rev-parse', '--git-path', name], cwd: folder }), (printed) =>
-    path.resolve(folder, trimmed(printed)),
-  );
-}
-
-function markFileOf(out: GitOut, folder: string): Op<string, GitError> {
-  return gitFileOf(out, folder, MARK_FILE);
 }
 
 export function mainCloneOf(input: {
@@ -212,6 +134,7 @@ export function gitPort(input: GitInput): GitPort {
   const out = checkedOf(raw);
   const noop: Op<void, GitError> = async () => Promise.resolve(ok(undefined));
   const optional = optionalOf(raw, (output) => output.code === 1);
+  const tools = adminTools({ mainClone, raw, out });
   const inMain = (args: readonly string[]): Op<string, GitError> => out({ args, cwd: mainClone });
   const revParse: GitPort['revParse'] = (ref, cwd) =>
     map(
@@ -221,6 +144,11 @@ export function gitPort(input: GitInput): GitPort {
       }),
       (sha) => (sha === undefined ? undefined : trimmed(sha)),
     );
+  const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> =>
+    op<{ errors: GitError }>('git-pinned')(async (ctx) => {
+      const pin = await ctx.use(tools.pinOf(cwd));
+      return ctx.use(out({ args: [...pin, ...args], cwd }));
+    });
   const worktrees: GitPort['worktrees'] = () =>
     map(inMain(['worktree', 'list', '--porcelain']), worktreesOf);
   const fetch: GitPort['fetch'] = (refspec) =>
@@ -262,9 +190,11 @@ export function gitPort(input: GitInput): GitPort {
       args: ['show', `${ref}:${file}`],
       cwd: mainClone,
     });
+  const gitFileOf = (folder: string, name: string): Op<string, GitError> =>
+    map(tools.adminFor(folder), (admin) => path.join(admin, name));
   const mark: GitPort['markWorktree'] = (folder, runID, instance) =>
     op<{ errors: GitError }>('git-mark-worktree')(async (ctx) => {
-      const file = await ctx.use(markFileOf(out, folder));
+      const file = await ctx.use(gitFileOf(folder, MARK_FILE));
       const written = writeFile(file, `${runID}\n${instance}\n`);
       if (written.kind !== 'ok') {
         return ctx.fail(gitFailure(['mark-worktree', file], '', 'cannot write the mark'));
@@ -272,7 +202,7 @@ export function gitPort(input: GitInput): GitPort {
     });
   const markLine = (folder: string, at: number): Op<string | undefined, GitError> =>
     op<{ errors: GitError }>('git-read-worktree-mark')(async (ctx) => {
-      const read = readText(await ctx.use(markFileOf(out, folder)));
+      const read = readText(await ctx.use(gitFileOf(folder, MARK_FILE)));
       const text = read.kind === 'ok' ? trimmed(read.value.split('\n')[at] ?? '') : '';
       return text === '' ? undefined : text;
     });
@@ -306,12 +236,12 @@ export function gitPort(input: GitInput): GitPort {
     });
   const readGitFile: GitPort['readGitFile'] = (folder, name) =>
     op<{ errors: GitError }>('git-read-git-file')(async (ctx) => {
-      const read = readText(await ctx.use(gitFileOf(out, folder, name)));
+      const read = readText(await ctx.use(gitFileOf(folder, name)));
       return read.kind === 'ok' ? read.value : undefined;
     });
   const writeGitFile: GitPort['writeGitFile'] = (folder, name, text) =>
     op<{ errors: GitError }>('git-write-git-file')(async (ctx) => {
-      const file = await ctx.use(gitFileOf(out, folder, name));
+      const file = await ctx.use(gitFileOf(folder, name));
       const written = writeFile(file, text);
       if (written.kind !== 'ok') {
         return ctx.fail(gitFailure(['write-git-file', file], '', 'cannot write the file'));
@@ -319,10 +249,7 @@ export function gitPort(input: GitInput): GitPort {
     });
   const operationIn: GitPort['operationIn'] = (cwd) =>
     op<{ errors: GitError }>('git-operation-in')(async (ctx) => {
-      const printed = await ctx.use(
-        out({ args: ['rev-parse', '--path-format=absolute', '--git-dir'], cwd }),
-      );
-      const dir = trimmed(printed);
+      const dir = await ctx.use(tools.adminFor(cwd));
       for (const name of OPERATION_MARKS) {
         const found = pathExists(path.join(dir, name));
         if (found.kind !== 'ok') {
@@ -375,40 +302,22 @@ export function gitPort(input: GitInput): GitPort {
     processesIn,
     commonDir: (cwd) =>
       map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),
-    status: (cwd) => map(out({ args: [...STATUS_ARGS], cwd }), linesOf),
-    ignored: (cwd) => map(out({ args: [...STATUS_ARGS, '--ignored'], cwd }), ignoredOf),
+    status: (cwd) => map(pinned(cwd, [...STATUS_ARGS]), linesOf),
+    ignored: (cwd) => map(pinned(cwd, [...STATUS_ARGS, '--ignored']), ignoredOf),
     strayStatus: (cwd) =>
       out({ args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd }),
     diffCached: (cwd, paths = []) => out({ args: diffArgsOf(true, paths), cwd }),
     diffWorking: (cwd, paths = []) => out({ args: diffArgsOf(false, paths), cwd }),
     operationIn,
-    stageAll: (cwd) =>
-      map(out({ args: [...NO_HOOKS, ...NO_FSMONITOR, 'add', '-A'], cwd }), () => undefined),
-    diffCachedRaw: (cwd) =>
-      out({ args: [...NO_FSMONITOR, 'diff', '--cached', '--raw', '--no-renames', 'HEAD'], cwd }),
-    writePatch: (cwd, file) =>
-      map(
-        out({
-          args: [...diffArgsOf(true, []), 'HEAD', `--output=${file}`],
-          cwd,
-        }),
-        () => undefined,
-      ),
-    checkPatchApplied: (cwd, file) =>
-      map(
-        out({
-          args: [...NO_FSMONITOR, 'apply', '--check', '--reverse', '--cached', file],
-          cwd,
-        }),
-        () => undefined,
-      ),
+    adminDir: tools.adminOf,
+    ...stageMethods({ out, tools, diffWords: diffArgsOf(true, []) }),
     readGitFile,
     writeGitFile,
     restorePaths: (cwd, paths) =>
       paths.length === 0
         ? noop
         : map(out({ args: [...RESTORE_ARGS, ...paths], cwd }), () => undefined),
-    head: (cwd) => map(out({ args: ['rev-parse', 'HEAD'], cwd }), trimmed),
+    head: (cwd) => map(pinned(cwd, ['rev-parse', 'HEAD']), trimmed),
     changedFiles: (from, to, paths) =>
       map(
         inMain(['diff', '--name-only', from, to, ...(paths.length === 0 ? [] : ['--', ...paths])]),
