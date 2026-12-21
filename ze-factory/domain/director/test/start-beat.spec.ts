@@ -341,4 +341,31 @@ describe('start beat wiring: unit tests generated from this BDD description: Giv
       why: 'no-start-fields',
     });
   });
+
+  it('[ADSB-10] a start comment that is gone is told once: the first beat fails with gone, the memory keeps it, and the next beats make no edit (exceptional)', async () => {
+    const { c, parts } = contextOf();
+    const steps = stepsOf(c);
+    const reports = [
+      {
+        slot: SAMPLE_SLOT,
+        harness: 'claude',
+        model: 'claude-sonnet-5-5',
+        start: 'ready',
+        why: undefined,
+      },
+    ] as const;
+    const id = await valueOf(
+      steps.postStartLine({ reports, previous: undefined, liftHold: false }),
+    );
+    await valueOf(parts.tracker.deleteComment(id));
+    const edits = (): number =>
+      parts.tracker.calls.filter((call) => call.method === 'editComment').length;
+    const first = await valueOf(steps.beatStartLine({ now: SAMPLE_TIME }));
+    expect(first.kind === 'failed' && first.gone).toBe(true);
+    expect(c.memory.startBeat.gone).toBe(true);
+    const second = await valueOf(steps.beatStartLine({ now: SAMPLE_TIME + BEAT_EVERY_MS }));
+    expect(second).toStrictEqual({ kind: 'skipped', why: 'comment-gone' });
+    expect(edits()).toBe(1);
+    expect(parts.log.events.filter((event) => event.event === 'start-beat-failed')).toHaveLength(1);
+  });
 });

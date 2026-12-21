@@ -41,9 +41,16 @@ export function startBeatStepsOf(
         c.memory.startBeat.lines = new Map(
           lines.map((line) => [line.slot, { state: line.state, since: line.since }]),
         );
-        return ctx.use(
-          beatStartLine(sweep, { fields: c.memory.startBeat.fields, lines, now: input.now }),
+        const beaten = await ctx.use(
+          beatStartLine(sweep, {
+            fields: c.memory.startBeat.fields,
+            lines,
+            now: input.now,
+            gone: c.memory.startBeat.gone,
+          }),
         );
+        if (beaten.kind === 'failed' && beaten.gone) c.memory.startBeat.gone = true;
+        return beaten;
       }),
   };
 }

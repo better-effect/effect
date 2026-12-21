@@ -11,13 +11,22 @@ export const START_BEAT_FAILED = 'start-beat-failed';
 
 export type StartBeatResult =
   | { readonly kind: 'edited'; readonly id: number }
-  | { readonly kind: 'skipped'; readonly why: 'no-start-comment' | 'ended' | 'no-start-fields' }
-  | { readonly kind: 'failed'; readonly id: number; readonly why: string };
+  | {
+      readonly kind: 'skipped';
+      readonly why: 'no-start-comment' | 'ended' | 'no-start-fields' | 'comment-gone';
+    }
+  | {
+      readonly kind: 'failed';
+      readonly id: number;
+      readonly why: string;
+      readonly gone: boolean;
+    };
 
 export interface StartBeatInput {
   readonly fields: StartLineFields | undefined;
   readonly lines: readonly SlotLine[];
   readonly now: number;
+  readonly gone: boolean;
 }
 
 export function beatStartLine(deps: SweepDeps, input: StartBeatInput): Op<StartBeatResult> {
@@ -27,6 +36,7 @@ export function beatStartLine(deps: SweepDeps, input: StartBeatInput): Op<StartB
     if (id === null) return { kind: 'skipped', why: 'no-start-comment' };
     if (sweepLog.endCommentId !== null) return { kind: 'skipped', why: 'ended' };
     if (input.fields === undefined) return { kind: 'skipped', why: 'no-start-fields' };
+    if (input.gone) return { kind: 'skipped', why: 'comment-gone' };
     const body = startComment({ ...input.fields, beat: isoStamp(input.now) }, input.lines);
     const edited = await ctx.use(tried(deps.tracker.editComment(id, body)));
     if (edited.ok) {
@@ -36,11 +46,11 @@ export function beatStartLine(deps: SweepDeps, input: StartBeatInput): Op<StartB
       });
       return { kind: 'edited', id };
     }
-    const { class: failure, message } = edited.error;
+    const { class: failure, message, status } = edited.error;
     deps.log.event({
       event: START_BEAT_FAILED,
-      detail: { comment: id, class: failure, why: message },
+      detail: { comment: id, class: failure, status: status ?? null, why: message },
     });
-    return { kind: 'failed', id, why: message };
+    return { kind: 'failed', id, why: message, gone: status === 404 };
   });
 }

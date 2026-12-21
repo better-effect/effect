@@ -117,7 +117,7 @@ function rigOf(patch: Partial<DirectorState['sweepLog']> = {}): Rig {
   return { deps: { tracker, book: stateCell(files.state, state), clock, log }, tracker, log };
 }
 
-const INPUT: StartBeatInput = { fields: FIELDS, lines: LINES, now: BEAT_AT };
+const INPUT: StartBeatInput = { fields: FIELDS, lines: LINES, now: BEAT_AT, gone: false };
 
 function edits(rig: Rig): readonly string[] {
   return rig.tracker.calls
@@ -200,5 +200,30 @@ describe('start beat: unit tests generated from this BDD description: Given the 
     const second = await beatStartLine(unclear.deps, INPUT)({});
     expect(second.kind === 'ok' && second.value.kind).toBe('failed');
     expect(unclear.log.events[0]?.detail).toMatchObject({ class: 'ambiguous-write' });
+  });
+
+  it('[ADJB-05] an edit that finds no comment says so with gone true and logs the event once, and a later beat that is told gone makes no tracker call and logs nothing (exceptional, invalid)', async () => {
+    const rig = rigOf({ startCommentId: 999 });
+    const first = await beatStartLine(rig.deps, INPUT)({});
+    expect(first).toStrictEqual({
+      kind: 'ok',
+      value: {
+        kind: 'failed',
+        id: 999,
+        why: 'comment 999 not found',
+        gone: true,
+      },
+    });
+    expect(rig.log.events).toHaveLength(1);
+    expect(rig.log.events[0]?.event).toBe(START_BEAT_FAILED);
+    expect(rig.log.events[0]?.detail).toMatchObject({ comment: 999, status: 404 });
+    const later = await beatStartLine(rig.deps, { ...INPUT, gone: true })({});
+    expect(later).toStrictEqual({ kind: 'ok', value: { kind: 'skipped', why: 'comment-gone' } });
+    expect(edits(rig)).toHaveLength(1);
+    expect(rig.log.events).toHaveLength(1);
+    const other = rigOf();
+    other.tracker.failNext('editComment', 'outage');
+    const outage = await beatStartLine(other.deps, INPUT)({});
+    expect(outage.kind === 'ok' && outage.value.kind === 'failed' && outage.value.gone).toBe(false);
   });
 });
