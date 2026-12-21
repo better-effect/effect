@@ -1223,6 +1223,25 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/domain/heavy-queue:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-ports':
+        specifier: workspace:*
+        version: link:../../contracts/ports
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
   ze-factory/domain/jobs:
     dependencies:
       '@better-effect/core':
