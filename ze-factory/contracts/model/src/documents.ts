@@ -253,14 +253,28 @@ export interface JobResult {
   readonly summary: string;
   readonly note: string;
 }
+export interface UnpricedUse {
+  readonly model: string;
+  readonly tokens: number;
+}
 export interface TelemetryRow {
   readonly state: string;
   readonly verdict: string;
   readonly tokensIn: number;
+  readonly tokensCached: number;
   readonly tokensOut: number;
   readonly cost: number;
+  readonly unpriced: readonly UnpricedUse[];
 }
+export type UsageGap = 'no-session' | 'no-telemetry' | 'no-slot' | 'harness-reports-none';
+export type UsageWord = 'reported' | UsageGap;
 export interface Usage {
   readonly tokens: number | 'unknown';
-  readonly cost: number | 'unknown';
+  readonly tokensIn: number | 'unknown';
+  readonly tokensCached: number | 'unknown';
+  readonly tokensOut: number | 'unknown';
+  readonly cost: number | 'unknown' | 'unpriced';
+  readonly price: string;
+  readonly usage: UsageWord;
+  readonly unpriced: readonly UnpricedUse[];
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
+import { gapUsage } from '@better-effect/zf-model';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { writeRoundFollowUp } from '@better-effect/zf-work-order';
 import { runFilesOf } from '@better-effect/zf-state';
@@ -9,6 +10,7 @@ import {
   fakeFiles,
   SAMPLE_AGENT,
   SAMPLE_MODEL,
+  SAMPLE_PRICE_DATE,
   SAMPLE_RUN_DIR,
   sampleOrder,
   sampleRun,
@@ -205,8 +207,14 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
       harness: 'claude',
       model: 'claude-sonnet-5-5',
       tokens: 100,
+      tokensIn: 100,
+      tokensCached: 0,
+      tokensOut: 0,
+      cost: 1,
+      price: SAMPLE_PRICE_DATE,
+      usage: 'reported',
     });
-    const unknown = await started(seedOf({ usage: { tokens: 'unknown', cost: 'unknown' } }));
+    const unknown = await started(seedOf({ usage: gapUsage('no-telemetry', SAMPLE_PRICE_DATE) }));
     await runFinish(unknown, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
     expect(endedOf(unknown)?.['tokens']).toBeNull();
   });

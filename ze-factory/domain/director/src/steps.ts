@@ -162,6 +162,7 @@ export interface Steps {
     readonly ledger: readonly RunSummary[];
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
+    readonly usageUnknown: number;
   }) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
   healMainClone: (input: { readonly now: number }) => Op<HealOutcome>;

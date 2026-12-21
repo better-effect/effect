@@ -5,7 +5,8 @@ import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { contribute, parseFlags, USAGE } from '../src/cli.ts';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
-import type { ContributeDeps, ContributeEnd } from '../src/cli.ts';
+import { TEST_PRICES } from './support/prices.ts';
+import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { decodeConfig } from '../src/cli-config.ts';
 import {
@@ -93,6 +94,7 @@ async function started(
     readonly env?: Readonly<Record<string, string | undefined>>;
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
+    readonly prices?: PriceSource;
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -126,6 +128,7 @@ async function started(
       repositories.push(repository);
       return w.tracker;
     },
+    prices: over.prices ?? TEST_PRICES,
     slotsOf: (answer) =>
       ok(
         answer.lines.flatMap((line, at) =>
@@ -379,6 +382,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
+        prices: TEST_PRICES,
         slotsOf: () => ok([]),
       }),
       {},
@@ -652,6 +656,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
+        prices: TEST_PRICES,
         slotsOf: () => ok([]),
       }),
       {},
@@ -810,6 +815,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
+        prices: TEST_PRICES,
         slotsOf: () => ok([]),
       }),
       {},
@@ -909,5 +915,31 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(text).toContain('orders: 0');
     expect(text).toContain('(3 h)');
     expect(text).toContain('unreadable: 0');
+  });
+
+  it('[AD-CLI-38] --allow-unpriced parses to allowUnpriced, a start with an unpriced slot ends with the refusal before any move, and the flag lets the start reach go with the plan date (valid, invalid)', async () => {
+    expect(flagsOf(['--allow-unpriced'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ allowUnpriced: true }),
+    });
+    const bare: PriceSource = {
+      file: '/p/prices.json',
+      read: () => ok({ checked: '2026-12-21', models: {} }),
+    };
+    const behind = { head: 'c'.repeat(40) };
+    const refused = await started(STUB_RUN, [...REPLIES, 'go'], { world: behind, prices: bare });
+    expect(errorOf(refused)).toMatchObject({
+      check: 'prices',
+      message: 'prices: no API list price for claude-opus-5-5, gpt-6-luna in /p/prices.json',
+    });
+    expect(refused.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    expect(refused.prompter.said.some((line) => line.startsWith('FAIL prices:'))).toBe(true);
+    const allowed = await started([...STUB_RUN, '--allow-unpriced'], [...REPLIES, 'go'], {
+      prices: bare,
+    });
+    const end = endOf(allowed);
+    expect(end.kind === 'go' ? end.plan.pricesChecked : '').toBe('2026-12-21');
+    expect(end.kind === 'go' ? end.plan.flags.allowUnpriced : false).toBe(true);
+    expect(allowed.prompter.said.some((line) => line.startsWith('WARN prices:'))).toBe(true);
   });
 });

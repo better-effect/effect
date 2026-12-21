@@ -17,6 +17,7 @@ import {
   traceText,
 } from '../src/markers.ts';
 import type { ParsedMarker } from '../src/markers.ts';
+import { noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 
 const NOW = Date.UTC(2026, 11, 18, 10, 0, 0);
 const AGENT = 'octo/mbp/mbp-worker-1';
@@ -194,6 +195,36 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     expect(parseEndLine(endLine({ ...end, liveClaims: [] }))?.liveClaims).toStrictEqual([]);
   });
 
+  it('[ADMK-28] an end line with a usage-unknown count prints it after the live claims and parses it back (valid)', () => {
+    const end = {
+      at: LATER,
+      startId: 'octo/mbp@20261218T094000Z',
+      login: 'octo',
+      machine: 'mbp',
+      reason: 'drain',
+      runs: 3,
+      outcomes: new Map([['completed', 3]]),
+      liveClaims: [12],
+      usageUnknown: 2,
+    } as const;
+    expect(endLine(end)).toBe(
+      'CONTRIBUTE END 2026-12-18T09:50:00Z start=octo/mbp@20261218T094000Z login=octo machine=mbp reason=drain runs=3 outcomes=completed:3 live-claims=12 usage-unknown=2',
+    );
+    expect(parseEndLine(endLine(end))).toStrictEqual(end);
+    expect(parseEndLine(endLine({ ...end, usageUnknown: 0 }))?.usageUnknown).toBe(0);
+  });
+
+  it('[ADMK-29] an end line of today parses with no usage-unknown, and a bad value is dropped and not refused (valid, invalid)', () => {
+    const today =
+      'CONTRIBUTE END 2026-12-18T09:50:00Z start=octo/mbp@20261218T094000Z login=octo machine=mbp reason=drain runs=3 outcomes=completed:3 live-claims=none';
+    const old = parseEndLine(today);
+    expect(old).toBeDefined();
+    expect(old !== undefined && 'usageUnknown' in old).toBe(false);
+    const bad = parseEndLine(`${today} usage-unknown=x`);
+    expect(bad).toBeDefined();
+    expect(bad !== undefined && 'usageUnknown' in bad).toBe(false);
+  });
+
   it('[ADMK-09] STOP CONTRIBUTE mbp matches the prefix mbp and not the prefix mb', () => {
     expect(stopOrderIn('note\nSTOP CONTRIBUTE mbp\n', 'mbp')).toBe('STOP CONTRIBUTE mbp');
     expect(stopOrderIn('STOP CONTRIBUTE mbp', 'mb')).toBeUndefined();
@@ -249,8 +280,7 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       run: RUN_A,
       outcome: 'stopped',
       offPath: 0,
-      tokens: 'unknown',
-      cost: 0,
+      usage: noSessionUsage('2026-12-21'),
       read: [],
       extra: [],
     });
@@ -274,8 +304,7 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       run: RUN_A,
       outcome: 'completed',
       offPath: 0,
-      tokens: 'unknown',
-      cost: 1.5,
+      usage: reportedUsage({ tokensIn: 1, tokensCached: 2, tokensOut: 3 }, 1.5, '2026-12-21'),
       read: ['AGENTS.md', 'ai-sdlc/tasks/a.md'],
       extra: ['guess in a.md: the step'],
     });
@@ -287,8 +316,13 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       run: RUN_A,
       outcome: 'completed',
       offPath: 0,
-      tokens: 'unknown',
+      tokens: 6,
+      tokensIn: 1,
+      tokensCached: 2,
+      tokensOut: 3,
       cost: 1.5,
+      price: '2026-12-21',
+      usage: 'reported',
       id: 3,
       createdAt: AT,
     });

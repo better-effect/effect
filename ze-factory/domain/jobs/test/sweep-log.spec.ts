@@ -163,11 +163,21 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
       ['completed', 2],
       ['failed', 1],
     ]);
-    const first = await postEndLine(rig.deps, { reason: 'drain', outcomes, liveClaims: [] })({});
-    const second = await postEndLine(rig.deps, { reason: 'drain', outcomes, liveClaims: [] })({});
+    const first = await postEndLine(rig.deps, {
+      reason: 'drain',
+      outcomes,
+      liveClaims: [],
+      usageUnknown: 0,
+    })({});
+    const second = await postEndLine(rig.deps, {
+      reason: 'drain',
+      outcomes,
+      liveClaims: [],
+      usageUnknown: 0,
+    })({});
     const ends = bodies(rig).filter((body) => body.startsWith('CONTRIBUTE END'));
     expect(ends).toStrictEqual([
-      'CONTRIBUTE END 2026-12-18T10:00:00Z start=octo/mbp@20261218T100000Z login=octo machine=mbp reason=drain runs=3 outcomes=completed:2,failed:1 live-claims=none',
+      'CONTRIBUTE END 2026-12-18T10:00:00Z start=octo/mbp@20261218T100000Z login=octo machine=mbp reason=drain runs=3 outcomes=completed:2,failed:1 live-claims=none usage-unknown=0',
     ]);
     expect(first.kind === 'ok' ? first.value.kind : undefined).toBe('posted');
     expect(second).toStrictEqual(first);
@@ -276,9 +286,10 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
       reason: 'error',
       outcomes: new Map<string, number>(),
       liveClaims: [5],
+      usageUnknown: 0,
     })({});
     const line =
-      'CONTRIBUTE END 2026-12-18T10:00:00Z start=octo/mbp@20261218T100000Z login=octo machine=mbp reason=error runs=0 outcomes=none live-claims=5';
+      'CONTRIBUTE END 2026-12-18T10:00:00Z start=octo/mbp@20261218T100000Z login=octo machine=mbp reason=error runs=0 outcomes=none live-claims=5 usage-unknown=0';
     expect(result).toStrictEqual({ kind: 'ok', value: { kind: 'refused', line } });
     expect(rig.log.said).toStrictEqual([line]);
     expect(rig.log.events.map((event) => event.event)).toStrictEqual(['end-line-not-posted']);
@@ -291,6 +302,7 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
       reason: 'no-slot',
       outcomes: new Map<string, number>(),
       liveClaims: [],
+      usageUnknown: 0,
     })({});
     expect(result.kind === 'ok' ? result.value.kind : undefined).toBe('refused');
     expect(bodies(rig)).toHaveLength(0);
@@ -342,12 +354,13 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     });
     const rig = rigOf(state);
     const mine =
-      'CONTRIBUTE END 2026-12-18T10:00:00Z start=octo/mbp@20261218T100000Z login=octo machine=mbp reason=drain runs=0 outcomes=none live-claims=none';
+      'CONTRIBUTE END 2026-12-18T10:00:00Z start=octo/mbp@20261218T100000Z login=octo machine=mbp reason=drain runs=0 outcomes=none live-claims=none usage-unknown=0';
     seeded(rig, [commentOf('octo', mine, -2000, 66)]);
     const result = await postEndLine(rig.deps, {
       reason: 'drain',
       outcomes: new Map<string, number>(),
       liveClaims: [],
+      usageUnknown: 0,
     })({});
     expect(result).toStrictEqual({ kind: 'ok', value: { kind: 'posted', id: 66 } });
     expect(bodies(rig)).toHaveLength(1);
@@ -429,6 +442,7 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
       reason: 'drain',
       outcomes: new Map<string, number>(),
       liveClaims: [],
+      usageUnknown: 0,
     })({});
     expect(result.kind === 'ok' ? result.value.kind : undefined).toBe('refused');
     expect(bodies(rig).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(0);
@@ -439,6 +453,7 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
       reason: 'drain',
       outcomes: new Map<string, number>(),
       liveClaims: [],
+      usageUnknown: 0,
     })({});
     expect(again.kind === 'ok' ? again.value.kind : undefined).toBe('posted');
     expect(bodies(rig).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(1);

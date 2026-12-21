@@ -323,6 +323,7 @@ export interface Flags {
   readonly dryRun: boolean;
   readonly once: boolean;
   readonly anyReviewer: boolean;
+  readonly allowUnpriced: boolean;
   readonly status: boolean;
   readonly stop: 'drain' | 'now' | undefined;
   readonly checkCore: boolean;
@@ -362,6 +363,7 @@ export interface StartPlan {
   readonly vendorPolicy: VendorPolicy;
   readonly coreDouble: boolean;
   readonly placement: string | undefined;
+  readonly pricesChecked: string;
 }
 export interface HostInfo {
   readonly pid: number;

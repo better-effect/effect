@@ -108,7 +108,11 @@ function byName(table: PriceTable, name: string): PriceRow | undefined {
   return Object.hasOwn(table.models, name) ? table.models[name] : byAlias(table, name);
 }
 
+export function plainModelOf(model: string): string {
+  return model.replace(CONTEXT_MARK, '').replace(DATE_MARK, '');
+}
+
 export function priceOf(table: PriceTable, model: string): PriceRow | undefined {
-  const plain = model.replace(CONTEXT_MARK, '').replace(DATE_MARK, '');
+  const plain = plainModelOf(model);
   return byName(table, model) ?? byName(table, plain);
 }

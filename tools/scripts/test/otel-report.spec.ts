@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { op } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_LIMITS,
@@ -19,6 +20,9 @@ import type {
   Options,
   SessionTelemetry,
 } from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { parsePrices } from '../../../ze-factory/support/pricing/src/index.ts';
+import type { PriceTable } from '../../../ze-factory/support/pricing/src/index.ts';
+import { grokEvents } from '../../../ze-factory/harnesses/grok/src/otel/session-events.ts';
 import { mainOf, reportOf } from './support/otel-report-ops.ts';
 import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 
@@ -35,6 +39,19 @@ const NANOS = 1_000_000n;
 const WINDOW = 240 * MINUTE;
 const CLAUDE = 'claude-code';
 const CODEX = 'codex-app-server';
+const PRICES: PriceTable = parsePrices({
+  checked: '2026-12-21',
+  models: {
+    'claude-sonnet-5-5': { input: 2, cachedInput: 0.1, output: 10 },
+    'grok-4.7': { input: 2, cachedInput: 0.5, output: 6 },
+    'gpt-6-luna': {
+      input: 0.1,
+      cachedInput: 0.01,
+      output: 0.5,
+      longContext: { above: 272_000, input: 0.2, cachedInput: 0.02, output: 0.75 },
+    },
+  },
+}) ?? { checked: '', models: {} };
 const BRIEF = 'First run: git fetch. Then: you are worker worker-13, model m. Work unattended.';
 
 type Value = string | number | boolean;
@@ -141,6 +158,16 @@ describe('otel-report', () => {
     return result.kind === 'ok' ? result.value.sessions : [];
   }
 
+  async function countsOf(
+    lines: readonly string[],
+    prices: PriceTable | 'none' = PRICES,
+  ): Promise<SessionTelemetry['counts'] | undefined> {
+    write(lines);
+    const result = await reportOf(options(prices === 'none' ? {} : { prices }), NOW);
+    expect(result.kind).toBe('ok');
+    return result.kind === 'ok' ? result.value.sessions[0]?.counts : undefined;
+  }
+
   it('[OTR-01] reads the records of one OTLP line with their service, time and attributes', () => {
     const parsed: unknown = JSON.parse(
       line(CLAUDE, [
@@ -187,8 +214,10 @@ describe('otel-report', () => {
     expect(sessions[0]?.counts).toMatchObject({
       modelCalls: 1,
       tokensIn: 10,
+      tokensCached: 0,
       tokensOut: 20,
-      cost: 0.5,
+      cost: 0,
+      unpriced: [{ model: 'm', tokens: 30 }],
     });
   });
 
@@ -437,5 +466,123 @@ describe('otel-report', () => {
     expect(processFilesIn('cat packages/ai-sdlc/tools/README.md ai-sdlc/a/b.md', LAYOUT)).toEqual([
       'ai-sdlc/a/b.md',
     ]);
+  });
+
+  it('[OTR-19] two Codex requests, one over the long-context threshold, give the three counts and the exact list price of their sum (valid)', async () => {
+    const completed = (minutes: number, input: number, cached: number, output: number): unknown =>
+      codex('c1', minutes, 'codex.sse_event', {
+        'event.kind': 'response.completed',
+        model: 'gpt-6-luna',
+        input_token_count: input,
+        cached_token_count: cached,
+        output_token_count: output,
+      });
+    const counts = await countsOf([
+      line(CODEX, [
+        codex('c1', 12, 'codex.user_prompt', { prompt: BRIEF }),
+        completed(10, 200_000, 180_000, 10_000),
+        completed(8, 300_000, 250_000, 2000),
+      ]),
+    ]);
+    expect(counts).toMatchObject({
+      modelCalls: 2,
+      tokensIn: 70_000,
+      tokensCached: 430_000,
+      tokensOut: 12_000,
+      unpriced: [],
+    });
+    expect(counts?.cost).toBeCloseTo(0.0088 + 0.0165, 9);
+  });
+
+  it('[OTR-20] a Claude request that reports a cost of 9 is priced from the table, not from the report (valid)', async () => {
+    const counts = await countsOf([
+      line(CLAUDE, [
+        claude('s1', 12, 'user_prompt', { prompt: BRIEF }),
+        claude('s1', 10, 'api_request', {
+          model: 'claude-sonnet-5-5',
+          input_tokens: 1000,
+          output_tokens: 100,
+          cache_read_tokens: 0,
+          cache_creation_tokens: 0,
+          cost_usd: 9,
+        }),
+      ]),
+    ]);
+    expect(counts?.cost).toBeCloseTo(0.003, 9);
+    expect(counts?.unpriced).toStrictEqual([]);
+  });
+
+  it('[OTR-21] a request of a model with no row names the model and adds no cost, and a missing table leaves every model unpriced (invalid)', async () => {
+    const lines = [
+      line(CLAUDE, [
+        claude('s1', 12, 'user_prompt', { prompt: BRIEF }),
+        claude('s1', 10, 'api_request', { model: 'x-model', input_tokens: 10, output_tokens: 1 }),
+        claude('s1', 9, 'api_request', {
+          model: 'claude-sonnet-5-5',
+          input_tokens: 1000,
+          output_tokens: 100,
+        }),
+      ]),
+    ];
+    const withTable = await countsOf(lines);
+    expect(withTable?.unpriced).toStrictEqual([{ model: 'x-model', tokens: 11 }]);
+    expect(withTable?.cost).toBeCloseTo(0.003, 9);
+    const withoutTable = await countsOf(lines, 'none');
+    expect(withoutTable).toMatchObject({
+      cost: 0,
+      unpriced: [
+        { model: 'claude-sonnet-5-5', tokens: 1100 },
+        { model: 'x-model', tokens: 11 },
+      ],
+    });
+  });
+
+  it('[OTR-22] a Grok turn takes the model of its prompt and is priced with it (valid, exceptional)', async () => {
+    const grok = grokEvents(
+      [
+        {
+          timestamp_us: (NOW - 12 * MINUTE) * 1000,
+          params: {
+            sessionId: 'g1',
+            update: {
+              sessionUpdate: 'user_message_chunk',
+              _meta: { modelId: 'grok-4.7' },
+              content: { text: BRIEF },
+            },
+          },
+        },
+        {
+          timestamp_us: (NOW - 10 * MINUTE) * 1000,
+          params: {
+            sessionId: 'g1',
+            update: {
+              sessionUpdate: 'turn_completed',
+              usage: {
+                inputTokens: 1_000_000,
+                outputTokens: 100_000,
+                cachedReadTokens: 400_000,
+              },
+            },
+          },
+        },
+      ],
+      '',
+    );
+    write([line(CLAUDE, [claude('s0', 40, 'user_prompt', { prompt: 'x' })])]);
+    const result = await reportOf(options({ prices: PRICES }), NOW, [
+      () => op('grok')(async () => Promise.resolve(grok)),
+    ]);
+    expect(result.kind).toBe('ok');
+    const found =
+      result.kind === 'ok'
+        ? result.value.sessions.find((session) => session.key.harness === 'grok')
+        : undefined;
+    expect(found?.counts).toMatchObject({
+      tokensIn: 600_000,
+      tokensCached: 400_000,
+      tokensOut: 100_000,
+      unpriced: [],
+    });
+    expect(found?.counts.cost).toBeCloseTo(1.2 + 0.2 + 0.6, 9);
   });
 });

@@ -32,7 +32,16 @@ function session(harness: string): SessionTelemetry {
     lastEventAt: NOW,
     state: { kind: 'idle', since: NOW },
     verdict: { kind: 'ok' },
-    counts: { modelCalls: 0, toolCalls: 0, apiErrors: 0, tokensIn: 0, tokensOut: 0, cost: 0 },
+    counts: {
+      modelCalls: 0,
+      toolCalls: 0,
+      apiErrors: 0,
+      tokensIn: 0,
+      tokensCached: 0,
+      tokensOut: 0,
+      cost: 0,
+      unpriced: [],
+    },
     slow: { model: 0, tools: 0, firstToken: 0, slowestTools: [] },
     reads: [],
   };

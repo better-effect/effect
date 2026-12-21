@@ -4,6 +4,7 @@ import type { TelemetryRow, Usage } from '@better-effect/zf-model';
 export interface TelemetryReading extends TelemetryRow {
   readonly lastEventAt: number;
   readonly sessions: number;
+  readonly pricesChecked: string | undefined;
 }
 export type TelemetryCell = TelemetryReading | 'no-data';
 export interface TelemetryLayout {
@@ -13,6 +14,8 @@ export interface TelemetryLayout {
 export interface TelemetryRun {
   readonly agentId: string;
   readonly runId: string;
+  readonly endedAt?: number;
+  readonly model?: string;
 }
 export interface TelemetryCache {
   readonly at: number;

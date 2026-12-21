@@ -8,7 +8,7 @@ export {
   LIVE_SESSION_STATES,
   recordedIssues,
   recordedRunOf,
-  STATE_VERSION,
+  STATE_VERSIONS,
   unattendedRuns,
 } from './director-rows.ts';
 export { parseWorktreeList } from './worktree-list.ts';

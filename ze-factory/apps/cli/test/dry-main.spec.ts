@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
 import { contribute } from '../src/cli.ts';
+import { TEST_PRICES } from './support/prices.ts';
 import type { ContributeDeps, ContributeEnd } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { runPlan } from '../src/contribute-run.ts';
@@ -122,6 +123,7 @@ async function dryMain(
     sessionHost: herdrHost,
     core: () => w.core,
     tracker: () => w.tracker,
+    prices: TEST_PRICES,
     slotsOf: (answer) =>
       ok(
         answer.lines.flatMap((line, at) =>

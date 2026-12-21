@@ -84,7 +84,18 @@ function endDetail(facts: {
     outcome: input.outcome,
     cause: input.cause ?? null,
     minutes: start === undefined ? 0 : Math.round((now - start) / MINUTE_MS),
-    usage: usage === undefined ? null : { tokens: usage.tokens, cost: usage.cost },
+    usage:
+      usage === undefined
+        ? null
+        : {
+            tokens: usage.tokens,
+            tokensIn: usage.tokensIn,
+            tokensCached: usage.tokensCached,
+            tokensOut: usage.tokensOut,
+            cost: usage.cost,
+            price: usage.price,
+            usage: usage.usage,
+          },
     summary: input.summary,
     note: input.note,
   };

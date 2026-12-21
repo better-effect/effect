@@ -1,6 +1,6 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { skipWhyOf } from '@better-effect/zf-model';
+import { gapUsage, skipWhyOf } from '@better-effect/zf-model';
 import type { DirectorState, ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
@@ -11,9 +11,11 @@ import {
   SAMPLE_ISSUE,
   SAMPLE_MAIN_CLONE,
   SAMPLE_MODEL,
+  SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   sampleRun,
+  sampleUsage,
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
@@ -238,7 +240,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     const seed: FinishSeed = {
       state: 'decide',
       labels: ['stage:decide'],
-      usage: { tokens: 55, cost: 9 },
+      usage: sampleUsage(55, 9),
     };
     const bench = await started(seed);
     const end = await runFinish(bench, {
@@ -253,7 +255,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     });
     expect(end).toMatchObject({ kind: 'finished' });
     const trace = bodies(bench).at(-1) ?? '';
-    expect(trace).toContain('tokens=0 cost=0');
+    expect(trace).toContain('tokens=0 tokens-in=0 tokens-cached=0 tokens-out=0 cost=0.0000');
     expect(trace).toContain('route: blocked by a dependency');
     expect(trace).toContain('read: routes/x.md');
     expect(bench.tracker.labelsOf(ISSUE)).toContain('wait:owner');
@@ -487,7 +489,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
   });
 
   it('[FIN-11] the summary names the slot, issue, state, outcome and tokens', async () => {
-    const bench = await started(completedSeed({ usage: { tokens: 321, cost: 2 } }));
+    const bench = await started(completedSeed({ usage: sampleUsage(321, 2) }));
     const end = await runFinish(bench);
     expect(end).toMatchObject({
       kind: 'finished',
@@ -921,9 +923,13 @@ describe('finish: invalid input and refusals', () => {
   });
 
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
-    const bench = await started(completedSeed({ usage: { tokens: 'unknown', cost: 'unknown' } }));
+    const bench = await started(
+      completedSeed({ usage: gapUsage('no-telemetry', SAMPLE_PRICE_DATE) }),
+    );
     const end = await runFinish(bench);
-    expect(bodies(bench).at(-1)).toContain('tokens=unknown cost=unknown');
+    expect(bodies(bench).at(-1)).toContain(
+      'tokens=unknown tokens-in=unknown tokens-cached=unknown tokens-out=unknown cost=unknown',
+    );
     expect(end).toMatchObject({ kind: 'finished', summary: { tokens: undefined } });
   });
 
@@ -1099,7 +1105,7 @@ describe('finish: pure parts', () => {
       runId: SAMPLE_RUN,
       outcome: 'failed',
       offPath: [{ kind: 'guess', file: 'a.md', missing: 'the rule' }],
-      usage: { tokens: 'unknown', cost: 3 },
+      usage: { ...gapUsage('no-telemetry', SAMPLE_PRICE_DATE), cost: 3 },
       read: ['ai-sdlc/a.md', 'other/b.md'],
       selfCheck: 'clean',
       cause: 'boom',
@@ -1109,7 +1115,9 @@ describe('finish: pure parts', () => {
       stop: undefined,
       processFolder: 'ai-sdlc',
     });
-    expect(text).toContain('off-path=1 tokens=unknown cost=3');
+    expect(text).toContain(
+      'off-path=1 tokens=unknown tokens-in=unknown tokens-cached=unknown tokens-out=unknown cost=3.0000',
+    );
     expect(text).toContain('read: a.md other/b.md');
     expect(text).toContain('guess in a.md: the rule');
     expect(text).toContain('cause: boom');

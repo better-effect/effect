@@ -20,6 +20,9 @@
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
     },
     {
+      "path": "../ze-factory/support/pricing/tsconfig.lib.json"
+    },
+    {
       "path": "../ze-factory/harnesses/codex/tsconfig.lib.json"
     },
     {

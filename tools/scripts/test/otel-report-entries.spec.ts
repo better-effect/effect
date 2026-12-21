@@ -104,7 +104,8 @@ describe('harness telemetry entries: unit tests generated from this BDD descript
       status: '',
       duration: 0,
       firstToken: 120,
-      tokensIn: 10,
+      tokensIn: 15,
+      tokensCached: 7,
       tokensOut: 3,
       cost: 0.25,
     });
@@ -140,7 +141,8 @@ describe('harness telemetry entries: unit tests generated from this BDD descript
     expect(sessionEventOf(ENTRIES, codex)).toMatchObject({
       key: { harness: 'codex', sessionID: 'conv-1' },
       kind: 'model-end',
-      tokensIn: 100,
+      tokensIn: 60,
+      tokensCached: 40,
       tokensOut: 9,
     });
     const grok = record('grok-cli', { 'session.id': 'ses-g', tool_name: 'read', duration_ms: 12 });

@@ -36,6 +36,7 @@ export interface EndLineFields {
   readonly runs: number;
   readonly outcomes: ReadonlyMap<string, number>;
   readonly liveClaims: readonly number[] | 'unknown';
+  readonly usageUnknown?: number;
 }
 
 export interface JobLeaseFields {
@@ -147,8 +148,12 @@ function claimsText(liveClaims: readonly number[] | 'unknown'): string {
   return `live-claims=${liveClaims.length === 0 ? NONE : liveClaims.join(',')}`;
 }
 
+function unknownText(usageUnknown: number | undefined): string {
+  return usageUnknown === undefined ? '' : ` usage-unknown=${String(usageUnknown)}`;
+}
+
 export function endLine(fields: EndLineFields): string {
-  return `${END_WORDS} ${fields.at} start=${fields.startId} login=${fields.login} machine=${fields.machine} reason=${fields.reason} runs=${String(fields.runs)} outcomes=${outcomesText(fields.outcomes)} ${claimsText(fields.liveClaims)}`;
+  return `${END_WORDS} ${fields.at} start=${fields.startId} login=${fields.login} machine=${fields.machine} reason=${fields.reason} runs=${String(fields.runs)} outcomes=${outcomesText(fields.outcomes)} ${claimsText(fields.liveClaims)}${unknownText(fields.usageUnknown)}`;
 }
 
 function outcomesOf(text: string): ReadonlyMap<string, number> | undefined {
@@ -194,7 +199,8 @@ export function parseEndLine(body: string): EndLineFields | undefined {
   const who = identityOf(words, fields);
   const tail = endTailOf(fields);
   if (who === undefined || tail === undefined) return undefined;
-  return { ...who, ...tail };
+  const usageUnknown = countOrNone(fields.get('usage-unknown'));
+  return { ...who, ...tail, ...(usageUnknown === undefined ? {} : { usageUnknown }) };
 }
 
 export function jobLeaseLine(fields: JobLeaseFields): string {

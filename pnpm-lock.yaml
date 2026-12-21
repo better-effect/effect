@@ -837,6 +837,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-pricing':
+        specifier: workspace:*
+        version: link:../../support/pricing
     devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*
@@ -932,6 +935,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-pricing':
+        specifier: workspace:*
+        version: link:../../support/pricing
       '@better-effect/zf-process-rules':
         specifier: workspace:*
         version: link:../../domain/process-rules

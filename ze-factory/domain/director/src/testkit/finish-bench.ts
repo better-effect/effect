@@ -1,7 +1,13 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { FollowUp, Usage, WorkOrder, StateError, WorkState } from '@better-effect/zf-model';
-import type { FinishDeps, FinishRequest, FinishResult, GateRuntime } from '../finish-types.ts';
+import type {
+  FinishDeps,
+  FinishRequest,
+  FinishResult,
+  GateRuntime,
+  UsageInput,
+} from '../finish-types.ts';
 import { finishRun } from '../finish.ts';
 import { allowedEffectsOf } from '@better-effect/zf-effects';
 import { seedBench } from '@better-effect/zf-effects/testkit';
@@ -10,9 +16,11 @@ import {
   fakeExec,
   fakeLog,
   SAMPLE_MAIN_CLONE,
+  SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
   sampleOrder,
+  sampleUsage,
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
@@ -34,6 +42,7 @@ export const SELF_RULE: ExecRule = Object.freeze({
 export interface FinishSeed extends BenchSeed {
   readonly rules?: readonly ExecRule[];
   readonly usage?: Usage;
+  readonly usages?: readonly Usage[];
   readonly stoppedFlag?: boolean;
   readonly orderPatch?: Partial<WorkOrder>;
   readonly noOrder?: boolean;
@@ -62,7 +71,10 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
   readonly timeline: string[];
   readonly ended: { readonly slot: string; readonly transcript: string }[];
   readonly queued: HeavyRequest[];
-  readonly flags: { stopped: boolean };
+  readonly flags: { stopped: boolean; stopping: boolean };
+  readonly usageReads: UsageInput[];
+  readonly later: { readonly key: string; readonly work: Op<void, StateError> }[];
+  readonly usageUnknown: Set<string>;
   readonly running: Set<string>;
   readonly state: WorkState;
 }
@@ -146,7 +158,10 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   }[] = [];
   const beatLog: string[] = [];
   const queued: HeavyRequest[] = [];
-  const flags = { stopped: seed.stoppedFlag ?? false };
+  const flags = { stopped: seed.stoppedFlag ?? false, stopping: false };
+  const usageReads: UsageInput[] = [];
+  const later: { readonly key: string; readonly work: Op<void, StateError> }[] = [];
+  const usageUnknown = new Set<string>();
   const gating: GateRuntime = {
     queue: seed.queue ?? recordingQueue(queued),
     passes: seed.passes ?? memoryPasses(),
@@ -184,7 +199,18 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       };
       return async () => Promise.resolve(ok(value));
     },
-    usageOf: () => async () => Promise.resolve(ok(seed.usage ?? { tokens: 100, cost: 1 })),
+    usageOf: (input) => {
+      usageReads.push(input);
+      const script = seed.usages ?? [seed.usage ?? sampleUsage(100, 1)];
+      const value = script[Math.min(usageReads.length, script.length) - 1] ?? sampleUsage(100, 1);
+      return async () => Promise.resolve(ok(value));
+    },
+    later: (key, work) => {
+      later.push({ key, work });
+    },
+    usageUnknown,
+    stopping: () => flags.stopping,
+    pricesChecked: SAMPLE_PRICE_DATE,
     continuePaused: () => async () => Promise.resolve(ok(sampleClaimed())),
     endSession: (slot, transcript) => {
       timeline.push('endSession');
@@ -220,6 +246,9 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     ended,
     queued,
     flags,
+    usageReads,
+    later,
+    usageUnknown,
     running,
     state,
   };

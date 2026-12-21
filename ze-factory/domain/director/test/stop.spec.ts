@@ -325,12 +325,14 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(runTable(ledger)).toStrictEqual(['a  #7  red  completed  12 min  unknown tokens']);
     const claim = { issue: 7, ref: 'claim/red-7', leaseUntil: '2026-12-18T10:30:00Z' };
     expect(liveClaimLine(claim)).toContain('#7 stays live until 2026-12-18T10:30:00Z');
-    const input = endLineInputOf('drain', [...ledger, ...ledger], [claim]);
+    const input = endLineInputOf('drain', [...ledger, ...ledger], [claim], 2);
     expect(input).toStrictEqual({
       reason: 'drain',
       outcomes: new Map([['completed', 2]]),
       liveClaims: [7],
+      usageUnknown: 2,
     });
+    expect(endLineInputOf('drain', [], [], 0).usageUnknown).toBe(0);
   });
 
   it('[ADST-20] requestStop writes the word and the flag marker, and the next read says stop-flag', async () => {
@@ -557,7 +559,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
       },
     ];
     const report = await value(
-      endAll(r.ports, { reason: 'drain', ledger, live: [], runs: r.runs }),
+      endAll(r.ports, { reason: 'drain', ledger, live: [], runs: r.runs, usageUnknown: 0 }),
     );
     expect(report.exit).toBe(0);
     expect(report.endPosted).toBe(true);
@@ -585,7 +587,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     });
     const r = stopRig({ slots: [{ ...released, run: done }, kept] });
     r.behaviour.stuck = true;
-    const pending = value(endAll(r.ports, { reason: 'error', ledger: [], live: [], runs: r.runs }));
+    const pending = value(
+      endAll(r.ports, { reason: 'error', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
+    );
     for (let step = 0; step < 14; step += 1) await r.clock.advance(10_000);
     await pending;
     const text = await value(r.ports.files.read(done.runDir, 'run-ended.json'));
@@ -602,7 +606,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
       ['once', 0],
     ] as const) {
       const r = stopRig({ slots: [sampleSlot()] });
-      const report = await value(endAll(r.ports, { reason, ledger: [], live: [], runs: r.runs }));
+      const report = await value(
+        endAll(r.ports, { reason, ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
+      );
       expect(report.exit).toBe(exit);
     }
   });
@@ -611,17 +617,46 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const r = stopRig({ slots: [sampleSlot()] });
     r.behaviour.endLine = { kind: 'refused', line: 'CONTRIBUTE END x' };
     const report = await value(
-      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
     );
     expect(report.endPosted).toBe(false);
     expect(r.log.said).toContain('CONTRIBUTE END x');
     expect(r.log.events.some((e) => e.event === 'end-line-not-posted')).toBe(true);
   });
 
+  it('[ADST-44] endAll passes the count of traces that stay unknown to the end line, and zero when none stays (valid)', async () => {
+    const unknown = stopRig({ slots: [sampleSlot()] });
+    await value(unknown.files.state.lock());
+    await value(
+      endAll(unknown.ports, {
+        reason: 'drain',
+        ledger: [],
+        live: [],
+        runs: unknown.runs,
+        usageUnknown: 2,
+      }),
+    );
+    expect(unknown.ended[0]).toMatchObject({ reason: 'drain', usageUnknown: 2 });
+    const none = stopRig({ slots: [sampleSlot()] });
+    await value(none.files.state.lock());
+    await value(
+      endAll(none.ports, {
+        reason: 'drain',
+        ledger: [],
+        live: [],
+        runs: none.runs,
+        usageUnknown: 0,
+      }),
+    );
+    expect(none.ended[0]).toMatchObject({ usageUnknown: 0 });
+  });
+
   it('[ADST-40] endAll with a run that cannot be released keeps its record in finishing and names the claim in the end line', async () => {
     const r = stopRig();
     r.behaviour.stuck = true;
-    const pending = value(endAll(r.ports, { reason: 'error', ledger: [], live: [], runs: r.runs }));
+    const pending = value(
+      endAll(r.ports, { reason: 'error', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
+    );
     for (let step = 0; step < 14; step += 1) await r.clock.advance(10_000);
     const report = await pending;
     expect(report.exit).toBe(4);
@@ -635,7 +670,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const r = stopRig({ slots: [sampleSlot()] });
     r.core.failNext('label', 'down');
     const report = await value(
-      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
     );
     expect(report.endPosted).toBe(true);
     expect(slotOf(r, 'mbp-worker-1')?.phase).toBe('free');
@@ -644,7 +679,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   it('[ADST-42] endAll passes the live claims of a stop-now to the end line', async () => {
     const r = stopRig({ slots: [sampleSlot()] });
     const live = [{ issue: 9, ref: 'claim/red-9', leaseUntil: '2026-12-18T10:30:00Z' }];
-    const report = await value(endAll(r.ports, { reason: 'now', ledger: [], live, runs: r.runs }));
+    const report = await value(
+      endAll(r.ports, { reason: 'now', ledger: [], live, runs: r.runs, usageUnknown: 0 }),
+    );
     expect(r.ended[0]?.liveClaims).toStrictEqual([9]);
     expect(report.lines.some((text) => text.includes('#9 stays live'))).toBe(true);
   });
@@ -652,7 +689,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   it('[ADST-J01] endAll with a held lease edits the comment to lease-until now and deletes the ref before the end line (valid)', async () => {
     const r = jobStopRig({ leaseUntilMinutes: 25 });
     const report = await value(
-      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
     );
     const edit = r.tracker.calls.findIndex((call) => call.method === 'editComment');
     const del = r.tracker.calls.findIndex((call) => call.method === 'deleteRef');
@@ -700,7 +737,9 @@ describe('stop: unit tests generated from this BDD description: Given the signal
 
   it('[ADST-J05] a newer lease of another holder is left alone: no edit, no ref delete (invalid)', async () => {
     const r = jobStopRig({ otherHolderNewer: true });
-    await value(endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }));
+    await value(
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
+    );
     expect(r.tracker.calls.some((call) => call.method === 'editComment')).toBe(false);
     expect(r.tracker.calls.some((call) => call.method === 'deleteRef')).toBe(false);
     expect(slotOf(r, 'mbp-sweep')).toMatchObject({ run: null, phase: 'free' });
@@ -710,7 +749,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const r = jobStopRig({});
     r.tracker.failNext('comments', 'outage');
     const report = await value(
-      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs, usageUnknown: 0 }),
     );
     expect(report.exit).toBe(0);
     expect(

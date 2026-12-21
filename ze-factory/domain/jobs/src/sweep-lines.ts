@@ -13,6 +13,7 @@ export interface EndLineInput {
   readonly reason: EndReason;
   readonly outcomes: ReadonlyMap<string, number>;
   readonly liveClaims: readonly number[] | 'unknown';
+  readonly usageUnknown: number;
 }
 export type EndLineResult =
   | { readonly kind: 'posted'; readonly id: number }
@@ -176,6 +177,7 @@ export function postEndLine(deps: SweepDeps, input: EndLineInput): Op<EndLineRes
       runs: state.counters.runs,
       outcomes: input.outcomes,
       liveClaims: input.liveClaims,
+      usageUnknown: input.usageUnknown,
     });
     if (sweepLog.startCommentId === null) return printed(deps, line);
     const record = async (id: number): Promise<EndLineResult> => {

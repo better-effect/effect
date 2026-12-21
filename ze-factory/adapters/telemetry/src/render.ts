@@ -69,7 +69,7 @@ function cells(session: SessionTelemetry, now: number): readonly string[] {
     String(counts.modelCalls),
     String(counts.toolCalls),
     String(counts.apiErrors),
-    `${String(counts.tokensIn)}/${String(counts.tokensOut)}`,
+    `${String(counts.tokensIn)}/${String(counts.tokensCached)}/${String(counts.tokensOut)}`,
     counts.cost > 0 ? counts.cost.toFixed(2) : '-',
   ];
 }
@@ -84,7 +84,7 @@ const HEADER: readonly string[] = Object.freeze([
   'model',
   'tools',
   'errors',
-  'tokens in/out',
+  'tokens in/cached/out',
   'cost',
 ]);
 

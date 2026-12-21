@@ -49,6 +49,7 @@ export const POLISH_EVERY_MS = 21_600_000;
 export const TEAM_STOP_READ_EVERY_MS = 300_000;
 export const TELEMETRY_EVERY_MS = 60_000;
 export const TELEMETRY_STALE_MS = 180_000;
+export const USAGE_RETRY_MS = 30_000;
 export const SWEEP_LOG_WINDOW_MS = 604_800_000;
 export const MAX_WORKERS = 5;
 export const MAX_INPUT_ROUNDS = 5;

@@ -25,8 +25,7 @@ export function traceBody(i: TraceInput): string {
     run: i.runId,
     outcome: i.outcome,
     offPath: i.offPath.length,
-    tokens: i.usage.tokens,
-    cost: i.usage.cost,
+    usage: i.usage,
     read: i.read.map((file) => {
       const prefix = `${i.processFolder}/`;
       return file.startsWith(prefix) ? file.slice(prefix.length) : file;

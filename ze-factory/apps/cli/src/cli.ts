@@ -1,7 +1,10 @@
 import path from 'node:path';
 import { map, mapError, orElse } from '@better-effect/core';
 import { causeOf, op, panic } from '@better-effect/kernel';
-import type { Op, Result } from '@better-effect/kernel';
+import type { Op, Result, SyncResult } from '@better-effect/kernel';
+import type { PriceTable, PricingError } from '@better-effect/zf-pricing';
+import { priceCheck } from './price-check.ts';
+import type { PriceCheck } from './price-check.ts';
 import { firstStop, isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
@@ -40,6 +43,10 @@ export { parseFlags, USAGE };
 export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
 export const NO_DIRECTOR = 'contribute: no agent-director runs on this machine. Nothing to stop.';
 
+export interface PriceSource {
+  readonly file: string;
+  readonly read: () => SyncResult<PriceTable, PricingError>;
+}
 export interface SlotName {
   readonly slot: string;
 }
@@ -58,6 +65,7 @@ export interface ContributeDeps {
   readonly sessionHost: SessionHostProfile;
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (repository: string) => TrackerPort;
+  readonly prices: PriceSource;
   readonly slotsOf: (
     answer: Answer,
     vendorOf: (line: AnswerLine) => string | undefined,
@@ -85,6 +93,25 @@ function sourceOf(deps: ContributeDeps): HarnessSource {
 
 function constant<A>(name: string, value: A): Op<A> {
   return op(name)(async () => Promise.resolve(value));
+}
+
+function priceStep(
+  deps: ContributeDeps,
+  input: {
+    readonly flags: Flags;
+    readonly answer: Answer;
+    readonly harnesses: readonly HarnessPlugin[];
+  },
+): PriceCheck {
+  const priced = priceCheck({
+    lines: [...input.answer.lines, ...input.answer.jobs],
+    prices: deps.prices.read(),
+    file: deps.prices.file,
+    allowUnpriced: input.flags.allowUnpriced,
+    plugins: input.harnesses,
+  });
+  for (const line of priced.lines) deps.prompter.say(checkLine(line));
+  return priced;
 }
 
 function commandOf(
@@ -285,6 +312,8 @@ function startPlan(
     const slots = deps.slotsOf(answer, (line) => vendors.vendorOf(line.model));
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
+    const priced = priceStep(deps, { flags, answer, harnesses });
+    if (priced.refusal !== undefined) return ctx.fail(priced.refusal);
     const saved = await ctx.use(deps.files.state.read());
     const placement = await ctx.use(
       runnerPlacement({ flags, env: deps.env, core, host: deps.sessionHost }),
@@ -327,6 +356,7 @@ function startPlan(
         vendorPolicy: vendors,
         coreDouble: start.double && isCoreDouble(report.coreVersion),
         placement,
+        pricesChecked: priced.checked,
       },
       harnesses,
     };
