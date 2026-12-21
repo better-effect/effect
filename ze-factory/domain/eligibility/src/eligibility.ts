@@ -25,6 +25,7 @@ import type {
   ItemMarker,
   Verdict,
 } from './eligibility-types.ts';
+import { refused } from './eligibility-types.ts';
 
 import {
   AUTHOR_WORDS,
@@ -197,10 +198,10 @@ export function askerVendorOf(body: string): string | undefined {
 function decideEligibility(s: EligibilitySnapshot, worker: SlotWorker): Eligibility {
   const asker = askerVendorOf(s.body);
   const own = worker.vendor.toLowerCase();
-  if (asker === undefined) return { kind: 'no', why: 'asker vendor unknown' };
-  if (asker === own) return { kind: 'no', why: 'asker vendor' };
+  if (asker === undefined) return refused('vendor-rule', 'asker vendor unknown');
+  if (asker === own) return refused('vendor-rule', 'asker vendor');
   if (s.labels.some((label) => label.toLowerCase() === `picked-by:${own}`)) {
-    return { kind: 'no', why: 'vendor represented' };
+    return refused('vendor-rule', 'vendor represented');
   }
   return { kind: 'yes', independence: null };
 }
@@ -208,7 +209,7 @@ function decideEligibility(s: EligibilitySnapshot, worker: SlotWorker): Eligibil
 function wroteFindings(verdicts: readonly Verdict[], agentID: string): Eligibility | undefined {
   const requested = verdicts.filter((verdict) => !verdict.approved);
   if (requested.some((verdict) => verdict.reviewer === agentID)) {
-    return { kind: 'no', why: 'wrote findings' };
+    return refused('not-pickable', 'wrote findings');
   }
   if (requested.some((verdict) => verdict.reviewer === undefined)) {
     return { kind: 'unknown', why: 'findings with no reviewer' };
@@ -227,7 +228,7 @@ function authorEligibility(
   const tests = contributorsOf(m, 'tests');
   if (tests.kind === 'unknown') return { kind: 'unknown', why: tests.why };
   return tests.ids.has(worker.agentId)
-    ? { kind: 'no', why: 'contributor of the tests' }
+    ? refused('not-pickable', 'contributor of the tests')
     : { kind: 'yes', independence: null };
 }
 
@@ -281,7 +282,7 @@ function levelOf(input: {
   const head = headOf(m, stage, input.s.headSha);
   return grantUsable(m, stage, head, input.barred, worker.agentId)
     ? { kind: 'yes', independence: 'granted' }
-    : { kind: 'no', why: 'same vendor, no grant' };
+    : refused('vendor-rule', 'same vendor, no grant');
 }
 
 function lateRound(
@@ -292,7 +293,7 @@ function lateRound(
   if (roundOf(verdicts, stage) < LATE_REVIEW_ROUND) return undefined;
   const ofStage = verdicts.filter((verdict) => verdict.stage === stage);
   if (ofStage.some((verdict) => verdict.reviewer === agentID)) {
-    return { kind: 'no', why: 'reviewed this stage before, round >= 3' };
+    return refused('not-pickable', 'reviewed this stage before, round >= 3');
   }
   return ofStage.some((verdict) => verdict.reviewer === undefined)
     ? { kind: 'unknown', why: 'a verdict of this stage names no reviewer' }
@@ -339,7 +340,7 @@ function reviewEligibility(
   const artifact = REVIEW_ARTIFACT[stage];
   const contributors = knownContributors(m, artifact, policy);
   if (contributors.kind === 'unknown') return { kind: 'unknown', why: contributors.why };
-  if (contributors.ids.has(worker.agentId)) return { kind: 'no', why: 'contributor' };
+  if (contributors.ids.has(worker.agentId)) return refused('not-pickable', 'contributor');
   const late = lateRound(verdictsOf(m), stage, worker.agentId);
   if (late !== undefined) return late;
   const model = authorModelOf(m, artifact);
@@ -347,11 +348,11 @@ function reviewEligibility(
   if (model === undefined) return noAuthorModel({ m, s, worker, policy, stage, barred });
   const authorVendor = policy.vendorOf(model);
   if (authorVendor === undefined) {
-    return { kind: 'no', why: 'author model has no vendor: ask a person' };
+    return refused('vendor-rule', 'author model has no vendor: ask a person');
   }
   const planVendor = stage === 'plan-review' ? policy.planReviewerOf(authorVendor) : undefined;
   if (planVendor !== undefined && planVendor !== worker.vendor) {
-    return { kind: 'no', why: `plan of ${authorVendor} goes to ${planVendor}` };
+    return refused('vendor-rule', `plan of ${authorVendor} goes to ${planVendor}`);
   }
   const workVendor = workVendorOf(s, stage, policy);
   return levelOf({ m, s, worker, policy, stage, authorVendor, workVendor, barred });
