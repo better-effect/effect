@@ -15,6 +15,7 @@ export interface MemoryFolder extends RunFiles {
   readonly texts: Map<string, string>;
   readonly times: Map<string, number>;
   readonly calls: string[];
+  readonly ignored: (readonly string[])[];
   failNext: (method: keyof RunFiles) => void;
 }
 
@@ -30,6 +31,7 @@ export function memoryFolder(seed: Readonly<Record<string, string>> = {}): Memor
   const texts = new Map<string, string>(Object.entries(seed));
   const times = new Map<string, number>();
   const calls: string[] = [];
+  const ignored: (readonly string[])[] = [];
   const planned = new Set<string>();
   let tick = 0;
   const touch = (path: string): void => {
@@ -49,6 +51,7 @@ export function memoryFolder(seed: Readonly<Record<string, string>> = {}): Memor
     texts,
     times,
     calls,
+    ignored,
     failNext: (method) => {
       planned.add(method);
     },
@@ -81,9 +84,13 @@ export function memoryFolder(seed: Readonly<Record<string, string>> = {}): Memor
         texts.set(to, text);
         touch(to);
       }),
-    newestChange: (dir) =>
+    newestChange: (dir, ignore = []) =>
       act('newestChange', dir, () => {
-        const stamps = under(dir).map((key) => times.get(key) ?? 0);
+        ignored.push(ignore);
+        const kept = under(dir).filter(
+          (key) => !ignore.includes(key.slice(dir.length + 1).split('/')[0] ?? ''),
+        );
+        const stamps = kept.map((key) => times.get(key) ?? 0);
         return stamps.length === 0 ? undefined : Math.max(...stamps);
       }),
     modifiedAt: (path) =>

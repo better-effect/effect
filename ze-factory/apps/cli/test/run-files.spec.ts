@@ -279,4 +279,27 @@ describe('run files, attempt ledger and files-io: unit tests generated from this
     ).toBe(stamp);
     expect(valueOf(await runOp(runs.modifiedAt(dir, 'none.json')))).toBeUndefined();
   });
+
+  it('[ADRF2-24] newestChangeOf leaves out the top-level names of the ignore list and still counts the same name in a nested folder (valid, invalid, exceptional)', async () => {
+    mkdirSync(path.join(folder, 'inputs'));
+    const own = path.join(folder, 'transcript.txt');
+    const other = path.join(folder, 'result.json');
+    const nested = path.join(folder, 'inputs', 'transcript.txt');
+    for (const file of [own, other, nested]) writeFileSync(file, 'x');
+    utimesSync(own, NEW_SECONDS, NEW_SECONDS);
+    utimesSync(other, OLD_SECONDS, OLD_SECONDS);
+    utimesSync(nested, OLD_SECONDS + 1, OLD_SECONDS + 1);
+    utimesSync(path.join(folder, 'inputs'), OLD_SECONDS + 1, OLD_SECONDS + 1);
+    expect(valueOf(await runOp(newestChangeOf(folder, ['transcript.txt'])))).toBe(
+      (OLD_SECONDS + 1) * MS,
+    );
+    expect(valueOf(await runOp(newestChangeOf(folder, [])))).toBe(NEW_SECONDS * MS);
+    expect(
+      valueOf(await runOp(newestChangeOf(folder, ['transcript.txt', 'result.json', 'inputs']))),
+    ).toBeUndefined();
+    const runs = filesOf().runs;
+    expect(valueOf(await runOp(runs.newestChange(folder, ['transcript.txt'])))).toBe(
+      (OLD_SECONDS + 1) * MS,
+    );
+  });
 });

@@ -12,7 +12,7 @@ import {
   TAIL_LINES,
   watchSlot,
 } from '../src/watch-slot.ts';
-import type { SlotView, WatchContext } from '../src/watch-slot.ts';
+import type { SlotView, WatchContext, WatchOutcome } from '../src/watch-slot.ts';
 import { limitsOf } from '@better-effect/zf-process-rules';
 import { fakeGit, FAKE_SHA, fakeLog, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
@@ -381,5 +381,51 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
       watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
     );
     expect(parts.files.texts.has(`${SAMPLE_RUN_DIR}/transcript.txt`)).toBe(false);
+  });
+
+  it('[ADSL-19] a model that only prints new screen lines for longer than the active-run limit ends as active-run, because the transcript the director writes is not progress (invalid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    let memory = memoryOf(RUN, START);
+    let outcome: WatchOutcome = { kind: 'keep', memory, lastActivityAt: START };
+    for (
+      let at = START + MINUTE, count = 1;
+      at <= START + LIMITS.activeRun + 10 * MINUTE;
+      at += 5 * MINUTE, count += 1
+    ) {
+      parts.core.setScreen(NAME, `printed line ${String(count)}`);
+      outcome = await driven(parts.clock, watchSlot(parts.context, slotOf(), memory, at));
+      parts.files.times.set(file, at);
+      if (outcome.kind !== 'keep') break;
+      memory = outcome.memory;
+    }
+    expect(outcome).toStrictEqual({ kind: 'end', cause: 'active-run', stopped: false });
+  });
+
+  it('[ADSL-20] a change of another file in the run folder is still progress, so the same long run is kept (valid)', async () => {
+    const parts = build();
+    const note = `${SAMPLE_RUN_DIR}/inputs/notes.md`;
+    let memory = memoryOf(RUN, START);
+    let last: WatchOutcome = { kind: 'keep', memory, lastActivityAt: START };
+    for (
+      let at = START + MINUTE, count = 1;
+      at <= START + LIMITS.activeRun + 10 * MINUTE;
+      at += 5 * MINUTE, count += 1
+    ) {
+      parts.core.setScreen(NAME, `printed line ${String(count)}`);
+      last = await driven(parts.clock, watchSlot(parts.context, slotOf(), memory, at));
+      parts.files.texts.set(note, String(count));
+      parts.files.times.set(note, at);
+      if (last.kind !== 'keep') break;
+      memory = last.memory;
+    }
+    expect(last.kind).toBe('keep');
+  });
+
+  it('[ADSL-21] the facts of a tick ask for the newest change with the director files left out (exceptional)', async () => {
+    const parts = build();
+    await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START + MINUTE));
+    expect(parts.files.calls).toContain(`newestChange ${SAMPLE_RUN_DIR}`);
+    expect(parts.files.ignored).toStrictEqual([['transcript.txt', 'start-screen.txt']]);
   });
 });

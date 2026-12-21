@@ -118,27 +118,33 @@ export function listFolder(folder: string): Op<readonly string[], StateError> {
   });
 }
 
-export function newestChangeOf(folder: string): Op<number | undefined, StateError> {
+export function newestChangeOf(
+  folder: string,
+  ignore: readonly string[] = [],
+): Op<number | undefined, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(folder, thrown),
     retryOnError: false,
   })(() => {
-    const newestIn = (from: string): number | undefined => {
-      let newest: number | undefined;
+    const newer = (left: number | undefined, right: number | undefined): number | undefined => {
+      if (left === undefined) return right;
+      if (right === undefined) return left;
+      return Math.max(left, right);
+    };
+    const newestIn = (from: string, skip: readonly string[]): number | undefined => {
       const read = settleSync(() => readdirSync(from, { withFileTypes: true }));
       if (read.kind !== 'ok') return undefined;
+      let newest: number | undefined;
       for (const entry of read.value) {
+        if (skip.includes(entry.name)) continue;
         const full = path.join(from, entry.name);
         const seen = settleSync(() => statSync(full).mtimeMs);
-        const own = seen.kind === 'ok' ? seen.value : undefined;
-        const inner = entry.isDirectory() ? newestIn(full) : undefined;
-        for (const time of [own, inner]) {
-          if (time !== undefined && (newest === undefined || time > newest)) newest = time;
-        }
+        const inner = entry.isDirectory() ? newestIn(full, []) : undefined;
+        newest = newer(newer(newest, seen.kind === 'ok' ? seen.value : undefined), inner);
       }
       return newest;
     };
-    return newestIn(folder);
+    return newestIn(folder, ignore);
   });
 }
 

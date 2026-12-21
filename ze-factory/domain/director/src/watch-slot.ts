@@ -29,6 +29,10 @@ export const STOP_KEYS: readonly (readonly string[])[] = Object.freeze([
 ]);
 export const TAIL_LINES = 40;
 const MINUTE_MS = 60_000;
+const DIRECTOR_OWN_FILES: readonly string[] = Object.freeze([
+  RUN_FILES.transcript,
+  RUN_FILES.startScreen,
+]);
 
 export interface WatchContext {
   readonly core: Pick<SessionHost, 'agent' | 'read' | 'keys' | 'label'>;
@@ -100,7 +104,7 @@ export function readWatchFacts(
     const screen = await ctx.use(screenOf(context, slot.agentName));
     const text = await ctx.use(context.files.readText(path.join(slot.runDir, RUN_FILES.result)));
     const head = await ctx.use(headOf(context, slot.worktree));
-    const changed = await ctx.use(context.files.newestChange(slot.runDir));
+    const changed = await ctx.use(context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES));
     return {
       now,
       agent,

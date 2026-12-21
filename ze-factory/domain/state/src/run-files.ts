@@ -10,7 +10,10 @@ export interface RunFiles {
   readonly appendText: (path: string, text: string) => Op<void, StateError>;
   readonly remove: (path: string) => Op<void, StateError>;
   readonly rename: (from: string, to: string) => Op<void, StateError>;
-  readonly newestChange: (dir: string) => Op<number | undefined, StateError>;
+  readonly newestChange: (
+    dir: string,
+    ignore?: readonly string[],
+  ) => Op<number | undefined, StateError>;
   readonly modifiedAt: (path: string) => Op<number | undefined, StateError>;
 }
 
@@ -32,7 +35,7 @@ export function runFilesOf(runs: RunFolderPort): RunFiles {
     appendText: (file, text) => runs.append(dirOf(file), nameOf(file), text),
     remove: (file) => runs.remove(file),
     rename: (from, to) => runs.rename(dirOf(from), nameOf(from), nameOf(to)),
-    newestChange: (dir) => runs.newestChange(dir),
+    newestChange: (dir, ignore) => runs.newestChange(dir, ignore),
     modifiedAt: (file) => runs.modifiedAt(dirOf(file), nameOf(file)),
   };
 }
