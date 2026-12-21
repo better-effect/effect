@@ -52,6 +52,10 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
       writeFileSync(`${input.file}.base`, `${input.base}\n`);
       return Promise.resolve(ok(!empty && readFileSync(input.file).length > 0));
     },
+    discard: (file) => async () => {
+      rmSync(`${file}.base`, { force: true });
+      return Promise.resolve(ok(undefined));
+    },
   });
 
   const saveOf = async (scratch: string, empty = false): Promise<ScratchSaved> => {
@@ -162,9 +166,11 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     const outcome = await saveOf(scratch, true);
     expect(outcome).toStrictEqual({
       kind: 'kept',
-      reason: `the patch of ${scratch} was not saved or not read back`,
+      reason: `the patch ${path.join(root, 'scratch-scratch-empty.patch')} of ${scratch} was not saved or not read back`,
     });
     expect(existsSync(scratch)).toBe(true);
+    expect(existsSync(path.join(root, 'scratch-scratch-empty.patch'))).toBe(false);
+    expect(existsSync(path.join(root, 'scratch-scratch-empty.patch.base'))).toBe(false);
   });
 
   it('[ADSG-06] a patch file that was cut is caught by the apply check before the removal (exceptional)', async () => {
@@ -173,15 +179,17 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     const cutting: PatchSink = {
       fileOf: () => async () => Promise.resolve(ok(path.join(root, 'cut.patch'))),
       seal: () => async () => Promise.resolve(ok(true)),
+      discard: () => async () => Promise.resolve(ok(undefined)),
     };
     const cutGit: GitPort = {
       ...git,
-      writePatch: (cwd, file, index) => {
-        const writing = git.writePatch(cwd, file, index);
+      writePatch: (cwd, index) => {
+        const writing = git.writePatch(cwd, index);
         return async () => {
           const result = await writing({});
-          const text = readFileSync(file);
-          writeFileSync(file, text.subarray(0, Math.floor(text.length / 2)));
+          if (result.kind !== 'ok') return result;
+          const text = readFileSync(result.value);
+          writeFileSync(result.value, text.subarray(0, Math.floor(text.length / 2)));
           return result;
         };
       },
@@ -268,15 +276,18 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     expect(readFileSync(path.join(scratch, 'file.txt'), 'utf8')).toBe('hidden edit\n');
   });
 
-  it('[ADSG-11] a file whose bytes a text=auto rule changes when it is staged keeps the scratch with the original bytes (invalid)', async () => {
+  it('[ADSG-11] a file whose bytes a text=auto rule would change when it is staged is staged with the attribute rules off, so the patch keeps the CRLF bytes and applies byte for byte in a fresh worktree, and the real index is as it was (valid)', async () => {
     writeFileSync(path.join(main, '.gitattributes'), '*.txt text=auto\n');
     sh(main, 'add', '.gitattributes');
     sh(main, 'commit', '-m', 'attributes');
     sh(main, 'push', 'origin', 'main');
     const scratch = dirtyScratch('scratch-eol', 'crlf.txt', 'a\r\nb\r\n');
-    const reason = await keptWork(scratch);
-    expect(reason).toContain('a git attribute or filter changed');
-    expect(readFileSync(path.join(scratch, 'crlf.txt'), 'utf8')).toBe('a\r\nb\r\n');
+    const fresh = worktree('scratch-eol-fresh');
+    const outcome = await saveOf(scratch);
+    expect(outcome.kind).toBe('removed');
+    expect(existsSync(scratch)).toBe(false);
+    sh(fresh, 'apply', path.join(root, 'scratch-scratch-eol.patch'));
+    expect(readFileSync(path.join(fresh, 'crlf.txt'), 'utf8')).toBe('a\r\nb\r\n');
   });
 
   it('[ADSG-12] a staged version that the files do not hold keeps the scratch, and the real index is the one the model left (invalid)', async () => {
@@ -306,15 +317,17 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     const cutting: PatchSink = {
       fileOf: () => async () => Promise.resolve(ok(path.join(root, 'border.patch'))),
       seal: () => async () => Promise.resolve(ok(true)),
+      discard: () => async () => Promise.resolve(ok(undefined)),
     };
     const cutGit: GitPort = {
       ...git,
-      writePatch: (cwd, file, index) => {
-        const writing = git.writePatch(cwd, file, index);
+      writePatch: (cwd, index) => {
+        const writing = git.writePatch(cwd, index);
         return async () => {
           const result = await writing({});
-          const text = readFileSync(file, 'utf8');
-          writeFileSync(file, text.slice(0, text.indexOf('diff --git a/b.txt')));
+          if (result.kind !== 'ok') return result;
+          const text = readFileSync(result.value, 'utf8');
+          writeFileSync(result.value, text.slice(0, text.indexOf('diff --git a/b.txt')));
           return result;
         };
       },
@@ -337,7 +350,7 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     writeFileSync(victim, 'victim\n');
     symlinkSync(victim, path.join(root, 'scratch-scratch-link.patch'));
     const reason = await keptWork(scratch);
-    expect(reason).toContain('cannot be written');
+    expect(reason).toContain('cannot be placed');
     expect(readFileSync(victim, 'utf8')).toBe('victim\n');
     expect(lstatSync(path.join(root, 'scratch-scratch-link.patch')).isSymbolicLink()).toBe(true);
   });

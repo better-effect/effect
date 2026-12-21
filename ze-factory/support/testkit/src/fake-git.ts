@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
@@ -178,8 +178,12 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('hashFiles', [cwd, files], () =>
         ok(files.map((file) => seed.hashes?.[file] ?? RAW_NEW_SHA)),
       ),
-    nestedGitPaths: (cwd) => inv('nestedGitPaths', [cwd], () => ok(seed.nested?.[cwd] ?? [])),
-    writePatch: (cwd, file, index) => inv('writePatch', [cwd, file, index], () => done),
+    nestedGitPaths: (cwd, skip) =>
+      inv('nestedGitPaths', [cwd, skip], () => ok(seed.nested?.[cwd] ?? [])),
+    writePatch: (cwd, index) =>
+      inv('writePatch', [cwd, index], () => ok(`${dirname(index)}/patch`)),
+    placePatch: (from, to) => inv('placePatch', [from, to], () => ok(`token:${to}`)),
+    dropPatch: (file, token) => inv('dropPatch', [file, token], () => done),
     checkPatchApplied: (cwd, file, index) =>
       inv('checkPatchApplied', [cwd, file, index], () => done),
     readGitFile: (cwd, name) =>

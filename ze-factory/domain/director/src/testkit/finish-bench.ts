@@ -122,15 +122,16 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       timeline.push(`removeWorktree ${path}`);
       return b.git.removeWorktree(path, force);
     },
-    writePatch: (cwd, file, index) =>
-      op<{ errors: GitError }>('bench-write-patch')(async (ctx) => {
-        await ctx.use(b.git.writePatch(cwd, file, index));
-        const at = file.lastIndexOf('/');
+    placePatch: (from, to) =>
+      op<{ errors: GitError }>('bench-place-patch')(async (ctx) => {
+        const token = await ctx.use(b.git.placePatch(from, to));
+        const at = to.lastIndexOf('/');
         await ctx.use(
           attempt(
-            b.files.runs.write(file.slice(0, at), file.slice(at + 1), seed.patchText ?? 'diff\n'),
+            b.files.runs.write(to.slice(0, at), to.slice(at + 1), seed.patchText ?? 'diff\n'),
           ),
         );
+        return token;
       }),
     markWorktree: (path, runID, instance) => {
       seed.crash?.();

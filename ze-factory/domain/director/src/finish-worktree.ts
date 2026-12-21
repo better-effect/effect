@@ -11,6 +11,7 @@ import {
   ROOM_FOLDER,
   inspectWork,
   isBuildDaemon,
+  nestedGitReason,
   operationReason,
   saveThenRemoveScratch,
   scratchRootOf,
@@ -121,6 +122,8 @@ function keptReason(
     if (status !== undefined) return status;
     const ignored = await ctx.use(ignoredReason(d, path));
     if (ignored !== undefined) return ignored;
+    const nested = await ctx.use(nestedGitReason(d.git, path));
+    if (nested !== undefined) return nested;
     return ctx.use(commitsReason(d, run, path, mode));
   });
 }

@@ -5,26 +5,31 @@ import type { GitPort } from '@better-effect/zf-ports';
 import { RAW_NEW_SHA, fakeGit, rawLine } from '@better-effect/zf-testkit';
 import { saveThenRemoveScratch } from '../src/scratch-save.ts';
 import type { PatchSink } from '../src/scratch-save.ts';
+import { BUILD_FOLDERS } from '../src/ignored.ts';
 
 const PATH = '/main/.worktrees/scratch/run-1/red-review-7-scratch';
 const NAME = 'red-review-7-scratch';
 const FILE = '/runs/scratch-red-review-7-scratch.patch';
 const BASE = 'c'.repeat(40);
 const STAGE = `/fake-stage${PATH}/index`;
+const STAGE_PATCH = `/fake-stage${PATH}/patch`;
 const NESTED = rawLine({ path: 'nested', status: 'A', oldMode: '000000', newMode: '160000' });
 
 interface Sealed {
   readonly names: string[];
   readonly sealed: { readonly file: string; readonly base: string }[];
+  readonly discarded: string[];
   readonly sink: PatchSink;
 }
 
 function sinkWith(file: string | null = FILE, seals = true): Sealed {
   const names: string[] = [];
   const sealed: { file: string; base: string }[] = [];
+  const discarded: string[] = [];
   return {
     names,
     sealed,
+    discarded,
     sink: {
       fileOf: (name) => async () => {
         names.push(name);
@@ -33,6 +38,10 @@ function sinkWith(file: string | null = FILE, seals = true): Sealed {
       seal: (input) => async () => {
         sealed.push(input);
         return Promise.resolve(ok(seals));
+      },
+      discard: (patch) => async () => {
+        discarded.push(patch);
+        return Promise.resolve(ok(undefined));
       },
     },
   };
@@ -81,18 +90,26 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
       'head',
       'writePatch',
       'checkPatchApplied',
+      'placePatch',
       'dropStage',
       'removeWorktree',
     ]);
     expect(git.calls.find((call) => call.method === 'writePatch')?.args).toStrictEqual([
       PATH,
-      FILE,
       STAGE,
     ]);
     expect(git.calls.find((call) => call.method === 'checkPatchApplied')?.args).toStrictEqual([
       PATH,
-      FILE,
+      STAGE_PATCH,
       STAGE,
+    ]);
+    expect(git.calls.find((call) => call.method === 'placePatch')?.args).toStrictEqual([
+      STAGE_PATCH,
+      FILE,
+    ]);
+    expect(git.calls.find((call) => call.method === 'nestedGitPaths')?.args).toStrictEqual([
+      PATH,
+      BUILD_FOLDERS,
     ]);
     expect(git.calls.at(-1)?.args).toStrictEqual([PATH, true]);
   });
@@ -158,10 +175,16 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
 
   it('[ADSS-06] a patch that is not sealed, or that has no place, keeps the worktree (invalid)', async () => {
     const unsealed = worldOf();
-    expect(await saved(unsealed, sinkWith(FILE, false).sink)).toStrictEqual(
-      keptWith(`the patch of ${PATH} was not saved or not read back`),
+    const refusing = sinkWith(FILE, false);
+    expect(await saved(unsealed, refusing.sink)).toStrictEqual(
+      keptWith(`the patch ${FILE} of ${PATH} was not saved or not read back`),
     );
     expect(methods(unsealed)).not.toContain('removeWorktree');
+    expect(unsealed.calls.find((call) => call.method === 'dropPatch')?.args).toStrictEqual([
+      FILE,
+      `token:${FILE}`,
+    ]);
+    expect(refusing.discarded).toStrictEqual([FILE]);
     const placeless = worldOf();
     expect(await saved(placeless, sinkWith(null).sink)).toStrictEqual(
       keptWith(`no place for the patch of ${PATH} is known`),
@@ -174,7 +197,7 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
     git.failNext('checkPatchApplied', 'error: patch failed');
     const made = sinkWith();
     expect(await saved(git, made.sink)).toStrictEqual(
-      keptWith(`the patch ${FILE} does not match ${PATH}: error: patch failed`),
+      keptWith(`the patch of ${PATH} does not match it: error: patch failed`),
     );
     expect(made.sealed).toStrictEqual([]);
     expect(methods(git)).not.toContain('removeWorktree');
@@ -198,6 +221,10 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
       { method: 'hashFiles', reason: `the files of ${PATH} cannot be hashed: broken` },
       { method: 'head', reason: `the head of ${PATH} cannot be read: broken` },
       { method: 'writePatch', reason: `the patch of ${PATH} cannot be written: broken` },
+      {
+        method: 'placePatch',
+        reason: `the patch ${FILE} of ${PATH} cannot be placed: broken`,
+      },
     ];
     for (const item of cases) {
       const git = worldOf();
@@ -212,7 +239,15 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
   it('[ADSS-09] a removal that fails after the patch is sealed keeps the worktree and tells why (exceptional)', async () => {
     const git = worldOf();
     git.failNext('removeWorktree', 'locked');
-    expect(await saved(git)).toStrictEqual(keptWith(`${PATH} was not removed: locked`));
+    const made = sinkWith();
+    expect(await saved(git, made.sink)).toStrictEqual(
+      keptWith(`${PATH} was not removed: locked (its patch file was ${FILE})`),
+    );
+    expect(git.calls.find((call) => call.method === 'dropPatch')?.args).toStrictEqual([
+      FILE,
+      `token:${FILE}`,
+    ]);
+    expect(made.discarded).toStrictEqual([FILE]);
   });
 
   it('[ADSS-10] an entry of mode 160000 in the staged index keeps the worktree even when the raw diff shows no gitlink, as with ignored submodules (invalid)', async () => {

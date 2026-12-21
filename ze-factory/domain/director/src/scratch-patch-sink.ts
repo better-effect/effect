@@ -17,5 +17,9 @@ export function patchSinkOf(files: RunFiles, folder: Op<string>): PatchSink {
         const back = await ctx.use(attempt(files.readText(file)));
         return back.kind === 'ok' && back.value !== undefined && back.value.trim() !== '';
       }),
+    discard: (file) =>
+      op('scratch-patch-discard')(async (ctx) => {
+        await ctx.use(attempt(files.remove(`${file}${BASE_SUFFIX}`)));
+      }),
   };
 }
