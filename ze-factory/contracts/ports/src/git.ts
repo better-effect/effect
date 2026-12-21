@@ -51,5 +51,6 @@ export interface GitPort {
   abortMerge: (cwd: string) => Op<void, GitError>;
   countCommits: (cwd: string, range: string) => Op<number, GitError>;
   ownCommits: (cwd: string, base: string) => Op<readonly string[], GitError>;
+  log: (cwd: string, range: string) => Op<readonly string[], GitError>;
   push: (cwd: string, refspec: string, env: Environment) => Op<string, GitError>;
 }

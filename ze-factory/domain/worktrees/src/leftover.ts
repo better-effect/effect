@@ -1,0 +1,299 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-model';
+import type { SerialLock, WorkState } from '@better-effect/zf-model';
+import { ranOf } from '@better-effect/zf-ports';
+import type { Exec, GitPort, WorktreeEntry } from '@better-effect/zf-ports';
+import { resumeNote, resumeText } from './leftover-text.ts';
+import { DETACHED_STATES, MAIN_REF, NO_WORKTREE_STATES } from './worktree-plan.ts';
+import type { Pruned, Resumed } from './worktree-plan.ts';
+
+export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
+
+export interface LeftoverScope {
+  readonly owner: string;
+  readonly exec: Exec;
+  readonly lock: SerialLock;
+}
+export interface LeftoverTarget {
+  readonly root: string;
+  readonly state: WorkState;
+  readonly issue: number;
+  readonly branch: string;
+  readonly remoteSha: string | undefined;
+}
+export interface PruneInput {
+  readonly root: string;
+  readonly keep: ReadonlySet<string>;
+}
+export interface LeftoverRead {
+  readonly resumed: Resumed | undefined;
+  readonly pruned: readonly Pruned[];
+}
+export type WorkRead =
+  | { readonly kind: 'unknown'; readonly detail: string }
+  | {
+      readonly kind: 'read';
+      readonly head: string;
+      readonly dirty: readonly string[];
+      readonly own: number;
+      readonly behind: number;
+      readonly log: readonly string[];
+    };
+
+interface Candidate {
+  readonly entry: WorktreeEntry;
+  readonly name: string;
+  readonly mark: string;
+  readonly work: Extract<WorkRead, { kind: 'read' }>;
+}
+
+const DAEMON = Object.freeze(/nx.*daemon|daemon.*nx/u);
+const STOP_DAEMON_MS = 60_000;
+const NO_WORK = 'it holds no commit and no change of its own';
+
+export function isBuildDaemon(command: string): boolean {
+  return DAEMON.test(command);
+}
+
+export function ownerOf(runID: string): string {
+  const agent = runID.split('@')[0] ?? '';
+  return agent.slice(0, agent.lastIndexOf('/') + 1);
+}
+
+export function isOwnedMark(owner: string, mark: string | undefined): boolean {
+  return (
+    owner !== '' && mark !== undefined && mark.startsWith(owner) && startedAtOf(mark) !== undefined
+  );
+}
+
+export function holdsWork(work: Extract<WorkRead, { kind: 'read' }>): boolean {
+  return work.dirty.length > 0 || work.own > 0;
+}
+
+function nameOf(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1);
+}
+
+function issueOfName(name: string): string | undefined {
+  const states = WORK_STATE_NAMES.filter((state) => !NO_WORKTREE_STATES.includes(state));
+  return new RegExp(`^(?:${states.join('|')})-(\\d+)(?:-[2-9])?$`, 'u').exec(name)?.[1];
+}
+
+function nameFits(state: WorkState, issue: number, name: string): boolean {
+  return new RegExp(`^${state}-${String(issue)}(?:-[2-9])?$`, 'u').test(name);
+}
+
+function unknown(detail: string): WorkRead {
+  return { kind: 'unknown', detail };
+}
+
+type Counted =
+  | { readonly ok: true; readonly ahead: number; readonly own: number; readonly behind: number }
+  | { readonly ok: false; readonly detail: string };
+
+function countsOf(
+  git: GitPort,
+  input: { readonly path: string; readonly branch: string; readonly remote: boolean },
+): Op<Counted> {
+  const { path, branch, remote } = input;
+  return op('count-work')(async (ctx) => {
+    const ahead = await ctx.use(attemptGit(git.countCommits(path, `${MAIN_REF}..HEAD`)));
+    if (!ahead.ok) return ahead;
+    if (!remote) return { ok: true, ahead: ahead.value, own: ahead.value, behind: 0 };
+    const unpushed = await ctx.use(attemptGit(git.countCommits(path, `origin/${branch}..HEAD`)));
+    const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..origin/${branch}`)));
+    if (!unpushed.ok) return unpushed;
+    if (!behind.ok) return behind;
+    const own = ahead.value > 0 ? unpushed.value : 0;
+    return { ok: true, ahead: ahead.value, own, behind: behind.value };
+  });
+}
+
+export function inspectWork(
+  git: GitPort,
+  input: { readonly path: string; readonly branch: string; readonly remote: boolean },
+): Op<WorkRead> {
+  const { path } = input;
+  return op('inspect-work')(async (ctx) => {
+    const head = await ctx.use(attemptGit(git.head(path)));
+    const dirty = await ctx.use(attemptGit(git.status(path)));
+    const counts = await ctx.use(countsOf(git, input));
+    const log = await ctx.use(attemptGit(git.log(path, `${MAIN_REF}..HEAD`)));
+    if (!head.ok) return unknown(head.detail);
+    if (!dirty.ok) return unknown(dirty.detail);
+    if (!counts.ok) return unknown(counts.detail);
+    if (!log.ok) return unknown(log.detail);
+    return {
+      kind: 'read',
+      head: head.value,
+      dirty: dirty.value,
+      own: counts.own,
+      behind: counts.behind,
+      log: log.value,
+    };
+  });
+}
+
+function ownedIdle(
+  git: GitPort,
+  scope: LeftoverScope,
+  entry: WorktreeEntry,
+): Op<string | undefined> {
+  return op('owned-idle-worktree')(async (ctx) => {
+    const mark = await ctx.use(attemptGit(git.readWorktreeMark(entry.path)));
+    if (!mark.ok || !isOwnedMark(scope.owner, mark.value)) return undefined;
+    const busy = await ctx.use(attemptGit(git.processesIn(entry.path)));
+    if (!busy.ok || busy.value.some((each) => !isBuildDaemon(each.command))) return undefined;
+    return mark.value;
+  });
+}
+
+function candidateOf(
+  git: GitPort,
+  scope: LeftoverScope,
+  input: { readonly entry: WorktreeEntry; readonly branch: string; readonly remote: boolean },
+): Op<Candidate | undefined> {
+  return op('leftover-candidate')(async (ctx) => {
+    const { entry } = input;
+    const mark = await ctx.use(ownedIdle(git, scope, entry));
+    if (mark === undefined) return undefined;
+    const work = await ctx.use(inspectWork(git, { path: entry.path, ...input }));
+    if (work.kind === 'unknown') return undefined;
+    return { entry, name: nameOf(entry.path), mark, work };
+  });
+}
+
+function removeEmpty(git: GitPort, scope: LeftoverScope, found: Candidate): Op<Pruned | undefined> {
+  return op('remove-empty-leftover')(async (ctx) => {
+    const { path } = found.entry;
+    await ctx.use(
+      ranOf(
+        scope.exec({
+          command: 'pnpm',
+          args: ['nx', 'daemon', '--stop'],
+          cwd: path,
+          timeout: STOP_DAEMON_MS,
+        }),
+      ),
+    );
+    const removed = await ctx.use(attemptGit(scope.lock.run(git.removeWorktree(path, false))));
+    return removed.ok ? { path, name: found.name, why: NO_WORK } : undefined;
+  });
+}
+
+function newestOf(found: readonly Candidate[]): Candidate | undefined {
+  let best: Candidate | undefined;
+  for (const each of found) {
+    if (best === undefined || (startedAtOf(each.mark) ?? 0) > (startedAtOf(best.mark) ?? 0)) {
+      best = each;
+    }
+  }
+  return best;
+}
+
+function resumedOf(target: LeftoverTarget, found: Candidate): Resumed {
+  const remote = target.remoteSha !== undefined;
+  const facts = {
+    path: found.entry.path,
+    mark: found.mark,
+    branch: found.entry.branch,
+    target: target.branch,
+    head: found.work.head,
+    dirty: found.work.dirty,
+    log: found.work.log,
+    own: found.work.own,
+    remote,
+    behind: found.work.behind,
+  };
+  return {
+    path: found.entry.path,
+    name: found.name,
+    branch: found.entry.branch,
+    text: resumeText(facts),
+    note: resumeNote(found.name, found.mark, facts),
+    fastForward: remote && found.work.own === 0 ? `origin/${target.branch}` : undefined,
+  };
+}
+
+function foundOf(
+  git: GitPort,
+  scope: LeftoverScope,
+  target: LeftoverTarget,
+): Op<readonly Candidate[]> {
+  return op('found-leftovers')(async (ctx) => {
+    const trees = await ctx.use(attemptGit(git.worktrees()));
+    const found: Candidate[] = [];
+    for (const entry of trees.ok ? trees.value : []) {
+      const name = nameOf(entry.path);
+      if (entry.path !== `${target.root}/${name}`) continue;
+      if (!nameFits(target.state, target.issue, name)) continue;
+      const candidate = await ctx.use(
+        candidateOf(git, scope, {
+          entry,
+          branch: target.branch,
+          remote: target.remoteSha !== undefined,
+        }),
+      );
+      if (candidate !== undefined) found.push(candidate);
+    }
+    return found;
+  });
+}
+
+export function readLeftovers(
+  git: GitPort,
+  scope: LeftoverScope,
+  target: LeftoverTarget,
+): Op<LeftoverRead> {
+  return op('read-leftovers')(async (ctx) => {
+    if (NO_WORKTREE_STATES.includes(target.state)) return { resumed: undefined, pruned: [] };
+    const found = await ctx.use(foundOf(git, scope, target));
+    const pruned: Pruned[] = [];
+    for (const empty of found.filter((each) => !holdsWork(each.work))) {
+      const gone = await ctx.use(removeEmpty(git, scope, empty));
+      if (gone !== undefined) pruned.push(gone);
+    }
+    const holding = DETACHED_STATES.includes(target.state)
+      ? undefined
+      : newestOf(found.filter((each) => holdsWork(each.work)));
+    return { resumed: holding === undefined ? undefined : resumedOf(target, holding), pruned };
+  });
+}
+
+function pruneOne(
+  git: GitPort,
+  scope: LeftoverScope,
+  entry: WorktreeEntry,
+): Op<Pruned | undefined> {
+  return op('prune-one-leftover')(async (ctx) => {
+    if ((await ctx.use(ownedIdle(git, scope, entry))) === undefined) return undefined;
+    const branch = `issue-${issueOfName(nameOf(entry.path)) ?? ''}`;
+    const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
+    if (!remote.ok) return undefined;
+    const candidate = await ctx.use(
+      candidateOf(git, scope, { entry, branch, remote: remote.value !== undefined }),
+    );
+    if (candidate === undefined || holdsWork(candidate.work)) return undefined;
+    return ctx.use(removeEmpty(git, scope, candidate));
+  });
+}
+
+export function pruneLeftovers(
+  git: GitPort,
+  scope: LeftoverScope,
+  input: PruneInput,
+): Op<readonly Pruned[]> {
+  return op('prune-leftovers')(async (ctx) => {
+    const trees = await ctx.use(attemptGit(git.worktrees()));
+    const pruned: Pruned[] = [];
+    for (const entry of trees.ok ? trees.value : []) {
+      const name = nameOf(entry.path);
+      if (issueOfName(name) === undefined || entry.path !== `${input.root}/${name}`) continue;
+      if (input.keep.has(entry.path)) continue;
+      const gone = await ctx.use(pruneOne(git, scope, entry));
+      if (gone !== undefined) pruned.push(gone);
+    }
+    return pruned;
+  });
+}

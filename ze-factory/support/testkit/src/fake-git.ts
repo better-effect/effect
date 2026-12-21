@@ -27,6 +27,11 @@ export interface GitSeed {
   readonly processes?: Readonly<Record<string, readonly ProcessEntry[]>>;
   readonly merge?: 'merged' | 'conflict';
   readonly commits?: number;
+  readonly ranges?: Readonly<Record<string, number>>;
+  readonly heads?: Readonly<Record<string, string>>;
+  readonly statuses?: Readonly<Record<string, readonly string[]>>;
+  readonly marks?: Readonly<Record<string, string>>;
+  readonly logs?: Readonly<Record<string, readonly string[]>>;
   readonly own?: readonly string[];
   readonly diff?: string;
 }
@@ -46,7 +51,7 @@ export interface FakeGit extends GitPort {
 export function fakeGit(seed: GitSeed = {}): FakeGit {
   const b = bench<keyof GitPort, GitError>();
   const pushes: PushRecord[] = [];
-  const marks = new Map<string, string>();
+  const marks = new Map<string, string>(Object.entries(seed.marks ?? {}));
   let head = seed.head ?? FAKE_SHA;
   let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
   const inv = b.invoke;
@@ -84,8 +89,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     },
     commonDir: (cwd) => inv('commonDir', [cwd], () => ok(seed.commonDir ?? '/fake/main/.git')),
     fetch: (refspec) => inv('fetch', refspec === undefined ? [] : [refspec], () => done),
-    status: (cwd) => inv('status', [cwd], () => ok(seed.status ?? [])),
-    head: (cwd) => inv('head', [cwd], () => ok(head)),
+    status: (cwd) => inv('status', [cwd], () => ok(seed.statuses?.[cwd] ?? seed.status ?? [])),
+    head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
     standOn: (ref) =>
       inv('standOn', [ref], () => {
         head = shaOf(ref) ?? head;
@@ -130,7 +135,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       }),
     merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),
     abortMerge: (cwd) => inv('abortMerge', [cwd], () => done),
-    countCommits: (cwd, range) => inv('countCommits', [cwd, range], () => ok(seed.commits ?? 0)),
+    countCommits: (cwd, range) =>
+      inv('countCommits', [cwd, range], () =>
+        ok(seed.ranges?.[`${cwd} ${range}`] ?? seed.commits ?? 0),
+      ),
+    log: (cwd, range) => inv('log', [cwd, range], () => ok(seed.logs?.[cwd] ?? [])),
     ownCommits: (cwd, base) => inv('ownCommits', [cwd, base], () => ok(seed.own ?? [])),
     push: (cwd, refspec, env) =>
       inv('push', [cwd, refspec], () => {

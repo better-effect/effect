@@ -8,6 +8,7 @@ import type { Op, Result } from '@better-effect/kernel';
 import type { CoreError } from '@better-effect/zf-model';
 import { TrackerError } from '@better-effect/zf-model';
 import {
+  FAKE_SHA,
   fakeFiles,
   fakeGit,
   fakePrompter,
@@ -192,6 +193,26 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect((await go(git.fetch())).kind).toBe('failure');
     await value(git.removeWorktree('/w/a', true));
     expect(await value(git.worktrees())).toStrictEqual([]);
+  });
+
+  it('[ADFK-16B] fake git answers a seeded mark, head, status, range count and log for each path, and falls back to the shared seed (valid)', async () => {
+    const git = fakeGit({
+      marks: { '/w/a': 'run-9' },
+      heads: { '/w/a': 'd'.repeat(40) },
+      statuses: { '/w/a': ['?? x'] },
+      ranges: { '/w/a origin/main..HEAD': 3 },
+      logs: { '/w/a': ['abc one'] },
+      commits: 1,
+    });
+    expect(await value(git.readWorktreeMark('/w/a'))).toBe('run-9');
+    expect(await value(git.head('/w/a'))).toBe('d'.repeat(40));
+    expect(await value(git.head('/w/b'))).toBe(FAKE_SHA);
+    expect(await value(git.status('/w/a'))).toStrictEqual(['?? x']);
+    expect(await value(git.status('/w/b'))).toStrictEqual([]);
+    expect(await value(git.countCommits('/w/a', 'origin/main..HEAD'))).toBe(3);
+    expect(await value(git.countCommits('/w/b', 'origin/main..HEAD'))).toBe(1);
+    expect(await value(git.log('/w/a', 'origin/main..HEAD'))).toStrictEqual(['abc one']);
+    expect(await value(git.log('/w/b', 'origin/main..HEAD'))).toStrictEqual([]);
   });
 
   it('[ADFK-18] the fake log files its lines, and the fake signals count and wake the waiter', async () => {

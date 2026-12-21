@@ -1,11 +1,30 @@
 import type { Op } from '@better-effect/kernel';
-import type { Continuation, StateError, WorkState, WorktreeRecord } from '@better-effect/zf-model';
-import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import type {
+  Continuation,
+  SerialLock,
+  StateError,
+  WorkState,
+  WorktreeRecord,
+} from '@better-effect/zf-model';
+import type { Exec, LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 
 export interface Continued {
   readonly path: string;
   readonly name: string;
   readonly branch: string | undefined;
+}
+export interface Resumed {
+  readonly path: string;
+  readonly name: string;
+  readonly branch: string | undefined;
+  readonly text: string;
+  readonly note: string;
+  readonly fastForward: string | undefined;
+}
+export interface Pruned {
+  readonly path: string;
+  readonly name: string;
+  readonly why: string;
 }
 export interface PullHead {
   readonly number: number;
@@ -21,6 +40,8 @@ export interface WorktreeFacts {
   readonly pull: PullHead | undefined;
   readonly taken: ReadonlySet<string>;
   readonly continued: Continued | undefined;
+  readonly resumed?: Resumed | undefined;
+  readonly pruned?: readonly Pruned[] | undefined;
 }
 export type WorktreePlan =
   | { readonly kind: 'none' }
@@ -31,6 +52,8 @@ export type WorktreePlan =
       readonly name: string;
       readonly path: string;
       readonly branch: string | null;
+      readonly resume?: Resumed;
+      readonly catchUp?: string;
     }
   | {
       readonly kind: 'add';
@@ -52,6 +75,7 @@ export type WorktreeMade =
       readonly record: WorktreeRecord;
       readonly baseSha: string;
       readonly note: string | undefined;
+      readonly resumed?: string;
     }
   | {
       readonly kind: 'failed';
@@ -60,6 +84,11 @@ export type WorktreeMade =
       readonly record: WorktreeRecord | undefined;
     };
 export type ScratchBase = 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
+export interface LeftoverOptions {
+  readonly owner: string;
+  readonly exec: Exec;
+  readonly lock: SerialLock;
+}
 export interface FactsInput {
   readonly mainClone: string;
   readonly root: string;
@@ -68,6 +97,7 @@ export interface FactsInput {
   readonly branch: string;
   readonly pull: PullHead | undefined;
   readonly continues: Continuation | undefined;
+  readonly leftovers?: LeftoverOptions;
 }
 export interface MakeInput {
   readonly plan: WorktreePlan;
@@ -214,6 +244,16 @@ export function worktreePlan(facts: WorktreeFacts): WorktreePlan {
       name: facts.continued.name,
       path: facts.continued.path,
       branch: facts.continued.branch ?? null,
+    };
+  }
+  if (facts.resumed !== undefined) {
+    return {
+      kind: 'reuse',
+      name: facts.resumed.name,
+      path: facts.resumed.path,
+      branch: facts.resumed.branch ?? null,
+      resume: facts.resumed,
+      catchUp: MAIN_REF,
     };
   }
   const name = nameOf(`${facts.state}-${String(facts.issue)}`, facts.taken);
