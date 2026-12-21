@@ -20,7 +20,7 @@ export function endedText(runID: string, at: string): string {
 }
 
 function endedFor(text: string | undefined, runID: string): boolean {
-  return text !== undefined && text.split('\n')[0] === runID;
+  return text?.split('\n')[0] === runID;
 }
 
 export function runStandingOf(input: StandingInput): StandingOf {

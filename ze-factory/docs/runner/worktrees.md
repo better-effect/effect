@@ -23,18 +23,24 @@ Live runs showed a gap. A run that ended as `failed` kept its worktree with the 
 
 ### Who owns a worktree
 
-- A worktree is owned by this runner only when its mark proves it. The mark is the file `run-id` in the admin folder of the worktree (`vcs:mark-worktree-run`). The runner writes it when it makes the worktree.
-- The mark must be a run id of this runner: it starts with `<login>/<machine>/` of the running director and ends with a run stamp. A run id looks like `octo/mbp/mbp-worker-1@20261218T100000Z`.
-- No mark, the mark of another login or machine, or a text that is no run id: the worktree is not owned. The runner never reuses it and never removes it. Look-alike names such as `green-1158-2`, `red-3059-5` and `red-882-w14` made by other people or tools stay as they are.
+- A worktree is owned by this runner only when its mark proves it. The mark is the file `run-id` in the admin folder of the worktree (`vcs:mark-worktree-run`). The runner writes it when it makes the worktree. It has two lines: the run id, then the id of the runner instance.
+- The run id must be one of this runner: it starts with `<login>/<machine>/` of the running director and ends with a run stamp. A run id looks like `octo/mbp/mbp-worker-1@20261218T100000Z`.
+- The login and the machine are shared by every runner of that user on that machine. Two runners with different homes (`AGENT_DIRECTOR_HOME`) can run at the same time. So the instance id decides. The runner derives it from the absolute path of its home: 16 hex digits of a hash of that path (`instanceIDOf` in `ze-factory/contracts/model/src/model.ts`). It is the same at each start of the same home, and it differs for another home.
+- The runner owns a worktree only when the second line of the mark is its own instance id. A mark in the old format has one line and no instance id. Such a worktree is not owned. It stays for a person.
+- The instance id is not enough. The runner must also know that the run of the mark is over. The run must hold no slot of the director state. The run folder must hold the file `run-ended.json`, which the finish of the run writes just before it frees the slot (the first line is the run id). A run with a slot in the state is live. A run with no ended file is unknown, and so is every run when the state cannot be read. A live or unknown run keeps its worktree out of both the reuse and the removal. This protects a review worktree, which is always empty, and a worktree of a runner that works at the same time.
+- No mark, the mark of another login or machine, another instance, a text that is no run id: the worktree is not owned. The runner never reuses it and never removes it. Look-alike names such as `green-1158-2`, `red-3059-5` and `red-882-w14` made by other people or tools stay as they are.
 - The name must be `<state>-<n>` or `<state>-<n>-<k>` for the item, directly under the `.worktrees/` folder of the main clone. A path outside that folder, and a worktree in the `scratch` folder, is not a leftover.
 - A process that works in the worktree, other than a daemon of the build tool, keeps the worktree out of both the reuse and the removal.
+- The runner finds the processes of a worktree with `lsof -d cwd`. The first column of `lsof` is the program name, so an nx daemon shows there as `node`. The runner therefore reads the full command line of each process that `lsof` lists (`ps -o args= -p <pid>`). A process is the build daemon of the worktree only when that command line runs the nx daemon server script (`nx/dist/src/daemon/server/start.js`) under the `node_modules` folder of this same worktree. A process that `ps` no longer knows is gone. A process whose command line `ps` cannot read counts as busy.
+- The runner never signals a process by a pid that it read from a file. Nx keeps the pid of its daemon in `.nx/workspace-data/d/server-process.json`, and after a restart that pid can belong to any other process. So the prune of a leftover does not stop a daemon and does not run `nx daemon --stop`. A daemon of a removed worktree stops by itself. The finish of a run is the only place that stops a daemon. It signals (`kill -TERM`) only a pid that it has just seen in the process list of the worktree, with a command line that is the build daemon of that worktree.
 
 ### What a leftover holds
 
 The runner reads these facts of a leftover with git: the head, the status, the commits that `origin/main` does not hold, and the commits that the remote branch `issue-<n>` does and does not hold. It never reads them by guess.
 
 - It holds work when the tree is dirty, or when it has commits that are on neither `origin/main` nor the remote branch.
-- It holds nothing when the tree is clean and its head is an ancestor of the remote branch or of `origin/main`.
+- It holds work when it has ignored files that are not build output. `git worktree remove` without force deletes ignored files, and `git status --porcelain` does not list them. So the runner also reads `git status --porcelain --ignored`. These folders are build and cache output and count as no work, at any depth: `node_modules`, `.nx`, `dist`, `out-tsc`, `coverage`, `.rslib`, `tmp` and `.husky` (the generated `.husky/_`). The list is the constant `BUILD_FOLDERS` in `ze-factory/domain/worktrees/src/ignored.ts`. Any other ignored path, for example `notes/` or a `*.log` file, makes the leftover hold work. It is kept, and the input file names these files.
+- It holds nothing when the tree is clean, it has no ignored file outside the build folders, and its head is an ancestor of the remote branch or of `origin/main`.
 - A git error while the runner reads these facts changes nothing. The runner treats the worktree as one that it does not use. The new worktree gets the next free suffix, as before. The runner never removes a worktree that it could not read.
 
 ### What the runner does
@@ -44,9 +50,10 @@ The runner reads these facts of a leftover with git: the head, the status, the c
   - The runner marks it with the new run id and sets it up again (the prepare steps).
   - It catches up with `origin/main` by `vcs:fast-forward` with the ff-only rule. It never rebases and never resets.
   - When the leftover has no commit of its own and the remote branch exists, it first fast-forwards to the remote branch.
-  - The work order tells the worker that the worktree holds work of an earlier run. The input file `inputs/resumed-worktree.md` holds the path, the earlier run id, the head sha, the commits of `git log origin/main..HEAD --oneline` and the lines of `git status --short`. The worker continues and does not start again.
+  - The work order tells the worker that the worktree holds work of an earlier run. The input file `inputs/resumed-worktree.md` holds the path, the earlier run id, the head sha, the commits of `git log origin/main..HEAD --oneline`, the lines of `git status --short` and the ignored files that are not build output. The worker continues and does not start again.
+  - The runner builds the input file and the trace note after the fast-forward and the catch-up. They give the head and the commits as the worker finds them.
 - A leftover whose branch diverged from the remote branch is reused too. It holds the work. The runner does not merge. The input file says how many commits the remote branch holds that the worktree lacks, and tells the worker to merge the remote branch itself. The worker never rebases and never resets.
-- A leftover that holds nothing is removed with the plain `git worktree remove` of the git port, never with force. When git refuses the removal, the worktree stays. The fresh worktree then takes the base name `<state>-<n>`, or the freed suffix. The suffix does not grow.
+- A leftover that holds nothing is removed with the plain `git worktree remove` of the git port, never with force. The runner inspects the leftover again inside the lock, right before the remove. Up to 60 seconds can pass between the first inspection and the lock. The runner removes the worktree only when it is still empty, owned and idle. When git refuses the removal, the worktree stays. The fresh worktree then takes the base name `<state>-<n>`, or the freed suffix. The suffix does not grow.
 - The runner logs one event `leftover-worktree-removed` for each removal, with the path, the name and the reason.
 
 ### The end of a run
@@ -59,9 +66,9 @@ The runner reads these facts of a leftover with git: the head, the status, the c
 ### The start of the runner
 
 - When the runner starts and has recovered its runs, it prunes the owned leftovers that hold nothing. It looks at every state and every item, with the rules of "Who owns a worktree".
-- It skips each worktree that a run in the state of the director names.
+- It skips each worktree that a run in the state of the director names. The rules of ownership above already keep out a worktree of a live run.
 - It logs one event `leftover-worktree-removed` for each removal. A git error for one worktree leaves that worktree alone and the prune goes on.
-- The code is in `ze-factory/domain/worktrees/src/leftover.ts` (the rules) and `ze-factory/domain/director/src/wiring-leftovers.ts` (the start). The spec cases are ADWT-50 to ADWT-67, ADWO-70 to ADWO-73, ADLS-01 to ADLS-03 and FIN-09B to FIN-09D.
+- The code is in `ze-factory/domain/worktrees/src/leftover.ts` (the rules) and `ze-factory/domain/director/src/wiring-leftovers.ts` (the start). The code of the process check is in `ze-factory/domain/worktrees/src/daemon.ts`, and the code of the run standing is in `ze-factory/domain/worktrees/src/standing.ts`. The spec cases are ADWT-50 to ADWT-67, ADWT-80 to ADWT-95B, ADWO-70 to ADWO-73, ADLS-01 to ADLS-05, ADG-07 to ADG-10b, ADM-06 and ADM-07, and FIN-09B to FIN-09D and FIN-33 to FIN-36.
 
 ## The choice of the worktree
 
@@ -83,7 +90,7 @@ The runner reads these facts of a leftover with git: the head, the status, the c
 - A plan, a plan review, a decision and a merge start with no worktree (`NO_WORKTREE_STATES` in `ze-factory/domain/worktrees/src/worktree-plan.ts`). A step that only posts comments or changes labels needs none.
 - A scratch worktree is detached. Its name is `<state>-<n>-scratch`, in the folder `scratch/<run id>` of the folder `.worktrees`. Its base is `origin/main`, `origin/issue-<n>`, or `origin/issue-<n>` with `vcs:merge-main-no-commit`. The runner makes it when a result asks for it. In plan and plan review it also makes one at `origin/main` before the order. It marks each one with the run id and sets it up as in step 2.
 - The runner never gives the worktree of a slot as a scratch worktree. A new scratch worktree costs about 10 minutes of install and build.
-- Before the removal of a scratch worktree, the runner stops the daemon of the build tool in it (`build:stop-daemon`): a daemon of a removed worktree keeps a stale project graph. It removes the scratch worktree with `vcs:remove-scratch-worktree`.
+- Before the removal of a scratch worktree, a worker may stop the daemon of the build tool in it (`build:stop-daemon`): a daemon of a removed worktree keeps a stale project graph. The runner itself signals a daemon only as the section "Who owns a worktree" says. It removes the scratch worktree with `vcs:remove-scratch-worktree`.
 - A command that needs a token gets it through the environment (`tracker:export-token`), never on the command line. A worker session gets no token.
 
 ## The prepare steps
