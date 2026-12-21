@@ -3,7 +3,13 @@ import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
 import { CLAIM_STEP, giveBackRef, refIsIn, tried } from './claim-io.ts';
 import type { ClaimPorts, Got } from './claim-io.ts';
-import type { TrackerComment, IssueSnapshot, StateError, RunRecord } from '@better-effect/zf-model';
+import type {
+  TrackerComment,
+  IssueSnapshot,
+  Skip,
+  StateError,
+  RunRecord,
+} from '@better-effect/zf-model';
 import { isoOf, leaseUntilOf, runIDOf, RUN_FILES } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -19,7 +25,7 @@ export interface Fresh {
   readonly comments: readonly TrackerComment[];
   readonly headSha: string | undefined;
 }
-export type Verdict = 'go' | 'stay' | 'give-back';
+export type Verdict = 'go' | 'stay' | 'moved' | 'held';
 
 export interface BlankRun {
   readonly runId: string;
@@ -116,11 +122,11 @@ export function rejected(
   ports: ClaimPorts,
   input: ClaimInput,
   started: Started,
-  why: string,
+  skip: Skip,
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-rejected')(async (ctx) => {
     await ctx.use(drop(ports, input, started));
-    return { kind: 'rejected', why };
+    return { kind: 'rejected', code: skip.code, why: skip.why };
   });
 }
 
@@ -128,13 +134,14 @@ export function abandoned(
   ports: ClaimPorts,
   input: ClaimInput,
   started: Started,
-  why: string,
+  skip: Skip,
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-abandoned')(async (ctx) => {
     const back = await ctx.use(giveBackRef(ports, started.ref));
-    if (back === 'failed')
-      return { kind: 'pending', why: `${why}; the ref could not be given back` };
-    return ctx.use(rejected(ports, input, started, why));
+    if (back === 'failed') {
+      return { kind: 'pending', why: `${skip.why}; the ref could not be given back` };
+    }
+    return ctx.use(rejected(ports, input, started, skip));
   });
 }
 

@@ -12,7 +12,7 @@ import {
 } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
-import { withReadBack, leaseUntilOf, RUN_FILES } from '@better-effect/zf-model';
+import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
 import { claimLine, holderOf, newestOf, releasedLine } from '@better-effect/zf-process-rules';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 import type { StateCell } from '@better-effect/zf-state';
@@ -51,7 +51,8 @@ function verdictOf(ports: ClaimPorts, input: ClaimInput, runID: string, fresh: F
   const labelled =
     fresh.issue.state === 'open' && fresh.issue.labels.includes(stageLabelOf(input.state));
   const holder = holderOf(markers, ports.clock.now());
-  return labelled && (holder === undefined || holder.run === runID) ? 'go' : 'give-back';
+  if (!labelled) return 'moved';
+  return holder === undefined || holder.run === runID ? 'go' : 'held';
 }
 
 function postClaim(
@@ -186,7 +187,9 @@ function finishClaim(
     if (posted.kind === 'pending')
       return { kind: 'pending', why: 'the claim marker is unverified' };
     if (posted.kind === 'failed')
-      return ctx.use(abandoned(ports, input, started, 'the claim marker was refused'));
+      return ctx.use(
+        abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
+      );
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
     const assigned = await ctx.use(tried(ports, () => ports.tracker.assign(input.issue)));
     if (!assigned.ok) {
@@ -212,13 +215,22 @@ function checked(
 ): Op<Fresh | ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-checked')(async (ctx) => {
     const fresh = await ctx.use(readFresh(ports, input));
-    if (!fresh.ok)
-      return ctx.use(abandoned(ports, input, started, 'the check after the create failed to read'));
+    if (!fresh.ok) {
+      const unread = skipOf('unknown', 'the check after the create failed to read');
+      return ctx.use(abandoned(ports, input, started, unread));
+    }
     const verdict = verdictFor(fresh.value);
     if (verdict === 'go') return fresh.value;
-    if (verdict === 'stay')
-      return ctx.use(rejected(ports, input, started, 'a newer claim took over'));
-    return ctx.use(abandoned(ports, input, started, 'the item changed after the create'));
+    if (verdict === 'stay') {
+      return ctx.use(
+        rejected(ports, input, started, skipOf('live-claim', 'a newer claim took over')),
+      );
+    }
+    const changed = skipOf(
+      verdict === 'moved' ? 'stage-moved' : 'live-claim',
+      'the item changed after the create',
+    );
+    return ctx.use(abandoned(ports, input, started, changed));
   });
 }
 
@@ -231,7 +243,9 @@ export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult,
     const started = await ctx.use(begin(ports, input));
     const head = await ctx.use(settle(ports.git.remoteHead('main')));
     const sha = head.kind === 'ok' ? head.value : undefined;
-    if (sha === undefined) return ctx.use(rejected(ports, input, started, 'no sha of main'));
+    if (sha === undefined) {
+      return ctx.use(rejected(ports, input, started, skipOf('unknown', 'no sha of main')));
+    }
     const created = await ctx.use(createClaimRef(ports, started.ref, sha));
     if (created !== 'created') {
       if (created === 'ambiguous') {
@@ -243,7 +257,7 @@ export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult,
         await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
         return { kind: 'pending', why: 'the claim ref create is unclear: recover resolves it' };
       }
-      return ctx.use(rejected(ports, input, started, `claim ref ${created}`));
+      return ctx.use(rejected(ports, input, started, skipOf('claim-ref', `claim ref ${created}`)));
     }
     await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
     const found = await ctx.use(

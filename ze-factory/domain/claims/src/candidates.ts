@@ -11,6 +11,7 @@ import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { isoOf, runIDOf } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
+import { beginPass, countSkip, endPass } from './slot-pass.ts';
 import type { SlotWalk } from './candidate-walk.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 
@@ -134,6 +135,7 @@ function serveSlot(
   slot: SlotRecord,
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
+    beginPass(ports.memory, slot.slot);
     const chosen = await ctx.use(
       choose(shared.board, workerOf(slot, ports.policy), shared.details, PICK_LIMIT),
     );
@@ -145,7 +147,9 @@ function serveSlot(
     }
     const runID = runIDOf(slot.agentId, shared.now);
     const lines = orderLines(picks, ports.first);
+    if (lines.length === 0) countSkip(ports.memory, slot.slot, 'empty-list');
     const walked = await ctx.use(walkLines(ports, shared, { slot, lines, runID }));
+    endPass(ports.memory, slot.slot, { walked: walked.kind, now: shared.now });
     if (walked.kind === 'stop') {
       await ctx.use(setPickTime(ports, [slot], shared.now + ports.limits.pickWait));
     }

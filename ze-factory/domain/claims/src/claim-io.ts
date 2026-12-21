@@ -7,6 +7,7 @@ import type {
   TrackerError,
   Independence,
   RetryBudget,
+  Skip,
   WorkState,
 } from '@better-effect/zf-model';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
@@ -161,6 +162,6 @@ export interface ClaimInput {
 }
 export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
-  | { readonly kind: 'rejected'; readonly why: string }
+  | ({ readonly kind: 'rejected' } & Skip)
   | { readonly kind: 'pending'; readonly why: string }
   | { readonly kind: 'lost'; readonly runId: string; readonly why: string };

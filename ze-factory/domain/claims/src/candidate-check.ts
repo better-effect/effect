@@ -5,7 +5,13 @@ import type { Pick } from '@better-effect/tools-pick';
 import { eligibilityView, snapshotBoard, snapshotDetails } from './candidate-snapshot.ts';
 import { markersOf, refIsIn, repairDependencyGap } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import type { ItemSnapshot, Independence, VendorPolicy, WorkState } from '@better-effect/zf-model';
+import type {
+  ItemSnapshot,
+  Independence,
+  Skip,
+  VendorPolicy,
+  WorkState,
+} from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import { holderOf, newestOf, sortRef } from '@better-effect/zf-process-rules';
@@ -33,7 +39,7 @@ export type LineCheck =
       readonly claimId: number | undefined;
       readonly expired: ClaimMarker | undefined;
     }
-  | { readonly kind: 'skip'; readonly why: string }
+  | ({ readonly kind: 'skip' } & Skip)
   | { readonly kind: 'defer'; readonly deferral: Deferral }
   | { readonly kind: 'unknown'; readonly why: string }
   | { readonly kind: 'own-live'; readonly other: ClaimMarker }
@@ -58,13 +64,17 @@ function stageCheck(input: CheckInput): Early {
   const wanted = `${STAGE_PREFIX}${input.line.state}`;
   return issue.state === 'open' && stages.length === 1 && stages[0] === wanted
     ? undefined
-    : { kind: 'skip', why: 'stage moved' };
+    : { kind: 'skip', code: 'stage-moved', why: 'stage moved' };
 }
 
 function kindCheck(input: CheckInput): Early {
   const { labels } = input.snapshot.issue;
-  if (labels.includes(POLISH_LABEL)) return { kind: 'skip', why: 'process-polish issue' };
-  return labels.includes(WAIT_LABEL) ? { kind: 'skip', why: 'waits for the owner' } : undefined;
+  if (labels.includes(POLISH_LABEL)) {
+    return { kind: 'skip', code: 'process-polish', why: 'process-polish issue' };
+  }
+  return labels.includes(WAIT_LABEL)
+    ? { kind: 'skip', code: 'wait-owner', why: 'waits for the owner' }
+    : undefined;
 }
 
 function receiptOf(markers: readonly ParsedMarker[], claim: ClaimMarker): ParsedMarker | undefined {
@@ -93,7 +103,11 @@ function liveCheck(input: CheckInput, claim: ClaimMarker): Early {
 function holderCheck(input: CheckInput, markers: readonly ParsedMarker[]): Early {
   const holder = holderOf(markers, input.now);
   if (holder !== undefined && holder.worker !== input.worker.agentId) {
-    return { kind: 'skip', why: `live claim of ${holder.worker} in ${holder.stage}` };
+    return {
+      kind: 'skip',
+      code: 'live-claim',
+      why: `live claim of ${holder.worker} in ${holder.stage}`,
+    };
   }
   const own = holder !== undefined || input.line.hint === OWN_HINT;
   return own ? ownRules(input, markers) : undefined;
@@ -123,16 +137,16 @@ function blockerCheck(input: CheckInput, markers: readonly ParsedMarker[]): Earl
   const open = input.snapshot.blockers.filter((blocker) => blocker.open);
   const state = input.line.state;
   if (REVIEW_STATES.includes(state) && open.length > 0) {
-    return { kind: 'skip', why: 'open blocker in a review state' };
+    return { kind: 'skip', code: 'blocker', why: 'open blocker in a review state' };
   }
   if (!AUTHOR_STATES.includes(state)) return undefined;
   if (open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))) {
-    return { kind: 'skip', why: 'open blocker that is no decision' };
+    return { kind: 'skip', code: 'blocker', why: 'open blocker that is no decision' };
   }
   const newest = newestOf(markers);
   const parked = newest?.kind === 'released' && newest.reason === 'blocked';
   return parked && open.length > 0
-    ? { kind: 'skip', why: 'blocked on an open decision' }
+    ? { kind: 'skip', code: 'blocked-decision', why: 'blocked on an open decision' }
     : undefined;
 }
 
@@ -158,7 +172,9 @@ function refCheck(
     .at(-1);
   if (sort === 'expired') return pass('expired', newestClaim?.id, newestClaim);
   if (!refIsIn(input.snapshot.claimRefs, ref)) return pass('none', undefined, undefined);
-  if (sort !== 'released') return { kind: 'skip', why: `claim ref ${ref} is ${sort}` };
+  if (sort !== 'released') {
+    return { kind: 'skip', code: 'claim-ref', why: `claim ref ${ref} is ${sort}` };
+  }
   if (input.deferral?.why === 'released-ref') {
     return input.deferral.until > input.now
       ? { kind: 'defer', deferral: input.deferral }
@@ -176,7 +192,8 @@ function refCheck(
 
 type Fresh =
   | { readonly kind: 'go'; readonly independence: Independence | null }
-  | { readonly kind: 'skip' | 'unknown'; readonly why: string };
+  | ({ readonly kind: 'skip' } & Skip)
+  | { readonly kind: 'unknown'; readonly why: string };
 
 function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
   return op('candidate-fresh-check')(async (ctx) => {
@@ -185,10 +202,13 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
     const sameVendorAllowed = input.policy.unknownAuthorsAllowed === true;
     const worker = { id: input.worker.agentId, model, vendor, states: [state], sameVendorAllowed };
     const picks = await ctx.use(choose(board, worker, snapshotDetails(input.snapshot), 1));
-    if (picks.length === 0) return { kind: 'skip', why: 'not pickable on fresh data' };
+    if (picks.length === 0) {
+      return { kind: 'skip', code: 'not-pickable', why: 'not pickable on fresh data' };
+    }
     const may = mayWork(eligibilityView(input.snapshot), input.worker, state, input.policy);
     if (may.kind === 'yes') return { kind: 'go', independence: may.independence };
-    return { kind: may.kind === 'no' ? 'skip' : 'unknown', why: may.why };
+    if (may.kind === 'no') return { kind: 'skip', code: may.code, why: may.why };
+    return { kind: 'unknown', why: may.why };
   });
 }
 
@@ -196,7 +216,7 @@ export function checkLine(ports: ClaimPorts, input: CheckInput): Op<LineCheck> {
   return op('candidate-check-line')(async (ctx) => {
     const markers = markersOf(input.snapshot.issueComments);
     const state = workStateOf(input.line.state);
-    if (state === undefined) return { kind: 'skip', why: 'unknown state' };
+    if (state === undefined) return { kind: 'skip', code: 'unknown', why: 'unknown state' };
     const early =
       stageCheck(input) ??
       kindCheck(input) ??
@@ -212,8 +232,9 @@ export function checkLine(ports: ClaimPorts, input: CheckInput): Op<LineCheck> {
         input.snapshot.blockers,
       ),
     );
-    if (repaired === 'added')
-      return { kind: 'skip', why: 'dependency added from the Depends on line' };
+    if (repaired === 'added') {
+      return { kind: 'skip', code: 'blocker', why: 'dependency added from the Depends on line' };
+    }
     if (repaired === 'unknown') return { kind: 'unknown', why: 'dependency repair failed' };
     const fresh = await ctx.use(freshCheck(input, state));
     if (fresh.kind !== 'go') return fresh;
