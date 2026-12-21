@@ -42,16 +42,7 @@ describe('fake harnesses: unit tests generated from this BDD description: Given 
         slot: 's',
         place: { root: '/r', writable: [], confine: true },
       }),
-    ).toStrictEqual([
-      'grok',
-      '-m',
-      'grok-4',
-      '--always-approve',
-      '--cwd',
-      '/r',
-      '--sandbox',
-      'enabled',
-    ]);
+    ).toStrictEqual(['grok', '-m', 'grok-4', '--always-approve', '--cwd', '/r']);
     expect(opencode?.session.startEnv('p/m')).toStrictEqual({
       OPENCODE_CONFIG_CONTENT: '{"model":"p/m"}',
     });

@@ -10,7 +10,6 @@ import {
   outputOf,
   plainText,
   pluginOf,
-  addDirsOf,
   rootWordsOf,
 } from '@better-effect/zf-harness-contract';
 import { grokTarget, grokTelemetry } from './otel/index.ts';
@@ -72,12 +71,11 @@ export const grokHarness: HarnessFactory = (host) =>
       model,
       '--always-approve',
       ...rootWordsOf(place, '--cwd'),
-      ...(place.confine ? ['--sandbox', 'enabled', ...addDirsOf(place)] : []),
     ],
     startEnv: noEnv,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
-    sandbox: 'writes-confined',
+    sandbox: 'none',
     telemetry: grokTarget,
     usage: grokTelemetry,
   });
