@@ -5,6 +5,7 @@ import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import {
   GATES_RULE,
+  mainCloneRuleOf,
   orderRulesOf,
   READ_ONLY_FIRST_RULE,
   renderFollowUp,
@@ -12,7 +13,7 @@ import {
   swapExampleOf,
   WRITE_FIRST_RULE,
 } from '../src/work-order-text.ts';
-import { sampleOrder } from '@better-effect/zf-testkit';
+import { SAMPLE_MAIN_CLONE, sampleOrder } from '@better-effect/zf-testkit';
 
 const HEADINGS = [
   '# Work order',
@@ -25,16 +26,20 @@ const HEADINGS = [
 ];
 
 const HOST_RULE = 'Do not touch a terminal of the session host that you did not open.';
-const ORDER_RULES = orderRulesOf(false, [HOST_RULE]);
-const READ_ONLY_RULES = orderRulesOf(true, [HOST_RULE]);
+const WORKTREE = `${SAMPLE_MAIN_CLONE}/.worktrees/plan-3562`;
+const ORDER_RULES = orderRulesOf(WORKTREE, [HOST_RULE]);
+const READ_ONLY_RULES = orderRulesOf(null, [HOST_RULE]);
 
 function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   return renderOrder(
-    sampleOrder({ rules: orderRulesOf(patch.worktree === null, [HOST_RULE]), ...patch }),
+    sampleOrder({
+      rules: orderRulesOf(patch.worktree === null ? null : WORKTREE, [HOST_RULE]),
+      ...patch,
+    }),
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the seven rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -42,12 +47,12 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect([...at].toSorted((a, b) => a - b)).toStrictEqual(at);
   });
 
-  it('[ADWX-02] each rule is numbered from 1 to 11', () => {
+  it('[ADWX-02] each rule is numbered from 1 to 12', () => {
     const text = orderWith();
     for (const [at, rule] of ORDER_RULES.entries()) {
       expect(text).toContain(`${String(at + 1)}. ${rule}`);
     }
-    expect(ORDER_RULES).toHaveLength(11);
+    expect(ORDER_RULES).toHaveLength(12);
   });
 
   it('[ADWX-10] the rules hold the two hard rules of worktree.md: no clone, copy or worktree made or removed, and no token given to a command', () => {
@@ -69,15 +74,15 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
-  it('[ADWX-11] the rules of the session host stand as rule 9, after the token rule and before the gate rule, and the work order names no host program itself (valid)', () => {
+  it('[ADWX-11] the rules of the session host stand as rule 10, after the main clone rule and before the gate rule, and the work order names no host program itself (valid)', () => {
     const text = orderWith();
-    expect(ORDER_RULES.indexOf(HOST_RULE)).toBe(8);
-    expect(text).toContain(`9. ${HOST_RULE}`);
-    expect(text).toContain(`10. ${GATES_RULE}`);
-    const bare = orderRulesOf(false, []);
-    expect(bare).toHaveLength(10);
+    expect(ORDER_RULES.indexOf(HOST_RULE)).toBe(9);
+    expect(text).toContain(`10. ${HOST_RULE}`);
+    expect(text).toContain(`11. ${GATES_RULE}`);
+    const bare = orderRulesOf(WORKTREE, []);
+    expect(bare).toHaveLength(11);
     expect(bare.join('\n')).not.toMatch(/\bhc\b|herdr/iu);
-    expect(orderRulesOf(false, ['one', 'two']).slice(8, 10)).toStrictEqual(['one', 'two']);
+    expect(orderRulesOf(WORKTREE, ['one', 'two']).slice(9, 11)).toStrictEqual(['one', 'two']);
   });
 
   it('[ADWX-03] red names expectedRedFailures, a review state the independence, decide the two-part pick', () => {
@@ -303,14 +308,35 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(WRITE_FIRST_RULE).toBe(
       'Work only in the worktree. Write other files only in the run folder.',
     );
-    expect(orderRulesOf(true, [HOST_RULE])).toStrictEqual(READ_ONLY_RULES);
-    expect(orderRulesOf(false, [HOST_RULE])).toStrictEqual(ORDER_RULES);
-    expect(READ_ONLY_RULES.slice(1)).toStrictEqual(ORDER_RULES.slice(1));
+    expect(orderRulesOf(null, [HOST_RULE])).toStrictEqual(READ_ONLY_RULES);
+    expect(orderRulesOf(WORKTREE, [HOST_RULE])).toStrictEqual(ORDER_RULES);
+    expect(READ_ONLY_RULES.slice(1)).toStrictEqual(
+      ORDER_RULES.slice(1).filter((rule) => rule !== mainCloneRuleOf(WORKTREE)),
+    );
     const readOnly = orderWith({ worktree: null }).split('\n');
     expect(readOnly).toContain(`1. ${READ_ONLY_FIRST_RULE}`);
     expect(readOnly).not.toContain(`1. ${WRITE_FIRST_RULE}`);
     const write = orderWith().split('\n');
     expect(write).toContain(`1. ${WRITE_FIRST_RULE}`);
     expect(write).not.toContain(`1. ${READ_ONLY_FIRST_RULE}`);
+  });
+
+  it('[ADWX-24] an order with a worktree makes the main clone read only: every git command and file edit runs in the worktree with git -C, and nothing is staged, checked out, restored or applied in the main clone (valid)', () => {
+    const rule = mainCloneRuleOf(WORKTREE);
+    expect(rule).toBe(
+      `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${WORKTREE}\`: write \`git -C ${WORKTREE} ...\`. Never stage, check out, restore or apply anything in the main clone.`,
+    );
+    expect(ORDER_RULES[8]).toBe(rule);
+    expect(orderWith().split('\n')).toContain(`9. ${rule}`);
+  });
+
+  it('[ADWX-25] an order with no worktree has no main clone rule, and a worktree path with a space stays in the rule whole (invalid, exceptional)', () => {
+    expect(READ_ONLY_RULES).toHaveLength(11);
+    expect(READ_ONLY_RULES.join('\n')).not.toContain('git -C');
+    expect(orderWith({ worktree: null })).not.toContain('The main clone is read only for you.');
+    const spaced = '/work/my clone/.worktrees/red-1';
+    const rules = orderRulesOf(spaced, []);
+    expect(rules).toContain(mainCloneRuleOf(spaced));
+    expect(mainCloneRuleOf(spaced)).toContain(`git -C ${spaced} ...`);
   });
 });

@@ -34,7 +34,7 @@ A host plugin has two parts. The profile is plain data. The port is the object t
 These members of the port are generic. Each host must have them.
 
 - `name` is the display name that the messages of the runner use.
-- `workerRules` is a list of one-line rules for the workers. The work order and the job order print them as one block, after the token rule and before the gate rule.
+- `workerRules` is a list of one-line rules for the workers. The work order and the job order print them as one block, after the main clone rule and before the gate rule.
 - `version`, `answers` and `instanceID` probe the host. `answers` is false when the host runs but does not answer. A host that is missing fails with the code `not-installed`.
 - `gaps` lists what the host lacks, compared with the contract that the plugin was tested against. An empty list means no gap.
 - `terminals` lists each terminal with its name, its address, the flag `ours`, its slot, its placement and its agent.
@@ -56,7 +56,7 @@ Only the plugin of a host names that host. The domain packages and the command l
 
 - The flag `--hc` and the variable `AGENT_DIRECTOR_HC` give the command. The flag `--space` and the variable `AGENT_DIRECTOR_SPACE` give the placement. The profile names the variables. The command line keeps the flags.
 - The label `herdr.space`, the RPC method names, the `connect` argument and the version check of the herdr-core contract live in `ze-factory/adapters/session-host-herdr`.
-- The rule that forbids `hc kill` and the other commands is `HERDR_WORKER_RULES` in `ze-factory/adapters/session-host-herdr/src/herdr-profile.ts`. The work order prints it as rule 9. The job order prints it as rule 8.
+- The rule that forbids `hc kill` and the other commands is `HERDR_WORKER_RULES` in `ze-factory/adapters/session-host-herdr/src/herdr-profile.ts`. The work order prints it as rule 10. The job order prints it as rule 8.
 
 ## How to add a host
 

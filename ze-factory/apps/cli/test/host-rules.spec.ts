@@ -14,6 +14,8 @@ const HC_RULE =
   'Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.';
 const GH_RULE =
   'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.';
+const WORKTREE = '/main/.worktrees/red-12';
+const MAIN_CLONE_RULE = `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${WORKTREE}\`: write \`git -C ${WORKTREE} ...\`. Never stage, check out, restore or apply anything in the main clone.`;
 const GATES_RULE =
   'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.';
 
@@ -36,25 +38,28 @@ const JOB = {
   taskFile: 'process/tasks/sweep.md',
 } as const;
 
-describe('worker rules of the session host: unit tests generated from this BDD description: Given the herdr-core session host plugin and the work order and job order texts that take the rules of the host, When the rules of a work order and the text of a job order are built with the rules of herdr-core, Then the rules are the same eleven rules in the same order as before the rules moved into the host, with the hc rule as rule 9 of a work order and rule 8 of a job order, and a host with no rule leaves the hc rule out so that the order names no host', () => {
-  it('[ADHR-01] the write rules of a work order for herdr-core are the eleven rules of before, with the hc rule as rule 9 (valid)', () => {
-    const rules = orderRulesOf(false, rulesOfHost());
-    expect(rules).toHaveLength(11);
+describe('worker rules of the session host: unit tests generated from this BDD description: Given the herdr-core session host plugin and the work order and job order texts that take the rules of the host, When the rules of a work order and the text of a job order are built with the rules of herdr-core, Then the rules are the same rules in the same order as before the rules moved into the host plus the main clone rule, with the hc rule as rule 10 of a work order and rule 8 of a job order, and a host with no rule leaves the hc rule out so that the order names no host', () => {
+  it('[ADHR-01] the write rules of a work order for herdr-core are the rules of before and the main clone rule, with the hc rule as rule 10 (valid)', () => {
+    const rules = orderRulesOf(WORKTREE, rulesOfHost());
+    expect(rules).toHaveLength(12);
     expect(rules[0]).toBe('Work only in the worktree. Write other files only in the run folder.');
     expect(rules[1]).toBe(GH_RULE);
-    expect(rules[8]).toBe(HC_RULE);
-    expect(rules[9]).toBe(GATES_RULE);
-    expect(rules[10]).toBe(
+    expect(rules[8]).toBe(MAIN_CLONE_RULE);
+    expect(rules[9]).toBe(HC_RULE);
+    expect(rules[10]).toBe(GATES_RULE);
+    expect(rules[11]).toBe(
       'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
     );
     expect(rules[7]).toBe('Give a token to no command. A worker session has no token.');
   });
 
-  it('[ADHR-02] a read-only order differs from the write order only in rule 1 (valid)', () => {
-    const write = orderRulesOf(false, rulesOfHost());
-    const readOnly = orderRulesOf(true, rulesOfHost());
+  it('[ADHR-02] a read-only order differs from the write order only in rule 1 and in the main clone rule (valid)', () => {
+    const write = orderRulesOf(WORKTREE, rulesOfHost());
+    const readOnly = orderRulesOf(null, rulesOfHost());
     expect(readOnly).toHaveLength(11);
-    expect(readOnly.slice(1)).toStrictEqual(write.slice(1));
+    expect(readOnly.slice(1)).toStrictEqual(
+      write.slice(1).filter((rule) => rule !== MAIN_CLONE_RULE),
+    );
     expect(readOnly[0]).not.toBe(write[0]);
   });
 
@@ -66,8 +71,8 @@ describe('worker rules of the session host: unit tests generated from this BDD d
   });
 
   it('[ADHR-04] a host with no rule gives orders that name no hc command (invalid, exceptional)', () => {
-    expect(orderRulesOf(false, []).join('\n')).not.toContain('hc ');
+    expect(orderRulesOf(WORKTREE, []).join('\n')).not.toContain('hc ');
     expect(jobOrderText(JOB, [])).not.toContain('hc ');
-    expect(orderRulesOf(false, [])).toHaveLength(10);
+    expect(orderRulesOf(WORKTREE, [])).toHaveLength(11);
   });
 });
