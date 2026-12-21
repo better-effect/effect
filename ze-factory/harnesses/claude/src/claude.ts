@@ -12,7 +12,6 @@ import {
   EXIT_TWICE,
   noEnv,
   outputOf,
-  markerClearProof,
   pluginOf,
   addDirsOf,
 } from '@better-effect/zf-harness-contract';
@@ -127,8 +126,6 @@ export const claudeHarness: HarnessFactory = (host) =>
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'none',
-    clearCommand: '/clear',
-    clearProof: markerClearProof,
     telemetry: claudeTarget,
     usage: claudeTelemetry,
   });

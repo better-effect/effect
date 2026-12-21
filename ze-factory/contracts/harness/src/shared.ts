@@ -5,7 +5,6 @@ import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-mo
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type {
-  ClearProof,
   Dialog,
   HarnessPlugin,
   HarnessStartInput,
@@ -64,8 +63,6 @@ export interface PluginSeed {
   readonly reportsStatus?: boolean;
   readonly sandbox: SandboxSupport;
   readonly startNotice?: string;
-  readonly clearCommand: string;
-  readonly clearProof: ClearProof;
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;
 }
@@ -105,7 +102,6 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
       sandbox: seed.sandbox,
       startNotice: seed.startNotice,
     },
-    clear: { command: seed.clearCommand, proof: seed.clearProof },
     telemetry: seed.telemetry,
     usage: seed.usage,
   };

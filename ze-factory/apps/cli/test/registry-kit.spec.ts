@@ -50,12 +50,6 @@ const CODEX_FIXTURES: KitFixtures = {
     lines: [],
     foreignServices: ['claude-code', 'grok-cli', 'opencode', 'codexia'],
   },
-  clear: {
-    marker: 'Work order octo/mbp/mbp-worker-1@20261218T100000Z',
-    cleared: ['Codex\n\n> '],
-    leftover: ['> Work order octo/mbp/mbp-worker-1@20261218T100000Z: read the file'],
-    garbled: ['', ' \n'],
-  },
 };
 
 async function reasonsOf(cases: readonly KitCase[]): Promise<Readonly<Record<string, string>>> {

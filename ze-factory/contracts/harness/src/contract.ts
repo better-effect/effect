@@ -38,14 +38,8 @@ export type SandboxSupport = 'writes-confined' | 'none';
 export interface HarnessStartInput {
   readonly model: string;
   readonly slot: string;
-  readonly place?: HarnessPlace | undefined;
+  readonly place: HarnessPlace;
 }
-export type ClearVerdict = 'cleared' | 'not-cleared' | 'unknown';
-export interface ClearScreen {
-  readonly screen: string;
-  readonly marker: string;
-}
-export type ClearProof = (input: ClearScreen) => ClearVerdict;
 export interface HarnessPlugin {
   readonly id: HarnessID;
   readonly displayName: string;
@@ -73,10 +67,6 @@ export interface HarnessPlugin {
     readonly reportsStatus: boolean;
     readonly sandbox: SandboxSupport;
     readonly startNotice: string | undefined;
-  };
-  readonly clear: {
-    readonly command: string;
-    readonly proof: ClearProof;
   };
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;

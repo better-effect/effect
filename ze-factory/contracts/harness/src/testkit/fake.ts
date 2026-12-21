@@ -1,21 +1,13 @@
 import { ok } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import { NO_DENIED } from '@better-effect/zf-model';
-import type {
-  ClearProof,
-  Dialog,
-  HarnessPlace,
-  HarnessPlugin,
-  SandboxSupport,
-} from '../contract.ts';
+import type { Dialog, HarnessPlace, HarnessPlugin, SandboxSupport } from '../contract.ts';
 import { addDirsOf, rootWordsOf } from '../place.ts';
-import { markerClearProof } from '../clear-proof.ts';
 import { fakeTarget, fakeUsage } from './fake-otel.ts';
 
 export interface FakeSeed {
   readonly binary?: string;
   readonly processNames?: readonly string[];
-  readonly clearProof?: ClearProof;
   readonly version?: string | null;
   readonly login?: LoginKind;
   readonly models?: readonly string[];
@@ -34,10 +26,9 @@ interface Constants {
   readonly dialogs: readonly Dialog[];
   readonly normalize: (model: string) => string;
   readonly proofPrefixes: readonly string[];
-  readonly clearCommand: string;
   readonly exitKeys: readonly (readonly string[])[];
   readonly sandbox: SandboxSupport;
-  readonly startArgs: (model: string, slot: string, place?: HarnessPlace) => readonly string[];
+  readonly startArgs: (model: string, slot: string, place: HarnessPlace) => readonly string[];
   readonly startEnv: (model: string) => Readonly<Record<string, string>>;
 }
 
@@ -70,7 +61,6 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     dialogs: NO_DIALOGS,
     normalize: same,
     proofPrefixes: Object.freeze(['claude-']),
-    clearCommand: '/clear',
     exitKeys: CONTROL_C_TWICE,
     sandbox: 'none',
     startArgs: (model, slot, place) => [
@@ -93,7 +83,6 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     dialogs: NO_DIALOGS,
     normalize: same,
     proofPrefixes: NO_STRINGS,
-    clearCommand: '/new',
     exitKeys: CONTROL_C_TWICE,
     sandbox: 'writes-confined',
     startArgs: (model, _slot, place) => [
@@ -101,16 +90,12 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
       model,
       '-c',
       'model_reasoning_effort="high"',
-      ...(place === undefined
-        ? ['--dangerously-bypass-approvals-and-sandbox']
-        : [
-            ...rootWordsOf(place, '-C'),
-            '--sandbox',
-            'workspace-write',
-            '--ask-for-approval',
-            'never',
-            ...addDirsOf(place),
-          ]),
+      ...rootWordsOf(place, '-C'),
+      '--sandbox',
+      'workspace-write',
+      '--ask-for-approval',
+      'never',
+      ...addDirsOf(place),
     ],
     startEnv: NO_ENV,
   }),
@@ -130,14 +115,9 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     dialogs: NO_DIALOGS,
     normalize: withoutVendor,
     proofPrefixes: NO_STRINGS,
-    clearCommand: '/new',
     exitKeys: Object.freeze([Object.freeze(['ctrl+c'])]),
     sandbox: 'none',
-    startArgs: (_model, _slot, place) => [
-      '--auto',
-      ...(place === undefined ? [] : ['--standalone']),
-      ...rootWordsOf(place),
-    ],
+    startArgs: (_model, _slot, place) => ['--auto', '--standalone', ...rootWordsOf(place)],
     startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
   }),
   grok: Object.freeze<Constants>({
@@ -149,16 +129,16 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
     dialogs: NO_DIALOGS,
     normalize: same,
     proofPrefixes: NO_STRINGS,
-    clearCommand: '/clear',
     exitKeys: CONTROL_C_TWICE,
     sandbox: 'writes-confined',
     startArgs: (model, _slot, place) => [
       '-m',
       model,
       '--always-approve',
-      ...(place === undefined
-        ? []
-        : [...rootWordsOf(place, '--cwd'), '--sandbox', 'enabled', ...addDirsOf(place)]),
+      ...rootWordsOf(place, '--cwd'),
+      '--sandbox',
+      'enabled',
+      ...addDirsOf(place),
     ],
     startEnv: NO_ENV,
   }),
@@ -176,7 +156,6 @@ function constantsOf(id: HarnessID): Constants {
         dialogs: [],
         normalize: same,
         proofPrefixes: [],
-        clearCommand: '/clear',
         exitKeys: CONTROL_C_TWICE,
         sandbox: 'none',
         startArgs: (model) => ['-m', model],
@@ -227,7 +206,6 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
       sandbox: constants.sandbox,
       startNotice: undefined,
     },
-    clear: { command: constants.clearCommand, proof: seed.clearProof ?? markerClearProof },
     telemetry: fakeTarget(id, constants.displayName, binary),
     usage: fakeUsage(id, seed.processNames ?? [binary]),
   };
