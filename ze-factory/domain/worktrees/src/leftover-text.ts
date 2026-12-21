@@ -10,6 +10,7 @@ export interface ResumeFacts {
   readonly target: string;
   readonly head: string;
   readonly dirty: readonly string[];
+  readonly ignored: readonly string[];
   readonly log: readonly string[];
   readonly own: number;
   readonly remote: boolean;
@@ -62,9 +63,11 @@ export function resumeText(facts: ResumeFacts): string {
     ...listOf(facts.log),
     `- Changed files (\`git status --short\`): ${String(facts.dirty.length)}.`,
     ...listOf(facts.dirty),
+    `- Ignored files that are not build output (\`git status --ignored\`): ${String(facts.ignored.length)}.`,
+    ...listOf(facts.ignored),
   ].join('\n');
 }
 
 export function resumeNote(name: string, mark: string, facts: ResumeFacts): string {
-  return `the worktree ${name} holds work of the earlier run ${mark}: head ${facts.head}, ${String(facts.own)} commits not on the remote, ${String(facts.dirty.length)} changed files; the run continues in it`;
+  return `the worktree ${name} holds work of the earlier run ${mark}: head ${facts.head}, ${String(facts.own)} commits not on the remote, ${String(facts.dirty.length)} changed files, ${String(facts.ignored.length)} ignored files that are not build output; the run continues in it`;
 }

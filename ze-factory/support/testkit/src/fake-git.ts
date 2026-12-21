@@ -29,6 +29,7 @@ export interface GitSeed {
   readonly commits?: number;
   readonly ranges?: Readonly<Record<string, number>>;
   readonly heads?: Readonly<Record<string, string>>;
+  readonly ignored?: Readonly<Record<string, readonly string[]>>;
   readonly statuses?: Readonly<Record<string, readonly string[]>>;
   readonly marks?: Readonly<Record<string, string>>;
   readonly instances?: Readonly<Record<string, string>>;
@@ -92,6 +93,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     commonDir: (cwd) => inv('commonDir', [cwd], () => ok(seed.commonDir ?? '/fake/main/.git')),
     fetch: (refspec) => inv('fetch', refspec === undefined ? [] : [refspec], () => done),
     status: (cwd) => inv('status', [cwd], () => ok(seed.statuses?.[cwd] ?? seed.status ?? [])),
+    ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
     standOn: (ref) =>
       inv('standOn', [ref], () => {

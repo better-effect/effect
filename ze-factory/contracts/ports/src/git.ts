@@ -29,6 +29,7 @@ export interface GitPort {
   commonDir: (cwd: string) => Op<string, GitError>;
   fetch: (refspec?: string) => Op<void, GitError>;
   status: (cwd: string) => Op<readonly string[], GitError>;
+  ignored: (cwd: string) => Op<readonly string[], GitError>;
   head: (cwd: string) => Op<string, GitError>;
   standOn: (ref: string) => Op<string, GitError>;
   revParse: (ref: string, cwd?: string) => Op<string | undefined, GitError>;

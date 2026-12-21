@@ -7,6 +7,7 @@ import { readText, REPOSITORY_LOCAL_VARIABLES, writeFile } from '@better-effect/
 import { GitError } from '@better-effect/zf-model';
 import {
   firstColumn,
+  ignoredOf,
   isMissingFile,
   linesOf,
   processesOf,
@@ -275,6 +276,7 @@ export function gitPort(input: GitInput): GitPort {
     commonDir: (cwd) =>
       map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),
     status: (cwd) => map(out({ args: ['status', '--porcelain'], cwd }), linesOf),
+    ignored: (cwd) => map(out({ args: ['status', '--porcelain', '--ignored'], cwd }), ignoredOf),
     head: (cwd) => map(out({ args: ['rev-parse', 'HEAD'], cwd }), trimmed),
     changedFiles: (from, to, paths) =>
       map(

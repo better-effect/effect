@@ -644,6 +644,17 @@ describe('finish: invalid input and refusals', () => {
     expect(text.kind === 'ok' ? text.value?.split('\n')[0] : undefined).toBe(SAMPLE_RUN);
   });
 
+  it('[FIN-36] a worktree that holds ignored files outside the build folders is kept by the finish that removes unless work, and the trace says so (invalid)', async () => {
+    const bench = await started(
+      completedSeed({ git: { ignored: { [WORKTREE]: ['node_modules/', 'notes/agent.md'] } } }),
+    );
+    await runFinish(bench, { from: 'release', outcome: 'failed' });
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(bench).at(-1)).toContain(
+      'worktree kept: /work/wt (1 ignored files are not committed)',
+    );
+  });
+
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
     const bench = await started(completedSeed({ usage: { tokens: 'unknown', cost: 'unknown' } }));
     const end = await runFinish(bench);

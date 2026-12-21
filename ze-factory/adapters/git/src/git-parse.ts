@@ -12,6 +12,12 @@ export function isMissingFile(stderr: string): boolean {
   return MISSING_FILE.test(stderr);
 }
 
+export function ignoredOf(output: string): readonly string[] {
+  return linesOf(output)
+    .filter((line) => line.startsWith('!! '))
+    .map((line) => line.slice('!! '.length));
+}
+
 export function worktreesOf(output: string): readonly WorktreeEntry[] {
   const entries: WorktreeEntry[] = [];
   let current: { path: string; head: string; branch: string | undefined } | undefined;

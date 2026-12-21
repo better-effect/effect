@@ -32,6 +32,7 @@ interface Tree {
   readonly commits: number;
   readonly dirty?: readonly string[];
   readonly instance?: string | null;
+  readonly ignored?: readonly string[];
 }
 
 function standing(of: Readonly<Record<string, RunStanding>> = {}, fallback: RunStanding = 'ended') {
@@ -64,6 +65,7 @@ function worldOf(
           : [[tree.path, tree.instance ?? INSTANCE]],
       ),
     ),
+    ignored: Object.fromEntries(trees.map((tree) => [tree.path, tree.ignored ?? []])),
     statuses: Object.fromEntries(trees.map((tree) => [tree.path, tree.dirty ?? []])),
     heads: Object.fromEntries(trees.map((tree) => [tree.path, OLD_HEAD])),
     ranges: Object.fromEntries(
@@ -385,6 +387,54 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       expect(facts.pruned).toBeUndefined();
       expect(methods(git)).not.toContain('removeWorktree');
     }
+  });
+
+  it('[ADWT-88] an otherwise empty leftover with only build and cache folders ignored is pruned: node_modules, .nx, dist, out-tsc, coverage, .rslib, tmp and the generated .husky/_ are no work, also deeper in the tree (valid)', async () => {
+    const ignored = [
+      'node_modules/',
+      '.nx/',
+      '.husky/_/',
+      'packages/core/dist/',
+      'packages/core/out-tsc/',
+      'packages/core/node_modules/',
+      'coverage/',
+      '.rslib/',
+      'tmp/',
+    ];
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0, ignored }]);
+    const facts = await inputOf(git).read();
+    expect(facts.pruned?.map((each) => each.name)).toStrictEqual(['red-12']);
+  });
+
+  it('[ADWT-89] a leftover that holds ignored files outside the build and cache folders is kept, never pruned, and is resumed with the files named in the input file, also when it has no commit and no change (invalid, valid)', async () => {
+    const git = worldOf([
+      {
+        path: PATH,
+        mark: OLD_RUN,
+        commits: 0,
+        ignored: ['node_modules/', 'notes/agent.md', 'out.log'],
+      },
+    ]);
+    const facts = await inputOf(git).read();
+    expect(facts.pruned).toBeUndefined();
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect(facts.resumed?.path).toBe(PATH);
+    expect(facts.resumed?.text).toContain('Ignored files that are not build output');
+    expect(facts.resumed?.text).toContain('notes/agent.md\nout.log');
+    expect(facts.resumed?.text).not.toContain('node_modules');
+    const pruned = valueOf(
+      await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(pruned).toStrictEqual([]);
+  });
+
+  it('[ADWT-89B] a git error while the ignored files are listed leaves the leftover alone (exceptional)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    git.failNext('ignored', 'fatal: broken');
+    const facts = await inputOf(git).read();
+    expect(facts.pruned).toBeUndefined();
+    expect(facts.resumed).toBeUndefined();
+    expect(methods(git)).not.toContain('removeWorktree');
   });
 
   it('[ADWT-61] a review state never reuses a leftover, and the states with no worktree touch no leftover (invalid)', async () => {

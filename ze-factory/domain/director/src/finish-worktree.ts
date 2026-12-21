@@ -61,6 +61,8 @@ function workReason(d: FinishDeps, run: RunRecord, path: string): Op<string | un
     );
     if (work.kind === 'unknown') return `it could not be inspected: ${work.detail}`;
     if (work.dirty.length > 0) return `${String(work.dirty.length)} files are not committed`;
+    if (work.ignored.length > 0)
+      return `${String(work.ignored.length)} ignored files are not committed`;
     return work.own > 0 ? 'commits are not pushed' : undefined;
   });
 }

@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -147,6 +155,27 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBeUndefined();
     valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261219T100000Z', 'abc123')({}));
     expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBe('abc123');
+  });
+
+  it('[ADG-07c] ignored lists the paths that the ignore rules hide, and no changed or untracked path (valid)', async () => {
+    const wt = path.join(root, 'wt-i');
+    writeFileSync(path.join(main, '.gitignore'), 'dist/\nnotes/\n*.log\n');
+    sh(main, 'add', '.gitignore');
+    sh(main, 'commit', '-m', 'ignore');
+    valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'HEAD' })({}));
+    expect(valueOf(await git.ignored(wt)({}))).toStrictEqual([]);
+    mkdirSync(path.join(wt, 'dist'));
+    writeFileSync(path.join(wt, 'dist', 'a.js'), 'x');
+    mkdirSync(path.join(wt, 'notes'));
+    writeFileSync(path.join(wt, 'notes', 'agent.md'), 'x');
+    writeFileSync(path.join(wt, 'run.log'), 'x');
+    writeFileSync(path.join(wt, 'plain.txt'), 'x');
+    expect(valueOf(await git.ignored(wt)({}))).toStrictEqual(['dist/', 'notes/', 'run.log']);
+  });
+
+  it('[ADG-07d] ignored of a folder that is no worktree fails with a GitError (exceptional)', async () => {
+    const failure = failureOf(await git.ignored(path.join(root, 'nowhere'))({}));
+    expect(failure).toBeInstanceOf(GitError);
   });
 
   it('[ADG-08] localBranch counts the own commits against the remote branch or main', async () => {
