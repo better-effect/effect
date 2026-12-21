@@ -23,7 +23,7 @@ const FIVE = [
 ];
 const INSTALL = FIVE[0] ?? '';
 
-describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, one failure is retried, two failures end with the command named, a missing hook file fails, and an abort stops', () => {
+describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, one failure is retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does', () => {
   it('[ADPR-01] five calls in order, in the worktree, with the shared cache and no daemon, and no short time limit', async () => {
     const exec = scriptedExec();
     const out = valueOf(
@@ -145,5 +145,105 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: controller.signal })),
     );
     expect([out.kind, exec.calls.length]).toStrictEqual(['stopped', 0]);
+  });
+
+  it('[ADPR-09] a step that fails twice with a graph error of the build tool gets a third attempt that the log names, and the later steps run (valid)', async () => {
+    const lint = FIVE[1] ?? '';
+    const exec = scriptedExec(
+      { [lint]: [1, 1, 0] },
+      { stdout: { [lint]: "Cannot find project 'website'" } },
+    );
+    const files = memoryFolder(HOOKED);
+    const out = valueOf(
+      await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
+    );
+    expect(exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual([
+      INSTALL,
+      lint,
+      lint,
+      lint,
+      ...FIVE.slice(2),
+    ]);
+    const log = files.texts.get(`${RUN_DIR}/logs/prepare-2.log`) ?? '';
+    expect(log).toContain('=== build-lint attempt 2 exit 1');
+    expect(log).toContain('=== build-lint attempt 3 (nx graph) exit 0');
+    expect(out.kind).toBe('ready');
+  });
+
+  it('[ADPR-10] each of the three graph texts of the build tool starts the third attempt (valid)', async () => {
+    const lint = FIVE[1] ?? '';
+    for (const text of [
+      "Cannot find project 'website'",
+      'Failed to process the project graph',
+      'Unable to create nodes for plugin',
+    ]) {
+      const exec = scriptedExec({ [lint]: [1, 1, 0] }, { stdout: { [lint]: `x\n${text}\ny` } });
+      const out = valueOf(
+        await run(
+          prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+        ),
+      );
+      expect([text, exec.calls.length, out.kind]).toStrictEqual([text, 7, 'ready']);
+    }
+  });
+
+  it('[ADPR-11] a step that fails twice with another error gets no third attempt (invalid)', async () => {
+    const lint = FIVE[1] ?? '';
+    for (const [key, calls] of [
+      [INSTALL, 2],
+      [lint, 3],
+    ] as const) {
+      const exec = scriptedExec(
+        { [key]: [1, 1, 0] },
+        { stdout: { [key]: 'ERR_PNPM_OUTDATED_LOCKFILE' } },
+      );
+      const out = valueOf(
+        await run(
+          prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+        ),
+      );
+      expect([key, out.kind, exec.calls.length]).toStrictEqual([key, 'failed', calls]);
+    }
+  });
+
+  it('[ADPR-12] a graph error in the third attempt ends the step as failed with the command named and no fourth attempt (invalid)', async () => {
+    const lint = FIVE[1] ?? '';
+    const exec = scriptedExec(
+      { [lint]: [1, 1, 1] },
+      { stdout: { [lint]: 'Failed to process the project graph' } },
+    );
+    const out = valueOf(
+      await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
+    );
+    expect(out.kind === 'failed' ? out.cause : out.kind).toBe(
+      'prepare-failed: pnpm nx run-many -t build -p lint',
+    );
+    expect(exec.calls).toHaveLength(4);
+  });
+
+  it('[ADPR-13] an abort during the third attempt ends the run as stopped and no later step runs (exceptional)', async () => {
+    const lint = FIVE[1] ?? '';
+    const controller = stopper();
+    const exec = scriptedExec(
+      { [lint]: [1, 1, 0] },
+      {
+        stdout: { [lint]: "Cannot find project 'website'" },
+        onCall: (_input, index) => {
+          if (index === 3) controller.abort();
+        },
+      },
+    );
+    const out = valueOf(
+      await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: controller.signal })),
+    );
+    expect([out.kind, exec.calls.length]).toStrictEqual(['stopped', 4]);
+  });
+
+  it('[ADPR-14] an exec error of a command that never ran gets no third attempt (exceptional)', async () => {
+    const exec = scriptedExec({}, { errors: { [INSTALL]: ['timeout', 'timeout'] } });
+    const out = valueOf(
+      await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
+    );
+    expect([out.kind, exec.calls.length]).toStrictEqual(['failed', 2]);
   });
 });

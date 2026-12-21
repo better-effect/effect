@@ -1,0 +1,40 @@
+import type { Command, HarnessID, JobName } from './model.ts';
+
+export interface HeavyQueueConfig {
+  readonly width: number;
+  readonly slowWaitMinutes: number;
+}
+export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
+  width: 1,
+  slowWaitMinutes: 10,
+});
+export const HEAVY_WIDTH_MAX = 8;
+export interface DirectorConfig {
+  readonly modelsFile: string;
+  readonly repositoryFile: string;
+  readonly workOrderTask: string;
+  readonly telemetryCheck: Command;
+  readonly telemetrySetup: Command;
+  readonly telemetryDoc: string;
+  readonly processFolder: string;
+  readonly processEntry: string;
+  readonly worktreesFolder: string;
+  readonly scratchFolder: string;
+  readonly nxCacheFolder: string;
+  readonly limitsFile: string;
+  readonly markersFile: string;
+  readonly transitionFiles: readonly string[];
+  readonly routeFiles: readonly string[];
+  readonly inputsBeforeExecutionFile: string;
+  readonly roundNumberFile: string;
+  readonly otelReport: Command;
+  readonly workerReport: Command;
+  readonly redScope: Command;
+  readonly cleanRoom: Command;
+  readonly attemptsFolder: string;
+  readonly questionQueue: number;
+  readonly jobTasks: Readonly<Record<JobName, string>>;
+  readonly selfPaths: readonly string[];
+  readonly harnesses?: readonly HarnessID[];
+  readonly heavyQueue: HeavyQueueConfig;
+}

@@ -251,6 +251,7 @@
         "ze-factory/domain/effects/src/**/*.ts",
         "ze-factory/domain/eligibility/src/**/*.ts",
         "ze-factory/domain/gates/src/**/*.ts",
+        "ze-factory/domain/heavy-queue/src/**/*.ts",
         "ze-factory/domain/jobs/src/**/*.ts",
         "ze-factory/domain/process-rules/src/**/*.ts",
         "ze-factory/domain/sessions/src/**/*.ts",

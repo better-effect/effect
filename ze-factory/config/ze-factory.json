@@ -46,5 +46,6 @@
     "polish": "ai-sdlc/tasks/polish-the-process.md",
     "heal": "ai-sdlc/tasks/heal-the-process.md"
   },
-  "selfPaths": ["ze-factory"]
+  "selfPaths": ["ze-factory"],
+  "heavyQueue": { "width": 1, "slowWaitMinutes": 10 }
 }

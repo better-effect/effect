@@ -12,6 +12,7 @@ export type {
   StateStore,
   StopFilePort,
 } from './files.ts';
+export type { HeavyLanes, LaneHolder, LaneTaken } from './heavy-lanes.ts';
 export type {
   GitPort,
   LocalBranch,

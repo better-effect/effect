@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
 import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import type { DirectorConfig } from './director-config.ts';
 
 export {
   HARNESS_ID_PATTERN,
@@ -318,34 +319,6 @@ export interface Flags {
   readonly maxItemsPerSlot: number | undefined;
   readonly maxMinutes: number | undefined;
   readonly maxPrs: number | undefined;
-}
-export interface DirectorConfig {
-  readonly modelsFile: string;
-  readonly repositoryFile: string;
-  readonly workOrderTask: string;
-  readonly telemetryCheck: Command;
-  readonly telemetrySetup: Command;
-  readonly telemetryDoc: string;
-  readonly processFolder: string;
-  readonly processEntry: string;
-  readonly worktreesFolder: string;
-  readonly scratchFolder: string;
-  readonly nxCacheFolder: string;
-  readonly limitsFile: string;
-  readonly markersFile: string;
-  readonly transitionFiles: readonly string[];
-  readonly routeFiles: readonly string[];
-  readonly inputsBeforeExecutionFile: string;
-  readonly roundNumberFile: string;
-  readonly otelReport: Command;
-  readonly workerReport: Command;
-  readonly redScope: Command;
-  readonly cleanRoom: Command;
-  readonly attemptsFolder: string;
-  readonly questionQueue: number;
-  readonly jobTasks: Readonly<Record<JobName, string>>;
-  readonly selfPaths: readonly string[];
-  readonly harnesses?: readonly HarnessID[];
 }
 export interface VendorPolicy {
   readonly vendorOf: (model: string) => string | undefined;

@@ -2,8 +2,42 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { UsageError, isHarnessID } from '@better-effect/zf-model';
-import type { DirectorConfig } from '@better-effect/zf-model';
+import {
+  DEFAULT_HEAVY_QUEUE,
+  HEAVY_WIDTH_MAX,
+  UsageError,
+  isHarnessID,
+} from '@better-effect/zf-model';
+import type { DirectorConfig, HeavyQueueConfig } from '@better-effect/zf-model';
+
+function wholeIn(source: unknown, key: string, fallback: number, max: number): number | undefined {
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  const found = propertyOf(source, key, isNumber);
+  const valid = found !== undefined && Number.isInteger(found) && found >= 1 && found <= max;
+  return valid ? found : undefined;
+}
+
+function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
+  const found = isRecord(root) ? root['heavyQueue'] : undefined;
+  if (found === undefined) return DEFAULT_HEAVY_QUEUE;
+  if (!isRecord(found)) {
+    problems.push('heavyQueue');
+    return DEFAULT_HEAVY_QUEUE;
+  }
+  const width = wholeIn(found, 'width', DEFAULT_HEAVY_QUEUE.width, HEAVY_WIDTH_MAX);
+  const slow = wholeIn(
+    found,
+    'slowWaitMinutes',
+    DEFAULT_HEAVY_QUEUE.slowWaitMinutes,
+    Number.MAX_SAFE_INTEGER,
+  );
+  if (width === undefined) problems.push('heavyQueue.width');
+  if (slow === undefined) problems.push('heavyQueue.slowWaitMinutes');
+  return {
+    width: width ?? DEFAULT_HEAVY_QUEUE.width,
+    slowWaitMinutes: slow ?? DEFAULT_HEAVY_QUEUE.slowWaitMinutes,
+  };
+}
 
 export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {
   const parsed = parseJson(text);
@@ -76,6 +110,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
       heal: text1(jobs, 'heal', 'jobTasks.heal'),
     },
     selfPaths: list(root, 'selfPaths'),
+    heavyQueue: heavyQueueOf(root, problems),
   };
   const harnesses = slugs(root, 'harnesses');
   return problems.length === 0
