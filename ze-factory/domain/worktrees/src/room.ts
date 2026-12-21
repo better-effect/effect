@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { attemptGit } from '@better-effect/zf-model';
 import type { SerialLock, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import { isBuildDaemon } from './daemon.ts';
 import { workIgnored } from './ignored.ts';
 import { MAIN_REF, scratchRootOf } from './worktree-plan.ts';
 
@@ -75,7 +76,14 @@ function addRoom(git: GitPort, lock: SerialLock, input: RoomInput): Op<RoomMade,
     );
     if (!added.ok) return { kind: 'failed', detail: added.detail };
     const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runID, input.instance)));
-    return marked.ok ? { kind: 'made', path } : { kind: 'failed', detail: marked.detail };
+    if (marked.ok) return { kind: 'made', path };
+    const undone = await ctx.use(attemptGit(lock.run(git.removeWorktree(path, false))));
+    return {
+      kind: 'failed',
+      detail: undone.ok
+        ? marked.detail
+        : `${marked.detail}; the fresh room was not removed: ${undone.detail}`,
+    };
   });
 }
 
@@ -91,6 +99,19 @@ export function makeRoom(
       return ctx.use(reuseOrRefuse(git, input));
     }
     return ctx.use(addRoom(git, lock, input));
+  });
+}
+
+function processesOfRoom(git: GitPort, path: string): Op<Verdict> {
+  return op('check-room-processes')(async (ctx) => {
+    const listed = await ctx.use(attemptGit(git.processesIn(path)));
+    if (!listed.ok) {
+      return refused(`the processes of the room ${path} cannot be listed: ${listed.detail}`);
+    }
+    const first = listed.value.find((entry) => !isBuildDaemon(entry.command, path));
+    return first === undefined
+      ? PASSED
+      : refused(`process ${String(first.pid)} ${first.command} still works in the room ${path}`);
   });
 }
 
@@ -126,6 +147,7 @@ function verdictOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict
   return op('check-room-before-removal')(async (ctx) => {
     for (const check of [
       ownerOfRoom(git, path, owner),
+      processesOfRoom(git, path),
       changesOfRoom(git, path),
       commitsOfRoom(git, path),
     ]) {

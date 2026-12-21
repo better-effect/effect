@@ -12,7 +12,7 @@ export function foldersOf(place: HarnessPlace): readonly string[] {
 }
 
 export function addDirsOf(place: HarnessPlace): readonly string[] {
-  return foldersOf(place).flatMap((folder) => [ADD_DIR, folder]);
+  return place.confine ? foldersOf(place).flatMap((folder) => [ADD_DIR, folder]) : [];
 }
 
 export function rootWordsOf(place: HarnessPlace, flag?: string): readonly string[] {

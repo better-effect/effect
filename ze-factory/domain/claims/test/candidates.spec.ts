@@ -163,6 +163,44 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(used.reads.count).toBe(0);
   });
 
+  it('[ADCA-39] a slot with no harness is free only when the host answered and the terminal holds an idle shell (valid)', async () => {
+    const r = candidateRig();
+    r.core.exitHarness(SAMPLE_SLOT);
+    const result = await tick(r);
+    expect(result.claimed).toHaveLength(1);
+    expect(r.core.calls.map((call) => call.method)).toContain('foreground');
+  });
+
+  it('[ADCA-40] a failed agent call means the slot is not ready and nothing is claimed (invalid)', async () => {
+    const r = candidateRig();
+    r.core.failNext('agent', 'unreachable');
+    const result = await tick(r);
+    expect(result.claimed).toStrictEqual([]);
+    expect(r.reads.count).toBe(0);
+  });
+
+  it('[ADCA-41] a missing terminal, a failed foreground read and a busy shell are not ready (exceptional)', async () => {
+    const missing = candidateRig();
+    missing.core.endTerminal(SAMPLE_SLOT, undefined);
+    expect((await tick(missing)).claimed).toStrictEqual([]);
+    expect(missing.reads.count).toBe(0);
+    const broken = candidateRig();
+    broken.core.exitHarness(SAMPLE_SLOT);
+    broken.core.failNext('foreground', 'unreachable');
+    expect((await tick(broken)).claimed).toStrictEqual([]);
+    expect(broken.reads.count).toBe(0);
+    const busy = candidateRig();
+    busy.core.exitHarness(SAMPLE_SLOT);
+    busy.core.setForeground(SAMPLE_SLOT, ['less']);
+    expect((await tick(busy)).claimed).toStrictEqual([]);
+    expect(busy.reads.count).toBe(0);
+    const unknown = candidateRig();
+    unknown.core.exitHarness(SAMPLE_SLOT);
+    unknown.core.setForeground(SAMPLE_SLOT, undefined);
+    expect((await tick(unknown)).claimed).toStrictEqual([]);
+    expect(unknown.reads.count).toBe(0);
+  });
+
   it('[ADCA-09] a slot with a pending run is resolved before the board is read', async () => {
     const pending = sampleSlot({
       phase: 'claimed',
@@ -600,11 +638,12 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       status: 'idle' as const,
       turn: 0,
     };
-    const input = { now: SAMPLE_TIME, once: false };
+    const input = { now: SAMPLE_TIME, once: false, shell: true };
     expect(isFree(sampleSlot(), agent, state, input)).toBe(true);
     expect(isFree(sampleSlot(), { ...agent, status: 'done' }, state, input)).toBe(true);
     expect(isFree(sampleSlot(), { ...agent, status: 'blocked' }, state, input)).toBe(false);
     expect(isFree(sampleSlot(), undefined, state, input)).toBe(true);
+    expect(isFree(sampleSlot(), undefined, state, { ...input, shell: false })).toBe(false);
     expect(isFree(sampleSlot(), { ...agent, status: 'working' }, state, input)).toBe(false);
     expect(
       isFree(

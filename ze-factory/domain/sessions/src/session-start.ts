@@ -18,6 +18,7 @@ import {
 import type { EnvLineInput } from './session-env.ts';
 import {
   endHarness,
+  holdKey,
   liveCore,
   nowIso,
   patchSession,
@@ -70,7 +71,7 @@ export function proveAndMark(deps: SessionDeps, input: StartInput): Op<StartResu
         detail: { screen: bottomOf(proof.screen) },
       });
       await ctx.use(endHarness(deps, { target: input.slot, harness: input.harness }));
-      return notStarted('model not confirmed');
+      return { start: 'not-started', why: 'model not confirmed', screen: proof.screen };
     }
     await ctx.use(
       patchSession(deps, input.slot, {
@@ -163,6 +164,7 @@ function markTry(deps: SessionDeps, slot: string): Op<void, StateError> {
 export function startSession(deps: SessionDeps, given: StartInput): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('start-session')(async (ctx) => {
     await ctx.use(markTry(deps, given.slot));
+    deps.notices.delete(holdKey(given.slot));
     if (deps.harnessOf(given.harness) === undefined) {
       return notStarted(unregisteredWhy(given.harness));
     }

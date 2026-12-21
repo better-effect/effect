@@ -157,7 +157,7 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(world.failure()).toBeUndefined();
   });
 
-  it('[ADE-12] a session whose model cannot be proven never gets the work order: the run is claimed, the harness is ended, the run fails with session-not-ready and the claim is released (invalid)', async () => {
+  it('[ADE-12] a session whose model cannot be proven never gets the work order: the run is claimed, the harness is ended, the run fails once with start-needs-person and the claim is released (invalid)', async () => {
     const world = e2eWorld({ issues: [issue(7)], proof: false });
     world.start();
     expect(await world.until(() => released(world, 7))).toBe(true);
@@ -167,7 +167,7 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
       .map((call) => (typeof call.args[1] === 'string' ? call.args[1] : ''));
     expect(typed.some((text) => text.includes('Work order'))).toBe(false);
     expect(typed.some((text) => text.startsWith('/bin/sh -c '))).toBe(true);
-    expect(world.comments(7).some((body) => body.includes('session-not-ready'))).toBe(true);
+    expect(world.comments(7).some((body) => body.includes('start-needs-person'))).toBe(true);
     expect(world.tracker.refs()).toStrictEqual([]);
   });
 

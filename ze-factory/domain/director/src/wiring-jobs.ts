@@ -21,18 +21,31 @@ export interface JobKit {
   readonly stand: Steps['standOnBase'];
 }
 
+function keepRoom(
+  c: WiringContext,
+  input: { readonly slot: string; readonly path: string; readonly reason: string },
+): void {
+  c.deps.log.event({
+    slot: input.slot,
+    event: 'room-kept',
+    detail: { path: input.path, reason: input.reason },
+  });
+}
+
 function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('wiring-job-end')(async (ctx) => {
     const ended = await ctx.use(
       endSession(session, { slot, next: undefined, deadline: undefined, coreId: c.memory.coreID }),
     );
     const runID = c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
-    if (ended === 'needs-person' || ended === 'deferred' || runID === '') return ended;
+    if (runID === '') return ended;
     const path = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, runID);
-    const room = await ctx.use(removeRoom(c.git, c.lock, path, { runID, instance: instanceOf(c) }));
-    if (room.kind === 'kept') {
-      c.deps.log.event({ slot, event: 'room-kept', detail: { path, reason: room.reason } });
+    if (ended === 'needs-person' || ended === 'deferred') {
+      keepRoom(c, { slot, path, reason: `the harness did not end: ${ended}` });
+      return ended;
     }
+    const room = await ctx.use(removeRoom(c.git, c.lock, path, { runID, instance: instanceOf(c) }));
+    if (room.kind === 'kept') keepRoom(c, { slot, path, reason: room.reason });
     return ended;
   });
 }

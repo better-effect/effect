@@ -36,6 +36,7 @@ function startReport(
   });
 }
 
+const WAITING_WHY = 'the slot waits for a person';
 const LIVE_PHASES: readonly string[] = Object.freeze(['launched', 'running', 'finishing']);
 
 function reuseOf(
@@ -45,6 +46,9 @@ function reuseOf(
 ): Op<SlotReport, StateError> {
   return op<{ errors: StateError }>('ensure-reuse')(async (ctx) => {
     const record = deps.book.get().slots.find((each) => each.slot === action.plan.slot);
+    if (record?.session.state === 'needs-person') {
+      return reportOf(action.plan, 'needs-person', WAITING_WHY);
+    }
     if (record === undefined || LIVE_PHASES.includes(record.phase)) {
       return reportOf(action.plan, 'reused', action.why);
     }

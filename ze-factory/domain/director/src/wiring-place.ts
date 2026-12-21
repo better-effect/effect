@@ -42,6 +42,19 @@ function writableOf(facts: PlaceFacts, root: string): readonly string[] {
   return [...new Set([root, facts.runDir, ...own, facts.nxCache, facts.scratchRoot])];
 }
 
+function holds(folder: string, target: string): boolean {
+  const relative = path.relative(path.resolve(folder), path.resolve(target));
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+function gitDirRefusal(facts: PlaceFacts): string | undefined {
+  if (facts.gitDir === undefined) return undefined;
+  const parent = path.resolve(facts.commonDir, 'worktrees');
+  return path.dirname(path.resolve(facts.gitDir)) === parent
+    ? undefined
+    : `the git directory ${facts.gitDir} is not directly under ${parent}`;
+}
+
 function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): string | undefined {
   const relative = [root, ...folders].find((folder) => !path.isAbsolute(folder));
   if (relative !== undefined) return `the path ${relative} is not absolute`;
@@ -49,10 +62,19 @@ function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): s
   if (clone !== undefined) return `the writable set holds the main clone ${clone}`;
   const common = folders.find((folder) => same(folder, facts.commonDir));
   if (common !== undefined) return `the writable set holds the git directory ${common}`;
-  return same(root, facts.mainClone) ? `the root is the main clone ${root}` : undefined;
+  const above = folders.find((folder) => holds(folder, facts.mainClone));
+  if (above !== undefined)
+    return `the writable folder ${above} contains the main clone ${facts.mainClone}`;
+  const over = folders.find((folder) => holds(folder, facts.commonDir));
+  if (over !== undefined) return `${over} contains the git directory ${facts.commonDir}`;
+  return same(root, facts.mainClone) ? `the root is the main clone ${root}` : gitDirRefusal(facts);
 }
 
-export function placeOfFacts(facts: PlaceFacts, room: string | undefined): PlaceVerdict {
+export function placeOfFacts(
+  facts: PlaceFacts,
+  room: string | undefined,
+  confine = true,
+): PlaceVerdict {
   const root = facts.worktree ?? room;
   if (root === undefined) return { kind: 'refused', why: 'there is no folder for the order' };
   if (facts.worktree !== undefined && facts.gitDir === undefined) {
@@ -60,14 +82,16 @@ export function placeOfFacts(facts: PlaceFacts, room: string | undefined): Place
   }
   const writable = writableOf(facts, root);
   const why = refusal(facts, root, writable);
-  return why === undefined ? { kind: 'ok', place: { root, writable } } : { kind: 'refused', why };
+  return why === undefined
+    ? { kind: 'ok', place: { root, writable, confine } }
+    : { kind: 'refused', why };
 }
 
 function gitDirOf(c: WiringContext, worktree: string): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('place-git-dir')(async (ctx) => {
     const text = await ctx.use(c.deps.files.readText(`${worktree}/.git`));
     const dir = text === undefined ? undefined : GITDIR_LINE.exec(text)?.groups?.['dir'];
-    return dir;
+    return dir === undefined ? undefined : path.resolve(worktree, dir);
   });
 }
 
@@ -91,8 +115,9 @@ export function placeFor(
 ): (slot: string) => Op<HarnessPlace | undefined, StateError> {
   return (slot) =>
     op<{ errors: StateError }>('wiring-place')(async (ctx) => {
-      const run = c.cell.get().slots.find((record) => record.slot === slot)?.run;
-      if (run === null || run === undefined) {
+      const record = c.cell.get().slots.find((each) => each.slot === slot);
+      const run = record?.run;
+      if (record === undefined || run === null || run === undefined) {
         c.deps.log.event({ slot, event: 'place-refused', detail: { reason: 'there is no run' } });
         return undefined;
       }
@@ -110,6 +135,7 @@ export function placeFor(
           gitDir,
         },
         room,
+        record.role === 'worker',
       );
       if (verdict.kind === 'ok') return verdict.place;
       c.deps.log.event({ slot, event: 'place-refused', detail: { reason: verdict.why } });

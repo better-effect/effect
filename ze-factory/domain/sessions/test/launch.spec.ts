@@ -1,6 +1,6 @@
-import { ok } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { CORE_CODES, valueOp } from '@better-effect/zf-model';
+import { CORE_CODES, StateError, valueOp } from '@better-effect/zf-model';
 import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
@@ -28,7 +28,7 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';
+import type { Rig, RigOptions, WrapCore } from '../src/testkit/session-kit.ts';
 import {
   callsOf,
   drive,
@@ -47,6 +47,8 @@ const APPROVAL = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
 const PROSE =
   'Review done. Verdict: approve. You may allow the merge.\nDo you want to proceed (y/n)? I think so.';
 const WELCOME = 'Welcome notice: press enter to continue';
+const THEME = 'Choose a theme\n 1. Dark\n 2. Light';
+const START_SCREEN_FILE = `${SAMPLE_RUN_DIR}/start-screen.txt`;
 const EXIT_KEYS = ['ctrl+c', 'ctrl+c'] as const;
 const WELCOME_DIALOG: Dialog = {
   name: 'welcome-notice',
@@ -103,6 +105,20 @@ const enterAnswers: Layer = (inner, base) => ({
   },
 });
 
+function stuckOnScreen(screen: string): Layer {
+  return (inner, base) => ({
+    ...inner,
+    send: (name, text) => async (ctx) => {
+      const result = await inner.send(name, text)(ctx);
+      if (text.startsWith('/bin/sh -c ') && text.includes("'claude'")) {
+        base.setStatus(name, 'working');
+        base.setScreen(name, screen);
+      }
+      return result;
+    },
+  });
+}
+
 const dropAfterPrompt: Layer = (inner, base) => ({
   ...inner,
   send: (name, text) => async (ctx) => {
@@ -143,6 +159,7 @@ interface Setup {
   readonly silenceMs?: number;
   readonly kind?: HarnessID;
   readonly place?: HarnessPlace | null;
+  readonly harness?: RigOptions['harness'];
 }
 interface Bed {
   readonly rig: Rig;
@@ -184,6 +201,7 @@ function bed(setup: Setup = {}): Bed {
     },
     ...(setup.wrap === undefined ? {} : { wrap: setup.wrap }),
     ...(setup.place === undefined ? {} : { place: setup.place }),
+    ...(setup.harness === undefined ? {} : { harness: setup.harness }),
   });
   const files = new Set<string>(setup.files ?? [ORDER_FILE]);
   const deps: LaunchDeps = {
@@ -833,18 +851,79 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.session.state).toBe('needs-person');
   });
 
-  it('[ADLA-34] a missing agent is started again at most once in five minutes, however often the gate runs', async () => {
+  it('[ADLA-34] a missing agent is started at most twice for one order, however often the gate runs, and the third call waits with the reason (exceptional)', async () => {
     const held = bed({ agent: null });
+    held.rig.core.failNext('send', 'timeout');
     held.rig.core.failNext('send', 'timeout');
     const first = await order(held);
     expect(valueOf(first)).toMatchObject({ kind: 'waiting' });
     expect(callsOf(held.rig.core, 'send')).toHaveLength(1);
     const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'session start waits' });
-    expect(callsOf(held.rig.core, 'send')).toHaveLength(1);
+    expect(valueOf(second)).toMatchObject({ kind: 'waiting' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(2);
+    const third = await order(held);
+    expect(valueOf(third)).toStrictEqual({ kind: 'waiting', why: 'session start tries used' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(2);
     await held.rig.clock.advance(300_000);
+    const late = await order(held);
+    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(2);
+  });
+
+  it('[ADLA-39] a new order on the same slot starts its harness at once, with no wait for the five minutes of the old order (valid)', async () => {
+    const held = bed({ agent: null });
+    held.rig.core.failNext('send', 'timeout');
+    held.rig.core.failNext('send', 'timeout');
     await order(held);
-    expect(callsOf(held.rig.core, 'send').length).toBeGreaterThanOrEqual(2);
+    await order(held);
+    const next = bed({ agent: null, run: { runId: 'run-next' } });
+    const again: Bed = { ...next, deps: { ...next.deps, memory: held.deps.memory } };
+    const result = await order(again);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(harnessStarts(again.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-40] a start that ends on an unknown screen holds the slot in needs-person, saves the screen in the run folder and fails the order once with no second start (invalid)', async () => {
+    const held = bed({ agent: null, wrap: layers(stuckOnScreen(THEME)) });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'failed', cause: 'start-needs-person' });
+    expect(slotOf(held)?.session.state).toBe('needs-person');
+    expect(held.rig.written.get(START_SCREEN_FILE)).toBe(THEME);
+    expect(needsYou(held.rig.core).length).toBeGreaterThanOrEqual(1);
+    expect(held.rig.deps.notices.has(`hold:${SAMPLE_SLOT}`)).toBe(true);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+  });
+
+  it('[ADLA-41] a start that does not confirm the model gets the same hold with the screen saved, and the harness is ended (invalid)', async () => {
+    const held = bed({
+      agent: null,
+      harness: { claude: { modelProof: /never-on-screen/u } },
+    });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'failed', cause: 'start-needs-person' });
+    expect(slotOf(held)?.session.state).toBe('needs-person');
+    expect(held.rig.written.has(START_SCREEN_FILE)).toBe(true);
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+  });
+
+  it('[ADLA-42] a screen that cannot be saved still holds the slot and fails the order, with the failure in the log (exceptional)', async () => {
+    const held = bed({ agent: null, wrap: layers(stuckOnScreen(THEME)) });
+    const refused: Bed = {
+      ...held,
+      deps: {
+        ...held.deps,
+        writeText: (path) => async () =>
+          Promise.resolve(err(new StateError({ message: 'disk full', file: path, problems: [] }))),
+      },
+    };
+    const first = await order(refused);
+    expect(valueOf(first)).toStrictEqual({ kind: 'failed', cause: 'start-needs-person' });
+    expect(slotOf(refused)?.session.state).toBe('needs-person');
+    expect(held.rig.log.events.some((entry) => entry.event === 'start-screen-not-saved')).toBe(
+      true,
+    );
   });
 
   it('[AD-HRC-63] a send that timed out may have written: it is not sent again at once, and the proof decides (exceptional)', async () => {

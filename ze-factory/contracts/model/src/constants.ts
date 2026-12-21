@@ -95,6 +95,7 @@ export const RUN_FILES = Object.freeze({
   scratchFolder: 'scratch-worktrees',
   scratchList: 'scratch-worktrees.jsonl',
   transcript: 'transcript.txt',
+  startScreen: 'start-screen.txt',
   ended: 'run-ended.json',
 } as const);
 export const SLOT_NAME_PATTERN: Readonly<RegExp> = Object.freeze(/^[a-z][a-z0-9_-]{0,31}$/u);

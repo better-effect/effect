@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -189,6 +190,23 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     valueOf(await runOp(files.strays.moveCopied(from, copy)));
     expect(existsSync(from)).toBe(false);
     expect(readFileSync(copy).equals(bytes)).toBe(true);
+  });
+
+  it('[ADF-15] a stray file keeps its exec bit in the copy and a plain file stays plain, both private to the owner (valid)', async () => {
+    const files = filesOf();
+    const run = path.join(folder, 'clone', 'run.sh');
+    const plain = path.join(folder, 'clone', 'note.txt');
+    mkdirSync(path.dirname(run), { recursive: true });
+    writeFileSync(run, '#!/bin/sh\n');
+    chmodSync(run, 0o755);
+    writeFileSync(plain, 'note\n');
+    chmodSync(plain, 0o644);
+    const runCopy = path.join(folder, 'strays', 'run.sh');
+    const plainCopy = path.join(folder, 'strays', 'note.txt');
+    valueOf(await runOp(files.strays.copy(run, runCopy)));
+    valueOf(await runOp(files.strays.copy(plain, plainCopy)));
+    expect(statSync(runCopy).mode % 0o1000).toBe(0o700);
+    expect(statSync(plainCopy).mode % 0o1000).toBe(0o600);
   });
 
   it('[ADF-13] a file whose copy differs, a missing copy and a missing file are not moved, and the file stays (invalid)', async () => {

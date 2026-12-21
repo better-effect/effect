@@ -7,6 +7,7 @@ import { patchSlot } from '@better-effect/zf-state';
 import { shellUp } from './session-occupant.ts';
 import {
   endHarness,
+  holdKey,
   nowIso,
   patchSession,
   recordOf,
@@ -99,13 +100,22 @@ function failedEnd(deps: SessionDeps, slot: string, why: string): Op<EndOutcome,
   });
 }
 
+function applyNext(deps: SessionDeps, input: EndInput): Op<void, StateError> {
+  return op<{ errors: StateError }>('end-apply-next')(async (ctx) => {
+    const { next } = input;
+    if (next === undefined) return;
+    await ctx.use(patchSlot(deps.book, input.slot, (current) => ({ ...current, ...next })));
+  });
+}
+
 function freed(deps: SessionDeps, input: EndInput, how: string): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('end-freed')(async (ctx): Promise<EndOutcome> => {
-    const { next } = input;
-    if (next !== undefined) {
-      await ctx.use(patchSlot(deps.book, input.slot, (current) => ({ ...current, ...next })));
-    }
+    await ctx.use(applyNext(deps, input));
     deps.notices.delete(noticeKey(input.slot));
+    if (deps.notices.has(holdKey(input.slot))) {
+      say(deps, input.slot, 'session-ended', { how, held: 'needs-person' });
+      return 'ended';
+    }
     await ctx.use(patchSession(deps, input.slot, { state: 'cleared', clearedAt: nowIso(deps) }));
     const record = recordOf(deps, input.slot);
     if (record !== undefined) {
@@ -128,6 +138,7 @@ function freed(deps: SessionDeps, input: EndInput, how: string): Op<EndOutcome, 
 
 function terminalGone(deps: SessionDeps, input: EndInput): Op<EndOutcome, StateError> {
   return op<{ errors: StateError }>('end-terminal-gone')(async (ctx): Promise<EndOutcome> => {
+    await ctx.use(applyNext(deps, input));
     await ctx.use(patchSession(deps, input.slot, { state: 'not-started', clearedAt: null }));
     say(deps, input.slot, 'session-ended', { how: 'terminal-gone' });
     return 'ended';

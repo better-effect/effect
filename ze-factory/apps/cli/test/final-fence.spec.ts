@@ -151,7 +151,11 @@ describe('final review codex launch: unit tests generated from this BDD descript
             error: new ExecError({ message: 'x', command: [], reason: 'failed' }),
           }),
       }),
-    ).session.startCommand({ model: 'm', slot: 's', place: { root: '/r', writable: [] } });
+    ).session.startCommand({
+      model: 'm',
+      slot: 's',
+      place: { root: '/r', writable: [], confine: true },
+    });
     for (const feature of CODEX_DISABLED_FEATURES) {
       expect(args[args.indexOf(feature) - 1]).toBe('--disable');
     }

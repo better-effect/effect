@@ -7,9 +7,20 @@ import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { endSession } from './session-end.ts';
-import { dialogsOf, liveCore, recordOf, RETRY_START_MS, startedHere } from './session-kit.ts';
+import {
+  dialogsOf,
+  holdKey,
+  liveCore,
+  patchSession,
+  recordOf,
+  setSummary,
+  startedHere,
+} from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import type { Ownership, SendOutcome } from './launch-types.ts';
+import type { StartResult } from './session-types.ts';
+
+export const MAX_START_TRIES = 2;
 
 export interface GateInput {
   readonly slot: string;
@@ -69,15 +80,44 @@ const ownerCheck: Check = (_deps, facts) => {
   }
 };
 
+function kept(
+  deps: LaunchDeps,
+  facts: Facts,
+  started: Exclude<StartResult, { readonly start: 'ready' }>,
+): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('gate-start-needs-person')(async (ctx) => {
+    const { slot } = facts.input;
+    const file = runFile(facts.run, RUN_FILES.startScreen);
+    const saved = await ctx.use(tried(deps.writeText(file, started.screen ?? '')));
+    if (!saved.ok) {
+      deps.log.event({
+        slot,
+        event: 'start-screen-not-saved',
+        detail: { file, why: saved.error.message },
+      });
+    }
+    deps.notices.add(holdKey(slot));
+    await ctx.use(patchSession(deps, slot, { state: 'needs-person' }));
+    await ctx.use(setSummary(deps, slot, 'needs you'));
+    deps.log.warn(
+      `agent-director: ${slot} waits for you: ${started.why}. The screen is in ${file}`,
+    );
+    deps.log.event({
+      slot,
+      event: 'start-needs-person',
+      detail: { why: started.why, file: saved.ok ? file : '' },
+    });
+    return failed('start-needs-person');
+  });
+}
+
 function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
   return op<{ errors: StateError }>('gate-begin')(async (ctx) => {
     const { record, input } = facts;
     if (record.terminal === null) return softOf(deps, facts, 'no terminal for the slot');
-    const last = deps.memory.starts.get(input.slot);
-    if (last !== undefined && deps.clock.now() - last < RETRY_START_MS) {
-      return softOf(deps, facts, 'session start waits');
-    }
-    deps.memory.starts.set(input.slot, deps.clock.now());
+    const tries = deps.memory.starts.get(facts.target.key) ?? 0;
+    if (tries >= MAX_START_TRIES) return softOf(deps, facts, 'session start tries used');
+    deps.memory.starts.set(facts.target.key, tries + 1);
     const place = await ctx.use(deps.placeOf(input.slot));
     if (place === undefined) return softOf(deps, facts, 'no folder for the run');
     const started = await ctx.use(
@@ -89,7 +129,9 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
         place,
       }),
     );
-    return started.start === 'ready' ? undefined : softOf(deps, facts, `session: ${started.why}`);
+    if (started.start === 'ready') return undefined;
+    if (started.screen !== undefined) return ctx.use(kept(deps, facts, started));
+    return softOf(deps, facts, `session: ${started.why}`);
   });
 }
 

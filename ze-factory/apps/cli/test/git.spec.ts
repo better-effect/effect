@@ -444,4 +444,101 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
       expect(failureOf(await read(outside)({}))).toBeInstanceOf(GitError);
     }
   });
+
+  it('[ADG-23] diffCached and diffWorking ignore the git config of the person: no external diff, no text conversion, no color, always a/ and b/ prefixes and full object names (valid)', async () => {
+    writeFileSync(path.join(main, '.gitattributes'), '*.txt diff=weird\n');
+    sh(main, 'config', 'diff.noprefix', 'true');
+    sh(main, 'config', 'diff.mnemonicPrefix', 'true');
+    sh(main, 'config', 'color.ui', 'always');
+    sh(main, 'config', 'diff.external', 'false');
+    sh(main, 'config', 'diff.weird.textconv', 'false');
+    sh(main, 'config', 'diff.renames', 'copies');
+    writeFileSync(path.join(main, 'file.txt'), 'one\nstaged\n');
+    sh(main, 'add', 'file.txt');
+    writeFileSync(path.join(main, 'file.txt'), 'one\nstaged\nworking\n');
+    for (const text of [
+      valueOf(await git.diffCached(main)({})),
+      valueOf(await git.diffWorking(main)({})),
+    ]) {
+      expect(text.startsWith('diff --git a/file.txt b/file.txt\n')).toBe(true);
+      expect(text).toContain('--- a/file.txt\n+++ b/file.txt\n');
+      expect(text).not.toContain('\u001b');
+      expect(text).toMatch(/\nindex [0-9a-f]{40}\.\.[0-9a-f]{40} /u);
+    }
+    expect(valueOf(await git.diffCached(main)({}))).toContain('+staged');
+    expect(valueOf(await git.diffWorking(main)({}))).toContain('+working');
+  });
+
+  it('[ADG-24] diffCached and diffWorking with paths list only those paths, taken literally, and an empty list lists all (valid)', async () => {
+    writeFileSync(path.join(main, 'b.txt'), 'b\n');
+    writeFileSync(path.join(main, '*.txt'), 'star\n');
+    sh(main, 'add', 'b.txt', '*.txt');
+    sh(main, 'commit', '-m', 'more');
+    for (const name of ['file.txt', 'b.txt', '*.txt'])
+      writeFileSync(path.join(main, name), 'changed\n');
+    sh(main, 'add', 'file.txt', 'b.txt', '*.txt');
+    const only = valueOf(await git.diffCached(main, ['*.txt'])({}));
+    expect(only).toContain('diff --git a/*.txt b/*.txt');
+    expect(only).not.toContain('a/file.txt');
+    expect(only).not.toContain('a/b.txt');
+    const all = valueOf(await git.diffCached(main, [])({}));
+    expect(all).toContain('a/file.txt');
+    expect(all).toContain('a/b.txt');
+    writeFileSync(path.join(main, 'file.txt'), 'again\n');
+    const working = valueOf(await git.diffWorking(main, ['file.txt'])({}));
+    expect(working).toContain('diff --git a/file.txt b/file.txt');
+    expect(working).not.toContain('a/b.txt');
+  });
+
+  it('[ADG-25] diffCached and diffWorking run one diff command with the fixed option words and the paths after a double dash (valid)', async () => {
+    const exec = scriptedExec();
+    const recorded = gitPort({ mainClone: main, exec });
+    valueOf(await recorded.diffCached(main, ['a b.txt'])({}));
+    valueOf(await recorded.diffWorking(main)({}));
+    const fixed = [
+      '--binary',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-color',
+      '--no-renames',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+      '--full-index',
+    ];
+    expect(exec.calls.map((call) => call.args)).toStrictEqual([
+      [
+        '-c',
+        'core.quotePath=false',
+        '--literal-pathspecs',
+        'diff',
+        '--cached',
+        ...fixed,
+        '--',
+        'a b.txt',
+      ],
+      ['-c', 'core.quotePath=false', '--literal-pathspecs', 'diff', ...fixed],
+    ]);
+  });
+
+  it('[ADG-26] operationIn names the merge, rebase, cherry-pick or revert state file that exists in the git dir, and is undefined with none (valid, invalid)', async () => {
+    expect(valueOf(await git.operationIn(main)({}))).toBeUndefined();
+    const gitDir = path.join(main, '.git');
+    for (const name of ['MERGE_HEAD', 'REBASE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+      writeFileSync(path.join(gitDir, name), 'x\n');
+      expect(valueOf(await git.operationIn(main)({}))).toBe(name);
+      rmSync(path.join(gitDir, name));
+    }
+    for (const name of ['rebase-merge', 'rebase-apply']) {
+      mkdirSync(path.join(gitDir, name));
+      expect(valueOf(await git.operationIn(main)({}))).toBe(name);
+      rmSync(path.join(gitDir, name), { recursive: true });
+    }
+    expect(valueOf(await git.operationIn(main)({}))).toBeUndefined();
+  });
+
+  it('[ADG-27] operationIn of a folder that is no repository fails with a GitError (exceptional)', async () => {
+    const outside = path.join(root, 'outside');
+    mkdirSync(outside);
+    expect(failureOf(await git.operationIn(outside)({}))).toBeInstanceOf(GitError);
+  });
 });

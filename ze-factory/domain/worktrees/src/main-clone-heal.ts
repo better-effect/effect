@@ -2,7 +2,13 @@ import path from 'node:path';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { DirectorFiles, GitPort } from '@better-effect/zf-ports';
-import { parseStrayStatus, strayFolderOf, strayPlanOf } from './stray-plan.ts';
+import {
+  missingHeaderOf,
+  parseStrayStatus,
+  strayFolderOf,
+  strayPlanOf,
+  unmergedPathOf,
+} from './stray-plan.ts';
 import type { StrayEntry, StrayPlan } from './stray-plan.ts';
 
 export interface HealInput {
@@ -55,13 +61,16 @@ function statusText(entries: readonly StrayEntry[]): string {
     .join('');
 }
 
-function readPatches(
-  input: HealInput,
-): Op<Tried<{ readonly staged: string; readonly working: string }>> {
+interface Patches {
+  readonly staged: string;
+  readonly working: string;
+}
+
+function readPatches(input: HealInput, paths: readonly string[]): Op<Tried<Patches>> {
   return op('heal-read-patches')(async (ctx) => {
-    const staged = await ctx.use(tried(input.git.diffCached(input.mainClone)));
+    const staged = await ctx.use(tried(input.git.diffCached(input.mainClone, paths)));
     if (!staged.ok) return bad(staged.detail);
-    const working = await ctx.use(tried(input.git.diffWorking(input.mainClone)));
+    const working = await ctx.use(tried(input.git.diffWorking(input.mainClone, paths)));
     if (!working.ok) return bad(working.detail);
     return good({ staged: staged.value, working: working.value });
   });
@@ -101,15 +110,17 @@ function saveStrays(
   input: HealInput,
   folder: string,
   seen: { readonly entries: readonly StrayEntry[]; readonly plan: StrayPlan },
-): Op<string | undefined> {
+): Op<Tried<Patches>> {
   return op('heal-save')(async (ctx) => {
-    const patches = await ctx.use(readPatches(input));
-    if (!patches.ok) return `save-failed: ${patches.detail}`;
-    const { staged, working } = patches.value;
     const { entries, plan } = seen;
+    const patches = await ctx.use(readPatches(input, plan.restore));
+    if (!patches.ok) return bad(`save-failed: ${patches.detail}`);
+    const { staged, working } = patches.value;
     if (plan.restore.length > 0 && staged.trim() === '' && working.trim() === '') {
-      return 'empty-patch';
+      return bad('empty-patch');
     }
+    const headless = missingHeaderOf(plan.restore, [staged, working]);
+    if (headless !== undefined) return bad(`no-patch-header: ${headless}`);
     const writes: (readonly [string, string])[] = [
       ['staged.patch', staged],
       ['working.patch', working],
@@ -117,8 +128,18 @@ function saveStrays(
     ];
     if (plan.untracked.length > 0) writes.push(['untracked.txt', `${plan.untracked.join('\n')}\n`]);
     const written = await ctx.use(writeSaved(input, folder, writes));
-    if (written !== undefined) return written;
-    return ctx.use(copyUntracked(input, folder, plan.untracked));
+    if (written !== undefined) return bad(written);
+    const copied = await ctx.use(copyUntracked(input, folder, plan.untracked));
+    return copied === undefined ? good(patches.value) : bad(copied);
+  });
+}
+
+function unchanged(input: HealInput, plan: StrayPlan, saved: Patches): Op<string | undefined> {
+  return op('heal-recheck')(async (ctx) => {
+    const again = await ctx.use(readPatches(input, plan.restore));
+    if (!again.ok) return `recheck-failed: ${again.detail}`;
+    const same = again.value.staged === saved.staged && again.value.working === saved.working;
+    return same ? undefined : 'changed-during-heal';
   });
 }
 
@@ -149,6 +170,26 @@ function verifyClean(input: HealInput): Op<string | undefined> {
   });
 }
 
+function freeFolder(input: HealInput): Op<string> {
+  return op('heal-free-folder')(async (ctx) => {
+    for (let again = 0; ; again += 1) {
+      const folder = strayFolderOf(input.home, input.now, again);
+      const taken = await ctx.use(settle(input.files.runs.exists(folder, 'staged.patch')));
+      if (taken.kind !== 'ok' || !taken.value) return folder;
+    }
+  });
+}
+
+function refusal(input: HealInput, entries: readonly StrayEntry[]): Op<string | undefined> {
+  return op('heal-refusal')(async (ctx) => {
+    const unmerged = unmergedPathOf(entries);
+    if (unmerged !== undefined) return `unmerged: ${unmerged}`;
+    const running = await ctx.use(tried(input.git.operationIn(input.mainClone)));
+    if (!running.ok) return `git-dir-failed: ${running.detail}`;
+    return running.value === undefined ? undefined : `operation-in-progress: ${running.value}`;
+  });
+}
+
 export function healMainClone(input: HealInput): Op<HealOutcome> {
   return op('heal-main-clone')(async (ctx) => {
     const status = await ctx.use(tried(input.git.strayStatus(input.mainClone)));
@@ -159,9 +200,13 @@ export function healMainClone(input: HealInput): Op<HealOutcome> {
     if (planned.kind === 'unsafe') return failed(`unsafe-path: ${planned.path}`, undefined);
     const { plan } = planned;
     if (plan.count === 0) return { kind: 'clean' };
-    const folder = strayFolderOf(input.home, input.now);
-    const unsaved = await ctx.use(saveStrays(input, folder, { entries, plan }));
-    if (unsaved !== undefined) return failed(unsaved, folder);
+    const refused = await ctx.use(refusal(input, entries));
+    if (refused !== undefined) return failed(refused, undefined);
+    const folder = await ctx.use(freeFolder(input));
+    const saved = await ctx.use(saveStrays(input, folder, { entries, plan }));
+    if (!saved.ok) return failed(saved.detail, folder);
+    const changed = await ctx.use(unchanged(input, plan, saved.value));
+    if (changed !== undefined) return failed(changed, folder);
     const unrestored = await ctx.use(restoreStrays(input, folder, plan));
     if (unrestored !== undefined) return failed(unrestored, folder);
     const dirty = await ctx.use(verifyClean(input));

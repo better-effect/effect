@@ -61,6 +61,10 @@ export function dialogsOf(deps: SessionDeps, harness: HarnessID): readonly Dialo
   return deps.harnessOf(harness)?.session.dialogs ?? [];
 }
 
+export function holdKey(slot: string): string {
+  return `hold:${slot}`;
+}
+
 export function unregisteredWhy(harness: HarnessID): string {
   return `harness ${harness} is not registered`;
 }

@@ -142,33 +142,41 @@ When the last attempt of a step prints `Cannot find project '`, `Failed to proce
 - The room has `AGENTS.md`, `CLAUDE.md` and `ai-sdlc/` at its root. The runner does not install or build in it.
 - The runner marks the room with the run id and its own instance id, as it marks any worktree. `makeRoom` adds the room under the git lock and writes the mark.
 - `makeRoom` reuses a room that already exists only when both marks are this run and this runner instance. A room whose mark is missing, unreadable or foreign makes `makeRoom` fail. The runner never uses such a folder.
-- A failed add, a failed mark write or an unreadable list of worktrees also makes `makeRoom` fail. It names the stderr of git.
+- A failed add, a failed mark write or an unreadable list of worktrees also makes `makeRoom` fail. It names the stderr of git. When the add worked and the mark write failed, `makeRoom` removes that fresh room again in the same step with a plain `git worktree remove`, because the room is empty and this call made it. When that remove fails too, the failure text names both faults.
 - `removeRoom` uses the plain `git worktree remove`. It never forces the remove, and it never resets, cleans or deletes a branch.
-- `removeRoom` removes the room only when all of these are true: the mark names this run, the instance names this runner, `git status` is clean, no ignored path is work (build output is no work, as in "Who owns a worktree"), and the room holds no commit that `origin/main` lacks.
+- `removeRoom` removes the room only when all of these are true: the mark names this run, the instance names this runner, no process works in the room (the same process list as the finish; a list that cannot be read keeps the room), `git status` is clean, no ignored path is work (build output is no work, as in "Who owns a worktree"), and the room holds no commit that `origin/main` lacks.
 - A check that cannot be made keeps the room. `removeRoom` returns the reason, and the runner names it in the trace.
 - The finish ends the harness process before it runs these checks. A process that stays in the room is a reason to keep it, as for any worktree.
+- The start prune also looks at leftover rooms (`pruneRooms` in `ze-factory/domain/worktrees/src/room-prune.ts`). A room is a worktree whose path is `<worktrees folder>/scratch/<run>/room`. The prune removes it under the same rules as any leftover: the mark is a run of this machine and login, the instance is this runner, the run has ended, no process works in it, it is clean, it holds no ignored work and no commit of its own. The log has `leftover-worktree-removed` for each removal. A room that fails any rule stays.
+- When a job trips (three failed passes in a row), the runner ends the harness and removes the room before it drops the run record. When the harness does not end, or the room is not clean, the room stays and the log has `room-kept` with the reason.
 - The director makes the room when it prepares the place of the order (`placeFor` in `ze-factory/domain/director/src/wiring-place.ts`) and logs `room-ready`. A job removes its room after the harness ended. When the harness did not end, the room stays and the log has `room-kept` with the reason.
 
 ## Stray changes in the main clone
 
 The main clone is read only for a worker. The work order says so (rule 9). A worker can still break the rule, for example with a git command that has no `-C <worktree path>`. Then changes appear in the main clone while the worker edits its worktree. The director heals this clone. Code: `loop-heal.ts` in `ze-factory/domain/director/src`, and `main-clone-heal.ts` and `stray-plan.ts` in `ze-factory/domain/worktrees/src`.
 
-When the heal runs:
+The heal is off by default. The runner cannot tell a stray change of a worker from an edit of a person. A person who edits the main clone while the runner runs would lose that edit to the heal. With the heal off, the director only logs `main-clone-dirty` and the runs use the last base.
+
+How to turn it on: set `"healMainClone": true` in `ze-factory/config/ze-factory.json`. The risk is a person's edit in the main clone. The heal saves every change first, so the edit is in the strays folder, but the clone no longer holds it. Do not edit the main clone while the heal is on.
+
+When the heal runs, with `healMainClone` on:
 
 - The director reads the status of the main clone when the loop starts. It heals only when that status was empty. When the clone was dirty at start, or the read failed, it never heals. It logs `main-clone-dirty` as before.
 - The heal starts when the base stand of a tick lists changed paths. It runs at most once for each tick, under the same serial lock as the worktree preparation.
 - After a failed heal, the director does not try again for the same list of changed paths. It tries again when the list changes.
+- The heal refuses at once when the status lists an unmerged entry (`U` on either side, `AA` or `DD`), or when the git folder of the main clone holds `MERGE_HEAD`, `REBASE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `rebase-merge` or `rebase-apply`. It saves nothing and restores nothing. The log has `main-clone-heal-failed` with the reason `unmerged: <path>` or `operation-in-progress: <name>`. A git folder that cannot be read refuses the heal too.
 
 What the director saves:
 
-- It makes the folder `<runner home>/main-clone-strays/<UTC time>`, for example `main-clone-strays/20261221T100509Z`.
-- It writes `staged.patch` (`git diff --cached --binary`) and `working.patch` (`git diff --binary`) into it.
+- It makes the folder `<runner home>/main-clone-strays/<UTC time>`, for example `main-clone-strays/20261221T100509042Z`. The time has milliseconds. When that folder exists, the name gets `-1`, `-2` and so on, so two heals never share a folder.
+- It writes `staged.patch` (`git diff --cached --binary`) and `working.patch` (`git diff --binary`) of the listed tracked paths into it. Both diffs ignore the git config of the person: they use `--no-ext-diff`, `--no-textconv`, `--no-color`, `--no-renames`, `--src-prefix=a/`, `--dst-prefix=b/` and `--full-index`, and `core.quotePath=false`.
 - It writes `status.txt`, with the status letters and the path of each entry.
-- It writes `untracked.txt` with the list of untracked files, and copies each file into `untracked/<path>`.
-- Any save step that fails stops the heal. A tracked path with two empty patches also stops it. Nothing is restored in both cases.
+- It writes `untracked.txt` with the list of untracked files, and copies each file into `untracked/<path>`. A copy keeps the exec bit of its file and stays private to the owner.
+- Any save step that fails stops the heal. A tracked path with two empty patches also stops it. A tracked path with no `diff --git a/<path> b/<path>` line in a saved patch stops it too (`no-patch-header: <path>`). Nothing is restored in all these cases.
 
 What the director restores, only after the whole save:
 
+- Just before the restore, it reads both diffs of the listed paths again and compares them with the saved patches, byte for byte. Any difference, or a failed read, stops the heal (`changed-during-heal`, `recheck-failed: <text>`). Nothing is restored and no file is moved.
 - It runs `git restore --source=HEAD --staged --worktree -- <paths>` with the tracked paths that the status listed. A staged rename lists two paths, and it restores both. It takes the paths literally, so a name with `*` or a leading `:` is no pattern.
 - It moves each untracked file out of the clone. It removes the file only when its copy in the strays folder is the same, byte for byte.
 - It reads the status again. An empty status logs `main-clone-healed` with the file count and the folder, and prints one line that names the folder. Any other result logs `main-clone-heal-failed` with the reason.
@@ -181,7 +189,7 @@ What the director never does:
 
 How to apply a saved change again:
 
-1. Go to the folder that the log line names.
+1. Go to the folder that the log line names. The line names both patch files.
 2. Run `git apply --index staged.patch` in the clone where you want the staged change.
 3. Run `git apply working.patch` for the changes that were not staged.
 4. Copy the files from `untracked/` back where you want them.

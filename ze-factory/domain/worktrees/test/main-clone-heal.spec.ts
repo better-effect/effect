@@ -1,5 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
+import { op } from '@better-effect/kernel';
+import { GitError } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 import { fakeFiles, fakeGit } from '@better-effect/zf-testkit';
 import type { FakeFiles, FakeGit, GitSeed } from '@better-effect/zf-testkit';
 import { healMainClone } from '../src/main-clone-heal.ts';
@@ -8,10 +11,15 @@ import type { HealOutcome } from '../src/main-clone-heal.ts';
 const MAIN = '/fake/main';
 const HOME = '/home/octo/.agent-director';
 const NOW = Date.UTC(2026, 11, 21, 10, 5, 9);
-const FOLDER = `${HOME}/main-clone-strays/20261221T100509Z`;
-const STAGED = 'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n 1\n+staged\n';
-const WORKING =
-  'diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,3 @@\n 1\n staged\n+more\n';
+const FOLDER = `${HOME}/main-clone-strays/20261221T100509000Z`;
+const HEADERS = (...paths: readonly string[]): string =>
+  paths.map((each) => `diff --git a/${each} b/${each}\n--- a/${each}\n+++ b/${each}\n`).join('');
+const STAGED = `${HEADERS('a.txt', 'new file.txt', 'new name.txt', 'old name.txt')}@@ -1 +1,2 @@\n 1\n+staged\n`;
+const WORKING = `${HEADERS('a.txt')}@@ -1,2 +1,3 @@\n 1\n staged\n+more\n`;
+
+const failingRead = op<{ errors: GitError }>('failing-read')(async (ctx) =>
+  Promise.resolve(ctx.fail(new GitError({ message: 'boom', args: [], stderr: 'boom' }))),
+);
 
 function raw(...entries: readonly string[]): string {
   return `${entries.join('\0')}\0`;
@@ -60,6 +68,9 @@ describe('main clone heal: unit tests generated from this BDD description: Given
     });
     expect(methodsOf(rig)).toStrictEqual([
       'strayStatus',
+      'operationIn',
+      'diffCached',
+      'diffWorking',
       'diffCached',
       'diffWorking',
       'restorePaths',
@@ -199,5 +210,144 @@ describe('main clone heal: unit tests generated from this BDD description: Given
       folder: FOLDER,
     });
     expect(rig.files.movedStrays).toStrictEqual([]);
+  });
+  it('[ADMH-13] an unmerged entry of any kind refuses the heal at once: nothing is saved, restored or moved (invalid)', async () => {
+    for (const code of ['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']) {
+      const rig = rigOf({ strayStatuses: [raw('MM a.txt', `${code} conflict.txt`)] });
+      expect(await heal(rig)).toStrictEqual({
+        kind: 'failed',
+        reason: 'unmerged: conflict.txt',
+        folder: undefined,
+      });
+      expect(methodsOf(rig)).toStrictEqual(['strayStatus']);
+      expect(rig.files.runFiles()).toStrictEqual({});
+    }
+  });
+
+  it('[ADMH-14] a merge, rebase, cherry-pick or revert in progress refuses the heal before any diff, save or restore (invalid)', async () => {
+    for (const operation of [
+      'MERGE_HEAD',
+      'REBASE_HEAD',
+      'CHERRY_PICK_HEAD',
+      'REVERT_HEAD',
+      'rebase-merge',
+      'rebase-apply',
+    ]) {
+      const rig = rigOf({ strayStatuses: [raw('MM a.txt')], operation });
+      expect(await heal(rig)).toStrictEqual({
+        kind: 'failed',
+        reason: `operation-in-progress: ${operation}`,
+        folder: undefined,
+      });
+      expect(methodsOf(rig)).toStrictEqual(['strayStatus', 'operationIn']);
+      expect(rig.files.runFiles()).toStrictEqual({});
+    }
+  });
+
+  it('[ADMH-15] a git dir that cannot be read refuses the heal with the git text (exceptional)', async () => {
+    const rig = rigOf({
+      strayStatuses: [raw('MM a.txt')],
+      diffCached: STAGED,
+      diffWorking: WORKING,
+    });
+    rig.git.failNext('operationIn', 'no git dir');
+    expect(await heal(rig)).toStrictEqual({
+      kind: 'failed',
+      reason: 'git-dir-failed: fake operationIn failed',
+      folder: undefined,
+    });
+    expect(methodsOf(rig)).not.toContain('restorePaths');
+  });
+
+  it('[ADMH-16] a staged or working diff that differs from the saved patch just before the restore aborts: nothing is restored or moved (exceptional)', async () => {
+    const edited = `${WORKING}+edited by a person\n`;
+    const working = rigOf(
+      {
+        strayStatuses: [raw('MM a.txt', '?? u.txt')],
+        diffCached: STAGED,
+        diffWorking: [WORKING, edited],
+      },
+      { [`${MAIN}/u.txt`]: 'x' },
+    );
+    expect(await heal(working)).toStrictEqual({
+      kind: 'failed',
+      reason: 'changed-during-heal',
+      folder: FOLDER,
+    });
+    expect(methodsOf(working)).not.toContain('restorePaths');
+    expect(working.files.movedStrays).toStrictEqual([]);
+    const staged = rigOf({
+      strayStatuses: [raw('MM a.txt')],
+      diffCached: [STAGED, `${STAGED}+edited\n`],
+      diffWorking: WORKING,
+    });
+    expect(await heal(staged)).toStrictEqual({
+      kind: 'failed',
+      reason: 'changed-during-heal',
+      folder: FOLDER,
+    });
+    expect(methodsOf(staged)).not.toContain('restorePaths');
+  });
+
+  it('[ADMH-17] the second read of the diffs gets the listed paths, and a failed second read aborts with nothing restored (valid, exceptional)', async () => {
+    const seed = { strayStatuses: [raw('MM a.txt'), ''], diffCached: STAGED, diffWorking: WORKING };
+    const rig = rigOf(seed);
+    await heal(rig);
+    const reads = rig.git.calls.filter(
+      (call) => call.method === 'diffCached' || call.method === 'diffWorking',
+    );
+    expect(reads.map((call) => call.args)).toStrictEqual([
+      [MAIN, ['a.txt']],
+      [MAIN, ['a.txt']],
+      [MAIN, ['a.txt']],
+      [MAIN, ['a.txt']],
+    ]);
+    const broken = rigOf(seed);
+    let cached = 0;
+    const git: GitPort = {
+      ...broken.git,
+      diffCached: (cwd, paths) => {
+        cached += 1;
+        return cached === 2 ? failingRead : broken.git.diffCached(cwd, paths);
+      },
+    };
+    const result = await healMainClone({
+      git,
+      files: broken.files,
+      mainClone: MAIN,
+      home: HOME,
+      now: NOW,
+    })({});
+    expect(result.kind === 'ok' ? result.value : undefined).toStrictEqual({
+      kind: 'failed',
+      reason: 'recheck-failed: boom',
+      folder: FOLDER,
+    });
+    expect(methodsOf(broken)).not.toContain('restorePaths');
+  });
+
+  it('[ADMH-18] a tracked path with no diff --git header in a saved patch aborts before any save or restore (invalid)', async () => {
+    const rig = rigOf({
+      strayStatuses: [raw('MM a.txt', 'M  b.txt')],
+      diffCached: STAGED,
+      diffWorking: WORKING,
+    });
+    expect(await heal(rig)).toStrictEqual({
+      kind: 'failed',
+      reason: 'no-patch-header: b.txt',
+      folder: FOLDER,
+    });
+    expect(methodsOf(rig)).not.toContain('restorePaths');
+    expect(rig.files.runFiles()).toStrictEqual({});
+  });
+
+  it('[ADMH-19] two heals in the same instant make two different strays folders (valid)', async () => {
+    const seed = { strayStatuses: [raw('MM a.txt'), ''], diffCached: STAGED, diffWorking: WORKING };
+    const first = rigOf(seed);
+    const one = await heal(first);
+    const two = await heal({ git: fakeGit(seed), files: first.files });
+    expect(one).toStrictEqual({ kind: 'healed', files: 1, folder: FOLDER });
+    expect(two).toStrictEqual({ kind: 'healed', files: 1, folder: `${FOLDER}-1` });
+    expect(Object.keys(first.files.runFiles())).toContain(`${FOLDER}-1/staged.patch`);
   });
 });

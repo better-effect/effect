@@ -153,4 +153,34 @@ describe('start prune: unit tests generated from this BDD description: Given the
     ).toStrictEqual([[`${ROOT}/red-935`, false]]);
     expect(log.events).toHaveLength(1);
   });
+
+  it('[ADLS-06] an owned empty room of an ended run is removed and logged like any leftover, and a room of a live run, of another runner or of another person, and a room that holds changes stay (valid, invalid)', async () => {
+    const ended = 'octo/mbp/mbp-worker-1@20261218T090000Z';
+    const live = 'octo/mbp/mbp-worker-2@20261218T090000Z';
+    const git = worldOf([
+      { name: 'red-935', mark: MINE, commits: 0 },
+      { name: `scratch/${ended.replaceAll('/', '-')}/room`, mark: ended, commits: 0 },
+      { name: `scratch/${live.replaceAll('/', '-')}/room`, mark: live, commits: 0 },
+      { name: 'scratch/other-inst/room', mark: MINE, commits: 0, instance: 'inst-b' },
+      { name: 'scratch/someone/room', mark: OTHER, commits: 0 },
+      { name: 'scratch/with-work/room', mark: MINE, commits: 1 },
+    ]);
+    const log = await start(git, undefined, { [live]: 'live' });
+    const roomOfEnded = `${ROOT}/scratch/${ended.replaceAll('/', '-')}/room`;
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([
+      [`${ROOT}/red-935`, false],
+      [roomOfEnded, false],
+    ]);
+    expect(log.events.at(-1)).toStrictEqual({
+      event: 'leftover-worktree-removed',
+      detail: {
+        path: roomOfEnded,
+        name: 'room',
+        why: 'it holds no commit and no change of its own',
+      },
+    });
+    expect(log.events).toHaveLength(2);
+  });
 });

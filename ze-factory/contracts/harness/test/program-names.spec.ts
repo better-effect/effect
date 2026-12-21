@@ -81,7 +81,11 @@ describe('program names: unit tests generated from this BDD description: Given a
     expect(calls).toStrictEqual(['pi-cli --version']);
     expect(plugin.install.binary).toBe('pi-cli');
     expect(
-      plugin.session.startCommand({ model: 'm1', slot: 's1', place: { root: '/r', writable: [] } }),
+      plugin.session.startCommand({
+        model: 'm1',
+        slot: 's1',
+        place: { root: '/r', writable: [], confine: true },
+      }),
     ).toStrictEqual(['pi-cli', '-m', 'm1']);
   });
 

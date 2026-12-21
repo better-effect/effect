@@ -43,6 +43,7 @@ export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
 
 const CODEX_SANDBOX = 'workspace-write';
 const CODEX_APPROVAL = 'never';
+const CODEX_NO_SANDBOX = '--dangerously-bypass-approvals-and-sandbox';
 const CHATGPT_LOGIN = 'Logged in using ChatGPT';
 const KEY_LOGIN: Readonly<RegExp> = Object.freeze(/API key/iu);
 const NOT_LOGGED_IN: Readonly<RegExp> = Object.freeze(/Not logged in/iu);
@@ -84,6 +85,7 @@ function models(exec: Exec): Op<readonly string[]> {
 }
 
 function sandboxWords(place: HarnessPlace): readonly string[] {
+  if (!place.confine) return [...rootWordsOf(place, '-C'), CODEX_NO_SANDBOX];
   return [
     ...rootWordsOf(place, '-C'),
     '--sandbox',

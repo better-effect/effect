@@ -24,10 +24,11 @@ const MOVED = 'RC';
 const UNTRACKED = '?';
 const IGNORED = '!';
 const GIT_FOLDER = '.git';
-const MILLISECONDS: Readonly<RegExp> = Object.freeze(/\.\d+Z$/u);
+const UNMERGED: readonly string[] = Object.freeze(['AA', 'DD']);
+const HEADER = 'diff --git ';
 
 function stampOf(time: number): string {
-  return new Date(time).toISOString().replaceAll(/[-:]/gu, '').replace(MILLISECONDS, 'Z');
+  return new Date(time).toISOString().replaceAll(/[-:]/gu, '').replace('.', '');
 }
 
 function hasOrigin(index: string, tree: string): boolean {
@@ -88,6 +89,24 @@ export function strayPlanOf(entries: readonly StrayEntry[]): StrayPlanResult {
   };
 }
 
-export function strayFolderOf(home: string, time: number): string {
-  return path.join(home, STRAYS_FOLDER, stampOf(time));
+export function strayFolderOf(home: string, time: number, again = 0): string {
+  const base = path.join(home, STRAYS_FOLDER, stampOf(time));
+  return again === 0 ? base : `${base}-${String(again)}`;
+}
+
+export function unmergedPathOf(entries: readonly StrayEntry[]): string | undefined {
+  return entries.find(
+    (entry) =>
+      entry.index === 'U' || entry.tree === 'U' || UNMERGED.includes(`${entry.index}${entry.tree}`),
+  )?.path;
+}
+
+export function missingHeaderOf(
+  paths: readonly string[],
+  patches: readonly string[],
+): string | undefined {
+  const headers = new Set(
+    patches.flatMap((patch) => patch.split('\n').filter((line) => line.startsWith(HEADER))),
+  );
+  return paths.find((each) => !headers.has(`${HEADER}a/${each} b/${each}`));
 }

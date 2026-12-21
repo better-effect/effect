@@ -8,7 +8,7 @@ import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts'
 import { otelCases } from './otel-cases.ts';
 import type { KitOtel } from './otel-cases.ts';
 import { clashCase, programsCase } from './program-cases.ts';
-import { placeEmptyCase, placeSetCase, placeWordsCase } from './place-cases.ts';
+import { placeEmptyCase, placeOpenCase, placeSetCase, placeWordsCase } from './place-cases.ts';
 
 export interface KitOutput {
   readonly code?: number;
@@ -120,7 +120,7 @@ function startCase(plugin: HarnessPlugin): string | undefined {
   const command = plugin.session.startCommand({
     model,
     slot: 'kit-slot-1',
-    place: { root: '/kit/root', writable: ['/kit/run'] },
+    place: { root: '/kit/root', writable: ['/kit/run'], confine: true },
   });
   if (command[0] !== plugin.install.binary) {
     return `the start command starts with ${command[0] ?? 'nothing'}, not ${plugin.install.binary}`;
@@ -261,6 +261,11 @@ export function harnessContractCases(
       25,
       'an empty writable set and a relative path add no path word but the root',
       placeEmptyCase,
+    ),
+    plain(
+      26,
+      'a place that is not confined adds no sandbox word and no writable folder, keeps the root, and differs from the confined command for a plugin that confines writes',
+      placeOpenCase,
     ),
   ];
 }
