@@ -119,11 +119,10 @@ function reviewRefused(candidate: Candidate, markers: readonly Marker[], worker:
   if (author === undefined) return false;
   const ready = newest(markers, author[0]);
   const model = ready?.fields.get('model');
+  const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(candidate.state);
   return (
     sameWorker(ready?.fields.get(author[1]), worker) ||
-    (worker.sameVendorAllowed !== true &&
-      model !== undefined &&
-      vendorOf(model) === worker.vendor) ||
+    (!waived && model !== undefined && vendorOf(model) === worker.vendor) ||
     reviewedBefore(candidate, markers, worker)
   );
 }
