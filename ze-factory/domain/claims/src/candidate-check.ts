@@ -182,7 +182,8 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
   return op('candidate-fresh-check')(async (ctx) => {
     const board = snapshotBoard(input.snapshot, input.blocking, input.now);
     const { model, vendor } = input.worker;
-    const worker = { id: input.worker.agentId, model, vendor, states: [state] };
+    const sameVendorAllowed = input.policy.unknownAuthorsAllowed === true;
+    const worker = { id: input.worker.agentId, model, vendor, states: [state], sameVendorAllowed };
     const picks = await ctx.use(choose(board, worker, snapshotDetails(input.snapshot), 1));
     if (picks.length === 0) return { kind: 'skip', why: 'not pickable on fresh data' };
     const may = mayWork(eligibilityView(input.snapshot), input.worker, state, input.policy);

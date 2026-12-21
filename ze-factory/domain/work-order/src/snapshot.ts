@@ -1,10 +1,11 @@
 import { all, mapError } from '@better-effect/core';
 import { NamedError, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Blocker } from '@better-effect/tools-pick';
+import { checkStateOf, knownCheckWord } from '@better-effect/zf-model';
 import type {
+  Blocker,
+  CheckState,
   ItemSnapshot,
-  PullCheck,
   PullSnapshot,
   QueueState,
   TrackerError,
@@ -13,7 +14,8 @@ import type {
 } from '@better-effect/zf-model';
 import type { IssueTrackerPort, MergeQueuePort, PullRequestPort } from '@better-effect/zf-ports';
 
-export type CheckState = 'success' | 'failure' | 'pending' | 'skipped';
+export { checkStateOf };
+export type { CheckState };
 export type SnapshotRead = 'issue' | 'pull' | 'dependencies' | 'queue-state';
 export interface ItemView {
   readonly snapshot: ItemSnapshot;
@@ -32,40 +34,6 @@ export class SnapshotUnreadable extends NamedError('SnapshotUnreadable')<{
   readonly read: SnapshotRead;
   readonly failure: FailureClass;
 }> {}
-
-const FAILED: readonly string[] = Object.freeze([
-  'failure',
-  'error',
-  'timed_out',
-  'cancelled',
-  'action_required',
-  'startup_failure',
-  'stale',
-]);
-const PASSED: readonly string[] = Object.freeze(['success', 'neutral']);
-const WAITING: readonly string[] = Object.freeze([
-  'queued',
-  'in_progress',
-  'pending',
-  'waiting',
-  'requested',
-  'expected',
-]);
-const SKIPPED = 'skipped';
-
-export function checkStateOf(check: Pick<PullCheck, 'status'>): CheckState {
-  const word = check.status.toLowerCase();
-  if (FAILED.includes(word)) return 'failure';
-  if (PASSED.includes(word)) return 'success';
-  if (word === SKIPPED) return 'skipped';
-  return 'pending';
-}
-
-function knownCheckWord(word: string): boolean {
-  return (
-    FAILED.includes(word) || PASSED.includes(word) || WAITING.includes(word) || word === SKIPPED
-  );
-}
 
 export function unknownCheckWords(pull: PullSnapshot | undefined): readonly string[] {
   const words = (pull?.checks ?? [])

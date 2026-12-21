@@ -204,3 +204,5 @@ Each run ends with exactly one outcome. The outcome sets the release, the worktr
 ## Tracker action of the runner for a comment
 
 - `edit-comment`: `gh api -X PATCH repos/$R/issues/comments/<comment id> -F body=@<file>` The comment id is the number after `#issuecomment-` in the comment URL, not a GraphQL node id (`IC_…`). `read-issue` gives node ids and no URL.
+- The checks of a PR are done when no check still runs. A check that ended holds its conclusion, such as `success` or `failure`. A code review is free only when the checks are done.
+- With `--any-reviewer`, the pick rule also offers a review to a worker of the vendor of the author. It never offers a worker the review of its own work.

@@ -180,3 +180,5 @@ export { errorText, readOf } from './tracker-read.ts';
 export type { Read } from './tracker-read.ts';
 export { tried, valueOp } from './try-op.ts';
 export type { Tried } from './try-op.ts';
+export { checkStateOf, knownCheckWord } from './check-state.ts';
+export type { CheckState } from './check-state.ts';

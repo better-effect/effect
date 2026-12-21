@@ -128,7 +128,9 @@ function serveSlot(
   slot: SlotRecord,
 ): Op<SlotWalk, StateError> {
   return op<{ errors: StateError }>('candidate-serve-slot')(async (ctx) => {
-    const chosen = await ctx.use(choose(shared.board, workerOf(slot), shared.details, PICK_LIMIT));
+    const chosen = await ctx.use(
+      choose(shared.board, workerOf(slot, ports.policy), shared.details, PICK_LIMIT),
+    );
     const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);
     for (const number of missingFirst(picks, ports.first)) {
       noteOnce(ports, `first-${slot.slot}-${String(number)}`, () => {

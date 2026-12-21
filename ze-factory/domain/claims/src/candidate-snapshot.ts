@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { Board, Comment, Details } from '@better-effect/tools-pick';
 import { byAge, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
+import { checkStateOf } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
   PullSnapshot,
@@ -16,7 +17,6 @@ export type SnapshotRead =
   | { readonly kind: 'failed'; readonly read: string; readonly error: TrackerError };
 
 const REF_PREFIX = 'refs/heads/';
-const DONE_STATUS = 'completed';
 const CONFLICT_STATE = 'dirty';
 
 function failedRead(read: string, error: TrackerError): SnapshotRead {
@@ -92,9 +92,7 @@ function commentsOf(s: ItemSnapshot): readonly Comment[] {
 }
 
 function checksAreDone(pull: PullSnapshot, sha: string): boolean {
-  return (
-    sha === pull.headSha && pull.checks.every((check) => check.status.toLowerCase() === DONE_STATUS)
-  );
+  return sha === pull.headSha && pull.checks.every((check) => checkStateOf(check) !== 'pending');
 }
 
 export function snapshotDetails(s: ItemSnapshot): Details {

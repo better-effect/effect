@@ -9,7 +9,7 @@ import type { CandidatePorts } from './candidate-ports.ts';
 import { readSnapshot } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
-import type { StateError, Independence, SlotRecord } from '@better-effect/zf-model';
+import type { StateError, Independence, SlotRecord, VendorPolicy } from '@better-effect/zf-model';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import { limitOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
@@ -36,8 +36,14 @@ export type SlotWalk =
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
 
-export function workerOf(slot: SlotRecord): Worker {
-  return { id: slot.agentId, model: slot.model, vendor: vendorOf(slot.model), states: PICK_STATES };
+export function workerOf(slot: SlotRecord, policy?: VendorPolicy): Worker {
+  return {
+    id: slot.agentId,
+    model: slot.model,
+    vendor: vendorOf(slot.model),
+    states: PICK_STATES,
+    sameVendorAllowed: policy?.unknownAuthorsAllowed === true,
+  };
 }
 
 function slotWorkerOf(slot: SlotRecord): SlotWorker {

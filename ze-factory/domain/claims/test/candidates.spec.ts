@@ -671,6 +671,42 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(checks).toStrictEqual({ kind: 'ok', value: false });
   });
 
+  it('[ADCA-37B] the checks of a PR are done when no check still runs: a check that ended holds its conclusion, such as success or failure, and a check that runs holds a word such as in_progress (valid, invalid, exceptional)', async () => {
+    const head = 'd'.repeat(40);
+    const withChecks = (statuses: readonly string[]) =>
+      snapshotDetails(
+        sampleSnapshot({
+          pull: {
+            number: 70,
+            title: 'p',
+            url: 'u',
+            body: '',
+            draft: false,
+            state: 'open',
+            mergeable: 'MERGEABLE',
+            mergeState: 'blocked',
+            branch: 'issue-7',
+            headSha: head,
+            checks: statuses.map((status) => ({ name: status, status, link: '', runId: null })),
+            reviews: [],
+            reviewComments: [],
+          },
+        }),
+      );
+    const ended = withChecks(['success', 'failure', 'SKIPPED', 'neutral']);
+    expect(await ended.checksDone(head)({})).toStrictEqual({ kind: 'ok', value: true });
+    expect(await withChecks([]).checksDone(head)({})).toStrictEqual({ kind: 'ok', value: true });
+    expect(await withChecks(['success', 'in_progress']).checksDone(head)({})).toStrictEqual({
+      kind: 'ok',
+      value: false,
+    });
+    expect(await withChecks(['a word that no host gives']).checksDone(head)({})).toStrictEqual({
+      kind: 'ok',
+      value: false,
+    });
+    expect(await ended.checksDone('e'.repeat(40))({})).toStrictEqual({ kind: 'ok', value: false });
+  });
+
   it('[ADCA-38] checkLine skips a stage that moved, a polish issue, and an item that waits for the owner, before any other read', async () => {
     const r = candidateRig();
     const base: CheckInput = {
