@@ -614,6 +614,63 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(valueOf(await run(makeWorktree(failing, serialLock(), input))).kind).toBe('made');
   });
 
+  it('[ADWT-24D] a branch that has diverged from origin/main refuses the fast-forward only catch-up: the merge is tried, the worktree is made and recorded at its own head (invalid)', async () => {
+    const git = fakeGit({ merge: 'conflict' });
+    const records: string[] = [];
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts({ remoteSha: SHA })),
+          runId: RUN,
+          scratch: false,
+          record: (worktree) => {
+            records.push(worktree.name);
+            return recorded();
+          },
+        }),
+      ),
+    );
+    expect(git.calls.map((call) => call.method)).toStrictEqual([
+      'addWorktree',
+      'markWorktree',
+      'merge',
+      'head',
+    ]);
+    expect(records).toStrictEqual(['red-12']);
+    expect(made.kind === 'made' ? [made.record.name, made.baseSha] : []).toStrictEqual([
+      'red-12',
+      SHA,
+    ]);
+  });
+
+  it('[ADWT-24E] a detached add on origin/<b> with a catch-up goes through addWorktree as a detached add and then tries the fast-forward only merge with origin/main (valid)', async () => {
+    const git = fakeGit();
+    const local = { ...LOCAL, checkedOutAt: '/other/place' };
+    const plan = worktreePlan(facts({ local, remoteSha: SHA }));
+    expect(addOf(plan).catchUp).toBe('origin/main');
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan,
+          runId: RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(git.calls.map((call) => call.method)).toStrictEqual([
+      'addWorktree',
+      'markWorktree',
+      'merge',
+      'head',
+    ]);
+    expect(git.calls[0]?.args).toStrictEqual([
+      { kind: 'detached', path: `${ROOT}/red-12`, commitish: 'origin/issue-12' },
+    ]);
+    expect(git.calls[2]?.args).toStrictEqual([`${ROOT}/red-12`, 'origin/main', 'ff-only']);
+    expect(made.kind === 'made' ? made.record.detached : undefined).toBe(true);
+  });
+
   it('[ADWT-25] a fetch that fails: standOnBase fails with the git error', async () => {
     const git = fakeGit();
     git.failNext('fetch', 'cannot lock ref');
