@@ -49,8 +49,8 @@ describe('docs CI repository wiring', () => {
   });
 
   it('[DOCI-08] acceptance DC-08: the root check and pull request workflow run docs-ci', () => {
-    const scripts = jsonAt(readRepoJSON('package.json').scripts, 'scripts');
-    const check = scripts.check;
+    const scripts = jsonAt(readRepoJSON('package.json')['scripts'], 'scripts');
+    const check = scripts['check'];
     expect(typeof check).toBe('string');
     const checkTargets = (/nx run-many -t ([^ ]+)/.exec(String(check))?.[1] ?? '').split(',');
     expect(checkTargets).toContain('docs-ci');
