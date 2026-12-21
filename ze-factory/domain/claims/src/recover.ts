@@ -14,7 +14,7 @@ import type {
 import { newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 import { RUN_FILES } from '@better-effect/zf-model';
-import type { Agent, CorePort } from '@better-effect/zf-session-host-contract';
+import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
 import { patchSlot } from '@better-effect/zf-state';
 import type { Claimed, RecoverAction } from './claim-types.ts';
 
@@ -40,7 +40,7 @@ export interface RecoverPlan {
 }
 
 export interface PendingPorts extends ClaimPorts {
-  readonly core: CorePort;
+  readonly core: SessionHost;
 }
 
 export interface RecoverPorts extends PendingPorts {

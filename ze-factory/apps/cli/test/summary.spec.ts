@@ -18,6 +18,7 @@ import {
 } from '../src/summary.ts';
 import type { JobSummaryInput, SummaryInput } from '../src/summary.ts';
 import { codexHarness } from '@better-effect/zf-harness-codex';
+import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import { fakeHarness, probeHost } from '@better-effect/zf-harness-contract/testkit';
 import {
   fakePrompter,
@@ -70,7 +71,7 @@ function input(over: Partial<SummaryInput> = {}): SummaryInput {
     flags: sampleFlags(),
     hold: undefined,
     repository: SAMPLE_REPOSITORY,
-    tested: TESTED,
+    host: herdrHost,
     space: undefined,
     notices: NOTICES,
     ...over,

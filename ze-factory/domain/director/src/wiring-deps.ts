@@ -84,7 +84,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     shellPath: shellPathOf(c.deps.env),
     shell: shellKindOf(shellPathOf(c.deps.env)) ?? 'posix',
     notices,
-    space: c.plan.space,
+    placement: c.plan.space,
     writeText: runFilesFor(c).writeText,
     checkNames: (input) =>
       checkSlotNames(
@@ -250,6 +250,7 @@ export function prepareContextOf(
     worktreesFolder: c.plan.config.worktreesFolder,
     nxCacheFolder: c.plan.config.nxCacheFolder,
     questionQueue: c.plan.config.questionQueue,
+    hostRules: c.core.workerRules,
     base: input.base,
     markerTexts: markerPrefixesOf(c.knowledge.markerTexts),
     rows: c.knowledge.transitions,

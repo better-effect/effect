@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { CORE_CODES, valueOp } from '@better-effect/zf-model';
 import type { Dialog } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
-import type { Agent, CorePort } from '@better-effect/zf-session-host-contract';
+import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
 import {
   answerDialog,
   followUpLine,
@@ -61,11 +61,11 @@ const NUDGE: FollowUp = {
   resultFile: RESULT_FILE,
 };
 
-type Layer = (inner: CorePort, base: FakeSessionHost) => CorePort;
+type Layer = (inner: SessionHost, base: FakeSessionHost) => SessionHost;
 
 function layers(...list: readonly Layer[]): WrapCore {
   return (base) => {
-    let port: CorePort = base;
+    let port: SessionHost = base;
     for (const layer of list) port = layer(port, base);
     return port;
   };
@@ -462,7 +462,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const held = bed();
     held.rig.core.failNext('send', CORE_CODES.statusMismatch);
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'herdr-core: status_mismatch' });
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'fake-host: status_mismatch' });
     expect(slotOf(held)?.phase).toBe('ordered');
     const second = await order(held);
     expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
@@ -685,7 +685,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     down.rig.core.failNext('agent', 'no-answer');
     expect(valueOf(await order(down))).toStrictEqual({
       kind: 'waiting',
-      why: 'herdr-core: no-answer',
+      why: 'fake-host: no-answer',
     });
     for (const held of [working, erroring, other, down]) {
       expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
@@ -765,7 +765,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
   it('[ADLA-33] a server that restarted between the setup and the send is seen: the id is read again and the agent is foreign', async () => {
     let id = SERVER;
     const held = bed({
-      wrap: (base) => ({ ...base, coreID: () => async () => Promise.resolve(ok(id)) }),
+      wrap: (base) => ({ ...base, instanceID: () => async () => Promise.resolve(ok(id)) }),
     });
     id = 'server-2';
     const first = await order(held);
@@ -773,7 +773,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(orderPrompts(held.rig.core)).toHaveLength(0);
     expect(slotOf(held)?.session.startedIn).toBe('server-2');
     const gone = bed({
-      wrap: (base) => ({ ...base, coreID: () => async () => Promise.resolve(ok(undefined)) }),
+      wrap: (base) => ({ ...base, instanceID: () => async () => Promise.resolve(ok(undefined)) }),
     });
     expect(valueOf(await order(gone))).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
     expect(orderPrompts(gone.rig.core)).toHaveLength(0);

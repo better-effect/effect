@@ -6,7 +6,7 @@ import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { execOf } from '@better-effect/zf-host-node';
 import { corePort } from '@better-effect/zf-session-host-herdr';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import { hcStubCommand, KNOWN_PROGRAMS, sampleOrder, valueOf } from '@better-effect/zf-testkit';
 import type { StubScript } from '@better-effect/zf-testkit';
 
@@ -28,7 +28,9 @@ describe('herdr-core stub: unit tests generated from this BDD description: Given
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const driven = (script?: StubScript): { readonly port: CorePort; readonly stateFile: string } => {
+  const driven = (
+    script?: StubScript,
+  ): { readonly port: SessionHost; readonly stateFile: string } => {
     const stateFile = path.join(folder, 'state.json');
     const scriptFile = script === undefined ? undefined : path.join(folder, 'script.json');
     if (scriptFile !== undefined) writeFileSync(scriptFile, JSON.stringify(script));
@@ -40,7 +42,7 @@ describe('herdr-core stub: unit tests generated from this BDD description: Given
     };
   };
 
-  const opened = async (port: CorePort, name = 's1'): Promise<void> => {
+  const opened = async (port: SessionHost, name = 's1'): Promise<void> => {
     valueOf(await runOp(port.open({ name, cwd: '/repo', shell: 'zsh', where: `${name} model` })));
   };
 
@@ -105,7 +107,7 @@ describe('herdr-core stub: unit tests generated from this BDD description: Given
     expect(valueOf(await runOp(port.agent('nope')))).toBeUndefined();
     expect(valueOf(await runOp(port.version()))).toBe('0.0.0-stub');
     expect(valueOf(await runOp(port.answers()))).toBe(true);
-    expect(valueOf(await runOp(port.coreID()))).toBe('stub-core-1');
+    expect(valueOf(await runOp(port.instanceID()))).toBe('stub-core-1');
   });
 
   it('[AD-HRC-43] a scripted not-ready dialog leaves the harness blocked with the dialog on the screen until enter (valid)', async () => {

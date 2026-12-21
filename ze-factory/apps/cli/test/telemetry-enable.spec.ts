@@ -7,6 +7,7 @@ import type { CheckLine, MachineReport } from '../src/checks.ts';
 import { decodeConfig } from '../src/cli-config.ts';
 import { summaryLines } from '../src/summary.ts';
 import { failuresOf, MAX_REASONS } from '../src/telemetry-check.ts';
+import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import { world } from './support/check-world.ts';
 import type { World, WorldOverrides } from './support/check-world.ts';
 import { sampleAnswer, sampleConfig, sampleFlags } from '@better-effect/zf-testkit';
@@ -154,7 +155,7 @@ describe('telemetry enable: unit tests generated from this BDD description: Give
       flags: sampleFlags(),
       hold: undefined,
       repository: 'better-effect/effect',
-      tested: '0.1.23',
+      host: herdrHost,
       space: undefined,
       notices: [],
     };

@@ -148,7 +148,7 @@ function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
     const typed = await ctx.use(
       tried(deps.core.send(input.slot, envLine(envOf(deps, input, harness, nonce)))),
     );
-    if (!typed.ok) return stop(notStarted(coreWhy(typed.error.code)));
+    if (!typed.ok) return stop(notStarted(coreWhy(deps, typed.error.code)));
     const heard = await ctx.use(envProven(deps, input.slot, nonce));
     if (!heard.ok) return stop(notStarted(heard.why));
     await ctx.use(setSummary(deps, input.slot, 'free'));
@@ -226,10 +226,11 @@ function retried(
 ): Op<StartResult, StateError> {
   return op<{ errors: StateError }>('retry-start-found')(async (ctx) => {
     const found = await ctx.use(tried(deps.core.agent(start.slot)));
-    if (!found.ok) return notStarted(coreWhy(found.error.code));
+    if (!found.ok) return notStarted(coreWhy(deps, found.error.code));
     const record = recordOf(deps, start.slot);
     const own = record !== undefined && startedHere(record, start.coreId);
-    if (!own && unread && found.value !== undefined) return notStarted('herdr-core id unread');
+    if (!own && unread && found.value !== undefined)
+      return notStarted(`${deps.core.name} id unread`);
     return ctx.use(resume(deps, start, found.value, own));
   });
 }

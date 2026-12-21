@@ -12,8 +12,8 @@ export type Proof = { readonly ok: true } | { readonly ok: false; readonly why: 
 
 export const UNPROVEN = 'the terminal is not proven to hold an idle shell';
 
-function coreWhy(code: string): string {
-  return `herdr-core: ${code}`;
+function coreWhy(deps: Pick<SessionDeps, 'core'>, code: string): string {
+  return `${deps.core.name}: ${code}`;
 }
 
 export function occupantOf(deps: SessionDeps, name: string): Op<Occupant> {
@@ -21,14 +21,14 @@ export function occupantOf(deps: SessionDeps, name: string): Op<Occupant> {
     const found = await ctx.use(tried(deps.core.agent(name)));
     return found.ok
       ? { ok: true, agent: found.value }
-      : { ok: false, why: coreWhy(found.error.code) };
+      : { ok: false, why: coreWhy(deps, found.error.code) };
   });
 }
 
 export function idleShell(deps: SessionDeps, name: string): Op<Proof> {
   return op('terminal-idle-shell')(async (ctx): Promise<Proof> => {
     const found = await ctx.use(tried(deps.core.foreground(name)));
-    if (!found.ok) return { ok: false, why: coreWhy(found.error.code) };
+    if (!found.ok) return { ok: false, why: coreWhy(deps, found.error.code) };
     if (found.value === undefined) return { ok: false, why: UNPROVEN };
     const other = found.value.find((program) => !isShellName(program));
     return other === undefined

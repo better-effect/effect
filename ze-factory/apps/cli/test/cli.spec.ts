@@ -2,7 +2,8 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { contribute, HC_VARIABLE, parseFlags, USAGE } from '../src/cli.ts';
+import { contribute, parseFlags, USAGE } from '../src/cli.ts';
+import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import type { ContributeDeps, ContributeEnd } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { decodeConfig } from '../src/cli-config.ts';
@@ -32,6 +33,7 @@ import {
 } from '@better-effect/zf-testkit';
 import type { FakeFiles, FakePrompter, ExecRule } from '@better-effect/zf-testkit';
 
+const HC_VARIABLE = herdrHost.variables.command;
 const CONFIG_FILE = '/cfg/agent-director.json';
 const CODEX_MODELS = JSON.stringify({
   models: [
@@ -114,6 +116,7 @@ async function started(
     userHome: USER_HOME,
     harnesses: HARNESSES,
     git: () => over.git?.(w.git) ?? w.git,
+    sessionHost: herdrHost,
     core: (command) => {
       commands.push(command);
       return w.core;
@@ -365,6 +368,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         userHome: USER_HOME,
         harnesses: HARNESSES,
         git: () => w.git,
+        sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
         slotsOf: () => ok([]),
@@ -533,6 +537,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
             error: new GitError({ message: 'not a repository', args: [], stderr: '' }),
           }),
         git: () => w.git,
+        sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
         slotsOf: () => ok([]),
@@ -674,7 +679,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
 
   it('[AD-HRC-81] --check-core with a herdr-core that fails the contract call prints the failure and ends with 1 (invalid)', async () => {
     const w = world();
-    w.core.failNext('contract', 'no-answer');
+    w.core.failNext('gaps', 'no-answer');
     const prompter = fakePrompter([]);
     const files = filesOf();
     const result = await run(
@@ -690,6 +695,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         userHome: USER_HOME,
         harnesses: HARNESSES,
         git: () => w.git,
+        sessionHost: herdrHost,
         core: () => w.core,
         tracker: () => w.tracker,
         slotsOf: () => ok([]),
@@ -698,7 +704,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       { clock: w.clock },
     );
     expect(result).toStrictEqual({ kind: 'ok', value: { kind: 'done', code: 1 } });
-    expect(prompter.said).toStrictEqual(['herdr-core contract: fake contract failed: no-answer']);
+    expect(prompter.said).toStrictEqual(['herdr-core contract: fake gaps failed: no-answer']);
     expect(files.written).toStrictEqual([]);
   });
 });

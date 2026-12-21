@@ -2,7 +2,7 @@ import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock, Op, OpResult, Result } from '@better-effect/kernel';
 import { CORE_CODES, CoreError, StateError } from '@better-effect/zf-model';
 import type { DirectorState, HarnessID } from '@better-effect/zf-model';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from '../session-kit.ts';
 import { stateCell } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
@@ -30,7 +30,7 @@ export const NX_CACHE = `${SAMPLE_MAIN_CLONE}/.nx/cache`;
 export const SERVER = 'server-1';
 export const ANY_PROOF: Readonly<RegExp> = Object.freeze(/\b(claude|codex|opencode|grok)\b/u);
 
-export type WrapCore = (base: FakeSessionHost) => CorePort;
+export type WrapCore = (base: FakeSessionHost) => SessionHost;
 
 export interface RigOptions {
   readonly state?: DirectorState;
@@ -40,7 +40,7 @@ export interface RigOptions {
   readonly shell?: 'posix' | 'fish';
   readonly wrap?: WrapCore;
   readonly noProof?: boolean;
-  readonly space?: string;
+  readonly placement?: string;
   readonly failWrite?: boolean;
   readonly checkNames?: SessionDeps['checkNames'];
 }
@@ -103,7 +103,7 @@ export function sessionRig(options: RigOptions = {}): Rig {
     shell: options.shell ?? 'posix',
     shellPath: options.shell === 'fish' ? '/usr/bin/fish' : '/bin/zsh',
     notices: new Set<string>(),
-    space: options.space,
+    placement: options.placement,
     writeText: (path, text) => writer(written, options.failWrite === true, path, text),
     checkNames: options.checkNames ?? allowedNames,
   };

@@ -29,10 +29,10 @@ const SONNET = 'claude-sonnet-5-5';
 const ORDER_FILE = `${SAMPLE_RUN_DIR}/work-order.md`;
 const ROUND_FILE = `${SAMPLE_RUN_DIR}/work-order-2.md`;
 const INPUTS: FollowUp = { kind: 'inputs', runId: SAMPLE_RUN, round: 2, file: ROUND_FILE };
-const UNREAD: WrapCore = (base) => ({ ...base, coreID: () => failing('no-answer') });
+const UNREAD: WrapCore = (base) => ({ ...base, instanceID: () => failing('no-answer') });
 const NO_ID: WrapCore = (base) => ({
   ...base,
-  coreID: () => async () => Promise.resolve(ok(undefined)),
+  instanceID: () => async () => Promise.resolve(ok(undefined)),
 });
 
 function agentOf(patch: Partial<Agent> = {}): Agent {
@@ -110,7 +110,7 @@ describe('core id: unit tests generated from this BDD description: Given a sessi
   it('[ADCI-02] the core id can be neither read nor taken from the cache: the gate waits, sends nothing and ends no harness (invalid)', async () => {
     const rig = rigOf(slotOf(), UNREAD);
     const result = await order(rig, undefined);
-    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'herdr-core id unread' });
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'fake-host id unread' });
     expect(callsOf(rig.core, 'keys')).toHaveLength(0);
     expect(typedLines(rig)).toStrictEqual([]);
   });
@@ -118,7 +118,7 @@ describe('core id: unit tests generated from this BDD description: Given a sessi
   it('[ADCI-03] a cached id that differs from the one of the session and an unread core id wait, they do not end the harness (invalid)', async () => {
     const rig = rigOf(slotOf(), UNREAD);
     const result = await order(rig, 'server-0');
-    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'herdr-core id unread' });
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'fake-host id unread' });
     expect(callsOf(rig.core, 'keys')).toHaveLength(0);
   });
 
@@ -127,7 +127,7 @@ describe('core id: unit tests generated from this BDD description: Given a sessi
     const unread = rigOf(running, UNREAD);
     expect(valueOf(await follow(unread, undefined))).toStrictEqual({
       kind: 'waiting',
-      why: 'herdr-core id unread',
+      why: 'fake-host id unread',
     });
     const foreign = rigOf(
       slotOf({
@@ -191,7 +191,7 @@ describe('core id: unit tests generated from this BDD description: Given a sessi
       retryStart(alone.deps, { slot: SAMPLE_SLOT, coreId: undefined })({}),
       alone.clock,
     );
-    expect(valueOf(waited)).toStrictEqual({ start: 'not-started', why: 'herdr-core id unread' });
+    expect(valueOf(waited)).toStrictEqual({ start: 'not-started', why: 'fake-host id unread' });
     expect(callsOf(alone.core, 'keys')).toHaveLength(0);
     const cached = rigOf(stuck, UNREAD);
     cached.core.setScreen(SAMPLE_SLOT, `claude model ${SONNET}`);

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, SlotRecord } from '@better-effect/zf-model';
-import type { TerminalRow } from '@better-effect/zf-session-host-contract';
+import type { HostTerminal } from '@better-effect/zf-session-host-contract';
 import { coreWhy, GO, notStarted, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
 import { recordOf } from './session-kit.ts';
@@ -12,7 +12,7 @@ import { tried } from '@better-effect/zf-model';
 
 export const MISSING = 'the terminal is gone';
 
-export function lostReasonOf(rows: readonly TerminalRow[], slot: string): string | undefined {
+export function lostReasonOf(rows: readonly HostTerminal[], slot: string): string | undefined {
   const same = rows.filter((row) => row.name === slot);
   if (same.some((row) => row.ended === undefined)) return undefined;
   return same.find((row) => row.ended !== undefined)?.ended ?? MISSING;
@@ -31,7 +31,7 @@ export function reopenTerminal(
           cwd: deps.paths.mainClone,
           shell: deps.shellPath,
           where: whereLabel(record.slot, record.model),
-          space: deps.space,
+          placement: deps.placement,
         }),
       ),
     );
@@ -41,7 +41,7 @@ export function reopenTerminal(
         event: 'session-lost',
         detail: { reason, reopened: false, failure: made.error.code },
       });
-      return stop(notStarted(coreWhy(made.error.code)));
+      return stop(notStarted(coreWhy(deps, made.error.code)));
     }
     deps.log.event({
       slot: record.slot,

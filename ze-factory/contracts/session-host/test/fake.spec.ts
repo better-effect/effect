@@ -23,7 +23,7 @@ async function failure<A>(operation: Op<A, TrackerError | CoreError>): Promise<s
   return result.kind === 'failure' ? codeOf(result.error) : result.kind;
 }
 
-describe('fake session host: unit tests generated from this BDD description: Given the fake session host, When it is used as the port of herdr-core, Then a terminal holds a shell, a typed harness line starts an agent, the clear command and the exit keys act, a failNext code is returned and a foreign terminal takes no write', () => {
+describe('fake session host: unit tests generated from this BDD description: Given the fake session host, When it is used as the port of herdr-core, Then a terminal holds a shell, a typed harness line starts an agent, the clear command and the exit keys act, a failNext code is returned, a foreign terminal takes no write and no placement, a placement is kept apart from the labels, and failAll breaks every call', () => {
   it('[ADFK-01] an opened terminal holds a shell, and the harness line that is typed into it starts an idle agent', async () => {
     const core = fakeSessionHost();
     const place = await value(core.open({ name: 'slot', cwd: '/clone', shell: 'zsh', where: 'w' }));
@@ -83,7 +83,7 @@ describe('fake session host: unit tests generated from this BDD description: Giv
     await value(core.keys('a', ['ctrl+c', 'ctrl+c']));
     expect(await value(core.agent('a'))).toBeUndefined();
     expect(await value(core.foreground('a'))).toStrictEqual(['zsh']);
-    expect(await value(core.coreID())).toBe('server-9');
+    expect(await value(core.instanceID())).toBe('server-9');
     core.failNext('send', CORE_CODES.notReady);
     expect(await failure(core.send('a', 'x'))).toBe(CORE_CODES.notReady);
     expect(await failure(core.send('b', 'x'))).toBe(CORE_CODES.notFound);
@@ -98,6 +98,49 @@ describe('fake session host: unit tests generated from this BDD description: Giv
     expect(rows.map((row) => [row.name, row.address, row.ours])).toStrictEqual([
       ['a', 't1', true],
       ['t9', 'x9', false],
+    ]);
+  });
+
+  it('[ADFK-16] a placement is given at open and set later, a foreign terminal takes no placement, and the name, the rules and the gaps come from the seed (valid, invalid)', async () => {
+    const core = fakeSessionHost({
+      name: 'host-x',
+      workerRules: ['rule one'],
+      gaps: [{ summary: 'missing a', lines: ['missing a'] }],
+    });
+    expect(core.name).toBe('host-x');
+    expect(core.workerRules).toStrictEqual(['rule one']);
+    expect(await value(core.gaps())).toStrictEqual([
+      { summary: 'missing a', lines: ['missing a'] },
+    ]);
+    await value(core.open({ name: 'a', cwd: '/c', shell: 'zsh', where: 'l', placement: 'p1' }));
+    expect(await value(core.placementOf('a'))).toBe('p1');
+    await value(core.place('a', 'p2'));
+    expect(await value(core.placementOf('a'))).toBe('p2');
+    expect((await value(core.terminals()))[0]?.placement).toBe('p2');
+    expect(core.labelsOf('a')).not.toHaveProperty('placement');
+    core.addForeign('f');
+    expect(await failure(core.place('f', 'p3'))).toBe(CORE_CODES.notOurs);
+    expect(await failure(core.place('nope', 'p3'))).toBe(CORE_CODES.notFound);
+    expect(await value(core.placementOf('f'))).toBeUndefined();
+    expect(core.snapshotOf('missing')).toBeUndefined();
+    expect(core.snapshotOf('f')).toContain('"name":"f"');
+  });
+
+  it('[ADFK-17] failAll makes every call fail with its code until it is cleared (exceptional)', async () => {
+    const core = fakeSessionHost();
+    core.failAll(CORE_CODES.noAnswer);
+    expect(await failure(core.version())).toBe(CORE_CODES.noAnswer);
+    expect(await failure(core.terminals())).toBe(CORE_CODES.noAnswer);
+    expect(await failure(core.open({ name: 'a', cwd: '/c', shell: 'zsh', where: 'l' }))).toBe(
+      CORE_CODES.noAnswer,
+    );
+    core.failAll(undefined);
+    expect(await value(core.version())).toBe('0.0.0-fake');
+    expect(core.calls.map((call) => call.method)).toStrictEqual([
+      'version',
+      'terminals',
+      'open',
+      'version',
     ]);
   });
 });

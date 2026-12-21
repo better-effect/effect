@@ -5,7 +5,7 @@ import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { DirectorEnd, LoopDeps } from '@better-effect/zf-director';
 import { runDirector, stepsOf } from '@better-effect/zf-director';
 import { TICK_MS } from '@better-effect/zf-model';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import { sourceOf } from '@better-effect/zf-claims/testkit';
 import {
   fakeFiles,
@@ -42,7 +42,7 @@ import type {
   DoubleScript,
 } from '@better-effect/zf-testkit';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
-import { CORE_METHODS } from '@better-effect/zf-session-host-herdr';
+import { HERDR_NAME, HERDR_WORKER_RULES } from '@better-effect/zf-session-host-herdr';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import { fakeTelemetry } from '@better-effect/zf-director/testkit';
@@ -263,7 +263,13 @@ function sharedOf(options: WorldOptions): {
   readonly pending: Map<string, number>;
 } {
   return {
-    inner: options.reuse?.inner ?? fakeSessionHost({ coreId: 'server-1', methods: CORE_METHODS }),
+    inner:
+      options.reuse?.inner ??
+      fakeSessionHost({
+        coreId: 'server-1',
+        name: HERDR_NAME,
+        workerRules: HERDR_WORKER_RULES,
+      }),
     turns: options.reuse?.turns ?? new Map<string, number>(),
     pending: options.reuse?.pending ?? new Map<string, number>(),
   };
@@ -299,7 +305,7 @@ export function e2eWorld(options: WorldOptions): World {
     harnesses: fakeHarnesses({}),
     steps: stepsOf,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
-    core: (): CorePort => core,
+    core: (): SessionHost => core,
     tracker: () => tracker,
     git: () => git,
     board: () => source,

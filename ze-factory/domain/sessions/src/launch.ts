@@ -89,7 +89,7 @@ function unwritten(deps: LaunchDeps, target: Target, code: string): Op<SendOutco
     if (target.mode.kind === 'order') {
       await ctx.use(patchRecord(deps, target.slot, (record) => ({ ...record, phase: 'ordered' })));
     }
-    return waiting(`herdr-core: ${code}`);
+    return waiting(`${deps.core.name}: ${code}`);
   });
 }
 

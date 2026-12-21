@@ -127,7 +127,7 @@ function statusCheck(
 const agentCheck: Check = (deps, facts) =>
   op<{ errors: StateError }>('gate-agent')(async (ctx): Promise<SendOutcome | undefined> => {
     const found = await ctx.use(tried(deps.core.agent(facts.input.slot)));
-    if (!found.ok) return softOf(deps, facts, `herdr-core: ${found.error.code}`);
+    if (!found.ok) return softOf(deps, facts, `${deps.core.name}: ${found.error.code}`);
     const agent = found.value;
     if (agent === undefined) return ctx.use(restart(deps, facts));
     if (agent.kind !== facts.record.harness) {
@@ -135,7 +135,7 @@ const agentCheck: Check = (deps, facts) =>
     }
     const sight = await ctx.use(liveCore(deps, facts.input.coreId));
     if (!startedHere(facts.record, sight.id)) {
-      if (sight.unread) return softOf(deps, facts, 'herdr-core id unread');
+      if (sight.unread) return softOf(deps, facts, `${deps.core.name} id unread`);
       if (facts.input.mode.kind === 'follow') return softOf(deps, facts, 'session of another life');
       return ctx.use(restart(deps, facts));
     }
@@ -196,7 +196,7 @@ const fileCheck: Check = (deps, facts) =>
 const screenCheck: Check = (deps, facts) =>
   op<{ errors: StateError }>('gate-screen')(async (ctx): Promise<SendOutcome | undefined> => {
     const read = await ctx.use(tried(deps.core.read(facts.input.slot)));
-    if (!read.ok) return softOf(deps, facts, `herdr-core: ${read.error.code}`);
+    if (!read.ok) return softOf(deps, facts, `${deps.core.name}: ${read.error.code}`);
     const known = matchDialog(
       read.value,
       deps.dialogs ?? dialogsOf(deps, facts.record.harness),

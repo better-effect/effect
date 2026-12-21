@@ -26,6 +26,9 @@
     "@better-effect/zf-session-host-contract": "workspace:*",
     "@better-effect/zf-session-host-herdr": "workspace:*"
   },
+  "devDependencies": {
+    "@better-effect/zf-testkit": "workspace:*"
+  },
   "engines": {
     "node": ">=24"
   }

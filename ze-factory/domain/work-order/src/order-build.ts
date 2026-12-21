@@ -48,6 +48,7 @@ export interface PrepareContext {
   readonly worktreesFolder: string;
   readonly nxCacheFolder: string;
   readonly questionQueue: number;
+  readonly hostRules: readonly string[];
   readonly base: BaseStand;
   readonly markerTexts: readonly MarkerText[];
   readonly rows: readonly TransitionRowView[];
@@ -156,6 +157,6 @@ export function orderOf(parts: OrderParts): WorkOrder {
     inputs: parts.inputs,
     allowedEffects: allowedEffectsOf(claimed.state),
     limits: { inputRounds: 5, gateRounds: 3 },
-    rules: orderRulesOf(worktree === undefined),
+    rules: orderRulesOf(worktree === undefined, context.hostRules),
   };
 }

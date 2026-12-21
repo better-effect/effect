@@ -3,7 +3,6 @@ import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../src/checks.ts';
 import type { HarnessID } from '@better-effect/zf-model';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import type { CoreContract } from '@better-effect/zf-session-host-contract';
 import {
   fakeGit,
   FAKE_SHA,
@@ -17,7 +16,8 @@ import {
 import type { FakeGit, ExecRule, FakeExec, FakeTracker } from '@better-effect/zf-testkit';
 import { FAKE_HARNESS_IDS, fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import type { FakeSeed } from '@better-effect/zf-harness-contract/testkit';
-import { CORE_METHODS } from '@better-effect/zf-session-host-herdr';
+import { coreGaps, gapsOf, herdrHost } from '@better-effect/zf-session-host-herdr';
+import type { CoreContract } from '@better-effect/zf-session-host-herdr';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 
@@ -77,8 +77,7 @@ export interface World {
 
 function coreOf(over: WorldOverrides): FakeSessionHost {
   return fakeSessionHost({
-    methods: CORE_METHODS,
-    ...(over.contract === undefined ? {} : { contract: over.contract }),
+    ...(over.contract === undefined ? {} : { gaps: gapsOf(coreGaps(over.contract)) }),
     ...(over.coreVersion === undefined && over.coreDouble !== true
       ? {}
       : { version: over.coreVersion ?? STUB_CORE_VERSION }),
@@ -161,6 +160,6 @@ export function world(over: WorldOverrides = {}): World {
     exec,
     harnesses,
     input: inputOf(over, baseRef),
-    deps: { core, tracker, git, exec, harnesses: () => harnesses },
+    deps: { core, host: herdrHost, tracker, git, exec, harnesses: () => harnesses },
   };
 }

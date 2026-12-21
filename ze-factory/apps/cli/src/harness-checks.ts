@@ -21,6 +21,7 @@ export interface HarnessChecksInput {
   readonly harnesses: readonly HarnessPlugin[];
   readonly policy: ModelsPolicy | undefined;
   readonly coreDouble: boolean;
+  readonly hostName: string;
   readonly dryRun: boolean;
   readonly env: Environment;
 }
@@ -140,12 +141,12 @@ function verifiedLines(
   }));
   const lines = marked.map(({ item, verified }) =>
     verified
-      ? lineOf('8b', `${item.harness.id} reports its status to herdr-core`, 'OK', 'yes')
+      ? lineOf('8b', `${item.harness.id} reports its status to ${input.hostName}`, 'OK', 'yes')
       : lineOf(
           '8b',
-          `${item.harness.id} reports its status to herdr-core`,
+          `${item.harness.id} reports its status to ${input.hostName}`,
           'WARN',
-          `${item.harness.id} does not report its status to herdr-core yet; left out`,
+          `${item.harness.id} does not report its status to ${input.hostName} yet; left out`,
         ),
   );
   const kept = marked.filter(({ verified }) => verified).map(({ item }) => item);
@@ -154,7 +155,7 @@ function verifiedLines(
       kept.length === 0
         ? [
             ...lines,
-            lineOf('8b', 'harnesses', 'FAIL', 'no harness reports its status to herdr-core'),
+            lineOf('8b', 'harnesses', 'FAIL', `no harness reports its status to ${input.hostName}`),
           ]
         : lines,
     kept,

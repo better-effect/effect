@@ -2,19 +2,9 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  BASE_REF_FIX,
-  checkCore,
-  firstStop,
-  CORE_START_FIX,
-  DECODE_FIX,
-  HC_FIX,
-  isCoreDouble,
-  runChecks,
-  SHELL_FIX,
-} from '../src/checks.ts';
+import { BASE_REF_FIX, firstStop, isCoreDouble, runChecks, SHELL_FIX } from '../src/checks.ts';
 import type { CheckLine, MachineReport } from '../src/checks.ts';
-import { CORE_FIELDS, CORE_METHODS } from '@better-effect/zf-session-host-herdr';
+import { CORE_FIELDS, CORE_METHODS, herdrHost } from '@better-effect/zf-session-host-herdr';
 import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
 import { FULL_SCHEMA, world } from './support/check-world.ts';
 import type { World, WorldOverrides } from './support/check-world.ts';
@@ -102,7 +92,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
       name: 'herdr-core installed',
       level: 'FAIL',
       detail: 'hc is not installed',
-      fix: HC_FIX,
+      fix: herdrHost.texts.installFix,
       stops: true,
     });
     expect(idsOf(report)).not.toContain('2');
@@ -345,17 +335,15 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     expect(lineOf(report, '4').detail).toBe('octo may not push to better-effect/effect');
   });
 
-  it('[AD-CHK-17] checkCore reports no gap for the full contract, and every method and field for an empty one (valid, invalid)', async () => {
+  it('[AD-CHK-17] the gaps of the host report no gap for the full contract, and every method and field for an empty one (valid, invalid)', async () => {
     const w = world();
-    expect(await value(w, checkCore(w.core))).toStrictEqual({
-      methods: [],
-      fields: [],
-      generation: undefined,
-    });
+    expect(await value(w, w.core.gaps())).toStrictEqual([]);
     const bare = world({ contract: { methods: [], generation: 1, doc: {} } });
-    const gaps = await value(bare, checkCore(bare.core));
-    expect(gaps.methods).toStrictEqual([...CORE_METHODS]);
-    expect(gaps.fields).toStrictEqual([...CORE_FIELDS]);
+    const gaps = await value(bare, bare.core.gaps());
+    expect(gaps.map((gap) => gap.summary)).toStrictEqual([
+      `missing methods: ${CORE_METHODS.join(', ')}`,
+      `missing fields: ${CORE_FIELDS.join(', ')}`,
+    ]);
   });
 
   it('[AD-HRC-70] a herdr-core that is installed but does not answer gives FAIL 2 with the start fix and stops (invalid)', async () => {
@@ -367,7 +355,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
       name: 'herdr-core answers',
       level: 'FAIL',
       detail: 'herdr-core does not answer',
-      fix: CORE_START_FIX,
+      fix: herdrHost.texts.startFix,
       stops: true,
     });
     expect(firstStop(report)?.id).toBe('2');
@@ -382,7 +370,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
       name: 'herdr-core contract',
       level: 'FAIL',
       detail: 'generation 2',
-      fix: DECODE_FIX,
+      fix: herdrHost.texts.decodeFix,
       stops: true,
     });
     const none = await checkedWorld({

@@ -17,7 +17,7 @@ import type {
   SlotRecord,
 } from '@better-effect/zf-model';
 import type { Prompter } from '@better-effect/zf-ports';
-import { spaceLine } from '@better-effect/zf-sessions';
+import type { SessionHostProfile } from '@better-effect/zf-session-host-contract';
 
 export const GO_PROMPT = 'Type go to start. Any other answer starts nothing.';
 export const NOTHING_STARTED = 'Nothing started.';
@@ -57,7 +57,7 @@ export interface SummaryInput {
   readonly flags: Flags;
   readonly hold: Hold | null | undefined;
   readonly repository: string;
-  readonly tested: string;
+  readonly host: Pick<SessionHostProfile, 'displayName' | 'testedVersion' | 'texts'>;
   readonly space: string | undefined;
   readonly notices: readonly HarnessNotice[];
 }
@@ -78,15 +78,16 @@ function vendorOf(report: MachineReport, harness: string, model: string): string
 }
 
 function coreLines(input: SummaryInput): readonly string[] {
-  const { report, flags, tested } = input;
+  const { report, flags } = input;
+  const { displayName, testedVersion } = input.host;
   if (flags.dryRun || report.coreVersion === undefined) {
-    return ['herdr-core: not checked (--dry-run)'];
+    return [`${displayName}: not checked (--dry-run)`];
   }
   return [
-    `herdr-core ${report.coreVersion}`,
-    ...(report.coreVersion === tested
+    `${displayName} ${report.coreVersion}`,
+    ...(report.coreVersion === testedVersion
       ? []
-      : [`WARN herdr-core ${report.coreVersion} is not the tested version ${tested}`]),
+      : [`WARN ${displayName} ${report.coreVersion} is not the tested version ${testedVersion}`]),
   ];
 }
 
@@ -192,7 +193,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
     ...coreLines(input),
     ...telemetryLines(input),
-    ...(flags.dryRun ? [] : [spaceLine(input.space)]),
+    ...(flags.dryRun ? [] : [input.host.texts.placementLine(input.space)]),
     ...(hold === null || hold === undefined ? [] : [holdLine(hold)]),
     ...(flags.baseRef === DEFAULT_BASE_REF ? [] : [`Base ref: ${flags.baseRef}`]),
     ...(flags.only === undefined

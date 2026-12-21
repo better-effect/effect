@@ -11,7 +11,7 @@ import type {
 import { CORE_LABELS, isoOf, tried } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
 import type { Dialog, HarnessPlugin } from '@better-effect/zf-harness-contract';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { Log } from '@better-effect/zf-ports';
 import type { ShellKind } from './session-env.ts';
 import type { SlotOwner, SlotPlan } from './slots.ts';
@@ -24,7 +24,7 @@ export interface SessionPaths {
   readonly nxCache: string;
 }
 export interface SessionDeps {
-  readonly core: CorePort;
+  readonly core: SessionHost;
   readonly shellPath: string;
   readonly harnessOf: (id: HarnessID) => HarnessPlugin | undefined;
   readonly harnesses: readonly HarnessPlugin[];
@@ -35,7 +35,7 @@ export interface SessionDeps {
   readonly paths: SessionPaths;
   readonly shell: ShellKind;
   readonly notices: Set<string>;
-  readonly space: string | undefined;
+  readonly placement: string | undefined;
   readonly writeText: (path: string, text: string) => Op<void, StateError>;
   readonly checkNames: (input: {
     readonly plans: readonly SlotPlan[];
@@ -97,21 +97,26 @@ export interface CoreSight {
   readonly unread: boolean;
 }
 
-export function repairSpace(deps: SessionDeps, slot: string, shown: string | undefined): Op<void> {
+export function repairPlacement(
+  deps: SessionDeps,
+  slot: string,
+  shown: string | undefined,
+): Op<void> {
   return op('session-space')(async (ctx) => {
-    if (deps.space === undefined || shown === deps.space) return;
-    const set = await ctx.use(tried(deps.core.label(slot, { [CORE_LABELS.space]: deps.space })));
+    const { placement } = deps;
+    if (placement === undefined || shown === placement) return;
+    const set = await ctx.use(tried(deps.core.place(slot, placement)));
     deps.log.event({
       slot,
       event: set.ok ? 'space-label-set' : 'space-label-failed',
-      detail: set.ok ? { space: deps.space } : { code: set.error.code, space: deps.space },
+      detail: set.ok ? { space: placement } : { code: set.error.code, space: placement },
     });
   });
 }
 
 export function liveCore(deps: SessionDeps, cached: string | undefined): Op<CoreSight> {
   return op('live-core')(async (ctx): Promise<CoreSight> => {
-    const found = await ctx.use(tried(deps.core.coreID()));
+    const found = await ctx.use(tried(deps.core.instanceID()));
     return found.ok ? { id: found.value, unread: false } : { id: cached, unread: true };
   });
 }

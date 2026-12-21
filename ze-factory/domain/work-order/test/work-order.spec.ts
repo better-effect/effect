@@ -13,12 +13,7 @@ import {
 import type { Claimed } from '@better-effect/zf-claims';
 import { nextFollowUpIndex, prepareOrder, writeFollowUp } from '../src/work-order.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
-import {
-  ORDER_RULES,
-  READ_ONLY_RULES,
-  WRITE_FIRST_RULE,
-  READ_ONLY_FIRST_RULE,
-} from '../src/work-order-text.ts';
+import { orderRulesOf, WRITE_FIRST_RULE, READ_ONLY_FIRST_RULE } from '../src/work-order-text.ts';
 import { parseWorkOrder } from '../src/work-order-schema.ts';
 import {
   realTables,
@@ -51,6 +46,10 @@ import {
 } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';
+
+const HOST_RULE = 'Do not touch a terminal of the session host that you did not open.';
+const ORDER_RULES = orderRulesOf(false, [HOST_RULE]);
+const READ_ONLY_RULES = orderRulesOf(true, [HOST_RULE]);
 
 const APPROVED = (sha: string, stage: string): string =>
   `VERDICT: APPROVED\nROUND: 1\nstage=${stage} reviewer=octo sha=${sha}`;
@@ -172,6 +171,7 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
     questionQueue: 730,
+    hostRules: [HOST_RULE],
     base: { mainSha: 'f'.repeat(40), dirty: [], newerSelf: false },
     markerTexts: MARKER_TEXTS,
     rows: [

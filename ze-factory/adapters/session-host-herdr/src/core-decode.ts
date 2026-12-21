@@ -9,7 +9,8 @@ import {
 import { parseJson } from '@better-effect/tools-io';
 import { CORE_LABELS, CORE_CODES } from '@better-effect/zf-model';
 import { isShellName, ownedBy } from '@better-effect/zf-session-host-contract';
-import type { ProgramLookup, Agent, TerminalRow } from '@better-effect/zf-session-host-contract';
+import type { ProgramLookup, Agent, HostTerminal } from '@better-effect/zf-session-host-contract';
+import { HERDR_LABELS } from './herdr-profile.ts';
 import type { AgentStatus, TerminalPlace } from '@better-effect/zf-model';
 
 export const CORE_METHODS: readonly string[] = Object.freeze([
@@ -155,7 +156,7 @@ export function endedOf(terminal: unknown): string | undefined {
 export function toTerminalRow(
   terminal: unknown,
   harnessOf: ProgramLookup,
-): TerminalRow | undefined {
+): HostTerminal | undefined {
   const name = propertyOf(terminal, 'name', isString);
   const address = propertyOf(terminal, 'address', isString);
   if (name === undefined || address === undefined) return undefined;
@@ -167,7 +168,7 @@ export function toTerminalRow(
     address,
     ours: ownedBy(labels),
     slot: labels[CORE_LABELS.slot],
-    space: labels[CORE_LABELS.space],
+    placement: labels[HERDR_LABELS.space],
     agent: toAgent(terminal, harnessOf),
   };
 }

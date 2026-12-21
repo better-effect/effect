@@ -3,8 +3,6 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { checked, constant, firstLine, lateLine, lineOf, within } from './check-line.ts';
 import type { CheckLine, Failing } from './check-line.ts';
-import { checkCore } from '@better-effect/zf-session-host-herdr';
-import type { CoreGaps } from '@better-effect/zf-session-host-herdr';
 import { CORE_CODES } from '@better-effect/zf-model';
 import type { CoreError, DirectorConfig, Environment } from '@better-effect/zf-model';
 import { harnessChecks } from './harness-checks.ts';
@@ -13,19 +11,18 @@ import { policyOf } from '@better-effect/zf-eligibility';
 import type { ModelsPolicy } from '@better-effect/zf-eligibility';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec, GitPort, IssueTrackerPort } from '@better-effect/zf-ports';
-import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type {
+  HostGap,
+  SessionHost,
+  SessionHostProfile,
+} from '@better-effect/zf-session-host-contract';
 import { DEFAULT_SHELL, shellKindOf } from '@better-effect/zf-sessions';
 import { telemetryStep } from './telemetry-check.ts';
 
-export { checkCore };
-export type { ContractGaps, CoreGaps } from '@better-effect/zf-session-host-herdr';
 export type { CheckID, CheckLevel, CheckLine } from './check-line.ts';
 export type { UsableHarness } from './harness-checks.ts';
 
-export const HC_FIX = 'install herdr-core (the hc command)';
-export const CORE_START_FIX = 'start it with hc server start';
 export const SHELL_FIX = 'start the runner from zsh, bash or fish';
-export const DECODE_FIX = 'correct core-decode.ts for this version of herdr-core';
 export const BASE_REF_FIX = 'git fetch origin, or pass --base-ref with a ref that holds this file';
 export const LOGIN_FIX = 'gh auth login';
 export const ENV_FIX =
@@ -47,7 +44,8 @@ export interface CheckInput {
   readonly env: Environment;
 }
 export interface CheckDeps {
-  readonly core: CorePort;
+  readonly core: SessionHost;
+  readonly host: Pick<SessionHostProfile, 'displayName' | 'texts'>;
   readonly tracker: Pick<IssueTrackerPort, 'login' | 'canWrite'>;
   readonly git: GitPort;
   readonly exec: Exec;
@@ -68,14 +66,16 @@ interface PolicyRead {
   readonly policy: ModelsPolicy | undefined;
 }
 
-function coreInstalled(core: CorePort): Op<CheckLine> {
-  const name = 'herdr-core installed';
+type HostWords = CheckDeps['host'];
+
+function coreInstalled(core: SessionHost, host: HostWords): Op<CheckLine> {
+  const name = `${host.displayName} installed`;
   const found = map(core.version(), (version) => lineOf('1', name, 'OK', version));
   const failed = orElse(found, (error: CoreError) =>
     constant(
       'core-missing',
       error.code === CORE_CODES.notInstalled
-        ? lineOf('1', name, 'FAIL', 'hc is not installed', HC_FIX)
+        ? lineOf('1', name, 'FAIL', host.texts.notInstalled, host.texts.installFix)
         : lineOf('1', name, 'FAIL', firstLine(error.message)),
     ),
   );
@@ -112,40 +112,36 @@ export function shellLine(env: Environment): CheckLine {
     : lineOf('1c', name, 'OK', `${shellPath.split('/').pop() ?? shellPath} (${kind})`);
 }
 
-function coreAnswers(core: CorePort): Op<CheckLine> {
-  const name = 'herdr-core answers';
+function coreAnswers(core: SessionHost, host: HostWords): Op<CheckLine> {
+  const name = `${host.displayName} answers`;
   return checked(
     '2',
     name,
     map(core.answers(), (runs) =>
       runs
         ? lineOf('2', name, 'OK', 'yes')
-        : lineOf('2', name, 'FAIL', 'herdr-core does not answer', CORE_START_FIX),
+        : lineOf('2', name, 'FAIL', `${host.displayName} does not answer`, host.texts.startFix),
     ),
-    CORE_START_FIX,
+    host.texts.startFix,
   );
 }
 
-function gapText(gaps: CoreGaps): string {
-  return [
-    ...(gaps.methods.length === 0 ? [] : [`missing methods: ${gaps.methods.join(', ')}`]),
-    ...(gaps.fields.length === 0 ? [] : [`missing fields: ${gaps.fields.join(', ')}`]),
-    ...(gaps.generation === undefined ? [] : [`generation ${String(gaps.generation)}`]),
-  ].join('; ');
+function gapText(gaps: readonly HostGap[]): string {
+  return gaps.map((gap) => gap.summary).join('; ');
 }
 
-function coreContract(core: CorePort): Op<CheckLine> {
-  const name = 'herdr-core contract';
+function coreContract(core: SessionHost, host: HostWords): Op<CheckLine> {
+  const name = `${host.displayName} contract`;
   return checked(
     '2b',
     name,
-    map(checkCore(core), (gaps) => {
+    map(core.gaps(), (gaps) => {
       const text = gapText(gaps);
       return text === ''
         ? lineOf('2b', name, 'OK', 'every method and field is there')
-        : lineOf('2b', name, 'FAIL', text, DECODE_FIX);
+        : lineOf('2b', name, 'FAIL', text, host.texts.decodeFix);
     }),
-    DECODE_FIX,
+    host.texts.decodeFix,
   );
 }
 
@@ -263,12 +259,16 @@ function modelsPolicy(input: CheckInput, git: GitPort): Op<PolicyRead> {
   return within(guarded, failed(lateLine('7c', name).detail));
 }
 
-function coreLines(core: CorePort, add: (line: CheckLine) => CheckLine): Op<string | undefined> {
+function coreLines(
+  deps: Pick<CheckDeps, 'core' | 'host'>,
+  add: (line: CheckLine) => CheckLine,
+): Op<string | undefined> {
+  const { core, host } = deps;
   return op('core-lines')(async (ctx) => {
-    const installed = add(await ctx.use(coreInstalled(core)));
+    const installed = add(await ctx.use(coreInstalled(core, host)));
     if (installed.level !== 'OK') return undefined;
-    add(await ctx.use(coreAnswers(core)));
-    add(await ctx.use(coreContract(core)));
+    add(await ctx.use(coreAnswers(core, host)));
+    add(await ctx.use(coreContract(core, host)));
     return installed.detail;
   });
 }
@@ -282,7 +282,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     };
     add(cleanEnvironmentLine(input.env));
     if (!input.dryRun) add(shellLine(input.env));
-    const coreVersion = input.dryRun ? undefined : await ctx.use(coreLines(deps.core, add));
+    const coreVersion = input.dryRun ? undefined : await ctx.use(coreLines(deps, add));
     const loginLine = add(await ctx.use(ghLogin(deps.tracker)));
     const login = loginLine.level === 'OK' ? loginLine.detail : undefined;
     if (login !== undefined) add(await ctx.use(ghWrite(deps.tracker, login, input.repository)));
@@ -302,6 +302,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
         harnesses: registry,
         policy,
         coreDouble: input.coreDouble && isCoreDouble(coreVersion),
+        hostName: deps.host.displayName,
         dryRun: input.dryRun,
         env: input.env,
       }),

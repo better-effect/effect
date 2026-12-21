@@ -135,7 +135,7 @@ function setup(
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-setup')(async (task) => {
     const { plan, steps, deps } = context;
-    const found = await task.use(settle(context.core.coreID()));
+    const found = await task.use(settle(context.core.instanceID()));
     memory.coreID = found.kind === 'ok' ? found.value : undefined;
     await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
     const ensured = await task.use(
@@ -188,7 +188,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
         kind: 'now',
         by: 'breaker',
         reason: 'error',
-        why: 'herdr-core is down',
+        why: `${context.core.name} is down`,
       };
       memory.signal = signal;
       await task.use(context.steps.applyStop({ signal }));

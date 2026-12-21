@@ -60,7 +60,7 @@ describe('session boot: unit tests generated from this BDD description: Given a 
     expect(harnessLine(rig.deps, INPUT)).toBe(
       `'claude' '--model' '${SONNET}' '--permission-mode' 'bypassPermissions' '-n' '${FIRST}'`,
     );
-    expect(coreWhy('not_found')).toBe('herdr-core: not_found');
+    expect(coreWhy(rig.deps, 'not_found')).toBe('fake-host: not_found');
   });
 
   it('[AD-HRC-51] the env proof holds when the shell prints the mark of the nonce, and fails with the reason when it does not or when the screen cannot be read (valid, invalid, exceptional)', async () => {
@@ -77,7 +77,7 @@ describe('session boot: unit tests generated from this BDD description: Given a 
     const broken = shellRig({ wrap: (base) => ({ ...base, read: () => failing('failed') }) });
     expect(await drive(envProven(broken.deps, FIRST, 'n1')({}), broken.clock)).toStrictEqual({
       kind: 'ok',
-      value: { ok: false, why: 'herdr-core: failed' },
+      value: { ok: false, why: 'fake-host: failed' },
     });
   });
 

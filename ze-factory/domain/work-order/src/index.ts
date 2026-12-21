@@ -9,6 +9,6 @@ export type { FileFact, ResultContext, ResultProblem } from './result.ts';
 export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
 export type { NoModelRoute } from './route.ts';
 export { parseWorkOrder } from './work-order-schema.ts';
-export { CORE_RULE } from './work-order-text.ts';
+export { orderRulesOf } from './work-order-text.ts';
 export { prepareOrder } from './work-order.ts';
 export type { Prepared } from './work-order.ts';

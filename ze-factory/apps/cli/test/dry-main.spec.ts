@@ -10,6 +10,7 @@ import type { LoopDeps } from '@better-effect/zf-director';
 import { stepsOf } from '@better-effect/zf-director';
 import { GO_PROMPT } from '../src/summary.ts';
 import { candidateRig, redIssue } from '@better-effect/zf-claims/testkit';
+import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import { world } from './support/check-world.ts';
 import {
   fakeFiles,
@@ -117,6 +118,7 @@ async function dryMain(
     userHome: '/home/octo',
     harnesses: HARNESSES,
     git: () => w.git,
+    sessionHost: herdrHost,
     core: () => w.core,
     tracker: () => w.tracker,
     slotsOf: (answer) =>

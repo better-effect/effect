@@ -13,7 +13,7 @@ import type {
 } from '@better-effect/zf-model';
 import { TEST_REQUEST, unsafeOf } from '@better-effect/zf-sessions';
 import type { Line } from '@better-effect/zf-sessions';
-import { jobResultProblems, CORE_RULE } from '@better-effect/zf-work-order';
+import { jobResultProblems } from '@better-effect/zf-work-order';
 import type { DirectorFiles, Exec, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from '@better-effect/zf-process-rules';
@@ -45,6 +45,7 @@ export interface JobConfig {
   readonly jobTasks: Readonly<Record<JobName, string>>;
   readonly workerReport: Command;
   readonly otelReport: Command;
+  readonly hostRules: readonly string[];
 }
 export interface JobOrderInput {
   readonly job: JobName;
@@ -91,7 +92,7 @@ export interface WrittenOrder {
   readonly resultFile: string;
 }
 
-export function jobOrderText(input: JobOrderInput): string {
+export function jobOrderText(input: JobOrderInput, hostRules: readonly string[]): string {
   const { runDir } = input;
   return [
     `# Job order ${input.runId}`,
@@ -113,7 +114,7 @@ export function jobOrderText(input: JobOrderInput): string {
     '5. Do not claim, beat or release an item. Never change or delete a ref claim/job-*.',
     '6. Write your note as the task says.',
     `7. Write files only in ${runDir}, and in a worktree only when your task says so.`,
-    `8. ${CORE_RULE}`,
+    ...hostRules.map((rule, at) => `${String(8 + at)}. ${rule}`),
     '',
     '## How you end',
     `Write ${runDir}/${RUN_FILES.resultTemp}, then rename it to ${runDir}/${RUN_FILES.result}:`,
@@ -279,7 +280,13 @@ export function writeJobOrder(
         JSON.stringify(team, null, JSON_INDENT),
       ),
     );
-    await ctx.use(ports.files.runs.write(input.runDir, RUN_FILES.jobOrder, jobOrderText(input)));
+    await ctx.use(
+      ports.files.runs.write(
+        input.runDir,
+        RUN_FILES.jobOrder,
+        jobOrderText(input, config.hostRules),
+      ),
+    );
     return {
       orderFile: `${input.runDir}/${RUN_FILES.jobOrder}`,
       resultFile: `${input.runDir}/${RUN_FILES.result}`,
