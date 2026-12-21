@@ -76,7 +76,7 @@ export function changedApplied(
     const applied = appliedOf(await ctx.use(d.files.read(i.run.runDir, APPLIED_FILE)));
     for (const done of ledger.filter((entry) => entry.phase === 'done')) {
       const effect = i.result.effects[done.index];
-      if (effect === undefined || effect.kind !== done.kind) return keptEnd(done.index);
+      if (effect?.kind !== done.kind) return keptEnd(done.index);
       const sig = applied.findLast((item) => item.index === done.index)?.sig;
       if (sig !== undefined && sig !== (await ctx.use(signatureOf(d, i, effect)))) {
         return keptEnd(done.index);
