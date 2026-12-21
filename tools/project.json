@@ -200,9 +200,6 @@
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
-        "{projectRoot}/scripts/zf-extract*.ts",
-        "{projectRoot}/scripts/airlocks/zf-extract-io.ts",
-        "{projectRoot}/scripts/test/zf-extract*",
         "{workspaceRoot}/ze-factory/support/process-docs/src/**/*.ts",
         "{workspaceRoot}/ze-factory/support/process-docs/rstest.config.ts",
         "{workspaceRoot}/ze-factory/support/process-docs/test/**/*.spec.ts",
@@ -212,7 +209,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/zf-extract",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },

@@ -5,7 +5,6 @@
   "minTokens": 50,
   "minLines": 5,
   "ignore": ["**/test/**", "**/*.spec.ts", "**/*.d.ts", "**/dist/**", "**/node_modules/**"],
-  "ignorePattern": ["export (?:type )?\\{[^}]*\\} from '@better-effect/zf-[^']*';"],
   "reporters": ["console"],
   "baselineFromRef": "origin/main",
   "failOnNewClones": 0,
