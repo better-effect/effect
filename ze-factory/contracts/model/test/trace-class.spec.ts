@@ -47,7 +47,7 @@ const BY_CAUSE: readonly (readonly [string, string])[] = [
   ['not-eligible', 'stale'],
   ['item-changed', 'stale'],
   ['resume', 'lease-expired'],
-  ['already-closed', 'none'],
+  ['already-closed', 'stale'],
   ['worktree-add-failed', 'runner-fault'],
   ['no-worktree-name', 'runner-fault'],
   ['order-invalid', 'runner-fault'],
@@ -76,7 +76,7 @@ const BY_PREFIX: readonly (readonly [string, string])[] = [
   ['runEffects boom', 'runner-fault'],
 ];
 
-describe('trace class: unit tests generated from this BDD description: Given the outcome and the cause of a run, When its class is read, Then each cause word of the runner maps to one class of the closed list, a completed run has none, and an unknown free cause falls to a fixed class', () => {
+describe('trace class: unit tests generated from this BDD description: Given the outcome and the cause of a run, When its class is read, Then each cause word of the runner maps to one class of the closed list, only a completed or handed-off run has none, and a free cause names a failure class or falls to unrecognized', () => {
   it('[ADTC-01] every cause word of the runner maps to its class (valid)', () => {
     for (const [cause, expected] of BY_CAUSE) {
       expect(traceClassOf('failed', cause), cause).toBe(expected);
@@ -96,14 +96,18 @@ describe('trace class: unit tests generated from this BDD description: Given the
     expect(traceClassOf('stopped', undefined)).toBe('stopped-by-person');
     expect(traceClassOf('stopped', 'anything')).toBe('stopped-by-person');
     expect(traceClassOf('ownership-lost', undefined)).toBe('ownership-lost');
-    expect(traceClassOf('paused', undefined)).toBe('none');
   });
 
-  it('[ADTC-04] a free cause on a failed run is a model result that is not valid, and on a blocked run it needs a person (invalid)', () => {
-    expect(traceClassOf('failed', 'the plan names no file')).toBe('model-result-invalid');
+  it('[ADTC-04] a free cause on a failed run is unrecognized unless it names a failure class, and a blocked or paused run needs a person (invalid)', () => {
+    expect(traceClassOf('failed', 'the plan names no file')).toBe('unrecognized');
+    expect(traceClassOf('failed', undefined)).toBe('unrecognized');
+    expect(traceClassOf('failed', 'the tracker had an outage again')).toBe('outage');
+    expect(traceClassOf('failed', 'got rate-limited, then stale')).toBe('rate-limited');
+    expect(traceClassOf('failed', 'outages are rare')).toBe('unrecognized');
     expect(traceClassOf('blocked', 'the plan names no file')).toBe('needs-person');
     expect(traceClassOf('blocked', undefined)).toBe('needs-person');
-    expect(traceClassOf('paused', 'a question')).toBe('model-result-invalid');
+    expect(traceClassOf('paused', 'a question')).toBe('needs-person');
+    expect(traceClassOf('paused', undefined)).toBe('needs-person');
   });
 
   it('[ADTC-05] every result is in the closed list, and an empty cause string falls to the free rules (exceptional)', () => {
@@ -112,7 +116,7 @@ describe('trace class: unit tests generated from this BDD description: Given the
         expect(TRACE_CLASSES).toContain(traceClassOf(outcome, cause));
       }
     }
-    expect(traceClassOf('failed', '')).toBe('model-result-invalid');
+    expect(traceClassOf('failed', '')).toBe('unrecognized');
     expect(traceClassOf('blocked', '')).toBe('needs-person');
     expect(new Set(TRACE_CLASSES).size).toBe(TRACE_CLASSES.length);
   });

@@ -132,13 +132,13 @@ describe('finish record: unit tests generated from this BDD description: Given a
     expect(lines.record.claimed).toBe('unknown');
   });
 
-  it('[FIN-88] the class follows the outcome and the cause: a refused gate, a runner fault, a stop by a person and an unknown cause (invalid)', () => {
+  it('[FIN-88] the class follows the outcome and the cause: a refused gate, a runner fault, a stop by a person and an unknown cause that is unrecognized (invalid)', () => {
     const classOf = (outcome: Outcome, cause?: string): string =>
       traceRecordOf(heldOf(timing()), ending(outcome, cause), NOW).record.failureClass;
     expect(classOf('failed', 'gate-failed: preflight')).toBe('gate-refused');
     expect(classOf('failed', 'stand-on-main')).toBe('runner-fault');
     expect(classOf('stopped', 'stopped-by-a-person')).toBe('stopped-by-person');
-    expect(classOf('failed', 'something new')).toBe('model-result-invalid');
-    expect(classOf('needs-input')).toBe('model-result-invalid');
+    expect(classOf('failed', 'something new')).toBe('unrecognized');
+    expect(classOf('needs-input')).toBe('unrecognized');
   });
 });

@@ -57,7 +57,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'not-eligible': 'stale',
   'item-changed': 'stale',
   resume: 'lease-expired',
-  'already-closed': 'none',
+  'already-closed': 'stale',
   'stand-on-main': 'runner-fault',
 });
 
@@ -85,13 +85,18 @@ function causeClassOf(cause: string): TraceClass | undefined {
   return cause.startsWith('gate-failed: ') ? 'gate-refused' : undefined;
 }
 
+function namedClassOf(cause: string | undefined): TraceClass | undefined {
+  if (cause === undefined) return undefined;
+  const words = cause.toLowerCase().split(/[^a-z-]+/u);
+  return FAILURE_CLASSES.find((each) => words.includes(each));
+}
+
 export function traceClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass {
   if (outcome === 'completed' || outcome === 'handed-off') return 'none';
   if (outcome === 'ownership-lost') return 'ownership-lost';
   if (outcome === 'stopped') return 'stopped-by-person';
   const known = cause === undefined ? undefined : causeClassOf(cause);
   if (known !== undefined) return known;
-  if (outcome === 'blocked') return 'needs-person';
-  if (outcome === 'paused' && cause === undefined) return 'none';
-  return 'model-result-invalid';
+  if (outcome === 'blocked' || outcome === 'paused') return 'needs-person';
+  return namedClassOf(cause) ?? 'unrecognized';
 }
