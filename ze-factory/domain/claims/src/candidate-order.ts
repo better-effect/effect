@@ -116,12 +116,14 @@ export function cheapSkip(
   return listSkip(line, slot, state) ?? cooldownSkip(line, state, now) ?? prsSkip(line, state);
 }
 
-function ready(slot: SlotRecord, agent: Agent | undefined, shell: boolean): boolean {
+export function slotReady(slot: SlotRecord): boolean {
   const sessionOK = slot.session.state === 'ready' || slot.session.state === 'cleared';
+  return slot.role === 'worker' && slot.run === null && slot.phase === 'free' && sessionOK;
+}
+
+function ready(slot: SlotRecord, agent: Agent | undefined, shell: boolean): boolean {
   const agentOK = agent === undefined ? shell : agent.status === 'idle' || agent.status === 'done';
-  return (
-    slot.role === 'worker' && slot.run === null && slot.phase === 'free' && sessionOK && agentOK
-  );
+  return slotReady(slot) && agentOK;
 }
 
 export function isFree(

@@ -3,11 +3,11 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError, choose } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
-import { PICK_LIMIT, isFree, missingFirst, orderLines } from './candidate-order.ts';
+import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
+import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { noteOnce, walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
-import { isShellName } from '@better-effect/zf-session-host-contract';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { isoOf, runIDOf } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
@@ -20,13 +20,6 @@ export { createCandidateMemory } from './candidate-ports.ts';
 export type { BoardRead, BoardSource, CandidateMemory, CandidatePorts } from './candidate-ports.ts';
 export { PICK_STATES } from './candidate-walk.ts';
 
-function idleShellOf(ports: CandidatePorts, name: string): Op<boolean, StateError> {
-  return op<{ errors: StateError }>('candidate-idle-shell')(async (ctx) => {
-    const found = await ctx.use(settle(ports.core.foreground(name)));
-    return found.kind === 'ok' && found.value?.every((each) => isShellName(each)) === true;
-  });
-}
-
 function freeSlots(
   ports: CandidatePorts,
   input: { readonly now: number; readonly exclude: readonly string[] },
@@ -35,11 +28,13 @@ function freeSlots(
     const state = ports.state.get();
     const free: SlotRecord[] = [];
     for (const slot of state.slots) {
-      if (slot.role !== 'worker' || input.exclude.includes(slot.slot)) continue;
-      const found = await ctx.use(settle(ports.core.agent(slot.slot)));
-      if (found.kind !== 'ok') continue;
-      const shell = found.value === undefined && (await ctx.use(idleShellOf(ports, slot.slot)));
-      if (isFree(slot, found.value, state, { now: input.now, once: ports.once, shell })) {
+      if (input.exclude.includes(slot.slot) || !slotReady(slot)) continue;
+      const probe = await ctx.use(probeFreeSlot(ports, slot.slot));
+      if (probe.kind === 'gone') await ctx.use(markTerminalGone(ports, slot));
+      if (probe.kind !== 'seen') continue;
+      if (
+        isFree(slot, probe.agent, state, { now: input.now, once: ports.once, shell: probe.shell })
+      ) {
         free.push(slot);
       }
     }
