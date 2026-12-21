@@ -4,7 +4,7 @@ import type { GitPort } from '@better-effect/zf-ports';
 import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
-export type HealContext = Pick<LoopContext, 'deps' | 'steps'>;
+export type HealContext = Pick<LoopContext, 'deps' | 'steps' | 'plan'>;
 
 export function cleanAtStartOf(git: GitPort, mainClone: string): Op<boolean> {
   return op('loop-clean-at-start')(async (task) => {
@@ -13,8 +13,9 @@ export function cleanAtStartOf(git: GitPort, mainClone: string): Op<boolean> {
   });
 }
 
-function mayHeal(memory: LoopMemory, dirty: string): boolean {
+function mayHeal(context: HealContext, memory: LoopMemory, dirty: string): boolean {
   return (
+    context.plan.config.healMainClone &&
     dirty !== '' &&
     memory.cleanAtStart &&
     memory.healTick !== memory.tick &&
@@ -25,7 +26,7 @@ function mayHeal(memory: LoopMemory, dirty: string): boolean {
 export function healBase(context: HealContext, memory: LoopMemory, stand: BaseStand): Op<boolean> {
   return op('slot-heal-base')(async (task) => {
     const dirty = stand.dirty.join('\n');
-    if (!mayHeal(memory, dirty)) return false;
+    if (!mayHeal(context, memory, dirty)) return false;
     memory.healTick = memory.tick;
     const { log, clock } = context.deps;
     const outcome = await task.use(context.steps.healMainClone({ now: clock.now() }));

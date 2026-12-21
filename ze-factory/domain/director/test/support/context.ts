@@ -41,6 +41,7 @@ export interface TestOverrides {
   readonly state?: DirectorState;
   readonly texts?: Readonly<Record<string, string>>;
   readonly git?: GitSeed;
+  readonly plan?: Partial<StartPlan>;
 }
 
 export interface TestDeps {
@@ -61,7 +62,11 @@ export interface TestDeps {
 export function testDeps(over: TestOverrides = {}): TestDeps {
   const clock = fakeClock({ now: over.now ?? SAMPLE_TIME, sleep: 'virtual' });
   const state = over.state ?? sampleState();
-  const plan = samplePlan({ login: state.login, repository: state.repository });
+  const plan = samplePlan({
+    login: state.login,
+    repository: state.repository,
+    ...over.plan,
+  });
   const core = fakeSessionHost(state.coreId === null ? {} : { coreId: state.coreId });
   const tracker = fakeTracker(
     { repository: state.repository, login: state.login, sweepLog: state.sweepLog.issue },

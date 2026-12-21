@@ -1,8 +1,16 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
+import {
+  isArray,
+  isBoolean,
+  isNumber,
+  isRecord,
+  isString,
+  propertyOf,
+} from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import {
+  DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HEAVY_QUEUE,
   HEAVY_WIDTH_MAX,
   UsageError,
@@ -37,6 +45,13 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     width: width ?? DEFAULT_HEAVY_QUEUE.width,
     slowWaitMinutes: slow ?? DEFAULT_HEAVY_QUEUE.slowWaitMinutes,
   };
+}
+
+function healOf(root: unknown, problems: string[]): boolean {
+  if (!isRecord(root) || !Object.hasOwn(root, 'healMainClone')) return DEFAULT_HEAL_MAIN_CLONE;
+  const found = propertyOf(root, 'healMainClone', isBoolean);
+  if (found === undefined) problems.push('healMainClone');
+  return found ?? DEFAULT_HEAL_MAIN_CLONE;
 }
 
 export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {
@@ -111,6 +126,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     },
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
+    healMainClone: healOf(root, problems),
   };
   const harnesses = slugs(root, 'harnesses');
   return problems.length === 0

@@ -560,6 +560,27 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(message(null)).toBe('the config file has no valid heavyQueue');
   });
 
+  it('[AD-CLI-30] decodeConfig gives healMainClone false when the key is missing and keeps true or false when it is set (valid)', () => {
+    const without = Object.fromEntries(
+      Object.entries(sampleConfig()).filter(([key]) => key !== 'healMainClone'),
+    );
+    const none = decodeConfig(JSON.stringify(without));
+    expect(none.kind === 'ok' ? none.value.healMainClone : undefined).toBe(false);
+    const on = decodeConfig(JSON.stringify({ ...sampleConfig(), healMainClone: true }));
+    expect(on.kind === 'ok' ? on.value.healMainClone : undefined).toBe(true);
+    const off = decodeConfig(JSON.stringify({ ...sampleConfig(), healMainClone: false }));
+    expect(off.kind === 'ok' ? off.value.healMainClone : undefined).toBe(false);
+  });
+
+  it('[AD-CLI-31] decodeConfig refuses a healMainClone that is no boolean (invalid)', () => {
+    for (const bad of ['yes', 1, 0, null, [], {}]) {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), healMainClone: bad }));
+      expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+        'the config file has no valid healMainClone',
+      );
+    }
+  });
+
   it('[AD-CLI-15] a start outside a repository is a CheckFailed that names the clone (exceptional)', async () => {
     const w = world();
     const prompter = fakePrompter([]);

@@ -18,6 +18,7 @@ import type {
 import {
   BEAT_EVERY_MS,
   DEFAULT_BASE_REF,
+  DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HEAVY_QUEUE,
   ITEM_COOLDOWN_MS,
   LEASE_MS,
@@ -43,7 +44,7 @@ export const SAMPLE_ISSUE = 3562;
 export const SAMPLE_MODEL = 'claude-sonnet-5-5';
 export const SAMPLE_SWEEP_LOG = 900;
 
-export function sampleConfig(): DirectorConfig {
+export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfig {
   return {
     modelsFile: 'process/models.md',
     repositoryFile: 'process/repository.md',
@@ -76,6 +77,8 @@ export function sampleConfig(): DirectorConfig {
     },
     selfPaths: ['agent-director', 'pick'],
     heavyQueue: DEFAULT_HEAVY_QUEUE,
+    healMainClone: DEFAULT_HEAL_MAIN_CLONE,
+    ...patch,
   };
 }
 

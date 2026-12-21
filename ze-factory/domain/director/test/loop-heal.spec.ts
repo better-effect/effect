@@ -3,6 +3,7 @@ import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { TICK_MS } from '@better-effect/zf-model';
+import type { StartPlan } from '@better-effect/zf-model';
 import type { BaseStand, HealOutcome } from '@better-effect/zf-worktrees';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import {
@@ -28,6 +29,7 @@ const CLEAN: BaseStand = { mainSha: 'b', dirty: [], newerSelf: false };
 const OTHER: BaseStand = { mainSha: 'a', dirty: ['?? z.txt'], newerSelf: false };
 const HEALED: HealOutcome = { kind: 'healed', files: 2, folder: FOLDER };
 const CONFIG = sampleConfig();
+const HEALING = { config: sampleConfig({ healMainClone: true }) };
 const TEXTS: Readonly<Record<string, string>> = Object.freeze({
   [`${SAMPLE_MAIN_CLONE}/${CONFIG.limitsFile}`]: '- `lease`: A claim lease is 30 minutes.',
   [`${SAMPLE_MAIN_CLONE}/${CONFIG.markersFile}`]: '- `claim`: `CLAIM stage=<state>`.',
@@ -44,6 +46,7 @@ function healsOf(parts: TestDeps): number {
 function rigOf(outcome: HealOutcome, clean = true): { parts: TestDeps; memory: LoopMemory } {
   const parts = testDeps({
     steps: { ...quietSteps(), healMainClone: () => done(outcome) },
+    plan: HEALING,
   });
   const memory = newMemory();
   memory.cleanAtStart = clean;
@@ -52,7 +55,7 @@ function rigOf(outcome: HealOutcome, clean = true): { parts: TestDeps; memory: L
 
 async function heal(parts: TestDeps, memory: LoopMemory, stand: BaseStand): Promise<boolean> {
   const result = await run(
-    healBase({ deps: parts.deps, steps: parts.steps }, memory, stand),
+    healBase({ deps: parts.deps, steps: parts.steps, plan: parts.plan }, memory, stand),
     {},
     { clock: parts.clock },
   );
@@ -89,6 +92,7 @@ describe('loop heal: unit tests generated from this BDD description: Given a loo
           return done(HEALED);
         },
       },
+      plan: HEALING,
     });
     const memory = newMemory();
     memory.cleanAtStart = true;
@@ -174,6 +178,18 @@ describe('loop heal: unit tests generated from this BDD description: Given a loo
     expect(parts.log.said).toStrictEqual([]);
   });
 
+  it('[ADLH-13] with healMainClone off a clean-at-start loop never heals the dirty stand (invalid)', async () => {
+    const parts = testDeps({
+      steps: { ...quietSteps(), healMainClone: () => done(HEALED) },
+    });
+    const memory = newMemory();
+    memory.cleanAtStart = true;
+    expect(parts.plan.config.healMainClone).toBe(false);
+    expect(await heal(parts, memory, DIRTY)).toBe(false);
+    expect(healsOf(parts)).toBe(0);
+    expect(parts.log.events).toStrictEqual([]);
+  });
+
   it('[ADLH-10] the loop is clean at start only when the first status read is empty: dirty and failed reads are not (valid, invalid, exceptional)', async () => {
     const clean = testDeps();
     expect(await valueOf(clean, cleanAtStartOf(clean.git, '/main'))).toBe(true);
@@ -216,7 +232,10 @@ function drive(parts: TestDeps): Driven {
   };
 }
 
-function loopRig(git: { readonly status?: readonly string[] }): {
+function loopRig(
+  git: { readonly status?: readonly string[] },
+  plan: Partial<StartPlan> = HEALING,
+): {
   parts: TestDeps;
   bases: BaseStand[];
   reads: () => number;
@@ -241,7 +260,7 @@ function loopRig(git: { readonly status?: readonly string[] }): {
       return done({ kind: 'ordered', order: sampleOrder(), step: 'read', note: undefined });
     },
   };
-  return { parts: testDeps({ steps, texts: TEXTS, git }), bases, reads: () => reads };
+  return { parts: testDeps({ steps, texts: TEXTS, git, plan }), bases, reads: () => reads };
 }
 
 describe('loop heal in a run: unit tests generated from this BDD description: Given a running loop whose main clone was clean at start and whose first base read lists changed paths, When a slot is claimed, Then the clone is healed once, the base is read again and the order is prepared on the clean base with no main-clone-dirty event, and when the clone was dirty at start no heal runs and main-clone-dirty is logged as before (ADLH-11)', () => {
@@ -260,6 +279,19 @@ describe('loop heal in a run: unit tests generated from this BDD description: Gi
 
   it('[ADLH-12] a clone that was dirty at start is not healed, and main-clone-dirty is logged as before (invalid)', async () => {
     const { parts, bases } = loopRig({ status: ['?? person-work.txt'] });
+    const driven = drive(parts);
+    expect(await driven.until(() => bases.length > 0)).toBe(true);
+    expect(bases).toStrictEqual([DIRTY]);
+    expect(healsOf(parts)).toBe(0);
+    expect(parts.log.events).toContainEqual({ event: 'main-clone-dirty', detail: { files: 2 } });
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+});
+
+describe('loop heal off in a run: unit tests generated from this BDD description: Given a running loop whose main clone was clean at start and whose first base read lists changed paths, When healMainClone is off in the config, Then no heal runs and main-clone-dirty is logged (ADLH-14)', () => {
+  it('[ADLH-14] a dirty first read with the heal off logs main-clone-dirty and heals nothing (invalid)', async () => {
+    const { parts, bases } = loopRig({}, {});
     const driven = drive(parts);
     expect(await driven.until(() => bases.length > 0)).toBe(true);
     expect(bases).toStrictEqual([DIRTY]);

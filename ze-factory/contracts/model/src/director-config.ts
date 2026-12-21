@@ -9,6 +9,7 @@ export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
   slowWaitMinutes: 10,
 });
 export const HEAVY_WIDTH_MAX = 8;
+export const DEFAULT_HEAL_MAIN_CLONE = false;
 export interface DirectorConfig {
   readonly modelsFile: string;
   readonly repositoryFile: string;
@@ -37,4 +38,5 @@ export interface DirectorConfig {
   readonly selfPaths: readonly string[];
   readonly harnesses?: readonly HarnessID[];
   readonly heavyQueue: HeavyQueueConfig;
+  readonly healMainClone: boolean;
 }

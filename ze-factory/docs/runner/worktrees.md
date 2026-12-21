@@ -153,7 +153,11 @@ When the last attempt of a step prints `Cannot find project '`, `Failed to proce
 
 The main clone is read only for a worker. The work order says so (rule 9). A worker can still break the rule, for example with a git command that has no `-C <worktree path>`. Then changes appear in the main clone while the worker edits its worktree. The director heals this clone. Code: `loop-heal.ts` in `ze-factory/domain/director/src`, and `main-clone-heal.ts` and `stray-plan.ts` in `ze-factory/domain/worktrees/src`.
 
-When the heal runs:
+The heal is off by default. The runner cannot tell a stray change of a worker from an edit of a person. A person who edits the main clone while the runner runs would lose that edit to the heal. With the heal off, the director only logs `main-clone-dirty` and the runs use the last base.
+
+How to turn it on: set `"healMainClone": true` in `ze-factory/config/ze-factory.json`. The risk is a person's edit in the main clone. The heal saves every change first, so the edit is in the strays folder, but the clone no longer holds it. Do not edit the main clone while the heal is on.
+
+When the heal runs, with `healMainClone` on:
 
 - The director reads the status of the main clone when the loop starts. It heals only when that status was empty. When the clone was dirty at start, or the read failed, it never heals. It logs `main-clone-dirty` as before.
 - The heal starts when the base stand of a tick lists changed paths. It runs at most once for each tick, under the same serial lock as the worktree preparation.
