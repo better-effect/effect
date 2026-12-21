@@ -29,12 +29,18 @@ export function signatureOf(
   });
 }
 
-function keptEnd(index: number): EffectEnd {
+export function keptEnd(index: number): EffectEnd {
   return {
     kind: 'refused',
     index,
     why: `effect ${String(index)} is already applied: keep it in the result as it was`,
   };
+}
+
+export function intentSignOf(ledger: readonly LedgerEntry[], index: number): string | undefined {
+  return ledger.findLast(
+    (entry) => entry.index === index && entry.phase === 'intent' && entry.sig !== undefined,
+  )?.sig;
 }
 
 function signedOf(ledger: readonly LedgerEntry[], index: number): string | undefined {
