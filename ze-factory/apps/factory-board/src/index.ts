@@ -24,7 +24,8 @@ export type {
   TotalsRow,
 } from './model/types.ts';
 export { mergeComments } from './reader/answers.ts';
-export { EMPTY_MEMORY, boardStatus, delayAfter, readKindOf, runPolling } from './reader/poll.ts';
+export { EMPTY_MEMORY, runPolling } from './reader/poll.ts';
+export { boardStatus, delayAfter, readKindOf } from './reader/policy.ts';
 export { readOnce } from './reader/requests.ts';
 export type {
   BoardStatus,

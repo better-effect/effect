@@ -1,9 +1,208 @@
-import { notImplemented } from '@better-effect/kernel';
-import type { BoardComment } from '../model/types.ts';
+import {
+  isArray,
+  isBoolean,
+  isNumber,
+  isRecord,
+  isRecordOrArray,
+  isString,
+} from '@better-effect/kernel/guards';
+import { SWEEP_LOG_WINDOW_MS } from '@better-effect/zf-model';
+import { DAY_MS } from '../config.ts';
+import { firstDiff, timeOf } from '../model/order.ts';
+import type { BoardComment, CheckState, IssueFacts, PullFacts } from '../model/types.ts';
 
-export const mergeComments: (
+export interface GraphAnswer {
+  readonly kind: 'ok';
+  readonly pulls: readonly PullFacts[];
+  readonly issues: readonly IssueFacts[];
+  readonly sweepLog: number | undefined;
+  readonly questionsWaiting: number | undefined;
+}
+
+interface Context {
+  readonly name: string;
+  readonly state: CheckState;
+  readonly description: string | undefined;
+}
+
+const GHOST = 'ghost';
+const VERDICT_CHECK = 'review/verdict';
+const PASSED_CONCLUSIONS: readonly string[] = Object.freeze(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
+const RUNNING_STATES: readonly string[] = Object.freeze(['PENDING', 'EXPECTED']);
+
+function stepOf(current: unknown, key: string): unknown {
+  const found: unknown = isRecordOrArray(current) ? Reflect.get(current, key) : undefined;
+  return found;
+}
+
+function at<T>(
+  value: unknown,
+  keys: readonly string[],
+  is: (found: unknown) => found is T,
+): T | undefined {
+  let current: unknown = value;
+  for (const key of keys) current = stepOf(current, key);
+  return is(current) ? current : undefined;
+}
+
+function listOf<T>(
+  value: unknown,
+  parse: (item: unknown) => T | undefined,
+): readonly T[] | undefined {
+  if (!isArray(value)) return undefined;
+  const items = value.map(parse);
+  const found = items.filter((item) => item !== undefined);
+  return found.length === items.length ? found : undefined;
+}
+
+function textOf(value: unknown, key: string): string | undefined {
+  return at(value, [key], isString);
+}
+
+function loginOf(value: unknown, key: string): string {
+  return at(value, [key, 'login'], isString) ?? GHOST;
+}
+
+function issueNumberOf(url: string): number | undefined {
+  const number = Number(url.split('/').at(-1));
+  return Number.isInteger(number) ? number : undefined;
+}
+
+function commentOf(value: unknown): BoardComment | undefined {
+  const id = at(value, ['id'], isNumber);
+  const issue = issueNumberOf(textOf(value, 'issue_url') ?? '');
+  const fields = [
+    textOf(value, 'body'),
+    textOf(value, 'created_at'),
+    textOf(value, 'updated_at'),
+    textOf(value, 'html_url'),
+  ];
+  const [body, createdAt, updatedAt, url] = fields;
+  if (id === undefined || issue === undefined) return undefined;
+  if (body === undefined || createdAt === undefined) return undefined;
+  if (updatedAt === undefined || url === undefined) return undefined;
+  return { id, issue, author: loginOf(value, 'user'), createdAt, updatedAt, url, body };
+}
+
+export function commentsOf(value: unknown): readonly BoardComment[] | undefined {
+  return listOf(value, commentOf);
+}
+
+function labelsOf(value: unknown): readonly string[] | undefined {
+  return listOf(at(value, ['labels', 'nodes'], isArray), (node) => textOf(node, 'name'));
+}
+
+function issueOf(value: unknown): IssueFacts | undefined {
+  const number = at(value, ['number'], isNumber);
+  const title = textOf(value, 'title');
+  const labels = labelsOf(value);
+  return number === undefined || title === undefined || labels === undefined
+    ? undefined
+    : { number, title, labels };
+}
+
+function runStateOf(status: string, conclusion: string): CheckState {
+  if (status !== 'COMPLETED') return 'running';
+  return PASSED_CONCLUSIONS.includes(conclusion) ? 'passed' : 'failed';
+}
+
+function statusStateOf(state: string): CheckState {
+  if (state === 'SUCCESS') return 'passed';
+  return RUNNING_STATES.includes(state) ? 'running' : 'failed';
+}
+
+function contextOf(node: unknown): readonly Context[] {
+  const kind = textOf(node, '__typename');
+  const name = textOf(node, kind === 'CheckRun' ? 'name' : 'context');
+  if (name === undefined) return [];
+  if (kind === 'CheckRun') {
+    const state = runStateOf(textOf(node, 'status') ?? '', textOf(node, 'conclusion') ?? '');
+    return [{ name, state, description: undefined }];
+  }
+  const state = statusStateOf(textOf(node, 'state') ?? '');
+  return kind === 'StatusContext'
+    ? [{ name, state, description: textOf(node, 'description') }]
+    : [];
+}
+
+function contextsOf(value: unknown): readonly Context[] {
+  const keys = ['commits', 'nodes', '0', 'commit', 'statusCheckRollup', 'contexts', 'nodes'];
+  return (at(value, keys, isArray) ?? []).flatMap(contextOf);
+}
+
+function headOf(
+  value: unknown,
+): Pick<PullFacts, 'title' | 'url' | 'updatedAt' | 'body' | 'headSHA'> | undefined {
+  const title = textOf(value, 'title');
+  const url = textOf(value, 'url');
+  const updatedAt = textOf(value, 'updatedAt');
+  const body = textOf(value, 'body');
+  const headSHA = textOf(value, 'headRefOid');
+  if (title === undefined || url === undefined || updatedAt === undefined) return undefined;
+  return body === undefined || headSHA === undefined
+    ? undefined
+    : { title, url, updatedAt, body, headSHA };
+}
+
+function pullOf(value: unknown): PullFacts | undefined {
+  const head = headOf(value);
+  const number = at(value, ['number'], isNumber);
+  const draft = at(value, ['isDraft'], isBoolean);
+  const labels = labelsOf(value);
+  const closing = listOf(at(value, ['closingIssuesReferences', 'nodes'], isArray), issueOf);
+  if (head === undefined || number === undefined || draft === undefined) return undefined;
+  if (labels === undefined || closing === undefined) return undefined;
+  const contexts = contextsOf(value);
+  const verdict = contexts.find((context) => context.name === VERDICT_CHECK)?.description;
+  const checks = contexts.map(({ name, state }) => ({ name, state }));
+  return {
+    ...head,
+    number,
+    author: loginOf(value, 'author'),
+    draft,
+    labels,
+    checks,
+    closing,
+    verdict,
+  };
+}
+
+export function graphOf(value: unknown, numbers: readonly number[]): GraphAnswer | string {
+  const errors = at(value, ['errors'], isArray);
+  if (errors !== undefined) return textOf(errors.at(0), 'message') ?? 'GraphQL error';
+  const repository = at(value, ['data', 'repository'], isRecord);
+  const pulls = listOf(at(repository, ['pullRequests', 'nodes'], isArray), pullOf);
+  if (pulls === undefined) return 'GraphQL answer has no pull requests';
+  return {
+    kind: 'ok',
+    pulls,
+    issues: numbers.flatMap(
+      (number) => issueOf(at(repository, [`i${String(number)}`], isRecord)) ?? [],
+    ),
+    sweepLog: at(repository, ['sweepLog', 'nodes', '0', 'number'], isNumber),
+    questionsWaiting: at(value, ['data', 'waiting', 'issueCount'], isNumber),
+  };
+}
+
+function keptAt(comment: BoardComment, sweepLog: number, now: number): boolean {
+  const time = timeOf(comment.updatedAt);
+  return time >= now - DAY_MS || (comment.issue === sweepLog && time >= now - SWEEP_LOG_WINDOW_MS);
+}
+
+export function mergeComments(
   held: readonly BoardComment[],
   fresh: readonly BoardComment[],
   sweepLog: number,
   now: number,
-) => readonly BoardComment[] = notImplemented;
+): readonly BoardComment[] {
+  const byID = new Map<number, BoardComment>();
+  for (const comment of [...held, ...fresh]) {
+    const known = byID.get(comment.id);
+    if (known === undefined || timeOf(comment.updatedAt) >= timeOf(known.updatedAt)) {
+      byID.set(comment.id, comment);
+    }
+  }
+  return [...byID.values()]
+    .filter((comment) => keptAt(comment, sweepLog, now))
+    .toSorted((a, b) => firstDiff(timeOf(a.updatedAt) - timeOf(b.updatedAt), a.id - b.id));
+}
