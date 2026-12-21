@@ -1,0 +1,58 @@
+import type { Op } from '@better-effect/kernel';
+import type {
+  Command,
+  DeniedVariables,
+  Environment,
+  StateError,
+  TrackerError,
+} from '@better-effect/zf-model';
+import type { Exec, GitPort, Log } from '@better-effect/zf-ports';
+import type { GateName } from './gate-parse.ts';
+import type { GatePassStore } from './gate-pass-store.ts';
+
+export interface GateCommands {
+  readonly redScope: Command;
+  readonly cleanRoom: Command;
+  readonly cacheFolder: string;
+}
+export interface GateDeps {
+  readonly exec: Exec;
+  readonly git: GitPort;
+  readonly readText: (file: string) => Op<string | undefined, StateError>;
+  readonly exists: (file: string) => Op<boolean>;
+  readonly env: Environment;
+  readonly denied: DeniedVariables;
+  readonly passes: GatePassStore;
+  readonly runner: string | undefined;
+  readonly now: () => number;
+  readonly log: Log;
+}
+export interface GateInput {
+  readonly state: 'red' | 'green';
+  readonly slot: string;
+  readonly issue: number;
+  readonly runID: string;
+  readonly worktree: string;
+  readonly mainClone: string;
+  readonly runDir: string;
+  readonly round: number;
+  readonly expectedRedFailures: boolean;
+  readonly repository: string;
+  readonly pull:
+    | { readonly number: number; readonly branch: string; readonly body: string }
+    | undefined;
+  readonly commands: GateCommands;
+  readonly token: () => Op<string, TrackerError>;
+  readonly stopped: () => boolean;
+}
+export type GateResult =
+  | { readonly kind: 'pass'; readonly head: string; readonly notes: readonly string[] }
+  | { readonly kind: 'nothing-to-push' }
+  | {
+      readonly kind: 'follow-up';
+      readonly gate: GateName;
+      readonly why: string;
+      readonly logs: readonly string[];
+    }
+  | { readonly kind: 'failed'; readonly cause: string };
+export type Step = Exclude<GateResult, { readonly kind: 'pass' }> | { readonly kind: 'ok' };

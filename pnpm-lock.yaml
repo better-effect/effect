@@ -1218,6 +1218,9 @@ importers:
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model

@@ -15,6 +15,9 @@
       "path": "../../contracts/model/tsconfig.lib.json"
     },
     {
+      "path": "../../../packages/tools/io/tsconfig.lib.json"
+    },
+    {
       "path": "../../../packages/kernel/tsconfig.lib.json"
     },
     {

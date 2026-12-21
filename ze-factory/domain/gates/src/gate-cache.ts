@@ -1,0 +1,75 @@
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { attempt } from '@better-effect/zf-model';
+import { foundPass, passConfigOf, passedEarlierLine } from './gate-pass.ts';
+import type { GatePass, PassKey } from './gate-pass.ts';
+import type { Gate } from './gate-run.ts';
+import type { GateName } from './gate-parse.ts';
+import type { Step } from './gate-types.ts';
+
+export interface Cached {
+  readonly step: Step;
+  readonly note: string | undefined;
+}
+
+function baseOf(g: Gate): Op<string | undefined> {
+  return op('gate-cache-base')(async (ctx) => {
+    const base = await ctx.use(attempt(g.d.git.revParse('origin/main', g.i.worktree)));
+    const status = await ctx.use(attempt(g.d.git.status(g.i.worktree)));
+    return base.kind === 'ok' && status.kind === 'ok' && status.value.length === 0
+      ? base.value
+      : undefined;
+  });
+}
+
+function headOf(g: Gate): Op<string | undefined> {
+  return op('gate-cache-head')(async (ctx) => {
+    const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
+    return head.kind === 'ok' ? head.value : undefined;
+  });
+}
+
+function reused(g: Gate, found: GatePass): Cached {
+  g.d.log.event({
+    slot: g.i.slot,
+    event: 'gate-pass-reused',
+    detail: {
+      issue: g.i.issue,
+      gate: found.gate,
+      head: found.head,
+      base: found.base,
+      passedAt: found.passedAt,
+    },
+  });
+  return { step: { kind: 'ok' }, note: passedEarlierLine(found) };
+}
+
+function remember(g: Gate, key: PassKey): Op<void> {
+  return op('gate-cache-remember')(async (ctx) => {
+    if (g.i.stopped()) return;
+    const [base, head] = [await ctx.use(baseOf(g)), await ctx.use(headOf(g))];
+    if (base !== key.base || head !== key.head) return;
+    const now = g.d.now();
+    await ctx.use(
+      g.d.passes.save({ ...key, passedAt: now, issue: g.i.issue, runId: g.i.runID }, now),
+    );
+  });
+}
+
+export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>): Op<Cached> {
+  return op('gate-cached-step')(async (ctx) => {
+    const config = passConfigOf(name, g.i);
+    const { runner } = g.d;
+    const base =
+      config === undefined || runner === undefined ? undefined : await ctx.use(baseOf(g));
+    if (config === undefined || runner === undefined || base === undefined) {
+      return { step: await ctx.use(step), note: undefined };
+    }
+    const key: PassKey = { gate: name, config, head, base, runner };
+    const found = foundPass(await ctx.use(g.d.passes.read()), key);
+    if (found !== undefined) return reused(g, found);
+    const ran = await ctx.use(step);
+    if (ran.kind === 'ok') await ctx.use(remember(g, key));
+    return { step: ran, note: undefined };
+  });
+}

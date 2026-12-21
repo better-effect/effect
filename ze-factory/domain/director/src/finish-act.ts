@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS } from '@better-effect/zf-model';
+import { attempt, CORE_LABELS, valueOp } from '@better-effect/zf-model';
 import type {
   EffectKind,
   OrderInput,
@@ -122,7 +122,9 @@ function gateInputOf(
 ): GateInput {
   return {
     state,
+    slot: held.slot.slot,
     issue: held.run.issue,
+    runID: held.run.runId,
     worktree: held.run.worktree?.path ?? '',
     mainClone: a.d.mainClone,
     runDir: held.run.runDir,
@@ -181,6 +183,10 @@ const gates: Stage = (a, held) =>
             exists: a.d.exists,
             env: a.d.env,
             denied: a.d.denied,
+            passes: { read: () => valueOp([]), save: () => valueOp(undefined) },
+            runner: undefined,
+            now: () => a.d.clock.now(),
+            log: a.d.log,
           },
           gateInputOf(a, held, state, pull),
         ),

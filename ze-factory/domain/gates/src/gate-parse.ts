@@ -5,6 +5,7 @@ export type GateName =
   | 'clean-tree'
   | 'has-commits'
   | 'remote-moved'
+  | 'changed-lint'
   | 'preflight'
   | 'red-lint-types'
   | 'clean-room'
@@ -36,13 +37,22 @@ export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
         'clean-tree',
         'has-commits',
         'remote-moved',
+        'red-scope',
+        'clean-room',
+        'changed-lint',
+        'vocabulary',
         'preflight',
         'red-lint-types',
-        'clean-room',
-        'red-scope',
-        'vocabulary',
       ]
-    : ['clean-tree', 'has-commits', 'remote-moved', 'preflight', 'clean-room', 'vocabulary'];
+    : [
+        'clean-tree',
+        'has-commits',
+        'remote-moved',
+        'clean-room',
+        'changed-lint',
+        'vocabulary',
+        'preflight',
+      ];
 }
 
 export function parsePreflight(stdout: string): readonly GroupLine[] {
@@ -127,6 +137,32 @@ export const CHANGED_LINT_COMMAND: readonly string[] = Object.freeze([
   'tools:changed-lint',
   '--output-style=static',
 ]);
+
+export const PREFLIGHT_COMMAND: readonly string[] = Object.freeze(['pnpm', 'preflight']);
+export const VOCABULARY_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'run-many',
+  '-t',
+  'vocabulary',
+  '-p',
+  'tools',
+  '--output-style=static',
+]);
+export const RED_LINT_TYPES_COMMAND: readonly string[] = Object.freeze([
+  'pnpm',
+  'nx',
+  'affected',
+  '-t',
+  'lint,typecheck,build',
+  '--base=origin/main',
+]);
+export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>>> = Object.freeze({
+  'changed-lint': CHANGED_LINT_COMMAND,
+  vocabulary: VOCABULARY_COMMAND,
+  preflight: PREFLIGHT_COMMAND,
+  'red-lint-types': RED_LINT_TYPES_COMMAND,
+});
 
 export const GATE_LIMIT_MS = 7_200_000;
 
