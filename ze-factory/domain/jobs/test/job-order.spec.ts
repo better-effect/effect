@@ -246,6 +246,7 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(Object.keys(job)).toStrictEqual([
       'NX_CACHE_DIRECTORY',
       'NX_DAEMON',
+      'NX_NO_CLOUD',
       'AGENT_DIRECTOR_SLOT',
       'AGENT_DIRECTOR_JOB',
     ]);

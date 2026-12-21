@@ -185,6 +185,7 @@ interface Setup {
   readonly kind?: HarnessID;
   readonly place?: HarnessPlace | null;
   readonly harness?: RigOptions['harness'];
+  readonly shell?: RigOptions['shell'];
 }
 interface Bed {
   readonly rig: Rig;
@@ -200,6 +201,15 @@ function agentOf(patch: Partial<Agent>): Agent {
     status: 'idle',
     turn: 0,
     ...patch,
+  };
+}
+
+function rigExtras(setup: Setup): Partial<RigOptions> {
+  return {
+    ...(setup.wrap === undefined ? {} : { wrap: setup.wrap }),
+    ...(setup.place === undefined ? {} : { place: setup.place }),
+    ...(setup.harness === undefined ? {} : { harness: setup.harness }),
+    ...(setup.shell === undefined ? {} : { shell: setup.shell }),
   };
 }
 
@@ -224,9 +234,7 @@ function bed(setup: Setup = {}): Bed {
         ? { terminals: [{ name: SAMPLE_SLOT, address: 't1' }] }
         : { agents: [agentOf(agent)] }),
     },
-    ...(setup.wrap === undefined ? {} : { wrap: setup.wrap }),
-    ...(setup.place === undefined ? {} : { place: setup.place }),
-    ...(setup.harness === undefined ? {} : { harness: setup.harness }),
+    ...rigExtras(setup),
   });
   const files = new Set<string>(setup.files ?? [ORDER_FILE]);
   const deps: LaunchDeps = {
@@ -280,8 +288,14 @@ function slotOf(held: Bed): SlotRecord | undefined {
   return held.rig.cell.get().slots[0];
 }
 
+function sourcesEnv(text: string): boolean {
+  return text.startsWith(". '") || text.startsWith("source '");
+}
+
 function orderPrompts(core: FakeSessionHost): readonly (readonly unknown[])[] {
-  return callsOf(core, 'send').filter((args) => String(args[1]).includes(SAMPLE_RUN));
+  return callsOf(core, 'send').filter(
+    (args) => String(args[1]).includes(SAMPLE_RUN) && !sourcesEnv(String(args[1])),
+  );
 }
 
 describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try', () => {
@@ -370,7 +384,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
     const sends = callsOf(held.rig.core, 'send').map((args) => String(args[1]));
     expect(sends.findIndex((text) => text.startsWith('/bin/sh -c '))).toBeLessThan(
-      sends.findIndex((text) => text.includes(SAMPLE_RUN)),
+      sends.findIndex((text) => text.includes(SAMPLE_RUN) && !sourcesEnv(text)),
     );
   });
 
@@ -1081,5 +1095,56 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const second = await order(held);
     expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+  it('[ADLA-50] a start writes the environment into the run folder and types one short line that sources it (valid)', async () => {
+    const held = bed({ agent: null });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'started', beat: true });
+    const file = `${SAMPLE_RUN_DIR}/session-env.sh`;
+    const text = held.rig.written.get(file) ?? '';
+    expect(text).toContain("GH_CONFIG_DIR='");
+    expect(text).toContain("GIT_CONFIG_VALUE_0='no-push://agent-director'");
+    expect(text).toContain("NX_NO_CLOUD='true'");
+    expect(text).toContain('\nunset ');
+    const sends = callsOf(held.rig.core, 'send').map((args) => String(args[1]));
+    const typed = sends.filter(sourcesEnv);
+    expect(typed).toHaveLength(1);
+    expect(typed[0]?.startsWith(`. '${file}' && printf 'ad-env-%s-%s\\n' ok `)).toBe(true);
+    expect(sends.some((text) => text.includes('export '))).toBe(false);
+  });
+
+  it('[ADLA-51] an env file that cannot be written falls back to the long line, with the failure in the log (invalid)', async () => {
+    const held = bed({ agent: null });
+    const refused: Bed = {
+      ...held,
+      deps: {
+        ...held.deps,
+        writeText: (path) => async () =>
+          Promise.resolve(err(new StateError({ message: 'disk full', file: path, problems: [] }))),
+      },
+    };
+    await order(refused);
+    const sends = callsOf(held.rig.core, 'send').map((args) => String(args[1]));
+    expect(sends.filter(sourcesEnv)).toHaveLength(0);
+    expect(sends.filter((text) => text.startsWith('export GH_CONFIG_DIR='))).toHaveLength(1);
+    const logged = held.rig.log.events.find((entry) => entry.event === 'session-env-file-failed');
+    expect(logged?.detail).toStrictEqual({
+      file: `${SAMPLE_RUN_DIR}/session-env.sh`,
+      why: 'disk full',
+    });
+  });
+
+  it('[ADLA-52] a start of a fish terminal writes the fish file with the push guard last and sources it (exceptional)', async () => {
+    const held = bed({ agent: null, shell: 'fish' });
+    await order(held);
+    const file = `${SAMPLE_RUN_DIR}/session-env.fish`;
+    const text = held.rig.written.get(file) ?? '';
+    expect(text.trimEnd().split('\n').at(-1)).toBe(
+      'test "$GIT_CONFIG_VALUE_0" = no-push://agent-director',
+    );
+    const typed = callsOf(held.rig.core, 'send')
+      .map((args) => String(args[1]))
+      .filter(sourcesEnv);
+    expect(typed[0]?.startsWith(`source '${file}'; and printf `)).toBe(true);
   });
 });

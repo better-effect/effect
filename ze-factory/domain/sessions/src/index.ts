@@ -23,8 +23,10 @@ export { sendFollowUp, sendOrder } from './launch.ts';
 export { endSession } from './session-end.ts';
 export {
   DEFAULT_SHELL,
+  ENV_FILES,
   ENV_MARK,
   JOB_VARIABLE,
+  envFileText,
   envLine,
   jobSessionEnv,
   jobUnset,
@@ -34,6 +36,7 @@ export {
   sessionEnv,
   shellKindOf,
   shellQuote,
+  sourceLine,
 } from './session-env.ts';
 export type { SessionDeps } from './session-kit.ts';
 export { retryStart } from './session-start.ts';
