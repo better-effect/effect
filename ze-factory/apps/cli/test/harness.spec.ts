@@ -100,7 +100,7 @@ function wordsOf(calls: readonly ExecInput[]): readonly string[] {
   return calls.map((call) => [call.command, ...call.args].join(' '));
 }
 
-describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, a start with no place builds the same command as before and codex keeps its bypass word (AD-HAR-14a), a start with a place confines writes for codex and grok, adds the folders for Claude Code and gives OpenCode its root, with a path with a space kept as one word (AD-HAR-14b), a relative root or folder is left out (AD-HAR-14c), and the two interrupts that end Claude Code, Codex and Grok go out in one key call, the OpenCode key list holds the key lists of the other three (AD-HAR-22), the names and the login fixes are the old words (AD-HAR-23), only OpenCode strips the vendor (AD-HAR-24), and the settings of Claude Code come from the config folder (AD-HAR-25)', () => {
+describe('harness: unit tests generated from this BDD description: Given the commands of the four harnesses and their real outputs, When the version, the login kind, the models and the start arguments are read, Then each harness answers from its documented words only, a failure never throws, a start with no place builds the same command as before and codex keeps its bypass word (AD-HAR-14a), a start with a place confines writes for codex only, adds the folders for Claude Code, gives OpenCode its root and starts Grok in its root with no sandbox word and no folder word, with a path with a space kept as one word (AD-HAR-14b), a relative root or folder is left out (AD-HAR-14c), and the two interrupts that end Claude Code, Codex and Grok go out in one key call, the OpenCode key list holds the key lists of the other three (AD-HAR-22), the names and the login fixes are the old words (AD-HAR-23), only OpenCode strips the vendor (AD-HAR-24), and the settings of Claude Code come from the config folder (AD-HAR-25)', () => {
   it('[AD-HAR-01] each --version text gives its version: "2.1.352 (Claude Code)", "codex-cli 0.178.0", "opencode v2.5.1", "grok 1.0.112 (87734434fd21) [stable]" (valid)', async () => {
     const exec = fakeExec(versionRules());
     const found = await Promise.all(
@@ -349,16 +349,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
         slot: 's',
         place: { root: '/r', writable: [], confine: true },
       }),
-    ).toStrictEqual([
-      'grok',
-      '-m',
-      'grok-4.7',
-      '--always-approve',
-      '--cwd',
-      '/r',
-      '--sandbox',
-      'enabled',
-    ]);
+    ).toStrictEqual(['grok', '-m', 'grok-4.7', '--always-approve', '--cwd', '/r']);
     expect([claude, codex, grok].map((harness) => harness.session.startEnv('m'))).toStrictEqual([
       {},
       {},
@@ -373,7 +364,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
     return undefined;
   });
 
-  it('[AD-HAR-14b] with a place, codex and grok confine writes to the writable folders, claude adds the folders and opencode takes the root, and a path with a space stays one word (valid)', () => {
+  it('[AD-HAR-14b] with a place, codex confines writes to the writable folders, claude adds the folders, opencode takes the root and grok starts in the root with no sandbox and no folder word, and a path with a space stays one word (valid)', () => {
     const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
     if (
       claude === undefined ||
@@ -432,9 +423,6 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '--always-approve',
       '--cwd',
       '/work/tree a',
-      '--sandbox',
-      'enabled',
-      ...folders,
     ]);
     expect(opencode.session.startCommand(input)).toStrictEqual([
       'opencode',
@@ -443,7 +431,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '/work/tree a',
     ]);
     expect([claude, codex, opencode, grok].map((harness) => harness.session.sandbox)).toStrictEqual(
-      ['none', 'writes-confined', 'none', 'writes-confined'],
+      ['none', 'writes-confined', 'none', 'none'],
     );
     expect(codex.session.startCommand(input)).not.toContain(
       '--dangerously-bypass-approvals-and-sandbox',
@@ -451,7 +439,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
     return undefined;
   });
 
-  it('[AD-HAR-14c] a relative root is left out and a relative or repeated writable folder is dropped, while the sandbox words stay (invalid, exceptional)', () => {
+  it('[AD-HAR-14c] a relative root is left out and a relative or repeated writable folder is dropped, while the codex sandbox words stay and grok has none (invalid, exceptional)', () => {
     const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
     if (
       claude === undefined ||
@@ -474,11 +462,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
       ...tail,
     ]);
     expect(codex.session.startCommand(input)).not.toContain('-C');
-    expect(grok.session.startCommand(input).slice(-4)).toStrictEqual([
-      '--sandbox',
-      'enabled',
-      ...tail,
-    ]);
+    expect(grok.session.startCommand(input)).toStrictEqual(['grok', '-m', 'm', '--always-approve']);
     expect(grok.session.startCommand(input)).not.toContain('--cwd');
     expect(opencode.session.startCommand(input)).toStrictEqual([
       'opencode',
@@ -491,7 +475,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
         slot: 's',
         place: { root: '/r', writable: [], confine: true },
       }),
-    ).toStrictEqual(['grok', '-m', 'm', '--always-approve', '--cwd', '/r', '--sandbox', 'enabled']);
+    ).toStrictEqual(['grok', '-m', 'm', '--always-approve', '--cwd', '/r']);
     return undefined;
   });
 

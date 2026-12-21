@@ -27,6 +27,7 @@ export type StartResult =
       readonly start: 'needs-person' | 'not-started';
       readonly why: string;
       readonly screen?: string;
+      readonly exited?: true;
     };
 export interface EndInput {
   readonly slot: string;

@@ -10,6 +10,7 @@ export const DEFAULT_HEAVY_QUEUE: HeavyQueueConfig = Object.freeze({
 });
 export const HEAVY_WIDTH_MAX = 8;
 export const DEFAULT_HEAL_MAIN_CLONE = false;
+export const DEFAULT_SANDBOX_WORK_ORDERS = false;
 export interface DirectorConfig {
   readonly modelsFile: string;
   readonly repositoryFile: string;
@@ -39,4 +40,5 @@ export interface DirectorConfig {
   readonly harnesses?: readonly HarnessID[];
   readonly heavyQueue: HeavyQueueConfig;
   readonly healMainClone: boolean;
+  readonly sandboxWorkOrders: boolean;
 }

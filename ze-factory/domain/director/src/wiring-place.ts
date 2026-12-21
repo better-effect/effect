@@ -135,7 +135,7 @@ export function placeFor(
           gitDir,
         },
         room,
-        record.role === 'worker',
+        record.role === 'worker' && c.plan.config.sandboxWorkOrders,
       );
       if (verdict.kind === 'ok') return verdict.place;
       c.deps.log.event({ slot, event: 'place-refused', detail: { reason: verdict.why } });

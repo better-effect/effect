@@ -80,6 +80,21 @@ const ownerCheck: Check = (_deps, facts) => {
   }
 };
 
+function saveScreen(deps: LaunchDeps, facts: Facts, screen: string): Op<string, StateError> {
+  return op<{ errors: StateError }>('gate-save-start-screen')(async (ctx) => {
+    const { slot } = facts.input;
+    const file = runFile(facts.run, RUN_FILES.startScreen);
+    const saved = await ctx.use(tried(deps.writeText(file, screen)));
+    if (saved.ok) return file;
+    deps.log.event({
+      slot,
+      event: 'start-screen-not-saved',
+      detail: { file, why: saved.error.message },
+    });
+    return '';
+  });
+}
+
 function kept(
   deps: LaunchDeps,
   facts: Facts,
@@ -87,15 +102,8 @@ function kept(
 ): Op<SendOutcome, StateError> {
   return op<{ errors: StateError }>('gate-start-needs-person')(async (ctx) => {
     const { slot } = facts.input;
+    const saved = await ctx.use(saveScreen(deps, facts, started.screen ?? ''));
     const file = runFile(facts.run, RUN_FILES.startScreen);
-    const saved = await ctx.use(tried(deps.writeText(file, started.screen ?? '')));
-    if (!saved.ok) {
-      deps.log.event({
-        slot,
-        event: 'start-screen-not-saved',
-        detail: { file, why: saved.error.message },
-      });
-    }
     deps.notices.add(holdKey(slot));
     await ctx.use(patchSession(deps, slot, { state: 'needs-person' }));
     await ctx.use(setSummary(deps, slot, 'needs you'));
@@ -105,9 +113,23 @@ function kept(
     deps.log.event({
       slot,
       event: 'start-needs-person',
-      detail: { why: started.why, file: saved.ok ? file : '' },
+      detail: { why: started.why, file: saved },
     });
     return failed('start-needs-person');
+  });
+}
+
+function exited(
+  deps: LaunchDeps,
+  facts: Facts,
+  started: Exclude<StartResult, { readonly start: 'ready' }>,
+): Op<SendOutcome, StateError> {
+  return op<{ errors: StateError }>('gate-start-exited')(async (ctx) => {
+    const saved = await ctx.use(saveScreen(deps, facts, started.screen ?? ''));
+    deps.log.warn(
+      `agent-director: ${facts.input.slot} harness exited at start: ${started.why}${saved === '' ? '' : `. The screen is in ${saved}`}`,
+    );
+    return failed('start-exited', started.why);
   });
 }
 
@@ -130,6 +152,7 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
       }),
     );
     if (started.start === 'ready') return undefined;
+    if (started.exited === true) return ctx.use(exited(deps, facts, started));
     if ((started.screen?.trim() ?? '') !== '') return ctx.use(kept(deps, facts, started));
     return softOf(deps, facts, `session: ${started.why}`);
   });

@@ -138,6 +138,30 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     });
   });
 
+  it('[ADRF-09] the run-ended event of a run that a release request fails carries the reason of the request, and has none when the request has none (valid, exceptional)', async () => {
+    const reasoned = await started(seedOf());
+    await runFinish(reasoned, {
+      from: 'release',
+      outcome: 'failed',
+      cause: 'start-exited',
+      reason: 'Error: the harness refused its words',
+    });
+    expect(endedOf(reasoned)).toStrictEqual({
+      outcome: 'failed',
+      cause: 'start-exited',
+      reason: 'Error: the harness refused its words',
+      at: endedOf(reasoned)?.['at'],
+    });
+    const plain = await started(seedOf());
+    await runFinish(plain, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
+    expect(endedOf(plain)).toStrictEqual({
+      outcome: 'failed',
+      cause: 'session-not-ready',
+      reason: null,
+      at: endedOf(plain)?.['at'],
+    });
+  });
+
   it('[ADRF-07] the run-ended event of a run that ends on a result file that is refused carries the problems (invalid)', async () => {
     const bench = await started(
       seedOf({ resultText: JSON.stringify({ version: 1, runId: 'x' }), run: { gateRounds: 3 } }),

@@ -12,6 +12,7 @@ import { parseJson } from '@better-effect/tools-io';
 import {
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_HEAVY_QUEUE,
+  DEFAULT_SANDBOX_WORK_ORDERS,
   HEAVY_WIDTH_MAX,
   UsageError,
   isHarnessID,
@@ -52,6 +53,14 @@ function healOf(root: unknown, problems: string[]): boolean {
   const found = propertyOf(root, 'healMainClone', isBoolean);
   if (found === undefined) problems.push('healMainClone');
   return found ?? DEFAULT_HEAL_MAIN_CLONE;
+}
+
+function sandboxOf(root: unknown, problems: string[]): boolean {
+  if (!isRecord(root) || !Object.hasOwn(root, 'sandboxWorkOrders'))
+    return DEFAULT_SANDBOX_WORK_ORDERS;
+  const found = propertyOf(root, 'sandboxWorkOrders', isBoolean);
+  if (found === undefined) problems.push('sandboxWorkOrders');
+  return found ?? DEFAULT_SANDBOX_WORK_ORDERS;
 }
 
 export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {
@@ -127,6 +136,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     selfPaths: list(root, 'selfPaths'),
     heavyQueue: heavyQueueOf(root, problems),
     healMainClone: healOf(root, problems),
+    sandboxWorkOrders: sandboxOf(root, problems),
   };
   const harnesses = slugs(root, 'harnesses');
   return problems.length === 0

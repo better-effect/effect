@@ -130,6 +130,20 @@ function screenAfterStart(screen: string): Layer {
   });
 }
 
+function exitsAfterStart(output: string): Layer {
+  return (inner, base) => ({
+    ...inner,
+    send: (name, text) => async (ctx) => {
+      const result = await inner.send(name, text)(ctx);
+      if (text.startsWith('/bin/sh -c ') && text.includes("'claude'")) {
+        base.exitHarness(name);
+        base.setScreen(name, `$ ${text}\n${output}\n$ `);
+      }
+      return result;
+    },
+  });
+}
+
 const dropAfterPrompt: Layer = (inner, base) => ({
   ...inner,
   send: (name, text) => async (ctx) => {
@@ -270,7 +284,7 @@ function orderPrompts(core: FakeSessionHost): readonly (readonly unknown[])[] {
   return callsOf(core, 'send').filter((args) => String(args[1]).includes(SAMPLE_RUN));
 }
 
-describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, and no key goes into a dialog that is not on the closed list', () => {
+describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try', () => {
   it('[ADLA-01] an idle, cleared session gets the order and the turn starts', async () => {
     const held = bed();
     const result = await order(held);
@@ -963,6 +977,78 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const late = await order(held);
     expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
     expect(harnessStarts(held.rig.core)).toHaveLength(2);
+    expect(held.rig.written.has(START_SCREEN_FILE)).toBe(false);
+  });
+
+  it('[ADLA-46] a harness that exits at once with error lines ends the order as start-exited with the first non-blank line, saves the screen, tries no second start, holds no person and keeps the slot free (invalid)', async () => {
+    const screen = 'Error: --add-dir /x: sandbox profile does not let the session write there';
+    const held = bed({
+      agent: null,
+      wrap: layers(exitsAfterStart(`\n  ${screen}  \nsecond line`)),
+    });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({
+      kind: 'failed',
+      cause: 'start-exited',
+      reason: screen,
+    });
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+    expect(held.rig.written.get(START_SCREEN_FILE)).toContain(screen);
+    expect(held.rig.written.get(START_SCREEN_FILE)).toContain('second line');
+    expect(slotOf(held)?.session.state).toBe('not-started');
+    expect(held.rig.deps.notices.has(`hold:${SAMPLE_SLOT}`)).toBe(false);
+    expect(needsYou(held.rig.core)).toStrictEqual([]);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(await held.rig.core.foreground(SAMPLE_SLOT)({})).toStrictEqual({
+      kind: 'ok',
+      value: ['zsh'],
+    });
+    const next = bed({
+      agent: null,
+      run: { runId: 'run-next' },
+      wrap: layers(exitsAfterStart('')),
+    });
+    const again: Bed = { ...next, deps: { ...next.deps, memory: held.deps.memory } };
+    const retried = await order(again);
+    expect(valueOf(retried)).toMatchObject({ kind: 'waiting' });
+    expect(harnessStarts(again.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-47] the reason of start-exited is trimmed and has at most 300 characters (exceptional)', async () => {
+    const held = bed({ agent: null, wrap: layers(exitsAfterStart(`   ${'e'.repeat(400)}   `)) });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({
+      kind: 'failed',
+      cause: 'start-exited',
+      reason: 'e'.repeat(300),
+    });
+  });
+
+  it('[ADLA-48] a harness that exits at once with no text keeps the second start try and ends as session-not-ready after the five minutes (invalid)', async () => {
+    const held = bed({ agent: null, wrap: layers(exitsAfterStart('')) });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({
+      kind: 'waiting',
+      why: 'session: the harness exited at start',
+    });
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({
+      kind: 'waiting',
+      why: 'session: the harness exited at start',
+    });
+    expect(harnessStarts(held.rig.core)).toHaveLength(2);
+    await held.rig.clock.advance(300_000);
+    const late = await order(held);
+    expect(valueOf(late)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(held.rig.written.has(START_SCREEN_FILE)).toBe(false);
+  });
+
+  it('[ADLA-49] a harness that keeps running after the start line is not read as exited, and the order goes out as before (valid)', async () => {
+    const held = bed({ agent: null });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'started', beat: true });
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
     expect(held.rig.written.has(START_SCREEN_FILE)).toBe(false);
   });
 

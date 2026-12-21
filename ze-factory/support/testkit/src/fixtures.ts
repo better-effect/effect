@@ -19,6 +19,7 @@ import {
   BEAT_EVERY_MS,
   DEFAULT_BASE_REF,
   DEFAULT_HEAL_MAIN_CLONE,
+  DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
   ITEM_COOLDOWN_MS,
   LEASE_MS,
@@ -78,6 +79,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     selfPaths: ['agent-director', 'pick'],
     heavyQueue: DEFAULT_HEAVY_QUEUE,
     healMainClone: DEFAULT_HEAL_MAIN_CLONE,
+    sandboxWorkOrders: DEFAULT_SANDBOX_WORK_ORDERS,
     ...patch,
   };
 }

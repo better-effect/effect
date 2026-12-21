@@ -10,6 +10,7 @@ import type {
 } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { FinishResult, Steps, WatchMemory, WatchOutcome } from '../src/steps.ts';
+import type { SendOutcome } from '@better-effect/zf-sessions';
 import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
@@ -517,6 +518,33 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     await driven.until(() => tries.length > 1, RETRY_START_EVERY_MS / TICK_MS + 2);
     expect(tries).toHaveLength(2);
     expect((tries[1] ?? 0) - (tries[0] ?? 0)).toBeGreaterThanOrEqual(RETRY_START_EVERY_MS);
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-19] a failed send with a reason finishes the slot as a release with that cause and reason, and one without a reason has none (invalid, valid)', async () => {
+    const requests: unknown[] = [];
+    const outcomes: SendOutcome[] = [
+      { kind: 'failed', cause: 'start-exited', reason: 'Error: bad flag' },
+      { kind: 'failed', cause: 'session-not-ready' },
+    ];
+    const parts: TestDeps = build(
+      {
+        sendOrder: () => done(outcomes.shift() ?? { kind: 'waiting', why: 'later' }),
+        finishRun: (request) => {
+          requests.push(request);
+          return done(finished());
+        },
+      },
+      twoSlots({ phase: 'ordered', run: sampleRun() }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => requests.length >= 2)).toBe(true);
+    expect(requests).toMatchObject([
+      { from: 'release', outcome: 'failed', cause: 'start-exited', reason: 'Error: bad flag' },
+      { from: 'release', outcome: 'failed', cause: 'session-not-ready' },
+    ]);
+    expect(requests[1]).not.toHaveProperty('reason');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
   });

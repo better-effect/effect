@@ -19,6 +19,7 @@ export interface Ending {
   readonly from: FinishRequest['from'];
   readonly outcome?: FinishRequest['outcome'];
   readonly cause?: string;
+  readonly reason?: string;
   readonly made?: FinishRequest['made'];
   readonly stuck?: StuckReason;
 }
@@ -90,6 +91,7 @@ export function finishSlot(
       from: ending.from,
       ...(ending.outcome === undefined ? {} : { outcome: ending.outcome }),
       ...(ending.cause === undefined ? {} : { cause: ending.cause }),
+      ...(ending.reason === undefined ? {} : { reason: ending.reason }),
       ...(ending.made === undefined ? {} : { made: ending.made }),
     };
     const result = await task.use(context.steps.finishRun(request));
@@ -125,6 +127,7 @@ function afterSend(
             from: 'release',
             outcome: 'failed',
             cause: outcome.cause,
+            ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
           }),
         );
         return;

@@ -12,6 +12,7 @@ export { modelOfMessage } from './commit-model.ts';
 export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
 export {
   DEFAULT_HEAL_MAIN_CLONE,
+  DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
   HEAVY_WIDTH_MAX,
 } from './director-config.ts';
