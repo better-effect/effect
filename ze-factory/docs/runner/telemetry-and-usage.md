@@ -9,3 +9,12 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 ## The self-check
 
 - `self-check`: `node --conditions=@better-effect/source <root of the main clone>/ze-factory/apps/worker-report/src/main.ts --self` The runner runs it in the worktree of a run, from its root, before the release. Never in the main clone or in a scratch worktree. A run with no worktree skips it, and the trace note says `self-check: no worktree`. It prints `clean` and ends with 0, or it prints the files that are not committed and the count of commits that are not pushed, and ends with 1.
+
+## The usage of a run
+
+- The runner reads the usage of a run once, when it posts the trace. It reads no usage when the run sent no prompt: the trace then holds 0 and `usage=no-session`.
+- The cost is computed for each request from `ze-factory/support/pricing/prices.json`, with the long-context rates for a request over the threshold. A cost that the harness reports is not used.
+- A model of a run with no row adds its tokens to the line `unpriced:` of the trace and no cost. The run holds `cost=unpriced` only when the model of its own slot has no row. A start allows that only with `--allow-unpriced`.
+- When the telemetry has no data yet, the runner posts the trace with `unknown`, frees the slot, and reads again every 30 seconds for 3 minutes. When the data comes, it edits the first line of the trace.
+- The end line counts the traces that still hold `unknown` in `usage-unknown`.
+- Package: `ze-factory/support/pricing` holds the price table and the cost function.

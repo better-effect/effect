@@ -11,6 +11,20 @@ Each machine that runs agent slots has one local OpenTelemetry Collector. Claude
 
 Prompt text is in the events. This is necessary to find the slot of a session from the first line of its prompt.
 
+## The price of a run
+
+Each trace holds the cost of its run at the API list price. It compares runs and models. It is not the spend of a subscription.
+
+The price table is `ze-factory/support/pricing/prices.json`. The runner and the worker report read the same table.
+
+A start refuses a slot whose model has no row. The line names the model and the file. `--allow-unpriced` starts it anyway, and its traces hold `cost=unpriced`.
+
+A model that a run uses besides its slot model, and that has no row, does not make the run unpriced. The cost is the sum of the priced part. The line `unpriced: <model>:<tokens>` in the trace names the rest.
+
+To add a model: open the official price page of its vendor. Add a row under `models` with `input`, `cachedInput` and `output` in USD per million tokens. Add `longContext` when the page names a long-context tier. Put the address of the page in `source`. Set `checked` to the date you read the pages.
+
+OpenCode reports no tokens. Its traces hold `tokens=unknown usage=harness-reports-none`.
+
 ## Where it stays
 
 - The collector listens on `127.0.0.1:4317` (gRPC) and `127.0.0.1:4318` (HTTP) only.
