@@ -34,7 +34,11 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - The gates, the prepare steps and the plan measures of all slots use the same queue. Each gate marks its own commands. The gates `clean-room`, `changed-lint`, `vocabulary`, `preflight` and `red-lint-types` and the rerun of the specs that timed out are heavy. The git commands of the gates and the red-scope check are marked as not heavy and never wait. Self-check never waits.
 - With the width 1 of the config, no two heavy commands of the runner run at the same time. Two preflights at the same time make specs time out.
 - Jobs start in the order in which they arrive. A slot has one running job at a time. The next command of a slot goes to the back of the line.
-- Another runner home on the same machine takes its turn through the lane files in `~/.better-effect/heavy-lanes`. A lane is free when its holder is gone or its file is older than 3 hours.
+- Another runner home on the same machine takes its turn through the lane files in `~/.better-effect/heavy-lanes`. A lane file holds the pid of the holder, a random token and the time of the last heartbeat.
+- The holder refreshes the heartbeat every 30 seconds while its job runs. A lane is free when the pid is not alive or the heartbeat is older than 2 minutes. The heartbeat catches a pid that another process reuses.
+- A taker takes a free lane over with one atomic rename of the lane file. Only one taker wins the rename. A taker that finds another text in the renamed file than the text it judged free puts the text back and takes nothing.
+- A release removes the lane file only when the token in it is the token of the releaser.
+- When the lane folder cannot be written, the director warns once and the jobs run without a lane.
 - The queue logs the events `heavy-queued`, `heavy-started`, `heavy-ended` and `heavy-dropped`. A job that waits longer than `heavyQueue.slowWaitMinutes` of the config (10 minutes by default) also says so on the console.
 - Only the heavy command waits. The checks that read git run while another slot runs its preflight.
 

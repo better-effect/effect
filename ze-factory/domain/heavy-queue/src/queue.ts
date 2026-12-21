@@ -1,6 +1,6 @@
 import { map, recover } from '@better-effect/core';
-import { op, run } from '@better-effect/kernel';
-import type { Clock, Op } from '@better-effect/kernel';
+import { op, run, scope } from '@better-effect/kernel';
+import type { Clock, Op, Result } from '@better-effect/kernel';
 import { valueOp } from '@better-effect/zf-model';
 import type { JSONValue } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneHolder, LaneTaken, Log } from '@better-effect/zf-ports';
@@ -22,6 +22,7 @@ import {
 import type { HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
 
 export const DEFAULT_POLL_MS = 500;
+export const DEFAULT_BEAT_MS = 30_000;
 export const NO_LANE = -1;
 
 export interface HeavyQueueDeps {
@@ -35,6 +36,7 @@ export interface HeavyQueueOptions {
   readonly width: number;
   readonly slowWaitMs: number;
   readonly pollMs?: number;
+  readonly beatMs?: number;
 }
 export type Queued<A> =
   | { readonly kind: 'ran'; readonly value: A; readonly waitMs: number; readonly runMs: number }
@@ -56,7 +58,7 @@ type Turn = { readonly kind: 'turn'; readonly taken: LaneTaken } | { readonly ki
 const DROPPED: { readonly kind: 'dropped' } = Object.freeze({ kind: 'dropped' });
 
 function withoutLane(): LaneTaken {
-  return { lane: NO_LANE, release: () => valueOp(undefined) };
+  return { lane: NO_LANE, release: () => valueOp(undefined), refresh: () => valueOp(undefined) };
 }
 
 function attemptTake(lanes: HeavyLanes, holder: LaneHolder): Op<Take> {
@@ -71,8 +73,10 @@ function attemptTake(lanes: HeavyLanes, holder: LaneHolder): Op<Take> {
 export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): HeavyQueue {
   const { clock, log, lanes } = deps;
   const poll = options.pollMs ?? DEFAULT_POLL_MS;
+  const beat = options.beatMs ?? DEFAULT_BEAT_MS;
   let state = emptyQueue();
   let yieldUntil = 0;
+  let warned = false;
 
   const emit = (job: HeavyJob, event: string, detail: Record<string, JSONValue>): void => {
     log.event({ slot: job.slot, event, detail });
@@ -112,9 +116,12 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       const found = await ctx.use(attemptTake(lanes, holderOf(job, now)));
       if (found.kind === 'taken') return begin(job, found.taken, now);
       if (found.kind === 'busy') return undefined;
-      log.warn(
-        `heavy-queue: lanes are not usable (${found.text}); ${job.label} runs without a lane`,
-      );
+      if (!warned) {
+        warned = true;
+        log.warn(
+          `heavy-queue: lanes are not usable (${found.text}); ${job.label} runs without a lane`,
+        );
+      }
       return begin(job, withoutLane(), now);
     });
 
@@ -147,6 +154,25 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       }
     });
 
+  const beatLoop = (taken: LaneTaken): Op<never> =>
+    op('heavy-beat')(async (ctx) => {
+      for (;;) {
+        await clock.sleep(beat, { signal: ctx.signal });
+        await ctx.use(taken.refresh());
+      }
+    });
+
+  const withBeat = <A, E>(taken: LaneTaken, work: Op<A, E>): Op<A, E> => {
+    const held = scope<Result<A, E>, E>(async (s) => {
+      s.spawn(beatLoop(taken));
+      return s.spawn(work).done;
+    });
+    return async (given, ctx) => {
+      const outer = await held(given, ctx);
+      return outer.kind === 'ok' ? outer.value : outer;
+    };
+  };
+
   const finish = async (
     job: HeavyJob,
     taken: LaneTaken,
@@ -173,7 +199,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
         const startedAt = clock.now();
         let result: HeavyResult = 'failed';
         try {
-          const value = await ctx.use(work);
+          const value = await ctx.use(withBeat(turn.taken, work));
           result = 'ok';
           return {
             kind: 'ran',
