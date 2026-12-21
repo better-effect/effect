@@ -513,6 +513,8 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(exec.calls.map((call) => call.args)).toStrictEqual([
       [
         '-c',
+        'core.fsmonitor=false',
+        '-c',
         'core.quotePath=false',
         '--literal-pathspecs',
         'diff',
@@ -521,14 +523,28 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
         '--',
         'a b.txt',
       ],
-      ['-c', 'core.quotePath=false', '--literal-pathspecs', 'diff', ...fixed],
+      [
+        '-c',
+        'core.fsmonitor=false',
+        '-c',
+        'core.quotePath=false',
+        '--literal-pathspecs',
+        'diff',
+        ...fixed,
+      ],
     ]);
   });
 
-  it('[ADG-26] operationIn names the merge, rebase, cherry-pick or revert state file that exists in the git dir, and is undefined with none (valid, invalid)', async () => {
+  it('[ADG-26] operationIn names the merge, rebase, cherry-pick, revert or bisect state file that exists in the git dir, and is undefined with none (valid, invalid)', async () => {
     expect(valueOf(await git.operationIn(main)({}))).toBeUndefined();
     const gitDir = path.join(main, '.git');
-    for (const name of ['MERGE_HEAD', 'REBASE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
+    for (const name of [
+      'MERGE_HEAD',
+      'REBASE_HEAD',
+      'CHERRY_PICK_HEAD',
+      'REVERT_HEAD',
+      'BISECT_LOG',
+    ]) {
       writeFileSync(path.join(gitDir, name), 'x\n');
       expect(valueOf(await git.operationIn(main)({}))).toBe(name);
       rmSync(path.join(gitDir, name));
@@ -590,9 +606,110 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     const exec = scriptedExec();
     const recorded = gitPort({ mainClone: main, exec });
     valueOf(await recorded.stageAll(main)({}));
-    expect(exec.calls.map((call) => call.args.join(' '))).toStrictEqual(['add -A']);
+    expect(exec.calls.map((call) => call.args.join(' '))).toStrictEqual([
+      '-c core.hooksPath=/dev/null -c core.fsmonitor=false add -A',
+    ]);
     const outside = path.join(root, 'outside');
     mkdirSync(outside);
     expect(failureOf(await git.stageAll(outside)({}))).toBeInstanceOf(GitError);
+  });
+
+  it('[ADG-31] diffCachedRaw lists a nested repository and an embedded worktree as gitlinks of mode 160000 after stageAll, and nothing for a clean worktree (valid, invalid)', async () => {
+    const scratch = path.join(root, 'scratch-nested');
+    valueOf(
+      await git.addWorktree({ kind: 'detached', path: scratch, commitish: 'origin/main' })({}),
+    );
+    expect(valueOf(await git.diffCachedRaw(scratch)({}))).toBe('');
+    const nested = path.join(scratch, 'nested');
+    mkdirSync(nested);
+    sh(nested, 'init', '-b', 'main');
+    writeFileSync(path.join(nested, 'work.txt'), 'precious\n');
+    sh(nested, 'add', 'work.txt');
+    sh(nested, 'commit', '-m', 'inner');
+    writeFileSync(path.join(scratch, 'plain.txt'), 'plain\n');
+    valueOf(await git.stageAll(scratch)({}));
+    const lines = valueOf(await git.diffCachedRaw(scratch)({}))
+      .trim()
+      .split('\n');
+    expect(lines.map((line) => line.split(' ').slice(0, 2).join(' '))).toStrictEqual([
+      ':000000 160000',
+      ':000000 100644',
+    ]);
+  });
+
+  it('[ADG-32] writePatch lets git write the file itself, so bytes that are no UTF-8 survive, checkPatchApplied proves that the file round-trips, and a cut file or a file of other changes fails the check (valid, invalid, exceptional)', async () => {
+    const scratch = path.join(root, 'scratch-bytes');
+    const fresh = path.join(root, 'scratch-fresh');
+    for (const folder of [scratch, fresh]) {
+      valueOf(
+        await git.addWorktree({ kind: 'detached', path: folder, commitish: 'origin/main' })({}),
+      );
+    }
+    const bytes = Buffer.from([0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28, 0x0a]);
+    writeFileSync(path.join(scratch, 'blob.bin'), bytes);
+    writeFileSync(path.join(scratch, 'latin.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]));
+    valueOf(await git.stageAll(scratch)({}));
+    const file = path.join(root, 'saved.patch');
+    valueOf(await git.writePatch(scratch, file)({}));
+    valueOf(await git.checkPatchApplied(scratch, file)({}));
+    sh(fresh, 'apply', file);
+    expect(readFileSync(path.join(fresh, 'blob.bin')).equals(bytes)).toBe(true);
+    expect(readFileSync(path.join(fresh, 'latin.txt'))[3]).toBe(0xe9);
+    const whole = readFileSync(file);
+    const cut = path.join(root, 'cut.patch');
+    writeFileSync(cut, whole.subarray(0, Math.floor(whole.length / 2)));
+    expect(failureOf(await git.checkPatchApplied(scratch, cut)({}))).toBeInstanceOf(GitError);
+    const other = path.join(root, 'other.patch');
+    writeFileSync(
+      other,
+      'diff --git a/file.txt b/file.txt\n--- a/file.txt\n+++ b/file.txt\n@@ -1 +1,2 @@\n one\n+two\n',
+    );
+    expect(failureOf(await git.checkPatchApplied(scratch, other)({}))).toBeInstanceOf(GitError);
+  });
+
+  it('[ADG-33] writeGitFile and readGitFile keep a file in the git folder of the worktree, outside the tree, and a missing file reads as undefined (valid, invalid)', async () => {
+    const scratch = path.join(root, 'scratch-admin');
+    valueOf(
+      await git.addWorktree({ kind: 'detached', path: scratch, commitish: 'origin/main' })({}),
+    );
+    expect(valueOf(await git.readGitFile(scratch, 'room-prepared')({}))).toBeUndefined();
+    valueOf(await git.writeGitFile(scratch, 'room-prepared', 'abc\nhash\n')({}));
+    expect(valueOf(await git.readGitFile(scratch, 'room-prepared')({}))).toBe('abc\nhash\n');
+    expect(valueOf(await git.status(scratch)({}))).toStrictEqual([]);
+    expect(valueOf(await git.readGitFile(main, 'room-prepared')({}))).toBeUndefined();
+    const adminFile = sh(scratch, 'rev-parse', '--git-path', 'room-prepared');
+    expect(readFileSync(path.resolve(scratch, adminFile), 'utf8')).toBe('abc\nhash\n');
+  });
+
+  it('[ADG-34] status and ignored still list an untracked file and an ignored file when the repository config hides untracked files (invalid)', async () => {
+    writeFileSync(path.join(main, '.gitignore'), 'notes/\n');
+    sh(main, 'add', '.gitignore');
+    sh(main, 'commit', '-m', 'ignore');
+    sh(main, 'config', 'status.showUntrackedFiles', 'no');
+    writeFileSync(path.join(main, 'new.txt'), 'x');
+    mkdirSync(path.join(main, 'notes'));
+    writeFileSync(path.join(main, 'notes', 'a.md'), 'x');
+    expect(valueOf(await git.status(main)({}))).toStrictEqual(['?? new.txt']);
+    expect(valueOf(await git.ignored(main)({}))).toContain('notes/');
+  });
+
+  it('[ADG-35] status, ignored and the diff calls turn the file system monitor off, and checkPatchApplied runs git apply with the same word (exceptional)', async () => {
+    const exec = scriptedExec();
+    const recorded = gitPort({ mainClone: main, exec });
+    valueOf(await recorded.status(main)({}));
+    valueOf(await recorded.ignored(main)({}));
+    valueOf(await recorded.diffCachedRaw(main)({}));
+    valueOf(await recorded.writePatch(main, '/x.patch')({}));
+    valueOf(await recorded.checkPatchApplied(main, '/x.patch')({}));
+    expect(
+      exec.calls.every(
+        (call) =>
+          call.args.slice(0, 2).join(' ') === '-c core.fsmonitor=false' ||
+          call.args.slice(0, 2).join(' ') === '-c core.hooksPath=/dev/null',
+      ),
+    ).toBe(true);
+    expect(exec.calls.map((call) => call.args.join(' '))).toContain(
+      '-c core.fsmonitor=false apply --check --reverse --cached /x.patch',
+    );
   });
 });
