@@ -9,6 +9,7 @@ import {
   projectProblems,
   tagProblems,
 } from './support/ze-factory-tags.ts';
+import { sourceFiles, testkitImportProblems } from './support/ze-factory-scan.ts';
 
 const tempDirs: string[] = [];
 
@@ -30,7 +31,7 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-describe('ze-factory tags: unit tests generated from this BDD description: Given every project.json under ze-factory, When its tags are read, Then each has scope:tooling and exactly one zf:* tag from the known set, and its folder group matches the tag (ZFT-01, ZFT-02, ZFT-03, ZFT-04)', () => {
+describe('ze-factory tags: unit tests generated from this BDD description: Given every project.json under ze-factory, When its tags are read, Then each has scope:tooling and exactly one zf:* tag from the known set, and its folder group matches the tag (ZFT-01, ZFT-02, ZFT-03, ZFT-04, ZFT-05)', () => {
   it('[ZFT-01] every project under ze-factory has scope:tooling and exactly one zf tag, and the folder group matches it (valid)', () => {
     expect(projectFolders().length).toBeGreaterThanOrEqual(30);
     expect(projectProblems()).toStrictEqual([]);
@@ -103,6 +104,26 @@ describe('ze-factory tags: unit tests generated from this BDD description: Given
     });
     expect(projectProblems(root)).toStrictEqual([
       'ze-factory/domain/b: project.json has no readable tags list',
+    ]);
+  });
+
+  it('[ZFT-05] no src file outside src/testkit imports zf-testkit or a testkit subpath, and a synthetic file that does is reported (valid, invalid and exceptional)', () => {
+    expect(sourceFiles().length).toBeGreaterThan(200);
+    expect(testkitImportProblems()).toStrictEqual([]);
+    const root = workspaceWith({
+      'domain/a/src/ok.ts': "import { x } from '@better-effect/zf-model';\n",
+      'domain/a/src/bad.ts': "import { y } from '@better-effect/zf-testkit';\n",
+      'domain/a/src/bad-sub.ts': "export { z } from '@better-effect/zf-jobs/testkit';\n",
+      'domain/a/src/bad-rel.ts': "import { w } from './testkit/rig.ts';\n",
+      'domain/a/src/testkit/rig.ts': "import { y } from '@better-effect/zf-testkit';\n",
+      'domain/a/test/t.spec.ts': "import { y } from '@better-effect/zf-testkit';\n",
+      'domain/b/src/dir.ts/inner.txt': 'x',
+    });
+    expect(testkitImportProblems(root)).toStrictEqual([
+      'ze-factory/domain/a/src/bad-rel.ts: a src file outside src/testkit imports ./testkit/rig.ts',
+      'ze-factory/domain/a/src/bad-sub.ts: a src file outside src/testkit imports @better-effect/zf-jobs/testkit',
+      'ze-factory/domain/a/src/bad.ts: a src file outside src/testkit imports @better-effect/zf-testkit',
+      'ze-factory/domain/b/src/dir.ts: the file cannot be read',
     ]);
   });
 });
