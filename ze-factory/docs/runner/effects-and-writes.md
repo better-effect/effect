@@ -92,6 +92,15 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The runner releases the claim at the place that the row of the transition table gives.
 - The runner keeps the claim through the swap and releases it after the swap. An approval is no hand-off: the rule "release before the swap" does not apply.
 
+## Checks before the first write
+
+- The runner checks all effects of a result before it writes the first one. One failing check refuses the result with the refusal text of that effect. Nothing is written then.
+- The checks before the first write read the tracker and the git remote, and they write nothing. They are the body files, the references of placeholders, the shape of each effect, the label rules, the marker lines, the swap rows, the verdict status, and the guard of the first guarded effect.
+- The effects that are done are not checked again. An effect with an intent line in the ledger is checked only when it is written: its write may have landed.
+- A check that needs the state after an earlier effect of the same result waits for that effect. For example a marker that names the new head, or a swap that needs the verdict marker that the same result posts. The runner checks it right before its write, as it did before.
+- A status after a verdict comment of the same result is checked at once: the round and the kind of the verdict are known from the list.
+- A placeholder `{{url:N}}` or `{{issue:name}}` that names an earlier effect of the list waits for the receipt of that effect. A placeholder that names no earlier effect refuses the result before the first write.
+
 ## A result applied again
 
 - A result is applied again after a refusal or after a restart. The ledger `effects.jsonl` of the run folder lists the effects that are done.

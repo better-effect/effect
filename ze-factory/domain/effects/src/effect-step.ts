@@ -2,8 +2,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, isoOf, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
-import { checkEffect } from './effect-check.ts';
-import type { CheckEnv, CheckExtras, Refusal } from './effect-check.ts';
+import { checkEarly, checkEffect } from './effect-check.ts';
+import type { CheckEnv, CheckExtras, PlannedVerdict, Refusal } from './effect-check.ts';
 import { bodyOf, refsOf, unresolvedEnd } from './effect-body.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import { gather } from './effect-gather.ts';
@@ -73,7 +73,7 @@ function record(
   });
 }
 
-function extrasOf(
+export function extrasOf(
   d: EffectDeps,
   i: EffectInput,
   effect: ResultEffect,
@@ -105,13 +105,13 @@ function extrasOf(
   });
 }
 
-function refusalEnd(index: number, r: Refusal): EffectEnd {
+export function refusalEnd(index: number, r: Refusal): EffectEnd {
   return r.fail === undefined
     ? { kind: 'refused', index, why: r.why }
     : { kind: 'failed', index, cause: r.fail, retry: undefined, stop: undefined };
 }
 
-function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | undefined> {
+export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | undefined> {
   return op('effect-gathered')(async (ctx) => {
     const got = await ctx.use(
       attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
@@ -120,7 +120,12 @@ function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | undefined> {
   });
 }
 
-function invalidEnd(d: EffectDeps, run: RunRecord, index: number, why: string): Op<EffectEnd> {
+export function invalidEnd(
+  d: EffectDeps,
+  run: RunRecord,
+  index: number,
+  why: string,
+): Op<EffectEnd> {
   return op('effect-invalid-transition')(async (ctx) => {
     const owner = await ctx.use(attempt(readOwner(d.tracker, run)));
     if (owner.kind === 'ok' && owner.value.kind === 'lost') {
@@ -149,11 +154,17 @@ export function failedEnd(index: number, cause: string, retry?: string): EffectE
   return { kind: 'failed', index, cause, retry, stop: undefined };
 }
 
-function checkStep(
+export interface Early {
+  readonly changed: boolean;
+  readonly planned: PlannedVerdict | undefined;
+}
+
+export function checkStep(
   s: Step,
   g: Gathered,
   body: string,
   hadIntent: boolean,
+  early?: Early,
 ): Op<EffectEnd | undefined> {
   return op('effect-check')(async (ctx) => {
     const extras = await ctx.use(
@@ -168,7 +179,10 @@ function checkStep(
       table: s.d.table,
       extras,
     };
-    const verdict = checkEffect(s.effect, env);
+    const verdict =
+      early === undefined
+        ? checkEffect(s.effect, env)
+        : checkEarly(s.effect, { ...env, planned: early.planned }, early.changed);
     if (verdict === undefined) return undefined;
     return verdict.invalid
       ? ctx.use(invalidEnd(s.d, s.run, s.index, verdict.why))

@@ -208,16 +208,16 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.tracker.refs()).toContain(runOf(bench)?.claimRef);
   });
 
-  it('[EFX-11] reads the item once for guarded effects and never for unguarded ones', async () => {
+  it('[EFX-11] reads the item up front and again before the first guarded write, and never for unguarded effects', async () => {
     const guarded = seedBench(planSeed({ effects: [readyComment] }));
     await runBench(guarded, { [BODY]: PLAN_READY });
-    expect(guarded.eligibilityCalls).toHaveLength(1);
+    expect(guarded.eligibilityCalls).toHaveLength(2);
     const plain = seedBench({ state: 'decide', labels: ['stage:decide'], effects: waitOwner(1) });
     await runBench(plain);
     expect(plain.eligibilityCalls).toHaveLength(0);
   });
 
-  it('[EFX-12] stops at a refusal and keeps the effects before it', async () => {
+  it('[EFX-12] refuses the result at the bad effect before any effect is written', async () => {
     const bench = seedBench({
       state: 'decide',
       labels: ['stage:decide'],
@@ -225,8 +225,8 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     });
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'refused', index: 2 });
-    expect(runOf(bench)?.effectsDone).toBe(2);
-    expect(writes(bench)).toStrictEqual(['addLabel', 'addLabel']);
+    expect(runOf(bench)?.effectsDone).toBe(0);
+    expect(writes(bench)).toStrictEqual([]);
   });
 
   it('[EFX-13] refuses an open PR when the branch has an open PR and no intent', async () => {

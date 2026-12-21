@@ -4,6 +4,7 @@ import { entryFor, readLedger } from '@better-effect/zf-state';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
+import { upfront } from './effect-upfront.ts';
 import { currentRun, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
@@ -99,6 +100,12 @@ export function runEffects(d: EffectDeps, i: EffectInput): Op<EffectEnd, StateEr
     if (changed !== undefined) return changed;
     const effects = i.result.effects;
     const start = currentRun(d, i).effectsDone;
+    if (start < effects.length) {
+      const lost = await ctx.use(gateBefore(d, currentRun(d, i), start));
+      if (lost !== undefined) return lost;
+      const refused = await ctx.use(upfront(d, i));
+      if (refused !== undefined) return refused;
+    }
     const first = { guarded: false };
     let released = i.run.finish.released;
     for (let index = start; index < effects.length; index += 1) {
