@@ -276,20 +276,6 @@ export interface UpgradeReport {
   readonly polish?: { readonly harness: HarnessName; readonly rounds: readonly number[]; readonly remaining: number; readonly fencesPassed: boolean; readonly reverted: boolean };
 }
 
-/** Options of `eject` (QG-04). Its transforms are specified later (codemod.md Q-API-codemod-06). */
-export interface EjectOptions {
-  readonly tsconfig: string;
-  readonly include?: readonly string[];
-  /** Write nothing; only report what would change. */
-  readonly plan?: boolean;
-}
-
-/** What `eject` did. `clean` is true when no `@better-effect/*` import remains. */
-export interface EjectReport {
-  readonly files: readonly { readonly file: string; readonly changed: boolean }[];
-  readonly clean: boolean;
-}
-
 /** `better-effect check` with `--fix`, `--yes`, `--format=text|json|agent` and `--batch-size`. */
 export declare function check(options?: CheckOptions): Promise<CheckReport>;
 
