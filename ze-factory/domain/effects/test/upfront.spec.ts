@@ -53,13 +53,13 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
   });
 
   it('[UPF-04] a bad effect in the middle writes nothing (invalid)', async () => {
-    const wrongRound = `VERDICT: CHANGES_REQUESTED\nROUND: 2\nstage=code-review round=2 reviewer=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`;
+    const wrongSha = `VERDICT: CHANGES_REQUESTED\nROUND: 1\nstage=code-review round=1 reviewer=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${'c'.repeat(40)}`;
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
-    const end = await runBench(bench, { ...BODIES, 'bodies/verdict.md': wrongRound });
+    const end = await runBench(bench, { ...BODIES, 'bodies/verdict.md': wrongSha });
     expect(end).toStrictEqual({
       kind: 'refused',
       index: 1,
-      why: 'line 2 must be ROUND: 1, it is ROUND: 2',
+      why: `line 3: sha= must be ${SAMPLE_SHA}, it is ${'c'.repeat(40)}`,
     });
     expect(writes(bench)).toStrictEqual([]);
   });
@@ -118,7 +118,7 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
 
   it('[UPF-09] a snapshot that cannot be read leaves the checks to the single effects (exceptional)', async () => {
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
-    for (let n = 0; n < 8; n += 1) bench.tracker.failNext('issue', 'outage');
+    for (let n = 0; n < 16; n += 1) bench.tracker.failNext('issue', 'outage');
     const end = await runBench(bench, BODIES);
     expect(end).toMatchObject({ kind: 'failed', cause: 'snapshot-unreadable' });
     expect(writes(bench)).toStrictEqual([]);
@@ -161,7 +161,7 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     const badSwap: ResultEffect = {
       kind: 'swap-state-label',
       from: 'code-review',
-      to: 'green',
+      to: 'plan',
       row: 'no-such-row',
     };
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), badSwap]));
@@ -186,7 +186,7 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
   });
 
-  it('[UPF-14] a run that made no commit and writes sha=none in RED READY is refused with the head of the push (invalid)', async () => {
+  it('[UPF-14] a run that made no commit and writes sha=none in RED READY gets the head of the push in the written body (valid)', async () => {
     const effects: readonly ResultEffect[] = [
       { kind: 'push' },
       { kind: 'comment', on: 'issue', marker: 'tests-ready', bodyFile: 'bodies/ready.md' },
@@ -199,7 +199,14 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     });
     const ready = `RED READY round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=none`;
     const end = await runBench(bench, { 'bodies/ready.md': ready });
-    expect(end).toMatchObject({ kind: 'refused', index: 1 });
-    expect(JSON.stringify(end)).toContain(`sha= must be ${SAMPLE_SHA}, it is none`);
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
+    expect(
+      bench.tracker
+        .commentsOf(SAMPLE_ISSUE)
+        .map((comment) => comment.body)
+        .filter((body) => body.startsWith('RED READY')),
+    ).toStrictEqual([
+      `RED READY round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`,
+    ]);
   });
 });

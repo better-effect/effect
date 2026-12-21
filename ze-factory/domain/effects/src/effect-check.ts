@@ -15,7 +15,6 @@ import type { Gathered } from './effect-gather.ts';
 import { reviewProblem } from './effect-review.ts';
 import type { ReviewRead } from './effect-review.ts';
 import type { EffectOf } from './effect-types.ts';
-import type { MarkerKey } from './effect-checks.ts';
 import {
   approvedVerdict,
   markerKeyOfLine,
@@ -78,19 +77,12 @@ function noMarkerWhy(marker: string, env: CheckEnv): string {
   return `${marker} is no marker${text}; use one of: ${keys}`;
 }
 
-function wantedOn(key: MarkerKey | 'none', env: CheckEnv): 'pr' | 'issue' {
-  const verdict = key === 'verdict-approved' || key === 'verdict-changes-requested';
-  return verdict && (env.state === 'red-review' || env.state === 'code-review') ? 'pr' : 'issue';
-}
-
 function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdict {
   const key = e.marker === 'none' ? 'none' : markerKeyNamed(e.marker);
   if (key === undefined) return refuse(noMarkerWhy(e.marker, env));
   if (key !== 'none' && !eventMarkersOf(env.state, env.table).has(key)) {
     return refuse(`${key} is no event of ${env.state}; use one of: ${allowedKeysOf(env)}`);
   }
-  const want = wantedOn(key, env);
-  if (e.on !== want) return refuse(`${key} goes on the ${want}, not on the ${e.on}`);
   return refuse(
     full ? checkMarkerBody(key, env.body, env.g.facts) : checkMarkerLine(key, env.body),
   );

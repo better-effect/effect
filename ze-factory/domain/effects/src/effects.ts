@@ -4,6 +4,7 @@ import { entryFor, readLedger } from '@better-effect/zf-state';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
+import { resolveEffects } from './effect-resolve.ts';
 import { upfront } from './effect-upfront.ts';
 import { currentRun, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
@@ -94,16 +95,25 @@ function beforeEffect(s: Step, released: boolean): Op<Before, StateError> {
   });
 }
 
-export function runEffects(d: EffectDeps, i: EffectInput): Op<EffectEnd, StateError> {
+export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
-    const changed = await ctx.use(changedApplied(d, i));
+    const changed = await ctx.use(changedApplied(d, given));
     if (changed !== undefined) return changed;
-    const effects = i.result.effects;
-    const start = currentRun(d, i).effectsDone;
+    const start = currentRun(d, given).effectsDone;
+    const resolved = await ctx.use(resolveEffects(d, given, start));
+    if (resolved.notes.length > 0) {
+      d.log.event({
+        slot: given.slot,
+        event: 'effect-resolved',
+        detail: { replaced: [...resolved.notes] },
+      });
+    }
+    const i: EffectInput = { ...given, plan: resolved.plan };
+    const effects = resolved.effects;
     if (start < effects.length) {
       const lost = await ctx.use(gateBefore(d, currentRun(d, i), start));
       if (lost !== undefined) return lost;
-      const refused = await ctx.use(upfront(d, i));
+      const refused = await ctx.use(upfront(d, i, effects));
       if (refused !== undefined) return refused;
     }
     const first = { guarded: false };
