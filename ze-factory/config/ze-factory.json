@@ -48,5 +48,6 @@
   },
   "selfPaths": ["ze-factory"],
   "heavyQueue": { "width": 1, "slowWaitMinutes": 10 },
-  "healMainClone": false
+  "healMainClone": false,
+  "sandboxWorkOrders": false
 }

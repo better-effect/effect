@@ -8,6 +8,7 @@ import { roomPathOf, scratchRootOf } from '@better-effect/zf-worktrees';
 import {
   SAMPLE_MAIN_CLONE,
   SAMPLE_SLOT,
+  sampleConfig,
   sampleKnowledge,
   sampleRun,
   sampleSlot,
@@ -40,10 +41,12 @@ function contextOf(
   record: RunRecord | null,
   texts: Readonly<Record<string, string>> = {},
   role: SlotRole = 'worker',
+  sandboxWorkOrders = true,
 ) {
   const base = testDeps({
     state: sampleState({ slots: [sampleSlot({ phase: 'ordered', run: record, role })] }),
     texts,
+    plan: { config: sampleConfig({ sandboxWorkOrders }) },
   });
   const c: WiringContext = {
     plan: base.plan,
@@ -75,7 +78,7 @@ const OWN_TREE = {
   madeByThisRun: true,
 } as const;
 
-describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory read from the gitdir line of the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read, when the writable set holds the main clone or the common git directory, or when the room cannot be made', () => {
+describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory read from the gitdir line of the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read, when the writable set holds the main clone or the common git directory, or when the room cannot be made, and the flag confine is true only for a worker order when the config sandboxWorkOrders is true', () => {
   it('[ADPL-01] a worktree order gets the exact writable set of the worktree, never the main clone and never the whole common git directory (valid)', async () => {
     const { c } = contextOf(runWith(OWN_TREE), {
       [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n`,
@@ -272,6 +275,24 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
       'sweep',
     );
     expect((await valueOf(placeFor(tree.c)(SAMPLE_SLOT)))?.confine).toBe(false);
+  });
+
+  it('[ADPL-14] with the config sandboxWorkOrders off or missing, a worker order gets confine false and keeps its root and writable folders; a job order stays confine false when it is on (valid, invalid)', async () => {
+    const stood = { [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n` };
+    const on = await valueOf(placeFor(contextOf(runWith(OWN_TREE), stood).c)(SAMPLE_SLOT));
+    const off = await valueOf(
+      placeFor(contextOf(runWith(OWN_TREE), stood, 'worker', false).c)(SAMPLE_SLOT),
+    );
+    expect(on?.confine).toBe(true);
+    expect(off).toStrictEqual({ ...on, confine: false });
+    expect(off?.root).toBe(TREE);
+    expect(sampleConfig().sandboxWorkOrders).toBe(false);
+    const room = contextOf(runWith(null), {}, 'worker', false);
+    expect((await valueOf(placeFor(room.c)(SAMPLE_SLOT)))?.confine).toBe(false);
+    for (const role of ['sweep', 'watch', 'polish', 'heal'] as const) {
+      const job = contextOf(runWith(null), {}, role, true);
+      expect((await valueOf(placeFor(job.c)(SAMPLE_SLOT)))?.confine).toBe(false);
+    }
   });
 
   it('[ADPL-11] placeOfFacts gives confine true unless it is told otherwise (valid)', () => {

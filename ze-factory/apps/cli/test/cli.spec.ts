@@ -581,6 +581,28 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     }
   });
 
+  it('[AD-CLI-32] decodeConfig gives sandboxWorkOrders false when the key is missing and keeps true or false when it is set (valid)', () => {
+    const without = Object.fromEntries(
+      Object.entries(sampleConfig()).filter(([key]) => key !== 'sandboxWorkOrders'),
+    );
+    const none = decodeConfig(JSON.stringify(without));
+    expect(none.kind === 'ok' ? none.value.sandboxWorkOrders : undefined).toBe(false);
+    const on = decodeConfig(JSON.stringify({ ...sampleConfig(), sandboxWorkOrders: true }));
+    expect(on.kind === 'ok' ? on.value.sandboxWorkOrders : undefined).toBe(true);
+    const off = decodeConfig(JSON.stringify({ ...sampleConfig(), sandboxWorkOrders: false }));
+    expect(off.kind === 'ok' ? off.value.sandboxWorkOrders : undefined).toBe(false);
+  });
+
+  it('[AD-CLI-33] decodeConfig refuses a sandboxWorkOrders that is no boolean with a UsageError (invalid)', () => {
+    for (const bad of ['yes', 'true', 1, 0, null, [], {}]) {
+      const found = decodeConfig(JSON.stringify({ ...sampleConfig(), sandboxWorkOrders: bad }));
+      expect(found.kind === 'failure' ? found.error.message : 'ok').toBe(
+        'the config file has no valid sandboxWorkOrders',
+      );
+      if (found.kind === 'failure') expect(found.error).toBeInstanceOf(UsageError);
+    }
+  });
+
   it('[AD-CLI-15] a start outside a repository is a CheckFailed that names the clone (exceptional)', async () => {
     const w = world();
     const prompter = fakePrompter([]);
