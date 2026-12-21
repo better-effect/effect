@@ -54,8 +54,8 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
   it('[AGH-04] the commands that run no hook keep their words: status, head, merge --abort, worktree remove and restore (valid)', async () => {
     const exec = scriptedExec();
     const git = gitPort({ mainClone: MAIN, exec });
-    await git.status('/wt')({});
-    await git.head('/wt')({});
+    await git.status(MAIN)({});
+    await git.head(MAIN)({});
     await git.abortMerge('/wt')({});
     await git.removeWorktree('/wt', false)({});
     expect(commandsOf(exec)).toStrictEqual([

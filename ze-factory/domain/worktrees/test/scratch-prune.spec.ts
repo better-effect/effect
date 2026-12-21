@@ -2,7 +2,7 @@ import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
-import { FAKE_SHA, fakeGit } from '@better-effect/zf-testkit';
+import { FAKE_SHA, fakeGit, rawLine } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import type { LeftoverScope } from '../src/leftover.ts';
 import { pruneScratches } from '../src/scratch-prune.ts';
@@ -117,7 +117,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
     expect(saves.asked).toStrictEqual([{ runID: RUN, name: 'red-12-scratch' }]);
     expect(removes(git)).toStrictEqual([[SCRATCH, true]]);
     const order = git.calls.map((call) => call.method);
-    expect(order.indexOf('stageAll')).toBeLessThan(order.indexOf('writePatch'));
+    expect(order.indexOf('stageCopy')).toBeLessThan(order.indexOf('writePatch'));
     expect(order.indexOf('checkPatchApplied')).toBeLessThan(order.indexOf('removeWorktree'));
   });
 
@@ -216,7 +216,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
     expect((await pruned(empty, inputOf())).map((end) => end.kind)).toStrictEqual(['kept']);
     expect(removes(empty)).toStrictEqual([]);
     for (const method of [
-      'stageAll',
+      'stageCopy',
       'diffCachedRaw',
       'writePatch',
       'checkPatchApplied',
@@ -283,7 +283,7 @@ describe('scratch prune at start: unit tests generated from this BDD description
   it('[ADSP-11] a scratch that holds a nested repository stays with a reason and is never forced (invalid)', async () => {
     const git = world({
       statuses: { [SCRATCH]: ['?? nested/'] },
-      rawCached: ':000000 160000 0000000 1111111 A\tnested\n',
+      rawCached: rawLine({ path: 'nested', status: 'A', oldMode: '000000', newMode: '160000' }),
     });
     const saves = inputOf();
     expect(await pruned(git, saves)).toStrictEqual([

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
@@ -42,7 +43,34 @@ export interface GitSeed {
   readonly operation?: string;
   readonly operations?: Readonly<Record<string, string>>;
   readonly rawCached?: string;
+  readonly rawReal?: string;
+  readonly entries?: string;
+  readonly tags?: string;
+  readonly hashes?: Readonly<Record<string, string>>;
+  readonly nested?: Readonly<Record<string, readonly string[]>>;
+  readonly admins?: Readonly<Record<string, string | null>>;
   readonly gitFiles?: Readonly<Record<string, string>>;
+}
+
+export const RAW_OLD_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+export const RAW_NEW_SHA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+export function rawLine(input: {
+  readonly path: string;
+  readonly status?: string;
+  readonly oldMode?: string;
+  readonly newMode?: string;
+  readonly oldSha?: string;
+  readonly newSha?: string;
+}): string {
+  const head = [
+    `:${input.oldMode ?? '100644'}`,
+    input.newMode ?? '100644',
+    input.oldSha ?? RAW_OLD_SHA,
+    input.newSha ?? RAW_NEW_SHA,
+    input.status ?? 'M',
+  ].join(' ');
+  return `${head}\0${input.path}\0`;
 }
 
 export interface PushRecord {
@@ -125,13 +153,37 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
     operationIn: (cwd) =>
       inv('operationIn', [cwd], () => ok(seed.operations?.[cwd] ?? seed.operation)),
-    stageAll: (cwd) => inv('stageAll', [cwd], () => done),
-    diffCachedRaw: (cwd) =>
-      inv('diffCachedRaw', [cwd], () =>
-        ok(seed.rawCached ?? ':100644 100644 aaaa bbbb M\tx.txt\n'),
+    adminDir: (folder) =>
+      inv('adminDir', [folder], () => {
+        const seeded = seed.admins?.[folder];
+        const common = seed.commonDir ?? '/fake/main/.git';
+        return ok(
+          seeded === null
+            ? undefined
+            : (seeded ?? path.join(common, 'worktrees', path.basename(folder))),
+        );
+      }),
+    stageCopy: (cwd) => inv('stageCopy', [cwd], () => ok(`/fake-stage${cwd}/index`)),
+    dropStage: (index) => inv('dropStage', [index], () => done),
+    diffCachedRaw: (cwd, index) =>
+      inv('diffCachedRaw', index === undefined ? [cwd] : [cwd, index], () =>
+        ok(
+          index === undefined
+            ? (seed.rawReal ?? '')
+            : (seed.rawCached ?? rawLine({ path: 'x.txt' })),
+        ),
       ),
-    writePatch: (cwd, file) => inv('writePatch', [cwd, file], () => done),
-    checkPatchApplied: (cwd, file) => inv('checkPatchApplied', [cwd, file], () => done),
+    indexEntries: (cwd, index) =>
+      inv('indexEntries', index === undefined ? [cwd] : [cwd, index], () => ok(seed.entries ?? '')),
+    indexTags: (cwd) => inv('indexTags', [cwd], () => ok(seed.tags ?? '')),
+    hashFiles: (cwd, files) =>
+      inv('hashFiles', [cwd, files], () =>
+        ok(files.map((file) => seed.hashes?.[file] ?? RAW_NEW_SHA)),
+      ),
+    nestedGitPaths: (cwd) => inv('nestedGitPaths', [cwd], () => ok(seed.nested?.[cwd] ?? [])),
+    writePatch: (cwd, file, index) => inv('writePatch', [cwd, file, index], () => done),
+    checkPatchApplied: (cwd, file, index) =>
+      inv('checkPatchApplied', [cwd, file, index], () => done),
     readGitFile: (cwd, name) =>
       inv('readGitFile', [cwd, name], () => ok(gitFiles.get(`${cwd}::${name}`))),
     writeGitFile: (cwd, name, text) =>
