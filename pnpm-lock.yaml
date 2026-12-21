@@ -970,6 +970,22 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
+  ze-factory/apps/factory-board:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../domain/process-rules
+    devDependencies:
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
+
   ze-factory/apps/registry:
     dependencies:
       '@better-effect/kernel':

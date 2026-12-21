@@ -1,0 +1,305 @@
+import { describe, expect, it } from '@rstest/core';
+import {
+  factoryBoardState,
+  filterByContributor,
+  heldIssues,
+  markedComments,
+  skippedComments,
+} from '../src/index.ts';
+import type { BoardComment, BoardInput, FactoryBoardState, PullFacts } from '../src/index.ts';
+
+const NOW = Date.parse('2026-12-21T18:52:00Z');
+const SWEEP_LOG = 3050;
+const START_AT = '2026-12-21T15:25:53Z';
+const HEAD_FULL = '7bf2a9e2c588324a513bdacaaf0ddf9e795308e4';
+
+function urlOf(id: number, issue: number): string {
+  return `https://github.com/better-effect/effect/issues/${String(issue)}#issuecomment-${String(id)}`;
+}
+
+function comment(
+  id: number,
+  issue: number,
+  author: string,
+  body: string,
+  createdAt: string,
+  updatedAt: string = createdAt,
+): BoardComment {
+  return { id, issue, author, createdAt, updatedAt, url: urlOf(id, issue), body };
+}
+
+function claimBody(worker: string, leaseUntil: string, head = 'none'): string {
+  return `CLAIM stage=red worker=${worker} model=gpt-6-luna lease-until=${leaseUntil} step=in-red head=${head} run=${worker}@20261221T173253Z`;
+}
+
+function pull(number: number, author: string): PullFacts {
+  return {
+    number,
+    title: `title of #${String(number)}`,
+    url: `https://github.com/better-effect/effect/pull/${String(number)}`,
+    author,
+    draft: false,
+    labels: [],
+    headSHA: HEAD_FULL,
+    updatedAt: '2026-12-21T18:48:00Z',
+    body: 'text',
+    closing: [],
+    checks: [],
+    verdict: undefined,
+  };
+}
+
+function inputOf(
+  comments: readonly BoardComment[],
+  pulls: readonly PullFacts[] = [],
+  questionsWaiting: number | undefined = 4,
+): BoardInput {
+  return { comments, pulls, issues: [], sweepLog: SWEEP_LOG, questionsWaiting, now: NOW };
+}
+
+const START_THREE = comment(
+  9001,
+  SWEEP_LOG,
+  'valorkin',
+  `CONTRIBUTE START ${START_AT} start=valorkin/mac@20261221T152551Z login=valorkin machine=mac prefix=hd slots=hd-worker-1:codex:gpt-6-luna,hd-worker-2:codex:gpt-6-luna,hd-worker-3:codex:gpt-6-luna`,
+  START_AT,
+);
+
+const SCENE: readonly BoardComment[] = [
+  START_THREE,
+  comment(
+    100,
+    384,
+    'valorkin',
+    claimBody('valorkin/mac/hd-worker-1', '2026-12-21T19:21:48Z', HEAD_FULL),
+    '2026-12-21T17:32:53Z',
+    '2026-12-21T18:51:48Z',
+  ),
+  comment(
+    101,
+    385,
+    'valorkin',
+    claimBody('valorkin/mac/hd-worker-3', '2026-12-21T18:47:48Z'),
+    '2026-12-21T17:28:00Z',
+    '2026-12-21T18:17:48Z',
+  ),
+  comment(
+    102,
+    300,
+    'viktoriialurie',
+    claimBody('vl-luna-5', '2026-12-21T21:21:51Z'),
+    '2026-12-21T16:01:33Z',
+    '2026-12-21T18:51:59Z',
+  ),
+  comment(
+    103,
+    SWEEP_LOG,
+    'valorkin',
+    'JOB LEASE job=sweep holder=valorkin/mac/hd-sweep model=claude-opus-5-5 vendor=anthropic lease-until=2026-12-21T19:13:03Z run=valorkin/mac/hd-sweep@20261221T184500Z',
+    '2026-12-21T18:45:00Z',
+  ),
+  comment(
+    104,
+    3060,
+    'viktoriialurie',
+    'TRACE worker=vl-luna-5 model=gpt-6-luna run=vl-luna-5@20261221T160133Z outcome=handed-off off-path=0 tokens=100 cost=0.5\nread: ',
+    '2026-12-21T17:50:00Z',
+  ),
+  comment(
+    105,
+    3061,
+    'valorkin',
+    'TRACE worker=valorkin/mac/hd-worker-2 model=gpt-6-luna run=valorkin/mac/hd-worker-2@20261221T160133Z outcome=failed off-path=0 tokens=200 cost=1\nread: ',
+    '2026-12-21T17:55:00Z',
+  ),
+];
+
+function sceneState(): FactoryBoardState {
+  return factoryBoardState(
+    inputOf(SCENE, [pull(1, 'valorkin'), pull(2, 'viktoriialurie'), pull(3, 'alice')]),
+  );
+}
+
+describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25)', () => {
+  it('[FBM-21] the head counts one live runner, the slots that work, idle and expired of every card, the open pulls, the questions that wait and no skipped comment (valid)', () => {
+    const state = sceneState();
+    expect(state.head).toStrictEqual({
+      runnersLive: 1,
+      slotsWork: 2,
+      slotsIdle: 1,
+      slotsExpired: 1,
+      openPulls: 3,
+      questionsWaiting: 4,
+      skipped: 0,
+      firstSkippedURL: undefined,
+    });
+    expect(state.runners.map((card) => [card.login, card.status])).toStrictEqual([
+      ['valorkin', 'RUNS'],
+      ['viktoriialurie', 'NO START LINE'],
+    ]);
+    expect(state.jobs.map((row) => row.holder)).toStrictEqual([
+      'valorkin/mac/hd-sweep',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(state.pulls.map((row) => row.number)).toStrictEqual([1, 2, 3]);
+    const unknown = factoryBoardState(inputOf([], [], undefined));
+    expect(unknown.head).toStrictEqual({
+      runnersLive: 0,
+      slotsWork: 0,
+      slotsIdle: 0,
+      slotsExpired: 0,
+      openPulls: 0,
+      questionsWaiting: undefined,
+      skipped: 0,
+      firstSkippedURL: undefined,
+    });
+  });
+
+  it('[FBM-20] a comment with no marker word, a CLAIM with a missing field, an outcome that is not known, a start line with no login and a job that is not known do not throw, and the head counts the four refused marker comments with the link of the first (invalid and exceptional)', () => {
+    const comments: readonly BoardComment[] = [
+      comment(1, 5, 'valorkin', 'LGTM, thanks for the fix', '2026-12-21T10:00:00Z'),
+      comment(2, 5, 'valorkin', 'CLAIMING this one soon', '2026-12-21T10:01:00Z'),
+      comment(
+        3,
+        6,
+        'valorkin',
+        'CLAIM stage=red worker=w model=m step=in-red',
+        '2026-12-21T10:02:00Z',
+      ),
+      comment(
+        4,
+        7,
+        'valorkin',
+        'TRACE worker=w model=m run=w@20261221T100000Z outcome=exploded off-path=0 tokens=1 cost=0',
+        '2026-12-21T10:03:00Z',
+      ),
+      comment(
+        5,
+        SWEEP_LOG,
+        'valorkin',
+        'CONTRIBUTE START 2026-12-21T15:25:53Z start=x prefix=hd slots=a:codex:m',
+        '2026-12-21T10:04:00Z',
+      ),
+      comment(
+        6,
+        SWEEP_LOG,
+        'valorkin',
+        'JOB LEASE job=nap holder=a/b/c model=m vendor=v lease-until=2026-12-21T19:13:03Z run=none',
+        '2026-12-21T10:05:00Z',
+      ),
+      comment(
+        7,
+        8,
+        'valorkin',
+        claimBody('valorkin/mac/hd-worker-1', '2026-12-21T19:21:48Z'),
+        '2026-12-21T10:06:00Z',
+      ),
+    ];
+    const state = factoryBoardState(inputOf(comments));
+    expect(state.head.skipped).toBe(4);
+    expect(state.head.firstSkippedURL).toBe(urlOf(3, 6));
+    expect(state.runners).toStrictEqual([]);
+    expect(state.jobs.map((row) => row.holder)).toStrictEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(skippedComments(comments).map((item) => item.id)).toStrictEqual([3, 4, 5, 6]);
+    expect(skippedComments([])).toStrictEqual([]);
+  });
+
+  it('[FBM-19] the contributor filter keeps the cards, the pulls, the total rows and the events of one login, keeps the jobs and the list of contributors, and an empty or unknown login gives the whole board or empty lists (valid and exceptional)', () => {
+    const state = sceneState();
+    expect(state.contributors).toStrictEqual(['alice', 'valorkin', 'viktoriialurie']);
+    const filtered = filterByContributor(state, 'valorkin');
+    expect(filtered.runners.map((card) => card.login)).toStrictEqual(['valorkin']);
+    expect(filtered.pulls.map((row) => row.author)).toStrictEqual(['valorkin']);
+    expect(filtered.totals.rows.map((row) => row.login)).toStrictEqual(['valorkin']);
+    expect(filtered.events.map((event) => event.author)).toStrictEqual([
+      'valorkin',
+      'valorkin',
+      'valorkin',
+      'valorkin',
+    ]);
+    expect(filtered.jobs).toStrictEqual(state.jobs);
+    expect(filtered.contributors).toStrictEqual(state.contributors);
+    expect(filterByContributor(state, undefined)).toStrictEqual(state);
+    const nobody = filterByContributor(state, 'nobody');
+    expect(nobody.runners).toStrictEqual([]);
+    expect(nobody.pulls).toStrictEqual([]);
+    expect(nobody.totals.rows).toStrictEqual([]);
+    expect(nobody.events).toStrictEqual([]);
+    expect(nobody.jobs).toStrictEqual(state.jobs);
+  });
+
+  it('[FBM-26] a CONTRIBUTE START line on another issue than the sweep log is ignored, so it gives no card (invalid)', () => {
+    const elsewhere = comment(9002, 999, 'valorkin', START_THREE.body, START_AT);
+    expect(factoryBoardState(inputOf([elsewhere])).runners).toStrictEqual([]);
+    expect(
+      factoryBoardState(inputOf([START_THREE])).runners.map((card) => card.login),
+    ).toStrictEqual(['valorkin']);
+  });
+
+  it('[FBM-25] the held issues are the issues with a live claim in ascending order with no repeat, and the marked comments keep the comment next to its parsed marker and drop a comment with no marker (valid and exceptional)', () => {
+    const live = (id: number, issue: number, worker: string): BoardComment =>
+      comment(
+        id,
+        issue,
+        'valorkin',
+        claimBody(worker, '2026-12-21T19:21:48Z'),
+        '2026-12-21T17:32:53Z',
+      );
+    const released = comment(
+      204,
+      500,
+      'valorkin',
+      'RELEASED stage=red worker=valorkin/mac/hd-worker-3 lease-until=none reason=done run=valorkin/mac/hd-worker-3@20261221T173253Z',
+      '2026-12-21T18:00:00Z',
+    );
+    const plain = comment(206, 384, 'valorkin', 'a plain comment', '2026-12-21T18:30:00Z');
+    const comments = [
+      live(201, 3060, 'valorkin/mac/hd-worker-1'),
+      live(202, 384, 'valorkin/mac/hd-worker-2'),
+      live(203, 500, 'valorkin/mac/hd-worker-3'),
+      released,
+      comment(
+        205,
+        600,
+        'valorkin',
+        claimBody('valorkin/mac/hd-worker-4', '2026-12-21T18:47:48Z'),
+        '2026-12-21T17:00:00Z',
+      ),
+      plain,
+    ];
+    expect(heldIssues(comments, NOW)).toStrictEqual([384, 3060]);
+    expect(heldIssues([], NOW)).toStrictEqual([]);
+    const claim = comment(
+      100,
+      384,
+      'valorkin',
+      claimBody('valorkin/mac/hd-worker-1', '2026-12-21T19:21:48Z', HEAD_FULL),
+      '2026-12-21T17:32:53Z',
+      '2026-12-21T18:51:48Z',
+    );
+    expect(markedComments([claim, plain])).toStrictEqual([
+      {
+        comment: claim,
+        marker: {
+          kind: 'claim',
+          stage: 'red',
+          worker: 'valorkin/mac/hd-worker-1',
+          model: 'gpt-6-luna',
+          leaseUntil: '2026-12-21T19:21:48Z',
+          step: 'in-red',
+          head: HEAD_FULL,
+          run: 'valorkin/mac/hd-worker-1@20261221T173253Z',
+          id: 100,
+          createdAt: '2026-12-21T17:32:53Z',
+        },
+      },
+    ]);
+  });
+});
