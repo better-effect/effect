@@ -5,6 +5,7 @@ import {
   heldIssues,
   markedComments,
   skippedComments,
+  slotIssues,
 } from '../src/index.ts';
 import type { BoardComment, BoardInput, FactoryBoardState, PullFacts } from '../src/index.ts';
 
@@ -120,7 +121,7 @@ function sceneState(): FactoryBoardState {
   );
 }
 
-describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25)', () => {
+describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25); the open pulls of the head are the count of GitHub when it is known and more than the listed pulls (FBM-30); the slot issues are the issues of the newest marker and of the newest TRACE of each worker (FBM-31)', () => {
   it('[FBM-21] the head counts one live runner, the slots that work, idle and expired of every card, the open pulls, the questions that wait and no skipped comment (valid)', () => {
     const state = sceneState();
     expect(state.head).toStrictEqual({
@@ -301,5 +302,44 @@ describe('factory board state and filter: unit tests generated from this BDD des
         },
       },
     ]);
+  });
+
+  it('[FBM-30] the open pulls of the head are the pullsTotal of the input when it is given and higher than the listed pulls, and the number of the listed pulls when it is not given (valid and exceptional)', () => {
+    const listed = [pull(1, 'valorkin'), pull(2, 'alice')];
+    expect(factoryBoardState(inputOf([], listed)).head.openPulls).toBe(2);
+    expect(factoryBoardState({ ...inputOf([], listed), pullsTotal: 130 }).head.openPulls).toBe(130);
+    expect(factoryBoardState({ ...inputOf([], listed), pullsTotal: 2 }).head.openPulls).toBe(2);
+  });
+
+  it('[FBM-31] the slot issues are the issues of the newest marker and of the newest TRACE of each worker in ascending order with no repeat, and a comment with no marker adds none (valid and exceptional)', () => {
+    const trace = (id: number, issue: number, worker: string, at: string): BoardComment =>
+      comment(
+        id,
+        issue,
+        'valorkin',
+        `TRACE worker=${worker} model=gpt-6-luna run=${worker}@20261221T130000Z outcome=completed off-path=0 tokens=1 cost=0\nread: `,
+        at,
+      );
+    const comments = [
+      comment(
+        1,
+        500,
+        'valorkin',
+        claimBody('vl-luna-1', '2026-12-21T17:00:00Z'),
+        '2026-12-21T16:00:00Z',
+      ),
+      trace(2, 600, 'vl-luna-2', '2026-12-21T14:00:00Z'),
+      comment(
+        3,
+        601,
+        'valorkin',
+        'RELEASED stage=red worker=vl-luna-2 lease-until=none reason=handoff run=none',
+        '2026-12-21T14:39:00Z',
+      ),
+      comment(4, 700, 'valorkin', 'a text with no marker', '2026-12-21T14:39:00Z'),
+      trace(5, 600, 'vl-luna-3', '2026-12-21T14:40:00Z'),
+    ];
+    expect(slotIssues(comments)).toStrictEqual([500, 600, 601]);
+    expect(slotIssues([])).toStrictEqual([]);
   });
 });

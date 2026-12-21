@@ -45,6 +45,7 @@ export interface BoardInput {
   readonly issues: readonly IssueFacts[];
   readonly sweepLog: number;
   readonly questionsWaiting: number | undefined;
+  readonly pullsTotal?: number;
   readonly now: number;
 }
 

@@ -19,7 +19,7 @@ function headOf(
     slotsWork: count('WORKS'),
     slotsIdle: count('IDLE'),
     slotsExpired: count('EXPIRED'),
-    openPulls: input.pulls.length,
+    openPulls: input.pullsTotal ?? input.pulls.length,
     questionsWaiting: input.questionsWaiting,
     skipped: skipped.length,
     firstSkippedURL: skipped.at(0)?.url,

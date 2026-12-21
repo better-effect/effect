@@ -9,7 +9,7 @@ import {
   parseMarker,
   parseStartLine,
 } from '@better-effect/zf-process-rules';
-import { groupOf } from './order.ts';
+import { groupOf, newestFirst } from './order.ts';
 import type { BoardComment, MarkedComment } from './types.ts';
 
 const MARKER_WORDS: readonly string[] = Object.freeze(['CLAIM', 'RELEASED', 'TRACE']);
@@ -45,4 +45,15 @@ export function heldIssues(comments: readonly BoardComment[], now: number): read
     )
     .map(([issue]) => Number(issue))
     .toSorted((a, b) => a - b);
+}
+
+export function slotIssues(comments: readonly BoardComment[]): readonly number[] {
+  const groups = groupOf(markedComments(comments), (entry) => entry.marker.worker);
+  const items = [...groups.values()].flatMap((entries) => {
+    const newest = newestFirst(entries, (entry) => entry.comment);
+    return [newest.at(0), newest.find((entry) => entry.marker.kind === 'trace')];
+  });
+  return [...new Set(items.flatMap((entry) => entry?.comment.issue ?? []))].toSorted(
+    (a, b) => a - b,
+  );
 }

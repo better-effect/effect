@@ -11,6 +11,7 @@ export interface FetchInit {
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;
   readonly cache: 'no-store';
+  readonly redirect: 'error';
 }
 
 export type FetchLike = (url: string, init: FetchInit) => Promise<ResponseLike>;
@@ -46,6 +47,7 @@ export interface ReaderMemory {
   readonly issues: readonly IssueFacts[];
   readonly sweepLog: number;
   readonly questionsWaiting: number | undefined;
+  readonly pullsTotal: number | undefined;
   readonly etag: EtagMemory | undefined;
   readonly lastFullAt: number | undefined;
   readonly status: ReadStatus;
