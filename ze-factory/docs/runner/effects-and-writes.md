@@ -128,7 +128,12 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - A failed copy does not fail the run. The swap stays done, and the ledger keeps its outcome. The runner logs the event `stage-copy-failed`.
 - The copy is idempotent. A PR that holds the right label gets no write. A resumed swap whose write landed copies again.
 - The runner logs `stage-copied` with the label and the labels that it added and removed. It logs `stage-copy-skipped` with the reason when the PR is closed or does not close the issue.
-- In each claim tick that reads the board, the runner rebuilds the stage label of each open PR. The code is `ze-factory/domain/claims/src/stage-rebuild.ts`. A PR whose board labels differ from its issue is read again and repaired. At most 5 PRs are repaired in one tick.
+- In a claim pass that reads the board, the runner rebuilds the stage label of open PRs. The code is `ze-factory/domain/claims/src/stage-rebuild.ts`. A PR whose board labels differ from its issue is read again and repaired. The rebuild reads the PR first and the issue last, so the issue label is the newest fact before the write.
+- The rebuild repairs at most 5 PRs in one pass.
+- The rebuild runs only in a pass that has a free slot, no hold and no new claim.
+- The rebuild covers the PRs whose issue is open and on the board page.
+- A PR of any author whose first line is `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
+- The rebuild stops at its first failed write. A PR that failed twice waits until its `updated_at` changes. The whole pass has a limit of 30 seconds. On the limit, or on a thrown error, the runner logs `stage-rebuild-timeout` or `stage-rebuild-failed` and returns. The result of the claim pass never changes.
 - The first ticks after a start set the label on each open PR that has none.
 - A route never reads the stage label of a PR. It reads the issue.
 

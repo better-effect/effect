@@ -4,7 +4,12 @@
 - Rebuild a derived view only from its authority. Never rebuild it from another copy.
 - The stage label of a PR is the one view that you rebuild from another copy. Its authority is the stage label of its issue.
 - The PR of an issue is an open PR whose body starts with the line `Closes #<n>`.
-- The runner rebuilds the stage label of each open PR. It does this in each claim tick that reads the board.
+- The runner rebuilds the stage label of open PRs. It does this in a claim pass that reads the board.
+- The rebuild repairs at most 5 PRs in one pass.
+- The rebuild runs only in a pass that has a free slot, no hold and no new claim.
+- The rebuild covers the PRs whose issue is open and on the board page.
+- A PR of any author whose first line is `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
+- The rebuild stops at its first failed write and after 30 seconds. A failed PR waits until it changes.
 - A route never reads the stage label of a PR. It reads the issue.
 - A rebuild has three steps:
   1. Read the authority, and compute the value that the view must hold.
