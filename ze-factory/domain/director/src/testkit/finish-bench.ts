@@ -93,6 +93,7 @@ export function memoryPasses(): GatePassStore & { readonly all: readonly GatePas
 
 export function recordingQueue(queued: HeavyRequest[]): HeavyQueue {
   return {
+    waitingSince: () => undefined,
     run: <A, E>(
       request: HeavyRequest,
       _cancelled: () => boolean,
@@ -133,9 +134,9 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       timeline.push(`removeWorktree ${path}`);
       return b.git.removeWorktree(path, force);
     },
-    writePatch: (cwd, file) =>
+    writePatch: (cwd, file, index) =>
       op<{ errors: GitError }>('bench-write-patch')(async (ctx) => {
-        await ctx.use(b.git.writePatch(cwd, file));
+        await ctx.use(b.git.writePatch(cwd, file, index));
         const at = file.lastIndexOf('/');
         await ctx.use(
           attempt(

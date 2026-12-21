@@ -1,11 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,7 +39,7 @@ function sh(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-describe('scratch save on real git: unit tests generated from this BDD description. Given a main clone and a detached scratch worktree with real git. When the runner saves the changes of the scratch as a patch and removes it with force. Then a nested repository, an embedded worktree and a rebase in progress keep the scratch whole with all their work, bytes that are no UTF-8 come back byte for byte from the patch file that git wrote, a cut file is caught before the removal, and the base sha is in a side file so that the patch applies in a fresh worktree at that base.', () => {
+describe('scratch save on real git: unit tests generated from this BDD description. Given a main clone and a detached scratch worktree with real git. When the runner saves the changes of the scratch as a patch and removes it with force. Then a nested repository, an embedded worktree, a submodule whose diffs are ignored, a path named .git, a forged git file, a rebase, a sequencer or a bisect in progress, a file marked assume-unchanged or skip-worktree, a staged version that the files do not hold, and bytes that a git attribute changes keep the scratch whole with all their work and leave its index as it was, bytes that are no UTF-8 come back byte for byte from the patch file that git wrote, a cut file is caught before the removal even at a file border, a link at the patch path is never written through, and the base sha is in a side file so that the patch applies in a fresh worktree at that base.', () => {
   let root = '';
   let main = '';
   let git: GitPort;
@@ -174,8 +176,8 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     };
     const cutGit: GitPort = {
       ...git,
-      writePatch: (cwd, file) => {
-        const writing = git.writePatch(cwd, file);
+      writePatch: (cwd, file, index) => {
+        const writing = git.writePatch(cwd, file, index);
         return async () => {
           const result = await writing({});
           const text = readFileSync(file);
@@ -194,5 +196,187 @@ describe('scratch save on real git: unit tests generated from this BDD descripti
     );
     expect(outcome.kind === 'ok' ? outcome.value.kind : 'x').toBe('kept');
     expect(existsSync(scratch)).toBe(true);
+  });
+
+  const dirtyScratch = (name: string, file = 'file.txt', text = 'one\nchanged\n'): string => {
+    const scratch = worktree(name);
+    writeFileSync(path.join(scratch, file), text);
+    return scratch;
+  };
+
+  const keptWork = async (scratch: string): Promise<string> => {
+    const outcome = await saveOf(scratch);
+    expect(outcome.kind).toBe('kept');
+    expect(existsSync(scratch)).toBe(true);
+    expect(saved).toStrictEqual([]);
+    return outcome.kind === 'kept' ? outcome.reason : '';
+  };
+
+  const submoduleScratch = (name: string): string => {
+    const lib = path.join(root, `lib-${name}`);
+    sh(root, 'init', '-b', 'main', lib);
+    writeFileSync(path.join(lib, 'l.txt'), 'lib\n');
+    sh(lib, 'add', 'l.txt');
+    sh(lib, 'commit', '-m', 'lib');
+    sh(main, '-c', 'protocol.file.allow=always', 'submodule', 'add', lib, 'lib');
+    sh(main, 'commit', '-m', 'add submodule');
+    sh(main, 'push', 'origin', 'main');
+    const scratch = worktree(name);
+    sh(scratch, '-c', 'protocol.file.allow=always', 'submodule', 'update', '--init');
+    writeFileSync(path.join(scratch, 'lib', 'l.txt'), 'lib\nprecious inner edit\n');
+    return scratch;
+  };
+
+  it('[ADSG-07] an initialized submodule with an uncommitted edit inside keeps the scratch when the config says diff.ignoreSubmodules=all (invalid)', async () => {
+    const scratch = submoduleScratch('scratch-sub-config');
+    sh(main, 'config', 'diff.ignoreSubmodules', 'all');
+    const reason = await keptWork(scratch);
+    expect(reason).toBe(
+      `${scratch} holds a nested repository or worktree that a patch cannot hold`,
+    );
+    expect(readFileSync(path.join(scratch, 'lib', 'l.txt'), 'utf8')).toBe(
+      'lib\nprecious inner edit\n',
+    );
+  });
+
+  it('[ADSG-08] an initialized submodule with an uncommitted edit inside keeps the scratch when .gitmodules says ignore=all, and a changed file beside it does not make the scratch removable (invalid)', async () => {
+    const scratch = submoduleScratch('scratch-sub-file');
+    sh(scratch, 'config', '-f', '.gitmodules', 'submodule.lib.ignore', 'all');
+    writeFileSync(path.join(scratch, 'file.txt'), 'one\nbeside\n');
+    await keptWork(scratch);
+    expect(readFileSync(path.join(scratch, 'lib', 'l.txt'), 'utf8')).toBe(
+      'lib\nprecious inner edit\n',
+    );
+  });
+
+  it('[ADSG-09] an edit in a file marked assume-unchanged keeps the scratch with the edit and the index as it was (invalid)', async () => {
+    const scratch = worktree('scratch-assume');
+    sh(scratch, 'update-index', '--assume-unchanged', 'file.txt');
+    writeFileSync(path.join(scratch, 'file.txt'), 'hidden edit\n');
+    writeFileSync(path.join(scratch, 'other.txt'), 'other\n');
+    await keptWork(scratch);
+    expect(readFileSync(path.join(scratch, 'file.txt'), 'utf8')).toBe('hidden edit\n');
+    expect(sh(scratch, 'diff', '--cached', '--name-only')).toBe('');
+  });
+
+  it('[ADSG-10] an edit in a file marked skip-worktree keeps the scratch with the edit (invalid)', async () => {
+    const scratch = worktree('scratch-skip');
+    sh(scratch, 'update-index', '--skip-worktree', 'file.txt');
+    writeFileSync(path.join(scratch, 'file.txt'), 'hidden edit\n');
+    writeFileSync(path.join(scratch, 'other.txt'), 'other\n');
+    await keptWork(scratch);
+    expect(readFileSync(path.join(scratch, 'file.txt'), 'utf8')).toBe('hidden edit\n');
+  });
+
+  it('[ADSG-11] a file whose bytes a text=auto rule changes when it is staged keeps the scratch with the original bytes (invalid)', async () => {
+    writeFileSync(path.join(main, '.gitattributes'), '*.txt text=auto\n');
+    sh(main, 'add', '.gitattributes');
+    sh(main, 'commit', '-m', 'attributes');
+    sh(main, 'push', 'origin', 'main');
+    const scratch = dirtyScratch('scratch-eol', 'crlf.txt', 'a\r\nb\r\n');
+    const reason = await keptWork(scratch);
+    expect(reason).toContain('a git attribute or filter changed');
+    expect(readFileSync(path.join(scratch, 'crlf.txt'), 'utf8')).toBe('a\r\nb\r\n');
+  });
+
+  it('[ADSG-12] a staged version that the files do not hold keeps the scratch, and the real index is the one the model left (invalid)', async () => {
+    const scratch = dirtyScratch('scratch-staged-only', 'file.txt', 'staged version\n');
+    sh(scratch, 'add', 'file.txt');
+    writeFileSync(path.join(scratch, 'file.txt'), 'working version\n');
+    const before = sh(scratch, 'ls-files', '-s');
+    const reason = await keptWork(scratch);
+    expect(reason).toBe(`${scratch} has a staged version of file.txt that the files do not hold`);
+    expect(sh(scratch, 'ls-files', '-s')).toBe(before);
+    expect(sh(scratch, 'show', ':file.txt')).toBe('staged version');
+  });
+
+  it('[ADSG-13] a scratch that is kept for any reason has no new path staged in its real index (valid)', async () => {
+    const scratch = dirtyScratch('scratch-index-free', 'brand-new.txt', 'new\n');
+    sh(scratch, 'update-index', '--assume-unchanged', 'file.txt');
+    writeFileSync(path.join(scratch, 'file.txt'), 'hidden edit\n');
+    await keptWork(scratch);
+    expect(sh(scratch, 'diff', '--cached', '--name-only')).toBe('');
+    expect(sh(scratch, 'status', '--porcelain')).toContain('?? brand-new.txt');
+  });
+
+  it('[ADSG-14] a patch that is cut exactly at the border of a file is caught by the reverse apply into the staged index (exceptional)', async () => {
+    const scratch = worktree('scratch-border');
+    writeFileSync(path.join(scratch, 'a.txt'), 'first file\n');
+    writeFileSync(path.join(scratch, 'b.txt'), 'second file\n');
+    const cutting: PatchSink = {
+      fileOf: () => async () => Promise.resolve(ok(path.join(root, 'border.patch'))),
+      seal: () => async () => Promise.resolve(ok(true)),
+    };
+    const cutGit: GitPort = {
+      ...git,
+      writePatch: (cwd, file, index) => {
+        const writing = git.writePatch(cwd, file, index);
+        return async () => {
+          const result = await writing({});
+          const text = readFileSync(file, 'utf8');
+          writeFileSync(file, text.slice(0, text.indexOf('diff --git a/b.txt')));
+          return result;
+        };
+      },
+    };
+    const outcome = await run(
+      saveThenRemoveScratch(cutGit, {
+        path: scratch,
+        name: 'scratch-border',
+        lock: undefined,
+        sink: cutting,
+      }),
+    );
+    expect(outcome.kind === 'ok' ? outcome.value.kind : 'x').toBe('kept');
+    expect(existsSync(path.join(scratch, 'b.txt'))).toBe(true);
+  });
+
+  it('[ADSG-15] a link at the predictable patch path is never written through, the victim file stays whole and the scratch stays (invalid)', async () => {
+    const scratch = dirtyScratch('scratch-link');
+    const victim = path.join(root, 'victim.txt');
+    writeFileSync(victim, 'victim\n');
+    symlinkSync(victim, path.join(root, 'scratch-scratch-link.patch'));
+    const reason = await keptWork(scratch);
+    expect(reason).toContain('cannot be written');
+    expect(readFileSync(victim, 'utf8')).toBe('victim\n');
+    expect(lstatSync(path.join(root, 'scratch-scratch-link.patch')).isSymbolicLink()).toBe(true);
+  });
+
+  it('[ADSG-16] a nested path named .git that is no valid repository keeps the scratch with its files (invalid)', async () => {
+    const scratch = dirtyScratch('scratch-dotgit');
+    const inner = path.join(scratch, 'deep', 'inner');
+    mkdirSync(inner, { recursive: true });
+    writeFileSync(path.join(inner, '.git'), 'gitdir: /nonexistent/place\n');
+    writeFileSync(path.join(inner, 'work.txt'), 'precious\n');
+    const reason = await keptWork(scratch);
+    expect(reason).toBe(
+      `${scratch} holds a path named .git at ${path.join('deep', 'inner', '.git')}`,
+    );
+    expect(readFileSync(path.join(inner, 'work.txt'), 'utf8')).toBe('precious\n');
+  });
+
+  it('[ADSG-17] a sequencer folder or a BISECT_START file in the git folder keeps the scratch (invalid)', async () => {
+    for (const name of ['sequencer', 'BISECT_START']) {
+      const scratch = dirtyScratch(`scratch-${name.toLowerCase()}`);
+      const admin = sh(scratch, 'rev-parse', '--absolute-git-dir');
+      if (name === 'sequencer') mkdirSync(path.join(admin, name));
+      else writeFileSync(path.join(admin, name), 'main\n');
+      const outcome = await saveOf(scratch);
+      expect(outcome).toStrictEqual({
+        kind: 'kept',
+        reason: `an operation is in progress in it (${name})`,
+      });
+      expect(existsSync(scratch)).toBe(true);
+    }
+  });
+
+  it('[ADSG-18] a git file that a model forged to point at another git folder keeps the scratch, and nothing is read or removed through the fake (exceptional)', async () => {
+    const scratch = dirtyScratch('scratch-forged');
+    const fake = path.join(root, 'fake.git');
+    sh(root, 'init', '--bare', '-b', 'main', fake);
+    writeFileSync(path.join(scratch, '.git'), `gitdir: ${fake}\n`);
+    const reason = await keptWork(scratch);
+    expect(reason).toContain('cannot be read');
+    expect(readFileSync(path.join(scratch, 'file.txt'), 'utf8')).toBe('one\nchanged\n');
   });
 });

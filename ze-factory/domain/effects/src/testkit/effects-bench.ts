@@ -66,6 +66,7 @@ export interface BenchSeed {
   readonly labels?: readonly string[];
   readonly comments?: readonly TrackerComment[];
   readonly pulls?: readonly PullSnapshot[];
+  readonly pullLabels?: Readonly<Record<number, readonly string[]>>;
   readonly git?: GitSeed;
   readonly run?: Partial<RunRecord>;
   readonly result?: Partial<ResultFile>;
@@ -196,6 +197,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
       login: LOGIN,
       issues: [sampleIssue({ labels: seed.labels ?? [`stage:${state}`], ...seed.issue })],
       pulls: seed.pulls ?? [],
+      pullLabels: seed.pullLabels,
       refs: seed.refs ?? [runRecord.claimRef],
       threads: seed.threads,
       decisions: seed.decisions,

@@ -73,6 +73,7 @@ export function writes(bench: Bench): readonly string[] {
           'comments',
           'pull',
           'pullComments',
+          'pullLabels',
           'openPullOf',
           'queueState',
           'dependencies',

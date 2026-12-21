@@ -51,6 +51,7 @@ function pushSeed(patch: FinishSeed = {}): FinishSeed {
 
 function waitingQueue(): HeavyQueue {
   return {
+    waitingSince: () => undefined,
     run: <A, E>(
       _request: HeavyRequest,
       _cancelled: () => boolean,

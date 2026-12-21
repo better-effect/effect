@@ -205,7 +205,7 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     return { clock, queue, exec, waits, noteWait };
   }
 
-  it('[HVQ-24] a heavy command that waited behind another reports its wait to the owner once, after it ran (valid)', async () => {
+  it('[HVQ-27] a heavy command that waited behind another reports its wait to the owner once, after it ran (valid)', async () => {
     const { clock, queue, exec, waits, noteWait } = slowRig();
     const owner: QueuedOwner = {
       kind: 'gate',
@@ -227,7 +227,7 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     expect(waits).toStrictEqual([0, 2001]);
   });
 
-  it('[HVQ-25] a command that is not heavy and a command that is dropped report no wait, and an owner with no noteWait runs as before (invalid)', async () => {
+  it('[HVQ-28] a command that is not heavy and a command that is dropped report no wait, and an owner with no noteWait runs as before (invalid)', async () => {
     const { clock, queue, exec, waits, noteWait } = slowRig();
     const owner: QueuedOwner = {
       kind: 'gate',
@@ -254,7 +254,7 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     expect((await plain).kind).toBe('ok');
   });
 
-  it('[HVQ-26] a noteWait that fails does not fail the command or change its output (exceptional)', async () => {
+  it('[HVQ-29] a noteWait that fails does not fail the command or change its output (exceptional)', async () => {
     const { clock, queue, exec } = slowRig();
     const owner: QueuedOwner = {
       kind: 'gate',

@@ -82,7 +82,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     expect(bench.usageUnknown.size).toBe(0);
   });
 
-  it('[FIN-70] a first read with no data posts the trace at once, frees the slot, and a later read edits the comment (valid)', async () => {
+  it('[FIN-94] a first read with no data posts the trace at once, frees the slot, and a later read edits the comment (valid)', async () => {
     const bench = await started(completedSeed({ usages: [MISSING, REPORTED] }));
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished' });
@@ -101,7 +101,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     ]);
   });
 
-  it('[FIN-71] telemetry that stays empty for the stale limit gives six reads, no edit and a missing event (invalid)', async () => {
+  it('[FIN-95] telemetry that stays empty for the stale limit gives six reads, no edit and a missing event (invalid)', async () => {
     const bench = await started(completedSeed({ usages: [MISSING] }));
     await runFinish(bench);
     await lateRun(bench, STALE_MS / USAGE_RETRY_MS);
@@ -114,7 +114,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     expect([...bench.usageUnknown]).toStrictEqual([SAMPLE_RUN]);
   });
 
-  it('[FIN-72] a harness that reports no tokens posts its reason, starts no late task and counts as unknown (invalid)', async () => {
+  it('[FIN-96] a harness that reports no tokens posts its reason, starts no late task and counts as unknown (invalid)', async () => {
     const bench = await started(
       completedSeed({ usages: [gapUsage('harness-reports-none', PRICE)] }),
     );
@@ -126,7 +126,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     expect([...bench.usageUnknown]).toStrictEqual([SAMPLE_RUN]);
   });
 
-  it('[FIN-73] a failed edit is logged and never throws, and a stop during the wait reads once and ends (exceptional)', async () => {
+  it('[FIN-97] a failed edit is logged and never throws, and a stop during the wait reads once and ends (exceptional)', async () => {
     const failing = await started(completedSeed({ usages: [MISSING, REPORTED] }));
     await runFinish(failing);
     failing.tracker.failNext('editComment', 'outage');
@@ -143,7 +143,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     expect(events(stopped, 'trace-usage-missing')).toHaveLength(1);
   });
 
-  it('[FIN-74] the finish reads the usage once and the run-ended event holds the usage fields (valid)', async () => {
+  it('[FIN-98] the finish reads the usage once and the run-ended event holds the usage fields (valid)', async () => {
     const bench = await started(completedSeed({ usage: REPORTED }));
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { tokens: 920 } });
@@ -161,7 +161,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     ]);
   });
 
-  it('[FIN-80] a run that used a model with no price posts the priced cost and one unpriced line, and the edit of a late fill keeps the line (valid)', async () => {
+  it('[FIN-99] a run that used a model with no price posts the priced cost and one unpriced line, and the edit of a late fill keeps the line (valid)', async () => {
     const side = [{ model: 'codex-auto-review', tokens: 40 }];
     const priced = reportedUsage(COUNTS, 0.0123, PRICE, side);
     const bench = await started(completedSeed({ usages: [MISSING, priced] }));

@@ -1,20 +1,12 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
-import {
-  CLAIM_STEP,
-  byAge,
-  giveBackRef,
-  markersOf,
-  refIsIn,
-  stageLabelOf,
-  tried,
-} from './claim-io.ts';
+import { CLAIM_STEP, giveBackRef, markersOf, refIsIn, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
-import { withReadBack, leaseUntilOf, RUN_FILES } from '@better-effect/zf-model';
+import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
 import { claimLine, holderOf, newestOf, releasedLine } from '@better-effect/zf-process-rules';
-import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
+import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
 import type { Claimed } from './claim-types.ts';
@@ -29,30 +21,12 @@ export {
 export type { ClaimPorts } from './claim-io.ts';
 import { abandoned, begin, createClaimRef, readFresh, rejected } from './claim-start.ts';
 import type { Fresh, Started, Verdict } from './claim-start.ts';
+import { newestClaimOf, pausedVerdictOf, verdictOf } from './claim-verdict.ts';
 import type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export const POST_TRIES = 3;
-
-function newestClaimOf(markers: readonly ParsedMarker[], state: string): ClaimMarker | undefined {
-  return markers
-    .filter((marker): marker is ClaimMarker => marker.kind === 'claim' && marker.stage === state)
-    .toSorted(byAge)
-    .at(-1);
-}
-
-function verdictOf(ports: ClaimPorts, input: ClaimInput, runID: string, fresh: Fresh): Verdict {
-  const markers = markersOf(fresh.comments);
-  if (input.mode === 'takeover') {
-    const newest = newestClaimOf(markers, input.state);
-    if (newest !== undefined && newest.id !== input.seenClaimId) return 'stay';
-  }
-  const labelled =
-    fresh.issue.state === 'open' && fresh.issue.labels.includes(stageLabelOf(input.state));
-  const holder = holderOf(markers, ports.clock.now());
-  return labelled && (holder === undefined || holder.run === runID) ? 'go' : 'give-back';
-}
 
 function postClaim(
   ports: ClaimPorts,
@@ -186,7 +160,9 @@ function finishClaim(
     if (posted.kind === 'pending')
       return { kind: 'pending', why: 'the claim marker is unverified' };
     if (posted.kind === 'failed')
-      return ctx.use(abandoned(ports, input, started, 'the claim marker was refused'));
+      return ctx.use(
+        abandoned(ports, input, started, skipOf('unknown', 'the claim marker was refused')),
+      );
     await ctx.use(recordClaimPost(ports.state, input.slot, posted.id));
     const assigned = await ctx.use(tried(ports, () => ports.tracker.assign(input.issue)));
     if (!assigned.ok) {
@@ -212,13 +188,21 @@ function checked(
 ): Op<Fresh | ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-checked')(async (ctx) => {
     const fresh = await ctx.use(readFresh(ports, input));
-    if (!fresh.ok)
-      return ctx.use(abandoned(ports, input, started, 'the check after the create failed to read'));
+    if (!fresh.ok) {
+      const unread = skipOf('unknown', 'the check after the create failed to read');
+      return ctx.use(abandoned(ports, input, started, unread));
+    }
     const verdict = verdictFor(fresh.value);
     if (verdict === 'go') return fresh.value;
-    if (verdict === 'stay')
-      return ctx.use(rejected(ports, input, started, 'a newer claim took over'));
-    return ctx.use(abandoned(ports, input, started, 'the item changed after the create'));
+    if (verdict === 'stay' || verdict === 'stay-moved') {
+      const code = verdict === 'stay' ? 'live-claim' : 'stage-moved';
+      return ctx.use(rejected(ports, input, started, skipOf(code, 'a newer claim took over')));
+    }
+    const changed = skipOf(
+      verdict === 'moved' ? 'stage-moved' : 'live-claim',
+      'the item changed after the create',
+    );
+    return ctx.use(abandoned(ports, input, started, changed));
   });
 }
 
@@ -231,7 +215,9 @@ export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult,
     const started = await ctx.use(begin(ports, input));
     const head = await ctx.use(settle(ports.git.remoteHead('main')));
     const sha = head.kind === 'ok' ? head.value : undefined;
-    if (sha === undefined) return ctx.use(rejected(ports, input, started, 'no sha of main'));
+    if (sha === undefined) {
+      return ctx.use(rejected(ports, input, started, skipOf('unknown', 'no sha of main')));
+    }
     const created = await ctx.use(createClaimRef(ports, started.ref, sha));
     if (created !== 'created') {
       if (created === 'ambiguous') {
@@ -243,7 +229,8 @@ export function claimItem(ports: ClaimPorts, input: ClaimInput): Op<ClaimResult,
         await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
         return { kind: 'pending', why: 'the claim ref create is unclear: recover resolves it' };
       }
-      return ctx.use(rejected(ports, input, started, `claim ref ${created}`));
+      const code = created === 'exists' ? 'claim-ref' : 'unknown';
+      return ctx.use(rejected(ports, input, started, skipOf(code, `claim ref ${created}`)));
     }
     await ctx.use(ports.files.write(started.runDir, RUN_FILES.refCreated, ''));
     const found = await ctx.use(
@@ -279,13 +266,7 @@ export function continuePaused(
     );
     const { old } = input;
     const found = await ctx.use(
-      checked(ports, input, started, (fresh) => {
-        const markers = markersOf(fresh.comments);
-        const holder = holderOf(markers, ports.clock.now());
-        const labelled =
-          fresh.issue.state === 'open' && fresh.issue.labels.includes(stageLabelOf(input.state));
-        return labelled && (holder === undefined || holder.id === old.id) ? 'go' : 'stay';
-      }),
+      checked(ports, input, started, (fresh) => pausedVerdictOf(ports, { ...input, old }, fresh)),
     );
     if (!isFresh(found)) return found;
     const sha = await ctx.use(settle(ports.git.remoteHead('main')));

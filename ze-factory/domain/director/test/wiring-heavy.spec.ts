@@ -34,6 +34,7 @@ import type { TestDeps } from './support/context.ts';
 const OTHER_SLOT = 'mbp-worker-2';
 const OTHER_ISSUE = 77;
 const HOLD_MS = 15;
+const ANY_NUMBER: unknown = expect.any(Number);
 const ISO = '2026-12-18T10:00:00Z';
 const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
 
@@ -120,7 +121,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
         'heavy-queued',
         { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
       ],
-      [SAMPLE_SLOT, 'heavy-started', expect.objectContaining({ lane: 0 })],
+      [SAMPLE_SLOT, 'heavy-started', { waitMs: ANY_NUMBER, lane: 0 }],
       [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok', kind: 'prepare' })],
     ]);
     expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
@@ -228,6 +229,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
   it('[ADWH-07] a heavy command of the prepare context and of the request context adds its queue wait to the timing of the slot (valid)', async () => {
     const { c } = contextOf();
     const waiting: HeavyQueue = {
+      waitingSince: () => undefined,
       run: <A, E>(
         _request: HeavyRequest,
         _cancelled: () => boolean,
@@ -255,6 +257,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
   it('[ADWH-08] a wait of a slot whose run has no timing, or of a slot with no run, changes nothing and does not fail the command (exceptional)', async () => {
     const { c } = contextOf();
     const waiting: HeavyQueue = {
+      waitingSince: () => undefined,
       run: <A, E>(
         _request: HeavyRequest,
         _cancelled: () => boolean,

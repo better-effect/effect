@@ -1,9 +1,12 @@
-import type { Independence } from '@better-effect/zf-model';
+import type { Independence, SkipCode } from '@better-effect/zf-model';
 
 export type Eligibility =
   | { readonly kind: 'yes'; readonly independence: Independence | null }
-  | { readonly kind: 'no'; readonly why: string }
+  | { readonly kind: 'no'; readonly code: SkipCode; readonly why: string }
   | { readonly kind: 'unknown'; readonly why: string };
+export function refused(code: SkipCode, why: string): Eligibility {
+  return { kind: 'no', code, why };
+}
 export interface SlotWorker {
   readonly agentId: string;
   readonly model: string;

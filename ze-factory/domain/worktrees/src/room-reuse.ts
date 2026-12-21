@@ -216,13 +216,20 @@ function builtThere(files: RunFiles, path: string, built: readonly string[]): Op
   });
 }
 
+function listedHead(git: GitPort, path: string): Op<string | undefined> {
+  return op('room-listed-head')(async (ctx) => {
+    const trees = await ctx.use(attemptGit(git.worktrees()));
+    return trees.ok ? trees.value.find((tree) => tree.path === path)?.head : undefined;
+  });
+}
+
 function isPrepared(git: GitPort, ask: RoomAsk, path: string): Op<boolean> {
   return op('room-is-prepared')(async (ctx) => {
     const marker = await ctx.use(attemptGit(git.readGitFile(path, ROOM_PREPARED_FILE)));
     if (!marker.ok || marker.value === undefined) return false;
     const [sha = '', hash = ''] = marker.value.split('\n');
-    const head = await ctx.use(attemptGit(git.head(path)));
-    if (!head.ok || sha.trim() !== head.value) return false;
+    const head = await ctx.use(listedHead(git, path));
+    if (head === undefined || sha.trim() !== head) return false;
     const current = await ctx.use(modulesHashOf(ask.files, path));
     if (current === undefined || current !== hash.trim()) return false;
     return ctx.use(builtThere(ask.files, path, ask.built));
@@ -231,11 +238,11 @@ function isPrepared(git: GitPort, ask: RoomAsk, path: string): Op<boolean> {
 
 function markPrepared(git: GitPort, files: RunFiles, path: string): Op<boolean> {
   return op('room-mark-prepared')(async (ctx) => {
-    const head = await ctx.use(attemptGit(git.head(path)));
+    const head = await ctx.use(listedHead(git, path));
     const hash = await ctx.use(modulesHashOf(files, path));
-    if (!head.ok || hash === undefined) return false;
+    if (head === undefined || hash === undefined) return false;
     const written = await ctx.use(
-      attemptGit(git.writeGitFile(path, ROOM_PREPARED_FILE, `${head.value}\n${hash}\n`)),
+      attemptGit(git.writeGitFile(path, ROOM_PREPARED_FILE, `${head}\n${hash}\n`)),
     );
     return written.ok;
   });

@@ -13,7 +13,7 @@ import type {
   FailureClass,
 } from '@better-effect/zf-model';
 import { ExecError, TrackerError } from '@better-effect/zf-model';
-import type { ExecOutput } from '@better-effect/zf-ports';
+import type { ExecOutput, PullLabels } from '@better-effect/zf-ports';
 
 export type Row = Readonly<Record<string, unknown>>;
 export type PullBase = Omit<PullSnapshot, 'checks' | 'reviews' | 'reviewComments'>;
@@ -152,6 +152,18 @@ export function toComment(row: unknown): TrackerComment | undefined {
     createdAt: created,
     updatedAt: textField(row, 'updated_at') ?? created,
     body: textOrEmpty(row, 'body'),
+  };
+}
+
+export function toPullLabels(row: unknown): PullLabels | undefined {
+  if (!isRecord(row) || !('pull_request' in row)) return undefined;
+  const number = numberField(row, 'number');
+  if (number === undefined) return undefined;
+  return {
+    number,
+    state: row['state'] === 'closed' ? 'closed' : 'open',
+    body: textOrEmpty(row, 'body'),
+    labels: namesOf(row, 'labels', 'name'),
   };
 }
 

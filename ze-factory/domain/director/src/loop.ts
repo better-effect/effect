@@ -34,6 +34,7 @@ import {
   launchWork,
   refreshSummaries,
 } from './loop-work.ts';
+import { launchStartBeat } from './start-beat.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport } from '@better-effect/zf-sessions';
@@ -187,6 +188,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     noteGhCalls(context, memory);
     launchJobs(context, memory);
     launchTelemetry(context, memory);
+    launchStartBeat(context, memory);
     if (await task.use(healthStep(context, memory))) {
       const signal: StopSignal = {
         kind: 'now',

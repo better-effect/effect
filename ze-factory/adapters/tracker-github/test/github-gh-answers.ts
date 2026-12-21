@@ -62,6 +62,24 @@ function pullJSON(pull: PullRow): string {
   });
 }
 
+function pullIssueJSON(pull: PullRow): string {
+  return JSON.stringify({
+    number: pull.number,
+    state: 'open',
+    body: pull.body,
+    labels: pull.labels.map((name) => ({ name })),
+    pull_request: { url: `${HOST_URL}/pull/${String(pull.number)}` },
+  });
+}
+
+function labelHolder(world: World, found: readonly string[]): { labels: string[] } | undefined {
+  const number = numberOf(found[1]);
+  return (
+    world.issues.find((row) => row.number === number) ??
+    world.pulls.find((row) => row.number === number)
+  );
+}
+
 function commentJSON(id: number, body: string): string {
   return JSON.stringify({
     id,
@@ -84,8 +102,35 @@ const ROUTES: readonly Route[] = [
     pattern: /^repos\/octo\/repo\/issues\/(\d+)$/u,
     handle: (world, args, found) => {
       const issue = world.issues.find((row) => row.number === numberOf(found[1]));
-      if (issue === undefined) return notFound();
+      if (issue === undefined) {
+        const pull = world.pulls.find((row) => row.number === numberOf(found[1]));
+        return pull === undefined ? notFound() : ok(pullIssueJSON(pull));
+      }
       return ok(args.includes('.id') ? `${String(issue.id)}\n` : issueJSON(issue));
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^repos\/octo\/repo\/issues\/(\d+)\/labels$/u,
+    handle: (world, args, found) => {
+      const holder = labelHolder(world, found);
+      if (holder === undefined) return notFound();
+      for (const arg of args) {
+        const name = arg.startsWith('labels[]=') ? arg.slice('labels[]='.length) : undefined;
+        if (name !== undefined && !holder.labels.includes(name)) holder.labels.push(name);
+      }
+      return ok('[]');
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^repos\/octo\/repo\/issues\/(\d+)\/labels\/(.+)$/u,
+    handle: (world, _args, found) => {
+      const holder = labelHolder(world, found);
+      const name = decodeURIComponent(found[2] ?? '');
+      if (holder?.labels.includes(name) !== true) return notFound();
+      holder.labels.splice(holder.labels.indexOf(name), 1);
+      return ok('[]');
     },
   },
   {
@@ -222,6 +267,7 @@ function pullAnswer(world: World, args: readonly string[]): ExecOutput {
       draft: args.includes('--draft'),
       branch: valueAfter(args, '--head') ?? '',
       sha: SEED_SHA,
+      labels: [],
     });
     return ok(`${HOST_URL}/pull/${String(number)}\n`);
   }

@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
 import { LEASE_MS, SWEEP_LOG_WINDOW_MS, CheckFailed, isoOf, tried } from '@better-effect/zf-model';
 import type { TrackerComment, StateError, DirectorState } from '@better-effect/zf-model';
-import { parseEndLine, parseStartLine, startLine } from '@better-effect/zf-process-rules';
+import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
 import type { StartLineFields, StartSlot } from '@better-effect/zf-process-rules';
 import type { IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { SlotReport, SlotOwner, SlotPlan } from '@better-effect/zf-sessions';
@@ -34,25 +34,25 @@ export function isoStamp(time: number): string {
   return isoOf(time).replace(NO_MILLISECONDS, 'Z');
 }
 
-export function startLineOf(
+export function startFieldsOf(
   state: DirectorState,
   reports: readonly SlotReport[],
   now: number,
-): string {
+): StartLineFields {
   const slots = reports.map((report): StartSlot => ({
     slot: report.slot,
     harness: report.harness,
     model: report.model,
     suffix: report.start === 'ready' || report.start === 'reused' ? '' : 'not-started',
   }));
-  return startLine({
+  return {
     at: isoStamp(now),
     startId: state.startId,
     login: state.login,
     machine: state.machine,
     prefix: state.prefix,
     slots,
-  });
+  };
 }
 
 interface StartEntry {

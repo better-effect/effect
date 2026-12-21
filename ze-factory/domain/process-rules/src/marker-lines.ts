@@ -8,6 +8,8 @@ import {
   isHarnessID,
 } from '@better-effect/zf-model';
 import type { EndReason, HarnessID, JobName } from '@better-effect/zf-model';
+import { parseSlotLines, slotLine } from './start-slots.ts';
+import type { ParsedSlotLine, SlotLine } from './start-slots.ts';
 
 export type SlotSuffix = '' | 'not-started' | 'job';
 
@@ -25,6 +27,8 @@ export interface StartLineFields {
   readonly machine: string;
   readonly prefix: string;
   readonly slots: readonly StartSlot[];
+  readonly beat?: string;
+  readonly slotLines?: readonly ParsedSlotLine[];
 }
 
 export interface EndLineFields {
@@ -85,7 +89,12 @@ function slotEntry(slot: StartSlot): string {
 
 export function startLine(fields: StartLineFields): string {
   const slots = fields.slots.map(slotEntry).join(',');
-  return `${START_WORDS} ${fields.at} start=${fields.startId} login=${fields.login} machine=${fields.machine} prefix=${fields.prefix} slots=${slots}`;
+  const head = `${START_WORDS} ${fields.at} start=${fields.startId} login=${fields.login} machine=${fields.machine} prefix=${fields.prefix} slots=${slots}`;
+  return fields.beat === undefined ? head : `${head} beat=${fields.beat}`;
+}
+
+export function startComment(fields: StartLineFields, lines: readonly SlotLine[]): string {
+  return [startLine(fields), ...lines.map(slotLine)].join('\n');
 }
 
 function parseSlot(entry: string): StartSlot | undefined {
@@ -134,7 +143,15 @@ export function parseStartLine(body: string): StartLineFields | undefined {
   const prefix = fields.get('prefix');
   const slots = slotsOf(fields.get('slots') ?? '');
   if (who === undefined || prefix === undefined || slots === undefined) return undefined;
-  return { ...who, prefix, slots };
+  const beat = fields.get('beat');
+  const slotLines = parseSlotLines(body);
+  return {
+    ...who,
+    prefix,
+    slots,
+    ...(beat !== undefined && !Number.isNaN(Date.parse(beat)) ? { beat } : {}),
+    ...(slotLines.length > 0 ? { slotLines } : {}),
+  };
 }
 
 function outcomesText(outcomes: ReadonlyMap<string, number>): string {

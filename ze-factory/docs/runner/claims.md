@@ -144,6 +144,23 @@ The pick tool sorts held lines last, but its lines do not say which line is held
 - A line of a claim of the same slot is not ranked: the slot continues it first.
 - Take the lines in the order that `pick:next` prints them. Do not sort them again by hand.
 
+## The code of a skip
+
+- Each skip of a candidate has one code and its text. The event `line-skipped` holds both, as `code` and `why`.
+- The codes are a closed list. A new cause with no code does not build.
+- `live-claim`: another worker holds a live claim, another slot of this runner holds or checks the item, a newer claim took over, or another run holds the item after the create.
+- `claim-ref`: the claim ref is held or unclear, or a released ref waits.
+- `stage-moved`: the stage label is not the state of the line, or the stage label is gone after the create.
+- `wait-owner`: the item has the label `wait:owner`.
+- `blocker`: an open blocker stops the line, or the runner added a dependency from the Depends on line.
+- `blocked-decision`: the item waits on an open decision.
+- `vendor-rule`: the models policy refuses this vendor for this item. A refusal of every vendor is `unknown`.
+- `cooldown`: the item is in its cooldown, it failed too many times in this start, or a hand-off or a new issue waits one minute.
+- `process-polish`: the item has the label `kind:process-polish`.
+- `not-pickable`: the pick tool does not list the item on fresh data, the item is not on `--only`, `--max-prs` is reached, or an independence rule bars this worker, for example it wrote the findings or it is a contributor.
+- `unknown`: a read failed, a write failed, the state is unknown, or the rules cannot tell. The rules cannot tell when the asker vendor is unknown or the author model has no vendor, because the item then refuses every vendor.
+- `empty-list`: the pick list holds no line for this slot.
+
 ## A gap in the dependencies
 
 - A "Depends on" line in the body that names an open issue with no tracker dependency is a gap: add the dependency with `tracker:add-dependency`, then take the next line of the pick list.

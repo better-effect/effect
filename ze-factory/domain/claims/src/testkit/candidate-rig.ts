@@ -1,5 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Board, GhFailure } from '@better-effect/tools-pick';
+import type { BoardPull } from '@better-effect/zf-model';
 import { createCandidateMemory } from '../candidates.ts';
 import type { BoardSource, CandidateMemory, CandidatePorts } from '../candidates.ts';
 import type { IssueSnapshot, DirectorState } from '@better-effect/zf-model';
@@ -42,7 +43,12 @@ export function twoSlots(): DirectorState {
   });
 }
 
-function boardOf(r: Pick<Rig, 'tracker'>, numbers: readonly number[], now: number): Board {
+function boardOf(
+  r: Pick<Rig, 'tracker'>,
+  numbers: readonly number[],
+  now: number,
+  pulls: readonly BoardPull[],
+): Board {
   const issues = numbers.flatMap((n) => {
     const found = r.tracker.issueOf(n);
     return found === undefined
@@ -59,7 +65,7 @@ function boardOf(r: Pick<Rig, 'tracker'>, numbers: readonly number[], now: numbe
           },
         ];
   });
-  return { issues, pulls: [], claimRefs: new Set(r.tracker.refs()), now };
+  return { issues, pulls, claimRefs: new Set(r.tracker.refs()), now };
 }
 
 export function sourceOf(
@@ -67,6 +73,7 @@ export function sourceOf(
   numbers: () => readonly number[],
   reads: { count: number },
   failure: GhFailure | undefined,
+  pulls: readonly BoardPull[] = [],
 ): BoardSource {
   return {
     board: (now) =>
@@ -74,7 +81,7 @@ export function sourceOf(
         reads.count += 1;
         if (failure !== undefined) return ctx.fail(failure);
         return Promise.resolve({
-          board: boardOf(r, numbers(), now),
+          board: boardOf(r, numbers(), now, pulls),
           details: {
             comments: (n) =>
               op('test-comments')(async () =>
@@ -104,6 +111,7 @@ export interface CandidateSeed extends RigSeed {
   readonly failure?: GhFailure;
   readonly status?: 'idle' | 'working';
   readonly agents?: number;
+  readonly boardPulls?: readonly BoardPull[];
 }
 
 export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
@@ -125,7 +133,7 @@ export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
   const ports: CandidatePorts = {
     ...base.ports,
     core,
-    source: sourceOf(base, () => numbers, reads, seed.failure),
+    source: sourceOf(base, () => numbers, reads, seed.failure, seed.boardPulls),
     policy: sampleVendorPolicy(),
     limits: limitsOf(text).limits,
     limitsText: text,

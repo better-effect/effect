@@ -20,7 +20,7 @@ import {
   vendorOf,
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
-import { trackerDetails } from '../src/tracker.ts';
+import { PULL_FIELDS, toPull, trackerDetails } from '../src/tracker.ts';
 import { BOARD_MAX_AGE } from '../src/cache.ts';
 import { PickError } from '../src/gh-support.ts';
 import type {
@@ -1044,5 +1044,22 @@ describe('pick eligibility', () => {
       );
       expect(numbers(found)).toStrictEqual([2]);
     }
+  });
+
+  it('[PK-44] the board asks GitHub for the label names of each open PR and reads them, and a row with no labels reads as no labels (valid, invalid)', () => {
+    expect(PULL_FIELDS).toContain('labels: [.labels[].name]');
+    const row = {
+      number: 9,
+      draft: false,
+      branch: 'issue-7',
+      sha: 'a',
+      body: 'Closes #7',
+      updated_at: 'x',
+    };
+    expect(toPull({ ...row, labels: ['stage:red', 'scope:tools'] }).labels).toStrictEqual([
+      'stage:red',
+      'scope:tools',
+    ]);
+    expect(toPull(row).labels).toStrictEqual([]);
   });
 });

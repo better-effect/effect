@@ -1,8 +1,8 @@
 import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
 import type { Board, Pick } from '@better-effect/tools-pick';
 import type { Agent } from '@better-effect/zf-session-host-contract';
-import { skipWhyOf } from '@better-effect/zf-model';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
+import { skipOf, skipWhyOf } from '@better-effect/zf-model';
+import type { DirectorState, Skip, SlotRecord } from '@better-effect/zf-model';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 
 export const PICK_LIMIT = 20;
@@ -79,26 +79,29 @@ export function missingFirst(picks: readonly Pick[], first: readonly number[]): 
   return first.filter((number) => !picks.some((pick) => pick.number === number));
 }
 
-function cooldownSkip(line: Pick, state: DirectorState, now: number): string | undefined {
+function cooldownSkip(line: Pick, state: DirectorState, now: number): Skip | undefined {
   const cooldown = state.cooldowns.find((each) => each.issue === line.number);
   if (cooldown === undefined) return undefined;
-  if (Date.parse(cooldown.until) > now) return `cooldown until ${cooldown.until}`;
-  return skipWhyOf(cooldown);
+  const why =
+    Date.parse(cooldown.until) > now ? `cooldown until ${cooldown.until}` : skipWhyOf(cooldown);
+  return why === undefined ? undefined : skipOf('cooldown', why);
 }
 
-function prsSkip(line: Pick, state: DirectorState): string | undefined {
+function prsSkip(line: Pick, state: DirectorState): Skip | undefined {
   const code = line.state === 'red' || line.state === 'green';
   const reached = state.caps.maxPrs !== null && state.counters.prsOpened >= state.caps.maxPrs;
-  return code && reached && line.pull === undefined ? '--max-prs reached' : undefined;
+  return code && reached && line.pull === undefined
+    ? skipOf('not-pickable', '--max-prs reached')
+    : undefined;
 }
 
-function listSkip(line: Pick, slot: SlotRecord, state: DirectorState): string | undefined {
+function listSkip(line: Pick, slot: SlotRecord, state: DirectorState): Skip | undefined {
   const holder = state.slots.find(
     (other) => other.slot !== slot.slot && other.run?.issue === line.number,
   );
-  if (holder !== undefined) return `held as a run by ${holder.slot}`;
+  if (holder !== undefined) return skipOf('live-claim', `held as a run by ${holder.slot}`);
   return state.caps.only !== null && !state.caps.only.includes(line.number)
-    ? 'not on --only'
+    ? skipOf('not-pickable', 'not on --only')
     : undefined;
 }
 
@@ -108,8 +111,10 @@ export function cheapSkip(
   state: DirectorState,
   reserved: ReadonlySet<number>,
   now: number,
-): string | undefined {
-  if (reserved.has(line.number)) return 'checked by another slot in this tick';
+): Skip | undefined {
+  if (reserved.has(line.number)) {
+    return skipOf('live-claim', 'checked by another slot in this tick');
+  }
   return listSkip(line, slot, state) ?? cooldownSkip(line, state, now) ?? prsSkip(line, state);
 }
 

@@ -25,6 +25,7 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
       'postComment',
       'setVerdictStatus',
       'swapLabel',
+      'labelPull',
     ]);
   });
 

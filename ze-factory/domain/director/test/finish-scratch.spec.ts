@@ -4,7 +4,7 @@ import { serialLock } from '@better-effect/zf-model';
 import type { SerialLock } from '@better-effect/zf-model';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
-import { SAMPLE_MAIN_CLONE, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
+import { SAMPLE_MAIN_CLONE, SAMPLE_RUN, SAMPLE_RUN_DIR, rawLine } from '@better-effect/zf-testkit';
 
 const SCRATCH_ROOT = `${SAMPLE_MAIN_CLONE}/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}`;
 const SCRATCH = `${SCRATCH_ROOT}/red-review-7-scratch`;
@@ -80,9 +80,9 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
     const based = await run(bench.files.runs.read(SAMPLE_RUN_DIR, `${PATCH_FILE}.base`));
     expect(based).toStrictEqual({ kind: 'ok', value: `${DETACHED.head}\n` });
     const order = bench.git.calls.map((call) => call.method);
-    expect(order.indexOf('stageAll')).toBeLessThan(order.indexOf('writePatch'));
+    expect(order.indexOf('stageCopy')).toBeLessThan(order.indexOf('writePatch'));
     expect(order.indexOf('checkPatchApplied')).toBeLessThan(order.lastIndexOf('removeWorktree'));
-    expect(order.indexOf('operationIn')).toBeLessThan(order.indexOf('stageAll'));
+    expect(order.indexOf('operationIn')).toBeLessThan(order.indexOf('stageCopy'));
   });
 
   it('[FIN-71] a clean listed scratch is removed without force and no patch is written (valid)', async () => {
@@ -138,7 +138,9 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
       },
       {
         name: 'nested repository',
-        seed: dirtySeed({ rawCached: ':000000 160000 0000000 1111111 A\tnested\n' }),
+        seed: dirtySeed({
+          rawCached: rawLine({ path: 'nested', status: 'A', oldMode: '000000', newMode: '160000' }),
+        }),
         kept: SCRATCH,
       },
       {
@@ -203,7 +205,7 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
   });
 
   it('[FIN-76] a staging, a raw diff or a patch check that fails keeps the scratch and logs why (exceptional)', async () => {
-    for (const method of ['stageAll', 'diffCachedRaw', 'checkPatchApplied'] as const) {
+    for (const method of ['stageCopy', 'diffCachedRaw', 'checkPatchApplied'] as const) {
       const seed = dirtySeed();
       const bench = finishBench(seed);
       await prepareFiles(bench, seed);

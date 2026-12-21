@@ -9,6 +9,7 @@
 The authority of each fact:
 
 - Stage: the stage record in the history of the item, `ai-sdlc/common-knowledge/tracker/stage-record.md`. The writer is the agent that posts the hand-off marker or the verdict. The stage label is a copy: a pick and a route read it, and the same agent moves it in the same step. Only the heal pass proposes a repair of the label from the record.
+- Stage label of a PR: the stage label of its issue. The writer is the runner. It copies the label after each swap and after it opens the PR. Its rebuild repairs a PR whose label differs. The issue wins. A route never reads the stage label of a PR: it reads the issue.
 - Ownership: the claim ref, together with the newest claim or released marker, as `ai-sdlc/common-knowledge/team-tools/work-order.md` says. The writer is the runner, in the name of the agent that works the item. The assignee of the issue is a copy.
 - Plan: the plan sections of the issue body, as the newest <fact>tracker.markers:plan-ready</fact> marker hands them off. The writer is the planner.
 - Code and tests: the commits of the work branch. The head sha is the `headRefOid` that <action>tracker:read-pr</action> prints in a single-job session, and the `headSha` of `inputs/pr.json` in a worker run. The writer is the author of the state. The `head=` field of a claim marker is a copy. The `sha=` field of a ready marker records which commit the author handed off: it is no copy of the current head.
@@ -19,6 +20,7 @@ The authority of each fact:
 - Waiting on a person: the label <fact>tracker.labels:waiting-on-a-person</fact>. The writer is an agent: the agent that asks the question adds it, and the agent that settles the question removes it.
 - Execution: the check runs of the tracker on the head sha: <action>tracker:read-pr</action> in a single-job session, `inputs/pr-checks.json` in a worker run. The writer is CI. A marker that reports a check is a copy.
 - History: the comments and the reviews of the issue and its PR, each with its `created_at` time. The writer is the agent or the person who posts it. An edit changes only `updated_at`, and it does not make a comment newer.
+- A runner that runs, and the state of its slots: the start comment of the runner on the sweep log, <fact>tracker.markers:contribute-start</fact>, with its `beat=` field and its slot lines. The writer is the runner. Its beat edits the comment. An end line with the same start id ends the runner. The local log of the runner is a copy.
 
 Two samples:
 

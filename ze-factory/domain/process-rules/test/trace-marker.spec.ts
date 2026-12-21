@@ -33,7 +33,7 @@ const TAIL =
 const OLD_LINE = `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=completed off-path=1 tokens=5 cost=0`;
 
 describe('trace marker: unit tests generated from this BDD description: Given trace fields or a trace comment, When the first line is printed or parsed, Then every field is printed in its order, a trace of today parses with the new fields absent, a bad new field is dropped alone, and cost=unpriced parses', () => {
-  it('[ADMK-18] prints the tokens by kind, the cost with four decimals, the price date and the usage word after the fields of today (valid)', () => {
+  it('[ADMK-31] prints the tokens by kind, the cost with four decimals, the price date and the usage word after the fields of today (valid)', () => {
     expect(bodyOf().split('\n')).toStrictEqual([
       `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=1843210 tokens-in=40211 tokens-cached=1790034 tokens-out=12965 cost=0.3891 price=2026-12-21 usage=reported ${TAIL}`,
       'read: common-knowledge/tracker/markers.md',
@@ -47,7 +47,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     );
   });
 
-  it('[ADMK-19] parses a trace of today with the new fields absent (valid, regression)', () => {
+  it('[ADMK-32] parses a trace of today with the new fields absent (valid, regression)', () => {
     const parsed = parseMarker({ id: 3, createdAt: AT, body: OLD_LINE });
     expect(parsed).toStrictEqual({
       kind: 'trace',
@@ -65,7 +65,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     expect(parsed !== undefined && 'usage' in parsed).toBe(false);
   });
 
-  it('[ADMK-20] parses the printed line back, cost=unpriced and tokens=unknown with the reason (valid)', () => {
+  it('[ADMK-33] parses the printed line back, cost=unpriced and tokens=unknown with the reason (valid)', () => {
     expect(parseMarker({ id: 3, createdAt: AT, body: bodyOf() })).toStrictEqual({
       kind: 'trace',
       worker: AGENT,
@@ -114,7 +114,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     });
   });
 
-  it('[ADMK-21] drops a new field that does not parse and keeps the marker (invalid)', () => {
+  it('[ADMK-34] drops a new field that does not parse and keeps the marker (invalid)', () => {
     const parsed = parseMarker({
       id: 3,
       createdAt: AT,
@@ -125,7 +125,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     expect(parsed !== undefined && 'usage' in parsed).toBe(false);
   });
 
-  it('[ADMK-22] skips a field that it does not know and still refuses an empty cost (exceptional)', () => {
+  it('[ADMK-35] skips a field that it does not know and still refuses an empty cost (exceptional)', () => {
     expect(parseMarker({ id: 3, createdAt: AT, body: `${OLD_LINE} foo=1` })).toMatchObject({
       kind: 'trace',
       cost: 0,
@@ -152,7 +152,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     expect(bodyOf().split('\n')).toHaveLength(3);
   });
 
-  it('[ADMK-23] prints the worker run byte for byte: the first line, the read line, the steps line and the extra lines (valid)', () => {
+  it('[ADMK-36] prints the worker run byte for byte: the first line, the read line, the steps line and the extra lines (valid)', () => {
     const text = traceText({
       worker: WORKER,
       model: 'claude-sonnet-5-5',
@@ -178,7 +178,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     );
   });
 
-  it('[ADMK-24] prints a job run byte for byte: the job name as stage, round none, an empty read line and unknown stage-since (valid)', () => {
+  it('[ADMK-37] prints a job run byte for byte: the job name as stage, round none, an empty read line and unknown stage-since (valid)', () => {
     const text = traceText({
       worker: SWEEP,
       model: 'gpt-6-luna',
@@ -218,7 +218,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     );
   });
 
-  it('[ADMK-25] parses every new field of a printed line, and a line of the first part has the new fields absent (valid, regression)', () => {
+  it('[ADMK-38] parses every new field of a printed line, and a line of the first part has the new fields absent (valid, regression)', () => {
     const parsed = parseMarker({ id: 3, createdAt: AT, body: bodyOf() });
     expect(parsed).toMatchObject({
       issue: 3611,
@@ -276,7 +276,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     }
   });
 
-  it('[ADMK-26] drops a value that does not parse and keeps the marker: class=bogus, round=x, agent-s=-3, a bad time (invalid)', () => {
+  it('[ADMK-39] drops a value that does not parse and keeps the marker: class=bogus, round=x, agent-s=-3, a bad time (invalid)', () => {
     const bad = bodyOf()
       .replace('class=none', 'class=bogus')
       .replace('round=2', 'round=x')
@@ -290,7 +290,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     }
   });
 
-  it('[ADMK-27] traceStepsOf gives undefined for a body with no steps line, an empty list for steps: none, and undefined for a bad pair (exceptional)', () => {
+  it('[ADMK-40] traceStepsOf gives undefined for a body with no steps line, an empty list for steps: none, and undefined for a bad pair (exceptional)', () => {
     expect(traceStepsOf('TRACE worker=a\nread: x\nself-check: clean')).toBeUndefined();
     expect(traceStepsOf('TRACE worker=a\nread: \nsteps: none')).toStrictEqual([]);
     expect(traceStepsOf(bodyOf())).toStrictEqual([

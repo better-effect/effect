@@ -95,7 +95,7 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
       'plan-review',
       sampleVendorPolicy(),
     );
-    expect(answer).toStrictEqual({ kind: 'refused', why: 'contributor' });
+    expect(answer).toStrictEqual({ kind: 'refused', code: 'not-pickable', why: 'contributor' });
   });
 
   it('[ADPE-03] a review with no author model is unknown and refused (exceptional)', () => {
@@ -169,5 +169,25 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
       policy: sampleVendorPolicy(),
     })({});
     expect(result.kind === 'failure' ? result.error.message : '').toContain('own claim not found');
+  });
+
+  it('[ADPE-10] a paused run that may not continue skips with the code of the refusal, and an answer that cannot tell skips with unknown (valid, exceptional)', async () => {
+    const refused = walkRig(PLAN_OF_SELF);
+    const result = await claimForFreeSlots(refused.ports, {
+      now: refused.clock.now(),
+      exclude: [],
+    })({});
+    expect(result.kind === 'ok' && result.value.claimed).toStrictEqual([]);
+    expect(
+      refused.log.events.filter((e) => e.event === 'line-skipped').map((e) => e.detail),
+    ).toStrictEqual([
+      { issue: ISSUE, why: 'paused run not eligible: contributor', code: 'not-pickable' },
+    ]);
+    const unknown = pausedAnswer(sampleSnapshot(), WORKER, 'plan-review', sampleVendorPolicy());
+    expect(unknown).toStrictEqual({
+      kind: 'refused',
+      code: 'unknown',
+      why: 'no author model',
+    });
   });
 });

@@ -29,6 +29,10 @@ const GIT_DIR = `${COMMON_DIR}/worktrees/issue-3562`;
 const GUARDED = ['commondir', 'gitdir', 'config.worktree', 'config'].map(
   (name) => `${GIT_DIR}/${name}`,
 );
+const ROOM_GIT = `${COMMON_DIR}/worktrees/room`;
+const GUARDED_ROOM = ['commondir', 'gitdir', 'config.worktree', 'config'].map(
+  (name) => `${ROOM_GIT}/${name}`,
+);
 const FACTS: PlaceFacts = {
   mainClone: SAMPLE_MAIN_CLONE,
   commonDir: COMMON_DIR,
@@ -51,7 +55,7 @@ function contextOf(
   git: GitSeed = { remote: { 'origin/main': MAIN } },
 ) {
   const base = testDeps({
-    git,
+    git: { commonDir: COMMON_DIR, ...git },
     state: sampleState({ slots: [sampleSlot({ phase: 'ordered', run: record, role })] }),
     texts,
     plan: { config: sampleConfig({ sandboxWorkOrders }) },
@@ -86,11 +90,9 @@ const OWN_TREE = {
   madeByThisRun: true,
 } as const;
 
-describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory read from the gitdir line of the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read, when the writable set holds the main clone or the common git directory, or when the room cannot be made, and the flag confine is true only for a worker order when the config sandboxWorkOrders is true', () => {
+describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory that the main clone lists for the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read or is not the one that the main clone lists, when a confined place has no git directory to guard, when the writable set holds the main clone or the common git directory, or when the room cannot be made, and the flag confine is true only for a worker order when the config sandboxWorkOrders is true', () => {
   it('[ADPL-01] a worktree order gets the exact writable set of the worktree, never the main clone and never the whole common git directory (valid)', async () => {
-    const { c } = contextOf(runWith(OWN_TREE), {
-      [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n`,
-    });
+    const { c } = contextOf(runWith(OWN_TREE));
     const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
     const run1 = sampleRun();
     expect(place).toStrictEqual({
@@ -125,6 +127,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
         scratchRootOf(c.plan.mainClone, c.plan.config.worktreesFolder, sampleRun().runId),
       ],
       confine: true,
+      readOnly: GUARDED_ROOM,
     });
     expect(base.log.events.find((event) => event.event === 'room-ready')?.detail).toStrictEqual({
       path: room,
@@ -138,9 +141,10 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     expect(base.log.events.filter((event) => event.event === 'room-ready')).toHaveLength(1);
   });
 
-  it('[ADPL-03] a relative gitdir line is read against the worktree and refuses the place when it is not directly under the worktrees folder of the common git directory (invalid)', async () => {
-    const { c, base } = contextOf(runWith(OWN_TREE), {
-      [`${TREE}/.git`]: 'gitdir: ../.git/worktrees/issue-3562\n',
+  it('[ADPL-03] a git directory that the main clone lists but that is not directly under the worktrees folder of the common git directory refuses the place (invalid)', async () => {
+    const { c, base } = contextOf(runWith(OWN_TREE), {}, 'worker', true, {
+      remote: { 'origin/main': MAIN },
+      admins: { [TREE]: `${SAMPLE_MAIN_CLONE}/.worktrees/.git/worktrees/issue-3562` },
     });
     expect(await valueOf(placeFor(c)(SAMPLE_SLOT))).toBeUndefined();
     expect(base.log.events.find((event) => event.event === 'place-refused')).toMatchObject({
@@ -151,14 +155,24 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     });
   });
 
-  it('[ADPL-04] a .git file that cannot be read or has no gitdir line refuses the place (invalid, exceptional)', async () => {
-    const missing = contextOf(runWith(OWN_TREE));
+  it('[ADPL-04] a worktree whose git directory the main clone does not list, or whose lookup fails, refuses the place, and a forged .git file is never read (invalid, exceptional)', async () => {
+    const missing = contextOf(
+      runWith(OWN_TREE),
+      { [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n` },
+      'worker',
+      true,
+      {
+        remote: { 'origin/main': MAIN },
+        admins: { [TREE]: null },
+      },
+    );
     expect(await valueOf(placeFor(missing.c)(SAMPLE_SLOT))).toBeUndefined();
     expect(
       missing.base.log.events.find((event) => event.event === 'place-refused')?.detail,
     ).toStrictEqual({ reason: `the git directory of ${TREE} cannot be read` });
-    const garbled = contextOf(runWith(OWN_TREE), { [`${TREE}/.git`]: 'not a gitdir line' });
-    expect(await valueOf(placeFor(garbled.c)(SAMPLE_SLOT))).toBeUndefined();
+    const broken = contextOf(runWith(OWN_TREE));
+    broken.base.git.failNext('adminDir', 'cannot list');
+    expect(await valueOf(placeFor(broken.c)(SAMPLE_SLOT))).toBeUndefined();
   });
 
   it('[ADPL-05] a writable set that holds the main clone or the common git directory refuses the place (invalid)', () => {
@@ -251,9 +265,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
 
   it('[ADPL-09] a plan scratch worktree under the scratch root is the root of its own order with the same writable rules (valid)', async () => {
     const scratch = `${scratchRootOf(SAMPLE_MAIN_CLONE, '.worktrees', sampleRun().runId)}/red-review-7`;
-    const { c } = contextOf(runWith({ ...OWN_TREE, path: scratch, scratch: true }), {
-      [`${scratch}/.git`]: `gitdir: ${COMMON_DIR}/worktrees/red-review-7\n`,
-    });
+    const { c } = contextOf(runWith({ ...OWN_TREE, path: scratch, scratch: true }));
     const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
     expect(place?.root).toBe(scratch);
     expect(place?.writable).toContain(`${COMMON_DIR}/worktrees/red-review-7`);
@@ -284,11 +296,9 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     );
   });
 
-  it('[ADPL-13] the gitdir line of the worktree is resolved against the worktree and must be directly under the worktrees folder of the common git directory (valid, invalid)', async () => {
-    const relativeOK = contextOf(runWith(OWN_TREE), {
-      [`${TREE}/.git`]: 'gitdir: ../../.git/worktrees/issue-3562\n',
-    });
-    const place = await valueOf(placeFor(relativeOK.c)(SAMPLE_SLOT));
+  it('[ADPL-13] the git directory that the main clone lists for the worktree must be directly under the worktrees folder of the common git directory (valid, invalid)', async () => {
+    const good = contextOf(runWith(OWN_TREE));
+    const place = await valueOf(placeFor(good.c)(SAMPLE_SLOT));
     expect(place?.writable).toContain(GIT_DIR);
     const bad = [
       '/etc',
@@ -299,7 +309,10 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
       `${COMMON_DIR}/worktrees/../objects`,
     ];
     for (const dir of bad) {
-      const refused = contextOf(runWith(OWN_TREE), { [`${TREE}/.git`]: `gitdir: ${dir}\n` });
+      const refused = contextOf(runWith(OWN_TREE), {}, 'worker', true, {
+        remote: { 'origin/main': MAIN },
+        admins: { [TREE]: dir },
+      });
       expect(await valueOf(placeFor(refused.c)(SAMPLE_SLOT))).toBeUndefined();
       expect(refused.base.log.events.some((event) => event.event === 'place-refused')).toBe(true);
     }
@@ -323,19 +336,14 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
       });
       expect(expected?.confine).toBe(true);
     }
-    const tree = contextOf(
-      runWith(OWN_TREE),
-      { [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n` },
-      'sweep',
-    );
+    const tree = contextOf(runWith(OWN_TREE), {}, 'sweep');
     expect((await valueOf(placeFor(tree.c)(SAMPLE_SLOT)))?.confine).toBe(false);
   });
 
   it('[ADPL-14] with the config sandboxWorkOrders off or missing, a worker order gets confine false and keeps its root and writable folders; a job order stays confine false when it is on (valid, invalid)', async () => {
-    const stood = { [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n` };
-    const on = await valueOf(placeFor(contextOf(runWith(OWN_TREE), stood).c)(SAMPLE_SLOT));
+    const on = await valueOf(placeFor(contextOf(runWith(OWN_TREE)).c)(SAMPLE_SLOT));
     const off = await valueOf(
-      placeFor(contextOf(runWith(OWN_TREE), stood, 'worker', false).c)(SAMPLE_SLOT),
+      placeFor(contextOf(runWith(OWN_TREE), {}, 'worker', false).c)(SAMPLE_SLOT),
     );
     expect(on?.confine).toBe(true);
     expect(off).toStrictEqual({ root: on?.root, writable: on?.writable, confine: false });
@@ -357,16 +365,13 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     });
   });
 
-  it('[ADPL-17] a confined place carries the four guarded git files of the git directory of the worktree as read-only paths, for a worktree and for a room whose .git file names its git directory (valid)', async () => {
-    const tree = contextOf(runWith(OWN_TREE), { [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n` });
+  it('[ADPL-17] a confined place carries the four guarded git files of the git directory of the worktree as read-only paths, for a worktree and for a room, both taken from the git directory that the main clone lists (valid)', async () => {
+    const tree = contextOf(runWith(OWN_TREE));
     expect((await valueOf(placeFor(tree.c)(SAMPLE_SLOT)))?.readOnly).toStrictEqual(GUARDED);
     const { c } = contextOf(runWith(null));
     const room = slotRoomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, SAMPLE_SLOT);
-    const roomGit = `${COMMON_DIR}/worktrees/room`;
-    const kept = contextOf(runWith(null), { [`${room}/.git`]: `gitdir: ${roomGit}\n` });
-    expect((await valueOf(placeFor(kept.c)(SAMPLE_SLOT)))?.readOnly).toStrictEqual(
-      ['commondir', 'gitdir', 'config.worktree', 'config'].map((name) => `${roomGit}/${name}`),
-    );
+    const kept = contextOf(runWith(null), { [`${room}/.git`]: 'gitdir: /forged/place\n' });
+    expect((await valueOf(placeFor(kept.c)(SAMPLE_SLOT)))?.readOnly).toStrictEqual(GUARDED_ROOM);
     expect(placeOfFacts(FACTS, undefined)).toMatchObject({
       kind: 'ok',
       place: { readOnly: GUARDED },
@@ -381,9 +386,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
         why: `the path ${JSON.stringify(`${COMMON_DIR}/scratch/${bad}`)} holds a quote, a star, a question mark, a bracket or a line break`,
       });
     }
-    const { c, base } = contextOf(runWith(OWN_TREE), {
-      [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n`,
-    });
+    const { c, base } = contextOf(runWith(OWN_TREE));
     const quoted = { ...c, plan: { ...c.plan, mainClone: `${SAMPLE_MAIN_CLONE}"x` } };
     expect(await valueOf(placeFor(quoted)(SAMPLE_SLOT))).toBeUndefined();
     expect(base.log.events.some((event) => event.event === 'place-refused')).toBe(true);
@@ -398,8 +401,11 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     ]);
   });
 
-  it('[ADPL-20] a git directory or a common git directory that cannot be read gives no place and no read-only path, and a room with no readable .git file still gets its place, unguarded (exceptional)', async () => {
-    const unread = contextOf(runWith(OWN_TREE));
+  it('[ADPL-20] a git directory or a common git directory that cannot be read gives no place and no read-only path, a confined room with no git directory to guard gets no place, and an unconfined room still gets its place, unguarded (exceptional)', async () => {
+    const unread = contextOf(runWith(OWN_TREE), {}, 'worker', true, {
+      remote: { 'origin/main': MAIN },
+      admins: { [TREE]: null },
+    });
     expect(await valueOf(placeFor(unread.c)(SAMPLE_SLOT))).toBeUndefined();
     expect(placeOfFacts({ ...FACTS, commonDir: '' }, undefined)).toMatchObject({
       kind: 'refused',
@@ -408,9 +414,25 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
       kind: 'refused',
       why: `the git directory of ${TREE} cannot be read`,
     });
-    const room = contextOf(runWith(null));
-    const place = await valueOf(placeFor(room.c)(SAMPLE_SLOT));
-    expect(place?.confine).toBe(true);
+    const roomSeed = { remote: { 'origin/main': MAIN }, admins: { room: null } };
+    const room = path.join(
+      scratchRootOf(SAMPLE_MAIN_CLONE, '.worktrees', `slot-${SAMPLE_SLOT}`),
+      'room',
+    );
+    const guardless = contextOf(runWith(null), {}, 'worker', true, {
+      ...roomSeed,
+      admins: { [room]: null },
+    });
+    expect(await valueOf(placeFor(guardless.c)(SAMPLE_SLOT))).toBeUndefined();
+    expect(
+      guardless.base.log.events.find((event) => event.event === 'place-refused')?.detail,
+    ).toStrictEqual({ reason: `the git directory to guard for ${room} is not known` });
+    const open = contextOf(runWith(null), {}, 'worker', false, {
+      ...roomSeed,
+      admins: { [room]: null },
+    });
+    const place = await valueOf(placeFor(open.c)(SAMPLE_SLOT));
+    expect(place?.confine).toBe(false);
     expect(place !== undefined && 'readOnly' in place).toBe(false);
   });
 
@@ -436,5 +458,40 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     });
     await valueOf(placeFor(c)(SAMPLE_SLOT));
     expect(kept()).toHaveLength(2);
+  });
+
+  it('[ADPL-22] a confined place with no git directory to guard is refused by placeOfFacts, and an unconfined one is not (invalid, valid)', () => {
+    const room = '/main/.worktrees/scratch/slot-a/room';
+    const open = { ...FACTS, worktree: undefined, gitDir: undefined };
+    expect(placeOfFacts(open, room)).toStrictEqual({
+      kind: 'refused',
+      why: `the git directory to guard for ${room} is not known`,
+    });
+    expect(placeOfFacts(open, room, false)).toMatchObject({ kind: 'ok' });
+    expect(placeOfFacts({ ...open, guardDir: ROOM_GIT }, room)).toMatchObject({
+      kind: 'ok',
+      place: { readOnly: GUARDED_ROOM },
+    });
+  });
+
+  it('[ADPL-23] a guard folder that is not directly under the worktrees folder of the common git directory refuses the place, as the own git directory does (invalid)', () => {
+    const room = '/main/.worktrees/scratch/slot-a/room';
+    const open = { ...FACTS, worktree: undefined, gitDir: undefined };
+    for (const guardDir of ['/etc', COMMON_DIR, `${COMMON_DIR}/worktrees/a/b`]) {
+      expect(placeOfFacts({ ...open, guardDir }, room)).toStrictEqual({
+        kind: 'refused',
+        why: `the git directory ${guardDir} is not directly under ${COMMON_DIR}/worktrees`,
+      });
+    }
+  });
+
+  it('[ADPL-24] a .git file that a model forged in the room names no git directory for the place, the main clone is asked instead (invalid)', async () => {
+    const room = slotRoomPathOf(SAMPLE_MAIN_CLONE, '.worktrees', SAMPLE_SLOT);
+    const forged = contextOf(runWith(null), { [`${room}/.git`]: `gitdir: ${COMMON_DIR}\n` });
+    const place = await valueOf(placeFor(forged.c)(SAMPLE_SLOT));
+    expect(place?.readOnly).toStrictEqual(GUARDED_ROOM);
+    expect(
+      forged.base.git.calls.some((call) => call.method === 'adminDir' && call.args[0] === room),
+    ).toBe(true);
   });
 });

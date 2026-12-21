@@ -788,12 +788,14 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-35] cheapSkip names a line reserved in this tick or held as a run by another slot', () => {
     const other = sampleSlot({ slot: 'mbp-worker-2', run: sampleRun({ issue: 7 }) });
     const state = sampleState({ slots: [sampleSlot(), other] });
-    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), SAMPLE_TIME)).toContain(
-      'another slot',
-    );
-    expect(cheapSkip(line(), sampleSlot(), state, new Set(), SAMPLE_TIME)).toContain(
-      'mbp-worker-2',
-    );
+    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), SAMPLE_TIME)).toStrictEqual({
+      code: 'live-claim',
+      why: 'checked by another slot in this tick',
+    });
+    expect(cheapSkip(line(), sampleSlot(), state, new Set(), SAMPLE_TIME)).toStrictEqual({
+      code: 'live-claim',
+      why: 'held as a run by mbp-worker-2',
+    });
     expect(
       cheapSkip(line({ number: 8 }), sampleSlot(), state, new Set(), SAMPLE_TIME),
     ).toBeUndefined();
@@ -881,18 +883,26 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       now: SAMPLE_TIME,
     };
     const moved = await checkLine(r.ports, base)({});
-    expect(moved).toStrictEqual({ kind: 'ok', value: { kind: 'skip', why: 'stage moved' } });
+    expect(moved).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'skip', code: 'stage-moved', why: 'stage moved' },
+    });
     const polish = await checkLine(r.ports, {
       ...base,
       snapshot: sampleSnapshot({ issue: redIssue(7, ['stage:red', 'kind:process-polish']) }),
     })({});
-    expect(polish.kind === 'ok' && polish.value.kind).toBe('skip');
+    expect(polish.kind === 'ok' && polish.value).toStrictEqual({
+      kind: 'skip',
+      code: 'process-polish',
+      why: 'process-polish issue',
+    });
     const closed = await checkLine(r.ports, {
       ...base,
       snapshot: sampleSnapshot({ issue: { ...redIssue(7), state: 'closed' } }),
     })({});
     expect(closed.kind === 'ok' && closed.value).toMatchObject({
       kind: 'skip',
+      code: 'stage-moved',
       why: 'stage moved',
     });
   });

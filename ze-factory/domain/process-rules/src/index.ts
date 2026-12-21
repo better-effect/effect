@@ -1,4 +1,19 @@
 export { grantLinkOf } from './grant-url.ts';
+export {
+  STAGE_PREFIX,
+  closedIssueOf,
+  copyStageLogged,
+  copyStageToPull,
+  stageRepairOf,
+} from './stage-copy.ts';
+export type {
+  StageCopyEnd,
+  StageCopyInput,
+  StageCopySource,
+  StageCopyTracker,
+  StageKeepWhy,
+  StageRepair,
+} from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
 export { DEFAULT_RETRY, limitOf, limitsOf } from './limits.ts';
 export type { LimitRead } from './limits.ts';
@@ -25,9 +40,12 @@ export {
   parseEndLine,
   parseJobLease,
   parseStartLine,
+  startComment,
   startLine,
 } from './marker-lines.ts';
 export type { StartLineFields, StartSlot } from './marker-lines.ts';
+export { SLOT_STATES, SLOT_WORD, parseSlotLines, skipsText, slotLine } from './start-slots.ts';
+export type { ParsedSlotLine, SlotLine, SlotState } from './start-slots.ts';
 export {
   claimLine,
   holderOf,

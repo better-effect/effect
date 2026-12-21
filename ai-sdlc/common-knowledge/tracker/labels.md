@@ -27,7 +27,7 @@
 - `scope`: `scope:<area>`.
 - `sweep-log`: `kind:sweep-log`. One open issue holds the sweep notes.
 - `question-queue`: `kind:question-queue`. One open issue holds the question queue.
-- `swap`: To change the state, add the effect `swap-state-label` with the `from` and `to` labels and the row of the transition table. The runner swaps the stage label in one command and reads the labels back: the issue holds one stage label, the new one.
+- `swap`: To change the state, add the effect `swap-state-label` with the `from` and `to` labels and the row of the transition table. The runner swaps the stage label in one command and reads the labels back: the issue holds one stage label, the new one. Then the runner sets the same stage label on the open PR of the issue. It removes each other stage label from that PR. It keeps each other label of the PR. A failed copy to the PR does not undo the swap.
 
 <setup>
 

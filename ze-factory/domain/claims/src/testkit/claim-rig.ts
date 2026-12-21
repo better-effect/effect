@@ -66,6 +66,7 @@ export interface RigSeed {
   readonly state?: DirectorState;
   readonly remote?: Readonly<Record<string, string>>;
   readonly blockers?: TrackerSeed['blockers'];
+  readonly pullLabels?: TrackerSeed['pullLabels'];
 }
 
 export function rig(seed: RigSeed = {}): Rig {
@@ -80,6 +81,7 @@ export function rig(seed: RigSeed = {}): Rig {
       ...(seed.comments === undefined ? {} : { comments: seed.comments }),
       ...(seed.refs === undefined ? {} : { refs: seed.refs }),
       ...(seed.blockers === undefined ? {} : { blockers: seed.blockers }),
+      pullLabels: seed.pullLabels,
     },
     clock,
   );

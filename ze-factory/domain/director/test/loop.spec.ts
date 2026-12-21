@@ -15,6 +15,7 @@ import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
 import {
+  BEAT_EVERY_MS,
   RETRY_START_EVERY_MS,
   TICK_MS,
   freshTiming,
@@ -602,7 +603,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     await driven.until(() => driven.end() !== undefined);
   });
 
-  it('[ADLP-20] an ordered run keeps the stage time and the round of its order in the timing, and a run with no timing keeps none (valid)', async () => {
+  it('[ADLP-22] an ordered run keeps the stage time and the round of its order in the timing, and a run with no timing keeps none (valid)', async () => {
     const timing = freshTiming('claim-an-item', '2026-12-18T09:59:00Z');
     const parts: TestDeps = build(
       {
@@ -631,7 +632,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     await driven.until(() => driven.end() !== undefined);
   });
 
-  it('[ADLP-21] a line with no model work gives the timing its stage time and no round before the run ends (valid, exceptional)', async () => {
+  it('[ADLP-23] a line with no model work gives the timing its stage time and no round before the run ends (valid, exceptional)', async () => {
     const timing = freshTiming('claim-an-item', '2026-12-18T09:59:00Z');
     const requests: unknown[] = [];
     const parts: TestDeps = build(
@@ -707,5 +708,30 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(reasons).toStrictEqual(['no-slot']);
     expect(parts.log.warnings).toStrictEqual(['one warning']);
     expect(driven.failure()).toBeUndefined();
+  });
+
+  it('[ADLP-20] after go the loop starts one start beat, and a stop ends it with no beat after the end line (valid, exceptional)', async () => {
+    const order: string[] = [];
+    const parts = build({
+      beatStartLine: () => {
+        order.push('beat');
+        return done({ kind: 'edited', id: 1 });
+      },
+      endAll: () => {
+        order.push('end');
+        return done({ exit: 0, endPosted: true, lines: ['ended'] });
+      },
+    });
+    const driven = drive(parts);
+    expect(await driven.until(() => order.includes('beat'))).toBe(true);
+    expect(order).toStrictEqual(['beat']);
+    parts.signals.send('SIGINT');
+    expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
+    await driven.settled;
+    const afterEnd = order.length;
+    await parts.clock.advance(10 * BEAT_EVERY_MS);
+    expect(order).toHaveLength(afterEnd);
+    expect(order.at(-1)).toBe('end');
+    expect(order.filter((word) => word === 'end')).toHaveLength(1);
   });
 });

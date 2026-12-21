@@ -94,6 +94,12 @@ function why(s: EligibilitySnapshot, w: SlotWorker, state: WorkState): string {
   return answer.kind === 'yes' ? 'yes' : `${answer.kind}: ${answer.why}`;
 }
 
+function coded(s: EligibilitySnapshot, w: SlotWorker, state: WorkState): string {
+  const answer = mayWork(s, w, state, POLICY);
+  if (answer.kind === 'no') return `${answer.code} ${answer.why}`;
+  return answer.kind === 'yes' ? 'yes' : `unknown ${answer.why}`;
+}
+
 describe('eligibility: unit tests generated from this BDD description: Given one snapshot of an item with its markers and verdicts, When mayWork is asked for a worker and a state, Then the answer follows what-you-may-work.md: contributors never review, findings bind their author, the vendor level is cross-vendor, same-vendor or granted, and a missing fact is unknown', () => {
   it('[ADEL-01] a reviewer of another vendor than a plan author gets cross-vendor in plan review', () => {
     const s = snap([planReady(A, GPT)]);
@@ -277,6 +283,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     });
     expect(mayWork(s, worker(A, GPT), 'plan-review', open)).toStrictEqual({
       kind: 'no',
+      code: 'not-pickable',
       why: 'contributor',
     });
   });
@@ -390,6 +397,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     const mixed = snap([`GREEN READY round=1 worker=${B} model=${GPT}`]);
     expect(mayWork(mixed, worker(B, GROK), 'code-review', open)).toStrictEqual({
       kind: 'no',
+      code: 'not-pickable',
       why: 'contributor',
     });
     expect(mayWork(snap([]), worker(B, GROK), 'code-review', open)).toStrictEqual({
@@ -413,6 +421,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     for (const s of [bareFirst, bareLast]) {
       expect(mayWork(s, worker(B, GROK), 'code-review', open)).toStrictEqual({
         kind: 'no',
+        code: 'not-pickable',
         why: 'contributor',
       });
       expect(mayWork(s, worker(C, GROK), 'code-review', open)).toStrictEqual({
@@ -432,6 +441,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     const s = snap([bare], { workModel: GPT });
     expect(mayWork(s, worker(B, GPT), 'code-review', open)).toStrictEqual({
       kind: 'no',
+      code: 'vendor-rule',
       why: 'same vendor, no grant',
     });
     expect(mayWork(s, worker(B, GROK), 'code-review', open)).toStrictEqual({
@@ -453,5 +463,86 @@ describe('eligibility: unit tests generated from this BDD description: Given one
   it('[ADEL-40] a verdict line that is neither approved nor changes requested is no verdict', () => {
     const s = snap(['VERDICT: MAYBE\nROUND: 1']);
     expect(verdictsOf(itemMarkers(s))).toHaveLength(0);
+  });
+
+  it('[ADEL-41] each refusal carries its code and its text of today: the vendor rules are vendor-rule, the two refusals that bar every vendor are unknown, the independence rules that are not about the vendor are not-pickable (valid)', () => {
+    const open = (body: string, labels: readonly string[] = []): EligibilitySnapshot =>
+      snap([], { body, labels });
+    const table: readonly (readonly [string, string])[] = [
+      [coded(open('Asker-vendor: xAI'), worker(B, GROK), 'decide'), 'vendor-rule asker vendor'],
+      [
+        coded(open('Asker-vendor: OpenAI\nAsker-vendor: xAI'), worker(B, SONNET), 'decide'),
+        'unknown asker vendor unknown',
+      ],
+      [
+        coded(open('Asker-vendor: OpenAI', ['picked-by:xAI']), worker(B, GROK), 'decide'),
+        'vendor-rule vendor represented',
+      ],
+      [
+        coded(snap([greenReady(A, GPT)]), worker(B, GPT), 'code-review'),
+        'vendor-rule same vendor, no grant',
+      ],
+      [
+        coded(snap([greenReady(A, 'glm-5')]), worker(B, GROK), 'code-review'),
+        'unknown author model has no vendor: ask a person',
+      ],
+      [
+        coded(snap([planReady(A, GPT)]), worker(B, GROK), 'plan-review'),
+        'vendor-rule plan of OpenAI goes to Anthropic',
+      ],
+      [
+        coded(snap([redReady(C, GPT), verdict(false, 'red-review', A)]), worker(A, SONNET), 'red'),
+        'not-pickable wrote findings',
+      ],
+      [
+        coded(snap([redReady(A, GPT)]), worker(A, GPT), 'green'),
+        'not-pickable contributor of the tests',
+      ],
+      [
+        coded(
+          snap([
+            greenReady(A, GPT),
+            verdict(false, 'code-review', C),
+            verdict(false, 'code-review', B),
+          ]),
+          worker(B, GROK),
+          'code-review',
+        ),
+        'not-pickable reviewed this stage before, round >= 3',
+      ],
+      [
+        coded(snap([planReady(A, GPT)]), worker(A, GROK), 'plan-review'),
+        'not-pickable contributor',
+      ],
+    ];
+    for (const [got, want] of table) expect(got).toBe(want);
+  });
+
+  it('[ADEL-42] an answer that cannot tell stays unknown and carries no code (invalid)', () => {
+    const answer = mayWork(snap([]), worker(B, GROK), 'code-review', POLICY);
+    expect(answer).toStrictEqual({ kind: 'unknown', why: 'no author model' });
+    expect('code' in answer).toBe(false);
+  });
+
+  it('[ADEL-43] a review with an author marker that names no worker, and a late round with a verdict that names no reviewer, are unknown and not refusals (exceptional)', () => {
+    const bare = mayWork(
+      snap([`GREEN READY round=1 model=${GPT}`]),
+      worker(B, GROK),
+      'code-review',
+      POLICY,
+    );
+    expect(bare).toStrictEqual({ kind: 'unknown', why: 'author marker without a worker id' });
+    const late = mayWork(
+      snap([
+        greenReady(A, GPT),
+        'VERDICT: APPROVED\nROUND: 1\nstage=code-review',
+        verdict(false, 'code-review', C),
+      ]),
+      worker(B, GROK),
+      'code-review',
+      POLICY,
+    );
+    expect(late.kind).toBe('unknown');
+    expect('code' in late).toBe(false);
   });
 });

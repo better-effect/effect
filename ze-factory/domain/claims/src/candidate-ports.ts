@@ -1,8 +1,9 @@
 import type { BoardSource } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
-import type { Limits } from '@better-effect/zf-model';
+import type { Limits, SkipCode } from '@better-effect/zf-model';
 import type { PendingPorts } from './recover.ts';
+import type { SlotPass } from './slot-pass.ts';
 
 export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 
@@ -10,6 +11,10 @@ export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;
   readonly said: Set<string>;
   readonly idleSeen: Set<string>;
+  readonly tally: Map<string, Map<SkipCode, number>>;
+  readonly passes: Map<string, SlotPass>;
+  readonly stageSeen: Set<string>;
+  readonly stageFailed: Map<string, number>;
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -24,5 +29,13 @@ export interface CandidatePorts extends PendingPorts {
 }
 
 export function createCandidateMemory(): CandidateMemory {
-  return { deferrals: new Map(), said: new Set(), idleSeen: new Set() };
+  return {
+    deferrals: new Map(),
+    said: new Set(),
+    idleSeen: new Set(),
+    tally: new Map(),
+    passes: new Map(),
+    stageSeen: new Set(),
+    stageFailed: new Map(),
+  };
 }

@@ -14,7 +14,8 @@ import {
 } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import type { SweepDeps } from '@better-effect/zf-jobs';
-import { postEndLine, postStartLine } from '@better-effect/zf-jobs';
+import { postEndLine } from '@better-effect/zf-jobs';
+import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone, standOnBase } from '@better-effect/zf-worktrees';
 import { prepareOrder, answerRequests, parseWorkOrder } from '@better-effect/zf-work-order';
 import { watchSlot } from './watch-slot.ts';
@@ -112,7 +113,7 @@ export function stepsOf(c: WiringContext): Steps {
     ensureSlots: (input) => ensureSlots(session, input),
     retryStart: (input) => retryStart(session, input),
     endSession: (input) => endSession(session, input),
-    postStartLine: (input) => postStartLine(sweep, input),
+    ...startBeatStepsOf(c, sweep),
     postEndLine: (input) => postEndLine(sweep, input),
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
