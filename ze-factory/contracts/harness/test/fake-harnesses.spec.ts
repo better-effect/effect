@@ -25,7 +25,7 @@ describe('fake harnesses: unit tests generated from this BDD description: Given 
       claude?.session.startCommand({
         model: 'claude-sonnet-5-5',
         slot: 'mbp-1',
-        place: { root: '/r', writable: [] },
+        place: { root: '/r', writable: [], confine: true },
       }),
     ).toStrictEqual([
       'claude',
@@ -40,7 +40,7 @@ describe('fake harnesses: unit tests generated from this BDD description: Given 
       grok?.session.startCommand({
         model: 'grok-4',
         slot: 's',
-        place: { root: '/r', writable: [] },
+        place: { root: '/r', writable: [], confine: true },
       }),
     ).toStrictEqual([
       'grok',

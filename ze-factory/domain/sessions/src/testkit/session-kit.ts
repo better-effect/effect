@@ -29,6 +29,7 @@ export const SERVER = 'server-1';
 export const RIG_PLACE: HarnessPlace = Object.freeze({
   root: `${SAMPLE_MAIN_CLONE}/.worktrees/issue-7`,
   writable: Object.freeze([`${SAMPLE_MAIN_CLONE}/.worktrees/issue-7`, HOME]),
+  confine: true,
 });
 export const ANY_PROOF: Readonly<RegExp> = Object.freeze(/\b(claude|codex|opencode|grok)\b/u);
 

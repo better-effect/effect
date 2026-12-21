@@ -52,7 +52,11 @@ function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): s
   return same(root, facts.mainClone) ? `the root is the main clone ${root}` : undefined;
 }
 
-export function placeOfFacts(facts: PlaceFacts, room: string | undefined): PlaceVerdict {
+export function placeOfFacts(
+  facts: PlaceFacts,
+  room: string | undefined,
+  confine = true,
+): PlaceVerdict {
   const root = facts.worktree ?? room;
   if (root === undefined) return { kind: 'refused', why: 'there is no folder for the order' };
   if (facts.worktree !== undefined && facts.gitDir === undefined) {
@@ -60,7 +64,9 @@ export function placeOfFacts(facts: PlaceFacts, room: string | undefined): Place
   }
   const writable = writableOf(facts, root);
   const why = refusal(facts, root, writable);
-  return why === undefined ? { kind: 'ok', place: { root, writable } } : { kind: 'refused', why };
+  return why === undefined
+    ? { kind: 'ok', place: { root, writable, confine } }
+    : { kind: 'refused', why };
 }
 
 function gitDirOf(c: WiringContext, worktree: string): Op<string | undefined, StateError> {
@@ -91,8 +97,9 @@ export function placeFor(
 ): (slot: string) => Op<HarnessPlace | undefined, StateError> {
   return (slot) =>
     op<{ errors: StateError }>('wiring-place')(async (ctx) => {
-      const run = c.cell.get().slots.find((record) => record.slot === slot)?.run;
-      if (run === null || run === undefined) {
+      const record = c.cell.get().slots.find((each) => each.slot === slot);
+      const run = record?.run;
+      if (record === undefined || run === null || run === undefined) {
         c.deps.log.event({ slot, event: 'place-refused', detail: { reason: 'there is no run' } });
         return undefined;
       }
@@ -110,6 +117,7 @@ export function placeFor(
           gitDir,
         },
         room,
+        record.role === 'worker',
       );
       if (verdict.kind === 'ok') return verdict.place;
       c.deps.log.event({ slot, event: 'place-refused', detail: { reason: verdict.why } });

@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { serialLock } from '@better-effect/zf-model';
-import type { RunRecord } from '@better-effect/zf-model';
+import type { RunRecord, SlotRole } from '@better-effect/zf-model';
 import { roomPathOf, scratchRootOf } from '@better-effect/zf-worktrees';
 import {
   SAMPLE_MAIN_CLONE,
@@ -36,9 +36,13 @@ function runWith(worktree: RunRecord['worktree']): RunRecord {
   return sampleRun({ worktree });
 }
 
-function contextOf(record: RunRecord | null, texts: Readonly<Record<string, string>> = {}) {
+function contextOf(
+  record: RunRecord | null,
+  texts: Readonly<Record<string, string>> = {},
+  role: SlotRole = 'worker',
+) {
   const base = testDeps({
-    state: sampleState({ slots: [sampleSlot({ phase: 'ordered', run: record })] }),
+    state: sampleState({ slots: [sampleSlot({ phase: 'ordered', run: record, role })] }),
     texts,
   });
   const c: WiringContext = {
@@ -89,6 +93,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
         path.join(c.plan.mainClone, c.plan.config.nxCacheFolder),
         scratchRootOf(c.plan.mainClone, c.plan.config.worktreesFolder, run1.runId),
       ],
+      confine: true,
     });
     expect(place?.writable).not.toContain(SAMPLE_MAIN_CLONE);
     expect(place?.writable).not.toContain(COMMON_DIR);
@@ -106,6 +111,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
         path.join(c.plan.mainClone, c.plan.config.nxCacheFolder),
         scratchRootOf(c.plan.mainClone, c.plan.config.worktreesFolder, sampleRun().runId),
       ],
+      confine: true,
     });
     expect(base.log.events.find((event) => event.event === 'room-ready')?.detail).toStrictEqual({
       path: room,
@@ -200,5 +206,30 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
     expect(place?.root).toBe(scratch);
     expect(place?.writable).toContain(`${COMMON_DIR}/worktrees/red-review-7`);
+  });
+
+  it('[ADPL-10] a job order of every job role gets the same writable set with confine false, and a worker order gets confine true (valid, invalid)', async () => {
+    for (const role of ['sweep', 'watch', 'polish', 'heal'] as const) {
+      const job = contextOf(runWith(null), {}, role);
+      const place = await valueOf(placeFor(job.c)(SAMPLE_SLOT));
+      const worker = contextOf(runWith(null));
+      const expected = await valueOf(placeFor(worker.c)(SAMPLE_SLOT));
+      expect(place).toStrictEqual({ ...expected, confine: false });
+      expect(expected?.confine).toBe(true);
+    }
+    const tree = contextOf(
+      runWith(OWN_TREE),
+      { [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n` },
+      'sweep',
+    );
+    expect((await valueOf(placeFor(tree.c)(SAMPLE_SLOT)))?.confine).toBe(false);
+  });
+
+  it('[ADPL-11] placeOfFacts gives confine true unless it is told otherwise (valid)', () => {
+    expect(placeOfFacts(FACTS, undefined)).toMatchObject({ kind: 'ok', place: { confine: true } });
+    expect(placeOfFacts(FACTS, undefined, false)).toMatchObject({
+      kind: 'ok',
+      place: { confine: false },
+    });
   });
 });

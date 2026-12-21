@@ -33,6 +33,7 @@ export interface HarnessHost {
 export interface HarnessPlace {
   readonly root: string;
   readonly writable: readonly string[];
+  readonly confine: boolean;
 }
 export type SandboxSupport = 'writes-confined' | 'none';
 export interface HarnessStartInput {
