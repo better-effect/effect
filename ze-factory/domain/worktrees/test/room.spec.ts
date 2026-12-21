@@ -225,5 +225,47 @@ describe('room of an order: unit tests generated from this BDD description: Give
       kind: 'failed',
       detail: 'cannot write run-id',
     });
+    expect(marking.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
+      { method: 'removeWorktree', args: [PATH, false] },
+    ]);
+  });
+
+  it('[ADRM-31] a mark that cannot be written removes the fresh room again with a plain remove, and names both faults when that remove fails too (exceptional)', async () => {
+    const git = fakeGit();
+    git.failNext('markWorktree', 'cannot write run-id');
+    expect(valueOf(await run(makeRoom(git, serialLock(), INPUT)))).toStrictEqual({
+      kind: 'failed',
+      detail: 'cannot write run-id',
+    });
+    expect(methods(git)).toStrictEqual([
+      'worktrees',
+      'addWorktree',
+      'markWorktree',
+      'removeWorktree',
+    ]);
+    expect(git.calls.at(-1)).toStrictEqual({ method: 'removeWorktree', args: [PATH, false] });
+    const stuck = fakeGit();
+    stuck.failNext('markWorktree', 'cannot write run-id');
+    stuck.failNext('removeWorktree', 'locked');
+    expect(valueOf(await run(makeRoom(stuck, serialLock(), INPUT)))).toStrictEqual({
+      kind: 'failed',
+      detail: 'cannot write run-id; the fresh room was not removed: locked',
+    });
+  });
+
+  it('[ADRM-32] a process that works in the room keeps it, and a process list that cannot be read keeps it too (invalid, exceptional)', async () => {
+    const busy = roomGit({ processes: { [PATH]: [{ pid: 4242, command: 'codex --no-daemon' }] } });
+    expect(valueOf(await run(removeRoom(busy, serialLock(), PATH, OWNER)))).toStrictEqual({
+      kind: 'kept',
+      reason: `process 4242 codex --no-daemon still works in the room ${PATH}`,
+    });
+    expect(methods(busy)).not.toContain('removeWorktree');
+    const unknown = roomGit();
+    unknown.failNext('processesIn', 'lsof failed');
+    expect(valueOf(await run(removeRoom(unknown, serialLock(), PATH, OWNER)))).toStrictEqual({
+      kind: 'kept',
+      reason: `the processes of the room ${PATH} cannot be listed: lsof failed`,
+    });
+    expect(methods(unknown)).not.toContain('removeWorktree');
   });
 });

@@ -31,7 +31,11 @@ export const JOB_CONFIG: JobConfig = Object.freeze({
 export interface Sim {
   readonly sends: { readonly slot: string; readonly line: string; readonly file: string }[];
   readonly nudges: { readonly slot: string; readonly nudge: number }[];
-  readonly clears: { readonly slot: string; readonly proofText: string }[];
+  readonly clears: {
+    readonly slot: string;
+    readonly proofText: string;
+    readonly runHeld: boolean;
+  }[];
   readonly core: FakeSessionHost;
   passMs: number;
   result: 'completed' | 'failed' | 'missing' | 'bad';
@@ -121,7 +125,8 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     });
   const clear: JobPorts['clear'] = (slot, proofText) =>
     op<{ errors: StateError }>('sim-clear')(async (ctx): Promise<EndOutcome> => {
-      sim.clears.push({ slot, proofText });
+      const held = node.cell.get().slots.find((record) => record.slot === slot)?.run;
+      sim.clears.push({ slot, proofText, runHeld: held !== null && held !== undefined });
       await ctx.use(
         patchSlot(node.cell, slot, (record) => ({
           ...record,

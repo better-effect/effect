@@ -283,6 +283,27 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     expect(calls(node, 'createRef')).toBe(created);
   });
 
+  it('[JOB-35] the pass that trips the slot ends the harness and the room through the clear port while the run record is still held, and the slot stays needs-person (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'failed';
+    await runFor(world, [rig], 20 * MINUTE);
+    expect(rig.sim.clears).toHaveLength(3);
+    expect(rig.sim.clears.map((clear) => clear.runHeld)).toStrictEqual([true, true, true]);
+    expect(slotOf(node).session.state).toBe('needs-person');
+    expect(slotOf(node).run).toBeNull();
+  });
+
+  it('[JOB-36] a harness that does not end on the tripping pass still ends the pass: the slot is needs-person, the lease is released and the run is dropped (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'failed';
+    rig.sim.clearOutcome = 'needs-person';
+    await runFor(world, [rig], 20 * MINUTE);
+    expect(rig.sim.clears.at(-1)?.runHeld).toBe(true);
+    expect(slotOf(node).session.state).toBe('needs-person');
+    expect(slotOf(node).run).toBeNull();
+    expect(world.tracker.refs()).toStrictEqual([]);
+  });
+
   it('[JOB-17] a pass past its limit gets esc and ends as pass-too-long (exceptional)', async () => {
     const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
     await runFor(world, [rig], 31 * MINUTE);

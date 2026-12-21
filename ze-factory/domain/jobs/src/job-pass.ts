@@ -54,6 +54,7 @@ function closeRecord(ports: JobPorts, input: EndInput, now: number): Op<void, St
 
 function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, StateError> {
   return op<{ errors: StateError }>('job-trip')(async (ctx) => {
+    await ctx.use(ports.clear(input.slot, `Job order ${record.run?.runId ?? ''}`));
     await ctx.use(
       patchSlot(ports.state, input.slot, (held) => ({
         ...held,

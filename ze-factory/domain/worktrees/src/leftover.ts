@@ -157,7 +157,7 @@ function ownedEnded(
   });
 }
 
-function ownedIdle(
+export function ownedIdle(
   git: GitPort,
   scope: LeftoverScope,
   entry: WorktreeEntry,

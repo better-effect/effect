@@ -5,7 +5,7 @@ import { homeOf, instanceIDOf } from '@better-effect/zf-model';
 import type { DirectorState, SerialLock } from '@better-effect/zf-model';
 import type { GitPort, Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
-import { pruneLeftovers, runStandingOf } from '@better-effect/zf-worktrees';
+import { pruneLeftovers, pruneRooms, runStandingOf } from '@better-effect/zf-worktrees';
 import type { StandingOf } from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
 
@@ -25,18 +25,15 @@ export function pruneAtStart(input: StartPruneInput): Op<void> {
     const keep = new Set(
       state.slots.flatMap((slot) => (slot.run?.worktree ? [slot.run.worktree.path] : [])),
     );
-    const pruned = await ctx.use(
-      pruneLeftovers(
-        input.git,
-        {
-          owner: `${state.login}/${state.machine}/`,
-          instance: input.instance,
-          standing: input.standing,
-          lock: input.lock,
-        },
-        { root: input.root, keep },
-      ),
-    );
+    const scope = {
+      owner: `${state.login}/${state.machine}/`,
+      instance: input.instance,
+      standing: input.standing,
+      lock: input.lock,
+    };
+    const issues = await ctx.use(pruneLeftovers(input.git, scope, { root: input.root, keep }));
+    const rooms = await ctx.use(pruneRooms(input.git, scope, { root: input.root, keep }));
+    const pruned = [...issues, ...rooms];
     for (const each of pruned) {
       input.log.event({
         event: 'leftover-worktree-removed',
