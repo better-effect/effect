@@ -478,4 +478,42 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
     expect(got).toMatchObject({ kind: 'ready', path: SLOT_ROOM, how: 'reused', prepared: true });
     expect(exec.calls).toHaveLength(0);
   });
+
+  it('[ADRU-28] the marker sha is compared with the head that the main clone lists for the room, never with the head that the room itself reports (invalid, valid)', async () => {
+    const forged = carriedGit({
+      marks: { [SLOT_ROOM]: RUN },
+      worktrees: [{ path: SLOT_ROOM, head: MOVED, branch: undefined }],
+      heads: { [SLOT_ROOM]: MAIN },
+    });
+    const exec = scriptedExec();
+    valueOf(await run(acquireRoom(forged, serialLock(), askOf(memoryFolder(HOOKED), exec))));
+    expect(exec.calls).toHaveLength(FIVE);
+    expect(await markerOf(forged)).toBe(`${MOVED}\n${HASH}\n`);
+    const honest = carriedGit({ heads: { [SLOT_ROOM]: MOVED, [RUN_ROOM]: MOVED } });
+    const quiet = scriptedExec();
+    const got = valueOf(
+      await run(acquireRoom(honest, serialLock(), askOf(memoryFolder(HOOKED), quiet))),
+    );
+    expect(got).toMatchObject({ kind: 'ready', how: 'reused', prepared: true });
+    expect(quiet.calls).toHaveLength(0);
+    expect(honest.calls.filter((call) => call.method === 'head')).toStrictEqual([]);
+  });
+
+  it('[ADRU-29] a room whose status cannot be read because its git folder is not the one the main clone lists is kept, never reused and never forced (exceptional)', async () => {
+    const git = carriedGit();
+    for (let times = 0; times < 2; times += 1) {
+      git.failNext('status', 'the git folder of the room is not one that the main clone lists');
+    }
+    const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(memoryFolder(HOOKED)))));
+    expect(got).toMatchObject({
+      kind: 'ready',
+      path: RUN_ROOM,
+      how: 'made',
+      kept: [{ path: SLOT_ROOM }],
+    });
+    expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([]);
+    expect(
+      git.calls.filter((call) => call.method === 'markWorktree').map((call) => call.args[0]),
+    ).toStrictEqual([RUN_ROOM]);
+  });
 });
