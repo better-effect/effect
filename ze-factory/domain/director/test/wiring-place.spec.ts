@@ -226,7 +226,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
   });
 
   it('[ADPL-16] a kept room of the slot that holds a change is not reused: the order gets the room of its own run and a room-kept event names the reason (invalid)', async () => {
-    const run = sampleRun();
+    const sample = sampleRun();
     const slotRoom = slotRoomPathOf(SAMPLE_MAIN_CLONE, '.worktrees', SAMPLE_SLOT);
     const { c, base } = contextOf(runWith(null), {}, 'worker', true, {
       remote: { 'origin/main': MAIN },
@@ -236,7 +236,7 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
       base.git.addWorktree({ kind: 'detached', path: slotRoom, commitish: 'origin/main' }),
     );
     await valueOf(base.git.markWorktree(slotRoom, 'older-run', instanceOf(c)));
-    const own = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, run.runId);
+    const own = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, sample.runId);
     expect((await valueOf(placeFor(c)(SAMPLE_SLOT)))?.root).toBe(own);
     expect(base.log.events.find((event) => event.event === 'room-kept')?.detail).toStrictEqual({
       path: slotRoom,
