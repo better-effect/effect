@@ -20,3 +20,18 @@ export { healMainClone } from './main-clone-heal.ts';
 export type { HealInput, HealOutcome } from './main-clone-heal.ts';
 export { parseStrayStatus, STRAYS_FOLDER, strayFolderOf, strayPlanOf } from './stray-plan.ts';
 export type { StrayEntry, StrayPlan, StrayPlanResult } from './stray-plan.ts';
+export {
+  acquireRoom,
+  retireRooms,
+  slotRoomPathOf,
+  isSlotRoomPath,
+  ROOM_PREPARED_FILE,
+} from './room-reuse.ts';
+export type {
+  RoomAcquired,
+  RoomAsk,
+  RoomEnd,
+  RoomHow,
+  RoomKept,
+  RoomPrepare,
+} from './room-reuse.ts';

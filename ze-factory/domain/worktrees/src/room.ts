@@ -23,9 +23,11 @@ export type RoomRemoved =
   | { readonly kind: 'removed' }
   | { readonly kind: 'kept'; readonly reason: string };
 
-type Verdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+export type RoomVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+type Verdict = RoomVerdict;
 
-const PASSED: Verdict = Object.freeze({ ok: true });
+export const ROOM_PASSED: RoomVerdict = Object.freeze({ ok: true });
+const PASSED = ROOM_PASSED;
 
 export function roomPathOf(mainClone: string, worktreesFolder: string, runID: string): string {
   return `${scratchRootOf(mainClone, worktreesFolder, runID)}/${ROOM_FOLDER}`;
@@ -39,7 +41,7 @@ function quoted(value: string | undefined): string {
   return value === undefined ? 'missing' : `"${value}"`;
 }
 
-function ownerOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
+export function ownerOfRoom(git: GitPort, path: string, owner: RoomOwner): Op<Verdict> {
   return op('check-room-owner')(async (ctx) => {
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(path)));
     if (!mark.ok) return refused(`the mark of the room ${path} cannot be read: ${mark.detail}`);
@@ -102,7 +104,7 @@ export function makeRoom(
   });
 }
 
-function processesOfRoom(git: GitPort, path: string): Op<Verdict> {
+export function processesOfRoom(git: GitPort, path: string): Op<Verdict> {
   return op('check-room-processes')(async (ctx) => {
     const listed = await ctx.use(attemptGit(git.processesIn(path)));
     if (!listed.ok) {
@@ -115,7 +117,7 @@ function processesOfRoom(git: GitPort, path: string): Op<Verdict> {
   });
 }
 
-function changesOfRoom(git: GitPort, path: string): Op<Verdict> {
+export function changesOfRoom(git: GitPort, path: string): Op<Verdict> {
   return op('check-room-changes')(async (ctx) => {
     const dirty = await ctx.use(attemptGit(git.status(path)));
     if (!dirty.ok) return refused(`the status of the room ${path} cannot be read: ${dirty.detail}`);
