@@ -20,6 +20,7 @@ import {
   appendTextFile,
   createWithText,
   listFolder,
+  modifiedAtOf,
   newestChangeOf,
   readTextFile,
   renamePath,
@@ -256,5 +257,26 @@ describe('run files, attempt ledger and files-io: unit tests generated from this
     expect(readFileSync(path.join(dir, 'deep', 'old.md'), 'utf8')).toBe('a\nb\n');
     expect(valueOf(await runOp(runs.list(path.join(dir, 'deep'))))).toEqual(['old.md']);
     expect(valueOf(await runOp(runs.newestChange(dir)))).toBeGreaterThan(0);
+  });
+  it('[ADRF2-22] modifiedAtOf gives the modification time of a file, undefined for a missing file and a failure for a path under a file (valid, invalid, exceptional)', async () => {
+    const file = path.join(folder, 'a.txt');
+    writeFileSync(file, '');
+    utimesSync(file, NEW_SECONDS, NEW_SECONDS);
+    expect(valueOf(await runOp(modifiedAtOf(file)))).toBe(NEW_SECONDS * MS);
+    expect(valueOf(await runOp(modifiedAtOf(path.join(folder, 'none.txt'))))).toBeUndefined();
+    const failure = errorOf(await runOp(modifiedAtOf(path.join(file, 'under'))));
+    expect(failure).toBeInstanceOf(StateError);
+  });
+
+  it('[ADRF2-23] the run folder port and the run files give the modification time of a file by folder and name or by path (valid)', async () => {
+    const runs = filesOf().runs;
+    const dir = valueOf(await runOp(runs.make(RUN_ID)));
+    valueOf(await runOp(runs.write(dir, 'result-accepted.json', '{}')));
+    const stamp = valueOf(await runOp(runs.modifiedAt(dir, 'result-accepted.json')));
+    expect(stamp).toBeGreaterThan(0);
+    expect(
+      valueOf(await runOp(runFilesOf(runs).modifiedAt(path.join(dir, 'result-accepted.json')))),
+    ).toBe(stamp);
+    expect(valueOf(await runOp(runs.modifiedAt(dir, 'none.json')))).toBeUndefined();
   });
 });

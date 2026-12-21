@@ -2,6 +2,7 @@ export {
   appendTextFile,
   createWithText,
   listFolder,
+  modifiedAtOf,
   newestChangeOf,
   readTextFile,
   renamePath,

@@ -11,6 +11,7 @@ export interface RunFiles {
   readonly remove: (path: string) => Op<void, StateError>;
   readonly rename: (from: string, to: string) => Op<void, StateError>;
   readonly newestChange: (dir: string) => Op<number | undefined, StateError>;
+  readonly modifiedAt: (path: string) => Op<number | undefined, StateError>;
 }
 
 function dirOf(file: string): string {
@@ -32,5 +33,6 @@ export function runFilesOf(runs: RunFolderPort): RunFiles {
     remove: (file) => runs.remove(file),
     rename: (from, to) => runs.rename(dirOf(from), nameOf(from), nameOf(to)),
     newestChange: (dir) => runs.newestChange(dir),
+    modifiedAt: (file) => runs.modifiedAt(dirOf(file), nameOf(file)),
   };
 }

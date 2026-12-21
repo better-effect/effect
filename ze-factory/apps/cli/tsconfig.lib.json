@@ -24,6 +24,9 @@
       "path": "../../domain/sessions/tsconfig.lib.json"
     },
     {
+      "path": "../../domain/run-report/tsconfig.lib.json"
+    },
+    {
       "path": "../../adapters/session-host-herdr/tsconfig.lib.json"
     },
     {

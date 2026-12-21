@@ -86,5 +86,7 @@ export function memoryFolder(seed: Readonly<Record<string, string>> = {}): Memor
         const stamps = under(dir).map((key) => times.get(key) ?? 0);
         return stamps.length === 0 ? undefined : Math.max(...stamps);
       }),
+    modifiedAt: (path) =>
+      act('modifiedAt', path, () => (texts.has(path) ? (times.get(path) ?? 0) : undefined)),
   };
 }

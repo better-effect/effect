@@ -30,6 +30,7 @@ import { programLookup } from './cli-harnesses.ts';
 import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
+import { reportLines } from './report-run.ts';
 import { ContributeExit, NO_SCRATCH, phaseOne, toExit } from './main-wiring.ts';
 
 const WORKER_PACKAGE = '@better-effect/tools-worker-report';
@@ -130,6 +131,7 @@ function entryOf(): Op<number, ContributeExit> {
           stderr.write(`${line}\n`);
         },
       });
+      const startedAt = DEFAULT_CLOCK.now();
       try {
         const ended = await ctx.use(
           mapError(
@@ -167,6 +169,17 @@ function entryOf(): Op<number, ContributeExit> {
           ),
         );
         await ctx.use(log.flush());
+        const summary = await ctx.use(
+          reportLines(
+            { files: loopFiles, env: base, userHome: homedir(), now: () => DEFAULT_CLOCK.now() },
+            {
+              from: startedAt,
+              root: path.join(end.plan.mainClone, '.git', end.plan.config.scratchFolder),
+              short: true,
+            },
+          ),
+        );
+        for (const line of summary) await write(stdout, line);
         for (const line of ended.lines) await write(ended.exit === 0 ? stdout : stderr, line);
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {

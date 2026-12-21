@@ -152,6 +152,7 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
         ),
       newestChange: (dir) =>
         wrap(() => ok([...runs.keys()].some((key) => key.startsWith(`${dir}/`)) ? 0 : undefined)),
+      modifiedAt: (dir, name) => wrap(() => ok(runs.has(keyOf(dir, name)) ? 0 : undefined)),
     },
     strays: {
       copy: (from, to) =>
