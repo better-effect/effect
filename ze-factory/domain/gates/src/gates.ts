@@ -6,18 +6,16 @@ import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import { cleanRoomCommandOf } from './clean-room-command.ts';
 import {
-  CHANGED_LINT_COMMAND,
   RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
   VOCABULARY_COMMAND,
-  changedLintPassed,
   cleanRoomPassed,
   gateEnv,
   gatesOf,
   sessionPushed,
 } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
-import { LINT_NOT_ZERO, preflight } from './gate-preflight.ts';
+import { preflight } from './gate-preflight.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
@@ -76,15 +74,6 @@ function remoteMoved(g: Gate): Op<Step> {
     return followUp('remote-moved', `the remote branch moved: merge origin/${branch} and resolve`, [
       ran.log,
     ]);
-  });
-}
-
-function changedLint(g: Gate): Op<Step> {
-  return op('gate-changed-lint')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'changed-lint', CHANGED_LINT_COMMAND, { heavy: true }));
-    return ran.code === 0 && changedLintPassed(ran.stdout)
-      ? { kind: 'ok' }
-      : followUp('changed-lint', LINT_NOT_ZERO, [ran.log]);
   });
 }
 
@@ -153,8 +142,6 @@ function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
       return remoteMoved(g);
     case 'preflight':
       return preflight(g);
-    case 'changed-lint':
-      return changedLint(g);
     case 'red-lint-types':
       return plain(g, name, RED_LINT_TYPES_COMMAND);
     case 'clean-room':
