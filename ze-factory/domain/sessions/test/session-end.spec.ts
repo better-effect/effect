@@ -201,4 +201,19 @@ describe('session end: unit tests generated from this BDD description: Given a s
     await end(rig);
     expect(callsOf(rig.core, 'keys')).toHaveLength(1);
   });
+
+  it('[ADEN-13] a terminal that is gone applies the pending change of the answer like every other end (valid)', async () => {
+    const rig = rigOf(usedSlot(), undefined);
+    rig.core.endTerminal(FIRST, undefined);
+    const result = await end(rig, {
+      next: { harness: 'codex', model: 'gpt-6-luna', vendor: 'gpt' },
+    });
+    expect(valueOf(result)).toBe('ended');
+    expect(rig.cell.get().slots[0]).toMatchObject({
+      harness: 'codex',
+      model: 'gpt-6-luna',
+      vendor: 'gpt',
+      session: { state: 'not-started', clearedAt: null },
+    });
+  });
 });
