@@ -42,10 +42,11 @@ const ATTEMPT_NUMBERS: readonly number[] = Object.freeze(
   Array.from({ length: PREPARE_ATTEMPTS }, (_, at) => at + 1),
 );
 export const NX_GRAPH_ERRORS: readonly string[] = Object.freeze([
-  "Cannot find project '",
   'Failed to process the project graph',
   'Unable to create nodes',
 ]);
+export const NX_LINE_ERRORS: readonly string[] = Object.freeze(["Cannot find project '"]);
+const NX_LINE_MARK = 'NX ';
 const GRAPH_ATTEMPT = PREPARE_ATTEMPTS + 1;
 const GRAPH_NOTE = ' (nx graph)';
 export const PREPARE_LIMIT_MS = 7_200_000;
@@ -94,7 +95,13 @@ function hookThere(files: RunFiles, path: string): Op<boolean> {
 function graphFailed(ran: Ran): boolean {
   if (ran.kind !== 'ran' || ran.output.code === 0) return false;
   const printed = `${ran.output.stdout}${ran.output.stderr}`;
-  return NX_GRAPH_ERRORS.some((text) => printed.includes(text));
+  if (NX_GRAPH_ERRORS.some((text) => printed.includes(text))) return true;
+  return printed
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .some(
+      (line) => line.startsWith(NX_LINE_MARK) && NX_LINE_ERRORS.some((text) => line.includes(text)),
+    );
 }
 
 function passedRan(ran: Ran): boolean {

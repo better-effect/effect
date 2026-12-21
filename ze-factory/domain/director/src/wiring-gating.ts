@@ -1,13 +1,12 @@
-import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { gatePassStore } from '@better-effect/zf-gates';
-import { attempt, homeOf } from '@better-effect/zf-model';
+import { memoryPassStore } from '@better-effect/zf-gates';
+import { attempt } from '@better-effect/zf-model';
 import type { GateRuntime } from './finish-types.ts';
 import type { WiringContext } from './loop-context.ts';
-import { runFilesFor } from './wiring-deps.ts';
 
-export const GATE_PASS_FILE = 'gate-passes.json';
+const TOOLCHAIN: readonly string[] = Object.freeze(['node', 'pnpm']);
+const VERSION_TIMEOUT_MS = 60_000;
 
 function treeOf(c: WiringContext, startSha: string, file: string): Op<string | undefined> {
   return op('wiring-runner-tree')(async (ctx) => {
@@ -16,11 +15,33 @@ function treeOf(c: WiringContext, startSha: string, file: string): Op<string | u
   });
 }
 
+function versionOf(c: WiringContext, tool: string): Op<string | undefined> {
+  return op('wiring-runner-version')(async (ctx) => {
+    const ran = await ctx.use(
+      attempt(
+        c.deps.exec({
+          command: tool,
+          args: ['--version'],
+          cwd: c.plan.mainClone,
+          timeout: VERSION_TIMEOUT_MS,
+        }),
+      ),
+    );
+    const version = ran.kind === 'ok' && ran.value.code === 0 ? ran.value.stdout.trim() : '';
+    return version === '' ? undefined : `${tool}=${version}`;
+  });
+}
+
 function fingerprintOf(c: WiringContext): Op<string | undefined> {
   return op('wiring-runner-fingerprint')(async (ctx) => {
     const { startSha } = c.cell.get();
     if (startSha === '' || !c.memory.cleanAtStart) return undefined;
     const lines: string[] = [];
+    for (const tool of TOOLCHAIN) {
+      const line = await ctx.use(versionOf(c, tool));
+      if (line === undefined) return undefined;
+      lines.push(line);
+    }
     for (const file of c.plan.config.selfPaths) {
       const line = await ctx.use(treeOf(c, startSha, file));
       if (line === undefined) return undefined;
@@ -44,10 +65,7 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
 export function gatingOf(c: WiringContext): GateRuntime {
   return {
     queue: c.heavy,
-    passes: gatePassStore(
-      runFilesFor(c),
-      path.join(homeOf(c.deps.env, c.deps.host.userHome), GATE_PASS_FILE),
-    ),
+    passes: memoryPassStore(),
     runner: runnerOf(c),
   };
 }

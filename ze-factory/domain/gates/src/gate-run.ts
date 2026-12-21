@@ -31,14 +31,15 @@ export function failed(cause: string): Step {
   return { kind: 'failed', cause };
 }
 
-export function runOf(
-  g: Gate,
-  name: string,
-  command: Command,
-  extra: Environment = {},
-  cwd: string = g.i.worktree,
-): Op<Ran> {
+export interface RunHow {
+  readonly heavy: boolean;
+  readonly env?: Environment;
+  readonly cwd?: string;
+}
+
+export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<Ran> {
   return op('gate-command')(async (ctx) => {
+    const { heavy, env = {}, cwd = g.i.worktree } = how;
     const [program = '', ...args] = command;
     const log = logOf(g, name);
     const result = await ctx.use(
@@ -47,9 +48,10 @@ export function runOf(
           command: program,
           args,
           cwd,
-          env: { ...g.env, ...extra },
+          env: { ...g.env, ...env },
           timeout: GATE_LIMIT_MS,
           logFile: log,
+          heavy,
         }),
       ),
     );

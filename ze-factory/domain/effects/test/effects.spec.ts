@@ -472,6 +472,26 @@ describe('effects: unit tests generated from this BDD description: Given the eff
       { index: 0, phase: 'done', kind: 'comment', at: 't', receipt: { comment: 5, url: 'u' } },
     ]);
     expect(ledgerOf(undefined)).toStrictEqual([]);
+    const signed = JSON.stringify({
+      index: 2,
+      phase: 'intent',
+      kind: 'push',
+      at: 't',
+      receipt: {},
+      sig: 'abc',
+    });
+    const unsigned = JSON.stringify({
+      index: 3,
+      phase: 'intent',
+      kind: 'push',
+      at: 't',
+      receipt: {},
+      sig: 4,
+    });
+    expect(ledgerOf(`${signed}\n${unsigned}`)).toStrictEqual([
+      { index: 2, phase: 'intent', kind: 'push', at: 't', receipt: {}, sig: 'abc' },
+      { index: 3, phase: 'intent', kind: 'push', at: 't', receipt: {} },
+    ]);
   });
 
   it('[EFX-35] sorts the owner of the newest claim marker', () => {

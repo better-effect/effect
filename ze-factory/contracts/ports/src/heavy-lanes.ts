@@ -13,6 +13,7 @@ export interface LaneHolder {
 export interface LaneTaken {
   readonly lane: number;
   readonly release: () => Op<void>;
+  readonly refresh: () => Op<void>;
 }
 export interface HeavyLanes {
   readonly take: (holder: LaneHolder) => Op<LaneTaken | undefined, StateError>;

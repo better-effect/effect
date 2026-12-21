@@ -58,14 +58,12 @@ function remoteMoved(g: Gate): Op<Step> {
     const fetched = await ctx.use(attempt(git.fetch()));
     if (fetched.kind === 'failed') return failed(`git fetch: ${fetched.error.message}`);
     const ran = await ctx.use(
-      runOf(g, 'remote-moved', [
-        'git',
-        'rev-list',
-        '--no-merges',
-        `HEAD..origin/${branch}`,
-        '--not',
-        'origin/main',
-      ]),
+      runOf(
+        g,
+        'remote-moved',
+        ['git', 'rev-list', '--no-merges', `HEAD..origin/${branch}`, '--not', 'origin/main'],
+        { heavy: false },
+      ),
     );
     const foreign = ran.stdout.split(/\r?\n/u).filter((line) => line.trim() !== '');
     if (ran.code === 0 && foreign.length > 0)
@@ -83,7 +81,7 @@ function remoteMoved(g: Gate): Op<Step> {
 
 function changedLint(g: Gate): Op<Step> {
   return op('gate-changed-lint')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'changed-lint', CHANGED_LINT_COMMAND));
+    const ran = await ctx.use(runOf(g, 'changed-lint', CHANGED_LINT_COMMAND, { heavy: true }));
     return ran.code === 0 && changedLintPassed(ran.stdout)
       ? { kind: 'ok' }
       : followUp('changed-lint', LINT_NOT_ZERO, [ran.log]);
@@ -92,7 +90,7 @@ function changedLint(g: Gate): Op<Step> {
 
 function plain(g: Gate, name: GateName, command: Command): Op<Step> {
   return op('gate-plain')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, name, command));
+    const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
     return ran.code === 0
       ? { kind: 'ok' }
       : followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
@@ -102,7 +100,7 @@ function plain(g: Gate, name: GateName, command: Command): Op<Step> {
 function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
     const command = await ctx.use(cleanRoomCommandOf(g.i, g.d.exists));
-    const ran = await ctx.use(runOf(g, 'clean-room', command));
+    const ran = await ctx.use(runOf(g, 'clean-room', command, { heavy: true }));
     return ran.code === 0 && cleanRoomPassed(ran.stdout)
       ? { kind: 'ok' }
       : followUp('clean-room', 'the clean room check did not print 0 shared lines', [ran.log]);
@@ -132,7 +130,9 @@ function redScope(g: Gate, head: string): Op<Step> {
     const extra = redScopeEnv(g.i, token.value);
     const [program = '', first = '', ...rest] = g.i.commands.redScope;
     const command = [program, '--conditions=@better-effect/source', first, ...rest, head];
-    const ran = await ctx.use(runOf(g, 'red-scope', command, extra, g.i.mainClone));
+    const ran = await ctx.use(
+      runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
+    );
     const output = `${ran.stdout}\n${ran.stderr}`;
     const unread = output.includes(RED_SCOPE_UNREAD);
     return ran.code === 0 && !unread

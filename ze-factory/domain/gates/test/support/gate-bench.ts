@@ -1,7 +1,6 @@
-import { err, ok, run } from '@better-effect/kernel';
+import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { StateError } from '@better-effect/zf-model';
-import type { DeniedVariables } from '@better-effect/zf-model';
+import type { DeniedVariables, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import {
   fakeExec,
@@ -12,8 +11,9 @@ import {
   SAMPLE_RUN_DIR,
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeGit, FakeLog, GitSeed } from '@better-effect/zf-testkit';
-import { gatePassStore } from '../../src/gate-pass-store.ts';
-import type { GatePassStore, PassFiles } from '../../src/gate-pass-store.ts';
+import { memoryPassStore } from '../../src/gate-pass-memory.ts';
+import type { GatePassStore } from '../../src/gate-pass-memory.ts';
+import type { GateName } from '../../src/gate-parse.ts';
 import { runGates } from '../../src/gates.ts';
 import type { GateDeps, GateInput, GateResult } from '../../src/gates.ts';
 
@@ -37,9 +37,10 @@ export const LINT_FILE = `${WORKTREE}/.nx/preflight-logs/repository.log`;
 export const CLEAN_ROOM = 'clean-room: 0 shared lines';
 export const LINT_ARGS = ['nx', 'run', 'tools:changed-lint', '--output-style=static'];
 export const MAIN_SHA = 'a'.repeat(40);
-export const PASS_FILE = '/home/octo/gate-passes.json';
 export const RUNNER = 'runner-tree-1';
 export const NOW = 1_800_000_000_000;
+export const MODULES_FILE = `${WORKTREE}/node_modules/.modules.yaml`;
+export const MODULES_TEXT = 'layout: default';
 
 export function text(value: string | undefined): () => Op<string | undefined, StateError> {
   return () => async () => Promise.resolve(ok(value));
@@ -58,63 +59,15 @@ export function rulesOf(patch: readonly ExecRule[] = []): readonly ExecRule[] {
   ];
 }
 
-export interface PassDisk {
-  readonly files: Map<string, string>;
-  readonly writes: string[];
-  readonly renames: [string, string][];
-  readonly port: PassFiles;
-  broken: { read: boolean; write: boolean; rename: boolean };
-}
-
-function failure(what: string): StateError {
-  return new StateError({ message: `fake ${what} failed`, file: PASS_FILE, problems: [what] });
-}
-
-export function passDisk(initial: Readonly<Record<string, string>> = {}): PassDisk {
-  const files = new Map<string, string>(Object.entries(initial));
-  const writes: string[] = [];
-  const renames: [string, string][] = [];
-  const broken = { read: false, write: false, rename: false };
-  const disk: PassDisk = {
-    files,
-    writes,
-    renames,
-    broken,
-    port: {
-      readText: (file) => async () =>
-        Promise.resolve(broken.read ? err(failure('read')) : ok(files.get(file))),
-      writeText: (file, body) => async () => {
-        if (broken.write) return Promise.resolve(err(failure('write')));
-        writes.push(file);
-        files.set(file, body);
-        return Promise.resolve(ok(undefined));
-      },
-      remove: (file) => async () => {
-        files.delete(file);
-        return Promise.resolve(ok(undefined));
-      },
-      rename: (from, to) => async () => {
-        if (broken.rename) return Promise.resolve(err(failure('rename')));
-        renames.push([from, to]);
-        const body = files.get(from);
-        files.delete(from);
-        if (body !== undefined) files.set(to, body);
-        return Promise.resolve(ok(undefined));
-      },
-    },
-  };
-  return disk;
-}
-
 export interface Setup {
   readonly rules?: readonly ExecRule[];
   readonly git?: GitSeed;
   readonly files?: Readonly<Record<string, string>>;
+  readonly modules?: string | null;
   readonly input?: Partial<GateInput>;
   readonly env?: Readonly<Record<string, string>>;
   readonly present?: readonly string[];
   readonly runner?: string | undefined;
-  readonly disk?: PassDisk;
   readonly tweak?: (git: FakeGit) => GitPort;
   readonly passes?: GatePassStore;
 }
@@ -125,15 +78,20 @@ export interface Made {
   readonly exec: ReturnType<typeof fakeExec>;
   readonly git: FakeGit;
   readonly log: FakeLog;
-  readonly disk: PassDisk;
+  readonly passes: GatePassStore;
 }
 
 export function setup(s: Setup = {}): Made {
   const exec = fakeExec(rulesOf(s.rules));
   const git = fakeGit({ commits: 1, remote: { 'origin/main': MAIN_SHA }, ...s.git });
   const log = fakeLog();
-  const disk = s.disk ?? passDisk();
-  const files: Readonly<Record<string, string>> = { [LINT_FILE]: LINT_LOG, ...s.files };
+  const passes = s.passes ?? memoryPassStore();
+  const modules = s.modules === undefined ? MODULES_TEXT : s.modules;
+  const files: Readonly<Record<string, string>> = {
+    [LINT_FILE]: LINT_LOG,
+    ...(modules === null ? {} : { [MODULES_FILE]: modules }),
+    ...s.files,
+  };
   const deps: GateDeps = {
     exec,
     git: s.tweak === undefined ? git : s.tweak(git),
@@ -141,7 +99,7 @@ export function setup(s: Setup = {}): Made {
     exists: (file) => async () => Promise.resolve(ok((s.present ?? []).includes(file))),
     env: { PATH: '/bin', GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret2', ...s.env },
     denied: DENIED,
-    passes: s.passes ?? gatePassStore(disk.port, PASS_FILE),
+    passes,
     runner: s.runner,
     now: () => NOW,
     log,
@@ -167,7 +125,7 @@ export function setup(s: Setup = {}): Made {
     stopped: () => false,
     ...s.input,
   };
-  return { deps, input, exec, git, log, disk };
+  return { deps, input, exec, git, log, passes };
 }
 
 export async function gate(s: Setup = {}): Promise<{ result: GateResult; s: Made }> {
@@ -190,4 +148,9 @@ export function gateNamesOf(made: Made): string[] {
     const name = /gate-\d+-(.+)\.log$/u.exec(call.logFile ?? '')?.[1];
     return name === undefined ? [] : [name];
   });
+}
+
+export async function storedGatesOf(made: Pick<Made, 'passes'>): Promise<GateName[]> {
+  const read = await run(made.passes.read());
+  return read.kind === 'ok' ? read.value.map((pass) => pass.gate) : [];
 }

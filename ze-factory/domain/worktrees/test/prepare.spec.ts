@@ -151,7 +151,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     const lint = FIVE[1] ?? '';
     const exec = scriptedExec(
       { [lint]: [1, 1, 0] },
-      { stdout: { [lint]: "Cannot find project 'website'" } },
+      { stdout: { [lint]: " NX   Cannot find project 'website'" } },
     );
     const files = memoryFolder(HOOKED);
     const out = valueOf(
@@ -173,7 +173,8 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
   it('[ADPR-10] each of the three graph texts of the build tool starts the third attempt (valid)', async () => {
     const lint = FIVE[1] ?? '';
     for (const text of [
-      "Cannot find project 'website'",
+      " NX   Cannot find project 'website'",
+      "NX Cannot find project 'website'",
       'Failed to process the project graph',
       'Unable to create nodes for plugin',
     ]) {
@@ -184,6 +185,24 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
         ),
       );
       expect([text, exec.calls.length, out.kind]).toStrictEqual([text, 7, 'ready']);
+    }
+  });
+
+  it('[ADPR-15] the text Cannot find project of another tool, or one that is not at the start of an Nx line, gets no third attempt (invalid)', async () => {
+    const lint = FIVE[1] ?? '';
+    for (const text of [
+      "error TS2307: Cannot find project 'website'",
+      "eslint: Cannot find project 'website'",
+      "see NX   Cannot find project 'website'",
+      "Cannot find project 'website'",
+    ]) {
+      const exec = scriptedExec({ [lint]: [1, 1, 0] }, { stdout: { [lint]: `x\n${text}\ny` } });
+      const out = valueOf(
+        await run(
+          prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+        ),
+      );
+      expect([text, out.kind, exec.calls.length]).toStrictEqual([text, 'failed', 3]);
     }
   });
 
@@ -227,7 +246,7 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     const exec = scriptedExec(
       { [lint]: [1, 1, 0] },
       {
-        stdout: { [lint]: "Cannot find project 'website'" },
+        stdout: { [lint]: " NX   Cannot find project 'website'" },
         onCall: (_input, index) => {
           if (index === 3) controller.abort();
         },

@@ -1,10 +1,18 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { fakeClock, run as runOp } from '@better-effect/kernel';
-import { isNumber, propertyOf } from '@better-effect/kernel/guards';
+import { isNumber, isString, propertyOf } from '@better-effect/kernel/guards';
 import type { Result } from '@better-effect/kernel';
 import type { LaneHolder, LaneTaken } from '@better-effect/zf-ports';
 import { fileLanes } from '../src/heavy-lanes.ts';
@@ -13,8 +21,8 @@ const OWN_PID = 4242;
 const OTHER_PID = 4343;
 const DEAD_PID = 999_999;
 const NOW = 1_800_000_000_000;
-const HOUR = 3_600_000;
-const STALE_MS = 3 * HOUR;
+const MINUTE = 60_000;
+const STALE_MS = 2 * MINUTE;
 
 function valueOf<A, E>(result: Result<A, E>): A {
   return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
@@ -32,7 +40,7 @@ function holder(slot = 'one'): LaneHolder {
   };
 }
 
-describe('file lanes: unit tests generated from this BDD description: Given a lane folder in a temp folder, a width, a pid, a liveness check and a clock, When lanes are taken and released, Then a lane file is made with an exclusive create inside a private folder and holds readable JSON, all lanes held gives nothing, a lane of a dead pid, of an old since or of an unreadable file is taken over, a release removes only the file of its own pid, and nothing sends a signal to a process', () => {
+describe('file lanes: unit tests generated from this BDD description: Given a lane folder in a temp folder, a width, a pid, a liveness check and a clock, When lanes are taken and released, Then a lane file is made with an exclusive create inside a private folder and holds readable JSON, all lanes held gives nothing, a lane of a dead pid, of an old heartbeat or of an unreadable file is taken over by one atomic rename so that exactly one taker wins, a live holder with a fresh heartbeat keeps its lane, a refresh moves the heartbeat of the own lane only, a release removes only the file that holds its own token, and nothing sends a signal to a process', () => {
   let folder = '';
   let lanesFolder = '';
   let alive: number[] = [];
@@ -61,13 +69,24 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     valueOf(await runOp(lanesOf(width, pid, now).take(holder())));
 
   const laneFile = (lane: number): string => path.join(lanesFolder, `lane-${String(lane)}.json`);
-  const laneRecord = (lane: number): unknown => JSON.parse(readFileSync(laneFile(lane), 'utf8'));
+  const laneRecord = (lane: number): Record<string, unknown> => {
+    const parsed: unknown = JSON.parse(readFileSync(laneFile(lane), 'utf8'));
+    return typeof parsed === 'object' && parsed !== null ? { ...parsed } : {};
+  };
 
   it('[HLN-01] a take makes a private folder and a lane file with readable JSON, and a release removes the file (valid)', async () => {
     const taken = await take();
     expect(taken?.lane).toBe(0);
     expect(statSync(lanesFolder).mode & 0o777).toBe(0o700);
-    expect(readFileSync(laneFile(0), 'utf8')).toBe(`${JSON.stringify(holder(), null, 2)}\n`);
+    const text = readFileSync(laneFile(0), 'utf8');
+    const record = laneRecord(0);
+    expect(text).toBe(`${JSON.stringify(record, null, 2)}\n`);
+    expect(record).toStrictEqual({
+      ...holder(),
+      token: propertyOf(record, 'token', isString),
+      beat: NOW,
+    });
+    expect(propertyOf(record, 'token', isString)).toMatch(/^[0-9a-f]{16}$/u);
     if (taken !== undefined) valueOf(await runOp(taken.release()));
     expect(existsSync(laneFile(0))).toBe(false);
   });
@@ -79,10 +98,7 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     expect([first?.lane, second?.lane]).toStrictEqual([0, 1]);
     expect(await take(2, OWN_PID)).toBeUndefined();
     expect(readFileSync(laneFile(0), 'utf8')).toBe(before);
-    expect(laneRecord(1)).toStrictEqual({
-      ...holder(),
-      pid: OTHER_PID,
-    });
+    expect(propertyOf(laneRecord(1), 'pid', isNumber)).toBe(OTHER_PID);
   });
 
   it('[HLN-03] a lane whose pid is not alive is taken over and the new file names the new holder (valid)', async () => {
@@ -91,23 +107,29 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     writeFileSync(laneFile(0), JSON.stringify(dead));
     const taken = await take(1, OTHER_PID);
     expect(taken?.lane).toBe(0);
-    expect(laneRecord(0)).toStrictEqual({
-      ...holder(),
-      pid: OTHER_PID,
-    });
+    expect(propertyOf(laneRecord(0), 'pid', isNumber)).toBe(OTHER_PID);
+    expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
   });
 
-  it('[HLN-04] a lane of a live pid whose since is older than the stale limit is taken over, and one just inside the limit is not (valid, invalid)', async () => {
+  it('[HLN-04] a live pid with a heartbeat older than the limit is a reused pid and loses the lane, and a heartbeat just inside the limit keeps it (valid, invalid)', async () => {
     await take(1, OTHER_PID);
     expect(await take(1, OWN_PID, NOW + STALE_MS)).toBeUndefined();
     const taken = await take(1, OWN_PID, NOW + STALE_MS + 1);
     expect(taken?.lane).toBe(0);
     expect(propertyOf(laneRecord(0), 'pid', isNumber)).toBe(OWN_PID);
+    expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
   });
 
   it('[HLN-05] a lane file that cannot be read as a holder counts as stale and is taken over (exceptional)', async () => {
     await take(1, OWN_PID);
-    for (const junk of ['', 'not json', '[]', '{"pid":"x","since":1}', '{"pid":-3,"since":1}']) {
+    for (const junk of [
+      '',
+      'not json',
+      '[]',
+      '{"pid":"x","beat":1,"token":"t"}',
+      '{"pid":-3,"beat":1,"token":"t"}',
+      '{"pid":4343,"beat":1}',
+    ]) {
       writeFileSync(laneFile(0), junk);
       const taken = await take(1, OTHER_PID);
       expect(taken?.lane).toBe(0);
@@ -116,12 +138,13 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     }
   });
 
-  it('[HLN-06] a release removes the file only when the pid in it is the pid of the releaser (invalid)', async () => {
+  it('[HLN-06] a release removes the file only when the token in it is the token of the releaser, also when the pid is the same (invalid)', async () => {
     const mine = await take(1, OWN_PID);
-    writeFileSync(laneFile(0), JSON.stringify({ ...holder(), pid: OTHER_PID }));
+    const own = readFileSync(laneFile(0), 'utf8');
+    writeFileSync(laneFile(0), own.replace(/"token": "[0-9a-f]+"/u, '"token": "foreign"'));
     if (mine !== undefined) valueOf(await runOp(mine.release()));
     expect(existsSync(laneFile(0))).toBe(true);
-    rmSync(laneFile(0));
+    writeFileSync(laneFile(0), own);
     if (mine !== undefined) valueOf(await runOp(mine.release()));
     expect(existsSync(laneFile(0))).toBe(false);
   });
@@ -129,7 +152,7 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
   it('[HLN-07] after a release the lane can be taken again, and a second release does not remove the new holder file (valid, invalid)', async () => {
     const first = await take(1, OWN_PID);
     if (first !== undefined) valueOf(await runOp(first.release()));
-    const second = await take(1, OTHER_PID);
+    const second = await take(1, OWN_PID);
     expect(second?.lane).toBe(0);
     if (first !== undefined) valueOf(await runOp(first.release()));
     expect(existsSync(laneFile(0))).toBe(true);
@@ -168,5 +191,73 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     });
     expect(valueOf(await runOp(lanes.take(holder())))).toBeUndefined();
     expect(seen).toStrictEqual([OTHER_PID]);
+  });
+
+  it('[HLN-10] two takers on one stale lane at the same time: exactly one wins and no stale copy stays in the folder (valid)', async () => {
+    for (let round = 0; round < 25; round += 1) {
+      rmSync(lanesFolder, { recursive: true, force: true });
+      await take(1, OTHER_PID);
+      alive = [OWN_PID, OTHER_PID, OWN_PID + 1];
+      const both = await Promise.all([
+        runOp(lanesOf(1, OWN_PID, NOW + STALE_MS + 1).take(holder())),
+        runOp(lanesOf(1, OWN_PID + 1, NOW + STALE_MS + 1).take(holder())),
+      ]);
+      const winners = both.filter((result) => result.kind === 'ok' && result.value !== undefined);
+      expect(winners).toHaveLength(1);
+      expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
+    }
+  });
+
+  it('[HLN-11] a lane that a live holder made after the stale read is put back and nothing is taken (exceptional)', async () => {
+    await take(1, OTHER_PID);
+    const fresh = JSON.stringify({
+      ...holder(),
+      pid: OTHER_PID + 1,
+      token: 'fresh',
+      beat: NOW + 1,
+    });
+    let replaced = false;
+    const lanes = fileLanes({
+      folder: lanesFolder,
+      width: 1,
+      pid: OWN_PID,
+      isAlive: () => {
+        if (!replaced) {
+          replaced = true;
+          writeFileSync(laneFile(0), fresh);
+        }
+        return false;
+      },
+      clock: fakeClock({ now: NOW + 1 }),
+      staleMs: STALE_MS,
+    });
+    expect(valueOf(await runOp(lanes.take(holder())))).toBeUndefined();
+    expect(readFileSync(laneFile(0), 'utf8')).toBe(fresh);
+    expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
+  });
+
+  it('[HLN-12] a refresh moves the heartbeat of the own lane to the time of the clock, keeps the token and the holder, and a lane with a foreign token is not touched (valid, invalid)', async () => {
+    const clock = fakeClock({ now: NOW });
+    const lanes = fileLanes({
+      folder: lanesFolder,
+      width: 1,
+      pid: OWN_PID,
+      isAlive: (candidate) => alive.includes(candidate),
+      clock,
+      staleMs: STALE_MS,
+    });
+    const taken = valueOf(await runOp(lanes.take(holder())));
+    const before = laneRecord(0);
+    await clock.advance(MINUTE);
+    if (taken !== undefined) valueOf(await runOp(taken.refresh()));
+    expect(laneRecord(0)).toStrictEqual({ ...before, beat: NOW + MINUTE });
+    expect(await take(1, OTHER_PID, NOW + 2 * MINUTE)).toBeUndefined();
+    const foreign = JSON.stringify({ ...before, token: 'foreign', beat: 1 });
+    writeFileSync(laneFile(0), foreign);
+    if (taken !== undefined) valueOf(await runOp(taken.refresh()));
+    expect(readFileSync(laneFile(0), 'utf8')).toBe(foreign);
+    rmSync(laneFile(0));
+    if (taken !== undefined) valueOf(await runOp(taken.refresh()));
+    expect(existsSync(laneFile(0))).toBe(false);
   });
 });

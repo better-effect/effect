@@ -13,6 +13,7 @@ export function memoryLanes(width: number): HeavyLanes {
             held.delete(lane);
             return Promise.resolve(ok(undefined));
           },
+          refresh: () => async () => Promise.resolve(ok(undefined)),
         };
       }
     }

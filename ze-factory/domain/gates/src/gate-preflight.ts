@@ -27,12 +27,12 @@ function rerunTimedOut(g: Gate, ran: Ran, group: string): Op<boolean> {
     const files = timedOutSpecs(groupLogOf(ran.stdout, group));
     if (files.length === 0) return false;
     const rerun = await ctx.use(
-      runOf(g, `rerun-${group}`, [
-        'node',
-        `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`,
-        'run',
-        ...files,
-      ]),
+      runOf(
+        g,
+        `rerun-${group}`,
+        ['node', `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`, 'run', ...files],
+        { heavy: true },
+      ),
     );
     return rerun.code === 0;
   });
@@ -78,7 +78,7 @@ function redFailuresOutside(g: Gate, ran: Ran): Op<readonly string[]> {
 
 export function preflight(g: Gate): Op<Step> {
   return op('gate-preflight')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'preflight', PREFLIGHT_COMMAND));
+    const ran = await ctx.use(runOf(g, 'preflight', PREFLIGHT_COMMAND, { heavy: true }));
     if (parsePreflight(ran.stdout).length === 0)
       return failed('gate-output: preflight printed no group line');
     const groups = await ctx.use(settledGroups(g, ran));

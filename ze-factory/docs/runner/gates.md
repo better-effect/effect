@@ -30,11 +30,15 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 
 ## The heavy queue
 
-- The runner has one heavy queue (`ze-factory/domain/heavy-queue`). A heavy command waits there for its turn before it starts. A heavy command is a `pnpm` command or a rerun of the specs that timed out.
-- The gates, the prepare steps and the plan measures of all slots use the same queue. Git commands, the red-scope check and the clean-room check never wait.
+- The runner has one heavy queue (`ze-factory/domain/heavy-queue`). A heavy command waits there for its turn before it starts. A heavy command is one that the caller marks as heavy with the flag `heavy` of the exec input. A command without the flag is heavy when it is a `pnpm` command or a rerun of the specs that timed out: the prepare steps and the plan measures use that name rule.
+- The gates, the prepare steps and the plan measures of all slots use the same queue. Each gate marks its own commands. The gates `clean-room`, `changed-lint`, `vocabulary`, `preflight` and `red-lint-types` and the rerun of the specs that timed out are heavy. The git commands of the gates and the red-scope check are marked as not heavy and never wait. Self-check never waits.
 - With the width 1 of the config, no two heavy commands of the runner run at the same time. Two preflights at the same time make specs time out.
 - Jobs start in the order in which they arrive. A slot has one running job at a time. The next command of a slot goes to the back of the line.
-- Another runner home on the same machine takes its turn through the lane files in `~/.better-effect/heavy-lanes`. A lane is free when its holder is gone or its file is older than 3 hours.
+- Another runner home on the same machine takes its turn through the lane files in `~/.better-effect/heavy-lanes`. A lane file holds the pid of the holder, a random token and the time of the last heartbeat.
+- The holder refreshes the heartbeat every 30 seconds while its job runs. A lane is free when the pid is not alive or the heartbeat is older than 2 minutes. The heartbeat catches a pid that another process reuses.
+- A taker takes a free lane over with one atomic rename of the lane file. Only one taker wins the rename. A taker that finds another text in the renamed file than the text it judged free puts the text back and takes nothing.
+- A release removes the lane file only when the token in it is the token of the releaser.
+- When the lane folder cannot be written, the director warns once and the jobs run without a lane.
 - The queue logs the events `heavy-queued`, `heavy-started`, `heavy-ended` and `heavy-dropped`. A job that waits longer than `heavyQueue.slowWaitMinutes` of the config (10 minutes by default) also says so on the console.
 - Only the heavy command waits. The checks that read git run while another slot runs its preflight.
 
@@ -58,9 +62,11 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - The runner keeps a pass of a gate that passed. The same commit then does not run the gate again after a failed round of another gate.
 - Four gates are cached: `changed-lint`, `vocabulary`, `preflight` and `red-lint-types`. They read only the commit and `origin/main`.
 - Five gates never are: `clean-tree`, `has-commits` and `remote-moved` read the remote and take milliseconds. `red-scope` reads the tracker. `clean-room` reads `ai-plans/upstream` of the main clone, which is outside the commit.
-- A pass has this key: the gate, the config, the head, the sha of `origin/main` and the runner fingerprint. The config is a hash of the command. For the preflight it also holds the state and `expectedRedFailures`. A pass is reused only when the whole key is equal.
-- The runner fingerprint is the tree sha of each path of `selfPaths` at the start commit of the runner. It is undefined, and the cache is off, when the start commit is empty or the main clone was not clean at the start.
+- A pass has this key: the gate, the config, the head, the sha of `origin/main`, a hash of `node_modules/.modules.yaml` of the worktree and the runner fingerprint. The config is a hash of the command. For the preflight it also holds the state and `expectedRedFailures`. A pass is reused only when the whole key is equal.
+- The runner fingerprint holds the Node version, the pnpm version and the tree sha of each path of `selfPaths` at the start commit of the runner. The director reads the two versions once, when the first gate needs the fingerprint. It is undefined, and the cache is off, when the start commit is empty, the main clone was not clean at the start, or a version cannot be read.
+- The hash of `node_modules/.modules.yaml` is read at gate time. It changes when an install changes the installed packages. A worktree without that file runs its gates with no cache.
 - The runner saves a pass only when the gate passed, the tree is clean, the head did not change while the gate ran and no person stopped the run. It never saves a failed result.
 - A reused pass skips the gate. The runner logs the event `gate-pass-reused`. The trace of the run gets the line `<gate>: passed earlier at <time>`.
-- The passes are in `<runner home>/gate-passes.json`, with at most 300 entries. An entry older than 14 days is dropped when the file is written.
-- A store that cannot be read or written means no cache. It never fails a gate.
+- The passes live only in the memory of the director process. One store is made when the director starts, and all slots share it. At most 300 entries stay, and an entry older than 14 days is dropped when a pass is saved.
+- No file holds a pass, and the director reads no file for a pass. Why: a pass holds no secret. A worker whose harness has no sandbox can write any file of the runner home, so a copied entry with the head of the worker would skip the preflight. Memory of the director is out of the reach of a worker.
+- A restart of the director starts with an empty cache. The first gates after a restart run in full.

@@ -37,7 +37,7 @@ function rig(width = 1) {
   return { log, queue, exec, owner };
 }
 
-describe('queued exec: unit tests generated from this BDD description: Given an exec that goes through the heavy queue, When commands run, Then only a pnpm command or an rstest rerun waits for its turn, a heavy command is labelled by its log file or its first four words, a command that the queue drops fails with the heavy queue error, and the owner and the input can both cancel a waiting command', () => {
+describe('queued exec: unit tests generated from this BDD description: Given an exec that goes through the heavy queue, When commands run, Then a command with the heavy flag waits for its turn whatever its program is, a command with the flag false never waits, and a command without the flag waits only when it is a pnpm command or an rstest rerun, a heavy command is labelled by its log file or its first four words, a command that the queue drops fails with the heavy queue error, and the owner and the input can both cancel a waiting command', () => {
   it('[HVQ-12] a pnpm command and an rstest rerun are heavy, and git, sh and other node programs are not (valid, invalid)', () => {
     expect(heavyOf(input('pnpm', ['preflight']))).toBe(true);
     expect(heavyOf(input('/usr/local/bin/pnpm', ['nx']))).toBe(true);
@@ -48,6 +48,31 @@ describe('queued exec: unit tests generated from this BDD description: Given an 
     expect(heavyOf(input('sh', ['-c', 'pnpm preflight']))).toBe(false);
     expect(heavyOf(input('node', ['tools/scripts/check-red-scope.ts']))).toBe(false);
     expect(heavyOf(input('node'))).toBe(false);
+  });
+
+  it('[HVQ-19] a command with the heavy flag is decided by the flag alone: true waits for any program, false never waits, and an unset flag keeps the program rule (valid, invalid)', () => {
+    expect(heavyOf(input('node', ['clean-room'], { heavy: true }))).toBe(true);
+    expect(heavyOf(input('git', ['status'], { heavy: true }))).toBe(true);
+    expect(heavyOf(input('pnpm', ['preflight'], { heavy: false }))).toBe(false);
+    expect(
+      heavyOf(input('node', ['/w/node_modules/@rstest/core/bin/rstest.js'], { heavy: false })),
+    ).toBe(false);
+    expect(heavyOf(input('pnpm', ['preflight']))).toBe(true);
+    expect(heavyOf(input('node', ['clean-room']))).toBe(false);
+  });
+
+  it('[HVQ-20] a node command with the heavy flag goes through the queue and a pnpm command with the flag false does not (valid)', async () => {
+    const { log, queue, exec, owner } = rig();
+    const wrapped = queuedExec(queue, owner(), exec);
+    expect((await run(wrapped(input('node', ['clean-room'], { heavy: true })))).kind).toBe('ok');
+    expect(log.events.map((event) => event.event)).toStrictEqual([
+      'heavy-queued',
+      'heavy-started',
+      'heavy-ended',
+    ]);
+    expect((await run(wrapped(input('pnpm', ['--version'], { heavy: false })))).kind).toBe('ok');
+    expect(log.events).toHaveLength(3);
+    expect(exec.calls.map((call) => call.command)).toStrictEqual(['node', 'pnpm']);
   });
 
   it('[HVQ-13] the label is the base name of the log file, or the first four words of the command (valid)', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, fakeClock, ok, op, run, scope } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, err, fakeClock, ok, op, run, scope } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ExecError, StateError, valueOp } from '@better-effect/zf-model';
 import type { HeavyLanes, LaneHolder, LaneTaken } from '@better-effect/zf-ports';
@@ -17,11 +17,13 @@ function request(slot: string, label = `${slot}-cmd`): HeavyRequest {
 interface FakeLanes extends HeavyLanes {
   readonly held: Set<number>;
   readonly holders: LaneHolder[];
+  readonly beats: number[];
 }
 
 function fakeLanes(width: number, taken: readonly number[] = []): FakeLanes {
   const held = new Set<number>(taken);
   const holders: LaneHolder[] = [];
+  const beats: number[] = [];
   const takeLane = (holder: LaneHolder): LaneTaken | undefined => {
     for (let lane = 0; lane < width; lane += 1) {
       if (!held.has(lane)) {
@@ -33,12 +35,21 @@ function fakeLanes(width: number, taken: readonly number[] = []): FakeLanes {
             held.delete(lane);
             return Promise.resolve(ok(undefined));
           },
+          refresh: () => async () => {
+            beats.push(lane);
+            return Promise.resolve(ok(undefined));
+          },
         };
       }
     }
     return undefined;
   };
-  return { held, holders, take: (holder) => async () => Promise.resolve(ok(takeLane(holder))) };
+  return {
+    held,
+    holders,
+    beats,
+    take: (holder) => async () => Promise.resolve(ok(takeLane(holder))),
+  };
 }
 
 function rigOf(
@@ -46,12 +57,13 @@ function rigOf(
   lanes: FakeLanes = fakeLanes(width),
   slowWaitMs = 60_000,
   pollMs = POLL,
+  beatMs = 100_000,
 ) {
   const clock = fakeClock();
   const log = fakeLog();
   const queue = heavyQueue(
     { clock, log, lanes, pid: 10, home: '/h' },
-    { width, slowWaitMs, pollMs },
+    { width, slowWaitMs, pollMs, beatMs },
   );
   const sleeping = (ms: number, value: string): Op<string> =>
     op('sleeping')(async () => {
@@ -276,5 +288,60 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
       event: 'heavy-started',
       detail: { waitMs: 0, lane: -1 },
     });
+  });
+
+  it('[HVQ-21] the holder of a lane refreshes it on every beat while the job runs, and no beat comes after the job ended (valid)', async () => {
+    const rig = rigOf(1, fakeLanes(1), 60_000, POLL, 100);
+    const done = run(rig.queue.run(request('one', 'preflight'), NEVER, rig.sleeping(350, 'v')));
+    await rig.clock.advance(0);
+    await rig.clock.advance(350);
+    expect((await done).kind).toBe('ok');
+    expect(rig.lanes.beats).toStrictEqual([0, 0, 0]);
+    await rig.clock.advance(1000);
+    expect(rig.lanes.beats).toHaveLength(3);
+    expect(rig.lanes.held.size).toBe(0);
+  });
+
+  it('[HVQ-22] a job that fails or is waiting does not beat, and a failing job stops its beat (invalid, exceptional)', async () => {
+    const rig = rigOf(1, fakeLanes(1), 60_000, POLL, 100);
+    const failing = run(
+      rig.queue.run(
+        request('one'),
+        NEVER,
+        op<{ errors: ExecError }>('fails')(async (ctx) => {
+          await rig.clock.sleep(150);
+          return ctx.fail(new ExecError({ message: 'boom', command: ['x'], reason: 'failed' }));
+        }),
+      ),
+    );
+    const waiting = run(rig.queue.run(request('two'), NEVER, rig.sleeping(1, 'b')));
+    await rig.clock.advance(0);
+    await rig.clock.advance(150);
+    expect((await failing).kind).toBe('failure');
+    expect(rig.lanes.beats).toStrictEqual([0]);
+    await rig.clock.advance(1000);
+    expect((await waiting).kind).toBe('ok');
+    expect(rig.lanes.beats).toStrictEqual([0]);
+  });
+
+  it('[HVQ-23] lanes that cannot be used are warned about once per queue, not once per job (exceptional)', async () => {
+    const log = fakeLog();
+    const broken: HeavyLanes = {
+      take: () => async () =>
+        Promise.resolve(
+          err(new StateError({ message: '/h/lanes: EACCES', file: '/h/lanes', problems: [] })),
+        ),
+    };
+    const queue = heavyQueue(
+      { clock: DEFAULT_CLOCK, log, lanes: broken, pid: 10, home: '/h' },
+      { width: 1, slowWaitMs: 60_000, pollMs: 1 },
+    );
+    for (const label of ['one', 'two', 'three']) {
+      await run(queue.run(request(label, `pnpm ${label}`), NEVER, valueOp('v')));
+    }
+    expect(log.warnings).toStrictEqual([
+      'heavy-queue: lanes are not usable (/h/lanes: EACCES); pnpm one runs without a lane',
+    ]);
+    expect(log.events.filter((event) => event.event === 'heavy-started')).toHaveLength(3);
   });
 });

@@ -134,7 +134,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(bench.git.pushes).toHaveLength(0);
   });
 
-  it('[FIN-03B] the heavy commands of the gates of a push go through the heavy queue as gate jobs of the slot and the issue, and the cheap gates run before any of them (valid)', async () => {
+  it('[FIN-03B] the heavy commands of the gates of a push, the clean room included, go through the heavy queue as gate jobs of the slot and the issue, and the cheap gates run before any of them (valid)', async () => {
     const seed: FinishSeed = {
       state: 'green',
       effects: [{ kind: 'push' }],
@@ -151,6 +151,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     const bench = await started(seed);
     await runFinish(bench);
     expect(bench.queued).toStrictEqual([
+      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-clean-room.log' },
       { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-changed-lint.log' },
       { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-vocabulary.log' },
     ]);

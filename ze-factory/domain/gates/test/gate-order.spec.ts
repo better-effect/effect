@@ -125,4 +125,46 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
     });
   });
+
+  it('[GAT-35] each command of a gate says by a flag whether it is heavy: the clean room, the changed-lint, the vocabulary, the preflight and the lint of the types are heavy, and the git rev-list and the red scope are not (valid)', async () => {
+    const red = await gate({
+      input: RED,
+      git: { remote: { 'issue-3570': 'c'.repeat(40) } },
+      rules: [{ match: ['git', 'rev-list'], output: { stdout: '' } }],
+    });
+    expect(red.result.kind).toBe('pass');
+    const flags = red.s.exec.calls.map((call) => [
+      /gate-\d+-(.+)\.log$/u.exec(call.logFile ?? '')?.[1],
+      call.heavy,
+    ]);
+    expect(flags).toStrictEqual([
+      ['remote-moved', false],
+      ['red-scope', false],
+      ['clean-room', true],
+      ['changed-lint', true],
+      ['vocabulary', true],
+      ['preflight', true],
+      ['red-lint-types', true],
+    ]);
+  });
+
+  it('[GAT-36] the rerun of a spec file that timed out is heavy, and no gate command leaves the flag unset (valid)', async () => {
+    const stdout = [
+      'build-lint  1.0s  FAIL',
+      'affected  2.0s  ok',
+      'repository  3.0s  ok',
+      'no-stubs  4.0s  ok',
+      '--- build-lint (.nx/preflight-logs/build-lint.log) ---',
+      'ETIMEDOUT test/slow.spec.ts',
+    ].join('\n');
+    const { s } = await gate({
+      rules: [
+        { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+      ],
+    });
+    const rerun = s.exec.calls.find((call) => call.args.some((arg) => arg.includes('/@rstest/')));
+    expect(rerun?.heavy).toBe(true);
+    expect(s.exec.calls.filter((call) => call.heavy === undefined)).toStrictEqual([]);
+  });
 });

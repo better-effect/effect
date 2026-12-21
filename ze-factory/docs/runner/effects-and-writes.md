@@ -98,6 +98,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The checks before the first write read the tracker and the git remote, and they write nothing. They are the body files, the references of placeholders, the shape of each effect, the label rules, the marker lines, the swap rows, the verdict status, and the guard of the first guarded effect.
 - The effects that are done are not checked again. An effect with an intent line in the ledger is checked only when it is written: its write may have landed.
 - A check that needs the state after an earlier effect of the same result waits for that effect. For example a marker that names the new head, or a swap that needs the verdict marker that the same result posts. The runner checks it right before its write, as it did before.
+- A check that reads the labels of the item sees the labels as the earlier effects of the same result leave them. The runner adds each earlier `add-label` and removes each earlier `remove-label` in its own copy of the labels, and writes nothing. A label effect that is done is already in the labels of the item.
 - A status after a verdict comment of the same result is checked at once: the round and the kind of the verdict are known from the list.
 - A placeholder `{{url:N}}` or `{{issue:name}}` that names an earlier effect of the list waits for the receipt of that effect. A placeholder that names no earlier effect refuses the result before the first write.
 
@@ -105,7 +106,8 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 - A result is applied again after a refusal or after a restart. The ledger `effects.jsonl` of the run folder lists the effects that are done.
 - An effect that is done is not written twice. The runner skips it and keeps its receipt.
-- The runner refuses a result that changes an effect that is done. The refusal names the index of the effect. A change is another kind, another effect text, another body file, or no effect at that index. The runner keeps a hash of each applied effect in `effects-applied.jsonl` of the run folder for this check.
+- The runner refuses a result that changes an effect that is done. The refusal names the index of the effect. A change is another kind, another effect text, another body file, or no effect at that index. The runner writes a hash of the effect and its body file into the `intent` line of the ledger, in the same write as the intent. A line that is done has its hash that way.
+- A ledger from before the hashes has no hash for an applied effect. The runner cannot prove such an effect unchanged. It accepts the result when the kind of the effect at that index is the same, does not write the effect again, and logs the event `applied-effect-unverified` with the index.
 - The guard of the first guarded effect judges the item as it stood before the own writes of the run. It leaves out each comment that the ledger records with a comment id, and each marker with the url of such a comment. So the own verdict comment of the run never makes the item not eligible.
 - A comment or a marker of another run, of another agent or of a person is never left out. A marker of another author after the claim still ends the run as `failed` with the cause `item-changed`. An item that is not eligible before any own write still ends as `failed` with the cause `not-eligible`.
 
