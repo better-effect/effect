@@ -1,2 +1,2 @@
-export { BODY_FILE, trackerWrites } from '../tracker-writes.ts';
-export type { GhRun, GhRunOptions, WriteNames } from '../tracker-writes.ts';
+export { BODY_FILE } from '../gh-tools.ts';
+export type { GhRun, GhRunOptions } from '../gh-tools.ts';

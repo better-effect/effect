@@ -1,0 +1,255 @@
+import { op, settle } from '@better-effect/kernel';
+import type { TrackerError } from '@better-effect/zf-model';
+import { modelOfMessage } from '@better-effect/zf-model';
+import type { PullRequestPort } from '@better-effect/zf-ports';
+import { BODY_FILE, ghTools, numberAtEnd, restIDOf, trimmed } from './gh-tools.ts';
+import type { GhContext } from './gh-tools.ts';
+import {
+  decodeAll,
+  toChecks,
+  toCommit,
+  toComment,
+  toPull,
+  toReview,
+  toStatuses,
+  toThreadID,
+  unreadable,
+} from './tracker-decode.ts';
+
+export const FAILED_LOG_LINES = 400;
+const THREADS_FILTER =
+  '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)|{id}';
+
+function threadsQuery(owner: string, name: string, pr: number): string {
+  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved} pageInfo{hasNextPage endCursor}}}}}`;
+}
+
+export function githubPullRequests(context: GhContext): PullRequestPort {
+  const { repository } = context;
+  const {
+    api,
+    owner,
+    name,
+    read,
+    call,
+    withBody,
+    done,
+    decoded,
+    rows,
+    pagedRows,
+    commentsOf,
+    headOf,
+  } = ghTools(context);
+  const pull: PullRequestPort['pull'] = (n) =>
+    op<{ errors: TrackerError }>('pull')(async (ctx) => {
+      const base = await ctx.use(decoded('pull', ['api', `${api}/pulls/${String(n)}`], toPull));
+      const checks = await ctx.use(
+        pagedRows(
+          'checks',
+          `${api}/commits/${base.headSha}/check-runs?per_page=100`,
+          toChecks,
+          '.check_runs[]',
+        ),
+      );
+      const statuses = await ctx.use(
+        pagedRows(
+          'commit statuses',
+          `${api}/commits/${base.headSha}/status?per_page=100`,
+          toStatuses,
+          '.statuses[]',
+        ),
+      );
+      const reviews = await ctx.use(
+        pagedRows('reviews', `${api}/pulls/${String(n)}/reviews?per_page=100`, (lines) =>
+          decodeAll(lines, toReview),
+        ),
+      );
+      const reviewComments = await ctx.use(
+        pagedRows('review comments', `${api}/pulls/${String(n)}/comments?per_page=100`, (lines) =>
+          decodeAll(lines, toComment),
+        ),
+      );
+      const commits = await ctx.use(
+        settle(
+          pagedRows(
+            'commits',
+            `${api}/pulls/${String(n)}/commits?per_page=100`,
+            (lines) => decodeAll(lines, toCommit),
+            '.[] | {message: .commit.message, parents: (.parents | length)}',
+          ),
+        ),
+      );
+      const newest =
+        commits.kind === 'ok' ? commits.value.findLast((commit) => !commit.merge) : undefined;
+      const workModel = newest === undefined ? undefined : modelOfMessage(newest.message);
+      return {
+        ...base,
+        checks: [...checks, ...statuses],
+        reviews,
+        reviewComments,
+        ...(workModel === undefined ? {} : { workModel }),
+      };
+    });
+  const openPullOf: PullRequestPort['openPullOf'] = (branch) =>
+    op<{ errors: TrackerError }>('open-pull-of')(async (ctx) => {
+      const listed = trimmed(
+        await ctx.use(
+          read([
+            'pr',
+            'list',
+            '-R',
+            repository,
+            '--head',
+            branch,
+            '--state',
+            'open',
+            '--json',
+            'number',
+            '--jq',
+            '.[0].number',
+          ]),
+        ),
+      );
+      return listed === '' || listed === 'null' ? undefined : Number(listed);
+    });
+  const unresolvedThreads: PullRequestPort['unresolvedThreads'] = (pr) =>
+    op<{ errors: TrackerError }>('unresolved-threads')(async (ctx) => {
+      const found = await ctx.use(
+        rows(
+          'review threads',
+          [
+            'api',
+            'graphql',
+            '--paginate',
+            '-f',
+            `query=${threadsQuery(owner, name, pr)}`,
+            '--jq',
+            THREADS_FILTER,
+          ],
+          (lines) => decodeAll(lines, toThreadID),
+        ),
+      );
+      return found.length;
+    });
+  const reviewDecision: PullRequestPort['reviewDecision'] = (pr) =>
+    op<{ errors: TrackerError }>('review-decision')(async (ctx) => {
+      const decision = trimmed(
+        await ctx.use(
+          read([
+            'pr',
+            'view',
+            String(pr),
+            '-R',
+            repository,
+            '--json',
+            'reviewDecision',
+            '--jq',
+            '.reviewDecision',
+          ]),
+        ),
+      );
+      return decision === 'null' ? '' : decision;
+    });
+  const failedLog: PullRequestPort['failedLog'] = (runID) =>
+    op<{ errors: TrackerError }>('failed-log')(async (ctx) => {
+      const log = await ctx.use(
+        read(['run', 'view', String(runID), '-R', repository, '--log-failed']),
+      );
+      return log.split('\n').slice(-FAILED_LOG_LINES).join('\n');
+    });
+  const openPull: PullRequestPort['openPull'] = (input) =>
+    op<{ errors: TrackerError }>('open-pull')(async (ctx) => {
+      const flags = input.draft ? ['--draft'] : [];
+      const output = await ctx.use(
+        withBody(
+          [
+            'pr',
+            'create',
+            '-R',
+            repository,
+            '--head',
+            input.branch,
+            '--title',
+            input.title,
+            '--body-file',
+            BODY_FILE,
+            ...flags,
+          ],
+          input.body,
+        ),
+      );
+      return numberAtEnd(output) ?? ctx.fail(unreadable('pull request url', true));
+    });
+  const rerunVerdict: PullRequestPort['rerunVerdict'] = (pr) =>
+    op<{ errors: TrackerError }>('rerun-verdict')(async (ctx) => {
+      const sha = await ctx.use(headOf(pr));
+      const listed = await ctx.use(
+        read([
+          'run',
+          'list',
+          '-R',
+          repository,
+          '--workflow',
+          'ci.yml',
+          '--commit',
+          sha,
+          '--limit',
+          '1',
+          '--json',
+          'databaseId',
+          '--jq',
+          '.[0].databaseId',
+        ]),
+      );
+      const runID = restIDOf(listed) ?? ctx.fail(unreadable('ci run of the head', true));
+      await ctx.use(call(['run', 'rerun', String(runID), '-R', repository, '--failed']));
+    });
+
+  return {
+    pull,
+    openPullOf,
+    unresolvedThreads,
+    reviewDecision,
+    failedLog,
+    openPull,
+    rerunVerdict,
+    pullComments: (pr) => commentsOf(pr, undefined),
+    markReady: (pr) => done(call(['pr', 'ready', String(pr), '-R', repository])),
+    editPullBody: (pr, body) =>
+      done(withBody(['pr', 'edit', String(pr), '-R', repository, '--body-file', BODY_FILE], body)),
+    postReview: (pr, reviewJSON) =>
+      done(
+        withBody(['api', `${api}/pulls/${String(pr)}/reviews`, '--input', BODY_FILE], reviewJSON),
+      ),
+    setVerdictStatus: (sha, state, description) =>
+      done(
+        call([
+          'api',
+          `${api}/statuses/${sha}`,
+          '-f',
+          `state=${state}`,
+          '-f',
+          'context=review/verdict',
+          '-f',
+          `description=${description}`,
+        ]),
+      ),
+    updateBranch: (pr) =>
+      done(call(['api', '-X', 'PUT', `${api}/pulls/${String(pr)}/update-branch`])),
+    rerunFailedJobs: (runID) =>
+      done(call(['run', 'rerun', String(runID), '-R', repository, '--failed'])),
+    dismissReview: (pr, review, message) =>
+      done(
+        call([
+          'api',
+          '-X',
+          'PUT',
+          `${api}/pulls/${String(pr)}/reviews/${String(review)}/dismissals`,
+          '-f',
+          'event=DISMISS',
+          '-f',
+          `message=${message}`,
+        ]),
+      ),
+  };
+}

@@ -5,8 +5,8 @@ import { TrackerError } from '@better-effect/zf-model';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, statusOf } from './tracker-decode.ts';
-import { BODY_FILE } from './tracker-writes.ts';
-import type { GhRun } from './tracker-writes.ts';
+import { BODY_FILE } from './gh-tools.ts';
+import type { GhRun } from './gh-tools.ts';
 
 export const MESSAGE_LIMIT = 300;
 
