@@ -23,11 +23,7 @@ export { PICK_STATES } from './candidate-walk.ts';
 function idleShellOf(ports: CandidatePorts, name: string): Op<boolean, StateError> {
   return op<{ errors: StateError }>('candidate-idle-shell')(async (ctx) => {
     const found = await ctx.use(settle(ports.core.foreground(name)));
-    return (
-      found.kind === 'ok' &&
-      found.value !== undefined &&
-      found.value.every((each) => isShellName(each))
-    );
+    return found.kind === 'ok' && found.value?.every((each) => isShellName(each)) === true;
   });
 }
 
