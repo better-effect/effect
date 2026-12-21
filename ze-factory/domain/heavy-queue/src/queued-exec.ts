@@ -2,6 +2,7 @@ import path from 'node:path';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
 import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import type { HeavyQueue } from './queue.ts';
 import type { HeavyKind } from './queue-state.ts';
@@ -16,7 +17,7 @@ export interface QueuedOwner {
   readonly slot: string;
   readonly issue: number;
   readonly cancelled: () => boolean;
-  readonly noteWait?: (waitMs: number) => Op<void>;
+  readonly noteWait?: (waitMs: number) => Op<void, StateError>;
 }
 
 export function heavyOf(input: ExecInput): boolean {

@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
-import { heldOf } from './finish-common.ts';
+import { closeRound, heldOf } from './finish-common.ts';
 import { madeOrderOf } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
@@ -36,6 +36,7 @@ function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
     if (intake.kind === 'ending')
       return ctx.use(close({ d, r, slot: r.slot, ending: intake.ending }));
     if (order === undefined) return { kind: 'no-run' };
+    await ctx.use(closeRound(d, r.slot));
     const step = await ctx.use(act({ d, r, order, result: intake.result }));
     if (step.kind === 'out') return step.value;
     if (step.kind === 'ending') return ctx.use(close({ d, r, slot: r.slot, ending: step.ending }));

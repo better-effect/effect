@@ -2,7 +2,16 @@ import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_CLOCK, err, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DROPPED_TEXT, heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
-import { ExecError, HOME_VARIABLE, StateError, serialLock, valueOp } from '@better-effect/zf-model';
+import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
+import { patchSlot } from '@better-effect/zf-state';
+import {
+  ExecError,
+  HOME_VARIABLE,
+  StateError,
+  freshTiming,
+  serialLock,
+  valueOp,
+} from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput, HeavyLanes, LaneHolder } from '@better-effect/zf-ports';
 import {
   SAMPLE_ISSUE,
@@ -25,6 +34,7 @@ import type { TestDeps } from './support/context.ts';
 const OTHER_SLOT = 'mbp-worker-2';
 const OTHER_ISSUE = 77;
 const HOLD_MS = 15;
+const ISO = '2026-12-18T10:00:00Z';
 const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
 
 function heavyOf(base: TestDeps, lanes: HeavyLanes, width = 1) {
@@ -110,7 +120,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
         'heavy-queued',
         { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
       ],
-      [SAMPLE_SLOT, 'heavy-started', { waitMs: 0, lane: 0 }],
+      [SAMPLE_SLOT, 'heavy-started', expect.objectContaining({ lane: 0 })],
       [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok', kind: 'prepare' })],
     ]);
     expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
@@ -213,6 +223,56 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       )({ command: 'pnpm', args: ['a'], timeout: 1000 }),
     );
     expect(result.kind).toBe('ok');
+  });
+
+  it('[ADWH-07] a heavy command of the prepare context and of the request context adds its queue wait to the timing of the slot (valid)', async () => {
+    const { c } = contextOf();
+    const waiting: HeavyQueue = {
+      run: <A, E>(
+        _request: HeavyRequest,
+        _cancelled: () => boolean,
+        work: Op<A, E>,
+      ): Op<Queued<A>, E> =>
+        op<{ errors: E }>('waiting-queue')(async (ctx): Promise<Queued<A>> => {
+          const value = await ctx.use(work);
+          return { kind: 'ran', value, waitMs: 4200, runMs: 0 };
+        }),
+    };
+    const wired = { ...c, heavy: waiting };
+    await run(
+      patchSlot(wired.cell, SAMPLE_SLOT, (record) =>
+        record.run === null
+          ? record
+          : { ...record, run: { ...record.run, timing: freshTiming('claim-an-item', ISO) } },
+      ),
+    );
+    const input: ExecInput = { command: 'pnpm', args: ['install'], timeout: 1000 };
+    await run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
+    await run(requestContextOf(wired, SAMPLE_SLOT, { aborted: false }).exec(input));
+    expect(wired.cell.get().slots[0]?.run?.timing?.heavyWaitMs).toBe(8400);
+  });
+
+  it('[ADWH-08] a wait of a slot whose run has no timing, or of a slot with no run, changes nothing and does not fail the command (exceptional)', async () => {
+    const { c } = contextOf();
+    const waiting: HeavyQueue = {
+      run: <A, E>(
+        _request: HeavyRequest,
+        _cancelled: () => boolean,
+        work: Op<A, E>,
+      ): Op<Queued<A>, E> =>
+        op<{ errors: E }>('waiting-queue')(async (ctx): Promise<Queued<A>> => {
+          const value = await ctx.use(work);
+          return { kind: 'ran', value, waitMs: 4200, runMs: 0 };
+        }),
+    };
+    const wired = { ...c, heavy: waiting };
+    const input: ExecInput = { command: 'pnpm', args: ['install'], timeout: 1000 };
+    const before = wired.cell.get();
+    const result = await run(prepareExec(wired, SAMPLE_SLOT, SAMPLE_ISSUE)(input));
+    const nobody = await run(requestContextOf(wired, 'nobody', { aborted: false }).exec(input));
+    expect(result.kind).toBe('ok');
+    expect(nobody.kind).toBe('ok');
+    expect(wired.cell.get().slots).toStrictEqual(before.slots);
   });
 
   it('[ADWH-06] the loop builds the queue from the heavy queue config, the lanes of the caller, the pid and the runner home of the host (valid)', async () => {

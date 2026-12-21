@@ -14,7 +14,12 @@ import type { SendOutcome } from '@better-effect/zf-sessions';
 import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
-import { RETRY_START_EVERY_MS, TICK_MS, isDirectorSideCause } from '@better-effect/zf-model';
+import {
+  RETRY_START_EVERY_MS,
+  TICK_MS,
+  freshTiming,
+  isDirectorSideCause,
+} from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
@@ -593,6 +598,74 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       { from: 'release', outcome: 'failed', cause: 'session-not-ready' },
     ]);
     expect(requests[1]).not.toHaveProperty('reason');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-20] an ordered run keeps the stage time and the round of its order in the timing, and a run with no timing keeps none (valid)', async () => {
+    const timing = freshTiming('claim-an-item', '2026-12-18T09:59:00Z');
+    const parts: TestDeps = build(
+      {
+        claimForFreeSlots: claimOnce(sampleClaimed()),
+        prepareOrder: () =>
+          done({
+            kind: 'ordered' as const,
+            order: sampleOrder({ round: 3 }),
+            step: 'read',
+            note: undefined,
+            stageSince: '2026-12-18T09:00:00Z',
+          }),
+      },
+      sampleState({
+        slots: [sampleSlot({ phase: 'claimed', run: sampleRun({ timing }) })],
+      }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => parts.cell.get().slots[0]?.run?.entry !== null)).toBe(true);
+    expect(parts.cell.get().slots[0]?.run?.timing).toStrictEqual({
+      ...timing,
+      stageSince: '2026-12-18T09:00:00Z',
+      round: 3,
+    });
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-21] a line with no model work gives the timing its stage time and no round before the run ends (valid, exceptional)', async () => {
+    const timing = freshTiming('claim-an-item', '2026-12-18T09:59:00Z');
+    const requests: unknown[] = [];
+    const parts: TestDeps = build(
+      {
+        claimForFreeSlots: claimOnce(sampleClaimed()),
+        prepareOrder: () =>
+          done({
+            kind: 'no-model' as const,
+            result: {
+              outcome: 'blocked' as const,
+              releaseReason: 'blocked' as const,
+              effects: [],
+              routeLine: 'waiting',
+              step: 'route',
+              summary: 'waiting',
+            },
+            stageSince: '2026-12-18T09:00:00Z',
+          }),
+        finishRun: (request) => {
+          requests.push(request);
+          return done(finished());
+        },
+      },
+      sampleState({
+        slots: [sampleSlot({ phase: 'claimed', run: sampleRun({ timing }) })],
+      }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => requests.length > 0)).toBe(true);
+    expect(parts.cell.get().slots[0]?.run?.timing).toStrictEqual({
+      ...timing,
+      stageSince: '2026-12-18T09:00:00Z',
+      round: null,
+    });
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
   });
