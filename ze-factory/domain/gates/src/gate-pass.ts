@@ -29,7 +29,6 @@ export interface PassConfigInput {
 }
 
 export const CACHED_GATES: readonly GateName[] = Object.freeze([
-  'changed-lint',
   'vocabulary',
   'preflight',
   'red-lint-types',

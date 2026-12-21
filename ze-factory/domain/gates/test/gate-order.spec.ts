@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { gatesOf } from '../src/gate-parse.ts';
-import { GOOD_PREFLIGHT, LINT_ARGS, LINT_FILE, gate, gateNamesOf } from './support/gate-bench.ts';
+import { GOOD_PREFLIGHT, gate, gateNamesOf } from './support/gate-bench.ts';
 
 const RED = {
   state: 'red',
@@ -9,7 +9,7 @@ const RED = {
 } as const;
 
 describe('gate order: unit tests generated from this BDD description: Given the gates of a red or a green run, When the runner runs them, Then the cheap gates run first and the preflight runs after them, a failed cheap gate stops the run before any preflight command, the changed-lint gate has its own name and log, and the follow-up of each gate keeps its shape', () => {
-  it('[GAT-30] a cheap gate that fails stops the run before any preflight command starts: the red scope in a red run, the clean room, the vocabulary and the changed-lint in a green run (valid)', async () => {
+  it('[GAT-30] a cheap gate that fails stops the run before any preflight command starts: the red scope in a red run, the clean room and the vocabulary in a green run (valid)', async () => {
     const red = await gate({
       input: RED,
       rules: [{ match: ['node', '--conditions=@better-effect/source'], output: { code: 1 } }],
@@ -25,39 +25,24 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       rules: [{ match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'], output: { code: 1 } }],
     });
     expect(vocabulary.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
-    const lint = await gate({
-      rules: [
-        {
-          match: ['pnpm', ...LINT_ARGS],
-          output: { stdout: 'changed-lint: 1 files, 1 findings', code: 1 },
-        },
-      ],
-    });
-    expect(lint.result).toMatchObject({ kind: 'follow-up', gate: 'changed-lint' });
-    for (const failed of [vocabulary, lint]) {
+    for (const failed of [vocabulary]) {
       expect(failed.s.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
     }
   });
 
-  it('[GAT-31] a red run runs the red scope, the clean room, the changed-lint, the vocabulary, the preflight and the lint of the types in this order, and a green run runs four of them (valid)', async () => {
+  it('[GAT-31] a red run runs the red scope, the clean room, the vocabulary, the preflight and the lint of the types in this order, and a green run runs three of them (valid)', async () => {
     const red = await gate({ input: RED });
     expect(red.result.kind).toBe('pass');
     expect(gateNamesOf(red.s)).toStrictEqual([
       'red-scope',
       'clean-room',
-      'changed-lint',
       'vocabulary',
       'preflight',
       'red-lint-types',
     ]);
     const green = await gate();
     expect(green.result.kind).toBe('pass');
-    expect(gateNamesOf(green.s)).toStrictEqual([
-      'clean-room',
-      'changed-lint',
-      'vocabulary',
-      'preflight',
-    ]);
+    expect(gateNamesOf(green.s)).toStrictEqual(['clean-room', 'vocabulary', 'preflight']);
   });
 
   it('[GAT-31B] the list of the gates names the same order for both states, and the git gates come first (valid)', () => {
@@ -67,7 +52,6 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       'remote-moved',
       'red-scope',
       'clean-room',
-      'changed-lint',
       'vocabulary',
       'preflight',
       'red-lint-types',
@@ -77,40 +61,9 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       'has-commits',
       'remote-moved',
       'clean-room',
-      'changed-lint',
       'vocabulary',
       'preflight',
     ]);
-  });
-
-  it('[GAT-32] a failed changed-lint gate is a follow-up named changed-lint with the same why text as before and the log of its own run (invalid)', async () => {
-    const { result } = await gate({
-      rules: [
-        {
-          match: ['pnpm', ...LINT_ARGS],
-          output: { stdout: 'changed-lint: 4 files, 3 findings', code: 1 },
-        },
-      ],
-    });
-    expect(result).toStrictEqual({
-      kind: 'follow-up',
-      gate: 'changed-lint',
-      why: 'changed-lint did not report 0 findings',
-      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-changed-lint.log`],
-    });
-  });
-
-  it('[GAT-33] findings that only the repository group of the preflight reports still fail the preflight gate with the preflight log, after a clean changed-lint gate (invalid)', async () => {
-    const { result, s } = await gate({
-      files: { [LINT_FILE]: 'changed-lint: 3 files, 2 findings' },
-    });
-    expect(result).toStrictEqual({
-      kind: 'follow-up',
-      gate: 'preflight',
-      why: 'changed-lint did not report 0 findings',
-      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
-    });
-    expect(gateNamesOf(s)).toStrictEqual(['clean-room', 'changed-lint', 'vocabulary', 'preflight']);
   });
 
   it('[GAT-34] the preflight that fails in a group after the cheap gates passed names the group and keeps the text shape (invalid)', async () => {
@@ -126,7 +79,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     });
   });
 
-  it('[GAT-35] each command of a gate says by a flag whether it is heavy: the clean room, the changed-lint, the vocabulary, the preflight and the lint of the types are heavy, and the git rev-list and the red scope are not (valid)', async () => {
+  it('[GAT-35] each command of a gate says by a flag whether it is heavy: the clean room, the vocabulary, the preflight and the lint of the types are heavy, and the git rev-list and the red scope are not (valid)', async () => {
     const red = await gate({
       input: RED,
       git: { remote: { 'issue-3570': 'c'.repeat(40) } },
@@ -141,7 +94,6 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       ['remote-moved', false],
       ['red-scope', false],
       ['clean-room', true],
-      ['changed-lint', true],
       ['vocabulary', true],
       ['preflight', true],
       ['red-lint-types', true],

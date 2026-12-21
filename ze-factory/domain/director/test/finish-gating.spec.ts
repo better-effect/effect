@@ -37,11 +37,6 @@ function rules(delay?: number): readonly ExecRule[] {
       output: { stdout: 'clean-room: 0 shared lines' },
       ...slow,
     },
-    {
-      match: ['pnpm', 'nx', 'run', 'tools:changed-lint'],
-      output: { stdout: 'changed-lint: 0 files' },
-      ...slow,
-    },
     { match: ['pnpm', 'preflight'], output: { stdout: GOOD }, ...slow },
     { match: ['pnpm', 'nx'], ...slow },
   ];
@@ -165,20 +160,16 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     const passes = memoryPasses();
     const first = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(first)).toMatchObject({ kind: 'finished' });
-    expect(passes.all.map((pass) => pass.gate)).toStrictEqual([
-      'changed-lint',
-      'vocabulary',
-      'preflight',
-    ]);
+    expect(passes.all.map((pass) => pass.gate)).toStrictEqual(['vocabulary', 'preflight']);
     const second = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(second)).toMatchObject({ kind: 'finished' });
     expect(second.queued.map((request) => request.label)).toStrictEqual(['gate-1-clean-room.log']);
     const trace = second.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
     const iso = new Date(passes.all[0]?.passedAt ?? 0).toISOString();
-    for (const gate of ['changed-lint', 'vocabulary', 'preflight']) {
+    for (const gate of ['vocabulary', 'preflight']) {
       expect(trace).toContain(`${gate}: passed earlier at ${iso}`);
     }
-    expect(first.queued).toHaveLength(4);
+    expect(first.queued).toHaveLength(3);
   });
 
   it('[FIN-61] a stop now drops the waiting gate job: nothing is pushed, the run ends stopped and the held lane is not touched (valid)', async () => {
@@ -238,26 +229,19 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     );
   });
 
-  it('[FIN-65] a failed changed-lint gate sends the worker the text of its shape and the preflight never runs (invalid)', async () => {
+  it('[FIN-65] a failed repository group of the preflight sends the worker the text of its shape (invalid)', async () => {
+    const stdout = GOOD.replace('repository  1.0s  ok', 'repository  1.0s  FAIL');
     const bench = await started(
-      pushSeed({
-        rules: [
-          {
-            match: ['pnpm', 'nx', 'run', 'tools:changed-lint'],
-            output: { stdout: 'changed-lint: 2 files, 3 findings', code: 1 },
-          },
-          ...rules(),
-        ],
-      }),
+      pushSeed({ rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }, ...rules()] }),
     );
     expect(await runFinish(bench)).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps.map((followUp) => followUp.lines)).toStrictEqual([
-      ['The gate changed-lint failed: changed-lint did not report 0 findings'],
+      ['The gate preflight failed: the group repository failed'],
     ]);
-    expect(bench.exec.calls.some((call) => call.args.includes('preflight'))).toBe(false);
     expect(bench.queued.map((request) => request.label)).toStrictEqual([
       'gate-1-clean-room.log',
-      'gate-1-changed-lint.log',
+      'gate-1-vocabulary.log',
+      'gate-1-preflight.log',
     ]);
   });
 
@@ -317,7 +301,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     expect(
       benches.every((bench) => bench.exec.calls.some((call) => call.args[0] === 'clean-room')),
     ).toBe(true);
-    expect(eventsOf(log, 'heavy-started')).toBeGreaterThanOrEqual(8);
+    expect(eventsOf(log, 'heavy-started')).toBeGreaterThanOrEqual(6);
   });
 
   it('[FIN-67] a git command of slot B runs while the preflight of slot A runs, because only the heavy commands wait (valid)', async () => {

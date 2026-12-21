@@ -5,7 +5,6 @@ export type GateName =
   | 'clean-tree'
   | 'has-commits'
   | 'remote-moved'
-  | 'changed-lint'
   | 'preflight'
   | 'red-lint-types'
   | 'clean-room'
@@ -39,20 +38,11 @@ export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
         'remote-moved',
         'red-scope',
         'clean-room',
-        'changed-lint',
         'vocabulary',
         'preflight',
         'red-lint-types',
       ]
-    : [
-        'clean-tree',
-        'has-commits',
-        'remote-moved',
-        'clean-room',
-        'changed-lint',
-        'vocabulary',
-        'preflight',
-      ];
+    : ['clean-tree', 'has-commits', 'remote-moved', 'clean-room', 'vocabulary', 'preflight'];
 }
 
 export function parsePreflight(stdout: string): readonly GroupLine[] {
@@ -130,14 +120,6 @@ export function cleanRoomPassed(stdout: string): boolean {
   return stdout.includes('clean-room: 0 shared lines') && !stdout.includes(SKIPPED_CLEAN_ROOM);
 }
 
-export const CHANGED_LINT_COMMAND: readonly string[] = Object.freeze([
-  'pnpm',
-  'nx',
-  'run',
-  'tools:changed-lint',
-  '--output-style=static',
-]);
-
 export const PREFLIGHT_COMMAND: readonly string[] = Object.freeze(['pnpm', 'preflight']);
 export const VOCABULARY_COMMAND: readonly string[] = Object.freeze([
   'pnpm',
@@ -158,7 +140,6 @@ export const RED_LINT_TYPES_COMMAND: readonly string[] = Object.freeze([
   '--base=origin/main',
 ]);
 export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>>> = Object.freeze({
-  'changed-lint': CHANGED_LINT_COMMAND,
   vocabulary: VOCABULARY_COMMAND,
   preflight: PREFLIGHT_COMMAND,
   'red-lint-types': RED_LINT_TYPES_COMMAND,
@@ -213,4 +194,19 @@ export function sessionPushed(input: {
     input.runCommits.includes(remoteHead)
     ? remoteHead
     : undefined;
+}
+
+const ESCAPE_CODE = 27;
+const FAILED_TASK: Readonly<RegExp> = Object.freeze(
+  /^(?:\s*✖\s+nx run |- )tools:changed-lint\s*$/mu,
+);
+
+function uncolored(text: string): string {
+  const escape = String.fromCodePoint(ESCAPE_CODE);
+  return text.replaceAll(new RegExp(`${escape}\\[[0-9;?]*[A-Za-z]`, 'gu'), '');
+}
+
+export function changedLintFailedIn(log: string): boolean {
+  const plain = uncolored(log);
+  return FAILED_TASK.test(plain) || (changedLintCounted(plain) && !changedLintPassed(plain));
 }

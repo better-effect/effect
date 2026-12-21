@@ -7,8 +7,7 @@ import type { Gate, Ran } from './gate-run.ts';
 import {
   PREFLIGHT_COMMAND,
   PREFLIGHT_LOG_DIR,
-  changedLintCounted,
-  changedLintPassed,
+  changedLintFailedIn,
   failedSpecs,
   groupLogFileOf,
   groupLogOf,
@@ -42,8 +41,16 @@ function repositoryLintFailed(g: Gate): Op<boolean> {
   return op('gate-repository-lint')(async (ctx) => {
     const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'repository.log');
     const text = await ctx.use(attempt(g.d.readText(file)));
-    const log = text.kind === 'ok' && text.value !== undefined ? text.value : '';
-    return changedLintCounted(log) && !changedLintPassed(log);
+    return text.kind === 'ok' && text.value !== undefined && changedLintFailedIn(text.value);
+  });
+}
+
+function groupFailure(g: Gate, ran: Ran, group: string): Op<Step> {
+  return op('gate-group-failure')(async (ctx) => {
+    const file = groupLogFileOf(ran.stdout, group);
+    const logs = [ran.log, ...(file === undefined ? [] : [file])];
+    const lint = group === 'repository' && (await ctx.use(repositoryLintFailed(g)));
+    return followUp('preflight', lint ? LINT_NOT_ZERO : `the group ${group} failed`, logs);
   });
 }
 
@@ -83,16 +90,7 @@ export function preflight(g: Gate): Op<Step> {
       return failed('gate-output: preflight printed no group line');
     const groups = await ctx.use(settledGroups(g, ran));
     const verdict = preflightVerdict(g.i.state, groups, g.i.expectedRedFailures);
-    if (verdict.kind === 'fail') {
-      const file = groupLogFileOf(ran.stdout, verdict.group);
-      return followUp('preflight', `the group ${verdict.group} failed`, [
-        ran.log,
-        ...(file === undefined ? [] : [file]),
-      ]);
-    }
-    if (await ctx.use(repositoryLintFailed(g))) {
-      return followUp('preflight', LINT_NOT_ZERO, [ran.log]);
-    }
+    if (verdict.kind === 'fail') return ctx.use(groupFailure(g, ran, verdict.group));
     if (verdict.kind !== 'red-check') return { kind: 'ok' };
     const outside = await ctx.use(redFailuresOutside(g, ran));
     return outside.length === 0

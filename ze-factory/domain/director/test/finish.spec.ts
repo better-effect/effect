@@ -142,17 +142,12 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       rules: [
         { match: ['git', 'rev-list'] },
         { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
-        {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint'],
-          output: { stdout: 'changed-lint: 0 files' },
-        },
       ],
     };
     const bench = await started(seed);
     await runFinish(bench);
     expect(bench.queued).toStrictEqual([
       { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-clean-room.log' },
-      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-changed-lint.log' },
       { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-vocabulary.log' },
     ]);
   });

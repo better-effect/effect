@@ -50,7 +50,7 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     expect(configHashOf(['pnpm', 'x'])).toBe(configHashOf(['pnpm', 'x'], {}));
   });
 
-  it('[GPS-12] only the four cached gates have a config: the others have none, and the state and the red expectation count for the preflight only (valid, invalid)', () => {
+  it('[GPS-12] only the three cached gates have a config: the others have none, and the state and the red expectation count for the preflight only (valid, invalid)', () => {
     const input = { state: 'green', expectedRedFailures: false } as const;
     const other = { state: 'red', expectedRedFailures: true } as const;
     for (const name of CACHED_GATES) {
