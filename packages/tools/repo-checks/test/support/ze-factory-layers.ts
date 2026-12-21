@@ -6,6 +6,7 @@ const PACKAGE_PREFIX = '@better-effect/zf-';
 const DOMAIN_GROUP = 'domain';
 const DIRECTOR_FOLDER = 'domain/director';
 const DOMAIN_ORDER: readonly string[] = Object.freeze([
+  'heavy-queue',
   'process-rules',
   'state',
   'eligibility',
