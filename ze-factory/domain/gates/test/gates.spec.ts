@@ -56,6 +56,7 @@ interface Setup {
   readonly files?: Readonly<Record<string, string>>;
   readonly input?: Partial<GateInput>;
   readonly env?: Readonly<Record<string, string>>;
+  readonly present?: readonly string[];
 }
 
 function setup(s: Setup = {}) {
@@ -66,6 +67,7 @@ function setup(s: Setup = {}) {
     exec,
     git,
     readText: (file) => text(files[file])(),
+    exists: (file) => async () => Promise.resolve(ok((s.present ?? []).includes(file))),
     env: { PATH: '/bin', GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret2', ...s.env },
     denied: DENIED,
   };
@@ -104,6 +106,25 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const { result, s } = await gate();
     expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
     expect(s.exec.calls.map((call) => call.command)).toContain('pnpm');
+  });
+
+  it('[GAT-01C] the clean-room command leaves out a scan folder that the worktree does not hold and keeps one that it holds (valid)', async () => {
+    const { result, s } = await gate({
+      present: [`${WORKTREE}/tools`],
+      input: {
+        commands: {
+          redScope: ['node', 'red-scope.ts'],
+          cleanRoom: ['node', 'clean-room', '{mainClone}', '{present}tools', '{present}ze-factory'],
+          cacheFolder: '.nx/cache',
+        },
+      },
+    });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    expect(s.exec.calls.map((call) => call.args)).toContainEqual([
+      'clean-room',
+      SAMPLE_MAIN_CLONE,
+      'tools',
+    ]);
   });
 
   it('[GAT-01B] the group lines are read from the log file when the exec keeps the output only there (exceptional)', async () => {

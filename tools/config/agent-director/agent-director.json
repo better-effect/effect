@@ -36,7 +36,7 @@
     ".jscpd.json",
     "packages",
     "tools",
-    "ze-factory"
+    "{present}ze-factory"
   ],
   "attemptsFolder": "ai-sdlc-failures/attempts",
   "questionQueue": 730,

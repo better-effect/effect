@@ -120,6 +120,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     usageOf: () => async () => Promise.resolve(ok(seed.usage ?? { tokens: 100, cost: 1 })),
     continuePaused: () => async () => Promise.resolve(ok(sampleClaimed())),
     readText: () => async () => Promise.resolve(ok(undefined)),
+    exists: () => async () => Promise.resolve(ok(false)),
     running,
     mainClone: SAMPLE_MAIN_CLONE,
     worktreesFolder: '.worktrees',

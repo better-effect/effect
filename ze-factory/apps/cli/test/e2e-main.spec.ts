@@ -152,7 +152,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     const command = (key: string): string => JSON.stringify(record[key]);
     expect(command('otelReport')).toContain('ze-factory/apps/cli/src/otel-report-main.ts');
     expect(command('workerReport')).toContain('ze-factory/apps/worker-report/src/main.ts');
-    expect(command('cleanRoom')).toContain('ze-factory');
+    expect(command('cleanRoom')).toContain('{present}ze-factory');
     const selfPaths = record['selfPaths'];
     expect(Array.isArray(selfPaths) ? selfPaths : []).toEqual([
       'ze-factory',

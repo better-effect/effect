@@ -101,6 +101,7 @@ export function finishDepsOf(c: WiringContext, input: { readonly commonDir: stri
     usageOf: (run) => usageFor(c, run),
     continuePaused: continueOf(c),
     readText: (file) => c.deps.files.readText(file),
+    exists: (file) => c.deps.files.exists(file),
     running: c.memory.finishing,
     mainClone: c.plan.mainClone,
     worktreesFolder: c.plan.config.worktreesFolder,

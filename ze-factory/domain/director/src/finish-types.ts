@@ -74,6 +74,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly usageOf: (run: RunRecord) => Op<Usage>;
   readonly continuePaused: (slot: string) => Op<Claimed, StateError>;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
+  readonly exists: (file: string) => Op<boolean>;
   readonly running: Set<string>;
   readonly mainClone: string;
   readonly worktreesFolder: string;

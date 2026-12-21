@@ -22,6 +22,7 @@ import {
   preflightVerdict,
   timedOutSpecs,
 } from './gate-parse.ts';
+import { cleanRoomCommandOf } from './clean-room-command.ts';
 import type { GateName, GroupLine } from './gate-parse.ts';
 import type {
   StateError,
@@ -41,6 +42,7 @@ export interface GateDeps {
   readonly exec: Exec;
   readonly git: GitPort;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
+  readonly exists: (file: string) => Op<boolean>;
   readonly env: Environment;
   readonly denied: DeniedVariables;
 }
@@ -278,9 +280,7 @@ function plain(g: Gate, name: GateName, command: Command): Op<Step> {
 
 function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
-    const command = g.i.commands.cleanRoom.map((word) =>
-      word.replaceAll('{mainClone}', g.i.mainClone),
-    );
+    const command = await ctx.use(cleanRoomCommandOf(g.i, g.d.exists));
     const ran = await ctx.use(runOf(g, 'clean-room', command));
     return ran.code === 0 && cleanRoomPassed(ran.stdout)
       ? { kind: 'ok' }
