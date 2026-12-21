@@ -1,5 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type {
+  SerialLock,
   FollowUp,
   OffPath,
   OrderInput,
@@ -75,6 +76,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly continuePaused: (slot: string) => Op<Claimed, StateError>;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly exists: (file: string) => Op<boolean>;
+  readonly gateLock: SerialLock;
   readonly running: Set<string>;
   readonly mainClone: string;
   readonly worktreesFolder: string;

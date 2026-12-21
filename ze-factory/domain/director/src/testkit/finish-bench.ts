@@ -48,6 +48,7 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
     readonly effectsDone: number;
   }[];
   readonly beatLog: string[];
+  readonly gateTurns: number[];
   readonly running: Set<string>;
   readonly state: WorkState;
 }
@@ -85,6 +86,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     readonly effectsDone: number;
   }[] = [];
   const beatLog: string[] = [];
+  const gateTurns: number[] = [];
   const running = new Set<string>();
   const deps: FinishDeps = {
     ...b.deps,
@@ -121,6 +123,12 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     continuePaused: () => async () => Promise.resolve(ok(sampleClaimed())),
     readText: () => async () => Promise.resolve(ok(undefined)),
     exists: () => async () => Promise.resolve(ok(false)),
+    gateLock: {
+      run: (work) => {
+        gateTurns.push(followUps.length);
+        return work;
+      },
+    },
     running,
     mainClone: SAMPLE_MAIN_CLONE,
     worktreesFolder: '.worktrees',
@@ -135,7 +143,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     processFolder: 'ai-sdlc',
     token: () => async () => Promise.resolve(ok('tok')),
   };
-  return { ...b, deps, exec, core, log, followUps, beatLog, running, state };
+  return { ...b, deps, exec, core, log, followUps, beatLog, gateTurns, running, state };
 }
 
 export async function prepareFiles(

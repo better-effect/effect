@@ -25,3 +25,6 @@ All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The b
 - `build:set-cache-directory`
 
 Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not. The runner sets it for each session, each gate and each prepare step.
+
+- The runner runs the gates of one slot at a time. A second slot that asks for a push waits until the gates of the first end: two preflights at the same time make specs time out.
+- A command of the runner gets `FORCE_COLOR=0` and never `NO_COLOR`. Nx sets `FORCE_COLOR` for its tasks, and Node prints a warning into stderr when both are set: that warning fails a spec that compares stderr.

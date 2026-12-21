@@ -108,6 +108,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bodies(bench)[1]).toContain('reason=done');
     expect(bench.exec.calls.some((call) => call.args.includes('preflight'))).toBe(false);
+    expect(bench.gateTurns).toStrictEqual([]);
   });
 
   it('[FIN-03] a green push with a failing gate answers a follow-up and counts the round', async () => {
@@ -126,6 +127,18 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(slotOf(bench)?.run?.gateRounds).toBe(1);
     expect(slotOf(bench)?.phase).toBe('running');
     expect(bench.git.pushes).toHaveLength(0);
+  });
+
+  it('[FIN-03B] the gates of a push run inside the gate lock of the runner, so two slots never run a preflight at the same time (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+      rules: [{ match: ['git', 'rev-list'] }],
+    };
+    const bench = await started(seed);
+    await runFinish(bench);
+    expect(bench.gateTurns).toHaveLength(1);
   });
 
   it('[FIN-04] a paused run keeps the claim, beats once, keeps the worktree and continues', async () => {

@@ -6,7 +6,7 @@ import { tokenOf, readAuthToken } from '@better-effect/tools-pick';
 import { CLAIM_WAIT_MS, eligibilityView } from '@better-effect/zf-claims';
 import type { WorkOrder, RunRecord } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
-import { StateError, TrackerError, RUN_FILES } from '@better-effect/zf-model';
+import { StateError, TrackerError, RUN_FILES, serialLock } from '@better-effect/zf-model';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
@@ -102,6 +102,7 @@ export function finishDepsOf(c: WiringContext, input: { readonly commonDir: stri
     continuePaused: continueOf(c),
     readText: (file) => c.deps.files.readText(file),
     exists: (file) => c.deps.files.exists(file),
+    gateLock: serialLock(),
     running: c.memory.finishing,
     mainClone: c.plan.mainClone,
     worktreesFolder: c.plan.config.worktreesFolder,
