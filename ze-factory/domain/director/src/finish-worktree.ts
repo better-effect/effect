@@ -3,13 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError, RunRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
-import { scratchRootOf } from '@better-effect/zf-worktrees';
+import { inspectWork, isBuildDaemon, scratchRootOf } from '@better-effect/zf-worktrees';
+import type { WorktreeMode } from './finish-state.ts';
 
 export type WorktreeEnd =
   | { readonly path: string; readonly kind: 'removed' | 'gone' }
   | { readonly path: string; readonly kind: 'kept'; readonly why: string };
-
-const DAEMON = Object.freeze(/nx.*daemon|daemon.*nx/u);
 
 function pathsOf(d: FinishDeps, run: RunRecord, listed: readonly string[]): readonly string[] {
   const own = run.worktree === null ? [] : [run.worktree.path];
@@ -32,7 +31,9 @@ function processReason(d: FinishDeps, path: string): Op<string | undefined> {
     await ctx.use(stopDaemon(d, path));
     const processes = await ctx.use(attempt(d.git.processesIn(path)));
     const left =
-      processes.kind === 'ok' ? processes.value.filter((entry) => !DAEMON.test(entry.command)) : [];
+      processes.kind === 'ok'
+        ? processes.value.filter((entry) => !isBuildDaemon(entry.command))
+        : [];
     const first = left[0];
     return first === undefined
       ? undefined
@@ -55,11 +56,25 @@ function unpushedReason(d: FinishDeps, run: RunRecord, path: string): Op<string 
   });
 }
 
+function workReason(d: FinishDeps, run: RunRecord, path: string): Op<string | undefined> {
+  return op('worktree-work-reason')(async (ctx) => {
+    const branch = `issue-${String(run.issue)}`;
+    const remote = await ctx.use(attempt(d.git.remoteHead(branch)));
+    if (remote.kind !== 'ok') return 'the remote branch could not be read';
+    const work = await ctx.use(
+      inspectWork(d.git, { path, branch, remote: remote.value !== undefined }),
+    );
+    if (work.kind === 'unknown') return `it could not be inspected: ${work.detail}`;
+    if (work.dirty.length > 0) return `${String(work.dirty.length)} files are not committed`;
+    return work.own > 0 ? 'commits are not pushed' : undefined;
+  });
+}
+
 function keptReason(
   d: FinishDeps,
   run: RunRecord,
   path: string,
-  mode: string,
+  mode: Exclude<WorktreeMode, 'keep'>,
 ): Op<string | undefined> {
   return op('worktree-kept-reason')(async (ctx) => {
     const process = await ctx.use(processReason(d, path));
@@ -69,6 +84,7 @@ function keptReason(
     if (status.kind === 'ok' && status.value.length > 0) {
       return `${String(status.value.length)} files are not committed`;
     }
+    if (mode === 'remove-unless-work') return ctx.use(workReason(d, run, path));
     return mode === 'remove-when-clean' ? ctx.use(unpushedReason(d, run, path)) : undefined;
   });
 }
@@ -77,7 +93,7 @@ function removeOne(
   d: FinishDeps,
   run: RunRecord,
   path: string,
-  mode: 'remove' | 'remove-when-clean',
+  mode: Exclude<WorktreeMode, 'keep'>,
 ): Op<WorktreeEnd, StateError> {
   return op<{ errors: StateError }>('remove-worktree-one')(async (ctx) => {
     const listed = await ctx.use(attempt(d.git.worktrees()));
@@ -101,7 +117,7 @@ function removeOne(
 export function removeWorktree(
   d: FinishDeps,
   run: RunRecord,
-  mode: 'remove' | 'remove-when-clean',
+  mode: Exclude<WorktreeMode, 'keep'>,
 ): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('remove-worktrees')(async (ctx) => {
     const listed = await ctx.use(attempt(d.git.worktrees()));

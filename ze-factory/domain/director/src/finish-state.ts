@@ -10,16 +10,16 @@ export const RELEASE_OF: Readonly<Record<Outcome, 'by-result' | 'none'>> = Objec
   'ownership-lost': 'none',
   'needs-input': 'none',
 });
-export const WORKTREE_OF: Readonly<Record<Outcome, 'remove' | 'remove-when-clean' | 'keep'>> =
-  Object.freeze({
-    completed: 'remove',
-    'handed-off': 'remove',
-    blocked: 'remove-when-clean',
-    paused: 'keep',
-    failed: 'keep',
-    'ownership-lost': 'remove-when-clean',
-    'needs-input': 'keep',
-  });
+export type WorktreeMode = 'remove' | 'remove-when-clean' | 'remove-unless-work' | 'keep';
+export const WORKTREE_OF: Readonly<Record<Outcome, WorktreeMode>> = Object.freeze({
+  completed: 'remove',
+  'handed-off': 'remove',
+  blocked: 'remove-when-clean',
+  paused: 'keep',
+  failed: 'remove-unless-work',
+  'ownership-lost': 'remove-when-clean',
+  'needs-input': 'keep',
+});
 export const RELEASE_REASON_OF: Readonly<Record<Outcome, ReleaseReason | undefined>> =
   Object.freeze({
     completed: 'done',

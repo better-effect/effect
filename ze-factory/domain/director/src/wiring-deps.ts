@@ -259,6 +259,7 @@ export function prepareContextOf(
       vendor: record?.vendor ?? '',
     },
     lock: c.lock,
+    log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
     record: patchOf(c, input.claimed.slot),

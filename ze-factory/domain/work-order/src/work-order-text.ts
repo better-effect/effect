@@ -2,6 +2,7 @@ import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
 import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result.ts';
 import { allowedMarkersOf } from '@better-effect/zf-process-rules';
+import { RESUMED_FILE } from '@better-effect/zf-worktrees';
 
 export type FollowUpCause =
   | {
@@ -113,6 +114,15 @@ function measured(order: WorkOrder): OrderInput | undefined {
   return order.inputs.find((item) => item.name === MEASURE_INDEX);
 }
 
+function resumedLines(order: WorkOrder): readonly string[] {
+  const found = order.inputs.find((item) => item.name === RESUMED_FILE);
+  return found === undefined
+    ? []
+    : [
+        `The worktree holds work of an earlier run that did not finish. Read \`${found.path}\` first. Continue from that work. Do not start again. Never reset, clean or delete the worktree.`,
+      ];
+}
+
 function whereLines(order: WorkOrder): readonly string[] {
   const { worktree, pull } = order;
   const lines: string[] = ['## Where you work', ''];
@@ -133,6 +143,7 @@ function whereLines(order: WorkOrder): readonly string[] {
         : `on the branch \`${worktree.branch}\``;
     lines.push(
       `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
+      ...resumedLines(order),
     );
   }
   if (pull !== null) {

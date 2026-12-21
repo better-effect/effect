@@ -1,0 +1,123 @@
+import { run } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { serialLock } from '@better-effect/zf-model';
+import {
+  fakeGit,
+  fakeLog,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+  scriptedExec,
+} from '@better-effect/zf-testkit';
+import { pruneAtStart } from '../src/wiring-leftovers.ts';
+
+const ROOT = '/main/.worktrees';
+const MINE = 'octo/mbp/mbp-worker-1@20261217T090000Z';
+const OTHER = 'someone/else/slot@20261217T090000Z';
+const LIVE = `${ROOT}/green-7`;
+
+function worldOf(
+  trees: readonly {
+    readonly name: string;
+    readonly mark: string | undefined;
+    readonly commits: number;
+  }[],
+): ReturnType<typeof fakeGit> {
+  const at = (name: string): string => `${ROOT}/${name}`;
+  return fakeGit({
+    worktrees: trees.map((tree) => ({
+      path: at(tree.name),
+      head: 'c'.repeat(40),
+      branch: undefined,
+    })),
+    marks: Object.fromEntries(
+      trees.flatMap((tree) => (tree.mark === undefined ? [] : [[at(tree.name), tree.mark]])),
+    ),
+    ranges: Object.fromEntries(
+      trees.map((tree) => [`${at(tree.name)} origin/main..HEAD`, tree.commits]),
+    ),
+  });
+}
+
+async function start(
+  git: ReturnType<typeof fakeGit>,
+  live: string | undefined,
+): Promise<ReturnType<typeof fakeLog>> {
+  const log = fakeLog();
+  const worktree =
+    live === undefined
+      ? null
+      : {
+          path: live,
+          name: 'green-7',
+          branch: 'issue-7',
+          detached: false,
+          scratch: false,
+          madeByThisRun: true,
+        };
+  await run(
+    pruneAtStart({
+      git,
+      exec: scriptedExec(),
+      lock: serialLock(),
+      log,
+      state: sampleState({ slots: [sampleSlot({ run: sampleRun({ worktree }) })] }),
+      root: ROOT,
+    }),
+  );
+  return log;
+}
+
+describe('start prune: unit tests generated from this BDD description: Given the leftover worktrees of earlier runs and the state of the director, When the runner starts, Then each owned leftover that holds nothing and belongs to no live run is removed and logged once, and a leftover with work, a worktree of a live run, a worktree of another person and a git error change nothing', () => {
+  it('[ADLS-01] owned empty leftovers are removed and one event is logged for each removal (valid)', async () => {
+    const git = worldOf([
+      { name: 'red-935', mark: MINE, commits: 0 },
+      { name: 'red-935-2', mark: MINE, commits: 0 },
+      { name: 'green-3024', mark: MINE, commits: 0 },
+    ]);
+    const log = await start(git, undefined);
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([
+      [`${ROOT}/red-935`, false],
+      [`${ROOT}/red-935-2`, false],
+      [`${ROOT}/green-3024`, false],
+    ]);
+    expect(log.events).toStrictEqual(
+      ['red-935', 'red-935-2', 'green-3024'].map((name) => ({
+        event: 'leftover-worktree-removed',
+        detail: {
+          path: `${ROOT}/${name}`,
+          name,
+          why: 'it holds no commit and no change of its own',
+        },
+      })),
+    );
+  });
+
+  it('[ADLS-02] a leftover with work, the worktree of a live run and a worktree of another person stay (invalid)', async () => {
+    const git = worldOf([
+      { name: 'red-3441', mark: MINE, commits: 2 },
+      { name: 'green-7', mark: MINE, commits: 0 },
+      { name: 'red-3059-5', mark: OTHER, commits: 0 },
+      { name: 'red-882-w14', mark: undefined, commits: 0 },
+      { name: 'green-1158-2', mark: undefined, commits: 0 },
+    ]);
+    const log = await start(git, LIVE);
+    expect(git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(log.events).toStrictEqual([]);
+  });
+
+  it('[ADLS-03] a git error while a leftover is inspected removes nothing, and the other leftovers are still pruned (exceptional)', async () => {
+    const git = worldOf([
+      { name: 'red-935', mark: MINE, commits: 0 },
+      { name: 'red-3024', mark: MINE, commits: 0 },
+    ]);
+    git.failNext('status', 'fatal: cannot read the tree');
+    const log = await start(git, undefined);
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[`${ROOT}/red-3024`, false]]);
+    expect(log.events).toHaveLength(1);
+  });
+});

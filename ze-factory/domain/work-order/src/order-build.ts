@@ -14,7 +14,7 @@ import type {
   SerialLock,
 } from '@better-effect/zf-model';
 import type { TransitionRowView } from './inputs.ts';
-import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
+import type { Exec, GitPort, Log, TrackerPort } from '@better-effect/zf-ports';
 import { FAILED_EXCLUDED, RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
 import {
   frozenOf,
@@ -46,6 +46,7 @@ export interface PrepareContext {
   readonly rows: readonly TransitionRowView[];
   readonly slot: { readonly agentId: string; readonly model: string; readonly vendor: string };
   readonly lock: SerialLock;
+  readonly log?: Log;
   readonly signal: StopSignal;
   readonly now: () => number;
   readonly record: (patch: { readonly worktree: WorktreeRecord }) => Op<void, StateError>;

@@ -10,7 +10,7 @@ import type {
   StateError,
   WorktreeRecord,
 } from '@better-effect/zf-model';
-import { collectInputs, writeInputs } from './inputs.ts';
+import { collectInputs, INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
 import { measureInputs } from './plan-measures.ts';
@@ -22,7 +22,10 @@ import type { PrepareContext } from './order-build.ts';
 import {
   prepareWorktree,
   makeWorktree,
+  ownerOf,
   readWorktreeFacts,
+  RESUMED_FILE,
+  RESUMED_WHAT,
   worktreePlan,
 } from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from './result-schema.ts';
@@ -37,7 +40,7 @@ import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
 import { renderFollowUp, renderOrder } from './work-order-text.ts';
 import type { FollowUpCause } from './work-order-text.ts';
-import type { PullHead } from '@better-effect/zf-worktrees';
+import type { PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
 
 export { orderOf } from './order-build.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';
@@ -158,12 +161,59 @@ type Tree =
       readonly kind: 'ready';
       readonly worktree: { readonly record: WorktreeRecord; readonly baseSha: string } | undefined;
       readonly note: string | undefined;
+      readonly resumed: string | undefined;
     }
   | { readonly kind: 'end'; readonly end: Prepared };
 
 function pullHeadOf(snapshot: ItemSnapshot): PullHead | undefined {
   const { pull } = snapshot;
   return pull === undefined ? undefined : { number: pull.number, headSha: pull.headSha };
+}
+
+type FactsRead =
+  | { readonly ok: true; readonly value: WorktreeFacts }
+  | { readonly ok: false; readonly detail: string };
+
+function factsOf(
+  context: PrepareContext,
+  claimed: Claimed,
+  input: { readonly snapshot: ItemSnapshot; readonly branch: string },
+): Op<FactsRead, StateError> {
+  return op<{ errors: StateError }>('prepare-facts')(async (ctx) => {
+    const facts = await ctx.use(
+      recover(
+        map(
+          readWorktreeFacts(context.git, context.files, {
+            mainClone: context.mainClone,
+            root: `${context.mainClone}/${context.worktreesFolder}`,
+            state: claimed.state,
+            issue: claimed.issue,
+            branch: input.branch,
+            pull: pullHeadOf(input.snapshot),
+            continues: claimed.continues,
+            leftovers: { owner: ownerOf(claimed.runId), exec: context.exec, lock: context.lock },
+          }),
+          (value): FactsRead => ({ ok: true, value }),
+        ),
+        {
+          GitError: (error: GitError): FactsRead => ({
+            ok: false,
+            detail: error.stderr === '' ? error.message : error.stderr,
+          }),
+          StateError: (error: StateError): FactsRead => ({ ok: false, detail: error.message }),
+        },
+      ),
+    );
+    for (const pruned of facts.ok ? (facts.value.pruned ?? []) : []) {
+      context.log?.event({
+        slot: claimed.slot,
+        runId: claimed.runId,
+        event: 'leftover-worktree-removed',
+        detail: { path: pruned.path, name: pruned.name, why: pruned.why },
+      });
+    }
+    return facts;
+  });
 }
 
 function treeOf(
@@ -173,31 +223,8 @@ function treeOf(
   branch: string,
 ): Op<Tree, StateError> {
   const aborted = (): boolean => context.signal.aborted;
-  const root = `${context.mainClone}/${context.worktreesFolder}`;
   return op<{ errors: StateError }>('prepare-tree')(async (ctx) => {
-    const facts = await ctx.use(
-      recover(
-        map(
-          readWorktreeFacts(context.git, context.files, {
-            mainClone: context.mainClone,
-            root,
-            state: claimed.state,
-            issue: claimed.issue,
-            branch,
-            pull: pullHeadOf(snapshot),
-            continues: claimed.continues,
-          }),
-          (value) => ({ ok: true as const, value }),
-        ),
-        {
-          GitError: (error: GitError) => ({
-            ok: false as const,
-            detail: error.stderr === '' ? error.message : error.stderr,
-          }),
-          StateError: (error: StateError) => ({ ok: false as const, detail: error.message }),
-        },
-      ),
-    );
+    const facts = await ctx.use(factsOf(context, claimed, { snapshot, branch }));
     if (!facts.ok) {
       return { kind: 'end', end: failed('worktree-add-failed', facts.detail, undefined) };
     }
@@ -214,9 +241,9 @@ function treeOf(
     }
     const worktree =
       made.kind === 'made' ? { record: made.record, baseSha: made.baseSha } : undefined;
-    const note = made.kind === 'made' ? made.note : undefined;
+    const { note, resumed } = made.kind === 'made' ? made : { note: undefined, resumed: undefined };
     if (aborted()) return { kind: 'end', end: { kind: 'stopped', worktree: worktree?.record } };
-    if (worktree === undefined) return { kind: 'ready', worktree, note };
+    if (worktree === undefined) return { kind: 'ready', worktree, note, resumed };
     const prepared = await ctx.use(
       prepareWorktree(context.exec, context.files, {
         worktree: worktree.record.path,
@@ -232,7 +259,7 @@ function treeOf(
     if (prepared.kind === 'failed') {
       return { kind: 'end', end: failed(prepared.cause, prepared.log, worktree.record) };
     }
-    return { kind: 'ready', worktree, note };
+    return { kind: 'ready', worktree, note, resumed };
   });
 }
 
@@ -284,6 +311,10 @@ type Inputs =
   | { readonly kind: 'ready'; readonly inputs: readonly OrderInput[] }
   | { readonly kind: 'end'; readonly end: Prepared };
 
+function resumedFile(text: string): InputFile {
+  return { name: RESUMED_FILE, path: `${INPUTS_FOLDER}/${RESUMED_FILE}`, what: RESUMED_WHAT, text };
+}
+
 function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError> {
   const { claimed, snapshot, queue, markers, tree } = input;
   const record = tree.worktree?.record;
@@ -301,7 +332,8 @@ function inputsOf(context: PrepareContext, input: Finish): Op<Inputs, StateError
         questionQueue: context.questionQueue,
       }),
     );
-    const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, list)));
+    const listed = tree.resumed === undefined ? list : [resumedFile(tree.resumed), ...list];
+    const written = await ctx.use(unwritable(writeInputs(context.files, claimed.runDir, listed)));
     if (!written.ok) {
       return { kind: 'end', end: failed('run-folder-unwritable', written.detail, record) };
     }

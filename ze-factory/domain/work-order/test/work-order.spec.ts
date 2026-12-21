@@ -23,6 +23,7 @@ import { parseWorkOrder } from '../src/work-order-schema.ts';
 import {
   realTables,
   fakeGit,
+  fakeLog,
   fakeTracker,
   sampleIssue,
   SAMPLE_RUN_DIR,
@@ -32,7 +33,13 @@ import {
   scriptedExec,
   stopper,
 } from '@better-effect/zf-testkit';
-import type { FakeGit, FakeTracker, ScriptedExec, Stopper } from '@better-effect/zf-testkit';
+import type {
+  FakeGit,
+  FakeLog,
+  FakeTracker,
+  ScriptedExec,
+  Stopper,
+} from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import {
   check,
@@ -66,6 +73,7 @@ interface Seed {
   readonly statuses?: readonly PullCheck[];
   readonly remote?: boolean;
   readonly claimed?: Partial<Claimed>;
+  readonly git?: Parameters<typeof fakeGit>[0];
 }
 
 interface Bed {
@@ -77,6 +85,7 @@ interface Bed {
   readonly claimed: Claimed;
   readonly records: string[];
   readonly controller: Stopper;
+  readonly log: FakeLog;
 }
 
 const REVIEW_COMMENTS: Readonly<Record<string, readonly TrackerComment[]>> = {
@@ -139,7 +148,9 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
   const git = fakeGit({
     head: HEAD,
     remote: seed.remote === true ? { 'issue-12': SAMPLE_SHA } : {},
+    ...seed.git,
   });
+  const log = fakeLog();
   const files = memoryFolder({ [`${SAMPLE_RUN_DIR}/result.json`]: 'old' });
   const exec = given ?? hookingExec(files);
   const records: string[] = [];
@@ -169,6 +180,7 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
     ],
     slot: { agentId: 'octo/mbp/mbp-worker-1', model: 'claude-sonnet-5-5', vendor: 'claude' },
     lock: serialLock(),
+    log,
     signal: controller.signal,
     now: () => SAMPLE_TIME,
     record: (patch) => {
@@ -176,7 +188,7 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
       return recorded();
     },
   };
-  return { context, tracker, git, exec, files, claimed, records, controller };
+  return { context, tracker, git, exec, files, claimed, records, controller, log };
 }
 
 async function prepare(
@@ -547,6 +559,98 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`) ?? '';
     expect(text.split('\n')).toContain(`1. ${READ_ONLY_FIRST_RULE}`);
     expect(text).not.toContain(WRITE_FIRST_RULE);
+  });
+});
+
+const LEFTOVER = '/main/.worktrees/red-12';
+const LEFTOVER_RUN = 'octo/mbp/mbp-worker-1@20261217T090000Z';
+const INPUT_FILE = `${SAMPLE_RUN_DIR}/inputs/resumed-worktree.md`;
+
+function leftoverGit(patch: {
+  readonly mark: string | undefined;
+  readonly commits: number;
+}): Parameters<typeof fakeGit>[0] {
+  return {
+    worktrees: [{ path: LEFTOVER, head: 'c'.repeat(40), branch: 'issue-12' }],
+    ...(patch.mark === undefined ? {} : { marks: { [LEFTOVER]: patch.mark } }),
+    heads: { [LEFTOVER]: 'c'.repeat(40) },
+    statuses: { [LEFTOVER]: [] },
+    ranges: { [`${LEFTOVER} origin/main..HEAD`]: patch.commits },
+    logs: { [LEFTOVER]: ['abc1230 the earlier test'] },
+  };
+}
+
+describe('work-order leftover worktree: unit tests generated from this BDD description: Given a worktree that an earlier run of this runner left for the same item and state, When prepareOrder runs, Then a leftover with work is reused and the order and an input file tell the worker that it holds work of an earlier run, a leftover with no work is removed and logged and the worktree is made fresh with the base name, a worktree of another person is left alone, and a git error while it is inspected gives a fresh worktree with the next suffix', () => {
+  it('[ADWO-70] a leftover with a commit is reused: no add, the five commands run in it, the input file comes first, and the order text tells the worker to continue (valid)', async () => {
+    const { b, out } = await prepare({
+      state: 'red',
+      git: leftoverGit({ mark: LEFTOVER_RUN, commits: 1 }),
+    });
+    expect(METHODS(b)).not.toContain('addWorktree');
+    expect(METHODS(b)).not.toContain('removeWorktree');
+    expect(b.records).toStrictEqual(['red-12']);
+    expect(b.exec.calls).toHaveLength(5);
+    expect(b.exec.calls.every((call) => call.cwd === LEFTOVER)).toBe(true);
+    expect(out.kind === 'ordered' ? out.order.inputs[0]?.name : '').toBe('resumed-worktree.md');
+    expect(out.kind === 'ordered' ? out.order.worktree?.path : '').toBe(LEFTOVER);
+    expect(out.kind === 'ordered' ? out.note : '').toContain(LEFTOVER_RUN);
+    const input = b.files.texts.get(INPUT_FILE) ?? '';
+    expect(input).toContain(`- Head: \`${'c'.repeat(40)}\``);
+    expect(input).toContain('abc1230 the earlier test');
+    const text = b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`) ?? '';
+    expect(text).toContain(
+      `The worktree holds work of an earlier run that did not finish. Read \`${INPUT_FILE}\` first.`,
+    );
+  });
+
+  it('[ADWO-71] a leftover with no work is removed and logged, and the worktree is made fresh with the base name and no input file (valid)', async () => {
+    const { b, out } = await prepare({
+      state: 'red',
+      git: leftoverGit({ mark: LEFTOVER_RUN, commits: 0 }),
+    });
+    expect(
+      b.git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[LEFTOVER, false]]);
+    expect(b.git.calls.find((call) => call.method === 'addWorktree')?.args[0]).toMatchObject({
+      path: LEFTOVER,
+    });
+    expect(b.log.events).toStrictEqual([
+      {
+        slot: b.claimed.slot,
+        runId: b.claimed.runId,
+        event: 'leftover-worktree-removed',
+        detail: {
+          path: LEFTOVER,
+          name: 'red-12',
+          why: 'it holds no commit and no change of its own',
+        },
+      },
+    ]);
+    expect(b.files.texts.has(INPUT_FILE)).toBe(false);
+    expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).not.toContain(
+      'resumed-worktree.md',
+    );
+  });
+
+  it('[ADWO-72] a look-alike that carries no mark of this runner, or a mark of another login, is neither reused nor removed: the worktree gets the next suffix (invalid)', async () => {
+    for (const mark of [undefined, 'someone/else/slot@20261217T090000Z']) {
+      const { b, out } = await prepare({ state: 'red', git: leftoverGit({ mark, commits: 2 }) });
+      expect(METHODS(b)).not.toContain('removeWorktree');
+      expect(b.records).toStrictEqual(['red-12-2']);
+      expect(b.files.texts.has(INPUT_FILE)).toBe(false);
+      expect(out.kind === 'ordered' ? out.order.worktree?.path : '').toBe(
+        '/main/.worktrees/red-12-2',
+      );
+    }
+  });
+
+  it('[ADWO-73] a git error while the leftover is inspected: nothing is removed or reused, and the worktree gets the next suffix (exceptional)', async () => {
+    const b = bed({ state: 'red', git: leftoverGit({ mark: LEFTOVER_RUN, commits: 0 }) });
+    b.git.failNext('status', 'fatal: cannot read the tree');
+    const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
+    expect(METHODS(b)).not.toContain('removeWorktree');
+    expect(b.records).toStrictEqual(['red-12-2']);
+    expect(out.kind).toBe('ordered');
   });
 });
 

@@ -15,6 +15,7 @@ import {
 
 const ISSUE = SAMPLE_ISSUE;
 const BODY = 'bodies/0.md';
+const PUSHED = { [`${WORKTREE} origin/issue-${String(ISSUE)}..HEAD`]: 0 };
 const PLAN_READY = `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`;
 const readyComment: ResultEffect = {
   kind: 'comment',
@@ -238,7 +239,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       readonly reason: string | undefined;
       readonly removed: boolean;
     }[] = [
-      { request: { from: 'release', outcome: 'failed' }, reason: 'stopped', removed: false },
+      { request: { from: 'release', outcome: 'failed' }, reason: 'stopped', removed: true },
       { request: { from: 'release', outcome: 'ownership-lost' }, reason: undefined, removed: true },
       {
         request: {
@@ -284,7 +285,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       },
     ];
     for (const item of cases) {
-      const bench = await started(completedSeed());
+      const bench = await started(completedSeed({ git: { ranges: PUSHED } }));
       await runFinish(bench, item.request);
       const released = bodies(bench).find((body) => body.startsWith('RELEASED'));
       expect(released === undefined ? undefined : /reason=(\S+)/u.exec(released)?.[1]).toBe(
@@ -313,9 +314,41 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       'remove',
       'remove-when-clean',
       'keep',
-      'keep',
+      'remove-unless-work',
       'remove-when-clean',
     ]);
+  });
+
+  it('[FIN-09B] a failed run that holds commits that are not pushed keeps its worktree and the trace says why, so the next run can resume it (valid)', async () => {
+    const bench = await started(completedSeed({ git: { commits: 2 } }));
+    await runFinish(bench, { from: 'release', outcome: 'failed', cause: 'gate-failed' });
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(bench).at(-1)).toContain('worktree kept: /work/wt (commits are not pushed)');
+  });
+
+  it('[FIN-09C] a failed run with changed files keeps its worktree, and a failed run with a clean tree and no commit removes it (valid)', async () => {
+    const dirty = await started(completedSeed({ git: { status: ['?? a.ts'] } }));
+    await runFinish(dirty, { from: 'release', outcome: 'failed' });
+    expect(dirty.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(dirty).at(-1)).toContain('worktree kept: /work/wt (1 files are not committed)');
+    const clean = await started(completedSeed({ git: { commits: 0 } }));
+    await runFinish(clean, { from: 'release', outcome: 'failed' });
+    expect(
+      clean.git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[WORKTREE, false]]);
+  });
+
+  it('[FIN-09D] a failed run whose worktree cannot be inspected keeps it, and a failed run that a person stopped keeps it although it holds nothing (invalid, exceptional)', async () => {
+    const broken = await started(completedSeed());
+    broken.git.failNext('log', 'fatal: bad object');
+    await runFinish(broken, { from: 'release', outcome: 'failed' });
+    expect(broken.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bodies(broken).at(-1)).toContain('worktree kept: /work/wt (it could not be inspected');
+    for (const stopping of ['drain', 'now'] as const) {
+      const stopped = await started(completedSeed());
+      await runFinish(stopped, { from: 'release', outcome: 'failed', stopping });
+      expect(stopped.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    }
   });
 
   it('[FIN-10] counts a failed run and sets a cooldown, a completed run resets the count', async () => {
