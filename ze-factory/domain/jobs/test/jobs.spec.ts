@@ -1,0 +1,432 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
+import { jobRef, leaseSelfOf } from '../src/job-lease.ts';
+import { takeLease } from '../src/job-take.ts';
+import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/jobs.ts';
+import { isoOf } from '@better-effect/zf-model/internal/model.ts';
+import type { DirectorState, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import { sampleSlot, sampleState, SAMPLE_SHA, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import { inMinutes, jobNode, jobSlot, jobWorld, seedLease, value } from '../src/testkit/job-rig.ts';
+import type { JobNode, JobWorld } from '../src/testkit/job-rig.ts';
+import { resultText, simRig } from '../src/testkit/job-sim.ts';
+import type { SimRig } from '../src/testkit/job-sim.ts';
+
+const MINUTE = 60_000;
+const TICK = 15_000;
+
+async function tick(rig: SimRig, retiring: readonly string[] = []): Promise<void> {
+  await value(tickJobs(rig.ports, { memory: rig.memory, retiring: new Set(retiring) }));
+}
+
+async function runFor(world: JobWorld, rigs: readonly SimRig[], ms: number): Promise<void> {
+  for (let spent = 0; spent < ms; spent += TICK) {
+    for (const rig of rigs) await tick(rig);
+    await world.clock.advance(TICK);
+  }
+}
+
+function one(job: 'sweep' | 'watch' | 'polish' | 'heal', over: { passMs?: number } = {}) {
+  const world = jobWorld();
+  const node = jobNode(world, jobSlot(job));
+  return { world, node, rig: simRig(node, over) };
+}
+
+function eventsOf(node: JobNode, name: string) {
+  return node.log.events.filter((event) => event.event === name);
+}
+
+function slotOf(node: JobNode) {
+  const found = node.cell.get().slots[0];
+  if (found === undefined) return panic(new Error('no slot'));
+  return found;
+}
+
+function calls(node: JobNode, method: string): number {
+  return node.world.tracker.calls.filter((call) => call.method === method).length;
+}
+
+const LIMITS_TEXT = [
+  '- `sweep`: The sweep runs every 5 minutes.',
+  '- `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes.',
+].join('\n');
+
+describe('jobs: unit tests generated from this BDD description: Feature: the agent-director runs each single-job slot on its schedule, one pass at a time, in a cleared session. Given job slots, one tracker and a fake clock, When the ticks run, Then a held lease starts a pass at the due time, a pass in progress skips the firing, each pass ends in a result and a clear, a lost or unreadable lease stops the pass, and no job slot means no call at all', () => {
+  it('[JOB-01] --jobs sweep and no lease: one ref, one lease comment and one pass in the same tick (valid)', async () => {
+    const { node, rig } = one('sweep');
+    await tick(rig);
+    expect(node.world.tracker.refs()).toStrictEqual([jobRef('sweep')]);
+    expect(node.world.tracker.commentsOf(900)).toHaveLength(1);
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(rig.sim.sends[0]?.line).toContain('Job order octo/mbp/mbp-sweep@');
+    expect(rig.sim.sends[0]?.line).toContain('run a sweep');
+    expect(slotOf(node).phase).toBe('running');
+    expect(slotOf(node).nextPickAt).toBe(inMinutes(5));
+  });
+
+  it('[JOB-02] a pass of 7 minutes for a 5 minute job: the firing is skipped and the next pass starts after the clear (valid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 7 * MINUTE });
+    await runFor(world, [rig], 5 * MINUTE + TICK);
+    expect(rig.sim.sends).toHaveLength(1);
+    await runFor(world, [rig], 3 * MINUTE);
+    expect(rig.sim.sends).toHaveLength(2);
+    expect(eventsOf(node, 'pass-ended')).toHaveLength(1);
+  });
+
+  it('[JOB-03] after each pass clear gets the proof and herdr-core gets no terminal open (valid)', async () => {
+    const { world, rig } = one('sweep', { passMs: 2 * MINUTE });
+    await runFor(world, [rig], 12 * MINUTE);
+    expect(rig.sim.clears.length).toBeGreaterThanOrEqual(2);
+    expect(rig.sim.clears[0]?.proofText).toContain('Job order octo/mbp/mbp-sweep@');
+    const methods = rig.sim.core.calls.map((call) => call.method);
+    expect(methods).not.toContain('createWorkspace');
+    expect(methods).not.toContain('closeWorkspace');
+  });
+
+  it('[JOB-04] dueJobs holds a slot only when every condition holds (valid)', () => {
+    const now = SAMPLE_TIME;
+    const base = jobSlot('sweep');
+    const lease = (patch: Partial<SlotRecord> = {}): SlotRecord => ({
+      ...base,
+      run: leaseRun(now, 10),
+      ...patch,
+    });
+    const stateOf = (slot: SlotRecord, hold: DirectorState['hold'] = null) =>
+      sampleState({ slots: [slot], hold });
+    expect(dueJobs(stateOf(lease()), now, new Set())).toStrictEqual(['mbp-sweep']);
+    expect(dueJobs(stateOf(lease({ run: null })), now, new Set())).toStrictEqual([]);
+    expect(dueJobs(stateOf(lease({ run: leaseRun(now, -1) })), now, new Set())).toStrictEqual([]);
+    expect(dueJobs(stateOf(lease()), now, new Set(['mbp-sweep']))).toStrictEqual([]);
+    expect(dueJobs(stateOf(lease({ phase: 'running' })), now, new Set())).toStrictEqual([]);
+    expect(
+      dueJobs(stateOf(lease({ session: { ...base.session, state: 'used' } })), now, new Set()),
+    ).toStrictEqual([]);
+    expect(
+      dueJobs(stateOf(lease({ nextPickAt: inMinutes(3, now) })), now, new Set()),
+    ).toStrictEqual([]);
+    expect(
+      dueJobs(stateOf(lease(), { at: isoOf(now), by: 'sigint' }), now, new Set()),
+    ).toStrictEqual([]);
+    expect(dueJobs(stateOf(sampleSlot({ run: leaseRun(now, 10) })), now, new Set())).toStrictEqual(
+      [],
+    );
+  });
+
+  it('[JOB-05] jobIntervals reads minutes, takes the fallback for a missing key and reads hours as hours (valid)', () => {
+    const read = jobIntervals(LIMITS_TEXT);
+    expect(read.minutes).toStrictEqual({ sweep: 5, watch: 15, polish: 360, heal: 60 });
+    expect(read.missing).toStrictEqual(['polish', 'heal']);
+    const hours = jobIntervals('- `heal`: The heal runs every 6 hours.');
+    expect(hours.minutes.heal).toBe(360);
+    expect(jobIntervals('- `heal`: The heal runs often.').missing).toContain('heal');
+    expect(jobIntervals('- `heal`: every 0 minutes.').minutes.heal).toBe(60);
+  });
+
+  it('[JOB-06] passLimitMs is three intervals and at least 30 minutes (valid)', () => {
+    expect([5, 15, 60, 360].map((minutes) => passLimitMs(minutes) / MINUTE)).toStrictEqual([
+      30, 45, 180, 1080,
+    ]);
+  });
+
+  it('[JOB-07] a completed result is recorded with its outcome, minutes, usage and note and resets failedInRow (valid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 2 * MINUTE });
+    await runFor(world, [rig], 3 * MINUTE);
+    const ended = eventsOf(node, 'pass-ended')[0];
+    expect(ended?.detail?.['outcome']).toBe('completed');
+    expect(ended?.detail?.['minutes']).toBe(2);
+    expect(ended?.detail?.['usage']).toStrictEqual({ tokens: 10, cost: 0 });
+    expect(ended?.detail?.['note']).toBe('none');
+    expect(slotOf(node).failedInRow).toBe(0);
+    expect(slotOf(node).runsDone).toBe(1);
+  });
+
+  it('[JOB-08] no job slot: no tracker call, no herdr-core call and no send (valid)', async () => {
+    const world = jobWorld();
+    const node = jobNode(world, sampleSlot());
+    const rig = simRig(node);
+    await tick(rig);
+    expect(world.tracker.calls).toHaveLength(0);
+    expect(rig.sim.core.calls).toHaveLength(0);
+    expect(rig.sim.sends).toHaveLength(0);
+    expect(world.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[JOB-09] two machines on one tracker for 3 hours: never two passes, and a takeover within 31 minutes (valid)', async () => {
+    const world = jobWorld();
+    const a = jobNode(world, jobSlot('sweep', 'mbp'));
+    const b = jobNode(world, jobSlot('sweep', 'lap'));
+    const rigA = simRig(a, { passMs: 2 * MINUTE });
+    const rigB = simRig(b, { passMs: 2 * MINUTE });
+    let stopped = false;
+    let lastBeatA = 0;
+    let firstB = Number.POSITIVE_INFINITY;
+    for (let at = 0; at < 3 * 60 * MINUTE; at += TICK) {
+      if (at === 60 * MINUTE) stopped = true;
+      if (!stopped) {
+        await tick(rigA);
+        lastBeatA = world.clock.now();
+      }
+      await tick(rigB);
+      const running = [stopped ? [] : [slotOf(a)], [slotOf(b)]]
+        .flat()
+        .filter((slot) => slot.phase !== 'free');
+      expect(running.length).toBeLessThanOrEqual(1);
+      if (stopped && firstB === Number.POSITIVE_INFINITY && rigB.sim.sends.length > 0) {
+        firstB = world.clock.now();
+      }
+      await world.clock.advance(TICK);
+    }
+    expect(rigA.sim.sends.length).toBeGreaterThan(5);
+    expect(rigB.sim.sends.length).toBeGreaterThan(0);
+    expect(firstB - lastBeatA).toBeLessThanOrEqual(30 * MINUTE + 60_000 + TICK + TICK);
+  });
+
+  it('[JOB-10] a firing during a pass gives exactly one pass after the end, not two (invalid)', async () => {
+    const { world, rig } = one('sweep', { passMs: 7 * MINUTE });
+    await runFor(world, [rig], 7 * MINUTE + 30_000);
+    expect(rig.sim.sends).toHaveLength(2);
+  });
+
+  it('[JOB-11] a result with another run id ends as failed bad-result (invalid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 60 * MINUTE });
+    await runFor(world, [rig], 30_000);
+    const run = slotOf(node).run;
+    await value(node.files.runs.write(run?.runDir ?? '', 'result.json', resultText('other')));
+    rig.sim.view = { kind: 'turn-ended' };
+    await tick(rig);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('bad-result');
+    expect(slotOf(node).failedInRow).toBe(1);
+  });
+
+  it('[JOB-12] a hold and a free slot: no pass starts and the lease is released (invalid)', async () => {
+    const { world, node, rig } = one('sweep');
+    await value(
+      takeLease(rig.ports, {
+        self: leaseSelfOf(node.slot) ?? failSelf(),
+        memory: rig.memory.lease,
+        now: world.clock.now(),
+      }),
+    );
+    await value(
+      node.cell.update((state) => ({
+        ...state,
+        hold: { at: isoOf(world.clock.now()), by: 'sigint' },
+      })),
+    );
+    await tick(rig);
+    expect(rig.sim.sends).toHaveLength(0);
+    expect(slotOf(node).run).toBeNull();
+    expect(world.tracker.refs()).toStrictEqual([]);
+    expect(world.tracker.commentsOf(900)[0]?.body).toContain(
+      `lease-until=${isoOf(world.clock.now()).replace(/\.\d{3}Z$/u, 'Z')}`,
+    );
+  });
+
+  it('[JOB-13] a session that is used or needs a person is not due (invalid)', async () => {
+    const { world, node, rig } = one('sweep');
+    await tick(rig);
+    await value(
+      node.cell.update((state) => ({
+        ...state,
+        slots: state.slots.map((slot) => ({
+          ...slot,
+          phase: 'free' as const,
+          session: { ...slot.session, state: 'needs-person' as const },
+        })),
+      })),
+    );
+    await world.clock.advance(10 * MINUTE);
+    await tick(rig);
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(slotOf(node).run).toBeNull();
+    expect(world.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[JOB-14] a retiring job with a running pass starts no new pass and releases the lease after the end (invalid)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 2 * MINUTE });
+    await tick(rig);
+    await world.clock.advance(MINUTE);
+    await tick(rig, ['mbp-sweep']);
+    expect(slotOf(node).run?.state).toBe('job');
+    await world.clock.advance(2 * MINUTE);
+    await tick(rig, ['mbp-sweep']);
+    await tick(rig, ['mbp-sweep']);
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(slotOf(node).run).toBeNull();
+    expect(world.tracker.refs()).toStrictEqual([]);
+  });
+
+  it('[JOB-15] no result after the nudge: failed no-result, the session is cleared and the next pass is due at start plus 5 minutes (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'missing';
+    await runFor(world, [rig], 3 * MINUTE);
+    expect(rig.sim.nudges).toHaveLength(1);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('no-result');
+    expect(slotOf(node).session.state).toBe('cleared');
+    expect(slotOf(node).nextPickAt).toBe(inMinutes(5));
+  });
+
+  it('[JOB-16] three failed passes: needs-person, one notification, the lease is released and no lease is taken again (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: MINUTE });
+    rig.sim.result = 'failed';
+    await runFor(world, [rig], 20 * MINUTE);
+    expect(rig.sim.sends).toHaveLength(3);
+    expect(slotOf(node).session.state).toBe('needs-person');
+    expect(
+      rig.sim.core.calls.filter(
+        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+      ),
+    ).toHaveLength(1);
+    expect(slotOf(node).run).toBeNull();
+    expect(world.tracker.refs()).toStrictEqual([]);
+    const created = calls(node, 'createRef');
+    await runFor(world, [rig], 10 * MINUTE);
+    expect(calls(node, 'createRef')).toBe(created);
+  });
+
+  it('[JOB-17] a pass past its limit gets esc and ends as pass-too-long (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
+    await runFor(world, [rig], 31 * MINUTE);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('pass-too-long');
+    expect(sentKeys(rig)).toContainEqual(['esc']);
+  });
+
+  it('[JOB-18] observe gives stuck: esc and failed stuck (exceptional)', async () => {
+    const { world, node, rig } = one('sweep');
+    await tick(rig);
+    rig.sim.view = { kind: 'stuck', why: 'silent' };
+    await world.clock.advance(TICK);
+    await tick(rig);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('stuck');
+    expect(sentKeys(rig)).toContainEqual(['esc']);
+  });
+
+  it('[JOB-19] standOnBase fails: failed stand-on-main and no send (exceptional)', async () => {
+    const { node, rig } = one('sweep');
+    rig.sim.baseFails = true;
+    await tick(rig);
+    expect(rig.sim.sends).toHaveLength(0);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('stand-on-main');
+  });
+
+  it('[JOB-20] send gives failed prompt-not-delivered: the pass ends with that cause (exceptional)', async () => {
+    const { node, rig } = one('sweep');
+    rig.sim.sendOutcome = { kind: 'failed', cause: 'prompt-not-delivered' };
+    await tick(rig);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('prompt-not-delivered');
+  });
+
+  it('[JOB-21] a lease read fails at a beat: no new pass, and when the lease ends the pass gets esc and ends as lease-unknown (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
+    await tick(rig);
+    for (let at = 0; at < 400; at += 1) world.tracker.failNext('comments', 'outage');
+    await runFor(world, [rig], 35 * MINUTE);
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('lease-unknown');
+    expect(sentKeys(rig)).toContainEqual(['esc']);
+    expect(slotOf(node).run).toBeNull();
+  });
+
+  it('[JOB-22] the newest lease is another holder at a beat: esc, lease-lost and standby (exceptional)', async () => {
+    const { world, node, rig } = one('sweep', { passMs: 600 * MINUTE });
+    await tick(rig);
+    await world.clock.advance(5 * MINUTE);
+    seedLease(world, {
+      id: 5000,
+      job: 'sweep',
+      holder: 'octo/lap/lap-sweep',
+      vendor: 'gpt',
+      leaseUntil: inMinutes(30, world.clock.now()),
+      createdAt: isoOf(world.clock.now()),
+    });
+    await tick(rig);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('lease-lost');
+    expect(sentKeys(rig)).toContainEqual(['esc']);
+    expect(slotOf(node).run).toBeNull();
+    expect(slotOf(node).failedInRow).toBe(0);
+  });
+
+  it('[JOB-23] a drain with a polish pass: no new pass and esc 30 minutes after the hold (exceptional)', async () => {
+    const { world, node, rig } = one('polish', { passMs: 900 * MINUTE });
+    await tick(rig);
+    await value(
+      node.cell.update((state) => ({
+        ...state,
+        hold: { at: isoOf(world.clock.now()), by: 'sigint' },
+      })),
+    );
+    await world.clock.advance(29 * MINUTE);
+    await tick(rig);
+    expect(sentKeys(rig)).not.toContainEqual(['esc']);
+    await world.clock.advance(MINUTE);
+    await tick(rig);
+    expect(sentKeys(rig)).toContainEqual(['esc']);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('stopped');
+    expect(rig.sim.sends).toHaveLength(1);
+  });
+
+  it('[JOB-24] observe gives lost: failed session-lost (exceptional)', async () => {
+    const { world, node, rig } = one('sweep');
+    await tick(rig);
+    rig.sim.view = { kind: 'lost' };
+    await world.clock.advance(TICK);
+    await tick(rig);
+    expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('session-lost');
+  });
+
+  it('[JOB-25] a slow tick never runs twice for one slot (valid)', async () => {
+    const { rig } = one('sweep');
+    const first = tick(rig);
+    const second = tick(rig);
+    await Promise.all([first, second]);
+    expect(rig.sim.sends).toHaveLength(1);
+    expect(rig.memory.running.size).toBe(0);
+    expect(jobMemory().running.size).toBe(0);
+  });
+});
+
+function sentKeys(rig: SimRig): readonly (readonly string[])[] {
+  return rig.sim.core.calls
+    .filter((call) => call.method === 'keys')
+    .map((call) => (Array.isArray(call.args[1]) ? call.args[1].map(String) : []));
+}
+
+function failSelf(): never {
+  return panic(new Error('not a job slot'));
+}
+
+function leaseRun(now: number, minutes: number) {
+  const slot = jobSlot('sweep');
+  return {
+    ...sampleSlot().run,
+    runId: 'none',
+    issue: 900,
+    state: 'job' as const,
+    pull: null,
+    claimRef: jobRef('sweep'),
+    claimCommentId: 1000,
+    leaseUntil: inMinutes(minutes, now),
+    step: 'job-lease',
+    head: SAMPLE_SHA,
+    worktree: null,
+    runDir: slot.slot,
+    entry: null,
+    promptSentAt: null,
+    promptAttempts: 0,
+    rounds: 0,
+    nudges: 0,
+    gateRounds: 0,
+    pausedRounds: 0,
+    dialogAnswers: 0,
+    lastActivityAt: null,
+    outcome: null,
+    effectsDone: 0,
+    finish: { released: false, worktreeRemoved: false, tracePosted: false, cleared: false },
+    cause: null,
+    releaseReason: null,
+    phaseAt: isoOf(now),
+    blockedSince: null,
+    screenHash: null,
+    lastWorkingAt: null,
+    unknownSince: null,
+  };
+}

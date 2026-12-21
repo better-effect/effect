@@ -1254,6 +1254,10 @@ importers:
       '@better-effect/zf-work-order':
         specifier: workspace:*
         version: link:../work-order
+    devDependencies:
+      '@better-effect/zf-harness-contract':
+        specifier: workspace:*
+        version: link:../../contracts/harness
 
   ze-factory/domain/process-rules:
     dependencies:
@@ -1605,6 +1609,9 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../../legacy/pick
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model

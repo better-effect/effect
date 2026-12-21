@@ -43,6 +43,32 @@ const CONTROL_C_TWICE: readonly (readonly string[])[] = Object.freeze([
 const same = (model: string): string => model;
 const withoutVendor = (model: string): string => model.slice(model.indexOf('/') + 1);
 
+const CLAUDE_LIKE_DENIED: DeniedVariables = Object.freeze({
+  names: Object.freeze([
+    'CLAUDECODE',
+    'CLAUDE_CODE_ENTRYPOINT',
+    'CLAUDE_CODE_MESSAGING_SOCKET',
+    'CLAUDE_CODE_MESSAGING_TOKEN',
+    'CLAUDE_CODE_SESSION_ID',
+    'CLAUDE_CODE_SSE_PORT',
+  ]),
+  prefixes: Object.freeze(['CLAUDE_CODE_']),
+});
+const CLAUDE_LIKE_DIALOGS: readonly Dialog[] = Object.freeze([
+  Object.freeze({
+    name: 'trust-folder',
+    patterns: Object.freeze([/Do you trust the files in this folder/u]),
+    keys: Object.freeze(['enter']),
+    when: 'start',
+  } satisfies Dialog),
+  Object.freeze({
+    name: 'bypass-warning',
+    patterns: Object.freeze([/Bypass Permissions mode/u, /Yes, I accept/u]),
+    keys: Object.freeze(['down', 'enter']),
+    when: 'start',
+  } satisfies Dialog),
+]);
+
 const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
   claude: Object.freeze<Constants>({
     displayName: 'Claude Code',
@@ -55,8 +81,8 @@ const CONSTANTS: Readonly<Record<FakeHarnessID, Constants>> = Object.freeze({
       'CLAUDE_CODE_USE_VERTEX',
       'CLAUDE_CODE_USE_FOUNDRY',
     ]),
-    denied: NO_DENIED,
-    dialogs: NO_DIALOGS,
+    denied: CLAUDE_LIKE_DENIED,
+    dialogs: CLAUDE_LIKE_DIALOGS,
     normalize: same,
     proofPrefixes: Object.freeze(['claude-']),
     clearCommand: '/clear',
@@ -185,4 +211,10 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
     telemetry: fakeTarget(id, constants.displayName),
     usage: fakeUsage(id),
   };
+}
+
+export function fakeHarnesses(
+  seeds: Partial<Record<HarnessID, FakeSeed>>,
+): readonly HarnessPlugin[] {
+  return FAKE_HARNESS_IDS.map((id) => fakeHarness(id, seeds[id]));
 }

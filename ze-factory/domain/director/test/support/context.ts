@@ -1,0 +1,103 @@
+import { err, fakeClock } from '@better-effect/kernel';
+import type { FakeClock } from '@better-effect/kernel';
+import { PickError } from '@better-effect/tools-pick';
+import type { LoopDeps } from '../../src/loop.ts';
+import type { DirectorState, StartPlan } from '@better-effect/zf-model/internal/model.ts';
+import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { Steps } from '../../src/steps.ts';
+import {
+  fakeFiles,
+  FAKE_PID,
+  fakeGit,
+  fakeExec,
+  fakeLog,
+  fakeSignals,
+  fakeTracker,
+  SAMPLE_TIME,
+  samplePlan,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import type {
+  FakeFiles,
+  FakeGit,
+  FakeExec,
+  FakeLog,
+  FakeSignals,
+  FakeTracker,
+} from '@better-effect/zf-testkit';
+import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { memoryAttempts } from '@better-effect/zf-effects/testkit';
+import { fakeSteps } from './fake-steps.ts';
+import type { FakeSteps } from './fake-steps.ts';
+import { fakeTelemetry } from '../../src/testkit/fake-telemetry.ts';
+
+export interface TestOverrides {
+  readonly steps?: Partial<Steps>;
+  readonly now?: number;
+  readonly state?: DirectorState;
+  readonly texts?: Readonly<Record<string, string>>;
+}
+
+export interface TestDeps {
+  readonly deps: LoopDeps;
+  readonly plan: StartPlan;
+  readonly clock: FakeClock;
+  readonly core: FakeSessionHost;
+  readonly tracker: FakeTracker;
+  readonly git: FakeGit;
+  readonly files: FakeFiles;
+  readonly log: FakeLog;
+  readonly signals: FakeSignals;
+  readonly exec: FakeExec;
+  readonly steps: FakeSteps;
+  readonly cell: StateCell;
+}
+
+export function testDeps(over: TestOverrides = {}): TestDeps {
+  const clock = fakeClock({ now: over.now ?? SAMPLE_TIME, sleep: 'virtual' });
+  const state = over.state ?? sampleState();
+  const plan = samplePlan({ login: state.login, repository: state.repository });
+  const core = fakeSessionHost(state.coreId === null ? {} : { coreId: state.coreId });
+  const tracker = fakeTracker(
+    { repository: state.repository, login: state.login, sweepLog: state.sweepLog.issue },
+    clock,
+  );
+  const git = fakeGit();
+  const files = fakeFiles({
+    state,
+    pid: FAKE_PID,
+    ...(over.texts === undefined ? {} : { texts: over.texts }),
+  });
+  const log = fakeLog();
+  const signals = fakeSignals();
+  const exec = fakeExec([]);
+  const steps = fakeSteps(over.steps ?? {});
+  const cell = stateCell(files.state, state);
+  const attempts = memoryAttempts();
+  const deps: LoopDeps = {
+    clock,
+    exec,
+    files,
+    signals,
+    log,
+    host: { pid: FAKE_PID, hostName: state.machine, userHome: '/home/octo' },
+    env: {},
+    harnesses: fakeHarnesses({}),
+    steps: () => steps,
+    tools: { otel: 'otel.ts', worker: 'worker.ts' },
+    attempts: () => attempts,
+    telemetry: fakeTelemetry().of,
+    core: () => core,
+    tracker: () => tracker,
+    git: () => git,
+    board: () => ({
+      board: () => async () =>
+        Promise.resolve(err(new PickError({ message: 'this world has no board' }))),
+    }),
+    cell,
+  };
+  return { deps, plan, clock, core, tracker, git, files, log, signals, exec, steps, cell };
+}

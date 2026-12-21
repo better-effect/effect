@@ -41,6 +41,9 @@
     "@better-effect/zf-testkit": "workspace:*",
     "@better-effect/zf-work-order": "workspace:*"
   },
+  "devDependencies": {
+    "@better-effect/zf-harness-contract": "workspace:*"
+  },
   "engines": {
     "node": ">=24"
   }
