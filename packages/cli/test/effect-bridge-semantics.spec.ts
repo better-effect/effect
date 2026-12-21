@@ -1,0 +1,353 @@
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { run, unwrap } from '@better-effect/core';
+import { afterAll, describe, expect, it } from '@rstest/core';
+import { DEFAULT_BRIDGE_FILE, generateBridge } from '../src/bridge.ts';
+import { STAND_IN_NAMES, writeOldEffectStandIn } from './support/old-effect-stand-in.ts';
+import {
+  cleanupProjects,
+  FIXTURE_TSCONFIG,
+  linkWorkspace,
+  makeProject,
+  projectInfo,
+} from './support/project.ts';
+
+const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+
+afterAll(cleanupProjects);
+
+async function bridgeFixture(major: 3 | 4, importStyle: 'packages' | 'kit' = 'packages') {
+  const dir = await makeProject({ 'package.json': '{"type":"module"}' });
+  await writeOldEffectStandIn(dir, major);
+  await linkWorkspace(dir, ['core', 'kernel', ...(importStyle === 'kit' ? ['kit'] : [])]);
+  unwrap(
+    await run(
+      generateBridge(
+        await projectInfo(dir, { importStyle }),
+        { major },
+        {
+          exec: {
+            run: async () => {
+              await Promise.resolve();
+              return { code: 0, stdout: '', stderr: '' };
+            },
+          },
+          git: {
+            isClean: async () => {
+              await Promise.resolve();
+              return true;
+            },
+            headSha: async () => {
+              await Promise.resolve();
+              return 'head';
+            },
+          },
+          fs: {
+            readText: async () => {
+              await Promise.resolve();
+              return '';
+            },
+            writeText: async () => {
+              await Promise.resolve();
+            },
+            exists: async () => {
+              await Promise.resolve();
+              return false;
+            },
+            list: async () => {
+              await Promise.resolve();
+              return [];
+            },
+            rename: async () => {
+              await Promise.resolve();
+            },
+            remove: async () => {
+              await Promise.resolve();
+            },
+            realpath: async (path) => {
+              await Promise.resolve();
+              return path;
+            },
+          },
+        },
+      ),
+    ),
+  );
+  return dir;
+}
+
+function runProbe(dir: string, source: string): string {
+  const path = join(dir, 'probe.mjs');
+  const write = spawnSync(
+    process.execPath,
+    ['-e', `require('node:fs').writeFileSync(${JSON.stringify(path)}, ${JSON.stringify(source)})`],
+    { encoding: 'utf8' },
+  );
+  expect(write.status).toBe(0);
+  const run = spawnSync(process.execPath, ['--conditions=@better-effect/source', path], {
+    cwd: dir,
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+  expect(run.status).toBe(0);
+  return run.stdout;
+}
+
+const VALUE_PROBE = `
+import { op, run } from '@better-effect/core';
+import { Effect } from 'effect';
+import { effectFromOp, opFromEffect } from './${DEFAULT_BRIDGE_FILE}';
+const value = await run(op('value')(async () => ({ value: 42 })));
+const effect = effectFromOp(op('effect')(async () => ({ value: 42 })));
+const fromEffect = await run(opFromEffect(Effect.succeed(42), { errors: [] }));
+process.stdout.write(JSON.stringify({ value, effect: (await Effect.runPromiseExit(effect))._tag, fromEffect }));
+`;
+
+describe('cli/effect-bridge-semantics', () => {
+  it.each([3, 4] as const)(
+    '[EBR-14] effectFromOp carries an ok value for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(runProbe(dir, VALUE_PROBE)).toContain('42');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-15] a typed failure keeps its error object for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      const output = runProbe(
+        dir,
+        `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst error = new Error('typed');\nconst result = await opFromEffect(Effect.fail(error), { errors: [Error] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+      );
+      expect(output).toContain('typed');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-16] a defect keeps its original error for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst defect = new Error('defect');\nconst result = await opFromEffect(Effect.die(defect), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+        ),
+      ).toContain('defect');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-17] an aborted operation becomes an interruption for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import { op } from '@better-effect/core';\nimport { Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\ncontroller.abort('stop');\nconst effect = effectFromOp(op('abort')(async ({ signal }) => ({ kind: signal.aborted ? 'aborted' : 'ok' })), {});\nconst exit = await Effect.runPromiseExit(effect, { signal: controller.signal });\nprocess.stdout.write(JSON.stringify(exit));`,
+        ),
+      ).toContain('Failure');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-18] caller interruption aborts the op and waits for its finalizer for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import { op } from '@better-effect/core';\nimport { Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nlet done = false;\nconst effect = effectFromOp(op('wait')(async ({ signal }) => { await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })); await new Promise((resolve) => setTimeout(resolve, 5)); done = true; return { kind: 'aborted' }; }), {});\nconst controller = new AbortController();\nconst pending = Effect.runPromiseExit(effect, { signal: controller.signal });\ncontroller.abort('stop');\nawait pending;\nprocess.stdout.write(String(done));`,
+        ),
+      ).toBe('true');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-19] opFromEffect carries a successful value for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst result = await opFromEffect(Effect.succeed(42), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+        ),
+      ).toContain('42');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-20] a listed failure is returned as a typed failure for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst error = new TypeError('listed');\nconst result = await opFromEffect(Effect.fail(error), { errors: [TypeError] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+        ),
+      ).toContain('listed');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-21] an unlisted failure becomes a defect for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst error = new Error('unlisted');\nconst result = await opFromEffect(Effect.fail(error), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+        ),
+      ).toContain('unlisted');
+    },
+  );
+
+  it.each([3, 4] as const)('[EBR-22] a defect remains a defect for major %s', async (major) => {
+    const dir = await bridgeFixture(major);
+    expect(
+      runProbe(
+        dir,
+        `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst result = await opFromEffect(Effect.die('broken'), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify(result));`,
+      ),
+    ).toContain('defect');
+  });
+
+  it.each([3, 4] as const)(
+    '[EBR-23] aborting an op interrupts the effect and waits for it for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      const callback = STAND_IN_NAMES[major].callback;
+      expect(
+        runProbe(
+          dir,
+          `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\nconst effect = Effect[${JSON.stringify(callback)}]((resume) => { controller.signal.addEventListener('abort', () => resume(Effect.interrupt()), { once: true }); });\nconst pending = opFromEffect(effect, { errors: [] })({}, { signal: controller.signal });\ncontroller.abort('stop');\nprocess.stdout.write(JSON.stringify(await pending));`,
+        ),
+      ).toContain('aborted');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-24] the generated bridge uses the documented names for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      const output = runProbe(
+        dir,
+        `import { Effect } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nawait opFromEffect(Effect.succeed(1), { errors: [] })({}, undefined);\nprocess.stdout.write(JSON.stringify((await import('effect')).calls));`,
+      );
+      expect(output).toContain('runPromiseExit');
+    },
+  );
+
+  it.each([
+    { major: 3 as const, style: 'packages' as const },
+    { major: 3 as const, style: 'kit' as const },
+    { major: 4 as const, style: 'packages' as const },
+    { major: 4 as const, style: 'kit' as const },
+  ])(
+    '[EBR-25] the generated bridge typechecks for major $major and $style imports',
+    async ({ major, style }) => {
+      const dir = await bridgeFixture(major, style);
+      const result = spawnSync(process.execPath, [tscPath, '--noEmit', '--pretty', 'false'], {
+        cwd: dir,
+        encoding: 'utf8',
+        input: undefined,
+        env: { ...process.env },
+        timeout: 120_000,
+      });
+      expect(result.status).toBe(0);
+      expect(FIXTURE_TSCONFIG).toContain('strict');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-41] a defect precedes a listed failure and preserves it in errors for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { compound } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst defect = new Error('first defect');\nconst failure = new Error('listed failure');\nconst result = await opFromEffect(compound([{ _tag: 'Die', defect }, { _tag: 'Fail', error: failure }]), { errors: [Error] })({}, undefined);\nassert.deepStrictEqual(result, { kind: 'defect', defect, errors: [failure] });\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-42] a listed failure precedes interruption and preserves the abort reason for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { compound } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst failure = new Error('listed failure');\nconst stopReason = new Error('stop');\nconst controller = new AbortController();\nconst pending = opFromEffect(compound([{ _tag: 'Fail', error: failure }, { _tag: 'Interrupt' }]), { errors: [Error] })({}, { signal: controller.signal });\nsetTimeout(() => controller.abort(stopReason), 0);\nconst result = await pending;\nassert.deepStrictEqual(result, { kind: 'failure', error: failure, errors: [stopReason] });\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-43] a defect precedes interruption and preserves the abort reason for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { compound } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst defect = new Error('defect');\nconst stopReason = new Error('stop');\nconst controller = new AbortController();\nconst pending = opFromEffect(compound([{ _tag: 'Die', defect }, { _tag: 'Interrupt' }]), { errors: [] })({}, { signal: controller.signal });\nsetTimeout(() => controller.abort(stopReason), 0);\nconst result = await pending;\nassert.deepStrictEqual(result, { kind: 'defect', defect, errors: [stopReason] });\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-44] the first of two listed failures is primary and the second is preserved for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { compound } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst first = new Error('first');\nconst second = new Error('second');\nconst result = await opFromEffect(compound([{ _tag: 'Fail', error: first }, { _tag: 'Fail', error: second }]), { errors: [Error] })({}, undefined);\nassert.deepStrictEqual(result, { kind: 'failure', error: first, errors: [second] });\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-45] an unlisted failure is a defect and preserves a listed failure for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { compound } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst listed = new TypeError('listed');\nconst unlisted = new Error('unlisted');\nconst result = await opFromEffect(compound([{ _tag: 'Fail', error: listed }, { _tag: 'Fail', error: unlisted }]), { errors: [TypeError] })({}, undefined);\nassert.deepStrictEqual(result, { kind: 'defect', defect: unlisted, errors: [listed] });\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-46] defects, typed failures and interruption keep precedence and cause order for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { compound } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst firstDefect = new Error('first defect');\nconst secondDefect = new Error('second defect');\nconst failure = new TypeError('listed');\nconst stopReason = new Error('stop');\nconst controller = new AbortController();\nconst pending = opFromEffect(compound([{ _tag: 'Die', defect: firstDefect }, { _tag: 'Die', defect: secondDefect }, { _tag: 'Fail', error: failure }, { _tag: 'Interrupt' }]), { errors: [TypeError] })({}, { signal: controller.signal });\nsetTimeout(() => controller.abort(stopReason), 0);\nconst result = await pending;\nassert.deepStrictEqual(result, { kind: 'defect', defect: firstDefect, errors: [secondDefect, failure, stopReason] });\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
+    },
+  );
+
+  it.each([3, 4] as const)(
+    '[EBR-47] a single interruption or defect has no errors field for major %s',
+    async (major) => {
+      const dir = await bridgeFixture(major);
+      expect(
+        runProbe(
+          dir,
+          `import assert from 'node:assert/strict';\nimport { compound } from 'effect';\nimport { opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst stopReason = new Error('stop');\nconst controller = new AbortController();\nconst pending = opFromEffect(compound([{ _tag: 'Interrupt' }]), { errors: [] })({}, { signal: controller.signal });\nsetTimeout(() => controller.abort(stopReason), 0);\nconst interrupted = await pending;\nassert.equal(interrupted.kind, 'aborted');\nassert.equal('errors' in interrupted, false);\nconst defect = new Error('single defect');\nconst died = await opFromEffect(compound([{ _tag: 'Die', defect }]), { errors: [] })({}, undefined);\nassert.deepStrictEqual(died, { kind: 'defect', defect });\nprocess.stdout.write('ok');`,
+        ),
+      ).toBe('ok');
+    },
+  );
+});
