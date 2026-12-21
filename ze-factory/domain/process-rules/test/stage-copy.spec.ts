@@ -1,0 +1,245 @@
+import { describe, expect, it } from '@rstest/core';
+import { fakeClock } from '@better-effect/kernel';
+import type { PullSnapshot } from '@better-effect/zf-model';
+import {
+  SAMPLE_ISSUE,
+  SAMPLE_SHA,
+  SAMPLE_TIME,
+  fakeLog,
+  fakeTracker,
+  sampleIssue,
+  valueOf,
+} from '@better-effect/zf-testkit';
+import {
+  closedIssueOf,
+  copyStageLogged,
+  copyStageToPull,
+  stageRepairOf,
+} from '../src/stage-copy.ts';
+
+const PULL = 50;
+const CLOSES = `Closes #${String(SAMPLE_ISSUE)}\n\nBody text.`;
+
+function pullOf(patch: Partial<PullSnapshot> = {}): PullSnapshot {
+  return {
+    number: PULL,
+    title: 'pull',
+    url: 'https://github.com/octo/repo/pull/50',
+    body: CLOSES,
+    draft: false,
+    state: 'open',
+    mergeable: 'MERGEABLE',
+    mergeState: 'clean',
+    branch: `issue-${String(SAMPLE_ISSUE)}`,
+    headSha: SAMPLE_SHA,
+    checks: [],
+    reviews: [],
+    reviewComments: [],
+    ...patch,
+  };
+}
+
+function world(options: {
+  readonly issueLabels: readonly string[];
+  readonly pullLabels: readonly string[];
+  readonly pull?: Partial<PullSnapshot>;
+}) {
+  const tracker = fakeTracker(
+    {
+      repository: 'octo/repo',
+      login: 'octo',
+      issues: [sampleIssue({ labels: [...options.issueLabels] })],
+      pulls: [pullOf(options.pull)],
+      pullLabels: { [PULL]: options.pullLabels },
+    },
+    fakeClock({ now: SAMPLE_TIME }),
+  );
+  return { tracker, log: fakeLog() };
+}
+
+const INPUT = { issue: SAMPLE_ISSUE, pull: PULL, source: 'swap' } as const;
+
+function names(tracker: ReturnType<typeof world>['tracker']): readonly string[] {
+  return tracker.calls.map((call) => call.method);
+}
+
+describe('stage copy: unit tests generated from this BDD description: Given the labels of an issue and of its open PR, When the runner computes and writes the copy of the stage label, Then the PR gets the one stage label of the issue, loses each other stage label, keeps every other label, an issue with no stage label leaves the PR with no stage label, and a closed PR, a PR that does not close the issue, an issue with two stage labels and a failed call change nothing and never fail the caller', () => {
+  it('[PRSV-01] stageRepairOf of the labels of the issue and the PR adds the stage label of the issue and removes the other stage label only (valid)', () => {
+    expect(
+      stageRepairOf(['stage:green', 'priority:P1'], ['stage:red', 'scope:tools']),
+    ).toStrictEqual({
+      kind: 'repair',
+      label: 'stage:green',
+      add: ['stage:green'],
+      remove: ['stage:red'],
+    });
+  });
+
+  it('[PRSV-02] a PR that holds the stage label of the issue needs no repair (valid)', () => {
+    expect(stageRepairOf(['stage:green'], ['stage:green', 'scope:tools'])).toStrictEqual({
+      kind: 'none',
+      why: 'same',
+    });
+    expect(stageRepairOf(['priority:P1'], ['scope:tools'])).toStrictEqual({
+      kind: 'none',
+      why: 'same',
+    });
+  });
+
+  it('[PRSV-03] an issue with no stage label removes each stage label of the PR, adds none and keeps the other labels (valid)', () => {
+    expect(
+      stageRepairOf(['priority:P1'], ['stage:red', 'scope:tools', 'stage:plan']),
+    ).toStrictEqual({
+      kind: 'repair',
+      label: undefined,
+      add: [],
+      remove: ['stage:red', 'stage:plan'],
+    });
+  });
+
+  it('[PRSV-04] an issue with two stage labels gives no repair (invalid)', () => {
+    expect(stageRepairOf(['stage:red', 'stage:green'], ['stage:plan'])).toStrictEqual({
+      kind: 'none',
+      why: 'many-stages',
+    });
+  });
+
+  it('[PRSV-05] a PR with the right and a wrong stage label loses only the wrong one (valid)', () => {
+    expect(stageRepairOf(['stage:red'], ['stage:red', 'stage:plan', 'wait:owner'])).toStrictEqual({
+      kind: 'repair',
+      label: 'stage:red',
+      add: [],
+      remove: ['stage:plan'],
+    });
+  });
+
+  it('[PRSV-06] closedIssueOf reads Closes #42 on line 1, also with CRLF (valid)', () => {
+    expect(closedIssueOf('Closes #42\nmore')).toBe(42);
+    expect(closedIssueOf('Closes #42\r\nmore')).toBe(42);
+    expect(closedIssueOf('Closes #42')).toBe(42);
+  });
+
+  it('[PRSV-07] closedIssueOf reads nothing for Fixes #42, a Closes line that is not line 1, trailing text and an empty body (invalid)', () => {
+    expect(closedIssueOf('Fixes #42')).toBeUndefined();
+    expect(closedIssueOf('text\nCloses #42')).toBeUndefined();
+    expect(closedIssueOf('Closes #42 and more')).toBeUndefined();
+    expect(closedIssueOf('')).toBeUndefined();
+  });
+
+  it('[PRSV-08] copyStageToPull on the fake tracker calls issue, pullLabels and labelPull once each, and the PR ends with scope:tools and stage:green (valid)', async () => {
+    const { tracker } = world({
+      issueLabels: ['stage:green', 'priority:P1'],
+      pullLabels: ['stage:red', 'scope:tools'],
+    });
+    const end = valueOf(await copyStageToPull(tracker, INPUT)({}));
+    expect(end).toStrictEqual({
+      kind: 'copied',
+      label: 'stage:green',
+      added: ['stage:green'],
+      removed: ['stage:red'],
+    });
+    expect(names(tracker)).toStrictEqual(['issue', 'pullLabels', 'labelPull']);
+    expect(tracker.pullLabelsOf(PULL)).toStrictEqual(['scope:tools', 'stage:green']);
+  });
+
+  it('[PRSV-09] a closed PR and a PR whose line 1 closes another issue are kept with not-open and not-closing, with no labelPull (invalid)', async () => {
+    const closed = world({
+      issueLabels: ['stage:green'],
+      pullLabels: [],
+      pull: { state: 'closed' },
+    });
+    expect(valueOf(await copyStageToPull(closed.tracker, INPUT)({}))).toStrictEqual({
+      kind: 'kept',
+      why: 'not-open',
+    });
+    expect(names(closed.tracker)).toStrictEqual(['issue', 'pullLabels']);
+    const other = world({
+      issueLabels: ['stage:green'],
+      pullLabels: [],
+      pull: { body: 'Closes #1\n' },
+    });
+    expect(valueOf(await copyStageToPull(other.tracker, INPUT)({}))).toStrictEqual({
+      kind: 'kept',
+      why: 'not-closing',
+    });
+    expect(names(other.tracker)).toStrictEqual(['issue', 'pullLabels']);
+  });
+
+  it('[PRSV-10] an issue with no stage label removes the stage label of the PR and leaves the other labels (valid)', async () => {
+    const { tracker } = world({
+      issueLabels: ['priority:P1'],
+      pullLabels: ['stage:red', 'scope:tools'],
+    });
+    expect(valueOf(await copyStageToPull(tracker, INPUT)({}))).toStrictEqual({
+      kind: 'copied',
+      label: undefined,
+      added: [],
+      removed: ['stage:red'],
+    });
+    expect(tracker.pullLabelsOf(PULL)).toStrictEqual(['scope:tools']);
+  });
+
+  it('[PRSV-11] a labelPull outage makes copyStageLogged answer undefined and log stage-copy-failed with the class outage, and it does not fail (exceptional)', async () => {
+    const { tracker, log } = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    tracker.failNext('labelPull', 'outage');
+    const end = valueOf(
+      await copyStageLogged({ tracker, log }, { ...INPUT, slot: 'plan-1', runId: 'r-1' })({}),
+    );
+    expect(end).toBeUndefined();
+    expect(log.events).toStrictEqual([
+      {
+        slot: 'plan-1',
+        runId: 'r-1',
+        event: 'stage-copy-failed',
+        detail: {
+          issue: SAMPLE_ISSUE,
+          pull: PULL,
+          source: 'swap',
+          class: 'outage',
+          message: 'fake labelPull failed: outage',
+        },
+      },
+    ]);
+    expect(tracker.pullLabelsOf(PULL)).toStrictEqual(['stage:red']);
+  });
+
+  it('[PRSV-12] a failed issue read logs stage-copy-failed and reads no PR (exceptional)', async () => {
+    const { tracker, log } = world({ issueLabels: ['stage:green'], pullLabels: [] });
+    tracker.failNext('issue', 'outage');
+    expect(valueOf(await copyStageLogged({ tracker, log }, INPUT)({}))).toBeUndefined();
+    expect(names(tracker)).toStrictEqual(['issue']);
+    expect(log.events.map((event) => event.event)).toStrictEqual(['stage-copy-failed']);
+  });
+
+  it('[PRSV-13] copyStageLogged logs stage-copied with the added and removed labels, stage-copy-skipped with the reason, and nothing for a PR that is the same (valid)', async () => {
+    const copied = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    await copyStageLogged(copied, { ...INPUT, source: 'rebuild' })({});
+    expect(copied.log.events).toStrictEqual([
+      {
+        event: 'stage-copied',
+        detail: {
+          issue: SAMPLE_ISSUE,
+          pull: PULL,
+          source: 'rebuild',
+          label: 'stage:green',
+          added: ['stage:green'],
+          removed: ['stage:red'],
+        },
+      },
+    ]);
+    await copyStageLogged(copied, INPUT)({});
+    expect(copied.log.events).toHaveLength(1);
+    const closed = world({
+      issueLabels: ['stage:green'],
+      pullLabels: [],
+      pull: { state: 'closed' },
+    });
+    await copyStageLogged(closed, INPUT)({});
+    expect(closed.log.events).toStrictEqual([
+      {
+        event: 'stage-copy-skipped',
+        detail: { issue: SAMPLE_ISSUE, pull: PULL, source: 'swap', why: 'not-open' },
+      },
+    ]);
+  });
+});
