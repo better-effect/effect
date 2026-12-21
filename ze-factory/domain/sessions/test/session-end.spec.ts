@@ -216,4 +216,27 @@ describe('session end: unit tests generated from this BDD description: Given a s
       session: { state: 'not-started', clearedAt: null },
     });
   });
+
+  it('[ADEN-14] a slot held after a start that needed a person keeps needs-person and its summary when the run ends, and the end still reports ended (valid)', async () => {
+    const rig = rigOf(
+      usedSlot({
+        session: { state: 'needs-person', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      }),
+      undefined,
+    );
+    rig.deps.notices.add(`hold:${FIRST}`);
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('ended');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('needs-person');
+    expect(callsOf(rig.core, 'label')).toStrictEqual([]);
+    expect(rig.deps.notices.has(`hold:${FIRST}`)).toBe(true);
+  });
+
+  it('[ADEN-15] a slot with no hold is freed as before and the hold of another slot does not count (exceptional)', async () => {
+    const rig = rigOf(usedSlot(), undefined);
+    rig.deps.notices.add('hold:another-slot');
+    const result = await end(rig);
+    expect(valueOf(result)).toBe('ended');
+    expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
+  });
 });

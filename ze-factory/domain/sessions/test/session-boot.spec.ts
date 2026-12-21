@@ -147,7 +147,11 @@ describe('session boot: unit tests generated from this BDD description: Given a 
       kind: 'ok',
       value: {
         go: false,
-        result: { start: 'needs-person', why: 'unknown start dialog: 2. Light' },
+        result: {
+          start: 'needs-person',
+          why: 'unknown start dialog: 2. Light',
+          screen: UNKNOWN,
+        },
       },
     });
     expect(rig.log.warnings).toStrictEqual([`agent-director: ${FIRST} waits for you: 2. Light`]);

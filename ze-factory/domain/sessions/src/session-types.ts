@@ -23,7 +23,11 @@ export interface EnsureReport {
 }
 export type StartResult =
   | { readonly start: 'ready' }
-  | { readonly start: 'needs-person' | 'not-started'; readonly why: string };
+  | {
+      readonly start: 'needs-person' | 'not-started';
+      readonly why: string;
+      readonly screen?: string;
+    };
 export interface EndInput {
   readonly slot: string;
   readonly transcript?: string | undefined;

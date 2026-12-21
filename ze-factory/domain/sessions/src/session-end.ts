@@ -7,6 +7,7 @@ import { patchSlot } from '@better-effect/zf-state';
 import { shellUp } from './session-occupant.ts';
 import {
   endHarness,
+  holdKey,
   nowIso,
   patchSession,
   recordOf,
@@ -111,6 +112,10 @@ function freed(deps: SessionDeps, input: EndInput, how: string): Op<EndOutcome, 
   return op<{ errors: StateError }>('end-freed')(async (ctx): Promise<EndOutcome> => {
     await ctx.use(applyNext(deps, input));
     deps.notices.delete(noticeKey(input.slot));
+    if (deps.notices.has(holdKey(input.slot))) {
+      say(deps, input.slot, 'session-ended', { how, held: 'needs-person' });
+      return 'ended';
+    }
     await ctx.use(patchSession(deps, input.slot, { state: 'cleared', clearedAt: nowIso(deps) }));
     const record = recordOf(deps, input.slot);
     if (record !== undefined) {

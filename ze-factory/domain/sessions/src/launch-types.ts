@@ -6,7 +6,8 @@ export type LaunchCause =
   | 'prompt-not-delivered'
   | 'blocked-dialog'
   | 'ownership-lost'
-  | 'unsafe-line';
+  | 'unsafe-line'
+  | 'start-needs-person';
 export type DialogOutcome =
   | { readonly kind: 'released' }
   | { readonly kind: 'answered'; readonly dialog: string }

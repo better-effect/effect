@@ -82,7 +82,7 @@ function waitingFor(deps: SessionDeps, input: BootInput, screen: string): Op<Sta
       event: 'blocked-unknown',
       detail: { screen: bottomOf(screen) },
     });
-    return { start: 'needs-person', why: `unknown start dialog: ${line}` };
+    return { start: 'needs-person', why: `unknown start dialog: ${line}`, screen };
   });
 }
 
