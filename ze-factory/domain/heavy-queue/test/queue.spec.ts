@@ -348,4 +348,25 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     ]);
     expect(log.events.filter((event) => event.event === 'heavy-started')).toHaveLength(3);
   });
+
+  it('[HVQ-24] waitingSince gives the queue time of a waiting job of the slot, and nothing once the job started, was dropped, or for another slot (valid, invalid, exceptional)', async () => {
+    const rig = rigOf(1);
+    expect(rig.queue.waitingSince('two')).toBeUndefined();
+    const first = run(rig.queue.run(request('one'), NEVER, rig.sleeping(1000, 'a')));
+    await rig.clock.advance(0);
+    expect(rig.queue.waitingSince('one')).toBeUndefined();
+    await rig.clock.advance(300);
+    let cancelled = false;
+    const second = run(rig.queue.run(request('two'), () => cancelled, rig.sleeping(1, 'b')));
+    await rig.clock.advance(0);
+    expect(rig.queue.waitingSince('two')).toBe(rig.clock.now());
+    expect(rig.queue.waitingSince('one')).toBeUndefined();
+    expect(rig.queue.waitingSince('three')).toBeUndefined();
+    cancelled = true;
+    await rig.clock.advance(POLL);
+    expect((await second).kind).toBe('ok');
+    expect(rig.queue.waitingSince('two')).toBeUndefined();
+    await rig.clock.advance(1000);
+    expect((await first).kind).toBe('ok');
+  });
 });

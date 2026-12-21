@@ -69,6 +69,10 @@ export function drop(state: QueueState, id: number): QueueState {
   return { ...state, waiting: state.waiting.filter((job) => job.id !== id) };
 }
 
+export function waitingSinceOf(state: QueueState, slot: string): number | undefined {
+  return state.waiting.find((job) => job.slot === slot)?.queuedAt;
+}
+
 export function aheadOf(state: QueueState, id: number): number {
   const at = state.waiting.findIndex((job) => job.id === id);
   return state.running.length + (at < 0 ? 0 : at);
