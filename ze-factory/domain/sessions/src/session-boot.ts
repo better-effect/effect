@@ -4,6 +4,8 @@ import { CORE_LABELS, tried } from '@better-effect/zf-model';
 import { bottomOf, lastLine, matchDialog } from './dialogs.ts';
 import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
 import { ENV_MARK, launchLine } from './session-env.ts';
+import { outputAfter, startExitReason } from './session-exit.ts';
+import { idleShell } from './session-occupant.ts';
 import {
   DIALOG_PROBE_MS,
   DIALOG_SETTLE_MS,
@@ -176,6 +178,22 @@ function dialogProbe(deps: SessionDeps, input: BootInput, watch: Watch): Op<bool
   });
 }
 
+function exitedWithText(deps: SessionDeps, input: BootInput): Op<StartResult | undefined> {
+  return op('start-exited-with-text')(async (ctx): Promise<StartResult | undefined> => {
+    const line = harnessLine(deps, input);
+    if (line === undefined) return undefined;
+    const shell = await ctx.use(idleShell(deps, input.slot));
+    if (!shell.ok) return undefined;
+    const read = await ctx.use(tried(deps.core.read(input.slot)));
+    if (!read.ok) return undefined;
+    const output = outputAfter(read.value, line);
+    if (output === undefined || output.length === 0) return undefined;
+    const why = startExitReason(output);
+    deps.log.event({ slot: input.slot, event: 'start-exited', detail: { why } });
+    return { start: 'not-started', why, screen: read.value, exited: true };
+  });
+}
+
 function checkAgent(
   deps: SessionDeps,
   input: BootInput,
@@ -187,6 +205,8 @@ function checkAgent(
     if (!found.ok) return stop(notStarted(coreWhy(deps, found.error.code)));
     const status = found.value?.status;
     if (status === undefined) {
+      const exited = await ctx.use(exitedWithText(deps, input));
+      if (exited !== undefined) return stop(exited);
       return deps.clock.now() - from >= HARNESS_APPEAR_MS
         ? stop(notStarted('the harness exited at start'))
         : undefined;

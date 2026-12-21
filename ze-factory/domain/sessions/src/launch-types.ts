@@ -7,7 +7,8 @@ export type LaunchCause =
   | 'blocked-dialog'
   | 'ownership-lost'
   | 'unsafe-line'
-  | 'start-needs-person';
+  | 'start-needs-person'
+  | 'start-exited';
 export type DialogOutcome =
   | { readonly kind: 'released' }
   | { readonly kind: 'answered'; readonly dialog: string }
@@ -18,7 +19,7 @@ export type SendOutcome =
   | { readonly kind: 'started'; readonly beat: true }
   | { readonly kind: 'waiting'; readonly why: string }
   | { readonly kind: 'blocked'; readonly dialog: DialogOutcome }
-  | { readonly kind: 'failed'; readonly cause: LaunchCause };
+  | { readonly kind: 'failed'; readonly cause: LaunchCause; readonly reason?: string };
 export interface OrderOverride {
   readonly line: { readonly line: string; readonly proof: string };
   readonly file: string;

@@ -92,8 +92,8 @@ export function waiting(why: string): SendOutcome {
   return { kind: 'waiting', why };
 }
 
-export function failed(cause: LaunchCause): SendOutcome {
-  return { kind: 'failed', cause };
+export function failed(cause: LaunchCause, reason?: string): SendOutcome {
+  return reason === undefined ? { kind: 'failed', cause } : { kind: 'failed', cause, reason };
 }
 
 export function runFile(run: RunRecord, name: string): string {

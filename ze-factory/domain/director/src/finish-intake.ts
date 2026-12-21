@@ -71,6 +71,7 @@ function directEnding(r: FinishRequest): Intake {
       outcome,
       releaseReason: RELEASE_REASON_OF[outcome],
       cause: r.cause,
+      reason: r.reason,
       keepWorktree: r.keepWorktree ?? outcome === 'failed',
       extra: r.traceExtra ?? [],
     }),

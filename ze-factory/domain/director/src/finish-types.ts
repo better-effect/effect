@@ -38,6 +38,7 @@ export interface FinishRequest {
   readonly from: 'result' | 'made' | 'release';
   readonly outcome?: 'failed' | 'ownership-lost';
   readonly cause?: string;
+  readonly reason?: string;
   readonly made?: MadeResult;
   readonly keepWorktree?: boolean;
   readonly stopping: Stopping;
