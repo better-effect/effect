@@ -27,6 +27,7 @@ export interface SessionEvent {
   readonly duration: number;
   readonly firstToken: number;
   readonly tokensIn: number;
+  readonly tokensCached: number;
   readonly tokensOut: number;
   readonly cost: number;
 }

@@ -24,6 +24,7 @@ export const claudeTelemetry: HarnessTelemetry = Object.freeze({
     usage: claudeUsage,
   }),
   traces: undefined,
+  tokens: 'reported',
   sources: () => [],
 });
 export { claudeTarget } from './telemetry.ts';

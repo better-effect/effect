@@ -29,11 +29,13 @@ const CODEX_KINDS: Readonly<Record<string, EventKind>> = Object.freeze({
 function codexModelEvent(base: SessionEvent, attributes: Attributes): SessionEvent {
   const name = text(attributes, EVENT_NAME);
   if (name === 'codex.sse_event' && text(attributes, 'event.kind') === 'response.completed') {
+    const cached = amount(attributes, 'cached_token_count');
     return {
       ...base,
       kind: 'model-end',
       duration: 0,
-      tokensIn: amount(attributes, 'input_token_count'),
+      tokensIn: Math.max(0, amount(attributes, 'input_token_count') - cached),
+      tokensCached: cached,
       tokensOut: amount(attributes, 'output_token_count'),
     };
   }

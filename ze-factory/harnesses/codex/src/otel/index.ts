@@ -27,6 +27,7 @@ export const codexTelemetry: HarnessTelemetry = Object.freeze({
     usage: codexUsage,
   }),
   traces: undefined,
+  tokens: 'reported',
   sources: () => [],
 });
 export { codexTarget } from './telemetry.ts';

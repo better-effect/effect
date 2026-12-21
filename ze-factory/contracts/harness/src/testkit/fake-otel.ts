@@ -70,6 +70,7 @@ export function fakeUsage(id: HarnessID, processNames: readonly string[] = [id])
     processNames,
     sessionDirectory: () => undefined,
     quirks: NO_QUIRKS,
+    tokens: 'reported',
     logs: undefined,
     traces: undefined,
     sources: () => [],

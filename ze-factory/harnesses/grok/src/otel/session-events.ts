@@ -39,12 +39,14 @@ function inputText(update: UnknownRecord): string {
 }
 
 function turnEnd(base: SessionEvent, usage: UnknownRecord): readonly SessionEvent[] {
+  const cached = amount(usage['cachedReadTokens']);
   return [
     {
       ...base,
       kind: 'model-end',
       duration: amount(usage['apiDurationMs']),
-      tokensIn: amount(usage['inputTokens']),
+      tokensIn: Math.max(0, amount(usage['inputTokens']) - cached),
+      tokensCached: cached,
       tokensOut: amount(usage['outputTokens']),
     },
     { ...base, kind: 'response' },

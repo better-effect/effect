@@ -24,7 +24,7 @@ const COMPLETED = {
   output_token_count: 9,
 };
 
-describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06)', () => {
+describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08)', () => {
   it('[CDO-01] the entry names the harness, its vendor, both service names, its session key and both quirks (valid)', () => {
     expect(codexTelemetry.harness).toBe('codex');
     expect(codexTelemetry.vendor).toBe('openai');
@@ -56,7 +56,8 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(codexEvent(completed, 'conv-1')).toMatchObject({
       key: { harness: 'codex', sessionID: 'conv-1' },
       kind: 'model-end',
-      tokensIn: 100,
+      tokensIn: 60,
+      tokensCached: 40,
       tokensOut: 9,
     });
     expect(codexUsage(completed)).toStrictEqual({
@@ -151,5 +152,25 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(bed.files.get(CONFIG)).toBe(first);
     await run(codexTarget.disable(bed.setup));
     expect(bed.files.has(CONFIG)).toBe(false);
+  });
+
+  it('[CDO-07] a response.completed with 1000 input and 800 cached tokens gives a model-end event with 200 in and 800 cached, and the entry reports tokens (valid)', () => {
+    const completed = record({ ...COMPLETED, input_token_count: 1000, cached_token_count: 800 });
+    expect(codexEvent(completed, 'conv-1')).toMatchObject({
+      kind: 'model-end',
+      tokensIn: 200,
+      tokensCached: 800,
+      tokensOut: 9,
+    });
+    expect(codexTelemetry.tokens).toBe('reported');
+  });
+
+  it('[CDO-08] cached tokens over the input give 0 in and a response with no cached count gives all input as in (exceptional)', () => {
+    const over = record({ ...COMPLETED, input_token_count: 100, cached_token_count: 130 });
+    expect(codexEvent(over, 'conv-1')).toMatchObject({ tokensIn: 0, tokensCached: 130 });
+    const { cached_token_count: dropped, ...rest } = COMPLETED;
+    expect(dropped).toBe(40);
+    const plain = record({ ...rest, input_token_count: 100 });
+    expect(codexEvent(plain, 'conv-1')).toMatchObject({ tokensIn: 100, tokensCached: 0 });
   });
 });

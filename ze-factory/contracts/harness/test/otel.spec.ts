@@ -116,6 +116,7 @@ describe('otel contract: unit tests generated from this BDD description: Given t
       duration: 0,
       firstToken: 0,
       tokensIn: 0,
+      tokensCached: 0,
       tokensOut: 0,
       cost: 0,
     });
