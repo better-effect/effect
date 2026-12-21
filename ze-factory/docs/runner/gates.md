@@ -30,8 +30,8 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 
 ## The heavy queue
 
-- The runner has one heavy queue (`ze-factory/domain/heavy-queue`). A heavy command waits there for its turn before it starts. A heavy command is a `pnpm` command or a rerun of the specs that timed out.
-- The gates, the prepare steps and the plan measures of all slots use the same queue. Git commands, the red-scope check and the clean-room check never wait.
+- The runner has one heavy queue (`ze-factory/domain/heavy-queue`). A heavy command waits there for its turn before it starts. A heavy command is one that the caller marks as heavy with the flag `heavy` of the exec input. A command without the flag is heavy when it is a `pnpm` command or a rerun of the specs that timed out: the prepare steps and the plan measures use that name rule.
+- The gates, the prepare steps and the plan measures of all slots use the same queue. Each gate marks its own commands. The gates `clean-room`, `changed-lint`, `vocabulary`, `preflight` and `red-lint-types` and the rerun of the specs that timed out are heavy. The git commands of the gates and the red-scope check are marked as not heavy and never wait. Self-check never waits.
 - With the width 1 of the config, no two heavy commands of the runner run at the same time. Two preflights at the same time make specs time out.
 - Jobs start in the order in which they arrive. A slot has one running job at a time. The next command of a slot goes to the back of the line.
 - Another runner home on the same machine takes its turn through the lane files in `~/.better-effect/heavy-lanes`. A lane is free when its holder is gone or its file is older than 3 hours.

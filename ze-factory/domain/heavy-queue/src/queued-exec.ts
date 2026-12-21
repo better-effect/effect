@@ -18,6 +18,7 @@ export interface QueuedOwner {
 }
 
 export function heavyOf(input: ExecInput): boolean {
+  if (input.heavy !== undefined) return input.heavy;
   return (
     path.basename(input.command) === HEAVY_PROGRAM || input.args[0]?.includes(RSTEST_MARK) === true
   );

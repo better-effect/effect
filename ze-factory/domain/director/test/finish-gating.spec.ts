@@ -32,7 +32,11 @@ function rules(delay?: number): readonly ExecRule[] {
   const slow = delay === undefined ? {} : { delay };
   return [
     { match: ['git', 'rev-list'] },
-    { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
+    {
+      match: ['node', 'clean-room'],
+      output: { stdout: 'clean-room: 0 shared lines' },
+      ...slow,
+    },
     {
       match: ['pnpm', 'nx', 'run', 'tools:changed-lint'],
       output: { stdout: 'changed-lint: 0 files' },
@@ -101,6 +105,37 @@ function watching(bench: FinishBench, seen: { active: number; peak: number }): F
   };
 }
 
+interface Tracked {
+  rooms: number;
+  roomsPeak: number;
+  preflights: number;
+  gitDuringPreflight: number;
+}
+
+function tracking(bench: FinishBench, seen: Tracked): FinishDeps {
+  const inner = bench.deps.exec;
+  return {
+    ...bench.deps,
+    exec: (input) =>
+      op<{ errors: ExecError }>('tracked-exec')(async (ctx) => {
+        const room = input.args[0] === 'clean-room';
+        const preflight = input.args[0] === 'preflight';
+        if (input.command === 'git' && seen.preflights > 0) seen.gitDuringPreflight += 1;
+        if (room) {
+          seen.rooms += 1;
+          seen.roomsPeak = Math.max(seen.roomsPeak, seen.rooms);
+        }
+        if (preflight) seen.preflights += 1;
+        try {
+          return await ctx.use(inner(input));
+        } finally {
+          if (room) seen.rooms -= 1;
+          if (preflight) seen.preflights -= 1;
+        }
+      }),
+  };
+}
+
 interface Blocker {
   readonly free: () => void;
   readonly ended: Promise<unknown>;
@@ -137,13 +172,13 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     ]);
     const second = await started(pushSeed({ passes, runner: RUNNER }));
     expect(await runFinish(second)).toMatchObject({ kind: 'finished' });
-    expect(second.queued).toStrictEqual([]);
+    expect(second.queued.map((request) => request.label)).toStrictEqual(['gate-1-clean-room.log']);
     const trace = second.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
     const iso = new Date(passes.all[0]?.passedAt ?? 0).toISOString();
     for (const gate of ['changed-lint', 'vocabulary', 'preflight']) {
       expect(trace).toContain(`${gate}: passed earlier at ${iso}`);
     }
-    expect(first.queued).toHaveLength(3);
+    expect(first.queued).toHaveLength(4);
   });
 
   it('[FIN-61] a stop now drops the waiting gate job: nothing is pushed, the run ends stopped and the held lane is not touched (valid)', async () => {
@@ -220,7 +255,10 @@ describe('finish gating: unit tests generated from this BDD description: Given a
       ['The gate changed-lint failed: changed-lint did not report 0 findings'],
     ]);
     expect(bench.exec.calls.some((call) => call.args.includes('preflight'))).toBe(false);
-    expect(bench.queued.map((request) => request.label)).toStrictEqual(['gate-1-changed-lint.log']);
+    expect(bench.queued.map((request) => request.label)).toStrictEqual([
+      'gate-1-clean-room.log',
+      'gate-1-changed-lint.log',
+    ]);
   });
 
   it('[FIN-63] two slots that finish together never run two heavy commands at once with width 1, and both runs are pushed (valid)', async () => {
@@ -248,5 +286,69 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     expect(benches.map((bench) => bench.git.pushes.length)).toStrictEqual([1, 1]);
     expect(eventsOf(log, 'heavy-started')).toBe(eventsOf(log, 'heavy-ended'));
     expect(eventsOf(log, 'heavy-started')).toBeGreaterThanOrEqual(6);
+  });
+
+  it('[FIN-66] two slots that finish together with width 1 never overlap their clean-room commands, because the gate says the clean room is heavy (valid)', async () => {
+    const log = fakeLog();
+    const queue = queueOf(log);
+    const seen: Tracked = { rooms: 0, roomsPeak: 0, preflights: 0, gitDuringPreflight: 0 };
+    const slowRoom: ExecRule = {
+      match: ['node', 'clean-room'],
+      output: { stdout: 'clean-room: 0 shared lines' },
+      delay: HOLD_MS,
+    };
+    const benches = await Promise.all([
+      started(pushSeed({ queue, rules: [slowRoom, ...rules()] })),
+      started(pushSeed({ queue, rules: [slowRoom, ...rules()] })),
+    ]);
+    const ends = await Promise.all(
+      benches.map(async (bench) =>
+        run(
+          finishRun(tracking(bench, seen), {
+            slot: bench.input.slot,
+            from: 'result',
+            stopping: 'none',
+          }),
+        ),
+      ),
+    );
+    expect(ends.map((end) => end.kind)).toStrictEqual(['ok', 'ok']);
+    expect(seen.roomsPeak).toBe(1);
+    expect(
+      benches.every((bench) => bench.exec.calls.some((call) => call.args[0] === 'clean-room')),
+    ).toBe(true);
+    expect(eventsOf(log, 'heavy-started')).toBeGreaterThanOrEqual(8);
+  });
+
+  it('[FIN-67] a git command of slot B runs while the preflight of slot A runs, because only the heavy commands wait (valid)', async () => {
+    const log = fakeLog();
+    const queue = queueOf(log);
+    const seen: Tracked = { rooms: 0, roomsPeak: 0, preflights: 0, gitDuringPreflight: 0 };
+    const slowPreflight: ExecRule = {
+      match: ['pnpm', 'preflight'],
+      output: { stdout: GOOD },
+      delay: HOLD_MS * 4,
+    };
+    const first = await started(pushSeed({ queue, rules: [slowPreflight, ...rules()] }));
+    const second = await started(pushSeed({ queue }));
+    const firstEnd = run(
+      finishRun(tracking(first, seen), {
+        slot: first.input.slot,
+        from: 'result',
+        stopping: 'none',
+      }),
+    );
+    await until(() => seen.preflights === 1);
+    const secondEnd = await run(
+      finishRun(tracking(second, seen), {
+        slot: second.input.slot,
+        from: 'result',
+        stopping: 'none',
+      }),
+    );
+    expect(secondEnd.kind).toBe('ok');
+    expect((await firstEnd).kind).toBe('ok');
+    expect(seen.gitDuringPreflight).toBeGreaterThanOrEqual(1);
+    expect(seen.roomsPeak).toBe(1);
   });
 });

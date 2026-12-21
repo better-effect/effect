@@ -10,6 +10,7 @@ export interface ExecInput {
   readonly stdin?: string;
   readonly logFile?: string;
   readonly abort?: { readonly aborted: boolean };
+  readonly heavy?: boolean;
 }
 export interface ExecOutput {
   readonly code: number;
