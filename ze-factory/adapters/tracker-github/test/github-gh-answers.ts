@@ -128,7 +128,7 @@ const ROUTES: readonly Route[] = [
     handle: (world, _args, found) => {
       const holder = labelHolder(world, found);
       const name = decodeURIComponent(found[2] ?? '');
-      if (holder === undefined || !holder.labels.includes(name)) return notFound();
+      if (holder?.labels.includes(name) !== true) return notFound();
       holder.labels.splice(holder.labels.indexOf(name), 1);
       return ok('[]');
     },
