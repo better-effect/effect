@@ -101,7 +101,8 @@
         "type:package",
         "zf:support",
         "zf:model",
-        "zf:contract"
+        "zf:contract",
+        "zf:domain"
       ],
       "allowProjects": ["tools-io"]
     },
