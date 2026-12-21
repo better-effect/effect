@@ -47,7 +47,7 @@ function idleSince(record: SlotRecord, facts: SlotFacts): string {
   const pass = facts.passes.get(record.slot);
   if (pass?.idleSince !== undefined) return isoStamp(pass.idleSince);
   const earlier = facts.previous.get(record.slot);
-  return pass === undefined && earlier?.state === 'idle' ? earlier.since : isoStamp(facts.now);
+  return earlier?.state === 'idle' ? earlier.since : isoStamp(facts.now);
 }
 
 function sinceOf(state: SlotState, record: SlotRecord, facts: SlotFacts): string {
@@ -68,6 +68,11 @@ function itemOf(state: SlotState, record: SlotRecord): number | undefined {
   return state === 'works' || state === 'waits-heavy' ? record.run?.issue : undefined;
 }
 
+function idleSkips(record: SlotRecord, facts: SlotFacts): SlotLine['skips'] {
+  const pass = facts.passes.get(record.slot);
+  return pass === undefined || pass.ended === 'claimed' ? new Map() : pass.skips;
+}
+
 export function slotLineOf(record: SlotRecord, facts: SlotFacts): SlotLine {
   const state = stateOf(record, facts);
   return {
@@ -76,7 +81,7 @@ export function slotLineOf(record: SlotRecord, facts: SlotFacts): SlotLine {
     since: sinceOf(state, record, facts),
     item: itemOf(state, record),
     runs: Math.max(0, record.runsDone - (facts.runsAtStart.get(record.slot) ?? 0)),
-    skips: state === 'idle' ? (facts.passes.get(record.slot)?.skips ?? new Map()) : new Map(),
+    skips: state === 'idle' ? idleSkips(record, facts) : new Map(),
   };
 }
 

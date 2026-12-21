@@ -17,8 +17,8 @@ The runner reads the team state before it writes a job order, and it writes it t
 - The beat adds `beat=<UTC ISO time>` to the first line. It keeps every other field of the first line.
 - The body holds one `SLOT` line for each slot, for the workers and for the jobs.
 - A slot `works` when it holds a claim. It `waits-heavy` when a gate or a prepare step waits in the heavy queue. It `starts` while its session starts. It is `not-started` when its session did not start, needs a person or is lost. A job slot is `job`. A slot that the runner retires is `retired`. Any other slot is `idle`.
-- `since=` is the time of the claim, of the entry to the heavy queue, of the start try, or of the first pass with no claim. An idle slot that has not had a pass yet keeps the `since=` of the last beat.
-- An idle slot counts the skips of its newest pass over the pick list, for each code. `ze-factory/docs/runner/claims.md` gives the code of each skip.
+- `since=` is the time of the claim, of the entry to the heavy queue, of the start try, or of the first pass with no claim. An idle slot with no idle pass yet keeps the `since=` of the last beat.
+- An idle slot counts the skips of its newest pass over the pick list, for each code. When that pass ended with a claim, the slot shows `skips=none`. `ze-factory/docs/runner/claims.md` gives the code of each skip.
 - An edit that fails goes to the log as the event `start-beat-failed`. The next beat tries again. No run fails, and no slot stops.
 - The runner does not edit the comment after its end line. The comment keeps its last beat.
 - A new start of the runner posts a new start comment. The old comment keeps its last beat, and a crash end line closes it.

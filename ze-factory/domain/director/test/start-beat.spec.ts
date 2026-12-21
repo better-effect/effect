@@ -56,9 +56,12 @@ function factsOf(patch: Partial<SlotFacts> = {}): SlotFacts {
   };
 }
 
-function passOf(idleSince: number | undefined, skips: readonly (readonly [SkipCode, number])[]) {
-  const pass: SlotPass = { at: NOW, idleSince, skips: new Map(skips) };
-  return pass;
+function passOf(
+  idleSince: number | undefined,
+  skips: readonly (readonly [SkipCode, number])[],
+  ended: SlotPass['ended'] = 'none',
+): SlotPass {
+  return { at: NOW, idleSince, ended, skips: new Map(skips) };
 }
 
 const working = (patch: Partial<SlotRecord> = {}): SlotRecord =>
@@ -163,7 +166,7 @@ describe('start beat of the director: unit tests generated from this BDD descrip
     expect(runsOf(new Map())).toBe(5);
   });
 
-  it('[ADSB-06] a slot that stays idle with no pass yet keeps its since time of the last beat, and a new state takes a new one (valid)', () => {
+  it('[ADSB-06] a slot that stays idle with no idle pass keeps its since time of the last beat, shows skips none when its newest pass ended as claimed, and a new state takes a new one (valid)', () => {
     const earlier = '2026-12-18T10:10:00Z';
     const kept = slotLineOf(
       sampleSlot(),
@@ -175,6 +178,21 @@ describe('start beat of the director: unit tests generated from this BDD descrip
       factsOf({ previous: new Map([[SAMPLE_SLOT, { state: 'works', since: earlier }]]) }),
     );
     expect(fresh.since).toBe('2026-12-18T11:00:00Z');
+    const claimed = passOf(undefined, [['live-claim', 1]], 'claimed');
+    const after = slotLineOf(
+      sampleSlot(),
+      factsOf({
+        passes: new Map([[SAMPLE_SLOT, claimed]]),
+        previous: new Map([[SAMPLE_SLOT, { state: 'idle', since: earlier }]]),
+      }),
+    );
+    expect(slotLine(after)).toBe(
+      `SLOT ${SAMPLE_SLOT} state=idle since=${earlier} item=none runs=0 skips=none`,
+    );
+    const first = slotLineOf(sampleSlot(), factsOf({ passes: new Map([[SAMPLE_SLOT, claimed]]) }));
+    expect(slotLine(first)).toBe(
+      `SLOT ${SAMPLE_SLOT} state=idle since=2026-12-18T11:00:00Z item=none runs=0 skips=none`,
+    );
     const state: DirectorState = sampleState({ slots: [sampleSlot(), working({ slot: SECOND })] });
     expect(slotLinesOf(state, factsOf()).map((line) => line.state)).toStrictEqual([
       'idle',

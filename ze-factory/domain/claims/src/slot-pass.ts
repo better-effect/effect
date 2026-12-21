@@ -5,6 +5,7 @@ import type { SlotWalk } from './candidate-walk.ts';
 export interface SlotPass {
   readonly at: number;
   readonly idleSince: number | undefined;
+  readonly ended: 'claimed' | 'none' | 'stop';
   readonly skips: ReadonlyMap<SkipCode, number>;
 }
 
@@ -32,5 +33,5 @@ export function endPass(
     none: previous?.idleSince ?? input.now,
     stop: previous?.idleSince,
   }[input.walked];
-  memory.passes.set(slot, { at: input.now, idleSince, skips });
+  memory.passes.set(slot, { at: input.now, idleSince, ended: input.walked, skips });
 }

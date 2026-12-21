@@ -7,6 +7,7 @@ import { checkLine } from '../src/candidate-check.ts';
 import type { CheckInput, LineCheck } from '../src/candidate-check.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import type { ClaimTick } from '../src/claim-types.ts';
+import type { SlotPass } from '../src/slot-pass.ts';
 import {
   LIVE_LEASE,
   OTHER_AGENT,
@@ -242,6 +243,7 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     expect(first).toStrictEqual({
       at,
       idleSince: at,
+      ended: 'none',
       skips: new Map([['live-claim', 1]]),
     });
     expect(r.memory.passes.has(SAMPLE_SLOT)).toBe(false);
@@ -251,6 +253,7 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     expect(r.memory.passes.get('mbp-worker-2')).toStrictEqual({
       at: later,
       idleSince: at,
+      ended: 'none',
       skips: new Map([['live-claim', 1]]),
     });
   });
@@ -263,12 +266,14 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     claiming.memory.passes.set(SAMPLE_SLOT, {
       at: SAMPLE_TIME - 60_000,
       idleSince: SAMPLE_TIME - 60_000,
+      ended: 'none',
       skips: new Map([['empty-list', 1]]),
     });
     expect((await tick(claiming)).claimed).toHaveLength(1);
     expect(claiming.memory.passes.get(SAMPLE_SLOT)).toStrictEqual({
       at: SAMPLE_TIME,
       idleSince: undefined,
+      ended: 'claimed',
       skips: new Map(),
     });
   });
@@ -282,7 +287,12 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     ]);
     expect(unread.memory.passes.get(SAMPLE_SLOT)?.skips).toStrictEqual(new Map([['unknown', 1]]));
     const fatal = candidateRig();
-    const earlier = { at: 1, idleSince: 1, skips: new Map<SkipCode, number>([['cooldown', 2]]) };
+    const earlier: SlotPass = {
+      at: 1,
+      idleSince: 1,
+      ended: 'none',
+      skips: new Map<SkipCode, number>([['cooldown', 2]]),
+    };
     fatal.memory.passes.set(SAMPLE_SLOT, earlier);
     for (let attempt = 0; attempt < 4; attempt += 1) {
       fatal.tracker.failNext('issue', 'credentials-lost');
