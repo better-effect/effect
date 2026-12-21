@@ -107,6 +107,10 @@ The runner runs these steps in this order in each new worktree and scratch workt
 - `build-core`: A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
 - `sync-website`: Run it once in a new worktree. Without it, the website lint fails in the pre-push hook.
 
+Each prepare command is a heavy job, and each attempt of it is a job of its own. A job waits its turn in the heavy queue (`ze-factory/domain/heavy-queue`) before it runs, so that a few runs do not install and build at the same time. A slot has one job at a time.
+
+When the last attempt of a step prints `Cannot find project '`, `Failed to process the project graph` or `Unable to create nodes`, the step gets one more attempt. The build tool could not read its project graph. The extra attempt goes to the back of the heavy queue, and that wait is the pause. The prepare log names it `=== <key> attempt 3 (nx graph)`. A step that fails with another text gets no extra attempt. A stop by a person ends the extra attempt like any other.
+
 ## The branch of an issue
 
 - The first claim of the tests is the ref `claim/red-<n>` too. Make the branch `issue-<n>` after that claim. The branch is not a claim.

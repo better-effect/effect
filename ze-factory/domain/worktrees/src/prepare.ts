@@ -41,6 +41,13 @@ export const PREPARE_ATTEMPTS = 2;
 const ATTEMPT_NUMBERS: readonly number[] = Object.freeze(
   Array.from({ length: PREPARE_ATTEMPTS }, (_, at) => at + 1),
 );
+export const NX_GRAPH_ERRORS: readonly string[] = Object.freeze([
+  "Cannot find project '",
+  'Failed to process the project graph',
+  'Unable to create nodes',
+]);
+const GRAPH_ATTEMPT = PREPARE_ATTEMPTS + 1;
+const GRAPH_NOTE = ' (nx graph)';
 export const PREPARE_LIMIT_MS = 7_200_000;
 export const HOOK_FILE = '.husky/_/pre-push';
 export const PREPARE_COMMAND = 'pnpm';
@@ -56,8 +63,8 @@ export function prepareEnv(mainClone: string, nxCacheFolder: string): Environmen
   });
 }
 
-function logText(step: PrepareStep, attempt: number, ran: Ran): string {
-  const head = `=== ${step.key} attempt ${String(attempt)}`;
+function logText(step: PrepareStep, attempt: number, note: string, ran: Ran): string {
+  const head = `=== ${step.key} attempt ${String(attempt)}${note}`;
   return ran.kind === 'error'
     ? `${head} not run: ${ran.text}\n`
     : `${head} exit ${String(ran.output.code)}\n${ran.output.stdout}${ran.output.stderr}\n`;
@@ -84,29 +91,64 @@ function hookThere(files: RunFiles, path: string): Op<boolean> {
   return recover(files.exists(path), { StateError: (): boolean => false });
 }
 
+function graphFailed(ran: Ran): boolean {
+  if (ran.kind !== 'ran' || ran.output.code === 0) return false;
+  const printed = `${ran.output.stdout}${ran.output.stderr}`;
+  return NX_GRAPH_ERRORS.some((text) => printed.includes(text));
+}
+
+function passedRan(ran: Ran): boolean {
+  return ran.kind === 'ran' && ran.output.code === 0;
+}
+
+interface StepRun {
+  readonly exec: Exec;
+  readonly files: RunFiles;
+  readonly input: PrepareInput;
+  readonly step: PrepareStep;
+  readonly log: string;
+}
+
+function attemptOf(work: StepRun, attempt: number, note: string): Op<Ran | undefined> {
+  const aborted = (): boolean => work.input.signal.aborted;
+  return op('prepare-attempt')(async (ctx) => {
+    if (aborted()) return undefined;
+    const ran = await ctx.use(tryExec(work.exec, work.input, work.step));
+    await ctx.use(tryAppend(work.files, work.log, logText(work.step, attempt, note, ran)));
+    return aborted() ? undefined : ran;
+  });
+}
+
+type StepEnd = 'passed' | 'failed' | 'stopped';
+
+function stepOutcome(work: StepRun): Op<StepEnd> {
+  return op('prepare-step')(async (ctx) => {
+    let last: Ran | undefined;
+    for (const attempt of ATTEMPT_NUMBERS) {
+      last = await ctx.use(attemptOf(work, attempt, ''));
+      if (last === undefined) return 'stopped';
+      if (passedRan(last)) return 'passed';
+    }
+    if (last === undefined || !graphFailed(last)) return 'failed';
+    const extra = await ctx.use(attemptOf(work, GRAPH_ATTEMPT, GRAPH_NOTE));
+    if (extra === undefined) return 'stopped';
+    return passedRan(extra) ? 'passed' : 'failed';
+  });
+}
+
 export function prepareWorktree(
   exec: Exec,
   files: RunFiles,
   input: PrepareInput,
 ): Op<PrepareOutcome> {
-  const aborted = (): boolean => input.signal.aborted;
   return op('prepare-worktree')(async (ctx) => {
     const logs: string[] = [];
     for (const [at, step] of PREPARE_STEPS.entries()) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
-      let passed = false;
-      for (const attempt of ATTEMPT_NUMBERS) {
-        if (aborted()) return { kind: 'stopped' };
-        const ran = await ctx.use(tryExec(exec, input, step));
-        await ctx.use(tryAppend(files, log, logText(step, attempt, ran)));
-        if (aborted()) return { kind: 'stopped' };
-        if (ran.kind === 'ran' && ran.output.code === 0) {
-          passed = true;
-          break;
-        }
-      }
-      if (!passed) {
+      const end = await ctx.use(stepOutcome({ exec, files, input, step, log }));
+      if (end === 'stopped') return { kind: 'stopped' };
+      if (end === 'failed') {
         return {
           kind: 'failed',
           cause: `prepare-failed: ${PREPARE_COMMAND} ${step.args.join(' ')}`,
