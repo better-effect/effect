@@ -1,9 +1,6 @@
 export interface NavPage {
   readonly slug: string;
   readonly title: string;
-  readonly source: string;
-  readonly upstream: string;
-  readonly disposition: string;
 }
 
 export interface NavSection {
@@ -13,16 +10,22 @@ export interface NavSection {
 }
 
 export interface NavFile {
-  readonly guide: {
-    readonly root: readonly NavPage[];
-    readonly sections: readonly NavSection[];
-  };
+  readonly guide: NavGuide;
   readonly site: readonly NavPage[];
   readonly v3: readonly NavPage[];
   readonly blog: readonly NavPage[];
 }
 
+export interface NavGuide {
+  readonly root: readonly NavPage[];
+  readonly sections: readonly NavSection[];
+}
+
 export type NavKind = keyof NavFile;
+
+export interface SourcePage extends NavPage {
+  readonly source: string;
+}
 
 export interface NavOrder {
   readonly pin: {

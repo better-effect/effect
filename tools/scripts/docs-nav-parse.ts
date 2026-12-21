@@ -1,15 +1,16 @@
 import { err, ok } from '@better-effect/core';
 import type { Err, Ok } from '@better-effect/core';
-import { DocsNavError } from './docs-nav-error.ts';
-import type { NavOrder, NavPage } from './docs-nav-model.ts';
-import { parseJsonSync } from './airlocks/script-io.ts';
+import { notImplemented } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
+import { DocsNavError } from './docs-nav-error.ts';
+import type { NavOrder, SourcePage } from './docs-nav-model.ts';
+import { parseJsonSync } from './airlocks/script-io.ts';
 
 export interface ParsedNav {
-  readonly guide: readonly NavPage[];
-  readonly site: readonly NavPage[];
-  readonly v3: readonly NavPage[];
-  readonly blog: readonly NavPage[];
+  readonly guide: readonly SourcePage[];
+  readonly site: readonly SourcePage[];
+  readonly v3: readonly SourcePage[];
+  readonly blog: readonly SourcePage[];
 }
 
 export const GUIDE_BUNDLES: readonly string[] = Object.freeze([
@@ -30,12 +31,9 @@ export const BUNDLE_NAMES: readonly string[] = Object.freeze([
 const GUIDE_PREFIX = 'web/content/docs/v4/';
 const SITE_PREFIX = 'web/';
 const V3_PREFIX = 'web/content/docs/v3/';
-const BLOG_SOURCE_PREFIX = 'content/blog/';
 const BLOG_HEADER = '| Path | Disposition | Target | Reason |';
 const FILE_COMMENT = /<!-- file: (.+?) -->/g;
 const HEADING = /^# (.+?) → better-effect[ \t]*$/m;
-const UPSTREAM = /^Upstream page: (.+?)[ \t]*$/m;
-const DISPOSITION = /^Page disposition: (.+?)[ \t]*$/m;
 const LAST_EXTENSION = /\.[^./]+$/;
 const MARKDOWN_SUFFIX = '.md';
 
@@ -62,28 +60,28 @@ function pageOfBlock(
   prefix: string,
   source: string,
   block: string,
-): Parsed<NavPage> {
+): Parsed<SourcePage> {
   const title = fieldOf(block, HEADING);
-  const upstream = fieldOf(block, UPSTREAM);
-  const disposition = fieldOf(block, DISPOSITION);
   if (!source.startsWith(prefix) || !source.endsWith(MARKDOWN_SUFFIX)) {
     return failure(`${bundle}: ${source} does not start with ${prefix} and end with .md`);
   }
-  if (title === undefined || upstream === undefined || disposition === undefined) {
-    return failure(`${bundle}: ${source} lacks its title, Upstream page or Page disposition line`);
+  if (title === undefined) {
+    return failure(`${bundle}: ${source} lacks its title`);
   }
   return ok({
     slug: slugOf(source, prefix),
     title,
     source,
-    upstream,
-    disposition,
   });
 }
 
-function parseFileBlocks(bundle: string, prefix: string, text: string): Parsed<readonly NavPage[]> {
+function parseFileBlocks(
+  bundle: string,
+  prefix: string,
+  text: string,
+): Parsed<readonly SourcePage[]> {
   const marks = [...text.matchAll(FILE_COMMENT)];
-  const pages: NavPage[] = [];
+  const pages: SourcePage[] = [];
   for (const [index, mark] of marks.entries()) {
     const start = mark.index + mark[0].length;
     const end = marks[index + 1]?.index ?? text.length;
@@ -94,19 +92,10 @@ function parseFileBlocks(bundle: string, prefix: string, text: string): Parsed<r
   return ok(pages);
 }
 
-function blogPage(path: string, disposition: string): NavPage {
-  const source = `${BLOG_SOURCE_PREFIX}${path}`;
-  return {
-    slug: withoutExtension(path),
-    title: withoutExtension(path.slice(path.lastIndexOf('/') + 1)),
-    source,
-    upstream: source,
-    disposition,
-  };
-}
+const blogPage: (path: string, disposition: string) => SourcePage = notImplemented;
 
-function parseBlog(text: string): Parsed<readonly NavPage[]> {
-  const pages: NavPage[] = [];
+function parseBlog(text: string): Parsed<readonly SourcePage[]> {
+  const pages: SourcePage[] = [];
   let inTable = false;
   for (const line of text.split('\n')) {
     if (line.trim() === BLOG_HEADER) {
@@ -125,26 +114,19 @@ function parseBlog(text: string): Parsed<readonly NavPage[]> {
   return ok(pages);
 }
 
-export function findDuplicate(pages: readonly NavPage[]): string | undefined {
-  const seen = new Map<string, string>();
-  for (const page of pages) {
-    const first = seen.get(page.slug);
-    if (first !== undefined) {
-      return `slug ${page.slug} is built from both ${first} and ${page.source}`;
-    }
-    seen.set(page.slug, page.source);
-  }
-  return undefined;
-}
+export const findDuplicate: (pages: readonly SourcePage[]) => string | undefined = notImplemented;
 
-function unique(label: string, pages: Parsed<readonly NavPage[]>): Parsed<readonly NavPage[]> {
+function unique(
+  label: string,
+  pages: Parsed<readonly SourcePage[]>,
+): Parsed<readonly SourcePage[]> {
   if (pages.kind !== 'ok') return pages;
   const duplicate = findDuplicate(pages.value);
   return duplicate === undefined ? pages : failure(`${label}: ${duplicate}`);
 }
 
-function parseGuide(files: Readonly<Record<string, string>>): Parsed<readonly NavPage[]> {
-  const pages: NavPage[] = [];
+function parseGuide(files: Readonly<Record<string, string>>): Parsed<readonly SourcePage[]> {
+  const pages: SourcePage[] = [];
   for (const bundle of GUIDE_BUNDLES) {
     const parsed = parseFileBlocks(bundle, GUIDE_PREFIX, files[bundle] ?? '');
     if (parsed.kind !== 'ok') return parsed;

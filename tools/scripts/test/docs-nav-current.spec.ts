@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { checkNav, NAV_FILE } from '../docs-nav.ts';
+import { checkNav, NAV_FILES, writeNav } from '../docs-nav.ts';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 const CONVERSION = path.join(REPOSITORY, 'docs', 'conversion');
@@ -35,10 +35,14 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 interface PageLike {
   readonly slug: string;
+  readonly title: string;
 }
 
 const isPage = (value: unknown): value is PageLike =>
-  isRecord(value) && typeof value['slug'] === 'string';
+  isRecord(value) &&
+  Object.keys(value).length === 2 &&
+  typeof value['slug'] === 'string' &&
+  typeof value['title'] === 'string';
 
 const isPageList = (value: unknown): value is readonly PageLike[] =>
   Array.isArray(value) && value.every(isPage);
@@ -71,21 +75,32 @@ const isNav = (value: unknown): value is NavLike =>
   isPageList(value['v3']) &&
   isPageList(value['blog']);
 
+const readValue = (file: string): unknown => {
+  const value: unknown = JSON.parse(readFileSync(path.join(REPOSITORY, file), 'utf8'));
+  return value;
+};
+
 const nav = (): NavLike => {
-  const parsed: unknown = JSON.parse(readFileSync(path.join(REPOSITORY, NAV_FILE), 'utf8'));
-  expect(isNav(parsed), 'docs/site/nav.json parses to the nav tree').toBe(true);
+  const parsed: unknown = {
+    guide: readValue(NAV_FILES.guide),
+    site: readValue(NAV_FILES.site),
+    v3: readValue(NAV_FILES.v3),
+    blog: readValue(NAV_FILES.blog),
+  };
+  expect(isNav(parsed), 'the four docs/site/nav files parse to the nav tree').toBe(true);
   return isNav(parsed) ? parsed : { guide: { root: [], sections: [] }, site: [], v3: [], blog: [] };
 };
 
+const lineCount = (file: string): number =>
+  readFileSync(path.join(REPOSITORY, file), 'utf8').trimEnd().split('\n').length;
+
 describe('tools/docs-nav-current', () => {
-  it('[NV-08] [regression] the bundles hold 110 guide pages, 53 site pages, 124 v3 pages and 256 blog rows', () => {
+  it('[NV-08] writeNav then checkNav leave four current nav files with the bundle counts', () => {
     expect(GUIDE_BUNDLES.map(fileComments).reduce((sum, n) => sum + n, 0)).toBe(110);
     expect(fileComments('P04-site-pages.md')).toBe(53);
     expect(fileComments('P05-docs-v3.md')).toBe(124);
     expect(blogRows()).toBe(256);
-  });
-
-  it('[NV-08] writeNav then checkNav leave a current nav.json with five root pages, 18 sections and the bundle counts', () => {
+    expect(writeNav(REPOSITORY)).toEqual({ kind: 'ok', value: undefined });
     expect(checkNav(REPOSITORY)).toEqual({ kind: 'ok', value: [] });
     const tree = nav();
     expect(tree.guide.root.map((page) => page.slug)).toEqual([
@@ -130,25 +145,28 @@ describe('tools/docs-nav-current', () => {
       tree.blog,
     ]) {
       expect(new Set(pages.map((page) => page.slug)).size).toBe(pages.length);
+      for (const page of pages) expect(Object.keys(page)).toEqual(['slug', 'title']);
     }
+    expect([NAV_FILES.guide, NAV_FILES.site, NAV_FILES.v3, NAV_FILES.blog].map(lineCount)).toEqual([
+      152, 55, 126, 258,
+    ]);
   });
 
-  it('[NV-11] the generated nav file is declared generated with its generator and its gate', () => {
-    const answer = spawnSync(
-      'git',
-      ['check-attr', 'linguist-generated', 'generator', 'gate', '--', NAV_FILE],
-      {
-        cwd: REPOSITORY,
-        encoding: 'utf8',
-      },
-    );
-    expect(answer.stdout).toBe(
-      [
-        'docs/site/nav.json: linguist-generated: true',
-        'docs/site/nav.json: generator: nx:docs-nav',
-        'docs/site/nav.json: gate: spec:tools/scripts/test/docs-nav-current.spec.ts',
-        '',
-      ].join('\n'),
-    );
+  it('[NV-11] the four generated nav files declare their generator and gate', () => {
+    for (const file of Object.values(NAV_FILES)) {
+      const answer = spawnSync(
+        'git',
+        ['check-attr', 'linguist-generated', 'generator', 'gate', '--', file],
+        { cwd: REPOSITORY, encoding: 'utf8' },
+      );
+      expect(answer.stdout).toBe(
+        [
+          `${file}: linguist-generated: true`,
+          `${file}: generator: nx:docs-nav`,
+          `${file}: gate: spec:tools/scripts/test/docs-nav-current.spec.ts`,
+          '',
+        ].join('\n'),
+      );
+    }
   });
 });

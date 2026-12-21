@@ -2,14 +2,28 @@ import path from 'node:path';
 import { argv } from 'node:process';
 import { err, ok } from '@better-effect/core';
 import type { Err } from '@better-effect/core';
+import { notImplemented } from '@better-effect/kernel';
 import { writeTextSync } from './airlocks/docs-nav-io.ts';
 import { hasDirectoryEntry, readTextSync } from './airlocks/script-io.ts';
 import { DocsNavError } from './docs-nav-error.ts';
-import type { NavFile, NavOrder, NavPage, NavSection } from './docs-nav-model.ts';
+import type {
+  NavFile,
+  NavKind,
+  NavOrder,
+  NavPage,
+  NavSection,
+  SourcePage,
+} from './docs-nav-model.ts';
 import { BUNDLE_NAMES, parseBundles, parseOrder, parseTitles } from './docs-nav-parse.ts';
 import type { Outcome, ParsedNav } from './docs-nav-parse.ts';
 
 export const NAV_FILE = 'docs/site/nav.json';
+export const NAV_FILES: Readonly<Record<NavKind, string>> = {
+  guide: 'docs/site/nav/guide.json',
+  site: 'docs/site/nav/site.json',
+  v3: 'docs/site/nav/v3.json',
+  blog: 'docs/site/nav/blog.json',
+};
 export const ORDER_FILE = 'docs/site/nav-order.json';
 export const TITLES_FILE = 'docs/site/nav-titles.json';
 export const BUNDLES_DIR = 'docs/conversion';
@@ -71,13 +85,8 @@ const sectionTitle = (id: string): string =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 
-const titled = (page: NavPage, titles: Readonly<Record<string, string>>): NavPage => ({
-  slug: page.slug,
-  title: titles[page.slug] ?? page.title,
-  source: page.source,
-  upstream: page.upstream,
-  disposition: page.disposition,
-});
+const titled: (page: SourcePage, titles: Readonly<Record<string, string>>) => NavPage =
+  notImplemented;
 
 function orderProblem(guide: readonly NavPage[], order: NavOrder): string | undefined {
   const listed = [...order.root, ...order.sections.flatMap((section) => section.slugs)];
@@ -103,7 +112,7 @@ function buildNav(inputs: Inputs): NavResult<NavFile> {
     title: sectionTitle(section.id),
     pages: pagesOf(section.slugs),
   }));
-  const flat = (pages: readonly NavPage[]): readonly NavPage[] =>
+  const flat = (pages: readonly SourcePage[]): readonly NavPage[] =>
     pages.map((page) => titled(page, titles));
   return ok({
     guide: { root: pagesOf(order.root), sections },

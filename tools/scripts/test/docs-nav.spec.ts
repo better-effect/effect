@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { DocsNavError } from '../docs-nav-error.ts';
 import type { NavFile, NavOrder, NavPage } from '../docs-nav-model.ts';
-import { checkNav, main, NAV_FILE, ORDER_FILE, TITLES_FILE, writeNav } from '../docs-nav.ts';
+import { checkNav, main, NAV_FILES, ORDER_FILE, TITLES_FILE, writeNav } from '../docs-nav.ts';
 import { useConsoleCapture } from './support/console.ts';
 
 const TEACHES = 'MARKETING SENTENCE never in nav';
@@ -66,9 +66,6 @@ const orderOf = (
 const pageOf = (slug: string, row: Block): NavPage => ({
   slug,
   title: row.title,
-  source: row.source,
-  upstream: row.upstream,
-  disposition: row.disposition,
 });
 
 const tempDirs: string[] = [];
@@ -91,14 +88,25 @@ const repo = (
   }
   write(root, ORDER_FILE, JSON.stringify(order));
   write(root, TITLES_FILE, JSON.stringify(titles));
-  write(root, NAV_FILE, '');
   return root;
 };
 
-const readNav = (root: string): unknown =>
-  JSON.parse(readFileSync(path.join(root, NAV_FILE), 'utf8'));
+const readValue = (root: string, file: string): unknown => {
+  const value: unknown = JSON.parse(readFileSync(path.join(root, file), 'utf8'));
+  return value;
+};
 
-const navBytes = (root: string): string => readFileSync(path.join(root, NAV_FILE), 'utf8');
+const readNav = (root: string): unknown => ({
+  guide: readValue(root, NAV_FILES.guide),
+  site: readValue(root, NAV_FILES.site),
+  v3: readValue(root, NAV_FILES.v3),
+  blog: readValue(root, NAV_FILES.blog),
+});
+
+const navBytes = (root: string): string =>
+  Object.values(NAV_FILES)
+    .map((file) => readFileSync(path.join(root, file), 'utf8'))
+    .join('\0');
 
 const WROTE: { readonly kind: 'ok'; readonly value: undefined } = { kind: 'ok', value: undefined };
 
@@ -179,7 +187,7 @@ describe('tools/docs-nav', () => {
       expect(answer.error.message).toContain('error-management/retrying');
       expect(answer.error.message).toContain('nav-order.json');
     }
-    expect(navBytes(root)).toBe('');
+    expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
   it('[NV-04] an order-table slug that no page has fails and writes nothing', () => {
@@ -205,7 +213,7 @@ describe('tools/docs-nav', () => {
     if (answer.kind === 'failure') {
       expect(answer.error.message).toContain('error-management/extra');
     }
-    expect(navBytes(root)).toBe('');
+    expect(Object.values(NAV_FILES).some((file) => existsSync(path.join(root, file)))).toBe(false);
   });
 
   it('[NV-05] a root without the conversion directory returns 2 and names it', () => {
@@ -286,15 +294,7 @@ describe('tools/docs-nav', () => {
           {
             id: 'caching',
             title: 'Caching',
-            pages: [
-              {
-                slug: 'caching/cache',
-                title: 'Memo',
-                source: cache.source,
-                upstream: cache.upstream,
-                disposition: cache.disposition,
-              },
-            ],
+            pages: [{ slug: 'caching/cache', title: 'Memo' }],
           },
         ],
       },
@@ -393,9 +393,6 @@ describe('tools/docs-nav', () => {
         {
           slug: 'releases/effect/3.0',
           title: '3.0',
-          source: 'content/blog/releases/effect/3.0.mdx',
-          upstream: 'content/blog/releases/effect/3.0.mdx',
-          disposition: 'platform-note',
         },
       ],
     });
