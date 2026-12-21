@@ -1,5 +1,42 @@
-import { notImplemented } from '@better-effect/kernel';
+import { JOB_NAMES } from '@better-effect/zf-model';
+import type { JobName } from '@better-effect/zf-model';
+import { parseJobLease } from '@better-effect/zf-process-rules';
+import { given, newestFirst, timeOf } from './order.ts';
 import type { BoardComment, JobRow } from './types.ts';
 
-export const jobRows: (sweepComments: readonly BoardComment[], now: number) => readonly JobRow[] =
-  notImplemented;
+type JobLease = NonNullable<ReturnType<typeof parseJobLease>>;
+
+export interface LeaseEntry {
+  readonly lease: JobLease;
+  readonly comment: BoardComment;
+}
+
+export function jobLeases(sweepComments: readonly BoardComment[]): readonly LeaseEntry[] {
+  return sweepComments.flatMap((comment) => {
+    const lease = parseJobLease(comment.body);
+    return lease === undefined ? [] : [{ lease, comment }];
+  });
+}
+
+export function liveLeases(leases: readonly LeaseEntry[], now: number): readonly LeaseEntry[] {
+  return leases.filter((entry) => timeOf(entry.lease.leaseUntil) > now);
+}
+
+function rowOf(job: JobName, leases: readonly LeaseEntry[], now: number): JobRow {
+  const own = newestFirst(
+    leases.filter((entry) => entry.lease.job === job),
+    (entry) => entry.comment,
+  );
+  const holder = liveLeases(own, now).at(0)?.lease;
+  if (holder !== undefined) {
+    const { run, ...rest } = holder;
+    return { ...rest, ...given('run', run), job };
+  }
+  const last = own.at(0)?.lease.leaseUntil;
+  return last === undefined ? { job } : { job, lastLease: last };
+}
+
+export function jobRows(sweepComments: readonly BoardComment[], now: number): readonly JobRow[] {
+  const leases = jobLeases(sweepComments);
+  return JOB_NAMES.map((job) => rowOf(job, leases, now));
+}

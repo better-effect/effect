@@ -5,7 +5,7 @@ import type { BoardComment, IssueFacts, RunnerCard, SlotRow } from '../src/index
 const NOW = Date.parse('2026-12-21T18:52:00Z');
 const SWEEP_LOG = 3050;
 const START_AT = '2026-12-21T15:25:53Z';
-const START_ID = 'valorkin/mac@20261221T152551Z';
+const START_ID = 'valorkin/mac@20261221T152553Z';
 const FOUR_SLOTS =
   'hd-worker-1:codex:gpt-6-luna,hd-worker-2:codex:gpt-6-luna,hd-worker-3:codex:gpt-6-luna,hd-worker-4:grok:grok-4.7';
 const ONE_SLOT = 'hd-worker-1:codex:gpt-6-luna';

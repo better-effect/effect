@@ -1,11 +1,48 @@
-import { notImplemented } from '@better-effect/kernel';
+import { firstLineOf, wordsOf } from '@better-effect/zf-model';
+import {
+  END_WORDS,
+  JOB_LEASE_WORD,
+  START_WORDS,
+  holderOf,
+  parseEndLine,
+  parseJobLease,
+  parseMarker,
+  parseStartLine,
+} from '@better-effect/zf-process-rules';
+import { groupOf } from './order.ts';
 import type { BoardComment, MarkedComment } from './types.ts';
 
-export const markedComments: (comments: readonly BoardComment[]) => readonly MarkedComment[] =
-  notImplemented;
+const MARKER_WORDS: readonly string[] = Object.freeze(['CLAIM', 'RELEASED', 'TRACE']);
 
-export const skippedComments: (comments: readonly BoardComment[]) => readonly BoardComment[] =
-  notImplemented;
+export function markedComments(comments: readonly BoardComment[]): readonly MarkedComment[] {
+  return comments.flatMap((comment) => {
+    const marker = parseMarker(comment);
+    return marker === undefined ? [] : [{ comment, marker }];
+  });
+}
 
-export const heldIssues: (comments: readonly BoardComment[], now: number) => readonly number[] =
-  notImplemented;
+function refused(comment: BoardComment): boolean {
+  const line = firstLineOf(comment.body);
+  if (MARKER_WORDS.includes(wordsOf(line)[0] ?? '')) return parseMarker(comment) === undefined;
+  if (line.startsWith(`${START_WORDS} `)) return parseStartLine(comment.body) === undefined;
+  if (line.startsWith(`${END_WORDS} `)) return parseEndLine(comment.body) === undefined;
+  return line.startsWith(`${JOB_LEASE_WORD} `) && parseJobLease(comment.body) === undefined;
+}
+
+export function skippedComments(comments: readonly BoardComment[]): readonly BoardComment[] {
+  return comments.filter(refused);
+}
+
+export function heldIssues(comments: readonly BoardComment[], now: number): readonly number[] {
+  const groups = groupOf(markedComments(comments), (entry) => String(entry.comment.issue));
+  return [...groups]
+    .filter(
+      ([, entries]) =>
+        holderOf(
+          entries.map((entry) => entry.marker),
+          now,
+        ) !== undefined,
+    )
+    .map(([issue]) => Number(issue))
+    .toSorted((a, b) => a - b);
+}

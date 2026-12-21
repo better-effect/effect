@@ -144,7 +144,7 @@ describe('factory board state and filter: unit tests generated from this BDD des
       undefined,
     ]);
     expect(state.pulls.map((row) => row.number)).toStrictEqual([1, 2, 3]);
-    const unknown = factoryBoardState(inputOf([], [], undefined));
+    const unknown = factoryBoardState({ ...inputOf([], []), questionsWaiting: undefined });
     expect(unknown.head).toStrictEqual({
       runnersLive: 0,
       slotsWork: 0,
