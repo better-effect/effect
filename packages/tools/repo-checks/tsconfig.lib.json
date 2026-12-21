@@ -15,10 +15,16 @@
       "path": "../../kernel/tsconfig.lib.json"
     },
     {
-      "path": "../../../ze-factory/legacy/agent-director/tsconfig.lib.json"
+      "path": "../../core/tsconfig.lib.json"
     },
     {
-      "path": "../../core/tsconfig.lib.json"
+      "path": "../../../ze-factory/domain/work-order/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../ze-factory/domain/process-rules/tsconfig.lib.json"
+    },
+    {
+      "path": "../../../ze-factory/contracts/model/tsconfig.lib.json"
     },
     {
       "path": "../test-support/tsconfig.lib.json"

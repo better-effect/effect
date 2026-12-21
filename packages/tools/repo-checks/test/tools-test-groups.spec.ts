@@ -214,7 +214,7 @@ function readJSON(file: string): unknown {
 }
 
 describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools', () => {
-  it('[TG-11] the rstest config of ze-factory/legacy discovers its seven suites and the agent-director suites', async () => {
+  it('[TG-11] the rstest config of ze-factory/legacy discovers its seven suites and no agent-director suite', async () => {
     const aiSdlcConfig = await readAISdlcConfig();
     expect(aiSdlcConfig.exclude).toBeUndefined();
     const found = (aiSdlcConfig.include ?? []).flatMap((pattern) =>
@@ -222,7 +222,7 @@ describe('[tools-test-groups] the AI SDLC tool suites and commands outside tools
     );
     const names = [...new Set(found.map((file) => path.basename(file, '.spec.ts')))].toSorted();
     const director = names.filter((name) => name.startsWith(AGENT_DIRECTOR_PREFIX));
-    expect(director.length).toBeGreaterThan(0);
+    expect(director).toStrictEqual([]);
     expect(names.filter((name) => !director.includes(name))).toStrictEqual(AI_SDLC_SUITES);
   });
 

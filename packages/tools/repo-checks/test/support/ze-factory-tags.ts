@@ -23,7 +23,6 @@ const SKIPPED_FOLDERS: ReadonlySet<string> = new Set(['node_modules', 'out-tsc',
 
 const LEGACY_TAGS: Readonly<Record<string, string>> = Object.freeze({
   legacy: 'zf:app',
-  'legacy/agent-director': 'zf:app',
   'legacy/pick': 'zf:support',
   'legacy/process-docs': 'zf:support',
 });

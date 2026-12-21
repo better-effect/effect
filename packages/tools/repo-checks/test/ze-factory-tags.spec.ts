@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe('ze-factory tags: unit tests generated from this BDD description: Given every project.json under ze-factory, When its tags are read, Then each has scope:tooling and exactly one zf:* tag from the known set, and its folder group matches the tag (ZFT-01, ZFT-02, ZFT-03, ZFT-04)', () => {
   it('[ZFT-01] every project under ze-factory has scope:tooling and exactly one zf tag, and the folder group matches it (valid)', () => {
-    expect(projectFolders().length).toBeGreaterThanOrEqual(32);
+    expect(projectFolders().length).toBeGreaterThanOrEqual(31);
     expect(projectProblems()).toStrictEqual([]);
   });
 
@@ -50,7 +50,6 @@ describe('ze-factory tags: unit tests generated from this BDD description: Given
       'support/testkit': 'zf:testkit',
       'support/pick': 'zf:support',
       legacy: 'zf:app',
-      'legacy/agent-director': 'zf:app',
       'legacy/pick': 'zf:support',
       'legacy/process-docs': 'zf:support',
     };

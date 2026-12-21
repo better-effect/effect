@@ -157,7 +157,7 @@ describe('[husky-hooks] the husky pre-commit hook is installed and wired', () =>
       'tools/lint-fixtures/test/a.ts',
       'tools/lint-fixtures/clean/a.ts',
       'tools/rstest.config.ts',
-      'ze-factory/legacy/agent-director/src/a.ts',
+      'ze-factory/domain/claims/src/a.ts',
       'ze-factory/contracts/model/test/a.spec.ts',
     ];
     const rejected = [
