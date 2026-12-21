@@ -275,7 +275,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(methods(git)).not.toContain('removeWorktree');
   });
 
-  it('[ADWT-60] an owned leftover with a process of its own working in it is neither reused nor removed; a daemon of the build tool is no process of a run (invalid)', async () => {
+  it('[ADWT-60] an owned leftover with a process of its own working in it is neither reused nor removed; a daemon of the build tool is no process of a run, found by the full command line that names the nx daemon server script under the node_modules of this worktree, never by the program name node (invalid)', async () => {
     const busy = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }], {
       processes: { [PATH]: [{ pid: 9, command: 'node build.js' }] },
     });
@@ -285,7 +285,14 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(facts.taken.has('red-12')).toBe(true);
     expect(methods(busy)).not.toContain('removeWorktree');
     const daemon = worldOf([{ path: PATH, mark: OLD_RUN, commits: 1 }], {
-      processes: { [PATH]: [{ pid: 9, command: 'node nx/daemon/server.js' }] },
+      processes: {
+        [PATH]: [
+          {
+            pid: 9,
+            command: `/usr/local/bin/node ${PATH}/node_modules/.pnpm/nx@24.0.6/node_modules/nx/dist/src/daemon/server/start.js`,
+          },
+        ],
+      },
     });
     expect((await inputOf(daemon).read()).resumed?.path).toBe(PATH);
   });

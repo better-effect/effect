@@ -14,7 +14,14 @@ import {
   worktreesOf,
 } from './git-parse.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
-import type { Exec, ExecOutput, GitPort, LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import type {
+  Exec,
+  ExecOutput,
+  GitPort,
+  LocalBranch,
+  ProcessEntry,
+  WorktreeAdd,
+} from '@better-effect/zf-ports';
 
 export const GIT_LIMIT_MS = 60_000;
 export const GIT_FETCH_LIMIT_MS = 120_000;
@@ -31,6 +38,7 @@ export interface GitInput {
   readonly exec: Exec;
   readonly command?: Command;
   readonly lsof?: Command;
+  readonly ps?: Command;
 }
 
 interface GitCall {
@@ -200,11 +208,26 @@ export function gitPort(input: GitInput): GitPort {
       const text = read.kind === 'ok' ? trimmed(read.value) : '';
       return text === '' ? undefined : text;
     });
+  const argsOf = (entry: ProcessEntry): Op<ProcessEntry | undefined, GitError> =>
+    op<{ errors: GitError }>('git-process-args')(async (ctx) => {
+      const reader = rawOf(input.exec, input.ps ?? ['ps']);
+      const output = await ctx.use(
+        reader({ args: ['-o', 'args=', '-p', String(entry.pid)], cwd: mainClone }),
+      );
+      const line = trimmed(output.stdout);
+      if (output.code === 0 && line !== '') return { pid: entry.pid, command: line };
+      return output.code === 1 && line === '' ? undefined : entry;
+    });
   const processesIn: GitPort['processesIn'] = (folder) =>
     op<{ errors: GitError }>('git-processes-in')(async (ctx) => {
       const lister = rawOf(input.exec, input.lsof ?? ['lsof']);
       const output = await ctx.use(lister({ args: ['-d', 'cwd'], cwd: mainClone }));
-      return processesOf(output.stdout, folder);
+      const found: ProcessEntry[] = [];
+      for (const entry of processesOf(output.stdout, folder)) {
+        const line = await ctx.use(argsOf(entry));
+        if (line !== undefined) found.push(line);
+      }
+      return found;
     });
   const merge: GitPort['merge'] = (cwd, ref, mode) =>
     op<{ errors: GitError }>('git-merge')(async (ctx) => {

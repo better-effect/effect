@@ -49,8 +49,9 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   let main = '';
   let git: GitPort;
 
-  const portOn = (options: { readonly command?: Command; readonly lsof?: Command } = {}): GitPort =>
-    gitPort({ mainClone: main, exec: execOf(ENVIRONMENT), ...options });
+  const portOn = (
+    options: { readonly command?: Command; readonly lsof?: Command; readonly ps?: Command } = {},
+  ): GitPort => gitPort({ mainClone: main, exec: execOf(ENVIRONMENT), ...options });
 
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-')));
@@ -164,16 +165,47 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(valueOf(await git.status(main)({}))).toStrictEqual([]);
   });
 
-  it('[ADG-10] processesIn keeps the lines of lsof that name the folder', async () => {
+  it('[ADG-10] processesIn keeps the processes that lsof lists with a cwd in the folder and gives the full command line of each, read with ps (valid)', async () => {
     const wt = path.join(root, 'wt-p');
+    const script = `${wt}/node_modules/.pnpm/nx@24.0.6/node_modules/nx/dist/src/daemon/server/start.js`;
     const lsof = writeStubCommand(path.join(root, 'lsof'), [
       {
         match: ['-d', 'cwd'],
-        stdout: `node 4242 octo cwd DIR 1,2 128 3 ${wt}\nzsh 99 octo cwd DIR 1,2 3 4 /elsewhere\n`,
+        stdout: [
+          'COMMAND   PID   USER   FD   TYPE DEVICE SIZE/OFF   NODE NAME',
+          `node     4242  octo  cwd    DIR   1,18      128      3 ${wt}`,
+          `node     4243  octo  cwd    DIR   1,18      128      3 ${wt}/packages/a`,
+          `zsh        99  octo  cwd    DIR   1,18        3      4 /elsewhere`,
+          `node     4300  octo  cwd    DIR   1,18      128      3 ${wt}-2`,
+          '',
+        ].join('\n'),
       },
     ]);
-    const found = valueOf(await portOn({ lsof: lsof.command }).processesIn(wt)({}));
-    expect(found).toStrictEqual([{ pid: 4242, command: 'node' }]);
+    const ps = writeStubCommand(path.join(root, 'ps'), [
+      { match: ['-o', 'args=', '-p', '4242'], stdout: `/usr/local/bin/node ${script}\n` },
+      { match: ['-o', 'args=', '-p', '4243'], stdout: 'node build.js --watch\n' },
+    ]);
+    const found = valueOf(await portOn({ lsof: lsof.command, ps: ps.command }).processesIn(wt)({}));
+    expect(found).toStrictEqual([
+      { pid: 4242, command: `/usr/local/bin/node ${script}` },
+      { pid: 4243, command: 'node build.js --watch' },
+    ]);
+  });
+
+  it('[ADG-10b] a process that ps no longer knows is dropped, and one whose command line ps cannot give keeps the program name of lsof, so it still counts as busy (exceptional)', async () => {
+    const wt = path.join(root, 'wt-q');
+    const lsof = writeStubCommand(path.join(root, 'lsof'), [
+      {
+        match: ['-d', 'cwd'],
+        stdout: `node 1 octo cwd DIR 1,2 128 3 ${wt}\nnode 2 octo cwd DIR 1,2 128 3 ${wt}\n`,
+      },
+    ]);
+    const ps = writeStubCommand(path.join(root, 'ps'), [
+      { match: ['-o', 'args=', '-p', '1'], stdout: '', exit: 1 },
+      { match: ['-o', 'args=', '-p', '2'], stderr: 'ps: broken', exit: 2 },
+    ]);
+    const found = valueOf(await portOn({ lsof: lsof.command, ps: ps.command }).processesIn(wt)({}));
+    expect(found).toStrictEqual([{ pid: 2, command: 'node' }]);
   });
 
   it('[ADG-11] mainCloneOf finds the main clone from a linked worktree', async () => {

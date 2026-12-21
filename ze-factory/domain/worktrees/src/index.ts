@@ -6,6 +6,7 @@ export { scratchPlan, scratchRootOf, worktreePlan } from './worktree-plan.ts';
 export type { PullHead, ScratchBase, WorktreeFacts } from './worktree-plan.ts';
 export { makeWorktree, readWorktreeFacts, takenNamesOf } from './worktree.ts';
 export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
-export { isBuildDaemon, ownerOf, pruneLeftovers, inspectWork, holdsWork } from './leftover.ts';
+export { isBuildDaemon } from './daemon.ts';
+export { ownerOf, pruneLeftovers, inspectWork, holdsWork } from './leftover.ts';
 export type { LeftoverScope, WorkRead } from './leftover.ts';
 export type { Pruned } from './worktree-plan.ts';

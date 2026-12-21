@@ -32,7 +32,7 @@ function processReason(d: FinishDeps, path: string): Op<string | undefined> {
     const processes = await ctx.use(attempt(d.git.processesIn(path)));
     const left =
       processes.kind === 'ok'
-        ? processes.value.filter((entry) => !isBuildDaemon(entry.command))
+        ? processes.value.filter((entry) => !isBuildDaemon(entry.command, path))
         : [];
     const first = left[0];
     return first === undefined

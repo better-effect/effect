@@ -33,7 +33,7 @@ export function worktreesOf(output: string): readonly WorktreeEntry[] {
 export function processesOf(output: string, folder: string): readonly ProcessEntry[] {
   const found: ProcessEntry[] = [];
   for (const line of output.split('\n')) {
-    if (!line.includes(folder)) continue;
+    if (!line.endsWith(` ${folder}`) && !line.includes(` ${folder}/`)) continue;
     const [command = '', pid = ''] = line.trim().split(SPACES);
     const number = Number(pid);
     if (command !== '' && Number.isInteger(number)) found.push({ pid: number, command });

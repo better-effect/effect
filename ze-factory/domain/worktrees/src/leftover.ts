@@ -4,6 +4,7 @@ import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-mod
 import type { SerialLock, WorkState } from '@better-effect/zf-model';
 import { ranOf } from '@better-effect/zf-ports';
 import type { Exec, GitPort, WorktreeEntry } from '@better-effect/zf-ports';
+import { isBuildDaemon } from './daemon.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import { DETACHED_STATES, MAIN_REF, NO_WORKTREE_STATES } from './worktree-plan.ts';
 import type { Pruned, Resumed } from './worktree-plan.ts';
@@ -48,13 +49,8 @@ interface Candidate {
   readonly work: Extract<WorkRead, { kind: 'read' }>;
 }
 
-const DAEMON = Object.freeze(/nx.*daemon|daemon.*nx/u);
 const STOP_DAEMON_MS = 60_000;
 const NO_WORK = 'it holds no commit and no change of its own';
-
-export function isBuildDaemon(command: string): boolean {
-  return DAEMON.test(command);
-}
 
 export function ownerOf(runID: string): string {
   const agent = runID.split('@')[0] ?? '';
@@ -144,7 +140,8 @@ function ownedIdle(
     const mark = await ctx.use(attemptGit(git.readWorktreeMark(entry.path)));
     if (!mark.ok || !isOwnedMark(scope.owner, mark.value)) return undefined;
     const busy = await ctx.use(attemptGit(git.processesIn(entry.path)));
-    if (!busy.ok || busy.value.some((each) => !isBuildDaemon(each.command))) return undefined;
+    if (!busy.ok || busy.value.some((each) => !isBuildDaemon(each.command, entry.path)))
+      return undefined;
     return mark.value;
   });
 }
