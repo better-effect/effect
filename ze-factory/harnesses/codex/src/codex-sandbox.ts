@@ -1,4 +1,5 @@
-import { foldersOf, rootWordsOf } from '@better-effect/zf-harness-contract';
+import path from 'node:path';
+import { foldersOf, isSafePath, readOnlyOf, rootWordsOf } from '@better-effect/zf-harness-contract';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 
 export const CODEX_PROFILE = 'zf-work-order';
@@ -7,13 +8,33 @@ const CODEX_APPROVAL = 'never';
 const CODEX_NO_SANDBOX = '--dangerously-bypass-approvals-and-sandbox';
 const BASE_PROFILE = 'extends=":workspace", network={enabled=true}';
 
-export function codexWritableTable(folders: readonly string[]): string {
-  const rules = folders.map((folder) => `${JSON.stringify(folder)}="write"`);
+export function codexRulesTable(writes: readonly string[], reads: readonly string[]): string {
+  const rules = [
+    ...writes.map((folder) => `${JSON.stringify(folder)}="write"`),
+    ...reads.map((folder) => `${JSON.stringify(folder)}="read"`),
+  ];
   return `{${rules.join(', ')}}`;
 }
 
-function profileOf(folders: readonly string[]): string {
-  const filesystem = folders.length === 0 ? '' : `, filesystem=${codexWritableTable(folders)}`;
+function holds(folder: string, target: string): boolean {
+  const relative = path.relative(folder, target);
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+function profileOf(place: HarnessPlace): string {
+  const reads = readOnlyOf(place);
+  const unsafeReads = reads.filter((each) => !isSafePath(each));
+  const writes = foldersOf(place).filter(
+    (folder) =>
+      isSafePath(folder) &&
+      !reads.includes(folder) &&
+      !unsafeReads.some((unsafe) => holds(folder, unsafe)),
+  );
+  const safeReads = reads.filter(isSafePath);
+  const filesystem =
+    writes.length + safeReads.length === 0
+      ? ''
+      : `, filesystem=${codexRulesTable(writes, safeReads)}`;
   return `permissions.${CODEX_PROFILE}={${BASE_PROFILE}${filesystem}}`;
 }
 
@@ -24,7 +45,7 @@ export function codexSandboxWords(place: HarnessPlace): readonly string[] {
     '-c',
     CODEX_PROFILE_SELECT,
     '-c',
-    profileOf(foldersOf(place)),
+    profileOf(place),
     '--ask-for-approval',
     CODEX_APPROVAL,
   ];

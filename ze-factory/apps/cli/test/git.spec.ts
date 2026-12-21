@@ -302,7 +302,12 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
       await git.addWorktree({ kind: 'detached', path: main, commitish: 'origin/main' })({}),
     );
     expect(failure).toBeInstanceOf(GitError);
-    expect(failure.args[0]).toBe('worktree');
+    expect(failure.args.slice(0, 4)).toStrictEqual([
+      '-c',
+      'core.hooksPath=/dev/null',
+      'worktree',
+      'add',
+    ]);
   });
 
   it('[ADG-13] fetch retries a lock error twice, then succeeds', async () => {
