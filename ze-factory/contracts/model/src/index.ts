@@ -9,6 +9,8 @@ export type {
   Details,
 } from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
+export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
+export { DEFAULT_HEAVY_QUEUE, HEAVY_WIDTH_MAX } from './director-config.ts';
 export {
   BEAT_EVERY_MS,
   BEAT_RETRY_MS,
@@ -122,7 +124,6 @@ export type {
   AnswerLine,
   Caps,
   Command,
-  DirectorConfig,
   DirectorState,
   EndReason,
   Environment,

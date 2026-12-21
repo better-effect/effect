@@ -18,6 +18,7 @@ import type {
 import {
   BEAT_EVERY_MS,
   DEFAULT_BASE_REF,
+  DEFAULT_HEAVY_QUEUE,
   ITEM_COOLDOWN_MS,
   LEASE_MS,
   PICK_WAIT_MS,
@@ -74,6 +75,7 @@ export function sampleConfig(): DirectorConfig {
       heal: 'process/tasks/heal.md',
     },
     selfPaths: ['agent-director', 'pick'],
+    heavyQueue: DEFAULT_HEAVY_QUEUE,
   };
 }
 

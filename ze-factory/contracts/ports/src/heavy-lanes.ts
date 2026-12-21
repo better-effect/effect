@@ -1,0 +1,19 @@
+import type { Op } from '@better-effect/kernel';
+import type { StateError } from '@better-effect/zf-model';
+
+export interface LaneHolder {
+  readonly pid: number;
+  readonly home: string;
+  readonly kind: 'gate' | 'prepare';
+  readonly slot: string;
+  readonly issue: number;
+  readonly label: string;
+  readonly since: number;
+}
+export interface LaneTaken {
+  readonly lane: number;
+  readonly release: () => Op<void>;
+}
+export interface HeavyLanes {
+  readonly take: (holder: LaneHolder) => Op<LaneTaken | undefined, StateError>;
+}
