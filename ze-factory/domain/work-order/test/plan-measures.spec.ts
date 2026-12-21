@@ -1,7 +1,7 @@
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { HOOK_FILE } from '@better-effect/zf-worktrees';
+import { HOOK_FILE, slotRoomPathOf } from '@better-effect/zf-worktrees';
 import type { RunStanding } from '@better-effect/zf-worktrees';
 import { scratchOf } from '../src/scratch-request.ts';
 import { serialLock } from '@better-effect/zf-model';
@@ -14,6 +14,7 @@ import {
   sampleIssue,
   SAMPLE_REPOSITORY,
   SAMPLE_RUN,
+  SAMPLE_SLOT,
   SAMPLE_RUN_DIR,
   SAMPLE_TIME,
   scriptedExec,
@@ -26,7 +27,7 @@ import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';
 
 const ISSUE = 12;
-const SCRATCH = `/main/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}/plan-12-scratch`;
+const SCRATCH = slotRoomPathOf('/main', '.worktrees', SAMPLE_SLOT);
 const ISSUE_FILE = `${SAMPLE_RUN_DIR}/inputs/issue.md`;
 const INPUTS = `${SAMPLE_RUN_DIR}/inputs`;
 const BODY = [
@@ -92,7 +93,7 @@ function bed(seed: Seed = {}): Bed {
       if (key === seed.abortAt) controller.abort();
     },
   });
-  const git = fakeGit({ head: HEAD, remote: {} });
+  const git = fakeGit({ head: HEAD, remote: { 'origin/main': HEAD } });
   const tracker = fakeTracker(
     {
       repository: SAMPLE_REPOSITORY,

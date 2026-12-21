@@ -24,6 +24,7 @@ import {
 import type { MeasureReport } from './measure-kit.ts';
 import { prepareEnv } from '@better-effect/zf-worktrees';
 import { input } from './request-kinds.ts';
+import { roomScratchOf } from './room-scratch.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';
 
@@ -199,7 +200,12 @@ export function measureInputs(
   const issueFile = `${target.runDir}/inputs/${ISSUE_FILE}`;
   const issueText = written.find((item) => item.name === ISSUE_FILE)?.text ?? '';
   return op<{ errors: StateError }>('measure-inputs')(async (ctx) => {
-    const scratch = await ctx.use(scratchOf(context, target, MEASURE_BASE));
+    const { slot } = target;
+    const scratch = await ctx.use(
+      slot === undefined
+        ? scratchOf(context, target, MEASURE_BASE)
+        : roomScratchOf(context, { ...target, slot }),
+    );
     if (scratch.stopped) return { kind: 'stopped' };
     const path = scratch.info?.path;
     const why = scratch.failed[0] ?? 'no scratch worktree';

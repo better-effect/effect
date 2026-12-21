@@ -14,6 +14,7 @@ import {
 } from '@better-effect/zf-worktrees';
 import { input, SCRATCH_NOTE, askedOf } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, Scratched } from './request-kinds.ts';
+import type { Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 
@@ -31,8 +32,9 @@ export type ScratchContext = Pick<
   | 'worktreesFolder'
   | 'nxCacheFolder'
   | 'signal'
->;
+> & { readonly log?: Log };
 export interface ScratchTarget {
+  readonly slot?: string;
   readonly state: WorkState;
   readonly issue: number;
   readonly branch: string;
@@ -56,7 +58,7 @@ function conflictsOf(lines: readonly string[]): readonly string[] {
     .map((line) => line.slice(3));
 }
 
-function scratchFailure(reason: string): Scratched {
+export function scratchFailure(reason: string): Scratched {
   return { info: undefined, failed: [reason], stopped: false };
 }
 
@@ -88,7 +90,7 @@ function conflictsAfterMerge(
   });
 }
 
-interface ListedScratch {
+export interface ListedScratch {
   readonly path: string;
   readonly base: string;
   readonly conflicts: readonly string[];
@@ -137,6 +139,14 @@ function reusable(
     if (same === undefined) return undefined;
     return (await ctx.use(stillUsable(context, same))) ? same : undefined;
   });
+}
+
+export function listScratch(
+  files: RunFiles,
+  runDir: string,
+  info: ListedScratch,
+): Op<void, StateError> {
+  return files.appendText(`${runDir}/${RUN_FILES.scratchList}`, `${JSON.stringify(info)}\n`);
 }
 
 function noRecord(): Op<void, StateError> {
@@ -202,12 +212,7 @@ export function scratchOf(
       };
     }
     const info: ListedScratch = { path, base, conflicts, prepared: prepared !== undefined };
-    await ctx.use(
-      context.files.appendText(
-        `${target.runDir}/${RUN_FILES.scratchList}`,
-        `${JSON.stringify(info)}\n`,
-      ),
-    );
+    await ctx.use(listScratch(context.files, target.runDir, info));
     return { info, failed: [], stopped: false };
   });
 }
