@@ -84,7 +84,7 @@ describe('[changed-lint] the full rule set on the changed files', () => {
         [SYNC_ENTRY]: SYNC_ENTRY_TEXT,
         [GATE]: `${SYNC_DOC_BLOCK}export const gate = 1;\n`,
       });
-      const findings = expectFindings(run(fixture), 1);
+      const findings = expectFindings(run(fixture), 2);
       expectLine(findings, SYNC_DEAD_LINK);
       expect(findings).toHaveLength(1);
     },
