@@ -101,6 +101,26 @@ export const im = inferredMissing.built; // refuse:inferred-missing
 declare const indexedReserved: Record<string, () => number> & { background: () => number };
 const hidden = wire(indexedReserved);
 export const hb = hidden.built; // refuse:indexed-background
+
+declare const indexedMissing: Record<string, (deps: never) => unknown> & {
+  users: (deps: { clock: number }) => number;
+};
+const missingIndexed = wire(indexedMissing);
+export const indexedMissingDeps = missingIndexed.deps; // refuse:indexed-missing
+
+declare const namedFirstMissing: { users: (deps: { clock: number }) => number } & Record<
+  string,
+  (deps: never) => unknown
+>;
+const missingNamedFirst = wire(namedFirstMissing);
+export const namedFirstMissingDeps = missingNamedFirst.deps; // refuse:indexed-missing-first
+
+declare const indexedWrong: Record<string, (deps: never) => unknown> & {
+  clock: () => string;
+  users: (deps: { clock: number }) => number;
+};
+const wrongIndexed = wire(indexedWrong);
+export const indexedWrongDeps = wrongIndexed.deps; // refuse:indexed-wrong
 `;
 
 export const STORED_SOURCE = `import { op } from '@better-effect/core';
@@ -146,11 +166,53 @@ export const builtHeld = run(wire(map));
 export const builtInline = run(wire(flag ? { ping: () => 1 } : { pong: () => 2 }));
 `;
 
-export const INDEXED_SOURCE = `import { run } from '@better-effect/core';
+export const INDEXED_SOURCE = `import { op, run } from '@better-effect/core';
 import { wire } from '../../src/index.ts';
+import type { BadInputs } from '../../src/index.ts';
+import { expectMutual } from '../../test/support/types.ts';
 
 declare const indexed: Record<string, () => number>;
 export const builtIndexed = run(wire(indexed));
+
+declare const soundIndexed: Record<string, () => number> & {
+  clock: () => number;
+  users: (deps: { clock: number }) => number;
+};
+const sound = wire(soundIndexed);
+export const builtSoundIndexed = run(sound);
+expectMutual<BadInputs<typeof soundIndexed>, never>();
+
+const needsClock = op<{ deps: { clock: number } }>('needsClock')((ctx) =>
+  Promise.resolve(ctx.deps.clock),
+);
+declare const indexedOp: Record<string, () => unknown> & {
+  clock: () => number;
+  client: () => typeof needsClock;
+};
+const opMap = wire(indexedOp);
+export const builtIndexedOp = run(opMap);
+expectMutual<BadInputs<typeof indexedOp>, never>();
+`;
+
+export const KEYS_SOURCE = `import type { BadInputs } from '../../src/index.ts';
+import { expectMutual } from '../../test/support/types.ts';
+
+declare const indexedMissing: Record<string, (deps: never) => unknown> & {
+  users: (deps: { clock: number }) => number;
+};
+expectMutual<BadInputs<typeof indexedMissing>, 'users'>();
+
+declare const namedFirstMissing: { users: (deps: { clock: number }) => number } & Record<
+  string,
+  (deps: never) => unknown
+>;
+expectMutual<BadInputs<typeof namedFirstMissing>, 'users'>();
+
+declare const indexedWrong: Record<string, (deps: never) => unknown> & {
+  clock: () => string;
+  users: (deps: { clock: number }) => number;
+};
+expectMutual<BadInputs<typeof indexedWrong>, 'users'>();
 `;
 
 export const ERRORS_SOURCE = `import type { ErrorOf, Op } from '@better-effect/core';
@@ -258,6 +320,7 @@ export const unionOp = (): CompiledResult => compileOnce(UNION_OP_NAME, UNION_OP
 export const unions = (): CompiledResult => compileOnce(UNIONS_NAME, UNIONS_SOURCE);
 export const inferred = (): CompiledResult => compileOnce(INFERRED_NAME, INFERRED_SOURCE);
 export const indexed = (): CompiledResult => compileOnce(INDEXED_NAME, INDEXED_SOURCE);
+export const badKeys = (): CompiledResult => compileOnce('keys.ts', KEYS_SOURCE);
 export const errors = (): CompiledResult => compileOnce(ERRORS_NAME, ERRORS_SOURCE);
 export const mixed = (): CompiledResult => compileOnce(MIXED_NAME, MIXED_SOURCE);
 
