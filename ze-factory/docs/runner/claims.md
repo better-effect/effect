@@ -15,6 +15,7 @@ Package: `ze-factory/domain/claims`. It does the claim, the lease, the beat, the
 - Post the claim marker only after the create of the claim succeeded. When you posted a claim marker and the create was refused, delete your marker with `tracker:delete-comment`. Do not edit it and post no `tracker.markers:released` marker: a released marker ends the claim of the agent that holds the ref. Then take the next line of the pick list.
 - The lease: `limits:lease`
 - A beat edits the one "claim" comment with `tracker:edit-comment`. It sets the new end of the lease, the step that you are in and your last pushed commit. The step is the name of the responsibility file that you work in, without `.md`, as the `tracker.markers:claim` marker says. A new claim names the entry file of the work order as its step, and the first beat after a result sets the step of the result. A beat posts no new comment. A new claim always posts its own new comment: never edit the claim comment of another agent or of a claim that ended.
+- The run record keeps each step that the claim and its beats wrote, with the time of each. The trace turns them into the line `steps:`. The line holds only the steps that the run record keeps.
 - Beat after each step of your work, and as `limits:beat` says.
 - The beat has its own timer, so a long process of the run does not stop it. Examples: the prepare of a worktree, the preflight, the push.
 - A claim is live as the claim holder file defines it (`ai-sdlc/common-knowledge/claiming/claim-holder-and-claim-refs.md`).

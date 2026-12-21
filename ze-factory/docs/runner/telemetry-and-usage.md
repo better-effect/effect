@@ -5,6 +5,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 ## The trace note: one note for each run
 
 - Before the runner posts a trace note, it looks for a `trace` marker with the run id on the item. When it exists, the runner posts none.
+- The first line also holds the times of the run and the class of a failure. `ai-sdlc/common-knowledge/tracker/markers.md` names the fields.
 
 ## The self-check
 

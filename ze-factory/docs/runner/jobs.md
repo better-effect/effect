@@ -8,4 +8,5 @@ The runner reads the team state before it writes a job order, and it writes it t
 
 - The runner makes the report of the worker with `telemetry:workers`. Its rows hold the slots and the runs of this machine, with the verdicts of each run, for example `UNPUSHED`, `UNCOMMITTED`, `DIED`, `HUNG-TOOL` and `HUNG-MODEL`. A row also holds the worktree, the files and the next step of its run. The runner runs the report again for the file of each job order.
 - The runner reads the sweep log and keeps the start and end lines of each runner, and the lease lines of the sweep, the heal and the polish job. A runner with a start line and no end line is live.
+- A job pass posts a trace on the issue of its lease when it ends. The trace holds the job name as its stage and `round=none`.
 - The start lines name the machine of each slot.

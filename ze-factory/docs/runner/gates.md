@@ -31,6 +31,7 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 ## The heavy queue
 
 - The runner has one heavy queue (`ze-factory/domain/heavy-queue`). A heavy command waits there for its turn before it starts. A heavy command is one that the caller marks as heavy with the flag `heavy` of the exec input. A command without the flag is heavy when it is a `pnpm` command or a rerun of the specs that timed out: the prepare steps and the plan measures use that name rule.
+- The runner adds the wait of each heavy job to its run. The trace shows the sum in `heavy-wait-s`. `gates-s` is the time in the gates without that wait.
 - The gates, the prepare steps and the plan measures of all slots use the same queue. Each gate marks its own commands. The gates `clean-room`, `vocabulary`, `preflight` and `red-lint-types` and the rerun of the specs that timed out are heavy. The git commands of the gates and the red-scope check are marked as not heavy and never wait. Self-check never waits.
 - With the width 1 of the config, no two heavy commands of the runner run at the same time. Two preflights at the same time make specs time out.
 - Jobs start in the order in which they arrive. A slot has one running job at a time. The next command of a slot goes to the back of the line.
