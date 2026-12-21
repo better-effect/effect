@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { countAddedLines } from '../pr-size.ts';
-import { fixtureGit } from './support/isolated-git.ts';
+import { fixtureGit } from '@better-effect/tools-test-support/isolated-git';
 import {
   BODY_LINES,
   INDENT_FILES,
@@ -50,7 +50,7 @@ describe('[pr-size] added lines', () => {
     const outcome = run(added(2001));
 
     expect(outcome.output).toContain(
-      'pr-size: 2001 added lines is above the limit of 2000; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md) or ask the owner for an entry in tools/scripts/size-exceptions.ts',
+      'pr-size: 2001 added lines is above the limit of 2000; split the PR (ai-sdlc/responsibilities/plan/split-a-large-issue.md)',
     );
     expect(outcome.status, outcome.output).toBe(1);
   });

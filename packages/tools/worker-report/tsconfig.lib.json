@@ -9,7 +9,10 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../pick/tsconfig.lib.json"
+      "path": "../../core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../ai-sdlc/tools/pick/tsconfig.lib.json"
     },
     {
       "path": "../otel-report/tsconfig.lib.json"

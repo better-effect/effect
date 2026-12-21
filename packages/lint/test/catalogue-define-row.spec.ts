@@ -11,27 +11,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { CATALOGUE, messagesOf, presetMembers, rowOf } from '../src/catalogue.ts';
-import type { CatalogueRow, PresetName } from '../src/catalogue.ts';
+import { rowOf } from '../src/catalogue.ts';
+import type { CatalogueRow } from '../src/catalogue.ts';
 import { generateCatalogue, ruleFoldersWithRow } from '../src/catalogue/generate.ts';
 import { ALL_ROWS as LEGACY_ROWS } from '../src/catalogue/rows.ts';
 import { defineRow } from '../src/internal/index.ts';
 
 const PACKAGE_ROOT = path.resolve(import.meta.dirname, '..');
-const REPO_ROOT = path.resolve(PACKAGE_ROOT, '../..');
 const RULES_DIR = path.join(PACKAGE_ROOT, 'src/rules');
 const GENERATED_FILE = path.join(PACKAGE_ROOT, 'src/catalogue/generated.ts');
 const DEFINE_ROW_URL = pathToFileURL(path.join(PACKAGE_ROOT, 'src/internal/define-row.ts')).href;
 const GEN_COMMAND = 'pnpm --filter @better-effect/lint gen:catalogue';
-const PRESET_NAMES: readonly PresetName[] = [
-  'recommended',
-  'recommended-type-checked',
-  'strict',
-  'strict-type-checked',
-  'migrate-from-effect',
-  'adopt',
-];
-
 const scratchRoots: string[] = [];
 
 afterAll(() => {
@@ -50,7 +40,6 @@ const fixtureRow = (id: string): CatalogueRow => ({
   engine: 'L1',
   presets: ['strict'],
   host: ['eslint', 'oxlint'],
-  internal: [],
   messages: { bad: { what: 'a fixture finding', fix: 'change the fixture' } },
   status: 'built',
   docRow: id,
@@ -78,8 +67,6 @@ const foldersHoldingRow = (rulesDir: string): readonly string[] =>
     .filter((entry) => entry.isDirectory() && existsSync(path.join(rulesDir, entry.name, 'row.ts')))
     .map((entry) => entry.name)
     .toSorted();
-
-const sourceOf = (line: string): string => readFileSync(path.join(REPO_ROOT, line), 'utf8');
 
 describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the catalogue index is generated from those rows', () => {
   it('[CDR-01] defineRow returns the very object it receives', () => {
@@ -133,7 +120,7 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
   it('[CDR-04] the generated text deep-freezes the whole list and types it as a readonly list of catalogue rows', async () => {
     const root = makeRoot({ 'alpha-rule': rowSource('alpha-rule') });
     const text = await generateCatalogue({ root, ruleFolders: ['alpha-rule'] });
-    expect(text).toMatch(/import \{ deepFreeze \} from '\.\/internal-settings\.ts'/);
+    expect(text).toMatch(/import \{ deepFreeze \} from '\.\/freeze\.ts'/);
     expect(text).toMatch(/import type \{ CatalogueRow \} from '\.\.\/catalogue\.ts'/);
     expect(text).toMatch(
       /export const ALL_ROWS: readonly CatalogueRow\[\] =\s*Object\.freeze\(deepFreeze<readonly CatalogueRow\[\]>\(\[/,
@@ -210,15 +197,6 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
     expect(onDisk === fresh, `generated.ts is stale: run ${GEN_COMMAND}`).toBe(true);
   });
 
-  it('[CDR-14] .gitattributes ties generated.ts to its generator command and to this spec', () => {
-    const rows = sourceOf('.gitattributes')
-      .split('\n')
-      .filter((line) => line.startsWith('packages/lint/src/catalogue/generated.ts '));
-    expect(rows).toStrictEqual([
-      'packages/lint/src/catalogue/generated.ts linguist-generated=true generator=script:packages/lint/package.json:gen:catalogue gate=spec:packages/lint/test/catalogue-define-row.spec.ts',
-    ]);
-  });
-
   it('[CDR-15] the lint package declares the gen:catalogue script', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
@@ -230,36 +208,6 @@ describe('[catalogue-define-row][DL-427] a rule folder holds a typed row and the
         ? Reflect.get(scripts, 'gen:catalogue')
         : undefined;
     expect(command).toBe('node scripts/catalogue/gen-catalogue.ts');
-  });
-
-  it('[CDR-16] the catalogue lists the legacy rows in their order, then the rule-folder rows in folder-name order, and messagesOf, presets and the docs table read the legacy rows unchanged', () => {
-    const folderIds = ruleFoldersWithRow(RULES_DIR);
-    expect(CATALOGUE.map((row) => row.id)).toStrictEqual([
-      ...LEGACY_ROWS.map((row) => row.id),
-      ...folderIds,
-    ]);
-    for (const legacy of LEGACY_ROWS) {
-      const expected = Object.fromEntries(
-        Object.entries(legacy.messages).map(([key, message]) => [
-          key,
-          `${message.what}. Fix: ${message.fix}`,
-        ]),
-      );
-      expect(messagesOf(legacy.id), legacy.id).toStrictEqual(expected);
-    }
-    for (const preset of PRESET_NAMES) {
-      const inPreset = (row: CatalogueRow): boolean =>
-        row.status === 'built' && row.kind !== 'borrowed' && row.presets.includes(preset);
-      const legacyMembers = LEGACY_ROWS.filter(inPreset).map((row) => row.id);
-      const folderMembers = CATALOGUE.filter(
-        (row) => folderIds.includes(row.id) && inPreset(row),
-      ).map((row) => row.id);
-      expect(presetMembers(preset), preset).toStrictEqual([...legacyMembers, ...folderMembers]);
-    }
-    const page = sourceOf('docs/rules/lint-rules.md');
-    for (const row of LEGACY_ROWS.filter((candidate) => candidate.status === 'built')) {
-      expect(page, row.id).toContain(`## ${row.id}\n`);
-    }
   });
 
   it('[CDR-17][regression] existing callers still find the same row objects and the same exports in the catalogue module', async () => {

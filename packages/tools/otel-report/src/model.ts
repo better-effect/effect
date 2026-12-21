@@ -20,6 +20,7 @@ export type Verdict =
   | { readonly kind: 'hung-tool'; readonly tool: string; readonly age: number }
   | { readonly kind: 'hung-model'; readonly age: number }
   | { readonly kind: 'provider-errors'; readonly status: string; readonly count: number }
+  | { readonly kind: 'provider-stopped'; readonly status: string; readonly age: number }
   | { readonly kind: 'died' }
   | { readonly kind: 'ended-early' }
   | { readonly kind: 'failed-at-start' }
@@ -78,6 +79,7 @@ export interface SessionTelemetry {
   readonly counts: SessionCounts;
   readonly slow: SlowSplit;
   readonly reads: readonly ProcessFileRead[];
+  readonly compare?: ReadComparison;
 }
 
 export interface WorkerRow {
@@ -121,4 +123,25 @@ export interface SessionEvent {
   readonly tokensIn: number;
   readonly tokensOut: number;
   readonly cost: number;
+}
+
+export interface BranchDeviation {
+  readonly route: string;
+  readonly branches: readonly string[];
+}
+
+export interface OrderDeviation {
+  readonly file: string;
+  readonly before: string;
+}
+
+export interface ReadComparison {
+  readonly entry: string | undefined;
+  readonly agentsRead: boolean;
+  readonly steps: number;
+  readonly reachedSteps: number;
+  readonly skipped: readonly string[];
+  readonly twoBranches: readonly BranchDeviation[];
+  readonly offPath: readonly string[];
+  readonly outOfOrder: readonly OrderDeviation[];
 }

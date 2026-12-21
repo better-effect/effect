@@ -20,6 +20,7 @@ import {
 } from './support/project.ts';
 import { widenSpecsForUses } from '../src/repair-use-fixes.ts';
 import { parsedSource, useItem } from './support/use-items.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -336,7 +337,7 @@ async function repair(
   const dir = await makeProject({ ...files, 'package.json': '{"type":"module"}' });
   await linkWorkspace(dir, ['core']);
   const options = maxRounds === undefined ? undefined : { maxRounds };
-  const result = await repairLoop(await projectInfo(dir), ports, options);
+  const result = await valueOfOp(repairLoop(await projectInfo(dir), ports, options));
   return { dir, result, text: await readFileText(dir, 'src/a.ts') };
 }
 
@@ -364,7 +365,7 @@ describe('repair loop: call-site resolution end to end', () => {
       expect(result.remaining).toEqual([]);
       expect(result.exitCode).toBe(0);
 
-      const again = await repairLoop(await projectInfo(dir), nativePorts);
+      const again = await valueOfOp(repairLoop(await projectInfo(dir), nativePorts));
       expect(again.rounds).toBe(0);
       expect(again.changedFiles).toEqual([]);
       expect(await readFileText(dir, 'src/a.ts')).toBe(text);

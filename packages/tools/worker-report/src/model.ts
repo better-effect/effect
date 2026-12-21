@@ -25,11 +25,25 @@ export interface SlotRun {
   readonly status: string;
   readonly requestedAt: number;
   readonly completedAt: number;
+  readonly startedAt?: number | undefined;
+  readonly runID?: string | undefined;
 }
 
 export interface SlotRuns {
   readonly slot: string;
   readonly runs: readonly SlotRun[];
+  readonly threadID?: string | undefined;
+  readonly pendingRequests?: number | undefined;
+  readonly snoozedUntil?: number | undefined;
+  readonly limitResetAt?: number | undefined;
+  readonly limitRunID?: string | undefined;
+}
+
+export interface SessionLink {
+  readonly session: string;
+  readonly threadID: string;
+  readonly live: boolean;
+  readonly lastStatus: string;
 }
 
 export interface Facts {
@@ -43,9 +57,46 @@ export interface Facts {
   readonly remoteBranches: ReadonlySet<string> | undefined;
   readonly runs: readonly SlotRuns[] | undefined;
   readonly runsSource: string;
+  readonly links?: readonly SessionLink[] | undefined;
+  readonly mainClone?: Worktree | undefined;
 }
 
 export interface DiagnosisLimits {
   readonly silence: number;
   readonly failedAtStart: number;
+  readonly restartLoop: number;
+  readonly endedEarly: number;
+  readonly endedEarlyTools: number;
+  readonly looping: number;
+  readonly loopingCalls: number;
+}
+
+export interface TrackerFacts {
+  readonly claims: readonly Claim[] | undefined;
+  readonly pulls: ReadonlyMap<number, number>;
+}
+
+export interface RunSource {
+  readonly runs: readonly SlotRuns[] | undefined;
+  readonly links: readonly SessionLink[] | undefined;
+  readonly source: string;
+}
+
+export interface GitAnswer {
+  readonly failed: boolean;
+  readonly stdout: string;
+}
+
+export type GitRun = (directory: string, args: readonly string[]) => Promise<GitAnswer>;
+
+export interface ListedWorktree {
+  readonly path: string;
+  readonly branch: string | undefined;
+}
+
+export interface RepositoryFacts {
+  readonly clone: string | undefined;
+  readonly listed: readonly ListedWorktree[] | undefined;
+  readonly remoteBranches: ReadonlySet<string> | undefined;
+  readonly mainClone: Worktree | undefined;
 }

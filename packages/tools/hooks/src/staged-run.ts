@@ -1,0 +1,30 @@
+import path from 'node:path';
+import process from 'node:process';
+import { NamedError, op, runMain } from '@better-effect/kernel';
+import { EXIT_CLEAN, EXIT_SETUP } from './exit-codes.ts';
+import { takeOption } from '@better-effect/tools-io/options';
+import { hookSettingsOf } from './settings.ts';
+import { defaultTools, main, STAGED_USAGE } from './staged-checks.ts';
+
+const CONFIG_OPTION = '--config';
+
+class StagedExit extends NamedError('StagedExit')<{ readonly code: number }> {}
+
+async function staged(root: string, args: readonly string[]): Promise<number> {
+  const taken = takeOption(args, CONFIG_OPTION);
+  const settings =
+    taken.value === undefined ? undefined : hookSettingsOf(path.resolve(root, taken.value));
+  if (settings === undefined) {
+    console.error(`staged-checks: ${STAGED_USAGE}`);
+    return EXIT_SETUP;
+  }
+  return main(taken.rest, root, defaultTools(root, settings.binFolder), process.env, settings);
+}
+
+runMain(
+  op<{ errors: StagedExit }>('staged-checks-entry')(async (ctx) => {
+    const code = await staged(process.cwd(), process.argv.slice(2));
+    return code === EXIT_CLEAN ? code : ctx.fail(new StagedExit({ code }));
+  }),
+  { exitCode: (failure) => failure.code, report: false, signals: [] },
+);

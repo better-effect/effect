@@ -15,7 +15,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'String', {
       replacement: 'z.string()',
@@ -24,7 +24,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'optionalKey', {
       replacement: 'z.optional(schema)',
@@ -33,7 +33,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'annotate', {
       replacement: 'the error parameter of the zod/mini schema',
@@ -42,7 +42,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'annotateKey', {
       replacement: 'an error callback that checks issue.input === undefined',
@@ -51,7 +51,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'isNonEmpty', {
       replacement: 'z.minLength(1, { error })',
@@ -60,7 +60,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'makeFilter', {
       replacement: 'z.refine<T>(test, { error })',
@@ -69,7 +69,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Checks', 'canThrow', {
       replacement: 'the check is kept; a throw inside it is now a defect, not an issue (SP-35)',
@@ -78,7 +78,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/plans/migration-automatic-supplement.md',
+      source: 'migration-automatic-supplement',
     }),
     build('Schema', 'Type', {
       replacement: 'z.infer<typeof S> and z.input<typeof S>',
@@ -88,7 +88,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
       type: true,
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'decodeUnknownEffect', {
       replacement: 'decode(schema)',
@@ -97,7 +97,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('Schema', 'SchemaError', {
       replacement: 'ParseError',
@@ -107,7 +107,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
       type: true,
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
     build('SchemaIssue', 'makeFormatterStandardSchemaV1', {
       replacement: 'error.issues, or formatIssues(error.issues, { includeInput: true })',
@@ -116,7 +116,7 @@ function schemaSeedEntries(): readonly MappingEntry[] {
       fix: 'auto',
       rule: 'migrate-schema',
       anchor: 'rule-migrate-schema',
-      source: 'docs/architecture/arc42/G2.md',
+      source: 'G2',
     }),
   ];
 }

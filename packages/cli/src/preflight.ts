@@ -1,6 +1,8 @@
 import { join } from 'node:path';
+import { op } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { attempt } from './airlocks/attempt.ts';
-import { runtimeVersions } from './airlocks/process.ts';
+import { runtimeVersions } from './process-info.ts';
 import type { Ports } from './ports.ts';
 import type { ProjectInfo } from './types.ts';
 import { isString, propertyOf } from '@better-effect/kernel/guards';
@@ -168,14 +170,15 @@ function enginesNode(packageJson: Readonly<Record<string, unknown>>): string | u
   return propertyOf(packageJson['engines'], 'node', isString);
 }
 
-async function gitState(
-  project: ProjectInfo,
-  ports: Ports,
-): Promise<{ readonly clean: boolean; readonly gitSha: string }> {
-  const tree = await attempt(async () => await ports.git.isClean(project.cwd));
-  const head = await attempt(async () => await ports.git.headSha(project.cwd));
-  return { clean: tree.kind === 'ok' && tree.value, gitSha: head.kind === 'ok' ? head.value : '' };
-}
+const gitState = (project: ProjectInfo, ports: Ports) =>
+  op('gitState')(async (): Promise<{ readonly clean: boolean; readonly gitSha: string }> => {
+    const tree = await attempt(async () => await ports.git.isClean(project.cwd));
+    const head = await attempt(async () => await ports.git.headSha(project.cwd));
+    return {
+      clean: tree.kind === 'ok' && tree.value,
+      gitSha: head.kind === 'ok' ? head.value : '',
+    };
+  });
 
 async function findLockfile(project: ProjectInfo, ports: Ports): Promise<boolean> {
   let found = false;
@@ -202,37 +205,38 @@ function nodeStatus(
   return { version, engines, mismatch, allowed, problem };
 }
 
-export async function preflight(
+export const preflight = (
   project: ProjectInfo,
   ports: Ports,
   options?: PreflightOptions,
-): Promise<PreflightResult> {
-  const problems: string[] = [];
-  const version = options?.nodeVersion ?? runtimeVersions().node;
+): Op<PreflightResult> =>
+  op('preflight')(async (ctx): Promise<PreflightResult> => {
+    const problems: string[] = [];
+    const version = options?.nodeVersion ?? runtimeVersions().node;
 
-  const { clean, gitSha } = await gitState(project, ports);
-  if (!clean)
-    problems.push('The git working tree is not clean; commit or revert your changes first.');
+    const { clean, gitSha } = await ctx.use(gitState(project, ports));
+    if (!clean)
+      problems.push('The git working tree is not clean; commit or revert your changes first.');
 
-  if (!(await ports.fs.exists(join(project.cwd, 'package.json')))) {
-    problems.push('package.json was not found in the project root.');
-  }
+    if (!(await ports.fs.exists(join(project.cwd, 'package.json')))) {
+      problems.push('package.json was not found in the project root.');
+    }
 
-  if (!(await findLockfile(project, ports))) {
-    problems.push(
-      `No lockfile found (looked for ${LOCKFILE_NAMES.join(', ')}); a frozen install needs one.`,
-    );
-  }
+    if (!(await findLockfile(project, ports))) {
+      problems.push(
+        `No lockfile found (looked for ${LOCKFILE_NAMES.join(', ')}); a frozen install needs one.`,
+      );
+    }
 
-  const { engines, mismatch, allowed, problem } = nodeStatus(project, version, options);
-  if (problem !== undefined) problems.push(problem);
+    const { engines, mismatch, allowed, problem } = nodeStatus(project, version, options);
+    if (problem !== undefined) problems.push(problem);
 
-  const ok = problems.length === 0;
-  return {
-    ok,
-    problems,
-    gitSha,
-    node: { version, engines, mismatch, allowed },
-    exitCode: ok ? 0 : 6,
-  };
-}
+    const ok = problems.length === 0;
+    return {
+      ok,
+      problems,
+      gitSha,
+      node: { version, engines, mismatch, allowed },
+      exitCode: ok ? 0 : 6,
+    };
+  });

@@ -59,6 +59,92 @@ const NATIVE_ITEMS: readonly string[] = Object.freeze(
   ].map((id) => `\`${id}\``),
 );
 
+const STYLE_ITEMS: readonly string[] = Object.freeze([
+  '`catchAllTagDispatchToCatchTag`',
+  '`catchAllToMapError`',
+  '`catchChainToFirstSuccessOf`',
+  '`catchConditionalRefailToCatchIf`',
+  '`catchDieToOrDie`',
+  '`catchIfTagToCatchTag`',
+  '`catchRefailToTapError`',
+  '`catchTagToCatchReason`',
+  '`catchToIgnore`',
+  '`catchToOrElseSucceed`',
+  '`effectMapFlatten`',
+  '`effectMapVoid`',
+  '`effectSucceedWithUndefined`',
+  '`effectSucceedWithVoid`',
+  '`failCauseToConstructor`',
+  '`flatMapConditionalToFilterOrFail`',
+  '`flatMapIdentityToFlatten`',
+  '`flatMapIgnoredParamToAndThen`',
+  '`flatMapMapToZipWith`',
+  '`flatMapProvideServiceToProvideServiceEffect`',
+  '`flatMapToMap`',
+  '`flatMapToTap`',
+  '`mapConstToAs`',
+  '`mapMapErrorToMapBoth`',
+  '`mapSomeCatchNoSuchElement`',
+  '`mapSomeToAsSome`',
+  '`matchBooleanToIsSuccess`',
+  '`matchEffectToMapBoth`',
+  '`matchEffectToMatch`',
+  '`matchToResultOrOption`',
+  '`onExitFailureToOnError`',
+  '`optionMatchToFromOption`',
+  '`preferSucceedSomeOrNone`',
+  '`redundantMapError`',
+  '`redundantOrDie`',
+  '`resultMatchToFromResult`',
+  '`runOfExitToRunExit`',
+  '`suspendFailToFailSync`',
+  '`syncToSucceed`',
+  '`timeoutCatchTagToTimeoutOrElse`',
+  '`manualMetricTapToTrack`',
+  '`allOfMapToForEach`',
+  '`multipleCatchTag`',
+  '`provideLayerSucceedToProvideService`',
+  '`provideMergeAllToArray`',
+  '`acquireReleaseDisposable`',
+  '`deterministicKeys`',
+  '`effectDoNotation`',
+  '`effectFnOpportunity`',
+  '`effectSleepZeroToYieldNow`',
+  '`forLoopPushToForEach`',
+  '`importFromBarrel`',
+  '`missedPipeableOpportunity`',
+  '`missingConcurrencyOption`',
+  '`missingEffectServiceDependency`',
+  '`missingPipeableSignature`',
+  '`nestedEffectGenYield`',
+  '`newSchemaClass`',
+  '`preferBarrelImport`',
+  '`preferNamespaceImport`',
+  '`preferSchemaTaggedError`',
+  '`preferSchemaTypeProperty`',
+  '`preferTypedSchemaDecoder`',
+  '`raceFirstWithSleepToTimeout`',
+  '`redundantSchemaTagIdentifier`',
+  '`schemaNumber`',
+  '`schemaStructWithTag`',
+  '`schemaUnionOfLiterals`',
+  '`serviceNotAsClass`',
+  '`sqlTaggedRowTypeToSqlSchema`',
+  '`strictBooleanExpressions`',
+  '`typeUnionToSchemaUnion`',
+  '`unnecessaryArrowBlock`',
+  '`unnecessaryEffectGen`',
+  '`unnecessaryFailYieldableError`',
+  '`unnecessaryPipe`',
+  '`unnecessaryPipeChain`',
+  '`unnecessaryTypeofType`',
+  '`yieldInCallArgument`',
+]);
+
+const STYLE_HEADING = 'Style and simplification';
+
+const BORROWED_RULE_IDS: readonly string[] = Object.freeze(['no-empty']);
+
 const RULE_ID = /^[a-z]+(?:-[a-z]+)+$/u;
 
 const DISPOSITIONS: readonly string[] = Object.freeze(['covered by', 'not needed', 'open']);
@@ -130,6 +216,13 @@ const GOOD_ROWS: readonly Row[] = UPSTREAM_ITEMS.map((item) => ({
   item,
   disposition: 'not needed',
   reason: '',
+  followUp: '',
+}));
+
+const GOOD_STYLE_ROWS: readonly Row[] = STYLE_ITEMS.map((item) => ({
+  item,
+  disposition: 'not needed',
+  reason: 'a reason',
   followUp: '',
 }));
 
@@ -240,5 +333,67 @@ describe('[editor-tooling] the mapping of the Effect editor tooling and the edit
     expect(ruleProblems([covered('`no-such-rule`')], has)).toEqual([
       '`globalDateInEffect`: no-such-rule has no rule file',
     ]);
+  });
+
+  it('[ET-10] the "Style and simplification" table maps each of the 79 items exactly once, with a known disposition and an issue for each open row', () => {
+    expect(STYLE_ITEMS).toHaveLength(79);
+    expect(problemsOf(STYLE_ITEMS, rowsOf(read(PAGE), STYLE_HEADING))).toEqual([]);
+  });
+
+  it('[ET-11] every "covered by" row of the style table names a backticked id, and each of its rule ids has its rule file (the borrowed no-empty excepted)', () => {
+    const covered = rowsOf(read(PAGE), STYLE_HEADING).filter(
+      (row) => row.disposition === 'covered by',
+    );
+    expect(covered).toHaveLength(3);
+    expect(
+      ruleProblems(covered, (id) => BORROWED_RULE_IDS.includes(id) || ruleFileExists(id)),
+    ).toEqual([]);
+  });
+
+  it('[ET-12] [regression] a style table with a missing, doubled, unknown, unsettled or issue-less row is reported, and rowsOf reads only its own section', () => {
+    const target = STYLE_ITEMS[0] ?? '';
+    const changed = (change: Partial<Row>): readonly Row[] =>
+      GOOD_STYLE_ROWS.map((row) => (row.item === target ? { ...row, ...change } : row));
+    const without = GOOD_STYLE_ROWS.filter((row) => row.item !== target);
+    const twice = [...GOOD_STYLE_ROWS, ...GOOD_STYLE_ROWS.filter((row) => row.item === target)];
+    const extra = [
+      ...GOOD_STYLE_ROWS,
+      { item: 'something else', disposition: 'not needed', reason: '', followUp: '' },
+    ];
+    expect(problemsOf(STYLE_ITEMS, without)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(STYLE_ITEMS, twice)).toEqual([`${target}: not exactly once`]);
+    expect(problemsOf(STYLE_ITEMS, extra)).toEqual(['something else: not an upstream item']);
+    expect(problemsOf(STYLE_ITEMS, changed({ disposition: 'later' }))).toEqual([
+      `${target}: disposition later`,
+    ]);
+    expect(problemsOf(STYLE_ITEMS, changed({ disposition: 'open', followUp: '' }))).toEqual([
+      `${target}: open without an issue`,
+    ]);
+    const sample = [
+      '## Mapping',
+      '',
+      '| Upstream item | Disposition | Our rule or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| `alpha` | not needed | a reason | |',
+      '',
+      `## ${STYLE_HEADING}`,
+      '',
+      '| Upstream item | Disposition | Our rule or reason | Follow-up |',
+      '| --- | --- | --- | --- |',
+      '| `beta` | not needed | a reason | |',
+    ].join('\n');
+    expect(rowsOf(sample, STYLE_HEADING).map((row) => row.item)).toEqual(['`beta`']);
+    expect(rowsOf(sample, 'Mapping').map((row) => row.item)).toEqual(['`alpha`']);
+  });
+
+  it('[ET-13] the overview and layerinfo row is not needed, with the reason of #2342', () => {
+    const row = rowsOf(read(PAGE), 'Mapping').find(
+      (candidate) => candidate.item === 'CLI `overview` / `layerinfo`',
+    );
+    expect(row).toMatchObject({ disposition: 'not needed', followUp: '#2342' });
+    expect(row?.reason).toMatch(/^(?:(?!\. ).)+[^.]$/u);
+    expect(row?.reason).toBe(
+      'the source text and compiler errors already give the `wire` graph, so a command would print a second copy',
+    );
   });
 });

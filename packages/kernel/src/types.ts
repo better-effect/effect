@@ -1,9 +1,9 @@
 import type { Err, Ok, Result } from './result.ts';
 
 export interface Clock {
-  now(): number;
-  sleep(ms: number, options?: SleepOptions): Promise<void>;
-  monotonic?(): number;
+  readonly now: () => number;
+  readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
+  readonly monotonic?: () => number;
 }
 
 export type HookFields = Omit<
@@ -54,13 +54,13 @@ export interface SleepOptions {
 export interface OpContext<E, R> {
   readonly deps: R;
   readonly signal: AbortSignal;
-  use<A>(sub: Op<A, E, R>): Promise<A>;
-  fail(error: E): never;
-  now(): number;
-  sleep(ms: number, options?: SleepOptions): Promise<void>;
-  random(): number;
+  readonly use: <A>(sub: Op<A, E, R>) => Promise<A>;
+  readonly fail: (error: E) => never;
+  readonly now: () => number;
+  readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
+  readonly random: () => number;
   readonly attempt: number;
-  waitUntil(sub: Op<unknown, unknown, R>): void;
+  readonly waitUntil: (sub: Op<unknown, unknown, R>) => void;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- `{}` is the empty deps default: the neutral element of an intersection, and `{} extends R` detects optional deps
@@ -103,11 +103,11 @@ export interface SpawnOptions {
 }
 export interface Task<A, E> {
   readonly done: Promise<Result<A, E>>;
-  abort(reason?: unknown): void;
+  readonly abort: (reason?: unknown) => void;
 }
 export interface Scope<E, R> {
-  spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
-  abort(reason?: unknown): Promise<void>;
+  readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
+  readonly abort: (reason?: unknown) => Promise<void>;
   readonly size: number;
   readonly signal: AbortSignal;
 }

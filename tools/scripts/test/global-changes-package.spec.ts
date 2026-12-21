@@ -3,8 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { describe, expect, it } from '@rstest/core';
-import { parseJson } from '../airlocks/script-io.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 import { field } from './support/banned-words-workspace.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -64,7 +64,7 @@ describe('global-changes package', () => {
     const target = field(field(data, 'targets'), 'run');
     expect(field(target, 'cache')).toBe(false);
     expect(field(target, 'dependsOn')).toStrictEqual(['^build']);
-    expect(field(field(target, 'options'), 'command')).toBe(`node ${ENTRY}`);
+    expect(field(field(target, 'options'), 'command')).toBe(`node ${ENTRY} --packages packages`);
   });
 
   it('[GCP-03] the built-globals gate target runs the packaged tool without a recursive task run (valid)', async () => {
@@ -82,7 +82,9 @@ describe('global-changes package', () => {
       timeout: PROCESS_TIMEOUT_MS,
     });
     expect(ran.status).toBe(2);
-    expect(ran.stderr).toContain('usage: check-built-globals.ts (no arguments)');
+    expect(ran.stderr).toContain(
+      'usage: check-built-globals.ts --packages <folder of the packages>',
+    );
   });
 
   it('[GCP-05] the four old files under tools/scripts do not exist and the project config names none of them (invalid)', () => {

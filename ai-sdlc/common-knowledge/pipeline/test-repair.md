@@ -2,7 +2,7 @@
 
 Some bugs live inside a frozen path: a spec, a test helper or a fixture (for example under `tools/scripts/test/**` or `packages/*/test/**`). GREEN may not touch those, so RED fixes them alone:
 
-1. The plan lists only RED files and says "test repair (Q75)". Its GREEN list is empty.
+1. The plan lists only RED files and says "test repair". Its GREEN list is empty.
 2. RED commit 1 (`test(<pkg>): <what> red`) adds a failing case that shows the bug. CI is red on purpose.
 3. RED commit 2 (`test(<pkg>): <what>`) fixes the bug. Every case passes.
 4. If no test can reproduce the bug (for example runner speed), RED makes one commit, and the plan names the evidence (a CI log, a measurement).

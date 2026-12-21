@@ -11,7 +11,7 @@ export const TYPESCRIPT_ESLINT_PREFIX = '@typescript-eslint/';
 export const OXLINT_TYPESCRIPT_PREFIX = 'typescript/';
 export const BETTER_EFFECT_PREFIX = '@better-effect/';
 export const LOCAL_PREFIX = 'local/';
-export const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
+export const ROWS_FILE = 'tools/config/lint/borrowed.ts';
 export const LINT_TOOLS: readonly LintTool[] = Object.freeze(['eslint', 'oxlint']);
 export const OXLINT_CORE_SCOPE = 'eslint';
 

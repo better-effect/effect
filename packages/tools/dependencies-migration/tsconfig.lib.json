@@ -9,13 +9,19 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../pick/tsconfig.lib.json"
+      "path": "../../ai-sdlc/tools/pick/tsconfig.lib.json"
     },
     {
       "path": "../io/tsconfig.lib.json"
     },
     {
+      "path": "../../schedule/tsconfig.lib.json"
+    },
+    {
       "path": "../../kernel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../core/tsconfig.lib.json"
     }
   ]
 }

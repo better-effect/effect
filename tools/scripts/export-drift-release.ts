@@ -1,7 +1,7 @@
 import { err, ok } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import ts from 'typescript';
-import { parseSource } from './typescript-source.ts';
+import { parseSource } from '@better-effect/tools-io/typescript-source';
 import type { TreeError } from './export-drift-error.ts';
 import type { ModuleFile, PinnedTree } from './export-drift-tree.ts';
 

@@ -10,6 +10,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -84,7 +85,9 @@ interface Migrated {
 }
 
 async function codemod(dir: string, file: string): Promise<CodemodResult> {
-  return runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts);
+  return valueOfOp(
+    runCodemod({ cwd: dir, files: [file], plugin: await loadRealPlugin() }, realPorts),
+  );
 }
 
 async function migrate(file: string, source: string): Promise<Migrated> {
@@ -163,7 +166,7 @@ describe('codemod over the cache lookup leftovers (T-1414)', () => {
     const { dir, text, result } = await migrate('src/unnameable.ts', UNNAMEABLE);
     expect(text).toContain("Cache.make({ lookup: loads['a'], capacity: 4 })");
     expect(text).not.toContain('memo(');
-    const residual = result.residual.map((site) => `${site.rule}:${site.messageId}`);
+    const residual = result.residual.map((site) => `${site.rule}:${site.messageID}`);
     expect(residual).toContain('migrate-cache:fallbackCacheShape');
     await expectStable(dir, 'src/unnameable.ts', text);
   }, 120_000);

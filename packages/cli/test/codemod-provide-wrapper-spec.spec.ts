@@ -11,6 +11,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -79,9 +80,9 @@ async function migrate(): Promise<{
     Object.fromEntries(
       await Promise.all(FILES.map(async (file) => [file, await readFileText(dir, file)] as const)),
     );
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   const first = await read();
-  expect((await runCodemod(options, realPorts)).errors).toStrictEqual([]);
+  expect((await valueOfOp(runCodemod(options, realPorts))).errors).toStrictEqual([]);
   return { dir, first, second: await read() };
 }
 

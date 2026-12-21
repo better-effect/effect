@@ -9,6 +9,10 @@ export interface RuleOptions {
         readonly allowDirs?: readonly string[];
         readonly airlockModules?: readonly string[];
     };
+    'fallible-returns-result': {
+        readonly airlockDirs?: readonly string[];
+        readonly airlockModules?: readonly string[];
+    };
     'no-suspicious-duration': {
         readonly minMs?: number;
     };

@@ -29,6 +29,31 @@ export const LOGGING_TO_SERVICES_CASES: readonly SiteCase[] = [
     code: "import { Effect, Logger } from 'effect';\nconst l = Logger.layer([Logger.make(({ logLevel, message }) => console.log(logLevel.label, String(message)))]);",
   },
   {
+    rule: 'migrate-option',
+    messageId: 'autoType',
+    code: "import { Option } from 'effect';\ndeclare const a: Option.Option<string>;",
+  },
+  {
+    rule: 'migrate-option',
+    messageId: 'autoConstruct',
+    code: "import { Option } from 'effect';\nconst x: Option.Option<number> = Option.some(1);",
+  },
+  {
+    rule: 'migrate-option',
+    messageId: 'autoTest',
+    code: "import { Option } from 'effect';\ndeclare const a: unknown;\nexport const r = Option.isSome(a);",
+  },
+  {
+    rule: 'migrate-option',
+    messageId: 'autoMatch',
+    code: "import { Option } from 'effect';\ndeclare const a: unknown;\nexport const r = Option.match(a, { onNone: () => 0, onSome: (v) => 1 });",
+  },
+  {
+    rule: 'migrate-option',
+    messageId: 'autoGetOrElse',
+    code: "import { Option } from 'effect';\ndeclare const a: unknown;\nexport const r = Option.getOrElse(a, () => 0);",
+  },
+  {
     rule: 'migrate-pipe',
     messageId: 'autoPipe',
     code: "import * as Effect from 'effect/Effect';\nx.pipe(Effect.map(f));",

@@ -6,6 +6,7 @@ import { early, flush } from './support/ops.ts';
 
 const MINUTE = 60_000;
 
+// eslint-disable-next-line @typescript-eslint/promise-function-async -- return the tracked sleep chain without an extra microtask
 function record(clock: FakeClock, ms: number, log: string[], name: string): Promise<void> {
   return early(
     clock.sleep(ms).then(() => {
@@ -141,10 +142,15 @@ describe('kernel/fake-clock', () => {
   it('[new] a start that is not finite and a movement that is invalid throw a RangeError', () => {
     expect(() => fakeClock({ now: Number.NaN })).toThrow(RangeError);
     const clock = fakeClock({ now: 42 });
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.advance(-1)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.advance(Number.NaN)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.advance(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.set(Number.NaN)).toThrow(RangeError);
+    // eslint-disable-next-line @typescript-eslint/promise-function-async -- invalid clock movements must throw synchronously
     expect(() => clock.set(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
     expect(clock.now()).toBe(42);
   });
@@ -163,6 +169,7 @@ describe('kernel/fake-clock', () => {
   it('[new] a sleep of 0, below 0 or NaN never creates a virtual timer in either mode', async () => {
     for (const mode of ['virtual', 'real'] as const) {
       const clock = fakeClock({ now: 7, sleep: mode });
+      // eslint-disable-next-line @typescript-eslint/promise-function-async -- Promise.all observes the original tracked sleeps
       const sleeps = [0, -1, Number.NaN].map((ms) => early(clock.sleep(ms)));
       expect(clock.pending).toEqual([]);
       await Promise.all(sleeps);

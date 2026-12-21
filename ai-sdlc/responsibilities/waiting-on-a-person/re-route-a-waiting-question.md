@@ -12,7 +12,7 @@
 
 - Take the oldest such issues first. Stop after <fact>limits:re-route</fact>.
 - Read its newest question again. Follow `ai-sdlc/routes/when-you-need-a-decision.md` for it, as the worker that asked it should have done.
-- A written rule settles it: post the <fact>tracker.markers:settled</fact> marker, remove the label <fact>tracker.labels:waiting-on-a-person</fact>, and take the step that the rule names. Example: a frozen test or a file that the plan does not list is a plan gap. Post the <fact>tracker.markers:plan-gap</fact> marker and move the issue to plan. A hook that cannot run at RED because a source line is missing is a plan gap too: `ai-sdlc/common-knowledge/commands/stubs.md`.
+- A written rule settles it: post the <fact>tracker.markers:settled</fact> marker, remove the label <fact>tracker.labels:waiting-on-a-person</fact>, and take the step that the rule names. Example: a frozen test or a file that the plan does not list is a plan gap. Post the <fact>tracker.markers:plan-gap</fact> marker and move the issue to plan. A hook that cannot run at RED because a source line is missing is a plan gap too: `ai-sdlc/repository/knowledge/stubs.md`.
 - Models may decide it: file the model decision, remove the label <fact>tracker.labels:waiting-on-a-person</fact>, and make the item depend on the decision issue.
 - Only a case that models never decide keeps the label.
 

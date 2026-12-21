@@ -9,3 +9,4 @@
 - The last line starts with "Otherwise". It is the default.
 - A route switches on one thing only. For a second thing, the default line names a second route.
 - A route holds no work and no knowledge.
+- Each line maps to a row of the transition table, or to a line that moves no stage: `ai-sdlc/common-knowledge/states/transition-table.md`.

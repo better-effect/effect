@@ -69,11 +69,11 @@ export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>):
 // @public (undocumented)
 export interface Clock {
     // (undocumented)
-    monotonic?(): number;
+    readonly monotonic?: () => number;
     // (undocumented)
-    now(): number;
+    readonly now: () => number;
     // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
 }
 
 // @public (undocumented)
@@ -134,13 +134,13 @@ export type FailureClass = abstract new (...args: never[]) => unknown;
 // @public (undocumented)
 export interface FakeClock extends Clock {
     // (undocumented)
-    advance(ms: number): Promise<void>;
+    readonly advance: (ms: number) => Promise<void>;
     // (undocumented)
-    monotonic(): number;
+    readonly monotonic: () => number;
     // (undocumented)
     readonly pending: readonly number[];
     // (undocumented)
-    set(time: number): Promise<void>;
+    readonly set: (time: number) => Promise<void>;
 }
 
 // @public (undocumented)
@@ -260,19 +260,19 @@ export interface OpContext<E, R> {
     // (undocumented)
     readonly deps: R;
     // (undocumented)
-    fail(error: E): never;
+    readonly fail: (error: E) => never;
     // (undocumented)
-    now(): number;
+    readonly now: () => number;
     // (undocumented)
-    random(): number;
+    readonly random: () => number;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
     // (undocumented)
-    use<A>(sub: Op<A, E, R>): Promise<A>;
+    readonly use: <A>(sub: Op<A, E, R>) => Promise<A>;
     // (undocumented)
-    waitUntil(sub: Op<unknown, unknown, R>): void;
+    readonly waitUntil: (sub: Op<unknown, unknown, R>) => void;
 }
 
 // @public (undocumented)
@@ -406,13 +406,13 @@ export type RunnableOp = Op<unknown, unknown, unknown>;
 // @public (undocumented)
 export interface Scope<E, R> {
     // (undocumented)
-    abort(reason?: unknown): Promise<void>;
+    readonly abort: (reason?: unknown) => Promise<void>;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
     readonly size: number;
     // (undocumented)
-    spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
+    readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
 }
 
 // @public (undocumented)
@@ -467,7 +467,7 @@ export type SyncResult<A, E> = Exclude<Result<A, E>, {
 // @public (undocumented)
 export interface Task<A, E> {
     // (undocumented)
-    abort(reason?: unknown): void;
+    readonly abort: (reason?: unknown) => void;
     // (undocumented)
     readonly done: Promise<Result<A, E>>;
 }

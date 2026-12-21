@@ -9,6 +9,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -138,9 +139,11 @@ describe('codemod with plain deps imports', () => {
         'src/app.ts': APP_SRC,
       });
       const plugin = await loadRealPlugin();
-      const result = await runCodemod(
-        { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
-        realPorts,
+      const result = await valueOfOp(
+        runCodemod(
+          { cwd: dir, files: ['src/store.ts', 'src/provide.ts', 'src/app.ts'], plugin },
+          realPorts,
+        ),
       );
       expect(result.errors).toStrictEqual([]);
       expect(await readFileText(dir, 'src/store.ts')).toContain(

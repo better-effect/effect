@@ -2,19 +2,12 @@ import path from 'node:path';
 import { causeOf, ok, op, panic, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { readText } from '@better-effect/tools-io';
-import { allowedId, collectSpecIds, fromIo, loadRowsByPackage, readList } from './files.ts';
+import { collectSpecIDs, fromIo, loadRowsByPackage, ROWS_SUFFIX } from './files.ts';
 import type { Failure, Options, Paths, Step } from './files.ts';
 import { computeCoverage, parseRows } from './ledger.ts';
-import type { LedgerRow, PackageCoverage } from './ledger.ts';
-import { openRatchet } from './ratchet.ts';
-import type { Comparison } from './ratchet.ts';
+import type { PackageCoverage } from './ledger.ts';
+import { changedPaths, DEFAULT_BASE, isTouched } from './touched.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';
-
-export const DEFAULT_ROWS_DIR = 'ai-plans/rows';
-export const DEFAULT_LEDGER = 'docs/specs/behaviour-ledger-all.jsonl';
-export const DEFAULT_ALLOW_FILE = 'docs/specs/out-of-scope.json';
-export const DEFAULT_ENFORCED_FILE = 'tools/scripts/coverage-enforced.json';
-export const DEFAULT_PACKAGES_ROOT = 'packages';
 
 const EXIT_PASSED = 0;
 const EXIT_FAILED = 1;
@@ -23,20 +16,20 @@ const EXIT_USAGE = 2;
 const VALUE_FLAGS: readonly string[] = Object.freeze([
   '--rows',
   '--ledger',
-  '--allow',
-  '--enforced',
   '--packages-root',
   '--base',
 ]);
 
-function optionsFrom(values: ReadonlyMap<string, string>, json: boolean): Options {
+const REQUIRED_FLAGS: readonly string[] = Object.freeze(['--rows', '--ledger', '--packages-root']);
+
+function optionsFrom(values: ReadonlyMap<string, string>, json: boolean): Options | string {
+  const missing = REQUIRED_FLAGS.find((flag) => !values.has(flag));
+  if (missing !== undefined) return `missing argument: ${missing}`;
   return {
-    rows: values.get('--rows') ?? DEFAULT_ROWS_DIR,
-    ledger: values.get('--ledger') ?? DEFAULT_LEDGER,
-    allow: values.get('--allow') ?? DEFAULT_ALLOW_FILE,
-    enforced: values.get('--enforced') ?? DEFAULT_ENFORCED_FILE,
-    packagesRoot: values.get('--packages-root') ?? DEFAULT_PACKAGES_ROOT,
-    base: values.get('--base'),
+    rows: values.get('--rows') ?? '',
+    ledger: values.get('--ledger') ?? '',
+    packagesRoot: values.get('--packages-root') ?? '',
+    base: values.get('--base') ?? DEFAULT_BASE,
     json,
   };
 }
@@ -74,113 +67,105 @@ function parseArgs(args: readonly string[]): Options | string {
   return optionsFrom(values, json);
 }
 
-function formatPackage(item: PackageCoverage): string[] {
-  const pending = !item.enforced && item.uncovered.length > 0 ? ' (pending)' : '';
-  const lines = [
-    `${item.name}: ${String(item.covered)}/${String(item.spec)} spec rows covered${pending}, ${String(item.allowed)} allowed, ${String(item.open)} open, ${String(item.na)} na`,
-  ];
-  for (const id of item.enforced ? item.uncovered : []) {
-    lines.push(`  ${id}`);
-  }
-  return lines;
+interface Finding {
+  readonly name: string;
+  readonly id: string;
+  readonly touched: boolean;
+}
+
+function findingsOf(
+  coverage: readonly PackageCoverage[],
+  changed: ReadonlySet<string>,
+  options: Options,
+  paths: Paths,
+): readonly Finding[] {
+  const folder = paths.display(options.packagesRoot);
+  const rowsDir = paths.display(options.rows);
+  return coverage.flatMap((item) => {
+    const touched = isTouched(
+      changed,
+      `${folder}/${item.name}`,
+      `${rowsDir}/${item.name}${ROWS_SUFFIX}`,
+    );
+    return item.uncovered.map((id) => ({ name: item.name, id, touched }));
+  });
+}
+
+function formatFinding({ name, id }: Finding): string {
+  return `${name}: spec row ${id} has no test titled [${id}]`;
 }
 
 function report(
   coverage: readonly PackageCoverage[],
   errors: readonly string[],
+  findings: readonly Finding[],
   json: boolean,
 ): void {
+  const warnings = findings.filter(({ touched }) => !touched);
+  const failures = findings.filter(({ touched }) => touched);
   if (json) {
     console.log(
-      JSON.stringify(errors.length > 0 ? { packages: coverage, errors } : { packages: coverage }),
+      JSON.stringify({
+        packages: coverage,
+        warnings: warnings.map(formatFinding),
+        failures: failures.map(formatFinding),
+        ...(errors.length > 0 ? { errors } : {}),
+      }),
     );
     return;
   }
   for (const item of coverage) {
-    for (const line of formatPackage(item)) {
-      console.log(line);
-    }
+    console.log(
+      `${item.name}: ${String(item.covered)}/${String(item.spec)} spec rows covered, ${String(item.open)} open, ${String(item.na)} na`,
+    );
   }
-  for (const message of errors) {
-    console.error(message);
-  }
+  for (const finding of warnings) console.warn(`warning: ${formatFinding(finding)}`);
+  for (const finding of failures) console.error(formatFinding(finding));
+  for (const message of errors) console.error(message);
+  console.log(
+    `behaviour-coverage: ${String(warnings.length)} warnings in untouched packages, ${String(failures.length)} findings in touched packages`,
+  );
 }
 
 function finish(
-  json: boolean,
+  options: Options,
   coverage: readonly PackageCoverage[],
   found: readonly string[],
-  comparison: Comparison | undefined,
+  findings: readonly Finding[],
 ): number {
-  const errors = [...found, ...(comparison?.errors ?? [])];
-  report(coverage, errors, json);
-  if (comparison !== undefined && errors.length === 0 && !json) {
-    console.log(comparison.closing);
-  }
-  return errors.length > 0 ? EXIT_FAILED : EXIT_PASSED;
-}
-
-interface Lists {
-  readonly ledgerIds: ReadonlySet<string>;
-  readonly allowed: ReadonlySet<string>;
-  readonly enforced: ReadonlySet<string>;
-}
-
-function readLists(options: Options, paths: Paths): Step<Lists> {
-  const ledger = fromIo(readText(paths.resolve(options.ledger)));
-  if (ledger.kind !== 'ok') return ledger;
-  const rows = parseRows(ledger.value, paths.display(options.ledger));
-  if (rows.kind !== 'ok') return rows;
-  const allowed = readList(paths.resolve(options.allow), 'rows', allowedId);
-  if (allowed.kind !== 'ok') return allowed;
-  const enforced = readList(paths.resolve(options.enforced), 'packages', (entry) =>
-    typeof entry === 'string' ? entry : undefined,
-  );
-  if (enforced.kind !== 'ok') return enforced;
-  return ok({
-    ledgerIds: new Set(rows.value.map((row) => row.id)),
-    allowed: new Set(allowed.value),
-    enforced: new Set(enforced.value),
-  });
+  report(coverage, found, findings, options.json);
+  const failed = found.length > 0 || findings.some(({ touched }) => touched);
+  return failed ? EXIT_FAILED : EXIT_PASSED;
 }
 
 interface Head {
   readonly coverage: readonly PackageCoverage[];
   readonly errors: readonly string[];
-  readonly rowsByPackage: ReadonlyMap<string, readonly LedgerRow[]>;
 }
 
-function headCoverage(options: Options, paths: Paths, lists: Lists): Step<Head> {
-  const { ledgerIds, allowed, enforced } = lists;
-  const errors = [...allowed]
-    .filter((id) => !ledgerIds.has(id))
-    .map((id) => `unknown ledger id ${id} in allow-list`);
-  const specIds = collectSpecIds(options, paths, ledgerIds, errors);
-  if (specIds.kind !== 'ok') return specIds;
-  const rows = loadRowsByPackage(options, paths);
+function headCoverage(options: Options, paths: Paths): Step<Head> {
+  const ledger = fromIo(readText(paths.resolve(options.ledger)));
+  if (ledger.kind !== 'ok') return ledger;
+  const rows = parseRows(ledger.value, paths.display(options.ledger));
   if (rows.kind !== 'ok') return rows;
-  const rowsByPackage = rows.value;
-  const coverage = computeCoverage({ rowsByPackage, specIds: specIds.value, allowed, enforced });
-  for (const item of coverage) {
-    if (item.enforced && item.uncovered.length > 0) {
-      errors.push(`${item.name}: ${String(item.uncovered.length)} uncovered spec rows`);
-    }
-  }
-  return ok({ coverage, errors, rowsByPackage });
+  const ledgerIDs = new Set(rows.value.map((row) => row.id));
+  const errors: string[] = [];
+  const specIDs = collectSpecIDs(options, paths, ledgerIDs, errors);
+  if (specIDs.kind !== 'ok') return specIDs;
+  const loaded = loadRowsByPackage(options, paths);
+  if (loaded.kind !== 'ok') return loaded;
+  const coverage = computeCoverage({ rowsByPackage: loaded.value, specIDs: specIDs.value });
+  return ok({ coverage, errors });
 }
 
 function execute(options: Options, paths: Paths): Step<number> {
-  const ratchet =
-    options.base === undefined ? ok(undefined) : openRatchet(options.base, options, paths);
-  if (ratchet.kind !== 'ok') return ratchet;
-  const lists = readLists(options, paths);
-  if (lists.kind !== 'ok') return lists;
-  const head = headCoverage(options, paths, lists.value);
+  const changed = changedPaths(paths.cwd, options.base);
+  if (changed.kind !== 'ok') return changed;
+  const head = headCoverage(options, paths);
   if (head.kind !== 'ok') return head;
-  const { coverage, errors, rowsByPackage } = head.value;
-  const compared = ratchet.value?.({ rowsByPackage, allowed: lists.value.allowed });
-  if (compared !== undefined && compared.kind !== 'ok') return compared;
-  return ok(finish(options.json, coverage, errors, compared?.value));
+  const { coverage, errors } = head.value;
+  const findings = findingsOf(coverage, changed.value, options, paths);
+  return ok(finish(options, coverage, errors, findings));
 }
 
 const program = (options: Options, paths: Paths): Op<number, Failure> =>

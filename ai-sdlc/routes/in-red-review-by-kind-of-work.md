@@ -10,6 +10,7 @@
 - When the change only renames names: read `ai-sdlc/responsibilities/red-review/check-a-rename-repair.md`.
 - When the newest marker is "tests carried": read `ai-sdlc/responsibilities/red-review/check-carried-tests.md`.
 - When the tests changed a public declaration: read `ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md`.
+- When the newest marker is "tests ready", and a "changes requested" verdict of red review came before it with no "dispute accepted" after that verdict: the tests ready marker repairs the findings of that verdict. It is no test repair. Read `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 - Otherwise: read `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 
 </switch>
