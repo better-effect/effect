@@ -2,7 +2,7 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { NamedError } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { Exec, Fs, Git, Ports } from '../src/ports.ts';
 import { PLAN_HEAD_SHA } from '../src/upgrade/guarded-ports.ts';
 import { acquirePlanWorkspace } from '../src/upgrade/workspace.ts';

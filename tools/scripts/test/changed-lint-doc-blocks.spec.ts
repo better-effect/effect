@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { commitAll } from './support/isolated-git.ts';
+import { commitAll } from '@better-effect/tools-test-support/isolated-git';
 import {
   ANSWER,
   DEAD_LINK,

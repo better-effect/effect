@@ -5,6 +5,7 @@ import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { YagniRule } from '../../src/kit/create-rule.ts';
 import { presets, renderOxlintPreset } from '../../src/presets.ts';
+import type { PresetRules } from '../../src/presets.ts';
 import { rowOf } from '../../src/catalogue.ts';
 import { rules } from '../../src/rules/index.ts';
 import { PLATFORM_ERROR_CLASSES, noGenericErrorRule } from '../../src/rules/no-generic-error.ts';
@@ -112,6 +113,7 @@ const PLATFORM_BASES = [
 const FAILED_CLASS = (base: string): string => `export class Failed extends ${base} {}`;
 
 const KERNEL_SCOPE_FILE = 'packages/kernel/src/scope.ts';
+const KERNEL_OPTIONS: unknown[] = [{ kernelDirs: ['packages/kernel'] }];
 
 const invalid: readonly InvalidCase[] = [
   reported(
@@ -275,20 +277,35 @@ const invalid: readonly InvalidCase[] = [
     'Failed',
     'Error',
   ),
+  {
+    ...reportedClass(
+      'a folder that only starts with packages/kernel is not exempt',
+      FAILED_CLASS('Error'),
+      1,
+      8,
+      'Failed',
+      'Error',
+      'packages/kernel-tools/src/x.ts',
+    ),
+    options: KERNEL_OPTIONS,
+  },
+  {
+    ...reported(
+      '[regression] the kernel exemption does not cover `new Error`',
+      "export const failure = new Error('x');",
+      1,
+      24,
+      KERNEL_SCOPE_FILE,
+    ),
+    options: KERNEL_OPTIONS,
+  },
   reportedClass(
-    'a folder that only starts with packages/kernel is not exempt',
+    'without kernelDirs no folder is exempt, so the rule holds no path of a repository',
     FAILED_CLASS('Error'),
     1,
     8,
     'Failed',
     'Error',
-    'packages/kernel-tools/src/x.ts',
-  ),
-  reported(
-    '[regression] the kernel exemption does not cover `new Error`',
-    "export const failure = new Error('x');",
-    1,
-    24,
     KERNEL_SCOPE_FILE,
   ),
 ];
@@ -348,21 +365,30 @@ const valid: readonly ValidCase[] = [
         filename,
       ),
   ),
-  accepted(
-    '[regression] valid, a class that extends Error is exempt in the kernel',
-    FAILED_CLASS('Error'),
-    KERNEL_SCOPE_FILE,
-  ),
-  accepted(
-    '[regression] valid, a class that extends TypeError is exempt in the kernel',
-    FAILED_CLASS('TypeError'),
-    KERNEL_SCOPE_FILE,
-  ),
-  accepted(
-    '[regression] valid, a class that extends Error is exempt in a nested kernel folder',
-    FAILED_CLASS('Error'),
-    'packages/kernel/src/deep/nested.ts',
-  ),
+  {
+    ...accepted(
+      '[regression] valid, a class that extends Error is exempt in a kernelDirs folder',
+      FAILED_CLASS('Error'),
+      KERNEL_SCOPE_FILE,
+    ),
+    options: KERNEL_OPTIONS,
+  },
+  {
+    ...accepted(
+      '[regression] valid, a class that extends TypeError is exempt in a kernelDirs folder',
+      FAILED_CLASS('TypeError'),
+      KERNEL_SCOPE_FILE,
+    ),
+    options: KERNEL_OPTIONS,
+  },
+  {
+    ...accepted(
+      '[regression] valid, a class that extends Error is exempt in a nested kernelDirs folder',
+      FAILED_CLASS('Error'),
+      'packages/kernel/src/deep/nested.ts',
+    ),
+    options: KERNEL_OPTIONS,
+  },
   accepted(
     'valid, the `unreachable` form of that throw',
     lines(
@@ -564,18 +590,22 @@ describe('no-generic-error beyond the case table', () => {
     ).toStrictEqual([]);
   });
 
-  it('[no-generic-error] [regression] the options schema rejects any option', () => {
+  it('[no-generic-error] [regression] the options schema takes kernelDirs and rejects any other option', () => {
     expect(optionsError('no-generic-error', schemaProbe, [{ allow: ['Error'] }])).toMatch(
-      /should NOT have more than 0 items/,
+      /should NOT have additional properties/,
+    );
+    expect(optionsError('no-generic-error', schemaProbe, [{ kernelDirs: [''] }])).toMatch(
+      /should NOT be shorter than 1 characters/,
     );
     expect(optionsError('no-generic-error', schemaProbe, [])).toBeUndefined();
+    expect(optionsError('no-generic-error', schemaProbe, KERNEL_OPTIONS)).toBeUndefined();
   });
 
   it('[no-generic-error] the rule loads with no options', () => {
     expect(acceptsOptions('no-generic-error', noGenericErrorRule, [])).toBe(true);
   });
 
-  it('[no-generic-error] is registered, at error in recommended, strict and migrate-from-effect, in both oxlint JSON presets, and not in typed', () => {
+  it('[no-generic-error] is registered, at error in recommended, strict and migrate-from-effect, in both oxlint JSON presets, and not in the type-checked tiers', () => {
     expect(rules['no-generic-error']).toBe(noGenericErrorRule);
     expect(rowOf('no-generic-error')?.presets).toStrictEqual([
       'recommended',
@@ -584,7 +614,10 @@ describe('no-generic-error beyond the case table', () => {
     ]);
     for (const name of ['recommended', 'strict', 'migrate-from-effect'] as const)
       expect(presets[name]['@better-effect/no-generic-error'], name).toBe('error');
-    expect(Object.keys(presets.typed)).not.toContain('@better-effect/no-generic-error');
+    const presetMap: Readonly<Record<string, PresetRules | undefined>> = presets;
+    for (const name of ['recommended-type-checked', 'strict-type-checked']) {
+      expect(Object.keys(presetMap[name] ?? {})).not.toContain('@better-effect/no-generic-error');
+    }
     for (const name of ['recommended', 'migrate-from-effect'] as const) {
       expect(renderOxlintPreset(name), name).toContain(
         '"@better-effect/no-generic-error": "error"',

@@ -97,6 +97,7 @@ function ruleMetaTable(): Readonly<Partial<Record<RuleId, Meta>>> {
       semantics: ['SP-08'],
     },
     'migrate-tagged-error': { ...CORE, deviations: ['DV-19'] },
+    'migrate-option': { ...CORE, outcome: 'inferred', semantics: ['SP-07'] },
     'migrate-promise-interop': {
       ...CORE,
       outcome: 'inferred',
@@ -227,6 +228,7 @@ function keyMetaTable(): Readonly<Record<string, Partial<Meta>>> {
     'Effect.fail': { semantics: ['SP-08'] },
     'Effect.die': { semantics: ['SP-08'] },
     'Effect.flip': { outcome: 'inferred' },
+    'Effect.uninterruptible': { semantics: ['SP-10'], decisions: ['D-38'] },
     'Effect.andThen': { outcome: 'inferred' },
     'Effect.flatMap': { outcome: 'inferred' },
     'Effect.filterOrFail': { outcome: 'inferred' },

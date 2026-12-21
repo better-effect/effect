@@ -11,8 +11,8 @@ import {
   isolatedGitEnvironment,
   repositoryState,
   writeTree,
-} from './support/isolated-git.ts';
-import type { GitEnvironment } from './support/isolated-git.ts';
+} from '@better-effect/tools-test-support/isolated-git';
+import type { GitEnvironment } from '@better-effect/tools-test-support/isolated-git';
 
 const BASE = 'origin/main';
 const GIT_TIMEOUT_MS = 240_000;
@@ -102,6 +102,22 @@ describe('[changed-lint-files] the files a change touches', () => {
       'packages/tools/a/rslib.config.ts',
       'packages/tools/a/README.md',
       'packages/tools/a/src/fixtures/x.ts',
+    ];
+    expect(inside.filter(inScope)).toStrictEqual(inside);
+    expect(outside.filter(inScope)).toStrictEqual([]);
+  });
+
+  it('[CLF-12] sources of an AI SDLC tool package and the AI SDLC tool tests are in scope, their config is not', () => {
+    const inside = [
+      'packages/ai-sdlc/tools/pick/src/x.ts',
+      'packages/ai-sdlc/tools/pick/src/airlocks/b.ts',
+      'packages/ai-sdlc/tools/test/x.spec.ts',
+      'packages/ai-sdlc/tools/test/support/y.ts',
+    ];
+    const outside = [
+      'packages/ai-sdlc/tools/rstest.config.ts',
+      'packages/ai-sdlc/tools/pick/project.json',
+      'packages/ai-sdlc/tools/test/fixtures/x.ts',
     ];
     expect(inside.filter(inScope)).toStrictEqual(inside);
     expect(outside.filter(inScope)).toStrictEqual([]);

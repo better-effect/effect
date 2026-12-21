@@ -111,6 +111,7 @@ describe('catalogue rows', () => {
       'migrate-logging',
       'migrate-schema',
       'migrate-imports',
+      'migrate-option',
       'migrate-pipe',
     ]) {
       expect(migrateIds).toContain(id);
@@ -151,7 +152,9 @@ describe('catalogue and the registered rules', () => {
   });
 
   it('[catalogue] every built row that is not borrowed has a registered rule', () => {
-    const built = CATALOGUE.filter((row) => row.status === 'built' && row.kind !== 'borrowed');
+    const built = CATALOGUE.filter(
+      (row) => row.status === 'built' && row.kind !== 'borrowed' && row.engine !== 'L3',
+    );
     expect(built.length).toBeGreaterThan(0);
     for (const row of built) expect(isRegisteredByRow(row)).toBe(true);
   });
@@ -170,6 +173,7 @@ describe('catalogue and the registered rules', () => {
       'await-thenable',
       'consistent-type-assertions',
       'consistent-type-imports',
+      'naming-convention',
       'no-async-promise-executor',
       'no-empty',
       'no-eval',
@@ -180,10 +184,12 @@ describe('catalogue and the registered rules', () => {
       'no-new-func',
       'no-promise-executor-return',
       'no-unsafe-finally',
+      'no-unsafe-type-assertion',
       'only-throw-error',
       'prefer-promise-reject-errors',
       'preserve-caught-error',
       'return-await',
+      'strict-boolean-expressions',
       'switch-exhaustiveness-check',
       'use-unknown-in-catch-callback-variable',
     ]);

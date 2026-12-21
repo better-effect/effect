@@ -1,7 +1,7 @@
 # Limits
 
 - `pr-size`: PR size. Aim for at most 1000 added lines. The hard limit is 2000 added lines. Lines of `.spec.ts` files and of generated files are not counted. Deleted lines are free.
-- `module-lines`: A module has at most 400 lines.
+- `module-lines`: A module has at most 400 lines. Count the lines of the file as the formatter writes it: run <action>build:format-files</action> on the file first.
 - `process-file-lines`: A file in the process docs has at most 400 lines.
 - `log-rotation`: A log issue rotates at 2000 comments, 80% of the tracker limit of 2500.
 - `sweep-note-lines`: A sweep note has at most 12 lines.
@@ -14,7 +14,23 @@
 - `re-route`: At most five waiting questions re-routed in one sweep.
 - `naming`: At most ten new questions in one naming pass.
 - `sweep`: The sweep runs every 5 minutes.
-- `watch`: The watch runs every 30 minutes. The sweep note must be younger than 20 minutes.
+- `watch`: The watch runs every 15 minutes. The sweep note must be younger than 20 minutes. The watch note must be younger than 45 minutes.
+- `queued-run`: A queued run is stuck when it waited more than 15 minutes and no run of its slot is active.
+- `active-run`: An active run is stuck when it is older than 120 minutes and its slot holds no claim with a beat younger than the silence limit.
+- `hung-tool`: A run is hung in a tool when a tool call has no result for 20 minutes. The report tool applies it.
+- `hung-model`: A run is hung at the model when no event follows a prompt or a tool result for 10 minutes. The report tool applies it.
+- `silent-run`: The fallback when the report gives `no-data`: a run is stuck when its thread has no new item for 30 minutes.
 - `stale-pr`: A PR is stale after 2 hours without activity.
+- `wip-plan`: 15. The WIP limit of plan review.
+- `wip-code`: 10. The WIP limit of red review, green, code review and merge together.
 - `planning-bottleneck`: More than 15 pickable plan reviews, or more pickable plans than planners.
 - `watch-minimum`: The watch keeps at least 10 pickable P0 or P1 issues.
+- `retry`: The total attempts of one operation on one item, across all runs, the first attempt included: outage 4, rate-limited 4, ambiguous-write 3, stale 3, credentials-lost 2, unrecognized 2, ownership-lost 1, permission-denied 1, invalid-transition 1. A count of 1 is no retry. setup-named: the budget of the class that the response gets when the setup line is left out.
+- `breaker`: An outage breaker cools down for 5 minutes, or for the time that the response names when it is longer.
+- `quorum-passes`: 3. A decision issue whose vendor diversity is short in this many sweep passes goes to a person.
+
+<setup>
+
+- `ai-sdlc/repository/setup/build.md`
+
+</setup>

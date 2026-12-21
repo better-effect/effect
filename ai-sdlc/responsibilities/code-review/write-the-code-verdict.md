@@ -8,10 +8,17 @@
 
 <do>
 
+- Before the post, check that each check of the review ran on this head: the mechanics, the special parts, the test integrity, the standards, the steps of this repository, the security, the performance and the bugs. When one did not run, post no verdict and set no status. Go back to the check of the mechanics and do the checks in order.
 - Post the verdict comment for this review, with the head commit.
 - Put the findings that are not critical into one follow-up issue.
 
 </do>
+
+<do-not>
+
+- Do not submit a formal "Approve" or "Request changes" review. The verdict comment and the `review/verdict` status are the whole verdict. When the tracker refused a formal review, nothing is missing: go on to the status.
+
+</do-not>
 
 <then>
 

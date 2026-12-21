@@ -17,6 +17,7 @@
 <do-not>
 
 - Do not give an item to an agent. Each agent picks its own work.
+- Do not start, wake or message a session.
 - Do not do the work of an item yourself.
 - Do not stop the pass because an output was cut. Read the file again in smaller parts.
 - Do not keep a note of your own between passes. Each pass starts from the tracker and the list of sessions.
@@ -32,5 +33,6 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/tracker/reading-the-state.md`
+- `ai-sdlc/common-knowledge/staffing/observer-reports.md`
 
 </knowledge>

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const PAGE = path.join(ROOT, 'docs/migration/exports/effect/socket/DatagramSocket.md');
@@ -107,9 +108,6 @@ interface Report {
   readonly bare: Readonly<Record<string, Built>>;
   readonly closed: unknown;
 }
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null;
 
 const isBuilt = (value: unknown): value is Built =>
   isRecord(value) && 'read' in value && 'write' in value && 'open' in value;
@@ -322,7 +320,9 @@ function apiRow(name: string, kind: string, section = 'Becomes a better-effect A
   const rows = linesUnder(readPage(), new RegExp(`^## ${section}$`), /^## /);
   const found = rows
     .map((line) => line.split(CELL_BORDER).map((cell) => cell.trim()))
-    .find((cells) => cells[1]?.endsWith(`\`DatagramSocket.${name}\``) && cells[2] === kind);
+    .find(
+      (cells) => cells[1]?.endsWith(`\`DatagramSocket.${name}\``) === true && cells[2] === kind,
+    );
   assert.ok(found, `no ${kind} row for ${name} under "${section}"`);
   return { instead: found[4] ?? '', why: found[5] ?? '' };
 }

@@ -9,6 +9,58 @@ const OFF_MEMBER_MESSAGES: readonly string[] = [
   'migrate-cache/autoCacheMember',
 ];
 
+const EXPECTED_MESSAGE_KEYS: readonly (readonly [string, string])[] = [
+  ['migrate-cache/autoCacheGet', 'Cache.get'],
+  ['migrate-cache/autoCacheMember', 'Cache.invalidate'],
+  ['migrate-cache/autoMemo', 'Cache.makeWith'],
+  ['migrate-combinators/autoFlip', 'Effect.flip'],
+  ['migrate-combinators/autoShield', 'Effect.uninterruptible'],
+  ['migrate-error-handling/autoMapError', 'Effect.mapError'],
+  ['migrate-error-handling/autoSettleBody', 'Effect.catchCause'],
+  ['migrate-error-handling/fallbackExitUsage', 'Effect.exit'],
+  ['migrate-gen/autoOpContext', 'Effect.gen'],
+  ['migrate-imports/autoAddImport', 'Imports.add'],
+  ['migrate-imports/autoRemoveSpecifier', 'Imports.remove'],
+  ['migrate-pipe/autoPipe', 'Function.pipe'],
+  ['migrate-pipe/manualPipeArg', 'Function.pipe'],
+  ['migrate-pipe/manualPipeShape', 'Function.pipe'],
+  ['migrate-run/autoRun', 'Effect.runPromise'],
+  ['migrate-run/autoRunExit', 'Effect.runPromiseExit'],
+  ['migrate-run/autoRunFactoryDeps', 'Run.provide'],
+  ['migrate-run/autoRunProvide', 'Run.provide'],
+  ['migrate-run/autoRunSyncUnwrap', 'Effect.runSync'],
+  ['migrate-run/fallbackExitUsage', 'Effect.runPromiseExit'],
+  ['migrate-run/fallbackRunFork', 'Effect.runFork'],
+  ['migrate-run/fallbackRunSync', 'Effect.runSync'],
+  ['migrate-schema/autoAnnotate', 'Schema.annotate'],
+  ['migrate-schema/autoErrorIssues', 'Schema.SchemaError'],
+  ['migrate-schema/autoFilterCheckThrows', 'Checks.canThrow'],
+  ['migrate-schema/autoFilterThrows', 'Checks.canThrow'],
+  ['migrate-schema/autoIssueFormat', 'SchemaIssue.makeFormatterStandardSchemaV1'],
+  ['migrate-schema/autoIssueFormatter', 'SchemaIssue.makeFormatterStandardSchemaV1'],
+  ['migrate-schema/autoIssueRead', 'SchemaIssue.makeFormatterStandardSchemaV1'],
+  ['migrate-schema/autoMissingKey', 'Schema.annotateKey'],
+  ['migrate-schema/autoSchemaError', 'Schema.SchemaError'],
+  ['migrate-schema/autoSchemaType', 'Schema.Type'],
+  ['migrate-schema/fallbackFilterThrows', 'Checks.canThrow'],
+  ['migrate-services/autoLayerEntry', 'Layer.succeed'],
+  ['migrate-services/autoLayerMerge', 'Layer.mergeAll'],
+  ['migrate-services/autoLayerParamType', 'Layer.succeed'],
+  ['migrate-services/autoLayerReturnType', 'Layer.succeed'],
+  ['migrate-services/autoLayerType', 'Layer.succeed'],
+  ['migrate-services/autoManagedRuntime', 'ManagedRuntime.make'],
+  ['migrate-services/autoServiceDeps', 'Context.Service'],
+  ['migrate-services/autoServiceFactory', 'Layer.succeed'],
+  ['migrate-services/autoServiceImport', 'Context.Service'],
+  ['migrate-services/autoServiceInterface', 'Context.Service'],
+  ['migrate-services/autoStaticLayerUse', 'Layer.succeed'],
+  ['migrate-tagged-error/autoErrorTagRead', 'Data.TaggedError'],
+  ['migrate-time/autoClockMover', 'TestClock'],
+  ['migrate-time/autoDuration', 'Duration.millis'],
+  ['migrate-time/autoFakeClock', 'TestClock'],
+  ['migrate-time/autoNow', 'Clock.currentTimeMillis'],
+];
+
 const keyOf = (id: string): string | undefined =>
   Object.entries(MESSAGE_KEYS).find(([messageKey]) => messageKey === id)?.[1];
 
@@ -46,6 +98,13 @@ describe('MESSAGE_KEYS (T-1272)', () => {
       expect(row?.source).toMatch(/^C08:\d+/);
     });
   }
+
+  it('[MS-05] MESSAGE_KEYS keeps its entries and is frozen (valid)', () => {
+    expect(Object.entries(MESSAGE_KEYS).toSorted(([a], [b]) => (a < b ? -1 : 1))).toStrictEqual(
+      EXPECTED_MESSAGE_KEYS,
+    );
+    expect(Object.isFrozen(MESSAGE_KEYS)).toBe(true);
+  });
 
   it('[site-keys] an unknown message id has no key', () => {
     expect(keyOf('migrate-cache/notAMessage')).toBeUndefined();

@@ -9,7 +9,7 @@ import {
   parseRenameTrailer,
 } from '../frozen-rename.ts';
 import type { Rename } from '../frozen-rename.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const swap = (oldName: string, newName: string): Rename => ({ oldName, newName });
 

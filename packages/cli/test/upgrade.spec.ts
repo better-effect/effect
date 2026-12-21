@@ -25,6 +25,7 @@ import {
   loadMappingTable,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp, valuedOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -252,7 +253,7 @@ describe('[upgrade]', () => {
     const w = world();
     w.git.clean = false;
     const f = fakes();
-    expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(6);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports))).toBe(6);
     expect(f.log).toStrictEqual([]);
     expect(w.writes).toStrictEqual([]);
     expect(w.execCalls).toStrictEqual([]);
@@ -262,14 +263,14 @@ describe('[upgrade]', () => {
     const w = world();
     w.files.delete(`${CWD}/pnpm-lock.yaml`);
     const f = fakes();
-    expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(6);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports))).toBe(6);
     expect(f.log).toStrictEqual([]);
   });
 
   it('[upgrade] every stage succeeds', async () => {
     const w = world();
     const f = fakes();
-    expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(0);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports))).toBe(0);
     expect(f.log).toStrictEqual(['codemod', 'compose', 'generate', 'deps', 'repair', 'check']);
     for (const name of ['report.json', 'report.md', 'upgrade.json']) {
       expect(w.files.has(`${CWD}/be-migration/${name}`)).toBe(true);
@@ -282,7 +283,7 @@ describe('[upgrade]', () => {
   it('[upgrade] the before side is a git worktree of HEAD and the after side is the working tree', async () => {
     const w = world();
     const f = fakes();
-    expect(await upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports)).toBe(0);
+    expect(await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports))).toBe(0);
     const add = w.execCalls.find(
       (c) => c.command === 'git' && c.args.includes('worktree') && c.args.includes('add'),
     );
@@ -301,7 +302,7 @@ describe('[upgrade]', () => {
   it('[upgrade] --no-bench skips both harness sides', async () => {
     const w = world();
     const f = fakes();
-    await upgrade({ ...BASE, bench: false, stages: f.stages }, w.ports);
+    await valueOfOp(upgrade({ ...BASE, bench: false, stages: f.stages }, w.ports));
     expect(f.harnessCalls).toStrictEqual([]);
     expect(w.execCalls.some((c) => c.args.includes('worktree'))).toBe(false);
     const reportJson = worldJson(w, 'be-migration/report.json');
@@ -311,13 +312,13 @@ describe('[upgrade]', () => {
 
   it('[upgrade] findings left by check exit 1', async () => {
     const f = fakes({ check: FINDING_CHECK });
-    expect(await upgrade({ ...BASE, stages: f.stages }, world().ports)).toBe(1);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, world().ports))).toBe(1);
   });
 
   it('[upgrade] type errors after repair exit 3 and the files stay rewritten', async () => {
     const w = world();
     const f = fakes({ remaining: 2 });
-    expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(3);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports))).toBe(3);
     const stored = record(w);
     expect(stored.exitCode).toBe(3);
     expect(stored.filesRewritten).toBe(true);
@@ -326,40 +327,52 @@ describe('[upgrade]', () => {
 
   it('[upgrade] tests that differ exit 4', async () => {
     const f = fakes({ harness: harnessResult(4) });
-    expect(await upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)).toBe(4);
+    expect(
+      await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)),
+    ).toBe(4);
   });
 
   it('[upgrade][regression] a benchmark that ends with exit code 0 leaves the exit code 0', async () => {
     const f = fakes({ harness: harnessResult(0) });
-    expect(await upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)).toBe(0);
+    expect(
+      await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)),
+    ).toBe(0);
     expect(f.harnessCalls).toHaveLength(1);
   });
 
   it('[upgrade][regression] several outcomes follow the priority 7, 2, 6, 3, 1, 4, 0', async () => {
     const all = fakes({ remaining: 1, check: FINDING_CHECK, harness: harnessResult(4) });
-    expect(await upgrade({ ...BASE, bench: true, stages: all.stages }, world().ports)).toBe(3);
+    expect(
+      await valueOfOp(upgrade({ ...BASE, bench: true, stages: all.stages }, world().ports)),
+    ).toBe(3);
     const some = fakes({ check: FINDING_CHECK, harness: harnessResult(4) });
-    expect(await upgrade({ ...BASE, bench: true, stages: some.stages }, world().ports)).toBe(1);
+    expect(
+      await valueOfOp(upgrade({ ...BASE, bench: true, stages: some.stages }, world().ports)),
+    ).toBe(1);
   });
 
   it('[upgrade] a stage that throws is an internal error', async () => {
     const w = world();
     const f = fakes({ throwIn: 'repair' });
-    expect(await upgrade({ ...BASE, stages: f.stages }, w.ports)).toBe(7);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports))).toBe(7);
     expect(record(w).notes.join('\n')).toContain('boom in repair');
   });
 
   it('[upgrade] a BenchError from the harness keeps its own exit code', async () => {
     const f = fakes({ harnessError: new BenchError('runner/unknown', 2, 'unknown runner') });
-    expect(await upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)).toBe(2);
+    expect(
+      await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, world().ports)),
+    ).toBe(2);
     const g = fakes({ harnessError: new BenchError('build/failed', 7, 'build failed') });
-    expect(await upgrade({ ...BASE, bench: true, stages: g.stages }, world().ports)).toBe(7);
+    expect(
+      await valueOfOp(upgrade({ ...BASE, bench: true, stages: g.stages }, world().ports)),
+    ).toBe(7);
   });
 
   it('[upgrade] the worktree is removed even when the harness fails', async () => {
     const w = world();
     const f = fakes({ harnessError: new BenchError('build/failed', 7, 'build failed') });
-    await upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports);
+    await valueOfOp(upgrade({ ...BASE, bench: true, stages: f.stages }, w.ports));
     expect(w.execCalls.some((c) => c.args.includes('worktree') && c.args.includes('remove'))).toBe(
       true,
     );
@@ -367,14 +380,14 @@ describe('[upgrade]', () => {
 
   it('[upgrade] a failed install is an internal error', async () => {
     const f = fakes({ installCode: 7 });
-    expect(await upgrade({ ...BASE, stages: f.stages }, world().ports)).toBe(7);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, world().ports))).toBe(7);
   });
 
   it('[upgrade] files the codemod could not write are an internal error', async () => {
     const f = fakes({
       codemod: { ...CODEMOD_OK, errors: [{ file: 'src/index.ts', message: 'disk full' }] },
     });
-    expect(await upgrade({ ...BASE, stages: f.stages }, world().ports)).toBe(7);
+    expect(await valueOfOp(upgrade({ ...BASE, stages: f.stages }, world().ports))).toBe(7);
   });
 
   it('[upgrade] Node outside engines is refused unless allowed, and then recorded', async () => {
@@ -385,12 +398,14 @@ describe('[upgrade]', () => {
       [`${CWD}/package.json`]: '{"name":"app","engines":{"node":">=24"}}',
     };
     const w = fakeWorld({ files: strictFiles });
-    expect(await upgrade({ ...old, stages: none.stages }, w.ports)).toBe(6);
+    expect(await valueOfOp(upgrade({ ...old, stages: none.stages }, w.ports))).toBe(6);
     expect(none.log).toStrictEqual([]);
     const allowed = fakeWorld({ files: strictFiles });
     const f = fakes();
     expect(
-      await upgrade({ ...old, allowNodeMismatch: true, stages: f.stages }, allowed.ports),
+      await valueOfOp(
+        upgrade({ ...old, allowNodeMismatch: true, stages: f.stages }, allowed.ports),
+      ),
     ).toBe(0);
     const stored = record(allowed);
     expect(stored.node.mismatch).toBe(true);
@@ -408,7 +423,7 @@ describe('[upgrade]', () => {
       importStyle: 'kit' as const,
       stages: f.stages,
     };
-    expect(await upgrade(options, w.ports)).toBe(0);
+    expect(await valueOfOp(upgrade(options, w.ports))).toBe(0);
     expect(f.codemodCalls).toStrictEqual([{ only: 'src/**/*.ts' }]);
     expect(f.planCalls).toStrictEqual([
       { source: '/artifacts/tarballs', install: false, importStyle: 'kit' },
@@ -419,7 +434,9 @@ describe('[upgrade]', () => {
   it('[upgrade] --report-dir moves the report', async () => {
     const w = world();
     const f = fakes();
-    expect(await upgrade({ ...BASE, reportDir: 'out/rep', stages: f.stages }, w.ports)).toBe(0);
+    expect(
+      await valueOfOp(upgrade({ ...BASE, reportDir: 'out/rep', stages: f.stages }, w.ports)),
+    ).toBe(0);
     for (const name of ['report.json', 'report.md', 'upgrade.json']) {
       expect(w.files.has(`${CWD}/out/rep/${name}`)).toBe(true);
     }
@@ -429,8 +446,13 @@ describe('[upgrade]', () => {
   it('[upgrade] deps keeps effect while a migrated source still imports it', async () => {
     const w = world();
     const f = fakes();
-    const stages = { ...f.stages, planDependencies, applyDependencies };
-    expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
+    const stages = {
+      ...f.stages,
+
+      planDependencies,
+      applyDependencies: valuedOp(applyDependencies),
+    };
+    expect(await valueOfOp(upgrade({ ...BASE, install: false, stages }, w.ports))).toBe(0);
     const manifest = worldJson(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
     const report = worldJson(w, 'be-migration/report.json');
@@ -446,8 +468,13 @@ describe('[upgrade]', () => {
       },
     });
     const f = fakes();
-    const stages = { ...f.stages, planDependencies, applyDependencies };
-    await upgrade({ ...BASE, install: false, stages }, w.ports);
+    const stages = {
+      ...f.stages,
+
+      planDependencies,
+      applyDependencies: valuedOp(applyDependencies),
+    };
+    await valueOfOp(upgrade({ ...BASE, install: false, stages }, w.ports));
     const manifest = worldJson(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBe('3.0.0');
   });
@@ -457,8 +484,13 @@ describe('[upgrade]', () => {
       files: { ...FILES, [`${CWD}/src/index.ts`]: 'export const x = 1;\n' },
     });
     const f = fakes();
-    const stages = { ...f.stages, planDependencies, applyDependencies };
-    expect(await upgrade({ ...BASE, install: false, stages }, w.ports)).toBe(0);
+    const stages = {
+      ...f.stages,
+
+      planDependencies,
+      applyDependencies: valuedOp(applyDependencies),
+    };
+    expect(await valueOfOp(upgrade({ ...BASE, install: false, stages }, w.ports))).toBe(0);
     const manifest = worldJson(w, 'package.json');
     expect(dependenciesOf(manifest)['effect']).toBeUndefined();
   });
@@ -486,14 +518,18 @@ describe('[upgrade]', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      const code = await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-        },
-        ports,
+      const code = await valueOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            install: false,
+            stages: {
+              codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            },
+          },
+          ports,
+        ),
       );
       expect(code).toBe(0);
       expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
@@ -531,14 +567,18 @@ describe('[upgrade]', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-        },
-        ports,
+      await valueOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            install: false,
+            stages: {
+              codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            },
+          },
+          ports,
+        ),
       );
       expect(await readFileText(dir, 'src/index.ts')).not.toContain("from 'effect'");
       const report: unknown = JSON.parse(
@@ -581,14 +621,18 @@ describe('[upgrade real mapping]', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-        },
-        ports,
+      await valueOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            install: false,
+            stages: {
+              codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            },
+          },
+          ports,
+        ),
       );
       const report = readReport(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
       const table = await loadMappingTable();
@@ -613,7 +657,7 @@ describe('[upgrade real mapping]', () => {
 
 const DRAFT_BASE = {
   rule: 'migrate-run',
-  messageId: 'direct',
+  messageID: 'direct',
   file: 'src/index.ts',
   line: 2,
   column: 20,
@@ -651,7 +695,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
         {
           ...DRAFT_BASE,
           rule: 'migrate-pipe',
-          messageId: 'pipe',
+          messageID: 'pipe',
           line: 3,
           key: 'Function.pipe',
           message: 'see `#pipe`',
@@ -661,7 +705,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
     };
     const f = fakes({ codemod });
     const w = world();
-    await upgrade({ ...BASE, stages: f.stages }, w.ports);
+    await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports));
     const report = reportOf(w);
     expect(report.summary.byGroup).toStrictEqual({ 'MG-01': 2, unmapped: 1 });
     expect(report.summary.byTarget['better-effect']).toBe(1);
@@ -697,7 +741,7 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
       generated: ['airlocks/unknown.ts', 'src/migrated/flip.ts', 'src/migrated/log.ts'],
     });
     const w = world();
-    await upgrade({ ...BASE, stages: f.stages }, w.ports);
+    await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports));
     const report = reportOf(w);
     expect(report.summary.byTarget['generated']).toBe(3);
     expect(report.summary.byTarget['better-effect']).toBe(1);
@@ -717,12 +761,12 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
       maxPassesReached: false,
       errors: [],
       residual: [
-        { rule: '', messageId: '', file: 'src/index.ts', line: 0, column: 0, key: '', message: '' },
+        { rule: '', messageID: '', file: 'src/index.ts', line: 0, column: 0, key: '', message: '' },
       ],
     };
     const f = fakes({ codemod });
     const w = world();
-    await upgrade({ ...BASE, stages: f.stages }, w.ports);
+    await valueOfOp(upgrade({ ...BASE, stages: f.stages }, w.ports));
     const report = reportOf(w);
     expect(report.problems).toStrictEqual([]);
     expect(report.summary.byGroup).toStrictEqual({ unmapped: 1 });
@@ -759,14 +803,18 @@ describe('[upgrade report groups from mapping rows] (T-1002)', () => {
           headSha: async () => Promise.resolve('abc1234'),
         },
       };
-      await upgrade(
-        {
-          ...BASE,
-          cwd: dir,
-          install: false,
-          stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-        },
-        ports,
+      await valueOfOp(
+        upgrade(
+          {
+            ...BASE,
+            cwd: dir,
+            install: false,
+            stages: {
+              codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+            },
+          },
+          ports,
+        ),
       );
       const report = readReport(await readFile(join(dir, 'be-migration', 'report.json'), 'utf8'));
       const table = await loadMappingTable();
@@ -835,13 +883,17 @@ describe('[upgrade args]', () => {
   it('[upgrade args] an unknown flag is a usage error naming it', () => {
     const parsed = parseUpgradeArgs(['--frobnicate']);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.message).toContain('--frobnicate');
+    if (!parsed.ok) {
+      expect(parsed.message).toBe(
+        'Unknown option: --frobnicate. Usage: better-effect upgrade [--only <glob>] [--no-bench] [--report-dir <dir>]',
+      );
+    }
   });
 
   it('[upgrade args] a missing value is a usage error', () => {
     const parsed = parseUpgradeArgs(['--only']);
     expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.message).toContain('--only');
+    if (!parsed.ok) expect(parsed.message).toBe('Option --only needs a value.');
   });
 });
 
@@ -910,14 +962,18 @@ async function upgradeReal(
       headSha: async () => Promise.resolve('abc1234'),
     },
   };
-  const code = await upgrade(
-    {
-      ...BASE,
-      cwd: dir,
-      install: false,
-      stages: { codemod: async (options, p) => runCodemod({ ...options, plugin }, p) },
-    },
-    ports,
+  const code = await valueOfOp(
+    upgrade(
+      {
+        ...BASE,
+        cwd: dir,
+        install: false,
+        stages: {
+          codemod: async (options, p) => valueOfOp(runCodemod({ ...options, plugin }, p)),
+        },
+      },
+      ports,
+    ),
   );
   return { code, dir };
 }

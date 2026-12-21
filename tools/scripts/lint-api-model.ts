@@ -11,6 +11,8 @@ import { callbackSignalLast } from './lint-api/callback-signal-last.ts';
 import { casing } from './lint-api/casing.ts';
 import { factoryNaming } from './lint-api/factory-naming.ts';
 import { mirrorsTag } from './lint-api/mirrors-tag.ts';
+import { noDateObject } from './lint-api/no-date-object.ts';
+import { noDuplicateConcept } from './lint-api/no-duplicate-concept.ts';
 import { noNegativeOption } from './lint-api/no-negative-option.ts';
 import { signalInOptions } from './lint-api/signal-in-options.ts';
 import { syncTwinNaming } from './lint-api/sync-twin-naming.ts';
@@ -92,12 +94,14 @@ export const API_RULES: readonly ApiRule[] = [
   signalInOptions,
   callbackSignalLast,
   syncTwinNaming,
+  noDateObject,
   factoryNaming,
   bytesAreUint8Array,
   booleanIsPrefix,
   noNegativeOption,
   noBareUnknown,
   noEnum,
+  noDuplicateConcept,
 ];
 
 export class ApiCheckError extends NamedError('ApiCheckError')<{ readonly message: string }> {}

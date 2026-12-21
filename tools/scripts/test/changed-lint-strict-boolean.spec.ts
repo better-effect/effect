@@ -5,9 +5,14 @@ import { afterAll, beforeAll, describe, expect, it } from '@rstest/core';
 import { ESLint } from 'eslint';
 import type { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
-import { changedBlocks, changedSet } from '../changed-lint-rules.ts';
+import { changedSet } from '../changed-lint-rules.ts';
+import { repoLint } from '@better-effect/tools-lint-config';
+import { LINT_CONFIG } from '../../config/lint/index.ts';
+import type { RuleEntry } from '../../../packages/lint/src/presets.ts';
 import type { ChangedBlock } from '../changed-lint-rules.ts';
-import { writeTree } from './support/isolated-git.ts';
+import { writeTree } from '@better-effect/tools-test-support/isolated-git';
+
+const { gateBlocks } = repoLint(path.resolve(import.meta.dirname, '../../..'), LINT_CONFIG);
 
 const RULE = '@typescript-eslint/strict-boolean-expressions';
 const CASE_TIMEOUT_MS = 120_000;
@@ -87,10 +92,20 @@ interface Report {
   readonly line: number;
 }
 
-async function conditionBlocks(): Promise<readonly ChangedBlock[]> {
-  return (await changedBlocks([])).map((block) => ({
+function changedEntry(entry: RuleEntry): Linter.RuleEntry {
+  if (typeof entry !== 'object') return entry;
+  const [level, ...ruleOptions] = entry;
+  return [level, ...ruleOptions];
+}
+
+function conditionBlocks(): readonly ChangedBlock[] {
+  return gateBlocks('eslint', 'root', []).map((block) => ({
     ...block,
-    rules: Object.fromEntries(Object.entries(block.rules).filter(([id]) => id === RULE)),
+    rules: Object.fromEntries(
+      Object.entries(block.rules)
+        .filter(([id]) => id === RULE)
+        .map(([id, entry]) => [id, changedEntry(entry)]),
+    ),
   }));
 }
 
@@ -103,7 +118,7 @@ async function reportsOn(file: string): Promise<readonly Report[]> {
       ...changedSet({
         ours: { rules: {} },
         local: { rules: {} },
-        blocks: await conditionBlocks(),
+        blocks: conditionBlocks(),
       }),
     ],
   });
@@ -125,7 +140,7 @@ afterAll(() => {
   rmSync(FOLDER, { recursive: true, force: true });
 });
 
-describe('[changed-lint-strict-boolean] conditions on changed files', () => {
+describe('[root-lint-strict-boolean] conditions in root files', () => {
   it(
     '[SB-1] a source file is reported on every condition that is not clearly a boolean',
     async () => {
@@ -153,10 +168,10 @@ describe('[changed-lint-strict-boolean] conditions on changed files', () => {
   );
 
   it(
-    '[SB-4][regression] test files of packages and tool scripts are not reported',
+    '[SB-4] number conditions in package and tool tests are reported by the root rule',
     async () => {
       for (const file of TEST_FILES) {
-        expect(await reportsOn(file)).toStrictEqual([]);
+        expect(await reportsOn(file)).toStrictEqual([{ ruleId: RULE, line: 2 }]);
       }
     },
     CASE_TIMEOUT_MS,

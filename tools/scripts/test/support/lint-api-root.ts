@@ -7,7 +7,7 @@ export interface FixturePackage {
   readonly files: Readonly<Record<string, string>>;
   readonly exports?: Readonly<Record<string, string>>;
   readonly publishExports?: readonly string[];
-  readonly packageJson?: Readonly<Record<string, unknown>>;
+  readonly manifest?: Readonly<Record<string, unknown>>;
   readonly fields?: Readonly<Record<string, unknown>>;
 }
 
@@ -46,7 +46,7 @@ function sourceOf(exportMap: Readonly<Record<string, string>>, subpath: string):
 }
 
 function manifestOf(name: string, fixture: FixturePackage): Readonly<Record<string, unknown>> {
-  if (fixture.packageJson !== undefined) return fixture.packageJson;
+  if (fixture.manifest !== undefined) return fixture.manifest;
   const exportMap = fixture.exports ?? DEFAULT_EXPORTS;
   const published = fixture.publishExports ?? Object.keys(exportMap);
   const generated = {

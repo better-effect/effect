@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "defaultBase": "main",
-  "neverConnectToCloud": true,
   "analytics": false,
   "tui": {
     "enabled": false
@@ -25,7 +24,12 @@
     "lintConfig": [
       "{workspaceRoot}/.oxlintrc.json",
       "{workspaceRoot}/eslint.config.ts",
-      "{workspaceRoot}/tools/lint-local/**/*"
+      "{workspaceRoot}/tools/lint-local/**/*",
+      "{workspaceRoot}/tools/config/lint/**/*",
+      "{workspaceRoot}/packages/tools/lint-config/src/**/*",
+      "{workspaceRoot}/packages/tools/io/src/**/*",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/packages/*/package.json"
     ]
   },
   "plugins": [
@@ -62,7 +66,7 @@
     },
     "lint": {
       "cache": true,
-      "dependsOn": ["^typecheck"],
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
       "inputs": ["default", "lintConfig", "^production"]
     },
     "size": {
@@ -77,8 +81,7 @@
         "{workspaceRoot}/tools/scripts/size-check.ts",
         "{workspaceRoot}/tools/scripts/size-check-error.ts",
         "{workspaceRoot}/tools/scripts/airlocks/size-check-io.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
-        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/tools/scripts/size-budgets.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
@@ -98,9 +101,7 @@
         "{workspaceRoot}/tools/scripts/api-report-error.ts",
         "{workspaceRoot}/tools/scripts/api-report-settings.ts",
         "{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/git.ts",
-        "{workspaceRoot}/tools/scripts/airlocks/script-io.ts",
-        "{workspaceRoot}/tools/scripts/script-io-error.ts",
+        "{workspaceRoot}/packages/tools/io/src/**/*",
         "{workspaceRoot}/pnpm-lock.yaml"
       ]
     },
@@ -130,9 +131,6 @@
       "cache": false
     },
     "behaviour-owners": {
-      "cache": false
-    },
-    "frozen-tests": {
       "cache": false
     },
     "pack": {

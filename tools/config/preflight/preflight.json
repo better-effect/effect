@@ -1,0 +1,44 @@
+{
+  "cacheDir": ".nx/cache",
+  "logDir": ".nx/preflight-logs",
+  "gitDirName": ".git",
+  "groups": [
+    {
+      "name": "build-lint",
+      "command": "pnpm",
+      "args": ["nx", "run-many", "-t", "build", "-p", "lint"],
+      "env": {}
+    },
+    {
+      "name": "affected",
+      "command": "pnpm",
+      "args": [
+        "nx",
+        "affected",
+        "-t",
+        "lint,typecheck,test,e2e,build,size,dist-scan,api-report",
+        "--base=origin/main"
+      ],
+      "env": {}
+    },
+    {
+      "name": "repository",
+      "command": "pnpm",
+      "args": [
+        "nx",
+        "run-many",
+        "-t",
+        "format-check,boundaries,clean-room,changed-lint,pr-size,lint-api,docs-samples",
+        "-p",
+        "tools"
+      ],
+      "env": {}
+    },
+    {
+      "name": "no-stubs",
+      "command": "pnpm",
+      "args": ["nx", "run", "tools:no-stubs"],
+      "env": { "STUBS": "error" }
+    }
+  ]
+}

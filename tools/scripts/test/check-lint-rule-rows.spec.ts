@@ -3,7 +3,7 @@ import path from 'node:path';
 import { err as failed, ok } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it, rs } from '@rstest/core';
 import { eslintConfigs } from '../airlocks/lint-rule-rows-io.ts';
-import { parseJson } from '../airlocks/script-io.ts';
+import { parseJson } from '@better-effect/tools-io/script-io';
 import { main } from '../check-lint-rule-rows.ts';
 import type { ConfigSources } from '../check-lint-rule-rows.ts';
 import { LintRuleRowsError } from '../lint-rule-rows-error.ts';
@@ -15,9 +15,10 @@ import {
   missingRows,
 } from '../lint-rule-rows.ts';
 import type { LintTool } from '../lint-rule-rows.ts';
+import { isRecord } from '@better-effect/kernel/guards';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
-const ROWS_FILE = 'packages/lint/src/catalogue/borrowed.ts';
+const ROWS_FILE = 'tools/config/lint/borrowed.ts';
 const GATE_COMMAND =
   'node --conditions=@better-effect/source tools/scripts/check-lint-rule-rows.ts';
 const USAGE = 'usage: check-lint-rule-rows.ts (no arguments)';
@@ -61,7 +62,7 @@ const healthySources = (overrides: Partial<ConfigSources> = {}): ConfigSources =
       ok(printed({ categories: { correctness: 'deny' }, rules: { 'no-eval': 'deny' } })),
     ),
   oxlintRules: async () => Promise.resolve(ok(rulesList(oxlintRule('eslint', 'no-debugger')))),
-  rowIds: async () => Promise.resolve(ok(['no-eval', 'no-debugger'])),
+  rowIDs: async () => Promise.resolve(ok(['no-eval', 'no-debugger'])),
   ...overrides,
 });
 
@@ -95,10 +96,7 @@ const gate = async (
 
 const readText = (file: string): string => readFileSync(path.join(REPOSITORY, file), 'utf8');
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const readJson = async (file: string): Promise<Readonly<Record<string, unknown>>> => {
+const readJSON = async (file: string): Promise<Readonly<Record<string, unknown>>> => {
   const parsed = await parseJson(readText(file), file);
   return parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value : NO_RULES;
 };
@@ -323,8 +321,8 @@ describe('[check-lint-rule-rows][DL-219] every enabled third-party rule has a ca
   );
 
   it('[LR-15] the repository wires the gate into the tools project, the check script and CI', async () => {
-    const targets = memberOf(await readJson('tools/project.json'), 'targets');
-    const check = memberOf(memberOf(await readJson('package.json'), 'scripts'), 'check');
+    const targets = memberOf(await readJSON('tools/project.json'), 'targets');
+    const check = memberOf(memberOf(await readJSON('package.json'), 'scripts'), 'check');
     expect(memberOf(targets, 'lint-rule-rows')).toMatchObject({
       cache: false,
       executor: 'nx:run-commands',

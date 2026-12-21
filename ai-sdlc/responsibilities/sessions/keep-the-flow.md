@@ -16,7 +16,7 @@
 <do-not>
 
 - Do not write code, review or merge.
-- Do not start, wake or restart a session.
+- Do not start, wake or message a session. Only `ai-sdlc/responsibilities/sessions/stop-a-stuck-run.md` stops a run.
 
 </do-not>
 
@@ -30,7 +30,8 @@
 <knowledge>
 
 - `ai-sdlc/common-knowledge/staffing/targets.md`
-- `ai-sdlc/common-knowledge/team-tools/sessions.md`
+- `ai-sdlc/common-knowledge/staffing/staffing-changes.md`
+- `ai-sdlc/common-knowledge/staffing/observer-reports.md`
 - `ai-sdlc/common-knowledge/claiming/pick-order.md`
 
 </knowledge>

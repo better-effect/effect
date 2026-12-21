@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { run as runOp } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeAll, describe, expect, it } from '@rstest/core';
 import {
@@ -11,9 +12,13 @@ import {
   parseGraph,
   parseRules,
 } from '../../../packages/tools/check-boundaries/src/index.ts';
-import { parseJson, readText } from '../airlocks/script-io.ts';
-import { NO_FAILURE_TEXT, messageOf, valueOf } from './support/api-map-results.ts';
-import { useConsoleCapture } from './support/console.ts';
+import { parseJson, readText } from '@better-effect/tools-io/script-io';
+import {
+  NO_FAILURE_TEXT,
+  messageOf,
+  valueOf,
+} from '@better-effect/tools-test-support/api-map-results';
+import { useConsoleCapture } from '@better-effect/tools-test-support/console';
 
 interface Output {
   readonly code: number;
@@ -131,7 +136,9 @@ function makeWorkspace(
 
 async function run(workspace: Workspace): Promise<Output> {
   capture.lines.splice(0);
-  const code = await main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp);
+  const code = valueOf(
+    await runOp(main(['--graph', workspace.graph, '--rules', workspace.rules], workspace.tmp)),
+  );
   return { code, text: capture.lines.join('\n') };
 }
 
@@ -345,9 +352,16 @@ describe('check-boundaries', () => {
     const workspace = makeWorkspace([CORE], []);
     for (const argument of ['--bogus', '--graph']) {
       capture.lines.splice(0);
-      expect(await main([argument], workspace.tmp)).toBe(2);
+      expect(valueOf(await runOp(main([argument], workspace.tmp)))).toBe(2);
       expect(capture.lines).toEqual([`invalid argument: ${argument}`]);
     }
+  });
+
+  it('[BD-25] the rules file is a required argument', async () => {
+    const workspace = makeWorkspace([CORE], []);
+    capture.lines.splice(0);
+    expect(valueOf(await runOp(main(['--graph', workspace.graph], workspace.tmp)))).toBe(2);
+    expect(capture.lines).toEqual(['missing argument: --rules']);
   });
 
   it('[BD-19] the first broken manifest in graph order is the one reported', async () => {

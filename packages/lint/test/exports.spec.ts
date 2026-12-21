@@ -1,14 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from '@rstest/core';
-import type { RuleName } from '../src/index.ts';
-import plugin from '../src/index.ts';
+import plugin from '../src/lint.plugin.ts';
 import { MAPPING as TABLE } from '../src/mapping.ts';
 import { kernelBoundaryRule } from '../src/rules/kernel-boundary.ts';
+import { noIoOutsideOpRule } from '../src/rules/no-io-outside-op.ts';
 import { noForeignFailRule } from '../src/rules/no-foreign-fail.ts';
 import { noWeakmapSideTableRule } from '../src/rules/no-weakmap-side-table.ts';
 import { rules as registry } from '../src/rules/index.ts';
 
-const ENTRY = '../src/index.ts';
+const ENTRY = '../src/lint.plugin.ts';
 const ENTRY_PATH = new URL(ENTRY, import.meta.url);
 
 async function loadEntry(): Promise<Readonly<Record<string, unknown>>> {
@@ -48,19 +48,21 @@ const RUNTIME_EXPORTS: readonly string[] = [
   'checkFixMessages',
   'configs',
   'default',
+  'filterByCompilerFlags',
   'presetRowIds',
   'presets',
   'renderOxlintPreset',
   'rowOf',
 ];
 
-const REGISTERED: Readonly<Record<RuleName, true>> = {
+const REGISTERED: Readonly<Record<string, true>> = {
   'no-unsafe-transient': true,
   'core-mcwa-only': true,
   'explicit-return-type': true,
   'explicit-scope-exit': true,
+  'fallible-returns-result': true,
   'forward-signal': true,
-  'loop-checks-signal': true,
+  'check-signal-in-loops': true,
   'max-wrapper-depth': true,
   'migrate-cache': true,
   'migrate-combinators': true,
@@ -69,6 +71,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'migrate-gen': true,
   'migrate-imports': true,
   'migrate-logging': true,
+  'migrate-option': true,
   'migrate-pipe': true,
   'migrate-promise-interop': true,
   'migrate-resources': true,
@@ -83,6 +86,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-ambient-deps': true,
   'no-catch-all-in-op': true,
   'no-comments': true,
+  'no-wildcard-module-syntax': true,
   'no-detached-work': true,
   'no-duration-string': true,
   'no-dynamic-span-name': true,
@@ -96,6 +100,7 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-floating-spawn': true,
   'no-generator-ops': true,
   'no-generic-error': true,
+  'no-hand-rolled-cache': true,
   'no-handle-in-op-body': true,
   'no-ignored-outcome': true,
   'no-instanceof-failure': true,
@@ -104,6 +109,8 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-leaky-failure-body': true,
   'no-magic-option-values': true,
   'no-manual-release': true,
+  'no-mixed-breakers': true,
+  'no-mixed-rate-limiters': true,
   'no-nested-run': true,
   'no-nonexhaustive-switch': true,
   'no-orphan-promise': true,
@@ -117,6 +124,8 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-retry-if': true,
   'no-runtime-sniffing': true,
   'kernel-boundary': true,
+  'no-io-outside-op': true,
+  'no-repo-paths': true,
   'no-weakmap-side-table': true,
   'airlock-at-edges': true,
   'no-shared-op-state': true,
@@ -138,9 +147,10 @@ const REGISTERED: Readonly<Record<RuleName, true>> = {
   'no-untyped-failure': true,
   'no-unused-deps': true,
   'no-use-in-stream-callback': true,
+  'no-wire-deps': true,
   'race-semantics': true,
-  'require-abandon-after': true,
-  'require-using': true,
+  'bound-hard-deadlines': true,
+  'no-undisposed-handle': true,
   'see-link-resolves': true,
   'suggest-extract': true,
   'no-duplicate-error-name': true,
@@ -216,8 +226,21 @@ describe('lint public entry', () => {
     expect(Object.keys(plugin.rules).toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
   });
 
+  it('[names] the RuleName union in the type source lists exactly the registered names', async () => {
+    const source = await readFile(new URL('../src/types.ts', import.meta.url), 'utf8');
+    const start = source.indexOf('export type RuleName =');
+    const union = source.slice(start, source.indexOf(';', start));
+    const names = [...union.matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1] ?? '');
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.toSorted()).toStrictEqual(Object.keys(REGISTERED).toSorted());
+  });
+
   it('[registry] kernel-boundary is registered as the kernel-boundary rule module', () => {
     expect(registry['kernel-boundary']).toBe(kernelBoundaryRule);
+  });
+
+  it('[registry] no-io-outside-op is registered as the no-io-outside-op rule module', () => {
+    expect(registry['no-io-outside-op']).toBe(noIoOutsideOpRule);
   });
 
   it('[registry] no-foreign-fail is registered as the no-foreign-fail rule module', () => {

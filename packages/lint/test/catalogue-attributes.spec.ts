@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { CATALOGUE, presetMembers, rowOf } from '../src/catalogue.ts';
-import { GATES, HOSTS, PRESETS, REPO_ONLY_IDS, membersOf } from './support/catalogue-constants.ts';
+import { HOSTS, PRESETS, REPO_ONLY_IDS, membersOf } from './support/catalogue-constants.ts';
 import { ATTRIBUTES, CK05_IDS, RENAMES } from './support/catalogue-attributes.ts';
 
 const fieldOf = (found: object | undefined, key: string): unknown =>
@@ -14,11 +14,6 @@ const listOf = (value: unknown): readonly unknown[] => {
   return list;
 };
 
-const settingsOf = (found: object | undefined): readonly object[] =>
-  listOf(fieldOf(found, 'internal')).filter(
-    (entry): entry is object => typeof entry === 'object' && entry !== null,
-  );
-
 describe('catalogue row attributes', () => {
   for (const [id, expected] of Object.entries(ATTRIBUTES)) {
     it(`[catalogue] row ${id} has the attributes the plan lists`, () => {
@@ -30,36 +25,31 @@ describe('catalogue row attributes', () => {
     });
   }
 
-  it('[catalogue] repo-only rows are in no user preset and carry internal settings', () => {
+  it('[catalogue] repo-only rows are in no user preset and carry no repository settings', () => {
     for (const id of REPO_ONLY_IDS) {
       const found = rowOf(id);
       expect(found?.presets, id).toStrictEqual([]);
-      expect(settingsOf(found).length, id).toBeGreaterThan(0);
+      expect(fieldOf(found, 'internal'), id).toBeUndefined();
     }
   });
 
-  it('[catalogue] every row lists known hosts and an ordered internal list, and a backlog row lists none', () => {
+  it('[catalogue] every row lists known hosts and no repository settings; an L3 row lists no host', () => {
     for (const found of CATALOGUE) {
       const hosts = listOf(fieldOf(found, 'host'));
       expect({ id: found.id, hosts: hosts.length > 0 }).toStrictEqual({
         id: found.id,
-        hosts: true,
+        hosts: found.engine !== 'L3',
       });
       for (const host of hosts) {
         expect(HOSTS, found.id).toContain(host);
       }
-      for (const setting of settingsOf(found)) {
-        expect(GATES, found.id).toContain(fieldOf(setting, 'gate'));
-      }
-      if (found.status === 'backlog') {
-        expect(settingsOf(found), found.id).toStrictEqual([]);
-      }
+      expect(fieldOf(found, 'internal'), found.id).toBeUndefined();
     }
   });
 
   it('[catalogue] a type-aware row uses ESLint and every other plugin row names one tool', () => {
     for (const found of CATALOGUE.filter(
-      (row) => row.kind !== 'borrowed' && row.status === 'built',
+      (row) => row.kind !== 'borrowed' && row.status === 'built' && row.engine !== 'L3',
     )) {
       const hosts = listOf(fieldOf(found, 'host'));
       expect({ id: found.id, count: hosts.length }).toStrictEqual({ id: found.id, count: 1 });
@@ -68,40 +58,13 @@ describe('catalogue row attributes', () => {
     }
   });
 
-  it('[catalogue] a recommended plugin row runs on all code at the root gate with its own severity first', () => {
-    const rows = CATALOGUE.filter(
-      (row) =>
-        row.kind !== 'borrowed' &&
-        row.status === 'built' &&
-        row.id !== 'explicit-return-type' &&
-        row.presets.includes('recommended'),
-    );
-    expect(rows.length).toBeGreaterThan(0);
-    for (const found of rows) {
-      const first = settingsOf(found).find((setting) => fieldOf(setting, 'gate') === 'root');
-      expect({ id: found.id, level: fieldOf(first, 'level') }).toStrictEqual({
-        id: found.id,
-        level: found.severity,
-      });
-    }
-  });
-
-  it("[catalogue] a row's user presets and its internal settings are independent", () => {
-    expect(rowOf('no-pipe-chains')?.presets).toContain('recommended');
-    expect(settingsOf(rowOf('no-pipe-chains')).length).toBeGreaterThan(0);
-    expect(rowOf('kernel-boundary')?.presets).toStrictEqual([]);
-    expect(
-      settingsOf(rowOf('kernel-boundary')).map((setting) => fieldOf(setting, 'gate')),
-    ).toContain('changed');
-  });
-
   it('[T-1139] the promoted H7 rows carry the preset letters of the plan', () => {
     const recommended = ['recommended', 'strict', 'migrate-from-effect'];
     expect(rowOf('race-semantics')?.presets).toStrictEqual(['migrate-from-effect']);
     expect(rowOf('unwrap-at-edges')?.presets).toStrictEqual(recommended);
     expect(rowOf('no-underscore-tag')?.presets).toStrictEqual(recommended);
     expect(rowOf('no-unused-deps')?.presets).toStrictEqual(recommended);
-    expect(rowOf('no-conflicting-dep-names')?.presets).toStrictEqual([...recommended, 'typed']);
+    expect(rowOf('no-conflicting-dep-names')?.presets).toStrictEqual([]);
   });
 
   it('[catalogue] borrowed rows are built config-only rows and keep their kind', () => {
@@ -154,9 +117,13 @@ describe('catalogue presets', () => {
     expect(presetMembers('recommended').length).toBeGreaterThan(0);
   });
 
-  it('[catalogue] backlog rows have status backlog and are in no generated preset (exceptional)', () => {
+  it('[catalogue] backlog rows have status backlog and are in no generated preset; an L3 row is built and in no preset (exceptional)', () => {
+    const l3 = rowOf('no-conflicting-dep-names');
+    expect({ engine: l3?.engine, status: l3?.status }).toStrictEqual({
+      engine: 'L3',
+      status: 'built',
+    });
     const backlog = CATALOGUE.filter((row) => row.status === 'backlog');
-    expect(backlog.length).toBeGreaterThan(0);
     for (const preset of PRESETS) {
       const members = membersOf(preset);
       for (const row of backlog) expect(members).not.toContain(row.id);

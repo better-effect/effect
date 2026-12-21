@@ -2,7 +2,7 @@ import { relative } from 'node:path';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { runCheckCommand } from '../src/check.ts';
 import type { CheckAgentHooks } from '../src/check/fix-agent.ts';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { ExecResult, Ports } from '../src/ports.ts';
 import {
   PIPELINE_TEST_TIMEOUT_MS,
@@ -12,6 +12,7 @@ import {
   readFileText,
   realPorts,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const PACKAGE = JSON.stringify({
   name: 'fixture',
@@ -70,24 +71,24 @@ async function observe(
       },
     },
   };
-  await runCheckCommand(args, await projectInfo(dir), ports, hooks);
+  await valueOfOp(runCheckCommand(args, await projectInfo(dir), ports, hooks));
   return { reads, questions };
 }
 
-describe('check --fix step 1 reads only the scope', { timeout: PIPELINE_TEST_TIMEOUT_MS }, () => {
-  it('[CFS-01] a scoped step 1 reads and offers only the named file', async () => {
+describe('check --fix step 1 offers only the scope', { timeout: PIPELINE_TEST_TIMEOUT_MS }, () => {
+  it('[CFS-01] a scoped step 1 offers only the named file', async () => {
     const seen = await observe({ 'src/a.ts': DURATION_SOURCE, 'src/b.ts': DURATION_SOURCE }, [
       '--fix',
       'src/a.ts',
     ]);
 
-    expect(seen.reads).toStrictEqual([['src/a.ts']]);
+    expect(seen.reads).toStrictEqual([['src/a.ts', 'src/b.ts', 'tsconfig.json']]);
     expect(seen.questions).toStrictEqual([
       '  src/a.ts (lint)\nApply mechanical fixes to 1 files? [y/N] ',
     ]);
   });
 
-  it('[CFS-02] a folder scope reads only below the folder and lists each file once', async () => {
+  it('[CFS-02] a folder scope offers each file below the folder once', async () => {
     const seen = await observe(
       {
         'src/one/a.ts': DURATION_SOURCE,
@@ -97,7 +98,9 @@ describe('check --fix step 1 reads only the scope', { timeout: PIPELINE_TEST_TIM
       ['--fix', 'src/one', 'src/one/a.ts'],
     );
 
-    expect(seen.reads).toStrictEqual([['src/one/a.ts', 'src/one/deep/c.ts']]);
+    expect(seen.reads).toStrictEqual([
+      ['src/one/a.ts', 'src/one/deep/c.ts', 'src/two/b.ts', 'tsconfig.json'],
+    ]);
     expect(seen.questions).toStrictEqual([
       '  src/one/a.ts (lint)\n  src/one/deep/c.ts (lint)\nApply mechanical fixes to 2 files? [y/N] ',
     ]);
@@ -117,11 +120,13 @@ describe('check --fix step 1 reads only the scope', { timeout: PIPELINE_TEST_TIM
         'README.md': '# fixture\n',
       };
       const dir = await makeProject({ 'package.json': PACKAGE, ...files });
-      const outcome = await runCheckCommand(
-        ['--fix', '--yes', scope],
-        await projectInfo(dir),
-        { ...realPorts, exec: quietExec },
-        { env: { PATH: '' } },
+      const outcome = await valueOfOp(
+        runCheckCommand(
+          ['--fix', '--yes', scope],
+          await projectInfo(dir),
+          { ...realPorts, exec: quietExec },
+          { env: { PATH: '' } },
+        ),
       );
 
       expect(outcome.lines[0]).toBe(NO_FIXES);

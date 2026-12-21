@@ -92,7 +92,8 @@ function isLoadCrash(attempt: HostAttempt): boolean {
 }
 
 function crashLine(command: HostCommand, attempt: HostAttempt, outcome: string): string {
-  const tail = attempt.stderr.slice(-HOST_STDERR_TAIL_CHARS) || EMPTY_OUTPUT;
+  const stderrTail = attempt.stderr.slice(-HOST_STDERR_TAIL_CHARS);
+  const tail = stderrTail !== '' ? stderrTail : EMPTY_OUTPUT;
   return `lint-host: ${command.label} ${outcome}. stderr: ${tail}`;
 }
 
@@ -134,7 +135,8 @@ function diagnosticProblem(run: HostRunResult, expected: HostExpectation): strin
   if (diagnostic === undefined) return undefined;
   const output = stripVTControlCharacters(`${run.stdout}\n${run.stderr}`).trim();
   if (output.search(diagnostic) !== -1) return undefined;
-  const tail = output.slice(-HOST_OUTPUT_TAIL_CHARS) || EMPTY_OUTPUT;
+  const outputTail = output.slice(-HOST_OUTPUT_TAIL_CHARS);
+  const tail = outputTail !== '' ? outputTail : EMPTY_OUTPUT;
   return `output does not match ${String(diagnostic)}: ${tail}`;
 }
 

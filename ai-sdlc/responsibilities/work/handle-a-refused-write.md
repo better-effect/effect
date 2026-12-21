@@ -2,36 +2,46 @@
 
 <when>
 
-- The tracker refuses a write.
-- Or the tracker refuses a read, or the pick tool fails, with HTTP 403 "secondary rate limit", or the network to the tracker is down.
+- A call to the tracker, to the remote of version control or of the pick tool did not succeed: a write or a read.
+- Or the breaker of the scope of your next call is open.
+- Not for a refusal by a local hook: that is the result of a check, and your step says how to fix its cause.
 
 </when>
 
 <do>
 
-- On a 403 "secondary rate limit", first use the GraphQL forms. The actions that use `gh issue view`, `gh issue comment`, `gh issue edit` or `gh pr view` already go through GraphQL and keep working. For the REST actions, use <action>tracker:find-own-claim-comment-graphql</action>, <action>tracker:edit-comment-graphql</action> and <action>tracker:delete-claim-graphql</action>. Wait only when the GraphQL form is refused too, or when no GraphQL form exists (the pick tool, the dependency actions).
-- Push your work in progress.
-- Wait the time that the tracker names. When it names none, wait 5 minutes. Then try again.
-- Try at most 3 times. Then end the run. Your claim and its lease stay; the next run continues.
-- While the tracker refuses reads, check your claim ref with <action>vcs:list-remote-claims</action>.
-- Extend your lease when the tracker allows it.
+- Give the failure its class. Take the first line of the list of classes that is true. A response that no line names is never a success.
+- Read the count of the operation: the larger of the ledger of the host and the newest `retry` line of the item for that action. Add the attempt that failed to the ledger.
+- Do the recovery line of the class, and only that line.
+- Before each attempt, read the breaker of the scope. Send no request while it is open.
+- Before each write on the item, verify your ownership. While it is unknown, write nothing on the item.
+- When the count reaches the budget of the class, follow the line "used up" of its recovery.
+- When your run ends before the operation succeeds, write its `retry` line in the trace note, with the class, the action and the count.
 
 </do>
 
 <do-not>
 
-- Do not retry in a loop.
+- Do not retry in a loop, and do not retry past the budget.
+- Do not push, post a marker or beat while your ownership is unknown.
+- Do not send a write again after a timeout before a read shows that it did not land.
+- Do not treat a failed read as an empty list.
 
 </do-not>
 
 <then>
 
-- Go back to your task.
+- The operation succeeded: go back to your task.
+- The recovery gives an outcome: finish the run with that outcome.
 
 </then>
 
 <knowledge>
 
-- `ai-sdlc/common-knowledge/questions/when-a-post-is-refused.md`
+- `ai-sdlc/common-knowledge/failures/failure-classes.md`
+- `ai-sdlc/common-knowledge/failures/outage-breaker.md`
+- `ai-sdlc/common-knowledge/failures/failed-reads.md`
+- `ai-sdlc/common-knowledge/limits.md`
+- `ai-sdlc/common-knowledge/claiming/runs-and-slots.md`
 
 </knowledge>

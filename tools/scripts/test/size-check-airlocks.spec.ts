@@ -6,7 +6,7 @@ import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import type { MeasureError } from '../size-check-error.ts';
-import { valueOf } from './support/api-map-results.ts';
+import { valueOf } from '@better-effect/tools-test-support/api-map-results';
 
 const IO_PATH = path.resolve(import.meta.dirname, '../airlocks/size-check-io.ts');
 const SETTINGS: { readonly external: readonly string[]; readonly target: string } = {
@@ -80,6 +80,8 @@ describe('size check airlocks', () => {
     writeFileSync(entry, 'export const = ;\n');
     const error = errorOf(await bundleSize(entry, SETTINGS));
     expect(error.name).toBe('MeasureError');
-    expect(error.message).toContain('Expected identifier');
+    expect(error.message).toMatch(
+      /^Build failed with 1 error:\n[\s\S]*Expected identifier but found "="[\s\S]*$/u,
+    );
   });
 });

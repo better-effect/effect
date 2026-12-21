@@ -9,8 +9,9 @@
 
 <do>
 
-- List your candidates in the states of your activities: planning is `plan`, plan review is `plan-review`, red review is `red-review`, code review is `code-review` and `merge`.
+- List your candidates in the states of your activities: planning is `plan`, plan review is `plan-review`, red is `red`, red review is `red-review`, green is `green`, code review is `code-review` and `merge`. When the prompt names more than one activity, give one `--states` list with the states of all of them. Give only the states of the activities that the prompt names. Build the list from your prompt, not from an example. For example, red and green give `red,green`, and plan review and code review give `plan-review,code-review,merge`. The order of the states in the list does not matter: the tool orders the lines. From the first run, add `--states` to <action>pick:next</action>, as the setup file says. Without the states, the list holds lines of other states.
 - Take the first line that you can claim.
+- When the prompt names an item, check it before you list candidates. Its stage label must be a state of your activities, and it must meet each condition of `ai-sdlc/common-knowledge/claiming/pickable.md`. Then claim it with no pick run. When it fails one condition, say which in your trace note, and list your candidates as above.
 
 </do>
 

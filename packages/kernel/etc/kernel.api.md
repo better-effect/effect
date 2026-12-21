@@ -42,13 +42,11 @@ export interface AirlockBaseOptions<E> {
     readonly classify: (thrown: unknown) => E;
 }
 
-// Warning: (ae-forgotten-export) The symbol "AirlockSpacing" needs to be exported by the entry point index.d.ts
-//
 // @public (undocumented)
 export type AirlockOptions<E> = AirlockBaseOptions<E> & {
-    readonly retryOnError?: RetryChoice<NoInfer<E>>;
+    readonly retryOnError?: RetryOnError<NoInfer<E>> | false;
     readonly times?: number;
-} & AirlockSpacing<NoInfer<E>>;
+} & RetryDelay<NoInfer<E>>;
 
 // @public (undocumented)
 export function airlockSync<A, E>(call: () => A, toFailure: (thrown: unknown) => E | undefined): SyncResult<A, E>;
@@ -71,11 +69,11 @@ export function causeOf(result: Exclude<Result<unknown, unknown>, Ok<unknown>>):
 // @public (undocumented)
 export interface Clock {
     // (undocumented)
-    monotonic?(): number;
+    readonly monotonic?: () => number;
     // (undocumented)
-    now(): number;
+    readonly now: () => number;
     // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
 }
 
 // @public (undocumented)
@@ -136,13 +134,13 @@ export type FailureClass = abstract new (...args: never[]) => unknown;
 // @public (undocumented)
 export interface FakeClock extends Clock {
     // (undocumented)
-    advance(ms: number): Promise<void>;
+    readonly advance: (ms: number) => Promise<void>;
     // (undocumented)
-    monotonic(): number;
+    readonly monotonic: () => number;
     // (undocumented)
     readonly pending: readonly number[];
     // (undocumented)
-    set(time: number): Promise<void>;
+    readonly set: (time: number) => Promise<void>;
 }
 
 // @public (undocumented)
@@ -262,19 +260,19 @@ export interface OpContext<E, R> {
     // (undocumented)
     readonly deps: R;
     // (undocumented)
-    fail(error: E): never;
+    readonly fail: (error: E) => never;
     // (undocumented)
-    now(): number;
+    readonly now: () => number;
     // (undocumented)
-    random(): number;
+    readonly random: () => number;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
-    sleep(ms: number, options?: SleepOptions): Promise<void>;
+    readonly sleep: (ms: number, options?: SleepOptions) => Promise<void>;
     // (undocumented)
-    use<A>(sub: Op<A, E, R>): Promise<A>;
+    readonly use: <A>(sub: Op<A, E, R>) => Promise<A>;
     // (undocumented)
-    waitUntil(sub: Op<unknown, unknown, R>): void;
+    readonly waitUntil: (sub: Op<unknown, unknown, R>) => void;
 }
 
 // @public (undocumented)
@@ -290,6 +288,25 @@ export interface OpSpec {
 
 // @public (undocumented)
 export function panic(thrown: unknown): never;
+
+// @public (undocumented)
+export type Policy<E = unknown, A = unknown> = (info: PolicyInfo<E, A>) => number | undefined;
+
+// @public (undocumented)
+export interface PolicyInfo<E = unknown, A = unknown> {
+    // (undocumented)
+    readonly attempt: number;
+    // (undocumented)
+    readonly elapsed: number;
+    // (undocumented)
+    readonly error?: E;
+    // (undocumented)
+    readonly random: () => number;
+    // (undocumented)
+    readonly startedAt: number;
+    // (undocumented)
+    readonly value?: A;
+}
 
 // @public (undocumented)
 export type Recovered<O, H> = Op<ValueOf<O> | HandlerReturn<H>, Exclude<ErrorOf<O>, {
@@ -325,6 +342,18 @@ export type ResultsOf<T> = {
 };
 
 // @public (undocumented)
+export type RetryDelay<E> = {
+    readonly delay?: number;
+    readonly policy?: never;
+} | {
+    readonly delay?: never;
+    readonly policy?: Policy<E>;
+};
+
+// @public (undocumented)
+export type RetryOnError<E> = NameOf<E> | readonly NameOf<E>[] | ((error: E) => boolean | PromiseLike<boolean>);
+
+// @public (undocumented)
 export type ReturnedDeps<X> = Intersect<X extends AnyOp ? Deps<X> : {}>;
 
 // @public (undocumented)
@@ -358,8 +387,6 @@ export interface RunContext {
     readonly shutdown?: AbortSignal;
     // (undocumented)
     readonly signal?: AbortSignal;
-    // Warning: (ae-forgotten-export) The symbol "Work" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     readonly waitUntil?: (work: Work) => void;
 }
@@ -376,13 +403,13 @@ export type RunnableOp = Op<unknown, unknown, unknown>;
 // @public (undocumented)
 export interface Scope<E, R> {
     // (undocumented)
-    abort(reason?: unknown): Promise<void>;
+    readonly abort: (reason?: unknown) => Promise<void>;
     // (undocumented)
     readonly signal: AbortSignal;
     // (undocumented)
     readonly size: number;
     // (undocumented)
-    spawn<A>(op: Op<A, E, R>, options?: SpawnOptions): Task<A, E>;
+    readonly spawn: <A>(op: Op<A, E, R>, options?: SpawnOptions) => Task<A, E>;
 }
 
 // @public (undocumented)
@@ -437,7 +464,7 @@ export type SyncResult<A, E> = Exclude<Result<A, E>, {
 // @public (undocumented)
 export interface Task<A, E> {
     // (undocumented)
-    abort(reason?: unknown): void;
+    readonly abort: (reason?: unknown) => void;
     // (undocumented)
     readonly done: Promise<Result<A, E>>;
 }
@@ -479,11 +506,10 @@ export type ValuesOf<T> = {
 };
 
 // @public (undocumented)
-export function yieldNow(): Promise<void>;
+export type Work = Promise<Result<unknown, unknown>>;
 
-// Warnings were encountered during analysis:
-//
-// dist/airlock.d.ts:26:5 - (ae-forgotten-export) The symbol "RetryChoice" needs to be exported by the entry point index.d.ts
+// @public (undocumented)
+export function yieldNow(): Promise<void>;
 
 // (No @packageDocumentation comment for this package)
 

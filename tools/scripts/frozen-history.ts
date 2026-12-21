@@ -1,8 +1,8 @@
 import { err, NamedError, ok } from '@better-effect/core';
 import type { Err, Result } from '@better-effect/core';
-import { git, gitSucceeds, mergeTree, worktreeFile } from './airlocks/git.ts';
-import { realPath } from './airlocks/script-io.ts';
-import type { GitError } from './airlocks/git.ts';
+import { git, gitSucceeds, mergeTree, worktreeFile } from '@better-effect/tools-io/git';
+import { realPath } from '@better-effect/tools-io/script-io';
+import type { GitError } from '@better-effect/tools-io/git';
 import { filterEndpoints, frozenChanges, frozenFiles } from './frozen-diff.ts';
 import type { DiffEndpoints, DiffFailure } from './frozen-diff.ts';
 import { outcomeMessage } from '@better-effect/kernel/guards';

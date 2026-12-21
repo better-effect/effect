@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 110 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 123 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -13,6 +13,16 @@ eslint --max-warnings 0 .
 oxlint --max-warnings 0 .
 rslint --max-warnings 0 .
 ```
+
+## Rules that warn at the repository root
+
+| Rule                | Reason                                                                           |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `kernel-boundary`   | warn for the repository; enforced on touched files                               |
+| `naming-convention` | warn for the repository; enforced on touched files; in `ts`                      |
+| `no-comments`       | warn for the repository; enforced on touched files                               |
+| `no-io-outside-op`  | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
+| `suggest-extract`   | warn for the repository; enforced on touched files                               |
 
 ## airlock-at-edges
 
@@ -25,10 +35,28 @@ Severity: error. Autofix: none. Presets: none.
 
 ## await-thenable
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - An `await` is applied to a value that is not a promise (an op is a function)
   - Fix: Remove the `await`; inside an op write `await use(op)`, at the edge `await run(op, deps)`
+
+## bound-hard-deadlines
+
+Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+
+- A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it
+  - Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does
+- Bound the wait of this scope
+  - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
+
+## check-signal-in-loops
+
+Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+
+- A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it
+  - Fix: Add `signal.throwIfAborted()` in the loop body
+- Check the run signal at the start of each pass
+  - Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body
 
 ## consistent-type-assertions
 
@@ -55,7 +83,7 @@ Severity: error. Autofix: none. Presets: none.
 
 ## explicit-return-type
 
-Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
+Severity: warn. Autofix: editor suggestion. Presets: strict.
 
 - An exported function has no declared return type
   - Fix: Write the return type after the parameter list of this exported function, as in `function f(): T`
@@ -72,6 +100,17 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: State `scope(fn, { onExit: 'abort' })`
 - This scope waits for the children still running when its body returns
   - Fix: State `scope(fn, { onExit: 'join' })`
+
+## fallible-returns-result
+
+Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect
+- The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`
+- The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour
+  - Fix: call `{{callee}}` directly and delete `{{fn}}`
 
 ## forward-signal
 
@@ -100,15 +139,6 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: use `ctx.sleep` so that the clock can be replaced in tests
 - `{{name}}` uses a host scheduler, which only `@better-effect/kernel` may do (DL-191 reason c)
   - Fix: use `yieldNow` from `@better-effect/core`
-
-## loop-checks-signal
-
-Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
-
-- A loop in an op never awaits and never checks the signal, so a cancel cannot interrupt it
-  - Fix: Add `signal.throwIfAborted()` in the loop body
-- Check the run signal at the start of each pass
-  - Fix: Add `<signal>.throwIfAborted();` as the first statement of the loop body
 
 ## max-wrapper-depth
 
@@ -150,6 +180,8 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `op('name')(async ({ fail }) => fail(e))` for a failure and `op('name')(async () => { throw e; })` for a defect; see `#combinators`
 - `flip` has no core counterpart
   - Fix: Import the generated `flip` helper; see `#flip`
+- `Effect.uninterruptible` becomes core `shield`, which lets the region finish when the caller aborts
+  - Fix: Keep `shield`: after the region the caller ends aborted, and a typed failure inside is dropped (D-38); see `#combinators`
 - This combinator has a shape without an automatic rewrite
   - Fix: Write an op body with `use` by hand; see `#combinators`
 - An argument still holds an Effect call that another migration rule rewrites first
@@ -271,6 +303,29 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `deps.log.info(message)` by hand; see `#logging`
 - An argument still holds an Effect call that another migration rule rewrites first
   - Fix: Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again
+
+## migrate-option
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- Effect Option has a representation as an optional value or a tagged union
+  - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
+- This Option constructor has a direct representation
+  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`
+- This Option test has a direct representation
+  - Fix: Compare a plain value with `undefined`; check `kind === 'some'` to test for a tagged value and `kind === 'none'` to test for absence; see `#rule-migrate-option`
+- This Option match has a direct conditional form
+  - Fix: Keep both branches in `condition ? onNone() : onSome(value)`; see `#rule-migrate-option`
+- This Option fallback has a direct value form
+  - Fix: Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`
+- This Option use has a shape without a safe automatic rewrite
+  - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
+- The type does not establish which Option representation is safe
+  - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
+- Option truthiness also treats present falsy values as absent
+  - Fix: Compare a plain value with `undefined` and a tagged union with `kind === 'some'`; see `#rule-migrate-option`
+- Type information is needed to choose an Option representation
+  - Fix: Run type-aware linting for `migrate-option` before applying this rewrite; see `#rule-migrate-option`
 
 ## migrate-pipe
 
@@ -504,6 +559,13 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 - The constant that holds the op already has a good name
   - Fix: use `{{name}}` as the name of the op
 
+## naming-convention
+
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
+
+- A boolean property starts with `is`, or an initialism is written as a word (`Json`, `Id`)
+  - Fix: Name the state without `is` (`closed`, not `isClosed`), and write the initialism in capitals (`toJSON`, `userID`)
+
 ## no-ambient-clock
 
 Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
@@ -552,6 +614,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: Delete the `/** */` block; internal code, members and bodies carry no doc comments (DL-217)
 - This doc comment of a public export is not one summary sentence, optional @deprecated or @internal, and one @see link: {{problem}}
   - Fix: Write one summary sentence and `@see <https link to the doc page>`; move examples and other prose to the doc page
+
+## no-conflicting-dep-names
+
+Severity: error. Autofix: none. Presets: none.
+
+- The dep `{{name}}` is declared with different types in one package: {{places}}, so one `wire` map cannot serve all of them and a reader cannot trust the name
+  - Fix: rename one of the deps in its `deps` object so each name has one type
 
 ## no-detached-work
 
@@ -640,7 +709,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## no-floating-promises
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is created and neither awaited nor handled
   - Fix: Put `await` in front of the promise, and start a program with `runMain` from `@better-effect/core`
@@ -677,6 +746,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively
   - Fix: Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`
 
+## no-hand-rolled-cache
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)
+  - Fix: move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op
+
 ## no-handle-in-op-body
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -695,7 +771,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-implied-eval
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A string is passed where a function is expected, so it is run as code
   - Fix: Pass a function, as in `() => work()`, instead of a string
@@ -714,6 +790,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 - A retry of a network call has no delay, so a failing service is hit again at once
   - Fix: Add `delay: <milliseconds>` to the retry options
 
+## no-io-outside-op
+
+Severity: error. Autofix: none. Presets: none.
+
+- The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`
+  - Fix: make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)
+
 ## no-leaked-secret
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -725,7 +808,7 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## no-leaky-failure-body
 
-Severity: warn. Autofix: none. Presets: strict, typed.
+Severity: warn. Autofix: none. Presets: strict, strict-type-checked.
 
 - A numeric status shorthand sends every field of `{{tag}}`, which has the sensitive field `{{field}}`
   - Fix: write a mapper that picks only the public fields of `{{tag}}`
@@ -750,10 +833,24 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-misused-promises
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is passed where a plain value or a synchronous callback is expected
   - Fix: Put `await` on the promise before the call
+
+## no-mixed-breakers
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This package imports the breaker of `{{found}}` and also the breaker of `{{other}}` at {{where}}, so two breakers can trip on the same calls with different rules
+  - Fix: remove the import of `{{found}}` and wrap these calls with the breaker of `{{other}}`, so the package keeps one breaker
+
+## no-mixed-rate-limiters
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- This package imports the rate limiter of `{{found}}` and also the rate limiter of `{{other}}` at {{where}}, so the same calls can be limited twice with different rules
+  - Fix: remove the import of `{{found}}` and limit these calls with the rate limiter of `{{other}}`, so the package keeps one rate limiter
 
 ## no-name-class-mismatch
 
@@ -772,7 +869,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## no-namespace
 
-Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect. A configured third-party rule.
+Severity: warn. Autofix: none. Presets: recommended, strict. A configured third-party rule.
 
 - A namespace is declared, but only erasable syntax is allowed
   - Fix: Replace the `namespace` with a module
@@ -804,7 +901,7 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 ## no-orphan-promise
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - A promise is started inside an op and not awaited, returned or given to a scope, so cancel cannot reach it (`void p` and `.catch(() => {})` do not count)
   - Fix: Put `await` in front of it
@@ -860,6 +957,15 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 - `{{from}}` is the old name of `{{to}}`
   - Fix: Write `{{to}}`
 
+## no-repo-paths
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{path}}` names `{{folder}}`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository
+  - Fix: move `{{path}}` to the repository config and pass it in as an option
+- `{{path}}` names `{{file}}`, a file at the root of the repository, so the package depends on the layout of the repository
+  - Fix: pass the location of `{{file}}` in as an argument from the repository config
+
 ## no-result-in-factory
 
 Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -871,7 +977,7 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 
 ## no-retry-if
 
-Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - `retryIf` decides on the returned value, but the types show this predicate takes the error
   - Fix: Rename the key to `retryOnError`
@@ -916,7 +1022,7 @@ Severity: warn. Autofix: editor suggestion. Presets: recommended, strict, migrat
 
 ## no-tag-on-data
 
-Severity: warn. Autofix: none. Presets: strict, typed.
+Severity: warn. Autofix: none. Presets: strict, strict-type-checked.
 
 - A `_tag` union is used for plain data, and errors here are told apart by `name`, not `_tag`
   - Fix: use a `kind` field for data unions
@@ -982,7 +1088,7 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 ## no-undeclared-use
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - use: error not declared: {{name}}
   - Fix: declare it in the `errors` of the op's spec
@@ -997,6 +1103,13 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
   - Fix: declare the class with `class NotFound extends NamedError('NotFound')<{ id: string }> {}`, compare `e.name === 'NotFound'`, and key `recover` by `name`
 - This reads `_tag`
   - Fix: read `name` instead
+
+## no-undisposed-handle
+
+Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
+
+- A resource, lease or permit is bound with `const`, so it is never released
+  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
 
 ## no-unfiltered-retry
 
@@ -1016,7 +1129,7 @@ Severity: warn. Autofix: editor suggestion. Presets: strict.
 
 ## no-unmapped-failure
 
-Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, typed.
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect, recommended-type-checked, strict-type-checked.
 
 - `failures` was widened (`as any`, `Record<string, ...>`), which switches off the one-entry-per-tag check
   - Fix: remove the `as any` cast and add the missing tag entry to `failures`
@@ -1039,9 +1152,16 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `retryOnError` retries the deadlock or serialization failure `{{name}}` on an airlock that wraps one SQL statement, so a retry could repeat one statement of a lost transaction
   - Fix: move the retry of `{{name}}` to the airlock that wraps the whole transaction
 
+## no-unsafe-type-assertion
+
+Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
+
+- An `as` assertion narrows a type, so a failure can be dropped from the error type and the compiler does not notice
+  - Fix: Use `await use(decode(schema)(input))` to check the value at run time
+
 ## no-untyped-failure
 
-Severity: error. Autofix: none. Presets: strict, typed.
+Severity: error. Autofix: none. Presets: strict, strict-type-checked.
 
 - The op '{{name}}' declares its failures as `{{declared}}`, so callers cannot handle each failure by name
   - Fix: Replace `{{declared}}` with a union of failure classes in the op spec, written as `errors: NotFound | Timeout`. Guide: https://github.com/better-effect/effect/blob/main/docs/rules/lint-rules.md#no-untyped-failure
@@ -1069,16 +1189,36 @@ Severity: error. Autofix: none. Presets: none.
 - this directive turns `no-weakmap-side-table` off without an owner decision id
   - Fix: add after `--` the `DL-<n>` decision that needs the value to stay invisible
 
+## no-wildcard-module-syntax
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `{{kind}} ... from '{{source}}'` takes a whole module under one name, so a reader cannot see which names this file uses
+  - Fix: Import the names you use, as in `import { name } from '{{source}}'`, for example `import { z } from 'zod/mini'`
+- `{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports
+  - Fix: Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`
+
+## no-wire-deps
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `run(app.deps)` with `run(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `use(app.deps)` with `use(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `app.deps` with `app`
+
 ## only-throw-error
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A value that is not an `Error` is thrown, so `recover` cannot match it by `name`
   - Fix: Throw `new Error(...)` instead
 
 ## prefer-promise-reject-errors
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is rejected with a value that is not an `Error`, so `recover` cannot match it by `name`
   - Fix: Pass an `Error` to `reject`
@@ -1097,25 +1237,9 @@ Severity: warn. Autofix: none. Presets: migrate-from-effect.
 - `race` here means the first to settle; in code that came from Effect it meant the first to succeed
   - Fix: Use `any` for the first success; keep `race` only where the first to settle is meant
 
-## require-abandon-after
-
-Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migrate-from-effect.
-
-- A hard-deadline edge opens a scope without a bounded wait, so third-party code that ignores the signal can hang it
-  - Fix: Pass `{ abandonAfter: <ms> }` as the last argument, as the recipe does
-- Bound the wait of this scope
-  - Fix: Add `abandonAfter` with the suggested milliseconds to the scope options
-
-## require-using
-
-Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migrate-from-effect.
-
-- A resource, lease or permit is bound with `const`, so it is never released
-  - Fix: Use `await using x = ...` for a resource and a lease, and `using x = ...` for a permit
-
 ## return-await
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A promise is returned without `await` inside `try`, so the `catch` never sees its rejection
   - Fix: Await the promise inside `try`, and return it without `await` elsewhere
@@ -1129,6 +1253,13 @@ Severity: error. Autofix: none. Presets: none.
 - This @see link points to a doc page that does not exist: {{link}}
   - Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
 
+## strict-boolean-expressions
+
+Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
+
+- A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness
+  - Fix: Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`
+
 ## suggest-extract
 
 Severity: warn. Autofix: none. Presets: strict.
@@ -1140,7 +1271,7 @@ Severity: warn. Autofix: none. Presets: strict.
 
 ## switch-exhaustiveness-check
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - A `switch` over a union has no case for one member, so a new failure falls through
   - Fix: Add the missing `case`
@@ -1167,7 +1298,7 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
 
 ## use-unknown-in-catch-callback-variable
 
-Severity: error. Autofix: none. Presets: typed. A configured third-party rule.
+Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
 
 - The parameter of a `.catch` callback is typed `any`, so nothing forces a check before it is used
   - Fix: Write the parameter as `(error: unknown)` and narrow it by `name`

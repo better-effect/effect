@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
+import { isRecordOrArray as isRecord } from '@better-effect/kernel/guards';
 
 const WORKSPACE = path.resolve(import.meta.dirname, '../../..');
 const SCRIPT = path.join(WORKSPACE, 'tools/scripts/module-state-report.ts');
@@ -49,7 +50,7 @@ function runScript(
   env: NodeJS.ProcessEnv = process.env,
 ): Run {
   const childEnv = { ...env };
-  if (childEnv['FORCE_COLOR']) delete childEnv['NO_COLOR'];
+  if ((childEnv['FORCE_COLOR'] ?? '') !== '') delete childEnv['NO_COLOR'];
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [SOURCE_CONDITION, SCRIPT, ...args],
@@ -92,10 +93,6 @@ function bytesOf(
 
 function read(file: string): string {
   return readFileSync(path.join(WORKSPACE, file), 'utf8');
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null;
 }
 
 function jsonValue(file: string, ...keys: readonly string[]): unknown {
@@ -151,7 +148,7 @@ describe('module-state-report', () => {
     });
   });
 
-  it('[MR-06] [regression] the rule is on report only', () => {
+  it('[MR-06] [regression] the report is not a check script and no root config file names the rule', () => {
     const check = jsonValue('package.json', 'scripts', 'check');
     expect(check).toStrictEqual(expect.any(String));
     expect(check).not.toContain('module-state');

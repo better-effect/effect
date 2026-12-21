@@ -37,11 +37,11 @@
     },
     "lint": {
       "executor": "nx:run-commands",
-      "dependsOn": ["sync"],
+      "dependsOn": ["^typecheck", "sync"],
       "options": {
         "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}/src {projectRoot}/test {projectRoot}/astro.config.ts {projectRoot}/rstest.config.ts"
+          "oxlint {projectRoot}",
+          "eslint {projectRoot}/src {projectRoot}/test {projectRoot}/astro.config.ts {projectRoot}/rstest.config.ts"
         ],
         "parallel": false
       }

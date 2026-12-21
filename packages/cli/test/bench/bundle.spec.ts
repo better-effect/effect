@@ -6,6 +6,7 @@ import { BenchError } from '../../src/bench/types.ts';
 import type { Worktree } from '../../src/bench/types.ts';
 import type { Exec, ExecResult, Fs, Ports } from '../../src/ports.ts';
 import { cleanupProjects, makeProject, realPorts } from '../support/project.ts';
+import { valueOfOp } from '../support/op-value.ts';
 
 const SIDE: Worktree = { path: '/w', gitSha: 'aaa111' };
 const RAW_TEXT = 'const value = computeSomething(argumentNumberOne);\n'.repeat(40);
@@ -79,7 +80,7 @@ describe('bench bundle', () => {
 
   it('[bench-bundle] a project that already minifies is built once', async () => {
     const f = fake({ config: 'export default { output: { minify: true } };', outputs: [MIN_TEXT] });
-    const sizes = await measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports);
+    const sizes = await valueOfOp(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
     expect(f.builds()).toBe(1);
     const size = sizes['lambda'];
     expect(size?.raw).toBe(bytes(MIN_TEXT).length);
@@ -90,7 +91,7 @@ describe('bench bundle', () => {
 
   it('[bench-bundle] a project that does not minify gets a second, minified build', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT, MIN_TEXT] });
-    const sizes = await measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports);
+    const sizes = await valueOfOp(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
     expect(f.builds()).toBe(2);
     const size = sizes['lambda'];
     expect(size?.raw).toBe(bytes(RAW_TEXT).length);
@@ -103,7 +104,7 @@ describe('bench bundle', () => {
     const dir = await makeProject({
       'rslib.config.ts': "export default { source: { entry: { index: './src/index.ts' } } };\n",
     });
-    const entries = await readEntries({ path: dir, gitSha: 'x' }, realPorts);
+    const entries = await valueOfOp(readEntries({ path: dir, gitSha: 'x' }, realPorts));
     expect(entries).toEqual({ index: './src/index.ts' });
   });
 
@@ -111,18 +112,20 @@ describe('bench bundle', () => {
     const withMain = await makeProject({
       'package.json': JSON.stringify({ name: 'x', main: 'dist/lambda.mjs' }),
     });
-    expect(await readEntries({ path: withMain, gitSha: 'x' }, realPorts)).toEqual({
+    expect(await valueOfOp(readEntries({ path: withMain, gitSha: 'x' }, realPorts))).toEqual({
       lambda: 'src/lambda.ts',
     });
     const without = await makeProject({ 'package.json': JSON.stringify({ name: 'x' }) });
-    expect(await readEntries({ path: without, gitSha: 'x' }, realPorts)).toEqual({
+    expect(await valueOfOp(readEntries({ path: without, gitSha: 'x' }, realPorts))).toEqual({
       index: 'src/index.ts',
     });
   });
 
   it('[bench-bundle] a failed build is reported as build/failed with exit 7', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT], code: 1, stderr: 'boom' });
-    const error = await rejectionOf(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
+    const error = await rejectionOf(
+      valueOfOp(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports)),
+    );
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.code).toBe('build/failed');
     expect(error instanceof BenchError && error.exitCode).toBe(7);
@@ -131,7 +134,9 @@ describe('bench bundle', () => {
 
   it('[bench-bundle] a build that leaves no output for an entry is reported as build/failed', async () => {
     const f = fake({ config: 'export default {};', outputs: [RAW_TEXT], distFiles: ['other.mjs'] });
-    const error = await rejectionOf(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports));
+    const error = await rejectionOf(
+      valueOfOp(measureBundles(SIDE, { lambda: 'src/index.ts' }, f.ports)),
+    );
     expect(error).toBeInstanceOf(BenchError);
     expect(error instanceof BenchError && error.code).toBe('build/failed');
     expect(error instanceof Error && error.message).toContain('lambda');
