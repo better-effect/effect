@@ -2,8 +2,15 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
+import { runFilesOf } from '@better-effect/zf-state';
 import type { HarnessPlace } from '@better-effect/zf-harness-contract';
-import { makeRoom, roomPathOf, scratchRootOf } from '@better-effect/zf-worktrees';
+import {
+  acquireRoom,
+  makeRoom,
+  roomPathOf,
+  scratchRootOf,
+  slotRoomPathOf,
+} from '@better-effect/zf-worktrees';
 import type { WiringContext } from './loop-context.ts';
 import { instanceOf } from './wiring-leftovers.ts';
 
@@ -95,7 +102,51 @@ function gitDirOf(c: WiringContext, worktree: string): Op<string | undefined, St
   });
 }
 
-function roomOf(c: WiringContext, runID: string): Op<string | undefined, StateError> {
+function slotRoomOf(
+  c: WiringContext,
+  input: { readonly slot: string; readonly runID: string },
+): Op<string | undefined, StateError> {
+  return op<{ errors: StateError }>('place-slot-room')(async (ctx) => {
+    const { mainClone, config } = c.plan;
+    const got = await ctx.use(
+      acquireRoom(c.git, c.lock, {
+        runID: input.runID,
+        instance: instanceOf(c),
+        path: slotRoomPathOf(mainClone, config.worktreesFolder, input.slot),
+        fallback: roomPathOf(mainClone, config.worktreesFolder, input.runID),
+        files: runFilesOf(c.deps.files.runs),
+        prepare: undefined,
+      }),
+    );
+    if (got.kind === 'stopped') return undefined;
+    for (const kept of got.kept) {
+      c.deps.log.event({
+        slot: input.slot,
+        event: 'room-kept',
+        detail: { path: kept.path, reason: kept.reason },
+      });
+    }
+    if (got.kind === 'failed') {
+      c.deps.log.event({ event: 'place-refused', detail: { reason: `room: ${got.detail}` } });
+      return undefined;
+    }
+    if (got.kind === 'prepare-failed') return undefined;
+    if (got.how !== 'same-run') {
+      c.deps.log.event({
+        event: 'room-ready',
+        detail: {
+          path: got.path,
+          how: got.how,
+          reused: got.how === 'reused',
+          prepared: got.prepared,
+        },
+      });
+    }
+    return got.path;
+  });
+}
+
+function runRoomOf(c: WiringContext, runID: string): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('place-room')(async (ctx) => {
     const target = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, runID);
     const made = await ctx.use(
@@ -105,9 +156,19 @@ function roomOf(c: WiringContext, runID: string): Op<string | undefined, StateEr
       c.deps.log.event({ event: 'place-refused', detail: { reason: `room: ${made.detail}` } });
       return undefined;
     }
-    c.deps.log.event({ event: 'room-ready', detail: { path: made.path, how: made.kind } });
+    c.deps.log.event({
+      event: 'room-ready',
+      detail: { path: made.path, how: made.kind, reused: false },
+    });
     return made.path;
   });
+}
+
+function roomOf(
+  c: WiringContext,
+  input: { readonly slot: string; readonly runID: string; readonly role: string },
+): Op<string | undefined, StateError> {
+  return input.role === 'worker' ? slotRoomOf(c, input) : runRoomOf(c, input.runID);
 }
 
 export function placeFor(
@@ -123,7 +184,10 @@ export function placeFor(
       }
       const worktree = run.worktree?.path;
       const gitDir = worktree === undefined ? undefined : await ctx.use(gitDirOf(c, worktree));
-      const room = worktree === undefined ? await ctx.use(roomOf(c, run.runId)) : undefined;
+      const room =
+        worktree === undefined
+          ? await ctx.use(roomOf(c, { slot, runID: run.runId, role: record.role }))
+          : undefined;
       const verdict = placeOfFacts(
         {
           mainClone: c.plan.mainClone,
