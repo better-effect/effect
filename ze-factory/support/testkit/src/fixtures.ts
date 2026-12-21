@@ -189,6 +189,16 @@ export function sampleKnowledge(patch: Partial<Knowledge> = {}): Knowledge {
   };
 }
 
+const QUIET_COUNTS = Object.freeze({
+  promptAttempts: 0,
+  rounds: 0,
+  nudges: 0,
+  gateRounds: 0,
+  pausedRounds: 0,
+  dialogAnswers: 0,
+  effectsDone: 0,
+});
+
 export function sampleRun(patch: Partial<RunRecord> = {}): RunRecord {
   return {
     runId: SAMPLE_RUN,
@@ -203,16 +213,10 @@ export function sampleRun(patch: Partial<RunRecord> = {}): RunRecord {
     worktree: null,
     runDir: SAMPLE_RUN_DIR,
     entry: null,
+    ...QUIET_COUNTS,
     promptSentAt: null,
-    promptAttempts: 0,
-    rounds: 0,
-    nudges: 0,
-    gateRounds: 0,
-    pausedRounds: 0,
-    dialogAnswers: 0,
     lastActivityAt: null,
     outcome: null,
-    effectsDone: 0,
     finish: { released: false, worktreeRemoved: false, tracePosted: false, cleared: false },
     cause: null,
     releaseReason: null,

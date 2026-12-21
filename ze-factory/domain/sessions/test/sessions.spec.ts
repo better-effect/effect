@@ -15,15 +15,8 @@ import {
   SAMPLE_SWEEP_LOG,
 } from '@better-effect/zf-testkit';
 import type { Rig, RigOptions, WrapCore } from '../src/testkit/session-kit.ts';
-import {
-  callsOf,
-  drive,
-  failing,
-  methodsOf,
-  SERVER,
-  sessionRig,
-  valueOf,
-} from '../src/testkit/session-kit.ts';
+import { callsOf, drive, failing, methodsOf, SERVER, valueOf } from '../src/testkit/session-kit.ts';
+import { dialogRig } from './support/dialog-rig.ts';
 
 type NameChecker = SessionDeps['checkNames'];
 
@@ -70,7 +63,7 @@ function agentOf(name: string, patch: Partial<Agent> = {}): Agent {
 }
 
 function existing(patch: Partial<RigOptions> = {}, slot = sampleSlot()): Rig {
-  return sessionRig({
+  return dialogRig({
     state: sampleState({ slots: [slot] }),
     core: { coreId: SERVER, agents: [agentOf(FIRST)] },
     ...patch,
@@ -132,7 +125,7 @@ function firstIndex(rig: Rig, method: string, test: (args: readonly unknown[]) =
 
 describe("sessions: unit tests generated from this BDD description: Given an answer, the state file and a fake herdr-core, When ensureSlots and retryStart run, Then one terminal and one lasting harness session exist for each slot with the guarded environment, nothing is sent as a work order, an existing session is reused only in the life of the herdr-core that started it and at the same address, a terminal that is not the director's blocks its slot, a changed answer restarts a slot with no run and waits for a slot with a run, and an unknown dialog, a missing model proof or the echo of the typed harness line gives no key and no false ready, nothing is typed into a terminal that is not proven to hold an idle shell, a harness of another life of the core is never taken over, the address that herdr-core reports for a slot is the address that the state file keeps, and no terminal is ever ended or closed, and the slot names are checked through the checkNames dependency before any terminal is read, a failure of that check stops the ensure with the same error (ADSE-49, ADSE-50, ADSE-51)", () => {
   it('[ADSE-01] three slots on an empty herdr-core are opened and started', async () => {
-    const rig = sessionRig();
+    const rig = dialogRig();
     const answer = sampleAnswer({
       lines: [
         { harness: 'claude', model: SONNET, workers: 2 },
@@ -167,7 +160,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-02] a second start opens nothing and reuses every slot', async () => {
-    const rig = sessionRig();
+    const rig = dialogRig();
     await ensure(rig, answerOf(2));
     const before = rig.core.calls.length;
     const result = await ensure(rig, answerOf(2));
@@ -189,7 +182,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-04] the trust dialog of Claude Code at the start gets enter once and the slot is ready', async () => {
-    const rig = sessionRig({ wrap: blockedAtStart(TRUST) });
+    const rig = dialogRig({ wrap: blockedAtStart(TRUST) });
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
     expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['enter']]]);
@@ -258,7 +251,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-09] the model is not on the start screen: the harness is ended and the slot is not started', async () => {
-    const rig = sessionRig({ harness: { claude: { modelProof: /never-on-screen/u } } });
+    const rig = dialogRig({ harness: { claude: { modelProof: /never-on-screen/u } } });
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]).toStrictEqual({
       slot: FIRST,
@@ -272,7 +265,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-30] a model that is not confirmed leaves an event with the bottom of the start screen, so a person sees what the harness drew', async () => {
-    const rig = sessionRig({ harness: { claude: { modelProof: /never-on-screen/u } } });
+    const rig = dialogRig({ harness: { claude: { modelProof: /never-on-screen/u } } });
     await ensure(rig, answerOf(1));
     const event = rig.log.events.find((entry) => entry.event === 'model-not-confirmed');
     expect(event?.slot).toBe(FIRST);
@@ -281,7 +274,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-31] a model that is not confirmed because the screen cannot be read leaves the event with no screen', async () => {
     let typed = false;
-    const rig = sessionRig({
+    const rig = dialogRig({
       wrap: (base) => ({
         ...base,
         send: (name, text) => {
@@ -297,7 +290,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-46] a start screen that only echoes the quoted harness line does not confirm the model: the harness is ended and the slot is not started (invalid)', async () => {
-    const rig = sessionRig({ core: { coreId: SERVER, echoTyped: true } });
+    const rig = dialogRig({ core: { coreId: SERVER, echoTyped: true } });
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]).toStrictEqual({
       slot: FIRST,
@@ -312,13 +305,13 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-10] a harness with no proof pattern is never ready', async () => {
-    const rig = sessionRig({ noProof: true });
+    const rig = dialogRig({ noProof: true });
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]?.why).toBe('model not confirmed');
   });
 
   it('[ADSE-12] an empty prefix fails before any herdr-core call', async () => {
-    const rig = sessionRig();
+    const rig = dialogRig();
     const result = await ensure(rig, sampleAnswer({ prefix: '' }));
     expect(result.kind === 'failure' ? result.error.message : 'none').toBe(
       'the prefix is necessary (epic §A1, decision 18)',
@@ -327,7 +320,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-13] one slot whose harness line is refused does not stop the others', async () => {
-    const rig = sessionRig({
+    const rig = dialogRig({
       wrap: (base) => ({
         ...base,
         send: (name, text) =>
@@ -341,7 +334,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-14] an unknown dialog at the start gets no key, one warning, and needs a person', async () => {
-    const rig = sessionRig({ wrap: blockedAtStart('Choose a theme\n 1. Dark\n 2. Light') });
+    const rig = dialogRig({ wrap: blockedAtStart('Choose a theme\n 1. Dark\n 2. Light') });
     const result = await ensure(rig, answerOf(1));
     const report = valueOf(result)?.reports[0];
     expect(report?.start).toBe('needs-person');
@@ -353,7 +346,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-15] a shell that does not answer gives no harness start', async () => {
-    const rig = sessionRig({
+    const rig = dialogRig({
       wrap: (base) => ({
         ...base,
         send: (name, text) =>
@@ -386,7 +379,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-17] a crash that left a terminal with the name of a slot reuses that terminal', async () => {
-    const rig = sessionRig({
+    const rig = dialogRig({
       core: { coreId: SERVER, terminals: [{ name: FIRST, address: 't7' }] },
     });
     const result = await ensure(rig, answerOf(1));
@@ -397,7 +390,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-18] a harness that is running in the terminal is ended before the environment line is typed', async () => {
-    const rig = sessionRig({ core: { coreId: SERVER, agents: [agentOf(FIRST)] } });
+    const rig = dialogRig({ core: { coreId: SERVER, agents: [agentOf(FIRST)] } });
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]?.start).toBe('ready');
     expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
@@ -405,7 +398,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it("[AD-HRC-60] a terminal with the name of a slot that is not the director's blocks the slot: nothing is typed, opened or ended", async () => {
-    const rig = sessionRig({
+    const rig = dialogRig({
       core: { coreId: SERVER, terminals: [{ name: FIRST, address: 't5', ours: false }] },
     });
     const result = await ensure(rig, answerOf(1));
@@ -423,7 +416,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-20] a harness that does not exit leaves the terminal to the other program', async () => {
-    const rig = sessionRig({
+    const rig = dialogRig({
       core: { coreId: SERVER, agents: [agentOf(FIRST, { kind: 'opencode' })] },
     });
     const result = await ensure(rig, answerOf(1, 'openrouter/glm-5', 'opencode'));
@@ -540,14 +533,14 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-28] the state file cannot be written: ensureSlots fails with StateError', async () => {
-    const rig = sessionRig();
+    const rig = dialogRig();
     rig.files.failNextWrite();
     const result = await ensure(rig, answerOf(1));
     expect(result.kind === 'failure' ? result.error.name : 'none').toBe('StateError');
   });
 
   it('[ADSE-29] a chosen job gets a slot with its role, and its terminal has the job variables and keeps gh and git push (valid)', async () => {
-    const rig = sessionRig();
+    const rig = dialogRig();
     const answer = sampleAnswer({
       jobs: [{ job: 'sweep', harness: 'claude', model: SONNET, everyMinutes: 5 }],
     });
@@ -570,7 +563,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-33] a job slot that the answer no longer names is retired like a worker slot (valid)', async () => {
     const sweep = sampleSlot({ slot: 'mbp-sweep', role: 'sweep', terminal: null });
-    const rig = sessionRig({ state: sampleState({ slots: [sweep] }) });
+    const rig = dialogRig({ state: sampleState({ slots: [sweep] }) });
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.retiring).toStrictEqual([]);
     expect(rig.cell.get().slots.map((slot) => slot.slot)).toStrictEqual(['mbp-worker-1']);
@@ -583,14 +576,14 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       terminal: null,
       run: sampleRun(),
     });
-    const rig = sessionRig({ state: sampleState({ slots: [sweep] }) });
+    const rig = dialogRig({ state: sampleState({ slots: [sweep] }) });
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.retiring).toStrictEqual(['mbp-sweep']);
     expect(rig.cell.get().slots.map((slot) => slot.slot)).toContain('mbp-sweep');
   });
 
   it('[ADSE-35] a job whose model has no vendor fails with a CheckFailed that names the job (invalid)', async () => {
-    const rig = sessionRig();
+    const rig = dialogRig();
     const answer = sampleAnswer({
       lines: [],
       jobs: [{ job: 'watch', harness: 'claude', model: SONNET, everyMinutes: 15 }],
@@ -608,7 +601,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-39] a terminal whose foreground is not a shell gets no typed line and the slot is not started', async () => {
-    const rig = sessionRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
+    const rig = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
     rig.core.setForeground(FIRST, ['vim']);
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]).toStrictEqual({
@@ -623,7 +616,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-40] a terminal whose foreground herdr-core cannot tell is not proven idle: nothing is typed', async () => {
-    const rig = sessionRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
+    const rig = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
     rig.core.setForeground(FIRST, undefined);
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]?.start).toBe('not-started');
@@ -634,11 +627,11 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-41] a refused foreground or agent read gives no typed line and names the herdr-core code', async () => {
-    const first = sessionRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
+    const first = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
     first.core.failNext('foreground', 'failed');
     expect(valueOf(await ensure(first, answerOf(1)))?.reports[0]?.why).toBe('herdr-core: failed');
     expect(callsOf(first.core, 'send')).toHaveLength(0);
-    const second = sessionRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
+    const second = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
     second.core.failNext('agent', 'failed');
     expect(valueOf(await ensure(second, answerOf(1)))?.reports[0]?.why).toBe('herdr-core: failed');
     expect(callsOf(second.core, 'send')).toHaveLength(0);
@@ -646,7 +639,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-42] a login shell and a shell with a path are shells', async () => {
     for (const programs of [['-zsh'], ['/bin/bash'], ['fish', 'zsh'], []]) {
-      const rig = sessionRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
+      const rig = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
       rig.core.setForeground(FIRST, programs);
       const result = await ensure(rig, answerOf(1));
       expect(valueOf(result)?.reports[0]?.start).toBe('ready');
@@ -755,7 +748,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[AD-HRC-62] a slot with no terminal opens one with the labels of the director, and the harness label is set once the harness line is typed (valid)', async () => {
-    const rig = sessionRig();
+    const rig = dialogRig();
     await ensure(rig, answerOf(1));
     expect(callsOf(rig.core, 'open')).toHaveLength(1);
     expect(rig.core.labelsOf(FIRST)).toStrictEqual({
@@ -768,7 +761,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[AD-HRC-64] retryStart of a slot with no terminal says so and calls nothing (invalid)', async () => {
-    const rig = sessionRig({ state: sampleState({ slots: [sampleSlot({ terminal: null })] }) });
+    const rig = dialogRig({ state: sampleState({ slots: [sampleSlot({ terminal: null })] }) });
     const result = await drive(
       retryStart(rig.deps, { slot: FIRST, coreId: SERVER })({}),
       rig.clock,
@@ -797,7 +790,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-49] ensureSlots calls checkNames once with the plans and the owner from the state before it lists the terminals (valid)', async () => {
-    const rig = sessionRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const rig = dialogRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
     const spied = spiedNames(rig, () => NAMES_OK());
     const result = await drive(
       ensureSlots(spied.deps, { answer: answerOf(1), coreId: SERVER })({}),
@@ -815,7 +808,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-50] when checkNames fails with CheckFailed, ensureSlots fails with the same error and starts no session (invalid)', async () => {
-    const rig = sessionRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const rig = dialogRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
     const refused = new CheckFailed({
       check: 'slot-taken',
       message: 'mbp-worker-1 is taken by octo on other (start s1)',
@@ -832,7 +825,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
   });
 
   it('[ADSE-51] when checkNames fails with StateError, no terminal is read and the state file keeps no slot (exceptional)', async () => {
-    const rig = sessionRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
+    const rig = dialogRig({ state: sampleState({ slots: [] }), core: { coreId: SERVER } });
     const broken = new StateError({ message: 'disk full', file: 'state.json', problems: [] });
     const spied = spiedNames(rig, () => async () => Promise.resolve(err(broken)));
     const result = await drive(
@@ -849,7 +842,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       harness: 'pi',
       session: { state: 'not-started', clearedAt: null, startedIn: SERVER, lastTryAt: null },
     });
-    const rig = sessionRig({
+    const rig = dialogRig({
       state: sampleState({ slots: [slot] }),
       core: { coreId: SERVER, agents: [] },
       registered: ['claude', 'codex'],

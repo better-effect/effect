@@ -4,7 +4,8 @@ import { booted, coreWhy, envProven, harnessLine, startDialogs } from '../src/se
 import type { BootInput } from '../src/session-boot.ts';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';
-import { callsOf, drive, failing, SERVER, sessionRig } from '../src/testkit/session-kit.ts';
+import { callsOf, drive, failing, SERVER } from '../src/testkit/session-kit.ts';
+import { dialogRig } from './support/dialog-rig.ts';
 
 const FIRST = 'mbp-worker-1';
 const SONNET = 'claude-sonnet-5-5';
@@ -13,7 +14,7 @@ const UNKNOWN = 'Choose a theme\n 1. Dark\n 2. Light';
 const INPUT: BootInput = { slot: FIRST, harness: 'claude', model: SONNET };
 
 function shellRig(over: { readonly wrap?: WrapCore; readonly shell?: 'posix' | 'fish' } = {}): Rig {
-  return sessionRig({
+  return dialogRig({
     state: sampleState({ slots: [sampleSlot()] }),
     core: { coreId: SERVER, terminals: [{ name: FIRST, address: 't1' }] },
     ...(over.wrap === undefined ? {} : { wrap: over.wrap }),
