@@ -1,4 +1,4 @@
-import path from 'node:path';
+import { basename, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
@@ -158,9 +158,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         const seeded = seed.admins?.[folder];
         const common = seed.commonDir ?? '/fake/main/.git';
         return ok(
-          seeded === null
-            ? undefined
-            : (seeded ?? path.join(common, 'worktrees', path.basename(folder))),
+          seeded === null ? undefined : (seeded ?? join(common, 'worktrees', basename(folder))),
         );
       }),
     stageCopy: (cwd) => inv('stageCopy', [cwd], () => ok(`/fake-stage${cwd}/index`)),

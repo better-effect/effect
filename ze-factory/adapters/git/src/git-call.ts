@@ -62,7 +62,10 @@ export function checkedOf(raw: GitRaw): GitOut {
     });
 }
 
-export function optionalOf(raw: GitRaw, missing: (output: ExecOutput) => boolean) {
+export function optionalOf(
+  raw: GitRaw,
+  missing: (output: ExecOutput) => boolean,
+): (call: GitCall) => Op<string | undefined, GitError> {
   return (call: GitCall): Op<string | undefined, GitError> =>
     op<{ errors: GitError }>('git-optional')(async (ctx) => {
       const output = await ctx.use(raw(call));
