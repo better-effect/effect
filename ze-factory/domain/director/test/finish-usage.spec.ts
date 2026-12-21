@@ -126,7 +126,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     expect([...bench.usageUnknown]).toStrictEqual([SAMPLE_RUN]);
   });
 
-  it('[FIN-97] a failed edit is logged and never throws, and a stop during the wait reads once and ends (exceptional)', async () => {
+  it('[FIN-97] a failed edit is logged and never throws, and a stop before or during the wait ends the loop with no further read (exceptional)', async () => {
     const failing = await started(completedSeed({ usages: [MISSING, REPORTED] }));
     await runFinish(failing);
     failing.tracker.failNext('editComment', 'outage');
@@ -139,8 +139,17 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     await runFinish(stopped);
     stopped.flags.stopping = true;
     await run(lateTask(stopped).work);
-    expect(stopped.usageReads).toHaveLength(2);
+    expect(stopped.usageReads).toHaveLength(1);
     expect(events(stopped, 'trace-usage-missing')).toHaveLength(1);
+
+    const sleeping = await started(completedSeed({ usages: [MISSING, MISSING] }));
+    await runFinish(sleeping);
+    const done = run(lateTask(sleeping).work);
+    sleeping.flags.stopping = true;
+    await sleeping.clock.advance(USAGE_RETRY_MS);
+    await done;
+    expect(sleeping.usageReads).toHaveLength(1);
+    expect(events(sleeping, 'trace-usage-missing')).toHaveLength(1);
   });
 
   it('[FIN-98] the finish reads the usage once and the run-ended event holds the usage fields (valid)', async () => {

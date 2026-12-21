@@ -85,11 +85,7 @@ export function fillUsageLater(d: LateDeps, t: LateTrace): Op<void, StateError> 
     let reason = 'no-telemetry';
     while (!d.stopping() && d.clock.now() < limit) {
       await d.clock.sleep(USAGE_RETRY_MS, { signal: ctx.signal });
-      const usage = await ctx.use(t.read());
-      if (usage.usage === 'reported') return ctx.use(filled(d, t, usage));
-      reason = usage.usage;
-    }
-    if (d.stopping()) {
+      if (d.stopping()) break;
       const usage = await ctx.use(t.read());
       if (usage.usage === 'reported') return ctx.use(filled(d, t, usage));
       reason = usage.usage;
