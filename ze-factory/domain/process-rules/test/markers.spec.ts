@@ -1,4 +1,11 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { SKIP_CODES } from '@better-effect/zf-model';
 import { describe, expect, it } from '@rstest/core';
+import { startComment } from '../src/marker-lines.ts';
+import type { StartLineFields } from '../src/marker-lines.ts';
+import { SLOT_STATES, parseSlotLines, slotLine } from '../src/start-slots.ts';
+import type { SlotLine } from '../src/start-slots.ts';
 import {
   claimLine,
   endLine,
@@ -333,5 +340,186 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     expect(parseStartLine(`${base}s1::m`)).toBeUndefined();
     expect(parseStartLine(`${base}s1:9x:m`)).toBeUndefined();
     expect(parseStartLine(`${base}s1:${'a'.repeat(33)}:m`)).toBeUndefined();
+  });
+});
+
+const SAMPLE_START: StartLineFields = {
+  at: '2026-12-21T09:00:00Z',
+  startId: 'octo/mbp@20261221T090000Z',
+  login: 'octo',
+  machine: 'mbp',
+  prefix: 'mbp',
+  slots: [
+    { slot: 'mbp-worker-1', harness: 'claude', model: 'claude-sonnet-5-5', suffix: '' },
+    { slot: 'mbp-worker-2', harness: 'codex', model: 'gpt-6-luna', suffix: '' },
+    { slot: 'mbp-worker-3', harness: 'opencode', model: 'openrouter/glm-5', suffix: 'not-started' },
+    { slot: 'mbp-sweep', harness: 'claude', model: 'claude-opus-5-5', suffix: 'job' },
+  ],
+};
+
+const SAMPLE_LINES: readonly SlotLine[] = [
+  {
+    slot: 'mbp-worker-1',
+    state: 'works',
+    since: '2026-12-21T09:41:12Z',
+    item: 3624,
+    runs: 2,
+    skips: new Map(),
+  },
+  {
+    slot: 'mbp-worker-2',
+    state: 'idle',
+    since: '2026-12-21T09:20:00Z',
+    item: undefined,
+    runs: 1,
+    skips: new Map([
+      ['cooldown', 1],
+      ['live-claim', 2],
+      ['vendor-rule', 3],
+    ]),
+  },
+  {
+    slot: 'mbp-worker-3',
+    state: 'not-started',
+    since: '2026-12-21T09:00:00Z',
+    item: undefined,
+    runs: 0,
+    skips: new Map(),
+  },
+  {
+    slot: 'mbp-sweep',
+    state: 'job',
+    since: '2026-12-21T09:52:30Z',
+    item: undefined,
+    runs: 3,
+    skips: new Map(),
+  },
+];
+
+const SAMPLE_TEXT = [
+  'CONTRIBUTE START 2026-12-21T09:00:00Z start=octo/mbp@20261221T090000Z login=octo machine=mbp prefix=mbp slots=mbp-worker-1:claude:claude-sonnet-5-5,mbp-worker-2:codex:gpt-6-luna,mbp-worker-3:opencode:openrouter/glm-5:not-started,mbp-sweep:claude:claude-opus-5-5:job beat=2026-12-21T10:04:00Z',
+  'SLOT mbp-worker-1 state=works since=2026-12-21T09:41:12Z item=3624 runs=2 skips=none',
+  'SLOT mbp-worker-2 state=idle since=2026-12-21T09:20:00Z item=none runs=1 skips=live-claim:2,vendor-rule:3,cooldown:1',
+  'SLOT mbp-worker-3 state=not-started since=2026-12-21T09:00:00Z item=none runs=0 skips=none',
+  'SLOT mbp-sweep state=job since=2026-12-21T09:52:30Z item=none runs=3 skips=none',
+].join('\n');
+
+describe('start comment: unit tests generated from this BDD description: Given a start line with a beat time and one slot line for each slot, When the comment is printed and read, Then the text is exact, a comment of today with no beat parses with the new fields absent, and a bad new field is skipped and never makes the parse refuse the comment', () => {
+  it('[ADMK-18] a start comment with a beat and four slot lines prints the exact text and parses back to the same fields (valid)', () => {
+    const text = startComment({ ...SAMPLE_START, beat: '2026-12-21T10:04:00Z' }, SAMPLE_LINES);
+    expect(text).toBe(SAMPLE_TEXT);
+    const read = parseStartLine(text);
+    expect(read?.beat).toBe('2026-12-21T10:04:00Z');
+    expect(read?.slots).toStrictEqual(SAMPLE_START.slots);
+    expect(read?.slotLines).toStrictEqual([
+      {
+        slot: 'mbp-worker-1',
+        state: 'works',
+        since: '2026-12-21T09:41:12Z',
+        item: 3624,
+        runs: 2,
+        skips: new Map(),
+      },
+      {
+        slot: 'mbp-worker-2',
+        state: 'idle',
+        since: '2026-12-21T09:20:00Z',
+        runs: 1,
+        skips: new Map([
+          ['live-claim', 2],
+          ['vendor-rule', 3],
+          ['cooldown', 1],
+        ]),
+      },
+      {
+        slot: 'mbp-worker-3',
+        state: 'not-started',
+        since: '2026-12-21T09:00:00Z',
+        runs: 0,
+        skips: new Map(),
+      },
+      {
+        slot: 'mbp-sweep',
+        state: 'job',
+        since: '2026-12-21T09:52:30Z',
+        runs: 3,
+        skips: new Map(),
+      },
+    ]);
+    expect(SAMPLE_LINES.map(slotLine)[1]).toBe(
+      'SLOT mbp-worker-2 state=idle since=2026-12-21T09:20:00Z item=none runs=1 skips=live-claim:2,vendor-rule:3,cooldown:1',
+    );
+  });
+
+  it('[ADMK-19] a start comment of today with no beat and no slot line parses with the fields of today, and beat and slotLines are absent (valid)', () => {
+    const text = startComment(SAMPLE_START, []);
+    expect(text).toBe(SAMPLE_TEXT.split('\n')[0]?.replace(' beat=2026-12-21T10:04:00Z', ''));
+    const read = parseStartLine(`${text}\nA free note below the line.`);
+    expect(read).toStrictEqual(SAMPLE_START);
+    expect('beat' in (read ?? {})).toBe(false);
+    expect('slotLines' in (read ?? {})).toBe(false);
+  });
+
+  it('[ADMK-20] unknown fields, an unknown state, an unknown code, a bad count and a bad time in a slot line are skipped, and the comment still parses (invalid)', () => {
+    const first = `${SAMPLE_TEXT.split('\n')[0] ?? ''} future=1`.replace(
+      'beat=2026-12-21T10:04:00Z',
+      'beat=yesterday',
+    );
+    const body = [
+      first,
+      'SLOT s1 state=dancing since=late item=#7 runs=-1 skips=live-claim:2,made-up:4,cooldown:x,blocker:1 future=9',
+      'SLOT s2 state=idle since=2026-12-21T09:20:00Z item=none runs=1 skips=none extra',
+    ].join('\n');
+    const read = parseStartLine(body);
+    expect(read?.slots).toStrictEqual(SAMPLE_START.slots);
+    expect('beat' in (read ?? {})).toBe(false);
+    expect(read?.slotLines).toStrictEqual([
+      {
+        slot: 's1',
+        skips: new Map([
+          ['live-claim', 2],
+          ['blocker', 1],
+        ]),
+      },
+      { slot: 's2', state: 'idle', since: '2026-12-21T09:20:00Z', runs: 1, skips: new Map() },
+    ]);
+  });
+
+  it('[ADMK-21] a CRLF body, a SLOT line with no slot name, a second line for the same slot and an empty skips field never make the parse refuse the comment (exceptional)', () => {
+    const lines = SAMPLE_TEXT.split('\n');
+    const body = [
+      lines[0],
+      'SLOT',
+      'SLOT state=idle',
+      'SLOT s1 state=idle since=2026-12-21T09:20:00Z item=5 runs=1 skips=',
+      'SLOT s1 state=works since=2026-12-21T09:30:00Z item=6 runs=2 skips=none',
+      'SLOTS s3 state=idle',
+      '',
+    ].join('\r\n');
+    const read = parseStartLine(body);
+    expect(read?.beat).toBe('2026-12-21T10:04:00Z');
+    expect(read?.slotLines).toStrictEqual([
+      {
+        slot: 's1',
+        state: 'idle',
+        since: '2026-12-21T09:20:00Z',
+        item: 5,
+        runs: 1,
+        skips: new Map(),
+      },
+    ]);
+    expect(parseSlotLines('')).toStrictEqual([]);
+    expect(parseSlotLines('no start line at all')).toStrictEqual([]);
+  });
+
+  it('[ADMK-22] the contribute-start text of markers.md names every skip code and every slot state (valid)', () => {
+    const root = path.resolve(import.meta.dirname, '../../../..');
+    const texts = markerTextsOf(
+      readFileSync(path.join(root, 'ai-sdlc/common-knowledge/tracker/markers.md'), 'utf8'),
+    );
+    const text = texts.get('contribute-start') ?? '';
+    for (const code of SKIP_CODES) expect(text).toContain(`\`${code}\``);
+    expect(text).toContain(`state=<${SLOT_STATES.join('|')}>`);
+    expect(text).toContain('beat=<UTC ISO time>');
   });
 });

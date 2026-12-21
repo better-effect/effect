@@ -202,6 +202,8 @@ export {
 export { attemptGit, serialLock } from './serial-lock.ts';
 export type { SerialLock } from './serial-lock.ts';
 export { sameSha } from './sha.ts';
+export { SKIP_CODES, isSkipCode, skipOf } from './skip-code.ts';
+export type { Skip, SkipCode } from './skip-code.ts';
 export { stateErrorOf } from './state-error.ts';
 export { answerProblems, isAnswer, isDirectorState, stateProblems } from './state-schema.ts';
 export { errorText, readOf } from './tracker-read.ts';

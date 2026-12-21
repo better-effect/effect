@@ -9,3 +9,17 @@ The runner reads the team state before it writes a job order, and it writes it t
 - The runner makes the report of the worker with `telemetry:workers`. Its rows hold the slots and the runs of this machine, with the verdicts of each run, for example `UNPUSHED`, `UNCOMMITTED`, `DIED`, `HUNG-TOOL` and `HUNG-MODEL`. A row also holds the worktree, the files and the next step of its run. The runner runs the report again for the file of each job order.
 - The runner reads the sweep log and keeps the start and end lines of each runner, and the lease lines of the sweep, the heal and the polish job. A runner with a start line and no end line is live.
 - The start lines name the machine of each slot.
+
+## The beat of the start comment
+
+- The runner keeps one live record on GitHub: its `CONTRIBUTE START` comment on the sweep log.
+- One beat of the runner edits that comment every 4 minutes (`BEAT_EVERY_MS`). It is one edit for the whole runner, not one for each slot.
+- The beat adds `beat=<UTC ISO time>` to the first line. It keeps every other field of the first line.
+- The body holds one `SLOT` line for each slot, for the workers and for the jobs.
+- A slot `works` when it holds a claim. It `waits-heavy` when a gate or a prepare step waits in the heavy queue. It `starts` while its session starts. It is `not-started` when its session did not start, needs a person or is lost. A job slot is `job`. A slot that the runner retires is `retired`. Any other slot is `idle`.
+- `since=` is the time of the claim, of the entry to the heavy queue, of the start try, or of the first pass with no claim. An idle slot with no idle pass yet keeps the `since=` of the last beat.
+- An idle slot counts the skips of its newest pass over the pick list, for each code. When that pass ended with a claim, the slot shows `skips=none`. `ze-factory/docs/runner/claims.md` gives the code of each skip.
+- An edit that fails goes to the log as the event `start-beat-failed`. The next beat tries again. No run fails, and no slot stops.
+- The runner does not edit the comment after its end line. The comment keeps its last beat.
+- A new start of the runner posts a new start comment. The old comment keeps its last beat, and a crash end line closes it.
+- Sample: `SLOT mbp-worker-2 state=idle since=2026-12-21T09:20:00Z item=none runs=1 skips=live-claim:2,vendor-rule:3`.

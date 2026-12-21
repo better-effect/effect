@@ -20,6 +20,7 @@ The authority of each fact:
 - Waiting on a person: the label <fact>tracker.labels:waiting-on-a-person</fact>. The writer is an agent: the agent that asks the question adds it, and the agent that settles the question removes it.
 - Execution: the check runs of the tracker on the head sha: <action>tracker:read-pr</action> in a single-job session, `inputs/pr-checks.json` in a worker run. The writer is CI. A marker that reports a check is a copy.
 - History: the comments and the reviews of the issue and its PR, each with its `created_at` time. The writer is the agent or the person who posts it. An edit changes only `updated_at`, and it does not make a comment newer.
+- A runner that runs, and the state of its slots: the start comment of the runner on the sweep log, <fact>tracker.markers:contribute-start</fact>, with its `beat=` field and its slot lines. The writer is the runner. Its beat edits the comment. An end line with the same start id ends the runner. The local log of the runner is a copy.
 
 Two samples:
 

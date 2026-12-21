@@ -2,6 +2,7 @@ import { panic } from '@better-effect/kernel';
 import type { Clock, Op, Task } from '@better-effect/kernel';
 import { createCandidateMemory } from '@better-effect/zf-claims';
 import type { BoardSource, CandidateMemory, BeatEnd, BeatHandle } from '@better-effect/zf-claims';
+import type { SlotState, StartLineFields } from '@better-effect/zf-process-rules';
 import { WiringFault } from '@better-effect/zf-model';
 import type {
   StateError,
@@ -111,6 +112,14 @@ export interface PendingChange {
 
 export type BaseRead = Result<BaseStand, GitError>;
 
+export interface StartBeatMemory {
+  fields: StartLineFields | undefined;
+  gone: boolean;
+  runsAtStart: ReadonlyMap<string, number>;
+  lines: ReadonlyMap<string, { readonly state: SlotState; readonly since: string }>;
+  task: Task<void, never> | undefined;
+}
+
 export interface LoopMemory {
   tasks: Map<string, Task<void, never>>;
   start: (key: string, step: Op<void, StateError>) => void;
@@ -123,6 +132,7 @@ export interface LoopMemory {
   defects: Map<string, number>;
   defected: Map<string, string>;
   readonly candidates: CandidateMemory;
+  readonly startBeat: StartBeatMemory;
   ledger: RunSummary[];
   tick: number;
   signal: StopSignal;
@@ -182,6 +192,13 @@ export function newMemory(): LoopMemory {
     defects: new Map(),
     defected: new Map(),
     candidates: createCandidateMemory(),
+    startBeat: {
+      fields: undefined,
+      gone: false,
+      runsAtStart: new Map(),
+      lines: new Map(),
+      task: undefined,
+    },
     ledger: [],
     tick: 0,
     signal: NO_STOP,

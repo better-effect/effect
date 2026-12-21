@@ -18,6 +18,7 @@ import {
   start,
   startedDetail,
   told,
+  waitingSinceOf,
 } from './queue-state.ts';
 import type { HeavyJob, HeavyRequest, HeavyResult } from './queue-state.ts';
 
@@ -47,6 +48,7 @@ export interface HeavyQueue {
     cancelled: () => boolean,
     work: Op<A, E>,
   ) => Op<Queued<A>, E>;
+  readonly waitingSince: (slot: string) => number | undefined;
 }
 
 type Take =
@@ -191,6 +193,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   };
 
   return {
+    waitingSince: (slot) => waitingSinceOf(state, slot),
     run: <A, E>(
       request: HeavyRequest,
       cancelled: () => boolean,

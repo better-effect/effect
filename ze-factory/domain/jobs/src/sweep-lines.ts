@@ -2,9 +2,10 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerComment, StateError, DirectorState, EndReason } from '@better-effect/zf-model';
 import { TrackerError, tried } from '@better-effect/zf-model';
-import { endLine, parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
+import { endLine, parseEndLine, parseStartLine, startLine } from '@better-effect/zf-process-rules';
+import type { StartLineFields } from '@better-effect/zf-process-rules';
 import type { SlotReport } from '@better-effect/zf-sessions';
-import { isoStamp, NAME_WINDOW_MS, openStarts, startLineOf } from './sweep-log.ts';
+import { isoStamp, NAME_WINDOW_MS, openStarts, startFieldsOf } from './sweep-log.ts';
 import type { SweepDeps } from './sweep-log.ts';
 
 export const END_NOT_POSTED = 'end-line-not-posted';
@@ -14,6 +15,10 @@ export interface EndLineInput {
   readonly outcomes: ReadonlyMap<string, number>;
   readonly liveClaims: readonly number[] | 'unknown';
 }
+export interface StartPosted {
+  readonly id: number;
+  readonly fields: StartLineFields;
+}
 export type EndLineResult =
   | { readonly kind: 'posted'; readonly id: number }
   | { readonly kind: 'refused'; readonly line: string };
@@ -21,11 +26,12 @@ export type EndLineResult =
 function ownStart(
   comments: readonly TrackerComment[],
   state: DirectorState,
-): TrackerComment | undefined {
-  return comments.find(
-    (comment) =>
-      comment.author === state.login && parseStartLine(comment.body)?.startId === state.startId,
-  );
+): StartPosted | undefined {
+  for (const comment of comments) {
+    const fields = comment.author === state.login ? parseStartLine(comment.body) : undefined;
+    if (fields?.startId === state.startId) return { id: comment.id, fields };
+  }
+  return undefined;
 }
 
 function ownEnd(
@@ -119,7 +125,7 @@ export function postStartLine(
     readonly previous: DirectorState | undefined;
     readonly liftHold: boolean;
   },
-): Op<number, TrackerError | StateError> {
+): Op<StartPosted, TrackerError | StateError> {
   return op<{ errors: TrackerError | StateError }>('post-start-line')(async (ctx) => {
     const state = deps.book.get();
     const log = await ctx.use(logOf(deps));
@@ -127,33 +133,32 @@ export function postStartLine(
     const since = isoStamp(Date.parse(state.startedAt) - NAME_WINDOW_MS);
     const comments = await ctx.use(deps.tracker.comments(log, since));
     await ctx.use(postCrashLines(deps, log, crashLines(state, input.previous, comments, now)));
-    const done = ownStart(comments, state);
-    let id = done?.id;
-    if (id === undefined) {
+    let found = ownStart(comments, state);
+    if (found === undefined) {
       await ctx.use(
         deps.book.update((current) => ({
           ...current,
           sweepLog: { issue: log, startCommentId: null, endCommentId: null },
         })),
       );
-      const line = startLineOf(state, input.reports, now);
-      const posted = await ctx.use(tried(deps.tracker.postComment(log, line)));
-      if (posted.ok) id = posted.value.id;
+      const fields = startFieldsOf(state, input.reports, now);
+      const posted = await ctx.use(tried(deps.tracker.postComment(log, startLine(fields))));
+      if (posted.ok) found = { id: posted.value.id, fields };
       else if (posted.error.class === 'ambiguous-write') {
         const again = await ctx.use(deps.tracker.comments(log, since));
-        id = ownStart(again, state)?.id;
-        if (id === undefined) return ctx.fail(posted.error);
+        found = ownStart(again, state);
+        if (found === undefined) return ctx.fail(posted.error);
       } else return ctx.fail(posted.error);
     }
-    const commentID = id;
+    const startPosted = found;
     await ctx.use(
       deps.book.update((current) => ({
         ...current,
         hold: input.liftHold ? null : current.hold,
-        sweepLog: { ...current.sweepLog, issue: log, startCommentId: commentID },
+        sweepLog: { ...current.sweepLog, issue: log, startCommentId: startPosted.id },
       })),
     );
-    return commentID;
+    return startPosted;
   });
 }
 

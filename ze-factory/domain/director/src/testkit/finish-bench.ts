@@ -81,6 +81,7 @@ export function memoryPasses(): GatePassStore & { readonly all: readonly GatePas
 
 export function recordingQueue(queued: HeavyRequest[]): HeavyQueue {
   return {
+    waitingSince: () => undefined,
     run: <A, E>(
       request: HeavyRequest,
       _cancelled: () => boolean,

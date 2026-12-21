@@ -309,7 +309,7 @@ describe('claim: unit tests generated from this BDD description: Given a free it
   it('[ADCL-10] a refused create (422) is a rejected line: no delete, no marker, the slot has no run', async () => {
     const r = rig({ refs: [REF] });
     const result = await claim(r);
-    expect(result).toStrictEqual({ kind: 'rejected', why: 'claim ref exists' });
+    expect(result).toStrictEqual({ kind: 'rejected', code: 'claim-ref', why: 'claim ref exists' });
     expect(methods(r)).not.toContain('deleteRef');
     expect(methods(r)).not.toContain('postComment');
     expect(r.cell.get().slots[0]?.run).toBeNull();
@@ -461,7 +461,7 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       await r.tracker.createRef(REF, SAMPLE_SHA)({});
     });
     const result = await claim(r, { mode: 'takeover', seenClaimId: 500 });
-    expect(result).toStrictEqual({ kind: 'rejected', why: 'claim ref exists' });
+    expect(result).toStrictEqual({ kind: 'rejected', code: 'claim-ref', why: 'claim ref exists' });
     expect(methods(r).filter((name) => name === 'deleteRef')).toHaveLength(1);
   });
 
@@ -512,7 +512,7 @@ describe('claim: unit tests generated from this BDD description: Given a free it
   it('[ADCL-26] no sha of main is a rejected line with no write on the tracker', async () => {
     const r = rig({ remote: {} });
     const result = await claim(r);
-    expect(result).toStrictEqual({ kind: 'rejected', why: 'no sha of main' });
+    expect(result).toStrictEqual({ kind: 'rejected', code: 'unknown', why: 'no sha of main' });
     expect(methods(r)).toHaveLength(0);
   });
 
@@ -569,5 +569,114 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     const answer = await repairDependencyGap(r.ports, ISSUE, 'Depends on #9', [])({});
     expect(answer).toStrictEqual({ kind: 'ok', value: 'unknown' });
     expect(methods(r)).not.toContain('addDependency');
+  });
+
+  it('[ADCL-32] a claim that the check after the create refuses carries live-claim when another run holds the item and stage-moved when the label is gone, and a refused post or a read that fails carries unknown, with the text of today (valid, invalid, exceptional)', async () => {
+    const moved = rig();
+    moved.tracker.before('issue', async () => {
+      await moved.tracker.swapLabel(ISSUE, 'stage:red', 'stage:red-review')({});
+    });
+    expect(await claim(moved)).toStrictEqual({
+      kind: 'rejected',
+      code: 'stage-moved',
+      why: 'the item changed after the create',
+    });
+    const held = rig();
+    held.tracker.before('comments', () => {
+      held.tracker.addComment(
+        ISSUE,
+        comment(
+          700,
+          '2026-12-18T09:59:00Z',
+          claimBody({ stage: 'plan', run: 'x@1', leaseUntil: LIVE_LEASE }),
+        ),
+      );
+    });
+    expect(await claim(held)).toStrictEqual({
+      kind: 'rejected',
+      code: 'live-claim',
+      why: 'the item changed after the create',
+    });
+    const newer = rig();
+    newer.tracker.before('comments', () => {
+      newer.tracker.addComment(
+        ISSUE,
+        comment(
+          800,
+          '2026-12-18T09:59:00Z',
+          claimBody({ stage: 'red', run: 'x@1', leaseUntil: LIVE_LEASE }),
+        ),
+      );
+    });
+    expect(await claim(newer, { mode: 'takeover', seenClaimId: 500 })).toStrictEqual({
+      kind: 'rejected',
+      code: 'live-claim',
+      why: 'a newer claim took over',
+    });
+    const refused = rig();
+    refused.tracker.failNext('postComment', 'permission-denied');
+    expect(await claim(refused)).toStrictEqual({
+      kind: 'rejected',
+      code: 'unknown',
+      why: 'the claim marker was refused',
+    });
+  });
+
+  it('[ADCL-33] a paused continue that the check refuses carries stage-moved when the stage label is gone and live-claim when another claim holds the item, both with the text a newer claim took over (valid, invalid)', async () => {
+    const old = comment(
+      500,
+      EXPIRED_AT,
+      claimBody({
+        stage: 'red',
+        worker: SAMPLE_AGENT,
+        run: `${SAMPLE_AGENT}@20261218T083000Z`,
+        leaseUntil: LIVE_LEASE,
+      }),
+    );
+    const marker = markersOf([old])[0];
+    if (marker?.kind !== 'claim') return panic(new Error('no claim'));
+    const moved = rig({ comments: { [ISSUE]: [old] }, refs: [REF] });
+    moved.tracker.before('issue', async () => {
+      await moved.tracker.swapLabel(ISSUE, 'stage:red', 'stage:red-review')({});
+    });
+    const gone = await continuePaused(moved.ports, { ...input(), old: marker })({});
+    expect(gone.kind === 'ok' && gone.value).toStrictEqual({
+      kind: 'rejected',
+      code: 'stage-moved',
+      why: 'a newer claim took over',
+    });
+    const held = rig({ comments: { [ISSUE]: [old] }, refs: [REF] });
+    held.tracker.before('comments', () => {
+      held.tracker.addComment(
+        ISSUE,
+        comment(
+          900,
+          '2026-12-18T09:59:00Z',
+          claimBody({ stage: 'red', run: 'x@1', leaseUntil: LIVE_LEASE }),
+        ),
+      );
+    });
+    const taken = await continuePaused(held.ports, { ...input(), old: marker })({});
+    expect(taken.kind === 'ok' && taken.value).toStrictEqual({
+      kind: 'rejected',
+      code: 'live-claim',
+      why: 'a newer claim took over',
+    });
+  });
+
+  it('[ADCL-34] a ref create that is refused for another reason than exists is a failed write with the code unknown, and exists stays claim-ref (valid, invalid)', async () => {
+    const refused = rig();
+    refused.tracker.failNext('createRef', 'permission-denied');
+    expect(await claim(refused)).toStrictEqual({
+      kind: 'rejected',
+      code: 'unknown',
+      why: 'claim ref failed',
+    });
+    const exists = rig({ refs: [REF] });
+    expect(await claim(exists)).toStrictEqual({
+      kind: 'rejected',
+      code: 'claim-ref',
+      why: 'claim ref exists',
+    });
   });
 });
