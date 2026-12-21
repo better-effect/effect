@@ -7,12 +7,14 @@ import type {
   PullSnapshot,
   QueueState,
   TrackerComment,
+  TrackerError,
   FailureClass,
 } from '@better-effect/zf-model';
-import { TrackerError, isoOf } from '@better-effect/zf-model';
+import { isoOf } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
 import type { Call, Hook } from './fake-bench.ts';
+import { READS, fault, pullLabelBook } from './fake-tracker-parts.ts';
 
 export interface TrackerSeed {
   readonly repository: string;
@@ -25,6 +27,7 @@ export interface TrackerSeed {
   readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
   readonly blockers?: Readonly<Record<number, readonly Blocker[]>>;
   readonly queues?: Readonly<Record<number, QueueState>>;
+  readonly pullLabels?: Readonly<Record<number, readonly string[]>>;
   readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;
   readonly threads?: Readonly<Record<number, number>> | undefined;
   readonly decisions?: Readonly<Record<number, string>> | undefined;
@@ -51,40 +54,12 @@ export interface FakeTracker extends TrackerPort {
   dependenciesOf: (n: number) => readonly number[];
   issueOf: (n: number) => IssueSnapshot | undefined;
   pullOf: (n: number) => PullSnapshot | undefined;
+  pullLabelsOf: (n: number) => readonly string[];
   statuses: () => readonly VerdictStatus[];
   addComment: (n: number, comment: TrackerComment) => void;
 }
 
-const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
-  new Set<keyof TrackerPort>([
-    'login',
-    'canWrite',
-    'issue',
-    'comments',
-    'pull',
-    'pullComments',
-    'openPullOf',
-    'queueState',
-    'unresolvedThreads',
-    'reviewDecision',
-    'newestQuestion',
-    'dependencies',
-    'claimRefs',
-    'sweepLog',
-    'search',
-    'failedLog',
-  ]),
-);
 export const FIRST_COMMENT_ID = 1000;
-
-function fault(
-  message: string,
-  failureClass: FailureClass,
-  status: number | undefined,
-  write: boolean,
-): TrackerError {
-  return new TrackerError({ message, class: failureClass, status, write });
-}
 
 export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const b = bench<keyof TrackerPort, TrackerError>();
@@ -94,6 +69,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   for (const [n, list] of Object.entries(seed.comments ?? {})) comments.set(Number(n), [...list]);
   const blockers = new Map<number, Blocker[]>();
   for (const [n, list] of Object.entries(seed.blockers ?? {})) blockers.set(Number(n), [...list]);
+  const book = pullLabelBook(seed.pullLabels);
   const refs = new Set<string>(seed.refs ?? []);
   const statuses: VerdictStatus[] = [];
   let commentCount = 0;
@@ -165,6 +141,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     dependenciesOf: (n) => (blockers.get(n) ?? []).map((blocker) => blocker.number),
     issueOf: (n) => issues.get(n),
     pullOf: (n) => pulls.get(n),
+    pullLabelsOf: (n) => book.of(n),
     statuses: () => statuses,
     addComment,
     login: () => inv('login', [], () => ok(seed.login)),
@@ -379,6 +356,21 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     rerunVerdict: (pr) => inv('rerunVerdict', [pr], () => done),
     rerunFailedJobs: (runID) => inv('rerunFailedJobs', [runID], () => done),
     dismissReview: (pr, review, message) => inv('dismissReview', [pr, review, message], () => done),
+    pullLabels: (pr) =>
+      inv('pullLabels', [pr], () =>
+        withPull(pr, false, (pull) => ({
+          number: pull.number,
+          state: pull.state === 'open' ? ('open' as const) : ('closed' as const),
+          body: pull.body,
+          labels: book.of(pr),
+        })),
+      ),
+    labelPull: (pr, change) =>
+      inv('labelPull', [pr, { add: [...change.add], remove: [...change.remove] }], () =>
+        withPull(pr, true, () => {
+          book.change(pr, change);
+        }),
+      ),
     sweepLog: () =>
       inv('sweepLog', [], () =>
         ok(seed.sweepLog === undefined ? undefined : { number: seed.sweepLog }),

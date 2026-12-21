@@ -15,6 +15,7 @@ const FAKE_EXTRAS = [
   'dependenciesOf',
   'issueOf',
   'pullOf',
+  'pullLabelsOf',
   'statuses',
   'addComment',
 ];

@@ -153,4 +153,68 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(await settled(joined.openPullOf('feature'))).toBe('ok:77');
     expect(seen).toStrictEqual([]);
   });
+
+  it('[ADTG-08] the pull request module reads the labels of a pull with one issue call and decodes state, body and labels (valid)', async () => {
+    const row = { number: 9, state: 'open', body: 'Closes #7', labels: [{ name: 'stage:red' }] };
+    const { run, seen } = scripted([
+      [`${API}/issues/9`, JSON.stringify({ ...row, pull_request: {} })],
+    ]);
+    expect(await settled(githubPullRequests(context(run)).pullLabels(9))).toBe(
+      'ok:{"number":9,"state":"open","body":"Closes #7","labels":["stage:red"]}',
+    );
+    expect(seen).toStrictEqual([{ args: ['api', `${API}/issues/9`], write: false }]);
+  });
+
+  it('[ADTG-09] labelPull posts the added labels in one call and deletes each removed label with its name encoded (valid)', async () => {
+    const { run, seen } = scripted([]);
+    const port = githubPullRequests(context(run));
+    expect(await settled(port.labelPull(9, { add: ['stage:green'], remove: ['stage:red'] }))).toBe(
+      'ok:undefined',
+    );
+    expect(seen).toStrictEqual([
+      {
+        args: ['api', '-X', 'POST', `${API}/issues/9/labels`, '-f', 'labels[]=stage:green'],
+        write: true,
+      },
+      { args: ['api', '-X', 'DELETE', `${API}/issues/9/labels/stage%3Ared`], write: true },
+    ]);
+    seen.length = 0;
+    expect(await settled(port.labelPull(9, { add: [], remove: [] }))).toBe('ok:undefined');
+    expect(seen).toStrictEqual([]);
+  });
+
+  it('[ADTG-11] pullLabels of an issue number, a row with no pull_request, fails as unrecognized (invalid)', async () => {
+    const { run } = scripted([
+      [`${API}/issues/5`, JSON.stringify({ number: 5, state: 'open', body: 'x', labels: [] })],
+    ]);
+    expect(await settled(githubPullRequests(context(run)).pullLabels(5))).toBe(
+      'failure:unrecognized',
+    );
+  });
+
+  it('[ADTG-12] a removed label that is already gone (HTTP 404) counts as done, and an outage of the post reaches the caller (exceptional)', async () => {
+    const gone: GhRun = (args) => async () =>
+      args.includes('DELETE')
+        ? Promise.resolve(
+            err(
+              new TrackerError({
+                message: 'gh: Not Found (HTTP 404)',
+                class: 'unrecognized',
+                status: 404,
+                write: true,
+              }),
+            ),
+          )
+        : Promise.resolve(ok(''));
+    expect(
+      await settled(
+        githubPullRequests(context(gone)).labelPull(9, { add: [], remove: ['stage:red'] }),
+      ),
+    ).toBe('ok:undefined');
+    expect(
+      await settled(
+        githubPullRequests(context(broken())).labelPull(9, { add: ['stage:red'], remove: [] }),
+      ),
+    ).toBe('failure:outage');
+  });
 });

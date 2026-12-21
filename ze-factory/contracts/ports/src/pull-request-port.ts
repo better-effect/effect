@@ -1,6 +1,18 @@
 import type { Op } from '@better-effect/kernel';
 import type { PullSnapshot, TrackerComment, TrackerError } from '@better-effect/zf-model';
 
+export interface PullLabels {
+  readonly number: number;
+  readonly state: 'open' | 'closed';
+  readonly body: string;
+  readonly labels: readonly string[];
+}
+
+export interface LabelChange {
+  readonly add: readonly string[];
+  readonly remove: readonly string[];
+}
+
 export interface PullRequestPort {
   pull: (n: number) => Op<PullSnapshot, TrackerError>;
   pullComments: (pr: number) => Op<readonly TrackerComment[], TrackerError>;
@@ -26,4 +38,6 @@ export interface PullRequestPort {
   rerunVerdict: (pr: number) => Op<void, TrackerError>;
   rerunFailedJobs: (runId: number) => Op<void, TrackerError>;
   dismissReview: (pr: number, review: number, message: string) => Op<void, TrackerError>;
+  pullLabels: (pr: number) => Op<PullLabels, TrackerError>;
+  labelPull: (pr: number, change: LabelChange) => Op<void, TrackerError>;
 }
