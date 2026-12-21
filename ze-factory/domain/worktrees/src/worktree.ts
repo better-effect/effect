@@ -10,7 +10,7 @@ import type {
 import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
-import { readLeftovers } from './leftover.ts';
+import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
 import type {
   Continued,
@@ -139,7 +139,9 @@ function reuseWorktree(
   plan: Extract<WorktreePlan, { kind: 'reuse' }>,
 ): Op<WorktreeMade, StateError> {
   return op<{ errors: StateError }>('reuse-worktree')(async (ctx) => {
-    const marked = await ctx.use(attemptGit(git.markWorktree(plan.path, input.runId)));
+    const marked = await ctx.use(
+      attemptGit(git.markWorktree(plan.path, input.runId, input.instance)),
+    );
     if (!marked.ok) return failed('worktree-add-failed', marked.detail, undefined);
     const record: WorktreeRecord = {
       path: plan.path,
@@ -157,12 +159,14 @@ function reuseWorktree(
       await ctx.use(attemptGit(git.merge(plan.path, plan.catchUp, 'ff-only')));
     }
     const head = await ctx.use(attemptGit(git.head(plan.path)));
+    const resume =
+      plan.resume === undefined ? undefined : await ctx.use(resumedAfterMerges(git, plan.resume));
     return {
       kind: 'made',
       record,
       baseSha: head.ok ? head.value : '',
-      note: plan.resume?.note,
-      ...(plan.resume === undefined ? {} : { resumed: plan.resume.text }),
+      note: resume?.note,
+      ...(resume === undefined ? {} : { resumed: resume.text }),
     };
   });
 }
@@ -200,7 +204,7 @@ function addWorktree(
     const added = await ctx.use(attemptGit(lock.run(git.addWorktree(plan.add))));
     if (!added.ok) return failed('worktree-add-failed', added.detail, undefined);
     const record = recordOf(plan, path, input.scratch);
-    const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runId)));
+    const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runId, input.instance)));
     await ctx.use(input.record(record));
     if (!marked.ok) return failed('worktree-add-failed', marked.detail, record);
     if (plan.fastForward !== undefined) {

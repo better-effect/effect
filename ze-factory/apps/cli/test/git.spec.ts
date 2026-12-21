@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -49,8 +57,9 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
   let main = '';
   let git: GitPort;
 
-  const portOn = (options: { readonly command?: Command; readonly lsof?: Command } = {}): GitPort =>
-    gitPort({ mainClone: main, exec: execOf(ENVIRONMENT), ...options });
+  const portOn = (
+    options: { readonly command?: Command; readonly lsof?: Command; readonly ps?: Command } = {},
+  ): GitPort => gitPort({ mainClone: main, exec: execOf(ENVIRONMENT), ...options });
 
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-')));
@@ -127,10 +136,46 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     const wt = path.join(root, 'wt-m');
     valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));
     expect(valueOf(await git.readWorktreeMark(wt)({}))).toBeUndefined();
-    valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261218T100000Z')({}));
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBeUndefined();
+    valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261218T100000Z', 'abc123')({}));
     expect(valueOf(await git.readWorktreeMark(wt)({}))).toBe(
       'octo/mbp/mbp-worker-1@20261218T100000Z',
     );
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBe('abc123');
+  });
+
+  it('[ADG-07b] a mark in the old format holds only the run id: its instance is undefined, and a new mark replaces it (invalid)', async () => {
+    const wt = path.join(root, 'wt-old');
+    valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));
+    const file = path.join(sh(wt, 'rev-parse', '--absolute-git-dir'), 'run-id');
+    writeFileSync(file, 'octo/mbp/mbp-worker-1@20261218T100000Z\n');
+    expect(valueOf(await git.readWorktreeMark(wt)({}))).toBe(
+      'octo/mbp/mbp-worker-1@20261218T100000Z',
+    );
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBeUndefined();
+    valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261219T100000Z', 'abc123')({}));
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBe('abc123');
+  });
+
+  it('[ADG-07c] ignored lists the paths that the ignore rules hide, and no changed or untracked path (valid)', async () => {
+    const wt = path.join(root, 'wt-i');
+    writeFileSync(path.join(main, '.gitignore'), 'dist/\nnotes/\n*.log\n');
+    sh(main, 'add', '.gitignore');
+    sh(main, 'commit', '-m', 'ignore');
+    valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'HEAD' })({}));
+    expect(valueOf(await git.ignored(wt)({}))).toStrictEqual([]);
+    mkdirSync(path.join(wt, 'dist'));
+    writeFileSync(path.join(wt, 'dist', 'a.js'), 'x');
+    mkdirSync(path.join(wt, 'notes'));
+    writeFileSync(path.join(wt, 'notes', 'agent.md'), 'x');
+    writeFileSync(path.join(wt, 'run.log'), 'x');
+    writeFileSync(path.join(wt, 'plain.txt'), 'x');
+    expect(valueOf(await git.ignored(wt)({}))).toStrictEqual(['dist/', 'notes/', 'run.log']);
+  });
+
+  it('[ADG-07d] ignored of a folder that is no worktree fails with a GitError (exceptional)', async () => {
+    const failure = failureOf(await git.ignored(path.join(root, 'nowhere'))({}));
+    expect(failure).toBeInstanceOf(GitError);
   });
 
   it('[ADG-08] localBranch counts the own commits against the remote branch or main', async () => {
@@ -164,16 +209,47 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(valueOf(await git.status(main)({}))).toStrictEqual([]);
   });
 
-  it('[ADG-10] processesIn keeps the lines of lsof that name the folder', async () => {
+  it('[ADG-10] processesIn keeps the processes that lsof lists with a cwd in the folder and gives the full command line of each, read with ps (valid)', async () => {
     const wt = path.join(root, 'wt-p');
+    const script = `${wt}/node_modules/.pnpm/nx@24.0.6/node_modules/nx/dist/src/daemon/server/start.js`;
     const lsof = writeStubCommand(path.join(root, 'lsof'), [
       {
         match: ['-d', 'cwd'],
-        stdout: `node 4242 octo cwd DIR 1,2 128 3 ${wt}\nzsh 99 octo cwd DIR 1,2 3 4 /elsewhere\n`,
+        stdout: [
+          'COMMAND   PID   USER   FD   TYPE DEVICE SIZE/OFF   NODE NAME',
+          `node     4242  octo  cwd    DIR   1,18      128      3 ${wt}`,
+          `node     4243  octo  cwd    DIR   1,18      128      3 ${wt}/packages/a`,
+          `zsh        99  octo  cwd    DIR   1,18        3      4 /elsewhere`,
+          `node     4300  octo  cwd    DIR   1,18      128      3 ${wt}-2`,
+          '',
+        ].join('\n'),
       },
     ]);
-    const found = valueOf(await portOn({ lsof: lsof.command }).processesIn(wt)({}));
-    expect(found).toStrictEqual([{ pid: 4242, command: 'node' }]);
+    const ps = writeStubCommand(path.join(root, 'ps'), [
+      { match: ['-o', 'args=', '-p', '4242'], stdout: `/usr/local/bin/node ${script}\n` },
+      { match: ['-o', 'args=', '-p', '4243'], stdout: 'node build.js --watch\n' },
+    ]);
+    const found = valueOf(await portOn({ lsof: lsof.command, ps: ps.command }).processesIn(wt)({}));
+    expect(found).toStrictEqual([
+      { pid: 4242, command: `/usr/local/bin/node ${script}` },
+      { pid: 4243, command: 'node build.js --watch' },
+    ]);
+  });
+
+  it('[ADG-10b] a process that ps no longer knows is dropped, and one whose command line ps cannot give keeps the program name of lsof, so it still counts as busy (exceptional)', async () => {
+    const wt = path.join(root, 'wt-q');
+    const lsof = writeStubCommand(path.join(root, 'lsof'), [
+      {
+        match: ['-d', 'cwd'],
+        stdout: `node 1 octo cwd DIR 1,2 128 3 ${wt}\nnode 2 octo cwd DIR 1,2 128 3 ${wt}\n`,
+      },
+    ]);
+    const ps = writeStubCommand(path.join(root, 'ps'), [
+      { match: ['-o', 'args=', '-p', '1'], stdout: '', exit: 1 },
+      { match: ['-o', 'args=', '-p', '2'], stderr: 'ps: broken', exit: 2 },
+    ]);
+    const found = valueOf(await portOn({ lsof: lsof.command, ps: ps.command }).processesIn(wt)({}));
+    expect(found).toStrictEqual([{ pid: 2, command: 'node' }]);
   });
 
   it('[ADG-11] mainCloneOf finds the main clone from a linked worktree', async () => {

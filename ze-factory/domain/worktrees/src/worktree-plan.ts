@@ -6,7 +6,9 @@ import type {
   WorkState,
   WorktreeRecord,
 } from '@better-effect/zf-model';
-import type { Exec, LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import type { ResumeFacts } from './leftover-text.ts';
+import type { StandingOf } from './standing.ts';
+import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 
 export interface Continued {
   readonly path: string;
@@ -19,6 +21,7 @@ export interface Resumed {
   readonly branch: string | undefined;
   readonly text: string;
   readonly note: string;
+  readonly facts: ResumeFacts;
   readonly fastForward: string | undefined;
 }
 export interface Pruned {
@@ -86,7 +89,8 @@ export type WorktreeMade =
 export type ScratchBase = 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
 export interface LeftoverOptions {
   readonly owner: string;
-  readonly exec: Exec;
+  readonly instance: string;
+  readonly standing: StandingOf;
   readonly lock: SerialLock;
 }
 export interface FactsInput {
@@ -102,6 +106,7 @@ export interface FactsInput {
 export interface MakeInput {
   readonly plan: WorktreePlan;
   readonly runId: string;
+  readonly instance: string;
   readonly scratch: boolean;
   readonly record: (worktree: WorktreeRecord) => Op<void, StateError>;
 }

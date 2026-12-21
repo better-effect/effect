@@ -1,9 +1,11 @@
 import { unreachable } from '@better-effect/core';
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { WORK_STATE_NAMES, serialLock } from '@better-effect/zf-model';
 import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
+import type { RunStanding } from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';
 import type { Marker } from '@better-effect/zf-process-rules';
 import {
@@ -141,6 +143,8 @@ function hookingExec(files: MemoryFolder): ScriptedExec {
   );
 }
 
+const ended = (): Op<RunStanding> => op('ended')(async () => Promise.resolve<RunStanding>('ended'));
+
 function bed(seed: Seed, given?: ScriptedExec): Bed {
   const needsPull = !NO_PULL_STATES.includes(seed.state);
   const tracker = trackerOf(seed, needsPull);
@@ -180,6 +184,8 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
     ],
     slot: { agentId: 'octo/mbp/mbp-worker-1', model: 'claude-sonnet-5-5', vendor: 'claude' },
     lock: serialLock(),
+    instance: 'inst-a',
+    standing: () => ended(),
     log,
     signal: controller.signal,
     now: () => SAMPLE_TIME,
@@ -572,7 +578,9 @@ function leftoverGit(patch: {
 }): Parameters<typeof fakeGit>[0] {
   return {
     worktrees: [{ path: LEFTOVER, head: 'c'.repeat(40), branch: 'issue-12' }],
-    ...(patch.mark === undefined ? {} : { marks: { [LEFTOVER]: patch.mark } }),
+    ...(patch.mark === undefined
+      ? {}
+      : { marks: { [LEFTOVER]: patch.mark }, instances: { [LEFTOVER]: 'inst-a' } }),
     heads: { [LEFTOVER]: 'c'.repeat(40) },
     statuses: { [LEFTOVER]: [] },
     ranges: { [`${LEFTOVER} origin/main..HEAD`]: patch.commits },

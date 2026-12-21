@@ -22,7 +22,15 @@ const CONFLICT_CODES: readonly string[] = Object.freeze(['UU', 'AA', 'DD', 'AU',
 export type ScratchRequest = Extract<InputRequest, { kind: 'scratch-worktree' }>;
 export type ScratchContext = Pick<
   RequestContext,
-  'git' | 'exec' | 'files' | 'lock' | 'mainClone' | 'worktreesFolder' | 'nxCacheFolder' | 'signal'
+  | 'git'
+  | 'exec'
+  | 'files'
+  | 'lock'
+  | 'instance'
+  | 'mainClone'
+  | 'worktreesFolder'
+  | 'nxCacheFolder'
+  | 'signal'
 >;
 export interface ScratchTarget {
   readonly state: WorkState;
@@ -164,6 +172,7 @@ export function scratchOf(
           root,
         }),
         runId: target.runId,
+        instance: context.instance,
         scratch: true,
         record: noRecord,
       }),

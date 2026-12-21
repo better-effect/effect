@@ -191,7 +191,12 @@ function factsOf(
             branch: input.branch,
             pull: pullHeadOf(input.snapshot),
             continues: claimed.continues,
-            leftovers: { owner: ownerOf(claimed.runId), exec: context.exec, lock: context.lock },
+            leftovers: {
+              owner: ownerOf(claimed.runId),
+              instance: context.instance,
+              standing: context.standing,
+              lock: context.lock,
+            },
           }),
           (value): FactsRead => ({ ok: true, value }),
         ),
@@ -232,6 +237,7 @@ function treeOf(
       makeWorktree(context.git, context.lock, {
         plan: worktreePlan(facts.value),
         runId: claimed.runId,
+        instance: context.instance,
         scratch: false,
         record: (worktree) => context.record({ worktree }),
       }),

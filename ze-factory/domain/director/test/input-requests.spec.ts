@@ -125,6 +125,7 @@ function bed(seed: Seed = {}): Bed {
     exec,
     files,
     lock: serialLock(),
+    instance: 'inst-a',
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',

@@ -126,6 +126,23 @@ export function startIDOf(login: string, machine: string, time: number): string 
   return `${login}/${machine}@${stampOf(time)}`;
 }
 
+export function instanceIDOf(home: string): string {
+  let first = 0xde_ad_be_ef;
+  let second = 0x41_c6_ce_57;
+  for (const unit of home) {
+    const code = unit.codePointAt(0) ?? 0;
+    first = Math.imul(first ^ code, 2_654_435_761);
+    second = Math.imul(second ^ code, 1_597_334_677);
+  }
+  first =
+    Math.imul(first ^ (first >>> 16), 2_246_822_507) ^
+    Math.imul(second ^ (second >>> 13), 3_266_489_909);
+  second =
+    Math.imul(second ^ (second >>> 16), 2_246_822_507) ^
+    Math.imul(first ^ (first >>> 13), 3_266_489_909);
+  return [first, second].map((part) => (part >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
 export function runFolderOf(commonDir: string, scratchFolder: string, runID: string): string {
   return path.join(commonDir, scratchFolder, ...runID.split('/'));
 }

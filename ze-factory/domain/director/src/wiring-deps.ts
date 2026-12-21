@@ -27,6 +27,7 @@ import { createStopMemory } from './stop.ts';
 import type { StopPorts } from './stop.ts';
 import type { TelemetryReader, AttemptLedger } from '@better-effect/zf-ports';
 import type { WatchContext } from './watch-slot.ts';
+import { instanceOf, standingOf } from './wiring-leftovers.ts';
 import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
 
@@ -260,6 +261,8 @@ export function prepareContextOf(
       vendor: record?.vendor ?? '',
     },
     lock: c.lock,
+    instance: instanceOf(c),
+    standing: standingOf(c, runFilesFor(c)),
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
@@ -278,6 +281,7 @@ export function requestContextOf(
     exec: c.deps.exec,
     files: runFilesFor(c),
     lock: c.lock,
+    instance: instanceOf(c),
     mainClone: c.plan.mainClone,
     worktreesFolder: c.plan.config.worktreesFolder,
     nxCacheFolder: c.plan.config.nxCacheFolder,

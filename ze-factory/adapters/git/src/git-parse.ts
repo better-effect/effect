@@ -12,6 +12,12 @@ export function isMissingFile(stderr: string): boolean {
   return MISSING_FILE.test(stderr);
 }
 
+export function ignoredOf(output: string): readonly string[] {
+  return linesOf(output)
+    .filter((line) => line.startsWith('!! '))
+    .map((line) => line.slice('!! '.length));
+}
+
 export function worktreesOf(output: string): readonly WorktreeEntry[] {
   const entries: WorktreeEntry[] = [];
   let current: { path: string; head: string; branch: string | undefined } | undefined;
@@ -33,7 +39,7 @@ export function worktreesOf(output: string): readonly WorktreeEntry[] {
 export function processesOf(output: string, folder: string): readonly ProcessEntry[] {
   const found: ProcessEntry[] = [];
   for (const line of output.split('\n')) {
-    if (!line.includes(folder)) continue;
+    if (!line.endsWith(` ${folder}`) && !line.includes(` ${folder}/`)) continue;
     const [command = '', pid = ''] = line.trim().split(SPACES);
     const number = Number(pid);
     if (command !== '' && Number.isInteger(number)) found.push({ pid: number, command });

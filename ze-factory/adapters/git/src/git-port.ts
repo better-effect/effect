@@ -7,6 +7,7 @@ import { readText, REPOSITORY_LOCAL_VARIABLES, writeFile } from '@better-effect/
 import { GitError } from '@better-effect/zf-model';
 import {
   firstColumn,
+  ignoredOf,
   isMissingFile,
   linesOf,
   processesOf,
@@ -14,7 +15,14 @@ import {
   worktreesOf,
 } from './git-parse.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
-import type { Exec, ExecOutput, GitPort, LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import type {
+  Exec,
+  ExecOutput,
+  GitPort,
+  LocalBranch,
+  ProcessEntry,
+  WorktreeAdd,
+} from '@better-effect/zf-ports';
 
 export const GIT_LIMIT_MS = 60_000;
 export const GIT_FETCH_LIMIT_MS = 120_000;
@@ -31,6 +39,7 @@ export interface GitInput {
   readonly exec: Exec;
   readonly command?: Command;
   readonly lsof?: Command;
+  readonly ps?: Command;
 }
 
 interface GitCall {
@@ -186,25 +195,42 @@ export function gitPort(input: GitInput): GitPort {
       args: ['show', `${ref}:${file}`],
       cwd: mainClone,
     });
-  const mark: GitPort['markWorktree'] = (folder, runID) =>
+  const mark: GitPort['markWorktree'] = (folder, runID, instance) =>
     op<{ errors: GitError }>('git-mark-worktree')(async (ctx) => {
       const file = await ctx.use(markFileOf(out, folder));
-      const written = writeFile(file, `${runID}\n`);
+      const written = writeFile(file, `${runID}\n${instance}\n`);
       if (written.kind !== 'ok') {
         return ctx.fail(gitFailure(['mark-worktree', file], '', 'cannot write the mark'));
       }
     });
-  const readMark: GitPort['readWorktreeMark'] = (folder) =>
+  const markLine = (folder: string, at: number): Op<string | undefined, GitError> =>
     op<{ errors: GitError }>('git-read-worktree-mark')(async (ctx) => {
       const read = readText(await ctx.use(markFileOf(out, folder)));
-      const text = read.kind === 'ok' ? trimmed(read.value) : '';
+      const text = read.kind === 'ok' ? trimmed(read.value.split('\n')[at] ?? '') : '';
       return text === '' ? undefined : text;
+    });
+  const readMark: GitPort['readWorktreeMark'] = (folder) => markLine(folder, 0);
+  const readInstance: GitPort['readWorktreeInstance'] = (folder) => markLine(folder, 1);
+  const argsOf = (entry: ProcessEntry): Op<ProcessEntry | undefined, GitError> =>
+    op<{ errors: GitError }>('git-process-args')(async (ctx) => {
+      const reader = rawOf(input.exec, input.ps ?? ['ps']);
+      const output = await ctx.use(
+        reader({ args: ['-o', 'args=', '-p', String(entry.pid)], cwd: mainClone }),
+      );
+      const line = trimmed(output.stdout);
+      if (output.code === 0 && line !== '') return { pid: entry.pid, command: line };
+      return output.code === 1 && line === '' ? undefined : entry;
     });
   const processesIn: GitPort['processesIn'] = (folder) =>
     op<{ errors: GitError }>('git-processes-in')(async (ctx) => {
       const lister = rawOf(input.exec, input.lsof ?? ['lsof']);
       const output = await ctx.use(lister({ args: ['-d', 'cwd'], cwd: mainClone }));
-      return processesOf(output.stdout, folder);
+      const found: ProcessEntry[] = [];
+      for (const entry of processesOf(output.stdout, folder)) {
+        const line = await ctx.use(argsOf(entry));
+        if (line !== undefined) found.push(line);
+      }
+      return found;
     });
   const merge: GitPort['merge'] = (cwd, ref, mode) =>
     op<{ errors: GitError }>('git-merge')(async (ctx) => {
@@ -245,10 +271,12 @@ export function gitPort(input: GitInput): GitPort {
     push,
     markWorktree: mark,
     readWorktreeMark: readMark,
+    readWorktreeInstance: readInstance,
     processesIn,
     commonDir: (cwd) =>
       map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),
     status: (cwd) => map(out({ args: ['status', '--porcelain'], cwd }), linesOf),
+    ignored: (cwd) => map(out({ args: ['status', '--porcelain', '--ignored'], cwd }), ignoredOf),
     head: (cwd) => map(out({ args: ['rev-parse', 'HEAD'], cwd }), trimmed),
     changedFiles: (from, to, paths) =>
       map(

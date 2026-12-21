@@ -32,7 +32,7 @@ import {
 import type { Marker, MarkerText, ProcessLayout } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
-import type { StopSignal, BaseStand } from '@better-effect/zf-worktrees';
+import type { StopSignal, BaseStand, StandingOf } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderRulesOf } from './work-order-text.ts';
 import type { Op } from '@better-effect/kernel';
@@ -54,6 +54,8 @@ export interface PrepareContext {
   readonly rows: readonly TransitionRowView[];
   readonly slot: { readonly agentId: string; readonly model: string; readonly vendor: string };
   readonly lock: SerialLock;
+  readonly instance: string;
+  readonly standing: StandingOf;
   readonly log?: Log;
   readonly signal: StopSignal;
   readonly now: () => number;

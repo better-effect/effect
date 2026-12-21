@@ -5,6 +5,7 @@ import {
   HOME_FOLDER,
   HOME_VARIABLE,
   leaseUntilOf,
+  instanceIDOf,
   runFolderOf,
   runIDOf,
   SLOT_NAME_PATTERN,
@@ -52,5 +53,17 @@ describe('model: unit tests generated from this BDD description: Given a login, 
 
   it('[ADM-08] the lease ends the lease time after the given time, in UTC without milliseconds', () => {
     expect(leaseUntilOf(TEN_OCLOCK, 1_800_000)).toBe('2026-12-18T10:30:00Z');
+  });
+
+  it('[ADM-06] the runner instance id is 16 hex digits, the same for the same home path and different for another home path (valid)', () => {
+    const mine = instanceIDOf('/home/octo/.agent-director');
+    expect(mine).toMatch(/^[0-9a-f]{16}$/u);
+    expect(instanceIDOf('/home/octo/.agent-director')).toBe(mine);
+    expect(instanceIDOf('/data/director')).not.toBe(mine);
+    expect(instanceIDOf('/home/octo/.agent-director/')).not.toBe(mine);
+  });
+
+  it('[ADM-07] an empty home path still gives a well formed instance id (exceptional)', () => {
+    expect(instanceIDOf('')).toMatch(/^[0-9a-f]{16}$/u);
   });
 });
