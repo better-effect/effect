@@ -155,7 +155,7 @@ const WAVE_A_NAMES = [
   'yieldNow',
 ];
 
-function moduleUrl(path: string): string {
+function moduleHref(path: string): string {
   return JSON.stringify(pathToFileURL(path).href);
 }
 
@@ -294,14 +294,18 @@ describe('core/index', () => {
   });
 
   it('[new] [regression] importing the entry has no side effects', () => {
-    const child = runNode(['--input-type=module', '-e', `await import(${moduleUrl(ENTRY_PATH)});`]);
+    const child = runNode([
+      '--input-type=module',
+      '-e',
+      `await import(${moduleHref(ENTRY_PATH)});`,
+    ]);
     expect(child.stdout).toBe('');
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);
     const listed = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${moduleUrl(ENTRY_PATH)}); process.stdout.write(Object.keys(ns).length.toString());`,
+      `const ns = await import(${moduleHref(ENTRY_PATH)}); process.stdout.write(Object.keys(ns).length.toString());`,
     ]);
     expect(listed.stdout).toBe(String(ENTRY_NAME_COUNT));
   });
@@ -312,7 +316,7 @@ describe('core/index', () => {
     const child = runNode([
       '--input-type=module',
       '-e',
-      `const ns = await import(${moduleUrl(DIST_PATH)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
+      `const ns = await import(${moduleHref(DIST_PATH)}); process.stdout.write(JSON.stringify({ count: Object.keys(ns).length, active: process.getActiveResourcesInfo() }));`,
     ]);
     expect(child.stderr).toBe('');
     expect(child.status).toBe(0);

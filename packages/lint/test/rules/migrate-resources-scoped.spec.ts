@@ -157,7 +157,7 @@ const CONVERTED_RELEASE = lines(
   '  return await use(write(dir));',
   '});',
 );
-const recommendedIds: string[] = CATALOGUE.filter(
+const recommendedRuleKeys: string[] = CATALOGUE.filter(
   (row) =>
     row.presets.includes('recommended') &&
     row.status === 'built' &&
@@ -169,11 +169,11 @@ const recommendedIds: string[] = CATALOGUE.filter(
 
 describe('migrate-resources converted release is accepted by the recommended preset', () => {
   it('[migrate-resources] the recommended preset has syntax rules to check against, no-nested-run among them', () => {
-    expect(recommendedIds).toContain('no-nested-run');
+    expect(recommendedRuleKeys).toContain('no-nested-run');
   });
 });
 
-for (const id of recommendedIds) {
+for (const id of recommendedRuleKeys) {
   const rule = rules[id];
   if (rule !== undefined) {
     runRuleCases(
