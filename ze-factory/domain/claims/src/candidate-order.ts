@@ -116,9 +116,9 @@ export function cheapSkip(
   return listSkip(line, slot, state) ?? cooldownSkip(line, state, now) ?? prsSkip(line, state);
 }
 
-function ready(slot: SlotRecord, agent: Agent | undefined): boolean {
+function ready(slot: SlotRecord, agent: Agent | undefined, shell: boolean): boolean {
   const sessionOK = slot.session.state === 'ready' || slot.session.state === 'cleared';
-  const agentOK = agent === undefined || agent.status === 'idle' || agent.status === 'done';
+  const agentOK = agent === undefined ? shell : agent.status === 'idle' || agent.status === 'done';
   return (
     slot.role === 'worker' && slot.run === null && slot.phase === 'free' && sessionOK && agentOK
   );
@@ -128,9 +128,9 @@ export function isFree(
   slot: SlotRecord,
   agent: Agent | undefined,
   state: DirectorState,
-  input: { readonly now: number; readonly once: boolean },
+  input: { readonly now: number; readonly once: boolean; readonly shell: boolean },
 ): boolean {
-  if (!ready(slot, agent)) return false;
+  if (!ready(slot, agent, input.shell)) return false;
   if (slot.nextPickAt !== null && Date.parse(slot.nextPickAt) > input.now) return false;
   const perSlot = input.once ? 1 : state.caps.maxItemsPerSlot;
   if (perSlot !== null && slot.runsDone >= perSlot) return false;
