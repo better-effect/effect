@@ -182,10 +182,6 @@ function remoteMoved(g: Gate): Op<Step> {
   });
 }
 
-function groupsOf(ran: Ran): readonly GroupLine[] {
-  return parsePreflight(ran.stdout);
-}
-
 function rerunTimedOut(g: Gate, ran: Ran, group: string): Op<boolean> {
   return op('gate-rerun-timed-out')(async (ctx) => {
     const files = timedOutSpecs(groupLogOf(ran.stdout, group));
@@ -215,7 +211,7 @@ function repositoryLint(g: Gate): Op<boolean> {
 
 function settledGroups(g: Gate, ran: Ran): Op<readonly GroupLine[]> {
   return op('gate-settled-groups')(async (ctx) => {
-    let groups = groupsOf(ran);
+    let groups = parsePreflight(ran.stdout);
     for (const line of groups.filter((entry) => !entry.ok)) {
       if (await ctx.use(rerunTimedOut(g, ran, line.name))) {
         groups = groups.map((entry) => (entry.name === line.name ? { ...entry, ok: true } : entry));
@@ -245,7 +241,8 @@ function redFailuresOutside(g: Gate, ran: Ran): Op<readonly string[]> {
 function preflight(g: Gate): Op<Step> {
   return op('gate-preflight')(async (ctx) => {
     const ran = await ctx.use(runOf(g, 'preflight', ['pnpm', 'preflight']));
-    if (groupsOf(ran).length === 0) return failed('gate-output: preflight printed no group line');
+    if (parsePreflight(ran.stdout).length === 0)
+      return failed('gate-output: preflight printed no group line');
     const groups = await ctx.use(settledGroups(g, ran));
     const verdict = preflightVerdict(g.i.state, groups, g.i.expectedRedFailures);
     if (verdict.kind === 'fail') {
