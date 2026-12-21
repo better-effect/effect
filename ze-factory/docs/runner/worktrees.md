@@ -17,6 +17,52 @@ Package: `ze-factory/domain/worktrees`. It does the worktree of a run, the scrat
 2. The runner sets up the worktree: first what this repository needs there (`ai-sdlc/repository/knowledge/checks.md`), then `build:install`, `build:build-lint-plugin` (lint hosts load the built plugin), `build:sync-website` (the website lint in the pre-push hook needs the generated `.astro` folder) and `build:install-hooks`. It marks the worktree with the run id (`vcs:mark-worktree-run`).
 3. The runner removes the worktree when the outcome of the run removes it (`vcs:remove-worktree`): the section "The worktree of a run" above.
 
+## A worktree that an earlier run left
+
+Live runs showed a gap. A run that ended as `failed` kept its worktree with the commits of the worker in it. The next run of the item did not use it. It made a new worktree with the suffix `-2` and the model started the work again. The runner now resumes in such a worktree, or removes it when it holds nothing.
+
+### Who owns a worktree
+
+- A worktree is owned by this runner only when its mark proves it. The mark is the file `run-id` in the admin folder of the worktree (`vcs:mark-worktree-run`). The runner writes it when it makes the worktree.
+- The mark must be a run id of this runner: it starts with `<login>/<machine>/` of the running director and ends with a run stamp. A run id looks like `octo/mbp/mbp-worker-1@20261218T100000Z`.
+- No mark, the mark of another login or machine, or a text that is no run id: the worktree is not owned. The runner never reuses it and never removes it. Look-alike names such as `green-1158-2`, `red-3059-5` and `red-882-w14` made by other people or tools stay as they are.
+- The name must be `<state>-<n>` or `<state>-<n>-<k>` for the item, directly under the `.worktrees/` folder of the main clone. A path outside that folder, and a worktree in the `scratch` folder, is not a leftover.
+- A process that works in the worktree, other than a daemon of the build tool, keeps the worktree out of both the reuse and the removal.
+
+### What a leftover holds
+
+The runner reads these facts of a leftover with git: the head, the status, the commits that `origin/main` does not hold, and the commits that the remote branch `issue-<n>` does and does not hold. It never reads them by guess.
+
+- It holds work when the tree is dirty, or when it has commits that are on neither `origin/main` nor the remote branch.
+- It holds nothing when the tree is clean and its head is an ancestor of the remote branch or of `origin/main`.
+- A git error while the runner reads these facts changes nothing. The runner treats the worktree as one that it does not use. The new worktree gets the next free suffix, as before. The runner never removes a worktree that it could not read.
+
+### What the runner does
+
+- It prepares a worktree for item N in state S. Review states never resume a leftover. The runner looks at the owned leftovers of the same item and state.
+- A leftover that holds work is reused. When more than one holds work, the one of the newest run is reused and the others stay.
+  - The runner marks it with the new run id and sets it up again (the prepare steps).
+  - It catches up with `origin/main` by `vcs:fast-forward` with the ff-only rule. It never rebases and never resets.
+  - When the leftover has no commit of its own and the remote branch exists, it first fast-forwards to the remote branch.
+  - The work order tells the worker that the worktree holds work of an earlier run. The input file `inputs/resumed-worktree.md` holds the path, the earlier run id, the head sha, the commits of `git log origin/main..HEAD --oneline` and the lines of `git status --short`. The worker continues and does not start again.
+- A leftover whose branch diverged from the remote branch is reused too. It holds the work. The runner does not merge. The input file says how many commits the remote branch holds that the worktree lacks, and tells the worker to merge the remote branch itself. The worker never rebases and never resets.
+- A leftover that holds nothing is removed with the plain `git worktree remove` of the git port, never with force. When git refuses the removal, the worktree stays. The fresh worktree then takes the base name `<state>-<n>`, or the freed suffix. The suffix does not grow.
+- The runner logs one event `leftover-worktree-removed` for each removal, with the path, the name and the reason.
+
+### The end of a run
+
+- `failed`: keep the worktree when it holds uncommitted edits or commits that are not pushed, or when the runner cannot inspect it. Remove it when it holds none. A stop by a person (a drain or a stop now) keeps the worktree.
+- `blocked`: remove the worktree when it is clean and all its commits are pushed. Keep it otherwise.
+- `completed` and `handed-off`: remove the worktree when it is clean.
+- `paused` and `needs-input`: keep the worktree.
+
+### The start of the runner
+
+- When the runner starts and has recovered its runs, it prunes the owned leftovers that hold nothing. It looks at every state and every item, with the rules of "Who owns a worktree".
+- It skips each worktree that a run in the state of the director names.
+- It logs one event `leftover-worktree-removed` for each removal. A git error for one worktree leaves that worktree alone and the prune goes on.
+- The code is in `ze-factory/domain/worktrees/src/leftover.ts` (the rules) and `ze-factory/domain/director/src/wiring-leftovers.ts` (the start). The spec cases are ADWT-50 to ADWT-67, ADWO-70 to ADWO-73, ADLS-01 to ADLS-03 and FIN-09B to FIN-09D.
+
 ## The choice of the worktree
 
 - The name of the worktree of a claim is `<state of the claim>-<n>`, for example `red-review-<issue>`, also when a worktree of an earlier state of the issue exists. When the name is taken, add `-2`, then `-3`.
@@ -29,7 +75,7 @@ Package: `ze-factory/domain/worktrees`. It does the worktree of a run, the scrat
 - A local branch `issue-<n>` is checked out in another worktree: the runner does not use or remove that worktree. It makes a detached worktree on the remote branch and pushes with `vcs:push-detached`.
 - A local branch `issue-<n>` is behind the remote one and holds no commit of its own: the runner makes the worktree on it, then fast-forwards it with `vcs:fast-forward`.
 - A branch `issue-<n>` that holds no commit of its own and sits on an older main: the runner fast-forwards it to main with `vcs:fast-forward`, with the branch `main`.
-- A worktree for the item already exists under `.worktrees/`: the runner uses it only as the section "The worktree of a run" above says. Otherwise it keeps its uncommitted edits and makes a new worktree with the suffix `-2`, from the remote branch.
+- A worktree for the item already exists under `.worktrees/`: the runner uses it only as the section "The worktree of a run" above and the section "A worktree that an earlier run left" say. Otherwise it keeps its uncommitted edits and makes a new worktree with the suffix `-2`, from the remote branch.
 - A folder under `.worktrees/` that `vcs:list-worktrees` does not show is not a worktree. The runner does not use it and does not remove it. It uses the name with the suffix `-2`.
 
 ## No worktree and scratch worktrees

@@ -10,6 +10,8 @@ import type {
 import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
+import { readLeftovers } from './leftover.ts';
+import type { LeftoverRead } from './leftover.ts';
 import type {
   Continued,
   FactsInput,
@@ -41,6 +43,40 @@ export function takenNamesOf(
   });
 }
 
+function continuedOf(git: GitPort, input: FactsInput): Op<Continued | undefined, GitError> {
+  return op<{ errors: GitError }>('continued-worktree')(async (ctx) => {
+    if (input.continues === undefined) return undefined;
+    for (const tree of await ctx.use(git.worktrees())) {
+      const name = tree.path.slice(tree.path.lastIndexOf('/') + 1);
+      if (!nameMatches(input.state, input.issue, name)) continue;
+      const mark = await ctx.use(git.readWorktreeMark(tree.path));
+      const busy = await ctx.use(git.processesIn(tree.path));
+      if (mark === input.continues.runId && busy.length === 0) {
+        return { path: tree.path, name, branch: tree.branch };
+      }
+    }
+    return undefined;
+  });
+}
+
+function leftoversOf(
+  git: GitPort,
+  input: FactsInput,
+  remoteSha: string | undefined,
+): Op<LeftoverRead> {
+  const { leftovers } = input;
+  if (leftovers === undefined) {
+    return op('no-leftovers')(async () => Promise.resolve({ resumed: undefined, pruned: [] }));
+  }
+  return readLeftovers(git, leftovers, {
+    root: input.root,
+    state: input.state,
+    issue: input.issue,
+    branch: input.branch,
+    remoteSha,
+  });
+}
+
 export function readWorktreeFacts(
   git: GitPort,
   files: RunFiles,
@@ -50,21 +86,12 @@ export function readWorktreeFacts(
     const remoteSha = await ctx.use(git.remoteHead(input.branch));
     if (remoteSha !== undefined) await ctx.use(git.fetch(input.branch));
     const local = await ctx.use(git.localBranch(input.branch));
+    const continued = await ctx.use(continuedOf(git, input));
+    const left =
+      continued === undefined
+        ? await ctx.use(leftoversOf(git, input, remoteSha))
+        : { resumed: undefined, pruned: [] };
     const taken = await ctx.use(takenNamesOf(git, files, input.root));
-    const trees = await ctx.use(git.worktrees());
-    let continued: Continued | undefined;
-    if (input.continues !== undefined) {
-      for (const tree of trees) {
-        const name = tree.path.slice(tree.path.lastIndexOf('/') + 1);
-        if (!nameMatches(input.state, input.issue, name)) continue;
-        const mark = await ctx.use(git.readWorktreeMark(tree.path));
-        const busy = await ctx.use(git.processesIn(tree.path));
-        if (mark === input.continues.runId && busy.length === 0) {
-          continued = { path: tree.path, name, branch: tree.branch };
-          break;
-        }
-      }
-    }
     return {
       state: input.state,
       issue: input.issue,
@@ -75,6 +102,8 @@ export function readWorktreeFacts(
       pull: input.pull,
       taken,
       continued,
+      ...(left.resumed === undefined ? {} : { resumed: left.resumed }),
+      ...(left.pruned.length === 0 ? {} : { pruned: left.pruned }),
     };
   });
 }
@@ -121,8 +150,20 @@ function reuseWorktree(
       madeByThisRun: false,
     };
     await ctx.use(input.record(record));
+    if (plan.resume?.fastForward !== undefined) {
+      await ctx.use(attemptGit(git.merge(plan.path, plan.resume.fastForward, 'ff-only')));
+    }
+    if (plan.catchUp !== undefined) {
+      await ctx.use(attemptGit(git.merge(plan.path, plan.catchUp, 'ff-only')));
+    }
     const head = await ctx.use(attemptGit(git.head(plan.path)));
-    return { kind: 'made', record, baseSha: head.ok ? head.value : '', note: undefined };
+    return {
+      kind: 'made',
+      record,
+      baseSha: head.ok ? head.value : '',
+      note: plan.resume?.note,
+      ...(plan.resume === undefined ? {} : { resumed: plan.resume.text }),
+    };
   });
 }
 

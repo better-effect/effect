@@ -18,6 +18,7 @@ import type {
   Exec,
   GitPort,
   IssueTrackerPort,
+  Log,
   MergeQueuePort,
   PullRequestPort,
 } from '@better-effect/zf-ports';
@@ -52,6 +53,7 @@ export interface PrepareContext {
   readonly rows: readonly TransitionRowView[];
   readonly slot: { readonly agentId: string; readonly model: string; readonly vendor: string };
   readonly lock: SerialLock;
+  readonly log?: Log;
   readonly signal: StopSignal;
   readonly now: () => number;
   readonly record: (patch: { readonly worktree: WorktreeRecord }) => Op<void, StateError>;

@@ -265,6 +265,8 @@ export function gitPort(input: GitInput): GitPort {
     abortMerge: (cwd) => map(out({ args: ['merge', '--abort'], cwd }), () => undefined),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),
+    log: (cwd, range) =>
+      map(out({ args: ['log', '--oneline', '--no-decorate', range], cwd }), linesOf),
     ownCommits: (cwd, base) =>
       map(out({ args: ['rev-list', '--reverse', '--no-merges', `${base}..HEAD`], cwd }), linesOf),
   };

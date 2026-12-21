@@ -238,4 +238,19 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     ]);
     expect(valueOf(await git.diff(main, 'origin/main..HEAD', true)({}))).toBe('more.txt\n');
   });
+
+  it('[ADG-17] log prints one oneline entry for each commit of the range, and none for an empty range (valid)', async () => {
+    writeFileSync(path.join(main, 'logged.txt'), 'x');
+    sh(main, 'add', 'logged.txt');
+    sh(main, 'commit', '-m', 'third change');
+    const lines = valueOf(await git.log(main, 'origin/main..HEAD')({}));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^[0-9a-f]+ third change$/u);
+    expect(valueOf(await git.log(main, 'HEAD..HEAD')({}))).toStrictEqual([]);
+  });
+
+  it('[ADG-18] log of a range that git cannot resolve fails with the git text (exceptional)', async () => {
+    const result = await git.log(main, 'origin/no-such-branch..HEAD')({});
+    expect(result.kind).toBe('failure');
+  });
 });

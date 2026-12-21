@@ -6,6 +6,7 @@ import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import { releaseClaim, selfCheck, selfCheckText } from './finish-release.ts';
 import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
+import type { WorktreeMode } from './finish-state.ts';
 import { traceBody } from './finish-trace.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { removeWorktree } from './finish-worktree.ts';
@@ -113,9 +114,18 @@ function postTrace(
   });
 }
 
+function modeOf(c: CloseInput): WorktreeMode {
+  const { ending } = c;
+  if (ending.noWrite) return 'keep';
+  if (ending.keepWorktree && (c.r.stopping !== 'none' || ending.outcome !== 'failed')) {
+    return 'keep';
+  }
+  return WORKTREE_OF[ending.outcome];
+}
+
 function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateError> {
   return op<{ errors: StateError }>('finish-removal')(async (ctx) => {
-    const mode = c.ending.keepWorktree || c.ending.noWrite ? 'keep' : WORKTREE_OF[c.ending.outcome];
+    const mode = modeOf(c);
     if (mode === 'keep') {
       const path = held.run.worktree?.path;
       return path === undefined ? [] : [{ path, kind: 'kept', why: 'the outcome keeps it' }];

@@ -1,0 +1,424 @@
+import { run } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { serialLock } from '@better-effect/zf-model';
+import type { WorkState } from '@better-effect/zf-model';
+import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
+import { fakeGit, scriptedExec } from '@better-effect/zf-testkit';
+import { valueOf } from '@better-effect/zf-process-rules/testkit';
+import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
+import { isOwnedMark, ownerOf, pruneLeftovers } from '../src/leftover.ts';
+import { makeWorktree, readWorktreeFacts } from '../src/worktree.ts';
+import { worktreePlan } from '../src/worktree-plan.ts';
+import type { WorktreeFacts } from '../src/worktree-plan.ts';
+
+const ROOT = '/main/.worktrees';
+const OWNER = 'octo/mbp/';
+const OLD_RUN = 'octo/mbp/mbp-worker-1@20261218T090000Z';
+const NEW_RUN = 'octo/mbp/mbp-worker-1@20261221T100000Z';
+const SHA = 'a'.repeat(40);
+const OLD_HEAD = 'c'.repeat(40);
+const REMOTE = 'e'.repeat(40);
+const PATH = `${ROOT}/red-12`;
+const PATH_2 = `${ROOT}/red-12-2`;
+
+interface Tree {
+  readonly path: string;
+  readonly mark: string | undefined;
+  readonly commits: number;
+  readonly dirty?: readonly string[];
+}
+
+function worldOf(
+  trees: readonly Tree[],
+  extra: Parameters<typeof fakeGit>[0] = {},
+): ReturnType<typeof fakeGit> {
+  const worktrees: WorktreeEntry[] = trees.map((tree) => ({
+    path: tree.path,
+    head: OLD_HEAD,
+    branch: 'issue-12',
+  }));
+  return fakeGit({
+    worktrees,
+    marks: Object.fromEntries(
+      trees.flatMap((tree) => (tree.mark === undefined ? [] : [[tree.path, tree.mark]])),
+    ),
+    statuses: Object.fromEntries(trees.map((tree) => [tree.path, tree.dirty ?? []])),
+    heads: Object.fromEntries(trees.map((tree) => [tree.path, OLD_HEAD])),
+    ranges: Object.fromEntries(
+      trees.map((tree) => [`${tree.path} origin/main..HEAD`, tree.commits]),
+    ),
+    logs: Object.fromEntries(
+      trees.map((tree) => [
+        tree.path,
+        Array.from({ length: tree.commits }, (_, at) => `abc123${String(at)} work ${String(at)}`),
+      ]),
+    ),
+    ...extra,
+  });
+}
+
+function inputOf(
+  git: GitPort,
+  patch: { readonly state?: WorkState; readonly owner?: string } = {},
+): {
+  readonly git: GitPort;
+  readonly exec: ReturnType<typeof scriptedExec>;
+  readonly read: () => Promise<WorktreeFacts>;
+} {
+  const exec = scriptedExec();
+  const read = async (): Promise<WorktreeFacts> =>
+    valueOf(
+      await run(
+        readWorktreeFacts(git, memoryFolder(), {
+          mainClone: '/main',
+          root: ROOT,
+          state: patch.state ?? 'red',
+          issue: 12,
+          branch: 'issue-12',
+          pull: { number: 41, headSha: SHA },
+          continues: undefined,
+          leftovers: { owner: patch.owner ?? OWNER, exec, lock: serialLock() },
+        }),
+      ),
+    );
+  return { git, exec, read };
+}
+
+function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
+  return git.calls.map((call) => call.method);
+}
+
+describe('leftover: unit tests generated from this BDD description: Given worktrees that earlier runs of this runner left under .worktrees, each with a mark that the runner wrote at its creation, When the runner prepares a worktree for an item or starts, Then an owned leftover of the same item and state that holds commits or changes is reused with an input file that tells the worker what it holds, an owned leftover that holds nothing is removed with the plain remove and the next worktree takes the base name, a worktree that the runner did not make is never reused or removed, a leftover that cannot be inspected or removed changes nothing, and the start of the runner prunes only owned leftovers that hold nothing (ADWT-50)', () => {
+  it('[ADWT-50] an owned leftover with two commits and a clean tree is reused: the plan reuses it, with the head, the commits and the catch-up with origin/main in the input file (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }]);
+    const facts = await inputOf(git).read();
+    expect(facts.resumed).toMatchObject({
+      path: PATH,
+      name: 'red-12',
+      branch: 'issue-12',
+      fastForward: undefined,
+    });
+    const text = facts.resumed?.text ?? '';
+    for (const line of [
+      `- Head: \`${OLD_HEAD}\``,
+      'abc1230 work 0',
+      'abc1231 work 1',
+      `earlier run \`${OLD_RUN}\``,
+      'The remote branch `origin/issue-12` does not exist.',
+      'Changed files (`git status --short`): 0.',
+    ]) {
+      expect(text).toContain(line);
+    }
+    expect(worktreePlan(facts)).toStrictEqual({
+      kind: 'reuse',
+      name: 'red-12',
+      path: PATH,
+      branch: 'issue-12',
+      resume: facts.resumed,
+      catchUp: 'origin/main',
+    });
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-51] an owned leftover with no commit and a dirty tree is reused, and the input file lists the changed files; with a remote branch it fast-forwards to it (valid)', async () => {
+    const git = worldOf(
+      [{ path: PATH, mark: OLD_RUN, commits: 0, dirty: [' M a.ts', '?? b.ts'] }],
+      {
+        remote: { 'issue-12': REMOTE },
+      },
+    );
+    const facts = await inputOf(git).read();
+    expect(facts.resumed?.text).toContain('Changed files (`git status --short`): 2.');
+    expect(facts.resumed?.text).toContain(' M a.ts\n?? b.ts');
+    expect(facts.resumed?.fastForward).toBe('origin/issue-12');
+  });
+
+  it('[ADWT-52] an owned leftover that holds nothing is removed with the plain remove, and the fresh worktree takes the base name, never a longer suffix (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    const { exec, read } = inputOf(git);
+    const facts = await read();
+    expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
+      { method: 'removeWorktree', args: [PATH, false] },
+    ]);
+    expect(exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual([
+      'pnpm nx daemon --stop',
+    ]);
+    expect(facts.pruned).toStrictEqual([
+      { path: PATH, name: 'red-12', why: 'it holds no commit and no change of its own' },
+    ]);
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.taken.has('red-12')).toBe(false);
+    const plan = worktreePlan(facts);
+    expect(plan.kind === 'add' ? plan.name : '').toBe('red-12');
+  });
+
+  it('[ADWT-53] an empty owned leftover with a suffix is removed, and a look-alike that holds the base name stays: the fresh worktree takes the freed suffix (valid)', async () => {
+    const git = worldOf([
+      { path: PATH, mark: undefined, commits: 3 },
+      { path: PATH_2, mark: OLD_RUN, commits: 0 },
+    ]);
+    const facts = await inputOf(git).read();
+    expect(facts.pruned?.map((each) => each.name)).toStrictEqual(['red-12-2']);
+    expect(facts.taken.has('red-12')).toBe(true);
+    const plan = worktreePlan(facts);
+    expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-2');
+  });
+
+  it('[ADWT-54] a commit that the remote branch holds is no work: a leftover whose head is behind the remote branch and holds nothing else is removed (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 1 }], {
+      remote: { 'issue-12': REMOTE },
+      ranges: { [`${PATH} origin/main..HEAD`]: 1, [`${PATH} origin/issue-12..HEAD`]: 0 },
+    });
+    const facts = await inputOf(git).read();
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.pruned?.map((each) => each.name)).toStrictEqual(['red-12']);
+  });
+
+  it('[ADWT-55] makeWorktree of a resume plan marks the worktree with the new run, catches up by fast-forward only, adds and removes nothing, and hands the input text on (valid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }]);
+    const facts = await inputOf(git).read();
+    const before = git.calls.length;
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts),
+          runId: NEW_RUN,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    const after = git.calls.slice(before);
+    expect(after.map((call) => call.method)).toStrictEqual(['markWorktree', 'merge', 'head']);
+    expect(after[0]?.args).toStrictEqual([PATH, NEW_RUN]);
+    expect(after[1]?.args).toStrictEqual([PATH, 'origin/main', 'ff-only']);
+    expect(made.kind === 'made' ? made.record.madeByThisRun : undefined).toBe(false);
+    expect(made.kind === 'made' ? made.resumed : undefined).toBe(facts.resumed?.text);
+    expect(made.kind === 'made' ? made.note : undefined).toBe(facts.resumed?.note);
+    expect(valueOf(await run(git.readWorktreeMark(PATH)))).toBe(NEW_RUN);
+  });
+
+  it('[ADWT-56] two owned leftovers with work: the one of the newest run is reused and the other stays untouched (valid)', async () => {
+    const git = worldOf([
+      { path: PATH, mark: OLD_RUN, commits: 1 },
+      { path: PATH_2, mark: 'octo/mbp/mbp-worker-2@20261219T090000Z', commits: 4 },
+    ]);
+    const facts = await inputOf(git).read();
+    expect(facts.resumed?.path).toBe(PATH_2);
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect(facts.taken.has('red-12')).toBe(true);
+  });
+
+  it('[ADWT-57] a leftover whose branch has diverged from the remote is reused, not merged, and the input file says that the remote holds commits that it lacks (invalid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }], {
+      remote: { 'issue-12': REMOTE },
+      ranges: {
+        [`${PATH} origin/main..HEAD`]: 2,
+        [`${PATH} origin/issue-12..HEAD`]: 2,
+        [`${PATH} HEAD..origin/issue-12`]: 3,
+      },
+    });
+    const facts = await inputOf(git).read();
+    expect(facts.resumed?.fastForward).toBeUndefined();
+    expect(facts.resumed?.text).toContain(
+      'The remote branch `origin/issue-12` holds 3 commits that this worktree does not hold, so the two have diverged.',
+    );
+    expect(facts.resumed?.text).toContain('never rebase or reset it');
+    expect(methods(git)).not.toContain('merge');
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-58] a worktree that the runner did not make is left alone: no mark, a mark of another login or machine, a mark that is no run id, a look-alike name, another item, another state, a path outside the folder (invalid)', async () => {
+    const git = worldOf([
+      { path: PATH, mark: undefined, commits: 2 },
+      { path: PATH_2, mark: 'someone/else/slot@20261218T090000Z', commits: 0 },
+      { path: `${ROOT}/red-12-3`, mark: 'octo/mbp/x', commits: 2 },
+      { path: `${ROOT}/red-12-w14`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-13`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/green-12`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-12-10`, mark: OLD_RUN, commits: 0 },
+      { path: '/elsewhere/red-12-4', mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/scratch/x/red-12-5`, mark: OLD_RUN, commits: 0 },
+    ]);
+    const { exec, read } = inputOf(git);
+    const facts = await read();
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.pruned).toBeUndefined();
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect(exec.calls).toHaveLength(0);
+    expect(facts.taken.has('red-12')).toBe(true);
+    expect(facts.taken.has('red-12-2')).toBe(true);
+    const plan = worktreePlan(facts);
+    expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-6');
+  });
+});
+
+describe('leftover ownership and start prune: unit tests generated from this BDD description: Given worktrees with marks of other people, busy worktrees, git that fails and a start of the runner, When the runner reads leftovers or prunes at its start, Then only worktrees that carry the mark of this runner and hold nothing are removed, a worktree of another person or of a live run or one that cannot be read stays, and the prune names each removal (ADWT-59)', () => {
+  it('[ADWT-59] the same look-alikes are left alone by the start prune (invalid)', async () => {
+    const git = worldOf([
+      { path: PATH, mark: undefined, commits: 0 },
+      { path: PATH_2, mark: 'someone/else/slot@20261218T090000Z', commits: 0 },
+      { path: `${ROOT}/red-882-w14`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-3059-5`, mark: undefined, commits: 0 },
+      { path: `${ROOT}/green-1158-2`, mark: 'octo/mbp/x', commits: 0 },
+    ]);
+    const pruned = valueOf(
+      await run(
+        pruneLeftovers(
+          git,
+          { owner: OWNER, exec: scriptedExec(), lock: serialLock() },
+          { root: ROOT, keep: new Set() },
+        ),
+      ),
+    );
+    expect(pruned).toStrictEqual([]);
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-60] an owned leftover with a process of its own working in it is neither reused nor removed; a daemon of the build tool is no process of a run (invalid)', async () => {
+    const busy = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }], {
+      processes: { [PATH]: [{ pid: 9, command: 'node build.js' }] },
+    });
+    const facts = await inputOf(busy).read();
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.pruned).toBeUndefined();
+    expect(facts.taken.has('red-12')).toBe(true);
+    expect(methods(busy)).not.toContain('removeWorktree');
+    const daemon = worldOf([{ path: PATH, mark: OLD_RUN, commits: 1 }], {
+      processes: { [PATH]: [{ pid: 9, command: 'node nx/daemon/server.js' }] },
+    });
+    expect((await inputOf(daemon).read()).resumed?.path).toBe(PATH);
+  });
+
+  it('[ADWT-61] a review state never reuses a leftover, and the states with no worktree touch no leftover (invalid)', async () => {
+    const review = worldOf([{ path: `${ROOT}/red-review-12`, mark: OLD_RUN, commits: 2 }]);
+    const facts = await inputOf(review, { state: 'red-review' }).read();
+    expect(facts.resumed).toBeUndefined();
+    const planned = worldOf([{ path: `${ROOT}/plan-12`, mark: OLD_RUN, commits: 0 }]);
+    const none = await inputOf(planned, { state: 'plan' }).read();
+    expect(none.pruned).toBeUndefined();
+    expect(methods(planned)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-62] a run that continues a paused claim keeps its own continuation, and an empty owner or no leftover option reads no leftover (invalid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    const continued = valueOf(
+      await run(
+        readWorktreeFacts(git, memoryFolder(), {
+          mainClone: '/main',
+          root: ROOT,
+          state: 'red',
+          issue: 12,
+          branch: 'issue-12',
+          pull: undefined,
+          continues: { runId: OLD_RUN, step: 's', head: 'h' },
+          leftovers: { owner: OWNER, exec: scriptedExec(), lock: serialLock() },
+        }),
+      ),
+    );
+    expect(continued.continued?.path).toBe(PATH);
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect((await inputOf(git, { owner: '' }).read()).pruned).toBeUndefined();
+    const plain = valueOf(
+      await run(
+        readWorktreeFacts(git, memoryFolder(), {
+          mainClone: '/main',
+          root: ROOT,
+          state: 'red',
+          issue: 12,
+          branch: 'issue-12',
+          pull: undefined,
+          continues: undefined,
+        }),
+      ),
+    );
+    expect(plain.pruned).toBeUndefined();
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it.each(['head', 'status', 'countCommits', 'log', 'processesIn', 'readWorktreeMark'] as const)(
+    '[ADWT-63] a git error in %s while the leftover is inspected leaves it alone: no removal, no reuse, the name stays taken so the next suffix is used (exceptional)',
+    async (method) => {
+      const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+      git.failNext(method, 'fatal: broken');
+      const facts = await inputOf(git).read();
+      expect(facts.resumed).toBeUndefined();
+      expect(facts.pruned).toBeUndefined();
+      expect(methods(git)).not.toContain('removeWorktree');
+      expect(facts.taken.has('red-12')).toBe(true);
+      const plan = worktreePlan(facts);
+      expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-2');
+    },
+  );
+
+  it('[ADWT-64] a remove that git refuses keeps the leftover and its name: the facts are still read and the next suffix is used (exceptional)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    git.failNext('removeWorktree', 'fatal: contains modified or untracked files');
+    const facts = await inputOf(git).read();
+    expect(facts.pruned).toBeUndefined();
+    expect(facts.taken.has('red-12')).toBe(true);
+    const plan = worktreePlan(facts);
+    expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-2');
+  });
+
+  it('[ADWT-65] a list of worktrees that git cannot print reads no leftover and fails nothing at the leftover step (exceptional)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    git.failNext('worktrees', 'fatal: no list');
+    const pruned = valueOf(
+      await run(
+        pruneLeftovers(
+          git,
+          { owner: OWNER, exec: scriptedExec(), lock: serialLock() },
+          { root: ROOT, keep: new Set() },
+        ),
+      ),
+    );
+    expect(pruned).toStrictEqual([]);
+  });
+
+  it('[ADWT-66] the start prune removes owned leftovers of every item and state that hold nothing, one by one, and keeps the ones that hold work, the ones of a live run and the ones it cannot read (valid)', async () => {
+    const live = `${ROOT}/green-7`;
+    const git = worldOf([
+      { path: PATH, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/green-3024-2`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-review-5`, mark: OLD_RUN, commits: 0 },
+      { path: `${ROOT}/red-99`, mark: OLD_RUN, commits: 2 },
+      { path: `${ROOT}/red-98`, mark: OLD_RUN, commits: 0, dirty: ['?? x'] },
+      { path: live, mark: OLD_RUN, commits: 0 },
+    ]);
+    const exec = scriptedExec();
+    const pruned = valueOf(
+      await run(
+        pruneLeftovers(
+          git,
+          { owner: OWNER, exec, lock: serialLock() },
+          { root: ROOT, keep: new Set([live]) },
+        ),
+      ),
+    );
+    expect(pruned.map((each) => each.name)).toStrictEqual([
+      'red-12',
+      'green-3024-2',
+      'red-review-5',
+    ]);
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([
+      [PATH, false],
+      [`${ROOT}/green-3024-2`, false],
+      [`${ROOT}/red-review-5`, false],
+    ]);
+    expect(exec.calls).toHaveLength(3);
+  });
+
+  it('[ADWT-67] ownerOf takes the login and machine of a run id, and a mark is owned only with that prefix and a run id stamp (valid, invalid)', () => {
+    expect(ownerOf(NEW_RUN)).toBe(OWNER);
+    expect(ownerOf('no-slash@20261218T090000Z')).toBe('');
+    expect(ownerOf('')).toBe('');
+    expect(isOwnedMark(OWNER, OLD_RUN)).toBe(true);
+    expect(isOwnedMark(OWNER, 'octo/mbp/slot')).toBe(false);
+    expect(isOwnedMark(OWNER, 'octo/other/slot@20261218T090000Z')).toBe(false);
+    expect(isOwnedMark(OWNER, undefined)).toBe(false);
+    expect(isOwnedMark('', OLD_RUN)).toBe(false);
+  });
+});

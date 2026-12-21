@@ -36,6 +36,7 @@ import {
   watchContextOf,
 } from './wiring-deps.ts';
 import { finishDepsOf } from './wiring-finish.ts';
+import { pruneAtStart } from './wiring-leftovers.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -106,7 +107,21 @@ export function stepsOf(c: WiringContext): Steps {
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
     answerDialog: (input) => answerDialog(launch, input),
-    recoverAll: (input) => recoverAll(recover, input),
+    recoverAll: (input) =>
+      op<{ errors: StateError }>('wiring-recover-all')(async (ctx) => {
+        const actions = await ctx.use(recoverAll(recover, input));
+        await ctx.use(
+          pruneAtStart({
+            git: c.git,
+            exec: c.deps.exec,
+            lock: c.lock,
+            log: c.deps.log,
+            state: c.cell.get(),
+            root: `${c.plan.mainClone}/${c.plan.config.worktreesFolder}`,
+          }),
+        );
+        return actions;
+      }),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
     startBeat: (input) => beat(input.claimed, input.onEnd),
     readTeamStop: (input) => readTeamStop(stop, input),
