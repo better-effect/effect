@@ -27,28 +27,27 @@ describe('docs CI recipe dependency pins', () => {
     );
     expect(checkRecipePins(manifest, lock)).toStrictEqual([]);
 
-    for (const specifier of ['^1.2.3', '~1.2.3', '>=1', 'latest', 'catalog:stable']) {
-      const problems = checkRecipePins(
-        manifestText({ dependencies: { zod: specifier } }),
-        lockText(`    dependencies:\n${dependencyEntry('zod', specifier)}`),
+    for (const kind of ['dependencies', 'devDependencies', 'optionalDependencies'] as const) {
+      const withPin = (specifier: string) => manifestText({ [kind]: { zod: specifier } });
+      const withLock = (specifier: string, version = specifier) =>
+        lockText(`    ${kind}:\n${dependencyEntry('zod', specifier, version)}`);
+
+      for (const specifier of ['^1.2.3', '~1.2.3', '>=1', 'latest', 'catalog:stable']) {
+        const rangedPin = checkRecipePins(withPin(specifier), withLock(specifier)).join('\n');
+        expect(rangedPin).toContain('zod');
+        expect(rangedPin).toContain(kind);
+      }
+
+      const staleSpecifier = checkRecipePins(withPin('1.2.3'), withLock('^1.2.3', '1.2.3')).join(
+        '\n',
       );
-      expect(problems.join('\n')).toContain('zod');
-      expect(problems.join('\n')).toContain('dependencies');
+      expect(staleSpecifier).toContain('zod');
+      expect(staleSpecifier).toContain(kind);
+
+      const staleVersion = checkRecipePins(withPin('1.2.3'), withLock('1.2.3', '1.2.4')).join('\n');
+      expect(staleVersion).toContain('zod');
+      expect(staleVersion).toContain(kind);
     }
-
-    const staleSpecifier = checkRecipePins(
-      manifestText({ dependencies: { zod: '1.2.3' } }),
-      lockText(`    dependencies:\n${dependencyEntry('zod', '^1.2.3', '1.2.3')}`),
-    );
-    expect(staleSpecifier.join('\n')).toContain('zod');
-    expect(staleSpecifier.join('\n')).toContain('dependencies');
-
-    const staleVersion = checkRecipePins(
-      manifestText({ dependencies: { zod: '1.2.3' } }),
-      lockText(`    dependencies:\n${dependencyEntry('zod', '1.2.3', '1.2.4')}`),
-    );
-    expect(staleVersion.join('\n')).toContain('zod');
-    expect(staleVersion.join('\n')).toContain('dependencies');
 
     const missingEntry = checkRecipePins(
       manifestText({ dependencies: { zod: '1.2.3' } }),
@@ -98,7 +97,6 @@ describe('docs CI recipe dependency pins', () => {
 
     for (const [manifest, lock] of [
       [manifestText({ peerDependencies: { zod: '4.1.0' } }), lockText('    dependencies: {}\n')],
-      [manifestText({ peerDependencies: { zod: '^4.1.0' } }), lockText('    dependencies: {}\n')],
       [
         manifestText({
           peerDependencies: { zod: '^4.1.0' },
@@ -111,6 +109,14 @@ describe('docs CI recipe dependency pins', () => {
       expect(problems).toContain('zod');
       expect(problems).toContain('peerDependencies');
     }
+
+    const rangedRequiredPeer = checkRecipePins(
+      manifestText({ peerDependencies: { zod: '^4.1.0' } }),
+      lockText(`    dependencies:\n${dependencyEntry('zod', '^4.1.0', '4.1.0')}`),
+    ).join('\n');
+    expect(rangedRequiredPeer).toContain('zod');
+    expect(rangedRequiredPeer).toContain('peerDependencies');
+    expect(rangedRequiredPeer).not.toContain('missing');
 
     const optionalPeer = manifestText({
       peerDependencies: { zod: '4.1.0' },
