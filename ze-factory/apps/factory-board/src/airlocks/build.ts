@@ -1,0 +1,61 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { argv } from 'node:process';
+import { airlock, runMain } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { errorMessage } from '@better-effect/kernel/guards';
+import { build } from 'esbuild';
+import { pageHTML } from '../view/page.ts';
+import { BOARD_CSS } from '../view/style.ts';
+import { BoardError } from './board-error.ts';
+
+const EMPTY_NAMESPACE = 'empty-node-builtin';
+const FAILED = 1;
+
+function bundle(out: string): Op<string, BoardError> {
+  const builder = airlock({
+    classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
+    retryOnError: false,
+  });
+  return builder(async () => {
+    await mkdir(out, { recursive: true });
+    await build({
+      entryPoints: ['src/main.ts'],
+      bundle: true,
+      format: 'esm',
+      platform: 'browser',
+      target: 'es2023',
+      conditions: ['@better-effect/source'],
+      minify: true,
+      outfile: join(out, 'board.js'),
+      logLevel: 'warning',
+      plugins: [
+        {
+          name: 'empty-node-builtins',
+          setup: (esbuild) => {
+            esbuild.onResolve({ filter: /^node:/ }, ({ path }) => ({
+              path,
+              namespace: EMPTY_NAMESPACE,
+            }));
+            esbuild.onLoad({ filter: /.*/, namespace: EMPTY_NAMESPACE }, () => ({
+              contents: 'export default {};',
+              loader: 'js',
+            }));
+          },
+        },
+      ],
+    });
+    await writeFile(join(out, 'index.html'), pageHTML());
+    await writeFile(join(out, 'board.css'), BOARD_CSS);
+    return out;
+  });
+}
+
+runMain(bundle(argv[2] ?? 'dist'), {
+  exitCode: () => FAILED,
+  report: (result) => {
+    if (result.kind === 'ok') console.log(`factory board built: ${result.value}`);
+    if (result.kind === 'failure') console.error(result.error.message);
+    if (result.kind === 'defect') console.error(result.defect);
+  },
+});

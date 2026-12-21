@@ -1,1 +1,22 @@
-export const BOARD_CSS = '';
+export const BOARD_CSS = `:root { color-scheme: light dark; --bg: #fff; --fg: #1f2328; --line: #d0d7de; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e; --info: #0969da; --mute: #656d76; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --fg: #e6edf3; --line: #30363d; --ok: #3fb950; --warn: #d29922; --bad: #f85149; --info: #58a6ff; --mute: #8d96a0; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+main { padding: 16px 24px; }
+a { color: var(--info); }
+h1 { font-size: 20px; margin: 0 0 8px; }
+h2 { font-size: 15px; margin: 24px 0 8px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 14px; margin: 12px 0 4px; }
+p { margin: 4px 0; }
+.meta, .cause { color: var(--mute); }
+.cause { color: var(--bad); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--line); padding: 2px 8px; text-align: left; white-space: nowrap; }
+.status { border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; font-weight: 600; font-size: 12px; }
+.status.live, .status.runs, .status.works { color: var(--ok); }
+.status.stale, .status.no-stop-line, .status.expired { color: var(--warn); }
+.status.error { color: var(--bad); }
+.status.job { color: var(--info); }
+.status.stopped, .status.no-start-line, .status.idle, .status.not-started { color: var(--mute); }
+.draft { color: var(--mute); }
+`;
