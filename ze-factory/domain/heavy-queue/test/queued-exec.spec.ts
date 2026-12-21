@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_CLOCK, run } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, fakeClock, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
-import type { ExecInput } from '@better-effect/zf-ports';
+import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { fakeExec, fakeLog } from '@better-effect/zf-testkit';
 import { memoryLanes } from '../src/memory-lanes.ts';
 import { heavyQueue } from '../src/queue.ts';
@@ -182,5 +183,92 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
     }
     expect((await take())?.lane).toBe(0);
     expect(await take()).toBeUndefined();
+  });
+
+  function slowRig() {
+    const clock = fakeClock();
+    const queue = heavyQueue(
+      { clock, log: fakeLog(), lanes: memoryLanes(1), pid: 1, home: '/h' },
+      { width: 1, slowWaitMs: 60_000, pollMs: 1 },
+    );
+    const exec: Exec = () =>
+      op<{ errors: ExecError }>('slow-exec')(async () => {
+        await clock.sleep(2000);
+        return { code: 0, stdout: 'done', stderr: '' };
+      });
+    const waits: number[] = [];
+    const noteWait = (waitMs: number): Op<void> =>
+      op('note-wait')(async () => {
+        waits.push(waitMs);
+        return Promise.resolve();
+      });
+    return { clock, queue, exec, waits, noteWait };
+  }
+
+  it('[HVQ-24] a heavy command that waited behind another reports its wait to the owner once, after it ran (valid)', async () => {
+    const { clock, queue, exec, waits, noteWait } = slowRig();
+    const owner: QueuedOwner = {
+      kind: 'gate',
+      slot: 'one',
+      issue: 7,
+      cancelled: () => false,
+      noteWait,
+    };
+    const wrapped = queuedExec(queue, owner, exec);
+    const first = run(wrapped(input('pnpm', ['a'])));
+    await clock.advance(0);
+    const second = run(wrapped(input('pnpm', ['b'])));
+    await clock.advance(0);
+    await clock.advance(2000);
+    await clock.advance(1);
+    await clock.advance(2000);
+    expect((await first).kind).toBe('ok');
+    expect((await second).kind).toBe('ok');
+    expect(waits).toStrictEqual([0, 2001]);
+  });
+
+  it('[HVQ-25] a command that is not heavy and a command that is dropped report no wait, and an owner with no noteWait runs as before (invalid)', async () => {
+    const { clock, queue, exec, waits, noteWait } = slowRig();
+    const owner: QueuedOwner = {
+      kind: 'gate',
+      slot: 'one',
+      issue: 7,
+      cancelled: () => true,
+      noteWait,
+    };
+    const dropped = await run(queuedExec(queue, owner, exec)(input('pnpm', ['a'])));
+    expect(dropped.kind).toBe('failure');
+    const light = run(queuedExec(queue, owner, exec)(input('git', ['status'])));
+    await clock.advance(2000);
+    expect((await light).kind).toBe('ok');
+    expect(waits).toStrictEqual([]);
+    const plain = run(
+      queuedExec(
+        queue,
+        { kind: 'gate', slot: 'one', issue: 7, cancelled: () => false },
+        exec,
+      )(input('pnpm', ['b'])),
+    );
+    await clock.advance(0);
+    await clock.advance(2000);
+    expect((await plain).kind).toBe('ok');
+  });
+
+  it('[HVQ-26] a noteWait that fails does not fail the command or change its output (exceptional)', async () => {
+    const { clock, queue, exec } = slowRig();
+    const owner: QueuedOwner = {
+      kind: 'gate',
+      slot: 'one',
+      issue: 7,
+      cancelled: () => false,
+      noteWait: () => op('note-fails')(async () => Promise.reject(new Error('state not written'))),
+    };
+    const done = run(queuedExec(queue, owner, exec)(input('pnpm', ['a'])));
+    await clock.advance(0);
+    await clock.advance(2000);
+    expect(await done).toStrictEqual({
+      kind: 'ok',
+      value: { code: 0, stdout: 'done', stderr: '' },
+    });
   });
 });

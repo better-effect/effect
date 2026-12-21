@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import type { HeavyQueue } from './queue.ts';
@@ -15,6 +16,7 @@ export interface QueuedOwner {
   readonly slot: string;
   readonly issue: number;
   readonly cancelled: () => boolean;
+  readonly noteWait?: (waitMs: number) => Op<void>;
 }
 
 export function heavyOf(input: ExecInput): boolean {
@@ -41,7 +43,10 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
     const cancelled = (): boolean => owner.cancelled() || input.abort?.aborted === true;
     return op<{ errors: ExecError }>('queued-exec')(async (ctx) => {
       const queued = await ctx.use(queue.run(request, cancelled, exec(input)));
-      if (queued.kind === 'ran') return queued.value;
+      if (queued.kind === 'ran') {
+        if (owner.noteWait !== undefined) await ctx.use(settle(owner.noteWait(queued.waitMs)));
+        return queued.value;
+      }
       return ctx.fail(
         new ExecError({
           message: DROPPED_TEXT,
