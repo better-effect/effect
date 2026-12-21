@@ -655,6 +655,36 @@ describe('finish: invalid input and refusals', () => {
     );
   });
 
+  it('[FIN-37] a worktree that holds an ignored file outside the build folders is kept in every mode that removes, and the build folders alone do not keep it (invalid)', async () => {
+    const outcomes: readonly Outcome[] = ['completed', 'blocked'];
+    for (const outcome of outcomes) {
+      const bench = await started(
+        completedSeed({
+          result: { outcome, releaseReason: outcome === 'blocked' ? 'blocked' : 'done' },
+          git: {
+            ranges: PUSHED,
+            ignored: { [WORKTREE]: ['node_modules/', 'ai-plans/blocker-notes.md'] },
+          },
+        }),
+      );
+      await runFinish(bench);
+      expect(
+        bench.git.calls.some((call) => call.method === 'removeWorktree'),
+        outcome,
+      ).toBe(false);
+      if (outcome === 'completed') {
+        expect(bodies(bench).at(-1)).toContain(
+          'worktree kept: /work/wt (1 ignored files are not committed)',
+        );
+      }
+    }
+    const clean = await started(
+      completedSeed({ git: { ignored: { [WORKTREE]: ['node_modules/', 'dist/', '.nx/'] } } }),
+    );
+    await runFinish(clean);
+    expect(clean.git.calls.some((call) => call.method === 'removeWorktree')).toBe(true);
+  });
+
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
     const bench = await started(completedSeed({ usage: { tokens: 'unknown', cost: 'unknown' } }));
     const end = await runFinish(bench);

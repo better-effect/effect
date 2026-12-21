@@ -8,6 +8,7 @@ import {
   isBuildDaemon,
   scratchRootOf,
   stopBuildDaemons,
+  workIgnored,
 } from '@better-effect/zf-worktrees';
 import type { WorktreeMode } from './finish-state.ts';
 
@@ -67,6 +68,15 @@ function workReason(d: FinishDeps, run: RunRecord, path: string): Op<string | un
   });
 }
 
+function ignoredReason(d: FinishDeps, path: string): Op<string | undefined> {
+  return op('worktree-ignored-reason')(async (ctx) => {
+    const ignored = await ctx.use(attempt(d.git.ignored(path)));
+    if (ignored.kind !== 'ok') return 'the ignored files could not be listed';
+    const work = workIgnored(ignored.value);
+    return work.length > 0 ? `${String(work.length)} ignored files are not committed` : undefined;
+  });
+}
+
 function keptReason(
   d: FinishDeps,
   run: RunRecord,
@@ -82,6 +92,8 @@ function keptReason(
       return `${String(status.value.length)} files are not committed`;
     }
     if (mode === 'remove-unless-work') return ctx.use(workReason(d, run, path));
+    const ignored = await ctx.use(ignoredReason(d, path));
+    if (ignored !== undefined) return ignored;
     return mode === 'remove-when-clean' ? ctx.use(unpushedReason(d, run, path)) : undefined;
   });
 }
