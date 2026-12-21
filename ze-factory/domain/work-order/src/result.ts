@@ -16,7 +16,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model/internal/model.ts';
 import type { RunFolderPort } from '@better-effect/zf-ports/internal/files.ts';
-import { isResultFile, resultProblems } from './result-schema.ts';
+import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
 
 export interface ResultProblem {
   readonly path: string;
@@ -363,8 +363,9 @@ export function readResult(
     if (parsed.kind !== 'ok') {
       return { kind: 'invalid', problems: [{ path: '', message: 'the file is not valid JSON' }] };
     }
-    const schema = schemaProblemsOf(parsed.value);
-    const result = decodeResult(parsed.value);
+    const value = withDefaultEffects(parsed.value);
+    const schema = schemaProblemsOf(value);
+    const result = decodeResult(value);
     if (schema.length > 0 || result === undefined) {
       return { kind: 'invalid', problems: schema };
     }
