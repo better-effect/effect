@@ -98,6 +98,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The checks before the first write read the tracker and the git remote, and they write nothing. They are the body files, the references of placeholders, the shape of each effect, the label rules, the marker lines, the swap rows, the verdict status, and the guard of the first guarded effect.
 - The effects that are done are not checked again. An effect with an intent line in the ledger is checked only when it is written: its write may have landed.
 - A check that needs the state after an earlier effect of the same result waits for that effect. For example a marker that names the new head, or a swap that needs the verdict marker that the same result posts. The runner checks it right before its write, as it did before.
+- A check that reads the labels of the item sees the labels as the earlier effects of the same result leave them. The runner adds each earlier `add-label` and removes each earlier `remove-label` in its own copy of the labels, and writes nothing. A label effect that is done is already in the labels of the item.
 - A status after a verdict comment of the same result is checked at once: the round and the kind of the verdict are known from the list.
 - A placeholder `{{url:N}}` or `{{issue:name}}` that names an earlier effect of the list waits for the receipt of that effect. A placeholder that names no earlier effect refuses the result before the first write.
 

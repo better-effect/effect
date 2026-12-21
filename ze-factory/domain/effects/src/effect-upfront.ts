@@ -10,6 +10,7 @@ import { expectedVerdictRound } from './effect-checks.ts';
 import type { ReviewStage } from './effect-checks.ts';
 import type { Gathered } from './effect-gather.ts';
 import { guardOf } from './effect-guard.ts';
+import { labelsAfter } from './effect-labels.ts';
 import { checkStep, currentRun, failedEnd, gathered, isGuarded } from './effect-step.ts';
 import type { Early, Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
@@ -71,6 +72,12 @@ function plannedOf(p: Plan, index: number): PlannedVerdict | undefined {
       };
 }
 
+function simulatedOf(p: Plan, index: number): Gathered {
+  const pending = p.i.result.effects.slice(0, index).filter((_effect, n) => isPending(p, n));
+  const labels = labelsAfter(p.g.facts.labels, pending);
+  return { ...p.g, facts: { ...p.g.facts, labels } };
+}
+
 function earlyOf(p: Plan, index: number): Early {
   const before = p.i.result.effects.slice(0, index);
   return {
@@ -124,7 +131,7 @@ function oneUpfront(
     if (guarded !== undefined || ended === 'later' || typeof body !== 'string') return guarded;
     return entryFor(p.ledger, index).intent
       ? undefined
-      : ctx.use(checkStep(s, p.g, body, false, earlyOf(p, index)));
+      : ctx.use(checkStep(s, simulatedOf(p, index), body, false, earlyOf(p, index)));
   });
 }
 
