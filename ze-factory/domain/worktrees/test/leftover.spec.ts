@@ -467,7 +467,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     }
   });
 
-  it('[ADWT-88] an otherwise empty leftover with only build and cache folders ignored is pruned: node_modules, .nx, dist, out-tsc, coverage, .rslib, tmp and the generated .husky/_ are no work, also deeper in the tree (valid)', async () => {
+  it('[ADWT-88] an otherwise empty leftover with only build and cache folders ignored is pruned: node_modules, .nx, dist, out-tsc, coverage, .rslib, .astro, a tsbuildinfo file and the generated .husky/_ are no work, also deeper in the tree (valid)', async () => {
     const ignored = [
       'node_modules/',
       '.nx/',
@@ -477,7 +477,8 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       'packages/core/node_modules/',
       'coverage/',
       '.rslib/',
-      'tmp/',
+      '.astro/',
+      'packages/core/tsconfig.lib.tsbuildinfo',
     ];
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0, ignored }]);
     const facts = await inputOf(git).read();
