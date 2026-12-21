@@ -621,4 +621,62 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       why: 'the claim marker was refused',
     });
   });
+
+  it('[ADCL-33] a paused continue that the check refuses carries stage-moved when the stage label is gone and live-claim when another claim holds the item, both with the text a newer claim took over (valid, invalid)', async () => {
+    const old = comment(
+      500,
+      EXPIRED_AT,
+      claimBody({
+        stage: 'red',
+        worker: SAMPLE_AGENT,
+        run: `${SAMPLE_AGENT}@20261218T083000Z`,
+        leaseUntil: LIVE_LEASE,
+      }),
+    );
+    const marker = markersOf([old])[0];
+    if (marker?.kind !== 'claim') return panic(new Error('no claim'));
+    const moved = rig({ comments: { [ISSUE]: [old] }, refs: [REF] });
+    moved.tracker.before('issue', async () => {
+      await moved.tracker.swapLabel(ISSUE, 'stage:red', 'stage:red-review')({});
+    });
+    const gone = await continuePaused(moved.ports, { ...input(), old: marker })({});
+    expect(gone.kind === 'ok' && gone.value).toStrictEqual({
+      kind: 'rejected',
+      code: 'stage-moved',
+      why: 'a newer claim took over',
+    });
+    const held = rig({ comments: { [ISSUE]: [old] }, refs: [REF] });
+    held.tracker.before('comments', () => {
+      held.tracker.addComment(
+        ISSUE,
+        comment(
+          900,
+          '2026-12-18T09:59:00Z',
+          claimBody({ stage: 'red', run: 'x@1', leaseUntil: LIVE_LEASE }),
+        ),
+      );
+    });
+    const taken = await continuePaused(held.ports, { ...input(), old: marker })({});
+    expect(taken.kind === 'ok' && taken.value).toStrictEqual({
+      kind: 'rejected',
+      code: 'live-claim',
+      why: 'a newer claim took over',
+    });
+  });
+
+  it('[ADCL-34] a ref create that is refused for another reason than exists is a failed write with the code unknown, and exists stays claim-ref (valid, invalid)', async () => {
+    const refused = rig();
+    refused.tracker.failNext('createRef', 'permission-denied');
+    expect(await claim(refused)).toStrictEqual({
+      kind: 'rejected',
+      code: 'unknown',
+      why: 'claim ref failed',
+    });
+    const exists = rig({ refs: [REF] });
+    expect(await claim(exists)).toStrictEqual({
+      kind: 'rejected',
+      code: 'claim-ref',
+      why: 'claim ref exists',
+    });
+  });
 });
