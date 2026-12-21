@@ -1,6 +1,6 @@
 import { BOARD_CONFIG } from '../config.ts';
 import type { RunnerCard, SlotRow } from '../model/types.ts';
-import { ageText, anchor, countdownText, escapeHTML, hhmm, link, table } from './html.ts';
+import { anchor, clip, escapeHTML, hhmm, link, sinceAt, table, untilAt } from './html.ts';
 
 const NONE = '-';
 const SLOT_HEADERS = Object.freeze([
@@ -25,18 +25,16 @@ export function issueLink(issue: number): string {
 }
 
 export function statusBadge(status: string): string {
-  const name = status.toLowerCase().replaceAll(' ', '-');
+  const name = escapeHTML(status.toLowerCase().replaceAll(' ', '-'));
   return `<span class="status ${name}">${escapeHTML(status)}</span>`;
 }
 
 export function sinceSpan(iso: string, now: number): string {
-  const time = Date.parse(iso);
-  return `<span data-since="${String(time)}">${ageText(time, now)}</span>`;
+  return sinceAt(Date.parse(iso), now);
 }
 
 export function untilSpan(iso: string, now: number): string {
-  const time = Date.parse(iso);
-  return `<span data-until="${String(time)}">${countdownText(time, now)}</span>`;
+  return untilAt(Date.parse(iso), now);
 }
 
 export function text(value: string | undefined): string {
@@ -50,13 +48,13 @@ function itemHTML(row: SlotRow): string {
   }
   if (issue === undefined) return text(note);
   if (outcome !== undefined) return `last ${issueLink(issue)} ${escapeHTML(outcome)}`;
-  const named = title === undefined ? issueLink(issue) : `${issueLink(issue)} ${escapeHTML(title)}`;
+  const named = title === undefined ? issueLink(issue) : `${issueLink(issue)} ${clip(title)}`;
   return note === undefined ? named : `${named} · ${escapeHTML(note)}`;
 }
 
 function runTimeHTML(row: SlotRow, now: number): string {
   if (row.runStartedAt === undefined) return NONE;
-  const span = `<span data-since="${String(row.runStartedAt)}">${ageText(row.runStartedAt, now)}</span>`;
+  const span = sinceAt(row.runStartedAt, now);
   return row.markerURL === undefined ? span : anchor(row.markerURL, span);
 }
 

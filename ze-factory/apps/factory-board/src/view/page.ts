@@ -7,7 +7,7 @@ import { renderRunners, statusBadge } from './runners.ts';
 import { renderEvents, renderJobs, renderPulls, renderTotals } from './tables.ts';
 
 const POLICY =
-  "default-src 'self'; connect-src https://api.github.com; script-src 'self'; style-src 'self'";
+  "default-src 'self'; connect-src https://api.github.com; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'";
 
 function causeText(failure: ReadFailure): string {
   switch (failure.kind) {
@@ -34,7 +34,8 @@ function readLine(status: ReadStatus, now: number): string {
       : `read <span data-since="${String(lastOkAt)}">${ageText(lastOkAt, now)}</span> ago`,
   ];
   if (nextAt !== undefined) {
-    parts.push(`next in <span data-until="${String(nextAt)}">${countdownText(nextAt, now)}</span>`);
+    const left = countdownText(Math.max(nextAt, now), now);
+    parts.push(`next in <span data-next="${String(nextAt)}">${left}</span>`);
   }
   if (limit !== undefined) {
     parts.push(`limit ${digits(limit.remaining)} / ${digits(limit.limit)}`);
@@ -58,9 +59,8 @@ function option(login: string, text: string): string {
   return `<option value="${escapeHTML(login)}">${escapeHTML(text)}</option>`;
 }
 
-function controls(logins: readonly string[]): string {
-  const options = [option('', 'all'), ...logins.map((login) => option(login, login))].join('');
-  return `<p><label>contributor <select id="contributor">${options}</select></label> <button id="forget-token" type="button">forget token</button></p>`;
+export function renderOptions(logins: readonly string[]): string {
+  return [option('', 'all'), ...logins.map((login) => option(login, login))].join('');
 }
 
 function headHTML(state: FactoryBoardState, status: ReadStatus, now: number): string {
@@ -68,8 +68,13 @@ function headHTML(state: FactoryBoardState, status: ReadStatus, now: number): st
     status.failure === undefined
       ? ''
       : `<p class="cause">${escapeHTML(causeText(status.failure))}</p>`;
+  return `<div class="head"><p>${readLine(status, now)}</p>${cause}<p>${countLine(state.head)}</p></div>`;
+}
+
+export function renderShell(): string {
   const title = `<h1>ze-factory · ${escapeHTML(BOARD_CONFIG.repo)}</h1>`;
-  return `<header>${title}<p>${readLine(status, now)}</p>${cause}<p>${countLine(state.head)}</p>${controls(state.contributors)}</header>`;
+  const controls = `<p><label>contributor <select id="contributor"></select></label> <button id="forget-token" type="button">forget token</button> <span class="meta">times are UTC</span></p>`;
+  return `<header>${title}${controls}</header><div id="data"></div>`;
 }
 
 export function renderBoard(state: FactoryBoardState, status: ReadStatus, now: number): string {
@@ -83,8 +88,13 @@ export function renderBoard(state: FactoryBoardState, status: ReadStatus, now: n
   ].join('');
 }
 
-export function renderTokenForm(): string {
-  return `<form id="token-form"><h1>ze-factory · ${escapeHTML(BOARD_CONFIG.repo)}</h1><p>The board reads GitHub with your token. Make a fine-grained token with the access Public repositories (read-only). The token stays in this browser and goes only to api.github.com.</p><input type="password" name="token" autocomplete="off" required> <button type="submit">save token</button></form>`;
+export function renderFailure(message: string): string {
+  return `<p class="cause">The board could not start: ${escapeHTML(message)}</p>`;
+}
+
+export function renderTokenForm(problem?: string): string {
+  const cause = problem === undefined ? '' : `<p class="cause">${escapeHTML(problem)}</p>`;
+  return `<form id="token-form" method="post"><h1>ze-factory · ${escapeHTML(BOARD_CONFIG.repo)}</h1>${cause}<p>The board reads GitHub with your token. Make a fine-grained token with the access Public repositories (read-only). The token stays in this browser and goes only to api.github.com.</p><input type="password" name="token" autocomplete="off" required> <button type="submit">save token</button></form>`;
 }
 
 export function pageHTML(): string {

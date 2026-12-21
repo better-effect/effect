@@ -1,5 +1,5 @@
 import type { BoardEvent, DayTotals, JobRow, PullRow, TotalsRow } from '../model/types.ts';
-import { digits, escapeHTML, hhmm, hhmmss, link, table } from './html.ts';
+import { clip, digits, escapeHTML, hhmm, hhmmss, link, table } from './html.ts';
 import { issueLink, sinceSpan, text, untilSpan } from './runners.ts';
 
 const NONE = '-';
@@ -39,7 +39,7 @@ const EVENT_HEADERS = Object.freeze(['time', 'author', 'worker', 'kind', 'issue'
 function jobCells(job: JobRow, now: number): readonly string[] {
   const last = job.lastLease === undefined ? NONE : `last lease ${hhmm(job.lastLease)}`;
   return [
-    job.job,
+    escapeHTML(job.job),
     text(job.holder ?? 'nobody'),
     text(job.model),
     text(job.vendor),
@@ -57,11 +57,11 @@ function pullCells(pull: PullRow, now: number): readonly string[] {
   const draft = pull.draft ? ' <span class="draft">draft</span>' : '';
   return [
     link(pull.url, `#${String(pull.number)}`),
-    `${escapeHTML(pull.title)}${draft}`,
+    `${clip(pull.title)}${draft}`,
     escapeHTML(pull.author),
     pull.issue === undefined ? 'no issue' : issueLink(pull.issue),
     escapeHTML([pull.stage, ...pull.extra].join(' ')),
-    pull.prLabel,
+    escapeHTML(pull.prLabel),
     escapeHTML(pull.checks),
     escapeHTML(pull.verdict),
     text(pull.heldBy ?? 'nobody'),
@@ -106,7 +106,7 @@ function eventCells(event: BoardEvent): readonly string[] {
     link(event.url, hhmmss(event.at)),
     escapeHTML(event.author),
     escapeHTML(event.worker),
-    event.kind,
+    escapeHTML(event.kind),
     issueLink(event.issue),
     escapeHTML(event.fields),
   ];

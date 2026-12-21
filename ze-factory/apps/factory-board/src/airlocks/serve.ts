@@ -8,6 +8,7 @@ import { errorMessage } from '@better-effect/kernel/guards';
 import { BoardError } from './board-error.ts';
 
 const HOST = '127.0.0.1';
+const BASE = `http://${HOST}`;
 const DEFAULT_PORT = 4180;
 const OK = 200;
 const NOT_FOUND = 404;
@@ -35,19 +36,25 @@ interface Served {
   readonly type: string;
 }
 
-function serveBoard(folder: string, port: number): SyncResult<string, BoardError> {
+function serveBoard(folder: string, rawPort: string | undefined): SyncResult<string, BoardError> {
   return airlockSync(
     () => {
+      const port = rawPort === undefined || rawPort === '' ? DEFAULT_PORT : Number(rawPort);
       const files = new Map<string, Served>();
       for (const route of ROUTES) {
         const served = { body: readFileSync(join(folder, route.file)), type: route.type };
         for (const path of route.paths) files.set(path, served);
       }
       const server = createServer((request, response) => {
-        const found = files.get(new URL(request.url ?? '/', `http://${HOST}`).pathname);
+        const target = request.url ?? '/';
+        const found = URL.canParse(target, BASE)
+          ? files.get(new URL(target, BASE).pathname)
+          : undefined;
         response.writeHead(found === undefined ? NOT_FOUND : OK, {
           'content-type': found?.type ?? 'text/plain; charset=utf-8',
           'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'x-frame-options': 'DENY',
         });
         response.end(found?.body ?? 'not found');
       });
@@ -55,11 +62,12 @@ function serveBoard(folder: string, port: number): SyncResult<string, BoardError
         console.error(`factory board: ${errorMessage(error)}`);
         process.exitCode = FAILED;
       });
-      const address = `http://${HOST}:${String(port)}/`;
       server.listen(port, HOST, () => {
-        console.log(`factory board: ${address}`);
+        const bound = server.address();
+        const real = typeof bound === 'object' && bound !== null ? bound.port : port;
+        console.log(`factory board: ${BASE}:${String(real)}/`);
       });
-      return address;
+      return `${BASE}:${String(port)}/`;
     },
     (thrown) => {
       console.error(`factory board: ${errorMessage(thrown)}`);
@@ -68,6 +76,6 @@ function serveBoard(folder: string, port: number): SyncResult<string, BoardError
   );
 }
 
-if (serveBoard(argv[2] ?? 'dist', Number(env['PORT'] ?? DEFAULT_PORT)).kind !== 'ok') {
+if (serveBoard(argv[2] ?? 'dist', env['PORT']).kind !== 'ok') {
   process.exitCode = FAILED;
 }

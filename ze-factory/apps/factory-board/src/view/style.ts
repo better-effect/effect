@@ -18,5 +18,6 @@ th, td { border-bottom: 1px solid var(--line); padding: 2px 8px; text-align: lef
 .status.error { color: var(--bad); }
 .status.job { color: var(--info); }
 .status.stopped, .status.no-start-line, .status.idle, .status.not-started { color: var(--mute); }
+.clip { display: inline-block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .draft { color: var(--mute); }
 `;

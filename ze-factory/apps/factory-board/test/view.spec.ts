@@ -18,7 +18,14 @@ import {
   link,
   table,
 } from '../src/view/html.ts';
-import { pageHTML, renderBoard, renderTokenForm } from '../src/view/page.ts';
+import {
+  pageHTML,
+  renderBoard,
+  renderFailure,
+  renderOptions,
+  renderShell,
+  renderTokenForm,
+} from '../src/view/page.ts';
 import { BOARD_CSS } from '../src/view/style.ts';
 
 const NOW = Date.parse('2026-12-21T18:52:00Z');
@@ -42,6 +49,10 @@ function urlOf(id: number, issue: number): string {
 
 function issueURL(issue: number): string {
   return `${GITHUB}/issues/${String(issue)}`;
+}
+
+function clipped(text: string): string {
+  return `<span class="clip" title="${text}">${text}</span>`;
 }
 
 function ms(iso: string): string {
@@ -325,27 +336,30 @@ function board(state: FactoryBoardState = STATE, status: ReadStatus = LIVE): str
   return renderBoard(state, status, NOW);
 }
 
-describe('factory board view: unit tests generated from this BDD description: Given a board state, the status of the last read and an input clock, When the board is rendered to HTML text, Then the head shows LIVE with the age of the read, the countdown, the limit and the counts (FBV-01); STALE and ERROR show the cause in one line (FBV-02); the runner cards show the status word and class, the links, the lease countdown and the run time (FBV-03); the jobs, PR, totals and events tables show their cells (FBV-04); with no token only the token form is shown (FBV-05); text from GitHub is escaped and a link outside GitHub becomes # (FBV-06); the page has the content security policy, the style sheet and the module script (FBV-07); the countdown, age, duration and number texts are exact (FBV-08)', () => {
+describe('factory board view: unit tests generated from this BDD description: Given a board state, the status of the last read and an input clock, When the board is rendered to HTML text, Then the head shows LIVE with the age of the read, the countdown, the limit and the counts (FBV-01); STALE and ERROR show the cause in one line (FBV-02); the runner cards show the status word and class, the links, the lease countdown and the run time (FBV-03); the jobs, PR, totals and events tables show their cells (FBV-04); with no token only the token form is shown (FBV-05); text from GitHub is escaped and a link outside GitHub becomes # (FBV-06); the page has the content security policy, the style sheet and the module script (FBV-07); the countdown, age, duration and number texts are exact (FBV-08); every text field of the runners, rows, pulls, totals and events is escaped one by one (FBV-09); a negative countdown with hours, a lease of a day or more, an invalid date, a next read in the past and a link outside GitHub are exact (FBV-10); a long title is clipped with the full title in an escaped attribute, and the token form and the failure page show an escaped message (FBV-11)', () => {
   it('[FBV-01] the LIVE head shows the status word, the age of the read, the countdown to the next read, the limit, the counts, the link to the first comment that was not read and the contributor choice, and no cause line (valid)', () => {
     const html = board();
-    expect(html).toContain('<h1>ze-factory · better-effect/effect</h1>');
+    expect(renderShell()).toContain('<h1>ze-factory · better-effect/effect</h1>');
     expect(html).toContain('<span class="status live">LIVE</span>');
     expect(html).toContain(
       `read <span data-since="${String(NOW - 12 * SECOND_MS)}">12 s</span> ago`,
     );
-    expect(html).toContain(
-      `next in <span data-until="${String(NOW + 18 * SECOND_MS)}">0:18</span>`,
-    );
+    expect(html).toContain(`next in <span data-next="${String(NOW + 18 * SECOND_MS)}">0:18</span>`);
     expect(html).toContain('limit 4 711 / 5 000');
     expect(html).toContain('runners 2 live');
     expect(html).toContain('slots 7 work, 3 idle, 1 expired');
     expect(html).toContain('open PRs 39');
     expect(html).toContain('questions waiting 4');
     expect(html).toContain(`<a href="${urlOf(7, 384)}">3 comments not read</a>`);
-    expect(html).toContain(
-      '<select id="contributor"><option value="">all</option><option value="alice">alice</option><option value="valorkin">valorkin</option></select>',
+    expect(renderOptions(['alice', 'valorkin'])).toBe(
+      '<option value="">all</option><option value="alice">alice</option><option value="valorkin">valorkin</option>',
     );
-    expect(html).toContain('<button id="forget-token" type="button">forget token</button>');
+    expect(renderShell()).toContain('<select id="contributor"></select>');
+    expect(renderShell()).toContain(
+      '<button id="forget-token" type="button">forget token</button>',
+    );
+    expect(renderShell()).toContain('times are UTC');
+    expect(renderShell()).toContain('<div id="data"></div>');
     expect(html).not.toContain('class="cause"');
     const one = board({ ...STATE, head: { ...STATE.head, skipped: 1 } });
     expect(one).toContain(`<a href="${urlOf(7, 384)}">1 comment not read</a>`);
@@ -408,7 +422,7 @@ describe('factory board view: unit tests generated from this BDD description: Gi
       '<tr><th>slot</th><th>harness</th><th>model</th><th>status</th><th>item</th><th>stage</th><th>step</th><th>head</th><th>lease left</th><th>run time</th></tr>',
     );
     expect(html).toContain(
-      `<tr><td>hd-worker-1</td><td>codex</td><td>gpt-6-luna</td><td><span class="status works">WORKS</span></td><td><a href="${issueURL(384)}">#384</a> feat(lint): the rule x</td><td>red</td><td>in-red</td><td>7bf2a9e</td><td><span data-until="${ms('2026-12-21T19:21:48Z')}">29:48</span></td><td><a href="${urlOf(100, 384)}"><span data-since="${ms('2026-12-21T17:32:53Z')}">1 h 19 min</span></a></td></tr>`,
+      `<tr><td>hd-worker-1</td><td>codex</td><td>gpt-6-luna</td><td><span class="status works">WORKS</span></td><td><a href="${issueURL(384)}">#384</a> ${clipped('feat(lint): the rule x')}</td><td>red</td><td>in-red</td><td>7bf2a9e</td><td><span data-until="${ms('2026-12-21T19:21:48Z')}">29:48</span></td><td><a href="${urlOf(100, 384)}"><span data-since="${ms('2026-12-21T17:32:53Z')}">1 h 19 min</span></a></td></tr>`,
     );
     expect(html).toContain(
       `<tr><td>hd-worker-2</td><td>codex</td><td>gpt-6-luna</td><td><span class="status idle">IDLE</span></td><td>last <a href="${issueURL(3060)}">#3060</a> handed-off</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>`,
@@ -417,13 +431,13 @@ describe('factory board view: unit tests generated from this BDD description: Gi
       '<td><span class="status idle">IDLE</span></td><td>no run yet</td><td>-</td>',
     );
     expect(html).toContain(
-      `<td><span class="status expired">EXPIRED</span></td><td><a href="${issueURL(3060)}">#3060</a> chore(sync): the sync pack</td><td>red-review</td><td>review-tests</td><td>-</td><td><span data-until="${ms('2026-12-21T18:47:48Z')}">-4:12</span></td>`,
+      `<td><span class="status expired">EXPIRED</span></td><td><a href="${issueURL(3060)}">#3060</a> ${clipped('chore(sync): the sync pack')}</td><td>red-review</td><td>review-tests</td><td>-</td><td><span data-until="${ms('2026-12-21T18:47:48Z')}">-4:12</span></td>`,
     );
     expect(html).toContain('<td><span class="status job">JOB</span></td><td>job sweep</td>');
     expect(html).toContain(
       '<td><span class="status not-started">NOT STARTED</span></td><td>-</td><td>-</td>',
     );
-    expect(html).toContain('feat(lint): the rule x · claim left at stop</td>');
+    expect(html).toContain(`${clipped('feat(lint): the rule x')} · claim left at stop</td>`);
     expect(html).toContain('<td><span class="status stopped">STOPPED</span></td><td>-</td>');
     expect(html).toContain(
       '<h3>viktoriialurie / machine unknown <span class="status no-start-line">NO START LINE</span></h3>',
@@ -462,10 +476,10 @@ describe('factory board view: unit tests generated from this BDD description: Gi
       '<tr><th>PR</th><th>title</th><th>author</th><th>issue</th><th>stage</th><th>PR label</th><th>checks</th><th>verdict</th><th>held by</th><th>updated</th></tr>',
     );
     expect(html).toContain(
-      `<tr><td><a href="${GITHUB}/pull/3610">#3610</a></td><td>chore(sync): the sync pack</td><td>valorkin</td><td><a href="${issueURL(3024)}">#3024</a></td><td>green</td><td>missing</td><td>12/12 ok</td><td>APPROVED round 2</td><td>valorkin/mac/hd-worker-1</td><td><span data-since="${ms('2026-12-21T18:48:00Z')}">4 min</span></td></tr>`,
+      `<tr><td><a href="${GITHUB}/pull/3610">#3610</a></td><td>${clipped('chore(sync): the sync pack')}</td><td>valorkin</td><td><a href="${issueURL(3024)}">#3024</a></td><td>green</td><td>missing</td><td>12/12 ok</td><td>APPROVED round 2</td><td>valorkin/mac/hd-worker-1</td><td><span data-since="${ms('2026-12-21T18:48:00Z')}">4 min</span></td></tr>`,
     );
     expect(html).toContain(
-      `<tr><td><a href="${GITHUB}/pull/1175">#1175</a></td><td>docs(wire): Wiring API page <span class="draft">draft</span></td><td>viktoriialurie</td><td><a href="${issueURL(1175)}">#1175</a></td><td>code-review wait:owner</td><td>differs</td><td>1 failed</td><td>none</td><td>nobody</td><td><span data-since="${ms('2026-12-21T15:52:00Z')}">3 h</span></td></tr>`,
+      `<tr><td><a href="${GITHUB}/pull/1175">#1175</a></td><td>${clipped('docs(wire): Wiring API page')} <span class="draft">draft</span></td><td>viktoriialurie</td><td><a href="${issueURL(1175)}">#1175</a></td><td>code-review wait:owner</td><td>differs</td><td>1 failed</td><td>none</td><td>nobody</td><td><span data-since="${ms('2026-12-21T15:52:00Z')}">3 h</span></td></tr>`,
     );
     expect(board({ ...EMPTY_STATE, pulls: [PULL_NO_ISSUE] })).toContain(
       `<td>carol</td><td>no issue</td><td>no stage</td><td>missing</td><td>none</td><td>none</td><td>nobody</td>`,
@@ -497,7 +511,7 @@ describe('factory board view: unit tests generated from this BDD description: Gi
 
   it('[FBV-05] with no token only the token form is shown with a password field, a submit button and the advice for a fine-grained token, and the board has the forget token button that the form lacks (valid)', () => {
     const form = renderTokenForm();
-    expect(form).toContain('<form id="token-form">');
+    expect(form).toContain('<form id="token-form" method="post">');
     expect(form).toContain('<input type="password" name="token" autocomplete="off" required>');
     expect(form).toContain('<button type="submit">save token</button>');
     expect(form).toContain('fine-grained token');
@@ -506,7 +520,8 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(form).not.toContain('<table');
     expect(form).not.toContain('forget token');
     expect(form).not.toContain('LIVE');
-    expect(board()).toContain('forget token');
+    expect(renderShell()).toContain('forget token');
+    expect(board()).not.toContain('forget token');
   });
 
   it('[FBV-06] a title with an img tag, a quote in a field and a hostile cause come out escaped, and a comment link that is not on GitHub becomes # (invalid and exceptional)', () => {
@@ -534,7 +549,7 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(html).not.toContain('<img');
     expect(html).toContain('gpt&quot;6');
     expect(html).not.toContain('gpt"6');
-    expect(html).toContain('<option value="a&quot;b">a&quot;b</option>');
+    expect(renderOptions(['a"b'])).toContain('<option value="a&quot;b">a&quot;b</option>');
     expect(html).toContain('<td><a href="#"><span data-since=');
     expect(html).not.toContain('evil.example');
     expect(html).not.toContain('javascript:');
@@ -545,7 +560,7 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(html).toContain('<!doctype html>');
     expect(html).toContain('<meta charset="utf-8">');
     expect(html).toContain(
-      `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; script-src 'self'; style-src 'self'">`,
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'">`,
     );
     expect(html).toContain('<link rel="stylesheet" href="board.css">');
     expect(html).toContain('<main id="board"></main>');
@@ -623,5 +638,153 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(digits(999)).toBe('999');
     expect(digits(0)).toBe('0');
     expect(digits(1_000_000)).toBe('1 000 000');
+  });
+
+  it('[FBV-09] each text field of a runner, a slot row, a pull request, the totals and an event comes out escaped when it holds markup, field by field (invalid and exceptional)', () => {
+    const poison = '<img src=x onerror=alert(1)>';
+    const withRow = (row: Partial<SlotRow>): FactoryBoardState => ({
+      ...EMPTY_STATE,
+      runners: [{ ...CARD_RUNS, rows: [{ ...ROW_WORKS, ...row }] }],
+    });
+    const withCard = (card: Partial<RunnerCard>): FactoryBoardState => ({
+      ...EMPTY_STATE,
+      runners: [{ ...CARD_RUNS, ...card }],
+    });
+    const withPull = (pull: Partial<PullRow>): FactoryBoardState => ({
+      ...EMPTY_STATE,
+      pulls: [{ ...PULL_ONE, ...pull }],
+    });
+    const eventOf = (change: Partial<BoardEvent>): FactoryBoardState => ({
+      ...EMPTY_STATE,
+      events: [
+        {
+          at: '2026-12-21T18:51:59Z',
+          author: 'a',
+          worker: 'w',
+          kind: 'CLAIM',
+          issue: 1,
+          fields: 'f',
+          url: urlOf(1, 1),
+          ...change,
+        },
+      ],
+    });
+    const totalOf = (login: string): TotalsRow => ({
+      login,
+      machine: 'm',
+      runs: 1,
+      outcomes: ZERO,
+      offPath: 0,
+      tokens: 1,
+      cost: 0,
+      unknown: 0,
+    });
+    const stop = (reason: string, outcomes: string): NonNullable<RunnerCard['stop']> => ({
+      reason,
+      at: '2026-12-21T18:40:00Z',
+      runs: 1,
+      outcomes,
+    });
+    const cases: readonly (readonly [string, FactoryBoardState])[] = [
+      ['login', withCard({ login: poison })],
+      ['machine', withCard({ machine: poison })],
+      ['start id', withCard({ startID: poison })],
+      ['prefix', withCard({ prefix: poison })],
+      ['stop reason', withCard({ stop: stop(poison, 'x') })],
+      ['stop outcomes', withCard({ stop: stop('x', poison) })],
+      ['slot', withRow({ slot: poison })],
+      ['harness', withRow({ harness: poison })],
+      ['model', withRow({ model: poison })],
+      ['stage', withRow({ stage: poison })],
+      ['step', withRow({ step: poison })],
+      ['head', withRow({ head: poison })],
+      ['note', withRow({ note: poison })],
+      ['outcome', withRow({ outcome: poison })],
+      ['job note', withRow({ status: 'JOB', note: poison })],
+      ['pull author', withPull({ author: poison })],
+      ['pull stage', withPull({ stage: poison })],
+      ['pull extra', withPull({ extra: [poison] })],
+      ['pull checks', withPull({ checks: poison })],
+      ['pull verdict', withPull({ verdict: poison })],
+      ['pull held by', withPull({ heldBy: poison })],
+      ['job holder', { ...EMPTY_STATE, jobs: [{ job: 'sweep', holder: poison, run: poison }] }],
+      [
+        'totals row',
+        { ...EMPTY_STATE, totals: { rows: [totalOf(poison)], byModel: [], stops: [] } },
+      ],
+      [
+        'by model and stops',
+        {
+          ...EMPTY_STATE,
+          totals: {
+            rows: [],
+            byModel: [[poison, 1]],
+            stops: [{ runner: poison, reasons: [[poison, 1]] }],
+          },
+        },
+      ],
+      ['event author', eventOf({ author: poison })],
+      ['event worker', eventOf({ worker: poison })],
+      ['event fields', eventOf({ fields: poison })],
+    ];
+    for (const [name, state] of cases) {
+      const html = board(state);
+      expect(html, name).toContain('&lt;img src=x onerror=alert(1)&gt;');
+      expect(html, name).not.toContain('<img');
+    }
+  });
+
+  it('[FBV-10] a negative countdown with hours, a lease of a day or more, an invalid date, a next read in the past and links outside GitHub are exact (invalid and exceptional)', () => {
+    expect(countdownText(NOW - 3_725_000, NOW)).toBe('-1:02:05');
+    expect(countdownText(NOW + 90_000_000, NOW)).toBe('1 d 1 h');
+    expect(countdownText(NOW - 90_000_000, NOW)).toBe('-1 d 1 h');
+    expect(countdownText(NOW + 86_399_000, NOW)).toBe('23:59:59');
+    const lost = board({
+      ...EMPTY_STATE,
+      runners: [
+        {
+          ...CARD_RUNS,
+          startedAt: 'soon',
+          lastSign: 'never',
+          rows: [{ ...ROW_WORKS, leaseUntil: 'soon', runStartedAt: Number.NaN }],
+        },
+      ],
+      jobs: [{ job: 'sweep', holder: 'x', leaseUntil: 'soon' }],
+      pulls: [{ ...PULL_ONE, updatedAt: 'yesterday' }],
+    });
+    expect(lost).toContain('<td>unknown</td>');
+    expect(lost).not.toContain('NaN');
+    expect(lost).not.toContain('data-until="NaN"');
+    expect(lost).not.toContain('data-since="NaN"');
+    const late = board(EMPTY_STATE, { ...LIVE, nextAt: NOW - 4000 });
+    expect(late).toContain(`<span data-next="${String(NOW - 4000)}">0:00</span>`);
+    expect(late).not.toContain('-0:04');
+    const foreign = board({
+      ...EMPTY_STATE,
+      head: { ...EMPTY_STATE.head, skipped: 2, firstSkippedURL: 'https://evil.example/x' },
+      pulls: [{ ...PULL_ONE, url: 'https://evil.example/pull/1' }],
+    });
+    expect(foreign).toContain('<a href="#">2 comments not read</a>');
+    expect(foreign).toContain('<td><a href="#">#3610</a></td>');
+    expect(foreign).not.toContain('evil.example');
+  });
+
+  it('[FBV-11] a long title is clipped with the full title in an escaped attribute and the style sheet limits it, and the token form and the failure page show an escaped message (valid and exceptional)', () => {
+    const long = `${'a very long title '.repeat(8)}<b>"end"</b>`;
+    const html = board({ ...EMPTY_STATE, pulls: [{ ...PULL_ONE, title: long }] });
+    expect(html).toContain(
+      `<span class="clip" title="${escapeHTML(long)}">${escapeHTML(long)}</span>`,
+    );
+    expect(html).not.toContain('<b>');
+    expect(BOARD_CSS).toMatch(
+      /\.clip \{[^}]*max-width[^}]*overflow: hidden[^}]*text-overflow: ellipsis/,
+    );
+    expect(renderTokenForm('quota <i>full</i>')).toContain(
+      '<p class="cause">quota &lt;i&gt;full&lt;/i&gt;</p>',
+    );
+    expect(renderTokenForm()).not.toContain('class="cause"');
+    expect(renderFailure('no <b>root</b>')).toBe(
+      '<p class="cause">The board could not start: no &lt;b&gt;root&lt;/b&gt;</p>',
+    );
   });
 });

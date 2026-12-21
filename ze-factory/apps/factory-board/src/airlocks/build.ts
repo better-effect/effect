@@ -19,7 +19,7 @@ function bundle(out: string): Op<string, BoardError> {
   });
   return builder(async () => {
     await mkdir(out, { recursive: true });
-    await build({
+    const built = await build({
       entryPoints: ['src/main.ts'],
       bundle: true,
       format: 'esm',
@@ -29,6 +29,7 @@ function bundle(out: string): Op<string, BoardError> {
       minify: true,
       outfile: join(out, 'board.js'),
       logLevel: 'warning',
+      metafile: true,
       plugins: [
         {
           name: 'empty-node-builtins',
@@ -45,6 +46,20 @@ function bundle(out: string): Op<string, BoardError> {
         },
       ],
     });
+    const kept = Object.values(built.metafile.outputs).flatMap((output) =>
+      Object.entries(output.inputs)
+        .filter(
+          ([path, input]) => path.startsWith(`${EMPTY_NAMESPACE}:`) && input.bytesInOutput > 0,
+        )
+        .map(([path]) => path),
+    );
+    if (kept.length > 0) {
+      return Promise.reject(
+        new BoardError({
+          message: `the page bundle uses a node module that the browser lacks: ${kept.join(', ')}`,
+        }),
+      );
+    }
     await writeFile(join(out, 'index.html'), pageHTML());
     await writeFile(join(out, 'board.css'), BOARD_CSS);
     return out;

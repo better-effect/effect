@@ -8,7 +8,7 @@ The factory board is one web page. It shows the runners, their slots, the jobs, 
 pnpm factory-board
 ```
 
-The command builds the page and serves it on your machine. It prints an address such as `http://127.0.0.1:4180/`. Open that address in a browser. Set `PORT` to use another port.
+The command builds the page and serves it on your machine. It prints an address such as `http://127.0.0.1:4180/`. Open that address in a browser. Set `PORT` to use another port. An empty `PORT` means the default port. The printed address holds the port that the server listens on.
 
 ## Make a token
 
@@ -16,21 +16,23 @@ The command builds the page and serves it on your machine. It prints an address 
 2. Choose the access `Public repositories (read-only)`.
 3. Paste the token into the form of the board and press `save token`.
 
-The browser keeps the token in `localStorage`. The page sends it only to `api.github.com`. The button `forget token` removes it. With no token, the page shows only the form and sends no read.
+The browser keeps the token in `localStorage`. The page sends it only to `api.github.com`. The button `forget token` removes it, stops the read that runs, drops its result and starts the next read from nothing. With no token, the page shows only the form and sends no read.
 
 ## What the board reads
 
-- The first read takes the comments of the last 24 hours and the open pull requests.
+- The first read takes the comments of the last 24 hours, the sweep log of the last 7 days and the open pull requests.
 - Each 30 seconds the board reads only what changed.
 - Each 10 minutes it reads everything again, so a deleted comment disappears.
-- A hidden tab does not read. It reads at once when you show it again.
-- After a failed read, the board keeps its data and tries again after 30 seconds. After a limit failure it waits until the limit resets.
+- A hidden tab does not read. It reads at once when you show it again, but never sooner than 5 seconds after the last read.
+- After a failed read, the board keeps its data and tries again after 30 seconds. After a limit failure it waits until the limit resets. Showing the tab again does not shorten this wait.
 
 ## The state of the read
 
-- `LIVE`: the last read worked, or it failed less than 90 seconds ago.
-- `STALE`: the last read failed and the data is older than 90 seconds. A line under the head gives the cause.
+- `LIVE`: the last read worked, or the last good read is not older than 90 seconds.
+- `STALE`: the last read failed and the last good read is older than 90 seconds. A line under the head gives the cause. The word changes by the clock, once a second, with no new read.
 - `ERROR`: no read has worked yet. The same line gives the cause.
+
+All clock times on the page are UTC, and the page says so. A time that the board cannot read shows as `unknown`. A long title is cut with `…` and the full title shows as a tooltip.
 
 The cause is `401 bad token`, `403 limit` or `429 limit` with the reset time, a network message, an HTTP status or a bad answer.
 

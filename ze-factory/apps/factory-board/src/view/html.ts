@@ -7,6 +7,7 @@ const CLOCK_START = 11;
 const CLOCK_END = 19;
 const MINUTE_END = 16;
 const PAD = 2;
+const UNKNOWN = 'unknown';
 
 export function escapeHTML(text: string): string {
   return text
@@ -57,10 +58,11 @@ function pad(count: number): string {
 export function countdownText(untilMs: number, now: number): string {
   const seconds = Math.trunc((untilMs - now) / SECOND_MS);
   const left = Math.abs(seconds);
+  const sign = seconds < 0 ? '-' : '';
+  if (left >= DAY_S) return `${sign}${durationText(left * SECOND_MS)}`;
   const hours = Math.floor(left / HOUR_S);
   const minutes = Math.floor((left % HOUR_S) / MINUTE_S);
   const rest = pad(left % MINUTE_S);
-  const sign = seconds < 0 ? '-' : '';
   return hours > 0
     ? `${sign}${String(hours)}:${pad(minutes)}:${rest}`
     : `${sign}${String(minutes)}:${rest}`;
@@ -68,6 +70,22 @@ export function countdownText(untilMs: number, now: number): string {
 
 export function ageText(sinceMs: number, now: number): string {
   return durationText(now - sinceMs);
+}
+
+export function sinceAt(time: number, now: number): string {
+  return Number.isFinite(time)
+    ? `<span data-since="${String(time)}">${ageText(time, now)}</span>`
+    : UNKNOWN;
+}
+
+export function untilAt(time: number, now: number): string {
+  return Number.isFinite(time)
+    ? `<span data-until="${String(time)}">${countdownText(time, now)}</span>`
+    : UNKNOWN;
+}
+
+export function clip(text: string): string {
+  return `<span class="clip" title="${escapeHTML(text)}">${escapeHTML(text)}</span>`;
 }
 
 export function digits(count: number): string {
