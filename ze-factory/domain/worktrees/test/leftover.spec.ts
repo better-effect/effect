@@ -2,8 +2,9 @@ import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
+import type { GitError } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
-import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
+import type { GitPort, ProcessEntry, WorktreeEntry } from '@better-effect/zf-ports';
 import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
@@ -38,6 +39,10 @@ interface Tree {
 function standing(of: Readonly<Record<string, RunStanding>> = {}, fallback: RunStanding = 'ended') {
   return (runID: string): Op<RunStanding> =>
     op('standing')(async () => Promise.resolve<RunStanding>(of[runID] ?? fallback));
+}
+
+function given<A>(value: A): Op<A, GitError> {
+  return op<{ errors: GitError }>('given')(async () => Promise.resolve(value));
 }
 
 function scopeOf(patch: Partial<LeftoverScope> = {}): LeftoverScope {
@@ -436,6 +441,46 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(facts.resumed).toBeUndefined();
     expect(methods(git)).not.toContain('removeWorktree');
   });
+
+  it.each(['dirty', 'busy', 'live'] as const)(
+    '[ADWT-94] the inspection is made again inside the lock right before the remove: a leftover that became %s in the meantime is not removed, in the read of the item and in the start prune (exceptional)',
+    async (change) => {
+      for (const mode of ['facts', 'start'] as const) {
+        const base = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+        let statusCalls = 0;
+        let processCalls = 0;
+        let standingCalls = 0;
+        const git: GitPort = {
+          ...base,
+          status: (cwd) => {
+            statusCalls += 1;
+            return change === 'dirty' && statusCalls > 1 ? given(['?? new.ts']) : base.status(cwd);
+          },
+          processesIn: (cwd) => {
+            processCalls += 1;
+            const busy: readonly ProcessEntry[] = [{ pid: 9, command: 'node build.js' }];
+            return change === 'busy' && processCalls > 1 ? given(busy) : base.processesIn(cwd);
+          },
+        };
+        const scope = scopeOf({
+          standing: (runID) => {
+            standingCalls += 1;
+            return standing({}, change === 'live' && standingCalls > 1 ? 'live' : 'ended')(runID);
+          },
+        });
+        if (mode === 'facts') {
+          const facts = await inputOf(git, { scope }).read();
+          expect(facts.pruned).toBeUndefined();
+        } else {
+          const pruned = valueOf(
+            await run(pruneLeftovers(git, scope, { root: ROOT, keep: new Set() })),
+          );
+          expect(pruned).toStrictEqual([]);
+        }
+        expect(base.calls.map((call) => call.method)).not.toContain('removeWorktree');
+      }
+    },
+  );
 
   it('[ADWT-61] a review state never reuses a leftover, and the states with no worktree touch no leftover (invalid)', async () => {
     const review = worldOf([{ path: `${ROOT}/red-review-12`, mark: OLD_RUN, commits: 2 }]);

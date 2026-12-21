@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-model';
-import type { SerialLock, WorkState } from '@better-effect/zf-model';
+import type { GitError, SerialLock, WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
 import { workIgnored } from './ignored.ts';
@@ -47,6 +47,8 @@ export type WorkRead =
 
 interface Candidate {
   readonly entry: WorktreeEntry;
+  readonly branch: string;
+  readonly remote: boolean;
   readonly name: string;
   readonly mark: string;
   readonly work: Extract<WorkRead, { kind: 'read' }>;
@@ -181,15 +183,43 @@ function candidateOf(
     if (mark === undefined) return undefined;
     const work = await ctx.use(inspectWork(git, { path: entry.path, ...input }));
     if (work.kind === 'unknown') return undefined;
-    return { entry, name: nameOf(entry.path), mark, work };
+    return {
+      entry,
+      branch: input.branch,
+      remote: input.remote,
+      name: nameOf(entry.path),
+      mark,
+      work,
+    };
+  });
+}
+
+function removeIfStillEmpty(
+  git: GitPort,
+  scope: LeftoverScope,
+  found: Candidate,
+): Op<boolean, GitError> {
+  return op<{ errors: GitError }>('remove-if-still-empty')(async (ctx) => {
+    const again = await ctx.use(
+      candidateOf(git, scope, {
+        entry: found.entry,
+        branch: found.branch,
+        remote: found.remote,
+      }),
+    );
+    if (again === undefined || holdsWork(again.work)) return false;
+    await ctx.use(git.removeWorktree(found.entry.path, false));
+    return true;
   });
 }
 
 function removeEmpty(git: GitPort, scope: LeftoverScope, found: Candidate): Op<Pruned | undefined> {
   return op('remove-empty-leftover')(async (ctx) => {
     const { path } = found.entry;
-    const removed = await ctx.use(attemptGit(scope.lock.run(git.removeWorktree(path, false))));
-    return removed.ok ? { path, name: found.name, why: NO_WORK } : undefined;
+    const removed = await ctx.use(
+      attemptGit(scope.lock.run(removeIfStillEmpty(git, scope, found))),
+    );
+    return removed.ok && removed.value ? { path, name: found.name, why: NO_WORK } : undefined;
   });
 }
 
