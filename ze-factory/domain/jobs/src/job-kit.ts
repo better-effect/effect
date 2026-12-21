@@ -75,9 +75,29 @@ export interface PostedTrace {
   readonly read: () => Op<Usage>;
   readonly rebuild: (usage: Usage) => string;
 }
+export interface JobTraceFacts {
+  readonly record: SlotRecord;
+  readonly run: RunRecord;
+  readonly input: Pick<EndInput, 'outcome' | 'cause'>;
+  readonly now: number;
+}
+export interface NewestPass {
+  readonly facts: JobTraceFacts;
+  readonly usage: Usage;
+}
+export interface JobTraceState {
+  commentId: number | undefined;
+  count: number;
+  tokens: number;
+  cost: number;
+  readonly tokensUnknown: Set<string>;
+  readonly costUnknown: Set<string>;
+  newest: NewestPass | undefined;
+}
 export interface JobMemory {
   readonly lease: LeaseMemory;
   readonly running: Set<string>;
+  readonly traces: Map<string, JobTraceState>;
 }
 export interface EndInput {
   readonly slot: string;

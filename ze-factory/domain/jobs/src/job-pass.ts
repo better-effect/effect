@@ -120,7 +120,9 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
       detail: endDetail({ record: before, input, now, start, usage }),
     });
     if (usage !== undefined) {
-      await ctx.use(postJobTrace(ports, { record: before, run, input, now, usage }));
+      await ctx.use(
+        postJobTrace(ports, { record: before, run, input, now, usage, memory: input.memory }),
+      );
     }
     await ctx.use(closeRecord(ports, input, now));
     const after = recordOf(ports, input.slot);

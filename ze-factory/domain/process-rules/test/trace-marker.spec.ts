@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { gapUsage, noSessionUsage, reportedUsage } from '@better-effect/zf-model';
 import type { Usage } from '@better-effect/zf-model';
 import { parseMarker, traceText } from '../src/markers.ts';
-import { traceStepsOf } from '../src/trace-record.ts';
+import { tracePassesOf, traceStepsOf } from '../src/trace-record.ts';
 import { SAMPLE_RECORD, sampleTraceFields } from '../src/testkit/trace-fixtures.ts';
 
 const AGENT = 'octo/mbp/mbp-worker-1';
@@ -300,5 +300,64 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     expect(traceStepsOf('x\nsteps: a:1,b')).toBeUndefined();
     expect(traceStepsOf('x\nsteps: a:-1')).toBeUndefined();
     expect(traceStepsOf('x\nsteps: a:b:12')).toStrictEqual([{ step: 'a:b', seconds: 12 }]);
+  });
+
+  it('[ADMK-41] prints the passes line after the steps line and before the unpriced line, with the cost at four decimals, and prints none when there are no totals (valid)', () => {
+    const side = reportedUsage({ tokensIn: 1, tokensCached: 2, tokensOut: 3 }, 0.5, '2026-12-21', [
+      { model: 'x-model', tokens: 11 },
+    ]);
+    const lines = traceText(
+      sampleTraceFields({
+        usage: side,
+        passes: { count: 5, tokens: 1200, cost: 0.123_456 },
+      }),
+    ).split('\n');
+    expect(lines.slice(1)).toStrictEqual([
+      'read: ',
+      'steps: claim-an-item:9,write-the-code:1586',
+      'passes: 5 tokens=1200 cost=0.1235',
+      'unpriced: x-model:11',
+    ]);
+    expect(
+      traceText(sampleTraceFields({ passes: { count: 3, tokens: 'unknown', cost: 'unknown' } }))
+        .split('\n')
+        .at(3),
+    ).toBe('passes: 3 tokens=unknown cost=unknown');
+    expect(traceText(sampleTraceFields()).split('\n')).toHaveLength(3);
+  });
+
+  it('[ADMK-42] reads the passes line back from a printed body, and gives none for a body with no line (valid)', () => {
+    const body = traceText(
+      sampleTraceFields({ passes: { count: 4, tokens: 900, cost: 0.0123 }, extra: ['cause: x'] }),
+    );
+    expect(tracePassesOf(body)).toStrictEqual({ count: 4, tokens: 900, cost: 0.0123 });
+    const unknown = traceText(
+      sampleTraceFields({ passes: { count: 2, tokens: 'unknown', cost: 'unknown' } }),
+    );
+    expect(tracePassesOf(unknown)).toStrictEqual({ count: 2, tokens: 'unknown', cost: 'unknown' });
+    expect(tracePassesOf(bodyOf())).toBeUndefined();
+    expect(tracePassesOf(OLD_LINE)).toBeUndefined();
+  });
+
+  it('[ADMK-43] gives no passes for a line that does not parse, and the marker of the same body still parses (invalid, exceptional)', () => {
+    for (const bad of [
+      'passes: ',
+      'passes: x tokens=1 cost=1',
+      'passes: 2 tokens=abc cost=1',
+      'passes: 2 tokens=1 cost=nope',
+      'passes: 2 tokens=1',
+      'passes: 0 tokens=0 cost=0.0000 extra',
+    ]) {
+      expect([bad, tracePassesOf(`${bodyOf()}\n${bad}`)]).toStrictEqual([bad, undefined]);
+      expect(parseMarker({ id: 3, createdAt: AT, body: `${bodyOf()}\n${bad}` })).toStrictEqual(
+        parseMarker({ id: 3, createdAt: AT, body: bodyOf() }),
+      );
+    }
+    const printed = traceText(
+      sampleTraceFields({ passes: { count: 4, tokens: 900, cost: 0.0123 } }),
+    );
+    expect(parseMarker({ id: 3, createdAt: AT, body: printed })).toStrictEqual(
+      parseMarker({ id: 3, createdAt: AT, body: traceText(sampleTraceFields()) }),
+    );
   });
 });

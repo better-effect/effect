@@ -1,7 +1,7 @@
 import { costText, countOrNone } from '@better-effect/zf-model';
 import type { RunOutcome, StepSpan, Usage, UsageWord } from '@better-effect/zf-model';
-import { recordText, runPartOf, stepsLine } from './trace-record.ts';
-import type { TraceRecord, TraceRunPart } from './trace-record.ts';
+import { passesLine, recordText, runPartOf, stepsLine } from './trace-record.ts';
+import type { PassesTotals, TraceRecord, TraceRunPart } from './trace-record.ts';
 
 export interface TraceMarker extends TraceRunPart {
   readonly kind: 'trace';
@@ -30,6 +30,7 @@ export interface TraceFields {
   readonly usage: Usage;
   readonly record: TraceRecord;
   readonly steps: readonly StepSpan[];
+  readonly passes?: PassesTotals | undefined;
   readonly read: readonly string[];
   readonly extra: readonly string[];
 }
@@ -141,6 +142,7 @@ export function traceText(fields: TraceFields): string {
     headOf(fields),
     `read: ${fields.read.join(' ')}`,
     stepsLine(fields.steps),
+    ...(fields.passes === undefined ? [] : [passesLine(fields.passes)]),
     ...unpricedLine(fields.usage),
     ...fields.extra,
   ].join('\n');
