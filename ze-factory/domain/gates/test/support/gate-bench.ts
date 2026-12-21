@@ -35,7 +35,6 @@ export const GOOD_PREFLIGHT = [
 export const LINT_LOG = 'changed-lint: scanned 3 files, 0 findings';
 export const LINT_FILE = `${WORKTREE}/.nx/preflight-logs/repository.log`;
 export const CLEAN_ROOM = 'clean-room: 0 shared lines';
-export const LINT_ARGS = ['nx', 'run', 'tools:changed-lint', '--output-style=static'];
 export const MAIN_SHA = 'a'.repeat(40);
 export const RUNNER = 'runner-tree-1';
 export const NOW = 1_800_000_000_000;
@@ -51,7 +50,6 @@ export function rulesOf(patch: readonly ExecRule[] = []): readonly ExecRule[] {
     ...patch,
     { match: ['pnpm', 'preflight'], output: { stdout: GOOD_PREFLIGHT } },
     { match: ['git', 'rev-list'], output: { stdout: '' } },
-    { match: ['pnpm', 'nx', 'run', 'tools:changed-lint'], output: { stdout: LINT_LOG } },
     { match: ['pnpm', 'nx'] },
     { match: ['node', 'clean-room'], output: { stdout: CLEAN_ROOM } },
     { match: ['node', '--conditions=@better-effect/source'] },
@@ -63,6 +61,7 @@ export interface Setup {
   readonly rules?: readonly ExecRule[];
   readonly git?: GitSeed;
   readonly files?: Readonly<Record<string, string>>;
+  readonly missing?: readonly string[];
   readonly modules?: string | null;
   readonly input?: Partial<GateInput>;
   readonly env?: Readonly<Record<string, string>>;
@@ -87,11 +86,13 @@ export function setup(s: Setup = {}): Made {
   const log = fakeLog();
   const passes = s.passes ?? memoryPassStore();
   const modules = s.modules === undefined ? MODULES_TEXT : s.modules;
-  const files: Readonly<Record<string, string>> = {
-    [LINT_FILE]: LINT_LOG,
-    ...(modules === null ? {} : { [MODULES_FILE]: modules }),
-    ...s.files,
-  };
+  const files: Readonly<Record<string, string>> = Object.fromEntries(
+    Object.entries({
+      [LINT_FILE]: LINT_LOG,
+      ...(modules === null ? {} : { [MODULES_FILE]: modules }),
+      ...s.files,
+    }).filter(([file]) => !(s.missing ?? []).includes(file)),
+  );
   const deps: GateDeps = {
     exec,
     git: s.tweak === undefined ? git : s.tweak(git),

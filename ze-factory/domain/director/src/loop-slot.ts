@@ -1,7 +1,7 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES, isoOf } from '@better-effect/zf-model';
+import { BLOCKED_DIALOG_RUNNING, RUN_FILES, isoOf } from '@better-effect/zf-model';
 import type { StateError, RunRecord, SlotRecord } from '@better-effect/zf-model';
 import {
   endUsed,
@@ -97,7 +97,7 @@ function onOutcome(
             finishSlot(context, memory, slot, {
               from: 'release',
               outcome: 'failed',
-              cause: dialog.cause,
+              cause: BLOCKED_DIALOG_RUNNING,
             }),
           );
         }
@@ -149,7 +149,9 @@ function resume(
   run: RunRecord,
 ): Step {
   const outcome =
-    run.outcome === 'failed' || run.outcome === 'ownership-lost' ? run.outcome : undefined;
+    run.outcome === 'failed' || run.outcome === 'ownership-lost' || run.outcome === 'stopped'
+      ? run.outcome
+      : undefined;
   return finishSlot(context, memory, record.slot, {
     from: run.outcome === null ? 'result' : 'release',
     cause: 'resume',

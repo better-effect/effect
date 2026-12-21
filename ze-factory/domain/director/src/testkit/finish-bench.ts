@@ -179,8 +179,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       ended.push({ slot, transcript });
       return async () => Promise.resolve(ok(seed.endOutcome ?? 'ended'));
     },
-    readText: (file) => async () =>
-      Promise.resolve(ok(file.endsWith('/.modules.yaml') ? 'layout: bench' : seed.texts?.[file])),
+    readText: (file) => async () => Promise.resolve(ok(seed.texts?.[file] ?? benchText(file))),
     exists: () => async () => Promise.resolve(ok(false)),
     gating,
     running,
@@ -212,6 +211,12 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     running,
     state,
   };
+}
+
+function benchText(file: string): string | undefined {
+  if (file.endsWith('/.modules.yaml')) return 'layout: bench';
+  if (file.endsWith('/repository.log')) return '✔  nx run tools:changed-lint';
+  return undefined;
 }
 
 export async function prepareFiles(

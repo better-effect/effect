@@ -9,6 +9,20 @@ export type {
   Details,
 } from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
+export {
+  BLOCKED_DIALOG_RUNNING,
+  DIRECTOR_SIDE_CAUSES,
+  DIRECTOR_SIDE_PREFIXES,
+  FAILURES_BEFORE_SKIP,
+  FAILURES_IN_TOTAL,
+  SELF_CHECK_CAUSE,
+  STOP_CAUSE,
+  countsOf,
+  directorFailuresAfter,
+  isDirectorSideCause,
+  skipWhyOf,
+} from './director-fault.ts';
+export type { FailureCounts } from './director-fault.ts';
 export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
 export {
   DEFAULT_HEAL_MAIN_CLONE,
@@ -45,6 +59,7 @@ export {
   RETRY_START_EVERY_MS,
   RUN_FILES,
   SLOT_NAME_PATTERN,
+  STATE_VERSION,
   SLOT_VARIABLE,
   SWEEP_LOG_WINDOW_MS,
   TEAM_STOP_READ_EVERY_MS,
@@ -130,6 +145,8 @@ export type {
   AnswerLine,
   Caps,
   Command,
+  Cooldown,
+  DirectorFailures,
   DirectorState,
   EndReason,
   Environment,

@@ -11,7 +11,8 @@ import type { ReviewStage } from './effect-checks.ts';
 import type { Gathered } from './effect-gather.ts';
 import { guardOf } from './effect-guard.ts';
 import { labelsAfter } from './effect-labels.ts';
-import { checkStep, currentRun, failedEnd, gathered, isGuarded } from './effect-step.ts';
+import { prepare } from './effect-prepare.ts';
+import { checkStep, currentRun, failedEnd, isGuarded } from './effect-step.ts';
 import type { Early, Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 
@@ -42,6 +43,7 @@ interface Plan {
   readonly ledger: readonly LedgerEntry[];
   readonly start: number;
   readonly g: Gathered;
+  readonly effects: readonly ResultEffect[];
 }
 
 function isPending(p: Pick<Plan, 'ledger' | 'start'>, index: number): boolean {
@@ -58,7 +60,7 @@ function reviewStageOf(state: string): ReviewStage | undefined {
 
 function plannedOf(p: Plan, index: number): PlannedVerdict | undefined {
   const stage = reviewStageOf(p.g.facts.state);
-  const effects = p.i.result.effects.slice(0, index);
+  const effects = p.effects.slice(0, index);
   const at = effects.findLastIndex(
     (effect, n) =>
       isPending(p, n) && effect.kind === 'comment' && VERDICT_MARKERS.includes(effect.marker),
@@ -73,21 +75,25 @@ function plannedOf(p: Plan, index: number): PlannedVerdict | undefined {
 }
 
 function simulatedOf(p: Plan, index: number): Gathered {
-  const pending = p.i.result.effects.slice(0, index).filter((_effect, n) => isPending(p, n));
+  const pending = p.effects.slice(0, index).filter((_effect, n) => isPending(p, n));
   const labels = labelsAfter(p.g.facts.labels, pending);
   return { ...p.g, facts: { ...p.g.facts, labels } };
 }
 
 function earlyOf(p: Plan, index: number): Early {
-  const before = p.i.result.effects.slice(0, index);
+  const before = p.effects.slice(0, index);
   return {
     changed: before.some((effect, n) => isPending(p, n) && writesFacts(effect)),
     planned: plannedOf(p, index),
   };
 }
 
+function pushPending(p: Plan, index: number): boolean {
+  return p.effects.slice(0, index).some((effect, n) => isPending(p, n) && effect.kind === 'push');
+}
+
 function waits(p: Plan, index: number, placeholder: string): boolean {
-  const effects = p.i.result.effects;
+  const effects = p.effects;
   const url = /^\{\{url:(\d+)\}\}$/u.exec(placeholder)?.[1];
   if (url !== undefined) {
     return (
@@ -121,7 +127,7 @@ function oneUpfront(
   first: { guarded: boolean },
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-upfront-one')(async (ctx) => {
-    const effect = p.i.result.effects[index];
+    const effect = p.effects[index];
     if (effect === undefined) return undefined;
     const s: Step = { d: p.d, i: p.i, index, effect, ledger: p.ledger, run: currentRun(p.d, p.i) };
     const body = await ctx.use(bodyOf(p.d, p.i, effect, refsOf(p.ledger)));
@@ -129,21 +135,29 @@ function oneUpfront(
     if (typeof ended === 'object') return ended;
     const guarded = guardEnd(p, s, first);
     if (guarded !== undefined || ended === 'later' || typeof body !== 'string') return guarded;
+    const simulated = simulatedOf(p, index);
+    const early = earlyOf(p, index);
+    const before = p.effects.slice(0, index);
+    const ready = prepare(effect, before, simulated, body, pushPending(p, index), early.planned);
     return entryFor(p.ledger, index).intent
       ? undefined
-      : ctx.use(checkStep(s, simulatedOf(p, index), body, false, earlyOf(p, index)));
+      : ctx.use(checkStep({ ...s, effect: ready.effect }, simulated, ready.body, false, early));
   });
 }
 
-export function upfront(d: EffectDeps, i: EffectInput): Op<EffectEnd | undefined, StateError> {
+export function upfront(
+  d: EffectDeps,
+  i: EffectInput,
+  effects: readonly ResultEffect[],
+  g: Gathered | undefined,
+): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-upfront')(async (ctx) => {
     const start = currentRun(d, i).effectsDone;
     const ledger = await ctx.use(readLedger(d.files, i.run.runDir));
-    const g = await ctx.use(gathered(d, i));
     if (g === undefined) return undefined;
-    const p: Plan = { d, i, ledger, start, g };
+    const p: Plan = { d, i, ledger, start, g, effects };
     const first = { guarded: false };
-    for (let index = start; index < i.result.effects.length; index += 1) {
+    for (let index = start; index < effects.length; index += 1) {
       if (!isPending(p, index)) continue;
       const ended = await ctx.use(oneUpfront(p, index, first));
       if (ended !== undefined) return ended;

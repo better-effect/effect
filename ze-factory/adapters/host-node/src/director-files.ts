@@ -22,6 +22,7 @@ import {
 import {
   StateError,
   HOME_FILES,
+  STATE_VERSION,
   runFolderOf,
   isAnswer,
   isDirectorState,
@@ -72,11 +73,27 @@ function invalid(file: string, problems: readonly string[]): StateError {
   return new StateError({ message: `${file}: ${problems.join('; ')}`, file, problems });
 }
 
-const OLDER_RUNNER =
-  'this state was written by an older runner (state version 1); remove the file once no runner runs';
+const OLDEST_READABLE_VERSION = 2;
 
-function isOlderState(value: unknown): boolean {
-  return isRecord(value) && value['version'] === 1;
+function olderRunner(version: number): string {
+  return `this state was written by an older runner (state version ${String(version)}); remove the file once no runner runs`;
+}
+
+function newerRunner(version: number): string {
+  return `this state was written by a newer runner (state version ${String(version)}); start that runner, or remove the file once no runner runs`;
+}
+
+interface Versioned {
+  readonly problem: string | undefined;
+  readonly value: unknown;
+}
+
+function versionedOf(value: unknown): Versioned {
+  const version = isRecord(value) ? value['version'] : undefined;
+  if (typeof version !== 'number' || !isRecord(value)) return { problem: undefined, value };
+  if (version < OLDEST_READABLE_VERSION) return { problem: olderRunner(version), value };
+  if (version > STATE_VERSION) return { problem: newerRunner(version), value };
+  return { problem: undefined, value: { ...value, version: STATE_VERSION } };
 }
 
 function stateStore(input: DirectorFilesInput): StateStore {
@@ -96,12 +113,13 @@ function stateStore(input: DirectorFilesInput): StateStore {
         if (text === undefined) return undefined;
         const parsed = parseJson(text);
         if (parsed.kind !== 'ok') return ctx.fail(invalid(stateFile, ['not JSON']));
-        if (isOlderState(parsed.value)) return ctx.fail(invalid(stateFile, [OLDER_RUNNER]));
-        const problems = stateProblems(parsed.value);
-        if (problems.length > 0 || !isDirectorState(parsed.value)) {
+        const { problem, value } = versionedOf(parsed.value);
+        if (problem !== undefined) return ctx.fail(invalid(stateFile, [problem]));
+        const problems = stateProblems(value);
+        if (problems.length > 0 || !isDirectorState(value)) {
           return ctx.fail(invalid(stateFile, problems));
         }
-        return parsed.value;
+        return value;
       }),
     write: (state) => homeWrite(input, stateFile, `${JSON.stringify(state, null, JSON_INDENT)}\n`),
     lock: () =>

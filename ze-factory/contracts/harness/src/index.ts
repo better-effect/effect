@@ -21,6 +21,16 @@ export {
   plainText,
   pluginOf,
 } from './shared.ts';
-export { ADD_DIR, addDirsOf, foldersOf, rootOf, rootWordsOf } from './place.ts';
+export {
+  ADD_DIR,
+  addDirsOf,
+  foldersOf,
+  gitDirGuardOf,
+  isSafePath,
+  readOnlyOf,
+  rootOf,
+  rootWordsOf,
+  unsafePathWhyOf,
+} from './place.ts';
 export { harnessOfProgram, nameClashes, programNamesOf } from './program-names.ts';
 export type { NameClash } from './program-names.ts';

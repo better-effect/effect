@@ -5,7 +5,6 @@ export type GateName =
   | 'clean-tree'
   | 'has-commits'
   | 'remote-moved'
-  | 'changed-lint'
   | 'preflight'
   | 'red-lint-types'
   | 'clean-room'
@@ -39,20 +38,11 @@ export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
         'remote-moved',
         'red-scope',
         'clean-room',
-        'changed-lint',
         'vocabulary',
         'preflight',
         'red-lint-types',
       ]
-    : [
-        'clean-tree',
-        'has-commits',
-        'remote-moved',
-        'clean-room',
-        'changed-lint',
-        'vocabulary',
-        'preflight',
-      ];
+    : ['clean-tree', 'has-commits', 'remote-moved', 'clean-room', 'vocabulary', 'preflight'];
 }
 
 export function parsePreflight(stdout: string): readonly GroupLine[] {
@@ -130,14 +120,6 @@ export function cleanRoomPassed(stdout: string): boolean {
   return stdout.includes('clean-room: 0 shared lines') && !stdout.includes(SKIPPED_CLEAN_ROOM);
 }
 
-export const CHANGED_LINT_COMMAND: readonly string[] = Object.freeze([
-  'pnpm',
-  'nx',
-  'run',
-  'tools:changed-lint',
-  '--output-style=static',
-]);
-
 export const PREFLIGHT_COMMAND: readonly string[] = Object.freeze(['pnpm', 'preflight']);
 export const VOCABULARY_COMMAND: readonly string[] = Object.freeze([
   'pnpm',
@@ -158,7 +140,6 @@ export const RED_LINT_TYPES_COMMAND: readonly string[] = Object.freeze([
   '--base=origin/main',
 ]);
 export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>>> = Object.freeze({
-  'changed-lint': CHANGED_LINT_COMMAND,
   vocabulary: VOCABULARY_COMMAND,
   preflight: PREFLIGHT_COMMAND,
   'red-lint-types': RED_LINT_TYPES_COMMAND,
@@ -213,4 +194,70 @@ export function sessionPushed(input: {
     input.runCommits.includes(remoteHead)
     ? remoteHead
     : undefined;
+}
+
+const ESCAPE_CODE = 27;
+const CHANGED_LINT_TASK = 'tools:changed-lint';
+const FAILED_MARK: Readonly<RegExp> = Object.freeze(/^\s*✖\s+nx run (\S+)\s*$/u);
+const FULL_LOG: Readonly<RegExp> = Object.freeze(/^\s*full log:\s*(\S.*?)\s*$/u);
+const FAILED_LIST_ITEM: Readonly<RegExp> = Object.freeze(/^-\s+(\S+)\s*$/u);
+const PASSED_MARK: Readonly<RegExp> = Object.freeze(
+  /^[✔✓]\s+nx run tools:changed-lint(?:\s+\[[^\]]*\])?\s*$/mu,
+);
+
+export interface FailedTask {
+  readonly name: string;
+  readonly fullLog: string | undefined;
+}
+
+export function uncolored(text: string): string {
+  const escape = String.fromCodePoint(ESCAPE_CODE);
+  return text.replaceAll(new RegExp(`${escape}\\[[0-9;?]*[A-Za-z]`, 'gu'), '');
+}
+
+function markedTasksOf(lines: readonly string[]): Map<string, string | undefined> {
+  const found = new Map<string, string | undefined>();
+  for (const [at, line] of lines.entries()) {
+    const marked = FAILED_MARK.exec(line)?.[1];
+    if (marked === undefined) continue;
+    const full = FULL_LOG.exec(lines[at + 1] ?? '')?.[1];
+    found.set(marked, full ?? found.get(marked));
+  }
+  return found;
+}
+
+function listedTasksOf(lines: readonly string[]): readonly string[] {
+  const start = lines.findIndex((line) => line.trim() === 'Failed tasks:');
+  if (start < 0) return [];
+  const names: string[] = [];
+  for (const line of lines.slice(start + 1).filter((entry) => entry.trim() !== '')) {
+    const item = FAILED_LIST_ITEM.exec(line.trim())?.[1];
+    if (item === undefined) break;
+    names.push(item);
+  }
+  return names;
+}
+
+export function failedTasksOf(log: string): readonly FailedTask[] {
+  const lines = uncolored(log).split(/\r?\n/u);
+  const found = markedTasksOf(lines);
+  for (const name of listedTasksOf(lines)) if (!found.has(name)) found.set(name, undefined);
+  return [...found.entries()].map(([name, fullLog]) => ({ name, fullLog }));
+}
+
+export function changedLintTaskOf(tasks: readonly FailedTask[]): FailedTask | undefined {
+  return tasks.find((task) => task.name === CHANGED_LINT_TASK);
+}
+
+export function changedLintRanIn(log: string): boolean {
+  const plain = uncolored(log);
+  return PASSED_MARK.test(plain) || changedLintCounted(plain);
+}
+
+export function changedLintFailedIn(log: string): boolean {
+  const plain = uncolored(log);
+  return (
+    changedLintTaskOf(failedTasksOf(plain)) !== undefined ||
+    (changedLintCounted(plain) && !changedLintPassed(plain))
+  );
 }

@@ -38,6 +38,7 @@ export const LOCK_TEXT = 'cannot lock ref';
 export const CONFLICT_TEXT = 'CONFLICT';
 export const MARK_FILE = 'run-id';
 export const DEFAULT_BASE = 'origin/main';
+const NO_HOOKS: readonly string[] = Object.freeze(['-c', 'core.hooksPath=/dev/null']);
 export const RESTORE_ARGS: readonly string[] = Object.freeze([
   '--literal-pathspecs',
   'restore',
@@ -163,11 +164,11 @@ function trimmed(output: string): string {
 function worktreeArgs(input: WorktreeAdd): readonly string[] {
   switch (input.kind) {
     case 'new-branch':
-      return ['worktree', 'add', '-b', input.branch, input.path, input.base];
+      return [...NO_HOOKS, 'worktree', 'add', '-b', input.branch, input.path, input.base];
     case 'branch':
-      return ['worktree', 'add', input.path, input.branch];
+      return [...NO_HOOKS, 'worktree', 'add', input.path, input.branch];
     case 'detached':
-      return ['worktree', 'add', '--detach', input.path, input.commitish];
+      return [...NO_HOOKS, 'worktree', 'add', '--detach', input.path, input.commitish];
     default:
       return input satisfies never;
   }
@@ -239,7 +240,7 @@ export function gitPort(input: GitInput): GitPort {
     });
   const standOn: GitPort['standOn'] = (ref) =>
     op<{ errors: GitError }>('git-stand-on')(async (ctx) => {
-      await ctx.use(inMain(['checkout', '--detach', ref]));
+      await ctx.use(inMain([...NO_HOOKS, 'checkout', '--detach', ref]));
       return trimmed(await ctx.use(inMain(['rev-parse', 'HEAD'])));
     });
   const showFile: GitPort['showFile'] = (ref, file) =>
@@ -311,7 +312,7 @@ export function gitPort(input: GitInput): GitPort {
         'no-edit': ['--no-edit'],
         'no-commit-no-ff': ['--no-commit', '--no-ff'],
       }[mode];
-      const args = ['merge', ...flags, ref];
+      const args = [...NO_HOOKS, 'merge', ...flags, ref];
       const output = await ctx.use(raw({ args, cwd }));
       if (output.code === 0) return 'merged';
       const text = `${output.stdout}\n${output.stderr}`;
@@ -323,7 +324,7 @@ export function gitPort(input: GitInput): GitPort {
     op<{ errors: GitError }>('git-push')(async (ctx) => {
       await ctx.use(
         out({
-          args: ['-c', 'core.hooksPath=/dev/null', 'push', 'origin', refspec],
+          args: [...NO_HOOKS, 'push', 'origin', refspec],
           cwd,
           env,
           timeout: GIT_PUSH_LIMIT_MS,

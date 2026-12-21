@@ -14,6 +14,8 @@ import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
+import { bodySigOf } from './effect-normalize.ts';
+import { prepare } from './effect-prepare.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
@@ -208,11 +210,16 @@ function usedUp(s: Step, cls: FailureClass, k: number): Op<EffectEnd> {
   });
 }
 
+function givenOf(s: Step): ResultEffect {
+  return s.i.result.effects[s.index] ?? s.effect;
+}
+
 function writeStep(
   s: Step,
   g: Gathered,
   body: string,
   refs: LedgerRefs,
+  bodySig: string | undefined,
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-write-step')(async (ctx) => {
     const { d, i, index, effect } = s;
@@ -227,7 +234,7 @@ function writeStep(
       prHead: g.snapshot.pull?.headSha,
     };
     const at = isoOf(d.clock.now());
-    const sig = await ctx.use(signatureOf(d, i, effect));
+    const sig = await ctx.use(signatureOf(d, i, givenOf(s)));
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
         index,
@@ -236,6 +243,7 @@ function writeStep(
         at,
         receipt: {},
         sig,
+        ...(bodySig === undefined ? {} : { bodySig }),
       }),
     );
     const done = await ctx.use(writeRetrying(job, `${effect.kind}-${String(index)}`));
@@ -256,7 +264,13 @@ function writeStep(
   });
 }
 
-function jobOf(s: Step, g: Gathered, body: string, refs: LedgerRefs): WriteJob {
+function jobOf(
+  s: Step,
+  g: Gathered,
+  body: string,
+  refs: LedgerRefs,
+  signed: readonly string[],
+): WriteJob {
   return {
     d: s.d,
     i: s.i,
@@ -266,6 +280,7 @@ function jobOf(s: Step, g: Gathered, body: string, refs: LedgerRefs): WriteJob {
     refs,
     pull: s.run.pull ?? g.snapshot.pull?.number,
     prHead: g.snapshot.pull?.headSha,
+    signed,
   };
 }
 
@@ -290,7 +305,7 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
   return op<{ errors: StateError }>('effect-after-intent')(async (ctx) => {
     if (!wrote) return 'open';
     const signed = intentSignOf(s.ledger, s.index);
-    if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, s.effect)))) {
+    if (signed !== undefined && signed !== (await ctx.use(signatureOf(s.d, s.i, givenOf(s))))) {
       return { end: keptEnd(s.index) };
     }
     const back = await ctx.use(attempt(readBack(job)));
@@ -314,8 +329,22 @@ export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {
     if (typeof body !== 'string') return unresolvedEnd(s.index, body);
     const g = await ctx.use(gathered(s.d, s.i));
     if (g === undefined) return failedEnd(s.index, 'snapshot-unreadable');
-    return ctx.use(checkStep(s, g, body, false));
+    const ready = prepare(
+      s.effect,
+      s.i.result.effects.slice(0, s.index),
+      g,
+      body,
+      false,
+      undefined,
+    );
+    return ctx.use(checkStep({ ...s, effect: ready.effect }, g, ready.body, false));
   });
+}
+
+function bodySigsIn(ledger: readonly LedgerEntry[], index: number): readonly string[] {
+  return ledger.flatMap((entry) =>
+    entry.index === index && entry.bodySig !== undefined ? [entry.bodySig] : [],
+  );
 }
 
 export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateError> {
@@ -326,18 +355,30 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
       await ctx.use(landedEntry(s, mine.done.receipt, false));
       return undefined;
     }
-    const body = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
-    if (typeof body !== 'string') return { end: unresolvedEnd(s.index, body) };
+    const raw = await ctx.use(bodyOf(s.d, s.i, s.effect, refs));
+    if (typeof raw !== 'string') return { end: unresolvedEnd(s.index, raw) };
     const g = await ctx.use(gathered(s.d, s.i));
     if (g === undefined) return { end: failedEnd(s.index, 'snapshot-unreadable') };
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
-    const job = jobOf(s, g, body, refs);
+    const before = s.i.result.effects.slice(0, s.index);
+    const prepared = prepare(s.effect, before, g, raw, false, undefined);
+    const { body } = prepared;
+    const t: Step = { ...s, effect: prepared.effect };
+    const signed = [bodySigOf(raw), bodySigOf(body), ...bodySigsIn(s.ledger, s.index)];
+    const job = jobOf(t, g, body, refs, signed);
     const resumed = await ctx.use(afterIntent(s, job, mine.intent));
     if (resumed !== 'open') return resumed;
+    if (prepared.notes.length > 0) {
+      s.d.log.event({
+        slot: s.i.slot,
+        event: 'effect-normalized',
+        detail: { index: s.index, replaced: [...prepared.notes] },
+      });
+    }
     const ended =
-      (await ctx.use(checkStep(s, g, body, mine.intent))) ??
-      (await ctx.use(writeStep(s, g, body, refs)));
+      (await ctx.use(checkStep(t, g, body, mine.intent))) ??
+      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig)));
     return ended === undefined ? undefined : { end: ended };
   });
 }

@@ -78,6 +78,20 @@ function pushedHeadOf(d: EffectDeps, i: EffectInput): string | undefined {
   return NO_HEADS.includes(head) ? undefined : head;
 }
 
+function unpushedOf(
+  d: EffectDeps,
+  i: EffectInput,
+  commits: readonly string[],
+  stamped: string | undefined,
+): Op<boolean> {
+  const wt = i.run.worktree?.path;
+  return op('effect-unpushed')(async (ctx) => {
+    if (wt === undefined || commits.length === 0) return false;
+    const local = await ctx.use(attempt(d.git.head(wt)));
+    return local.kind === 'ok' && local.value !== '' && local.value !== stamped;
+  });
+}
+
 export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError> {
   return op<{ errors: TrackerError }>('effect-gather')(async (ctx) => {
     const snapshot = await ctx.use(snapshotOf(d, i));
@@ -86,6 +100,9 @@ export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError
     );
     const commits = await ctx.use(attempt(runCommitsOf(d, i)));
     const markers = itemMarkersOf(snapshot);
+    const runCommits = commits.kind === 'ok' ? commits.value : [];
+    const stamped = pushedHeadOf(d, i) ?? (remote.kind === 'ok' ? remote.value : undefined);
+    const unpushed = await ctx.use(unpushedOf(d, i, runCommits, stamped));
     const authorKey = AUTHOR_KEY_OF_STATE[i.order.state];
     return {
       snapshot,
@@ -99,7 +116,8 @@ export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError
         runId: i.order.runId,
         pushedHead: pushedHeadOf(d, i),
         remoteHead: remote.kind === 'ok' ? remote.value : undefined,
-        runCommits: commits.kind === 'ok' ? commits.value : [],
+        runCommits,
+        unpushed,
         mainSha: i.order.mainSha,
         scratchBases: [],
         prHead: snapshot.pull?.headSha,

@@ -1,10 +1,17 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, MAX_PAUSED_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
+import {
+  attempt,
+  isoOf,
+  MAX_PAUSED_ROUNDS,
+  RUN_FILES,
+  SELF_CHECK_CAUSE,
+} from '@better-effect/zf-model';
 import type { StateError, FailureClass, RunOutcome } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import { releaseClaim, selfCheck, selfCheckText } from './finish-release.ts';
+import type { SelfCheck } from './finish-release.ts';
 import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { traceBody } from './finish-trace.ts';
@@ -192,7 +199,7 @@ type Released =
   | { readonly kind: 'again'; readonly ending: Ending }
   | { readonly kind: 'out'; readonly value: FinishResult };
 
-function releaseStep(c: CloseInput, held: Held): Op<Released, StateError> {
+function releaseStep(c: CloseInput, held: Held, check: SelfCheck): Op<Released, StateError> {
   return op<{ errors: StateError }>('finish-release')(async (ctx) => {
     const { d, ending } = c;
     const reason = ending.releaseReason;
@@ -219,8 +226,25 @@ function releaseStep(c: CloseInput, held: Held): Op<Released, StateError> {
         }),
       };
     }
+    return ctx.use(notClean(c, held, check));
+  });
+}
+
+function notClean(c: CloseInput, held: Held, check: SelfCheck): Op<Released, StateError> {
+  return op<{ errors: StateError }>('finish-not-clean')(async (ctx) => {
+    if (check.kind === 'could-not-run') {
+      return {
+        kind: 'again',
+        ending: endingOf({
+          outcome: 'failed',
+          releaseReason: 'stopped',
+          cause: SELF_CHECK_CAUSE,
+          keepWorktree: true,
+        }),
+      };
+    }
     const step = await ctx.use(
-      roundOrFail(d, c.slot, held.run, {
+      roundOrFail(c.d, c.slot, held.run, {
         cause: 'release-not-clean',
         lines: ['The worktree is not clean: commit and push first, then write the result again.'],
         files: [],
@@ -366,7 +390,7 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
         ? { kind: 'no-worktree' as const }
         : await ctx.use(selfCheck(d, held.run));
     const text = selfCheckText(check, await ctx.use(unpushedOf(d, held)));
-    const released = await ctx.use(releaseStep(c, held));
+    const released = await ctx.use(releaseStep(c, held, check));
     if (released.kind === 'out') return { kind: 'done', value: released.value };
     if (released.kind === 'again') {
       return { kind: 'done', value: await ctx.use(close({ ...c, ending: released.ending })) };

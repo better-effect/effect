@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS } from '@better-effect/zf-model';
+import { attempt, CORE_LABELS, STOP_CAUSE } from '@better-effect/zf-model';
 import type {
   EffectKind,
   OrderInput,
@@ -202,11 +202,11 @@ const gates: Stage = (a, held) =>
     if (outcome.kind === 'pass') return { kind: 'go', extra: outcome.notes };
     if (outcome.kind === 'nothing-to-push') return ctx.use(nothingToPush(a, held, at));
     if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));
-    const stopped = outcome.cause === 'stopped-by-a-person';
+    const stopped = outcome.cause === STOP_CAUSE;
     return {
       kind: 'ending',
       ending: endingOf({
-        outcome: 'failed',
+        outcome: stopped ? 'stopped' : 'failed',
         releaseReason: 'stopped',
         cause: stopped ? outcome.cause : `gate-failed: ${outcome.cause}`,
         keepWorktree: true,

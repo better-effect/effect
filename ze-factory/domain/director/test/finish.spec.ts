@@ -1,6 +1,7 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
+import { skipWhyOf } from '@better-effect/zf-model';
+import type { DirectorState, ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
@@ -12,6 +13,8 @@ import {
   SAMPLE_MODEL,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
+  sampleRun,
+  sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
 
@@ -75,6 +78,45 @@ function count(bench: FinishBench, word: string): number {
 
 function slotOf(bench: FinishBench) {
   return bench.cell.get().slots[0];
+}
+
+async function seedCooldowns(
+  bench: FinishBench,
+  cooldowns: DirectorState['cooldowns'],
+): Promise<void> {
+  await bench.cell.update((state) => ({ ...state, cooldowns }))({});
+}
+
+const SLOT = 'mbp-worker-1';
+
+function withRun(state: DirectorState): DirectorState {
+  return {
+    ...state,
+    slots: state.slots.map((slot) => ({ ...slot, run: sampleRun({ issue: ISSUE }) })),
+  };
+}
+
+function ranState(): DirectorState {
+  return withRun(sampleState({ slots: [sampleSlot()] }));
+}
+
+function failedWith(state: DirectorState, cause: string): DirectorState {
+  return withRun(
+    afterRun(
+      state,
+      SLOT,
+      { outcome: 'failed', released: 'stopped', made: false, cause, kept: false, moved: false },
+      1,
+      1,
+      1,
+    ),
+  );
+}
+
+function failedAll(causes: readonly string[]): DirectorState {
+  let state = ranState();
+  for (const cause of causes) state = failedWith(state, cause);
+  return state;
 }
 
 function mutating(bench: FinishBench): readonly string[] {
@@ -142,17 +184,12 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       rules: [
         { match: ['git', 'rev-list'] },
         { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
-        {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint'],
-          output: { stdout: 'changed-lint: 0 files' },
-        },
       ],
     };
     const bench = await started(seed);
     await runFinish(bench);
     expect(bench.queued).toStrictEqual([
       { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-clean-room.log' },
-      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-changed-lint.log' },
       { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-vocabulary.log' },
     ]);
   });
@@ -227,7 +264,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     const bench = await started(completedSeed());
     const end = await runFinish(bench, {
       from: 'release',
-      outcome: 'failed',
+      outcome: 'stopped',
       cause: 'stopped-by-a-person',
       keepWorktree: true,
     });
@@ -238,14 +275,14 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(bench.git.calls.some((call) => call.method === 'push')).toBe(false);
   });
 
-  it('[FIN-08] a paused result under a drain ends failed as stopped and does not continue', async () => {
+  it('[FIN-08] a paused result under a drain ends as stopped and does not continue', async () => {
     const bench = await started(
       completedSeed({ noReleaseReason: true, result: { outcome: 'paused' } }),
     );
     const end = await runFinish(bench, { stopping: 'drain' });
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bodies(bench)[1]).toContain('reason=stopped');
-    expect(bodies(bench).at(-1)).toContain('outcome=failed');
+    expect(bodies(bench).at(-1)).toContain('outcome=stopped');
   });
 
   it('[FIN-09] each outcome gives its release reason and worktree rule', async () => {
@@ -382,11 +419,64 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(done.cell.get().cooldowns).toHaveLength(0);
   });
 
-  it('[FIN-10c] a run that a person stopped does not count against the slot (invalid)', async () => {
+  it('[FIN-10c] a run that a drain stopped counts as no failure: no failed run, no slot failure and no cooldown (invalid)', async () => {
     const stopped = await started(completedSeed());
-    await runFinish(stopped, { from: 'release', outcome: 'failed', cause: 'stopped-by-a-person' });
+    const end = await runFinish(stopped, {
+      from: 'release',
+      outcome: 'stopped',
+      cause: 'stopped-by-a-person',
+    });
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
     expect(slotOf(stopped)?.failedInRow).toBe(0);
-    expect(stopped.cell.get().counters.failedAt).toHaveLength(1);
+    expect(stopped.cell.get().counters.failedAt).toStrictEqual([]);
+    expect(stopped.cell.get().cooldowns).toStrictEqual([]);
+    expect(bodies(stopped)[1]).toContain('reason=stopped');
+    expect(bodies(stopped).at(-1)).toContain('outcome=stopped');
+  });
+
+  it('[FIN-10d] a stopped run leaves the cooldown and the failure count of an earlier run as they were (exceptional)', async () => {
+    const stopped = await started(completedSeed());
+    const before = { issue: ISSUE, until: '2026-12-21T10:00:00.000Z', why: 'boom', failures: 1 };
+    await seedCooldowns(stopped, [before]);
+    await runFinish(stopped, { from: 'release', outcome: 'stopped', cause: 'stopped-by-a-person' });
+    expect(stopped.cell.get().cooldowns).toStrictEqual([before]);
+  });
+
+  it('[FIN-10e] a failure that the director makes adds to the director count and no model failure (valid)', async () => {
+    const failed = await started(completedSeed());
+    await runFinish(failed, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
+    expect(failed.cell.get().cooldowns[0]).toMatchObject({
+      issue: ISSUE,
+      failures: 0,
+      why: 'session-not-ready',
+      director: { count: 1, cause: 'session-not-ready' },
+    });
+  });
+
+  it('[FIN-10f] a model failure and a director failure count apart, and the old cooldown file with no director record counts as it says (valid)', async () => {
+    const mixed = await started(completedSeed());
+    await seedCooldowns(mixed, [
+      {
+        issue: ISSUE,
+        until: '2026-12-21T10:00:00.000Z',
+        why: 'prepare-failed: pnpm nx run website:sync',
+        failures: 1,
+      },
+    ]);
+    await runFinish(mixed, { from: 'release', outcome: 'failed', cause: 'result-invalid' });
+    expect(mixed.cell.get().cooldowns[0]).toMatchObject({ failures: 2, why: 'result-invalid' });
+  });
+
+  it('[FIN-10g] a stopped run, then a director failure, leave the model failures of the item alone (exceptional)', async () => {
+    const run = await started(completedSeed());
+    await seedCooldowns(run, [
+      { issue: ISSUE, until: '2026-12-21T10:00:00.000Z', why: 'boom', failures: 1 },
+    ]);
+    await runFinish(run, { from: 'release', outcome: 'failed', cause: 'start-exited' });
+    expect(run.cell.get().cooldowns[0]).toMatchObject({
+      failures: 1,
+      director: { count: 1, cause: 'start-exited' },
+    });
   });
 
   it('[FIN-10b] a completed run that did not move the stage sets the item cooldown without a failure', async () => {
@@ -458,6 +548,36 @@ describe('finish: invalid input and refusals', () => {
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished' });
     expect(count(bench, 'RELEASED')).toBe(1);
+  });
+
+  it('[FIN-13c] a self-check that cannot run ends the run as self-check-failed with no follow-up for the model, a director failure, and the claim released as stopped (exceptional)', async () => {
+    const bench = await started(
+      completedSeed({
+        rules: [{ match: ['node', '--conditions=@better-effect/source'], error: 'failed' }],
+      }),
+    );
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.followUps).toStrictEqual([]);
+    expect(bodies(bench).some((body) => body.includes('reason=stopped'))).toBe(true);
+    expect(bodies(bench).at(-1)).toContain('cause: self-check-failed');
+    expect(bench.cell.get().cooldowns[0]).toMatchObject({
+      failures: 0,
+      why: 'self-check-failed',
+      director: { count: 1, cause: 'self-check-failed' },
+    });
+  });
+
+  it('[FIN-13d] a finish that comes back to a run whose stored outcome is stopped keeps the worktree and does not count a failure (valid)', async () => {
+    const bench = await started(
+      completedSeed({
+        run: { outcome: 'stopped', cause: 'stopped-by-a-person', releaseReason: 'stopped' },
+      }),
+    );
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(bench.cell.get().cooldowns).toStrictEqual([]);
   });
 
   it('[FIN-14] fails after three not-clean rounds and still releases as stopped', async () => {
@@ -898,6 +1018,78 @@ describe('finish: pure parts', () => {
         1,
       ),
     ).toBe(state);
+  });
+
+  it('[FIN-31B] a deterministic director failure skips the item after exactly 2 tries, and a model, a director and a model failure skip it after 3 (valid, exceptional)', () => {
+    const causes = (list: readonly string[]): readonly (string | undefined)[] => {
+      let state = ranState();
+      const skips: (string | undefined)[] = [];
+      for (const cause of list) {
+        state = failedWith(state, cause);
+        const cooldown = state.cooldowns[0];
+        skips.push(cooldown === undefined ? undefined : skipWhyOf(cooldown));
+      }
+      return skips;
+    };
+    expect(
+      causes(Array.from({ length: 5 }, () => 'prepare-failed: pnpm nx run website:sync')),
+    ).toStrictEqual([
+      undefined,
+      'the agent-director failed 2 times: prepare-failed: pnpm nx run website:sync',
+      'the agent-director failed 3 times: prepare-failed: pnpm nx run website:sync',
+      'the agent-director failed 4 times: prepare-failed: pnpm nx run website:sync',
+      'the agent-director failed 5 times: prepare-failed: pnpm nx run website:sync',
+    ]);
+    expect(causes(['result-invalid', 'start-exited', 'result-invalid'])).toStrictEqual([
+      undefined,
+      undefined,
+      'failed 2 times',
+    ]);
+    expect(causes(['result-invalid', 'start-exited', 'start-exited'])).toStrictEqual([
+      undefined,
+      undefined,
+      'the agent-director failed 2 times: start-exited',
+    ]);
+  });
+
+  it('[FIN-31C] no sequence of model and director failures gets a third paid run, whatever the order (invalid)', () => {
+    const kinds = ['result-invalid', 'start-exited'] as const;
+    const orders = kinds.flatMap((a) => kinds.flatMap((b) => kinds.map((c) => [a, b, c] as const)));
+    const skippedBeforeThird = orders.map((order) => {
+      const state = failedAll(order.slice(0, 2));
+      const cooldown = state.cooldowns[0];
+      return cooldown === undefined ? false : skipWhyOf(cooldown) !== undefined;
+    });
+    expect(skippedBeforeThird).toStrictEqual([true, true, false, false, false, false, true, true]);
+    const afterThree = orders.map((order) => {
+      const cooldown = failedAll(order).cooldowns[0];
+      return cooldown === undefined ? false : skipWhyOf(cooldown) !== undefined;
+    });
+    expect(afterThree.every(Boolean)).toBe(true);
+  });
+
+  it('[FIN-31D] a model failure survives a director failure and a blocked run with a director-side cause between (invalid)', () => {
+    const state = failedWith(ranState(), 'result-invalid');
+    const between = afterRun(
+      state,
+      SLOT,
+      {
+        outcome: 'blocked',
+        released: 'blocked',
+        made: false,
+        cause: 'outage',
+        kept: false,
+        moved: true,
+      },
+      1,
+      1,
+      1,
+    );
+    const last = failedWith(withRun(between), 'result-invalid').cooldowns[0];
+    expect(last).toMatchObject({ failures: 2 });
+    expect(last === undefined ? undefined : skipWhyOf(last)).toBe('failed 2 times');
+    const mixed = failedAll(['result-invalid', 'start-exited', 'result-invalid']).cooldowns[0];
+    expect(mixed === undefined ? undefined : skipWhyOf(mixed)).toBe('failed 2 times');
   });
 
   it('[FIN-32] traceBody lists off-path lines, the cause and the kept worktree', () => {

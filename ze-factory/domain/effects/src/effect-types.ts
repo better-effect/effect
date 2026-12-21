@@ -85,4 +85,5 @@ export interface WriteJob {
   readonly refs: LedgerRefs;
   readonly pull: number | undefined;
   readonly prHead: string | undefined;
+  readonly signed?: readonly string[] | undefined;
 }

@@ -24,6 +24,9 @@ import {
 import { fakeExec } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
 
+const CODEX_SELECT = 'default_permissions="zf-work-order"';
+const CODEX_OPEN = 'permissions.zf-work-order={extends=":workspace", network={enabled=true}';
+
 const CLAUDE_STATUS = JSON.stringify({
   loggedIn: true,
   authMethod: 'claude.ai',
@@ -328,8 +331,10 @@ describe('harness: unit tests generated from this BDD description: Given the com
       ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
       '-C',
       '/r',
-      '--sandbox',
-      'workspace-write',
+      '-c',
+      CODEX_SELECT,
+      '-c',
+      `${CODEX_OPEN}}`,
       '--ask-for-approval',
       'never',
     ]);
@@ -410,11 +415,12 @@ describe('harness: unit tests generated from this BDD description: Given the com
       ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
       '-C',
       '/work/tree a',
-      '--sandbox',
-      'workspace-write',
+      '-c',
+      CODEX_SELECT,
+      '-c',
+      `${CODEX_OPEN}, filesystem={"/work/tree a"="write", "/work/run"="write", "/main/.git/objects"="write"}}`,
       '--ask-for-approval',
       'never',
-      ...folders,
     ]);
     expect(grok.session.startCommand(input)).toStrictEqual([
       'grok',
@@ -455,11 +461,12 @@ describe('harness: unit tests generated from this BDD description: Given the com
     expect(claude.session.startCommand(input).slice(-2)).toStrictEqual(tail);
     expect(claude.session.startCommand(input)).not.toContain('run');
     expect(codex.session.startCommand(input).slice(-6)).toStrictEqual([
-      '--sandbox',
-      'workspace-write',
+      '-c',
+      CODEX_SELECT,
+      '-c',
+      `${CODEX_OPEN}, filesystem={"/work/run"="write"}}`,
       '--ask-for-approval',
       'never',
-      ...tail,
     ]);
     expect(codex.session.startCommand(input)).not.toContain('-C');
     expect(grok.session.startCommand(input)).toStrictEqual(['grok', '-m', 'm', '--always-approve']);

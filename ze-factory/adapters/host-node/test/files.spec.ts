@@ -86,21 +86,74 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(errorOf(await runOp(files.state.read())).problems).toStrictEqual(['not JSON']);
   });
 
-  it('[AD-HRC-90] a state of version 2 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {
+  it('[AD-HRC-90] a state of version 3 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {
     const files = filesOf();
     const state = sampleState();
-    expect(state.version).toBe(2);
+    expect(state.version).toBe(3);
     valueOf(await runOp(files.state.write(state)));
     const read = valueOf(await runOp(files.state.read()));
     expect(read?.coreId).toBe('server-1');
     expect(read?.slots[0]?.terminal).toStrictEqual({ name: 'mbp-worker-1', address: 't1' });
-    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify({ ...state, version: 1 }));
+    for (const older of [1, 0]) {
+      writeFileSync(
+        path.join(home, HOME_FILES.state),
+        JSON.stringify({ ...state, version: older }),
+      );
+      const failure = errorOf(await runOp(files.state.read()));
+      expect(failure).toBeInstanceOf(StateError);
+      expect(failure.problems).toStrictEqual([
+        `this state was written by an older runner (state version ${String(older)}); remove the file once no runner runs`,
+      ]);
+      expect(failure.message).toContain(HOME_FILES.state);
+    }
+  });
+
+  it('[ADF-03B] a state of version 2 is read as version 3 and the next write stores version 3 (valid)', async () => {
+    const files = filesOf();
+    mkdirSync(home, { recursive: true });
+    const state = sampleState();
+    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify({ ...state, version: 2 }));
+    const read = valueOf(await runOp(files.state.read()));
+    expect(read).toStrictEqual(state);
+    valueOf(await runOp(files.state.write(read ?? state)));
+    const stored: unknown = JSON.parse(readFileSync(path.join(home, HOME_FILES.state), 'utf8'));
+    expect(stored).toMatchObject({ version: 3 });
+  });
+
+  it('[ADF-03C] a state of version 2 that the version 3 schema refuses is refused with the message of the schema (invalid)', async () => {
+    const files = filesOf();
+    mkdirSync(home, { recursive: true });
+    const bad = { ...sampleState(), version: 2, slots: [{ ...sampleSlot(), slot: 'Bad' }] };
+    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify(bad));
     const failure = errorOf(await runOp(files.state.read()));
     expect(failure).toBeInstanceOf(StateError);
+    expect(failure.problems.join(' ')).toContain('slot');
+    expect(failure.problems.join(' ')).not.toContain('older runner');
+  });
+
+  it('[ADF-03D] a state of a version above 3 is refused with a message that names the newer runner (invalid)', async () => {
+    const files = filesOf();
+    mkdirSync(home, { recursive: true });
+    writeFileSync(
+      path.join(home, HOME_FILES.state),
+      JSON.stringify({ ...sampleState(), version: 4 }),
+    );
+    const failure = errorOf(await runOp(files.state.read()));
     expect(failure.problems).toStrictEqual([
-      'this state was written by an older runner (state version 1); remove the file once no runner runs',
+      'this state was written by a newer runner (state version 4); start that runner, or remove the file once no runner runs',
     ]);
-    expect(failure.message).toContain(HOME_FILES.state);
+  });
+
+  it('[ADF-03E] a state file that cannot be read, or has no version, is a StateError and no crash (exceptional)', async () => {
+    const files = filesOf();
+    mkdirSync(home, { recursive: true });
+    mkdirSync(path.join(home, HOME_FILES.state));
+    expect(errorOf(await runOp(files.state.read()))).toBeInstanceOf(StateError);
+    rmSync(path.join(home, HOME_FILES.state), { recursive: true });
+    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify({ slots: [] }));
+    const failure = errorOf(await runOp(files.state.read()));
+    expect(failure).toBeInstanceOf(StateError);
+    expect(failure.problems.join(' ')).toContain('version');
   });
 
   it('[ADF-04] the first lock is taken and a second one sees the pid of a live holder', async () => {

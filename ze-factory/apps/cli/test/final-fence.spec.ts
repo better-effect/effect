@@ -159,12 +159,8 @@ describe('final review codex launch: unit tests generated from this BDD descript
     for (const feature of CODEX_DISABLED_FEATURES) {
       expect(args[args.indexOf(feature) - 1]).toBe('--disable');
     }
-    expect(args.slice(-4)).toStrictEqual([
-      '--sandbox',
-      'workspace-write',
-      '--ask-for-approval',
-      'never',
-    ]);
-    expect(args.filter((arg) => arg === '-c')).toHaveLength(2);
+    expect(args.slice(-2)).toStrictEqual(['--ask-for-approval', 'never']);
+    expect(args).not.toContain('--sandbox');
+    expect(args.filter((arg) => arg === '-c')).toHaveLength(4);
   });
 });
