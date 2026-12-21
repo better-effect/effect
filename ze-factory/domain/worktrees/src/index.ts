@@ -35,3 +35,5 @@ export type {
   RoomKept,
   RoomPrepare,
 } from './room-reuse.ts';
+export { saveThenRemoveScratch } from './scratch-save.ts';
+export type { ScratchSaveInput, ScratchSaved } from './scratch-save.ts';

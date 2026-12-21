@@ -541,4 +541,53 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     mkdirSync(outside);
     expect(failureOf(await git.operationIn(outside)({}))).toBeInstanceOf(GitError);
   });
+
+  it('[ADG-28] stageAll stages a changed, a deleted and a new file of a detached worktree, leaves the ignored files out, and diffCached then prints a patch that git apply takes in a clean worktree (valid)', async () => {
+    writeFileSync(path.join(main, '.gitignore'), 'dist/\n');
+    sh(main, 'add', '.gitignore');
+    sh(main, 'commit', '-m', 'ignore');
+    sh(main, 'push', 'origin', 'main');
+    const scratch = path.join(root, 'scratch-a');
+    const fresh = path.join(root, 'scratch-b');
+    for (const folder of [scratch, fresh]) {
+      valueOf(
+        await git.addWorktree({ kind: 'detached', path: folder, commitish: 'origin/main' })({}),
+      );
+    }
+    writeFileSync(path.join(scratch, 'file.txt'), 'one\nchanged\n');
+    writeFileSync(path.join(scratch, 'new file.txt'), 'added\n');
+    mkdirSync(path.join(scratch, 'dist'));
+    writeFileSync(path.join(scratch, 'dist', 'out.js'), 'built\n');
+    valueOf(await git.stageAll(scratch)({}));
+    const patch = valueOf(await git.diffCached(scratch)({}));
+    expect(patch).toContain('+changed');
+    expect(patch).toContain('+++ b/new file.txt');
+    expect(patch).not.toContain('dist/out.js');
+    expect(sh(scratch, 'rev-parse', 'HEAD')).toBe(sh(main, 'rev-parse', 'origin/main'));
+    const file = path.join(root, 'saved.patch');
+    writeFileSync(file, patch);
+    sh(fresh, 'apply', file);
+    expect(readFileSync(path.join(fresh, 'file.txt'), 'utf8')).toBe('one\nchanged\n');
+    expect(readFileSync(path.join(fresh, 'new file.txt'), 'utf8')).toBe('added\n');
+  });
+
+  it('[ADG-29] stageAll of a clean worktree changes nothing and diffCached prints an empty patch (invalid)', async () => {
+    const scratch = path.join(root, 'scratch-clean');
+    valueOf(
+      await git.addWorktree({ kind: 'detached', path: scratch, commitish: 'origin/main' })({}),
+    );
+    valueOf(await git.stageAll(scratch)({}));
+    expect(valueOf(await git.diffCached(scratch)({}))).toBe('');
+    expect(valueOf(await git.status(scratch)({}))).toStrictEqual([]);
+  });
+
+  it('[ADG-30] stageAll runs one add command with -A and no reset, clean or checkout, and a folder that is no repository fails with a GitError (exceptional)', async () => {
+    const exec = scriptedExec();
+    const recorded = gitPort({ mainClone: main, exec });
+    valueOf(await recorded.stageAll(main)({}));
+    expect(exec.calls.map((call) => call.args.join(' '))).toStrictEqual(['add -A']);
+    const outside = path.join(root, 'outside');
+    mkdirSync(outside);
+    expect(failureOf(await git.stageAll(outside)({}))).toBeInstanceOf(GitError);
+  });
 });

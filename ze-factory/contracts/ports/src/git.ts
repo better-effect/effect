@@ -34,6 +34,7 @@ export interface GitPort {
   diffCached: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   diffWorking: (cwd: string, paths?: readonly string[]) => Op<string, GitError>;
   operationIn: (cwd: string) => Op<string | undefined, GitError>;
+  stageAll: (cwd: string) => Op<void, GitError>;
   restorePaths: (cwd: string, paths: readonly string[]) => Op<void, GitError>;
   head: (cwd: string) => Op<string, GitError>;
   standOn: (ref: string) => Op<string, GitError>;

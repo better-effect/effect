@@ -120,6 +120,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     diffWorking: (cwd, paths = []) =>
       inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
     operationIn: (cwd) => inv('operationIn', [cwd], () => ok(seed.operation)),
+    stageAll: (cwd) => inv('stageAll', [cwd], () => done),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),

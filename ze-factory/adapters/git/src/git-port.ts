@@ -354,6 +354,7 @@ export function gitPort(input: GitInput): GitPort {
     diffCached: (cwd, paths = []) => out({ args: diffArgsOf(true, paths), cwd }),
     diffWorking: (cwd, paths = []) => out({ args: diffArgsOf(false, paths), cwd }),
     operationIn,
+    stageAll: (cwd) => map(out({ args: ['add', '-A'], cwd }), () => undefined),
     restorePaths: (cwd, paths) =>
       paths.length === 0
         ? noop
