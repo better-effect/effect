@@ -169,4 +169,37 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     expect(end).toMatchObject({ kind: 'refused', index: 3 });
     expect(writes(bench)).toStrictEqual([]);
   });
+
+  it('[UPF-13] a run that made no commit has the head none: the sha of RED READY is the head that the push of the same result gives, and the result is written (valid)', async () => {
+    const effects: readonly ResultEffect[] = [
+      { kind: 'push' },
+      { kind: 'comment', on: 'issue', marker: 'tests-ready', bodyFile: 'bodies/ready.md' },
+    ];
+    const bench = seedBench({
+      state: 'red',
+      labels: ['stage:red'],
+      effects,
+      run: { head: 'none' },
+    });
+    const ready = `RED READY round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`;
+    const end = await runBench(bench, { 'bodies/ready.md': ready });
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
+  });
+
+  it('[UPF-14] a run that made no commit and writes sha=none in RED READY is refused with the head of the push (invalid)', async () => {
+    const effects: readonly ResultEffect[] = [
+      { kind: 'push' },
+      { kind: 'comment', on: 'issue', marker: 'tests-ready', bodyFile: 'bodies/ready.md' },
+    ];
+    const bench = seedBench({
+      state: 'red',
+      labels: ['stage:red'],
+      effects,
+      run: { head: 'none' },
+    });
+    const ready = `RED READY round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=none`;
+    const end = await runBench(bench, { 'bodies/ready.md': ready });
+    expect(end).toMatchObject({ kind: 'refused', index: 1 });
+    expect(JSON.stringify(end)).toContain(`sha= must be ${SAMPLE_SHA}, it is none`);
+  });
 });

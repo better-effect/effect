@@ -70,6 +70,14 @@ function grantOf(snapshot: ItemSnapshot, i: EffectInput): string | undefined {
     : undefined;
 }
 
+const NO_HEADS: readonly string[] = Object.freeze(['', 'none']);
+
+function pushedHeadOf(d: EffectDeps, i: EffectInput): string | undefined {
+  const slot = d.state.get().slots.find((item) => item.slot === i.slot);
+  const head = (slot?.run ?? i.run).head;
+  return NO_HEADS.includes(head) ? undefined : head;
+}
+
 export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError> {
   return op<{ errors: TrackerError }>('effect-gather')(async (ctx) => {
     const snapshot = await ctx.use(snapshotOf(d, i));
@@ -89,7 +97,7 @@ export function gather(d: EffectDeps, i: EffectInput): Op<Gathered, TrackerError
         model: i.order.model,
         vendor: i.order.vendor,
         runId: i.order.runId,
-        pushedHead: i.run.head === '' ? undefined : i.run.head,
+        pushedHead: pushedHeadOf(d, i),
         remoteHead: remote.kind === 'ok' ? remote.value : undefined,
         runCommits: commits.kind === 'ok' ? commits.value : [],
         mainSha: i.order.mainSha,
