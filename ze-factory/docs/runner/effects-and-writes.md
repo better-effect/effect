@@ -116,6 +116,22 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The row of a swap: when the named row does not pass but exactly one other row passes for the same `from` and `to`, and that row has the same release place and the same release reason as the named row, the runner uses that row. It logs the event `effect-resolved`. The runner decides this once, before the first write, with the facts of that time. A row that would move the release before or after the swap is never used, because the order of the effects after the swap would change. When no row or more than one row fits, or when `to` differs, the runner refuses the swap as before.
 - `expectedRedFailures` is `false` or unset in each state. The value `true` outside a red run is a problem of the result file.
 
+## The stage label of a PR
+
+- The stage label of an issue is the authority of the stage label of its PR. The PR holds a copy.
+- After `swap-state-label` and after `open-pr`, the runner copies the stage label. The code is `ze-factory/domain/effects/src/effect-follow.ts` and `ze-factory/domain/process-rules/src/stage-copy.ts`.
+- After a swap, the target is the PR of the run: its pull number, or else the open PR of the branch `issue-<n>`. After `open-pr`, the target is the new PR.
+- The runner reads the issue and the PR. It copies only when the PR is open and line 1 of its body is `Closes #<n>`.
+- It adds the stage label of the issue to the PR. It removes each other stage label from the PR. It keeps each label that is no stage label.
+- An issue with no stage label gives a PR with no stage label: the copy removes each stage label of the PR and adds none. An issue with two stage labels gives no copy.
+- The copy is no effect. A model never lists it. The ledger has no line for it. The runner does it after the `done` line of the effect.
+- A failed copy does not fail the run. The swap stays done, and the ledger keeps its outcome. The runner logs the event `stage-copy-failed`.
+- The copy is idempotent. A PR that holds the right label gets no write. A resumed swap whose write landed copies again.
+- The runner logs `stage-copied` with the label and the labels that it added and removed. It logs `stage-copy-skipped` with the reason when the PR is closed or does not close the issue.
+- In each claim tick that reads the board, the runner rebuilds the stage label of each open PR. The code is `ze-factory/domain/claims/src/stage-rebuild.ts`. A PR whose board labels differ from its issue is read again and repaired. At most 5 PRs are repaired in one tick.
+- The first ticks after a start set the label on each open PR that has none.
+- A route never reads the stage label of a PR. It reads the issue.
+
 ## A result applied again
 
 - A result is applied again after a refusal or after a restart. The ledger `effects.jsonl` of the run folder lists the effects that are done.
