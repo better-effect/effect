@@ -20,8 +20,10 @@ describe('docs CI repository wiring', () => {
 
   it('[DC-02] docs-ci runs the existing doc-samples target', () => {
     const project = readRepo('tools/project.json');
-    expect(project).toContain('"docs-ci"');
-    expect(project).toContain('"doc-samples"');
+    const targetStart = project.indexOf('"docs-ci": {');
+    const targetEnd = project.indexOf('\n    },', targetStart);
+    const target = project.slice(targetStart, targetEnd);
+    expect(target).toContain('"doc-samples"');
   });
 
   it('[DC-06] the recipes package is private and its test target uses Rstest with the empty case enabled', () => {
