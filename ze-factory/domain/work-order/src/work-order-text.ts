@@ -182,7 +182,7 @@ function factLines(order: WorkOrder): readonly string[] {
   ];
   if (facts.independence !== null) {
     lines.push(
-      `- Independence of your review: ${facts.independence}. Write it as it stands into the third line of your verdict.`,
+      `- Independence of your review: ${facts.independence}. Write it as it stands into the third line of your verdict. The agent-director already judged who may review this item, with the caps of this run. Do not judge the vendor rule again, and do not refuse this review for its independence.`,
     );
   }
   lines.push(`- Blockers: ${blockers === '' ? NONE : blockers}`);

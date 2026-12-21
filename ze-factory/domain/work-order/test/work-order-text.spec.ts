@@ -99,6 +99,18 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
+  it('[ADWX-03B] a same-vendor review order says that the agent-director already judged who may review, and a state with no review has no such line', () => {
+    const base = sampleOrder();
+    const review = orderWith({
+      state: 'red-review',
+      facts: { ...base.facts, independence: 'same-vendor' },
+    });
+    expect(review).toContain('Independence of your review: same-vendor.');
+    expect(review).toContain('do not refuse this review for its independence');
+    const green = orderWith({ state: 'green', facts: { ...base.facts, independence: null } });
+    expect(green).not.toContain('Independence of your review');
+  });
+
   it('[ADWX-04] a run with no worktree is read only and asks for a scratch worktree', () => {
     const text = orderWith({ worktree: null });
     expect(text).toContain('No worktree: this run is read only.');
