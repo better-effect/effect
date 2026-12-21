@@ -7,6 +7,7 @@ import { isBuildDaemon } from './daemon.ts';
 import { workIgnored } from './ignored.ts';
 import type { StandingOf } from './standing.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
+import type { ResumeFacts } from './leftover-text.ts';
 import { DETACHED_STATES, MAIN_REF, NO_WORKTREE_STATES } from './worktree-plan.ts';
 import type { Pruned, Resumed } from './worktree-plan.ts';
 
@@ -254,6 +255,7 @@ function resumedOf(target: LeftoverTarget, found: Candidate): Resumed {
     branch: found.entry.branch,
     text: resumeText(facts),
     note: resumeNote(found.name, found.mark, facts),
+    facts,
     fastForward: remote && found.work.own === 0 ? `origin/${target.branch}` : undefined,
   };
 }
@@ -337,5 +339,30 @@ export function pruneLeftovers(
       if (gone !== undefined) pruned.push(gone);
     }
     return pruned;
+  });
+}
+
+export function resumedAfterMerges(git: GitPort, resume: Resumed): Op<Resumed> {
+  return op('resumed-after-merges')(async (ctx) => {
+    const { facts } = resume;
+    const work = await ctx.use(
+      inspectWork(git, { path: facts.path, branch: facts.target, remote: facts.remote }),
+    );
+    if (work.kind === 'unknown') return resume;
+    const fresh: ResumeFacts = {
+      ...facts,
+      head: work.head,
+      dirty: work.dirty,
+      ignored: work.ignored,
+      log: work.log,
+      own: work.own,
+      behind: work.behind,
+    };
+    return {
+      ...resume,
+      facts: fresh,
+      text: resumeText(fresh),
+      note: resumeNote(resume.name, facts.mark, fresh),
+    };
   });
 }

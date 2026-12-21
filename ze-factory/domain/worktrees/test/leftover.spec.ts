@@ -1,8 +1,7 @@
 import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { serialLock } from '@better-effect/zf-model';
-import type { GitError } from '@better-effect/zf-model';
+import { GitError, serialLock } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
 import type { GitPort, ProcessEntry, WorktreeEntry } from '@better-effect/zf-ports';
 import { fakeGit } from '@better-effect/zf-testkit';
@@ -217,7 +216,16 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
       ),
     );
     const after = git.calls.slice(before);
-    expect(after.map((call) => call.method)).toStrictEqual(['markWorktree', 'merge', 'head']);
+    expect(after.map((call) => call.method)).toStrictEqual([
+      'markWorktree',
+      'merge',
+      'head',
+      'head',
+      'status',
+      'ignored',
+      'countCommits',
+      'log',
+    ]);
     expect(after[0]?.args).toStrictEqual([PATH, NEW_RUN, INSTANCE]);
     expect(valueOf(await run(git.readWorktreeInstance(PATH)))).toBe(INSTANCE);
     expect(after[1]?.args).toStrictEqual([PATH, 'origin/main', 'ff-only']);
@@ -225,6 +233,71 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
     expect(made.kind === 'made' ? made.resumed : undefined).toBe(facts.resumed?.text);
     expect(made.kind === 'made' ? made.note : undefined).toBe(facts.resumed?.note);
     expect(valueOf(await run(git.readWorktreeMark(PATH)))).toBe(NEW_RUN);
+  });
+
+  it('[ADWT-95] the input text and the note of a resumed worktree give the head and the commits as they are after the catch-up, not before it (valid)', async () => {
+    const base = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }]);
+    const facts = await inputOf(base).read();
+    expect(facts.resumed?.text).toContain(`- Head: \`${OLD_HEAD}\``);
+    const caught = 'd'.repeat(40);
+    let merged = false;
+    const git: GitPort = {
+      ...base,
+      merge: (cwd, ref, mode) => {
+        merged = true;
+        return base.merge(cwd, ref, mode);
+      },
+      head: (cwd) => (merged ? given(caught) : base.head(cwd)),
+      log: (cwd, range) => (merged ? given(['abc1231 work 1']) : base.log(cwd, range)),
+    };
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts),
+          runId: NEW_RUN,
+          instance: INSTANCE,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    const text = made.kind === 'made' ? (made.resumed ?? '') : '';
+    expect(text).toContain(`- Head: \`${caught}\``);
+    expect(text).not.toContain(OLD_HEAD);
+    expect(text).toContain('abc1231 work 1');
+    expect(text).not.toContain('abc1230 work 0');
+    expect(made.kind === 'made' ? made.note : '').toContain(`head ${caught}`);
+  });
+
+  it('[ADWT-95B] when the worktree cannot be inspected again after the catch-up, the text of the first inspection is handed on (exceptional)', async () => {
+    const base = worldOf([{ path: PATH, mark: OLD_RUN, commits: 2 }]);
+    const facts = await inputOf(base).read();
+    let merged = false;
+    const git: GitPort = {
+      ...base,
+      merge: (cwd, ref, mode) => {
+        merged = true;
+        return base.merge(cwd, ref, mode);
+      },
+      status: (cwd) =>
+        merged
+          ? op<{ errors: GitError }>('broken')(async (ctx) =>
+              Promise.resolve(ctx.fail(new GitError({ message: 'broken', args: [], stderr: 'x' }))),
+            )
+          : base.status(cwd),
+    };
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts),
+          runId: NEW_RUN,
+          instance: INSTANCE,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'made' ? made.resumed : '').toBe(facts.resumed?.text);
   });
 
   it('[ADWT-56] two owned leftovers with work: the one of the newest run is reused and the other stays untouched (valid)', async () => {

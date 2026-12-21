@@ -10,7 +10,7 @@ import type {
 import type { GitPort } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
 import { sameSha, attemptGit } from '@better-effect/zf-model';
-import { readLeftovers } from './leftover.ts';
+import { readLeftovers, resumedAfterMerges } from './leftover.ts';
 import type { LeftoverRead } from './leftover.ts';
 import type {
   Continued,
@@ -159,12 +159,14 @@ function reuseWorktree(
       await ctx.use(attemptGit(git.merge(plan.path, plan.catchUp, 'ff-only')));
     }
     const head = await ctx.use(attemptGit(git.head(plan.path)));
+    const resume =
+      plan.resume === undefined ? undefined : await ctx.use(resumedAfterMerges(git, plan.resume));
     return {
       kind: 'made',
       record,
       baseSha: head.ok ? head.value : '',
-      note: plan.resume?.note,
-      ...(plan.resume === undefined ? {} : { resumed: plan.resume.text }),
+      note: resume?.note,
+      ...(resume === undefined ? {} : { resumed: resume.text }),
     };
   });
 }

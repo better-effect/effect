@@ -6,6 +6,7 @@ import type {
   WorkState,
   WorktreeRecord,
 } from '@better-effect/zf-model';
+import type { ResumeFacts } from './leftover-text.ts';
 import type { StandingOf } from './standing.ts';
 import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 
@@ -20,6 +21,7 @@ export interface Resumed {
   readonly branch: string | undefined;
   readonly text: string;
   readonly note: string;
+  readonly facts: ResumeFacts;
   readonly fastForward: string | undefined;
 }
 export interface Pruned {
