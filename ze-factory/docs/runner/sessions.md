@@ -29,7 +29,7 @@ The runner reaches the terminals through a session host. The contract is `ze-fac
 A host plugin has two parts. The profile is plain data. The port is the object that talks to the host.
 
 - The profile holds the id, the display name, the tested version, the default command, the names of three variables, and the texts of the check lines. The three variables name the command, the placement and the terminal of the person who runs the runner. The profile is `SessionHostProfile` in `ze-factory/contracts/session-host/src/session-host.ts`.
-- The port is `SessionHost` in the same file. `CorePort` and `TerminalRow` stay as aliases of `SessionHost` and `HostTerminal`.
+- The port is `SessionHost` in the same file. A row of the terminal list is `HostTerminal`.
 
 These members of the port are generic. Each host must have them.
 
