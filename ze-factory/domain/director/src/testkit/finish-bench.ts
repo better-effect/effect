@@ -1,7 +1,7 @@
-import { ok, run } from '@better-effect/kernel';
+import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { FollowUp, Usage, WorkOrder, StateError, WorkState } from '@better-effect/zf-model';
-import type { FinishDeps, FinishRequest, FinishResult } from '../finish-types.ts';
+import type { FinishDeps, FinishRequest, FinishResult, GateRuntime } from '../finish-types.ts';
 import { finishRun } from '../finish.ts';
 import { allowedEffectsOf } from '@better-effect/zf-effects';
 import { seedBench } from '@better-effect/zf-effects/testkit';
@@ -18,7 +18,9 @@ import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
-import { NO_DENIED } from '@better-effect/zf-model';
+import type { GatePass, GatePassStore } from '@better-effect/zf-gates';
+import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
+import { NO_DENIED, valueOp } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { EndOutcome } from '@better-effect/zf-sessions';
 
@@ -38,6 +40,9 @@ export interface FinishSeed extends BenchSeed {
   readonly listed?: boolean;
   readonly crash?: () => void;
   readonly endOutcome?: EndOutcome;
+  readonly queue?: HeavyQueue;
+  readonly passes?: GatePassStore;
+  readonly runner?: string;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -53,9 +58,37 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
   readonly beatLog: string[];
   readonly timeline: string[];
   readonly ended: { readonly slot: string; readonly transcript: string }[];
-  readonly gateTurns: number[];
+  readonly queued: HeavyRequest[];
+  readonly flags: { stopped: boolean };
   readonly running: Set<string>;
   readonly state: WorkState;
+}
+
+export function memoryPasses(): GatePassStore & { readonly all: readonly GatePass[] } {
+  const all: GatePass[] = [];
+  return {
+    all,
+    read: () => valueOp([...all]),
+    save: (pass) => {
+      all.push(pass);
+      return valueOp(undefined);
+    },
+  };
+}
+
+export function recordingQueue(queued: HeavyRequest[]): HeavyQueue {
+  return {
+    run: <A, E>(
+      request: HeavyRequest,
+      _cancelled: () => boolean,
+      work: Op<A, E>,
+    ): Op<Queued<A>, E> =>
+      op<{ errors: E }>('recording-queue')(async (ctx): Promise<Queued<A>> => {
+        queued.push(request);
+        const value = await ctx.use(work);
+        return { kind: 'ran', value, waitMs: 0, runMs: 0 };
+      }),
+  };
 }
 
 export function finishBench(seed: FinishSeed = {}): FinishBench {
@@ -99,7 +132,13 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     readonly effectsDone: number;
   }[] = [];
   const beatLog: string[] = [];
-  const gateTurns: number[] = [];
+  const queued: HeavyRequest[] = [];
+  const flags = { stopped: seed.stoppedFlag ?? false };
+  const gating: GateRuntime = {
+    queue: seed.queue ?? recordingQueue(queued),
+    passes: seed.passes ?? memoryPasses(),
+    runner: () => valueOp(seed.runner),
+  };
   const running = new Set<string>();
   const deps: FinishDeps = {
     ...b.deps,
@@ -141,17 +180,12 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     },
     readText: () => async () => Promise.resolve(ok(undefined)),
     exists: () => async () => Promise.resolve(ok(false)),
-    gateLock: {
-      run: (work) => {
-        gateTurns.push(followUps.length);
-        return work;
-      },
-    },
+    gating,
     running,
     mainClone: SAMPLE_MAIN_CLONE,
     worktreesFolder: '.worktrees',
     cooldownMs: 1_800_000,
-    stopped: () => seed.stoppedFlag ?? false,
+    stopped: () => flags.stopped,
     commands: {
       redScope: ['node', 'red-scope.ts'],
       cleanRoom: ['node', 'clean-room', '{mainClone}'],
@@ -171,7 +205,8 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     beatLog,
     timeline,
     ended,
-    gateTurns,
+    queued,
+    flags,
     running,
     state,
   };

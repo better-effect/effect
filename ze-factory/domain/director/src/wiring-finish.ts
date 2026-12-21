@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { CLAIM_WAIT_MS, eligibilityView } from '@better-effect/zf-claims';
 import type { WorkOrder, RunRecord } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
-import { StateError, RUN_FILES, serialLock } from '@better-effect/zf-model';
+import { StateError, RUN_FILES } from '@better-effect/zf-model';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
@@ -12,6 +12,7 @@ import type { WiringContext } from './loop-context.ts';
 import { tableOf } from '@better-effect/zf-effects';
 import { writeRoundFollowUp, parseWorkOrder } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
+import { gatingOf } from './wiring-gating.ts';
 import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
@@ -97,7 +98,7 @@ export function finishDepsOf(
       }),
     readText: (file) => c.deps.files.readText(file),
     exists: (file) => c.deps.files.exists(file),
-    gateLock: serialLock(),
+    gating: gatingOf(c),
     running: c.memory.finishing,
     mainClone: c.plan.mainClone,
     worktreesFolder: c.plan.config.worktreesFolder,
