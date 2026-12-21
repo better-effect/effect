@@ -1,7 +1,7 @@
 export const TRANSCRIPT_CAP = 20_000;
 export const TRANSCRIPT_TAIL = 200;
-const HEAD_WINDOW = 5;
 const TAIL_WINDOW = 8;
+const CHROME_MAX = 4;
 
 export interface Capped {
   readonly lines: readonly string[];
@@ -29,14 +29,6 @@ function matchesAt(lines: readonly string[], window: readonly string[], at: numb
 function lastIndexOfWindow(lines: readonly string[], window: readonly string[]): number {
   if (window.every(isBlank)) return -1;
   for (let at = lines.length - window.length; at >= 0; at -= 1) {
-    if (matchesAt(lines, window, at)) return at;
-  }
-  return -1;
-}
-
-function firstIndexOfWindow(lines: readonly string[], window: readonly string[]): number {
-  if (window.every(isBlank)) return -1;
-  for (let at = 0; at + window.length <= lines.length; at += 1) {
     if (matchesAt(lines, window, at)) return at;
   }
   return -1;
@@ -81,6 +73,37 @@ function commonSuffix(before: readonly string[], now: readonly string[]): number
   return size;
 }
 
+function shapeOf(line: string): string {
+  return line
+    .replaceAll(/[^\p{L}\p{N}\s]+/gu, '')
+    .replaceAll(/\d+[a-z]?/giu, '#')
+    .replaceAll(/\s+/gu, ' ')
+    .trim();
+}
+
+function alike(left: string, right: string): boolean {
+  if (isBlank(left) || isBlank(right)) return isBlank(left) && isBlank(right);
+  return shapeOf(left) === shapeOf(right);
+}
+
+function lastMatched(before: readonly string[], now: readonly string[], shift: number): number {
+  const region = Math.min(now.length, before.length - shift);
+  let last = -1;
+  for (let at = region - 1; at >= 0 && last < 0; at -= 1) {
+    const line = now[at] ?? '';
+    if (!isBlank(line) && before[shift + at] === line) last = at;
+  }
+  while (last >= 0 && last + 1 < region && before[shift + last + 1] === now[last + 1]) last += 1;
+  return last;
+}
+
+function chromeOf(rewritten: readonly string[], now: readonly string[], from: number): number {
+  const size = rewritten.length;
+  if (size === 0 || size > CHROME_MAX || now.length - size < from) return 0;
+  const tail = now.slice(now.length - size);
+  return rewritten.every((line, index) => alike(line, tail[index] ?? '')) ? size : 0;
+}
+
 export function newLinesOf(
   previous: readonly string[],
   current: readonly string[],
@@ -94,7 +117,20 @@ export function newLinesOf(
   if (before.length === 0) return now;
   const shift = bestShift(before, now);
   if (shift === undefined) return now;
-  return now.slice(Math.min(before.length - shift, now.length));
+  const from = lastMatched(before, now, shift) + 1;
+  const chrome = chromeOf(before.slice(shift + from), now, from);
+  return now.slice(from, now.length - chrome);
+}
+
+function holdsAll(final: readonly string[], kept: readonly string[]): boolean {
+  let at = 0;
+  for (const line of kept) {
+    if (isBlank(line)) continue;
+    while (at < final.length && final[at] !== line) at += 1;
+    if (at === final.length) return false;
+    at += 1;
+  }
+  return true;
 }
 
 export function mergeTranscript(
@@ -103,8 +139,7 @@ export function mergeTranscript(
 ): readonly string[] {
   const kept = linesOfText(saved.join('\n'));
   const final = linesOfText(last.join('\n'));
-  if (kept.length === 0) return final;
-  if (firstIndexOfWindow(final, kept.slice(0, HEAD_WINDOW)) >= 0) return final;
+  if (kept.length === 0 || holdsAll(final, kept)) return final;
   const tail = kept.slice(-TAIL_WINDOW);
   const at = lastIndexOfWindow(final, tail);
   if (at >= 0) return [...kept, ...final.slice(at + tail.length)];
