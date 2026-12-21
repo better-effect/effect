@@ -130,3 +130,15 @@ The runner runs these steps in this order in each new worktree and scratch workt
 ## The scratch worktrees of an order
 
 - The scratch worktrees: the runner makes each scratch worktree in the folder `scratch/<run id>` of the folder `.worktrees` of the main clone (a folder inside the data folder of version control breaks the declaration build of a package), and writes one line for it into the file `scratch-worktrees.jsonl` of the run folder: its path, its base and the files of a merge conflict. It makes a new scratch worktree for each base that you ask for, and removes all of them at the end of the run. Use one only for a measurement.
+
+## The room of an order with no worktree
+
+- A plan, a plan review, a decision, a merge and a job order have no worktree, but the harness needs a folder to start in. The runner gives it a room: a detached worktree at `origin/main` in the folder `room` of the scratch root of the run (`roomPathOf` in `ze-factory/domain/worktrees/src/room.ts`).
+- The room has `AGENTS.md`, `CLAUDE.md` and `ai-sdlc/` at its root. The runner does not install or build in it.
+- The runner marks the room with the run id and its own instance id, as it marks any worktree. `makeRoom` adds the room under the git lock and writes the mark.
+- `makeRoom` reuses a room that already exists only when both marks are this run and this runner instance. A room whose mark is missing, unreadable or foreign makes `makeRoom` fail. The runner never uses such a folder.
+- A failed add, a failed mark write or an unreadable list of worktrees also makes `makeRoom` fail. It names the stderr of git.
+- `removeRoom` uses the plain `git worktree remove`. It never forces the remove, and it never resets, cleans or deletes a branch.
+- `removeRoom` removes the room only when all of these are true: the mark names this run, the instance names this runner, `git status` is clean, no ignored path is work (build output is no work, as in "Who owns a worktree"), and the room holds no commit that `origin/main` lacks.
+- A check that cannot be made keeps the room. `removeRoom` returns the reason, and the runner names it in the trace.
+- The finish ends the harness process before it runs these checks. A process that stays in the room is a reason to keep it, as for any worktree.
