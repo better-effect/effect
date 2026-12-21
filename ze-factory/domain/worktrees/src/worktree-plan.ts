@@ -121,6 +121,7 @@ function detachedAdd(
     name,
     add: { kind: 'detached', path: `${facts.root}/${name}`, commitish },
     fastForward: undefined,
+    ...(commitish === MAIN_REF ? {} : { catchUp: MAIN_REF }),
     fetch: undefined,
     expectHead: undefined,
     detached: true,
