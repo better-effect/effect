@@ -101,3 +101,4 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
 - A push by the session itself ends the run as `failed`.
+- The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.

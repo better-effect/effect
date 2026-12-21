@@ -270,4 +270,21 @@ describe('swap evidence: unit tests generated from this BDD description: Given t
     expect(listsNoRedFiles(CLEAN_PLAN, `${planReady}\n<!-- red-files\na.json\n-->`)).toBe(false);
     expect(listsNoRedFiles(CLEAN_PLAN, `${planReady}\n<!-- red-files\n-->`)).toBe(true);
   });
+
+  it('[EVD-18B] a plan that states "RED files: none" lists no RED files although it names a spec that exists as a proof (valid)', () => {
+    const proof = `${TEST_PLAN} The spec is a proof that exists.`;
+    expect(listsNoRedFiles(`${proof} RED files: none (row I09).`, planReady)).toBe(true);
+    expect(listsNoRedFiles(proof, `${planReady}\n\nRED files: none (docs only).`)).toBe(true);
+  });
+
+  it('[EVD-18C] a red-files block that names a path wins over the words "RED files: none" (invalid)', () => {
+    const stated = `${planReady}\nRED files: none\n<!-- red-files\na.json\n-->`;
+    expect(listsNoRedFiles(CLEAN_PLAN, stated)).toBe(false);
+  });
+
+  it('[EVD-18D] a plan that names a test file and states nothing about RED files still lists RED files (exceptional)', () => {
+    expect(listsNoRedFiles(`${TEST_PLAN} RED files: packages/x/test/x.spec.ts`, undefined)).toBe(
+      false,
+    );
+  });
 });

@@ -43,6 +43,7 @@ const RED_FILES_BLOCK: Readonly<RegExp> = Object.freeze(/<!--\s*red-files\b([\s\
 const TEST_FILE: Readonly<RegExp> = Object.freeze(
   /\.(?:spec|test)\.[cm]?[jt]sx?\b|(?:^|[\s`/(])test\/[\w./-]+/mu,
 );
+const NONE_STATED: Readonly<RegExp> = Object.freeze(/\bRED files:\s*none\b/iu);
 const VERDICT_KEYS: readonly MarkerKey[] = Object.freeze<MarkerKey[]>([
   'verdict-approved',
   'verdict-changes-requested',
@@ -60,7 +61,8 @@ function stageMarkerOf(marker: ItemMarker): StageMarker {
 export function listsNoRedFiles(issueBody: string, planReady: string | undefined): boolean {
   const block = RED_FILES_BLOCK.exec(planReady ?? '')?.[1] ?? '';
   const paths = block.split(/\r?\n/u).filter((line) => line.trim() !== '');
-  return paths.length === 0 && !TEST_FILE.test(issueBody);
+  if (paths.length > 0) return false;
+  return NONE_STATED.test(`${planReady ?? ''}\n${issueBody}`) || !TEST_FILE.test(issueBody);
 }
 
 function approvedOn(
