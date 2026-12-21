@@ -33,6 +33,7 @@ import {
   callsOf,
   drive,
   failing,
+  HOME,
   methodsOf,
   RIG_PLACE,
   SERVER,
@@ -1096,16 +1097,19 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
-  it('[ADLA-50] a start writes the environment into the run folder and types one short line that sources it (valid)', async () => {
+  it('[ADLA-50] a start writes the environment into the session-env folder of the director home and types one short line that sources it (valid)', async () => {
     const held = bed({ agent: null });
     const first = await order(held);
     expect(valueOf(first)).toStrictEqual({ kind: 'started', beat: true });
-    const file = `${SAMPLE_RUN_DIR}/session-env.sh`;
+    const file = `${HOME}/session-env/${SAMPLE_SLOT}.sh`;
     const text = held.rig.written.get(file) ?? '';
     expect(text).toContain("GH_CONFIG_DIR='");
     expect(text).toContain("GIT_CONFIG_VALUE_0='no-push://agent-director'");
     expect(text).toContain("NX_NO_CLOUD='true'");
-    expect(text).toContain('\nunset ');
+    expect(text).toContain(' &&\nunset ');
+    expect(text.trimEnd().split('\n').at(-1)).toBe(
+      'test "$GIT_CONFIG_VALUE_0" = no-push://agent-director',
+    );
     const sends = callsOf(held.rig.core, 'send').map((args) => String(args[1]));
     const typed = sends.filter(sourcesEnv);
     expect(typed).toHaveLength(1);
@@ -1129,7 +1133,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(sends.filter((text) => text.startsWith('export GH_CONFIG_DIR='))).toHaveLength(1);
     const logged = held.rig.log.events.find((entry) => entry.event === 'session-env-file-failed');
     expect(logged?.detail).toStrictEqual({
-      file: `${SAMPLE_RUN_DIR}/session-env.sh`,
+      file: `${HOME}/session-env/${SAMPLE_SLOT}.sh`,
       why: 'disk full',
     });
   });
@@ -1137,7 +1141,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
   it('[ADLA-52] a start of a fish terminal writes the fish file with the push guard last and sources it (exceptional)', async () => {
     const held = bed({ agent: null, shell: 'fish' });
     await order(held);
-    const file = `${SAMPLE_RUN_DIR}/session-env.fish`;
+    const file = `${HOME}/session-env/${SAMPLE_SLOT}.fish`;
     const text = held.rig.written.get(file) ?? '';
     expect(text.trimEnd().split('\n').at(-1)).toBe(
       'test "$GIT_CONFIG_VALUE_0" = no-push://agent-director',

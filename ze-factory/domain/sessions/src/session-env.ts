@@ -4,6 +4,7 @@ import {
   CLEARED_TOKENS,
   deniedNamesOf,
   GH_EMPTY_FOLDER,
+  SLOT_NAME_PATTERN,
 } from '@better-effect/zf-model';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { HarnessPlugin, ModelProof } from '@better-effect/zf-harness-contract';
@@ -112,7 +113,8 @@ function fishParts(input: EnvLineInput): readonly string[] {
 function posixParts(input: EnvLineInput): readonly string[] {
   const sets = exported(input.env).map(([name, value]) => `${name}=${shellQuote(value, 'posix')}`);
   const unset = input.unset.length === 0 ? [] : [`unset ${input.unset.join(' ')}`];
-  return [...(sets.length === 0 ? [] : [`export ${sets.join(' ')}`]), ...unset];
+  const guard = input.guard === false ? [] : [`test "$${PUSH_GUARD}" = ${NO_PUSH_URL}`];
+  return [...(sets.length === 0 ? [] : [`export ${sets.join(' ')}`]), ...unset, ...guard];
 }
 
 export function envLine(input: EnvLineInput): string {
@@ -121,14 +123,24 @@ export function envLine(input: EnvLineInput): string {
   return `${posixParts(input).join(' && ')} && ${print}`;
 }
 
-export const ENV_FILES: Readonly<Record<ShellKind, string>> = Object.freeze({
-  posix: 'session-env.sh',
-  fish: 'session-env.fish',
+const ENV_FOLDER = 'session-env';
+const ENV_EXTENSIONS: Readonly<Record<ShellKind, string>> = Object.freeze({
+  posix: 'sh',
+  fish: 'fish',
 });
 
+export function envFileOf(input: {
+  readonly home: string;
+  readonly slot: string;
+  readonly shell: ShellKind;
+}): string | undefined {
+  if (!SLOT_NAME_PATTERN.test(input.slot)) return undefined;
+  return `${input.home}/${ENV_FOLDER}/${input.slot}.${ENV_EXTENSIONS[input.shell]}`;
+}
+
 export function envFileText(input: EnvLineInput): string {
-  const parts = input.shell === 'fish' ? fishParts(input) : posixParts(input);
-  return `${parts.join('\n')}\n`;
+  if (input.shell === 'fish') return `${fishParts(input).join('\n')}\n`;
+  return `${posixParts(input).join(' &&\n')}\n`;
 }
 
 export interface SourceLineInput {

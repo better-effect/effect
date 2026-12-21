@@ -8,7 +8,7 @@ import type { Mid } from './session-boot.ts';
 import { occupantOf, shellUp } from './session-occupant.ts';
 import { reopened } from './session-reopen.ts';
 import {
-  ENV_FILES,
+  envFileOf,
   envFileText,
   envLine,
   jobSessionEnv,
@@ -44,7 +44,6 @@ export interface StartInput {
   readonly model: string;
   readonly coreId: string | undefined;
   readonly place: HarnessPlace;
-  readonly runDir?: string | undefined;
 }
 
 type Proof = { readonly proven: true } | { readonly proven: false; readonly screen: string };
@@ -122,8 +121,8 @@ function envOf(
 
 function envTyped(deps: SessionDeps, input: StartInput, env: EnvLineInput): Op<string, StateError> {
   return op<{ errors: StateError }>('start-env-line')(async (ctx) => {
-    if (input.runDir === undefined) return envLine(env);
-    const file = `${input.runDir}/${ENV_FILES[env.shell]}`;
+    const file = envFileOf({ home: deps.paths.home, slot: input.slot, shell: env.shell });
+    if (file === undefined) return envLine(env);
     const wrote = await ctx.use(tried(deps.writeText(file, envFileText(env))));
     if (wrote.ok) return sourceLine({ file, nonce: env.nonce, shell: env.shell });
     deps.log.event({

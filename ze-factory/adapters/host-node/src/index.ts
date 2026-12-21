@@ -6,6 +6,7 @@ export {
   newestChangeOf,
   readTextFile,
   renamePath,
+  writeAtomicFile,
 } from './airlocks/files-io.ts';
 export { LEDGER_FOLDER_MODE, attemptLedger } from './attempt-ledger.ts';
 export { directorFiles } from './director-files.ts';

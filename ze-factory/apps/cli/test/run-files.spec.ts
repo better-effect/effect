@@ -2,12 +2,15 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -24,6 +27,7 @@ import {
   newestChangeOf,
   readTextFile,
   renamePath,
+  writeAtomicFile,
   LEDGER_FOLDER_MODE,
 } from '@better-effect/zf-host-node';
 import { StateError } from '@better-effect/zf-model';
@@ -301,5 +305,67 @@ describe('run files, attempt ledger and files-io: unit tests generated from this
     expect(valueOf(await runOp(runs.newestChange(folder, ['transcript.txt'])))).toBe(
       (OLD_SECONDS + 1) * MS,
     );
+  });
+
+  it('[ADRF2-25] writeAtomicFile does not follow a symlink that is planted at the old predictable temp name, writes the file with mode 0600 and leaves no temp file (valid, invalid)', async () => {
+    const victim = path.join(folder, 'victim.txt');
+    writeFileSync(victim, 'keep');
+    const target = path.join(folder, 'env.sh');
+    symlinkSync(victim, `${target}.tmp-${String(PID)}`);
+    valueOf(await runOp(writeAtomicFile(target, 'new text', PID)));
+    expect(readFileSync(target, 'utf8')).toBe('new text');
+    expect(readFileSync(victim, 'utf8')).toBe('keep');
+    expect(statSync(target).mode % 0o1000).toBe(0o600);
+    expect(readdirSync(folder).filter((name) => name.includes('.tmp-'))).toStrictEqual([
+      `env.sh.tmp-${String(PID)}`,
+    ]);
+  });
+
+  it('[ADRF2-26] writeAtomicFile that meets a planted temp name takes the next name and leaves the planted file as it is (valid)', async () => {
+    const victim = path.join(folder, 'victim.txt');
+    writeFileSync(victim, 'keep');
+    const target = path.join(folder, 'env.sh');
+    symlinkSync(victim, `${target}.tmp-${String(PID)}-aa`);
+    writeFileSync(`${target}.tmp-${String(PID)}-bb`, 'planted');
+    const names = ['aa', 'bb', 'cc'];
+    valueOf(await runOp(writeAtomicFile(target, 'fresh', PID, () => names.shift() ?? 'zz')));
+    expect(readFileSync(target, 'utf8')).toBe('fresh');
+    expect(readFileSync(victim, 'utf8')).toBe('keep');
+    expect(readFileSync(`${target}.tmp-${String(PID)}-bb`, 'utf8')).toBe('planted');
+  });
+
+  it('[ADRF2-27] writeAtomicFile and createWithText with a temp name that is always taken fail with a StateError that names the file and write nothing (invalid, exceptional)', async () => {
+    const victim = path.join(folder, 'victim.txt');
+    writeFileSync(victim, 'keep');
+    const target = path.join(folder, 'env.sh');
+    symlinkSync(victim, `${target}.tmp-${String(PID)}-aa`);
+    const failure = errorOf(await runOp(writeAtomicFile(target, 'x', PID, () => 'aa')));
+    expect(failure).toBeInstanceOf(StateError);
+    expect(failure.file).toBe(target);
+    const lock = path.join(folder, 'lock');
+    symlinkSync(victim, `${lock}.tmp-${String(PID)}-aa`);
+    const refused = errorOf(await runOp(createWithText(lock, 'x', PID, () => 'aa')));
+    expect(refused.file).toBe(lock);
+    expect(existsSync(target)).toBe(false);
+    expect(existsSync(lock)).toBe(false);
+    expect(readFileSync(victim, 'utf8')).toBe('keep');
+  });
+
+  it('[ADRF2-28] a pipe at the old predictable temp name does not block the write (exceptional)', async () => {
+    const target = path.join(folder, 'env.sh');
+    const made = spawnSync('mkfifo', [`${target}.tmp-${String(PID)}`]);
+    expect(made.status).toBe(0);
+    valueOf(await runOp(writeAtomicFile(target, 'through', PID)));
+    expect(readFileSync(target, 'utf8')).toBe('through');
+  });
+
+  it('[ADRF2-29] the run folder port writes a file in a folder under the home that it makes with mode 0700 and the file with mode 0600 (valid)', async () => {
+    const files = filesOf();
+    const dir = path.join(folder, 'home', 'session-env');
+    valueOf(await runOp(files.runs.write(dir, 'mbp-worker-1.sh', 'export A=1\n')));
+    expect(statSync(dir).mode % 0o1000).toBe(0o700);
+    expect(statSync(path.join(dir, 'mbp-worker-1.sh')).mode % 0o1000).toBe(0o600);
+    valueOf(await runOp(files.runs.write(dir, 'mbp-worker-1.sh', 'export A=2\n')));
+    expect(readFileSync(path.join(dir, 'mbp-worker-1.sh'), 'utf8')).toBe('export A=2\n');
   });
 });

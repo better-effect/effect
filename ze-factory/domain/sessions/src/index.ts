@@ -23,7 +23,7 @@ export { sendFollowUp, sendOrder } from './launch.ts';
 export { endSession } from './session-end.ts';
 export {
   DEFAULT_SHELL,
-  ENV_FILES,
+  envFileOf,
   ENV_MARK,
   JOB_VARIABLE,
   envFileText,

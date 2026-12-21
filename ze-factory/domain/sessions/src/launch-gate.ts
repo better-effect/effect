@@ -149,7 +149,6 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
         model: record.model,
         coreId: input.coreId,
         place,
-        runDir: facts.run.runDir,
       }),
     );
     if (started.start === 'ready') return undefined;
