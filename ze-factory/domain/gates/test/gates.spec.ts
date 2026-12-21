@@ -367,6 +367,22 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(broken.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
+  it('[GAT-14D] the runner own changed-lint run reports findings: the follow-up attaches the log of that run after the preflight log, so the worker sees the findings (invalid)', async () => {
+    const { result } = await gate({
+      files: { [LINT_FILE]: '' },
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          output: { stdout: 'changed-lint: 1 files, 2 findings', code: 1 },
+        },
+      ],
+    });
+    expect(result.kind === 'follow-up' ? result.logs : []).toStrictEqual([
+      `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
+      `${SAMPLE_RUN_DIR}/logs/gate-1-changed-lint.log`,
+    ]);
+  });
+
   it('[GAT-15] returns a follow-up when changed-lint reports findings', async () => {
     const { result } = await gate({
       files: { [LINT_FILE]: 'changed-lint: scanned 3 files, 2 findings' },

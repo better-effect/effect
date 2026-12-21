@@ -200,14 +200,14 @@ function rerunTimedOut(g: Gate, ran: Ran, group: string): Op<boolean> {
   });
 }
 
-function repositoryLint(g: Gate): Op<boolean> {
+function repositoryLint(g: Gate): Op<readonly string[] | undefined> {
   return op('gate-repository-lint')(async (ctx) => {
     const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'repository.log');
     const text = await ctx.use(attempt(g.d.readText(file)));
     const log = text.kind === 'ok' && text.value !== undefined ? text.value : '';
-    if (changedLintCounted(log)) return changedLintPassed(log);
+    if (changedLintCounted(log)) return changedLintPassed(log) ? undefined : [];
     const own = await ctx.use(runOf(g, 'changed-lint', CHANGED_LINT_COMMAND));
-    return own.code === 0 && changedLintPassed(own.stdout);
+    return own.code === 0 && changedLintPassed(own.stdout) ? undefined : [own.log];
   });
 }
 
@@ -254,9 +254,9 @@ function preflight(g: Gate): Op<Step> {
         ...(file === undefined ? [] : [file]),
       ]);
     }
-    if (!(await ctx.use(repositoryLint(g)))) {
-      return followUp('preflight', 'changed-lint did not report 0 findings', [ran.log]);
-    }
+    const lint = await ctx.use(repositoryLint(g));
+    if (lint !== undefined)
+      return followUp('preflight', 'changed-lint did not report 0 findings', [ran.log, ...lint]);
     if (verdict.kind !== 'red-check') return { kind: 'ok' };
     const outside = await ctx.use(redFailuresOutside(g, ran));
     return outside.length === 0
