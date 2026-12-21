@@ -63,6 +63,7 @@ function writes(bench: ReturnType<typeof seedBench>): readonly string[] {
     'comments',
     'pull',
     'pullComments',
+    'pullLabels',
     'openPullOf',
     'queueState',
     'dependencies',

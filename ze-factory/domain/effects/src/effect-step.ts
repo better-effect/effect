@@ -19,6 +19,7 @@ import { prepare } from './effect-prepare.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
+import { followOn } from './effect-follow.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -259,6 +260,7 @@ function writeStep(
     );
     await ctx.use(record(d, i, index, done.receipt));
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
+    await ctx.use(followOn(job, done.receipt));
     if (effect.kind === 'push') await ctx.use(d.beatNow());
     return undefined;
   });
@@ -311,6 +313,7 @@ function afterIntent(s: Step, job: WriteJob, wrote: boolean): Op<Stop | 'open', 
     const back = await ctx.use(attempt(readBack(job)));
     if (back.kind !== 'ok' || back.value === undefined) return 'open';
     await ctx.use(landedEntry(s, back.value, true));
+    await ctx.use(followOn(job, back.value));
     return undefined;
   });
 }

@@ -27,7 +27,7 @@ export interface TrackerSeed {
   readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
   readonly blockers?: Readonly<Record<number, readonly Blocker[]>>;
   readonly queues?: Readonly<Record<number, QueueState>>;
-  readonly pullLabels?: Readonly<Record<number, readonly string[]>>;
+  readonly pullLabels?: Readonly<Record<number, readonly string[]>> | undefined;
   readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;
   readonly threads?: Readonly<Record<number, number>> | undefined;
   readonly decisions?: Readonly<Record<number, string>> | undefined;
