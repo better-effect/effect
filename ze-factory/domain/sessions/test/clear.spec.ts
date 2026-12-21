@@ -357,8 +357,8 @@ describe('clear: unit tests generated from this BDD description: Given a used se
       wrap: silentPrompts(sent),
       harness: {
         claude: {
-          clearProof: (input) => {
-            seen.push(input);
+          clearProof: (given) => {
+            seen.push(given);
             return 'cleared';
           },
         },
@@ -380,8 +380,8 @@ describe('clear: unit tests generated from this BDD description: Given a used se
       wrap: silentPrompts(sent),
       harness: {
         claude: {
-          clearProof: (input) => {
-            seen.push(input.marker);
+          clearProof: (given) => {
+            seen.push(given.marker);
             return 'not-cleared';
           },
         },
