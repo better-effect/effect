@@ -9,7 +9,7 @@ import { sampleState } from '@better-effect/zf-testkit';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
 const MAIN = path.join(ROOT, 'ze-factory/apps/cli/src/main.ts');
-const CONFIG = path.join(ROOT, 'tools/config/agent-director/agent-director.json');
+const CONFIG = path.join(ROOT, 'ze-factory/config/ze-factory.json');
 const E2E_TIMEOUT_MS = 60_000;
 
 interface Ended {
@@ -117,7 +117,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     const scripts: unknown = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const text = JSON.stringify(scripts);
     expect(text).toContain('ze-factory/apps/cli/src/main.ts');
-    expect(text).toContain('tools/config/agent-director/agent-director.json');
+    expect(text).toContain('ze-factory/config/ze-factory.json');
     const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
     expect(typeof config === 'object' && config !== null ? Object.keys(config) : []).toEqual(
       expect.arrayContaining(['cleanRoom', 'attemptsFolder', 'questionQueue']),
@@ -145,7 +145,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     expect(outside).toStrictEqual([]);
   });
 
-  it('[ADEM-08] the config names the report tools and, as self paths, the whole runner under ze-factory and its config folder, and no command names the old folders', () => {
+  it('[ADEM-08] the config names the report tools and, as self paths, the whole runner under ze-factory, which holds its config file too, and no command names the old folders', () => {
     const config: unknown = JSON.parse(readFileSync(CONFIG, 'utf8'));
     const record: Readonly<Record<string, unknown>> =
       typeof config === 'object' && config !== null ? { ...config } : {};
@@ -154,10 +154,7 @@ describe('agent-director main e2e: unit tests generated from this BDD descriptio
     expect(command('workerReport')).toContain('ze-factory/apps/worker-report/src/main.ts');
     expect(command('cleanRoom')).toContain('{present}ze-factory');
     const selfPaths = record['selfPaths'];
-    expect(Array.isArray(selfPaths) ? selfPaths : []).toEqual([
-      'ze-factory',
-      'tools/config/agent-director',
-    ]);
+    expect(Array.isArray(selfPaths) ? selfPaths : []).toEqual(['ze-factory']);
     const text = JSON.stringify(record);
     expect(text).not.toContain('packages/ai-sdlc');
     expect(text).not.toContain('packages/tools/otel-report');

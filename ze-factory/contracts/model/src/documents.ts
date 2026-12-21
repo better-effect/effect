@@ -1,4 +1,4 @@
-import type { Blocker } from '@better-effect/tools-pick';
+import type { Blocker } from './board.ts';
 import type { Independence, ReleaseReason, ResultOutcome, WorkState } from './model.ts';
 
 export interface TrackerComment {

@@ -46,5 +46,5 @@
     "polish": "ai-sdlc/tasks/polish-the-process.md",
     "heal": "ai-sdlc/tasks/heal-the-process.md"
   },
-  "selfPaths": ["ze-factory", "tools/config/agent-director"]
+  "selfPaths": ["ze-factory"]
 }

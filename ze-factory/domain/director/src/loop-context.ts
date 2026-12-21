@@ -89,7 +89,7 @@ export interface LoopDeps {
   readonly board: (repository: string) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly telemetry: TelemetryReaderOf;
-  readonly token?: () => Op<string, TrackerError>;
+  readonly token: () => Op<string, TrackerError>;
   readonly ghCalls?: () => number;
 }
 

@@ -1,4 +1,13 @@
 export { attempt } from './attempt.ts';
+export type {
+  Blocker,
+  Board,
+  BoardComment,
+  BoardFailure,
+  BoardIssue,
+  BoardPull,
+  Details,
+} from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
 export {
   BEAT_EVERY_MS,

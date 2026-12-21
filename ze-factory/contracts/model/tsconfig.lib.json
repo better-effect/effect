@@ -9,9 +9,6 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../../support/pick/tsconfig.lib.json"
-    },
-    {
       "path": "../../../packages/schedule/tsconfig.lib.json"
     },
     {
