@@ -5,7 +5,7 @@ import type { TrackerError, FailureClass, RetryBudget, WorkState } from '@better
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { BEAT_EVERY_MS, BEAT_RETRY_MS, leaseUntilOf } from '@better-effect/zf-model';
-import type { GitPort, Log, TrackerPort } from '@better-effect/zf-ports';
+import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { CorePort } from '@better-effect/zf-session-host-contract';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
@@ -40,7 +40,7 @@ export interface BeatInput {
   readonly claimCommentId: number;
   readonly fields: { readonly worker: string; readonly model: string };
   readonly progress: () => { readonly step: string; readonly head: string };
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort & ClaimRefsPort;
   readonly git: GitPort;
   readonly core: CorePort;
   readonly clock: Clock;
@@ -54,7 +54,7 @@ export interface BeatInput {
 }
 
 export interface BeatPorts {
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort & ClaimRefsPort;
   readonly git: GitPort;
   readonly core: CorePort;
   readonly clock: Clock;
@@ -96,7 +96,7 @@ export function beatInputOf(
 }
 
 export function readOwnership(
-  tracker: TrackerPort,
+  tracker: IssueTrackerPort & ClaimRefsPort,
   input: { readonly issue: number; readonly runId: string; readonly ref: string },
 ): Op<OwnershipRead> {
   return op('beat-read-ownership')(async (ctx) => {

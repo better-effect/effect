@@ -14,7 +14,7 @@ import type {
 import { TEST_REQUEST, unsafeOf } from '@better-effect/zf-sessions';
 import type { Line } from '@better-effect/zf-sessions';
 import { jobResultProblems, CORE_RULE } from '@better-effect/zf-work-order';
-import type { DirectorFiles, Exec, Log, TrackerPort } from '@better-effect/zf-ports';
+import type { DirectorFiles, Exec, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { JOB_LEASE_WORD, START_WORDS, END_WORDS } from '@better-effect/zf-process-rules';
 
@@ -80,7 +80,7 @@ export interface TeamState {
 export interface JobOrderPorts {
   readonly exec: Exec;
   readonly files: Pick<DirectorFiles, 'runs' | 'readText'>;
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort;
   readonly state: StateCell;
   readonly config: JobConfig;
   readonly clock: Clock;

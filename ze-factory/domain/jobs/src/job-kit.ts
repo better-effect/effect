@@ -34,7 +34,7 @@ export interface JobIntervals {
   readonly minutes: Readonly<Record<JobName, number>>;
   readonly missing: readonly JobName[];
 }
-export interface JobPorts extends LeasePorts, JobOrderPorts {
+export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   readonly core: CorePort;
   readonly intervals: JobIntervals;
   readonly send: (input: {

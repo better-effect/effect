@@ -12,7 +12,7 @@ import type { UsableHarness } from './harness-checks.ts';
 import { policyOf } from '@better-effect/zf-eligibility';
 import type { ModelsPolicy } from '@better-effect/zf-eligibility';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
+import type { Exec, GitPort, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { CorePort } from '@better-effect/zf-session-host-contract';
 import { DEFAULT_SHELL, shellKindOf } from '@better-effect/zf-sessions';
 import { telemetryStep } from './telemetry-check.ts';
@@ -48,7 +48,7 @@ export interface CheckInput {
 }
 export interface CheckDeps {
   readonly core: CorePort;
-  readonly tracker: Pick<TrackerPort, 'login' | 'canWrite'>;
+  readonly tracker: Pick<IssueTrackerPort, 'login' | 'canWrite'>;
   readonly git: GitPort;
   readonly exec: Exec;
   readonly harnesses: (listedIDs: readonly string[]) => readonly HarnessPlugin[];

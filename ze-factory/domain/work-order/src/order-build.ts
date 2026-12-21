@@ -14,7 +14,13 @@ import type {
   SerialLock,
 } from '@better-effect/zf-model';
 import type { TransitionRowView } from './inputs.ts';
-import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
+import type {
+  Exec,
+  GitPort,
+  IssueTrackerPort,
+  MergeQueuePort,
+  PullRequestPort,
+} from '@better-effect/zf-ports';
 import { FAILED_EXCLUDED, RUNNING_EXCLUDED, STAGE_PREFIX } from './route.ts';
 import {
   frozenOf,
@@ -31,7 +37,7 @@ import { orderRulesOf } from './work-order-text.ts';
 import type { Op } from '@better-effect/kernel';
 
 export interface PrepareContext {
-  readonly tracker: TrackerPort;
+  readonly tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort;
   readonly git: GitPort;
   readonly exec: Exec;
   readonly files: RunFiles;

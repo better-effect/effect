@@ -11,7 +11,7 @@ import type {
   FailureClass,
   WorkState,
 } from '@better-effect/zf-model';
-import type { TrackerPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort, MergeQueuePort, PullRequestPort } from '@better-effect/zf-ports';
 
 export type CheckState = 'success' | 'failure' | 'pending' | 'skipped';
 export type SnapshotRead = 'issue' | 'pull' | 'dependencies' | 'queue-state';
@@ -98,14 +98,14 @@ function none<A>(): Op<A | undefined> {
   return op('snapshot-none')(async () => Promise.resolve(undefined));
 }
 
-function pullOf(tracker: TrackerPort, number: number | undefined) {
+function pullOf(tracker: PullRequestPort, number: number | undefined) {
   return number === undefined
     ? all([none<PullSnapshot>(), none<never[]>()])
     : all([viaRead('pull', tracker.pull(number)), viaRead('pull', tracker.pullComments(number))]);
 }
 
 export function readSnapshot(
-  tracker: TrackerPort,
+  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
   input: SnapshotInput,
 ): Op<ItemView, SnapshotUnreadable> {
   return op<{ errors: SnapshotUnreadable }>('read-snapshot')(async (ctx) => {
