@@ -117,10 +117,11 @@ describe('result targets: unit tests generated from this BDD description: Given 
 
   it('[TGT-08] a new issue with the label priority:hotfix or priority:P0 is refused, P1 is accepted', () => {
     const issue = { ...filed, labels: ['priority:hotfix'] };
-    expect(checkNewIssue(issue, [])).toBe('priority:hotfix is not a label of a new issue');
-    expect(checkNewIssue({ ...issue, labels: ['priority:P0'] }, [])).toBe(
+    expect(checkNewIssue(issue, [])).toContain('priority:hotfix is not a label of a new issue');
+    expect(checkNewIssue({ ...issue, labels: ['priority:P0'] }, [])).toContain(
       'priority:P0 is not a label of a new issue',
     );
+    expect(checkNewIssue(issue, [])).toContain('takes only priority:P1, priority:P2, priority:P3');
     expect(checkNewIssue({ ...issue, labels: ['priority:P1'] }, [])).toBeUndefined();
   });
 });
