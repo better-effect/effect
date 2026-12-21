@@ -104,7 +104,10 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
   it('[ADWT-03] the finish usage of a held run asks the reader, and a run that no slot holds has unknown usage without a read (valid, invalid)', async () => {
     const reader = fakeTelemetry({ usage: () => doneOf(FOUND) });
     const { c } = contextOf(reader);
-    const finish = finishDepsOf(c, { commonDir: COMMON_DIR });
+    const finish = finishDepsOf(c, {
+      commonDir: COMMON_DIR,
+      session: sessionDepsOf(c, new Set<string>()),
+    });
     expect(await valueOf(finish.usageOf(sampleRun()))).toBe(FOUND);
     expect(reader.usages).toStrictEqual([{ agentId: SAMPLE_AGENT, runId: sampleRun().runId }]);
     expect(await valueOf(finish.usageOf(sampleRun({ runId: 'unheld' })))).toStrictEqual({

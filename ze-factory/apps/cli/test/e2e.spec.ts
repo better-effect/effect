@@ -157,12 +157,17 @@ describe('agent-director e2e: unit tests generated from this BDD description: Gi
     expect(world.failure()).toBeUndefined();
   });
 
-  it('[ADE-12] a session whose model cannot be proven never starts, so nothing is claimed and the director ends with no-slot', async () => {
+  it('[ADE-12] a session whose model cannot be proven never gets the work order: the run is claimed, the harness is ended, the run fails with session-not-ready and the claim is released (invalid)', async () => {
     const world = e2eWorld({ issues: [issue(7)], proof: false });
     world.start();
-    expect(await world.until(() => ended(world))).toBe(true);
-    expect(world.end()).toMatchObject({ exit: 0, reason: 'no-slot' });
-    expect(world.comments(7)).toStrictEqual([]);
+    expect(await world.until(() => released(world, 7))).toBe(true);
+    expect(words(world, 7)).toContain('CLAIM');
+    const typed = world.inner.calls
+      .filter((call) => call.method === 'send')
+      .map((call) => (typeof call.args[1] === 'string' ? call.args[1] : ''));
+    expect(typed.some((text) => text.includes('Work order'))).toBe(false);
+    expect(typed.some((text) => text.startsWith('/bin/sh -c '))).toBe(true);
+    expect(world.comments(7).some((body) => body.includes('session-not-ready'))).toBe(true);
     expect(world.tracker.refs()).toStrictEqual([]);
   });
 

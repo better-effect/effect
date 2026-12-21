@@ -9,7 +9,7 @@ import {
   sendFollowUp,
   sendOrder,
   ensureSlots,
-  clearSession,
+  endSession,
   retryStart,
 } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
@@ -82,7 +82,7 @@ export function stepsOf(c: WiringContext): Steps {
   };
   const candidates = candidatePortsOf(c);
   const recover = recoverPortsOf(c, session);
-  const finish = finishDepsOf(c, { commonDir: c.commonDir });
+  const finish = finishDepsOf(c, { commonDir: c.commonDir, session });
   const stop = stopPortsOf(c, { session, finish });
   const beat = startBeatOf(c);
   const files = runFilesFor(c);
@@ -101,7 +101,7 @@ export function stepsOf(c: WiringContext): Steps {
   return {
     ensureSlots: (input) => ensureSlots(session, input),
     retryStart: (input) => retryStart(session, input),
-    clearSession: (input) => clearSession(session, input),
+    endSession: (input) => endSession(session, input),
     postStartLine: (input) => postStartLine(sweep, input),
     postEndLine: (input) => postEndLine(sweep, input),
     sendOrder: (input) => sendOrder(launch, input),

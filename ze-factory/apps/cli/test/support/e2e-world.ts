@@ -1,7 +1,7 @@
 import { fakeClock, ok, op, run, settle } from '@better-effect/kernel';
 import type { FakeClock, Op, Result } from '@better-effect/kernel';
 import type { IssueSnapshot, CoreError, DirectorState, StartPlan } from '@better-effect/zf-model';
-import type { AttemptLedger } from '@better-effect/zf-ports';
+import type { AttemptLedger, DirectorFiles } from '@better-effect/zf-ports';
 import type { DirectorEnd, LoopDeps } from '@better-effect/zf-director';
 import { runDirector, stepsOf } from '@better-effect/zf-director';
 import { TICK_MS } from '@better-effect/zf-model';
@@ -106,6 +106,19 @@ function attempts(): AttemptLedger {
         if (name.startsWith(`${String(issue)}.`)) counts.delete(name);
       return done(undefined);
     },
+  };
+}
+
+const GIT_FILE_END = '/.git';
+const FAKE_GIT_DIR = '/fake/main/.git/worktrees/tree';
+
+function withGitFiles(files: FakeFiles): DirectorFiles {
+  return {
+    ...files,
+    readText: (file) =>
+      file.endsWith(GIT_FILE_END)
+        ? async () => Promise.resolve(ok(`gitdir: ${FAKE_GIT_DIR}\n`))
+        : files.readText(file),
   };
 }
 
@@ -297,7 +310,7 @@ export function e2eWorld(options: WorldOptions): World {
   const deps: LoopDeps = {
     clock,
     exec,
-    files,
+    files: withGitFiles(files),
     signals,
     log,
     host: { pid: FAKE_PID, hostName: 'mbp', userHome: '/home/octo' },

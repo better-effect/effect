@@ -118,7 +118,7 @@ export function cheapSkip(
 
 function ready(slot: SlotRecord, agent: Agent | undefined): boolean {
   const sessionOK = slot.session.state === 'ready' || slot.session.state === 'cleared';
-  const agentOK = agent?.status === 'idle' || agent?.status === 'done';
+  const agentOK = agent === undefined || agent.status === 'idle' || agent.status === 'done';
   return (
     slot.role === 'worker' && slot.run === null && slot.phase === 'free' && sessionOK && agentOK
   );

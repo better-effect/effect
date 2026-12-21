@@ -1,0 +1,204 @@
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { panic, run } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
+import { serialLock } from '@better-effect/zf-model';
+import type { RunRecord } from '@better-effect/zf-model';
+import { roomPathOf, scratchRootOf } from '@better-effect/zf-worktrees';
+import {
+  SAMPLE_MAIN_CLONE,
+  SAMPLE_SLOT,
+  sampleKnowledge,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import { newMemory } from '../src/loop-context.ts';
+import type { WiringContext } from '../src/loop-context.ts';
+import { placeFor, placeOfFacts } from '../src/wiring-place.ts';
+import type { PlaceFacts } from '../src/wiring-place.ts';
+import { testDeps } from './support/context.ts';
+
+const COMMON_DIR = `${SAMPLE_MAIN_CLONE}/.git`;
+const TREE = `${SAMPLE_MAIN_CLONE}/.worktrees/issue-3562`;
+const GIT_DIR = `${COMMON_DIR}/worktrees/issue-3562`;
+const FACTS: PlaceFacts = {
+  mainClone: SAMPLE_MAIN_CLONE,
+  commonDir: COMMON_DIR,
+  nxCache: `${SAMPLE_MAIN_CLONE}/.nx/cache`,
+  runDir: `${COMMON_DIR}/scratch/run-1`,
+  scratchRoot: `${COMMON_DIR}/scratch/run-1.d`,
+  worktree: TREE,
+  gitDir: GIT_DIR,
+};
+
+function runWith(worktree: RunRecord['worktree']): RunRecord {
+  return sampleRun({ worktree });
+}
+
+function contextOf(record: RunRecord | null, texts: Readonly<Record<string, string>> = {}) {
+  const base = testDeps({
+    state: sampleState({ slots: [sampleSlot({ phase: 'ordered', run: record })] }),
+    texts,
+  });
+  const c: WiringContext = {
+    plan: base.plan,
+    deps: base.deps,
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge(),
+    lock: serialLock(),
+    memory: newMemory(),
+    commonDir: COMMON_DIR,
+  };
+  return { c, base };
+}
+
+async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
+  const result: Result<A, unknown> = await run(operation);
+  return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
+}
+
+const OWN_TREE = {
+  path: TREE,
+  name: 'issue-3562',
+  branch: 'issue-3562',
+  detached: false,
+  scratch: false,
+  madeByThisRun: true,
+} as const;
+
+describe('wiring place: unit tests generated from this BDD description: Given a slot with a run, When the director builds the place of the harness, Then the root is the worktree of the run or a room that the director makes for an order with no worktree, the writable set is exactly the worktree, the run folder, the objects, refs and logs of the common git directory, the own git directory read from the gitdir line of the worktree, the nx cache and the scratch root, or for a room the run folder, the nx cache and the scratch root, and the place is refused with a log event when a path is relative, when the git directory cannot be read, when the writable set holds the main clone or the common git directory, or when the room cannot be made', () => {
+  it('[ADPL-01] a worktree order gets the exact writable set of the worktree, never the main clone and never the whole common git directory (valid)', async () => {
+    const { c } = contextOf(runWith(OWN_TREE), {
+      [`${TREE}/.git`]: `gitdir: ${GIT_DIR}\n`,
+    });
+    const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    const run1 = sampleRun();
+    expect(place).toStrictEqual({
+      root: TREE,
+      writable: [
+        TREE,
+        run1.runDir,
+        `${COMMON_DIR}/objects`,
+        `${COMMON_DIR}/refs`,
+        `${COMMON_DIR}/logs`,
+        GIT_DIR,
+        path.join(c.plan.mainClone, c.plan.config.nxCacheFolder),
+        scratchRootOf(c.plan.mainClone, c.plan.config.worktreesFolder, run1.runId),
+      ],
+    });
+    expect(place?.writable).not.toContain(SAMPLE_MAIN_CLONE);
+    expect(place?.writable).not.toContain(COMMON_DIR);
+  });
+
+  it('[ADPL-02] an order with no worktree gets a room that the director makes once, with the run folder, the nx cache and the scratch root as writable set (valid)', async () => {
+    const { c, base } = contextOf(runWith(null));
+    const room = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, sampleRun().runId);
+    const first = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    expect(first).toStrictEqual({
+      root: room,
+      writable: [
+        room,
+        sampleRun().runDir,
+        path.join(c.plan.mainClone, c.plan.config.nxCacheFolder),
+        scratchRootOf(c.plan.mainClone, c.plan.config.worktreesFolder, sampleRun().runId),
+      ],
+    });
+    expect(base.log.events.find((event) => event.event === 'room-ready')?.detail).toStrictEqual({
+      path: room,
+      how: 'made',
+    });
+    const second = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    expect(second?.root).toBe(room);
+    expect(base.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(1);
+    expect(
+      base.log.events.filter((event) => event.event === 'room-ready')[1]?.detail,
+    ).toStrictEqual({
+      path: room,
+      how: 'reused',
+    });
+  });
+
+  it('[ADPL-03] a relative gitdir line refuses the place and logs why (invalid)', async () => {
+    const { c, base } = contextOf(runWith(OWN_TREE), {
+      [`${TREE}/.git`]: 'gitdir: ../.git/worktrees/issue-3562\n',
+    });
+    expect(await valueOf(placeFor(c)(SAMPLE_SLOT))).toBeUndefined();
+    expect(base.log.events.find((event) => event.event === 'place-refused')).toMatchObject({
+      slot: SAMPLE_SLOT,
+      detail: { reason: 'the path ../.git/worktrees/issue-3562 is not absolute' },
+    });
+  });
+
+  it('[ADPL-04] a .git file that cannot be read or has no gitdir line refuses the place (invalid, exceptional)', async () => {
+    const missing = contextOf(runWith(OWN_TREE));
+    expect(await valueOf(placeFor(missing.c)(SAMPLE_SLOT))).toBeUndefined();
+    expect(
+      missing.base.log.events.find((event) => event.event === 'place-refused')?.detail,
+    ).toStrictEqual({ reason: `the git directory of ${TREE} cannot be read` });
+    const garbled = contextOf(runWith(OWN_TREE), { [`${TREE}/.git`]: 'not a gitdir line' });
+    expect(await valueOf(placeFor(garbled.c)(SAMPLE_SLOT))).toBeUndefined();
+  });
+
+  it('[ADPL-05] a writable set that holds the main clone or the common git directory refuses the place (invalid)', () => {
+    expect(placeOfFacts({ ...FACTS, gitDir: SAMPLE_MAIN_CLONE }, undefined)).toStrictEqual({
+      kind: 'refused',
+      why: `the writable set holds the main clone ${SAMPLE_MAIN_CLONE}`,
+    });
+    expect(placeOfFacts({ ...FACTS, gitDir: `${COMMON_DIR}/` }, undefined)).toStrictEqual({
+      kind: 'refused',
+      why: `the writable set holds the git directory ${COMMON_DIR}/`,
+    });
+    expect(placeOfFacts({ ...FACTS, nxCache: SAMPLE_MAIN_CLONE }, undefined).kind).toBe('refused');
+    expect(placeOfFacts({ ...FACTS, scratchRoot: COMMON_DIR }, undefined).kind).toBe('refused');
+  });
+
+  it('[ADPL-06] a relative root, run folder or nx cache and a root that is the main clone refuse the place (invalid)', () => {
+    expect(placeOfFacts({ ...FACTS, runDir: 'runs/one' }, undefined)).toStrictEqual({
+      kind: 'refused',
+      why: 'the path runs/one is not absolute',
+    });
+    expect(placeOfFacts({ ...FACTS, worktree: 'wt/relative' }, undefined).kind).toBe('refused');
+    expect(placeOfFacts({ ...FACTS, nxCache: '.nx/cache' }, undefined).kind).toBe('refused');
+    expect(placeOfFacts({ ...FACTS, worktree: SAMPLE_MAIN_CLONE }, undefined).kind).toBe('refused');
+    expect(
+      placeOfFacts({ ...FACTS, worktree: undefined, gitDir: undefined }, undefined),
+    ).toStrictEqual({ kind: 'refused', why: 'there is no folder for the order' });
+  });
+
+  it('[ADPL-07] a slot with no run gets no place and a log event (exceptional)', async () => {
+    const { c, base } = contextOf(null);
+    expect(await valueOf(placeFor(c)(SAMPLE_SLOT))).toBeUndefined();
+    expect(await valueOf(placeFor(c)('nobody'))).toBeUndefined();
+    expect(
+      base.log.events
+        .filter((event) => event.event === 'place-refused')
+        .map((event) => event.detail),
+    ).toStrictEqual([{ reason: 'there is no run' }, { reason: 'there is no run' }]);
+  });
+
+  it('[ADPL-08] a room path that another run holds refuses the place with the reason of the room (invalid)', async () => {
+    const { c, base } = contextOf(runWith(null));
+    const room = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, sampleRun().runId);
+    await valueOf(base.git.addWorktree({ kind: 'detached', path: room, commitish: 'origin/main' }));
+    await valueOf(base.git.markWorktree(room, 'another-run', 'other-instance'));
+    expect(await valueOf(placeFor(c)(SAMPLE_SLOT))).toBeUndefined();
+    const refused = base.log.events.find((event) => event.event === 'place-refused');
+    expect(refused?.detail).toStrictEqual({
+      reason: `room: the mark of the room ${room} is "another-run", not this run`,
+    });
+  });
+
+  it('[ADPL-09] a plan scratch worktree under the scratch root is the root of its own order with the same writable rules (valid)', async () => {
+    const scratch = `${scratchRootOf(SAMPLE_MAIN_CLONE, '.worktrees', sampleRun().runId)}/red-review-7`;
+    const { c } = contextOf(runWith({ ...OWN_TREE, path: scratch, scratch: true }), {
+      [`${scratch}/.git`]: `gitdir: ${COMMON_DIR}/worktrees/red-review-7\n`,
+    });
+    const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
+    expect(place?.root).toBe(scratch);
+    expect(place?.writable).toContain(`${COMMON_DIR}/worktrees/red-review-7`);
+  });
+});

@@ -42,8 +42,7 @@ export function noteFinished(
   result: Extract<FinishResult, { kind: 'finished' }>,
 ): void {
   memory.ledger.push(result.summary);
-  memory.clearProof.set(slot, result.clearProof);
-  memory.clearTranscript.set(slot, `${result.runDir}/${RUN_FILES.transcript}`);
+  memory.endTranscript.set(slot, `${result.runDir}/${RUN_FILES.transcript}`);
   if (result.fatal !== undefined) memory.fatal = result.fatal;
   dropBeat(memory, slot);
 }

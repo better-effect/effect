@@ -5,7 +5,7 @@ import type { StateError } from '@better-effect/zf-model';
 import { jobMemory } from '../jobs.ts';
 import type { JobMemory, JobPorts, PassView } from '../jobs.ts';
 import type { JobConfig } from '../job-order.ts';
-import type { SendOutcome, ClearOutcome } from '@better-effect/zf-sessions';
+import type { SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
 import { patchSlot } from '@better-effect/zf-state';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
@@ -38,7 +38,7 @@ export interface Sim {
   view: PassView | undefined;
   sendOutcome: SendOutcome | undefined;
   baseFails: boolean;
-  clearOutcome: ClearOutcome;
+  clearOutcome: EndOutcome;
   readonly started: Map<string, number>;
 }
 
@@ -80,7 +80,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     view: undefined,
     sendOutcome: undefined,
     baseFails: false,
-    clearOutcome: 'cleared',
+    clearOutcome: 'ended',
     started: new Map<string, number>(),
   };
   const send: JobPorts['send'] = (input) =>
@@ -120,7 +120,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
       return Promise.resolve({ kind: 'started', beat: true });
     });
   const clear: JobPorts['clear'] = (slot, proofText) =>
-    op<{ errors: StateError }>('sim-clear')(async (ctx): Promise<ClearOutcome> => {
+    op<{ errors: StateError }>('sim-clear')(async (ctx): Promise<EndOutcome> => {
       sim.clears.push({ slot, proofText });
       await ctx.use(
         patchSlot(node.cell, slot, (record) => ({

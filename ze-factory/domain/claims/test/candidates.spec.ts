@@ -591,7 +591,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(missingFirst(picks, [3, 99])).toStrictEqual([99]);
   });
 
-  it('[ADCA-34] isFree needs a worker with no run, a ready or cleared session, an idle or done agent, a due pick time and room in the caps', () => {
+  it('[ADCA-34] isFree needs a worker with no run, a ready or cleared session, no harness or an idle or done one, a due pick time and room in the caps', () => {
     const state = sampleState();
     const agent = {
       name: SAMPLE_SLOT,
@@ -604,7 +604,16 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(isFree(sampleSlot(), agent, state, input)).toBe(true);
     expect(isFree(sampleSlot(), { ...agent, status: 'done' }, state, input)).toBe(true);
     expect(isFree(sampleSlot(), { ...agent, status: 'blocked' }, state, input)).toBe(false);
-    expect(isFree(sampleSlot(), undefined, state, input)).toBe(false);
+    expect(isFree(sampleSlot(), undefined, state, input)).toBe(true);
+    expect(isFree(sampleSlot(), { ...agent, status: 'working' }, state, input)).toBe(false);
+    expect(
+      isFree(
+        sampleSlot({ session: { ...sampleSlot().session, state: 'not-started' } }),
+        undefined,
+        state,
+        input,
+      ),
+    ).toBe(false);
     expect(isFree(sampleSlot({ nextPickAt: isoOf(SAMPLE_TIME + 1000) }), agent, state, input)).toBe(
       false,
     );

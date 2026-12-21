@@ -5,6 +5,7 @@ import { TrackerError, serialLock } from '@better-effect/zf-model';
 import { sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
+import { sessionDepsOf } from '../src/wiring-deps.ts';
 import { finishDepsOf } from '../src/wiring-finish.ts';
 import { testDeps } from './support/context.ts';
 
@@ -33,9 +34,14 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       reads += 1;
       return async () => Promise.resolve(ok('from-port'));
     });
-    expect(await run(finishDepsOf(c, { commonDir: COMMON_DIR }).token())).toStrictEqual(
-      ok('from-port'),
-    );
+    expect(
+      await run(
+        finishDepsOf(c, {
+          commonDir: COMMON_DIR,
+          session: sessionDepsOf(c, new Set<string>()),
+        }).token(),
+      ),
+    ).toStrictEqual(ok('from-port'));
     expect(reads).toBe(1);
   });
 
@@ -47,13 +53,25 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       write: false,
     });
     const c = contextOf(() => async () => Promise.resolve(err(failure)));
-    expect(await run(finishDepsOf(c, { commonDir: COMMON_DIR }).token())).toStrictEqual(
-      err(failure),
-    );
+    expect(
+      await run(
+        finishDepsOf(c, {
+          commonDir: COMMON_DIR,
+          session: sessionDepsOf(c, new Set<string>()),
+        }).token(),
+      ),
+    ).toStrictEqual(err(failure));
   });
 
   it('[ADWK-03] an empty token of the port is passed on without a check or a fallback (exceptional)', async () => {
     const c = contextOf(() => async () => Promise.resolve(ok('')));
-    expect(await run(finishDepsOf(c, { commonDir: COMMON_DIR }).token())).toStrictEqual(ok(''));
+    expect(
+      await run(
+        finishDepsOf(c, {
+          commonDir: COMMON_DIR,
+          session: sessionDepsOf(c, new Set<string>()),
+        }).token(),
+      ),
+    ).toStrictEqual(ok(''));
   });
 });

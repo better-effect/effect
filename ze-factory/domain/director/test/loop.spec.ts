@@ -137,7 +137,6 @@ const finished = (slot = 'mbp-worker-1'): FinishResult => ({
     minutes: 3,
     tokens: undefined,
   },
-  clearProof: '',
   runDir: '/work/effect/.git/scratch/run-1',
   fatal: undefined,
 });

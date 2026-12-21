@@ -12,7 +12,7 @@ import { CLAIM_WAIT_MS, startBeat, beatInputOf } from '@better-effect/zf-claims'
 import type { StateError, HarnessID, SlotRecord, WorktreeRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
 import type { PrepareContext, RequestContext } from '@better-effect/zf-work-order';
-import { launchMemory, DEFAULT_SHELL, shellKindOf, clearSession } from '@better-effect/zf-sessions';
+import { launchMemory, DEFAULT_SHELL, shellKindOf, endSession } from '@better-effect/zf-sessions';
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
 import { homeOf } from '@better-effect/zf-model';
@@ -28,6 +28,7 @@ import type { StopPorts } from './stop.ts';
 import type { TelemetryReader, AttemptLedger } from '@better-effect/zf-ports';
 import type { WatchContext } from './watch-slot.ts';
 import { instanceOf, standingOf } from './wiring-leftovers.ts';
+import { placeFor } from './wiring-place.ts';
 import { stopFinishOf } from './loop-memory.ts';
 import { startBeatFor } from './loop-memory.ts';
 
@@ -86,6 +87,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     shell: shellKindOf(shellPathOf(c.deps.env)) ?? 'posix',
     notices,
     placement: c.plan.placement,
+    placeOf: placeFor(c),
     writeText: runFilesFor(c).writeText,
     checkNames: (input) =>
       checkSlotNames(
@@ -129,15 +131,14 @@ export function startBeatOf(
   return (claimed, onEnd) => startBeat(beatInputOf(beatPortsOf(c), claimed, onEnd));
 }
 
-function clearOf(
+export function endOf(
   c: WiringContext,
   session: SessionDeps,
 ): (slot: string) => Op<unknown, StateError> {
   return (slot) =>
-    clearSession(session, {
+    endSession(session, {
       slot,
-      proofText: c.memory.clearProof.get(slot),
-      transcript: c.memory.clearTranscript.get(slot),
+      transcript: c.memory.endTranscript.get(slot),
       next: c.memory.pending.get(slot),
       deadline: undefined,
       coreId: c.memory.coreID,
@@ -149,7 +150,7 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
     ...claimPortsOf(c),
     core: c.core,
     breakerMs: c.knowledge.limits.breaker,
-    clear: clearOf(c, session),
+    clear: endOf(c, session),
     onContinue: (claimed) => {
       startBeatFor(c.memory, startBeatOf(c), claimed);
     },
@@ -184,7 +185,7 @@ export function stopPortsOf(
     stopFile: c.deps.files.stop,
     signals: c.deps.signals,
     finish: stopFinishOf(c, input.finish),
-    clear: (clear) => clearSession(input.session, clear),
+    end: (end) => endSession(input.session, end),
     endLine: (end) =>
       postEndLine({ tracker: c.tracker, book: c.cell, clock: c.deps.clock, log: c.deps.log }, end),
     memory: stopMemory,
