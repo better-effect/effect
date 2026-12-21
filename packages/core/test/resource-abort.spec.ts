@@ -29,7 +29,7 @@ import {
   usingBlock,
   withGates,
 } from './support/resource.ts';
-import type { Ctx, Handle } from './support/resource.ts';
+import type { Handle } from './support/resource.ts';
 
 describe('core/resource', () => {
   it(
@@ -338,13 +338,13 @@ describe('core/resource', () => {
   it('[DL-260] a use kept after its op settled rejects with ResourceOutsideOp and never opens', async () => {
     const acquire = spy(() => handleOf('db'));
     const acquiring = op('acquiring')(async () => await Promise.resolve(acquire.fn()));
-    const kept: { ctx?: Ctx } = {};
+    const kept: { use?: () => Promise<Handle> } = {};
     const block = op('block')(async (ctx) => {
-      kept.ctx = ctx;
+      kept.use = async () => await ctx.use(resource(acquiring, () => undefined));
       return await Promise.resolve('done');
     });
     expect(await run(block)).toStrictEqual({ kind: 'ok', value: 'done' });
-    const late = kept.ctx?.use(resource(acquiring, () => undefined));
+    const late = kept.use?.();
     expect(rejectionOf(await landing(late ?? Promise.resolve('missing')))).toBeInstanceOf(
       ResourceOutsideOp,
     );
