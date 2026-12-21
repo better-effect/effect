@@ -11,6 +11,8 @@ import {
   plainText,
   markerClearProof,
   pluginOf,
+  addDirsOf,
+  rootWordsOf,
 } from '@better-effect/zf-harness-contract';
 import { grokTarget, grokTelemetry } from './otel/index.ts';
 import { GROK_BINARY } from './binary.ts';
@@ -66,10 +68,18 @@ export const grokHarness: HarnessFactory = (host) =>
         return output === undefined ? [] : grokModels(output.stdout);
       }),
     proof: anyLineProof(),
-    startArgs: ({ model }) => ['-m', model, '--always-approve'],
+    startArgs: ({ model, place }) => [
+      '-m',
+      model,
+      '--always-approve',
+      ...(place === undefined
+        ? []
+        : [...rootWordsOf(place, '--cwd'), '--sandbox', 'enabled', ...addDirsOf(place)]),
+    ],
     startEnv: noEnv,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
+    sandbox: 'writes-confined',
     clearCommand: '/clear',
     clearProof: markerClearProof,
     telemetry: grokTarget,

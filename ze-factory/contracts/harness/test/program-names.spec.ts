@@ -62,6 +62,7 @@ function pluginWith(exec: Exec, binary: string, names: readonly string[]): Harne
     startArgs: ({ model }) => ['-m', model],
     startEnv: noEnv,
     exitKeys: EXIT_ONCE,
+    sandbox: 'none',
     clearCommand: '/clear',
     clearProof: markerClearProof,
     telemetry: fakeTarget('pi', 'Pi'),

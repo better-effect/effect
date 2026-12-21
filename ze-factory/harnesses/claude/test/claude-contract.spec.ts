@@ -64,10 +64,10 @@ const FIXTURES: KitFixtures = {
 
 const CASES = harnessContractCases(claudeHarness, FIXTURES);
 
-describe('claude contract: unit tests generated from this BDD description: Given the contract kit and the Claude Code plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-three cases and each case passes (HC-claude-01..23)', () => {
-  it('[HC-claude-ids] the plugin gets the twenty-three cases, numbered 01 to 23 (valid)', () => {
+describe('claude contract: unit tests generated from this BDD description: Given the contract kit and the Claude Code plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-six cases and each case passes (HC-claude-01..26)', () => {
+  it('[HC-claude-ids] the plugin gets the twenty-six cases, numbered 01 to 26 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 23 }, (_, index) => `HC-claude-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 26 }, (_, index) => `HC-claude-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

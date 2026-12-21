@@ -8,8 +8,11 @@ export type {
   DialogPhase,
   HarnessFactory,
   HarnessHost,
+  HarnessPlace,
   HarnessPlugin,
+  HarnessStartInput,
   ModelProof,
+  SandboxSupport,
 } from './contract.ts';
 export {
   EXIT_ONCE,
@@ -21,6 +24,7 @@ export {
   plainText,
   pluginOf,
 } from './shared.ts';
+export { ADD_DIR, addDirsOf, foldersOf, rootOf, rootWordsOf } from './place.ts';
 export { markerClearProof } from './clear-proof.ts';
 export { harnessOfProgram, nameClashes, programNamesOf } from './program-names.ts';
 export type { NameClash } from './program-names.ts';

@@ -9,6 +9,7 @@ import { otelCases } from './otel-cases.ts';
 import type { KitOtel } from './otel-cases.ts';
 import { clashCase, clearProofCase, programsCase } from './program-cases.ts';
 import type { KitClear } from './program-cases.ts';
+import { placeEmptyCase, placeSetCase, placeWordsCase } from './place-cases.ts';
 
 export interface KitOutput {
   readonly code?: number;
@@ -249,6 +250,21 @@ export function harnessContractCases(
       23,
       'the clear proof judges a cleared screen, a screen with leftovers and a garbled screen',
       (built) => clearProofCase(built, fixtures.clear),
+    ),
+    plain(
+      24,
+      'a start command with a place holds only the root and the writable folders as whole path words',
+      placeWordsCase,
+    ),
+    plain(
+      25,
+      'a plugin that confines writes names every writable folder and changes its command with the set',
+      placeSetCase,
+    ),
+    plain(
+      26,
+      'an empty writable set and a relative path add no path word but the root',
+      placeEmptyCase,
     ),
   ];
 }

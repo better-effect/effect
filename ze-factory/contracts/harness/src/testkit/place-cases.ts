@@ -1,0 +1,58 @@
+import type { HarnessPlace, HarnessPlugin } from '../contract.ts';
+
+const MODEL = 'kit-model-1';
+const SLOT = 'kit-slot-1';
+const ROOT = '/kit/root';
+const RUN = '/kit/run';
+const SPACED = '/kit/dir with space';
+const RELATIVE_ROOT = 'kit/relative-root';
+const RELATIVE_FOLDER = 'relative/dir';
+
+function commandOf(plugin: HarnessPlugin, place: HarnessPlace): readonly string[] {
+  return plugin.session.startCommand({ model: MODEL, slot: SLOT, place });
+}
+
+function pathWords(command: readonly string[]): readonly string[] {
+  return command.filter((word) => word.startsWith('/'));
+}
+
+export function placeWordsCase(plugin: HarnessPlugin): string | undefined {
+  const command = commandOf(plugin, { root: ROOT, writable: [RUN, SPACED] });
+  const allowed = [ROOT, RUN, SPACED];
+  const stray = pathWords(command).find((word) => !allowed.includes(word));
+  if (stray !== undefined) {
+    return `the start command holds the path word ${JSON.stringify(stray)}, which is neither the root nor a writable folder`;
+  }
+  const joined = command.find((word) => word !== SPACED && word.includes(SPACED));
+  return joined === undefined
+    ? undefined
+    : `the start command joins the path ${JSON.stringify(SPACED)} into the word ${JSON.stringify(joined)}`;
+}
+
+export function placeSetCase(plugin: HarnessPlugin): string | undefined {
+  if (plugin.session.sandbox !== 'writes-confined') return undefined;
+  const wide = commandOf(plugin, { root: ROOT, writable: [RUN, SPACED] });
+  const missing = [RUN, SPACED].find((folder) => !wide.includes(folder));
+  if (missing !== undefined) {
+    return `the start command does not name the writable folder ${JSON.stringify(missing)}`;
+  }
+  const narrow = commandOf(plugin, { root: ROOT, writable: [RUN] });
+  return narrow.join('\n') === wide.join('\n')
+    ? 'the start command does not change when the writable set changes'
+    : undefined;
+}
+
+export function placeEmptyCase(plugin: HarnessPlugin): string | undefined {
+  const bare = pathWords(commandOf(plugin, { root: ROOT, writable: [] })).find(
+    (word) => word !== ROOT,
+  );
+  if (bare !== undefined) {
+    return `the start command holds the path word ${JSON.stringify(bare)} for an empty writable set, which is not the root`;
+  }
+  const relative = commandOf(plugin, { root: RELATIVE_ROOT, writable: [RELATIVE_FOLDER] }).find(
+    (word) => word === RELATIVE_ROOT || word === RELATIVE_FOLDER,
+  );
+  return relative === undefined
+    ? undefined
+    : `the start command holds the relative path ${JSON.stringify(relative)}`;
+}

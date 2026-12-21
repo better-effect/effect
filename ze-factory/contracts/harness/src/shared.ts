@@ -10,6 +10,7 @@ import type {
   HarnessPlugin,
   HarnessStartInput,
   ModelProof,
+  SandboxSupport,
 } from './contract.ts';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
@@ -61,6 +62,7 @@ export interface PluginSeed {
   readonly dialogs?: readonly Dialog[];
   readonly exitKeys: readonly (readonly string[])[];
   readonly reportsStatus?: boolean;
+  readonly sandbox: SandboxSupport;
   readonly startNotice?: string;
   readonly clearCommand: string;
   readonly clearProof: ClearProof;
@@ -100,6 +102,7 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
       dialogs: seed.dialogs ?? [],
       exitKeys: seed.exitKeys,
       reportsStatus: seed.reportsStatus ?? false,
+      sandbox: seed.sandbox,
       startNotice: seed.startNotice,
     },
     clear: { command: seed.clearCommand, proof: seed.clearProof },
