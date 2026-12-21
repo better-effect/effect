@@ -9,7 +9,7 @@ describe('instance home: unit tests generated from this BDD description: Given t
     expect(instanceHomeOf('/home/octo/.agent-director/')).toBe('/home/octo/.agent-director/');
     expect(instanceIDOf(instanceHomeOf('/data/director'))).toBe(instanceIDOf('/data/director'));
     expect(instanceIDOf(instanceHomeOf(homeOf({}, '/home/octo')))).toBe(
-      instanceIDOf('/home/octo/.agent-director'),
+      instanceIDOf('/home/octo/.better-effect/agent-director'),
     );
   });
 
