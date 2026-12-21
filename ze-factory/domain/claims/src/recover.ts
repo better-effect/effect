@@ -13,7 +13,7 @@ import type {
 } from '@better-effect/zf-model';
 import { newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
-import { RUN_FILES } from '@better-effect/zf-model';
+import { endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
 import { patchSlot } from '@better-effect/zf-state';
 import type { Claimed, RecoverAction } from './claim-types.ts';
@@ -207,7 +207,12 @@ function applyDrop(
     await ctx.use(
       patchSlot(ports.state, slot.slot, (record) => ({ ...record, run: null, phase: 'free' })),
     );
-    await ctx.use(ports.files.remove(run.runDir));
+    if (run.worktree === null) {
+      await ctx.use(ports.files.remove(run.runDir));
+      return;
+    }
+    const text = endedText(run.runId, isoOf(ports.clock.now()));
+    await ctx.use(ports.files.write(run.runDir, RUN_FILES.ended, text));
   });
 }
 

@@ -1,7 +1,7 @@
 import { all, any, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS } from '@better-effect/zf-model';
+import { CORE_LABELS, endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, EndReason, SlotRecord } from '@better-effect/zf-model';
 import {
   CLEAR_BUDGET_MS,
@@ -135,8 +135,24 @@ function postEnd(
   });
 }
 
+function markEnded(ports: StopPorts): Op<void> {
+  return op('stop-mark-ended')(async (ctx) => {
+    const at = isoOf(ports.clock.now());
+    for (const slot of ports.state.get().slots) {
+      const run = slot.run;
+      if (slot.role !== 'worker' || run === null || run.state === 'job' || !run.finish.released) {
+        continue;
+      }
+      await ctx.use(
+        settle(ports.files.write(run.runDir, RUN_FILES.ended, endedText(run.runId, at))),
+      );
+    }
+  });
+}
+
 function settleState(ports: StopPorts): Op<void> {
   return op('stop-settle-state')(async (ctx) => {
+    await ctx.use(markEnded(ports));
     const written = await ctx.use(
       settle(
         ports.state.update((state) => ({

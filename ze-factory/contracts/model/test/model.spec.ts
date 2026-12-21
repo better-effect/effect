@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import {
   agentIDOf,
+  endedText,
   homeOf,
   HOME_FOLDER,
   HOME_VARIABLE,
@@ -28,6 +29,13 @@ describe('model: unit tests generated from this BDD description: Given a login, 
   it('[ADM-03] the run folder splits the run id at each slash', () => {
     const folder = runFolderOf('/repo/.git', 'scratch', 'octo/mbp/mbp-worker-1@20261218T100000Z');
     expect(folder).toBe('/repo/.git/scratch/octo/mbp/mbp-worker-1@20261218T100000Z');
+  });
+
+  it('[ADM-03b] the ended text has the run id on its first line and the time on its second line, and a blank time stays a line (valid)', () => {
+    expect(endedText('octo/mbp/w@20261218T100000Z', '2026-12-18T10:00:00Z')).toBe(
+      'octo/mbp/w@20261218T100000Z\n2026-12-18T10:00:00Z\n',
+    );
+    expect(endedText('', '')).toBe('\n\n');
   });
 
   it('[ADM-04] the home variable wins when it holds a value', () => {

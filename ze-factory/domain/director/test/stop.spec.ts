@@ -575,6 +575,24 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     noBannedCalls(r);
   });
 
+  it('[ADST-43] endAll writes the ended file into the run folder of a run that is released and cleared by the stop, and not for a run that stays in finishing (valid)', async () => {
+    const released = runningSlot('mbp-worker-1', 7);
+    const other = runningSlot('mbp-worker-2', 8);
+    const kept = { ...other, run: sampleRun({ ...other.run, runDir: '/fake/runs/other' }) };
+    const done = sampleRun({
+      ...released.run,
+      finish: { released: true, worktreeRemoved: false, tracePosted: true, cleared: false },
+    });
+    const r = stopRig({ slots: [{ ...released, run: done }, kept] });
+    r.behaviour.stuck = true;
+    const pending = value(endAll(r.ports, { reason: 'error', ledger: [], live: [], runs: r.runs }));
+    for (let step = 0; step < 14; step += 1) await r.clock.advance(10_000);
+    await pending;
+    const text = await value(r.ports.files.read(done.runDir, 'run-ended.json'));
+    expect(text?.split('\n')[0]).toBe(done.runId);
+    expect(await value(r.ports.files.exists('/fake/runs/other', 'run-ended.json'))).toBe(false);
+  });
+
   it('[ADST-38] endAll gives 4 for error, breaker and crash and 0 for the others', async () => {
     for (const [reason, exit] of [
       ['error', 4],

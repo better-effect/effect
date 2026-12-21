@@ -264,6 +264,34 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     expect(s.r.cell.get().slots[0]?.run).toBeNull();
   });
 
+  it('[ADRC-24] a dropped run whose record names a worktree keeps its run folder with the ended file, and one with no worktree loses the folder (exceptional)', async () => {
+    const worktree = {
+      path: '/work/wt',
+      name: 'red-7',
+      branch: 'issue-7',
+      detached: false,
+      scratch: false,
+      madeByThisRun: true,
+    };
+    const held = await setup({
+      slot: slotOf('free', { claimCommentId: null, worktree }),
+      comments: [],
+      runFiles: ['run-id'],
+    });
+    expect((await all(held))[0]?.kind).toBe('drop');
+    const dir = held.r.cell.get().slots[0]?.run?.runDir ?? sampleRun().runDir;
+    const text = await held.r.ports.files.read(dir, 'run-ended.json')({});
+    expect(text.kind === 'ok' ? text.value?.split('\n')[0] : undefined).toBe(SAMPLE_RUN);
+    const bare = await setup({
+      slot: slotOf('free', { claimCommentId: null }),
+      comments: [],
+      runFiles: ['run-id'],
+    });
+    expect((await all(bare))[0]?.kind).toBe('drop');
+    const gone = await bare.r.ports.files.exists(sampleRun().runDir, 'run-id')({});
+    expect(gone.kind === 'ok' ? gone.value : undefined).toBe(false);
+  });
+
   it('[ADRC-13] a record with no comment id whose marker is found by run id gets the id and continues', async () => {
     const s = await setup({
       slot: slotOf('free', { claimCommentId: null }),
