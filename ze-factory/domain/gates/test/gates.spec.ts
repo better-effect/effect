@@ -18,6 +18,14 @@ import {
   setup,
 } from './support/gate-bench.ts';
 
+function failedRepository(): string {
+  return [
+    GOOD_PREFLIGHT.replace('repository  3.0s  ok', 'repository  3.0s  FAIL'),
+    '--- repository (.nx/preflight-logs/repository.log) ---',
+    'tail',
+  ].join('\n');
+}
+
 describe('gates: unit tests generated from this BDD description: Given a worktree on an issue branch When the gates run Then each gate gives its result', () => {
   it('[GAT-01] passes with the head sha when every green gate is clean', async () => {
     const { result, s } = await gate();
@@ -119,11 +127,11 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
 
   it('[GAT-10] counts a timed-out group as passed when its specs pass alone', async () => {
     const stdout = [
-      'build-lint  1.0s  FAIL',
-      'affected  2.0s  ok',
+      'build-lint  1.0s  ok',
+      'affected  2.0s  FAIL',
       'repository  3.0s  ok',
       'no-stubs  4.0s  ok',
-      '--- build-lint (.nx/preflight-logs/build-lint.log) ---',
+      '--- affected (.nx/preflight-logs/affected.log) ---',
       'Worker did not start within 30s test/slow.spec.ts',
     ].join('\n');
     const { result, s } = await gate({
@@ -133,13 +141,40 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(s.exec.calls.some((call) => call.args.includes('test/slow.spec.ts'))).toBe(true);
   });
 
+  it('[GAT-10B] a failed repository, build-lint or no-stubs group is never counted as passed by a rerun: a changed-lint finding line that holds the word ETIMEDOUT names a spec that passes alone, and the preflight still fails and runs no rerun (invalid, exceptional)', async () => {
+    const line =
+      "pkg/test/net.spec.ts:3:7 @typescript-eslint/no-unused-vars 'ETIMEDOUT' is assigned a value but never used.";
+    for (const group of ['repository', 'build-lint', 'no-stubs']) {
+      const stdout = [
+        GOOD_PREFLIGHT.replace(
+          new RegExp(`${group}( +)(\\d\\.\\ds)  ok`, 'u'),
+          `${group}$1$2  FAIL`,
+        ),
+        `--- ${group} (.nx/preflight-logs/${group}.log) ---`,
+        line,
+      ].join('\n');
+      const { result, s } = await gate({
+        rules: [
+          { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+          { match: ['pnpm', 'preflight'], output: { stdout } },
+        ],
+        files: { [LINT_FILE]: `${line}\n✖ nx run tools:changed-lint\n  full log: /full.txt` },
+      });
+      expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+      expect(s.exec.calls.some((call) => call.args.includes('pkg/test/net.spec.ts'))).toBe(false);
+      expect(s.exec.calls.some((call) => call.args.some((arg) => arg.includes('/@rstest/')))).toBe(
+        false,
+      );
+    }
+  });
+
   it('[GAT-11] keeps the failure when the timed-out spec fails again', async () => {
     const stdout = [
-      'build-lint  1.0s  FAIL',
-      'affected  2.0s  ok',
+      'build-lint  1.0s  ok',
+      'affected  2.0s  FAIL',
       'repository  3.0s  ok',
       'no-stubs  4.0s  ok',
-      '--- build-lint (.nx/preflight-logs/build-lint.log) ---',
+      '--- affected (.nx/preflight-logs/affected.log) ---',
       'ETIMEDOUT test/slow.spec.ts',
     ].join('\n');
     const { result } = await gate({
@@ -234,30 +269,56 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
-  it('[GAT-14] the runner never runs changed-lint itself: the repository group of the preflight runs it once, and the group that exits with 0 passes the preflight whatever its log holds (valid)', async () => {
-    const quiet = await gate({ files: { [LINT_FILE]: '' } });
-    expect(quiet.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
-    const counted = await gate({ files: { [LINT_FILE]: 'changed-lint: 3 files, 2 findings' } });
-    expect(counted.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
-    for (const made of [quiet, counted]) {
+  it('[GAT-14] the runner never runs changed-lint itself, and a repository group that exits with 0 passes when its log holds the line of the passed changed-lint task, with colors or as a count (valid)', async () => {
+    const logs = [
+      '✔  nx run tools:changed-lint',
+      '\u001b[32m✔\u001b[39m  nx run tools:changed-lint',
+      'changed-lint: 3 files, 0 findings',
+      'changed-lint: 0 files',
+    ];
+    for (const log of logs) {
+      const made = await gate({ files: { [LINT_FILE]: log } });
+      expect(made.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
       expect(
         made.s.exec.calls.filter((call) => call.args.some((arg) => arg.includes('changed-lint'))),
       ).toStrictEqual([]);
     }
   });
 
-  it('[GAT-14E] the repository group fails and its log names the failed changed-lint task, with colors or in the list of failed tasks: the follow-up names changed-lint and attaches the preflight log and the repository log (invalid)', async () => {
-    const stdout = [
-      GOOD_PREFLIGHT.replace('repository  3.0s  ok', 'repository  3.0s  FAIL'),
-      '--- repository (.nx/preflight-logs/repository.log) ---',
-      'tail',
-    ].join('\n');
-    const marks = [
-      '\u001b[31m✖\u001b[39m \u001b[2mnx run\u001b[22m tools:changed-lint\n  full log: /x',
-      ' NX   Running targets failed\n\nFailed tasks:\n\n- tools:changed-lint\n',
-      'changed-lint: 4 files, 3 findings',
+  it('[GAT-14B] a repository group that exits with 0 but whose log has no line of a passed changed-lint task, or has no log, fails the preflight: changed-lint did not run in the repository group (invalid, exceptional)', async () => {
+    const logs = [
+      '',
+      '✔  nx run tools:pr-size',
+      '✔  nx run tools:changed-lint-other',
+      'changed-lint',
     ];
-    for (const log of marks) {
+    for (const log of logs) {
+      const { result } = await gate({ files: { [LINT_FILE]: log } });
+      expect(result).toStrictEqual({
+        kind: 'follow-up',
+        gate: 'preflight',
+        why: 'changed-lint did not run in the repository group',
+        logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+      });
+    }
+    const missing = await gate({ missing: [LINT_FILE] });
+    expect(missing.result).toMatchObject({
+      kind: 'follow-up',
+      why: 'changed-lint did not run in the repository group',
+    });
+  });
+
+  it('[GAT-14E] the repository group fails and its log names the failed changed-lint task, with colors or in the list of failed tasks, or as a count: the follow-up says that changed-lint did not report 0 findings and attaches the preflight log, the repository log and the full log of the task (invalid)', async () => {
+    const stdout = failedRepository();
+    const marks: readonly (readonly [string, readonly string[]])[] = [
+      [
+        '\u001b[31m✖\u001b[39m \u001b[2mnx run\u001b[22m tools:changed-lint\n  full log: /x',
+        ['/x'],
+      ],
+      [' NX   Running targets failed\n\nFailed tasks:\n\n- tools:changed-lint\n', []],
+      ['changed-lint: 4 files, 3 findings', []],
+    ];
+    for (const [log, extra] of marks) {
       const { result } = await gate({
         rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
         files: { [LINT_FILE]: log },
@@ -266,17 +327,57 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
         kind: 'follow-up',
         gate: 'preflight',
         why: 'changed-lint did not report 0 findings',
-        logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`, '.nx/preflight-logs/repository.log'],
+        logs: [
+          `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
+          '.nx/preflight-logs/repository.log',
+          ...extra,
+        ],
       });
     }
   });
 
+  it('[GAT-14G] a changed-lint setup failure (nothing was linted) says that changed-lint could not run, and the full log of the task tells it (invalid, exceptional)', async () => {
+    const { result } = await gate({
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
+      files: {
+        [LINT_FILE]: '✖ nx run tools:changed-lint\n  full log: /full.txt',
+        '/full.txt': 'changed-lint: eslint.config.ts did not load; nothing was linted',
+      },
+    });
+    expect(result).toStrictEqual({
+      kind: 'follow-up',
+      gate: 'preflight',
+      why: 'changed-lint could not run',
+      logs: [
+        `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
+        '.nx/preflight-logs/repository.log',
+        '/full.txt',
+      ],
+    });
+  });
+
+  it('[GAT-14H] changed-lint and other tasks fail together: the follow-up names both and counts the other tasks, in the colored list, in the list of failed tasks, with one or more (invalid)', async () => {
+    const cases: readonly (readonly [string, string])[] = [
+      [
+        '✖ nx run tools:changed-lint\n  full log: /a\n✖ nx run tools:pr-size\n  full log: /b',
+        'changed-lint and 1 other task failed',
+      ],
+      [
+        'Failed tasks:\n\n- tools:docs-samples\n- tools:changed-lint\n- tools:pr-size\n',
+        'changed-lint and 2 other tasks failed',
+      ],
+    ];
+    for (const [log, why] of cases) {
+      const { result } = await gate({
+        rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
+        files: { [LINT_FILE]: log },
+      });
+      expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight', why });
+    }
+  });
+
   it('[GAT-14F] the repository group fails for another reason, or its log is missing, or changed-lint is only in the list of the passed tasks or printed "0 files": the follow-up names the group, not changed-lint (invalid, exceptional)', async () => {
-    const stdout = [
-      GOOD_PREFLIGHT.replace('repository  3.0s  ok', 'repository  3.0s  FAIL'),
-      '--- repository (.nx/preflight-logs/repository.log) ---',
-      'tail',
-    ].join('\n');
+    const stdout = failedRepository();
     const logs = [
       '✖ nx run tools:docs-samples\n✔ nx run tools:changed-lint',
       'changed-lint: 0 files\n✖ nx run tools:pr-size',

@@ -102,11 +102,11 @@ describe('gate order: unit tests generated from this BDD description: Given the 
 
   it('[GAT-36] the rerun of a spec file that timed out is heavy, and no gate command leaves the flag unset (valid)', async () => {
     const stdout = [
-      'build-lint  1.0s  FAIL',
-      'affected  2.0s  ok',
+      'build-lint  1.0s  ok',
+      'affected  2.0s  FAIL',
       'repository  3.0s  ok',
       'no-stubs  4.0s  ok',
-      '--- build-lint (.nx/preflight-logs/build-lint.log) ---',
+      '--- affected (.nx/preflight-logs/affected.log) ---',
       'ETIMEDOUT test/slow.spec.ts',
     ].join('\n');
     const { s } = await gate({

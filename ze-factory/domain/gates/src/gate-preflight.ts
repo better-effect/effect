@@ -8,6 +8,9 @@ import {
   PREFLIGHT_COMMAND,
   PREFLIGHT_LOG_DIR,
   changedLintFailedIn,
+  changedLintRanIn,
+  changedLintTaskOf,
+  failedTasksOf,
   failedSpecs,
   groupLogFileOf,
   groupLogOf,
@@ -20,6 +23,11 @@ import type { GroupLine } from './gate-parse.ts';
 import type { Step } from './gate-types.ts';
 
 export const LINT_NOT_ZERO = 'changed-lint did not report 0 findings';
+
+const NOT_LINTED = 'nothing was linted';
+export const LINT_NOT_RUN = 'changed-lint did not run in the repository group';
+export const LINT_COULD_NOT_RUN = 'changed-lint could not run';
+const RERUN_GROUP = 'affected';
 
 function rerunTimedOut(g: Gate, ran: Ran, group: string): Op<boolean> {
   return op('gate-rerun-timed-out')(async (ctx) => {
@@ -37,27 +45,67 @@ function rerunTimedOut(g: Gate, ran: Ran, group: string): Op<boolean> {
   });
 }
 
-function repositoryLintFailed(g: Gate): Op<boolean> {
-  return op('gate-repository-lint')(async (ctx) => {
-    const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'repository.log');
+function readOf(g: Gate, file: string): Op<string | undefined> {
+  return op('gate-read-log')(async (ctx) => {
     const text = await ctx.use(attempt(g.d.readText(file)));
-    return text.kind === 'ok' && text.value !== undefined && changedLintFailedIn(text.value);
+    return text.kind === 'ok' ? text.value : undefined;
+  });
+}
+
+function repositoryLogOf(g: Gate): Op<string | undefined> {
+  return readOf(g, path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'repository.log'));
+}
+
+function othersWhy(others: number): string {
+  return `changed-lint and ${String(others)} other ${others === 1 ? 'task' : 'tasks'} failed`;
+}
+
+function lintWhy(others: number, setup: boolean): string {
+  if (others > 0) return othersWhy(others);
+  return setup ? LINT_COULD_NOT_RUN : LINT_NOT_ZERO;
+}
+
+function repositoryFailure(g: Gate, ran: Ran): Op<Step> {
+  return op('gate-repository-failure')(async (ctx) => {
+    const file = groupLogFileOf(ran.stdout, 'repository');
+    const logs = [ran.log, ...(file === undefined ? [] : [file])];
+    const text = (await ctx.use(repositoryLogOf(g))) ?? '';
+    const tasks = failedTasksOf(text);
+    const lint = changedLintTaskOf(tasks);
+    if (!changedLintFailedIn(text)) {
+      return followUp('preflight', 'the group repository failed', logs);
+    }
+    const full = lint?.fullLog;
+    const fullText = full === undefined ? '' : ((await ctx.use(readOf(g, full))) ?? '');
+    const others = tasks.filter((task) => task !== lint).length;
+    const setup = `${text}\n${fullText}`.includes(NOT_LINTED);
+    const why = lintWhy(others, setup);
+    return followUp('preflight', why, [...logs, ...(full === undefined ? [] : [full])]);
+  });
+}
+
+function lintMissing(g: Gate): Op<boolean> {
+  return op('gate-lint-missing')(async (ctx) => {
+    const text = await ctx.use(repositoryLogOf(g));
+    return text === undefined || !changedLintRanIn(text);
   });
 }
 
 function groupFailure(g: Gate, ran: Ran, group: string): Op<Step> {
   return op('gate-group-failure')(async (ctx) => {
+    if (group === 'repository') return ctx.use(repositoryFailure(g, ran));
     const file = groupLogFileOf(ran.stdout, group);
-    const logs = [ran.log, ...(file === undefined ? [] : [file])];
-    const lint = group === 'repository' && (await ctx.use(repositoryLintFailed(g)));
-    return followUp('preflight', lint ? LINT_NOT_ZERO : `the group ${group} failed`, logs);
+    return followUp('preflight', `the group ${group} failed`, [
+      ran.log,
+      ...(file === undefined ? [] : [file]),
+    ]);
   });
 }
 
 function settledGroups(g: Gate, ran: Ran): Op<readonly GroupLine[]> {
   return op('gate-settled-groups')(async (ctx) => {
     let groups = parsePreflight(ran.stdout);
-    for (const line of groups.filter((entry) => !entry.ok)) {
+    for (const line of groups.filter((entry) => !entry.ok && entry.name === RERUN_GROUP)) {
       if (await ctx.use(rerunTimedOut(g, ran, line.name))) {
         groups = groups.map((entry) => (entry.name === line.name ? { ...entry, ok: true } : entry));
       }
@@ -91,6 +139,7 @@ export function preflight(g: Gate): Op<Step> {
     const groups = await ctx.use(settledGroups(g, ran));
     const verdict = preflightVerdict(g.i.state, groups, g.i.expectedRedFailures);
     if (verdict.kind === 'fail') return ctx.use(groupFailure(g, ran, verdict.group));
+    if (await ctx.use(lintMissing(g))) return followUp('preflight', LINT_NOT_RUN, [ran.log]);
     if (verdict.kind !== 'red-check') return { kind: 'ok' };
     const outside = await ctx.use(redFailuresOutside(g, ran));
     return outside.length === 0

@@ -197,16 +197,67 @@ export function sessionPushed(input: {
 }
 
 const ESCAPE_CODE = 27;
-const FAILED_TASK: Readonly<RegExp> = Object.freeze(
-  /^(?:\s*✖\s+nx run |- )tools:changed-lint\s*$/mu,
+const CHANGED_LINT_TASK = 'tools:changed-lint';
+const FAILED_MARK: Readonly<RegExp> = Object.freeze(/^\s*✖\s+nx run (\S+)\s*$/u);
+const FULL_LOG: Readonly<RegExp> = Object.freeze(/^\s*full log:\s*(\S.*?)\s*$/u);
+const FAILED_LIST_ITEM: Readonly<RegExp> = Object.freeze(/^-\s+(\S+)\s*$/u);
+const PASSED_MARK: Readonly<RegExp> = Object.freeze(
+  /^[✔✓]\s+nx run tools:changed-lint(?:\s+\[[^\]]*\])?\s*$/mu,
 );
 
-function uncolored(text: string): string {
+export interface FailedTask {
+  readonly name: string;
+  readonly fullLog: string | undefined;
+}
+
+export function uncolored(text: string): string {
   const escape = String.fromCodePoint(ESCAPE_CODE);
   return text.replaceAll(new RegExp(`${escape}\\[[0-9;?]*[A-Za-z]`, 'gu'), '');
 }
 
+function markedTasksOf(lines: readonly string[]): Map<string, string | undefined> {
+  const found = new Map<string, string | undefined>();
+  for (const [at, line] of lines.entries()) {
+    const marked = FAILED_MARK.exec(line)?.[1];
+    if (marked === undefined) continue;
+    const full = FULL_LOG.exec(lines[at + 1] ?? '')?.[1];
+    found.set(marked, full ?? found.get(marked));
+  }
+  return found;
+}
+
+function listedTasksOf(lines: readonly string[]): readonly string[] {
+  const start = lines.findIndex((line) => line.trim() === 'Failed tasks:');
+  if (start < 0) return [];
+  const names: string[] = [];
+  for (const line of lines.slice(start + 1).filter((entry) => entry.trim() !== '')) {
+    const item = FAILED_LIST_ITEM.exec(line.trim())?.[1];
+    if (item === undefined) break;
+    names.push(item);
+  }
+  return names;
+}
+
+export function failedTasksOf(log: string): readonly FailedTask[] {
+  const lines = uncolored(log).split(/\r?\n/u);
+  const found = markedTasksOf(lines);
+  for (const name of listedTasksOf(lines)) if (!found.has(name)) found.set(name, undefined);
+  return [...found.entries()].map(([name, fullLog]) => ({ name, fullLog }));
+}
+
+export function changedLintTaskOf(tasks: readonly FailedTask[]): FailedTask | undefined {
+  return tasks.find((task) => task.name === CHANGED_LINT_TASK);
+}
+
+export function changedLintRanIn(log: string): boolean {
+  const plain = uncolored(log);
+  return PASSED_MARK.test(plain) || changedLintCounted(plain);
+}
+
 export function changedLintFailedIn(log: string): boolean {
   const plain = uncolored(log);
-  return FAILED_TASK.test(plain) || (changedLintCounted(plain) && !changedLintPassed(plain));
+  return (
+    changedLintTaskOf(failedTasksOf(plain)) !== undefined ||
+    (changedLintCounted(plain) && !changedLintPassed(plain))
+  );
 }
