@@ -1,8 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { StateStore } from '@better-effect/zf-ports/internal/files.ts';
+import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type { StateStore } from '@better-effect/zf-ports';
 
 export interface StateCell {
   get: () => DirectorState;

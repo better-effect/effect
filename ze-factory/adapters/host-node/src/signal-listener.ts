@@ -1,5 +1,5 @@
 import process from 'node:process';
-import type { SignalPort, Signals } from '@better-effect/zf-ports/internal/signals.ts';
+import type { SignalPort, Signals } from '@better-effect/zf-ports';
 
 export type SignalName = 'SIGINT' | 'SIGTERM' | 'SIGHUP';
 

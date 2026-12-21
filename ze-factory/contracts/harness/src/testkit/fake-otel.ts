@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 import {
   envHas,
   envSet,

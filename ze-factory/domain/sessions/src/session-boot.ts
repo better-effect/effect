@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
+import { CORE_LABELS, tried } from '@better-effect/zf-model';
 import { bottomOf, lastLine, matchDialog } from './dialogs.ts';
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import type { Dialog } from '@better-effect/zf-harness-contract';
 import { ENV_MARK, shellQuote } from './session-env.ts';
 import {
   DIALOG_PROBE_MS,
@@ -19,9 +19,8 @@ import {
   WHY_MAX,
 } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 import type { StartResult } from './session-types.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
 
 export interface BootInput {
   readonly slot: string;

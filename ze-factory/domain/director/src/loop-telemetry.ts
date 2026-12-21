@@ -1,8 +1,5 @@
-import { TELEMETRY_STALE_MS } from '@better-effect/zf-model/internal/constants.ts';
-import type {
-  TelemetryCache,
-  TelemetryCell,
-} from '@better-effect/zf-ports/internal/telemetry-types.ts';
+import { TELEMETRY_STALE_MS } from '@better-effect/zf-model';
+import type { TelemetryCache, TelemetryCell } from '@better-effect/zf-ports';
 
 export function rowFor(
   cache: TelemetryCache | undefined,

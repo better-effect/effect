@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { attempt } from '@better-effect/zf-model';
+import type { StateError, RunRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
-import type { RunRecord } from '@better-effect/zf-model/internal/model.ts';
-import { scratchRootOf } from '@better-effect/zf-worktrees/internal/worktree-plan.ts';
+import { scratchRootOf } from '@better-effect/zf-worktrees';
 
 export type WorktreeEnd =
   | { readonly path: string; readonly kind: 'removed' | 'gone' }

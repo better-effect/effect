@@ -3,9 +3,9 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { constant, lineOf } from './check-line.ts';
 import type { CheckLine } from './check-line.ts';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model/internal/model.ts';
-import type { Command, DirectorConfig } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
+import type { Command, DirectorConfig } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
 
 export const SETUP_LIMIT_MS = 300_000;
 export const MAX_REASONS = 3;

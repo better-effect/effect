@@ -200,19 +200,16 @@
         "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
-        "{projectRoot}/scripts/zf-extract*.ts",
-        "{projectRoot}/scripts/airlocks/zf-extract-io.ts",
-        "{projectRoot}/scripts/test/zf-extract*",
-        "{workspaceRoot}/ze-factory/legacy/process-docs/src/**/*.ts",
-        "{workspaceRoot}/ze-factory/legacy/rstest.config.ts",
-        "{workspaceRoot}/ze-factory/legacy/test/**/*.spec.ts",
-        "{workspaceRoot}/ze-factory/legacy/*/project.json",
+        "{workspaceRoot}/ze-factory/support/process-docs/src/**/*.ts",
+        "{workspaceRoot}/ze-factory/support/process-docs/rstest.config.ts",
+        "{workspaceRoot}/ze-factory/support/process-docs/test/**/*.spec.ts",
+        "{workspaceRoot}/ze-factory/support/*/project.json",
         "{projectRoot}/scripts/test/support/pr-frozen.ts",
         "{projectRoot}/scripts/test/support/pr-size.ts"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check scripts/test/zf-extract",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },

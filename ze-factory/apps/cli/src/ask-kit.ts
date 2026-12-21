@@ -1,9 +1,8 @@
 import { mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import type { AnswerFile } from '@better-effect/zf-ports/internal/files.ts';
-import type { Prompter } from '@better-effect/zf-ports/internal/prompter.ts';
+import { CheckFailed } from '@better-effect/zf-model';
+import type { AnswerFile, Prompter } from '@better-effect/zf-ports';
 
 export const MAX_WRONG_ANSWERS = 3;
 export const ANSWER_CHECK = 'answer';

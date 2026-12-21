@@ -1,16 +1,14 @@
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { madeOf, noteBase, standOnce } from './loop-base.ts';
 import { dropBeat, noteFinished, startBeatFor } from './loop-memory.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import { patchSlot } from '@better-effect/zf-state';
 import { stuckCountAfter } from './watch.ts';
 import type { StuckReason } from './watch.ts';
-import type { Claimed } from '@better-effect/zf-claims/internal/claim-types.ts';
-import type { FollowUp } from '@better-effect/zf-model/internal/documents.ts';
-import type { Ownership, SendOutcome } from '@better-effect/zf-sessions/internal/launch-types.ts';
+import type { Claimed } from '@better-effect/zf-claims';
+import type { Ownership, SendOutcome } from '@better-effect/zf-sessions';
 import type { Answered, FinishRequest, FinishResult, OrderOutcome } from './steps.ts';
 
 const MAX_CAUSE = 120;

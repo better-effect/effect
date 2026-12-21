@@ -1,26 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { limitsOf } from '../../../../ze-factory/legacy/agent-director/src/limits.ts';
-import { markerTextsOf } from '../../../../ze-factory/legacy/agent-director/src/markers.ts';
-import { WORK_STATE_NAMES } from '../../../../ze-factory/legacy/agent-director/src/constants.ts';
-import { routeDocProblems } from '../../../../ze-factory/legacy/agent-director/src/route-docs.ts';
 import {
-  REQUIRED_INPUTS,
-  ROUTE_LINES,
-} from '../../../../ze-factory/legacy/agent-director/src/route.ts';
-import {
+  limitsOf,
+  markerTextsOf,
+  routeDocProblems,
   parseTransitions,
   stagesOf,
-} from '../../../../ze-factory/legacy/agent-director/src/transition-docs.ts';
-import {
   allowedEffectsOf,
   notWorkerRows,
-} from '../../../../ze-factory/legacy/agent-director/src/transition-rows.ts';
-import {
   markerKeyOf,
   markerPrefixesOf,
-} from '../../../../ze-factory/legacy/agent-director/src/route-facts.ts';
+} from '@better-effect/zf-process-rules';
+import { WORK_STATE_NAMES } from '@better-effect/zf-model';
+import { REQUIRED_INPUTS, ROUTE_LINES } from '@better-effect/zf-work-order';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const ROUTES = 'ai-sdlc/routes';

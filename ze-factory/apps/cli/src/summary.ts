@@ -3,16 +3,9 @@ import type { Op } from '@better-effect/kernel';
 import { orElse } from '@better-effect/core';
 import { constant } from './check-line.ts';
 import type { CheckLine, MachineReport } from './checks.ts';
-import { Declined } from '@better-effect/zf-model/internal/errors.ts';
-import {
-  VENDOR_LINE,
-  isLive,
-  jobSlotNameOf,
-  newestLease,
-  twinOf,
-} from '@better-effect/zf-jobs/internal/job-lease.ts';
-import type { JobLease } from '@better-effect/zf-jobs/internal/job-lease.ts';
-import { DEFAULT_BASE_REF } from '@better-effect/zf-model/internal/model.ts';
+import { Declined, DEFAULT_BASE_REF } from '@better-effect/zf-model';
+import { VENDOR_LINE, isLive, jobSlotNameOf, newestLease, twinOf } from '@better-effect/zf-jobs';
+import type { JobLease } from '@better-effect/zf-jobs';
 import type {
   Answer,
   DirectorState,
@@ -22,9 +15,9 @@ import type {
   JobChoice,
   JobLine,
   SlotRecord,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { Prompter } from '@better-effect/zf-ports/internal/prompter.ts';
-import { spaceLine } from '@better-effect/zf-sessions/internal/space.ts';
+} from '@better-effect/zf-model';
+import type { Prompter } from '@better-effect/zf-ports';
+import { spaceLine } from '@better-effect/zf-sessions';
 
 export const GO_PROMPT = 'Type go to start. Any other answer starts nothing.';
 export const NOTHING_STARTED = 'Nothing started.';

@@ -3,28 +3,22 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { checked, constant, firstLine, lateLine, lineOf, within } from './check-line.ts';
 import type { CheckLine, Failing } from './check-line.ts';
-import { checkCore } from '@better-effect/zf-session-host-herdr/internal/contract-gaps.ts';
-import type { CoreGaps } from '@better-effect/zf-session-host-herdr/internal/contract-gaps.ts';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
-import type { CoreError } from '@better-effect/zf-model/internal/errors.ts';
+import { checkCore } from '@better-effect/zf-session-host-herdr';
+import type { CoreGaps } from '@better-effect/zf-session-host-herdr';
+import { CORE_CODES } from '@better-effect/zf-model';
+import type { CoreError, DirectorConfig, Environment } from '@better-effect/zf-model';
 import { harnessChecks } from './harness-checks.ts';
 import type { UsableHarness } from './harness-checks.ts';
-import type { DirectorConfig, Environment } from '@better-effect/zf-model/internal/model.ts';
-import { policyOf } from '@better-effect/zf-eligibility/internal/models-policy.ts';
-import type { ModelsPolicy } from '@better-effect/zf-eligibility/internal/models-policy.ts';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import { DEFAULT_SHELL, shellKindOf } from '@better-effect/zf-sessions/internal/session-env.ts';
+import { policyOf } from '@better-effect/zf-eligibility';
+import type { ModelsPolicy } from '@better-effect/zf-eligibility';
+import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
+import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
+import { DEFAULT_SHELL, shellKindOf } from '@better-effect/zf-sessions';
 import { telemetryStep } from './telemetry-check.ts';
 
 export { checkCore };
-export type {
-  ContractGaps,
-  CoreGaps,
-} from '@better-effect/zf-session-host-herdr/internal/contract-gaps.ts';
+export type { ContractGaps, CoreGaps } from '@better-effect/zf-session-host-herdr';
 export type { CheckID, CheckLevel, CheckLine } from './check-line.ts';
 export type { UsableHarness } from './harness-checks.ts';
 

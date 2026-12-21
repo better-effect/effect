@@ -7,10 +7,11 @@ import type {
   PullCheck,
   PullSnapshot,
   QueueState,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { FailureClass, WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+  TrackerError,
+  FailureClass,
+  WorkState,
+} from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
 
 export type CheckState = 'success' | 'failure' | 'pending' | 'skipped';
 export type SnapshotRead = 'issue' | 'pull' | 'dependencies' | 'queue-state';

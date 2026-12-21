@@ -1,4 +1,4 @@
-import type { FollowUp } from '@better-effect/zf-model/internal/documents.ts';
+import type { FollowUp } from '@better-effect/zf-model';
 
 export const LINE_MAX = 2_000;
 export const TEST_REQUEST =

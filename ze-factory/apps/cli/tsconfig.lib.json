@@ -84,7 +84,7 @@
       "path": "../worker-report/tsconfig.lib.json"
     },
     {
-      "path": "../../legacy/pick/tsconfig.lib.json"
+      "path": "../../support/pick/tsconfig.lib.json"
     },
     {
       "path": "../../adapters/telemetry/tsconfig.lib.json"

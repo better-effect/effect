@@ -1,8 +1,8 @@
 import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
 import type { Board, Pick } from '@better-effect/tools-pick';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { LimitRead } from '@better-effect/zf-process-rules/internal/limits.ts';
+import type { Agent } from '@better-effect/zf-session-host-contract';
+import type { DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type { LimitRead } from '@better-effect/zf-process-rules';
 
 export const PICK_LIMIT = 20;
 export const NOT_COUNTED: readonly string[] = Object.freeze([

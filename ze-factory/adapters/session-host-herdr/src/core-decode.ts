@@ -7,18 +7,10 @@ import {
   propertyOf,
 } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
-import {
-  isShellName,
-  ownedBy,
-} from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import type { ProgramLookup } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import type { AgentStatus, TerminalPlace } from '@better-effect/zf-model/internal/model.ts';
-import type {
-  Agent,
-  TerminalRow,
-} from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import { CORE_LABELS, CORE_CODES } from '@better-effect/zf-model';
+import { isShellName, ownedBy } from '@better-effect/zf-session-host-contract';
+import type { ProgramLookup, Agent, TerminalRow } from '@better-effect/zf-session-host-contract';
+import type { AgentStatus, TerminalPlace } from '@better-effect/zf-model';
 
 export const CORE_METHODS: readonly string[] = Object.freeze([
   'hello',

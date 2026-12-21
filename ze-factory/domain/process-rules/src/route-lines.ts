@@ -1,4 +1,4 @@
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import type { WorkState } from '@better-effect/zf-model';
 
 export type RouteFile =
   | 'by-state'

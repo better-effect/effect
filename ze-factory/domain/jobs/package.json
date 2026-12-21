@@ -19,12 +19,6 @@
       "import": "./src/testkit/index.ts",
       "default": "./src/testkit/index.ts"
     },
-    "./internal/*": {
-      "@better-effect/source": "./src/*",
-      "types": "./src/*",
-      "import": "./src/*",
-      "default": "./src/*"
-    },
     "./package.json": "./package.json"
   },
   "dependencies": {
@@ -40,6 +34,9 @@
     "@better-effect/zf-state": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*",
     "@better-effect/zf-work-order": "workspace:*"
+  },
+  "devDependencies": {
+    "@better-effect/zf-harness-contract": "workspace:*"
   },
   "engines": {
     "node": ">=24"

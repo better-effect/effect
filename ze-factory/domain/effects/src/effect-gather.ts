@@ -1,20 +1,19 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import type { ItemSnapshot, ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import { attempt } from '@better-effect/zf-model';
+import type { ItemSnapshot, ResultEffect, GitError, TrackerError } from '@better-effect/zf-model';
 import type { CheckFacts, ItemMarker } from './effect-checks.ts';
 import {
   itemMarkersOf,
   newestOfKey,
-} from '@better-effect/zf-process-rules/internal/marker-keys.ts';
+  MARKER_LINES,
+  parseMarker,
+  grantLinkOf,
+  evidenceOf,
+} from '@better-effect/zf-process-rules';
 import type { EffectDeps, EffectInput } from './effect-types.ts';
 import { stageOf } from './effect-own.ts';
-import type { GitError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import { MARKER_LINES } from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import type { MarkerKey } from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import { parseMarker } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { grantLinkOf } from '@better-effect/zf-process-rules/internal/grant-url.ts';
-import { evidenceOf } from '@better-effect/zf-process-rules/internal/swap-evidence.ts';
+import type { MarkerKey } from '@better-effect/zf-process-rules';
 import type { SwapFacts } from './transitions.ts';
 
 export interface Gathered {

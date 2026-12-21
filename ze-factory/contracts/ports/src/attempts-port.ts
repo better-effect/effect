@@ -1,5 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError } from '@better-effect/zf-model';
 
 export interface AttemptLedger {
   readonly count: (issue: number, action: string) => Op<number, StateError>;

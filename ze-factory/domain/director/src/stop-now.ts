@@ -1,9 +1,8 @@
 import { all, any, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { EndReason, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import { CORE_LABELS } from '@better-effect/zf-model';
+import type { StateError, EndReason, SlotRecord } from '@better-effect/zf-model';
 import {
   CLEAR_BUDGET_MS,
   SIGNAL_POLL_MS,

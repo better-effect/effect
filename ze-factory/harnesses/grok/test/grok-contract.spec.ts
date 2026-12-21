@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { harnessContractCases } from '@better-effect/zf-harness-contract/internal/testkit/cases.ts';
-import type { KitFixtures } from '@better-effect/zf-harness-contract/internal/testkit/cases.ts';
+import { harnessContractCases } from '@better-effect/zf-harness-contract/testkit';
+import type { KitFixtures } from '@better-effect/zf-harness-contract/testkit';
 import { grokHarness } from '../src/grok.ts';
 
 const NOW = Date.parse('2026-12-20T10:00:00Z');

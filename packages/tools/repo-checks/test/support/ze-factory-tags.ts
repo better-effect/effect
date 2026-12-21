@@ -21,13 +21,6 @@ const SCOPE_TAG = 'scope:tooling';
 const ZF_PREFIX = 'zf:';
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set(['node_modules', 'out-tsc', 'test']);
 
-const LEGACY_TAGS: Readonly<Record<string, string>> = Object.freeze({
-  legacy: 'zf:app',
-  'legacy/agent-director': 'zf:app',
-  'legacy/pick': 'zf:support',
-  'legacy/process-docs': 'zf:support',
-});
-
 const GROUP_TAGS: Readonly<Record<string, string>> = Object.freeze({
   contracts: 'zf:contract',
   harnesses: 'zf:harness',
@@ -44,10 +37,10 @@ const FOLDER_TAGS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function expectedTagOf(folder: string): string | undefined {
-  const exact = FOLDER_TAGS[folder] ?? LEGACY_TAGS[folder];
+  const exact = FOLDER_TAGS[folder];
   if (exact !== undefined) return exact;
   const [group = '', ...rest] = folder.split('/');
-  return group === 'legacy' || rest.length !== 1 ? undefined : GROUP_TAGS[group];
+  return rest.length !== 1 ? undefined : GROUP_TAGS[group];
 }
 
 function tagsOf(text: string): readonly unknown[] | undefined {

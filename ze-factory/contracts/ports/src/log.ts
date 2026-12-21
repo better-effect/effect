@@ -1,4 +1,4 @@
-import type { JSONValue } from '@better-effect/zf-model/internal/model.ts';
+import type { JSONValue } from '@better-effect/zf-model';
 
 export interface LogEvent {
   readonly slot?: string;

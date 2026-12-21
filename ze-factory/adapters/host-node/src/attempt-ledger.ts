@@ -8,8 +8,8 @@ import {
   removePathOf,
   writeAtomicFile,
 } from './airlocks/files-io.ts';
-import type { AttemptLedger } from '@better-effect/zf-ports/internal/attempts-port.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { AttemptLedger } from '@better-effect/zf-ports';
+import type { StateError } from '@better-effect/zf-model';
 
 export const LEDGER_FOLDER_MODE = 0o700;
 

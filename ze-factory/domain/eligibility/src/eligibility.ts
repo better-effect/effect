@@ -1,11 +1,7 @@
-import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model/internal/marker-fields.ts';
-import type {
-  Independence,
-  VendorPolicy,
-  WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
+import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
+import type { Independence, VendorPolicy, WorkState } from '@better-effect/zf-model';
 
-export type { Independence, VendorPolicy } from '@better-effect/zf-model/internal/model.ts';
+export type { Independence, VendorPolicy } from '@better-effect/zf-model';
 export type {
   Eligibility,
   SlotWorker,

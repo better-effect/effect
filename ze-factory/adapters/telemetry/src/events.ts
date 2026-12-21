@@ -5,7 +5,7 @@ import type {
   LogRecord,
   SessionEvent,
 } from '@better-effect/zf-harness-contract/otel';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 
 interface LogOwner {
   readonly harness: HarnessID;

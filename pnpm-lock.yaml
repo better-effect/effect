@@ -581,7 +581,7 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../../ze-factory/legacy/pick
+        version: link:../../../ze-factory/support/pick
 
   packages/tools/global-changes:
     dependencies:
@@ -658,7 +658,7 @@ importers:
         version: link:../io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../../ze-factory/legacy/pick
+        version: link:../../../ze-factory/support/pick
 
   packages/tools/preflight:
     dependencies:
@@ -717,10 +717,19 @@ importers:
         version: link:../preflight
       '@better-effect/tools-process-docs':
         specifier: workspace:*
-        version: link:../../../ze-factory/legacy/process-docs
+        version: link:../../../ze-factory/support/process-docs
       '@better-effect/tools-test-support':
         specifier: workspace:*
         version: link:../test-support
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../../ze-factory/contracts/model
+      '@better-effect/zf-process-rules':
+        specifier: workspace:*
+        version: link:../../../ze-factory/domain/process-rules
+      '@better-effect/zf-work-order':
+        specifier: workspace:*
+        version: link:../../../ze-factory/domain/work-order
 
   packages/tools/test-support:
     dependencies:
@@ -819,7 +828,7 @@ importers:
         version: link:../../../packages/tools/io
       '@better-effect/tools-process-docs':
         specifier: workspace:*
-        version: link:../../legacy/process-docs
+        version: link:../../support/process-docs
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
@@ -847,7 +856,7 @@ importers:
         version: link:../../../packages/tools/io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
@@ -871,7 +880,7 @@ importers:
         version: link:../../adapters/telemetry
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/tools-worker-report':
         specifier: workspace:*
         version: link:../worker-report
@@ -995,7 +1004,7 @@ importers:
         version: link:../../adapters/telemetry
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
@@ -1031,7 +1040,7 @@ importers:
         version: link:../../../packages/schedule
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
 
   ze-factory/contracts/ports:
     dependencies:
@@ -1043,7 +1052,7 @@ importers:
         version: link:../../../packages/kernel
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../model
@@ -1073,7 +1082,7 @@ importers:
         version: link:../../../packages/kernel
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/zf-eligibility':
         specifier: workspace:*
         version: link:../eligibility
@@ -1109,7 +1118,7 @@ importers:
         version: link:../../../packages/tools/io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims
@@ -1195,7 +1204,7 @@ importers:
         version: link:../../../packages/kernel
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model
@@ -1254,6 +1263,10 @@ importers:
       '@better-effect/zf-work-order':
         specifier: workspace:*
         version: link:../work-order
+    devDependencies:
+      '@better-effect/zf-harness-contract':
+        specifier: workspace:*
+        version: link:../../contracts/harness
 
   ze-factory/domain/process-rules:
     dependencies:
@@ -1331,7 +1344,7 @@ importers:
         version: link:../../../packages/tools/io
       '@better-effect/tools-pick':
         specifier: workspace:*
-        version: link:../../legacy/pick
+        version: link:../../support/pick
       '@better-effect/zf-claims':
         specifier: workspace:*
         version: link:../claims
@@ -1465,109 +1478,7 @@ importers:
         specifier: workspace:*
         version: link:../../support/testkit
 
-  ze-factory/legacy/agent-director:
-    dependencies:
-      '@better-effect/core':
-        specifier: workspace:*
-        version: link:../../../packages/core
-      '@better-effect/kernel':
-        specifier: workspace:*
-        version: link:../../../packages/kernel
-      '@better-effect/schedule':
-        specifier: workspace:*
-        version: link:../../../packages/schedule
-      '@better-effect/tools-io':
-        specifier: workspace:*
-        version: link:../../../packages/tools/io
-      '@better-effect/tools-otel-report':
-        specifier: workspace:*
-        version: link:../../adapters/telemetry
-      '@better-effect/tools-pick':
-        specifier: workspace:*
-        version: link:../pick
-      '@better-effect/tools-worker-report':
-        specifier: workspace:*
-        version: link:../../apps/worker-report
-      '@better-effect/zf-claims':
-        specifier: workspace:*
-        version: link:../../domain/claims
-      '@better-effect/zf-cli':
-        specifier: workspace:*
-        version: link:../../apps/cli
-      '@better-effect/zf-director':
-        specifier: workspace:*
-        version: link:../../domain/director
-      '@better-effect/zf-effects':
-        specifier: workspace:*
-        version: link:../../domain/effects
-      '@better-effect/zf-eligibility':
-        specifier: workspace:*
-        version: link:../../domain/eligibility
-      '@better-effect/zf-gates':
-        specifier: workspace:*
-        version: link:../../domain/gates
-      '@better-effect/zf-git':
-        specifier: workspace:*
-        version: link:../../adapters/git
-      '@better-effect/zf-harness-claude':
-        specifier: workspace:*
-        version: link:../../harnesses/claude
-      '@better-effect/zf-harness-codex':
-        specifier: workspace:*
-        version: link:../../harnesses/codex
-      '@better-effect/zf-harness-contract':
-        specifier: workspace:*
-        version: link:../../contracts/harness
-      '@better-effect/zf-harness-grok':
-        specifier: workspace:*
-        version: link:../../harnesses/grok
-      '@better-effect/zf-harness-opencode':
-        specifier: workspace:*
-        version: link:../../harnesses/opencode
-      '@better-effect/zf-host-node':
-        specifier: workspace:*
-        version: link:../../adapters/host-node
-      '@better-effect/zf-jobs':
-        specifier: workspace:*
-        version: link:../../domain/jobs
-      '@better-effect/zf-model':
-        specifier: workspace:*
-        version: link:../../contracts/model
-      '@better-effect/zf-ports':
-        specifier: workspace:*
-        version: link:../../contracts/ports
-      '@better-effect/zf-process-rules':
-        specifier: workspace:*
-        version: link:../../domain/process-rules
-      '@better-effect/zf-registry':
-        specifier: workspace:*
-        version: link:../../apps/registry
-      '@better-effect/zf-session-host-contract':
-        specifier: workspace:*
-        version: link:../../contracts/session-host
-      '@better-effect/zf-session-host-herdr':
-        specifier: workspace:*
-        version: link:../../adapters/session-host-herdr
-      '@better-effect/zf-sessions':
-        specifier: workspace:*
-        version: link:../../domain/sessions
-      '@better-effect/zf-state':
-        specifier: workspace:*
-        version: link:../../domain/state
-      '@better-effect/zf-testkit':
-        specifier: workspace:*
-        version: link:../../support/testkit
-      '@better-effect/zf-tracker-github':
-        specifier: workspace:*
-        version: link:../../adapters/tracker-github
-      '@better-effect/zf-work-order':
-        specifier: workspace:*
-        version: link:../../domain/work-order
-      '@better-effect/zf-worktrees':
-        specifier: workspace:*
-        version: link:../../domain/worktrees
-
-  ze-factory/legacy/pick:
+  ze-factory/support/pick:
     dependencies:
       '@better-effect/cache':
         specifier: workspace:*
@@ -1585,7 +1496,7 @@ importers:
         specifier: workspace:*
         version: link:../../../packages/tools/io
 
-  ze-factory/legacy/process-docs:
+  ze-factory/support/process-docs:
     dependencies:
       '@better-effect/kernel':
         specifier: workspace:*
@@ -1593,6 +1504,10 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io
+    devDependencies:
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
 
   ze-factory/support/testkit:
     dependencies:
@@ -1605,6 +1520,9 @@ importers:
       '@better-effect/tools-io':
         specifier: workspace:*
         version: link:../../../packages/tools/io
+      '@better-effect/tools-pick':
+        specifier: workspace:*
+        version: link:../pick
       '@better-effect/zf-model':
         specifier: workspace:*
         version: link:../../contracts/model

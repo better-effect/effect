@@ -1,14 +1,10 @@
 import type { Op } from '@better-effect/kernel';
-import type { Usage } from '@better-effect/zf-model/internal/documents.ts';
-import type { GitError, StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { Usage, GitError, StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import type { LeaseMemory, LeasePorts } from './job-lease.ts';
 import type { JobOrderPorts } from './job-order.ts';
-import type { Line } from '@better-effect/zf-sessions/internal/launch-lines.ts';
-import { leaseUntilOf, startedAtOf } from '@better-effect/zf-model/internal/model.ts';
-import type { JobName, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { LaunchCause, SendOutcome } from '@better-effect/zf-sessions/internal/launch-types.ts';
-import type { ClearOutcome } from '@better-effect/zf-sessions/internal/session-types.ts';
+import type { Line, LaunchCause, SendOutcome, ClearOutcome } from '@better-effect/zf-sessions';
+import { leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
 
 export const MINUTE_MS = 60_000;
 export const MIN_PASS_MS = 1_800_000;

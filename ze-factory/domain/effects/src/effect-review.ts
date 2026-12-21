@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import { attempt } from '@better-effect/zf-model';
+import type { ResultEffect } from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
 
 export type ReviewRead =
   | {

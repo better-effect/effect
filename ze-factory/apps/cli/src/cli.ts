@@ -12,18 +12,12 @@ import {
   CheckFailed,
   DirectorRunning,
   UsageError,
-} from '@better-effect/zf-model/internal/errors.ts';
-import type { Declined, GitError, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { parseFlags } from './flags.ts';
-import { confirmAndMove } from './go-move.ts';
-import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
-import type { HarnessSource } from './cli-harnesses.ts';
+  CORE_TESTED_VERSION,
+} from '@better-effect/zf-model';
 import type {
-  HarnessFactory,
-  HarnessPlugin,
-} from '@better-effect/zf-harness-contract/internal/contract.ts';
-import { CORE_TESTED_VERSION } from '@better-effect/zf-model/internal/model.ts';
-import type {
+  Declined,
+  GitError,
+  StateError,
   Answer,
   AnswerLine,
   Command,
@@ -32,18 +26,16 @@ import type {
   Environment,
   Flags,
   StartPlan,
-} from '@better-effect/zf-model/internal/model.ts';
-import {
-  repositoryOf,
-  vendorPolicyOf,
-} from '@better-effect/zf-eligibility/internal/models-policy.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import type { DirectorFiles } from '@better-effect/zf-ports/internal/files.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { Prompter } from '@better-effect/zf-ports/internal/prompter.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import { spaceOf } from '@better-effect/zf-sessions/internal/space.ts';
+} from '@better-effect/zf-model';
+import { parseFlags } from './flags.ts';
+import { confirmAndMove } from './go-move.ts';
+import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
+import type { HarnessSource } from './cli-harnesses.ts';
+import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
+import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
+import { spaceOf } from '@better-effect/zf-sessions';
 import { checkLine, statusLines, summaryLines } from './summary.ts';
 import type { HarnessNotice, JobSummaryInput } from './summary.ts';
 

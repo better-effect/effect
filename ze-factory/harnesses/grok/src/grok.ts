@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { LoginKind } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import type { LoginKind } from '@better-effect/zf-model';
+import type { Exec, ExecOutput } from '@better-effect/zf-ports';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import {
   anyLineProof,
   EXIT_TWICE,
@@ -10,7 +10,7 @@ import {
   outputOf,
   plainText,
   pluginOf,
-} from '@better-effect/zf-harness-contract/internal/shared.ts';
+} from '@better-effect/zf-harness-contract';
 import { grokTarget, grokTelemetry } from './otel/index.ts';
 
 export const GROK_DOCS = 'https://grok.com/product/build';

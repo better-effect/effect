@@ -3,8 +3,8 @@ import type { SyncResult } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import { OtelReportError } from './errors.ts';
 import type { PromptLine, ScanFile, ScanJob } from './lean-model.ts';
-import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import { isHarnessID } from '@better-effect/zf-model';
+import type { HarnessID } from '@better-effect/zf-model';
 import type { UsageEvent } from './model.ts';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 

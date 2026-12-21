@@ -5,14 +5,17 @@ import type { MachineReport } from './checks.ts';
 import { askJobs } from './choose-jobs.ts';
 import type { JobsAsked } from './choose-jobs.ts';
 import type { AskDeps } from './ask-kit.ts';
-import type { CheckFailed, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { leasesOf } from '@better-effect/zf-jobs/internal/job-lease.ts';
-import type { JobLease } from '@better-effect/zf-jobs/internal/job-lease.ts';
-import { jobIntervals } from '@better-effect/zf-jobs/internal/jobs.ts';
-import { agentIDOf } from '@better-effect/zf-model/internal/model.ts';
-import type { Answer, DirectorConfig, Flags } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorFiles } from '@better-effect/zf-ports/internal/files.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import type {
+  CheckFailed,
+  StateError,
+  Answer,
+  DirectorConfig,
+  Flags,
+} from '@better-effect/zf-model';
+import { leasesOf, jobIntervals } from '@better-effect/zf-jobs';
+import type { JobLease } from '@better-effect/zf-jobs';
+import { agentIDOf } from '@better-effect/zf-model';
+import type { DirectorFiles, TrackerPort } from '@better-effect/zf-ports';
 import type { JobSummaryInput } from './summary.ts';
 
 export interface JobStart {

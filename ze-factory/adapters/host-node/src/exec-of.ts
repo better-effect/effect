@@ -2,12 +2,10 @@ import { timeout } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { execCall } from './airlocks/exec-call.ts';
-import { KILL_GRACE_MS } from '@better-effect/zf-model/internal/constants.ts';
-import type { ExecError } from '@better-effect/zf-model/internal/errors.ts';
+import { KILL_GRACE_MS } from '@better-effect/zf-model';
+import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-model';
 import { timeoutFailure } from './exec-run.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 export interface ExecOptions {
   readonly killGrace?: number;

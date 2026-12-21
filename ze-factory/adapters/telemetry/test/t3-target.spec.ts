@@ -1,7 +1,6 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { memorySetup } from '@better-effect/zf-harness-contract/testkit';
-import { fakeHarness } from '@better-effect/zf-harness-contract/internal/testkit/fake.ts';
+import { memorySetup, fakeHarness } from '@better-effect/zf-harness-contract/testkit';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { t3Observed, t3TargetFor, t3Want } from '../src/setup-t3.ts';
 

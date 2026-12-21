@@ -1,14 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import type { Receipt } from '@better-effect/zf-state/internal/effect-ledger.ts';
+import { attempt, TrackerError } from '@better-effect/zf-model';
+import type { Receipt } from '@better-effect/zf-state';
 import type { WriteFailure, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { writeEffect } from './effect-write.ts';
 
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { FailureClass } from '@better-effect/zf-model/internal/model.ts';
+import type { StateError, FailureClass } from '@better-effect/zf-model';
 
 export type Written =
   | { readonly kind: 'ok'; readonly receipt: Receipt }

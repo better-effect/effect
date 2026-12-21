@@ -1,4 +1,4 @@
-import type { EffectKind, WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
+import type { EffectKind, WorkOrder } from '@better-effect/zf-model';
 import type { Held } from './finish-common.ts';
 import type { FinishDeps, MadeResult } from './finish-types.ts';
 

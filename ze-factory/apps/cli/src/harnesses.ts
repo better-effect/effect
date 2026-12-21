@@ -1,9 +1,9 @@
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 import type {
   HarnessFactory,
   HarnessHost,
   HarnessPlugin,
-} from '@better-effect/zf-harness-contract/internal/contract.ts';
+} from '@better-effect/zf-harness-contract';
 import { HARNESSES } from '@better-effect/zf-registry';
 
 export function harnessRegistry(

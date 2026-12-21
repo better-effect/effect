@@ -1,8 +1,6 @@
 import type { Op } from '@better-effect/kernel';
-import type { Continuation } from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { WorkState, WorktreeRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports/internal/git.ts';
+import type { Continuation, StateError, WorkState, WorktreeRecord } from '@better-effect/zf-model';
+import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 
 export interface Continued {
   readonly path: string;

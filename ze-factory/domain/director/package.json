@@ -13,11 +13,11 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./internal/*": {
-      "@better-effect/source": "./src/*",
-      "types": "./src/*",
-      "import": "./src/*",
-      "default": "./src/*"
+    "./testkit": {
+      "@better-effect/source": "./src/testkit/index.ts",
+      "types": "./src/testkit/index.ts",
+      "import": "./src/testkit/index.ts",
+      "default": "./src/testkit/index.ts"
     },
     "./package.json": "./package.json"
   },

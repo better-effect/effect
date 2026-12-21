@@ -12,9 +12,8 @@ import {
   readLeases,
 } from './job-lease.ts';
 import type { LeaseMemory, LeasePorts, LeaseSelf } from './job-lease.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
+import { isoOf, tried } from '@better-effect/zf-model';
 import { LEASE_WINDOW_MS } from './job-lease.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
 
 export type Confirmed = 'mine' | 'held' | 'vendor' | 'unread';
 

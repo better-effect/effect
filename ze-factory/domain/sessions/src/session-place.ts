@@ -1,22 +1,20 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { CoreError, StateError } from '@better-effect/zf-model/internal/errors.ts';
 import type {
+  CoreError,
+  StateError,
   DirectorState,
   SlotRecord,
   TerminalPlace,
-} from '@better-effect/zf-model/internal/model.ts';
-import type {
-  Agent,
-  TerminalRow,
-} from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+} from '@better-effect/zf-model';
+import type { Agent, TerminalRow } from '@better-effect/zf-session-host-contract';
 import { repairSpace } from './session-kit.ts';
 import { lostReasonOf, reopenTerminal } from './session-reopen.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
 import type { SlotChange, SlotPlan } from './slots.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import { tried, valueOp } from '@better-effect/zf-model/internal/try-op.ts';
+import { patchSlot } from '@better-effect/zf-state';
+import { tried, valueOp } from '@better-effect/zf-model';
 
 export const RECOVER_WHY = 'another life of the session; the recover decides';
 

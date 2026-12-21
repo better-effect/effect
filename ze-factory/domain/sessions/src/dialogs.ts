@@ -1,5 +1,5 @@
-import { freshOf } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { Dialog, DialogPhase } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import { freshOf } from '@better-effect/zf-harness-contract';
+import type { Dialog, DialogPhase } from '@better-effect/zf-harness-contract';
 
 export const BOTTOM_LINES = 15;
 export const DIALOG_LINES = 5;

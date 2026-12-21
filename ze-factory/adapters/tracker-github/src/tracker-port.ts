@@ -1,11 +1,8 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
-import type { TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import type { TrackerError, Command, TrackerComment } from '@better-effect/zf-model';
+import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import {
   decodeAll,
   linesOf,
@@ -22,7 +19,7 @@ import {
   toThreadID,
   unreadable,
 } from './tracker-decode.ts';
-import { modelOfMessage } from '@better-effect/zf-model/internal/commit-model.ts';
+import { modelOfMessage } from '@better-effect/zf-model';
 import { runnerOf } from './tracker-run.ts';
 import { trackerWrites } from './tracker-writes.ts';
 

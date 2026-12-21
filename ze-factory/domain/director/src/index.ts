@@ -1,1 +1,7 @@
-export {};
+export { runDryRun } from './dry-run.ts';
+export type { MadeResult } from './finish-types.ts';
+export type { DirectorEnd, LoopDeps } from './loop-context.ts';
+export { rowFor } from './loop-telemetry.ts';
+export { runDirector } from './loop.ts';
+export { capsReached } from './stop-policy.ts';
+export { stepsOf } from './wiring.ts';

@@ -3,18 +3,19 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { prepareWorktree } from '@better-effect/zf-worktrees/internal/prepare.ts';
+import { RUN_FILES, attemptGit } from '@better-effect/zf-model';
+import type { StateError, WorkOrder, WorkState } from '@better-effect/zf-model';
+import {
+  prepareWorktree,
+  makeWorktree,
+  takenNamesOf,
+  scratchPlan,
+  scratchRootOf,
+} from '@better-effect/zf-worktrees';
 import { input, SCRATCH_NOTE, askedOf } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, Scratched } from './request-kinds.ts';
-import type { WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
-import { attempt } from '@better-effect/zf-model/internal/serial-lock.ts';
-import { makeWorktree, takenNamesOf } from '@better-effect/zf-worktrees/internal/worktree.ts';
-import { scratchPlan, scratchRootOf } from '@better-effect/zf-worktrees/internal/worktree-plan.ts';
-import type { ScratchBase } from '@better-effect/zf-worktrees/internal/worktree-plan.ts';
+import type { RunFiles } from '@better-effect/zf-state';
+import type { ScratchBase } from '@better-effect/zf-worktrees';
 
 const CONFLICT_CODES: readonly string[] = Object.freeze(['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']);
 
@@ -58,7 +59,7 @@ function preflight(
 ): Op<string | undefined> {
   return op('scratch-preflight')(async (ctx) => {
     if (base === 'origin/main') return undefined;
-    const remote = await ctx.use(attempt(context.git.remoteHead(branch)));
+    const remote = await ctx.use(attemptGit(context.git.remoteHead(branch)));
     return remote.ok && remote.value !== undefined ? undefined : `no remote branch ${branch}`;
   });
 }
@@ -71,10 +72,10 @@ function conflictsAfterMerge(
   return op('scratch-merge')(async (ctx) => {
     if (base !== 'issue-branch-merged-with-main') return [];
     const merged = await ctx.use(
-      attempt(context.git.merge(path, 'origin/main', 'no-commit-no-ff')),
+      attemptGit(context.git.merge(path, 'origin/main', 'no-commit-no-ff')),
     );
     if (!merged.ok || merged.value !== 'conflict') return [];
-    const status = await ctx.use(attempt(context.git.status(path)));
+    const status = await ctx.use(attemptGit(context.git.status(path)));
     return status.ok ? conflictsOf(status.value) : [];
   });
 }
@@ -112,7 +113,7 @@ function listedScratches(
 function stillUsable(context: ScratchContext, listed: ListedScratch): Op<boolean> {
   return op('scratch-still-usable')(async (ctx) => {
     if (listed.base === 'issue-branch-merged-with-main') return true;
-    const status = await ctx.use(attempt(context.git.status(listed.path)));
+    const status = await ctx.use(attemptGit(context.git.status(listed.path)));
     return status.ok && status.value.length === 0;
   });
 }

@@ -2,8 +2,8 @@ import { asResult, causeOf, err, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { isRecord } from '@better-effect/kernel/guards';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import { TrackerError } from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
 import { numberField, textField, unreadable } from './tracker-decode.ts';
 
 export const BODY_FILE = '{body-file}';

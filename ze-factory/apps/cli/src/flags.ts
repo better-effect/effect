@@ -2,13 +2,8 @@ import { err, ok, settleSync } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { parseArgs } from 'node:util';
-import { UsageError } from '@better-effect/zf-model/internal/errors.ts';
-import {
-  DEFAULT_BASE_REF,
-  JOB_NAMES,
-  WORK_STATE_NAMES,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { Flags, JobName, WorkState } from '@better-effect/zf-model/internal/model.ts';
+import { UsageError, DEFAULT_BASE_REF, JOB_NAMES, WORK_STATE_NAMES } from '@better-effect/zf-model';
+import type { Flags, JobName, WorkState } from '@better-effect/zf-model';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);

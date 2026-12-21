@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { refIsIn } from '@better-effect/zf-claims/internal/claim-io.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { refIsIn } from '@better-effect/zf-claims';
+import type { StateError, RunRecord } from '@better-effect/zf-model';
 import {
   LEASE_BEAT_MS,
   dropRun,
@@ -24,9 +24,8 @@ import type {
   ReleaseResult,
   SlotLeaseMemory,
 } from './job-lease.ts';
-import type { RunRecord } from '@better-effect/zf-model/internal/model.ts';
 import { confirmLease, postLease } from './job-post.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { tried } from '@better-effect/zf-model';
 
 export interface BeatInput {
   readonly self: LeaseSelf;

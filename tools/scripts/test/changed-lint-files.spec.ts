@@ -107,36 +107,32 @@ describe('[changed-lint-files] the files a change touches', () => {
     expect(outside.filter(inScope)).toStrictEqual([]);
   });
 
-  it('[CLF-12] sources of an AI SDLC tool package and the AI SDLC tool tests under ze-factory/legacy are in scope, their config is not, and the old place is no longer a source', () => {
+  it('[CLF-12] sources and tests of the support packages pick and process-docs under ze-factory/support are in scope, their config is not, and the old place is no longer a source', () => {
     const inside = [
-      'ze-factory/legacy/pick/src/x.ts',
-      'ze-factory/legacy/pick/src/airlocks/b.ts',
-      'ze-factory/legacy/test/x.spec.ts',
-      'ze-factory/legacy/test/support/y.ts',
+      'ze-factory/support/pick/src/x.ts',
+      'ze-factory/support/pick/src/airlocks/b.ts',
+      'ze-factory/support/process-docs/test/x.spec.ts',
+      'ze-factory/support/pick/test/support/y.ts',
     ];
     const outside = [
-      'ze-factory/legacy/rstest.config.ts',
-      'ze-factory/legacy/pick/project.json',
-      'ze-factory/legacy/test/fixtures/x.ts',
+      'ze-factory/support/pick/rstest.config.ts',
+      'ze-factory/support/pick/project.json',
+      'ze-factory/legacy/test/x.spec.ts',
       'packages/ai-sdlc/tools/pick/src/x.ts',
     ];
     expect(inside.filter(inScope)).toStrictEqual(inside);
     expect(outside.filter(inScope)).toStrictEqual([]);
   });
 
-  it('[CLF-13] sources and tests of a ze-factory package and the legacy tests are in scope, their config, manifests, fixtures and a third level are not', () => {
+  it('[CLF-13] sources and tests of a ze-factory package are in scope, their config, manifests and a third level are not', () => {
     const inside = [
-      'ze-factory/legacy/agent-director/src/x.ts',
-      'ze-factory/legacy/test/x.spec.ts',
-      'ze-factory/legacy/test/support/y.ts',
       'ze-factory/contracts/model/test/x.spec.ts',
       'ze-factory/contracts/model/src/airlocks/b.ts',
     ];
     const outside = [
-      'ze-factory/legacy/rstest.config.ts',
+      'ze-factory/contracts/model/rstest.config.ts',
       'ze-factory/contracts/model/project.json',
       'ze-factory/README.md',
-      'ze-factory/legacy/test/fixtures/x.ts',
       'ze-factory/a/b/c/src/x.ts',
       'ze-factory/x.ts',
     ];

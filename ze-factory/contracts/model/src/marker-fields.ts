@@ -20,6 +20,6 @@ export function countOrNone(text: string | undefined): number | undefined {
   return text !== undefined && /^\d+$/u.test(text) ? Number(text) : undefined;
 }
 
-export function listOf(text: string): readonly string[] {
+export function markerListOf(text: string): readonly string[] {
   return text === 'none' || text === '' ? [] : text.split(',');
 }

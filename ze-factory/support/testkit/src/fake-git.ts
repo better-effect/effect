@@ -1,0 +1,141 @@
+import { err, ok } from '@better-effect/kernel';
+import type { OpResult } from '@better-effect/kernel';
+import { GitError } from '@better-effect/zf-model';
+import type { Environment } from '@better-effect/zf-model';
+import type {
+  GitPort,
+  LocalBranch,
+  MergeMode,
+  ProcessEntry,
+  WorktreeAdd,
+  WorktreeEntry,
+} from '@better-effect/zf-ports';
+import { bench } from './fake-bench.ts';
+import type { Call } from './fake-bench.ts';
+
+export const FAKE_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+export interface GitSeed {
+  readonly head?: string;
+  readonly status?: readonly string[];
+  readonly branches?: Readonly<Record<string, LocalBranch>>;
+  readonly remote?: Readonly<Record<string, string>>;
+  readonly worktrees?: readonly WorktreeEntry[];
+  readonly files?: Readonly<Record<string, string>>;
+  readonly commonDir?: string;
+  readonly changed?: readonly string[];
+  readonly processes?: Readonly<Record<string, readonly ProcessEntry[]>>;
+  readonly merge?: 'merged' | 'conflict';
+  readonly commits?: number;
+  readonly own?: readonly string[];
+  readonly diff?: string;
+}
+
+export interface PushRecord {
+  readonly cwd: string;
+  readonly refspec: string;
+  readonly env: Environment;
+}
+
+export interface FakeGit extends GitPort {
+  readonly calls: readonly Call<keyof GitPort>[];
+  readonly pushes: readonly PushRecord[];
+  failNext: (method: keyof GitPort, stderr: string) => void;
+}
+
+export function fakeGit(seed: GitSeed = {}): FakeGit {
+  const b = bench<keyof GitPort, GitError>();
+  const pushes: PushRecord[] = [];
+  const marks = new Map<string, string>();
+  let head = seed.head ?? FAKE_SHA;
+  let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
+  const inv = b.invoke;
+  const done = ok(undefined);
+  const shaOf = (ref: string): string | undefined =>
+    seed.remote?.[ref] ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
+  const treeFor = (input: WorktreeAdd): WorktreeEntry => {
+    switch (input.kind) {
+      case 'new-branch':
+        return { path: input.path, head: shaOf(input.base) ?? head, branch: input.branch };
+      case 'branch':
+        return {
+          path: input.path,
+          head: seed.branches?.[input.branch]?.sha ?? head,
+          branch: input.branch,
+        };
+      case 'detached':
+        return {
+          path: input.path,
+          head:
+            shaOf(input.commitish) ??
+            (/^[0-9a-f]{40}$/u.test(input.commitish) ? input.commitish : head),
+          branch: undefined,
+        };
+      default:
+        return input satisfies never;
+    }
+  };
+  const mergeOf = (): OpResult<'merged' | 'conflict', GitError> => ok(seed.merge ?? 'merged');
+  return {
+    calls: b.calls,
+    pushes,
+    failNext: (method, stderr) => {
+      b.failNext(method, new GitError({ message: `fake ${method} failed`, args: [], stderr }));
+    },
+    commonDir: (cwd) => inv('commonDir', [cwd], () => ok(seed.commonDir ?? '/fake/main/.git')),
+    fetch: (refspec) => inv('fetch', refspec === undefined ? [] : [refspec], () => done),
+    status: (cwd) => inv('status', [cwd], () => ok(seed.status ?? [])),
+    head: (cwd) => inv('head', [cwd], () => ok(head)),
+    standOn: (ref) =>
+      inv('standOn', [ref], () => {
+        head = shaOf(ref) ?? head;
+        return ok(head);
+      }),
+    revParse: (ref, cwd) =>
+      inv('revParse', cwd === undefined ? [ref] : [ref, cwd], () => ok(shaOf(ref))),
+    showFile: (ref, path) => inv('showFile', [ref, path], () => ok(seed.files?.[`${ref}:${path}`])),
+    changedFiles: (from, to, paths) =>
+      inv('changedFiles', [from, to, paths], () => ok(seed.changed ?? [])),
+    diff: (cwd, range, namesOnly) =>
+      inv('diff', [cwd, range, namesOnly], () => ok(seed.diff ?? '')),
+    remoteHead: (branch) => inv('remoteHead', [branch], () => ok(seed.remote?.[branch])),
+    localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
+    worktrees: () => inv('worktrees', [], () => ok(trees)),
+    addWorktree: (input) =>
+      inv('addWorktree', [{ ...input }], () => {
+        if (trees.some((tree) => tree.path === input.path)) {
+          return err(
+            new GitError({
+              message: 'worktree path taken',
+              args: [input.path],
+              stderr: `${input.path} already exists`,
+            }),
+          );
+        }
+        trees = [...trees, treeFor(input)];
+        return done;
+      }),
+    markWorktree: (path, runID) =>
+      inv('markWorktree', [path, runID], () => {
+        marks.set(path, runID);
+        return done;
+      }),
+    readWorktreeMark: (path) => inv('readWorktreeMark', [path], () => ok(marks.get(path))),
+    processesIn: (path) => inv('processesIn', [path], () => ok(seed.processes?.[path] ?? [])),
+    removeWorktree: (path, force) =>
+      inv('removeWorktree', [path, force], () => {
+        trees = trees.filter((tree) => tree.path !== path);
+        marks.delete(path);
+        return done;
+      }),
+    merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),
+    abortMerge: (cwd) => inv('abortMerge', [cwd], () => done),
+    countCommits: (cwd, range) => inv('countCommits', [cwd, range], () => ok(seed.commits ?? 0)),
+    ownCommits: (cwd, base) => inv('ownCommits', [cwd, base], () => ok(seed.own ?? [])),
+    push: (cwd, refspec, env) =>
+      inv('push', [cwd, refspec], () => {
+        pushes.push({ cwd, refspec, env });
+        return ok(head);
+      }),
+  };
+}

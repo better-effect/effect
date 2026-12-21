@@ -43,6 +43,9 @@
     },
     {
       "path": "../../../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../contracts/harness/tsconfig.lib.json"
     }
   ]
 }

@@ -2,15 +2,10 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import type { LoginKind } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import {
-  EXIT_ONCE,
-  outputOf,
-  plainText,
-  pluginOf,
-} from '@better-effect/zf-harness-contract/internal/shared.ts';
+import type { LoginKind } from '@better-effect/zf-model';
+import type { Exec, ExecOutput } from '@better-effect/zf-ports';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
+import { EXIT_ONCE, outputOf, plainText, pluginOf } from '@better-effect/zf-harness-contract';
 import { opencodeTarget, opencodeTelemetry } from './otel/index.ts';
 
 export const OPENCODE_DOCS = 'https://opencode.ai/docs';

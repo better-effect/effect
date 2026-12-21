@@ -1,6 +1,6 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError } from '@better-effect/zf-model';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 
 export function refreshCore(context: LoopContext, memory: LoopMemory): Op<void, StateError> {

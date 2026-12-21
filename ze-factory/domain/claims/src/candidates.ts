@@ -7,9 +7,8 @@ import { PICK_LIMIT, isFree, missingFirst, orderLines } from './candidate-order.
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { noteOnce, walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { isoOf, runIDOf } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import { isoOf, runIDOf } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
 import type { SlotWalk } from './candidate-walk.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';

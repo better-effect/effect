@@ -3,23 +3,17 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord, propertyOf, isBoolean, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { LoginKind } from '@better-effect/zf-model/internal/model.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
-import type {
-  Dialog,
-  HarnessFactory,
-  HarnessHost,
-} from '@better-effect/zf-harness-contract/internal/contract.ts';
+import type { StateError, LoginKind, DeniedVariables } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
+import { tried } from '@better-effect/zf-model';
+import type { Dialog, HarnessFactory, HarnessHost } from '@better-effect/zf-harness-contract';
 import {
   anyLineProof,
   EXIT_TWICE,
   noEnv,
   outputOf,
   pluginOf,
-} from '@better-effect/zf-harness-contract/internal/shared.ts';
+} from '@better-effect/zf-harness-contract';
 import { claudeTarget, claudeTelemetry } from './otel/index.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';

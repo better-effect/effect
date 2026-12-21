@@ -6,8 +6,8 @@ import {
   LEASE_MS,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
-} from '@better-effect/zf-model/internal/constants.ts';
-import type { FailureClass, Limits, RetryBudget } from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-model';
+import type { FailureClass, Limits, RetryBudget } from '@better-effect/zf-model';
 
 export type LimitRead =
   | { readonly kind: 'valid'; readonly value: number }

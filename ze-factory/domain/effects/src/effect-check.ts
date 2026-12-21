@@ -1,5 +1,5 @@
 import { parseJson } from '@better-effect/tools-io';
-import type { EffectKind, ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import type { EffectKind, ResultEffect } from '@better-effect/zf-model';
 import {
   checkCloseComment,
   checkLabel,
@@ -16,11 +16,11 @@ import type { ReviewRead } from './effect-review.ts';
 import type { EffectOf } from './effect-types.ts';
 import {
   approvedVerdict,
-  markerKeyOf,
-  roundOf,
-} from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import { eventMarkersOf } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-import type { TransitionTable } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
+  markerKeyOfLine,
+  markerRoundOf,
+  eventMarkersOf,
+} from '@better-effect/zf-process-rules';
+import type { TransitionTable } from '@better-effect/zf-process-rules';
 import { checkClose, checkSwap } from './transitions.ts';
 import type { RowCheck } from './transitions.ts';
 
@@ -65,7 +65,7 @@ function allowedKeysOf(env: CheckEnv): string {
 
 function noMarkerWhy(marker: string, env: CheckEnv): string {
   const keys = allowedKeysOf(env);
-  const written = markerKeyOf(marker);
+  const written = markerKeyOfLine(marker);
   const text =
     written === undefined || written === 'never' ? '' : `, it is the first line of ${written}`;
   return `${marker} is no marker${text}; use one of: ${keys}`;
@@ -107,7 +107,7 @@ function verdictOf(
   const posted = env.g.markers.findLast(
     (marker) => marker.key === 'verdict-approved' || marker.key === 'verdict-changes-requested',
   );
-  const round = posted === undefined ? undefined : roundOf(posted);
+  const round = posted === undefined ? undefined : markerRoundOf(posted);
   return posted === undefined || round === undefined
     ? undefined
     : { approved: posted.key === 'verdict-approved', round };

@@ -1,17 +1,14 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
-import type { Usage } from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { CORE_LABELS, isoOf } from '@better-effect/zf-model';
+import type { Usage, StateError, JSONValue, SlotRecord } from '@better-effect/zf-model';
 import { releaseLease } from './job-beat.ts';
 import { JOB_FAILED_LIMIT, MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
 import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { JSONValue, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { Log } from '@better-effect/zf-ports/internal/log.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { Log } from '@better-effect/zf-ports';
+import { patchSlot } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
 
 const UNCOUNTED: readonly PassCause[] = Object.freeze([
   'lease-lost',

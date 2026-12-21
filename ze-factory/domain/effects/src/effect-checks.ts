@@ -1,37 +1,36 @@
 import { isRecord } from '@better-effect/kernel/guards';
-import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
-import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model/internal/marker-fields.ts';
+import type { ResultEffect, Independence, WorkState } from '@better-effect/zf-model';
+import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
 import {
   approvedVerdict,
   expectedMarkerRound,
   expectedVerdictRound,
-  markerKeyOf,
+  markerKeyOfLine,
   newestOfKey,
-} from '@better-effect/zf-process-rules/internal/marker-keys.ts';
+} from '@better-effect/zf-process-rules';
 import type {
   ItemMarker,
   MarkerKey,
   MarkerWord,
   ReviewStage,
-} from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import type { Independence, WorkState } from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-process-rules';
 
 export type {
   ItemMarker,
   MarkerKey,
   MarkerWord,
   ReviewStage,
-} from '@better-effect/zf-process-rules/internal/marker-keys.ts';
+} from '@better-effect/zf-process-rules';
 export {
   ALWAYS_MARKERS,
   expectedMarkerRound,
   expectedVerdictRound,
   itemMarkersOf,
   MARKER_LINES,
-  markerKeyOf,
+  markerKeyOfLine,
   NEVER_POSTED,
   uncoveredKeys,
-} from '@better-effect/zf-process-rules/internal/marker-keys.ts';
+} from '@better-effect/zf-process-rules';
 
 export interface CheckFacts {
   readonly state: WorkState;
@@ -245,7 +244,7 @@ export function checkMarkerBody(
   f: CheckFacts,
 ): string | undefined {
   const first = firstLineOf(body);
-  const key = markerKeyOf(first);
+  const key = markerKeyOfLine(first);
   if (marker === 'none') return key === undefined ? undefined : NONE_REASON;
   if (key === 'never') return 'claim, released and trace markers are the agent-director only';
   if (key !== marker) return `the first line is not a ${marker} marker`;

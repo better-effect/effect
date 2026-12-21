@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
-import type { EffectKind, ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import type { EffectKind, ResultEffect } from '@better-effect/zf-model';
 import type { EffectOf, WriteFailure, WriteJob } from './effect-types.ts';
-import type { Receipt } from '@better-effect/zf-state/internal/effect-ledger.ts';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import type { Receipt } from '@better-effect/zf-state';
+import { TrackerError } from '@better-effect/zf-model';
 import type { Op } from '@better-effect/kernel';
 
 export type Out = Op<Receipt, WriteFailure>;

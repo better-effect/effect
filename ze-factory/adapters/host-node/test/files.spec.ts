@@ -1,0 +1,168 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import { run as runOp } from '@better-effect/kernel';
+import type { Result } from '@better-effect/kernel';
+import { directorFiles } from '../src/airlocks/files.ts';
+import { StateError, HOME_FILES } from '@better-effect/zf-model';
+import { sampleAnswer, sampleSlot, sampleState } from '@better-effect/zf-testkit';
+
+const OWN_PID = 4242;
+const OTHER_PID = 4343;
+const DEAD_PID = 999_999;
+const RUN_ID = 'octo/mbp/mbp-worker-1@20261218T100000Z';
+
+function valueOf<A, E>(result: Result<A, E>): A {
+  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
+}
+
+function errorOf<A, E>(result: Result<A, E>): E {
+  return result.kind === 'failure'
+    ? result.error
+    : unreachable(`expected a failure, got ${result.kind}`);
+}
+
+describe('files: unit tests generated from this BDD description: Given a home folder, When the state, the answer, the lock, the stop file and a run folder are written and read, Then each write is atomic and each rule of §A8 holds', () => {
+  let folder = '';
+  let home = '';
+
+  beforeEach(() => {
+    folder = mkdtempSync(path.join(tmpdir(), 'ad-files-'));
+    home = path.join(folder, 'home');
+  });
+
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const filesOf = (pid = OWN_PID, alive: readonly number[] = [OWN_PID, OTHER_PID]) =>
+    directorFiles({
+      home,
+      commonDir: path.join(folder, 'common'),
+      scratchFolder: 'scratch',
+      pid,
+      isAlive: (candidate) => alive.includes(candidate),
+    });
+
+  it('[ADF-01] a state written is read back equal and no temp file stays', async () => {
+    const files = filesOf();
+    const state = sampleState();
+    expect(valueOf(await runOp(files.state.read()))).toBeUndefined();
+    valueOf(await runOp(files.state.write(state)));
+    expect(valueOf(await runOp(files.state.read()))).toStrictEqual(state);
+    expect(existsSync(path.join(home, `${HOME_FILES.state}.tmp-${String(OWN_PID)}`))).toBe(false);
+  });
+
+  it('[ADF-02] the answer is read as raw text and is missing before the first write', async () => {
+    const files = filesOf();
+    expect(valueOf(await runOp(files.answers.read()))).toBeUndefined();
+    const answer = sampleAnswer();
+    valueOf(await runOp(files.answers.write(answer)));
+    const text = valueOf(await runOp(files.answers.read()));
+    expect(JSON.parse(text ?? 'null')).toStrictEqual(answer);
+  });
+
+  it('[ADF-03] an invalid state is a StateError that names the field', async () => {
+    const files = filesOf();
+    const bad = { ...sampleState(), slots: [{ ...sampleSlot(), slot: 'Bad' }] };
+    valueOf(await runOp(files.state.write(sampleState())));
+    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify(bad));
+    const failure = errorOf(await runOp(files.state.read()));
+    expect(failure).toBeInstanceOf(StateError);
+    expect(failure.problems.join(' ')).toContain('slot');
+    writeFileSync(path.join(home, HOME_FILES.state), 'not json');
+    expect(errorOf(await runOp(files.state.read())).problems).toStrictEqual(['not JSON']);
+  });
+
+  it('[AD-HRC-90] a state of version 2 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {
+    const files = filesOf();
+    const state = sampleState();
+    expect(state.version).toBe(2);
+    valueOf(await runOp(files.state.write(state)));
+    const read = valueOf(await runOp(files.state.read()));
+    expect(read?.coreId).toBe('server-1');
+    expect(read?.slots[0]?.terminal).toStrictEqual({ name: 'mbp-worker-1', address: 't1' });
+    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify({ ...state, version: 1 }));
+    const failure = errorOf(await runOp(files.state.read()));
+    expect(failure).toBeInstanceOf(StateError);
+    expect(failure.problems).toStrictEqual([
+      'this state was written by an older runner (state version 1); remove the file once no runner runs',
+    ]);
+    expect(failure.message).toContain(HOME_FILES.state);
+  });
+
+  it('[ADF-04] the first lock is taken and a second one sees the pid of a live holder', async () => {
+    const files = filesOf();
+    expect(valueOf(await runOp(files.state.lock()))).toBe('locked');
+    const other = filesOf(OTHER_PID);
+    expect(valueOf(await runOp(other.state.lock()))).toStrictEqual({ pid: OWN_PID });
+  });
+
+  it('[ADF-05] a lock of a dead pid is taken over', async () => {
+    const files = filesOf();
+    valueOf(await runOp(files.state.write(sampleState())));
+    writeFileSync(path.join(home, HOME_FILES.lock), String(DEAD_PID));
+    expect(valueOf(await runOp(files.state.lock()))).toBe('locked');
+    expect(readFileSync(path.join(home, HOME_FILES.lock), 'utf8')).toBe(String(OWN_PID));
+  });
+
+  it('[ADF-06] two parallel locks give one locked and one holder', async () => {
+    const first = filesOf(OWN_PID);
+    const second = filesOf(OTHER_PID);
+    const [one, two] = await Promise.all([runOp(first.state.lock()), runOp(second.state.lock())]);
+    const answers = [valueOf(one), valueOf(two)];
+    expect(answers.filter((answer) => answer === 'locked')).toHaveLength(1);
+    expect(answers.filter((answer) => typeof answer === 'object')).toHaveLength(1);
+  });
+
+  it('[ADF-07] the holder is the pid of a live lock and none for a dead lock', async () => {
+    const files = filesOf();
+    expect(valueOf(await runOp(files.state.holder()))).toBeUndefined();
+    valueOf(await runOp(files.state.lock()));
+    expect(valueOf(await runOp(files.state.holder()))).toBe(OWN_PID);
+    const deadHolder = filesOf(OWN_PID, []);
+    expect(valueOf(await runOp(deadHolder.state.holder()))).toBeUndefined();
+  });
+
+  it('[ADF-08] an unlock keeps the lock of another pid and removes its own', async () => {
+    const files = filesOf(OWN_PID);
+    valueOf(await runOp(files.state.lock()));
+    valueOf(await runOp(filesOf(OTHER_PID).state.unlock()));
+    expect(existsSync(path.join(home, HOME_FILES.lock))).toBe(true);
+    valueOf(await runOp(files.state.unlock()));
+    expect(existsSync(path.join(home, HOME_FILES.lock))).toBe(false);
+  });
+
+  it('[ADF-09] the stop file is written, read and removed', async () => {
+    const files = filesOf();
+    expect(valueOf(await runOp(files.stop.read()))).toBeUndefined();
+    valueOf(await runOp(files.stop.write('drain flag')));
+    expect(valueOf(await runOp(files.stop.read()))).toBe('drain flag');
+    valueOf(await runOp(files.stop.remove()));
+    expect(valueOf(await runOp(files.stop.read()))).toBeUndefined();
+  });
+
+  it('[ADF-10] a run folder is made, written, read, checked and removed', async () => {
+    const files = filesOf();
+    const dir = valueOf(await runOp(files.runs.make(RUN_ID)));
+    expect(dir).toBe(path.join(folder, 'common', 'scratch', ...RUN_ID.split('/')));
+    valueOf(await runOp(files.runs.write(dir, 'inputs/a.md', 'text')));
+    expect(valueOf(await runOp(files.runs.exists(dir, 'inputs/a.md')))).toBe(true);
+    expect(valueOf(await runOp(files.runs.exists(dir, 'missing.md')))).toBe(false);
+    expect(valueOf(await runOp(files.runs.read(dir, 'inputs/a.md')))).toBe('text');
+    valueOf(await runOp(files.runs.remove(dir)));
+    expect(valueOf(await runOp(files.exists(dir)))).toBe(false);
+  });
+
+  it('[ADF-11] the home folder is private and events are appended as lines', async () => {
+    const files = filesOf();
+    valueOf(await runOp(files.appendEvent('{"event":"one"}')));
+    valueOf(await runOp(files.appendEvent('{"event":"two"}')));
+    expect(statSync(home).mode % 0o1000).toBe(0o700);
+    expect(readFileSync(path.join(home, HOME_FILES.events), 'utf8')).toBe(
+      '{"event":"one"}\n{"event":"two"}\n',
+    );
+  });
+});

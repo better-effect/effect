@@ -1,8 +1,8 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { vendorOf } from '@better-effect/tools-pick';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import type { VendorPolicy } from '@better-effect/zf-model/internal/model.ts';
+import { CheckFailed } from '@better-effect/zf-model';
+import type { VendorPolicy } from '@better-effect/zf-model';
 
 export interface VendorPrefix {
   readonly prefix: string;

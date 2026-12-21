@@ -1,10 +1,5 @@
-import {
-  countOrNone,
-  fieldsOf,
-  firstLineOf,
-  wordsOf,
-} from '@better-effect/zf-model/internal/marker-fields.ts';
-import type { MarkerReleaseReason, RunOutcome } from '@better-effect/zf-model/internal/model.ts';
+import { countOrNone, fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
+import type { MarkerReleaseReason, RunOutcome } from '@better-effect/zf-model';
 
 export {
   endLine,

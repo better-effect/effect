@@ -1,7 +1,6 @@
 import { ok } from '@better-effect/kernel';
-import type { HarnessID, LoginKind } from '@better-effect/zf-model/internal/model.ts';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
+import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
+import { NO_DENIED } from '@better-effect/zf-model';
 import type { Dialog, HarnessPlugin } from '../contract.ts';
 import { fakeTarget, fakeUsage } from './fake-otel.ts';
 
@@ -185,4 +184,10 @@ export function fakeHarness(id: HarnessID, seed: FakeSeed = {}): HarnessPlugin {
     telemetry: fakeTarget(id, constants.displayName),
     usage: fakeUsage(id),
   };
+}
+
+export function fakeHarnesses(
+  seeds: Partial<Record<HarnessID, FakeSeed>>,
+): readonly HarnessPlugin[] {
+  return FAKE_HARNESS_IDS.map((id) => fakeHarness(id, seeds[id]));
 }

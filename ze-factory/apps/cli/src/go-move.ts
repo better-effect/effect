@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Declined } from '@better-effect/zf-model/internal/errors.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { Prompter } from '@better-effect/zf-ports/internal/prompter.ts';
+import type { Declined } from '@better-effect/zf-model';
+import type { GitPort, Prompter } from '@better-effect/zf-ports';
 import { confirm } from './summary.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { tried } from '@better-effect/zf-model';
 
 export const DIRTY_STAY = 'The main clone has changed files, so it does not move to the base ref.';
 

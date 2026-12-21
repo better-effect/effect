@@ -1,13 +1,13 @@
-import { JOB_NAMES } from '@better-effect/zf-model/internal/constants.ts';
 import {
+  JOB_NAMES,
   countOrNone,
   fieldsOf,
   firstLineOf,
-  listOf,
+  markerListOf,
   wordsOf,
-} from '@better-effect/zf-model/internal/marker-fields.ts';
-import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { EndReason, HarnessID, JobName } from '@better-effect/zf-model/internal/model.ts';
+  isHarnessID,
+} from '@better-effect/zf-model';
+import type { EndReason, HarnessID, JobName } from '@better-effect/zf-model';
 
 export type SlotSuffix = '' | 'not-started' | 'job';
 
@@ -99,7 +99,7 @@ function parseSlot(entry: string): StartSlot | undefined {
 }
 
 function slotsOf(text: string): readonly StartSlot[] | undefined {
-  const parsed = listOf(text).map(parseSlot);
+  const parsed = markerListOf(text).map(parseSlot);
   const found = parsed.filter((slot) => slot !== undefined);
   return found.length === parsed.length ? found : undefined;
 }
@@ -152,7 +152,7 @@ export function endLine(fields: EndLineFields): string {
 }
 
 function outcomesOf(text: string): ReadonlyMap<string, number> | undefined {
-  const entries = listOf(text).map((entry) => {
+  const entries = markerListOf(text).map((entry) => {
     const at = entry.lastIndexOf(':');
     return [entry.slice(0, at), countOrNone(entry.slice(at + 1))] as const;
   });
@@ -164,7 +164,7 @@ function outcomesOf(text: string): ReadonlyMap<string, number> | undefined {
 
 function liveClaimsOf(text: string): readonly number[] | 'unknown' | undefined {
   if (text === UNKNOWN) return UNKNOWN;
-  const numbers = listOf(text).map(countOrNone);
+  const numbers = markerListOf(text).map(countOrNone);
   const found = numbers.filter((value) => value !== undefined);
   return found.length === numbers.length ? found : undefined;
 }

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { errorText, readOf } from '@better-effect/zf-model/internal/tracker-read.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import { errorText, readOf } from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
 
 export const NEXT_QUESTION_FILE = 'next-question.json';
 export const NEXT_QUESTION_WHAT =

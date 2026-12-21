@@ -4,24 +4,21 @@ import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
 import { causeOf, DEFAULT_CLOCK, op, panic, runMain, settleSync } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
+import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
+import { stepsOf } from '@better-effect/zf-director';
+import { gitPort, mainCloneOf } from '@better-effect/zf-git';
 import {
-  otelEntry,
-  telemetryReader,
-} from '@better-effect/tools-otel-report/internal/director-reader.ts';
-import { stepsOf } from '@better-effect/zf-director/internal/wiring.ts';
-import { gitPort, mainCloneOf } from '@better-effect/zf-git/internal/airlocks/git.ts';
-import { attemptLedger } from '@better-effect/zf-host-node/internal/attempt-ledger.ts';
-import { execOf } from '@better-effect/zf-host-node/internal/airlocks/exec.ts';
-import { directorFiles } from '@better-effect/zf-host-node/internal/airlocks/files.ts';
-import { listenSignals } from '@better-effect/zf-host-node/internal/airlocks/signals.ts';
-import { terminalPrompter } from '@better-effect/zf-host-node/internal/airlocks/terminal.ts';
-import { HOME_FILES, homeOf } from '@better-effect/zf-model/internal/model.ts';
+  attemptLedger,
+  execOf,
+  directorFiles,
+  listenSignals,
+  terminalPrompter,
+} from '@better-effect/zf-host-node';
+import { HOME_FILES, homeOf } from '@better-effect/zf-model';
 import { HARNESSES, SESSION_HOSTS } from '@better-effect/zf-registry';
-import { slotsOf } from '@better-effect/zf-sessions/internal/slots.ts';
-import { makeLog } from '@better-effect/zf-state/internal/log.ts';
-import { pickBoardSource } from '@better-effect/zf-tracker-github/internal/board-source.ts';
-import { ghCounter } from '@better-effect/zf-tracker-github/internal/gh-count.ts';
-import { trackerPort } from '@better-effect/zf-tracker-github/internal/airlocks/tracker.ts';
+import { slotsOf } from '@better-effect/zf-sessions';
+import { makeLog } from '@better-effect/zf-state';
+import { pickBoardSource, ghCounter, trackerPort } from '@better-effect/zf-tracker-github';
 import { programLookup } from './cli-harnesses.ts';
 import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';

@@ -1,15 +1,13 @@
-import { NO_PUSH_URL, SLOT_VARIABLE } from '@better-effect/zf-model/internal/constants.ts';
 import {
+  NO_PUSH_URL,
+  SLOT_VARIABLE,
   CLEARED_TOKENS,
   deniedNamesOf,
   GH_EMPTY_FOLDER,
-} from '@better-effect/zf-model/internal/guarded-env.ts';
-import { deniedOf } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type {
-  HarnessPlugin,
-  ModelProof,
-} from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { JobName } from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-model';
+import { deniedOf } from '@better-effect/zf-harness-contract';
+import type { HarnessPlugin, ModelProof } from '@better-effect/zf-harness-contract';
+import type { JobName } from '@better-effect/zf-model';
 
 export type ShellKind = 'posix' | 'fish';
 

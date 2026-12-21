@@ -4,24 +4,18 @@ import { beatInputOf, beatOnce } from './beat.ts';
 import { giveBackRef, markersOf, tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
 import { recordClaimPost } from './claim.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { newestOf } from '@better-effect/zf-process-rules/internal/markers.ts';
 import type {
-  ClaimMarker,
-  ParsedMarker,
-} from '@better-effect/zf-process-rules/internal/markers.ts';
-import { RUN_FILES } from '@better-effect/zf-model/internal/model.ts';
-import type {
+  StateError,
   Outcome,
   RunRecord,
   SlotRecord,
   WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
-import type {
-  Agent,
-  CorePort,
-} from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+} from '@better-effect/zf-model';
+import { newestOf } from '@better-effect/zf-process-rules';
+import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
+import { RUN_FILES } from '@better-effect/zf-model';
+import type { Agent, CorePort } from '@better-effect/zf-session-host-contract';
+import { patchSlot } from '@better-effect/zf-state';
 import type { Claimed, RecoverAction } from './claim-types.ts';
 
 export type { RecoverAction } from './claim-types.ts';

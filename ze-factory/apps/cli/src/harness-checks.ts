@@ -3,12 +3,12 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { constant, limitText, lineOf } from './check-line.ts';
 import type { CheckID, CheckLine } from './check-line.ts';
-import { keyVariablesSet } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model/internal/model.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
-import { offerOf } from '@better-effect/zf-eligibility/internal/models-policy.ts';
-import type { ModelsPolicy, Offer } from '@better-effect/zf-eligibility/internal/models-policy.ts';
+import { keyVariablesSet } from '@better-effect/zf-harness-contract';
+import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
+import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
+import type { Environment } from '@better-effect/zf-model';
+import { offerOf } from '@better-effect/zf-eligibility';
+import type { ModelsPolicy, Offer } from '@better-effect/zf-eligibility';
 
 export const PROBE_CONCURRENCY = 4;
 

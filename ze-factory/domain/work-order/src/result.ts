@@ -2,20 +2,18 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
+import { RUN_FILES } from '@better-effect/zf-model';
 import type {
   EffectKind,
   IssueTarget,
   ResultEffect,
   ResultFile,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type {
+  StateError,
   ReleaseReason,
   ResultOutcome,
   WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { RunFolderPort } from '@better-effect/zf-ports/internal/files.ts';
+} from '@better-effect/zf-model';
+import type { RunFolderPort } from '@better-effect/zf-ports';
 import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
 
 export interface ResultProblem {

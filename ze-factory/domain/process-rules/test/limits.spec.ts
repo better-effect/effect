@@ -4,7 +4,7 @@ import {
   ITEM_COOLDOWN_MS,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
-} from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-model';
 import { DEFAULT_RETRY, limitOf, limitsOf, retryBudgets, TIME_KEYS } from '../src/limits.ts';
 
 const LEASE_LINE = '- `lease`: A claim lease is 30 minutes. It starts again at each beat.';

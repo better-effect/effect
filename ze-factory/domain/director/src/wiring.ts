@@ -1,31 +1,25 @@
 import { op } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
-import { claimForFreeSlots } from '@better-effect/zf-claims/internal/candidates.ts';
-import { recoverAll, recoveredClaimed } from '@better-effect/zf-claims/internal/recover.ts';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { claimForFreeSlots, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
+import { StateError, RUN_FILES } from '@better-effect/zf-model';
 import { finishRun } from './finish.ts';
 import {
   answerDialog,
   sendFollowUp,
   sendOrder,
-} from '@better-effect/zf-sessions/internal/launch.ts';
-import type { WiringContext } from './loop-context.ts';
-import {
   ensureSlots,
   clearSession,
   retryStart,
-} from '@better-effect/zf-sessions/internal/sessions.ts';
-import type { SweepDeps } from '@better-effect/zf-jobs/internal/sweep-log.ts';
-import { postEndLine, postStartLine } from '@better-effect/zf-jobs/internal/sweep-lines.ts';
-import { standOnBase } from '@better-effect/zf-worktrees/internal/worktree.ts';
-import { prepareOrder } from '@better-effect/zf-work-order/internal/work-order.ts';
-import { answerRequests } from '@better-effect/zf-work-order/internal/input-requests.ts';
+} from '@better-effect/zf-sessions';
+import type { WiringContext } from './loop-context.ts';
+import type { SweepDeps } from '@better-effect/zf-jobs';
+import { postEndLine, postStartLine } from '@better-effect/zf-jobs';
+import { standOnBase } from '@better-effect/zf-worktrees';
+import { prepareOrder, answerRequests, parseWorkOrder } from '@better-effect/zf-work-order';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import { parseWorkOrder } from '@better-effect/zf-work-order/internal/work-order-schema.ts';
 import type { Steps } from './steps.ts';
 import { jobPortsOf, reportMissingLimits, tickJobsOf } from './wiring-jobs.ts';
 import {

@@ -1,0 +1,399 @@
+import { err, ok, run, fakeClock } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { GitError, StateError, TrackerError } from '@better-effect/zf-model';
+import {
+  collectInputs,
+  decideCommentFiles,
+  failedRuns,
+  inputFilesOf,
+  lastLines,
+  writeInputs,
+} from '../src/inputs.ts';
+import type { InputFacts, TransitionRowView } from '../src/inputs.ts';
+import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
+import { fakeGit, fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
+import {
+  check,
+  comment,
+  failureOf,
+  itemOf,
+  markersFor,
+  MARKER_TEXTS,
+  pullOf,
+  valueOf,
+} from '@better-effect/zf-process-rules/testkit';
+import { memoryFolder, settled } from '@better-effect/zf-state/testkit';
+
+const ROWS: readonly TransitionRowView[] = [
+  { key: 'a', file: 'f', from: ['green'], to: 'code-review', event: 'ready', text: 'TEXT-A' },
+  { key: 'b', file: 'f', from: ['red'], to: 'red-review', event: undefined, text: 'TEXT-B' },
+];
+const LOG = Array.from({ length: 1000 }, (_, at) => `line ${String(at + 1)}`).join('\n');
+const NAMES_CODE = [
+  'issue.md',
+  'issue-comments.json',
+  'markers.txt',
+  'claim-markers.txt',
+  'dependencies.json',
+  'pr.json',
+  'pr-comments.json',
+  'pr-reviews.json',
+  'pr-review-comments.json',
+  'pr-checks.json',
+  'failed-logs/123.log',
+  'diff.patch',
+  'files-changed.txt',
+  'next-question.json',
+  'transitions.md',
+];
+
+function trackerWith(
+  log: () => ReturnType<TrackerPort['failedLog']>,
+  newest?: number,
+): TrackerPort {
+  return {
+    ...fakeTracker(
+      { repository: SAMPLE_REPOSITORY, login: 'octo', newestQuestion: newest },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    ),
+    failedLog: log,
+  };
+}
+
+function gitWith(overrides: Partial<GitPort> = {}): GitPort {
+  return {
+    ...fakeGit({ remote: { 'issue-12': 'a'.repeat(40) } }),
+    diff: (_cwd, _range, namesOnly) => settled(ok(namesOnly ? 'a.ts\nb.ts\n' : 'PATCH')),
+    ...overrides,
+  };
+}
+
+const CODE_ITEM = itemOf({
+  labels: ['stage:code-review'],
+  issueComments: [
+    comment(1, 'GREEN READY round=1 worker=a sha=cccc', 1),
+    comment(2, 'CLAIM stage=code-review worker=a', 2),
+  ],
+  pull: pullOf({ checks: [check('lint', 'failure', 123), check('CI', 'failure', 9)] }),
+});
+
+describe('inputs: unit tests generated from this BDD description: Given a snapshot, its markers and the rows of the transition table, When the input files are made and written, Then every file of the table is there in order and listed, a decide run gets no comment, marker or claim file, and a failed read puts its error into the file and the run goes on', () => {
+  it('[ADIN-01] a code review item: every name in table order, the failed log is the last 400 of 1000 lines', async () => {
+    const tracker = trackerWith(() => settled(ok(LOG)));
+    const list = valueOf(
+      await run(
+        collectInputs(tracker, gitWith(), {
+          state: 'code-review',
+          snapshot: CODE_ITEM,
+          queue: undefined,
+          markers: markersFor(CODE_ITEM),
+          rows: ROWS,
+          markerTexts: MARKER_TEXTS,
+          mainClone: '/main',
+          branch: 'issue-12',
+          questionQueue: 730,
+        }),
+      ),
+    );
+    expect(list.map((item) => item.name)).toStrictEqual(NAMES_CODE);
+    const log = list.find((item) => item.name === 'failed-logs/123.log');
+    expect(log?.text.split('\n')).toHaveLength(400);
+    expect(log?.text.startsWith('line 601')).toBe(true);
+  });
+
+  it('[ADIN-02] a plan with no PR: no pr files, no diff and no log', async () => {
+    const snapshot = itemOf();
+    const list = valueOf(
+      await run(
+        collectInputs(
+          trackerWith(() => settled(ok(''))),
+          fakeGit(),
+          {
+            state: 'plan',
+            snapshot,
+            queue: undefined,
+            markers: [],
+            rows: [],
+            markerTexts: MARKER_TEXTS,
+            mainClone: '/main',
+            branch: 'issue-12',
+            questionQueue: 730,
+          },
+        ),
+      ),
+    );
+    expect(list.map((item) => item.name)).toStrictEqual([
+      'issue.md',
+      'issue-comments.json',
+      'markers.txt',
+      'claim-markers.txt',
+      'dependencies.json',
+      'next-question.json',
+      'transitions.md',
+    ]);
+  });
+
+  it('[ADIN-03] markers.txt has one line per marker: time, key, place, url and the first line', () => {
+    const list = inputFilesOf({
+      state: 'code-review',
+      snapshot: CODE_ITEM,
+      queue: undefined,
+      markers: markersFor(CODE_ITEM),
+      rows: [],
+      failedLogs: new Map(),
+      diff: undefined,
+    });
+    const markers = list.find((item) => item.name === 'markers.txt');
+    expect(markers?.text.split('\n')[0]).toBe(
+      '2026-12-18T08:01:00.000Z implementation-ready issue https://example.test/c/1 GREEN READY round=1 worker=a sha=cccc',
+    );
+    const claims = list.find((item) => item.name === 'claim-markers.txt');
+    expect(claims?.text.split('\n')[0]).toBe(
+      '2026-12-18T08:02:00.000Z 2 https://example.test/c/2 2026-12-18T08:02:00.000Z CLAIM stage=code-review worker=a',
+    );
+  });
+
+  it('[ADIN-04] transitions.md holds the rows whose from holds the state', () => {
+    const facts: InputFacts = {
+      state: 'green',
+      snapshot: itemOf(),
+      queue: undefined,
+      markers: [],
+      rows: ROWS,
+      failedLogs: new Map(),
+      diff: undefined,
+    };
+    const text = inputFilesOf(facts).find((item) => item.name === 'transitions.md')?.text;
+    expect(text).toBe('# Rows whose From holds green\n\nTEXT-A\n');
+    const plain = inputFilesOf({
+      ...facts,
+      state: 'red',
+      rows: [{ key: 'b', file: 'f', from: ['red'], to: 'red-review', event: undefined }],
+    });
+    expect(plain.find((item) => item.name === 'transitions.md')?.text).toContain(
+      '- b: red to red-review',
+    );
+  });
+
+  it('[ADIN-05] writeInputs writes under the run folder and gives absolute paths back', async () => {
+    const files = memoryFolder();
+    const refs = valueOf(
+      await run(
+        writeInputs(files, '/run', [
+          { name: 'issue.md', path: 'inputs/issue.md', what: 'the issue', text: 'T' },
+          { name: 'failed-logs/1.log', path: 'inputs/failed-logs/1.log', what: 'log', text: 'L' },
+        ]),
+      ),
+    );
+    expect(refs).toStrictEqual([
+      { name: 'issue.md', path: '/run/inputs/issue.md', what: 'the issue' },
+      { name: 'failed-logs/1.log', path: '/run/inputs/failed-logs/1.log', what: 'log' },
+    ]);
+    expect(files.texts.get('/run/inputs/issue.md')).toBe('T');
+  });
+
+  it('[ADIN-06] decide: only the issue, dependencies and transitions, and no pick text is in any file', async () => {
+    const snapshot = itemOf({
+      labels: ['stage:decide'],
+      issueComments: [comment(1, 'PICK option=b vendor=codex', 1)],
+    });
+    const list = valueOf(
+      await run(
+        collectInputs(
+          trackerWith(() => settled(ok(''))),
+          gitWith(),
+          {
+            state: 'decide',
+            snapshot,
+            queue: undefined,
+            markers: markersFor(snapshot),
+            rows: ROWS,
+            markerTexts: MARKER_TEXTS,
+            mainClone: '/main',
+            branch: 'issue-12',
+            questionQueue: 730,
+          },
+        ),
+      ),
+    );
+    expect(list.map((item) => item.name)).toStrictEqual([
+      'issue.md',
+      'dependencies.json',
+      'next-question.json',
+      'transitions.md',
+    ]);
+    expect(list.some((item) => item.text.includes('PICK option=b'))).toBe(false);
+  });
+
+  it('[ADIN-07] failedRuns skips Verdict, CI, a check with no run id and a check that did not fail', () => {
+    const ids = failedRuns([
+      check('Verdict', 'failure', 1),
+      check('CI', 'failure', 2),
+      check('lint', 'failure', null),
+      check('lint', 'failure', 5),
+      check('test', 'success', 6),
+      check('lint2', 'failure', 5),
+    ]);
+    expect(ids).toStrictEqual([5]);
+  });
+
+  it('[ADIN-08] a failed log read: the file holds the class and the message and the run goes on', async () => {
+    const tracker = trackerWith(() =>
+      settled(
+        err(
+          new TrackerError({
+            message: 'slow down',
+            class: 'rate-limited',
+            status: 429,
+            write: false,
+          }),
+        ),
+      ),
+    );
+    const list = valueOf(
+      await run(
+        collectInputs(tracker, gitWith(), {
+          state: 'code-review',
+          snapshot: CODE_ITEM,
+          queue: undefined,
+          markers: [],
+          rows: [],
+          markerTexts: MARKER_TEXTS,
+          mainClone: '/main',
+          branch: 'issue-12',
+          questionQueue: 730,
+        }),
+      ),
+    );
+    expect(list.find((item) => item.name === 'failed-logs/123.log')?.text).toBe(
+      'request failed: rate-limited: slow down\n',
+    );
+    expect(list.some((item) => item.name === 'diff.patch')).toBe(true);
+  });
+
+  it('[ADIN-09] a diff that fails: no diff.patch and files-changed.txt says not readable', async () => {
+    const git = gitWith({
+      diff: () =>
+        settled(err(new GitError({ message: 'bad', args: [], stderr: 'fatal: bad revision' }))),
+    });
+    const list = valueOf(
+      await run(
+        collectInputs(
+          trackerWith(() => settled(ok(''))),
+          git,
+          {
+            state: 'code-review',
+            snapshot: CODE_ITEM,
+            queue: undefined,
+            markers: [],
+            rows: [],
+            markerTexts: MARKER_TEXTS,
+            mainClone: '/main',
+            branch: 'issue-12',
+            questionQueue: 730,
+          },
+        ),
+      ),
+    );
+    expect(list.some((item) => item.name === 'diff.patch')).toBe(false);
+    expect(list.find((item) => item.name === 'files-changed.txt')?.text).toBe(
+      'not readable: fatal: bad revision\n',
+    );
+  });
+
+  it('[ADIN-10] a write that fails: the state error of the run folder', async () => {
+    const files = memoryFolder();
+    files.failNext('writeText');
+    const error = failureOf(
+      await run(
+        writeInputs(files, '/run', [
+          { name: 'issue.md', path: 'inputs/issue.md', what: 'w', text: 't' },
+        ]),
+      ),
+    );
+    expect(error).toBeInstanceOf(StateError);
+  });
+
+  it('[ADIN-11] decideCommentFiles holds the three comment files with every pick, for the second round of a decide run', () => {
+    const snapshot = itemOf({
+      labels: ['stage:decide'],
+      issueComments: [comment(1, 'PICK option=b vendor=codex', 1)],
+    });
+    const list = decideCommentFiles(snapshot, markersFor(snapshot));
+    expect(list.map((item) => item.name)).toStrictEqual([
+      'issue-comments.json',
+      'markers.txt',
+      'claim-markers.txt',
+    ]);
+    expect(list[0]?.text).toContain('PICK option=b');
+  });
+
+  it('[ADIN-12] lastLines keeps a short text whole and the end of a long one, and a queue file comes in merge', () => {
+    expect(lastLines('a\nb', 5)).toBe('a\nb');
+    expect(lastLines('a\nb\nc', 2)).toBe('b\nc');
+    const merging = inputFilesOf({
+      state: 'merge',
+      snapshot: itemOf(),
+      queue: { state: 'OPEN', headSha: 'h', entry: null, events: [] },
+      markers: [],
+      rows: [],
+      failedLogs: new Map(),
+      diff: undefined,
+    });
+    expect(merging.some((item) => item.name === 'queue-state.json')).toBe(true);
+  });
+  const questionFile = async (tracker: TrackerPort, state: 'plan' | 'decide') =>
+    valueOf(
+      await run(
+        collectInputs(tracker, gitWith(), {
+          state,
+          snapshot: itemOf(),
+          queue: undefined,
+          markers: [],
+          rows: [],
+          markerTexts: MARKER_TEXTS,
+          mainClone: '/main',
+          branch: 'issue-12',
+          questionQueue: 730,
+        }),
+      ),
+    ).find((item) => item.name === 'next-question.json');
+
+  it('[ADIN-13] next-question.json holds the newest question number and the next one, in a plan run and in a decide run (valid)', async () => {
+    const tracker = trackerWith(() => settled(ok('')), 41);
+    for (const state of ['plan', 'decide'] as const) {
+      const found = await questionFile(tracker, state);
+      expect(found?.path).toBe('inputs/next-question.json');
+      expect(found?.text).toBe('{\n  "newest": 41,\n  "next": 42\n}\n');
+    }
+  });
+
+  it('[ADIN-14] a tracker with no question yet gives the next number 1 (invalid: no number to count on)', async () => {
+    const found = await questionFile(
+      trackerWith(() => settled(ok(''))),
+      'plan',
+    );
+    expect(found?.text).toBe('{\n  "newest": 0,\n  "next": 1\n}\n');
+  });
+
+  it('[ADIN-15] a failed read puts null and the error into the file and the run goes on (exceptional)', async () => {
+    const failing: TrackerPort = {
+      ...trackerWith(() => settled(ok(''))),
+      newestQuestion: () =>
+        settled(
+          err(
+            new TrackerError({
+              message: 'bad gateway',
+              class: 'outage',
+              status: 502,
+              write: false,
+            }),
+          ),
+        ),
+    };
+    const found = await questionFile(failing, 'plan');
+    expect(found?.text).toBe(
+      '{\n  "newest": null,\n  "next": null,\n  "error": "outage: bad gateway"\n}\n',
+    );
+  });
+});

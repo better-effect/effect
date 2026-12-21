@@ -3,16 +3,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { panic } from '@better-effect/kernel';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { claudeHarness } from '@better-effect/zf-harness-claude/internal/claude.ts';
-import { codexHarness } from '@better-effect/zf-harness-codex/internal/codex.ts';
-import { grokHarness } from '@better-effect/zf-harness-grok/internal/grok.ts';
-import { opencodeHarness } from '@better-effect/zf-harness-opencode/internal/opencode.ts';
-import { fakeHarness } from '@better-effect/zf-harness-contract/internal/testkit/fake.ts';
-import { harnessContractCases } from '@better-effect/zf-harness-contract/internal/testkit/cases.ts';
-import type {
-  KitCase,
-  KitFixtures,
-} from '@better-effect/zf-harness-contract/internal/testkit/cases.ts';
+import { claudeHarness } from '@better-effect/zf-harness-claude';
+import { codexHarness } from '@better-effect/zf-harness-codex';
+import { grokHarness } from '@better-effect/zf-harness-grok';
+import { opencodeHarness } from '@better-effect/zf-harness-opencode';
+import { fakeHarness, harnessContractCases } from '@better-effect/zf-harness-contract/testkit';
+import type { KitCase, KitFixtures } from '@better-effect/zf-harness-contract/testkit';
 import { HARNESSES, probeHost } from '@better-effect/zf-registry';
 import { harnessRegistry, registeredIDs } from '../src/harnesses.ts';
 import { contractGaps } from './support/contract-packages.ts';

@@ -1,16 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { RUN_FILES, tried } from '@better-effect/zf-model';
+import type { StateError, RunRecord } from '@better-effect/zf-model';
 import { MAX_JOB_NUDGES, passLimitMs, passStartOf, recordOf } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
 import { parseJobResult } from './job-order.ts';
 import { endPass, failPass } from './job-pass.ts';
 import { sendPass } from './job-run.ts';
-import type { RunRecord } from '@better-effect/zf-model/internal/model.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { patchSlot } from '@better-effect/zf-state';
 
 interface PassInput {
   readonly slot: string;

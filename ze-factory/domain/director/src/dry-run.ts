@@ -2,20 +2,14 @@ import { choose } from '@better-effect/tools-pick';
 import type { Pick, Worker } from '@better-effect/tools-pick';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  PICK_LIMIT,
-  holdOf,
-  orderLines,
-} from '@better-effect/zf-claims/internal/candidate-order.ts';
-import { PICK_STATES, wipOf } from '@better-effect/zf-claims/internal/candidate-walk.ts';
-import type { BoardRead } from '@better-effect/zf-claims/internal/candidates.ts';
-import { failLine } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { knowledgeOfPlan } from '@better-effect/zf-process-rules/internal/knowledge.ts';
+import { PICK_LIMIT, holdOf, orderLines, PICK_STATES, wipOf } from '@better-effect/zf-claims';
+import type { BoardRead } from '@better-effect/zf-claims';
+import { failLine } from '@better-effect/zf-model';
+import type { StateError, Knowledge, StartPlan } from '@better-effect/zf-model';
+import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import type { DirectorEnd, LoopDeps } from './loop-context.ts';
-import type { Knowledge, StartPlan } from '@better-effect/zf-model/internal/model.ts';
-import { slotsOf } from '@better-effect/zf-sessions/internal/slots.ts';
-import type { SlotPlan } from '@better-effect/zf-sessions/internal/slots.ts';
+import { slotsOf } from '@better-effect/zf-sessions';
+import type { SlotPlan } from '@better-effect/zf-sessions';
 
 export const DRY_RUN_HEAD = 'dry run: nothing is written to the tracker and no session starts';
 

@@ -1,12 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
+import { RUN_FILES, tried, valueOp } from '@better-effect/zf-model';
 import { matchDialog, showsDialog } from './dialogs.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, AgentStatus, RunRecord, SlotRecord } from '@better-effect/zf-model';
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
-import type { AgentStatus, RunRecord, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
 import { clearSession } from './session-clear.ts';
 import {
   dialogsOf,
@@ -18,7 +17,6 @@ import {
 } from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import type { Ownership, SendOutcome } from './launch-types.ts';
-import { tried, valueOp } from '@better-effect/zf-model/internal/try-op.ts';
 
 export interface GateInput {
   readonly slot: string;

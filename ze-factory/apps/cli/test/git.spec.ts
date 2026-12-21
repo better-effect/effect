@@ -1,0 +1,241 @@
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { unreachable } from '@better-effect/core';
+import type { Result } from '@better-effect/kernel';
+import { execOf } from '@better-effect/zf-host-node';
+import { gitPort, mainCloneOf } from '@better-effect/zf-git';
+import { GitError } from '@better-effect/zf-model';
+import type { Command } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
+import { writeStubCommand } from '@better-effect/zf-testkit';
+
+const ENVIRONMENT = Object.freeze({
+  ...process.env,
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+});
+const SHA: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);
+const LOCK_SCRIPT =
+  "const fs=require('node:fs');const c=process.argv[1];fs.appendFileSync(c,'x');if(fs.readFileSync(c,'utf8').length<=Number(process.argv[2])){process.stderr.write('error: cannot lock ref refs/remotes/origin/main');process.exit(1);}";
+
+function sh(cwd: string, ...args: string[]): string {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: ENVIRONMENT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+}
+
+function valueOf<A>(result: Result<A, GitError>): A {
+  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
+}
+
+function failureOf<A>(result: Result<A, GitError>): GitError {
+  return result.kind === 'failure'
+    ? result.error
+    : unreachable(`expected a failure, got ${result.kind}`);
+}
+
+describe('git airlock: unit tests generated from this BDD description: Given a repository and a remote, When each method runs, Then worktrees, marks, branches, files and pushes are as the vcs actions say', () => {
+  let root = '';
+  let main = '';
+  let git: GitPort;
+
+  const portOn = (options: { readonly command?: Command; readonly lsof?: Command } = {}): GitPort =>
+    gitPort({ mainClone: main, exec: execOf(ENVIRONMENT), ...options });
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-')));
+    const origin = path.join(root, 'origin.git');
+    main = path.join(root, 'main');
+    sh(root, 'init', '--bare', '-b', 'main', origin);
+    sh(root, 'init', '-b', 'main', main);
+    writeFileSync(path.join(main, 'file.txt'), 'one\n');
+    sh(main, 'add', 'file.txt');
+    sh(main, 'commit', '-m', 'first');
+    sh(main, 'remote', 'add', 'origin', origin);
+    sh(main, 'push', '-u', 'origin', 'main');
+    git = portOn();
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('[ADG-01] status lists a dirty file and head is a full sha', async () => {
+    expect(valueOf(await git.status(main)({}))).toStrictEqual([]);
+    writeFileSync(path.join(main, 'dirty.txt'), 'x');
+    expect(valueOf(await git.status(main)({}))).toStrictEqual(['?? dirty.txt']);
+    expect(valueOf(await git.head(main)({}))).toMatch(SHA);
+  });
+
+  it('[ADG-02] standOn detaches on the ref and returns its sha, after a fetch', async () => {
+    valueOf(await git.fetch()({}));
+    const sha = valueOf(await git.standOn('origin/main')({}));
+    expect(sha).toBe(sh(main, 'rev-parse', 'origin/main'));
+    expect(sh(main, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('HEAD');
+  });
+
+  it('[ADG-03] revParse gives the sha of a commit', async () => {
+    expect(valueOf(await git.revParse('HEAD')({}))).toBe(sh(main, 'rev-parse', 'HEAD'));
+  });
+
+  it('[ADG-04] revParse of a missing ref is undefined', async () => {
+    expect(valueOf(await git.revParse('no-such-ref')({}))).toBeUndefined();
+  });
+
+  it('[ADG-05] showFile gives the text at a ref and undefined for a missing file', async () => {
+    expect(valueOf(await git.showFile('origin/main', 'file.txt')({}))).toBe('one\n');
+    expect(valueOf(await git.showFile('origin/main', 'nope.txt')({}))).toBeUndefined();
+  });
+
+  it('[ADG-06] the three worktree forms are made, listed and removed', async () => {
+    sh(main, 'branch', 'issue-2', 'origin/main');
+    const [a, b, c] = ['wt-a', 'wt-b', 'wt-c'].map((name) => path.join(root, name));
+    valueOf(
+      await git.addWorktree({
+        kind: 'new-branch',
+        path: a ?? '',
+        branch: 'issue-1',
+        base: 'origin/main',
+      })({}),
+    );
+    valueOf(await git.addWorktree({ kind: 'branch', path: b ?? '', branch: 'issue-2' })({}));
+    valueOf(
+      await git.addWorktree({ kind: 'detached', path: c ?? '', commitish: 'origin/main' })({}),
+    );
+    const listed = valueOf(await git.worktrees()({}));
+    expect(listed.map((entry) => entry.branch)).toStrictEqual([
+      'main',
+      'issue-1',
+      'issue-2',
+      undefined,
+    ]);
+    valueOf(await git.removeWorktree(c ?? '', false)({}));
+    expect(valueOf(await git.worktrees()({}))).toHaveLength(3);
+  });
+
+  it('[ADG-07] a worktree mark round-trips and is undefined before it is written', async () => {
+    const wt = path.join(root, 'wt-m');
+    valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));
+    expect(valueOf(await git.readWorktreeMark(wt)({}))).toBeUndefined();
+    valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261218T100000Z')({}));
+    expect(valueOf(await git.readWorktreeMark(wt)({}))).toBe(
+      'octo/mbp/mbp-worker-1@20261218T100000Z',
+    );
+  });
+
+  it('[ADG-08] localBranch counts the own commits against the remote branch or main', async () => {
+    const wt = path.join(root, 'wt-b3');
+    valueOf(
+      await git.addWorktree({
+        kind: 'new-branch',
+        path: wt,
+        branch: 'issue-3',
+        base: 'origin/main',
+      })({}),
+    );
+    writeFileSync(path.join(wt, 'more.txt'), 'x');
+    sh(wt, 'add', 'more.txt');
+    sh(wt, 'commit', '-m', 'second');
+    const found = valueOf(await git.localBranch('issue-3')({}));
+    expect([found?.ownCommits, found?.checkedOutAt]).toStrictEqual([1, wt]);
+    expect(found?.sha).toBe(sh(wt, 'rev-parse', 'HEAD'));
+    expect(valueOf(await git.localBranch('missing')({}))).toBeUndefined();
+  });
+
+  it('[ADG-09] a merge with a conflict answers conflict and can be aborted', async () => {
+    sh(main, 'checkout', '-b', 'feature');
+    writeFileSync(path.join(main, 'file.txt'), 'feature\n');
+    sh(main, 'commit', '-am', 'feature');
+    sh(main, 'checkout', 'main');
+    writeFileSync(path.join(main, 'file.txt'), 'main\n');
+    sh(main, 'commit', '-am', 'main change');
+    expect(valueOf(await git.merge(main, 'feature', 'no-edit')({}))).toBe('conflict');
+    valueOf(await git.abortMerge(main)({}));
+    expect(valueOf(await git.status(main)({}))).toStrictEqual([]);
+  });
+
+  it('[ADG-10] processesIn keeps the lines of lsof that name the folder', async () => {
+    const wt = path.join(root, 'wt-p');
+    const lsof = writeStubCommand(path.join(root, 'lsof'), [
+      {
+        match: ['-d', 'cwd'],
+        stdout: `node 4242 octo cwd DIR 1,2 128 3 ${wt}\nzsh 99 octo cwd DIR 1,2 3 4 /elsewhere\n`,
+      },
+    ]);
+    const found = valueOf(await portOn({ lsof: lsof.command }).processesIn(wt)({}));
+    expect(found).toStrictEqual([{ pid: 4242, command: 'node' }]);
+  });
+
+  it('[ADG-11] mainCloneOf finds the main clone from a linked worktree', async () => {
+    const wt = path.join(root, 'wt-r');
+    valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));
+    expect(valueOf(await mainCloneOf({ cwd: wt, exec: execOf(ENVIRONMENT) })({}))).toBe(main);
+  });
+
+  it('[ADG-12] a worktree on a taken path fails with a GitError', async () => {
+    const failure = failureOf(
+      await git.addWorktree({ kind: 'detached', path: main, commitish: 'origin/main' })({}),
+    );
+    expect(failure).toBeInstanceOf(GitError);
+    expect(failure.args[0]).toBe('worktree');
+  });
+
+  it('[ADG-13] fetch retries a lock error twice, then succeeds', async () => {
+    const counter = path.join(root, 'count');
+    const command: Command = [process.execPath, '-e', LOCK_SCRIPT, counter, '2'];
+    valueOf(await portOn({ command }).fetch()({}));
+    expect(readFileSync(counter, 'utf8')).toBe('xxx');
+  });
+
+  it('[ADG-14] fetch gives up after the third lock error', async () => {
+    const counter = path.join(root, 'count');
+    const command: Command = [process.execPath, '-e', LOCK_SCRIPT, counter, '9'];
+    const failure = failureOf(await portOn({ command }).fetch()({}));
+    expect(failure.stderr).toContain('cannot lock ref');
+    expect(readFileSync(counter, 'utf8')).toBe('xxx');
+  });
+
+  it('[ADG-15] push sends the refspec with the hooks of the worktree off and returns the pushed sha', async () => {
+    writeFileSync(path.join(main, 'more.txt'), 'x');
+    sh(main, 'add', 'more.txt');
+    sh(main, 'commit', '-m', 'second');
+    const sha = valueOf(await git.push(main, 'HEAD:refs/heads/issue-9', {})({}));
+    expect(sha).toBe(sh(main, 'rev-parse', 'HEAD'));
+    expect(valueOf(await git.remoteHead('issue-9')({}))).toBe(sha);
+    expect(valueOf(await git.remoteHead('no-such-branch')({}))).toBeUndefined();
+  });
+
+  it('[ADG-15b] push does not run a pre-push hook of the worktree, which a model may have written', async () => {
+    const hook = path.join(main, '.git', 'hooks', 'pre-push');
+    writeFileSync(hook, '#!/bin/sh\nexit 1\n');
+    chmodSync(hook, 0o755);
+    writeFileSync(path.join(main, 'hooked.txt'), 'x');
+    sh(main, 'add', 'hooked.txt');
+    sh(main, 'commit', '-m', 'hooked');
+    const sha = valueOf(await git.push(main, 'HEAD:refs/heads/issue-10', {})({}));
+    expect(valueOf(await git.remoteHead('issue-10')({}))).toBe(sha);
+  });
+
+  it('[ADG-16] ownCommits, countCommits, changedFiles and diff read the range', async () => {
+    writeFileSync(path.join(main, 'more.txt'), 'x');
+    sh(main, 'add', 'more.txt');
+    sh(main, 'commit', '-m', 'second');
+    const own = valueOf(await git.ownCommits(main, 'origin/main')({}));
+    expect(own).toStrictEqual([sh(main, 'rev-parse', 'HEAD')]);
+    expect(valueOf(await git.countCommits(main, 'origin/main..HEAD')({}))).toBe(1);
+    expect(valueOf(await git.changedFiles('origin/main', 'HEAD', ['more.txt'])({}))).toStrictEqual([
+      'more.txt',
+    ]);
+    expect(valueOf(await git.diff(main, 'origin/main..HEAD', true)({}))).toBe('more.txt\n');
+  });
+});

@@ -12,7 +12,7 @@ import type {
   SetupError,
   UsageEvent,
 } from '../src/otel/index.ts';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 
 const SEED_FILE = '/home/kit/.pi/settings.json';
 

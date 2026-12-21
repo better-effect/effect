@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import { attempt, isoOf, withBudget } from '@better-effect/zf-model';
+import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import { checkEffect } from './effect-check.ts';
 import type { CheckEnv, CheckExtras, Refusal } from './effect-check.ts';
 import { resolvePlaceholders } from './effect-placeholders.ts';
@@ -10,20 +10,14 @@ import type { LedgerRefs } from './effect-placeholders.ts';
 import { gather } from './effect-gather.ts';
 import { reviewFor } from './effect-review.ts';
 import type { Gathered } from './effect-gather.ts';
-import { appendLedger, entryFor } from '@better-effect/zf-state/internal/effect-ledger.ts';
-import type { LedgerEntry, Receipt } from '@better-effect/zf-state/internal/effect-ledger.ts';
+import { appendLedger, entryFor, patchSlot } from '@better-effect/zf-state';
+import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
-import { resolvedPathOf } from '@better-effect/zf-work-order/internal/result.ts';
+import { resolvedPathOf } from '@better-effect/zf-work-order';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
-
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { FailureClass, RunRecord } from '@better-effect/zf-model/internal/model.ts';
-import { withBudget } from '@better-effect/zf-model/internal/retry-budget.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',

@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { attempt, isoOf, MAX_PAUSED_ROUNDS } from '@better-effect/zf-model';
+import type { StateError, FailureClass, RunOutcome } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import { releaseClaim, selfCheck, selfCheckText } from './finish-release.ts';
@@ -10,10 +10,7 @@ import { traceBody } from './finish-trace.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { FailureClass, RunOutcome } from '@better-effect/zf-model/internal/model.ts';
-import { parseMarker } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { MAX_PAUSED_ROUNDS } from '@better-effect/zf-model/internal/constants.ts';
+import { parseMarker } from '@better-effect/zf-process-rules';
 
 export interface CloseInput {
   readonly d: FinishDeps;

@@ -2,15 +2,11 @@ import path from 'node:path';
 import { mapError } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
+import { CheckFailed } from '@better-effect/zf-model';
 import { limitsOf } from './limits.ts';
 import { markerTextsOf } from './markers.ts';
-import type {
-  DirectorConfig,
-  Knowledge,
-  TransitionRow,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorFiles } from '@better-effect/zf-ports/internal/files.ts';
+import type { DirectorConfig, Knowledge, TransitionRow } from '@better-effect/zf-model';
+import type { DirectorFiles } from '@better-effect/zf-ports';
 import { parseTransitions } from './transition-docs.ts';
 
 export const KNOWLEDGE_CHECK = 'knowledge';

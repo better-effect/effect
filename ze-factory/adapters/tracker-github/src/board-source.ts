@@ -10,7 +10,7 @@ import {
   trackerDetails,
 } from '@better-effect/tools-pick';
 import type { Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
-import type { BoardSource } from '@better-effect/zf-ports/internal/board.ts';
+import type { BoardSource } from '@better-effect/zf-ports';
 
 export interface BoardClient {
   readonly readAuth: () => Op<string, GhFailure>;

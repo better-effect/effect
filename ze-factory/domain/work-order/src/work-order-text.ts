@@ -1,8 +1,7 @@
-import type { OrderInput, WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
+import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
 import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
 import { BODY_MAX } from './result.ts';
-import { allowedMarkersOf } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
+import { allowedMarkersOf } from '@better-effect/zf-process-rules';
 
 export type FollowUpCause =
   | {

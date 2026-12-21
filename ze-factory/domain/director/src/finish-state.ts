@@ -1,9 +1,5 @@
-import type {
-  DirectorState,
-  Outcome,
-  ReleaseReason,
-} from '@better-effect/zf-model/internal/model.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
+import type { DirectorState, Outcome, ReleaseReason } from '@better-effect/zf-model';
+import { isoOf } from '@better-effect/zf-model';
 
 export const RELEASE_OF: Readonly<Record<Outcome, 'by-result' | 'none'>> = Object.freeze({
   completed: 'by-result',

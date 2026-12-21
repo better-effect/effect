@@ -1,7 +1,6 @@
-import type { EffectKind } from '@better-effect/zf-model/internal/documents.ts';
+import type { EffectKind, ReleaseReason, WorkState } from '@better-effect/zf-model';
 import { ALWAYS_MARKERS } from './marker-keys.ts';
 import type { MarkerKey } from './marker-keys.ts';
-import type { ReleaseReason, WorkState } from '@better-effect/zf-model/internal/model.ts';
 
 export type Stage = WorkState | 'approval';
 export type Target =

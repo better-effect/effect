@@ -1,14 +1,10 @@
 import { map, timeout } from '@better-effect/core';
 import type { Op, TimeoutLimitError } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
-import { CORE_GENERATION } from '@better-effect/zf-model/internal/constants.ts';
+import { CORE_GENERATION, CHECK_LIMIT_MS } from '@better-effect/zf-model';
 import { CORE_FIELDS, CORE_METHODS } from './core-decode.ts';
-import type { CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model/internal/model.ts';
-import type {
-  CoreContract,
-  CorePort,
-} from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import type { CoreError } from '@better-effect/zf-model';
+import type { CoreContract, CorePort } from '@better-effect/zf-session-host-contract';
 
 export const MAX_NODES = 100_000;
 

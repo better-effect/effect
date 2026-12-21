@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
-import { continueRun, refusal } from '@better-effect/zf-claims/internal/continue-run.ts';
+import { continueRun, refusal } from '@better-effect/zf-claims';
 import type { FinishDeps } from './finish-types.ts';
 import type { WiringContext } from './loop-context.ts';
-import type { RunRecord, SlotRecord, WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { Claimed } from '@better-effect/zf-claims/internal/claim-types.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { RunRecord, SlotRecord, WorkState, StateError } from '@better-effect/zf-model';
+import type { Claimed } from '@better-effect/zf-claims';
 import { claimPortsOf, recordOf } from './wiring-deps.ts';
 
 interface Continuable {

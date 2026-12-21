@@ -1,14 +1,17 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS, TELEMETRY_EVERY_MS } from '@better-effect/zf-model/internal/constants.ts';
-import { messageOf } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import {
+  CORE_LABELS,
+  TELEMETRY_EVERY_MS,
+  messageOf,
+  MAX_WORKERS,
+  RETRY_START_EVERY_MS,
+} from '@better-effect/zf-model';
+import type { StateError, SlotRecord } from '@better-effect/zf-model';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { prepareClaimed } from './loop-finish.ts';
 import { startBeatOf } from './loop-finish.ts';
 import { slotTask } from './loop-slot.ts';
-import { MAX_WORKERS, RETRY_START_EVERY_MS } from '@better-effect/zf-model/internal/model.ts';
-import type { SlotRecord } from '@better-effect/zf-model/internal/model.ts';
 import { coreHealthOf } from './watch.ts';
 
 const HEALTH_MISSED = 1;

@@ -111,3 +111,15 @@ export type {
   ScanJob,
   ScanKind,
 } from './lean-model.ts';
+export {
+  MIN_WINDOW_MINUTES,
+  TELEMETRY_TIMEOUT_MS,
+  otelArgs,
+  otelEntry,
+  readTelemetry,
+  rowsOf,
+  telemetryReader,
+  usageOf,
+  windowOf,
+} from './director-reader.ts';
+export type { TelemetryInput } from './director-reader.ts';

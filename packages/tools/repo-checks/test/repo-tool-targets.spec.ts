@@ -11,7 +11,7 @@ import {
 } from '@better-effect/tools-process-docs';
 import { nxRunArgs, REPOSITORY_ROOT } from '../src/index.ts';
 
-const PROCESS_DOCS = 'ze-factory/legacy/process-docs';
+const PROCESS_DOCS = 'ze-factory/support/process-docs';
 const OLD_TESTS = 'tools/scripts/test';
 const MOVED_SUITES: readonly string[] = [
   'pick',
@@ -50,7 +50,7 @@ describe('[repo-tool-targets] the process tools on the files of this repository'
     });
   });
 
-  it('[PDR-04] no suite that moved to ze-factory/legacy stays at its old path under tools', () => {
+  it('[PDR-04] no suite that moved to ze-factory/support stays at its old path under tools', () => {
     const left = MOVED_SUITES.filter((suite) =>
       existsSync(path.join(REPOSITORY_ROOT, OLD_TESTS, `${suite}.spec.ts`)),
     );

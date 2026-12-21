@@ -6,17 +6,16 @@ import { SETUP_FIX, answerFailure, ask, choiceParser } from './ask-kit.ts';
 import type { AskDeps } from './ask-kit.ts';
 import type { UsableHarness } from './checks.ts';
 import { decodeJobLines } from './choose-jobs.ts';
-import type { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@better-effect/zf-model';
 import {
   isoOf,
   MACHINE_PATTERN,
   MAX_WORKERS,
   PREFIX_PATTERN,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { Answer, AnswerLine, JobLine } from '@better-effect/zf-model/internal/model.ts';
-import type { Prompter } from '@better-effect/zf-ports/internal/prompter.ts';
-import { answerProblems, isAnswer } from '@better-effect/zf-model/internal/state-schema.ts';
+  answerProblems,
+  isAnswer,
+} from '@better-effect/zf-model';
+import type { Prompter } from '@better-effect/zf-ports';
 
 export { ANSWER_CHECK, MAX_WRONG_ANSWERS, SETUP_FIX } from './ask-kit.ts';
 export type { AskDeps } from './ask-kit.ts';

@@ -13,18 +13,13 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./internal/*": {
-      "@better-effect/source": "./src/*",
-      "types": "./src/*",
-      "import": "./src/*",
-      "default": "./src/*"
-    },
     "./package.json": "./package.json"
   },
   "dependencies": {
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
     "@better-effect/tools-io": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-ports": "workspace:*"
   },

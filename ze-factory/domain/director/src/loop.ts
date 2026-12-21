@@ -1,9 +1,17 @@
 import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { failLine, messageOf } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError, CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import { knowledgeOfPlan } from '@better-effect/zf-process-rules/internal/knowledge.ts';
+import { failLine, messageOf, serialLock } from '@better-effect/zf-model';
+import type {
+  StateError,
+  CheckFailed,
+  DirectorState,
+  EndReason,
+  ExitCode,
+  Knowledge,
+  StartPlan,
+} from '@better-effect/zf-model';
+import { knowledgeOfPlan } from '@better-effect/zf-process-rules';
 import { controlStep } from './loop-control.ts';
 import { newMemory } from './loop-context.ts';
 import type {
@@ -24,17 +32,9 @@ import {
   launchWork,
   refreshSummaries,
 } from './loop-work.ts';
-import { serialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
-import type {
-  DirectorState,
-  EndReason,
-  ExitCode,
-  Knowledge,
-  StartPlan,
-} from '@better-effect/zf-model/internal/model.ts';
 import type { Scope } from '@better-effect/kernel';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { SlotReport } from '@better-effect/zf-sessions/internal/session-types.ts';
+import { stateCell } from '@better-effect/zf-state';
+import type { SlotReport } from '@better-effect/zf-sessions';
 import type { StopSignal } from './steps.ts';
 
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';

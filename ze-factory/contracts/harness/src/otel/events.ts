@@ -1,4 +1,4 @@
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 
 export interface SessionKey {
   readonly harness: HarnessID;

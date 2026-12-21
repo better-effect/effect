@@ -1,8 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { isNotFound } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
+import { CORE_CODES, tried } from '@better-effect/zf-model';
+import type { StateError, FollowUp } from '@better-effect/zf-model';
+import { isNotFound } from '@better-effect/zf-session-host-contract';
 import { answerDialog } from './launch-dialog.ts';
 import { gate } from './launch-gate.ts';
 import type { Ready } from './launch-gate.ts';
@@ -17,9 +17,7 @@ import {
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
 import { proveTurn } from './launch-proof.ts';
 import { nowIso, patchSession, recordOf } from './session-kit.ts';
-import type { FollowUp } from '@better-effect/zf-model/internal/documents.ts';
 import type { SendInput, SendOutcome } from './launch-types.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
 
 export { answerDialog } from './launch-dialog.ts';
 export { followUpLine, orderLine, unsafeOf } from './launch-lines.ts';

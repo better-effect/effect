@@ -1,8 +1,7 @@
-import { firstLineOf } from '@better-effect/zf-model/internal/marker-fields.ts';
-import type { ItemSnapshot, TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import { firstLineOf } from '@better-effect/zf-model';
+import type { ItemSnapshot, TrackerComment, WorkState } from '@better-effect/zf-model';
+import type { ReviewStage } from './marker-keys.ts';
 
-export type ReviewStage = 'plan-review' | 'red-review' | 'code-review';
 export interface ProcessLayout {
   readonly folder: string;
   readonly entry: string;

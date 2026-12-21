@@ -13,7 +13,7 @@ import {
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
 import { pushWrite } from './effect-push.ts';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import { TrackerError } from '@better-effect/zf-model';
 
 function noPull(): TrackerError {
   return new TrackerError({

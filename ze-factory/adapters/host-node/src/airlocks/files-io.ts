@@ -13,8 +13,8 @@ import path from 'node:path';
 import { airlock, panic, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorCode } from '@better-effect/kernel/guards';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { stateErrorOf } from '@better-effect/zf-model/internal/state-error.ts';
+import type { StateError } from '@better-effect/zf-model';
+import { stateErrorOf } from '@better-effect/zf-model';
 
 const MISSING = 'ENOENT';
 const TAKEN = 'EEXIST';

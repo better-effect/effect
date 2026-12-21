@@ -1,16 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease } from './job-beat.ts';
 import { nextPickAfter, orderFileOf, recordOf } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { leaseSelfOf, slotOf } from './job-lease.ts';
 import { jobLine, writeJobOrder } from './job-order.ts';
 import { failPass } from './job-pass.ts';
-import { runIDOf } from '@better-effect/zf-model/internal/model.ts';
-import type { JobName, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { runIDOf, tried } from '@better-effect/zf-model';
+import { patchSlot } from '@better-effect/zf-state';
 
 export function sendPass(
   ports: JobPorts,

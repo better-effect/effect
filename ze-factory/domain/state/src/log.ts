@@ -1,9 +1,8 @@
 import { op, run } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { JSONValue } from '@better-effect/zf-model/internal/model.ts';
-import type { Log, LogEvent } from '@better-effect/zf-ports/internal/log.ts';
+import type { StateError, JSONValue } from '@better-effect/zf-model';
+import { isoOf } from '@better-effect/zf-model';
+import type { Log, LogEvent } from '@better-effect/zf-ports';
 
 export const MASK = '***';
 export const SECRET_KEY: Readonly<RegExp> = Object.freeze(

@@ -1,8 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { TransitionRow } from '@better-effect/zf-model/internal/model.ts';
+import { CheckFailed } from '@better-effect/zf-model';
+import type { StateError, TransitionRow } from '@better-effect/zf-model';
 import { notWorkerRows, rowRules, tableOf } from './transition-rows.ts';
 import type { RowRule, TransitionTable } from './transition-rows.ts';
 

@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from '@rstest/core';
 import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { SessionTelemetry } from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { PickError } from '../../../ze-factory/legacy/pick/src/index.ts';
-import type { GhFailure } from '../../../ze-factory/legacy/pick/src/index.ts';
+import { PickError } from '../../../ze-factory/support/pick/src/index.ts';
+import type { GhFailure } from '../../../ze-factory/support/pick/src/index.ts';
 import {
   claims,
   pullsByIssue,

@@ -1,8 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
+import { CORE_CODES, tried } from '@better-effect/zf-model';
 import type { SessionDeps } from './session-kit.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
 
 export const TRANSCRIPT_LINES: readonly number[] = Object.freeze([5_000, 50_000]);
 

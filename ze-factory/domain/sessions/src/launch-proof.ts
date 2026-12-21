@@ -1,8 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { RUN_FILES, CORE_CODES, tried, valueOp } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
 import {
   ENTER_WINDOW_MS,
   failed,
@@ -17,9 +16,8 @@ import {
 } from './launch-kit.ts';
 import type { LaunchDeps, Target } from './launch-kit.ts';
 import { nowIso, recordOf } from './session-kit.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
 import type { SendOutcome } from './launch-types.ts';
-import { tried, valueOp } from '@better-effect/zf-model/internal/try-op.ts';
 
 export type Proved = SendOutcome | { readonly kind: 'resend' };
 type Turn = 'turn' | 'lost' | 'none';

@@ -1,25 +1,14 @@
 import { op, run, scope, settle } from '@better-effect/kernel';
 import type { Clock, Op, Scope } from '@better-effect/kernel';
 import { markersOf, refAfterLoss, refIsIn, tried } from './claim-io.ts';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import { claimLine, newestOf } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { ClaimMarker } from '@better-effect/zf-process-rules/internal/markers.ts';
-import {
-  BEAT_EVERY_MS,
-  BEAT_RETRY_MS,
-  leaseUntilOf,
-} from '@better-effect/zf-model/internal/model.ts';
-import type {
-  FailureClass,
-  RetryBudget,
-  WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { Log } from '@better-effect/zf-ports/internal/log.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { TrackerError, FailureClass, RetryBudget, WorkState } from '@better-effect/zf-model';
+import { claimLine, newestOf } from '@better-effect/zf-process-rules';
+import type { ClaimMarker } from '@better-effect/zf-process-rules';
+import { BEAT_EVERY_MS, BEAT_RETRY_MS, leaseUntilOf } from '@better-effect/zf-model';
+import type { GitPort, Log, TrackerPort } from '@better-effect/zf-ports';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { StateCell } from '@better-effect/zf-state';
+import { patchSlot } from '@better-effect/zf-state';
 import type { BeatEnd, BeatHandle, BeatResult, Claimed } from './claim-types.ts';
 
 export const BEAT_INTERVAL_MS = BEAT_EVERY_MS;

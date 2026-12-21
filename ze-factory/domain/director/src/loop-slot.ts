@@ -1,8 +1,8 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { RUN_FILES, isoOf } from '@better-effect/zf-model';
+import type { StateError, RunRecord, SlotRecord } from '@better-effect/zf-model';
 import {
   clearUsed,
   finishSlot,
@@ -12,10 +12,8 @@ import {
   sendFollow,
 } from './loop-finish.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { RunRecord, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import { recoveredClaimed } from '@better-effect/zf-claims/internal/recover.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { recoveredClaimed } from '@better-effect/zf-claims';
+import { patchSlot } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
 import type { WatchMemory, StuckReason } from './watch.ts';
 import type { WatchOutcome } from './steps.ts';

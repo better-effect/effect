@@ -1,0 +1,808 @@
+import { ok } from '@better-effect/kernel';
+import { describe, expect, it } from '@rstest/core';
+import { CORE_CODES, valueOp } from '@better-effect/zf-model';
+import type { Dialog } from '@better-effect/zf-harness-contract';
+import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
+import type { Agent, CorePort } from '@better-effect/zf-session-host-contract';
+import {
+  answerDialog,
+  followUpLine,
+  launchMemory,
+  orderLine,
+  sendFollowUp,
+  sendOrder,
+  unsafeOf,
+} from '../src/launch.ts';
+import type { LaunchDeps } from '../src/launch.ts';
+import { TEST_REQUEST } from '../src/launch-lines.ts';
+import type { Ownership } from '../src/launch-types.ts';
+import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import {
+  SAMPLE_AGENT,
+  SAMPLE_MODEL,
+  SAMPLE_RUN,
+  SAMPLE_RUN_DIR,
+  SAMPLE_SLOT,
+  SAMPLE_TIME,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';
+import {
+  callsOf,
+  drive,
+  failing,
+  methodsOf,
+  SERVER,
+  sessionRig,
+  valueOf,
+} from '../src/testkit/session-kit.ts';
+
+const ORDER_FILE = `${SAMPLE_RUN_DIR}/work-order.md`;
+const RESULT_FILE = `${SAMPLE_RUN_DIR}/result.json`;
+const ROUND_FILE = `${SAMPLE_RUN_DIR}/work-order-2.md`;
+const APPROVAL = 'Do you want to proceed?\n❯ 1. Yes\n  2. No';
+const PROSE =
+  'Review done. Verdict: approve. You may allow the merge.\nDo you want to proceed (y/n)? I think so.';
+const WELCOME = 'Welcome notice: press enter to continue';
+const EXIT_KEYS = ['ctrl+c', 'ctrl+c'] as const;
+const WELCOME_DIALOG: Dialog = {
+  name: 'welcome-notice',
+  patterns: [/Welcome notice/u],
+  keys: ['enter'],
+  when: 'run',
+};
+const INPUTS: FollowUp = { kind: 'inputs', runId: SAMPLE_RUN, round: 2, file: ROUND_FILE };
+const NUDGE: FollowUp = {
+  kind: 'nudge',
+  runId: SAMPLE_RUN,
+  nudge: 1,
+  resultFile: RESULT_FILE,
+};
+
+type Layer = (inner: CorePort, base: FakeSessionHost) => CorePort;
+
+function layers(...list: readonly Layer[]): WrapCore {
+  return (base) => {
+    let port: CorePort = base;
+    for (const layer of list) port = layer(port, base);
+    return port;
+  };
+}
+
+function idleAfterPrompt(recent: string): Layer {
+  return (inner, base) => ({
+    ...inner,
+    send: (name, text) => async (ctx) => {
+      const result = await inner.send(name, text)(ctx);
+      base.setStatus(name, 'idle');
+      base.setScreen(name, recent);
+      return result;
+    },
+  });
+}
+
+const enterStarts: Layer = (inner, base) => ({
+  ...inner,
+  keys: (name, keys) => async (ctx) => {
+    const result = await inner.keys(name, keys)(ctx);
+    if (keys.length === 1 && keys[0] === 'enter') base.setStatus(name, 'working');
+    return result;
+  },
+});
+
+const enterAnswers: Layer = (inner, base) => ({
+  ...inner,
+  keys: (name, keys) => async (ctx) => {
+    const result = await inner.keys(name, keys)(ctx);
+    base.setStatus(name, 'idle');
+    base.setScreen(name, '');
+    return result;
+  },
+});
+
+const dropAfterPrompt: Layer = (inner, base) => ({
+  ...inner,
+  send: (name, text) => async (ctx) => {
+    const result = await inner.send(name, text)(ctx);
+    await base.keys(name, EXIT_KEYS)(ctx);
+    return result;
+  },
+});
+
+const blockOnPrompt: Layer = (inner, base) => ({
+  ...inner,
+  send: (name, text) => async (ctx) => {
+    base.failNext('send', CORE_CODES.blocked);
+    const result = await inner.send(name, text)(ctx);
+    base.setStatus(name, 'blocked');
+    return result;
+  },
+});
+
+function busyRecent(turn: boolean): Layer {
+  return (inner, base) => ({
+    ...inner,
+    read: (name, lines) => {
+      if (lines === undefined) return inner.read(name, lines);
+      if (turn) base.setStatus(name, 'working');
+      return failing('busy');
+    },
+  });
+}
+
+interface Setup {
+  readonly slot?: Partial<SlotRecord>;
+  readonly run?: Partial<RunRecord>;
+  readonly agent?: Partial<Agent> | null;
+  readonly files?: readonly string[];
+  readonly wrap?: WrapCore;
+  readonly dialogs?: readonly Dialog[];
+  readonly silenceMs?: number;
+  readonly kind?: HarnessID;
+}
+interface Bed {
+  readonly rig: Rig;
+  readonly deps: LaunchDeps;
+  readonly files: Set<string>;
+}
+
+function agentOf(patch: Partial<Agent>): Agent {
+  return {
+    name: SAMPLE_SLOT,
+    address: 't1',
+    kind: 'claude',
+    status: 'idle',
+    turn: 0,
+    ...patch,
+  };
+}
+
+function bed(setup: Setup = {}): Bed {
+  const slot = sampleSlot({
+    phase: 'ordered',
+    session: {
+      state: 'cleared',
+      clearedAt: null,
+      startedIn: SERVER,
+      lastTryAt: null,
+    },
+    run: sampleRun(setup.run),
+    ...setup.slot,
+  });
+  const agent = setup.agent === undefined ? agentOf({}) : setup.agent;
+  const rig = sessionRig({
+    state: sampleState({ slots: [slot] }),
+    core: {
+      coreId: SERVER,
+      ...(agent === null
+        ? { terminals: [{ name: SAMPLE_SLOT, address: 't1' }] }
+        : { agents: [agentOf(agent)] }),
+    },
+    ...(setup.wrap === undefined ? {} : { wrap: setup.wrap }),
+  });
+  const files = new Set<string>(setup.files ?? [ORDER_FILE]);
+  const deps: LaunchDeps = {
+    ...rig.deps,
+    exists: (path) => valueOp(files.has(path)),
+    memory: launchMemory(),
+    silenceMs: setup.silenceMs ?? 900_000,
+    ...(setup.dialogs === undefined ? {} : { dialogs: setup.dialogs }),
+  };
+  return { rig, deps, files };
+}
+
+async function order(held: Bed, ownership: Ownership = 'own') {
+  return drive(
+    sendOrder(held.deps, { slot: SAMPLE_SLOT, ownership, coreId: SERVER })({}),
+    held.rig.clock,
+  );
+}
+
+async function follow(held: Bed, followUp: FollowUp) {
+  return drive(
+    sendFollowUp(held.deps, { slot: SAMPLE_SLOT, ownership: 'own', coreId: SERVER, followUp })({}),
+    held.rig.clock,
+  );
+}
+
+async function dialog(held: Bed) {
+  return drive(answerDialog(held.deps, { slot: SAMPLE_SLOT })({}), held.rig.clock);
+}
+
+function harnessStarts(core: FakeSessionHost): readonly (readonly unknown[])[] {
+  return callsOf(core, 'send').filter((args) => String(args[1]).startsWith("'claude'"));
+}
+
+function needsYou(core: FakeSessionHost): readonly (readonly unknown[])[] {
+  return callsOf(core, 'label').filter((args) => JSON.stringify(args).includes('needs you'));
+}
+
+function textOf(followUp: FollowUp): string {
+  const made = followUpLine(followUp);
+  return 'line' in made ? made.line : '';
+}
+
+function runOf(held: Bed): RunRecord | undefined {
+  return held.rig.cell.get().slots[0]?.run ?? undefined;
+}
+
+function slotOf(held: Bed): SlotRecord | undefined {
+  return held.rig.cell.get().slots[0];
+}
+
+function orderPrompts(core: FakeSessionHost): readonly (readonly unknown[])[] {
+  return callsOf(core, 'send').filter((args) => String(args[1]).includes(SAMPLE_RUN));
+}
+
+describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, and no key goes into a dialog that is not on the closed list', () => {
+  it('[ADLA-01] an idle, cleared session gets the order and the turn starts', async () => {
+    const held = bed();
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toStrictEqual([
+      [
+        SAMPLE_SLOT,
+        `You are worker ${SAMPLE_AGENT}, model ${SAMPLE_MODEL}. Work order ${SAMPLE_RUN}: read the file ${ORDER_FILE} and do exactly what it says. ${TEST_REQUEST}`,
+      ],
+    ]);
+    expect(slotOf(held)?.phase).toBe('running');
+    expect(slotOf(held)?.session.state).toBe('used');
+    expect(runOf(held)?.promptAttempts).toBe(1);
+    expect(runOf(held)?.promptSentAt?.startsWith('2026-12-18T10:00:')).toBe(true);
+    expect(runOf(held)?.lastActivityAt).not.toBeNull();
+    expect(callsOf(held.rig.core, 'label')).toStrictEqual([
+      [SAMPLE_SLOT, { 'ad-summary': '#3562 plan sent' }],
+    ]);
+  });
+
+  it('[ADLA-02] the order line is the exact text with no character that a terminal changes', () => {
+    const made = orderLine({
+      agentId: SAMPLE_AGENT,
+      model: SAMPLE_MODEL,
+      runId: SAMPLE_RUN,
+      workOrder: ORDER_FILE,
+    });
+    expect(made).toStrictEqual({
+      line: `You are worker ${SAMPLE_AGENT}, model ${SAMPLE_MODEL}. Work order ${SAMPLE_RUN}: read the file ${ORDER_FILE} and do exactly what it says. ${TEST_REQUEST}`,
+      proof: SAMPLE_RUN,
+    });
+    expect('line' in made && unsafeOf(made.line)).toStrictEqual([]);
+    expect(unsafeOf('a`b\'c"d$e\\f\ng')).toStrictEqual(['`', "'", '"', '$', '\\', '\n']);
+    expect(unsafeOf('x'.repeat(2_001))).toStrictEqual(['length']);
+  });
+
+  it('[ADLA-03] a line that arrived but was not submitted gets one enter and no second prompt', async () => {
+    const held = bed({
+      wrap: layers(idleAfterPrompt(`> Work order ${SAMPLE_RUN}: read the file`), enterStarts),
+    });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(held.rig.clock.now() - SAMPLE_TIME).toBeGreaterThanOrEqual(30_000);
+  });
+
+  it('[ADLA-04] a very short turn with the result file there is a started run with no enter', async () => {
+    const held = bed({ wrap: layers(idleAfterPrompt('')), files: [ORDER_FILE, RESULT_FILE] });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(slotOf(held)?.phase).toBe('running');
+  });
+
+  it('[ADLA-05] a known dialog before the send gets its keys, and the next call sends the line', async () => {
+    const held = bed({
+      agent: { status: 'blocked' },
+      dialogs: [WELCOME_DIALOG],
+      wrap: layers(enterAnswers),
+    });
+    held.rig.core.setScreen(SAMPLE_SLOT, WELCOME);
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({
+      kind: 'blocked',
+      dialog: { kind: 'answered', dialog: 'welcome-notice' },
+    });
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(runOf(held)?.dialogAnswers).toBe(1);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-06] an agent that is gone is started again in its terminal and the next call sends the line', async () => {
+    const held = bed({ agent: null });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-07] the three follow-up lines have their texts and a proof before the first colon', () => {
+    expect(followUpLine(INPUTS)).toStrictEqual({
+      line: `Work order ${SAMPLE_RUN}, round 2: the inputs that you asked for are ready. Read the file ${ROUND_FILE} and go on.`,
+      proof: `Work order ${SAMPLE_RUN}, round 2`,
+    });
+    expect(followUpLine({ ...INPUTS, kind: 'gate' })).toStrictEqual({
+      line: `Work order ${SAMPLE_RUN}, round 2: a gate failed. Read the file ${ROUND_FILE}, repair it and write the result file again.`,
+      proof: `Work order ${SAMPLE_RUN}, round 2`,
+    });
+    expect(followUpLine(NUDGE)).toStrictEqual({
+      line: `Work order ${SAMPLE_RUN}, nudge 1: you ended the turn and the result file is missing. Write ${RESULT_FILE} as the work order says, then end the turn.`,
+      proof: `Work order ${SAMPLE_RUN}, nudge 1`,
+    });
+    expect(followUpLine({ ...INPUTS, file: `${SAMPLE_RUN_DIR}/it's.md` })).toStrictEqual({
+      unsafe: ["'"],
+    });
+  });
+
+  it('[ADLA-08] a follow-up after needs-input is one prompt with the round line', async () => {
+    const held = bed({
+      slot: {
+        phase: 'running',
+        session: {
+          state: 'used',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+      files: [ROUND_FILE],
+    });
+    const result = await follow(held, INPUTS);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([[SAMPLE_SLOT, textOf(INPUTS)]]);
+    expect(slotOf(held)?.phase).toBe('running');
+    expect(runOf(held)?.lastActivityAt).not.toBeNull();
+  });
+
+  it('[ADLA-09] a used session before the first send is cleared first and gets no order line', async () => {
+    const held = bed({
+      slot: {
+        session: {
+          state: 'used',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+    });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'session cleared first' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([[SAMPLE_SLOT, '/clear']]);
+    expect(slotOf(held)?.session.state).toBe('cleared');
+    const again = await order(held);
+    expect(valueOf(again)).toStrictEqual({ kind: 'started', beat: true });
+  });
+
+  it('[ADLA-10] a blocked send with an unknown dialog sends no key, tells the person once and keeps the phase ordered', async () => {
+    const held = bed({ wrap: layers(blockOnPrompt) });
+    held.rig.core.setScreen(SAMPLE_SLOT, 'Something unexpected here');
+    const result = await order(held);
+    expect(valueOf(result)).toMatchObject({
+      kind: 'blocked',
+      dialog: { kind: 'waiting-person' },
+    });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(callsOf(held.rig.core, 'label')).toStrictEqual([
+      [SAMPLE_SLOT, { 'ad-summary': '#3562 needs you' }],
+    ]);
+    expect(held.rig.log.warnings).toStrictEqual([
+      `agent-director: ${SAMPLE_SLOT} is blocked: Something unexpected here`,
+    ]);
+    expect(slotOf(held)?.phase).toBe('ordered');
+  });
+
+  it('[ADLA-11] an idle status on an approval screen gets no prompt and no key', async () => {
+    const held = bed();
+    held.rig.core.setScreen(SAMPLE_SLOT, APPROVAL);
+    const result = await order(held);
+    expect(valueOf(result)).toMatchObject({ kind: 'blocked', dialog: { kind: 'waiting-person' } });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
+    expect(callsOf(held.rig.core, 'keys')).toHaveLength(0);
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-28] the words of the model on an idle screen are no dialog: the order and a follow-up are sent', async () => {
+    const held = bed();
+    held.rig.core.setScreen(SAMPLE_SLOT, PROSE);
+    expect(valueOf(await order(held))).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    const running = bed({
+      slot: {
+        phase: 'running',
+        session: {
+          state: 'used',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+      files: [ROUND_FILE],
+    });
+    running.rig.core.setScreen(SAMPLE_SLOT, PROSE);
+    expect(valueOf(await follow(running, INPUTS))).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(running.rig.core, 'keys')).toHaveLength(0);
+  });
+
+  it('[ADLA-29] answerDialog on an idle screen with the words of the model releases and sends no key', async () => {
+    const held = bed();
+    held.rig.core.setScreen(SAMPLE_SLOT, PROSE);
+    expect(valueOf(await dialog(held))).toStrictEqual({ kind: 'released' });
+    expect(callsOf(held.rig.core, 'keys')).toHaveLength(0);
+    expect(needsYou(held.rig.core)).toHaveLength(0);
+  });
+
+  it('[ADLA-30] a text that herdr-core accepts, a status that stays idle for 30 seconds and no run id on the screen send exactly one prompt', async () => {
+    const held = bed({ wrap: layers(idleAfterPrompt('the last lines hold something else')) });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(slotOf(held)?.phase).toBe('launched');
+    expect(slotOf(held)?.session.state).toBe('used');
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    await held.rig.clock.advance(300_000);
+    const third = await order(held);
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(runOf(held)?.promptAttempts).toBe(1);
+  });
+
+  it('[ADLA-31] a prompt that herdr-core refuses because the agent is not idle wrote nothing: the order waits and is sent at the next call', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.statusMismatch);
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'herdr-core: status_mismatch' });
+    expect(slotOf(held)?.phase).toBe('ordered');
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toHaveLength(2);
+  });
+
+  it('[ADLA-12] a run folder with a quote fails before any send', async () => {
+    const held = bed({ run: { runDir: "/work/it's/run" } });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'unsafe-line' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
+    expect(callsOf(held.rig.core, 'agent')).toHaveLength(0);
+  });
+
+  it('[ADLA-13] ownership lost fails and ownership unknown waits, both before any herdr-core call', async () => {
+    const held = bed();
+    const lost = await order(held, 'lost');
+    const unknown = await order(held, 'unknown');
+    expect(valueOf(lost)).toStrictEqual({ kind: 'failed', cause: 'ownership-lost' });
+    expect(valueOf(unknown)).toStrictEqual({ kind: 'waiting', why: 'ownership unknown' });
+    expect(held.rig.core.calls).toHaveLength(0);
+  });
+
+  it('[ADLA-14] a missing work order waits and turns into session-not-ready after 5 minutes', async () => {
+    const held = bed({ files: [] });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'no work order' });
+    await held.rig.clock.advance(300_000);
+    const later = await order(held);
+    expect(valueOf(later)).toStrictEqual({ kind: 'failed', cause: 'session-not-ready' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
+  });
+
+  it('[ADLA-15] a prompt that gives no answer and a run id on the screen sends no second prompt', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', 'no-answer');
+    held.rig.core.setScreen(SAMPLE_SLOT, `> Work order ${SAMPLE_RUN}: read`);
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
+    expect(slotOf(held)?.session.state).toBe('used');
+  });
+
+  it('[ADLA-16] a prompt that gives no answer and no run id on the screen sends no second order, it waits and then fails', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', 'no-answer');
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(slotOf(held)?.phase).toBe('launched');
+    expect(runOf(held)?.promptAttempts).toBe(1);
+    expect(runOf(held)?.promptSentAt).not.toBeNull();
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    await held.rig.clock.advance(300_000);
+    const third = await order(held);
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-accepted' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-17] a crash after the write of the intent reads the screen first and sends once after 30 seconds', async () => {
+    const held = bed({
+      slot: {
+        phase: 'launched',
+        session: {
+          state: 'used',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+      run: { promptAttempts: 1 },
+    });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(methodsOf(held.rig.core)[0]).not.toBe('send');
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(held.rig.clock.now() - SAMPLE_TIME).toBeGreaterThanOrEqual(30_000);
+    expect(runOf(held)?.promptAttempts).toBe(2);
+  });
+
+  it('[ADLA-18] an unknown dialog for 15 minutes gets one notification and no key, then fails and the session needs a person', async () => {
+    const held = bed({
+      agent: { status: 'blocked' },
+      slot: {
+        phase: 'running',
+        session: {
+          state: 'used',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+    });
+    held.rig.core.setScreen(SAMPLE_SLOT, 'Some dialog that nobody knows');
+    const first = await dialog(held);
+    expect(valueOf(first)).toMatchObject({ kind: 'waiting-person' });
+    await held.rig.clock.advance(900_000);
+    const second = await dialog(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'failed', cause: 'blocked-dialog' });
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(slotOf(held)?.session.state).toBe('needs-person');
+    expect(
+      held.rig.log.events.find((event) => event.event === 'blocked-unknown')?.detail,
+    ).toStrictEqual({ screen: 'Some dialog that nobody knows' });
+    const third = await dialog(held);
+    expect(valueOf(third)).toStrictEqual({ kind: 'failed', cause: 'blocked-dialog' });
+    expect(callsOf(held.rig.core, 'keys')).toHaveLength(0);
+  });
+
+  it('[ADLA-19] a session that ends during the proof is a failed run with session-lost', async () => {
+    const held = bed({ wrap: layers(dropAfterPrompt) });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'session-lost' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-20] a known dialog that comes back four times gets keys three times and then waits for the person', async () => {
+    const held = bed({ agent: { status: 'blocked' }, dialogs: [WELCOME_DIALOG] });
+    held.rig.core.setScreen(SAMPLE_SLOT, WELCOME);
+    const outcomes = [];
+    for (let at = 0; at < 4; at += 1) outcomes.push(valueOf(await dialog(held))?.kind);
+    expect(outcomes).toStrictEqual([
+      'still-blocked',
+      'still-blocked',
+      'still-blocked',
+      'waiting-person',
+    ]);
+    expect(callsOf(held.rig.core, 'keys')).toHaveLength(3);
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+    expect(runOf(held)?.dialogAnswers).toBe(3);
+  });
+
+  it('[ADLA-21] a busy answer during the read of the proof reads the agent again and sends no second prompt', async () => {
+    const turned = bed({ wrap: layers(idleAfterPrompt(''), busyRecent(true)) });
+    const result = await order(turned);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(turned.rig.core)).toHaveLength(1);
+    const stayed = bed({ wrap: layers(idleAfterPrompt(''), busyRecent(false)) });
+    const waits = await order(stayed);
+    expect(valueOf(waits)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(orderPrompts(stayed.rig.core)).toHaveLength(1);
+    expect(slotOf(stayed)?.phase).toBe('launched');
+  });
+
+  it('[ADLA-22] a state file that cannot be written before the send fails and sends no prompt', async () => {
+    const held = bed();
+    held.rig.files.failNextWrite();
+    const result = await order(held);
+    expect(result.kind).toBe('failure');
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
+  });
+
+  it('[ADLA-23] a nudge that never shows on the screen is sent twice and then fails', async () => {
+    const held = bed({
+      wrap: layers(idleAfterPrompt('')),
+      slot: {
+        phase: 'running',
+        session: {
+          state: 'used',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+    });
+    const result = await follow(held, NUDGE);
+    expect(valueOf(result)).toStrictEqual({ kind: 'failed', cause: 'prompt-not-delivered' });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([
+      [SAMPLE_SLOT, textOf(NUDGE)],
+      [SAMPLE_SLOT, textOf(NUDGE)],
+    ]);
+    expect(
+      held.deps.memory.followSends.get(`${SAMPLE_RUN}|Work order ${SAMPLE_RUN}, nudge 1`),
+    ).toBe(2);
+  });
+
+  it('[ADLA-24] a follow-up waits for the phase running, the used session and the follow-up file', async () => {
+    const early = bed({ files: [ROUND_FILE] });
+    expect(valueOf(await follow(early, INPUTS))).toStrictEqual({
+      kind: 'waiting',
+      why: 'phase ordered',
+    });
+    const fresh = bed({ slot: { phase: 'running' }, files: [ROUND_FILE] });
+    expect(valueOf(await follow(fresh, INPUTS))).toStrictEqual({
+      kind: 'waiting',
+      why: 'session cleared',
+    });
+    const missing = bed({
+      slot: {
+        phase: 'running',
+        session: {
+          state: 'used',
+          clearedAt: null,
+          startedIn: SERVER,
+          lastTryAt: null,
+        },
+      },
+      files: [],
+    });
+    expect(valueOf(await follow(missing, INPUTS))).toStrictEqual({
+      kind: 'waiting',
+      why: 'no follow-up file',
+    });
+    expect(callsOf(missing.rig.core, 'send')).toHaveLength(0);
+  });
+
+  it('[ADLA-25] a working agent, an agent with the status error, another harness in the terminal and a herdr-core error all wait with no prompt', async () => {
+    const working = bed({ agent: { status: 'working' } });
+    expect(valueOf(await order(working))).toStrictEqual({ kind: 'waiting', why: 'status working' });
+    const erroring = bed({ agent: { status: 'error' } });
+    expect(valueOf(await order(erroring))).toStrictEqual({ kind: 'waiting', why: 'status error' });
+    const other = bed({ agent: { kind: 'codex' } });
+    expect(valueOf(await order(other))).toStrictEqual({
+      kind: 'waiting',
+      why: 'another harness holds the terminal',
+    });
+    const down = bed();
+    down.rig.core.failNext('agent', 'no-answer');
+    expect(valueOf(await order(down))).toStrictEqual({
+      kind: 'waiting',
+      why: 'herdr-core: no-answer',
+    });
+    for (const held of [working, erroring, other, down]) {
+      expect(callsOf(held.rig.core, 'send')).toHaveLength(0);
+    }
+  });
+
+  it('[ADLA-26] a slot with no run and a phase that is not ordered wait with no herdr-core call', async () => {
+    const idle = bed({ slot: { run: null } });
+    expect(valueOf(await order(idle))).toStrictEqual({ kind: 'waiting', why: 'no run' });
+    const running = bed({ slot: { phase: 'running' } });
+    expect(valueOf(await order(running))).toStrictEqual({ kind: 'waiting', why: 'phase running' });
+    expect(idle.rig.core.calls).toHaveLength(0);
+    expect(running.rig.core.calls).toHaveLength(0);
+  });
+
+  it('[ADLA-27] a released dialog clears the memory of the episode and the notice', async () => {
+    const held = bed({ agent: { status: 'blocked' } });
+    held.rig.core.setScreen(SAMPLE_SLOT, 'Some dialog that nobody knows');
+    await dialog(held);
+    expect(held.deps.notices.has(`block:${SAMPLE_SLOT}`)).toBe(true);
+    expect(held.deps.memory.blockedSince.has(SAMPLE_RUN)).toBe(true);
+    held.rig.core.setStatus(SAMPLE_SLOT, 'idle');
+    held.rig.core.setScreen(SAMPLE_SLOT, 'ready');
+    const result = await dialog(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'released' });
+    expect(held.deps.notices.has(`block:${SAMPLE_SLOT}`)).toBe(false);
+    expect(held.deps.memory.blockedSince.has(SAMPLE_RUN)).toBe(false);
+  });
+
+  it('[ADLA-30] a delivered follow-up of inputs or a gate starts a new round: the prompt time is new and the nudges start again; a delivered nudge sets the prompt time and keeps its count', async () => {
+    const used = {
+      phase: 'running',
+      session: {
+        state: 'used',
+        clearedAt: null,
+        startedIn: SERVER,
+        lastTryAt: null,
+      },
+    } as const;
+    const run = { nudges: 2, promptSentAt: '2026-12-18T09:00:00Z' };
+    const rounded = bed({ slot: used, run, files: [ROUND_FILE] });
+    expect(valueOf(await follow(rounded, INPUTS))).toStrictEqual({ kind: 'started', beat: true });
+    expect(runOf(rounded)?.nudges).toBe(0);
+    expect(runOf(rounded)?.promptSentAt).not.toBe('2026-12-18T09:00:00Z');
+    const nudged = bed({
+      slot: used,
+      run: { ...run, nudges: 1 },
+      files: [ORDER_FILE, RESULT_FILE],
+    });
+    await follow(nudged, NUDGE);
+    expect(runOf(nudged)?.nudges).toBe(1);
+    expect(runOf(nudged)?.promptSentAt).not.toBe('2026-12-18T09:00:00Z');
+  });
+
+  it('[ADLA-32] an idle agent of another life of the server is never used: it is ended, started again, and the order goes out at the next call', async () => {
+    const held = bed({
+      slot: {
+        session: {
+          state: 'cleared',
+          clearedAt: null,
+          startedIn: 'server-0',
+          lastTryAt: null,
+        },
+      },
+    });
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    expect(callsOf(held.rig.core, 'keys')[0]).toStrictEqual([SAMPLE_SLOT, [...EXIT_KEYS]]);
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+    expect(slotOf(held)?.session.startedIn).toBe(SERVER);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-33] a server that restarted between the setup and the send is seen: the id is read again and the agent is foreign', async () => {
+    let id = SERVER;
+    const held = bed({
+      wrap: (base) => ({ ...base, coreID: () => async () => Promise.resolve(ok(id)) }),
+    });
+    id = 'server-2';
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    expect(slotOf(held)?.session.startedIn).toBe('server-2');
+    const gone = bed({
+      wrap: (base) => ({ ...base, coreID: () => async () => Promise.resolve(ok(undefined)) }),
+    });
+    expect(valueOf(await order(gone))).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(orderPrompts(gone.rig.core)).toHaveLength(0);
+  });
+
+  it('[ADLA-34] a missing agent is started again at most once in five minutes, however often the gate runs', async () => {
+    const held = bed({ agent: null });
+    held.rig.core.failNext('send', 'timeout');
+    const first = await order(held);
+    expect(valueOf(first)).toMatchObject({ kind: 'waiting' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(1);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'session start waits' });
+    expect(callsOf(held.rig.core, 'send')).toHaveLength(1);
+    await held.rig.clock.advance(300_000);
+    await order(held);
+    expect(callsOf(held.rig.core, 'send').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('[AD-HRC-63] a send that timed out may have written: it is not sent again at once, and the proof decides (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.noAnswer);
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(slotOf(held)?.phase).toBe('launched');
+    expect(runOf(held)?.promptAttempts).toBe(1);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+  });
+});

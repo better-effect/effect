@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import type { SessionTelemetry } from '@better-effect/tools-otel-report';
-import { fakeHarness } from '@better-effect/zf-harness-contract/internal/testkit/fake.ts';
+import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
 import type { HarnessTelemetry } from '@better-effect/zf-harness-contract/otel';
 import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import { sessionDirectory } from '../src/airlocks/session-files.ts';

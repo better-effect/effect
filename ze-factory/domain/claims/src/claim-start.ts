@@ -3,11 +3,9 @@ import type { Op } from '@better-effect/kernel';
 import { claimRef } from '@better-effect/tools-pick';
 import { CLAIM_STEP, giveBackRef, refIsIn, tried } from './claim-io.ts';
 import type { ClaimPorts, Got } from './claim-io.ts';
-import type { TrackerComment, IssueSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { isoOf, leaseUntilOf, runIDOf, RUN_FILES } from '@better-effect/zf-model/internal/model.ts';
-import type { RunRecord } from '@better-effect/zf-model/internal/model.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { TrackerComment, IssueSnapshot, StateError, RunRecord } from '@better-effect/zf-model';
+import { isoOf, leaseUntilOf, runIDOf, RUN_FILES } from '@better-effect/zf-model';
+import { patchSlot } from '@better-effect/zf-state';
 
 import type { ClaimInput, ClaimResult } from './claim-io.ts';
 

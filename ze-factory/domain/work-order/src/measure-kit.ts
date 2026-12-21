@@ -1,4 +1,4 @@
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import type { WorkState } from '@better-effect/zf-model';
 
 export const MEASURE_STATES: readonly WorkState[] = Object.freeze(['plan', 'plan-review']);
 export const MEASURE_INDEX = 'measurements.md';

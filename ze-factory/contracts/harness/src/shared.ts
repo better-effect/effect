@@ -1,10 +1,9 @@
 import { orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { HarnessID, LoginKind } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
+import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
+import type { Exec, ExecOutput } from '@better-effect/zf-ports';
+import { NO_DENIED } from '@better-effect/zf-model';
 import type { Dialog, HarnessPlugin, HarnessStartInput, ModelProof } from './contract.ts';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 

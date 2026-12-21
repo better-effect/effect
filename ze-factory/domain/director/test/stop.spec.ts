@@ -1,0 +1,710 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { isoOf, leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
+import type { RunRecord, SlotRecord } from '@better-effect/zf-model';
+import {
+  FATAL_CLASSES,
+  NO_STOP,
+  applyStop,
+  capsReached,
+  checkBreakers,
+  drain,
+  drainStatusLine,
+  endAll,
+  endLineInputOf,
+  exitCodeOf,
+  holdFor,
+  leaseLeftLine,
+  liftHold,
+  liveClaimLine,
+  mayLiftHold,
+  onceDone,
+  readTeamStop,
+  requestStop,
+  runTable,
+  slotTripped,
+  stopKind,
+  stopNow,
+  stoppingLine,
+  teamStopLine,
+} from '../src/stop.ts';
+import { leaseRecord } from '@better-effect/zf-jobs';
+import type { StopSignal } from '../src/steps.ts';
+import { jobSlot, leaseComment } from '@better-effect/zf-jobs/testkit';
+import { runningSlot, stopRig } from './support/stop-rig.ts';
+import type { StopRig } from './support/stop-rig.ts';
+import {
+  SAMPLE_SWEEP_LOG,
+  SAMPLE_TIME,
+  sampleIssue,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+
+const NONE = { sigint: 0, sigterm: 0 };
+
+function kind(patch: Partial<Parameters<typeof stopKind>[0]> = {}): StopSignal {
+  return stopKind({
+    signals: NONE,
+    stopFile: undefined,
+    teamStop: undefined,
+    onceDone: false,
+    previous: NO_STOP,
+    ...patch,
+  });
+}
+
+async function value<A, E>(op: Op<A, E>): Promise<A> {
+  const result = await op({});
+  if (result.kind !== 'ok') return panic(new Error(`the op did not return: ${result.kind}`));
+  return result.value;
+}
+
+function calls(r: StopRig): readonly string[] {
+  return r.core.calls.map((call) => call.method);
+}
+
+function noBannedCalls(r: StopRig): void {
+  expect(calls(r)).not.toContain('open');
+  const keys = r.core.calls.filter((call) => call.method === 'keys').flatMap((call) => call.args);
+  expect(JSON.stringify(keys)).not.toContain('ctrl+c');
+}
+
+function slotOf(r: StopRig, name: string): SlotRecord | undefined {
+  return r.cell.get().slots.find((each) => each.slot === name);
+}
+
+function jobStopRig(
+  over: {
+    readonly phase?: SlotRecord['phase'];
+    readonly working?: boolean;
+    readonly leaseUntilMinutes?: number;
+    readonly otherHolderNewer?: boolean;
+  } = {},
+): StopRig {
+  const minutes = over.leaseUntilMinutes ?? 25;
+  const until = leaseUntilOf(SAMPLE_TIME, minutes * 60_000);
+  const slot = jobSlot('sweep', 'mbp', {
+    phase: over.phase ?? 'free',
+    run: leaseRecord({
+      self: {
+        slot: 'mbp-sweep',
+        job: 'sweep',
+        agentId: 'octo/mbp/mbp-sweep',
+        model: 'claude-sonnet-5-5',
+        vendor: 'claude',
+      },
+      issue: SAMPLE_SWEEP_LOG,
+      leaseUntil: until,
+      commentId: 501,
+      now: SAMPLE_TIME,
+    }),
+  });
+  const own = leaseComment({
+    id: 501,
+    job: 'sweep',
+    holder: 'octo/mbp/mbp-sweep',
+    leaseUntil: until,
+  });
+  const other = leaseComment({
+    id: 502,
+    job: 'sweep',
+    holder: 'ann/laptop/ann-sweep',
+    leaseUntil: until,
+    createdAt: isoOf(SAMPLE_TIME + 1000),
+  });
+  return stopRig({
+    slots: [slot],
+    refs: ['claim/job-sweep'],
+    comments: { [SAMPLE_SWEEP_LOG]: over.otherHolderNewer === true ? [own, other] : [own] },
+    ...(over.working === undefined ? {} : { working: over.working }),
+  });
+}
+
+function twoRunning(): readonly SlotRecord[] {
+  return [runningSlot('mbp-worker-1', 7), runningSlot('mbp-worker-2', 8)];
+}
+
+describe('stop: unit tests generated from this BDD description: Given the signals, the stop file, the sweep log and the caps of a start, When the stop functions run, Then one signal drains and a second stops now, a stop holds until a person lifts it, a drain ends every run by itself, a stop-now releases each claim within two minutes or names it, the end line is posted once, no session closes and ctrl+c is never sent', () => {
+  it('[ADST-01] no signal, no file, no team stop and no once gives none', () => {
+    expect(kind()).toStrictEqual(NO_STOP);
+  });
+
+  it('[ADST-02] one SIGINT or one SIGTERM drains with the cause sigint', () => {
+    expect(kind({ signals: { sigint: 1, sigterm: 0 } })).toMatchObject({
+      kind: 'drain',
+      by: 'sigint',
+      reason: 'drain',
+    });
+    expect(kind({ signals: { sigint: 0, sigterm: 1 } })).toMatchObject({
+      kind: 'drain',
+      by: 'sigint',
+    });
+  });
+
+  it('[ADST-03] two signals of any kind stop now', () => {
+    expect(kind({ signals: { sigint: 2, sigterm: 0 } })).toMatchObject({
+      kind: 'now',
+      reason: 'now',
+    });
+    expect(kind({ signals: { sigint: 1, sigterm: 1 } }).kind).toBe('now');
+  });
+
+  it('[ADST-04] the stop file: drain, now, a flag word, and any other word are read as written', () => {
+    expect(kind({ stopFile: 'drain' })).toMatchObject({ kind: 'drain', by: 'stop-file' });
+    expect(kind({ stopFile: 'now' })).toMatchObject({ kind: 'now', by: 'stop-file' });
+    expect(kind({ stopFile: 'drain flag\n' })).toMatchObject({ kind: 'drain', by: 'stop-flag' });
+    expect(kind({ stopFile: 'now flag\n' })).toMatchObject({ kind: 'now', by: 'stop-flag' });
+    expect(kind({ stopFile: 'later' })).toMatchObject({ kind: 'drain', by: 'stop-file' });
+    expect(kind({ stopFile: '' })).toMatchObject({ kind: 'drain' });
+  });
+
+  it('[ADST-05] a stop never weakens: a drain file after a stop-now stays a stop-now', () => {
+    const previous: StopSignal = { kind: 'now', by: 'sigint', reason: 'now', why: 'x' };
+    expect(kind({ previous, stopFile: 'drain' })).toBe(previous);
+  });
+
+  it('[ADST-06] a team stop line drains with the cause sweep-log, and a done --once drains with the reason once and no hold cause', () => {
+    expect(kind({ teamStop: 'STOP CONTRIBUTE' })).toMatchObject({ kind: 'drain', by: 'sweep-log' });
+    expect(kind({ onceDone: true })).toMatchObject({
+      kind: 'drain',
+      by: undefined,
+      reason: 'once',
+    });
+  });
+
+  it('[ADST-07] onceDone: every worker with no run did a run or found no line; a slot with a run, and no --once, are not done', () => {
+    const idle = sampleSlot({ runsDone: 0 });
+    const done = sampleSlot({ slot: 'mbp-worker-2', runsDone: 1 });
+    const state = sampleState({ slots: [idle, done] });
+    expect(onceDone(state, true, new Set())).toBe(false);
+    expect(onceDone(state, true, new Set([idle.slot]))).toBe(true);
+    expect(onceDone(state, false, new Set([idle.slot]))).toBe(false);
+    const busy = sampleState({ slots: [runningSlot('mbp-worker-1', 7, { runsDone: 1 })] });
+    expect(onceDone(busy, true, new Set())).toBe(false);
+    expect(onceDone(sampleState({ slots: [] }), true, new Set())).toBe(false);
+  });
+
+  it('[ADST-08] capsReached with every cap null gives nothing', () => {
+    expect(
+      capsReached({ state: sampleState(), now: SAMPLE_TIME, fatal: undefined }),
+    ).toBeUndefined();
+  });
+
+  it('[ADST-09] --max-items stops at the count, not before', () => {
+    const caps = { only: null, maxItems: 2, maxItemsPerSlot: null, maxMinutes: null, maxPrs: null };
+    const at = (runs: number) =>
+      capsReached({
+        state: sampleState({ caps, counters: { runs, prsOpened: 0, failedAt: [] } }),
+        now: SAMPLE_TIME,
+        fatal: undefined,
+      });
+    expect(at(1)).toBeUndefined();
+    expect(at(2)).toMatchObject({ kind: 'drain', by: 'cap', reason: 'cap' });
+  });
+
+  it('[ADST-10] --max-items-per-slot stops only when every worker did its runs', () => {
+    const caps = { only: null, maxItems: null, maxItemsPerSlot: 1, maxMinutes: null, maxPrs: null };
+    const at = (counts: readonly number[]) =>
+      capsReached({
+        state: sampleState({
+          caps,
+          slots: counts.map((runsDone, index) =>
+            sampleSlot({ slot: `s${String(index)}`, runsDone }),
+          ),
+        }),
+        now: SAMPLE_TIME,
+        fatal: undefined,
+      });
+    expect(at([1, 0])).toBeUndefined();
+    expect(at([1, 1])).toMatchObject({ reason: 'cap' });
+  });
+
+  it('[ADST-11] --max-minutes stops at minute 30 and not at minute 29', () => {
+    const caps = {
+      only: null,
+      maxItems: null,
+      maxItemsPerSlot: null,
+      maxMinutes: 30,
+      maxPrs: null,
+    };
+    const state = sampleState({ caps });
+    const started = Date.parse(state.startedAt);
+    expect(capsReached({ state, now: started + 29 * 60_000, fatal: undefined })).toBeUndefined();
+    expect(capsReached({ state, now: started + 30 * 60_000, fatal: undefined })).toMatchObject({
+      reason: 'cap',
+    });
+  });
+
+  it('[ADST-12] six failed runs in 30 minutes trip the breaker; five, or six over 31 minutes, do not', () => {
+    const at = (offsets: readonly number[]) =>
+      capsReached({
+        state: sampleState({
+          counters: {
+            runs: 0,
+            prsOpened: 0,
+            failedAt: offsets.map((offset) => isoOf(SAMPLE_TIME - offset * 60_000)),
+          },
+        }),
+        now: SAMPLE_TIME,
+        fatal: undefined,
+      });
+    expect(at([1, 2, 3, 4, 5, 6])).toMatchObject({
+      kind: 'drain',
+      by: 'breaker',
+      reason: 'breaker',
+    });
+    expect(at([1, 2, 3, 4, 5])).toBeUndefined();
+    expect(at([31, 32, 33, 34, 35, 36])).toBeUndefined();
+  });
+
+  it('[ADST-13] a fatal class trips the breaker; another class does not', () => {
+    for (const fatal of FATAL_CLASSES) {
+      expect(capsReached({ state: sampleState(), now: SAMPLE_TIME, fatal })).toMatchObject({
+        reason: 'breaker',
+      });
+    }
+    expect(
+      capsReached({ state: sampleState(), now: SAMPLE_TIME, fatal: 'outage' }),
+    ).toBeUndefined();
+  });
+
+  it('[ADST-14] teamStopLine matches the bare line and the line for the prefix, and nothing else', () => {
+    expect(teamStopLine('a\nSTOP CONTRIBUTE\nb', 'mbp')).toBe('STOP CONTRIBUTE');
+    expect(teamStopLine('STOP CONTRIBUTE mbp', 'mbp')).toBe('STOP CONTRIBUTE mbp');
+    expect(teamStopLine('STOP CONTRIBUTE other', 'mbp')).toBeUndefined();
+    expect(teamStopLine('please STOP CONTRIBUTE', 'mbp')).toBeUndefined();
+  });
+
+  it('[ADST-15] a hold by the sweep log may not be lifted while its line is in the body; any other hold may', () => {
+    expect(mayLiftHold({ hold: { at: 'x', by: 'sweep-log' }, teamStop: 'STOP CONTRIBUTE' })).toBe(
+      false,
+    );
+    expect(mayLiftHold({ hold: { at: 'x', by: 'sweep-log' }, teamStop: undefined })).toBe(true);
+    expect(mayLiftHold({ hold: { at: 'x', by: 'sigint' }, teamStop: 'STOP CONTRIBUTE' })).toBe(
+      true,
+    );
+    expect(mayLiftHold({ hold: null, teamStop: 'STOP CONTRIBUTE' })).toBe(true);
+  });
+
+  it('[ADST-16] liftHold clears the hold, holdFor names its cause and time', () => {
+    const held = sampleState({ hold: holdFor('sigint', SAMPLE_TIME) });
+    expect(held.hold).toStrictEqual({ at: isoOf(SAMPLE_TIME), by: 'sigint' });
+    expect(liftHold(held).hold).toBeNull();
+    const free = sampleState();
+    expect(liftHold(free)).toBe(free);
+  });
+
+  it('[ADST-17] exitCodeOf gives 0 for drain, now, once, cap and no-slot, and 4 for breaker, error and crash', () => {
+    for (const reason of ['drain', 'now', 'once', 'cap', 'no-slot'] as const)
+      expect(exitCodeOf(reason)).toBe(0);
+    for (const reason of ['breaker', 'error', 'crash'] as const) expect(exitCodeOf(reason)).toBe(4);
+  });
+
+  it('[ADST-18] slotTripped needs three failed runs in a row of a worker', () => {
+    expect(slotTripped(sampleSlot({ failedInRow: 2 }))).toBe(false);
+    expect(slotTripped(sampleSlot({ failedInRow: 3 }))).toBe(true);
+    expect(slotTripped(sampleSlot({ failedInRow: 3, role: 'sweep' }))).toBe(false);
+  });
+
+  it('[ADST-19] the lines: stopping, status, table, live claim, the stamp of a run and the end line input', () => {
+    expect(stoppingLine(2)).toBe(
+      'contribute: stopping. 2 runs still work. Press Ctrl+C again to stop them now.',
+    );
+    const run: RunRecord = sampleRun({ issue: 7, runId: 'octo/mbp/mbp-worker-1@20261218T094500Z' });
+    const state = sampleState({ slots: [sampleSlot({ run })] });
+    expect(drainStatusLine(state, Date.parse('2026-12-18T10:00:00Z'))).toBe(
+      'contribute: still working: mbp-worker-1 #7 15 min',
+    );
+    expect(startedAtOf('no stamp')).toBeUndefined();
+    const ledger = [
+      { slot: 'a', issue: 7, state: 'red', outcome: 'completed', minutes: 12, tokens: undefined },
+    ];
+    expect(runTable(ledger)).toStrictEqual(['a  #7  red  completed  12 min  unknown tokens']);
+    const claim = { issue: 7, ref: 'claim/red-7', leaseUntil: '2026-12-18T10:30:00Z' };
+    expect(liveClaimLine(claim)).toContain('#7 stays live until 2026-12-18T10:30:00Z');
+    const input = endLineInputOf('drain', [...ledger, ...ledger], [claim]);
+    expect(input).toStrictEqual({
+      reason: 'drain',
+      outcomes: new Map([['completed', 2]]),
+      liveClaims: [7],
+    });
+  });
+
+  it('[ADST-20] requestStop writes the word and the flag marker, and the next read says stop-flag', async () => {
+    const r = stopRig();
+    await value(requestStop(r.ports.stopFile, 'now'));
+    const text = await value(r.ports.stopFile.read());
+    expect(text).toBe('now flag\n');
+    expect(kind({ stopFile: text })).toMatchObject({ kind: 'now', by: 'stop-flag' });
+  });
+
+  it('[ADST-21] readTeamStop reads the sweep log, caches for five minutes, then reads again', async () => {
+    const r = stopRig({
+      issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'STOP CONTRIBUTE mbp' })],
+    });
+    const first = await value(readTeamStop(r.ports, { now: SAMPLE_TIME }));
+    expect(first).toBe('STOP CONTRIBUTE mbp');
+    await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 60_000 }));
+    expect(r.tracker.calls.filter((call) => call.method === 'issue')).toHaveLength(1);
+    await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 300_000 }));
+    expect(r.tracker.calls.filter((call) => call.method === 'issue')).toHaveLength(2);
+  });
+
+  it('[ADST-22] a failed sweep log read keeps the last value: it neither starts nor lifts a stop', async () => {
+    const r = stopRig({
+      issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'STOP CONTRIBUTE' })],
+    });
+    await value(readTeamStop(r.ports, { now: SAMPLE_TIME }));
+    r.tracker.failNext('issue', 'permission-denied');
+    const again = await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 400_000 }));
+    expect(again).toBe('STOP CONTRIBUTE');
+    const none = stopRig();
+    none.tracker.failNext('issue', 'permission-denied');
+    expect(await value(readTeamStop(none.ports, { now: SAMPLE_TIME }))).toBeUndefined();
+  });
+
+  it('[ADST-23] applyStop writes the hold, removes the stop file and says stopping once', async () => {
+    const r = stopRig({ slots: twoRunning() });
+    await value(r.ports.stopFile.write('drain flag\n'));
+    const signal: StopSignal = { kind: 'drain', by: 'stop-flag', reason: 'drain', why: 'x' };
+    await value(applyStop(r.ports, { signal }));
+    expect(r.cell.get().hold).toStrictEqual({ at: isoOf(r.clock.now()), by: 'stop-flag' });
+    expect(await value(r.ports.stopFile.read())).toBeUndefined();
+    expect(r.log.lines.filter((text) => text.includes('stopping.'))).toHaveLength(1);
+    expect(r.log.lines[0]).toContain('2 runs still work');
+    await value(applyStop(r.ports, { signal: { ...signal, kind: 'now', by: 'sigint' } }));
+    expect(r.log.lines.filter((text) => text.includes('stopping.'))).toHaveLength(1);
+    expect(r.cell.get().hold?.by).toBe('stop-flag');
+  });
+
+  it('[ADST-24] a stop with no cause, as a done --once, sets no hold', async () => {
+    const r = stopRig();
+    await value(
+      applyStop(r.ports, { signal: { kind: 'drain', by: undefined, reason: 'once', why: 'x' } }),
+    );
+    expect(r.cell.get().hold).toBeNull();
+  });
+
+  it('[ADST-25] checkBreakers parks a slot with three failed runs once, with one notification', async () => {
+    const r = stopRig({ slots: [sampleSlot({ failedInRow: 3 })] });
+    const first = await value(checkBreakers(r.ports, { now: SAMPLE_TIME }));
+    expect(first).toStrictEqual(['mbp-worker-1: 3 failed runs in a row. A person looks at it.']);
+    expect(slotOf(r, 'mbp-worker-1')?.session.state).toBe('needs-person');
+    const second = await value(checkBreakers(r.ports, { now: SAMPLE_TIME }));
+    expect(second).toStrictEqual([]);
+    expect(
+      r.core.calls.filter(
+        (call) => call.method === 'label' && JSON.stringify(call.args).includes('needs you'),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('[ADST-26] drain ends a claimed slot: abort, then finish failed with stopped-by-a-person, keep the worktree', async () => {
+    const r = stopRig({
+      slots: [runningSlot('mbp-worker-1', 7, { phase: 'claimed' }), runningSlot('mbp-worker-2', 8)],
+    });
+    const status = await value(drain(r.ports, { runs: r.runs }));
+    expect(r.aborted).toStrictEqual(['mbp-worker-1']);
+    expect(r.finished).toHaveLength(1);
+    expect(r.finished[0]).toMatchObject({
+      slot: 'mbp-worker-1',
+      cause: { kind: 'failed', cause: 'stopped-by-a-person' },
+      from: 'release',
+      keepWorktree: true,
+      stopping: 'drain',
+    });
+    expect(status).toBe('running');
+  });
+
+  it('[ADST-27] drain leaves a launched, running or finishing slot alone and says empty when no run is left', async () => {
+    const r = stopRig({
+      slots: [
+        runningSlot('mbp-worker-1', 7, { phase: 'launched' }),
+        runningSlot('mbp-worker-2', 8, { phase: 'finishing' }),
+      ],
+    });
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('running');
+    expect(r.finished).toStrictEqual([]);
+    const none = stopRig({ slots: [sampleSlot()] });
+    expect(await value(drain(none.ports, { runs: none.runs }))).toBe('empty');
+  });
+
+  it('[ADST-28] drain resolves a pending claim: no comment found drops the run', async () => {
+    const pending = runningSlot('mbp-worker-1', 7, {
+      phase: 'claimed',
+      run: sampleRun({
+        issue: 7,
+        claimCommentId: null,
+        runId: 'octo/mbp/mbp-worker-1@20261218T090000Z',
+      }),
+    });
+    const r = stopRig({ slots: [pending] });
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+    expect(slotOf(r, 'mbp-worker-1')?.run).toBeNull();
+    expect(r.finished).toStrictEqual([]);
+  });
+
+  it('[ADST-29] the status line of a drain comes every 60 seconds, not more often', async () => {
+    const r = stopRig();
+    const status = () => r.log.lines.filter((text) => text.includes('still working'));
+    await value(drain(r.ports, { runs: r.runs }));
+    expect(status()).toHaveLength(0);
+    await r.clock.advance(59_000);
+    await value(drain(r.ports, { runs: r.runs }));
+    expect(status()).toHaveLength(0);
+    await r.clock.advance(1000);
+    await value(drain(r.ports, { runs: r.runs }));
+    expect(status()).toHaveLength(1);
+    await r.clock.advance(30_000);
+    await value(drain(r.ports, { runs: r.runs }));
+    expect(status()).toHaveLength(1);
+  });
+
+  it('[ADST-30] stopNow aborts both runs, sends esc to a working agent, stops the beats, releases through finish and clears the sessions', async () => {
+    const r = stopRig({ slots: twoRunning(), working: true });
+    const pending = value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    await r.clock.advance(10_000);
+    await r.clock.advance(10_000);
+    await r.clock.advance(10_000);
+    const report = await pending;
+    expect(report).toStrictEqual({ exit: undefined, live: [] });
+    expect(r.aborted.toSorted()).toStrictEqual(['mbp-worker-1', 'mbp-worker-2']);
+    expect(r.beatsStopped).toHaveLength(2);
+    expect(r.finished.map((each) => each.stopping)).toStrictEqual(['now', 'now']);
+    expect(r.cleared).toHaveLength(2);
+    const keys = r.core.calls.filter((call) => call.method === 'keys');
+    expect(keys.length).toBeGreaterThanOrEqual(2);
+    expect(JSON.stringify(keys.map((call) => call.args))).toContain('esc');
+    noBannedCalls(r);
+  });
+
+  it('[ADST-31] stopNow with idle agents sends no key and still releases', async () => {
+    const r = stopRig();
+    const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    expect(report.live).toStrictEqual([]);
+    expect(calls(r)).not.toContain('keys');
+    expect(r.finished).toHaveLength(1);
+    noBannedCalls(r);
+  });
+
+  it('[ADST-32] a release that never ends is named after two minutes: the claim, its lease, an event, and the record stays', async () => {
+    const r = stopRig();
+    r.behaviour.stuck = true;
+    const pending = value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    for (let step = 0; step < 14; step += 1) await r.clock.advance(10_000);
+    const report = await pending;
+    expect(report.exit).toBeUndefined();
+    expect(report.live).toHaveLength(1);
+    expect(report.live[0]).toMatchObject({ issue: 7, ref: 'claim/red-7' });
+    expect(r.log.lines.some((text) => text.includes('the claim of #7 stays live'))).toBe(true);
+    expect(r.log.events.some((e) => e.event === 'claim-left-live')).toBe(true);
+    expect(slotOf(r, 'mbp-worker-1')?.run).not.toBeNull();
+    expect(r.finished.length).toBeGreaterThan(1);
+  });
+
+  it('[ADST-33] one more signal during a stop-now ends the wait with 130 and a line for each claim that can be live', async () => {
+    const r = stopRig();
+    r.behaviour.stuck = true;
+    const pending = value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    await r.clock.advance(1000);
+    r.signals.send('SIGINT');
+    await r.clock.advance(500);
+    const report = await pending;
+    expect(report.exit).toBe(130);
+    expect(report.live).toHaveLength(1);
+    expect(r.log.lines.some((text) => text.includes('#7'))).toBe(true);
+  });
+
+  it('[ADST-34] signals counted before the stop-now began do not end it', async () => {
+    const r = stopRig();
+    r.signals.send('SIGINT');
+    r.signals.send('SIGINT');
+    const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 2 }));
+    expect(report.exit).toBeUndefined();
+  });
+
+  it('[ADST-35] herdr-core down: no esc and no clear failure, the release still goes out', async () => {
+    const r = stopRig({ working: true });
+    r.core.failNext('agent', 'down');
+    const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    expect(calls(r)).not.toContain('keys');
+    expect(r.finished).toHaveLength(1);
+    expect(report.live).toStrictEqual([]);
+  });
+
+  it('[ADST-36] a run that ended by itself is not released twice: finish sees released and the loop stops', async () => {
+    const r = stopRig({ slots: [sampleSlot()] });
+    const report = await value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    expect(r.finished).toStrictEqual([]);
+    expect(report.live).toStrictEqual([]);
+  });
+
+  it('[ADST-37] endAll marks each session stopped, frees the slots, keeps the hold, unlocks and posts the end line once', async () => {
+    const hold = holdFor('sigint', SAMPLE_TIME);
+    const r = stopRig({ slots: [sampleSlot()], patch: { hold } });
+    await value(r.files.state.lock());
+    const ledger = [
+      {
+        slot: 'mbp-worker-1',
+        issue: 7,
+        state: 'red',
+        outcome: 'completed',
+        minutes: 5,
+        tokens: 10,
+      },
+    ];
+    const report = await value(
+      endAll(r.ports, { reason: 'drain', ledger, live: [], runs: r.runs }),
+    );
+    expect(report.exit).toBe(0);
+    expect(report.endPosted).toBe(true);
+    expect(r.ended).toHaveLength(1);
+    expect(r.ended[0]).toMatchObject({ reason: 'drain', liveClaims: [] });
+    const names = calls(r);
+    expect(names).toContain('label');
+    expect(r.cell.get().hold).toStrictEqual(hold);
+    expect(slotOf(r, 'mbp-worker-1')).toMatchObject({ run: null, phase: 'free' });
+    expect(await value(r.files.state.holder())).toBeUndefined();
+    expect(
+      report.lines.some((text) => text.includes('stopped. The sessions stay in herdr-core')),
+    ).toBe(true);
+    expect(report.lines[0]).toContain('#7');
+    noBannedCalls(r);
+  });
+
+  it('[ADST-38] endAll gives 4 for error, breaker and crash and 0 for the others', async () => {
+    for (const [reason, exit] of [
+      ['error', 4],
+      ['breaker', 4],
+      ['crash', 4],
+      ['cap', 0],
+      ['once', 0],
+    ] as const) {
+      const r = stopRig({ slots: [sampleSlot()] });
+      const report = await value(endAll(r.ports, { reason, ledger: [], live: [], runs: r.runs }));
+      expect(report.exit).toBe(exit);
+    }
+  });
+
+  it('[ADST-39] a refused end line is printed and named in an event, and the report says it was not posted', async () => {
+    const r = stopRig({ slots: [sampleSlot()] });
+    r.behaviour.endLine = { kind: 'refused', line: 'CONTRIBUTE END x' };
+    const report = await value(
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+    );
+    expect(report.endPosted).toBe(false);
+    expect(r.log.said).toContain('CONTRIBUTE END x');
+    expect(r.log.events.some((e) => e.event === 'end-line-not-posted')).toBe(true);
+  });
+
+  it('[ADST-40] endAll with a run that cannot be released keeps its record in finishing and names the claim in the end line', async () => {
+    const r = stopRig();
+    r.behaviour.stuck = true;
+    const pending = value(endAll(r.ports, { reason: 'error', ledger: [], live: [], runs: r.runs }));
+    for (let step = 0; step < 14; step += 1) await r.clock.advance(10_000);
+    const report = await pending;
+    expect(report.exit).toBe(4);
+    expect(r.ended[0]?.liveClaims).toStrictEqual([7]);
+    expect(slotOf(r, 'mbp-worker-1')).toMatchObject({ phase: 'finishing' });
+    expect(slotOf(r, 'mbp-worker-1')?.run).not.toBeNull();
+    expect(report.lines.some((text) => text.includes('#7 stays live'))).toBe(true);
+  });
+
+  it('[ADST-41] herdr-core down at the end: the end line still goes out, the state is still written', async () => {
+    const r = stopRig({ slots: [sampleSlot()] });
+    r.core.failNext('label', 'down');
+    const report = await value(
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+    );
+    expect(report.endPosted).toBe(true);
+    expect(slotOf(r, 'mbp-worker-1')?.phase).toBe('free');
+  });
+
+  it('[ADST-42] endAll passes the live claims of a stop-now to the end line', async () => {
+    const r = stopRig({ slots: [sampleSlot()] });
+    const live = [{ issue: 9, ref: 'claim/red-9', leaseUntil: '2026-12-18T10:30:00Z' }];
+    const report = await value(endAll(r.ports, { reason: 'now', ledger: [], live, runs: r.runs }));
+    expect(r.ended[0]?.liveClaims).toStrictEqual([9]);
+    expect(report.lines.some((text) => text.includes('#9 stays live'))).toBe(true);
+  });
+
+  it('[ADST-J01] endAll with a held lease edits the comment to lease-until now and deletes the ref before the end line (valid)', async () => {
+    const r = jobStopRig({ leaseUntilMinutes: 25 });
+    const report = await value(
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+    );
+    const edit = r.tracker.calls.findIndex((call) => call.method === 'editComment');
+    const del = r.tracker.calls.findIndex((call) => call.method === 'deleteRef');
+    expect(edit).toBeGreaterThanOrEqual(0);
+    expect(del).toBeGreaterThan(edit);
+    expect(r.tracker.commentsOf(SAMPLE_SWEEP_LOG)[0]?.body).toContain(
+      `lease-until=${leaseUntilOf(SAMPLE_TIME, 0)}`,
+    );
+    expect(r.tracker.refs()).not.toContain('claim/job-sweep');
+    expect(report.endPosted).toBe(true);
+    expect(slotOf(r, 'mbp-sweep')).toMatchObject({ run: null, phase: 'free' });
+    expect(report.lines.join('\n')).not.toContain('stays until');
+  });
+
+  it('[ADST-J02] stopNow with a running pass presses esc, never calls finish and releases the lease (valid)', async () => {
+    const r = jobStopRig({ phase: 'running', working: true });
+    const pending = value(stopNow(r.ports, { runs: r.runs, signalsAtStart: 0 }));
+    await r.clock.advance(10_000);
+    await r.clock.advance(10_000);
+    await r.clock.advance(10_000);
+    const report = await pending;
+    expect(r.finished).toHaveLength(0);
+    expect(r.core.calls.some((call) => call.method === 'keys')).toBe(true);
+    expect(r.tracker.refs()).not.toContain('claim/job-sweep');
+    expect(report.live).toStrictEqual([]);
+    expect(
+      r.log.events.some(
+        (entry) => entry.event === 'pass-ended' && entry.detail?.['cause'] === 'stopped',
+      ),
+    ).toBe(true);
+    noBannedCalls(r);
+  });
+
+  it('[ADST-J03] a job slot with a lease and no pass does not count as running: drain gives empty (valid)', async () => {
+    const r = jobStopRig({});
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('empty');
+  });
+
+  it('[ADST-J04] a job slot with a pass counts as running: drain gives running, and the status line names the job (valid)', async () => {
+    const r = jobStopRig({ phase: 'running' });
+    expect(await value(drain(r.ports, { runs: r.runs }))).toBe('running');
+    expect(r.finished).toHaveLength(0);
+    expect(drainStatusLine(r.cell.get(), SAMPLE_TIME)).toContain('mbp-sweep sweep');
+  });
+
+  it('[ADST-J05] a newer lease of another holder is left alone: no edit, no ref delete (invalid)', async () => {
+    const r = jobStopRig({ otherHolderNewer: true });
+    await value(endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }));
+    expect(r.tracker.calls.some((call) => call.method === 'editComment')).toBe(false);
+    expect(r.tracker.calls.some((call) => call.method === 'deleteRef')).toBe(false);
+    expect(slotOf(r, 'mbp-sweep')).toMatchObject({ run: null, phase: 'free' });
+  });
+
+  it('[ADST-J06] a tracker that does not answer leaves the lease: the line names the job and the exit code is unchanged (exceptional)', async () => {
+    const r = jobStopRig({});
+    r.tracker.failNext('comments', 'outage');
+    const report = await value(
+      endAll(r.ports, { reason: 'drain', ledger: [], live: [], runs: r.runs }),
+    );
+    expect(report.exit).toBe(0);
+    expect(
+      report.lines.some(
+        (text) =>
+          text ===
+          leaseLeftLine({ job: 'sweep', leaseUntil: leaseUntilOf(SAMPLE_TIME, 25 * 60_000) }),
+      ),
+    ).toBe(true);
+    expect(leaseLeftLine({ job: 'sweep', leaseUntil: 'T' })).toBe(
+      'contribute: the lease of sweep stays until T. A standby then takes it over.',
+    );
+    expect(r.log.events.some((entry) => entry.event === 'lease-left-live')).toBe(true);
+  });
+});

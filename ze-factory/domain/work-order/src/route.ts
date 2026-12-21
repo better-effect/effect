@@ -4,14 +4,11 @@ import type {
   PullSnapshot,
   QueueState,
   ResultEffect,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type {
   ReleaseReason,
   RunOutcome,
   WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
-import { sameSha } from '@better-effect/zf-model/internal/sha.ts';
+} from '@better-effect/zf-model';
+import { WORK_STATE_NAMES, sameSha } from '@better-effect/zf-model';
 import { checksOfState, checkStateOf } from './snapshot.ts';
 import {
   approvedShaOf,
@@ -21,20 +18,13 @@ import {
   newestMarkerOf,
   verdictFieldsOf,
   verdictStageOf,
-} from '@better-effect/zf-process-rules/internal/route-facts.ts';
-import type { Marker } from '@better-effect/zf-process-rules/internal/route-facts.ts';
-import {
   conditionOf,
   L,
   PICK,
   REQUIRED_INPUTS,
   ROUTE_LINES,
-} from '@better-effect/zf-process-rules/internal/route-lines.ts';
-import type {
-  RequiredInput,
-  RouteFile,
-  RouteLine,
-} from '@better-effect/zf-process-rules/internal/route-lines.ts';
+} from '@better-effect/zf-process-rules';
+import type { Marker, RequiredInput, RouteFile, RouteLine } from '@better-effect/zf-process-rules';
 
 export { conditionOf, REQUIRED_INPUTS, ROUTE_LINES };
 export type { RequiredInput, RouteFile, RouteLine };

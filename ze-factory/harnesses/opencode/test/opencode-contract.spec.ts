@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { harnessContractCases } from '@better-effect/zf-harness-contract/internal/testkit/cases.ts';
-import type { KitFixtures } from '@better-effect/zf-harness-contract/internal/testkit/cases.ts';
+import { harnessContractCases } from '@better-effect/zf-harness-contract/testkit';
+import type { KitFixtures } from '@better-effect/zf-harness-contract/testkit';
 import { opencodeHarness } from '../src/opencode.ts';
 
 const OPENCODE_AUTH = JSON.stringify([

@@ -4,10 +4,10 @@ import type {
   FollowUp,
   OrderInput,
   WorkOrder,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { RunRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
+  StateError,
+  RunRecord,
+} from '@better-effect/zf-model';
+import type { RunFiles } from '@better-effect/zf-state';
 import { writeFollowUp } from './work-order.ts';
 
 export interface RoundFollowUp {

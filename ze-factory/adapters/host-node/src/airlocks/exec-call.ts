@@ -2,13 +2,11 @@ import { spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { airlock } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ExecError } from '@better-effect/zf-model/internal/errors.ts';
+import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-model';
 import { environmentOf, failureOf, runChild } from '../exec-run.ts';
 import type { ExecHost } from '../exec-run.ts';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
-import type { ExecInput, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import { NO_DENIED } from '@better-effect/zf-model';
+import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 const HOST: ExecHost = Object.freeze({
   spawn: (input: ExecInput, env: NodeJS.ProcessEnv) =>

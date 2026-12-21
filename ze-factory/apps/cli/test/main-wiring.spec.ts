@@ -1,15 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
-import { fakeHarness } from '@better-effect/zf-harness-contract/internal/testkit/fake.ts';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import {
   CheckFailed,
   Declined,
   DirectorRunning,
   StateError,
   UsageError,
-} from '@better-effect/zf-model/internal/errors.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+} from '@better-effect/zf-model';
+import type { DeniedVariables } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
 import { HARNESSES, probeHost } from '@better-effect/zf-registry';
 import { pluginsOf, selectFactories } from '../src/cli-harnesses.ts';
 import { ContributeExit, lineOf, NO_SCRATCH, phaseOne, toExit } from '../src/main-wiring.ts';

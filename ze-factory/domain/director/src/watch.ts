@@ -1,6 +1,5 @@
-import type { TelemetryRow } from '@better-effect/zf-model/internal/documents.ts';
-import { MAX_NUDGES, startedAtOf } from '@better-effect/zf-model/internal/model.ts';
-import type { AgentStatus, Limits, RunRecord } from '@better-effect/zf-model/internal/model.ts';
+import type { TelemetryRow, AgentStatus, Limits, RunRecord } from '@better-effect/zf-model';
+import { MAX_NUDGES, startedAtOf } from '@better-effect/zf-model';
 
 export const IDLE_GRACE_MS = 60_000;
 export const STUCK_LIMIT = 3;

@@ -1,13 +1,13 @@
 import { ok, err } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import { deniedOf, NO_DENIED } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import { CheckFailed } from '@better-effect/zf-model';
+import { deniedOf, NO_DENIED } from '@better-effect/zf-harness-contract';
 import type {
   DeniedVariables,
   HarnessFactory,
   HarnessHost,
   HarnessPlugin,
-} from '@better-effect/zf-harness-contract/internal/contract.ts';
+} from '@better-effect/zf-harness-contract';
 import type { HarnessTelemetry, OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { HARNESSES } from './harnesses.ts';
 

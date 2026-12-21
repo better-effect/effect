@@ -1,19 +1,19 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import { followUpLine, orderLine } from './launch-lines.ts';
-import type { Line } from './launch-lines.ts';
+import type { Dialog } from '@better-effect/zf-harness-contract';
 import type {
+  StateError,
   DirectorState,
   RunRecord,
   SlotRecord,
-} from '@better-effect/zf-model/internal/model.ts';
+  FollowUp,
+} from '@better-effect/zf-model';
+import { RUN_FILES } from '@better-effect/zf-model';
+import { followUpLine, orderLine } from './launch-lines.ts';
+import type { Line } from './launch-lines.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { setSummary } from './session-kit.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { FollowUp } from '@better-effect/zf-model/internal/documents.ts';
+import { patchSlot } from '@better-effect/zf-state';
 import type { LaunchCause, OrderOverride, SendOutcome } from './launch-types.ts';
 
 export const PROOF_POLL_MS = 3_000;
