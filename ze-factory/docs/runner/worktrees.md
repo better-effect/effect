@@ -132,14 +132,18 @@ When the last attempt of a step prints `Failed to process the project graph` or 
 - `list-worktree-processes`: `lsof -d cwd 2>/dev/null | grep -F "<worktree path>"` It prints one line for each process whose working folder is in the worktree: the command, then the process id. No output: no process works there.
 - `read-process-start`: `TZ=UTC ps -o pid=,lstart=,command= -p <process id>` It prints the start time of the process in UTC, then its command. A plain `ps` prints the local time of the machine, and a worker converted it by hand.
 
+The prepare builds `lint` and `core`. The build of `lint` builds `kernel` too, so the `dist` of `kernel`, `lint` and `core` exists after the prepare. That is all that the repository group of the preflight and `nx run tools-check-boundaries:run` need: a fresh worktree passes the boundaries check after these steps. The failure `ERR_MODULE_NOT_FOUND` for `kernel/dist/index.js` that gates showed was not a missing build. The groups of the preflight (`tools/config/preflight/preflight.json`) run in parallel in one worktree. A task that the build tool takes from its cache first deletes the output folder and copies it back. For a few milliseconds the `dist` of `kernel` is missing, and a group that imports it fails. A new prepare step cannot prevent it. A repeat of the gate passes.
+
 ## The scratch worktrees of an order
 
 - The scratch worktrees: the runner makes each scratch worktree in the folder `scratch/<run id>` of the folder `.worktrees` of the main clone (a folder inside the data folder of version control breaks the declaration build of a package), and writes one line for it into the file `scratch-worktrees.jsonl` of the run folder: its path, its base and the files of a merge conflict. It makes a new scratch worktree for each base that you ask for, and removes all of them at the end of the run. Use one only for a measurement.
+- A request for a base that the run listed already answers with the listed folder, when `git status` shows no change in it. That costs no new add and no new prepare. When the folder holds a change, the runner makes a new one with the next suffix.
+- A red review order gets the scratch worktree of the issue branch before the order is written (`upfrontInputs` in `ze-factory/domain/work-order/src/upfront-scratch.ts`). The reviewers of 24 red review orders in 24 hours asked for it in 5, and each ask cost one extra round. Plan reviews (71) and code reviews (4) never asked for it, so they do not get it. The harness of a red review starts in its own detached worktree as before. The scratch worktree is a second folder, and the input file `inputs/scratch-worktree.md` names its path. When the issue has no branch on the remote, or the prepare fails, the order has no such file and the worker may still ask. A stop during the prepare ends the order as stopped.
 
 ## The room of an order with no worktree
 
 - A plan, a plan review, a decision, a merge and a job order have no worktree, but the harness needs a folder to start in. The runner gives it a room: a detached worktree at `origin/main` in the folder `room` of the scratch root of the run (`roomPathOf` in `ze-factory/domain/worktrees/src/room.ts`).
-- The room has `AGENTS.md`, `CLAUDE.md` and `ai-sdlc/` at its root. The runner does not install or build in it.
+- The room has `AGENTS.md`, `CLAUDE.md` and `ai-sdlc/` at its root. A job order gets a bare room that the runner does not install or build in. A worker order gets the room of its slot, see "The room of a slot".
 - The runner marks the room with the run id and its own instance id, as it marks any worktree. `makeRoom` adds the room under the git lock and writes the mark.
 - `makeRoom` reuses a room that already exists only when both marks are this run and this runner instance. A room whose mark is missing, unreadable or foreign makes `makeRoom` fail. The runner never uses such a folder.
 - A failed add, a failed mark write or an unreadable list of worktrees also makes `makeRoom` fail. It names the stderr of git. When the add worked and the mark write failed, `makeRoom` removes that fresh room again in the same step with a plain `git worktree remove`, because the room is empty and this call made it. When that remove fails too, the failure text names both faults.
@@ -150,6 +154,20 @@ When the last attempt of a step prints `Failed to process the project graph` or 
 - The start prune also looks at leftover rooms (`pruneRooms` in `ze-factory/domain/worktrees/src/room-prune.ts`). A room is a worktree whose path is `<worktrees folder>/scratch/<run>/room`. The prune removes it under the same rules as any leftover: the mark is a run of this machine and login, the instance is this runner, the run has ended, no process works in it, it is clean, it holds no ignored work and no commit of its own. The log has `leftover-worktree-removed` for each removal. A room that fails any rule stays.
 - When a job trips (three failed passes in a row), the runner ends the harness and removes the room before it drops the run record. When the harness does not end, or the room is not clean, the room stays and the log has `room-kept` with the reason.
 - The director makes the room when it prepares the place of the order (`placeFor` in `ze-factory/domain/director/src/wiring-place.ts`) and logs `room-ready`. A job removes its room after the harness ended. When the harness did not end, the room stays and the log has `room-kept` with the reason.
+
+## The room of a slot
+
+- A worker order with no worktree (plan, plan review, decision, merge) uses the room of its slot: `<worktrees folder>/scratch/slot-<slot>/room` (`slotRoomPathOf` in `ze-factory/domain/worktrees/src/room-reuse.ts`). A job order keeps the room of its run.
+- The measurement of a plan or a plan review runs in this room. The room is the one prepared folder of the order: the harness starts in it, and `inputs/measurements.md` names it. Before this rule the measurement made a second worktree at `origin/main` and prepared it for each order, which was most of the 2.4 minutes between the claim and the order of a plan review.
+- `acquireRoom` runs at the start of the measurement and again when the director prepares the place. It resolves `origin/main` first. Then it takes the first line that is true:
+  - The room has the mark of this run and this runner: use it.
+  - The room is detached at the current `origin/main`, carries the instance of this runner, has no process, has no changed path, has no ignored work path, and has a prepare marker for its head: mark it with the new run and use it. The prepare is skipped. The event `room-ready` has `reused: true`.
+  - The room has the same checks except that it has no prepare marker: use it and prepare it in place.
+  - Otherwise: remove it with `removeRoom` (the plain remove, never forced) and make a new room at the same path. When `removeRoom` keeps the room, the order gets a room of its own run at `roomPathOf`, and the log has `room-kept` with the reason.
+- The prepare marker is the file `.nx/room-prepared` in the room. It holds the sha of the head at the end of a passed prepare. A marker for another sha does not count. `.nx` is a build folder, so the marker is no work.
+- The finish does not remove the room of a slot. The next order of the slot decides when it starts: it compares the room with the `origin/main` of that moment.
+- The room of a slot is removed when the run of the director ends (drain, stop or cap): `endAllRetiringRooms` in `ze-factory/domain/director/src/wiring-leftovers.ts` runs after all harnesses ended. It removes each slot room of this runner with `removeRoom` and logs `room-retired`. A room that `removeRoom` keeps stays, and the log has `room-kept`. The start prune removes the rooms that a crashed runner left.
+- `room-ready` has the detail `path`, `how` (`made` or `reused`), `reused` (true when the room came from an earlier order) and `prepared`.
 
 ## Stray changes in the main clone
 
