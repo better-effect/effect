@@ -108,9 +108,12 @@ function setFields(line: string, anchor: number, order: readonly string[], wants
   return { text, replaced };
 }
 
-interface Ask {
-  readonly f: CheckFacts;
+export interface NormalizeCtx {
+  readonly pushBefore: boolean;
   readonly headLater: boolean;
+}
+interface Ask extends NormalizeCtx {
+  readonly f: CheckFacts;
   readonly line: string;
 }
 type SpecOf = (ask: Ask) => LineSpec;
@@ -119,9 +122,13 @@ function roundOf(f: CheckFacts, word: MarkerWord): string {
   return String(expectedMarkerRound(f.markers, word));
 }
 
-function shaOf({ f, headLater, line }: Ask): string | undefined {
+const OPEN_SHAS: readonly string[] = Object.freeze(['', 'none']);
+
+function shaOf({ f, pushBefore, headLater, line }: Ask): string | undefined {
+  const own = spanOf(line, 'sha')?.value;
+  if (!pushBefore && own !== undefined && !OPEN_SHAS.includes(own)) return undefined;
   const head = f.pushedHead ?? f.remoteHead;
-  return head ?? (headLater ? (spanOf(line, 'sha')?.value ?? 'none') : undefined);
+  return head ?? (headLater ? (own ?? 'none') : undefined);
 }
 
 function readySpec(word: MarkerWord): SpecOf {
@@ -193,11 +200,11 @@ function normalizeFirstLine(
   key: MarkerKey,
   body: string,
   f: CheckFacts,
-  headLater: boolean,
+  ctx: NormalizeCtx,
 ): Normalized {
   const lines = lineOf(body);
   const first = (lines[0] ?? '').trimEnd();
-  const spec = SPECS[key]?.({ f, headLater, line: first });
+  const spec = SPECS[key]?.({ f, ...ctx, line: first });
   if (spec === undefined || !isWord(first, spec)) return { body, replaced: [] };
   const edit = setFields(first, spec.word.length, spec.order, spec.wants);
   return edit.replaced.length === 0
@@ -251,13 +258,13 @@ export function normalizeBody(
   key: MarkerKey | 'none',
   body: string,
   f: CheckFacts,
-  headLater: boolean,
+  ctx: NormalizeCtx,
 ): Normalized {
   if (key === 'none') return { body, replaced: [] };
   if (key === 'verdict-approved' || key === 'verdict-changes-requested') {
     return normalizeVerdict(body, f);
   }
-  return normalizeFirstLine(key, body, f, headLater);
+  return normalizeFirstLine(key, body, f, ctx);
 }
 
 export function replacedLines(replaced: readonly Replacement[]): readonly string[] {
@@ -268,13 +275,46 @@ export function normalizeEffectBody(
   effect: ResultEffect,
   body: string,
   f: CheckFacts,
-  headLater: boolean,
+  ctx: NormalizeCtx,
 ): Normalized {
   if (effect.kind !== 'comment') return { body, replaced: [] };
   const key = effect.marker === 'none' ? 'none' : markerKeyNamed(effect.marker);
-  return key === undefined ? { body, replaced: [] } : normalizeBody(key, body, f, headLater);
+  return key === undefined ? { body, replaced: [] } : normalizeBody(key, body, f, ctx);
 }
 
 export function bodySigOf(body: string): string {
   return createHash('sha256').update(body).digest('hex');
+}
+
+const STATUS_TEXT: Readonly<RegExp> = Object.freeze(
+  /^(APPROVED|NOT READY|CHANGES REQUESTED) round (\d+) by (\S+)$/u,
+);
+
+export interface NormalizedEffect {
+  readonly effect: ResultEffect;
+  readonly replaced: readonly Replacement[];
+}
+
+export function normalizeStatus(
+  effect: ResultEffect,
+  f: CheckFacts,
+  round: number | undefined,
+): NormalizedEffect {
+  const found = effect.kind === 'verdict-status' ? STATUS_TEXT.exec(effect.description) : null;
+  if (effect.kind !== 'verdict-status' || found === null || round === undefined) {
+    return { effect, replaced: [] };
+  }
+  const replaced: Replacement[] = [];
+  if (found[2] !== String(round))
+    replaced.push({ field: 'round', was: found[2], now: String(round) });
+  if (found[3] !== f.model) replaced.push({ field: 'model', was: found[3], now: f.model });
+  return replaced.length === 0
+    ? { effect, replaced }
+    : {
+        effect: {
+          ...effect,
+          description: `${found[1] ?? ''} round ${String(round)} by ${f.model}`,
+        },
+        replaced,
+      };
 }

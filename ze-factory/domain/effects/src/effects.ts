@@ -5,11 +5,12 @@ import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
 import { resolveEffects } from './effect-resolve.ts';
+import type { Resolved } from './effect-resolve.ts';
 import { upfront } from './effect-upfront.ts';
-import { currentRun, oneEffect, precheck } from './effect-step.ts';
+import { currentRun, gathered, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
-import type { StateError, RunRecord } from '@better-effect/zf-model';
+import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
 
 export { readBack } from './effect-back.ts';
 export { readLedger } from '@better-effect/zf-state';
@@ -30,6 +31,19 @@ export type {
 interface Before {
   readonly end: EffectEnd | undefined;
   readonly released: boolean;
+}
+
+function logResolved(d: EffectDeps, slot: string, resolved: Resolved): void {
+  if (resolved.notes.length > 0) {
+    d.log.event({ slot, event: 'effect-resolved', detail: { replaced: [...resolved.notes] } });
+  }
+  if (resolved.retargeted.length > 0) {
+    d.log.event({
+      slot,
+      event: 'effect-retargeted',
+      detail: { replaced: [...resolved.retargeted] },
+    });
+  }
 }
 
 function releasesAt(i: EffectInput, index: number): boolean {
@@ -95,27 +109,37 @@ function beforeEffect(s: Step, released: boolean): Op<Before, StateError> {
   });
 }
 
+interface Begun {
+  readonly end: EffectEnd | undefined;
+  readonly i: EffectInput;
+  readonly effects: readonly ResultEffect[];
+  readonly start: number;
+}
+
+function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
+  return op<{ errors: StateError }>('begin-effects')(async (ctx) => {
+    const start = currentRun(d, given).effectsDone;
+    const raw = given.result.effects;
+    const stop = (end: EffectEnd | undefined): Begun => ({ end, i: given, effects: raw, start });
+    const changed = await ctx.use(changedApplied(d, given));
+    if (changed !== undefined) return stop(changed);
+    if (start >= raw.length) return stop(undefined);
+    const lost = await ctx.use(gateBefore(d, currentRun(d, given), start));
+    if (lost !== undefined) return stop(lost);
+    const g = await ctx.use(gathered(d, given));
+    const resolved = await ctx.use(resolveEffects(d, given, start, g));
+    logResolved(d, given.slot, resolved);
+    const i: EffectInput = { ...given, plan: resolved.plan };
+    const refused = await ctx.use(upfront(d, i, resolved.effects, g));
+    return { end: refused, i, effects: resolved.effects, start };
+  });
+}
+
 export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
-    const changed = await ctx.use(changedApplied(d, given));
-    if (changed !== undefined) return changed;
-    const start = currentRun(d, given).effectsDone;
-    const resolved = await ctx.use(resolveEffects(d, given, start));
-    if (resolved.notes.length > 0) {
-      d.log.event({
-        slot: given.slot,
-        event: 'effect-resolved',
-        detail: { replaced: [...resolved.notes] },
-      });
-    }
-    const i: EffectInput = { ...given, plan: resolved.plan };
-    const effects = resolved.effects;
-    if (start < effects.length) {
-      const lost = await ctx.use(gateBefore(d, currentRun(d, i), start));
-      if (lost !== undefined) return lost;
-      const refused = await ctx.use(upfront(d, i, effects));
-      if (refused !== undefined) return refused;
-    }
+    const begun = await ctx.use(begin(d, given));
+    if (begun.end !== undefined) return begun.end;
+    const { i, effects, start } = begun;
     const first = { guarded: false };
     let released = i.run.finish.released;
     for (let index = start; index < effects.length; index += 1) {

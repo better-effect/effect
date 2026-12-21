@@ -14,7 +14,8 @@ import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
 import { intentSignOf, keptEnd, signatureOf } from './effect-applied.ts';
-import { bodySigOf, normalizeEffectBody, replacedLines } from './effect-normalize.ts';
+import { bodySigOf } from './effect-normalize.ts';
+import { prepare } from './effect-prepare.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
@@ -321,19 +322,6 @@ function guardStep(s: Step, g: Gathered, first: { guarded: boolean }): EffectEnd
   return cause === undefined ? undefined : failedEnd(s.index, cause);
 }
 
-export interface Prepared {
-  readonly body: string;
-  readonly bodySig: string | undefined;
-  readonly notes: readonly string[];
-}
-
-export function preparedOf(s: Step, g: Gathered, body: string, headLater: boolean): Prepared {
-  const found = normalizeEffectBody(s.effect, body, g.facts, headLater);
-  return found.replaced.length === 0
-    ? { body, bodySig: undefined, notes: [] }
-    : { body: found.body, bodySig: bodySigOf(found.body), notes: replacedLines(found.replaced) };
-}
-
 export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-precheck')(async (ctx) => {
     const refs = refsOf(s.ledger);
@@ -341,12 +329,22 @@ export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {
     if (typeof body !== 'string') return unresolvedEnd(s.index, body);
     const g = await ctx.use(gathered(s.d, s.i));
     if (g === undefined) return failedEnd(s.index, 'snapshot-unreadable');
-    return ctx.use(checkStep(s, g, preparedOf(s, g, body, false).body, false));
+    const ready = prepare(
+      s.effect,
+      s.i.result.effects.slice(0, s.index),
+      g,
+      body,
+      false,
+      undefined,
+    );
+    return ctx.use(checkStep({ ...s, effect: ready.effect }, g, ready.body, false));
   });
 }
 
-function bodySigIn(ledger: readonly LedgerEntry[], index: number): string | undefined {
-  return ledger.findLast((entry) => entry.index === index && entry.bodySig !== undefined)?.bodySig;
+function bodySigsIn(ledger: readonly LedgerEntry[], index: number): readonly string[] {
+  return ledger.flatMap((entry) =>
+    entry.index === index && entry.bodySig !== undefined ? [entry.bodySig] : [],
+  );
 }
 
 export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateError> {
@@ -363,10 +361,12 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
     if (g === undefined) return { end: failedEnd(s.index, 'snapshot-unreadable') };
     const guarded = guardStep(s, g, first);
     if (guarded !== undefined) return { end: guarded };
-    const prepared = preparedOf(s, g, raw, false);
+    const before = s.i.result.effects.slice(0, s.index);
+    const prepared = prepare(s.effect, before, g, raw, false, undefined);
     const { body } = prepared;
-    const signed = [bodySigOf(raw), bodySigOf(body), bodySigIn(s.ledger, s.index) ?? ''];
-    const job = jobOf(s, g, body, refs, signed);
+    const t: Step = { ...s, effect: prepared.effect };
+    const signed = [bodySigOf(raw), bodySigOf(body), ...bodySigsIn(s.ledger, s.index)];
+    const job = jobOf(t, g, body, refs, signed);
     const resumed = await ctx.use(afterIntent(s, job, mine.intent));
     if (resumed !== 'open') return resumed;
     if (prepared.notes.length > 0) {
@@ -377,8 +377,8 @@ export function oneEffect(s: Step, first: { guarded: boolean }): Op<Stop, StateE
       });
     }
     const ended =
-      (await ctx.use(checkStep(s, g, body, mine.intent))) ??
-      (await ctx.use(writeStep(s, g, body, refs, prepared.bodySig)));
+      (await ctx.use(checkStep(t, g, body, mine.intent))) ??
+      (await ctx.use(writeStep(t, g, body, refs, prepared.bodySig)));
     return ended === undefined ? undefined : { end: ended };
   });
 }

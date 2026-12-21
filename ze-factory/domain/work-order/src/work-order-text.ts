@@ -204,7 +204,7 @@ function commentLines(order: WorkOrder): readonly string[] {
 
 function directorLines(order: WorkOrder): readonly string[] {
   return [
-    '- The agent-director sets `worker`, `planner`, `reviewer`, `model` and `round` of a marker line, and the `sha` of a ready marker (`RED READY` and `GREEN READY`). You may write any value there. It writes its own value before it checks the line. It also writes a comment on the one issue or PR that fits the marker, and it uses the one row of the transition table that fits your `from` and `to`. It never sets a claim of yours, such as the `sha` of a verdict: it checks that.',
+    '- The agent-director sets `worker`, `planner`, `reviewer`, `model` and `round` of a marker line, and the same fields in the description of a `verdict-status`. You may write any value there. It sets the `sha` of `RED READY` and `GREEN READY` from the `push` effect of the same result: put that `push` before the marker. A run with commits that are not pushed and no `push` before the marker is refused. It also writes a comment on the one issue or PR that fits the marker, and it uses the one row of the transition table that fits your `from` and `to` and releases the same way. It never sets a claim of yours, such as the `sha` of a verdict: it checks that.',
     `- A result writes only to issue #${String(order.issue.number)} and to its PR. To say something about another issue, put it in the body of a comment or in \`summary\`. The agent-director refuses an effect on another issue.`,
     '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
   ];

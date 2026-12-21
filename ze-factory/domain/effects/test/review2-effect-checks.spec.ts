@@ -111,6 +111,7 @@ function verdictOf(given: Setup, effect: ResultEffect): Refusal | undefined {
     pushedHead: undefined,
     remoteHead: undefined,
     runCommits: [],
+    unpushed: false,
     mainSha: SAMPLE_SHA,
     scratchBases: [],
     prHead: HEAD,

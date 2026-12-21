@@ -11,14 +11,8 @@ import type { ReviewStage } from './effect-checks.ts';
 import type { Gathered } from './effect-gather.ts';
 import { guardOf } from './effect-guard.ts';
 import { labelsAfter } from './effect-labels.ts';
-import {
-  checkStep,
-  currentRun,
-  failedEnd,
-  gathered,
-  isGuarded,
-  preparedOf,
-} from './effect-step.ts';
+import { prepare } from './effect-prepare.ts';
+import { checkStep, currentRun, failedEnd, isGuarded } from './effect-step.ts';
 import type { Early, Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 
@@ -142,10 +136,12 @@ function oneUpfront(
     const guarded = guardEnd(p, s, first);
     if (guarded !== undefined || ended === 'later' || typeof body !== 'string') return guarded;
     const simulated = simulatedOf(p, index);
-    const ready = preparedOf(s, simulated, body, pushPending(p, index)).body;
+    const early = earlyOf(p, index);
+    const before = p.effects.slice(0, index);
+    const ready = prepare(effect, before, simulated, body, pushPending(p, index), early.planned);
     return entryFor(p.ledger, index).intent
       ? undefined
-      : ctx.use(checkStep(s, simulated, ready, false, earlyOf(p, index)));
+      : ctx.use(checkStep({ ...s, effect: ready.effect }, simulated, ready.body, false, early));
   });
 }
 
@@ -153,11 +149,11 @@ export function upfront(
   d: EffectDeps,
   i: EffectInput,
   effects: readonly ResultEffect[],
+  g: Gathered | undefined,
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-upfront')(async (ctx) => {
     const start = currentRun(d, i).effectsDone;
     const ledger = await ctx.use(readLedger(d.files, i.run.runDir));
-    const g = await ctx.use(gathered(d, i));
     if (g === undefined) return undefined;
     const p: Plan = { d, i, ledger, start, g, effects };
     const first = { guarded: false };

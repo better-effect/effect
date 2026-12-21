@@ -361,7 +361,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       const text = orderWith({ state });
       const part = text.slice(text.indexOf('## How you answer'));
       expect(part).toContain(
-        '- The agent-director sets `worker`, `planner`, `reviewer`, `model` and `round` of a marker line, and the `sha` of a ready marker (`RED READY` and `GREEN READY`). You may write any value there.',
+        '- The agent-director sets `worker`, `planner`, `reviewer`, `model` and `round` of a marker line, and the same fields in the description of a `verdict-status`. You may write any value there. It sets the `sha` of `RED READY` and `GREEN READY` from the `push` effect of the same result: put that `push` before the marker.',
       );
       expect(part).toContain(
         '- A result writes only to issue #3562 and to its PR. To say something about another issue, put it in the body of a comment or in `summary`.',
@@ -388,5 +388,9 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'It never sets a claim of yours, such as the `sha` of a verdict: it checks that.',
     );
     expect(text).not.toContain('sets the `sha` of a verdict');
+    expect(text).not.toContain('any value there, and the `sha`');
+    expect(text).toContain(
+      'A run with commits that are not pushed and no `push` before the marker is refused.',
+    );
   });
 });

@@ -5,10 +5,25 @@ import { ledgerOf } from '@better-effect/zf-state';
 import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL, SAMPLE_SHA } from '@better-effect/zf-testkit';
 import { signatureOf } from '../src/effect-applied.ts';
 import { bodySigOf } from '../src/effect-normalize.ts';
-import { wantedOn } from '../src/effect-resolve.ts';
+import { gather } from '../src/effect-gather.ts';
+import type { Gathered } from '../src/effect-gather.ts';
+import { demandedRow, wantedOn } from '../src/effect-resolve.ts';
+import { tableOf } from '../src/transitions.ts';
+import type { RowRule } from '../src/transitions.ts';
 import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { Bench } from '../src/testkit/effects-bench.ts';
-import { again, noWhenVerdictPosted, PULL, reviewSeed, writes } from './review-kit.ts';
+import {
+  again,
+  BODIES,
+  GOOD_STATUS,
+  noWhenVerdictPosted,
+  PULL,
+  review,
+  reviewSeed,
+  status,
+  verdict,
+  writes,
+} from './review-kit.ts';
 
 const ISSUE = SAMPLE_ISSUE;
 const PLAN_READY = `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`;
@@ -23,6 +38,62 @@ const planReady: ResultEffect = {
 
 function planSwap(row: string, to = 'plan-review'): ResultEffect {
   return { kind: 'swap-state-label', from: 'plan', to, row };
+}
+
+function codeSwap(row: string): ResultEffect {
+  return { kind: 'swap-state-label', from: 'code-review', to: 'green', row };
+}
+
+function planSwapEffect(row: string): Extract<ResultEffect, { kind: 'swap-state-label' }> {
+  return { kind: 'swap-state-label', from: 'plan', to: 'plan-review', row };
+}
+
+function rowOf(key: string): RowRule {
+  return {
+    key,
+    from: ['plan'],
+    to: ['plan-review'],
+    events: { kind: 'none' },
+    release: 'after-swap',
+    reason: undefined,
+    evidence: undefined,
+    labels: [],
+  };
+}
+
+async function snapshotsOf(bench: Bench): Promise<readonly Gathered[]> {
+  const found = await run(gather(bench.deps, bench.input));
+  return found.kind === 'ok' ? [found.value] : [];
+}
+
+async function setLedger(bench: Bench, lines: readonly object[]): Promise<void> {
+  await run(
+    bench.files.runs.write(
+      bench.runDir,
+      'effects.jsonl',
+      `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`,
+    ),
+  );
+}
+
+async function crashedAfterNormalized(bodySig: string | undefined): Promise<Bench> {
+  const wrong = `VERDICT: CHANGES_REQUESTED\nROUND: 5\nstage=code-review round=5 reviewer=${SAMPLE_AGENT} model=x sha=${SAMPLE_SHA}`;
+  const bench = seedBench(reviewSeed([verdict]));
+  const deps = { ...bench.deps, eligibility: noWhenVerdictPosted() };
+  await runBench({ ...bench, deps }, { 'bodies/verdict.md': wrong });
+  const kept = ledgerLines(bench)
+    .filter((entry) => entry.phase === 'intent')
+    .map((entry) => (bodySig === undefined ? entry : { ...entry, bodySig }));
+  await setLedger(bench, kept);
+  await run(
+    bench.cell.update((state) => ({
+      ...state,
+      slots: state.slots.map((slot) =>
+        slot.run === null ? slot : { ...slot, run: { ...slot.run, effectsDone: 0 } },
+      ),
+    })),
+  );
+  return bench;
 }
 
 function ledgerLines(bench: Bench): ReturnType<typeof ledgerOf> {
@@ -49,17 +120,20 @@ describe('effect resolve: unit tests generated from this BDD description: Given 
     const end = await runBench(bench, { 'bodies/0.md': 'a note' });
     expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
     expect(bench.tracker.commentsOf(ISSUE).map((comment) => comment.body)).toContain('a note');
+    expect(eventsOf(bench, 'effect-retargeted')).toStrictEqual([
+      { replaced: ['effect 0: on pr -> issue'] },
+    ]);
   });
 
   it('[RSV-02] a verdict in code review that names the issue is written on the pr (valid)', async () => {
-    const verdict: ResultEffect = {
+    const wrongOn: ResultEffect = {
       kind: 'comment',
       on: 'issue',
       marker: 'verdict-changes-requested',
       bodyFile: 'bodies/verdict.md',
     };
     const body = `VERDICT: CHANGES_REQUESTED\nROUND: 1\nstage=code-review round=1 reviewer=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`;
-    const bench = seedBench(reviewSeed([verdict]));
+    const bench = seedBench(reviewSeed([wrongOn]));
     const end = await runBench(bench, { 'bodies/verdict.md': body });
     expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
     expect(bench.tracker.commentsOf(PULL).map((comment) => comment.body)).toStrictEqual([body]);
@@ -84,29 +158,34 @@ describe('effect resolve: unit tests generated from this BDD description: Given 
     expect(writes(bench)).toStrictEqual([]);
   });
 
-  it('[RSV-05] a wrong row with the from and to of the one row that the table demands is replaced by that row (valid)', async () => {
-    const bench = seedBench({
-      state: 'plan',
-      effects: [planReady, planSwap('plan-verify')],
-    });
-    const end = await runBench(bench, { 'bodies/0.md': PLAN_READY });
-    expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
-    expect(bench.tracker.issueOf(ISSUE)?.labels).toContain('stage:plan-review');
+  it('[RSV-05] a wrong row with the from, to, release and reason of the one row that the table demands is replaced by that row (valid)', async () => {
+    const bench = seedBench(
+      reviewSeed([review, verdict, status(GOOD_STATUS), codeSwap('code-open-threads')]),
+    );
+    const end = await runBench(bench, BODIES);
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 4 });
+    expect(bench.tracker.issueOf(ISSUE)?.labels).toContain('stage:green');
     expect(eventsOf(bench, 'effect-resolved')).toStrictEqual([
-      { replaced: ['swap row plan-verify -> plan-handoff'] },
+      { replaced: ['swap row code-open-threads -> code-changes'] },
     ]);
   });
 
-  it('[RSV-06] the release follows the demanded row, not the wrong row that the model named (valid)', async () => {
+  it('[RSV-06] a demanded row that releases before the swap is never used for a row that releases after it, and an effect after the swap is never written after the release (invalid)', async () => {
+    const note: ResultEffect = {
+      kind: 'comment',
+      on: 'issue',
+      marker: 'none',
+      bodyFile: 'bodies/note.md',
+    };
     const bench = seedBench({
       state: 'plan',
-      effects: [planReady, planSwap('plan-handoff-swap-repair')],
+      effects: [planReady, planSwap('plan-verify'), note],
     });
-    const end = await runBench(bench, { 'bodies/0.md': PLAN_READY });
-    expect(end).toMatchObject({ kind: 'done', released: true });
-    expect(bench.releases).toStrictEqual(['handoff']);
-    const order = bench.tracker.calls.map((call) => call.method);
-    expect(order.indexOf('postComment')).toBeLessThan(order.indexOf('swapLabel'));
+    const end = await runBench(bench, { 'bodies/0.md': PLAN_READY, 'bodies/note.md': 'a note' });
+    expect(end).toMatchObject({ kind: 'refused', index: 1 });
+    expect(bench.releases).toStrictEqual([]);
+    expect(bench.tracker.commentsOf(ISSUE).map((comment) => comment.body)).not.toContain('a note');
+    expect(eventsOf(bench, 'effect-resolved')).toStrictEqual([]);
   });
 
   it('[RSV-07] a wrong row whose to differs from every row that fits is refused as before (invalid)', async () => {
@@ -209,36 +288,8 @@ describe('effect resolve: unit tests generated from this BDD description: Given 
     expect(intent?.bodySig).toBeUndefined();
   });
 
-  it('[RSV-14] a resume after a normalized comment that landed finds the comment and writes nothing twice (exceptional)', async () => {
-    const verdict: ResultEffect = {
-      kind: 'comment',
-      on: 'pr',
-      marker: 'verdict-changes-requested',
-      bodyFile: 'bodies/verdict.md',
-    };
-    const wrong = `VERDICT: CHANGES_REQUESTED\nROUND: 5\nstage=code-review round=5 reviewer=${SAMPLE_AGENT} model=x sha=${SAMPLE_SHA}`;
-    const bench = seedBench(reviewSeed([verdict]));
-    const deps = { ...bench.deps, eligibility: noWhenVerdictPosted() };
-    await runBench({ ...bench, deps }, { 'bodies/verdict.md': wrong });
-    expect(bench.tracker.commentsOf(PULL).map((comment) => comment.body)).toStrictEqual([
-      `VERDICT: CHANGES_REQUESTED\nROUND: 1\nstage=code-review round=1 reviewer=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`,
-    ]);
-    const kept = ledgerLines(bench).filter((entry) => entry.phase === 'intent');
-    await run(
-      bench.files.runs.write(
-        bench.runDir,
-        'effects.jsonl',
-        `${kept.map((entry) => JSON.stringify(entry)).join('\n')}\n`,
-      ),
-    );
-    await run(
-      bench.cell.update((state) => ({
-        ...state,
-        slots: state.slots.map((slot) =>
-          slot.run === null ? slot : { ...slot, run: { ...slot.run, effectsDone: 0 } },
-        ),
-      })),
-    );
+  it('[RSV-14] a resume after a normalized comment that landed finds the comment by the body signature and writes nothing twice (exceptional)', async () => {
+    const bench = await crashedAfterNormalized(undefined);
     const before = writes(bench);
     const end = await again(bench, [verdict]);
     expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
@@ -259,5 +310,60 @@ describe('effect resolve: unit tests generated from this BDD description: Given 
     const end = await again(bench, [planReady]);
     expect(end).toMatchObject({ kind: 'refused', index: 0 });
     expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[RSV-16] the same resume with another body signature in the ledger does not find the comment and writes again, so only the body signature decides (invalid)', async () => {
+    const bench = await crashedAfterNormalized('e'.repeat(64));
+    const before = writes(bench);
+    const end = await again(bench, [verdict]);
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(writes(bench)).toStrictEqual([...before, 'postComment']);
+  });
+
+  it('[RSV-17] an old ledger line with a signature and no body signature finds the comment that holds the raw body of the model (valid)', async () => {
+    const bench = seedBench(reviewSeed([verdict]));
+    const deps = { ...bench.deps, eligibility: noWhenVerdictPosted() };
+    await runBench({ ...bench, deps }, BODIES);
+    const kept = ledgerLines(bench)
+      .filter((entry) => entry.phase === 'intent')
+      .map((entry) =>
+        Object.fromEntries(Object.entries(entry).filter(([name]) => name !== 'bodySig')),
+      );
+    await setLedger(bench, kept);
+    const before = writes(bench);
+    const end = await again(bench, [verdict]);
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(writes(bench)).toStrictEqual(before);
+  });
+
+  it('[RSV-18] more than one row fits and the named row is missing: no row is used (exceptional)', async () => {
+    const snaps = await snapshotsOf(seedBench({ state: 'plan', effects: [] }));
+    expect(snaps).toHaveLength(1);
+    for (const g of snaps) {
+      const two = demandedRow(planSwapEffect('zzz'), g, [], {
+        table: tableOf([rowOf('row-a'), rowOf('row-b')]),
+      });
+      expect(two.row).toBe('zzz');
+      const one = demandedRow(planSwapEffect('zzz'), g, [], {
+        table: tableOf([rowOf('row-a')]),
+      });
+      expect(one.row).toBe('row-a');
+    }
+  });
+
+  it('[RSV-19] a row that fits but releases before the swap, or with another reason, is not used for a named row that fails (invalid)', async () => {
+    const snaps = await snapshotsOf(seedBench({ state: 'plan', effects: [] }));
+    expect(snaps).toHaveLength(1);
+    const named: RowRule = {
+      ...rowOf('row-named'),
+      events: { kind: 'all', markers: ['plan-ready'] },
+    };
+    for (const g of snaps) {
+      const pick = (fit: RowRule): string =>
+        demandedRow(planSwapEffect('row-named'), g, [], { table: tableOf([fit, named]) }).row;
+      expect(pick({ ...rowOf('row-a'), release: 'before-swap' })).toBe('row-named');
+      expect(pick({ ...rowOf('row-a'), reason: 'handoff' })).toBe('row-named');
+      expect(pick(rowOf('row-a'))).toBe('row-a');
+    }
   });
 });

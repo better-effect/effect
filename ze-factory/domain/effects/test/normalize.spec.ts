@@ -5,8 +5,10 @@ import {
   bodySigOf,
   normalizeBody,
   normalizeEffectBody,
+  normalizeStatus,
   replacedLines,
 } from '../src/effect-normalize.ts';
+import type { NormalizeCtx } from '../src/effect-normalize.ts';
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'c'.repeat(40);
@@ -35,6 +37,7 @@ function factsOf(patch: Partial<CheckFacts> = {}): CheckFacts {
     pushedHead: HEAD,
     remoteHead: undefined,
     runCommits: [],
+    unpushed: false,
     mainSha: SAMPLE_SHA,
     scratchBases: [],
     prHead: HEAD,
@@ -51,13 +54,17 @@ function factsOf(patch: Partial<CheckFacts> = {}): CheckFacts {
 
 const WHO = `worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`;
 
+const PUSHED: NormalizeCtx = { pushBefore: true, headLater: false };
+const NO_PUSH: NormalizeCtx = { pushBefore: false, headLater: false };
+const LATER: NormalizeCtx = { pushBefore: true, headLater: true };
+
 function normalized(
   key: ItemMarker['key'] | 'none',
   body: string,
   patch: Partial<CheckFacts> = {},
-  headLater = false,
+  ctx: NormalizeCtx = PUSHED,
 ): string {
-  return normalizeBody(key, body, factsOf(patch), headLater).body;
+  return normalizeBody(key, body, factsOf(patch), ctx).body;
 }
 
 describe('effect normalize: unit tests generated from this BDD description: Given a marker body with a field that the director computes with no input from the model, When the body is normalized right before the check, Then the director sets worker, planner, model, vendor, run, round and the sha of a ready marker, adds a missing field in its place, keeps each claim of the model, and returns the same body when nothing differs', () => {
@@ -66,7 +73,7 @@ describe('effect normalize: unit tests generated from this BDD description: Give
       'tests-ready',
       'RED READY round=4 worker=x model=y sha=none\n\ntests',
       factsOf(),
-      false,
+      PUSHED,
     );
     expect(got.body).toBe(`RED READY round=1 ${WHO} sha=${HEAD}\n\ntests`);
     expect(replacedLines(got.replaced)).toStrictEqual([
@@ -113,10 +120,10 @@ describe('effect normalize: unit tests generated from this BDD description: Give
 
   it('[NRM-06] with a push that is still to come the sha is kept, or is none when it is missing (exceptional)', () => {
     const none = { pushedHead: undefined };
-    expect(normalized('tests-ready', `RED READY round=1 ${WHO} sha=${OTHER}`, none, true)).toBe(
+    expect(normalized('tests-ready', `RED READY round=1 ${WHO} sha=${OTHER}`, none, LATER)).toBe(
       `RED READY round=1 ${WHO} sha=${OTHER}`,
     );
-    expect(normalized('tests-ready', `RED READY round=1 ${WHO}`, none, true)).toBe(
+    expect(normalized('tests-ready', `RED READY round=1 ${WHO}`, none, LATER)).toBe(
       `RED READY round=1 ${WHO} sha=none`,
     );
   });
@@ -212,7 +219,7 @@ describe('effect normalize: unit tests generated from this BDD description: Give
 
   it('[NRM-18] a body that already holds the right values is returned as it is (valid)', () => {
     const body = `RED READY round=1 ${WHO} sha=${HEAD}\n\ntext`;
-    const got = normalizeBody('tests-ready', body, factsOf(), false);
+    const got = normalizeBody('tests-ready', body, factsOf(), PUSHED);
     expect(got.body).toBe(body);
     expect(got.replaced).toStrictEqual([]);
   });
@@ -224,20 +231,20 @@ describe('effect normalize: unit tests generated from this BDD description: Give
   });
 
   it('[NRM-20] only a comment effect with a known marker is normalized (exceptional)', () => {
-    const push = normalizeEffectBody({ kind: 'push' }, 'x', factsOf(), false);
+    const push = normalizeEffectBody({ kind: 'push' }, 'x', factsOf(), PUSHED);
     expect(push).toStrictEqual({ body: 'x', replaced: [] });
     const unknown = normalizeEffectBody(
       { kind: 'comment', on: 'issue', marker: 'no-such-marker', bodyFile: 'b.md' },
       'RED READY',
       factsOf(),
-      false,
+      PUSHED,
     );
     expect(unknown.body).toBe('RED READY');
     const ready = normalizeEffectBody(
       { kind: 'comment', on: 'issue', marker: 'tests-ready', bodyFile: 'b.md' },
       'RED READY',
       factsOf(),
-      false,
+      PUSHED,
     );
     expect(ready.body).toBe(`RED READY round=1 ${WHO} sha=${HEAD}`);
   });
@@ -246,5 +253,57 @@ describe('effect normalize: unit tests generated from this BDD description: Give
     expect(bodySigOf('a')).toBe(bodySigOf('a'));
     expect(bodySigOf('a')).not.toBe(bodySigOf('b'));
     expect(bodySigOf('a')).toHaveLength(64);
+  });
+
+  it('[NRM-22] with no push before the marker a different non-empty sha is kept and goes to the check (invalid)', () => {
+    const body = `RED READY round=1 ${WHO} sha=${OTHER}`;
+    expect(normalized('tests-ready', body, {}, NO_PUSH)).toBe(body);
+    expect(normalized('implementation-ready', body.replace('RED', 'GREEN'), {}, NO_PUSH)).toBe(
+      `GREEN READY round=1 ${WHO} sha=${OTHER}`,
+    );
+  });
+
+  it('[NRM-23] with no push before the marker a missing sha, sha=none and an empty sha get the remote head (valid)', () => {
+    const want = `RED READY round=1 ${WHO} sha=${HEAD}`;
+    expect(normalized('tests-ready', `RED READY round=1 ${WHO} sha=none`, {}, NO_PUSH)).toBe(want);
+    expect(normalized('tests-ready', `RED READY round=1 ${WHO} sha=`, {}, NO_PUSH)).toBe(want);
+    expect(normalized('tests-ready', `RED READY round=1 ${WHO}`, {}, NO_PUSH)).toBe(want);
+  });
+
+  it('[NRM-24] with a push before the marker a wrong sha is replaced by the head of that push (valid)', () => {
+    expect(normalized('tests-ready', `RED READY round=1 ${WHO} sha=${OTHER}`, {}, PUSHED)).toBe(
+      `RED READY round=1 ${WHO} sha=${HEAD}`,
+    );
+  });
+
+  it('[NRM-25] the round and the model of a verdict status are set from the verdict (valid)', () => {
+    const status = {
+      kind: 'verdict-status',
+      state: 'failure',
+      description: 'CHANGES REQUESTED round 4 by x',
+    } as const;
+    const got = normalizeStatus(status, factsOf(), 2);
+    expect(got.effect).toStrictEqual({
+      ...status,
+      description: `CHANGES REQUESTED round 2 by ${SAMPLE_MODEL}`,
+    });
+    expect(replacedLines(got.replaced)).toStrictEqual([
+      'round: 4 -> 2',
+      `model: x -> ${SAMPLE_MODEL}`,
+    ]);
+  });
+
+  it('[NRM-26] a status that is right, has no verdict, has a wrong shape or is no status is not touched (exceptional)', () => {
+    const right = {
+      kind: 'verdict-status',
+      state: 'success',
+      description: `APPROVED round 2 by ${SAMPLE_MODEL}`,
+    } as const;
+    expect(normalizeStatus(right, factsOf(), 2)).toStrictEqual({ effect: right, replaced: [] });
+    expect(normalizeStatus(right, factsOf(), undefined).effect).toBe(right);
+    const shape = { ...right, description: 'CHANGES_REQUESTED' };
+    expect(normalizeStatus(shape, factsOf(), 2).effect).toBe(shape);
+    const push = { kind: 'push' } as const;
+    expect(normalizeStatus(push, factsOf(), 2).effect).toBe(push);
   });
 });

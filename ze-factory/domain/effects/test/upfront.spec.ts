@@ -118,7 +118,7 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
 
   it('[UPF-09] a snapshot that cannot be read leaves the checks to the single effects (exceptional)', async () => {
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
-    for (let n = 0; n < 16; n += 1) bench.tracker.failNext('issue', 'outage');
+    for (let n = 0; n < 8; n += 1) bench.tracker.failNext('issue', 'outage');
     const end = await runBench(bench, BODIES);
     expect(end).toMatchObject({ kind: 'failed', cause: 'snapshot-unreadable' });
     expect(writes(bench)).toStrictEqual([]);
