@@ -946,4 +946,19 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     });
     expect(startsOf(rig)).toStrictEqual(['needs-person']);
   });
+
+  it('[ADSE-56] a slot of needs-person with a run keeps needs-person at a restart: its harness is not ended, no key is sent and the state is not set to cleared (invalid, exceptional)', async () => {
+    for (const phase of ['ordered', 'claimed', 'launched', 'running'] as const) {
+      const waiting = sampleSlot({
+        run: sampleRun(),
+        phase,
+        session: { state: 'needs-person', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      });
+      const rig = existing({}, waiting);
+      const result = await ensure(rig, answerOf(1));
+      expect(valueOf(result)?.reports[0]).toMatchObject({ start: 'needs-person' });
+      expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+      expect(startsOf(rig)).toStrictEqual(['needs-person']);
+    }
+  });
 });
