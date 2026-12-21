@@ -66,6 +66,7 @@ describe('resumed apply: unit tests generated from this BDD description: Given a
       'postComment',
       'setVerdictStatus',
       'swapLabel',
+      'labelPull',
     ]);
     expect(bench.tracker.statuses()).toHaveLength(1);
   });
@@ -163,7 +164,7 @@ describe('resumed apply: unit tests generated from this BDD description: Given a
     const deps = { ...bench.deps, eligibility: noWhenVerdictPosted() };
     const end = await runBench({ ...bench, deps }, BODIES);
     expect(end).toMatchObject({ kind: 'done', effectsDone: 4 });
-    expect(writes(bench)).toStrictEqual(['setVerdictStatus', 'swapLabel']);
+    expect(writes(bench)).toStrictEqual(['setVerdictStatus', 'swapLabel', 'labelPull']);
     expect(unverifiedOf(bench)).toStrictEqual([0, 1]);
   });
 
