@@ -35,5 +35,7 @@ export type {
   RoomKept,
   RoomPrepare,
 } from './room-reuse.ts';
+export { LEGACY_SCRATCH_FOLDER, pruneScratches } from './scratch-prune.ts';
+export type { ScratchPatch, ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
 export { saveThenRemoveScratch } from './scratch-save.ts';
 export type { ScratchSaveInput, ScratchSaved } from './scratch-save.ts';

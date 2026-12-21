@@ -46,7 +46,7 @@ export type WorkRead =
       readonly log: readonly string[];
     };
 
-interface Candidate {
+export interface Candidate {
   readonly entry: WorktreeEntry;
   readonly branch: string;
   readonly remote: boolean;
@@ -173,7 +173,7 @@ export function ownedIdle(
   });
 }
 
-function inspectedCandidate(
+export function inspectedCandidate(
   git: GitPort,
   input: {
     readonly entry: WorktreeEntry;
@@ -228,7 +228,11 @@ function removeIfStillEmpty(
   });
 }
 
-function removeEmpty(git: GitPort, scope: LeftoverScope, found: Candidate): Op<Pruned | undefined> {
+export function removeEmpty(
+  git: GitPort,
+  scope: LeftoverScope,
+  found: Candidate,
+): Op<Pruned | undefined> {
   return op('remove-empty-leftover')(async (ctx) => {
     const { path } = found.entry;
     const removed = await ctx.use(
