@@ -20,6 +20,7 @@ import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
+import type { EndOutcome } from '@better-effect/zf-sessions';
 
 export const WORKTREE = '/work/wt';
 export const SELF_RULE: ExecRule = Object.freeze({
@@ -36,6 +37,7 @@ export interface FinishSeed extends BenchSeed {
   readonly resultText?: string;
   readonly listed?: boolean;
   readonly crash?: () => void;
+  readonly endOutcome?: EndOutcome;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -49,6 +51,8 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
     readonly effectsDone: number;
   }[];
   readonly beatLog: string[];
+  readonly timeline: string[];
+  readonly ended: { readonly slot: string; readonly transcript: string }[];
   readonly gateTurns: number[];
   readonly running: Set<string>;
   readonly state: WorkState;
@@ -68,10 +72,17 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
     },
   });
+  const timeline: string[] = [];
+  const ended: { readonly slot: string; readonly transcript: string }[] = [];
   const guarded: GitPort = {
     ...b.git,
+    processesIn: (path) => {
+      timeline.push(`processesIn ${path}`);
+      return b.git.processesIn(path);
+    },
     removeWorktree: (path, force) => {
       seed.crash?.();
+      timeline.push(`removeWorktree ${path}`);
       return b.git.removeWorktree(path, force);
     },
     markWorktree: (path, runID, instance) => {
@@ -123,6 +134,11 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     },
     usageOf: () => async () => Promise.resolve(ok(seed.usage ?? { tokens: 100, cost: 1 })),
     continuePaused: () => async () => Promise.resolve(ok(sampleClaimed())),
+    endSession: (slot, transcript) => {
+      timeline.push('endSession');
+      ended.push({ slot, transcript });
+      return async () => Promise.resolve(ok(seed.endOutcome ?? 'ended'));
+    },
     readText: () => async () => Promise.resolve(ok(undefined)),
     exists: () => async () => Promise.resolve(ok(false)),
     gateLock: {
@@ -145,7 +161,20 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     processFolder: 'ai-sdlc',
     token: () => async () => Promise.resolve(ok('tok')),
   };
-  return { ...b, deps, exec, core, log, followUps, beatLog, gateTurns, running, state };
+  return {
+    ...b,
+    deps,
+    exec,
+    core,
+    log,
+    followUps,
+    beatLog,
+    timeline,
+    ended,
+    gateTurns,
+    running,
+    state,
+  };
 }
 
 export async function prepareFiles(

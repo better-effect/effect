@@ -3,14 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { ExecError } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
-import {
-  harnessOfProgram,
-  markerClearProof,
-  noEnv,
-  nameClashes,
-  pluginOf,
-  EXIT_ONCE,
-} from '../src/index.ts';
+import { harnessOfProgram, noEnv, nameClashes, pluginOf, EXIT_ONCE } from '../src/index.ts';
 import type { HarnessPlugin } from '../src/index.ts';
 import { fakeTarget, fakeUsage } from '../src/testkit/fake-otel.ts';
 import { fakeHarness } from '../src/testkit/fake.ts';
@@ -63,8 +56,6 @@ function pluginWith(exec: Exec, binary: string, names: readonly string[]): Harne
     startEnv: noEnv,
     exitKeys: EXIT_ONCE,
     sandbox: 'none',
-    clearCommand: '/clear',
-    clearProof: markerClearProof,
     telemetry: fakeTarget('pi', 'Pi'),
     usage: usageOf(names),
   });
@@ -89,11 +80,9 @@ describe('program names: unit tests generated from this BDD description: Given a
     expect(await versionOf(plugin)).toBe('1.2.3');
     expect(calls).toStrictEqual(['pi-cli --version']);
     expect(plugin.install.binary).toBe('pi-cli');
-    expect(plugin.session.startCommand({ model: 'm1', slot: 's1' })).toStrictEqual([
-      'pi-cli',
-      '-m',
-      'm1',
-    ]);
+    expect(
+      plugin.session.startCommand({ model: 'm1', slot: 's1', place: { root: '/r', writable: [] } }),
+    ).toStrictEqual(['pi-cli', '-m', 'm1']);
   });
 
   it('[HCN-02] a machine where only the id is on the path has no install (invalid)', async () => {

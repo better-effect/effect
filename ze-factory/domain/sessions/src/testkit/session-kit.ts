@@ -4,6 +4,7 @@ import { CORE_CODES, CoreError, StateError } from '@better-effect/zf-model';
 import type { DirectorState, HarnessID } from '@better-effect/zf-model';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from '../session-kit.ts';
+import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import { stateCell } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
 import {
@@ -25,6 +26,10 @@ import type { FakeSessionHost, SessionHostSeed } from '@better-effect/zf-testkit
 export const HOME = '/home/octo/.better-effect/agent-director';
 export const NX_CACHE = `${SAMPLE_MAIN_CLONE}/.nx/cache`;
 export const SERVER = 'server-1';
+export const RIG_PLACE: HarnessPlace = Object.freeze({
+  root: `${SAMPLE_MAIN_CLONE}/.worktrees/issue-7`,
+  writable: Object.freeze([`${SAMPLE_MAIN_CLONE}/.worktrees/issue-7`, HOME]),
+});
 export const ANY_PROOF: Readonly<RegExp> = Object.freeze(/\b(claude|codex|opencode|grok)\b/u);
 
 export type WrapCore = (base: FakeSessionHost) => SessionHost;
@@ -38,6 +43,7 @@ export interface RigOptions {
   readonly wrap?: WrapCore;
   readonly noProof?: boolean;
   readonly placement?: string;
+  readonly place?: HarnessPlace | null;
   readonly failWrite?: boolean;
   readonly checkNames?: SessionDeps['checkNames'];
 }
@@ -101,6 +107,8 @@ export function sessionRig(options: RigOptions = {}): Rig {
     shellPath: options.shell === 'fish' ? '/usr/bin/fish' : '/bin/zsh',
     notices: new Set<string>(),
     placement: options.placement,
+    placeOf: () => async () =>
+      Promise.resolve(ok(options.place === null ? undefined : (options.place ?? RIG_PLACE))),
     writeText: (path, text) => writer(written, options.failWrite === true, path, text),
     checkNames: options.checkNames ?? allowedNames,
   };

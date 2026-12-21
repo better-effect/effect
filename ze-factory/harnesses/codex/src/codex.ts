@@ -11,7 +11,6 @@ import {
   noEnv,
   outputOf,
   plainText,
-  markerClearProof,
   pluginOf,
   addDirsOf,
   rootWordsOf,
@@ -42,7 +41,6 @@ export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
   'in_app_browser',
 ]);
 
-const CODEX_UNSANDBOXED = '--dangerously-bypass-approvals-and-sandbox';
 const CODEX_SANDBOX = 'workspace-write';
 const CODEX_APPROVAL = 'never';
 const CHATGPT_LOGIN = 'Logged in using ChatGPT';
@@ -85,8 +83,7 @@ function models(exec: Exec): Op<readonly string[]> {
   });
 }
 
-function sandboxWords(place: HarnessPlace | undefined): readonly string[] {
-  if (place === undefined) return [CODEX_UNSANDBOXED];
+function sandboxWords(place: HarnessPlace): readonly string[] {
   return [
     ...rootWordsOf(place, '-C'),
     '--sandbox',
@@ -125,8 +122,6 @@ export const codexHarness: HarnessFactory = (host) =>
     reportsStatus: true,
     sandbox: 'writes-confined',
     startNotice: CODEX_NOTICE,
-    clearCommand: '/new',
-    clearProof: markerClearProof,
     telemetry: codexTarget,
     usage: codexTelemetry,
   });

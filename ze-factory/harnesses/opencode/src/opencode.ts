@@ -7,7 +7,6 @@ import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import {
   EXIT_ONCE,
-  markerClearProof,
   outputOf,
   plainText,
   pluginOf,
@@ -122,15 +121,10 @@ export const opencodeHarness: HarnessFactory = (host) =>
     loginKind: () => login(host.exec),
     modelList: () => models(host.exec),
     normalize: stripVendor,
-    startArgs: ({ place }) => [
-      '--auto',
-      ...(place === undefined ? [] : ['--standalone', ...rootWordsOf(place)]),
-    ],
+    startArgs: ({ place }) => ['--auto', '--standalone', ...rootWordsOf(place)],
     startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
     exitKeys: EXIT_ONCE,
     sandbox: 'none',
-    clearCommand: '/new',
-    clearProof: markerClearProof,
     telemetry: opencodeTarget,
     usage: opencodeTelemetry,
   });

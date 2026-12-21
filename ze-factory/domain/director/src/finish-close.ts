@@ -9,7 +9,7 @@ import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { traceBody } from './finish-trace.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
-import { endedText } from '@better-effect/zf-worktrees';
+import { endedText, roomPathOf } from '@better-effect/zf-worktrees';
 import { removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 import { parseMarker } from '@better-effect/zf-process-rules';
@@ -145,6 +145,36 @@ function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateErr
   });
 }
 
+type Ended = { readonly kind: 'free' } | { readonly kind: 'held'; readonly why: string };
+
+function heldWhy(outcome: 'needs-person' | 'deferred'): string {
+  return outcome === 'needs-person'
+    ? 'the harness did not exit'
+    : 'the end of the harness was deferred';
+}
+
+function endStep(c: CloseInput, held: Held): Op<Ended, StateError> {
+  return op<{ errors: StateError }>('finish-end-session')(async (ctx) => {
+    if (held.run.finish.cleared) return { kind: 'free' };
+    const outcome = await ctx.use(
+      c.d.endSession(c.slot, `${held.run.runDir}/${RUN_FILES.transcript}`),
+    );
+    if (outcome === 'needs-person' || outcome === 'deferred') {
+      return { kind: 'held', why: heldWhy(outcome) };
+    }
+    await ctx.use(
+      patchRun(c.d, c.slot, (run) => ({ ...run, finish: { ...run.finish, cleared: true } })),
+    );
+    return { kind: 'free' };
+  });
+}
+
+function keptWhole(c: CloseInput, held: Held, why: string): readonly WorktreeEnd[] {
+  const path =
+    held.run.worktree?.path ?? roomPathOf(c.d.mainClone, c.d.worktreesFolder, held.run.runId);
+  return [{ path, kind: 'kept', why }];
+}
+
 type Released =
   | { readonly kind: 'ok' }
   | { readonly kind: 'again'; readonly ending: Ending }
@@ -254,7 +284,6 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
         minutes,
         tokens: usage.tokens === 'unknown' ? undefined : usage.tokens,
       },
-      clearProof: held.run.runId,
       runDir: held.run.runDir,
       fatal,
     };
@@ -348,7 +377,11 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
       if (redo !== undefined) return ctx.use(close(redo));
     }
     const fresh = heldOf(c.d, c.slot) ?? held;
-    const ends = await ctx.use(removal(c, fresh));
+    const stopped = await ctx.use(endStep(c, fresh));
+    const ends =
+      stopped.kind === 'held'
+        ? keptWhole(c, fresh, stopped.why)
+        : await ctx.use(removal(c, heldOf(c.d, c.slot) ?? fresh));
     const posting = heldOf(c.d, c.slot) ?? fresh;
     await ctx.use(postTrace(c, posting, text, ends));
     const settled = heldOf(c.d, c.slot) ?? fresh;

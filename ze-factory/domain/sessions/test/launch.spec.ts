@@ -1,7 +1,7 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { CORE_CODES, valueOp } from '@better-effect/zf-model';
-import type { Dialog } from '@better-effect/zf-harness-contract';
+import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
 import {
@@ -34,6 +34,7 @@ import {
   drive,
   failing,
   methodsOf,
+  RIG_PLACE,
   SERVER,
   sessionRig,
   valueOf,
@@ -141,6 +142,7 @@ interface Setup {
   readonly dialogs?: readonly Dialog[];
   readonly silenceMs?: number;
   readonly kind?: HarnessID;
+  readonly place?: HarnessPlace | null;
 }
 interface Bed {
   readonly rig: Rig;
@@ -181,6 +183,7 @@ function bed(setup: Setup = {}): Bed {
         : { agents: [agentOf(agent)] }),
     },
     ...(setup.wrap === undefined ? {} : { wrap: setup.wrap }),
+    ...(setup.place === undefined ? {} : { place: setup.place }),
   });
   const files = new Set<string>(setup.files ?? [ORDER_FILE]);
   const deps: LaunchDeps = {
@@ -212,7 +215,9 @@ async function dialog(held: Bed) {
 }
 
 function harnessStarts(core: FakeSessionHost): readonly (readonly unknown[])[] {
-  return callsOf(core, 'send').filter((args) => String(args[1]).startsWith("'claude'"));
+  return callsOf(core, 'send').filter(
+    (args) => String(args[1]).startsWith('/bin/sh -c ') && String(args[1]).includes("'claude'"),
+  );
 }
 
 function needsYou(core: FakeSessionHost): readonly (readonly unknown[])[] {
@@ -313,15 +318,17 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
 
-  it('[ADLA-06] an agent that is gone is started again in its terminal and the next call sends the line', async () => {
+  it('[ADLA-06] an agent that is gone is started in the place of the run and the same call sends the line (valid)', async () => {
     const held = bed({ agent: null });
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(valueOf(first)).toStrictEqual({ kind: 'started', beat: true });
     expect(harnessStarts(held.rig.core)).toHaveLength(1);
-    expect(orderPrompts(held.rig.core)).toHaveLength(0);
-    const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(held.rig.core.cwdOf(SAMPLE_SLOT)).toBe(RIG_PLACE.root);
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    const sends = callsOf(held.rig.core, 'send').map((args) => String(args[1]));
+    expect(sends.findIndex((text) => text.startsWith('/bin/sh -c '))).toBeLessThan(
+      sends.findIndex((text) => text.includes(SAMPLE_RUN)),
+    );
   });
 
   it('[ADLA-07] the three follow-up lines have their texts and a proof before the first colon', () => {
@@ -362,7 +369,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(runOf(held)?.lastActivityAt).not.toBeNull();
   });
 
-  it('[ADLA-09] a used session before the first send is cleared first and gets no order line', async () => {
+  it('[ADLA-09] a used session before the first send is ended by its exit keys, started again in the place and gets the order line in the same call (valid)', async () => {
     const held = bed({
       slot: {
         session: {
@@ -374,12 +381,13 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       },
     });
     const result = await order(held);
-    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'session cleared first' });
-    expect(orderPrompts(held.rig.core)).toHaveLength(0);
-    expect(callsOf(held.rig.core, 'send')).toStrictEqual([[SAMPLE_SLOT, '/clear']]);
-    expect(slotOf(held)?.session.state).toBe('cleared');
-    const again = await order(held);
-    expect(valueOf(again)).toStrictEqual({ kind: 'started', beat: true });
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(held.rig.core, 'keys')[0]).toStrictEqual([SAMPLE_SLOT, [...EXIT_KEYS]]);
+    expect(harnessStarts(held.rig.core)).toHaveLength(1);
+    expect(
+      callsOf(held.rig.core, 'send').filter((args) => ['/clear', '/new'].includes(String(args[1]))),
+    ).toHaveLength(0);
+    expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
 
   it('[ADLA-10] a blocked send with an unknown dialog sends no key, tells the person once and keeps the phase ordered', async () => {
@@ -740,7 +748,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(runOf(nudged)?.promptSentAt).not.toBe('2026-12-18T09:00:00Z');
   });
 
-  it('[ADLA-32] an idle agent of another life of the server is never used: it is ended, started again, and the order goes out at the next call', async () => {
+  it('[ADLA-32] an idle agent of another life of the server is never used: it is ended, started again in the place, and the order goes out in the same call (valid)', async () => {
     const held = bed({
       slot: {
         session: {
@@ -752,13 +760,10 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       },
     });
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
-    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    expect(valueOf(first)).toStrictEqual({ kind: 'started', beat: true });
     expect(callsOf(held.rig.core, 'keys')[0]).toStrictEqual([SAMPLE_SLOT, [...EXIT_KEYS]]);
     expect(harnessStarts(held.rig.core)).toHaveLength(1);
     expect(slotOf(held)?.session.startedIn).toBe(SERVER);
-    const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
 
@@ -769,14 +774,63 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     });
     id = 'server-2';
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
-    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    expect(valueOf(first)).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(held.rig.core, 'keys')[0]).toStrictEqual([SAMPLE_SLOT, [...EXIT_KEYS]]);
     expect(slotOf(held)?.session.startedIn).toBe('server-2');
     const gone = bed({
       wrap: (base) => ({ ...base, instanceID: () => async () => Promise.resolve(ok(undefined)) }),
     });
-    expect(valueOf(await order(gone))).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
-    expect(orderPrompts(gone.rig.core)).toHaveLength(0);
+    expect(valueOf(await order(gone))).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(gone.rig.core, 'keys')[0]).toStrictEqual([SAMPLE_SLOT, [...EXIT_KEYS]]);
+  });
+
+  it('[ADLA-35] an order with no place for the run starts no harness, types nothing and waits with the reason (invalid)', async () => {
+    const held = bed({ agent: null, place: null });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'no folder for the run' });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+  });
+
+  it('[ADLA-36] a follow-up with no harness in the terminal starts none and waits with the reason (invalid)', async () => {
+    const held = bed({
+      agent: null,
+      slot: {
+        phase: 'running',
+        session: { state: 'used', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      },
+      files: [ROUND_FILE],
+    });
+    const result = await follow(held, INPUTS);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'no harness for the follow-up' });
+    expect(callsOf(held.rig.core, 'send')).toStrictEqual([]);
+    expect(harnessStarts(held.rig.core)).toHaveLength(0);
+  });
+
+  it('[ADLA-37] a used session that already had its order sent once keeps its process: no key and no start, the order is sent again (exceptional)', async () => {
+    const held = bed({
+      slot: {
+        session: { state: 'used', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      },
+      run: { promptAttempts: 1 },
+    });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(harnessStarts(held.rig.core)).toHaveLength(0);
+  });
+
+  it('[ADLA-38] a process that the old end could not stop keeps the order back: nothing is typed (exceptional)', async () => {
+    const held = bed({
+      slot: {
+        session: { state: 'used', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+      },
+      wrap: (base) => ({ ...base, keys: () => async () => Promise.resolve(ok(undefined)) }),
+    });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'the old harness did not end' });
+    expect(orderPrompts(held.rig.core)).toHaveLength(0);
+    expect(slotOf(held)?.session.state).toBe('needs-person');
   });
 
   it('[ADLA-34] a missing agent is started again at most once in five minutes, however often the gate runs', async () => {

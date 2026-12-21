@@ -21,6 +21,7 @@ import type { EffectDeps } from '@better-effect/zf-effects';
 import type { GateCommands } from '@better-effect/zf-gates';
 import type { Exec } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
+import type { EndOutcome } from '@better-effect/zf-sessions';
 import type { BeatHandle, Claimed } from '@better-effect/zf-claims';
 import type { RunSummary } from './steps.ts';
 
@@ -46,7 +47,6 @@ export type FinishResult =
   | {
       readonly kind: 'finished';
       readonly summary: RunSummary;
-      readonly clearProof: string;
       readonly runDir: string;
       readonly fatal: FailureClass | undefined;
     }
@@ -74,6 +74,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (run: RunRecord) => Op<Usage>;
   readonly continuePaused: (slot: string) => Op<Claimed, StateError>;
+  readonly endSession: (slot: string, transcript: string) => Op<EndOutcome, StateError>;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly exists: (file: string) => Op<boolean>;
   readonly gateLock: SerialLock;

@@ -6,15 +6,8 @@ import type { StateError, AgentStatus, RunRecord, SlotRecord } from '@better-eff
 import { answerDialog } from './launch-dialog.ts';
 import { failed, keyOf, lineOf, runFile, soft, waiting } from './launch-kit.ts';
 import type { LaunchDeps, Mode, Target } from './launch-kit.ts';
-import { clearSession } from './session-clear.ts';
-import {
-  dialogsOf,
-  liveCore,
-  patchSession,
-  recordOf,
-  RETRY_START_MS,
-  startedHere,
-} from './session-kit.ts';
+import { endSession } from './session-end.ts';
+import { dialogsOf, liveCore, recordOf, RETRY_START_MS, startedHere } from './session-kit.ts';
 import { startSession } from './session-start.ts';
 import type { Ownership, SendOutcome } from './launch-types.ts';
 
@@ -76,28 +69,42 @@ const ownerCheck: Check = (_deps, facts) => {
   }
 };
 
-function restart(deps: LaunchDeps, facts: Facts): Op<SendOutcome, StateError> {
-  return op<{ errors: StateError }>('gate-restart')(async (ctx) => {
+function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('gate-begin')(async (ctx) => {
     const { record, input } = facts;
     if (record.terminal === null) return softOf(deps, facts, 'no terminal for the slot');
-    const last = Date.parse(record.session.lastTryAt ?? '');
-    if (!Number.isNaN(last) && deps.clock.now() - last < RETRY_START_MS) {
+    const last = deps.memory.starts.get(input.slot);
+    if (last !== undefined && deps.clock.now() - last < RETRY_START_MS) {
       return softOf(deps, facts, 'session start waits');
     }
-    await ctx.use(patchSession(deps, input.slot, { state: 'lost' }));
+    deps.memory.starts.set(input.slot, deps.clock.now());
+    const place = await ctx.use(deps.placeOf(input.slot));
+    if (place === undefined) return softOf(deps, facts, 'no folder for the run');
     const started = await ctx.use(
       startSession(deps, {
         slot: input.slot,
         harness: record.harness,
         model: record.model,
         coreId: input.coreId,
+        place,
       }),
     );
-    return softOf(
-      deps,
-      facts,
-      started.start === 'ready' ? 'session restarted' : `session: ${started.why}`,
+    return started.start === 'ready' ? undefined : softOf(deps, facts, `session: ${started.why}`);
+  });
+}
+
+function reborn(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
+  return op<{ errors: StateError }>('gate-end-then-begin')(async (ctx) => {
+    const ended = await ctx.use(
+      endSession(deps, {
+        slot: facts.input.slot,
+        next: undefined,
+        deadline: undefined,
+        coreId: facts.input.coreId,
+      }),
     );
+    if (ended !== 'ended') return softOf(deps, facts, 'the old harness did not end');
+    return ctx.use(begin(deps, facts));
   });
 }
 
@@ -129,7 +136,11 @@ const agentCheck: Check = (deps, facts) =>
     const found = await ctx.use(tried(deps.core.agent(facts.input.slot)));
     if (!found.ok) return softOf(deps, facts, `${deps.core.name}: ${found.error.code}`);
     const agent = found.value;
-    if (agent === undefined) return ctx.use(restart(deps, facts));
+    if (agent === undefined) {
+      return facts.input.mode.kind === 'follow'
+        ? softOf(deps, facts, 'no harness for the follow-up')
+        : ctx.use(begin(deps, facts));
+    }
     if (agent.kind !== facts.record.harness) {
       return softOf(deps, facts, 'another harness holds the terminal');
     }
@@ -137,38 +148,23 @@ const agentCheck: Check = (deps, facts) =>
     if (!startedHere(facts.record, sight.id)) {
       if (sight.unread) return softOf(deps, facts, `${deps.core.name} id unread`);
       if (facts.input.mode.kind === 'follow') return softOf(deps, facts, 'session of another life');
-      return ctx.use(restart(deps, facts));
+      return ctx.use(reborn(deps, facts));
     }
     return ctx.use(statusCheck(deps, facts, agent.status));
   });
 
-function cleared(deps: LaunchDeps, facts: Facts): Op<SendOutcome, StateError> {
-  return op<{ errors: StateError }>('gate-clear')(async (ctx) => {
-    await ctx.use(
-      clearSession(deps, {
-        slot: facts.input.slot,
-        proofText: undefined,
-        next: undefined,
-        deadline: undefined,
-        coreId: facts.input.coreId,
-      }),
-    );
-    return softOf(deps, facts, 'session cleared first');
-  });
-}
-
 function orderSession(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, StateError> {
-  const { state } = facts.record.session;
+  const state = (recordOf(deps, facts.input.slot) ?? facts.record).session.state;
   const resend = facts.run.promptAttempts > 0 && (state === 'used' || state === 'cleared');
   if (resend || state === 'cleared') return valueOp<SendOutcome | undefined>(undefined);
   return state === 'used'
-    ? cleared(deps, facts)
+    ? reborn(deps, facts)
     : valueOp<SendOutcome | undefined>(softOf(deps, facts, `session ${state}`));
 }
 
 const sessionCheck: Check = (deps, facts) => {
   if (facts.input.mode.kind === 'order') return orderSession(deps, facts);
-  const { state } = facts.record.session;
+  const { state } = (recordOf(deps, facts.input.slot) ?? facts.record).session;
   return valueOp<SendOutcome | undefined>(
     state === 'used' ? undefined : softOf(deps, facts, `session ${state}`),
   );

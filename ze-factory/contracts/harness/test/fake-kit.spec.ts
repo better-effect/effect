@@ -25,12 +25,6 @@ const FAKE_FIXTURES: KitFixtures = {
     lines: [],
     foreignServices: ['claude-code'],
   },
-  clear: {
-    marker: 'Work order octo/pi/pi-1@20261218T100000Z',
-    cleared: ['Pi 1.0.0\n> '],
-    leftover: ['> Work order octo/pi/pi-1@20261218T100000Z: read the file'],
-    garbled: ['', ' \n'],
-  },
 };
 
 const WRONG_NAME: HarnessFactory = () => {
@@ -167,11 +161,11 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the twenty-six cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 21 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07, HCK-08), and a log reader or a trace reader that gives rows of another harness, owns the services of another harness or throws on a malformed record fails case 18, 19 or 20 with its whole reason (HCK-09, HCK-10, HCK-11), and a process name that is not a plain command name, a session lookup that finds a folder in an absent store, one that touches a path outside the home and one that sends the session text to a query fail case 21 with their reasons (HCK-12)', () => {
-  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the twenty-six cases (valid)', async () => {
+describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the twenty-five cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 21 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07, HCK-08), and a log reader or a trace reader that gives rows of another harness, owns the services of another harness or throws on a malformed record fails case 18, 19 or 20 with its whole reason (HCK-09, HCK-10, HCK-11), and a process name that is not a plain command name, a session lookup that finds a folder in an absent store, one that touches a path outside the home and one that sends the session text to a query fail case 21 with their reasons (HCK-12)', () => {
+  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the twenty-five cases (valid)', async () => {
     const cases = harnessContractCases(() => fakeHarness('pi'), FAKE_FIXTURES);
     expect(cases.map((each) => each.id.slice(-2))).toStrictEqual(
-      Array.from({ length: 26 }, (_, index) => String(index + 1).padStart(2, '0')),
+      Array.from({ length: 25 }, (_, index) => String(index + 1).padStart(2, '0')),
     );
     expect(await reasonsOf(cases)).toStrictEqual({});
   });

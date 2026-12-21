@@ -7,8 +7,7 @@ import { isSafeDialog, keyVariablesSet } from '../contract.ts';
 import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts';
 import { otelCases } from './otel-cases.ts';
 import type { KitOtel } from './otel-cases.ts';
-import { clashCase, clearProofCase, programsCase } from './program-cases.ts';
-import type { KitClear } from './program-cases.ts';
+import { clashCase, programsCase } from './program-cases.ts';
 import { placeEmptyCase, placeSetCase, placeWordsCase } from './place-cases.ts';
 
 export interface KitOutput {
@@ -25,7 +24,6 @@ export interface KitFixtures {
   readonly version: { readonly outputs: KitOutputs; readonly expected: string };
   readonly logins: readonly KitLogin[];
   readonly otel: KitOtel;
-  readonly clear: KitClear;
 }
 export interface KitCase {
   readonly id: string;
@@ -119,7 +117,11 @@ function wordsCase(plugin: HarnessPlugin): string | undefined {
 
 function startCase(plugin: HarnessPlugin): string | undefined {
   const model = 'kit-model-1';
-  const command = plugin.session.startCommand({ model, slot: 'kit-slot-1' });
+  const command = plugin.session.startCommand({
+    model,
+    slot: 'kit-slot-1',
+    place: { root: '/kit/root', writable: ['/kit/run'] },
+  });
   if (command[0] !== plugin.install.binary) {
     return `the start command starts with ${command[0] ?? 'nothing'}, not ${plugin.install.binary}`;
   }
@@ -139,8 +141,7 @@ function dialogsCase(plugin: HarnessPlugin): string | undefined {
   return unsafe === undefined ? undefined : `the dialog ${unsafe.name} would answer a permission`;
 }
 
-function clearCase(plugin: HarnessPlugin): string | undefined {
-  if (!plugin.clear.command.startsWith('/')) return 'the clear command does not start with /';
+function exitCase(plugin: HarnessPlugin): string | undefined {
   const keys = plugin.session.exitKeys;
   return keys.length > 0 && keys.every((group) => group.length > 0)
     ? undefined
@@ -221,7 +222,7 @@ export function harnessContractCases(
       startCase,
     ),
     plain(8, 'no dialog answers a permission', dialogsCase),
-    plain(9, 'the clear command is a slash command and the exit keys are not empty', clearCase),
+    plain(9, 'the exit keys are not empty', exitCase),
     {
       id: label(10),
       name: 'building the plugin runs no command and reads no file',
@@ -248,21 +249,16 @@ export function harnessContractCases(
     ),
     plain(
       23,
-      'the clear proof judges a cleared screen, a screen with leftovers and a garbled screen',
-      (built) => clearProofCase(built, fixtures.clear),
-    ),
-    plain(
-      24,
       'a start command with a place holds only the root and the writable folders as whole path words',
       placeWordsCase,
     ),
     plain(
-      25,
+      24,
       'a plugin that confines writes names every writable folder and changes its command with the set',
       placeSetCase,
     ),
     plain(
-      26,
+      25,
       'an empty writable set and a relative path add no path word but the root',
       placeEmptyCase,
     ),

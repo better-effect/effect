@@ -13,6 +13,8 @@ import { tableOf } from '@better-effect/zf-effects';
 import { writeRoundFollowUp, parseWorkOrder } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
+import { endSession } from '@better-effect/zf-sessions';
+import type { SessionDeps } from '@better-effect/zf-sessions';
 
 export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
   return c.deps.attempts({
@@ -47,7 +49,10 @@ function gateFollowUp(c: WiringContext): FinishDeps['followUp'] {
     });
 }
 
-export function finishDepsOf(c: WiringContext, input: { readonly commonDir: string }): FinishDeps {
+export function finishDepsOf(
+  c: WiringContext,
+  input: { readonly commonDir: string; readonly session: SessionDeps },
+): FinishDeps {
   const { limits } = c.knowledge;
   return {
     tracker: c.tracker,
@@ -82,6 +87,14 @@ export function finishDepsOf(c: WiringContext, input: { readonly commonDir: stri
     followUp: gateFollowUp(c),
     usageOf: (run) => usageFor(c, run),
     continuePaused: continueOf(c),
+    endSession: (slot, transcript) =>
+      endSession(input.session, {
+        slot,
+        transcript,
+        next: c.memory.pending.get(slot),
+        deadline: undefined,
+        coreId: c.memory.coreID,
+      }),
     readText: (file) => c.deps.files.readText(file),
     exists: (file) => c.deps.files.exists(file),
     gateLock: serialLock(),

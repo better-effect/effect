@@ -2,7 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type { Usage, GitError, StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import type { LeaseMemory, LeasePorts } from './job-lease.ts';
 import type { JobOrderPorts } from './job-order.ts';
-import type { Line, LaunchCause, SendOutcome, ClearOutcome } from '@better-effect/zf-sessions';
+import type { Line, LaunchCause, SendOutcome, EndOutcome } from '@better-effect/zf-sessions';
 import { leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 
@@ -49,7 +49,7 @@ export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
     readonly resultFile: string;
   }) => Op<SendOutcome, StateError>;
   readonly observe: (slot: string) => Op<PassView, StateError>;
-  readonly clear: (slot: string, proofText: string) => Op<ClearOutcome, StateError>;
+  readonly clear: (slot: string, proofText: string) => Op<EndOutcome, StateError>;
   readonly usageOf: (slot: string, startedAt: number) => Op<Usage>;
   readonly standOnBase: () => Op<string, GitError>;
 }

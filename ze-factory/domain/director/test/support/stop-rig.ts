@@ -4,7 +4,7 @@ import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-mo
 import { createStopMemory } from '../../src/stop.ts';
 import type { StopMemory, StopPorts } from '../../src/stop.ts';
 import type { BeatHandle } from '@better-effect/zf-claims';
-import type { ClearInput } from '@better-effect/zf-sessions';
+import type { EndInput } from '@better-effect/zf-sessions';
 import type { EndLineInput, EndLineResult } from '@better-effect/zf-jobs';
 import type { Abortable, FinishInput, FinishOutcome, RunControls } from '../../src/steps.ts';
 import { rig } from '@better-effect/zf-claims/testkit';
@@ -28,7 +28,7 @@ export interface StopRig extends Rig {
   readonly memory: StopMemory;
   readonly ports: StopPorts;
   readonly finished: FinishInput[];
-  readonly cleared: ClearInput[];
+  readonly sessionEnds: EndInput[];
   readonly ended: EndLineInput[];
   readonly aborted: string[];
   readonly beatsStopped: string[];
@@ -51,6 +51,7 @@ export function runningSlot(
     slot: name,
     agentId: `octo/mbp/${name}`,
     phase: 'running',
+    session: { state: 'used', clearedAt: null, startedIn: null, lastTryAt: null },
     run: sampleRun({
       issue,
       runId: `octo/mbp/${name}@20261218T100000Z`,
@@ -82,7 +83,7 @@ export function stopRig(seed: StopSeed = {}): StopRig {
   const signals = fakeSignals();
   const memory = createStopMemory();
   const finished: FinishInput[] = [];
-  const cleared: ClearInput[] = [];
+  const sessionEnds: EndInput[] = [];
   const ended: EndLineInput[] = [];
   const aborted: string[] = [];
   const beatsStopped: string[] = [];
@@ -109,10 +110,10 @@ export function stopRig(seed: StopSeed = {}): StopRig {
     stopFile: base.files.stop,
     signals,
     finish,
-    clear: (input) =>
-      op<{ errors: StateError }>('fake-clear')(async () => {
-        cleared.push(input);
-        return Promise.resolve('cleared' as const);
+    end: (input) =>
+      op<{ errors: StateError }>('fake-end')(async () => {
+        sessionEnds.push(input);
+        return Promise.resolve('ended' as const);
       }),
     endLine: (input) =>
       op<{ errors: StateError }>('fake-end-line')(async () => {
@@ -142,7 +143,7 @@ export function stopRig(seed: StopSeed = {}): StopRig {
     memory,
     ports,
     finished,
-    cleared,
+    sessionEnds,
     ended,
     aborted,
     beatsStopped,

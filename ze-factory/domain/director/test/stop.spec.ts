@@ -474,7 +474,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(r.aborted.toSorted()).toStrictEqual(['mbp-worker-1', 'mbp-worker-2']);
     expect(r.beatsStopped).toHaveLength(2);
     expect(r.finished.map((each) => each.stopping)).toStrictEqual(['now', 'now']);
-    expect(r.cleared).toHaveLength(2);
+    expect(r.sessionEnds).toHaveLength(2);
     const keys = r.core.calls.filter((call) => call.method === 'keys');
     expect(keys.length).toBeGreaterThanOrEqual(2);
     expect(JSON.stringify(keys.map((call) => call.args))).toContain('esc');

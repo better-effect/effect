@@ -17,7 +17,7 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     calls,
     ensureSlots: hook('ensureSlots', set.ensureSlots),
     retryStart: hook('retryStart', set.retryStart),
-    clearSession: hook('clearSession', set.clearSession),
+    endSession: hook('endSession', set.endSession),
     postStartLine: hook('postStartLine', set.postStartLine),
     postEndLine: hook('postEndLine', set.postEndLine),
     sendOrder: hook('sendOrder', set.sendOrder),

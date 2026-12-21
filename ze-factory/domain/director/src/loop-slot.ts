@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import { RUN_FILES, isoOf } from '@better-effect/zf-model';
 import type { StateError, RunRecord, SlotRecord } from '@better-effect/zf-model';
 import {
-  clearUsed,
+  endUsed,
   finishSlot,
   prepareClaimed,
   recordOf,
@@ -181,7 +181,7 @@ function endedEarly(
 function freeStep(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step {
   return current.session.state === 'not-started'
     ? map(context.steps.retryStart({ slot: current.slot, coreId: memory.coreID }), () => undefined)
-    : clearUsed(context, memory, current.slot);
+    : endUsed(context, memory, current.slot);
 }
 
 function stepOf(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step | undefined {

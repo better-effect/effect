@@ -65,6 +65,7 @@ The runner reads these facts of a leftover with git: the head, the status, the c
 - `blocked`: remove the worktree when it is clean and all its commits are pushed. Keep it otherwise.
 - `completed` and `handed-off`: remove the worktree when it is clean.
 - `paused` and `needs-input`: keep the worktree.
+- Before any of these checks, the finish ends the harness of the run by its exit keys (`endSession` in `ze-factory/domain/sessions/src/session-end.ts`). A harness that does not end keeps the worktree whole, with no check and no removal, and the slot goes to `needs-person`.
 
 ### The start of the runner
 
@@ -142,6 +143,7 @@ The runner runs these steps in this order in each new worktree and scratch workt
 - `removeRoom` removes the room only when all of these are true: the mark names this run, the instance names this runner, `git status` is clean, no ignored path is work (build output is no work, as in "Who owns a worktree"), and the room holds no commit that `origin/main` lacks.
 - A check that cannot be made keeps the room. `removeRoom` returns the reason, and the runner names it in the trace.
 - The finish ends the harness process before it runs these checks. A process that stays in the room is a reason to keep it, as for any worktree.
+- The director makes the room when it prepares the place of the order (`placeFor` in `ze-factory/domain/director/src/wiring-place.ts`) and logs `room-ready`. A job removes its room after the harness ended. When the harness did not end, the room stays and the log has `room-kept` with the reason.
 
 ## Stray changes in the main clone
 

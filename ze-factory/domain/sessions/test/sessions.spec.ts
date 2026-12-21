@@ -2,10 +2,11 @@ import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { CheckFailed, StateError } from '@better-effect/zf-model';
-import type { Answer } from '@better-effect/zf-model';
+import type { Answer, JobName } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from '../src/session-kit.ts';
 import { ensureSlots, retryStart } from '../src/sessions.ts';
+import { startSession } from '../src/session-start.ts';
 import type { SlotOwner, SlotPlan } from '../src/slots.ts';
 import {
   sampleAnswer,
@@ -15,7 +16,15 @@ import {
   SAMPLE_SWEEP_LOG,
 } from '@better-effect/zf-testkit';
 import type { Rig, RigOptions, WrapCore } from '../src/testkit/session-kit.ts';
-import { callsOf, drive, failing, methodsOf, SERVER, valueOf } from '../src/testkit/session-kit.ts';
+import {
+  callsOf,
+  drive,
+  failing,
+  methodsOf,
+  RIG_PLACE,
+  SERVER,
+  valueOf,
+} from '../src/testkit/session-kit.ts';
 import { dialogRig } from './support/dialog-rig.ts';
 
 type NameChecker = SessionDeps['checkNames'];
@@ -72,6 +81,7 @@ function existing(patch: Partial<RigOptions> = {}, slot = sampleSlot()): Rig {
 
 interface EnsureOver {
   readonly coreId?: string | undefined;
+  readonly jobs?: readonly JobName[];
 }
 
 async function ensure(rig: Rig, answer: Answer, over: EnsureOver = {}) {
@@ -79,12 +89,47 @@ async function ensure(rig: Rig, answer: Answer, over: EnsureOver = {}) {
   return drive(ensureSlots(rig.deps, { answer, coreId: server })({}), rig.clock);
 }
 
+async function ensureStarted(rig: Rig, answer: Answer, over: EnsureOver = {}) {
+  const server = 'coreId' in over ? over.coreId : SERVER;
+  const input = { answer, coreId: server, ...(over.jobs === undefined ? {} : { jobs: over.jobs }) };
+  const first = await drive(ensureSlots(rig.deps, input)({}), rig.clock);
+  if (first.kind !== 'ok') return first;
+  const reports = [];
+  for (const report of first.value.reports) {
+    if (report.start !== 'ready') {
+      reports.push(report);
+      continue;
+    }
+    const started = await drive(
+      startSession(rig.deps, {
+        slot: report.slot,
+        harness: report.harness,
+        model: report.model,
+        coreId: server,
+        place: RIG_PLACE,
+      })({}),
+      rig.clock,
+    );
+    const result = valueOf(started);
+    reports.push(
+      result === undefined
+        ? report
+        : {
+            ...report,
+            start: result.start,
+            why: result.start === 'ready' ? undefined : result.why,
+          },
+    );
+  }
+  return ok({ ...first.value, reports });
+}
+
 function startsOf(rig: Rig): readonly string[] {
   return rig.cell.get().slots.map((slot) => slot.session.state);
 }
 
 function harnessLine(text: string): boolean {
-  return text.startsWith("'claude'");
+  return text.startsWith('/bin/sh -c ');
 }
 
 function blockedAtStart(screen: string): WrapCore {
@@ -116,7 +161,10 @@ function envSends(rig: Rig): readonly string[] {
 }
 
 function harnessSends(rig: Rig): readonly string[] {
-  return sendsOf(rig).filter((text) => !text.includes('export ') && text.startsWith("'"));
+  const root = `'${RIG_PLACE.root}' `;
+  return sendsOf(rig)
+    .filter(harnessLine)
+    .map((text) => text.slice(text.indexOf(root) + root.length));
 }
 
 function firstIndex(rig: Rig, method: string, test: (args: readonly unknown[]) => boolean): number {
@@ -132,7 +180,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
         { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
       ],
     });
-    const result = await ensure(rig, answer);
+    const result = await ensureStarted(rig, answer);
     const report = valueOf(result);
     expect(report?.reports.map((each) => each.start)).toStrictEqual(['ready', 'ready', 'ready']);
     expect(callsOf(rig.core, 'open')).toMatchObject([
@@ -159,45 +207,45 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     ]);
   });
 
-  it('[ADSE-02] a second start opens nothing and reuses every slot', async () => {
+  it('[ADSE-02] a second ensure opens nothing, types nothing and ends nothing on slots that hold no harness (valid)', async () => {
     const rig = dialogRig();
     await ensure(rig, answerOf(2));
     const before = rig.core.calls.length;
     const result = await ensure(rig, answerOf(2));
-    expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['reused', 'reused']);
-    const after = methodsOf(rig.core).slice(before);
-    expect(after.filter((method) => method !== 'terminals')).toStrictEqual([]);
+    expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready', 'ready']);
+    const after = rig.core.calls.slice(before).map((call) => call.method);
+    expect(after.filter((method) => ['open', 'send', 'keys'].includes(method))).toStrictEqual([]);
   });
 
   it('[ADSE-03] the environment line is typed before the harness line, into a terminal that exists', async () => {
     const rig = existing({ core: { coreId: SERVER, terminals: [{ name: FIRST, address: 't1' }] } });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
     expect(callsOf(rig.core, 'open')).toHaveLength(0);
     const texts = sendsOf(rig);
     expect(texts[0]).toContain('export GH_CONFIG_DIR=');
     expect(texts[0]).not.toContain('ad-env-ok-');
-    expect(texts[1]?.startsWith("'claude' '--model'")).toBe(true);
+    expect(texts[1]?.startsWith('/bin/sh -c ')).toBe(true);
+    expect(harnessSends(rig)[0]?.startsWith("'claude' '--model'")).toBe(true);
     expect(rig.core.labelsOf(FIRST)?.['ad-harness']).toBe('claude');
   });
 
   it('[ADSE-04] the trust dialog of Claude Code at the start gets enter once and the slot is ready', async () => {
     const rig = dialogRig({ wrap: blockedAtStart(TRUST) });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
     expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['enter']]]);
     expect(rig.log.events.map((event) => event.event)).toContain('dialog-answered');
     expect(startsOf(rig)).toStrictEqual(['cleared']);
   });
 
-  it('[ADSE-05] a changed model with no run restarts the harness in the same terminal', async () => {
+  it('[ADSE-05] a changed model with no run ends the harness in the same terminal and starts none (valid)', async () => {
     const rig = existing();
     const result = await ensure(rig, answerOf(1, 'claude-opus-5-5'));
     expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
     expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
     expect(callsOf(rig.core, 'open')).toHaveLength(0);
-    expect(harnessSends(rig)).toHaveLength(1);
-    expect(harnessSends(rig)[0]).toContain('claude-opus-5-5');
+    expect(harnessSends(rig)).toHaveLength(0);
     expect(callsOf(rig.core, 'label')).toContainEqual([
       FIRST,
       { where: `${FIRST} claude-opus-5-5` },
@@ -224,17 +272,15 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     });
   });
 
-  it('[ADSE-07] a harness of another life of the core is ended and started again in the same terminal', async () => {
+  it('[ADSE-07] a harness of another life of the core is ended in the same terminal and none is started (valid)', async () => {
     const slot = sampleSlot({
       session: { state: 'cleared', clearedAt: null, startedIn: 's1', lastTryAt: null },
     });
     const rig = existing({ core: { coreId: 's2', agents: [agentOf(FIRST)] } }, slot);
     const result = await ensure(rig, answerOf(1), { coreId: 's2' });
     expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
-    const keys = firstIndex(rig, 'keys', () => true);
-    const typed = firstIndex(rig, 'send', () => true);
-    expect(keys).toBeGreaterThanOrEqual(0);
-    expect(keys).toBeLessThan(typed);
+    expect(firstIndex(rig, 'keys', () => true)).toBeGreaterThanOrEqual(0);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
     expect(
       rig.log.events.find((event) => event.event === 'session-restarted')?.detail,
     ).toStrictEqual({ reason: 'environment-unknown' });
@@ -252,7 +298,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-09] the model is not on the start screen: the harness is ended and the slot is not started', async () => {
     const rig = dialogRig({ harness: { claude: { modelProof: /never-on-screen/u } } });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]).toStrictEqual({
       slot: FIRST,
       harness: 'claude',
@@ -266,7 +312,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-30] a model that is not confirmed leaves an event with the bottom of the start screen, so a person sees what the harness drew', async () => {
     const rig = dialogRig({ harness: { claude: { modelProof: /never-on-screen/u } } });
-    await ensure(rig, answerOf(1));
+    await ensureStarted(rig, answerOf(1));
     const event = rig.log.events.find((entry) => entry.event === 'model-not-confirmed');
     expect(event?.slot).toBe(FIRST);
     expect(JSON.stringify(event?.detail)).toContain(`claude model ${SONNET}`);
@@ -284,14 +330,14 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
         read: (name, lines) => (typed ? failing('failed') : base.read(name, lines)),
       }),
     });
-    await ensure(rig, answerOf(1));
+    await ensureStarted(rig, answerOf(1));
     const event = rig.log.events.find((entry) => entry.event === 'model-not-confirmed');
     expect(event?.detail).toStrictEqual({ screen: '' });
   });
 
   it('[ADSE-46] a start screen that only echoes the quoted harness line does not confirm the model: the harness is ended and the slot is not started (invalid)', async () => {
     const rig = dialogRig({ core: { coreId: SERVER, echoTyped: true } });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]).toStrictEqual({
       slot: FIRST,
       harness: 'claude',
@@ -306,7 +352,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-10] a harness with no proof pattern is never ready', async () => {
     const rig = dialogRig({ noProof: true });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]?.why).toBe('model not confirmed');
   });
 
@@ -327,7 +373,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
           name === 'mbp-worker-2' && harnessLine(text) ? failing('timeout') : base.send(name, text),
       }),
     });
-    const result = await ensure(rig, answerOf(3));
+    const result = await ensureStarted(rig, answerOf(3));
     const reports = valueOf(result)?.reports ?? [];
     expect(reports.map((each) => each.start)).toStrictEqual(['ready', 'not-started', 'ready']);
     expect(reports[1]?.why).toBe('timeout: fake timeout');
@@ -335,7 +381,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-14] an unknown dialog at the start gets no key, one warning, and needs a person', async () => {
     const rig = dialogRig({ wrap: blockedAtStart('Choose a theme\n 1. Dark\n 2. Light') });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     const report = valueOf(result)?.reports[0];
     expect(report?.start).toBe('needs-person');
     expect(report?.why).toBe('unknown start dialog: 2. Light');
@@ -355,7 +401,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
             : base.send(name, text),
       }),
     });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]?.why).toBe('the shell of the terminal did not answer');
     expect(harnessSends(rig)).toHaveLength(0);
   });
@@ -382,7 +428,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     const rig = dialogRig({
       core: { coreId: SERVER, terminals: [{ name: FIRST, address: 't7' }] },
     });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]?.start).toBe('ready');
     expect(callsOf(rig.core, 'open')).toHaveLength(0);
     expect(envSends(rig)).toHaveLength(1);
@@ -391,7 +437,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[ADSE-18] a harness that is running in the terminal is ended before the environment line is typed', async () => {
     const rig = dialogRig({ core: { coreId: SERVER, agents: [agentOf(FIRST)] } });
-    const result = await ensure(rig, answerOf(1));
+    const result = await ensureStarted(rig, answerOf(1));
     expect(valueOf(result)?.reports[0]?.start).toBe('ready');
     expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
     expect(firstIndex(rig, 'keys', () => true)).toBeLessThan(firstIndex(rig, 'send', () => true));
@@ -433,7 +479,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     await rig.cell.update((state) => ({ ...state, slots: [...state.slots, gone] }))({});
     const result = await ensure(rig, answerOf(1));
     expect(valueOf(result)?.retiring).toStrictEqual([]);
-    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
     expect(valueOf(result)?.warnings).toStrictEqual([
       'mbp-worker-9: left its terminal mbp-worker-9 open; a person ends it',
     ]);
@@ -453,10 +499,10 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(report?.warnings).toStrictEqual([
       'mbp-worker-9 is not in your answer; it ends its run first',
     ]);
-    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
   });
 
-  it('[ADSE-23] retryStart takes a slot that turned idle once its screen proves the model', async () => {
+  it('[ADSE-23] retryStart ends an idle harness that sits in the terminal, types nothing and sets the session cleared (valid)', async () => {
     const stuck = sampleSlot({
       session: { state: 'not-started', clearedAt: null, startedIn: SERVER, lastTryAt: null },
     });
@@ -468,6 +514,8 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     );
     expect(valueOf(result)).toStrictEqual({ start: 'ready' });
     expect(startsOf(rig)).toStrictEqual(['cleared']);
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
   });
 
   it('[ADSE-24] retryStart waits for five minutes after the last try', async () => {
@@ -488,11 +536,11 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(rig.core.calls).toHaveLength(0);
   });
 
-  it('[ADSE-25] retryStart answers a known start dialog that a person left open', async () => {
+  it('[ADSE-25] retryStart ends a harness that waits at a start dialog and answers no dialog (valid)', async () => {
     const stuck = sampleSlot({
       session: { state: 'not-started', clearedAt: null, startedIn: SERVER, lastTryAt: null },
     });
-    const rig = existing({ wrap: blockedAtStart(TRUST) }, stuck);
+    const rig = existing({}, stuck);
     rig.core.setStatus(FIRST, 'blocked');
     rig.core.setScreen(FIRST, TRUST);
     const result = await drive(
@@ -500,10 +548,10 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       rig.clock,
     );
     expect(valueOf(result)).toStrictEqual({ start: 'ready' });
-    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['enter']]]);
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
   });
 
-  it('[ADSE-26] retryStart of a slot whose agent is gone runs the full start', async () => {
+  it('[ADSE-26] retryStart of a slot whose agent is gone proves the shell and types nothing (valid)', async () => {
     const stuck = sampleSlot({
       session: { state: 'not-started', clearedAt: null, startedIn: null, lastTryAt: null },
     });
@@ -516,7 +564,8 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       rig.clock,
     );
     expect(valueOf(result)).toStrictEqual({ start: 'ready' });
-    expect(harnessSends(rig)).toHaveLength(1);
+    expect(callsOf(rig.core, 'send')).toHaveLength(0);
+    expect(startsOf(rig)).toStrictEqual(['cleared']);
   });
 
   it('[ADSE-27] a slot of needs-person with no run starts again at the next go of a person', async () => {
@@ -544,10 +593,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     const answer = sampleAnswer({
       jobs: [{ job: 'sweep', harness: 'claude', model: SONNET, everyMinutes: 5 }],
     });
-    const result = await drive(
-      ensureSlots(rig.deps, { answer, coreId: SERVER, jobs: ['sweep'] })({}),
-      rig.clock,
-    );
+    const result = await ensureStarted(rig, answer, { jobs: ['sweep'] });
     expect(valueOf(result)?.reports.map((report) => report.slot)).toStrictEqual([
       'mbp-worker-1',
       'mbp-sweep',
@@ -641,13 +687,13 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     for (const programs of [['-zsh'], ['/bin/bash'], ['fish', 'zsh'], []]) {
       const rig = dialogRig({ core: { coreId: SERVER, terminals: [{ name: FIRST }] } });
       rig.core.setForeground(FIRST, programs);
-      const result = await ensure(rig, answerOf(1));
+      const result = await ensureStarted(rig, answerOf(1));
       expect(valueOf(result)?.reports[0]?.start).toBe('ready');
       expect(envSends(rig)).toHaveLength(1);
     }
   });
 
-  it('[ADSE-43] retryStart never takes an idle agent that this life of the core did not start: it ends it and starts again', async () => {
+  it('[ADSE-43] retryStart never takes an idle agent that this life of the core did not start: it ends it, types no harness line and records this life (valid)', async () => {
     for (const startedIn of [null, 'server-0']) {
       const stuck = sampleSlot({
         session: { state: 'not-started', clearedAt: null, startedIn, lastTryAt: null },
@@ -659,13 +705,13 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
         rig.clock,
       );
       expect(valueOf(result)).toStrictEqual({ start: 'ready' });
-      expect(firstIndex(rig, 'keys', () => true)).toBeLessThan(firstIndex(rig, 'send', () => true));
-      expect(harnessSends(rig)).toHaveLength(1);
+      expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
+      expect(harnessSends(rig)).toHaveLength(0);
       expect(rig.cell.get().slots[0]?.session.startedIn).toBe(SERVER);
     }
   });
 
-  it('[ADSE-44] the core id is read again: a restart between the ensure and the retry makes the agent foreign', async () => {
+  it('[ADSE-44] the core id is read again: a restart between the ensure and the retry makes the agent foreign, it is still ended and the new id is recorded (valid)', async () => {
     let id = SERVER;
     const rig = existing(
       { wrap: (base) => ({ ...base, instanceID: () => async () => Promise.resolve(ok(id)) }) },
@@ -681,11 +727,11 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     );
     expect(valueOf(result)).toStrictEqual({ start: 'ready' });
     expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([FIRST, ['ctrl+c', 'ctrl+c']]);
-    expect(harnessSends(rig)).toHaveLength(1);
+    expect(harnessSends(rig)).toHaveLength(0);
     expect(rig.cell.get().slots[0]?.session.startedIn).toBe('server-2');
   });
 
-  it('[ADSE-45] a herdr-core that prints no id never gets an agent adopted and the start records no id', async () => {
+  it('[ADSE-45] a herdr-core that prints no id records no id and still ends the agent that it did not start (valid)', async () => {
     const rig = existing(
       { core: { agents: [agentOf(FIRST)] } },
       sampleSlot({
@@ -749,7 +795,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
 
   it('[AD-HRC-62] a slot with no terminal opens one with the labels of the director, and the harness label is set once the harness line is typed (valid)', async () => {
     const rig = dialogRig();
-    await ensure(rig, answerOf(1));
+    await ensureStarted(rig, answerOf(1));
     expect(callsOf(rig.core, 'open')).toHaveLength(1);
     expect(rig.core.labelsOf(FIRST)).toStrictEqual({
       ad: 'agent-director',
@@ -773,7 +819,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(rig.core.calls).toHaveLength(0);
   });
 
-  it('[ADSE-48] retryStart of an agent with the status error waits with no key and no prompt, and the slot stays not-started (invalid)', async () => {
+  it('[ADSE-48] retryStart of an agent with the status error ends it by its exit keys and types no prompt (valid)', async () => {
     const rig = existing(
       { core: { coreId: SERVER, agents: [agentOf(FIRST, { status: 'error' })] } },
       sampleSlot({
@@ -784,8 +830,8 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       retryStart(rig.deps, { slot: FIRST, coreId: SERVER })({}),
       rig.clock,
     );
-    expect(valueOf(result)).toStrictEqual({ start: 'not-started', why: 'status error' });
-    expect(callsOf(rig.core, 'keys')).toHaveLength(0);
+    expect(valueOf(result)).toStrictEqual({ start: 'ready' });
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
     expect(callsOf(rig.core, 'send')).toHaveLength(0);
   });
 
@@ -858,5 +904,46 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(callsOf(rig.core, 'send')).toHaveLength(0);
     expect(callsOf(rig.core, 'keys')).toHaveLength(0);
     expect(rig.cell.get().slots[0]?.session.state).toBe('not-started');
+  });
+
+  it('[ADSE-53] ensureSlots starts no harness: it opens the terminal, types no env line and no harness line, and the session is free (valid)', async () => {
+    const rig = dialogRig();
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
+    expect(callsOf(rig.core, 'open')).toHaveLength(1);
+    expect(callsOf(rig.core, 'send')).toStrictEqual([]);
+    expect(startsOf(rig)).toStrictEqual(['cleared']);
+    expect(rig.core.labelsOf(FIRST)?.['ad-summary']).toBe('free');
+  });
+
+  it('[ADSE-54] a stale harness in the main clone of a slot with no run or a run that is not launched is ended at the start, and the harness of a running run is kept (valid, invalid)', async () => {
+    const free = existing({}, sampleSlot({ session: sampleSlot().session }));
+    const freed = await ensure(free, answerOf(1));
+    expect(valueOf(freed)?.reports.map((each) => each.start)).toStrictEqual(['reused']);
+    expect(callsOf(free.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
+    expect(await free.core.agent(FIRST)({})).toStrictEqual({ kind: 'ok', value: undefined });
+    for (const phase of ['ordered', 'claimed'] as const) {
+      const waiting = existing({}, sampleSlot({ run: sampleRun(), phase }));
+      await ensure(waiting, answerOf(1));
+      expect(callsOf(waiting.core, 'keys')).toStrictEqual([[FIRST, ['ctrl+c', 'ctrl+c']]]);
+    }
+    for (const phase of ['launched', 'running', 'finishing'] as const) {
+      const live = existing({}, sampleSlot({ run: sampleRun(), phase }));
+      const kept = await ensure(live, answerOf(1));
+      expect(valueOf(kept)?.reports.map((each) => each.start)).toStrictEqual(['reused']);
+      expect(callsOf(live.core, 'keys')).toStrictEqual([]);
+    }
+  });
+
+  it('[ADSE-55] a stale harness that does not exit leaves the slot with needs-person and the old state in the report (exceptional)', async () => {
+    const rig = existing({
+      wrap: (base) => ({ ...base, keys: () => async () => Promise.resolve(ok(undefined)) }),
+    });
+    const result = await ensure(rig, answerOf(1));
+    expect(valueOf(result)?.reports[0]).toMatchObject({
+      start: 'needs-person',
+      why: 'the old harness did not exit',
+    });
+    expect(startsOf(rig)).toStrictEqual(['needs-person']);
   });
 });

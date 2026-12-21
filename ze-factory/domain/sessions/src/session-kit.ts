@@ -10,7 +10,7 @@ import type {
 } from '@better-effect/zf-model';
 import { CORE_LABELS, isoOf, tried } from '@better-effect/zf-model';
 import { isNotFound } from '@better-effect/zf-session-host-contract';
-import type { Dialog, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import type { Dialog, HarnessPlace, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { Log } from '@better-effect/zf-ports';
 import type { ShellKind } from './session-env.ts';
@@ -36,6 +36,7 @@ export interface SessionDeps {
   readonly shell: ShellKind;
   readonly notices: Set<string>;
   readonly placement: string | undefined;
+  readonly placeOf: (slot: string) => Op<HarnessPlace | undefined, StateError>;
   readonly writeText: (path: string, text: string) => Op<void, StateError>;
   readonly checkNames: (input: {
     readonly plans: readonly SlotPlan[];

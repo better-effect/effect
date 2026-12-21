@@ -97,7 +97,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
   it('[FIN-01] hands off: marker, release, swap, worktree removed, one trace, slot free', async () => {
     const bench = await started(handoffSeed(), { [BODY]: PLAN_READY });
     const end = await runFinish(bench);
-    expect(end).toMatchObject({ kind: 'finished', clearProof: SAMPLE_RUN });
+    expect(end).toMatchObject({ kind: 'finished', runDir: SAMPLE_RUN_DIR });
     expect(firstWords(bench)).toStrictEqual(['CLAIM', 'PLAN', 'RELEASED', 'TRACE']);
     const order = mutating(bench);
     expect(order.indexOf('deleteRef')).toBeLessThan(order.indexOf('swapLabel'));

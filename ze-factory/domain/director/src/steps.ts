@@ -28,8 +28,8 @@ import type {
   DialogOutcome,
   SendInput,
   SendOutcome,
-  ClearInput,
-  ClearOutcome,
+  EndInput,
+  EndOutcome,
   EnsureInput,
   EnsureReport,
   SlotReport,
@@ -120,7 +120,7 @@ export interface Steps {
     readonly slot: string;
     readonly coreId: string | undefined;
   }) => Op<StartResult, StateError>;
-  clearSession: (input: ClearInput) => Op<ClearOutcome, StateError>;
+  endSession: (input: EndInput) => Op<EndOutcome, StateError>;
   postStartLine: (input: {
     readonly reports: readonly SlotReport[];
     readonly previous: DirectorState | undefined;

@@ -142,7 +142,7 @@ describe('final review codex launch: unit tests generated from this BDD descript
     expect(new Set(CODEX_DISABLED_FEATURES).size).toBe(CODEX_DISABLED_FEATURES.length);
   });
 
-  it('[FCX-02] each disabled feature is a --disable pair and the sandbox flag stays last', () => {
+  it('[FCX-02] each disabled feature is a --disable pair and the sandbox words stay last', () => {
     const args = codexHarness(
       probeHost({
         exec: () => async () =>
@@ -151,11 +151,16 @@ describe('final review codex launch: unit tests generated from this BDD descript
             error: new ExecError({ message: 'x', command: [], reason: 'failed' }),
           }),
       }),
-    ).session.startCommand({ model: 'm', slot: 's' });
+    ).session.startCommand({ model: 'm', slot: 's', place: { root: '/r', writable: [] } });
     for (const feature of CODEX_DISABLED_FEATURES) {
       expect(args[args.indexOf(feature) - 1]).toBe('--disable');
     }
-    expect(args.at(-1)).toBe('--dangerously-bypass-approvals-and-sandbox');
+    expect(args.slice(-4)).toStrictEqual([
+      '--sandbox',
+      'workspace-write',
+      '--ask-for-approval',
+      'never',
+    ]);
     expect(args.filter((arg) => arg === '-c')).toHaveLength(2);
   });
 });

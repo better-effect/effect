@@ -9,7 +9,6 @@ import {
   noEnv,
   outputOf,
   plainText,
-  markerClearProof,
   pluginOf,
   addDirsOf,
   rootWordsOf,
@@ -72,16 +71,15 @@ export const grokHarness: HarnessFactory = (host) =>
       '-m',
       model,
       '--always-approve',
-      ...(place === undefined
-        ? []
-        : [...rootWordsOf(place, '--cwd'), '--sandbox', 'enabled', ...addDirsOf(place)]),
+      ...rootWordsOf(place, '--cwd'),
+      '--sandbox',
+      'enabled',
+      ...addDirsOf(place),
     ],
     startEnv: noEnv,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'writes-confined',
-    clearCommand: '/clear',
-    clearProof: markerClearProof,
     telemetry: grokTarget,
     usage: grokTelemetry,
   });

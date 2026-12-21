@@ -285,7 +285,7 @@ describe('harness: unit tests generated from this BDD description: Given the com
     ]);
   });
 
-  it('[AD-HAR-14] the start arguments, start environment, clear command and exit keys match the table (valid)', () => {
+  it('[AD-HAR-14] the start arguments, start environment and exit keys match the table (valid)', () => {
     const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
     if (
       claude === undefined ||
@@ -296,7 +296,11 @@ describe('harness: unit tests generated from this BDD description: Given the com
       return unreachable('expected four harnesses');
     }
     expect(
-      claude.session.startCommand({ model: 'claude-sonnet-5-5', slot: 'mbp-worker-1' }),
+      claude.session.startCommand({
+        model: 'claude-sonnet-5-5',
+        slot: 'mbp-worker-1',
+        place: { root: '/r', writable: [] },
+      }),
     ).toStrictEqual([
       'claude',
       '--model',
@@ -306,7 +310,13 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '-n',
       'mbp-worker-1',
     ]);
-    expect(codex.session.startCommand({ model: 'gpt-6-luna', slot: 's' })).toStrictEqual([
+    expect(
+      codex.session.startCommand({
+        model: 'gpt-6-luna',
+        slot: 's',
+        place: { root: '/r', writable: [] },
+      }),
+    ).toStrictEqual([
       'codex',
       '--no-daemon',
       '-m',
@@ -316,31 +326,39 @@ describe('harness: unit tests generated from this BDD description: Given the com
       '-c',
       'check_for_update_on_startup=false',
       ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
-      '--dangerously-bypass-approvals-and-sandbox',
+      '-C',
+      '/r',
+      '--sandbox',
+      'workspace-write',
+      '--ask-for-approval',
+      'never',
     ]);
-    expect(opencode.session.startCommand({ model: 'm', slot: 's' })).toStrictEqual([
-      'opencode',
-      '--auto',
-    ]);
+    expect(
+      opencode.session.startCommand({ model: 'm', slot: 's', place: { root: '/r', writable: [] } }),
+    ).toStrictEqual(['opencode', '--auto', '--standalone', '/r']);
     expect(opencode.session.startEnv('opencode-go/deepseek-v4.1-flash')).toStrictEqual({
       OPENCODE_CONFIG_CONTENT: '{"model":"opencode-go/deepseek-v4.1-flash"}',
     });
-    expect(grok.session.startCommand({ model: 'grok-4.7', slot: 's' })).toStrictEqual([
+    expect(
+      grok.session.startCommand({
+        model: 'grok-4.7',
+        slot: 's',
+        place: { root: '/r', writable: [] },
+      }),
+    ).toStrictEqual([
       'grok',
       '-m',
       'grok-4.7',
       '--always-approve',
+      '--cwd',
+      '/r',
+      '--sandbox',
+      'enabled',
     ]);
     expect([claude, codex, grok].map((harness) => harness.session.startEnv('m'))).toStrictEqual([
       {},
       {},
       {},
-    ]);
-    expect([claude, codex, opencode, grok].map((harness) => harness.clear.command)).toStrictEqual([
-      '/clear',
-      '/new',
-      '/new',
-      '/clear',
     ]);
     expect(claude.session.exitKeys).toStrictEqual([['ctrl+c', 'ctrl+c']]);
     expect(codex.session.exitKeys).toStrictEqual([['ctrl+c', 'ctrl+c']]);
@@ -348,38 +366,6 @@ describe('harness: unit tests generated from this BDD description: Given the com
     expect(opencode.session.exitKeys).toStrictEqual([['ctrl+c']]);
     expect(claude.install.docs).toBe('https://code.claude.com/docs/en/setup');
     expect(grok.install.docs).toBe('https://grok.com/product/build');
-    return undefined;
-  });
-
-  it('[AD-HAR-14a] with no place, or an explicitly undefined place, each harness builds the same start command as before, and codex keeps the bypass word (valid)', () => {
-    const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
-    if (
-      claude === undefined ||
-      codex === undefined ||
-      opencode === undefined ||
-      grok === undefined
-    ) {
-      return unreachable('expected four harnesses');
-    }
-    const plain = { model: 'm', slot: 's' };
-    const none = { ...plain, place: undefined };
-    for (const harness of [claude, codex, opencode, grok]) {
-      expect(harness.session.startCommand(none)).toStrictEqual(harness.session.startCommand(plain));
-    }
-    expect(codex.session.startCommand(plain).slice(-1)).toStrictEqual([
-      '--dangerously-bypass-approvals-and-sandbox',
-    ]);
-    expect(opencode.session.startCommand(plain)).toStrictEqual(['opencode', '--auto']);
-    expect(grok.session.startCommand(plain)).toStrictEqual(['grok', '-m', 'm', '--always-approve']);
-    expect(claude.session.startCommand(plain)).toStrictEqual([
-      'claude',
-      '--model',
-      'm',
-      '--permission-mode',
-      'bypassPermissions',
-      '-n',
-      's',
-    ]);
     return undefined;
   });
 

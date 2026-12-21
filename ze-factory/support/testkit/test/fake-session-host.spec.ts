@@ -143,4 +143,21 @@ describe('fake session host: unit tests generated from this BDD description: Giv
       'version',
     ]);
   });
+
+  it('[ADFK-18] a launcher line starts the agent of its command and keeps the root as the folder of the process, and a plain line keeps none (valid)', async () => {
+    const core = fakeSessionHost();
+    await value(core.open({ name: 'slot', cwd: '/clone', shell: 'zsh', where: 'w' }));
+    await value(
+      core.send(
+        'slot',
+        `/bin/sh -c 'cd "$1" && shift && exec "$@"' ad-start '/work/room' 'codex' '--model' 'gpt-6'`,
+      ),
+    );
+    expect(await value(core.agent('slot'))).toMatchObject({ kind: 'codex' });
+    expect(core.cwdOf('slot')).toBe('/work/room');
+    expect(core.cwdOf('missing')).toBeUndefined();
+    await value(core.open({ name: 'plain', cwd: '/clone', shell: 'zsh', where: 'w' }));
+    await value(core.send('plain', "'claude' '--model' 'x'"));
+    expect(core.cwdOf('plain')).toBeUndefined();
+  });
 });

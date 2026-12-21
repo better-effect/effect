@@ -6,8 +6,10 @@ import { jobIntervals, jobMemory, tickJobs } from '@better-effect/zf-jobs';
 import type { JobMemory, JobPorts, PassView } from '@better-effect/zf-jobs';
 import { homeOf } from '@better-effect/zf-model';
 import type { WiringContext } from './loop-context.ts';
-import { clearSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
-import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
+import { endSession, sendFollowUp, sendOrder } from '@better-effect/zf-sessions';
+import { removeRoom, roomPathOf } from '@better-effect/zf-worktrees';
+import { instanceOf } from './wiring-leftovers.ts';
+import type { EndOutcome, LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { Steps } from './steps.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 import { telemetryOf } from './wiring-deps.ts';
@@ -17,6 +19,22 @@ export interface JobKit {
   readonly launch: LaunchDeps;
   readonly watch: Steps['watchSlot'];
   readonly stand: Steps['standOnBase'];
+}
+
+function endJob(c: WiringContext, session: SessionDeps, slot: string): Op<EndOutcome, StateError> {
+  return op<{ errors: StateError }>('wiring-job-end')(async (ctx) => {
+    const ended = await ctx.use(
+      endSession(session, { slot, next: undefined, deadline: undefined, coreId: c.memory.coreID }),
+    );
+    const runID = c.cell.get().slots.find((record) => record.slot === slot)?.run?.runId ?? '';
+    if (ended === 'needs-person' || ended === 'deferred' || runID === '') return ended;
+    const path = roomPathOf(c.plan.mainClone, c.plan.config.worktreesFolder, runID);
+    const room = await ctx.use(removeRoom(c.git, c.lock, path, { runID, instance: instanceOf(c) }));
+    if (room.kind === 'kept') {
+      c.deps.log.event({ slot, event: 'room-kept', detail: { path, reason: room.reason } });
+    }
+    return ended;
+  });
 }
 
 export function passViewOf(outcome: WatchOutcome): PassView {
@@ -90,14 +108,7 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
         }),
         passViewOf,
       ),
-    clear: (slot, proofText) =>
-      clearSession(kit.session, {
-        slot,
-        proofText,
-        next: undefined,
-        deadline: undefined,
-        coreId: c.memory.coreID,
-      }),
+    clear: (slot) => endJob(c, kit.session, slot),
     usageOf: (slot) => telemetryOf(c).usage({ agentId: agentOf(slot), runId: runOf(slot) }),
     standOnBase: () =>
       map(kit.stand({ startSha: c.cell.get().startSha }), (stand) => stand.mainSha),

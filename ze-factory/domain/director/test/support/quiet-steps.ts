@@ -43,7 +43,7 @@ export function quietSteps(): Steps {
         retiring: [],
       }),
     retryStart: () => done({ start: 'ready' }),
-    clearSession: () => done('skipped'),
+    endSession: () => done('skipped'),
     postStartLine: () => done(1),
     postEndLine: () => done({ kind: 'posted', id: 1 }),
     sendOrder: () => done({ kind: 'started', beat: true }),

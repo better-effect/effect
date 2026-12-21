@@ -24,9 +24,8 @@ export interface EnsureReport {
 export type StartResult =
   | { readonly start: 'ready' }
   | { readonly start: 'needs-person' | 'not-started'; readonly why: string };
-export interface ClearInput {
+export interface EndInput {
   readonly slot: string;
-  readonly proofText: string | undefined;
   readonly transcript?: string | undefined;
   readonly next:
     | { readonly harness: HarnessID; readonly model: string; readonly vendor: string }
@@ -34,10 +33,4 @@ export interface ClearInput {
   readonly deadline: number | undefined;
   readonly coreId: string | undefined;
 }
-export type ClearOutcome =
-  | 'skipped'
-  | 'cleared'
-  | 'restarted'
-  | 'waiting'
-  | 'needs-person'
-  | 'deferred';
+export type EndOutcome = 'skipped' | 'ended' | 'needs-person' | 'deferred';

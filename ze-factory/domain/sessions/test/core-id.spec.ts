@@ -4,8 +4,8 @@ import type { SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { launchMemory, sendFollowUp, sendOrder } from '../src/launch.ts';
 import type { LaunchDeps } from '../src/launch.ts';
-import { clearSession, retryStart } from '../src/sessions.ts';
-import type { ClearInput } from '../src/session-types.ts';
+import { endSession, retryStart } from '../src/sessions.ts';
+import type { EndInput } from '../src/session-types.ts';
 import { valueOp } from '@better-effect/zf-model';
 import {
   SAMPLE_RUN,
@@ -20,6 +20,7 @@ import {
   callsOf,
   drive,
   failing,
+  RIG_PLACE,
   SERVER,
   sessionRig,
   valueOf,
@@ -84,10 +85,9 @@ async function follow(rig: Rig, cached: string | undefined) {
   );
 }
 
-function clearInput(cached: string | undefined): ClearInput {
+function endInput(cached: string | undefined): EndInput {
   return {
     slot: SAMPLE_SLOT,
-    proofText: undefined,
     next: undefined,
     deadline: undefined,
     coreId: cached,
@@ -144,45 +144,43 @@ describe('core id: unit tests generated from this BDD description: Given a sessi
     expect(callsOf(unread.core, 'keys')).toHaveLength(0);
   });
 
-  it('[ADCI-05] a core that answers with no id still makes the session foreign for an order: it is ended and started again (valid)', async () => {
+  it('[ADCI-05] a core that answers with no id still makes the session foreign for an order: it is ended, started again in the place and the order goes out (valid)', async () => {
     const rig = rigOf(slotOf(), NO_ID);
     const result = await order(rig, SERVER);
-    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'session restarted' });
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
     expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([SAMPLE_SLOT, ['ctrl+c', 'ctrl+c']]);
+    expect(rig.core.cwdOf(SAMPLE_SLOT)).toBe(RIG_PLACE.root);
   });
 
-  it('[ADCI-06] the clear with an unread, uncached core id is deferred and ends nothing; with the cached id of the session it clears (invalid, valid)', async () => {
+  it('[ADCI-06] the end with an unread core id still types the exit keys of the harness into the terminal of the slot, and a cached id changes nothing (valid)', async () => {
     const used = sampleSlot({
       phase: 'free',
       session: { state: 'used', clearedAt: null, startedIn: SERVER, lastTryAt: null },
     });
-    const deferred = rigOf(used, UNREAD);
-    const waited = await drive(
-      clearSession(deferred.deps, clearInput(undefined))({}),
-      deferred.clock,
-    );
-    expect(valueOf(waited)).toBe('deferred');
-    expect(callsOf(deferred.core, 'keys')).toHaveLength(0);
-    expect(typedLines(deferred)).toStrictEqual([]);
+    const unread = rigOf(used, UNREAD);
+    const ended = await drive(endSession(unread.deps, endInput(undefined))({}), unread.clock);
+    expect(valueOf(ended)).toBe('ended');
+    expect(callsOf(unread.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['ctrl+c', 'ctrl+c']]]);
+    expect(typedLines(unread)).toStrictEqual([]);
     const cached = rigOf(used, UNREAD);
-    const cleared = await drive(clearSession(cached.deps, clearInput(SERVER))({}), cached.clock);
-    expect(valueOf(cleared)).toBe('cleared');
-    expect(typedLines(cached)).toStrictEqual(['/clear']);
+    const again = await drive(endSession(cached.deps, endInput(SERVER))({}), cached.clock);
+    expect(valueOf(again)).toBe('ended');
   });
 
-  it('[ADCI-07] the clear of a session that another life of the core started is ended and started again, also when the id is read (valid)', async () => {
+  it('[ADCI-07] the end of a session that another life of the core started ends its harness too and records the session free (valid)', async () => {
     const used = sampleSlot({
       phase: 'free',
       session: { state: 'used', clearedAt: null, startedIn: 'server-0', lastTryAt: null },
     });
     const rig = rigOf(used, undefined);
     rig.core.setScreen(SAMPLE_SLOT, `claude model ${SONNET}`);
-    const result = await drive(clearSession(rig.deps, clearInput(SERVER))({}), rig.clock);
-    expect(valueOf(result)).toBe('restarted');
+    const result = await drive(endSession(rig.deps, endInput(SERVER))({}), rig.clock);
+    expect(valueOf(result)).toBe('ended');
     expect(callsOf(rig.core, 'keys')[0]).toStrictEqual([SAMPLE_SLOT, ['ctrl+c', 'ctrl+c']]);
+    expect(rig.cell.get().slots[0]?.session.state).toBe('cleared');
   });
 
-  it('[ADCI-08] retryStart with an unread, uncached id leaves an agent in the terminal alone, and with the cached id it records that id (invalid, valid)', async () => {
+  it('[ADCI-08] retryStart with an unread, uncached id leaves an agent in the terminal alone, and with the cached id it ends the agent that it started and records that id (invalid, valid)', async () => {
     const stuck = sampleSlot({
       session: { state: 'not-started', clearedAt: null, startedIn: SERVER, lastTryAt: null },
     });
@@ -201,6 +199,6 @@ describe('core id: unit tests generated from this BDD description: Given a sessi
     );
     expect(valueOf(taken)).toStrictEqual({ start: 'ready' });
     expect(cached.cell.get().slots[0]?.session.startedIn).toBe(SERVER);
-    expect(callsOf(cached.core, 'keys')).toHaveLength(0);
+    expect(callsOf(cached.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['ctrl+c', 'ctrl+c']]]);
   });
 });

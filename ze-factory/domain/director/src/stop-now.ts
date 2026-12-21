@@ -29,21 +29,24 @@ function stopOne(ports: StopPorts, runs: RunControls, slot: SlotRecord): Op<Live
   });
 }
 
-function clearAll(ports: StopPorts, slots: readonly SlotRecord[]): Op<void> {
-  return op('stop-clear-all')(async (ctx) => {
+function endSessions(ports: StopPorts, slots: readonly SlotRecord[]): Op<void> {
+  return op('stop-end-sessions')(async (ctx) => {
     const deadline = ports.clock.now() + CLEAR_BUDGET_MS;
     const server = ports.state.get().coreId ?? undefined;
-    const clears = slots.map((slot) =>
-      ports.clear({
+    const used = slots.filter(
+      (slot) =>
+        ports.state.get().slots.find((each) => each.slot === slot.slot)?.session.state === 'used',
+    );
+    const ends = used.map((slot) =>
+      ports.end({
         slot: slot.slot,
-        proofText: undefined,
         next: undefined,
         deadline,
         coreId: server,
       }),
     );
-    const done = await ctx.use(settle(timeout(all(clears), CLEAR_BUDGET_MS)));
-    if (done.kind !== 'ok') ports.log.event({ event: 'stop-clear-incomplete' });
+    const done = await ctx.use(settle(timeout(all(ends), CLEAR_BUDGET_MS)));
+    if (done.kind !== 'ok') ports.log.event({ event: 'stop-end-incomplete' });
   });
 }
 
@@ -55,7 +58,7 @@ function working(ports: StopPorts, runs: RunControls, slots: readonly SlotRecord
   return op('stop-now-work')(async (ctx) => {
     const lives = await ctx.use(all(slots.map((slot) => stopOne(ports, runs, slot))));
     const released = slots.filter((slot) => isReleased(ports, slot.slot));
-    await ctx.use(clearAll(ports, released));
+    await ctx.use(endSessions(ports, released));
     return { kind: 'done', live: lives.flatMap((claim) => (claim === undefined ? [] : [claim])) };
   });
 }

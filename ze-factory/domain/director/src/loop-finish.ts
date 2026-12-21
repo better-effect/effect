@@ -33,15 +33,14 @@ export function ownershipOf(memory: LoopMemory, slot: string): Ownership {
   return seen === 'lost' ? 'lost' : 'unknown';
 }
 
-export function clearUsed(context: LoopContext, memory: LoopMemory, slot: string): Step {
-  return op<{ errors: StateError }>('slot-clear')(async (task) => {
+export function endUsed(context: LoopContext, memory: LoopMemory, slot: string): Step {
+  return op<{ errors: StateError }>('slot-end-used')(async (task) => {
     if (memory.signal.kind === 'now') return;
     if (recordOf(context, slot)?.session.state !== 'used') return;
     await task.use(
-      context.steps.clearSession({
+      context.steps.endSession({
         slot,
-        proofText: memory.clearProof.get(slot),
-        transcript: memory.clearTranscript.get(slot),
+        transcript: memory.endTranscript.get(slot),
         next: memory.pending.get(slot),
         deadline: undefined,
         coreId: memory.coreID,
@@ -208,7 +207,7 @@ export function routeFinish(
       case 'finished':
         noteFinished(memory, slot, result);
         await task.use(countStuck(context, slot, stuck));
-        await task.use(clearUsed(context, memory, slot));
+        await task.use(endUsed(context, memory, slot));
         return;
       case 'follow-up':
         await task.use(sendFollow(context, memory, slot, result.followUp));
