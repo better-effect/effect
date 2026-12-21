@@ -10,6 +10,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 export interface PrepareStep {
   readonly key: string;
   readonly args: readonly string[];
+  readonly project?: string;
 }
 export type PrepareOutcome =
   | { readonly kind: 'ready'; readonly logs: readonly string[] }
@@ -31,7 +32,7 @@ function prepareSteps(): readonly PrepareStep[] {
     { key: 'install', args: ['install', '--frozen-lockfile', '--prefer-offline'] },
     { key: 'build-lint', args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'] },
     { key: 'build-core', args: ['nx', 'run-many', '-t', 'build', '-p', 'core'] },
-    { key: 'sync-website', args: ['nx', 'run', 'website:sync'] },
+    { key: 'sync-website', args: ['nx', 'run', 'website:sync'], project: 'website' },
     { key: 'hooks', args: ['run', 'prepare'] },
   ];
 }
@@ -92,16 +93,25 @@ function hookThere(files: RunFiles, path: string): Op<boolean> {
   return recover(files.exists(path), { StateError: (): boolean => false });
 }
 
+function nxLinesOf(ran: Ran): readonly string[] {
+  if (ran.kind !== 'ran' || ran.output.code === 0) return [];
+  return `${ran.output.stdout}${ran.output.stderr}`
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith(NX_LINE_MARK));
+}
+
 function graphFailed(ran: Ran): boolean {
   if (ran.kind !== 'ran' || ran.output.code === 0) return false;
   const printed = `${ran.output.stdout}${ran.output.stderr}`;
   if (NX_GRAPH_ERRORS.some((text) => printed.includes(text))) return true;
-  return printed
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .some(
-      (line) => line.startsWith(NX_LINE_MARK) && NX_LINE_ERRORS.some((text) => line.includes(text)),
-    );
+  return nxLinesOf(ran).some((line) => NX_LINE_ERRORS.some((text) => line.includes(text)));
+}
+
+function projectAbsent(step: PrepareStep, ran: Ran): boolean {
+  if (step.project === undefined) return false;
+  const text = `Cannot find project '${step.project}'`;
+  return nxLinesOf(ran).some((line) => line.includes(text));
 }
 
 function passedRan(ran: Ran): boolean {
@@ -139,7 +149,11 @@ function stepOutcome(work: StepRun): Op<StepEnd> {
     if (last === undefined || !graphFailed(last)) return 'failed';
     const extra = await ctx.use(attemptOf(work, GRAPH_ATTEMPT, GRAPH_NOTE));
     if (extra === undefined) return 'stopped';
-    return passedRan(extra) ? 'passed' : 'failed';
+    if (passedRan(extra)) return 'passed';
+    if (!projectAbsent(work.step, extra)) return 'failed';
+    const skipped = `=== ${work.step.key} skipped: the branch has no project ${work.step.project ?? ''}\n`;
+    await ctx.use(tryAppend(work.files, work.log, skipped));
+    return 'passed';
   });
 }
 

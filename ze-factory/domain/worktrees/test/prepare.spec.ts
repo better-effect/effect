@@ -23,7 +23,7 @@ const FIVE = [
 ];
 const INSTALL = FIVE[0] ?? '';
 
-describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, one failure is retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does', () => {
+describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, one failure is retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does, and a website step that the build tool refuses three times because the branch has no website project is skipped with a line in the log', () => {
   it('[ADPR-01] five calls in order, in the worktree, with the shared cache and no daemon, and no short time limit', async () => {
     const exec = scriptedExec();
     const out = valueOf(
@@ -264,5 +264,58 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
     );
     expect([out.kind, exec.calls.length]).toStrictEqual(['failed', 2]);
+  });
+
+  it('[ADPR-16] the website step fails three times because the branch has no project website: the step is skipped, the log says so, the hooks step runs and the worktree is ready (valid)', async () => {
+    const site = FIVE[3] ?? '';
+    const exec = scriptedExec(
+      { [site]: [1, 1, 1] },
+      { stdout: { [site]: " NX   Cannot find project 'website'" } },
+    );
+    const files = memoryFolder(HOOKED);
+    const out = valueOf(
+      await run(prepareWorktree(exec, files, { ...ALL, signal: stopper().signal })),
+    );
+    expect([out.kind, exec.calls.length]).toStrictEqual(['ready', 7]);
+    expect(valueOf(await run(files.readText(`${RUN_DIR}/logs/prepare-4.log`)))).toContain(
+      '=== sync-website skipped: the branch has no project website',
+    );
+  });
+
+  it('[ADPR-17] the website step fails three times with another graph error, or a step with no project of its own fails with the missing project: failed with the command named (invalid)', async () => {
+    const site = FIVE[3] ?? '';
+    const lint = FIVE[1] ?? '';
+    const cases: readonly (readonly [string, string])[] = [
+      [site, 'Failed to process the project graph'],
+      [site, " NX   Cannot find project 'core'"],
+      [lint, " NX   Cannot find project 'website'"],
+    ];
+    for (const [line, text] of cases) {
+      const exec = scriptedExec({ [line]: [1, 1, 1] }, { stdout: { [line]: text } });
+      const out = valueOf(
+        await run(
+          prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+        ),
+      );
+      expect(out.kind === 'failed' ? out.cause : out.kind).toBe(`prepare-failed: ${line}`);
+    }
+  });
+
+  it('[ADPR-18] an abort during the third attempt of the website step ends the run as stopped, not as skipped (exceptional)', async () => {
+    const site = FIVE[3] ?? '';
+    const controller = stopper();
+    const exec = scriptedExec(
+      { [site]: [1, 1, 1] },
+      {
+        stdout: { [site]: " NX   Cannot find project 'website'" },
+        onCall: (_input, index) => {
+          if (index === 5) controller.abort();
+        },
+      },
+    );
+    const out = valueOf(
+      await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: controller.signal })),
+    );
+    expect([out.kind, exec.calls.length]).toStrictEqual(['stopped', 6]);
   });
 });

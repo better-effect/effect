@@ -106,7 +106,7 @@ The runner runs these steps in this order in each new worktree and scratch workt
 - `install-hooks`: Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
 - `build-core`: A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
-- `sync-website`: Run it once in a new worktree. Without it, the website lint fails in the pre-push hook.
+- `sync-website`: Run it once in a new worktree. Without it, the website lint fails in the pre-push hook. A branch that is older than the website has no project `website`. When the build tool answers `Cannot find project 'website'` in each of the three attempts, the runner skips this step, and the log of the step says so.
 
 Each prepare command and each build command of a plan measure is a heavy job, and each attempt of it is a job of its own. A job waits its turn in the heavy queue (`ze-factory/domain/heavy-queue`) before it runs, so that a few runs do not install and build at the same time. The gates use the same queue (`ze-factory/docs/runner/gates.md`, "The heavy queue"). A slot has one job at a time. When the run is aborted, a prepare job that waits is dropped.
 
