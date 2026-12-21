@@ -340,6 +340,42 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     ).toStrictEqual([['nx', 'run', 'tools:changed-lint', '--output-style=static']]);
   });
 
+  it('[GAT-14E] a diff with no file to lint passes: changed-lint prints "0 files", in the repository log or in the runner own run (valid)', async () => {
+    const logged = await gate({ files: { [LINT_FILE]: 'changed-lint: 0 files' } });
+    expect(logged.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    const own = await gate({
+      files: { [LINT_FILE]: '' },
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          output: { stdout: '> nx run tools:changed-lint\nchanged-lint: 0 files\n NX   ok' },
+        },
+      ],
+    });
+    expect(own.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+  });
+
+  it('[GAT-14F] "0 files" beside a count of findings does not hide the findings, and "10 files" alone is no count (invalid)', async () => {
+    const mixed = await gate({
+      files: { [LINT_FILE]: 'changed-lint: 0 files\nchanged-lint: 2 files, 1 findings' },
+    });
+    expect(mixed.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+    const other = await gate({
+      files: { [LINT_FILE]: 'changed-lint: 10 files' },
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          output: { stdout: 'changed-lint: 10 files' },
+        },
+      ],
+    });
+    expect(other.result).toMatchObject({
+      kind: 'follow-up',
+      gate: 'preflight',
+      why: 'changed-lint did not report 0 findings',
+    });
+  });
+
   it('[GAT-14C] the runner own changed-lint run reports findings or exits with an error: a follow-up names changed-lint (invalid, exceptional)', async () => {
     const found = await gate({
       files: { [LINT_FILE]: '' },

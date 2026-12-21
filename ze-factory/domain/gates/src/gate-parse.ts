@@ -134,14 +134,21 @@ export function sameSpec(spec: string, changed: string): boolean {
   return spec === changed || changed.endsWith(`/${spec}`) || spec.endsWith(`/${changed}`);
 }
 
-export function changedLintCounted(log: string): boolean {
-  return /changed-lint: .*?\d+ findings/u.test(log);
-}
+const NOTHING_TO_LINT: Readonly<RegExp> = Object.freeze(/^changed-lint: 0 files$/mu);
 
-export function changedLintPassed(log: string): boolean {
+function lintCountsOf(log: string): readonly number[] {
   const counts = [...log.matchAll(/changed-lint: .*?(\d+) findings/gu)].map((match) =>
     Number(match[1]),
   );
+  return NOTHING_TO_LINT.test(log) ? [...counts, 0] : counts;
+}
+
+export function changedLintCounted(log: string): boolean {
+  return lintCountsOf(log).length > 0;
+}
+
+export function changedLintPassed(log: string): boolean {
+  const counts = lintCountsOf(log);
   return counts.length > 0 && counts.every((count) => count === 0);
 }
 
