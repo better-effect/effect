@@ -9,7 +9,7 @@ import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { traceBody } from './finish-trace.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
-import { endedText, roomPathOf } from '@better-effect/zf-worktrees';
+import { endedText, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
 import { removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 import { parseMarker } from '@better-effect/zf-process-rules';
@@ -169,10 +169,22 @@ function endStep(c: CloseInput, held: Held): Op<Ended, StateError> {
   });
 }
 
-function keptWhole(c: CloseInput, held: Held, why: string): readonly WorktreeEnd[] {
-  const path =
-    held.run.worktree?.path ?? roomPathOf(c.d.mainClone, c.d.worktreesFolder, held.run.runId);
-  return [{ path, kind: 'kept', why }];
+function roomPathOfHeld(c: CloseInput, held: Held): Op<string> {
+  const { mainClone, worktreesFolder } = c.d;
+  const own = roomPathOf(mainClone, worktreesFolder, held.run.runId);
+  const slotRoom = slotRoomPathOf(mainClone, worktreesFolder, held.slot.slot);
+  return op('finish-room-path')(async (ctx) => {
+    if (held.slot.role !== 'worker') return own;
+    const mark = await ctx.use(attempt(c.d.git.readWorktreeMark(slotRoom)));
+    return mark.kind === 'ok' && mark.value === held.run.runId ? slotRoom : own;
+  });
+}
+
+function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly WorktreeEnd[]> {
+  return op('finish-kept-whole')(async (ctx) => {
+    const path = held.run.worktree?.path ?? (await ctx.use(roomPathOfHeld(c, held)));
+    return [{ path, kind: 'kept', why }];
+  });
 }
 
 type Released =
@@ -380,7 +392,7 @@ export function close(c: CloseInput): Op<FinishResult, StateError> {
     const stopped = await ctx.use(endStep(c, fresh));
     const ends =
       stopped.kind === 'held'
-        ? keptWhole(c, fresh, stopped.why)
+        ? await ctx.use(keptWhole(c, fresh, stopped.why))
         : await ctx.use(removal(c, heldOf(c.d, c.slot) ?? fresh));
     const posting = heldOf(c.d, c.slot) ?? fresh;
     await ctx.use(postTrace(c, posting, text, ends));
