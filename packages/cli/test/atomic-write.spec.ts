@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
 import { attempt } from '../src/airlocks/attempt.ts';
-import { nodeFs, writeExclusive } from '../src/airlocks/node.ts';
+import { writeExclusive } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import { writeAtomic } from '../src/atomic-write.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import { realPorts } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 const TARGET = join('/virtual', 'src', 'file.ts');
 const TEMP_NAME = /file\.ts\.be-tmp-[0-9a-f-]{36}$/;
@@ -102,8 +104,8 @@ describe('writeAtomic', () => {
   it('[AW-01] two writes of one path create two different temporary files and rename each onto it', async () => {
     const { ports, calls, renamed } = recording();
 
-    await writeAtomic(ports, TARGET, 'first');
-    await writeAtomic(ports, TARGET, 'second');
+    await valueOfOp(writeAtomic(ports, TARGET, 'first'));
+    await valueOfOp(writeAtomic(ports, TARGET, 'second'));
 
     const created = pathsOf(calls, 'createText');
     expect(created).toHaveLength(2);
@@ -139,7 +141,7 @@ describe('writeAtomic', () => {
     const failure = new Error('rename failed');
     const { ports, calls } = recording({ rename: rejecting(failure), remove: rejecting(busy) });
 
-    const error = await aggregateOf(async () => writeAtomic(ports, TARGET, 'text'));
+    const error = await aggregateOf(async () => valueOfOp(writeAtomic(ports, TARGET, 'text')));
 
     const temp = pathsOf(calls, 'createText')[0] ?? '';
     expect(error?.errors).toStrictEqual([failure, busy]);
@@ -151,7 +153,7 @@ describe('writeAtomic', () => {
     const working = recording({}, false);
     const failing = recording({ writeText: rejecting(diskFull) }, false);
 
-    await writeAtomic(working.ports, TARGET, 'text');
+    await valueOfOp(writeAtomic(working.ports, TARGET, 'text'));
     await expect(writeAtomic(failing.ports, TARGET, 'text')).rejects.toBe(diskFull);
 
     expect(pathsOf(working.calls, 'rename')).toStrictEqual(pathsOf(working.calls, 'writeText'));
@@ -177,9 +179,9 @@ describe('writeAtomic', () => {
   it('[AW-06] a write that fails after the open leaves no file and keeps its error', async () => {
     const path = join(await scratch(), 'partial.ts');
 
-    await expect(
-      writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk }),
-    ).rejects.toBe(diskFull);
+    const result = await writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk });
+
+    expect(result.kind === 'failure' ? result.error : undefined).toBe(diskFull);
 
     await expect(access(path)).rejects.toThrow('ENOENT');
   });
@@ -192,9 +194,14 @@ describe('writeAtomic', () => {
       return Promise.reject(busy);
     };
 
-    const error = await aggregateOf(async () =>
-      writeExclusive(path, 'abcdef', { writeContent: failAfterFirstChunk, remove }),
-    );
+    const result = await writeExclusive(path, 'abcdef', {
+      writeContent: failAfterFirstChunk,
+      remove,
+    });
+    const error =
+      result.kind === 'failure' && result.error instanceof AggregateError
+        ? result.error
+        : undefined;
 
     expect(error?.errors).toStrictEqual([diskFull, busy]);
     expect(error?.errors[0]).toBe(diskFull);

@@ -3,7 +3,7 @@ import { defineRule, eslintCompatPlugin } from '@oxlint/plugins';
 import { Linter } from 'eslint';
 import type { ESLint, Rule } from 'eslint';
 import tseslint from 'typescript-eslint';
-import plugin from '../src/index.ts';
+import plugin from '../src/lint.plugin.ts';
 import { rulesOf } from './harness.ts';
 
 interface Fixture {
@@ -61,6 +61,10 @@ const FIXTURES: readonly Fixture[] = [
   {
     rule: 'migrate-logging',
     code: "import { Effect, Logger } from 'effect';\nconst note = Effect.log('hello');",
+  },
+  {
+    rule: 'migrate-option',
+    code: "import { Option } from 'effect';\ndeclare const a: Option.Option<string>;",
   },
   {
     rule: 'migrate-pipe',

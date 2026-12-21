@@ -6,6 +6,13 @@
 
 </when>
 
+<contract>
+
+- changes: label: the stage label, to red review.
+- retry: read-back: the labels of the issue.
+
+</contract>
+
 <do>
 
 - Swap `stage:red` to `stage:red-review` with <action>tracker:swap-state-label</action>. Read the labels back.

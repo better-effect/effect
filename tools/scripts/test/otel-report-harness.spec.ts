@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { ok, op, run } from '@better-effect/core';
+import type { Op } from '@better-effect/core';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import {
   DEFAULT_LIMITS,
@@ -11,7 +13,6 @@ import {
   opencodeEvents,
   opencodeSource,
   partsQuery,
-  report,
   timeOfUpdate,
 } from '../../../packages/tools/otel-report/src/index.ts';
 import type {
@@ -21,7 +22,9 @@ import type {
   SessionTelemetry,
 } from '../../../packages/tools/otel-report/src/index.ts';
 import { sessionDirectory } from '../../../packages/tools/worker-report/src/airlocks/session-files.ts';
+import { reportOf } from './support/otel-report-ops.ts';
 
+const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
 const WINDOW = 240 * MINUTE;
@@ -96,6 +99,14 @@ function toolMeta(name: string, kind: string): object {
   return { 'x.ai/tool': { name, kind } };
 }
 
+const eventsOp = (events: readonly SessionEvent[]): Op<readonly SessionEvent[]> =>
+  op('events')(async () => Promise.resolve(events));
+
+async function eventsFrom(source: Op<readonly SessionEvent[]>): Promise<readonly SessionEvent[]> {
+  const result = await run(source);
+  return result.kind === 'ok' ? result.value : [];
+}
+
 describe('otel-report harness readers', () => {
   let directory = '';
 
@@ -109,6 +120,7 @@ describe('otel-report harness readers', () => {
 
   function options(): Options {
     return {
+      layout: LAYOUT,
       directory: path.join(directory, 'otel'),
       window: WINDOW,
       limits: DEFAULT_LIMITS,
@@ -119,19 +131,19 @@ describe('otel-report harness readers', () => {
     };
   }
 
-  function sessionsOf(events: readonly SessionEvent[]): readonly SessionTelemetry[] {
-    const source: EventSource = () => events;
-    const result = report(options(), NOW, [source]);
+  async function sessionsOf(events: readonly SessionEvent[]): Promise<readonly SessionTelemetry[]> {
+    const source: EventSource = () => eventsOp(events);
+    const result = await reportOf(options(), NOW, [source]);
     expect(result.kind).toBe('ok');
     return result.kind === 'ok' ? result.value.sessions : [];
   }
 
-  it('[OTH-01] an OpenCode session gets a row: its slot from the first user message, its model calls and its tokens', () => {
+  it('[OTH-01] an OpenCode session gets a row: its slot from the first user message, its model calls and its tokens', async () => {
     const events = opencodeEvents(
       [userRow('ses_1', 30, BRIEF), assistantRow('ses_1', 30, 29), assistantRow('ses_1', 28, 27)],
       [],
     );
-    const [session] = sessionsOf(events);
+    const [session] = await sessionsOf(events);
     expect(session?.key).toEqual({ harness: 'opencode', sessionID: 'ses_1' });
     expect(session?.slot).toBe('worker-8');
     expect(session?.model).toBe('glm-5.3-flash');
@@ -141,7 +153,7 @@ describe('otel-report harness readers', () => {
     expect(session?.state.kind).toBe('idle');
   });
 
-  it('[OTH-02] an OpenCode tool part with the status running is an open tool call, and it is hung past the limit', () => {
+  it('[OTH-02] an OpenCode tool part with the status running is an open tool call, and it is hung past the limit', async () => {
     const events = opencodeEvents(
       [userRow('ses_1', 40, BRIEF), assistantRow('ses_1', 40, undefined)],
       [
@@ -151,7 +163,7 @@ describe('otel-report harness readers', () => {
         }),
       ],
     );
-    const [session] = sessionsOf(events);
+    const [session] = await sessionsOf(events);
     expect(session?.state).toMatchObject({ kind: 'tool', name: 'shell' });
     expect(session?.verdict).toEqual({ kind: 'hung-tool', tool: 'shell', age: 30 * MINUTE });
     expect(session?.counts.toolCalls).toBe(1);
@@ -162,7 +174,7 @@ describe('otel-report harness readers', () => {
     ]);
   });
 
-  it('[OTH-11] an OpenCode assistant message with no end is a model call in flight: the session waits for the model, and it is hung past the limit', () => {
+  it('[OTH-11] an OpenCode assistant message with no end is a model call in flight: the session waits for the model, and it is hung past the limit', async () => {
     const waiting = opencodeEvents(
       [
         userRow('ses_1', 9, BRIEF),
@@ -171,7 +183,7 @@ describe('otel-report harness readers', () => {
       ],
       [toolRow('m1:0', 'read', 7, 'completed', { path: 'a.md' })],
     );
-    const [session] = sessionsOf(waiting);
+    const [session] = await sessionsOf(waiting);
     expect(session?.state).toEqual({ kind: 'model', since: at(5) });
     expect(session?.verdict).toEqual({ kind: 'ok' });
     expect(session?.brief).toContain('you are worker worker-8');
@@ -180,7 +192,7 @@ describe('otel-report harness readers', () => {
       [userRow('ses_1', 40, BRIEF), assistantRow('ses_1', 30, undefined)],
       [],
     );
-    expect(sessionsOf(hung)[0]?.verdict).toEqual({ kind: 'hung-model', age: 30 * MINUTE });
+    expect((await sessionsOf(hung))[0]?.verdict).toEqual({ kind: 'hung-model', age: 30 * MINUTE });
   });
 
   it('[OTH-03] an OpenCode tool part with the status error is a finished call; a row with no session or no time gives no event', () => {
@@ -204,7 +216,7 @@ describe('otel-report harness readers', () => {
     expect(partsQuery(since)).toContain('substr(');
   });
 
-  it('[OTH-05] a Grok session gets a row from its updates: the slot, a tool call with its result, and the end of the turn', () => {
+  it('[OTH-05] a Grok session gets a row from its updates: the slot, a tool call with its result, and the end of the turn', async () => {
     const events = grokEvents(
       [
         update(20, 'user_message_chunk', {
@@ -230,7 +242,7 @@ describe('otel-report harness readers', () => {
       ],
       'fallback',
     );
-    const [session] = sessionsOf(events);
+    const [session] = await sessionsOf(events);
     expect(session?.key).toEqual({ harness: 'grok', sessionID: GROK_SESSION });
     expect(session?.slot).toBe('worker-8');
     expect(session?.brief).toContain('you are worker worker-8');
@@ -248,7 +260,7 @@ describe('otel-report harness readers', () => {
     ]);
   });
 
-  it('[OTH-06] a Grok tool call with no result is an open tool call; a failed one is finished; the time comes from microseconds or seconds', () => {
+  it('[OTH-06] a Grok tool call with no result is an open tool call; a failed one is finished; the time comes from microseconds or seconds', async () => {
     const open = grokEvents(
       [
         update(30, 'user_message_chunk', { content: { text: BRIEF } }),
@@ -260,7 +272,7 @@ describe('otel-report harness readers', () => {
       ],
       'fallback',
     );
-    const [session] = sessionsOf(open);
+    const [session] = await sessionsOf(open);
     expect(session?.state).toMatchObject({ kind: 'tool', name: 'run_terminal_command' });
     expect(session?.verdict).toEqual({
       kind: 'hung-tool',
@@ -278,7 +290,7 @@ describe('otel-report harness readers', () => {
     expect(grokEvents([{ timestamp: 3, params: { update: {} } }], 'f')[0]?.key.sessionID).toBe('f');
   });
 
-  it('[OTH-12] a Grok tool call that is still open when its turn ends is closed at the end of the turn, so it is not hung', () => {
+  it('[OTH-12] a Grok tool call that is still open when its turn ends is closed at the end of the turn, so it is not hung', async () => {
     const events = grokEvents(
       [
         update(50, 'user_message_chunk', { content: { text: BRIEF } }),
@@ -298,13 +310,13 @@ describe('otel-report harness readers', () => {
       ['model-end', '', ''],
       ['response', '', ''],
     ]);
-    const [session] = sessionsOf(events);
+    const [session] = await sessionsOf(events);
     expect(session?.state.kind).toBe('idle');
     expect(session?.verdict).toEqual({ kind: 'ok' });
     expect(session?.slow.tools).toBe(MINUTE);
   });
 
-  it('[OTH-07] the Grok source reads the updates file of each session folder that changed in the window', () => {
+  it('[OTH-07] the Grok source reads the updates file of each session folder that changed in the window', async () => {
     const root = path.join(directory, 'grok');
     const folder = path.join(root, GROK_FOLDER, GROK_SESSION);
     mkdirSync(folder, { recursive: true });
@@ -314,29 +326,30 @@ describe('otel-report harness readers', () => {
       path.join(folder, 'updates.jsonl'),
       `${JSON.stringify(update(3, 'user_message_chunk', { content: { text: BRIEF } }))}\nnot json\n\n`,
     );
-    const events = grokSource(root)(at(240));
+    const events = await eventsFrom(grokSource(root)(at(240)));
     expect(events.map((event) => event.kind)).toEqual(['prompt']);
-    expect(grokSource(root)(Date.now() + MINUTE)).toEqual([]);
-    expect(grokSource(path.join(directory, 'none'))(0)).toEqual([]);
+    expect(await eventsFrom(grokSource(root)(Date.now() + MINUTE))).toEqual([]);
+    expect(await eventsFrom(grokSource(path.join(directory, 'none'))(0))).toEqual([]);
   });
 
-  it('[OTH-08] a missing OpenCode database or Grok folder gives no event and no failure; with no home there is no source', () => {
-    expect(opencodeSource(path.join(directory, 'none.db'))(0)).toEqual([]);
+  it('[OTH-08] a missing OpenCode database or Grok folder gives no event and no failure; with no home there is no source', async () => {
+    expect(await eventsFrom(opencodeSource(path.join(directory, 'none.db'))(0))).toEqual([]);
     expect(harnessSources({})).toEqual([]);
     const sources = harnessSources({ HOME: directory });
     expect(sources).toHaveLength(2);
-    expect(sources.flatMap((source) => source(0))).toEqual([]);
+    const found = await Promise.all(sources.map(async (source) => eventsFrom(source(0))));
+    expect(found.flat()).toEqual([]);
     expect(
       harnessSources({ OPENCODE_DATABASE: path.join(directory, 'o.db'), GROK_SESSIONS: directory }),
     ).toHaveLength(2);
   });
 
-  it('[OTH-09] the report merges the sources with the log files, and fails only when it has neither', () => {
-    const none = report(options(), NOW, [() => []]);
+  it('[OTH-09] the report merges the sources with the log files, and fails only when it has neither', async () => {
+    const none = await reportOf(options(), NOW, [() => eventsOp([])]);
     expect(none.kind).toBe('failure');
-    expect(report(options(), NOW).kind).toBe('failure');
+    expect((await reportOf(options(), NOW)).kind).toBe('failure');
     const events = opencodeEvents([userRow('ses_1', 3, BRIEF)], []);
-    const only = report(options(), NOW, [() => events]);
+    const only = await reportOf(options(), NOW, [() => eventsOp(events)]);
     expect(only.kind === 'ok' ? only.value.files : ['x']).toEqual([]);
     expect(only.kind === 'ok' ? only.value.sessions.map((session) => session.slot) : []).toEqual([
       'worker-8',
@@ -347,12 +360,14 @@ describe('otel-report harness readers', () => {
     mkdirSync(path.join(directory, '.grok', 'sessions', GROK_FOLDER, GROK_SESSION), {
       recursive: true,
     });
-    expect(sessionDirectory(directory, 'grok', GROK_SESSION, NOW)).toBe('/Users/owner/work/effect');
-    expect(sessionDirectory(directory, 'grok', 'unknown', NOW)).toBeUndefined();
-    expect(
-      sessionDirectory(path.join(directory, 'none'), 'grok', GROK_SESSION, NOW),
-    ).toBeUndefined();
-    expect(sessionDirectory(directory, 'opencode', 'ses_1', NOW)).toBeUndefined();
-    expect(sessionDirectory(directory, 'opencode', "x' or 1=1", NOW)).toBeUndefined();
+    expect(sessionDirectory(directory, 'grok', GROK_SESSION, NOW)).toStrictEqual(
+      ok('/Users/owner/work/effect'),
+    );
+    expect(sessionDirectory(directory, 'grok', 'unknown', NOW)).toStrictEqual(ok(undefined));
+    expect(sessionDirectory(path.join(directory, 'none'), 'grok', GROK_SESSION, NOW)).toStrictEqual(
+      ok(undefined),
+    );
+    expect(sessionDirectory(directory, 'opencode', 'ses_1', NOW)).toStrictEqual(ok(undefined));
+    expect(sessionDirectory(directory, 'opencode', "x' or 1=1", NOW)).toStrictEqual(ok(undefined));
   });
 });

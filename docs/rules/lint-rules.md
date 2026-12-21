@@ -2,7 +2,7 @@
 title: Lint rules
 ---
 
-This page lists the 116 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
+This page lists the 123 rules of the better-effect lint catalogue. It is generated from that catalogue, so do not edit it by hand: run `node tools/scripts/render-rules-page.ts --write`.
 
 Run a preset with every warning counted, as shown. Never pass `--quiet`: it hides the rules that report as warnings, so a run can pass with checks switched off.
 
@@ -14,13 +14,15 @@ oxlint --max-warnings 0 .
 rslint --max-warnings 0 .
 ```
 
-## Rules that are off at the repository root
+## Rules that warn at the repository root
 
-| Rule              | Reason                                              |
-| ----------------- | --------------------------------------------------- |
-| `kernel-boundary` | 8 findings in 7 files on main; turns on in #3126    |
-| `no-comments`     | 111 findings in 20 files on main; turns on in #3127 |
-| `suggest-extract` | 35 findings in 22 files on main; turns on in #3128  |
+| Rule                | Reason                                                                           |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `kernel-boundary`   | warn for the repository; enforced on touched files                               |
+| `naming-convention` | warn for the repository; enforced on touched files; in `ts`                      |
+| `no-comments`       | warn for the repository; enforced on touched files                               |
+| `no-io-outside-op`  | warn for the repository; enforced on touched files; in `src`, `tool-package-src` |
+| `suggest-extract`   | warn for the repository; enforced on touched files                               |
 
 ## airlock-at-edges
 
@@ -98,6 +100,17 @@ Severity: error. Autofix: editor suggestion. Presets: recommended, strict, migra
   - Fix: State `scope(fn, { onExit: 'abort' })`
 - This scope waits for the children still running when its body returns
   - Fix: State `scope(fn, { onExit: 'join' })`
+
+## fallible-returns-result
+
+Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- The exported function `{{fn}}` can fail ({{reason}}), but its return type is not a `Result` or an op, so a caller cannot see the failure in the signature
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`, return `ok(...)` for a value and `err(...)` for a failure, and keep `panic` for a defect
+- The function `{{fn}}` is in an airlock file, but its return type is not a `Result` or an op, so a failure can leave the border as a throw
+  - Fix: declare `Result<T, E>` as the return type of `{{fn}}`
+- The function `{{fn}}` only passes its parameters on to `{{callee}}`, so it adds a name and no behaviour
+  - Fix: call `{{callee}}` directly and delete `{{fn}}`
 
 ## forward-signal
 
@@ -290,6 +303,29 @@ Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
   - Fix: Write `deps.log.info(message)` by hand; see `#logging`
 - An argument still holds an Effect call that another migration rule rewrites first
   - Fix: Keep this call as it is, because the inner rule converts it first, then run `better-effect check --fix` again
+
+## migrate-option
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- Effect Option has a representation as an optional value or a tagged union
+  - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
+- This Option constructor has a direct representation
+  - Fix: Write `T` for `some` and `undefined` for `none` in a plain representation; use `{ kind: 'some', value: T }` and `{ kind: 'none' }` for a tagged representation; see `#rule-migrate-option`
+- This Option test has a direct representation
+  - Fix: Compare a plain value with `undefined`; check `kind === 'some'` to test for a tagged value and `kind === 'none'` to test for absence; see `#rule-migrate-option`
+- This Option match has a direct conditional form
+  - Fix: Keep both branches in `condition ? onNone() : onSome(value)`; see `#rule-migrate-option`
+- This Option fallback has a direct value form
+  - Fix: Use `value ?? fallback` for a plain value and `condition ? value : fallback` when `null` is a value; see `#rule-migrate-option`
+- This Option use has a shape without a safe automatic rewrite
+  - Fix: Rewrite `Option.match(subject, handlers)` by hand; see `#rule-migrate-option`
+- The type does not establish which Option representation is safe
+  - Fix: Use `T | undefined` when `T` excludes `undefined`; write `{ kind: 'some'; value: T } | { kind: 'none' }` when it includes it; see `#rule-migrate-option`
+- Option truthiness also treats present falsy values as absent
+  - Fix: Compare a plain value with `undefined` and a tagged union with `kind === 'some'`; see `#rule-migrate-option`
+- Type information is needed to choose an Option representation
+  - Fix: Run type-aware linting for `migrate-option` before applying this rewrite; see `#rule-migrate-option`
 
 ## migrate-pipe
 
@@ -710,6 +746,13 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `class {{name}} extends {{base}}` has no literal `name` and no typed fields, so callers cannot match it exhaustively
   - Fix: Replace `extends {{base}}` with `extends NamedError('{{name}}')<{ ... }>` and put the class fields in the type argument. Import `NamedError` from `@better-effect/core`
 
+## no-hand-rolled-cache
+
+Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effect.
+
+- `{{entry}}` is returned only while its stored time `{{time}}` is younger than the clock, so this op holds a hand-written time-to-live cache, which only a cache that other processes share (a file store) may keep, with an inline disable that gives the reason (DL-368)
+  - Fix: move the load into an op factory and wrap it in `memo` from `@better-effect/cache`: `const loadUser = memo((id: string) => fetchUser(id), { key: (id) => id, ttl: 60_000 })`, where `fetchUser` returns an op
+
 ## no-handle-in-op-body
 
 Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect.
@@ -746,6 +789,13 @@ Severity: warn. Autofix: none. Presets: recommended, strict, migrate-from-effect
 
 - A retry of a network call has no delay, so a failing service is hit again at once
   - Fix: Add `delay: <milliseconds>` to the retry options
+
+## no-io-outside-op
+
+Severity: error. Autofix: none. Presets: none.
+
+- The function `{{fn}}` does I/O outside an op, so no cancellation, timeout or retry can reach `{{call}}`
+  - Fix: make `{{fn}}` an op: `op('<name>')(async ({ signal }) => { … {{call}} … })`, and start it with `run(<op>)` at the edge (`runMain` at program start)
 
 ## no-leaked-secret
 
@@ -906,6 +956,15 @@ Severity: error. Autofix: applied by `--fix`. Presets: recommended, strict, migr
 
 - `{{from}}` is the old name of `{{to}}`
   - Fix: Write `{{to}}`
+
+## no-repo-paths
+
+Severity: error. Autofix: none. Presets: none.
+
+- `{{path}}` names `{{folder}}`, a top-level folder of the repository, as a path segment, so the package depends on the layout of the repository
+  - Fix: move `{{path}}` to the repository config and pass it in as an option
+- `{{path}}` names `{{file}}`, a file at the root of the repository, so the package depends on the layout of the repository
+  - Fix: pass the location of `{{file}}` in as an argument from the repository config
 
 ## no-result-in-factory
 
@@ -1139,6 +1198,17 @@ Severity: error. Autofix: none. Presets: recommended, strict, migrate-from-effec
 - `{{kind}} from '{{source}}'` re-exports a whole module, so a reader cannot see which names this file exports
   - Fix: Replace the wildcard with the names you mean, as in `export { name } from '{{source}}'`
 
+## no-wire-deps
+
+Severity: error. Autofix: applied by `--fix`. Presets: migrate-from-effect.
+
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `run(app.deps)` with `run(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `use(app.deps)` with `use(app)`
+- The wiring is the op, so a `wire()` result has no `.deps` (DL-221)
+  - Fix: Replace `app.deps` with `app`
+
 ## only-throw-error
 
 Severity: error. Autofix: none. Presets: recommended-type-checked, strict-type-checked. A configured third-party rule.
@@ -1182,6 +1252,13 @@ Severity: error. Autofix: none. Presets: none.
   - Fix: Write `@see {{origin}}/api/<package>/<export>` with https, that origin, no query, no fragment and no trailing slash
 - This @see link points to a doc page that does not exist: {{link}}
   - Fix: Create the page with `pnpm nx run tools:doc-pages -- --package <folder>`
+
+## strict-boolean-expressions
+
+Severity: error. Autofix: none. Presets: strict-type-checked. A configured third-party rule.
+
+- A condition tests a value that is not a boolean, so an empty string, a zero or a nullable value picks the branch by its truthiness
+  - Fix: Compare the value explicitly, as in `if (items.length > 0)` in place of `if (items.length)`
 
 ## suggest-extract
 

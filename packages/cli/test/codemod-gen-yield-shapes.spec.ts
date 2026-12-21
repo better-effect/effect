@@ -8,6 +8,7 @@ import {
   realPorts,
   PIPELINE_TEST_TIMEOUT_MS,
 } from './support/project.ts';
+import { valueOfOp } from './support/op-value.ts';
 
 afterAll(cleanupProjects);
 
@@ -37,7 +38,9 @@ const PLAIN = ['export const answer = 42;', ''].join('\n');
 async function convert(source: string): Promise<{ errors: readonly unknown[]; text: string }> {
   const dir = await makeProject({ 'src/router.ts': source });
   const plugin = await loadRealPlugin();
-  const result = await runCodemod({ cwd: dir, files: ['src/router.ts'], plugin }, realPorts);
+  const result = await valueOfOp(
+    runCodemod({ cwd: dir, files: ['src/router.ts'], plugin }, realPorts),
+  );
   return { errors: result.errors, text: await readFileText(dir, 'src/router.ts') };
 }
 

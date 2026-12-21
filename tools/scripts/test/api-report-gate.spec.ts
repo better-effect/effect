@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { reportProblems, reportedPackages } from '../api-report-inventory.ts';
-import { messageOf, valueOf } from './support/api-map-results.ts';
+import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
 import {
   CHECK_TIMEOUT_MS,
   DEMO_MANIFEST,
@@ -67,9 +67,7 @@ const API_REPORT_SOURCES: string[] = [
   '{workspaceRoot}/tools/scripts/api-report-error.ts',
   '{workspaceRoot}/tools/scripts/api-report-settings.ts',
   '{workspaceRoot}/tools/scripts/airlocks/api-report-io.ts',
-  '{workspaceRoot}/tools/scripts/airlocks/git.ts',
-  '{workspaceRoot}/tools/scripts/airlocks/script-io.ts',
-  '{workspaceRoot}/tools/scripts/script-io-error.ts',
+  '{workspaceRoot}/packages/tools/io/src/**/*',
   '{workspaceRoot}/packages/core/package.json',
   '{workspaceRoot}/packages/core/src/**/*',
   '{workspaceRoot}/packages/kernel/package.json',

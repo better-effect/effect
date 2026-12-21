@@ -3,6 +3,7 @@
 <when>
 
 - The issue is in green, and its newest marker is a verdict that approves the PR.
+- The issue is in green, and its newest marker is a <fact>tracker.markers:implementation-ready</fact> marker whose `sha=` is the head of the PR.
 
 </when>
 

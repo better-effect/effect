@@ -3,14 +3,14 @@
 <when>
 
 - The plan lists no test files.
-- No PR exists, or an adopted PR has no frozen-tests line.
+- No PR exists, or an adopted PR has no tests-frozen line.
 
 </when>
 
 <do>
 
 - When the change is to a process doc and another open PR changes one: open no PR. Make your issue depend on the other one, and hand off.
-- When no PR exists: open it ready, with the issue title, the closing line and the gate results. Write no frozen-tests line.
+- When no PR exists: open it ready, with the issue title, the closing line and the gate results. Write no tests-frozen line.
 - For an adopted PR: add the gate results to its body. Mark it ready.
 
 </do>

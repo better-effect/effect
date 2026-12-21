@@ -4,7 +4,7 @@ A rule is one sentence of a process file that tells the reader what to do, what 
 
 ## Before the replay tool exists
 
-- No tool replays a fixture yet. A Track 2 issue builds it. Until that tool is on main, these sections do not apply: "Evidence that a fresh checkout reproduces", "A regression case comes before the change", and the fixture lines of "Rules link to their incidents". A rule that cites an incident with no fixture is then no defect.
+- No tool replays a fixture yet. A later tool builds it. Until that tool is on main, these sections do not apply: "Evidence that a fresh checkout reproduces", "A regression case comes before the change", and the fixture lines of "Rules link to their incidents".
 - Until then, a change of an instruction puts its evidence in the PR body: the class of each finding, and the trace notes or the comments that show the incident. When the change has a measurable target, state it as the section "Success criteria are set before the run" says.
 - Until then, the verdict of that section does not apply. A candidate has no runs before it is merged, so no sample can reach a minimum. The person who merges judges the evidence.
 - The other sections apply now.
@@ -14,10 +14,10 @@ A rule is one sentence of a process file that tells the reader what to do, what 
 - A process file states the rule. It holds no history.
 - History is any sentence that tells what happened: a date, a time, a count of runs, an agent or a run that did a thing, a past-tense story, "since #n".
 - The test: remove the sentence. When a reader of the file still acts in the same way in each case, the sentence is history.
-- A rule can keep one source reference: the issue number of each incident that it prevents, in brackets after the rule, for example `(#3058)` or `(#358, #678)`. The reference has no date and no story.
+- A rule cites no incident: no issue number, no question id, no date and no story. A process file holds no value of one repository: `ai-sdlc/common-knowledge/places/repository-values.md`.
 - The story of an incident goes to two places. The first is the `story` field of the incident fixture. The second is the PR body of the change that adds the rule. It never goes into a process file.
-- A sample. A file says: "Do not wrap the pick in a timeout: the host has no timeout command, and the wrapped run exits 127 (#3058, 14 Dec)." The rule is "Do not wrap the pick in a timeout", and the fact that the reader needs is "the wrapped run exits 127". The date is history. The file keeps "Do not wrap the pick in a timeout. The wrapped run exits 127 (#3058)." The fixture of #3058 keeps the story.
-- When you remove history from a file, compare the file before and after for one complete task. Read the task, and each file that it links, in order. Each rule of the old text must be in the new text, with its source reference. A rule that only the history sentence stated is a rule: write it as a rule, then remove the history.
+- A sample. A file says: "Do not wrap the pick in a timeout: the host has no timeout command, and the wrapped run exits 127." The rule is "Do not wrap the pick in a timeout", and the fact that the reader needs is "the wrapped run exits 127". The date is history. The file keeps "Do not wrap the pick in a timeout. The wrapped run exits 127." The fixture of the incident keeps the story and the issue number.
+- When you remove history from a file, compare the file before and after for one complete task. Read the task, and each file that it links, in order. Each rule of the old text must be in the new text. A rule that only the history sentence stated is a rule: write it as a rule, then remove the history.
 - History that a change removes is not lost. The commit keeps the old text.
 
 ## Workarounds belong in the adapter
@@ -41,7 +41,7 @@ A rule is one sentence of a process file that tells the reader what to do, what 
 
 ## Evidence that a fresh checkout reproduces
 
-- Each incident that a rule cites has one fixture: `packages/tools/process-docs/test/fixtures/incidents/<issue number>.json`.
+- Each incident that a rule prevents has one fixture: `packages/ai-sdlc/tools/test/fixtures/incidents/<issue number>.json`.
 - A fixture holds these fields, each with a value:
   - `incident`: the issue number.
   - `class`: `infrastructure` or `instruction`.
@@ -51,7 +51,7 @@ A rule is one sentence of a process file that tells the reader what to do, what 
   - `inputs`: the state of the tracker and of the branch that the step reads.
   - `step`: the task and the process file of the step.
   - `reason`: the recorded reason of the failure, as the step reports it.
-  - `rules`: the path of each process file that holds a rule that cites the incident.
+  - `rules`: the path of each process file that holds a rule that prevents the incident.
 - A replay runs the step of the fixture, with its inputs and its seed, on the process files at one commit. A replay in a fresh checkout with the stored seed gives the same result as the incident.
 - A fixture that lacks a field, or has an empty field, is invalid. The error names the fixture and each missing field, for example `incidents/3058.json: no seed`. An invalid fixture is no evidence.
 
@@ -80,10 +80,7 @@ A rule is one sentence of a process file that tells the reader what to do, what 
 
 ## Rules link to their incidents
 
-- A rule that prevents an incident cites the incident by its source reference: `(#n)`.
-- The fixture of the incident lists the file of the rule in its `rules` field.
-- So the link resolves in both directions. From the rule, the reference gives each fixture. From the fixture, the `rules` field gives each file.
-- A rule that prevents two incidents cites both, and each of the two fixtures lists the file of the rule.
-- A rule that cites an incident with no fixture is a defect of the rule. The diagnostic names the file of the rule and the incident, for example setup/pick.md: cites #3058, no fixture.
-- A fixture whose `rules` field names a file that does not cite the incident is a defect of the fixture. The diagnostic names the fixture and the file.
-- When you remove a fixture, remove the reference from each rule that cites it, or remove the rule.
+- A rule cites no incident. The fixture of the incident lists the file of the rule in its `rules` field. The link goes from the fixture to the rule.
+- A rule that prevents two incidents is in the `rules` field of both fixtures.
+- A fixture whose `rules` field names a file that has no rule against the incident is a defect of the fixture. The diagnostic names the fixture and the file.
+- When you remove a fixture, the rules stay. Remove a rule only when no incident needs it.

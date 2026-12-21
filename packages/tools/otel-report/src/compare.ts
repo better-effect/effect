@@ -1,5 +1,4 @@
-import { AGENTS, TASKS } from '@better-effect/tools-process-docs';
-import type { ProcessDocs } from '@better-effect/tools-process-docs';
+import type { ProcessDocs, ProcessPlaces } from '@better-effect/tools-process-docs';
 import { expectedPath } from './expected-path.ts';
 import type { ExpectedPath } from './expected-path.ts';
 import type {
@@ -21,9 +20,13 @@ interface Walk {
   readonly outOfOrder: OrderDeviation[];
 }
 
-export function entryTaskOf(reads: readonly ProcessFileRead[]): string | undefined {
-  const start = reads.findIndex((read) => read.path === AGENTS);
-  return reads.slice(Math.max(start, 0)).find((read) => read.path.startsWith(`${TASKS}/`))?.path;
+export function entryTaskOf(
+  reads: readonly ProcessFileRead[],
+  places: ProcessPlaces,
+): string | undefined {
+  const start = reads.findIndex((read) => read.path === places.entry);
+  return reads.slice(Math.max(start, 0)).find((read) => read.path.startsWith(`${places.tasks}/`))
+    ?.path;
 }
 
 function childrenOf(walk: Walk, file: string): readonly string[] {
@@ -153,10 +156,14 @@ function noEntry(
   };
 }
 
-export function compareReads(docs: ProcessDocs, reads: readonly ProcessFileRead[]): ReadComparison {
-  const agentsRead = reads.some((read) => read.path === AGENTS);
-  const task = entryTaskOf(reads);
-  const expected = task === undefined ? undefined : expectedPath(docs, task);
+export function compareReads(
+  docs: ProcessDocs,
+  reads: readonly ProcessFileRead[],
+  places: ProcessPlaces,
+): ReadComparison {
+  const agentsRead = reads.some((read) => read.path === places.entry);
+  const task = entryTaskOf(reads, places);
+  const expected = task === undefined ? undefined : expectedPath(docs, task, places);
   const read = [...new Set(reads.map((entry) => entry.path))];
   if (expected === undefined) return noEntry(docs, task, agentsRead, read);
   const walk: Walk = {
@@ -194,8 +201,12 @@ export function hasDeviation(comparison: ReadComparison): boolean {
 export function withComparison(
   docs: ProcessDocs,
   sessions: readonly SessionTelemetry[],
+  places: ProcessPlaces,
 ): readonly SessionTelemetry[] {
-  return sessions.map((session) => ({ ...session, compare: compareReads(docs, session.reads) }));
+  return sessions.map((session) => ({
+    ...session,
+    compare: compareReads(docs, session.reads, places),
+  }));
 }
 
 export interface FileCount {

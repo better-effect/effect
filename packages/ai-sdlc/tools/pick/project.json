@@ -1,0 +1,27 @@
+{
+  "name": "tools-pick",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "packages/ai-sdlc/tools/pick/src",
+  "tags": ["scope:tooling"],
+  "implicitDependencies": ["!tools"],
+  "targets": {
+    "run": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["^build"],
+      "options": {
+        "command": "node packages/ai-sdlc/tools/pick/src/main.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "lint": {
+      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["oxlint {projectRoot}", "eslint {projectRoot}"],
+        "parallel": false
+      }
+    }
+  }
+}

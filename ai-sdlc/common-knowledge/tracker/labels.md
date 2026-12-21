@@ -1,6 +1,6 @@
 # Labels
 
-- `backlog`: It has no stage label, and its history holds no stage marker. This is no label of the tracker: add no label for it (#337).
+- `backlog`: It has no stage label, and its history holds no stage marker. This is no label of the tracker: add no label for it.
 - `decide`: `stage:decide`. Only a decision issue has it.
 - `approval`: `stage:approval`. An agreed model decision waits for a person. No work waits for it.
 - `plan`: `stage:plan`.
@@ -17,6 +17,7 @@
 - `priority-p2`: `priority:P2`. A new issue gets it.
 - `priority-p3`: `priority:P3`.
 - `epic`: `epic`.
+- `epic-name`: `epic:<name>`. It names one standing epic. The names are in `ai-sdlc/repository/knowledge/sources.md`. An epic that outgrows the limit of 100 sub-issues continues in a second issue with the same label.
 - `kind-decision`: `kind:decision`.
 - `kind-tracking`: `kind:tracking`.
 - `kind-process-polish`: `kind:process-polish`.

@@ -4,7 +4,7 @@ import { basename, dirname, join, sep } from 'node:path';
 import { NamedError } from '@better-effect/core';
 import { fakeClock } from '@better-effect/kernel';
 import { afterAll, describe, expect, it } from '@rstest/core';
-import { nodeFs } from '../src/airlocks/node.ts';
+import { nodeFs } from '../src/node-host.ts';
 import type { Fs, Ports } from '../src/ports.ts';
 import {
   PLAN_OUTSIDE_NOTE,

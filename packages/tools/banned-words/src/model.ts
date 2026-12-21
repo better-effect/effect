@@ -11,19 +11,17 @@ export interface Finding {
   readonly line: number;
   readonly word: string;
   readonly fix: string;
-  readonly expired?: string;
 }
 
-export interface ScanOptions {
+export interface Locations {
+  readonly packages: string;
+  readonly docs: readonly string[];
+  readonly generated: readonly string[];
+  readonly mapping: string;
+}
+
+export interface ScanOptions extends Locations {
   readonly root: string;
-  readonly today: string;
-}
-
-export interface AllowEntry {
-  readonly file: string;
-  readonly text: string;
-  readonly reason: string;
-  readonly expires: string;
 }
 
 export interface Hit {
@@ -34,8 +32,6 @@ export interface Hit {
 }
 
 export const FINDING_ID = 'be/banned-word';
-
-export const ALLOW_LIST_FILE = 'tools/scripts/banned-words-allow.json';
 
 export const ON_EXIT: BannedWord = Object.freeze({
   word: 'onExit',
@@ -66,17 +62,6 @@ export const SKIPPED_DIRECTORIES: readonly string[] = Object.freeze([
   '__fixtures__',
 ]);
 
-export const DOC_DIRECTORIES: readonly string[] = Object.freeze([
-  'docs/migration',
-  'docs/agent-guide',
-  'docs/rules',
-  'docs/specs/api-sources',
-]);
-
-export const GENERATED_FROM_BUNDLES: readonly string[] = Object.freeze(['docs/migration/exports']);
-
-export const MAPPING_DIRECTORY = 'packages/lint/src/mapping';
-
 export const SOURCE_EXTENSIONS: readonly string[] = Object.freeze(['.ts', '.tsx', '.mts', '.cts']);
 
 export const DOC_EXTENSIONS: readonly string[] = Object.freeze([
@@ -104,8 +89,6 @@ export const CODE_FENCE_LANGUAGES: readonly string[] = Object.freeze([
 export const MAPPING_DATA_KEYS: readonly string[] = Object.freeze(['member', 'from']);
 
 export const SCOPE_CALL = 'scope(';
-
-export const DATE = Object.freeze(/^\d{4}-\d{2}-\d{2}$/);
 
 export const OWN_SCOPE = '@better-effect/';
 
