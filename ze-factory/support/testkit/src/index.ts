@@ -65,7 +65,12 @@ export { realTables, realText } from './real-tables.ts';
 export { valueOf } from './results.ts';
 export { answeringExec, scriptedExec, stopper } from './scripted-exec.ts';
 export type { Answer, ScriptedExec, ScriptedHooks, Stopper } from './scripted-exec.ts';
-export { fakeContractRig, trackerContractCases, trackerContractList } from './tracker-contract.ts';
+export {
+  contractKnown,
+  fakeContractRig,
+  trackerContractCases,
+  trackerContractList,
+} from './tracker-contract.ts';
 export type { ListedContract, TrackerContracts } from './tracker-contract.ts';
 export type {
   ContractCase,

@@ -80,5 +80,16 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
         return same(await failureOfOp(port.postComment(known.issue, 'lost')), 'tracker-error');
       },
     },
+    {
+      id: 'ADTK-19',
+      title: 'a read that answers garbage fails with a TrackerError and the next read works again',
+      kind: 'exceptional',
+      run: async ({ port, known, malformNext }) => {
+        malformNext('issue');
+        const first = await failureOfOp(port.issue(known.issue));
+        const second = (await valueOfOp(port.issue(known.issue))).number;
+        return same([first, second], ['tracker-error', known.issue]);
+      },
+    },
   ];
 }

@@ -13,7 +13,7 @@ import { sampleIssue } from './fixtures.ts';
 import { issueContract } from './tracker-contract-issues.ts';
 import { pullContract, queueContract } from './tracker-contract-pulls.ts';
 import { refsContract } from './tracker-contract-refs.ts';
-import type { ContractCase, ContractRig } from './tracker-contract-types.ts';
+import type { ContractCase, ContractKnown, ContractRig } from './tracker-contract-types.ts';
 
 export interface TrackerContracts {
   readonly issues: readonly ContractCase<IssueTrackerPort>[];
@@ -25,6 +25,11 @@ export interface TrackerContracts {
 const KNOWN_ISSUE = 7;
 const KNOWN_PULL = 9;
 const MISSING = 4040;
+const FREE_BRANCH = 'contract-free-branch';
+
+export function contractKnown(): ContractKnown {
+  return { issue: KNOWN_ISSUE, pull: KNOWN_PULL, freeBranch: FREE_BRANCH, missing: MISSING };
+}
 
 export function trackerContractCases(): TrackerContracts &
   Record<TrackerConcern, readonly unknown[]> {
@@ -84,14 +89,12 @@ export function fakeContractRig(clock: Clock): ContractRig<TrackerPort> {
   );
   return {
     port: tracker,
-    known: {
-      issue: KNOWN_ISSUE,
-      pull: KNOWN_PULL,
-      freeBranch: 'contract-free-branch',
-      missing: MISSING,
-    },
+    known: contractKnown(),
     breakNext: (method) => {
       tracker.failNext(method, 'outage');
+    },
+    malformNext: (method) => {
+      tracker.failNext(method, 'unrecognized');
     },
   };
 }

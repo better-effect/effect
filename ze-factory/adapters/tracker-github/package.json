@@ -23,6 +23,9 @@
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-ports": "workspace:*"
   },
+  "devDependencies": {
+    "@better-effect/zf-testkit": "workspace:*"
+  },
   "engines": {
     "node": ">=24"
   }
