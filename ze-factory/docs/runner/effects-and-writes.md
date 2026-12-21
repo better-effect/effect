@@ -92,6 +92,14 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The runner releases the claim at the place that the row of the transition table gives.
 - The runner keeps the claim through the swap and releases it after the swap. An approval is no hand-off: the rule "release before the swap" does not apply.
 
+## A result applied again
+
+- A result is applied again after a refusal or after a restart. The ledger `effects.jsonl` of the run folder lists the effects that are done.
+- An effect that is done is not written twice. The runner skips it and keeps its receipt.
+- The runner refuses a result that changes an effect that is done. The refusal names the index of the effect. A change is another kind, another effect text, another body file, or no effect at that index. The runner keeps a hash of each applied effect in `effects-applied.jsonl` of the run folder for this check.
+- The guard of the first guarded effect judges the item as it stood before the own writes of the run. It leaves out each comment that the ledger records with a comment id, and each marker with the url of such a comment. So the own verdict comment of the run never makes the item not eligible.
+- A comment or a marker of another run, of another agent or of a person is never left out. A marker of another author after the claim still ends the run as `failed` with the cause `item-changed`. An item that is not eligible before any own write still ends as `failed` with the cause `not-eligible`.
+
 ## The checks of the runner on a result
 
 - The runner does an effect only when its kind is in the allowed effects of the work order. It checks each swap against the transition table, and refuses a swap that no row allows.
