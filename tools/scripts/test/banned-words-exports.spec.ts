@@ -61,6 +61,14 @@ function run(root: string, args: readonly string[] = []): Output {
   return { code, text: capture.lines.join('\n') };
 }
 
+function runWithExceptions(text: string): Output {
+  const root = workspace({
+    'packages/core/etc/core.api.md': report(['export function CauseOf(): Error;']),
+    'exceptions.json': text,
+  });
+  return run(root, ['--api-reports', 'packages', '--exceptions-file', 'exceptions.json']);
+}
+
 function failureMessage(text: string): string | undefined {
   const result = parseExceptions(text);
   return result.kind === 'failure' ? result.error.message : undefined;
@@ -117,16 +125,18 @@ describe('banned-words exported names', () => {
 
   it('[BX-03] a list word inside a longer plain word is not a finding', () => {
     const names = ['stage', 'tagged', 'Player', 'exiting', 'Tags'];
-    const found = exportNameHits(
-      [
-        apiReport(
-          'core',
-          names.map((name) => `export const ${name} = 1;`),
-        ),
-      ],
-      [],
+    const found = pairs(
+      exportNameHits(
+        [
+          apiReport('core', [
+            ...names.map((name) => `export const ${name} = 1;`),
+            'export function flatMap(): void;',
+          ]),
+        ],
+        [],
+      ),
     );
-    expect(found).toStrictEqual([]);
+    expect(found).toStrictEqual([['flatMap', 'flatMap']]);
   });
 
   it('[BX-04] names split on camel case and upper snake case', () => {
@@ -155,10 +165,15 @@ describe('banned-words exported names', () => {
       ),
     );
     const found = exportNameHits(
-      [apiReport('core', ['export function CauseOf(): Error;'])],
+      [
+        apiReport('core', [
+          'export function CauseOf(): Error;',
+          'export function flatMap(): void;',
+        ]),
+      ],
       exceptions,
     );
-    expect(found).toStrictEqual([]);
+    expect(pairs(found)).toStrictEqual([['flatMap', 'flatMap']]);
   });
 
   it('[BX-06] an exception for one package or one word does not pass the same name elsewhere', () => {
@@ -184,14 +199,19 @@ describe('banned-words exported names', () => {
   });
 
   it('[BX-07] an exception without a reason fails the check with exit code 2 and names the entry', () => {
-    const message = failureMessage('[{"package":"core","name":"CauseOf","word":"Cause"}]');
+    const text = '[{"package":"core","name":"CauseOf","word":"Cause"}]';
+    const message = failureMessage(text);
     expect(message).toContain('entry 0');
     expect(message).toContain('one-line reason');
-    const result = parseExceptions('[{"package":"core","name":"CauseOf","word":"Cause"}]');
+    const result = parseExceptions(text);
     expect(result.kind).toBe('failure');
     if (result.kind === 'failure') {
       expect(result.error).toBeInstanceOf(ExceptionsError);
     }
+    const command = runWithExceptions(text);
+    expect(command.code).toBe(2);
+    expect(command.text).toContain('entry 0');
+    expect(command.text).toContain('one-line reason');
   });
 
   it('[BX-08] a blank reason or a reason over several lines fails with exit code 2', () => {
@@ -202,27 +222,39 @@ describe('banned-words exported names', () => {
     ];
     for (const text of texts) {
       expect(failureMessage(text)).toContain('entry 0');
+      const command = runWithExceptions(text);
+      expect(command.code).toBe(2);
+      expect(command.text).toContain('entry 0');
+      expect(command.text).toContain('one-line reason');
     }
   });
 
   it('[BX-09] missing fields, an unknown word, a non-array file and broken JSON fail with exit code 2', () => {
-    const texts = [
-      '[{"name":"CauseOf","word":"Cause","reason":"value"}]',
-      '[{"package":"core","word":"Cause","reason":"value"}]',
-      '[{"package":"core","name":"CauseOf","reason":"value"}]',
-      '[{"package":"core","name":"CauseOf","word":"Unknown","reason":"value"}]',
-      '{"package":"core"}',
-      '{ not json',
+    const cases = [
+      { text: '[{"name":"CauseOf","word":"Cause","reason":"value"}]', diagnostic: 'entry 0' },
+      { text: '[{"package":"core","word":"Cause","reason":"value"}]', diagnostic: 'entry 0' },
+      { text: '[{"package":"core","name":"CauseOf","reason":"value"}]', diagnostic: 'entry 0' },
+      {
+        text: '[{"package":"core","name":"CauseOf","word":"Unknown","reason":"value"}]',
+        diagnostic: 'entry 0',
+      },
+      { text: '{"package":"core"}', diagnostic: 'expected an array' },
+      { text: '{ not json', diagnostic: 'not valid JSON' },
     ];
-    for (const text of texts) {
+    for (const { text, diagnostic } of cases) {
       const result = parseExceptions(text);
       expect(result.kind).toBe('failure');
       if (result.kind === 'failure') {
         expect(result.error).toBeInstanceOf(ExceptionsError);
       }
+      const command = runWithExceptions(text);
+      expect(command.code).toBe(2);
+      expect(command.text).toContain(diagnostic);
     }
     expect(failureMessage('{"package":"core"}')).toContain('expected an array');
     expect(failureMessage('{ not json')).toContain('not valid JSON');
+    expect(runWithExceptions('{"package":"core"}').text).toContain('expected an array');
+    expect(runWithExceptions('{ not json').text).toContain('not valid JSON');
   });
 
   it('[BX-10] names in comments, indented interface members and text outside the ts fence are not scanned', () => {
@@ -235,6 +267,7 @@ describe('banned-words exported names', () => {
             'export function OutsideExit(): void;',
             '```ts',
             '// export function CommentExit(): void;',
+            'export function flatMap(): void;',
             'export interface Options {',
             '  export const MemberTag = 1;',
             '}',
@@ -246,19 +279,23 @@ describe('banned-words exported names', () => {
       ],
       [],
     );
-    expect(found).toStrictEqual([]);
+    expect(pairs(found)).toStrictEqual([['flatMap', 'flatMap']]);
   });
 
   it('[BX-11] a package with no report is skipped', () => {
-    expect(exportNameHits([], [])).toStrictEqual([]);
-    const root = workspace({});
+    const root = workspace({
+      'packages/core/etc/core.api.md': report(['export function flatMap(): void;']),
+      'packages/cli/src/index.ts': 'export const noReport = true;\n',
+    });
     const result = scan({
       ...BANNED_LOCATIONS,
       root,
-      apiReports: 'reports',
+      apiReports: 'packages',
       exceptionsFile: 'exceptions.json',
     });
-    expect(valueOf(result)).toStrictEqual([]);
+    expect(valueOf(result).map((finding) => [finding.name, finding.fix])).toStrictEqual([
+      ['flatMap', FP_REPLACEMENT],
+    ]);
   });
 
   it('[BX-12] an export { name } re-export line is read like a declaration', () => {
@@ -332,6 +369,13 @@ describe('banned-words exported names', () => {
       };
     });
     expect(exceptions.every((entry) => entry.reason.trim().length > 0)).toBe(true);
+    const sortPairs = (items: readonly (readonly [string, string])[]) =>
+      items.toSorted(([leftName, leftWord], [rightName, rightWord]) =>
+        `${leftName}:${leftWord}`.localeCompare(`${rightName}:${rightWord}`),
+      );
+    expect(sortPairs(exceptions.map((entry) => [entry.name, entry.word] as const))).toStrictEqual(
+      sortPairs(pairs(exportNameHits(reports, []))),
+    );
     expect(exportNameHits(reports, exceptions)).toStrictEqual([]);
   });
 
