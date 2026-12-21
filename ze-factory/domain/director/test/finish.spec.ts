@@ -1,6 +1,6 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect, Outcome } from '@better-effect/zf-model';
+import type { ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
@@ -666,7 +666,7 @@ describe('finish: invalid input and refusals', () => {
   });
 
   it('[FIN-37] a worktree that holds an ignored file outside the build folders is kept in every mode that removes, and the build folders alone do not keep it (invalid)', async () => {
-    const outcomes: readonly Outcome[] = ['completed', 'blocked'];
+    const outcomes: readonly ResultOutcome[] = ['completed', 'blocked'];
     for (const outcome of outcomes) {
       const bench = await started(
         completedSeed({
