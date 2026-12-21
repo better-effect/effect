@@ -79,11 +79,16 @@ describe('[changed-lint] the --files mode counts the findings of the named files
     '[CLC-05] a missing path, a path outside the repository and a path outside the changed-lint scope are each refused with its reason and no count line',
     () => {
       const fixture = repository({ [MEMO]: CLEAN, [DOCS]: CLEAN });
-      expectRefusal(run(fixture, FILES_FLAG, MISSING), /does not exist/);
-      expectRefusal(run(fixture, FILES_FLAG, OUTSIDE), /outside the repository/);
-      expectRefusal(run(fixture, FILES_FLAG, DOCS), /outside the changed-lint scope/);
-      for (const file of [MISSING, OUTSIDE, DOCS]) {
-        expect(run(fixture, FILES_FLAG, file).stdout).not.toMatch(/^changed-lint: /m);
+      const refusals = [
+        [MISSING, /does not exist/],
+        [OUTSIDE, /outside the repository/],
+        [DOCS, /outside the changed-lint scope/],
+      ] as const;
+      for (const [file, reason] of refusals) {
+        const result = run(fixture, FILES_FLAG, file);
+        expectRefusal(result, reason);
+        expect(`${result.stdout}${result.stderr}`).toContain('nothing was linted');
+        expect(result.stdout).not.toMatch(/^changed-lint: /m);
       }
     },
     PROCESS_TIMEOUT_MS,
