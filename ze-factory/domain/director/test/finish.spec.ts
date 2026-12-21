@@ -1,4 +1,5 @@
 import { panic } from '@better-effect/kernel';
+import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import { describe, expect, it } from '@rstest/core';
 import { gapUsage, skipWhyOf } from '@better-effect/zf-model';
 import type { DirectorState, ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
@@ -1106,6 +1107,8 @@ describe('finish: pure parts', () => {
       outcome: 'failed',
       offPath: [{ kind: 'guess', file: 'a.md', missing: 'the rule' }],
       usage: { ...gapUsage('no-telemetry', SAMPLE_PRICE_DATE), cost: 3 },
+      record: SAMPLE_RECORD,
+      steps: [],
       read: ['ai-sdlc/a.md', 'other/b.md'],
       selfCheck: 'clean',
       cause: 'boom',

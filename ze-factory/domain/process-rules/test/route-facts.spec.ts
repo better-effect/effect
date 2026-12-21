@@ -13,6 +13,7 @@ import {
   verdictStageOf,
 } from '../src/route-facts.ts';
 import { markerTextsOf } from '../src/markers.ts';
+import { STAGE_MARKER_KEYS, stageSinceOf } from '../src/stage-since.ts';
 import {
   comment,
   itemOf,
@@ -21,6 +22,7 @@ import {
   pullOf,
   MARKER_TEXTS,
   review,
+  stampOf,
 } from '../src/testkit/route-fixtures.ts';
 
 const VERDICT = (verdict: string, round: number, stage: string, sha = '-'): string =>
@@ -200,5 +202,35 @@ describe('route-facts: unit tests generated from this BDD description: Given the
     expect(markers.map((marker) => [marker.key, marker.on, marker.kind])).toStrictEqual([
       ['verdict-approved', 'pr', 'review'],
     ]);
+  });
+
+  it('[ADRF-15] stageSinceOf takes the time of the newest stage marker and skips a newer question, claim and trace (valid)', () => {
+    const snapshot = itemOf({
+      issueComments: [
+        comment(1, 'PLAN READY round=1 planner=a', 1),
+        comment(2, VERDICT('APPROVED', 1, 'plan-review'), 2),
+        comment(3, 'CLAIM stage=red worker=a', 3),
+        comment(4, 'TRACE worker=a', 4),
+        comment(5, 'QUESTION', 5),
+        comment(6, 'RELEASED stage=red worker=a', 6),
+      ],
+    });
+    expect(stageSinceOf(markersFor(snapshot))).toBe(stampOf(2));
+    const later = itemOf({
+      issueComments: snapshot.issueComments,
+      pullComments: [comment(9, 'CI RED lint', 9)],
+    });
+    expect(stageSinceOf(markersFor(later))).toBe(stampOf(9));
+  });
+
+  it('[ADRF-16] an item with no stage marker, or with only other markers, has no stage time (invalid)', () => {
+    expect(stageSinceOf([])).toBeUndefined();
+    const other = itemOf({
+      issueComments: [comment(1, 'CLAIM stage=plan worker=a', 1), comment(2, 'QUESTION', 2)],
+    });
+    expect(stageSinceOf(markersFor(other))).toBeUndefined();
+    expect(STAGE_MARKER_KEYS).not.toContain('answer');
+    expect(STAGE_MARKER_KEYS).not.toContain('settled');
+    expect(STAGE_MARKER_KEYS).not.toContain('claim');
   });
 });

@@ -1,10 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
 import { gapUsage, noSessionUsage, reportedUsage } from '@better-effect/zf-model';
+import type { Usage } from '@better-effect/zf-model';
 import { parseMarker, traceText } from '../src/markers.ts';
+import { traceStepsOf } from '../src/trace-record.ts';
+import { SAMPLE_RECORD, sampleTraceFields } from '../src/testkit/trace-fixtures.ts';
 
 const AGENT = 'octo/mbp/mbp-worker-1';
 const RUN = `${AGENT}@20261221T181502Z`;
 const AT = '2026-12-21T18:41:37Z';
+const WORKER = 'valorkin/mac/hd-worker-2';
+const WORKER_RUN = `${WORKER}@20261221T181502Z`;
+const SWEEP = 'valorkin/mac/hd-sweep';
+const SWEEP_RUN = `${SWEEP}@20261221T190000Z`;
 
 const REPORTED = reportedUsage(
   { tokensIn: 40_211, tokensCached: 1_790_034, tokensOut: 12_965 },
@@ -12,32 +19,31 @@ const REPORTED = reportedUsage(
   '2026-12-21',
 );
 
-function bodyOf(usage = REPORTED): string {
-  return traceText({
-    worker: AGENT,
-    model: 'claude-sonnet-5-5',
-    run: RUN,
-    outcome: 'handed-off',
-    offPath: 0,
-    usage,
-    read: ['common-knowledge/tracker/markers.md'],
-    extra: [],
-  });
+function bodyOf(usage: Usage = REPORTED): string {
+  return traceText(
+    sampleTraceFields({
+      usage,
+      read: ['common-knowledge/tracker/markers.md'],
+    }),
+  );
 }
 
+const TAIL =
+  'issue=3611 stage=green round=2 harness=claude stage-since=2026-12-21T17:58:40Z claimed=2026-12-21T18:15:02Z ended=2026-12-21T18:41:37Z agent-s=1210 gates-s=244 heavy-wait-s=95 class=none gate=clean-room';
 const OLD_LINE = `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=completed off-path=1 tokens=5 cost=0`;
 
 describe('trace marker: unit tests generated from this BDD description: Given trace fields or a trace comment, When the first line is printed or parsed, Then every field is printed in its order, a trace of today parses with the new fields absent, a bad new field is dropped alone, and cost=unpriced parses', () => {
   it('[ADMK-18] prints the tokens by kind, the cost with four decimals, the price date and the usage word after the fields of today (valid)', () => {
     expect(bodyOf().split('\n')).toStrictEqual([
-      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=1843210 tokens-in=40211 tokens-cached=1790034 tokens-out=12965 cost=0.3891 price=2026-12-21 usage=reported`,
+      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=1843210 tokens-in=40211 tokens-cached=1790034 tokens-out=12965 cost=0.3891 price=2026-12-21 usage=reported ${TAIL}`,
       'read: common-knowledge/tracker/markers.md',
+      'steps: claim-an-item:9,write-the-code:1586',
     ]);
     expect(bodyOf(noSessionUsage('2026-12-21')).split('\n')[0]).toBe(
-      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=0 tokens-in=0 tokens-cached=0 tokens-out=0 cost=0.0000 price=2026-12-21 usage=no-session`,
+      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=0 tokens-in=0 tokens-cached=0 tokens-out=0 cost=0.0000 price=2026-12-21 usage=no-session ${TAIL}`,
     );
     expect(bodyOf(gapUsage('no-telemetry', '2026-12-21')).split('\n')[0]).toBe(
-      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=unknown tokens-in=unknown tokens-cached=unknown tokens-out=unknown cost=unknown price=2026-12-21 usage=no-telemetry`,
+      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=unknown tokens-in=unknown tokens-cached=unknown tokens-out=unknown cost=unknown price=2026-12-21 usage=no-telemetry ${TAIL}`,
     );
   });
 
@@ -74,6 +80,18 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
       cost: 0.3891,
       price: '2026-12-21',
       usage: 'reported',
+      issue: 3611,
+      stage: 'green',
+      round: 2,
+      harness: 'claude',
+      stageSince: '2026-12-21T17:58:40Z',
+      claimed: '2026-12-21T18:15:02Z',
+      ended: '2026-12-21T18:41:37Z',
+      agentS: 1210,
+      gatesS: 244,
+      heavyWaitS: 95,
+      failureClass: 'none',
+      gate: 'clean-room',
       id: 3,
       createdAt: AT,
     });
@@ -126,10 +144,161 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
       { model: 'x-model', tokens: 11 },
     ]);
     expect(bodyOf(side).split('\n')).toStrictEqual([
-      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=6 tokens-in=1 tokens-cached=2 tokens-out=3 cost=0.5000 price=2026-12-21 usage=reported`,
+      `TRACE worker=${AGENT} model=claude-sonnet-5-5 run=${RUN} outcome=handed-off off-path=0 tokens=6 tokens-in=1 tokens-cached=2 tokens-out=3 cost=0.5000 price=2026-12-21 usage=reported ${TAIL}`,
       'read: common-knowledge/tracker/markers.md',
+      'steps: claim-an-item:9,write-the-code:1586',
       'unpriced: codex-auto-review:40,x-model:11',
     ]);
-    expect(bodyOf().split('\n')).toHaveLength(2);
+    expect(bodyOf().split('\n')).toHaveLength(3);
+  });
+
+  it('[ADMK-23] prints the worker run byte for byte: the first line, the read line, the steps line and the extra lines (valid)', () => {
+    const text = traceText({
+      worker: WORKER,
+      model: 'claude-sonnet-5-5',
+      run: WORKER_RUN,
+      outcome: 'handed-off',
+      offPath: 0,
+      usage: REPORTED,
+      record: { ...SAMPLE_RECORD },
+      steps: [
+        { step: 'claim-an-item', seconds: 9 },
+        { step: 'write-the-code', seconds: 1586 },
+      ],
+      read: ['common-knowledge/tracker/markers.md', 'responsibilities/green/write-the-code.md'],
+      extra: ['self-check: clean'],
+    });
+    expect(text).toBe(
+      [
+        'TRACE worker=valorkin/mac/hd-worker-2 model=claude-sonnet-5-5 run=valorkin/mac/hd-worker-2@20261221T181502Z outcome=handed-off off-path=0 tokens=1843210 tokens-in=40211 tokens-cached=1790034 tokens-out=12965 cost=0.3891 price=2026-12-21 usage=reported issue=3611 stage=green round=2 harness=claude stage-since=2026-12-21T17:58:40Z claimed=2026-12-21T18:15:02Z ended=2026-12-21T18:41:37Z agent-s=1210 gates-s=244 heavy-wait-s=95 class=none gate=clean-room',
+        'read: common-knowledge/tracker/markers.md responsibilities/green/write-the-code.md',
+        'steps: claim-an-item:9,write-the-code:1586',
+        'self-check: clean',
+      ].join('\n'),
+    );
+  });
+
+  it('[ADMK-24] prints a job run byte for byte: the job name as stage, round none, an empty read line and unknown stage-since (valid)', () => {
+    const text = traceText({
+      worker: SWEEP,
+      model: 'gpt-6-luna',
+      run: SWEEP_RUN,
+      outcome: 'completed',
+      offPath: 0,
+      usage: reportedUsage(
+        { tokensIn: 61_202, tokensCached: 331_776, tokensOut: 9_135 },
+        0.01400546,
+        '2026-12-21',
+      ),
+      record: {
+        issue: 239,
+        stage: 'sweep',
+        round: 'none',
+        harness: 'codex',
+        stageSince: 'unknown',
+        claimed: '2026-12-21T19:00:00Z',
+        ended: '2026-12-21T19:07:12Z',
+        agentS: 401,
+        gatesS: 0,
+        heavyWaitS: 0,
+        failureClass: 'none',
+        gate: 'none',
+      },
+      steps: [{ step: 'job-lease', seconds: 432 }],
+      read: [],
+      extra: ['self-check: no worktree'],
+    });
+    expect(text).toBe(
+      [
+        'TRACE worker=valorkin/mac/hd-sweep model=gpt-6-luna run=valorkin/mac/hd-sweep@20261221T190000Z outcome=completed off-path=0 tokens=402113 tokens-in=61202 tokens-cached=331776 tokens-out=9135 cost=0.0140 price=2026-12-21 usage=reported issue=239 stage=sweep round=none harness=codex stage-since=unknown claimed=2026-12-21T19:00:00Z ended=2026-12-21T19:07:12Z agent-s=401 gates-s=0 heavy-wait-s=0 class=none gate=none',
+        'read: ',
+        'steps: job-lease:432',
+        'self-check: no worktree',
+      ].join('\n'),
+    );
+  });
+
+  it('[ADMK-25] parses every new field of a printed line, and a line of the first part has the new fields absent (valid, regression)', () => {
+    const parsed = parseMarker({ id: 3, createdAt: AT, body: bodyOf() });
+    expect(parsed).toMatchObject({
+      issue: 3611,
+      stage: 'green',
+      round: 2,
+      harness: 'claude',
+      stageSince: '2026-12-21T17:58:40Z',
+      claimed: '2026-12-21T18:15:02Z',
+      ended: '2026-12-21T18:41:37Z',
+      agentS: 1210,
+      gatesS: 244,
+      heavyWaitS: 95,
+      failureClass: 'none',
+      gate: 'clean-room',
+    });
+    const unknown = traceText(
+      sampleTraceFields({
+        record: {
+          ...SAMPLE_RECORD,
+          round: 'unknown',
+          stageSince: 'unknown',
+          agentS: 'unknown',
+          gatesS: 'unknown',
+          heavyWaitS: 'unknown',
+        },
+        steps: [],
+      }),
+    );
+    expect(parseMarker({ id: 4, createdAt: AT, body: unknown })).toMatchObject({
+      round: 'unknown',
+      stageSince: 'unknown',
+      agentS: 'unknown',
+      gatesS: 'unknown',
+      heavyWaitS: 'unknown',
+    });
+    const first =
+      'TRACE worker=octo/mbp/mbp-worker-1 model=m run=octo/mbp/mbp-worker-1@20261221T181502Z outcome=completed off-path=0 tokens=6 tokens-in=1 tokens-cached=2 tokens-out=3 cost=0.5000 price=2026-12-21 usage=reported';
+    const old = parseMarker({ id: 5, createdAt: AT, body: first });
+    expect(old).toMatchObject({ kind: 'trace', tokens: 6, usage: 'reported' });
+    for (const key of [
+      'issue',
+      'stage',
+      'round',
+      'harness',
+      'stageSince',
+      'claimed',
+      'ended',
+      'agentS',
+      'gatesS',
+      'heavyWaitS',
+      'failureClass',
+      'gate',
+    ]) {
+      expect(old !== undefined && key in old, key).toBe(false);
+    }
+  });
+
+  it('[ADMK-26] drops a value that does not parse and keeps the marker: class=bogus, round=x, agent-s=-3, a bad time (invalid)', () => {
+    const bad = bodyOf()
+      .replace('class=none', 'class=bogus')
+      .replace('round=2', 'round=x')
+      .replace('agent-s=1210', 'agent-s=-3')
+      .replace('claimed=2026-12-21T18:15:02Z', 'claimed=yesterday')
+      .replace('issue=3611', 'issue=abc');
+    const parsed = parseMarker({ id: 3, createdAt: AT, body: bad });
+    expect(parsed).toMatchObject({ kind: 'trace', tokens: 1_843_210, gatesS: 244, stage: 'green' });
+    for (const key of ['failureClass', 'round', 'agentS', 'claimed', 'issue']) {
+      expect(parsed !== undefined && key in parsed, key).toBe(false);
+    }
+  });
+
+  it('[ADMK-27] traceStepsOf gives undefined for a body with no steps line, an empty list for steps: none, and undefined for a bad pair (exceptional)', () => {
+    expect(traceStepsOf('TRACE worker=a\nread: x\nself-check: clean')).toBeUndefined();
+    expect(traceStepsOf('TRACE worker=a\nread: \nsteps: none')).toStrictEqual([]);
+    expect(traceStepsOf(bodyOf())).toStrictEqual([
+      { step: 'claim-an-item', seconds: 9 },
+      { step: 'write-the-code', seconds: 1586 },
+    ]);
+    expect(traceStepsOf('x\nsteps: a:1,b')).toBeUndefined();
+    expect(traceStepsOf('x\nsteps: a:-1')).toBeUndefined();
+    expect(traceStepsOf('x\nsteps: a:b:12')).toStrictEqual([{ step: 'a:b', seconds: 12 }]);
   });
 });

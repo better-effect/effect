@@ -14,6 +14,7 @@ import {
 import { claimForFreeSlots } from '../src/candidates.ts';
 import { PICK_WAIT_MS, gapUsage, isoOf } from '@better-effect/zf-model';
 import { limitOf, releasedLine, traceText } from '@better-effect/zf-process-rules';
+import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import type { Cooldown } from '@better-effect/zf-model';
 import type { ClaimTick } from '../src/claim-types.ts';
 import {
@@ -232,6 +233,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       outcome: 'paused',
       offPath: 0,
       usage: gapUsage('no-telemetry', 'unknown'),
+      record: SAMPLE_RECORD,
+      steps: [],
       read: [],
       extra: [],
     });
@@ -465,6 +468,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       outcome: 'stopped',
       offPath: 0,
       usage: gapUsage('no-telemetry', 'unknown'),
+      record: SAMPLE_RECORD,
+      steps: [],
       read: [],
       extra: ['cause: stopped-by-a-person'],
     });

@@ -169,6 +169,6 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     await lateRun(bench, 1);
     const lines = (traces(bench).at(0) ?? '').split('\n');
     expect(lines[0]).toContain(FIRST_LINE_TAIL);
-    expect(lines[2]).toBe('unpriced: codex-auto-review:40');
+    expect(lines[3]).toBe('unpriced: codex-auto-review:40');
   });
 });

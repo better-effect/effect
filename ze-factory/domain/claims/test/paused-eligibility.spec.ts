@@ -5,6 +5,7 @@ import { continueRun } from '../src/continue-run.ts';
 import { pausedAnswer } from '../src/paused-eligibility.ts';
 import { gapUsage } from '@better-effect/zf-model';
 import { traceText } from '@better-effect/zf-process-rules';
+import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import {
   LIVE_LEASE,
   OTHER_AGENT,
@@ -40,6 +41,8 @@ function pausedComments(plan: string) {
     outcome: 'paused',
     offPath: 0,
     usage: gapUsage('no-telemetry', 'unknown'),
+    record: SAMPLE_RECORD,
+    steps: [],
     read: [],
     extra: [],
   });

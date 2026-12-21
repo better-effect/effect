@@ -1,7 +1,9 @@
 import { costText, countOrNone } from '@better-effect/zf-model';
-import type { RunOutcome, Usage, UsageWord } from '@better-effect/zf-model';
+import type { RunOutcome, StepSpan, Usage, UsageWord } from '@better-effect/zf-model';
+import { recordText, runPartOf, stepsLine } from './trace-record.ts';
+import type { TraceRecord, TraceRunPart } from './trace-record.ts';
 
-export interface TraceMarker {
+export interface TraceMarker extends TraceRunPart {
   readonly kind: 'trace';
   readonly worker: string;
   readonly model: string;
@@ -26,6 +28,8 @@ export interface TraceFields {
   readonly outcome: RunOutcome;
   readonly offPath: number;
   readonly usage: Usage;
+  readonly record: TraceRecord;
+  readonly steps: readonly StepSpan[];
   readonly read: readonly string[];
   readonly extra: readonly string[];
 }
@@ -115,6 +119,7 @@ export function traceOf(fields: ReadonlyMap<string, string>, meta: Meta): TraceM
     offPath,
     tokens,
     ...usagePartOf(fields),
+    ...runPartOf(fields),
     cost,
     ...meta,
   };
@@ -122,7 +127,7 @@ export function traceOf(fields: ReadonlyMap<string, string>, meta: Meta): TraceM
 
 function headOf(fields: TraceFields): string {
   const { usage } = fields;
-  return `TRACE worker=${fields.worker} model=${fields.model} run=${fields.run} outcome=${fields.outcome} off-path=${String(fields.offPath)} tokens=${String(usage.tokens)} tokens-in=${String(usage.tokensIn)} tokens-cached=${String(usage.tokensCached)} tokens-out=${String(usage.tokensOut)} cost=${costText(usage.cost)} price=${usage.price} usage=${usage.usage}`;
+  return `TRACE worker=${fields.worker} model=${fields.model} run=${fields.run} outcome=${fields.outcome} off-path=${String(fields.offPath)} tokens=${String(usage.tokens)} tokens-in=${String(usage.tokensIn)} tokens-cached=${String(usage.tokensCached)} tokens-out=${String(usage.tokensOut)} cost=${costText(usage.cost)} price=${usage.price} usage=${usage.usage} ${recordText(fields.record)}`;
 }
 
 function unpricedLine(usage: Usage): readonly string[] {
@@ -135,6 +140,7 @@ export function traceText(fields: TraceFields): string {
   return [
     headOf(fields),
     `read: ${fields.read.join(' ')}`,
+    stepsLine(fields.steps),
     ...unpricedLine(fields.usage),
     ...fields.extra,
   ].join('\n');

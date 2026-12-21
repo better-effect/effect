@@ -18,6 +18,7 @@ import {
 } from '../src/markers.ts';
 import type { ParsedMarker } from '../src/markers.ts';
 import { noSessionUsage, reportedUsage } from '@better-effect/zf-model';
+import { SAMPLE_RECORD, SAMPLE_STEPS } from '../src/testkit/trace-fixtures.ts';
 
 const NOW = Date.UTC(2026, 11, 18, 10, 0, 0);
 const AGENT = 'octo/mbp/mbp-worker-1';
@@ -281,6 +282,8 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       outcome: 'stopped',
       offPath: 0,
       usage: noSessionUsage('2026-12-21'),
+      record: SAMPLE_RECORD,
+      steps: SAMPLE_STEPS,
       read: [],
       extra: [],
     });
@@ -305,10 +308,12 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       outcome: 'completed',
       offPath: 0,
       usage: reportedUsage({ tokensIn: 1, tokensCached: 2, tokensOut: 3 }, 1.5, '2026-12-21'),
+      record: SAMPLE_RECORD,
+      steps: SAMPLE_STEPS,
       read: ['AGENTS.md', 'ai-sdlc/tasks/a.md'],
       extra: ['guess in a.md: the step'],
     });
-    expect(text.split('\n')).toHaveLength(3);
+    expect(text.split('\n')).toHaveLength(4);
     expect(parseMarker({ id: 3, createdAt: AT, body: text })).toStrictEqual({
       kind: 'trace',
       worker: AGENT,
@@ -323,6 +328,18 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       cost: 1.5,
       price: '2026-12-21',
       usage: 'reported',
+      issue: 3611,
+      stage: 'green',
+      round: 2,
+      harness: 'claude',
+      stageSince: '2026-12-21T17:58:40Z',
+      claimed: '2026-12-21T18:15:02Z',
+      ended: '2026-12-21T18:41:37Z',
+      agentS: 1210,
+      gatesS: 244,
+      heavyWaitS: 95,
+      failureClass: 'none',
+      gate: 'clean-room',
       id: 3,
       createdAt: AT,
     });

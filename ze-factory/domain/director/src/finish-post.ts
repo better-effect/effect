@@ -1,26 +1,28 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { RunOutcome, StateError, Usage } from '@better-effect/zf-model';
+import type { StateError, Usage } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import { patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
+import { runOutcomeOf, traceRecordOf } from './finish-record.ts';
 import { traceBody } from './finish-trace.ts';
-import type { CloseInput, Ending, FinishDeps } from './finish-types.ts';
+import type { CloseInput, FinishDeps } from './finish-types.ts';
 import { fillUsageLater, usageOfEnding, waitsForUsage } from './finish-usage.ts';
 import type { LateTrace } from './finish-usage.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 
-function runOutcomeOf(outcome: Ending['outcome']): RunOutcome {
-  return outcome === 'needs-input' ? 'failed' : outcome;
-}
-
 function traceText(
   c: CloseInput,
   held: Held,
-  input: { readonly check: string; readonly ends: readonly WorktreeEnd[] },
+  input: {
+    readonly check: string;
+    readonly ends: readonly WorktreeEnd[];
+    readonly endedAt: number;
+  },
 ): (usage: Usage) => string {
   const { d, ending } = c;
+  const lines = traceRecordOf(held, ending, input.endedAt);
   const kept = input.ends.flatMap((end) =>
     end.kind === 'kept' ? [`worktree kept: ${end.path} (${end.why})`] : [],
   );
@@ -32,6 +34,8 @@ function traceText(
       outcome: runOutcomeOf(ending.outcome),
       offPath: ending.offPath,
       usage,
+      record: lines.record,
+      steps: lines.steps,
       read: ending.read,
       selfCheck: input.check,
       cause: ending.cause,
@@ -88,7 +92,7 @@ export function postTrace(
     const usage = await ctx.use(usageOfEnding(d, held, { made: c.ending.made, endedAt }));
     if (held.run.finish.tracePosted || c.ending.noWrite) return usage;
     if (!(await ctx.use(hasTrace(d, held)))) {
-      const body = traceText(c, held, input);
+      const body = traceText(c, held, { ...input, endedAt });
       const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, body(usage))));
       if (posted.kind === 'failed') return usage;
       unknownAfter(d, held.run.runId, usage);
