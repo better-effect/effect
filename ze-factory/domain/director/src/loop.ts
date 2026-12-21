@@ -23,6 +23,7 @@ import type {
 } from './loop-context.ts';
 import { refreshCore } from './loop-core.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
+import { heavyQueueOf } from './loop-heavy.ts';
 import { startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
@@ -84,6 +85,7 @@ function begin(
       cell,
       knowledge,
       lock: serialLock(),
+      heavy: heavyQueueOf(plan.config, deps),
       memory,
       commonDir: common.kind === 'ok' ? common.value : path.join(plan.mainClone, '.git'),
     };

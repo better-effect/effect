@@ -48,6 +48,7 @@
     "@better-effect/zf-worktrees": "workspace:*"
   },
   "devDependencies": {
+    "@better-effect/zf-heavy-queue": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*"
   },
   "engines": {

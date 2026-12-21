@@ -24,6 +24,7 @@ import type {
   DirectorFiles,
   Exec,
   GitPort,
+  HeavyLanes,
   Log,
   SignalPort,
   TrackerPort,
@@ -31,6 +32,7 @@ import type {
   TelemetryLayout,
   TelemetryReader,
 } from '@better-effect/zf-ports';
+import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { Result } from '@better-effect/kernel';
 import type { RunSummary, StopSignal, Steps } from './steps.ts';
@@ -67,6 +69,7 @@ export interface WiringContext {
   readonly cell: StateCell;
   readonly knowledge: Knowledge;
   readonly lock: SerialLock;
+  readonly heavy: HeavyQueue;
   readonly memory: LoopMemory;
   readonly commonDir: string;
 }
@@ -88,6 +91,7 @@ export interface LoopDeps {
   readonly cell?: StateCell;
   readonly board: (repository: string) => BoardSource;
   readonly attempts: AttemptLedgerOf;
+  readonly lanes: (width: number) => HeavyLanes;
   readonly telemetry: TelemetryReaderOf;
   readonly token: () => Op<string, TrackerError>;
   readonly ghCalls?: () => number;

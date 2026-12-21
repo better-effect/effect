@@ -7,7 +7,7 @@ import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { sessionDepsOf } from '../src/wiring-deps.ts';
 import { finishDepsOf } from '../src/wiring-finish.ts';
-import { testDeps } from './support/context.ts';
+import { testDeps, testHeavy } from './support/context.ts';
 
 const COMMON_DIR = '/clone/.git';
 
@@ -22,6 +22,7 @@ function contextOf(token: () => Op<string, TrackerError>): WiringContext {
     cell: base.cell,
     knowledge: sampleKnowledge(),
     lock: serialLock(),
+    heavy: testHeavy(base),
     memory: newMemory(),
     commonDir: COMMON_DIR,
   };

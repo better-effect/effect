@@ -15,6 +15,7 @@ import type { PrepareContext, RequestContext } from '@better-effect/zf-work-orde
 import { launchMemory, DEFAULT_SHELL, shellKindOf, endSession } from '@better-effect/zf-sessions';
 import type { LaunchDeps, SessionDeps } from '@better-effect/zf-sessions';
 import type { WiringContext } from './loop-context.ts';
+import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf } from '@better-effect/zf-model';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
@@ -244,7 +245,16 @@ export function prepareContextOf(
   return {
     tracker: c.tracker,
     git: c.git,
-    exec: c.deps.exec,
+    exec: queuedExec(
+      c.heavy,
+      {
+        kind: 'prepare',
+        slot: input.claimed.slot,
+        issue: input.claimed.issue,
+        cancelled: () => false,
+      },
+      c.deps.exec,
+    ),
     files: runFilesFor(c),
     layout: layoutOf(c),
     repository: c.plan.repository,
@@ -279,7 +289,16 @@ export function requestContextOf(
   return {
     tracker: c.tracker,
     git: c.git,
-    exec: c.deps.exec,
+    exec: queuedExec(
+      c.heavy,
+      {
+        kind: 'prepare',
+        slot,
+        issue: recordOf(c, slot)?.run?.issue ?? 0,
+        cancelled: () => false,
+      },
+      c.deps.exec,
+    ),
     files: runFilesFor(c),
     lock: c.lock,
     instance: instanceOf(c),

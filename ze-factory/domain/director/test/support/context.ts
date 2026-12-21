@@ -30,6 +30,8 @@ import type {
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
+import { heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
+import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import { memoryAttempts } from '@better-effect/zf-effects/testkit';
 import { fakeSteps } from './fake-steps.ts';
 import type { FakeSteps } from './fake-steps.ts';
@@ -56,6 +58,13 @@ export interface TestDeps {
   readonly exec: FakeExec;
   readonly steps: FakeSteps;
   readonly cell: StateCell;
+}
+
+export function testHeavy(base: Pick<TestDeps, 'clock' | 'log'>): HeavyQueue {
+  return heavyQueue(
+    { clock: base.clock, log: base.log, lanes: memoryLanes(1), pid: FAKE_PID, home: '/h' },
+    { width: 1, slowWaitMs: 60_000 },
+  );
 }
 
 export function testDeps(over: TestOverrides = {}): TestDeps {
@@ -91,6 +100,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     steps: () => steps,
     tools: { otel: 'otel.ts', worker: 'worker.ts' },
     attempts: () => attempts,
+    lanes: memoryLanes,
     telemetry: fakeTelemetry().of,
     core: () => core,
     tracker: () => tracker,

@@ -1,131 +1,28 @@
-import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-
+import type { Command, Environment, StateError } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
+import { cachedStep } from './gate-cache.ts';
+import { cleanRoomCommandOf } from './clean-room-command.ts';
 import {
   CHANGED_LINT_COMMAND,
-  changedLintCounted,
-  GATE_LIMIT_MS,
-  sameSpec,
-  PREFLIGHT_LOG_DIR,
+  RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
+  VOCABULARY_COMMAND,
   changedLintPassed,
   cleanRoomPassed,
-  failedSpecs,
-  sessionPushed,
   gateEnv,
   gatesOf,
-  groupLogFileOf,
-  groupLogOf,
-  parsePreflight,
-  preflightVerdict,
-  timedOutSpecs,
+  sessionPushed,
 } from './gate-parse.ts';
-import { cleanRoomCommandOf } from './clean-room-command.ts';
-import type { GateName, GroupLine } from './gate-parse.ts';
-import type {
-  StateError,
-  TrackerError,
-  DeniedVariables,
-  Command,
-  Environment,
-} from '@better-effect/zf-model';
-import type { Exec, GitPort } from '@better-effect/zf-ports';
+import type { GateName } from './gate-parse.ts';
+import { LINT_NOT_ZERO, preflight } from './gate-preflight.ts';
+import { failed, followUp, runOf } from './gate-run.ts';
+import type { Gate } from './gate-run.ts';
+import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
 
-export interface GateCommands {
-  readonly redScope: Command;
-  readonly cleanRoom: Command;
-  readonly cacheFolder: string;
-}
-export interface GateDeps {
-  readonly exec: Exec;
-  readonly git: GitPort;
-  readonly readText: (file: string) => Op<string | undefined, StateError>;
-  readonly exists: (file: string) => Op<boolean>;
-  readonly env: Environment;
-  readonly denied: DeniedVariables;
-}
-export interface GateInput {
-  readonly state: 'red' | 'green';
-  readonly issue: number;
-  readonly worktree: string;
-  readonly mainClone: string;
-  readonly runDir: string;
-  readonly round: number;
-  readonly expectedRedFailures: boolean;
-  readonly repository: string;
-  readonly pull:
-    | { readonly number: number; readonly branch: string; readonly body: string }
-    | undefined;
-  readonly commands: GateCommands;
-  readonly token: () => Op<string, TrackerError>;
-  readonly stopped: () => boolean;
-}
-export type GateResult =
-  | { readonly kind: 'pass'; readonly head: string }
-  | { readonly kind: 'nothing-to-push' }
-  | {
-      readonly kind: 'follow-up';
-      readonly gate: GateName;
-      readonly why: string;
-      readonly logs: readonly string[];
-    }
-  | { readonly kind: 'failed'; readonly cause: string };
-type Step = Exclude<GateResult, { readonly kind: 'pass' }> | { readonly kind: 'ok' };
-interface Gate {
-  readonly d: GateDeps;
-  readonly i: GateInput;
-  readonly env: Environment;
-}
-interface Ran {
-  readonly code: number;
-  readonly stdout: string;
-  readonly stderr: string;
-  readonly log: string;
-}
-
-function logOf(g: Gate, name: string): string {
-  return path.join(g.i.runDir, 'logs', `gate-${String(g.i.round)}-${name}.log`);
-}
-
-function followUp(gate: GateName, why: string, logs: readonly string[] = []): Step {
-  return { kind: 'follow-up', gate, why, logs };
-}
-
-function failed(cause: string): Step {
-  return { kind: 'failed', cause };
-}
-
-function runOf(
-  g: Gate,
-  name: string,
-  command: Command,
-  extra: Environment = {},
-  cwd: string = g.i.worktree,
-): Op<Ran> {
-  return op('gate-command')(async (ctx) => {
-    const [program = '', ...args] = command;
-    const log = logOf(g, name);
-    const result = await ctx.use(
-      attempt(
-        g.d.exec({
-          command: program,
-          args,
-          cwd,
-          env: { ...g.env, ...extra },
-          timeout: GATE_LIMIT_MS,
-          logFile: log,
-        }),
-      ),
-    );
-    if (result.kind !== 'ok') return { code: -1, stdout: '', stderr: result.error.message, log };
-    const read = await ctx.use(attempt(g.d.readText(log)));
-    const stdout =
-      read.kind === 'ok' && read.value !== undefined ? read.value : result.value.stdout;
-    return { ...result.value, stdout, log };
-  });
-}
+export type { GateCommands, GateDeps, GateInput, GateResult } from './gate-types.ts';
 
 function cleanTree(g: Gate): Op<Step> {
   return op('gate-clean-tree')(async (ctx) => {
@@ -184,88 +81,12 @@ function remoteMoved(g: Gate): Op<Step> {
   });
 }
 
-function rerunTimedOut(g: Gate, ran: Ran, group: string): Op<boolean> {
-  return op('gate-rerun-timed-out')(async (ctx) => {
-    const files = timedOutSpecs(groupLogOf(ran.stdout, group));
-    if (files.length === 0) return false;
-    const rerun = await ctx.use(
-      runOf(g, `rerun-${group}`, [
-        'node',
-        `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`,
-        'run',
-        ...files,
-      ]),
-    );
-    return rerun.code === 0;
-  });
-}
-
-function repositoryLint(g: Gate): Op<readonly string[] | undefined> {
-  return op('gate-repository-lint')(async (ctx) => {
-    const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'repository.log');
-    const text = await ctx.use(attempt(g.d.readText(file)));
-    const log = text.kind === 'ok' && text.value !== undefined ? text.value : '';
-    if (changedLintCounted(log)) return changedLintPassed(log) ? undefined : [];
-    const own = await ctx.use(runOf(g, 'changed-lint', CHANGED_LINT_COMMAND));
-    return own.code === 0 && changedLintPassed(own.stdout) ? undefined : [own.log];
-  });
-}
-
-function settledGroups(g: Gate, ran: Ran): Op<readonly GroupLine[]> {
-  return op('gate-settled-groups')(async (ctx) => {
-    let groups = parsePreflight(ran.stdout);
-    for (const line of groups.filter((entry) => !entry.ok)) {
-      if (await ctx.use(rerunTimedOut(g, ran, line.name))) {
-        groups = groups.map((entry) => (entry.name === line.name ? { ...entry, ok: true } : entry));
-      }
-    }
-    return groups;
-  });
-}
-
-function redFailuresOutside(g: Gate, ran: Ran): Op<readonly string[]> {
-  return op('gate-red-failures-outside')(async (ctx) => {
-    const file = path.join(g.i.worktree, PREFLIGHT_LOG_DIR, 'affected.log');
-    const read = await ctx.use(attempt(g.d.readText(file)));
-    const log =
-      read.kind === 'ok' && read.value !== undefined
-        ? read.value
-        : groupLogOf(ran.stdout, 'affected');
-    const failing = failedSpecs(log);
-    if (failing.length === 0) return [];
-    const changed = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
-    if (changed.kind === 'failed') return failing;
-    const files = changed.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
-    return failing.filter((spec) => !files.some((name) => sameSpec(spec, name)));
-  });
-}
-
-function preflight(g: Gate): Op<Step> {
-  return op('gate-preflight')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'preflight', ['pnpm', 'preflight']));
-    if (parsePreflight(ran.stdout).length === 0)
-      return failed('gate-output: preflight printed no group line');
-    const groups = await ctx.use(settledGroups(g, ran));
-    const verdict = preflightVerdict(g.i.state, groups, g.i.expectedRedFailures);
-    if (verdict.kind === 'fail') {
-      const file = groupLogFileOf(ran.stdout, verdict.group);
-      return followUp('preflight', `the group ${verdict.group} failed`, [
-        ran.log,
-        ...(file === undefined ? [] : [file]),
-      ]);
-    }
-    const lint = await ctx.use(repositoryLint(g));
-    if (lint !== undefined)
-      return followUp('preflight', 'changed-lint did not report 0 findings', [ran.log, ...lint]);
-    if (verdict.kind !== 'red-check') return { kind: 'ok' };
-    const outside = await ctx.use(redFailuresOutside(g, ran));
-    return outside.length === 0
+function changedLint(g: Gate): Op<Step> {
+  return op('gate-changed-lint')(async (ctx) => {
+    const ran = await ctx.use(runOf(g, 'changed-lint', CHANGED_LINT_COMMAND));
+    return ran.code === 0 && changedLintPassed(ran.stdout)
       ? { kind: 'ok' }
-      : followUp(
-          'preflight',
-          `the group affected failed in specs that the RED commits did not change: ${outside.join(', ')}`,
-          [ran.log],
-        );
+      : followUp('changed-lint', LINT_NOT_ZERO, [ran.log]);
   });
 }
 
@@ -332,30 +153,16 @@ function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
       return remoteMoved(g);
     case 'preflight':
       return preflight(g);
+    case 'changed-lint':
+      return changedLint(g);
     case 'red-lint-types':
-      return plain(g, name, [
-        'pnpm',
-        'nx',
-        'affected',
-        '-t',
-        'lint,typecheck,build',
-        '--base=origin/main',
-      ]);
+      return plain(g, name, RED_LINT_TYPES_COMMAND);
     case 'clean-room':
       return cleanRoom(g);
     case 'red-scope':
       return redScope(g, head);
     case 'vocabulary':
-      return plain(g, name, [
-        'pnpm',
-        'nx',
-        'run-many',
-        '-t',
-        'vocabulary',
-        '-p',
-        'tools',
-        '--output-style=static',
-      ]);
+      return plain(g, name, VOCABULARY_COMMAND);
     default:
       return name satisfies never;
   }
@@ -364,16 +171,18 @@ function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('run-gates')(async (ctx) => {
     const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
+    const notes: string[] = [];
     for (const name of gatesOf(i.state)) {
       const head = await ctx.use(attempt(d.git.head(i.worktree)));
       if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
-      const step = await ctx.use(gateStep(g, name, head.value));
+      const found = await ctx.use(cachedStep(g, name, head.value, gateStep(g, name, head.value)));
       if (i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
-      if (step.kind !== 'ok') return step;
+      if (found.step.kind !== 'ok') return found.step;
+      if (found.note !== undefined) notes.push(found.note);
     }
     const head = await ctx.use(attempt(d.git.head(i.worktree)));
     return head.kind === 'ok'
-      ? { kind: 'pass', head: head.value }
+      ? { kind: 'pass', head: head.value, notes }
       : { kind: 'failed', cause: `git: ${head.error.message}` };
   });
 }

@@ -16,7 +16,8 @@ import { releaseClaim } from './finish-release.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
 import { runGates, sessionPushCheck } from '@better-effect/zf-gates';
-import type { GateInput, GateResult } from '@better-effect/zf-gates';
+import type { GateDeps, GateInput, GateResult } from '@better-effect/zf-gates';
+import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { patchSlot } from '@better-effect/zf-state';
 
 export interface ActInput {
@@ -122,7 +123,9 @@ function gateInputOf(
 ): GateInput {
   return {
     state,
+    slot: held.slot.slot,
     issue: held.run.issue,
+    runID: held.run.runId,
     worktree: held.run.worktree?.path ?? '',
     mainClone: a.d.mainClone,
     runDir: held.run.runDir,
@@ -165,28 +168,38 @@ function nothingToPush(a: ActInput, held: Held, at: number): Op<Step, StateError
   });
 }
 
+function gateDepsOf(a: ActInput, held: Held, runner: string | undefined): GateDeps {
+  const { d } = a;
+  const slot = held.slot.slot;
+  return {
+    exec: queuedExec(
+      d.gating.queue,
+      { kind: 'gate', slot, issue: held.run.issue, cancelled: () => d.stopped(slot) },
+      d.exec,
+    ),
+    git: d.git,
+    readText: d.readText,
+    exists: d.exists,
+    env: d.env,
+    denied: d.denied,
+    passes: d.gating.passes,
+    runner,
+    now: () => d.clock.now(),
+    log: d.log,
+  };
+}
+
 const gates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
     const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
     if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
     const pull = await ctx.use(pullOf(a, held));
+    const runner = await ctx.use(a.d.gating.runner());
     const outcome = await ctx.use(
-      a.d.gateLock.run(
-        runGates(
-          {
-            exec: a.d.exec,
-            git: a.d.git,
-            readText: a.d.readText,
-            exists: a.d.exists,
-            env: a.d.env,
-            denied: a.d.denied,
-          },
-          gateInputOf(a, held, state, pull),
-        ),
-      ),
+      runGates(gateDepsOf(a, held, runner), gateInputOf(a, held, state, pull)),
     );
-    if (outcome.kind === 'pass') return GO;
+    if (outcome.kind === 'pass') return { kind: 'go', extra: outcome.notes };
     if (outcome.kind === 'nothing-to-push') return ctx.use(nothingToPush(a, held, at));
     if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));
     const stopped = outcome.cause === 'stopped-by-a-person';
@@ -325,14 +338,8 @@ const effects: Stage = (a, held) =>
 
 const STAGES: readonly Stage[] = Object.freeze([ownership, sessionPush, gates, effects]);
 
-export function act(a: ActInput): Op<Step, StateError> {
-  return op<{ errors: StateError }>('finish-act')(async (ctx) => {
-    for (const stage of STAGES) {
-      const held = heldOf(a.d, a.r.slot);
-      if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
-      const step = await ctx.use(stage(a, held));
-      if (step.kind !== 'go') return step;
-    }
+function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
+  return op<{ errors: StateError }>('finish-closing')(async (ctx) => {
     const { result } = a;
     if (result.outcome === 'needs-input') {
       await ctx.use(patchSlot(a.d.state, a.r.slot, (record) => ({ ...record, phase: 'running' })));
@@ -354,10 +361,24 @@ export function act(a: ActInput): Op<Step, StateError> {
         made: a.r.from === 'made',
         moved: result.effects.some((effect) => MOVING.includes(effect.kind)),
         keepWorktree: a.r.keepWorktree ?? false,
-        extra: a.r.traceExtra ?? [],
+        extra: [...(a.r.traceExtra ?? []), ...notes],
         read: result.trace.read,
         offPath: result.trace.offPath,
       }),
     };
+  });
+}
+
+export function act(a: ActInput): Op<Step, StateError> {
+  return op<{ errors: StateError }>('finish-act')(async (ctx) => {
+    const notes: string[] = [];
+    for (const stage of STAGES) {
+      const held = heldOf(a.d, a.r.slot);
+      if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
+      const step = await ctx.use(stage(a, held));
+      if (step.kind !== 'go') return step;
+      notes.push(...(step.extra ?? []));
+    }
+    return ctx.use(closing(a, notes));
   });
 }

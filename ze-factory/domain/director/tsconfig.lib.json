@@ -36,6 +36,9 @@
       "path": "../jobs/tsconfig.lib.json"
     },
     {
+      "path": "../heavy-queue/tsconfig.lib.json"
+    },
+    {
       "path": "../../contracts/harness/tsconfig.lib.json"
     },
     {

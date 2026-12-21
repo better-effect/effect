@@ -1,110 +1,28 @@
 import { describe, expect, it } from '@rstest/core';
-import { err, ok, run } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
-import type { StateError, DeniedVariables } from '@better-effect/zf-model';
+import { err, run } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
 import { runGates, sessionPushCheck } from '../src/gates.ts';
-import type { GateDeps, GateInput, GateResult } from '../src/gates.ts';
 import {
-  fakeExec,
   FAKE_SHA,
   fakeGit,
   SAMPLE_MAIN_CLONE,
   SAMPLE_REPOSITORY,
   SAMPLE_RUN_DIR,
 } from '@better-effect/zf-testkit';
-import type { ExecRule, GitSeed } from '@better-effect/zf-testkit';
-
-const DENIED: DeniedVariables = Object.freeze({
-  names: Object.freeze([
-    'CLAUDECODE',
-    'CLAUDE_CODE_MESSAGING_SOCKET',
-    'CLAUDE_CODE_MESSAGING_TOKEN',
-  ]),
-  prefixes: Object.freeze(['CLAUDE_CODE_']),
-});
-const WORKTREE = '/work/wt';
-const GOOD_PREFLIGHT = [
-  'build-lint  1.0s  ok',
-  'affected  2.0s  ok',
-  'repository  3.0s  ok',
-  'no-stubs  4.0s  ok',
-].join('\n');
-const LINT_LOG = 'changed-lint: scanned 3 files, 0 findings';
-const LINT_FILE = `${WORKTREE}/.nx/preflight-logs/repository.log`;
-const CLEAN_ROOM = 'clean-room: 0 shared lines';
-
-function text(value: string | undefined): () => Op<string | undefined, StateError> {
-  return () => async () => Promise.resolve(ok(value));
-}
-
-function rulesOf(patch: readonly ExecRule[] = []): readonly ExecRule[] {
-  return [
-    ...patch,
-    { match: ['pnpm', 'preflight'], output: { stdout: GOOD_PREFLIGHT } },
-    { match: ['git', 'rev-list'], output: { stdout: '' } },
-    { match: ['pnpm', 'nx'] },
-    { match: ['node', 'clean-room'], output: { stdout: CLEAN_ROOM } },
-    { match: ['node', '--conditions=@better-effect/source'] },
-    { match: ['node'] },
-  ];
-}
-
-interface Setup {
-  readonly rules?: readonly ExecRule[];
-  readonly git?: GitSeed;
-  readonly files?: Readonly<Record<string, string>>;
-  readonly input?: Partial<GateInput>;
-  readonly env?: Readonly<Record<string, string>>;
-  readonly present?: readonly string[];
-}
-
-function setup(s: Setup = {}) {
-  const exec = fakeExec(rulesOf(s.rules));
-  const git = fakeGit({ commits: 1, ...s.git });
-  const files: Readonly<Record<string, string>> = { [LINT_FILE]: LINT_LOG, ...s.files };
-  const deps: GateDeps = {
-    exec,
-    git,
-    readText: (file) => text(files[file])(),
-    exists: (file) => async () => Promise.resolve(ok((s.present ?? []).includes(file))),
-    env: { PATH: '/bin', GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret2', ...s.env },
-    denied: DENIED,
-  };
-  const input: GateInput = {
-    state: 'green',
-    issue: 3570,
-    worktree: WORKTREE,
-    mainClone: SAMPLE_MAIN_CLONE,
-    runDir: SAMPLE_RUN_DIR,
-    round: 1,
-    expectedRedFailures: false,
-    repository: SAMPLE_REPOSITORY,
-    pull: undefined,
-    commands: {
-      redScope: ['node', 'red-scope.ts'],
-      cleanRoom: ['node', 'clean-room', '{mainClone}'],
-      cacheFolder: '.nx/cache',
-    },
-    token: () => async () => Promise.resolve(ok('tok')),
-    stopped: () => false,
-    ...s.input,
-  };
-  return { deps, input, exec, git };
-}
-
-async function gate(s: Setup = {}): Promise<{ result: GateResult; s: ReturnType<typeof setup> }> {
-  const made = setup(s);
-  const outcome = await run(runGates(made.deps, made.input));
-  const result: GateResult =
-    outcome.kind === 'ok' ? outcome.value : { kind: 'failed', cause: `runGates ${outcome.kind}` };
-  return { result, s: made };
-}
+import {
+  CLEAN_ROOM,
+  GOOD_PREFLIGHT,
+  LINT_ARGS,
+  LINT_FILE,
+  WORKTREE,
+  gate,
+  setup,
+} from './support/gate-bench.ts';
 
 describe('gates: unit tests generated from this BDD description: Given a worktree on an issue branch When the gates run Then each gate gives its result', () => {
   it('[GAT-01] passes with the head sha when every green gate is clean', async () => {
     const { result, s } = await gate();
-    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
     expect(s.exec.calls.map((call) => call.command)).toContain('pnpm');
   });
 
@@ -119,7 +37,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
         },
       },
     });
-    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
     expect(s.exec.calls.map((call) => call.args)).toContainEqual([
       'clean-room',
       SAMPLE_MAIN_CLONE,
@@ -132,7 +50,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: '' } }],
       files: { [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`]: GOOD_PREFLIGHT },
     });
-    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
   });
 
   it('[GAT-02] returns a follow-up for clean-tree when files are uncommitted', async () => {
@@ -317,42 +235,29 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
-  it('[GAT-14] returns a follow-up when the changed-lint log is missing', async () => {
-    const { result } = await gate({ files: { [LINT_FILE]: '' } });
-    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
-  });
-
-  it('[GAT-14B] the repository log holds no changed-lint count because nx hid the output of a passed task: the runner runs changed-lint itself, and 0 findings pass (valid)', async () => {
-    const { result, s } = await gate({
-      files: { [LINT_FILE]: 'NX   Successfully ran targets' },
-      rules: [
-        {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
-          output: { stdout: 'changed-lint: 1 files, 0 findings' },
-        },
-      ],
-    });
-    expect(result.kind).not.toBe('follow-up');
+  it('[GAT-14] the repository log of the preflight holds no changed-lint count: the changed-lint gate before it stands and the runner runs changed-lint once (valid)', async () => {
+    const { result, s } = await gate({ files: { [LINT_FILE]: '' } });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
     expect(
       s.exec.calls
         .filter((call) => call.args.includes('tools:changed-lint'))
         .map((call) => call.args),
-    ).toStrictEqual([['nx', 'run', 'tools:changed-lint', '--output-style=static']]);
+    ).toStrictEqual([LINT_ARGS]);
   });
 
-  it('[GAT-14E] a diff with no file to lint passes: changed-lint prints "0 files", in the repository log or in the runner own run (valid)', async () => {
+  it('[GAT-14E] a diff with no file to lint passes: changed-lint prints "0 files", in the gate output or in the repository log (valid)', async () => {
     const logged = await gate({ files: { [LINT_FILE]: 'changed-lint: 0 files' } });
-    expect(logged.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    expect(logged.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
     const own = await gate({
       files: { [LINT_FILE]: '' },
       rules: [
         {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          match: ['pnpm', ...LINT_ARGS],
           output: { stdout: '> nx run tools:changed-lint\nchanged-lint: 0 files\n NX   ok' },
         },
       ],
     });
-    expect(own.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    expect(own.result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
   });
 
   it('[GAT-14F] "0 files" beside a count of findings does not hide the findings, and "10 files" alone is no count (invalid)', async () => {
@@ -361,60 +266,45 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
     expect(mixed.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
     const other = await gate({
-      files: { [LINT_FILE]: 'changed-lint: 10 files' },
-      rules: [
-        {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
-          output: { stdout: 'changed-lint: 10 files' },
-        },
-      ],
+      rules: [{ match: ['pnpm', ...LINT_ARGS], output: { stdout: 'changed-lint: 10 files' } }],
     });
-    expect(other.result).toMatchObject({
+    expect(other.result).toStrictEqual({
       kind: 'follow-up',
-      gate: 'preflight',
+      gate: 'changed-lint',
       why: 'changed-lint did not report 0 findings',
+      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-changed-lint.log`],
     });
   });
 
-  it('[GAT-14C] the runner own changed-lint run reports findings or exits with an error: a follow-up names changed-lint (invalid, exceptional)', async () => {
-    const found = await gate({
-      files: { [LINT_FILE]: '' },
-      rules: [
-        {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
-          output: { stdout: 'changed-lint: 1 files, 2 findings', code: 1 },
-        },
-      ],
-    });
-    expect(found.result).toMatchObject({
-      kind: 'follow-up',
-      gate: 'preflight',
-      why: 'changed-lint did not report 0 findings',
-    });
+  it('[GAT-14C] the changed-lint run reports findings, or exits with an error although it printed 0 findings, or cannot start: the follow-up names changed-lint (invalid, exceptional)', async () => {
+    const outputs = [
+      { stdout: 'changed-lint: 1 files, 2 findings', code: 1 },
+      { stdout: 'changed-lint: 1 files, 0 findings', code: 1 },
+    ];
+    for (const output of outputs) {
+      const found = await gate({ rules: [{ match: ['pnpm', ...LINT_ARGS], output }] });
+      expect(found.result).toMatchObject({
+        kind: 'follow-up',
+        gate: 'changed-lint',
+        why: 'changed-lint did not report 0 findings',
+      });
+    }
     const broken = await gate({
-      files: { [LINT_FILE]: '' },
-      rules: [
-        {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
-          output: { stdout: 'changed-lint: 1 files, 0 findings', code: 1 },
-        },
-      ],
+      rules: [{ match: ['pnpm', ...LINT_ARGS], error: 'not-installed' }],
     });
-    expect(broken.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+    expect(broken.result).toMatchObject({ kind: 'follow-up', gate: 'changed-lint' });
   });
 
-  it('[GAT-14D] the runner own changed-lint run reports findings: the follow-up attaches the log of that run after the preflight log, so the worker sees the findings (invalid)', async () => {
+  it('[GAT-14D] the follow-up of a failed changed-lint run attaches the log of that run, so the worker sees the findings (invalid)', async () => {
     const { result } = await gate({
-      files: { [LINT_FILE]: '' },
       rules: [
         {
-          match: ['pnpm', 'nx', 'run', 'tools:changed-lint', '--output-style=static'],
+          match: ['pnpm', ...LINT_ARGS],
           output: { stdout: 'changed-lint: 1 files, 2 findings', code: 1 },
         },
       ],
     });
     expect(result.kind === 'follow-up' ? result.logs : []).toStrictEqual([
-      `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
       `${SAMPLE_RUN_DIR}/logs/gate-1-changed-lint.log`,
     ]);
   });
@@ -423,7 +313,12 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const { result } = await gate({
       files: { [LINT_FILE]: 'changed-lint: scanned 3 files, 2 findings' },
     });
-    expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+    expect(result).toStrictEqual({
+      kind: 'follow-up',
+      gate: 'preflight',
+      why: 'changed-lint did not report 0 findings',
+      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+    });
   });
 
   it('[GAT-16] returns a follow-up when the clean room does not print 0 shared lines', async () => {
@@ -501,7 +396,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
 
   it('[GAT-20A] the first RED push has no PR: the red scope gets the token, the repository, the issue branch and a body that links the issue (valid)', async () => {
     const { result, s } = await gate({ input: { state: 'red', pull: undefined } });
-    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
     const call = s.exec.calls.find((entry) => entry.args.includes('red-scope.ts'));
     expect(call?.cwd).toBe(SAMPLE_MAIN_CLONE);
     expect(call?.env).toMatchObject({

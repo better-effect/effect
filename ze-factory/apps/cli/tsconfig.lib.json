@@ -100,6 +100,9 @@
     },
     {
       "path": "../../support/testkit/tsconfig.lib.json"
+    },
+    {
+      "path": "../../domain/heavy-queue/tsconfig.lib.json"
     }
   ]
 }

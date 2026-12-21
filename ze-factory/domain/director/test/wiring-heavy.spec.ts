@@ -1,0 +1,244 @@
+import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_CLOCK, err, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { DROPPED_TEXT, heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
+import { ExecError, HOME_VARIABLE, StateError, serialLock, valueOp } from '@better-effect/zf-model';
+import type { ExecInput, ExecOutput, HeavyLanes, LaneHolder } from '@better-effect/zf-ports';
+import {
+  SAMPLE_ISSUE,
+  SAMPLE_SLOT,
+  fakeExec,
+  sampleKnowledge,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import type { FakeExec } from '@better-effect/zf-testkit';
+import { sampleClaimed } from '@better-effect/zf-claims/testkit';
+import { newMemory } from '../src/loop-context.ts';
+import type { WiringContext } from '../src/loop-context.ts';
+import { heavyQueueOf } from '../src/loop-heavy.ts';
+import { prepareContextOf, requestContextOf } from '../src/wiring-deps.ts';
+import { testDeps } from './support/context.ts';
+import type { TestDeps } from './support/context.ts';
+
+const OTHER_SLOT = 'mbp-worker-2';
+const OTHER_ISSUE = 77;
+const HOLD_MS = 15;
+const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
+
+function heavyOf(base: TestDeps, lanes: HeavyLanes, width = 1) {
+  return heavyQueue(
+    { clock: DEFAULT_CLOCK, log: base.log, lanes, pid: 1, home: '/h' },
+    { width, slowWaitMs: 600_000, pollMs: 1 },
+  );
+}
+
+function contextOf(over: { readonly width?: number } = {}): {
+  readonly c: WiringContext;
+  readonly base: TestDeps;
+  readonly exec: FakeExec;
+} {
+  const base = testDeps({
+    state: sampleState({
+      slots: [
+        sampleSlot({ phase: 'running', run: sampleRun() }),
+        sampleSlot({ slot: OTHER_SLOT, phase: 'running', run: sampleRun({ issue: OTHER_ISSUE }) }),
+      ],
+    }),
+  });
+  const width = over.width ?? 1;
+  const exec = fakeExec([{ match: ['pnpm'] }, { match: ['git'] }]);
+  const c: WiringContext = {
+    plan: base.plan,
+    deps: { ...base.deps, exec },
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge(),
+    lock: serialLock(),
+    memory: newMemory(),
+    commonDir: '/clone/.git',
+    heavy: heavyOf(base, memoryLanes(width), width),
+  };
+  return { c, base, exec };
+}
+
+function overlapExec(): {
+  readonly exec: (input: ExecInput) => Op<ExecOutput, ExecError>;
+  readonly peak: () => number;
+  readonly done: () => number;
+} {
+  let active = 0;
+  let peak = 0;
+  let done = 0;
+  return {
+    exec: () =>
+      op<{ errors: ExecError }>('overlap-exec')(async (ctx) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await ctx.sleep(HOLD_MS);
+        active -= 1;
+        done += 1;
+        return { code: 0, stdout: '', stderr: '' };
+      }),
+    peak: () => peak,
+    done: () => done,
+  };
+}
+
+function prepareExec(c: WiringContext, slot: string, issue: number, signal = { aborted: false }) {
+  return prepareContextOf(c, {
+    claimed: sampleClaimed({ slot, issue }),
+    base: BASE,
+    signal,
+  }).exec;
+}
+
+describe('wiring-heavy: unit tests generated from this BDD description: Given a wiring context with a heavy queue of width 1, When the prepare context and the request context build their exec, Then a pnpm command of a prepare step or a plan measure waits in the queue as kind prepare for the slot and the issue of the run, a git command never waits, a waiting command of an aborted run is dropped with the heavy queue error, two slots never run two heavy commands at once, the loop builds the queue from the config with the lanes of the caller and the host pid, and a lane that cannot be used lets the command run', () => {
+  it('[ADWH-01] a pnpm command of the prepare context is queued as a prepare job of its slot and issue, and a git command is not queued (valid)', async () => {
+    const { c, base, exec: calls } = contextOf();
+    const exec = prepareExec(c, SAMPLE_SLOT, SAMPLE_ISSUE);
+    await run(
+      exec({ command: 'pnpm', args: ['install'], timeout: 1000, logFile: '/r/prepare-1.log' }),
+    );
+    await run(exec({ command: 'git', args: ['status'], timeout: 1000 }));
+    expect(base.log.events.map((event) => [event.slot, event.event, event.detail])).toStrictEqual([
+      [
+        SAMPLE_SLOT,
+        'heavy-queued',
+        { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
+      ],
+      [SAMPLE_SLOT, 'heavy-started', { waitMs: 0, lane: 0 }],
+      [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok' })],
+    ]);
+    expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
+  });
+
+  it('[ADWH-02] a pnpm command of the request context is queued as a prepare job with the issue of the run of the slot, and issue 0 when the slot holds no run (valid, exceptional)', async () => {
+    const { c, base } = contextOf();
+    const input: ExecInput = { command: 'pnpm', args: ['nx', 'show'], timeout: 1000 };
+    await run(requestContextOf(c, OTHER_SLOT, { aborted: false }).exec(input));
+    await run(requestContextOf(c, 'nobody', { aborted: false }).exec(input));
+    const queued = base.log.events.filter((event) => event.event === 'heavy-queued');
+    expect(
+      queued.map((event) => [event.slot, event.detail?.['kind'], event.detail?.['issue']]),
+    ).toStrictEqual([
+      [OTHER_SLOT, 'prepare', OTHER_ISSUE],
+      ['nobody', 'prepare', 0],
+    ]);
+  });
+
+  it('[ADWH-03] with width 1 two slots that prepare together never run two heavy commands at once (valid)', async () => {
+    const { c } = contextOf();
+    const probe = overlapExec();
+    const wired = { ...c, deps: { ...c.deps, exec: probe.exec } };
+    const results = await Promise.all([
+      run(
+        prepareExec(
+          wired,
+          SAMPLE_SLOT,
+          SAMPLE_ISSUE,
+        )({ command: 'pnpm', args: ['a'], timeout: 1000 }),
+      ),
+      run(
+        prepareExec(
+          wired,
+          OTHER_SLOT,
+          OTHER_ISSUE,
+        )({ command: 'pnpm', args: ['b'], timeout: 1000 }),
+      ),
+      run(
+        requestContextOf(wired, 'third', { aborted: false }).exec({
+          command: 'pnpm',
+          args: ['c'],
+          timeout: 1000,
+        }),
+      ),
+    ]);
+    expect(results.map((result) => result.kind)).toStrictEqual(['ok', 'ok', 'ok']);
+    expect(probe.done()).toBe(3);
+    expect(probe.peak()).toBe(1);
+  });
+
+  it('[ADWH-04] a waiting command whose run is aborted is dropped with the heavy queue error and never runs (invalid)', async () => {
+    const { c } = contextOf();
+    const probe = overlapExec();
+    const wired = { ...c, deps: { ...c.deps, exec: probe.exec } };
+    const signal = { aborted: false };
+    const first = run(
+      prepareExec(
+        wired,
+        SAMPLE_SLOT,
+        SAMPLE_ISSUE,
+      )({ command: 'pnpm', args: ['a'], timeout: 1000 }),
+    );
+    const second = run(
+      prepareContextOf(wired, {
+        claimed: sampleClaimed({ slot: OTHER_SLOT }),
+        base: BASE,
+        signal,
+      }).exec({
+        command: 'pnpm',
+        args: ['b'],
+        timeout: 1000,
+        abort: signal,
+      }),
+    );
+    signal.aborted = true;
+    const dropped = await second;
+    expect((await first).kind).toBe('ok');
+    expect(dropped.kind).toBe('failure');
+    expect(dropped.kind === 'failure' ? dropped.error : undefined).toStrictEqual(
+      new ExecError({ message: DROPPED_TEXT, command: ['pnpm', 'b'], reason: 'failed' }),
+    );
+    expect(probe.done()).toBe(1);
+  });
+
+  it('[ADWH-05] a lane folder that cannot be used lets the command run without a lane (exceptional)', async () => {
+    const { c, base } = contextOf();
+    const broken: HeavyLanes = {
+      take: () => async () =>
+        Promise.resolve(
+          err(new StateError({ message: 'no folder', file: 'lane-0.json', problems: ['denied'] })),
+        ),
+    };
+    const wired = { ...c, heavy: heavyOf(base, broken) };
+    const result = await run(
+      prepareExec(
+        wired,
+        SAMPLE_SLOT,
+        SAMPLE_ISSUE,
+      )({ command: 'pnpm', args: ['a'], timeout: 1000 }),
+    );
+    expect(result.kind).toBe('ok');
+  });
+
+  it('[ADWH-06] the loop builds the queue from the heavy queue config, the lanes of the caller, the pid and the runner home of the host (valid)', async () => {
+    const base = testDeps();
+    const widths: number[] = [];
+    const holders: LaneHolder[] = [];
+    const lanes = (width: number): HeavyLanes => {
+      widths.push(width);
+      const inner = memoryLanes(width);
+      return {
+        take: (holder) => {
+          holders.push(holder);
+          return inner.take(holder);
+        },
+      };
+    };
+    const queue = heavyQueueOf(
+      { ...base.plan.config, heavyQueue: { width: 3, slowWaitMinutes: 4 } },
+      { ...base.deps, lanes, env: { [HOME_VARIABLE]: '/runner-home' } },
+    );
+    const request = { kind: 'gate', slot: 'one', issue: 5, label: 'x.log' } as const;
+    const queued = await run(queue.run(request, () => false, valueOp('ran')));
+    expect(widths).toStrictEqual([3]);
+    expect(queued.kind === 'ok' ? queued.value.kind : 'none').toBe('ran');
+    expect(
+      holders.map((holder) => [holder.pid, holder.home, holder.slot, holder.issue]),
+    ).toStrictEqual([[base.deps.host.pid, '/runner-home', 'one', 5]]);
+  });
+});

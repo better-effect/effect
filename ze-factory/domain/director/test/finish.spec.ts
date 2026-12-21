@@ -113,7 +113,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bodies(bench)[1]).toContain('reason=done');
     expect(bench.exec.calls.some((call) => call.args.includes('preflight'))).toBe(false);
-    expect(bench.gateTurns).toStrictEqual([]);
+    expect(bench.queued).toStrictEqual([]);
   });
 
   it('[FIN-03] a green push with a failing gate answers a follow-up and counts the round', async () => {
@@ -134,16 +134,26 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(bench.git.pushes).toHaveLength(0);
   });
 
-  it('[FIN-03B] the gates of a push run inside the gate lock of the runner, so two slots never run a preflight at the same time (valid)', async () => {
+  it('[FIN-03B] the heavy commands of the gates of a push go through the heavy queue as gate jobs of the slot and the issue, and the cheap gates run before any of them (valid)', async () => {
     const seed: FinishSeed = {
       state: 'green',
       effects: [{ kind: 'push' }],
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
-      rules: [{ match: ['git', 'rev-list'] }],
+      rules: [
+        { match: ['git', 'rev-list'] },
+        { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
+        {
+          match: ['pnpm', 'nx', 'run', 'tools:changed-lint'],
+          output: { stdout: 'changed-lint: 0 files' },
+        },
+      ],
     };
     const bench = await started(seed);
     await runFinish(bench);
-    expect(bench.gateTurns).toHaveLength(1);
+    expect(bench.queued).toStrictEqual([
+      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-changed-lint.log' },
+      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-vocabulary.log' },
+    ]);
   });
 
   it('[FIN-04] a paused run keeps the claim, beats once, keeps the worktree and continues', async () => {

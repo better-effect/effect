@@ -52,7 +52,7 @@ export function endingOf(patch: Partial<Ending> & Pick<Ending, 'outcome'>): Endi
 }
 
 export type Step =
-  | { readonly kind: 'go' }
+  | { readonly kind: 'go'; readonly extra?: readonly string[] }
   | { readonly kind: 'ending'; readonly ending: Ending }
   | { readonly kind: 'out'; readonly value: FinishResult };
 
