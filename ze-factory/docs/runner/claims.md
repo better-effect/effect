@@ -114,7 +114,7 @@ These rules use only the claim ref `claim/<state>-<n>` and the `claim` and `rele
 - Each failure of the agent-director adds 1 to the director count of the item. Each failure of the model adds 1 to the model count. The two counts are separate. A run that ended as `blocked` or `stopped` adds to neither.
 - Either count at 2 skips the item. So an item with a deterministic failure of the agent-director has exactly 2 tries. The skip line says `the agent-director failed 2 times: <last cause>`. An item with a model failure and a failure of the agent-director has at most 3 tries, in any order, and the line then names the count that reached 2.
 - The counts live in the cooldown record of the state file of one runner process. Each start clears both counts. A person who fixes the cause restarts the runner, and the item is free again.
-- The state file has the version 3. A runner that reads an older file stops and tells the person to remove the file. After a rollback to an older runner, delete `state.json` in the runner home before the start. The older runner cannot read the version 3.
+- The state file has the version 3. Version 3 only adds optional fields to version 2, so the runner reads a version 2 file as version 3 and writes version 3 at its next write. A file with a version below 2 stops the start with the text that names an older runner. A file with a version above 3 stops it with the text that names a newer runner. Only a rollback to an older runner needs the file deleted: delete `state.json` in the runner home before that start, because the older runner cannot read the version 3.
 
 ## WIP limits: the check before a held line
 
