@@ -9,6 +9,8 @@ export {
 export { LEDGER_FOLDER_MODE, attemptLedger } from './attempt-ledger.ts';
 export { directorFiles } from './director-files.ts';
 export { execOf } from './exec-of.ts';
+export { LANE_FOLDER_MODE, LANE_STALE_MS, fileLanes } from './heavy-lanes.ts';
+export type { FileLanesInput } from './heavy-lanes.ts';
 export { environmentOf } from './exec-run.ts';
 export { listenSignals } from './signal-listener.ts';
 export { terminalPrompter } from './terminal-prompter.ts';
