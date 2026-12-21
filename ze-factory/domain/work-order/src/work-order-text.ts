@@ -330,6 +330,7 @@ function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
     case 'gate':
       return [
         `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
+        'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
       ];
     default:
       return cause satisfies never;

@@ -198,6 +198,7 @@ export function gateEnv(
     ...guardedEnv(base, `${mainClone}/${cacheFolder}/${GH_EMPTY_FOLDER}`, denied),
     NX_CACHE_DIRECTORY: `${mainClone}/${cacheFolder}`,
     NX_DAEMON: 'false',
+    NX_NO_CLOUD: 'true',
   };
 }
 

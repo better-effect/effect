@@ -180,6 +180,9 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain(
       'The gate `lint` failed after your result (round 1 of 3). Its log is `/run/logs/gate-1.log`.',
     );
+    expect(text).toContain(
+      'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
+    );
     expect(text).toContain('result-2.json');
   });
 
@@ -194,6 +197,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain('put them first again, unchanged and in the same order');
     expect(text).not.toContain('The gate');
     expect(text).not.toContain('Repair the cause in your worktree');
+    expect(text).not.toContain('the gates run before the first effect');
     expect(text).toContain('result-2.json');
   });
 

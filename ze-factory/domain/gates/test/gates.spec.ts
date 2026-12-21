@@ -473,12 +473,13 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
   });
 
-  it('[GAT-21] keeps the secrets out of the gate environment and pins the Nx cache', async () => {
+  it('[GAT-21] keeps the secrets out of the gate environment, pins the Nx cache and turns the Nx cloud off', async () => {
     const { s } = await gate();
     const call = s.exec.calls.find((entry) => entry.command === 'pnpm');
     expect(call?.env).toMatchObject({
       PATH: '/bin',
       NX_DAEMON: 'false',
+      NX_NO_CLOUD: 'true',
       NX_CACHE_DIRECTORY: `${SAMPLE_MAIN_CLONE}/.nx/cache`,
     });
     expect(call?.env?.['GH_TOKEN']).toBeUndefined();
