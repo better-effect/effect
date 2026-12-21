@@ -6,6 +6,7 @@ export const TOKENS_PER_PRICE = 1_000_000;
 export interface TokenCounts {
   readonly model: string;
   readonly tokensIn: number;
+  readonly tokensCacheWrite?: number | undefined;
   readonly tokensCached: number;
   readonly tokensOut: number;
 }
@@ -20,8 +21,10 @@ export function usageCost(table: PriceTable, counts: TokenCounts): number | unde
   const price = priceOf(table, counts.model);
   if (price === undefined) return undefined;
   const rates = ratesFor(price, counts.tokensIn + counts.tokensCached);
+  const written = Math.min(Math.max(counts.tokensCacheWrite ?? 0, 0), counts.tokensIn);
   return (
-    (counts.tokensIn * rates.input +
+    ((counts.tokensIn - written) * rates.input +
+      written * (rates.cacheWrite ?? rates.input) +
       counts.tokensCached * rates.cachedInput +
       counts.tokensOut * rates.output) /
     TOKENS_PER_PRICE

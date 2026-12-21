@@ -63,6 +63,7 @@ describe('claude otel: unit tests generated from this BDD description: Given the
       time: NOW,
       model: 'claude-x',
       tokensIn: 15,
+      tokensCacheWrite: 5,
       tokensCached: 7,
       tokensOut: 3,
       cost: 0.25,
@@ -154,5 +155,33 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     expect(
       claudeEvent(record({ 'event.name': 'user_prompt', prompt: 'go' }), 'ses-1'),
     ).toMatchObject({ kind: 'prompt', tokensCached: 0 });
+  });
+
+  it('[CLO-08] keeps the cache creation count apart inside the model-end and the usage event while the input stays fresh input plus writes, and a request with no cache attribute has 0 writes (valid, invalid)', () => {
+    const request = record({
+      'event.name': 'api_request',
+      'session.id': 'ses-1',
+      model: 'claude-x',
+      input_tokens: 100,
+      cache_creation_tokens: 20,
+      cache_read_tokens: 300,
+      output_tokens: 50,
+    });
+    expect(claudeEvent(request, 'ses-1')).toMatchObject({ tokensIn: 120, tokensCacheWrite: 20 });
+    expect(claudeUsage(request)).toMatchObject({ tokensIn: 120, tokensCacheWrite: 20 });
+    const bare = record({
+      'event.name': 'api_request',
+      'session.id': 'ses-1',
+      model: 'claude-x',
+      input_tokens: 10,
+    });
+    expect(claudeEvent(bare, 'ses-1')).toMatchObject({ tokensIn: 10, tokensCacheWrite: 0 });
+    expect(claudeUsage(bare)).toMatchObject({ tokensIn: 10, tokensCacheWrite: 0 });
+    expect(
+      Object.hasOwn(
+        claudeEvent(record({ 'event.name': 'user_prompt' }), 'ses-1'),
+        'tokensCacheWrite',
+      ),
+    ).toBe(false);
   });
 });

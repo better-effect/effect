@@ -95,6 +95,7 @@ describe('[otel-report-usage] the tokens and the cost that each model call repor
       time: NOW,
       model: 'claude-opus-5-5',
       tokensIn: 1700,
+      tokensCacheWrite: 700,
       tokensCached: 50000,
       tokensOut: 200,
       cost: 1.5,

@@ -7,6 +7,13 @@ function tableOf(): PriceTable {
     checked: '2026-12-21',
     models: {
       'claude-sonnet-5-5': { input: 2, cachedInput: 0.1, output: 10 },
+      'claude-writer': {
+        input: 2,
+        cacheWrite: 2.5,
+        cachedInput: 0.1,
+        output: 10,
+        longContext: { above: 100_000, input: 4, cachedInput: 0.2, output: 20 },
+      },
       'gpt-6-luna': {
         input: 0.1,
         cachedInput: 0.01,
@@ -75,5 +82,31 @@ describe('usage cost: unit tests generated from this BDD description: Given toke
     const counts = { tokensIn: 1000, tokensCached: 0, tokensOut: 100 };
     expect(usageCost(tableOf(), { model: 'gpt-7-test', ...counts })).toBeUndefined();
     expect(usageCost(tableOf(), { model: '', ...counts })).toBeUndefined();
+  });
+
+  it('[PRC-13] prices the cache writes inside the input count at the cache-write rate when the row has it (valid)', () => {
+    expect(
+      usageCost(tableOf(), {
+        model: 'claude-writer',
+        tokensIn: 10_000,
+        tokensCacheWrite: 4000,
+        tokensCached: 20_000,
+        tokensOut: 1000,
+      }),
+    ).toBeCloseTo((6000 * 2 + 4000 * 2.5 + 20_000 * 0.1 + 1000 * 10) / 1_000_000, 12);
+  });
+
+  it('[PRC-14] prices the cache writes as fresh input when the row has no cache-write rate or the tier has none (valid)', () => {
+    const counts = { tokensIn: 10_000, tokensCacheWrite: 4000, tokensCached: 0, tokensOut: 0 };
+    expect(usageCost(tableOf(), { model: 'claude-sonnet-5-5', ...counts })).toBeCloseTo(0.02, 12);
+    expect(
+      usageCost(tableOf(), { model: 'claude-writer', ...counts, tokensCached: 100_000 }),
+    ).toBeCloseTo((10_000 * 4 + 100_000 * 0.2) / 1_000_000, 12);
+  });
+
+  it('[PRC-15] never prices more cache writes than the input count holds, and a negative count as none (exceptional)', () => {
+    const counts = { model: 'claude-writer', tokensIn: 1000, tokensCached: 0, tokensOut: 0 };
+    expect(usageCost(tableOf(), { ...counts, tokensCacheWrite: 5000 })).toBeCloseTo(0.0025, 12);
+    expect(usageCost(tableOf(), { ...counts, tokensCacheWrite: -5 })).toBeCloseTo(0.002, 12);
   });
 });

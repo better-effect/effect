@@ -146,6 +146,7 @@ function priceEvent(fold: Fold, event: SessionEvent, prices: PriceTable | undefi
   const counts = {
     model,
     tokensIn: event.tokensIn,
+    tokensCacheWrite: event.tokensCacheWrite,
     tokensCached: event.tokensCached,
     tokensOut: event.tokensOut,
   };

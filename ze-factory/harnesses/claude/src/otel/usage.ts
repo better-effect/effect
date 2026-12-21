@@ -14,6 +14,7 @@ export function claudeUsage(record: LogRecord): UsageEvent | undefined {
     time: record.time,
     model: text(attributes, 'model'),
     tokensIn: amount(attributes, 'input_tokens') + amount(attributes, 'cache_creation_tokens'),
+    tokensCacheWrite: amount(attributes, 'cache_creation_tokens'),
     tokensCached: amount(attributes, 'cache_read_tokens'),
     tokensOut: amount(attributes, 'output_tokens'),
     cost: amount(attributes, 'cost_usd'),

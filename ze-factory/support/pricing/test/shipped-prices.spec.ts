@@ -109,4 +109,20 @@ describe('shipped prices: unit tests generated from this BDD description: Given 
       }),
     ).toBeUndefined();
   });
+
+  it('[PRC-17] gives each Claude row the 5-minute cache-write rate, 1.25 times its input rate, also in the long tier (valid)', () => {
+    const claude = Object.entries(shipped().models).filter(([model]) =>
+      model.startsWith('claude-'),
+    );
+    expect(claude.length).toBeGreaterThan(0);
+    for (const [model, row] of claude) {
+      expect([model, row.cacheWrite]).toStrictEqual([model, row.input * 1.25]);
+      if (row.longContext !== undefined) {
+        expect([model, row.longContext.cacheWrite]).toStrictEqual([
+          model,
+          row.longContext.input * 1.25,
+        ]);
+      }
+    }
+  });
 });

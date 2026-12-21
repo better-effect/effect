@@ -1,32 +1,42 @@
 {
   "currency": "USD",
   "unit": "per million tokens",
-  "kind": "API list price: base input, cache hit (cached input) and output; long-context rates apply to a whole request whose prompt is over the threshold",
+  "kind": "API list price: base input, 5-minute cache write (Claude rows only), cache hit (cached input) and output; long-context rates apply to a whole request whose prompt is over the threshold",
   "checked": "2026-12-21",
   "models": {
     "claude-fable-5-2": {
       "input": 8,
+      "cacheWrite": 10,
       "cachedInput": 0.2,
       "output": 40,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
     "claude-opus-5-5": {
       "input": 4,
+      "cacheWrite": 5,
       "cachedInput": 0.2,
       "output": 20,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
     "claude-sonnet-5-5": {
       "input": 2,
+      "cacheWrite": 2.5,
       "cachedInput": 0.1,
       "output": 10,
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
     "claude-haiku-5-5": {
       "input": 0.1,
+      "cacheWrite": 0.125,
       "cachedInput": 0.01,
       "output": 0.5,
-      "longContext": { "above": 100000, "input": 0.5, "cachedInput": 0.05, "output": 2.5 },
+      "longContext": {
+        "above": 100000,
+        "input": 0.5,
+        "cacheWrite": 0.625,
+        "cachedInput": 0.05,
+        "output": 2.5
+      },
       "source": "https://platform.claude.com/docs/en/about-claude/pricing"
     },
     "gpt-6-luna": {

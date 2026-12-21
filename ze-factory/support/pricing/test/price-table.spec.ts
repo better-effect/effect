@@ -136,4 +136,24 @@ describe('price table: unit tests generated from this BDD description: Given a p
     const good = readPrices(fileOf(JSON.stringify(TABLE)));
     expect(good.kind).toBe('ok');
   });
+
+  it('[PRC-16] parses an optional cache-write rate of a row and of its long tier, and refuses one that is not a rate (valid)', () => {
+    const rows = {
+      input: 2,
+      cacheWrite: 2.5,
+      cachedInput: 0.1,
+      output: 10,
+      longContext: { above: 100_000, input: 4, cacheWrite: 5, cachedInput: 0.2, output: 20 },
+    };
+    expect(parsePrices({ checked: '2026-12-21', models: { 'claude-w': rows } })).toStrictEqual({
+      checked: '2026-12-21',
+      models: { 'claude-w': rows },
+    });
+    expect(
+      parsePrices({ checked: '2026-12-21', models: { 'claude-w': { ...rows, cacheWrite: -1 } } }),
+    ).toBeUndefined();
+    expect(
+      parsePrices({ checked: '2026-12-21', models: { 'claude-w': { ...rows, cacheWrite: '2' } } }),
+    ).toBeUndefined();
+  });
 });

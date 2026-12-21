@@ -43,6 +43,7 @@ const PRICES: PriceTable = parsePrices({
   checked: '2026-12-21',
   models: {
     'claude-sonnet-5-5': { input: 2, cachedInput: 0.1, output: 10 },
+    'claude-opus-5-5': { input: 4, cacheWrite: 5, cachedInput: 0.2, output: 20 },
     'grok-4.7': { input: 2, cachedInput: 0.5, output: 6 },
     'gpt-6-luna': {
       input: 0.1,
@@ -535,6 +536,25 @@ describe('otel-report', () => {
         { model: 'x-model', tokens: 11 },
       ],
     });
+  });
+
+  it('[OTR-23] a Claude request prices its cache writes at the cache-write rate of a row that has one, and as fresh input for a row that has none (valid)', async () => {
+    const request = (model: string): unknown =>
+      claude('s1', 10, 'api_request', {
+        model,
+        input_tokens: 1000,
+        output_tokens: 100,
+        cache_read_tokens: 0,
+        cache_creation_tokens: 400,
+      });
+    const lines = (model: string): readonly string[] => [
+      line(CLAUDE, [claude('s1', 12, 'user_prompt', { prompt: BRIEF }), request(model)]),
+    ];
+    const withRate = await countsOf(lines('claude-opus-5-5'));
+    expect(withRate).toMatchObject({ tokensIn: 1400, tokensCached: 0, tokensOut: 100 });
+    expect(withRate?.cost).toBeCloseTo((1000 * 4 + 400 * 5 + 100 * 20) / 1_000_000, 12);
+    const without = await countsOf(lines('claude-sonnet-5-5'));
+    expect(without?.cost).toBeCloseTo((1400 * 2 + 100 * 10) / 1_000_000, 12);
   });
 
   it('[OTR-22] a Grok turn takes the model of its prompt and is priced with it (valid, exceptional)', async () => {

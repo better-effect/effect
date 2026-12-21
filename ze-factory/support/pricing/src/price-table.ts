@@ -6,6 +6,7 @@ export const DATE_MARK = Object.freeze(/-\d{8}$/u);
 
 export interface PriceRates {
   readonly input: number;
+  readonly cacheWrite?: number | undefined;
   readonly cachedInput: number;
   readonly output: number;
 }
@@ -33,8 +34,10 @@ function ratesOf(row: UnknownRecord): PriceRates | undefined {
   const input = rateOf(row['input']);
   const cachedInput = rateOf(row['cachedInput']);
   const output = rateOf(row['output']);
+  const cacheWrite = rateOf(row['cacheWrite']);
   if (input === undefined || cachedInput === undefined || output === undefined) return undefined;
-  return { input, cachedInput, output };
+  if (row['cacheWrite'] !== undefined && cacheWrite === undefined) return undefined;
+  return { input, ...(cacheWrite === undefined ? {} : { cacheWrite }), cachedInput, output };
 }
 
 function longContextOf(value: unknown): LongContextRates | undefined {

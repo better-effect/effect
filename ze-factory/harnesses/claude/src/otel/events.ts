@@ -23,6 +23,7 @@ export function claudeEvent(record: LogRecord, sessionID: string): SessionEvent 
       kind,
       firstToken: amount(attributes, 'ttft_ms'),
       tokensIn: amount(attributes, 'input_tokens') + amount(attributes, 'cache_creation_tokens'),
+      tokensCacheWrite: amount(attributes, 'cache_creation_tokens'),
       tokensCached: amount(attributes, 'cache_read_tokens'),
       tokensOut: amount(attributes, 'output_tokens'),
       cost: amount(attributes, 'cost_usd'),

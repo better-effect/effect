@@ -27,14 +27,20 @@ function promptOf(value: unknown): PromptLine | undefined {
   return { harness, sessionID, time, text };
 }
 
+function writtenOf(value: unknown): { readonly tokensCacheWrite?: number } {
+  return isNumber(value) ? { tokensCacheWrite: value } : {};
+}
+
 function usageOf(value: unknown): UsageEvent | undefined {
   if (!isRecord(value)) return undefined;
   const harness = harnessOf(value['harness']);
-  const { sessionID, time, model, tokensIn, tokensCached, tokensOut, cost } = value;
+  const { sessionID, time, model, tokensIn, tokensCacheWrite, tokensCached, tokensOut, cost } =
+    value;
   if (harness === undefined || !isString(sessionID) || !isString(model)) return undefined;
   if (!isNumber(time) || !isNumber(tokensIn) || !isNumber(tokensCached)) return undefined;
   if (!isNumber(tokensOut) || !isNumber(cost)) return undefined;
-  return { harness, sessionID, time, model, tokensIn, tokensCached, tokensOut, cost };
+  const written = writtenOf(tokensCacheWrite);
+  return { harness, sessionID, time, model, tokensIn, ...written, tokensCached, tokensOut, cost };
 }
 
 function listOf<A>(

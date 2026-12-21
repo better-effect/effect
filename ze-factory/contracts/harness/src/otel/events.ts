@@ -27,6 +27,7 @@ export interface SessionEvent {
   readonly duration: number;
   readonly firstToken: number;
   readonly tokensIn: number;
+  readonly tokensCacheWrite?: number | undefined;
   readonly tokensCached: number;
   readonly tokensOut: number;
   readonly cost: number;
@@ -38,6 +39,7 @@ export interface UsageEvent {
   readonly time: number;
   readonly model: string;
   readonly tokensIn: number;
+  readonly tokensCacheWrite?: number | undefined;
   readonly tokensCached: number;
   readonly tokensOut: number;
   readonly cost: number;
