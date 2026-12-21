@@ -1,10 +1,5 @@
-import { isoOf, startIDOf } from '@better-effect/zf-model/internal/model.ts';
-import type {
-  Caps,
-  DirectorState,
-  Flags,
-  StartPlan,
-} from '@better-effect/zf-model/internal/model.ts';
+import { isoOf, startIDOf } from '@better-effect/zf-model';
+import type { Caps, DirectorState, Flags, StartPlan } from '@better-effect/zf-model';
 
 export interface StartInput {
   readonly plan: StartPlan;

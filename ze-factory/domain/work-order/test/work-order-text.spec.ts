@@ -1,8 +1,8 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { BODY_MAX } from '../src/result.ts';
-import { rowRules } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
+import { rowRules } from '@better-effect/zf-process-rules';
+import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import {
   CORE_RULE,
   ORDER_RULES,

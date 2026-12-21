@@ -5,13 +5,12 @@ import type {
   IssueSnapshot,
   PullSnapshot,
   TrackerComment,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { SlotWorker } from '@better-effect/zf-eligibility/internal/eligibility.ts';
-import { claimLine } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { DirectorState } from '@better-effect/zf-model/internal/model.ts';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import { DEFAULT_RETRY } from '@better-effect/zf-process-rules/internal/limits.ts';
+  DirectorState,
+} from '@better-effect/zf-model';
+import type { SlotWorker } from '@better-effect/zf-eligibility';
+import { claimLine, DEFAULT_RETRY } from '@better-effect/zf-process-rules';
+import { stateCell } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
 import {
   fakeFiles,
   fakeGit,

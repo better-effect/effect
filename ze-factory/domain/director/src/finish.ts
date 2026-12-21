@@ -1,13 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError } from '@better-effect/zf-model';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
 import { heldOf } from './finish-common.ts';
 import { madeOrderOf } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
 
 export { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
 export { releaseClaim, selfCheck } from './finish-release.ts';

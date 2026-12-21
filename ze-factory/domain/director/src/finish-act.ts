@@ -1,26 +1,23 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
+import { attempt, CORE_LABELS } from '@better-effect/zf-model';
 import type {
   EffectKind,
   OrderInput,
   ResultFile,
   WorkOrder,
-} from '@better-effect/zf-model/internal/documents.ts';
-import { ownershipGate } from '@better-effect/zf-effects/internal/effect-own.ts';
-import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects/internal/effect-types.ts';
-import { runEffects } from '@better-effect/zf-effects/internal/effects.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+  StateError,
+} from '@better-effect/zf-model';
+import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
+import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects';
 import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { releaseClaim } from './finish-release.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
-import { runGates, sessionPushCheck } from '@better-effect/zf-gates/internal/gates.ts';
-import type { GateInput, GateResult } from '@better-effect/zf-gates/internal/gates.ts';
-import { releasePlan } from '@better-effect/zf-effects/internal/transitions.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { runGates, sessionPushCheck } from '@better-effect/zf-gates';
+import type { GateInput, GateResult } from '@better-effect/zf-gates';
+import { patchSlot } from '@better-effect/zf-state';
 
 export interface ActInput {
   readonly d: FinishDeps;

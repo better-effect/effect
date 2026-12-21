@@ -1,9 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, DeniedVariables } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
 import { runGates, sessionPushCheck } from '../src/gates.ts';
 import type { GateDeps, GateInput, GateResult } from '../src/gates.ts';
 import {

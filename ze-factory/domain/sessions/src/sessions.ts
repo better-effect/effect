@@ -1,10 +1,8 @@
 import { all } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import type { CoreError, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { HarnessID, JobChoice } from '@better-effect/zf-model/internal/model.ts';
+import { CORE_LABELS, CheckFailed, tried, valueOp } from '@better-effect/zf-model';
+import type { CoreError, StateError, HarnessID, JobChoice } from '@better-effect/zf-model';
 import { endHarness } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { decide, removed } from './session-place.ts';
@@ -12,9 +10,8 @@ import type { Action, View } from './session-place.ts';
 import { startSession } from './session-start.ts';
 import { SETUP_FIX, diffSlots, jobSlotsOf, slotsOf, whereLabel } from './slots.ts';
 import type { SlotPlan } from './slots.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
 import type { EnsureInput, EnsureReport, SlotReport } from './session-types.ts';
-import { tried, valueOp } from '@better-effect/zf-model/internal/try-op.ts';
 
 export { endHarness } from './session-kit.ts';
 export type { SessionDeps, SessionPaths } from './session-kit.ts';

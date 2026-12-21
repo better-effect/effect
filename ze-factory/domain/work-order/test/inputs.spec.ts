@@ -1,6 +1,6 @@
 import { err, ok, run, fakeClock } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { GitError, StateError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import { GitError, StateError, TrackerError } from '@better-effect/zf-model';
 import {
   collectInputs,
   decideCommentFiles,
@@ -10,8 +10,7 @@ import {
   writeInputs,
 } from '../src/inputs.ts';
 import type { InputFacts, TransitionRowView } from '../src/inputs.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { fakeGit, fakeTracker, SAMPLE_REPOSITORY, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import {
   check,

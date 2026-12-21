@@ -1,12 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { createStopMemory } from '../../src/stop.ts';
 import type { StopMemory, StopPorts } from '../../src/stop.ts';
-import type { BeatHandle } from '@better-effect/zf-claims/internal/claim-types.ts';
-import type { ClearInput } from '@better-effect/zf-sessions/internal/session-types.ts';
-import type { EndLineInput, EndLineResult } from '@better-effect/zf-jobs/internal/sweep-lines.ts';
+import type { BeatHandle } from '@better-effect/zf-claims';
+import type { ClearInput } from '@better-effect/zf-sessions';
+import type { EndLineInput, EndLineResult } from '@better-effect/zf-jobs';
 import type { Abortable, FinishInput, FinishOutcome, RunControls } from '../../src/steps.ts';
 import { rig } from '@better-effect/zf-claims/testkit';
 import type { Rig, RigSeed } from '@better-effect/zf-claims/testkit';

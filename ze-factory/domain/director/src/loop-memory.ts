@@ -1,17 +1,12 @@
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError } from '@better-effect/zf-model';
 import type { LoopMemory, WiringContext } from './loop-context.ts';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import { KILL_GRACE_MS } from '@better-effect/zf-model/internal/model.ts';
+import { RUN_FILES, KILL_GRACE_MS } from '@better-effect/zf-model';
 import type { FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { finishRun } from './finish.ts';
-import type {
-  BeatEnd,
-  BeatHandle,
-  Claimed,
-} from '@better-effect/zf-claims/internal/claim-types.ts';
+import type { BeatEnd, BeatHandle, Claimed } from '@better-effect/zf-claims';
 import type { FinishInput, FinishOutcome, RunControls } from './steps.ts';
 
 export type BeatStarter = (claimed: Claimed, onEnd: (end: BeatEnd) => void) => BeatHandle;

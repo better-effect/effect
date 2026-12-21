@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import { ExecError } from '@better-effect/zf-model';
+import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 export interface ScriptedExec extends Exec {
   readonly calls: ExecInput[];

@@ -1,14 +1,11 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { showsDialog } from '@better-effect/zf-sessions/internal/dialogs.ts';
+import { showsDialog } from '@better-effect/zf-sessions';
 import { ESC_WAIT_MS } from './stop-policy.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { releaseLease } from '@better-effect/zf-jobs/internal/job-beat.ts';
-import { leaseMemory, leaseSelfOf } from '@better-effect/zf-jobs/internal/job-lease.ts';
-import { abandonPass } from '@better-effect/zf-jobs/internal/job-pass.ts';
-import type { JobName, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
+import { releaseLease, leaseMemory, leaseSelfOf, abandonPass } from '@better-effect/zf-jobs';
 import type { StopPorts } from './stop-ports.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
 
 const ESC_TRIES = 2;
 

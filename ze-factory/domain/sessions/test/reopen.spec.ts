@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import type { Answer, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import type { Answer, SlotRecord } from '@better-effect/zf-model';
 import { ensureSlots, retryStart } from '../src/sessions.ts';
 import { sampleAnswer, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import type { Rig, WrapCore } from '../src/testkit/session-kit.ts';

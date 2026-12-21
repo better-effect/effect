@@ -7,12 +7,12 @@ import {
   lastLine,
   matchDialog,
   showsDialog,
-} from '@better-effect/zf-sessions/internal/dialogs.ts';
-import { claudeHarness } from '@better-effect/zf-harness-claude/internal/claude.ts';
-import { isSafeDialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import { grokHarness } from '@better-effect/zf-harness-grok/internal/grok.ts';
-import { codexHarness } from '@better-effect/zf-harness-codex/internal/codex.ts';
+} from '@better-effect/zf-sessions';
+import { claudeHarness } from '@better-effect/zf-harness-claude';
+import { isSafeDialog } from '@better-effect/zf-harness-contract';
+import type { Dialog } from '@better-effect/zf-harness-contract';
+import { grokHarness } from '@better-effect/zf-harness-grok';
+import { codexHarness } from '@better-effect/zf-harness-codex';
 import { probeHost } from '@better-effect/zf-harness-contract/testkit';
 
 const CLAUDE = claudeHarness(probeHost()).session.dialogs;

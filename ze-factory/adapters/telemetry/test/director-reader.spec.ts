@@ -1,7 +1,7 @@
 import { op, run } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Limits } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec, ExecInput } from '@better-effect/zf-ports/internal/exec.ts';
+import { ExecError } from '@better-effect/zf-model';
+import type { Limits } from '@better-effect/zf-model';
+import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { describe, expect, it } from '@rstest/core';
 import { telemetryReader } from '../src/director-reader.ts';
 

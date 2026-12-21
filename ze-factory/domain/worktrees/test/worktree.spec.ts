@@ -1,11 +1,9 @@
 import { fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { GitError } from '@better-effect/zf-model/internal/errors.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { WorktreeRecord } from '@better-effect/zf-model/internal/model.ts';
-import { serialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
+import { StateError, serialLock } from '@better-effect/zf-model';
+import type { GitError, WorktreeRecord } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 import { makeWorktree, readWorktreeFacts, standOnBase } from '../src/worktree.ts';
 import {
   DETACHED_STATES,

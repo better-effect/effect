@@ -1,5 +1,5 @@
 import { op } from '@better-effect/kernel';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import type { TrackerError } from '@better-effect/zf-model';
 import type { WriteJob } from './effect-types.ts';
 import {
   backWithPull,
@@ -13,7 +13,7 @@ import {
 } from './effect-kinds.ts';
 import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
 import { pushBack } from './effect-push.ts';
-import { VERDICT_CHECK } from '@better-effect/zf-work-order/internal/route.ts';
+import { VERDICT_CHECK } from '@better-effect/zf-work-order';
 
 function isOwnPick(job: WriteJob, body: string): boolean {
   return body.startsWith('PICK ') && body.includes(` run=${job.i.run.runId} `);

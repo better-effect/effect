@@ -14,12 +14,10 @@ import type { World } from './support/e2e-world.ts';
 import { op } from '@better-effect/kernel';
 import { finishBench, prepareFiles, runFinish } from '@better-effect/zf-director/testkit';
 import type { FinishSeed } from '@better-effect/zf-director/testkit';
-import { capsReached } from '@better-effect/zf-director/internal/stop-policy.ts';
-import type { MadeResult } from '@better-effect/zf-director/internal/finish.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
-import type { GitError } from '@better-effect/zf-model/internal/errors.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
+import { capsReached } from '@better-effect/zf-director';
+import type { MadeResult } from '@better-effect/zf-director';
+import type { WorkState, TrackerComment, GitError } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 
 const SWEEP = sampleIssue({
   number: SAMPLE_SWEEP_LOG,

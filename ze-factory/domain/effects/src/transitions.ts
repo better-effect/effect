@@ -1,15 +1,13 @@
-import type { ResultEffect, ResultFile } from '@better-effect/zf-model/internal/documents.ts';
-import type { MarkerKey } from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import type { ReleaseReason, WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { ResultProblem } from '@better-effect/zf-work-order/internal/result.ts';
-import { swapEvidenceProblem } from '@better-effect/zf-process-rules/internal/swap-evidence.ts';
-import type { EvidenceFacts } from '@better-effect/zf-process-rules/internal/swap-evidence.ts';
-import { notWorkerRows } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
+import type { ResultEffect, ResultFile, ReleaseReason, WorkState } from '@better-effect/zf-model';
 import type {
+  MarkerKey,
+  EvidenceFacts,
   RowRule,
   Stage,
   TransitionTable,
-} from '@better-effect/zf-process-rules/internal/transition-rows.ts';
+} from '@better-effect/zf-process-rules';
+import type { ResultProblem } from '@better-effect/zf-work-order';
+import { swapEvidenceProblem, notWorkerRows } from '@better-effect/zf-process-rules';
 
 export {
   allowedEffectsOf,
@@ -17,15 +15,6 @@ export {
   notWorkerRows,
   rowRules,
   tableOf,
-} from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-export type {
-  Events,
-  RowRule,
-  Stage,
-  Target,
-  TransitionTable,
-} from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-export {
   checkMirror,
   factKeysOf,
   parseTable,
@@ -34,12 +23,17 @@ export {
   readTable,
   stagesOf,
   TRANSITION_CHECK,
-} from '@better-effect/zf-process-rules/internal/transition-docs.ts';
+} from '@better-effect/zf-process-rules';
 export type {
+  Events,
+  RowRule,
+  Stage,
+  Target,
+  TransitionTable,
   DocRow,
   MirrorProblem,
   TransitionsParsed,
-} from '@better-effect/zf-process-rules/internal/transition-docs.ts';
+} from '@better-effect/zf-process-rules';
 
 export interface SwapFacts {
   readonly label: Stage | undefined;

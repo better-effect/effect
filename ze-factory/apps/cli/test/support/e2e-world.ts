@@ -1,14 +1,11 @@
 import { fakeClock, op, run, settle } from '@better-effect/kernel';
 import type { FakeClock, Op, Result } from '@better-effect/kernel';
-import type { IssueSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import type { CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import type { AttemptLedger } from '@better-effect/zf-ports/internal/attempts-port.ts';
-import type { DirectorEnd, LoopDeps } from '@better-effect/zf-director/internal/loop-context.ts';
-import { runDirector } from '@better-effect/zf-director/internal/loop.ts';
-import { TICK_MS } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorState, StartPlan } from '@better-effect/zf-model/internal/model.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import { stepsOf } from '@better-effect/zf-director/internal/wiring.ts';
+import type { IssueSnapshot, CoreError, DirectorState, StartPlan } from '@better-effect/zf-model';
+import type { AttemptLedger } from '@better-effect/zf-ports';
+import type { DirectorEnd, LoopDeps } from '@better-effect/zf-director';
+import { runDirector, stepsOf } from '@better-effect/zf-director';
+import { TICK_MS } from '@better-effect/zf-model';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
 import { sourceOf } from '@better-effect/zf-claims/testkit';
 import {
   fakeFiles,
@@ -45,7 +42,7 @@ import type {
   DoubleScript,
 } from '@better-effect/zf-testkit';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
-import { CORE_METHODS } from '@better-effect/zf-session-host-herdr/internal/core-decode.ts';
+import { CORE_METHODS } from '@better-effect/zf-session-host-herdr';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import { fakeTelemetry } from '@better-effect/zf-director/testkit';

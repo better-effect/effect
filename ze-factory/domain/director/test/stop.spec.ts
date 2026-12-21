@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isoOf, leaseUntilOf, startedAtOf } from '@better-effect/zf-model/internal/model.ts';
-import type { RunRecord, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import { isoOf, leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
+import type { RunRecord, SlotRecord } from '@better-effect/zf-model';
 import {
   FATAL_CLASSES,
   NO_STOP,
@@ -29,7 +29,7 @@ import {
   stoppingLine,
   teamStopLine,
 } from '../src/stop.ts';
-import { leaseRecord } from '@better-effect/zf-jobs/internal/job-lease.ts';
+import { leaseRecord } from '@better-effect/zf-jobs';
 import type { StopSignal } from '../src/steps.ts';
 import { jobSlot, leaseComment } from '@better-effect/zf-jobs/testkit';
 import { runningSlot, stopRig } from './support/stop-rig.ts';

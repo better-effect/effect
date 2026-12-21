@@ -1,15 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { TerminalRow } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import type { StateError, SlotRecord } from '@better-effect/zf-model';
+import type { TerminalRow } from '@better-effect/zf-session-host-contract';
 import { coreWhy, GO, notStarted, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
 import { recordOf } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import { whereLabel } from './slots.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { patchSlot } from '@better-effect/zf-state';
+import { tried } from '@better-effect/zf-model';
 
 export const MISSING = 'the terminal is gone';
 

@@ -2,12 +2,11 @@ import { unreachable } from '@better-effect/core';
 import { err, run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { corePort } from '@better-effect/zf-session-host-herdr/internal/core.ts';
-import { CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import { launchMemory, sendOrder } from '@better-effect/zf-sessions/internal/launch.ts';
-import type { LaunchDeps } from '@better-effect/zf-sessions/internal/launch.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import { valueOp } from '@better-effect/zf-model/internal/try-op.ts';
+import { corePort } from '@better-effect/zf-session-host-herdr';
+import { CoreError, valueOp } from '@better-effect/zf-model';
+import { launchMemory, sendOrder } from '@better-effect/zf-sessions';
+import type { LaunchDeps } from '@better-effect/zf-sessions';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
 import {
   result,
   rpcError,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError } from '@better-effect/zf-model';
 import { patchSlot, stateCell } from '../src/state-cell.ts';
 import { fakeFiles, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 

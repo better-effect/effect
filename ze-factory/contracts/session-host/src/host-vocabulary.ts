@@ -1,5 +1,4 @@
-import { CORE_LABELS, CORE_OWNER } from '@better-effect/zf-model/internal/constants.ts';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
+import { CORE_LABELS, CORE_OWNER, CORE_CODES } from '@better-effect/zf-model';
 
 export type ProgramLookup = (program: string) => string | undefined;
 

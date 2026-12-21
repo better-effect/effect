@@ -1,8 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { SLOT_NAME_PATTERN } from '@better-effect/zf-model/internal/constants.ts';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import { agentIDOf, JOB_NAMES } from '@better-effect/zf-model/internal/model.ts';
+import { SLOT_NAME_PATTERN, CheckFailed, agentIDOf, JOB_NAMES } from '@better-effect/zf-model';
 import type {
   Answer,
   AnswerLine,
@@ -11,7 +9,7 @@ import type {
   JobName,
   SlotRecord,
   SlotRole,
-} from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-model';
 import type { SlotReport } from './session-types.ts';
 
 export const SLOT_NAME_TEXT = '[a-z][a-z0-9_-]{0,31}';

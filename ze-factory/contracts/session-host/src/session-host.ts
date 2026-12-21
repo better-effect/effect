@@ -1,6 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import type { AgentStatus, TerminalPlace } from '@better-effect/zf-model/internal/model.ts';
+import type { CoreError, AgentStatus, TerminalPlace } from '@better-effect/zf-model';
 
 export interface Agent {
   readonly name: string;

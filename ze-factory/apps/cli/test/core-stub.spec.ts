@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { execOf } from '@better-effect/zf-host-node/internal/airlocks/exec.ts';
-import { corePort } from '@better-effect/zf-session-host-herdr/internal/core.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import { execOf } from '@better-effect/zf-host-node';
+import { corePort } from '@better-effect/zf-session-host-herdr';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
 import { hcStubCommand, KNOWN_PROGRAMS, sampleOrder, valueOf } from '@better-effect/zf-testkit';
 import type { StubScript } from '@better-effect/zf-testkit';
 

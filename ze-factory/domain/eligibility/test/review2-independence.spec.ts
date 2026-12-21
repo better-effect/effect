@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { modelOfMessage } from '@better-effect/zf-model/internal/commit-model.ts';
+import { modelOfMessage } from '@better-effect/zf-model';
 import { mayWork } from '../src/eligibility.ts';
 import type { EligibilitySnapshot, SlotWorker, VendorPolicy } from '../src/eligibility.ts';
 

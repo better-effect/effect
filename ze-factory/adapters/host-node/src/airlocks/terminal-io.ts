@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline';
 import { airlock } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { PromptError } from '@better-effect/zf-model/internal/errors.ts';
+import { PromptError } from '@better-effect/zf-model';
 
 export interface Streams {
   readonly input: NodeJS.ReadableStream;

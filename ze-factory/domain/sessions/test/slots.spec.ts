@@ -10,7 +10,7 @@ import {
   waiting,
   whereLabel,
 } from '../src/slots.ts';
-import type { AnswerLine, JobChoice } from '@better-effect/zf-model/internal/model.ts';
+import type { AnswerLine, JobChoice } from '@better-effect/zf-model';
 import type { SlotPlan } from '../src/slots.ts';
 import type { SlotReport } from '../src/session-types.ts';
 import { sampleAnswer, sampleSlot } from '@better-effect/zf-testkit';

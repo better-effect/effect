@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import { terminalPrompter } from '../src/airlocks/terminal.ts';
-import { PromptError } from '@better-effect/zf-model/internal/errors.ts';
+import { PromptError } from '@better-effect/zf-model';
 
 function streams(): {
   readonly input: PassThrough;

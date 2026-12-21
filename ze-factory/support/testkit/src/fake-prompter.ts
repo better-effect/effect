@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
-import { PromptError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Prompter } from '@better-effect/zf-ports/internal/prompter.ts';
+import { PromptError } from '@better-effect/zf-model';
+import type { Prompter } from '@better-effect/zf-ports';
 
 export interface FakePrompter extends Prompter {
   readonly asked: readonly string[];

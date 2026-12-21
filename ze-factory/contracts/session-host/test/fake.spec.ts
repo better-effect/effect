@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import type { CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import { CORE_CODES, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import type { CoreError } from '@better-effect/zf-model';
+import { CORE_CODES, TrackerError } from '@better-effect/zf-model';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 
 async function go<A, E>(operation: Op<A, E>): Promise<Result<A, E>> {

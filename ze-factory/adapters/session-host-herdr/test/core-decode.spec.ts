@@ -11,11 +11,8 @@ import {
   toRead,
   toTerminalRow,
 } from '../src/core-decode.ts';
-import {
-  isNotFound,
-  isShellName,
-} from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import type { ProgramLookup } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
+import { isNotFound, isShellName } from '@better-effect/zf-session-host-contract';
+import type { ProgramLookup } from '@better-effect/zf-session-host-contract';
 import { KNOWN_PROGRAMS } from '@better-effect/zf-testkit';
 
 const live = (overrides: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => ({

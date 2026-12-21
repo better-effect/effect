@@ -1,19 +1,12 @@
 import { panic } from '@better-effect/kernel';
 import type { Clock, Op, Task } from '@better-effect/kernel';
-import { createCandidateMemory } from '@better-effect/zf-claims/internal/candidate-ports.ts';
+import { createCandidateMemory } from '@better-effect/zf-claims';
+import type { BoardSource, CandidateMemory, BeatEnd, BeatHandle } from '@better-effect/zf-claims';
+import { WiringFault } from '@better-effect/zf-model';
 import type {
-  BoardSource,
-  CandidateMemory,
-} from '@better-effect/zf-claims/internal/candidate-ports.ts';
-import { WiringFault } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { AttemptLedger } from '@better-effect/zf-ports/internal/attempts-port.ts';
-import type { BaseStand } from '@better-effect/zf-worktrees/internal/base-stand.ts';
-import type { GitError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Result } from '@better-effect/kernel';
-import type { BeatEnd, BeatHandle } from '@better-effect/zf-claims/internal/claim-types.ts';
-import type { RunSummary, StopSignal, Steps } from './steps.ts';
-import type {
+  StateError,
+  TrackerError,
+  GitError,
   Command,
   DirectorState,
   Environment,
@@ -24,23 +17,27 @@ import type {
   Knowledge,
   Limits,
   StartPlan,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorFiles } from '@better-effect/zf-ports/internal/files.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { Log } from '@better-effect/zf-ports/internal/log.ts';
-import type { SignalPort } from '@better-effect/zf-ports/internal/signals.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+  SerialLock,
+} from '@better-effect/zf-model';
 import type {
+  AttemptLedger,
+  DirectorFiles,
+  Exec,
+  GitPort,
+  Log,
+  SignalPort,
+  TrackerPort,
   TelemetryCache,
   TelemetryLayout,
   TelemetryReader,
-} from '@better-effect/zf-ports/internal/telemetry-types.ts';
+} from '@better-effect/zf-ports';
+import type { BaseStand } from '@better-effect/zf-worktrees';
+import type { Result } from '@better-effect/kernel';
+import type { RunSummary, StopSignal, Steps } from './steps.ts';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
+import type { StateCell } from '@better-effect/zf-state';
 import type { WatchMemory } from './watch.ts';
-import type { SerialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
 
 export interface ToolEntries {
   readonly otel: string;

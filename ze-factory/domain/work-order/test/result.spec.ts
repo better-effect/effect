@@ -1,11 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, run } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
-import type { ResultEffect, ResultFile } from '@better-effect/zf-model/internal/documents.ts';
-import type { ReleaseReason } from '@better-effect/zf-model/internal/model.ts';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { SCHEMA_KEYWORDS } from '@better-effect/zf-model/internal/json-schema.ts';
-import type { RunFolderPort } from '@better-effect/zf-ports/internal/files.ts';
+import type { ResultEffect, ResultFile, ReleaseReason } from '@better-effect/zf-model';
+import { StateError, SCHEMA_KEYWORDS } from '@better-effect/zf-model';
+import type { RunFolderPort } from '@better-effect/zf-ports';
 import { BODY_MAX, checkResult, problemsText, readResult, RELEASE_PAIRS } from '../src/result.ts';
 import type { FileFact, ResultContext } from '../src/result.ts';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';

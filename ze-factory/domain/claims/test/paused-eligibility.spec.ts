@@ -3,7 +3,7 @@ import { panic } from '@better-effect/kernel';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import { continueRun } from '../src/continue-run.ts';
 import { pausedAnswer } from '../src/paused-eligibility.ts';
-import { traceText } from '@better-effect/zf-process-rules/internal/markers.ts';
+import { traceText } from '@better-effect/zf-process-rules';
 import {
   LIVE_LEASE,
   OTHER_AGENT,

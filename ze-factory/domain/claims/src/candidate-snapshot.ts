@@ -7,12 +7,9 @@ import type {
   ItemSnapshot,
   PullSnapshot,
   TrackerComment,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type {
-  EligibilityComment,
-  EligibilitySnapshot,
-} from '@better-effect/zf-eligibility/internal/eligibility.ts';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+  TrackerError,
+} from '@better-effect/zf-model';
+import type { EligibilityComment, EligibilitySnapshot } from '@better-effect/zf-eligibility';
 
 export type SnapshotRead =
   | { readonly kind: 'ok'; readonly snapshot: ItemSnapshot }

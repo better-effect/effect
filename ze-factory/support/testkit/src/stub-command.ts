@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
+import type { Command } from '@better-effect/zf-model';
 
 export interface StubRule {
   readonly match: readonly string[];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { fakeClock, panic, run } from '@better-effect/kernel';
 import type { FakeClock, Op, Result } from '@better-effect/kernel';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import { memoryOf } from '../src/watch.ts';
 import type { RunView } from '../src/watch.ts';
 import {
@@ -13,7 +13,7 @@ import {
   watchSlot,
 } from '../src/watch-slot.ts';
 import type { SlotView, WatchContext } from '../src/watch-slot.ts';
-import { limitsOf } from '@better-effect/zf-process-rules/internal/limits.ts';
+import { limitsOf } from '@better-effect/zf-process-rules';
 import { fakeGit, FAKE_SHA, fakeLog, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';

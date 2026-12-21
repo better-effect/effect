@@ -1,4 +1,4 @@
-import type { ResultEffect, ResultFile } from '@better-effect/zf-model/internal/documents.ts';
+import type { ResultEffect, ResultFile } from '@better-effect/zf-model';
 
 export interface DoubleOrder {
   readonly runId: string;

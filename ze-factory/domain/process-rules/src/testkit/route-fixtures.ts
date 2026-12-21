@@ -6,7 +6,7 @@ import type {
   PullSnapshot,
   TrackerComment,
   TrackerReview,
-} from '@better-effect/zf-model/internal/documents.ts';
+} from '@better-effect/zf-model';
 import { markerPrefixesOf, markersOf } from '../route-facts.ts';
 import type { Marker } from '../route-facts.ts';
 import { markerTextsOf } from '../markers.ts';

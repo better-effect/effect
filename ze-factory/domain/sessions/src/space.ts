@@ -1,13 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  CORE_LABELS,
-  SPACE_VARIABLE,
-  TERMINAL_VARIABLE,
-} from '@better-effect/zf-model/internal/constants.ts';
-import type { Environment, Flags } from '@better-effect/zf-model/internal/model.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { CORE_LABELS, SPACE_VARIABLE, TERMINAL_VARIABLE, tried } from '@better-effect/zf-model';
+import type { Environment, Flags } from '@better-effect/zf-model';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
 
 export interface SpaceInput {
   readonly flags: Flags;

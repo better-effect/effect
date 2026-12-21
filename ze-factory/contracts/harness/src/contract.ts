@@ -1,14 +1,14 @@
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
 import type {
+  StateError,
+  DeniedVariables,
   Command,
   Environment,
   HarnessID,
   LoginKind,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+} from '@better-effect/zf-model';
+import { NO_DENIED } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
 export type DialogWhen = 'start' | 'run' | 'any';

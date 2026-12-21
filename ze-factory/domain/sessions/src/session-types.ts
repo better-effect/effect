@@ -1,4 +1,4 @@
-import type { Answer, HarnessID, JobName } from '@better-effect/zf-model/internal/model.ts';
+import type { Answer, HarnessID, JobName } from '@better-effect/zf-model';
 
 export interface SlotReport {
   readonly slot: string;

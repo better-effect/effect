@@ -1,11 +1,12 @@
 import type { Op } from '@better-effect/kernel';
-import type { Continuation, ItemSnapshot } from '@better-effect/zf-model/internal/documents.ts';
 import type {
+  Continuation,
+  ItemSnapshot,
   FailureClass,
   Independence,
   Outcome,
   WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-model';
 
 export interface Claimed {
   readonly slot: string;

@@ -1,6 +1,6 @@
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { RunFolderPort } from '@better-effect/zf-ports/internal/files.ts';
+import type { StateError } from '@better-effect/zf-model';
+import type { RunFolderPort } from '@better-effect/zf-ports';
 
 export interface RunFiles {
   readonly list: (dir: string) => Op<readonly string[], StateError>;

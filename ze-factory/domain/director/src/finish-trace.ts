@@ -1,6 +1,5 @@
-import type { OffPath, Usage } from '@better-effect/zf-model/internal/documents.ts';
-import { traceText } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { RunOutcome } from '@better-effect/zf-model/internal/model.ts';
+import type { OffPath, Usage, RunOutcome } from '@better-effect/zf-model';
+import { traceText } from '@better-effect/zf-process-rules';
 
 export interface TraceInput {
   readonly agentId: string;

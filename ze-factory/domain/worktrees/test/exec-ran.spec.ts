@@ -1,8 +1,8 @@
 import { op, panic, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import { ranOf } from '@better-effect/zf-ports/internal/exec-ran.ts';
-import type { ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import { ExecError } from '@better-effect/zf-model';
+import { ranOf } from '@better-effect/zf-ports';
+import type { ExecOutput } from '@better-effect/zf-ports';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 
 const OUTPUT: ExecOutput = { code: 3, stdout: 'out', stderr: 'err' };

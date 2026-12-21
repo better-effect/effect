@@ -1,5 +1,5 @@
-import type { ItemSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model/internal/marker-fields.ts';
+import type { ItemSnapshot } from '@better-effect/zf-model';
+import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
 
 const GRANT_HEAD = 'REVIEW GRANT ';
 

@@ -1,13 +1,12 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import type { SlotRecord, FollowUp } from '@better-effect/zf-model';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import { launchMemory, sendFollowUp, sendOrder } from '../src/launch.ts';
 import type { LaunchDeps } from '../src/launch.ts';
 import { clearSession, retryStart } from '../src/sessions.ts';
-import type { FollowUp } from '@better-effect/zf-model/internal/documents.ts';
 import type { ClearInput } from '../src/session-types.ts';
-import { valueOp } from '@better-effect/zf-model/internal/try-op.ts';
+import { valueOp } from '@better-effect/zf-model';
 import {
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,

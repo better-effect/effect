@@ -1,4 +1,4 @@
-import type { ProcessEntry, WorktreeEntry } from '@better-effect/zf-ports/internal/git.ts';
+import type { ProcessEntry, WorktreeEntry } from '@better-effect/zf-ports';
 
 const BRANCH_PREFIX = 'refs/heads/';
 const MISSING_FILE: Readonly<RegExp> = Object.freeze(/does not exist|exists on disk/u);

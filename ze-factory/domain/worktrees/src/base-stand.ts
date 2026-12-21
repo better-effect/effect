@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GitError } from '@better-effect/zf-model/internal/errors.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
+import type { GitError } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 
 export interface BaseStand {
   readonly mainSha: string;

@@ -1,12 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic, run } from '@better-effect/kernel';
 import type { Result, Op } from '@better-effect/kernel';
-import type { Usage } from '@better-effect/zf-model/internal/documents.ts';
-import { TELEMETRY_STALE_MS } from '@better-effect/zf-model/internal/constants.ts';
-import { limitsOf } from '@better-effect/zf-process-rules/internal/limits.ts';
-import { rowFor } from '@better-effect/zf-director/internal/loop-telemetry.ts';
-import { startedAtOf } from '@better-effect/zf-model/internal/model.ts';
-import type { Limits } from '@better-effect/zf-model/internal/model.ts';
+import type { Usage, Limits } from '@better-effect/zf-model';
+import { TELEMETRY_STALE_MS, startedAtOf } from '@better-effect/zf-model';
+import { limitsOf } from '@better-effect/zf-process-rules';
+import { rowFor } from '@better-effect/zf-director';
 import {
   MIN_WINDOW_MINUTES,
   otelArgs,
@@ -16,12 +14,9 @@ import {
   TELEMETRY_TIMEOUT_MS,
   usageOf,
   windowOf,
-} from '@better-effect/tools-otel-report/internal/director-reader.ts';
-import type { TelemetryInput } from '@better-effect/tools-otel-report/internal/director-reader.ts';
-import type {
-  TelemetryCache,
-  TelemetryCell,
-} from '@better-effect/zf-ports/internal/telemetry-types.ts';
+} from '@better-effect/tools-otel-report';
+import type { TelemetryInput } from '@better-effect/tools-otel-report';
+import type { TelemetryCache, TelemetryCell } from '@better-effect/zf-ports';
 import { answeringExec } from '@better-effect/zf-testkit';
 import type { Answer, ScriptedExec } from '@better-effect/zf-testkit';
 

@@ -1,11 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
-import { standOnBase } from '@better-effect/zf-worktrees/internal/base-stand.ts';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import {
-  CODEX_DISABLED_FEATURES,
-  codexHarness,
-} from '@better-effect/zf-harness-codex/internal/codex.ts';
+import { standOnBase } from '@better-effect/zf-worktrees';
+import { ExecError } from '@better-effect/zf-model';
+import { CODEX_DISABLED_FEATURES, codexHarness } from '@better-effect/zf-harness-codex';
 import { USAGE } from '../src/cli-usage.ts';
 import { parseFlags } from '../src/flags.ts';
 import { fakeGit, sampleFlags, sampleIssue, SAMPLE_SWEEP_LOG } from '@better-effect/zf-testkit';

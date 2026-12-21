@@ -1,14 +1,12 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { GitError, isoOf } from '@better-effect/zf-model';
+import type { StateError } from '@better-effect/zf-model';
 import { jobMemory } from '../jobs.ts';
 import type { JobMemory, JobPorts, PassView } from '../jobs.ts';
 import type { JobConfig } from '../job-order.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { SendOutcome } from '@better-effect/zf-sessions/internal/launch-types.ts';
-import type { ClearOutcome } from '@better-effect/zf-sessions/internal/session-types.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { SendOutcome, ClearOutcome } from '@better-effect/zf-sessions';
+import { patchSlot } from '@better-effect/zf-state';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import { fakeExec } from '@better-effect/zf-testkit';

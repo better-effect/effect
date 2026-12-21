@@ -1,7 +1,7 @@
 import { run } from '@better-effect/kernel';
-import { fakeHarness } from '@better-effect/zf-harness-contract/internal/testkit/fake.ts';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
+import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
+import { NO_DENIED } from '@better-effect/zf-model';
 import { describe, expect, it } from '@rstest/core';
 import {
   deniedOfFactories,

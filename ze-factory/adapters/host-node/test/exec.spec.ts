@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { timeout, unreachable } from '@better-effect/core';
 import { DEFAULT_CLOCK, fakeClock, run as runOp, settleSync } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
+import { ExecError } from '@better-effect/zf-model';
 import { execOf } from '../src/airlocks/exec.ts';
-import type { ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import type { ExecOutput } from '@better-effect/zf-ports';
 import { writeStubCommand } from '@better-effect/zf-testkit';
 
 const POLL = 20;

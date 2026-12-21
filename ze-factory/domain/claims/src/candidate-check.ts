@@ -5,20 +5,12 @@ import type { Pick } from '@better-effect/tools-pick';
 import { eligibilityView, snapshotBoard, snapshotDetails } from './candidate-snapshot.ts';
 import { markersOf, refIsIn, repairDependencyGap } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import type { ItemSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import { mayWork } from '@better-effect/zf-eligibility/internal/eligibility.ts';
-import type { SlotWorker } from '@better-effect/zf-eligibility/internal/eligibility.ts';
-import { holderOf, newestOf, sortRef } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type {
-  ClaimMarker,
-  ParsedMarker,
-} from '@better-effect/zf-process-rules/internal/markers.ts';
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/model.ts';
-import type {
-  Independence,
-  VendorPolicy,
-  WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
+import type { ItemSnapshot, Independence, VendorPolicy, WorkState } from '@better-effect/zf-model';
+import { mayWork } from '@better-effect/zf-eligibility';
+import type { SlotWorker } from '@better-effect/zf-eligibility';
+import { holderOf, newestOf, sortRef } from '@better-effect/zf-process-rules';
+import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
+import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 
 export const HANDOFF_WAIT_MS = 60_000;
 export const RELEASED_REF_WAIT_MS = 60_000;

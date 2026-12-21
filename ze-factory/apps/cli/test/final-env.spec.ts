@@ -1,21 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import { environmentOf } from '@better-effect/zf-host-node/internal/exec-run.ts';
+import { environmentOf } from '@better-effect/zf-host-node';
 import { cleanEnvironmentLine } from '../src/checks.ts';
-import {
-  deniedName,
-  guardedEnv,
-  NO_DENIED,
-  withoutDenied,
-} from '@better-effect/zf-model/internal/guarded-env.ts';
-import { CLAUDE_DENIED } from '@better-effect/zf-harness-claude/internal/claude.ts';
-import { deniedOf } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import {
-  envLine,
-  jobUnset,
-  keyVariablesOf,
-} from '@better-effect/zf-sessions/internal/session-env.ts';
-import { prepareEnv } from '@better-effect/zf-worktrees/internal/prepare.ts';
-import { gateEnv } from '@better-effect/zf-gates/internal/gate-parse.ts';
+import { deniedName, guardedEnv, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
+import { CLAUDE_DENIED } from '@better-effect/zf-harness-claude';
+import { deniedOf } from '@better-effect/zf-harness-contract';
+import { envLine, jobUnset, keyVariablesOf } from '@better-effect/zf-sessions';
+import { prepareEnv } from '@better-effect/zf-worktrees';
+import { gateEnv } from '@better-effect/zf-gates';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 
 const LEAKY = {
@@ -43,6 +34,8 @@ const DENIED = [
   'CLAUDE_CODE_FUTURE_NAME',
   'VSCODE_IPC_HOOK_CLI',
 ];
+
+const CLAUDE_SEEDS = { claude: { denied: CLAUDE_DENIED } };
 
 describe('final review environment: unit tests generated from this BDD description: Given an environment that holds the Nx root, the Claude Code messaging variables and the gh tokens, When the pane line, the gates, the prepare steps and every exec of the director build their environment, Then none of them carries the Nx root or a messaging variable, gh has no login in the gates and the prepare, and the start refuses a set Nx root', () => {
   it('[FEN-01] deniedName matches the exact names and the prefixes and keeps the auth folder of the harness', () => {
@@ -101,7 +94,7 @@ describe('final review environment: unit tests generated from this BDD descripti
   });
 
   it('[FEN-07] the pane line of a worker and the job unset list unset every denied name', () => {
-    const unset = keyVariablesOf(fakeHarnesses({}));
+    const unset = keyVariablesOf(fakeHarnesses(CLAUDE_SEEDS));
     const line = envLine({ env: { NX_DAEMON: 'false' }, unset, nonce: 'n', shell: 'posix' });
     for (const name of [
       'NX_WORKSPACE_ROOT_PATH',
@@ -111,7 +104,7 @@ describe('final review environment: unit tests generated from this BDD descripti
       'CLAUDE_CODE_SESSION_ID',
     ]) {
       expect(line).toContain(name);
-      expect(jobUnset(fakeHarnesses({}))).toContain(name);
+      expect(jobUnset(fakeHarnesses(CLAUDE_SEEDS))).toContain(name);
     }
     expect(line).not.toContain('CLAUDE_CONFIG_DIR');
   });

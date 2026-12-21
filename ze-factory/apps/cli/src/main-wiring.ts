@@ -1,10 +1,9 @@
 import { err, NamedError, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { exitCodeOf, failLine } from '@better-effect/zf-model/internal/errors.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Environment, HarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import { exitCodeOf, failLine } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment, HarnessID } from '@better-effect/zf-model';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
+import type { Exec } from '@better-effect/zf-ports';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeError } from './cli.ts';
 

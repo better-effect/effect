@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import type {
-  EffectKind,
-  ResultEffect,
-  ResultRequest,
-} from '@better-effect/zf-model/internal/documents.ts';
-import { checkSchema } from '@better-effect/zf-model/internal/json-schema.ts';
+import type { EffectKind, ResultEffect, ResultRequest } from '@better-effect/zf-model';
+import {
+  checkSchema,
+  answerProblems,
+  isAnswer,
+  isDirectorState,
+  stateProblems,
+} from '@better-effect/zf-model';
 import {
   isJobResult,
   isWorkOrder,
@@ -12,12 +14,6 @@ import {
   workOrderProblems,
 } from '../src/order-schema.ts';
 import { isResultFile, resultProblems } from '../src/result-schema.ts';
-import {
-  answerProblems,
-  isAnswer,
-  isDirectorState,
-  stateProblems,
-} from '@better-effect/zf-model/internal/state-schema.ts';
 import {
   sampleAnswer,
   sampleOrder,

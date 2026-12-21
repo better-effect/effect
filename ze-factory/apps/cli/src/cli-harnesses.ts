@@ -1,18 +1,17 @@
 import { err, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { probeHost } from '@better-effect/zf-registry';
-import { UsageError } from '@better-effect/zf-model/internal/errors.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
+import { UsageError } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment, HarnessID } from '@better-effect/zf-model';
 import type {
   HarnessFactory,
   HarnessHost,
   HarnessPlugin,
-} from '@better-effect/zf-harness-contract/internal/contract.ts';
-import { deniedOf } from '@better-effect/zf-harness-contract/internal/contract.ts';
+} from '@better-effect/zf-harness-contract';
+import { deniedOf } from '@better-effect/zf-harness-contract';
 import { HARNESSES, harnessRegistry } from './harnesses.ts';
-import type { ProgramLookup } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import type { Environment, HarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import type { ProgramLookup } from '@better-effect/zf-session-host-contract';
+import type { Exec } from '@better-effect/zf-ports';
 import type { HarnessNotice } from './summary.ts';
 
 export interface HarnessSource {

@@ -1,12 +1,11 @@
 import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { HOOK_FILE } from '@better-effect/zf-worktrees/internal/prepare.ts';
+import { HOOK_FILE } from '@better-effect/zf-worktrees';
 import { scratchOf } from '../src/scratch-request.ts';
-import { serialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
+import { serialLock } from '@better-effect/zf-model';
 import { prepareOrder } from '../src/work-order.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
-import type { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import type { ExecError, WorkState } from '@better-effect/zf-model';
 import {
   fakeGit,
   fakeTracker,

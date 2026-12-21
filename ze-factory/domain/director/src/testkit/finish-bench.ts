@@ -1,10 +1,9 @@
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { FollowUp, Usage, WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
+import type { FollowUp, Usage, WorkOrder, StateError, WorkState } from '@better-effect/zf-model';
 import type { FinishDeps, FinishRequest, FinishResult } from '../finish-types.ts';
 import { finishRun } from '../finish.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { allowedEffectsOf } from '@better-effect/zf-effects/internal/transitions.ts';
+import { allowedEffectsOf } from '@better-effect/zf-effects';
 import { seedBench } from '@better-effect/zf-effects/testkit';
 import type { Bench, BenchSeed } from '@better-effect/zf-effects/testkit';
 import {
@@ -18,9 +17,8 @@ import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
+import { NO_DENIED } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 
 export const WORKTREE = '/work/wt';
 export const SELF_RULE: ExecRule = Object.freeze({

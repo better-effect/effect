@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { argv, env, stdout } from 'node:process';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
+import type { Command } from '@better-effect/zf-model';
 import { isDoubleOrder, modelDouble } from './model-double.ts';
 import type { DoubleScript } from './model-double.ts';
 

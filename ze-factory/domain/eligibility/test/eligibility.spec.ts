@@ -15,7 +15,7 @@ import type {
   SlotWorker,
   VendorPolicy,
 } from '../src/eligibility.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import type { WorkState } from '@better-effect/zf-model';
 
 const VENDORS: Readonly<Record<string, string>> = Object.freeze({
   gpt: 'OpenAI',

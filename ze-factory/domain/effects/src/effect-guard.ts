@@ -1,7 +1,7 @@
 import type { Gathered } from './effect-gather.ts';
 import type { EffectDeps, EffectInput } from './effect-types.ts';
-import type { MarkerKey } from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import type { RunRecord } from '@better-effect/zf-model/internal/model.ts';
+import type { MarkerKey } from '@better-effect/zf-process-rules';
+import type { RunRecord } from '@better-effect/zf-model';
 
 const AUTHOR_KEYS: readonly MarkerKey[] = Object.freeze([
   'plan-ready',

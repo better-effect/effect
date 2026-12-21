@@ -3,30 +3,28 @@ import type {
   ResultEffect,
   ResultFile,
   WorkOrder,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type {
   ExecError,
   GitError,
   StateError,
   TrackerError,
-} from '@better-effect/zf-model/internal/errors.ts';
-import type { AttemptLedger } from '@better-effect/zf-ports/internal/attempts-port.ts';
-import type { ReleasePlan, TransitionTable } from './transitions.ts';
-import type {
   Environment,
   FailureClass,
   Independence,
   RetryBudget,
   RunRecord,
   WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { Log } from '@better-effect/zf-ports/internal/log.ts';
-import type { RunFolderPort } from '@better-effect/zf-ports/internal/files.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import type { ItemSnapshot } from '@better-effect/zf-model/internal/documents.ts';
+  ItemSnapshot,
+} from '@better-effect/zf-model';
+import type {
+  AttemptLedger,
+  GitPort,
+  Log,
+  RunFolderPort,
+  TrackerPort,
+} from '@better-effect/zf-ports';
+import type { ReleasePlan, TransitionTable } from './transitions.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { StateCell } from '@better-effect/zf-state';
 
 export type ReleaseOutcome = 'released' | 'already' | 'lost' | 'not-clean' | 'unknown';
 export type WriteFailure = TrackerError | GitError | ExecError;

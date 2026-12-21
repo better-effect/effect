@@ -1,9 +1,9 @@
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { CheckFailed, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Answer } from '@better-effect/zf-model/internal/model.ts';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import { CheckFailed, StateError } from '@better-effect/zf-model';
+import type { Answer } from '@better-effect/zf-model';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from '../src/session-kit.ts';
 import { ensureSlots, retryStart } from '../src/sessions.ts';
 import type { SlotOwner, SlotPlan } from '../src/slots.ts';

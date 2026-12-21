@@ -1,9 +1,9 @@
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op, Task } from '@better-effect/kernel';
-import type { BaseStand } from '@better-effect/zf-worktrees/internal/base-stand.ts';
+import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { MadeResult } from './finish-types.ts';
 import type { BaseRead, LoopContext, LoopMemory } from './loop-context.ts';
-import type { NoModelRoute } from '@better-effect/zf-work-order/internal/route.ts';
+import type { NoModelRoute } from '@better-effect/zf-work-order';
 
 async function readStand(task: Task<BaseRead, never>): Promise<BaseRead> {
   const outer = await task.done;

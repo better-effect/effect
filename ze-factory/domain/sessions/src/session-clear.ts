@@ -1,12 +1,10 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
+import { CORE_LABELS, CORE_CODES, tried, valueOp } from '@better-effect/zf-model';
 import { lastLine, matchDialog, showsDialog } from './dialogs.ts';
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
-import type { CoreError, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import type { Dialog } from '@better-effect/zf-harness-contract';
+import type { CoreError, StateError, SlotRecord, Tried } from '@better-effect/zf-model';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import {
   dialogsOf,
   endHarness,
@@ -21,11 +19,9 @@ import {
 import type { CoreSight, SessionDeps } from './session-kit.ts';
 import { saveTranscript } from './session-transcript.ts';
 import { startSession } from './session-start.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
 import type { ClearInput, ClearOutcome } from './session-types.ts';
 import { whereLabel } from './slots.ts';
-import type { Tried } from '@better-effect/zf-model/internal/try-op.ts';
-import { tried, valueOp } from '@better-effect/zf-model/internal/try-op.ts';
 
 export const CLEAR_IDLE_MS = 60_000;
 export const CLEAR_CHECK_MS = 5_000;

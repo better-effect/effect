@@ -6,8 +6,13 @@ import type {
   TrackerComment,
   IssueSnapshot,
   PullSnapshot,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { AttemptLedger } from '@better-effect/zf-ports/internal/attempts-port.ts';
+  StateError,
+  RetryBudget,
+  RunRecord,
+  WorkState,
+  DirectorState,
+} from '@better-effect/zf-model';
+import type { AttemptLedger } from '@better-effect/zf-ports';
 import type {
   EffectDeps,
   EffectEnd,
@@ -16,16 +21,9 @@ import type {
   ReleaseOutcome,
 } from '../effect-types.ts';
 import { runEffects } from '../effects.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
 import { releasePlan, tableOf } from '../transitions.ts';
-import type {
-  RetryBudget,
-  RunRecord,
-  WorkState,
-  DirectorState,
-} from '@better-effect/zf-model/internal/model.ts';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import { stateCell } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
 import {
   fakeFiles,
   fakeGit,

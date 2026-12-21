@@ -1,24 +1,22 @@
 import { op } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import type { CheckFailed, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
-import { isNotFound } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
 import type {
+  CheckFailed,
+  StateError,
   DirectorState,
   HarnessID,
   SessionRecord,
   SlotRecord,
-} from '@better-effect/zf-model/internal/model.ts';
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { Log } from '@better-effect/zf-ports/internal/log.ts';
+} from '@better-effect/zf-model';
+import { CORE_LABELS, isoOf, tried } from '@better-effect/zf-model';
+import { isNotFound } from '@better-effect/zf-session-host-contract';
+import type { Dialog, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { Log } from '@better-effect/zf-ports';
 import type { ShellKind } from './session-env.ts';
 import type { SlotOwner, SlotPlan } from './slots.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import type { StateCell } from '@better-effect/zf-state';
+import { patchSlot } from '@better-effect/zf-state';
 
 export interface SessionPaths {
   readonly mainClone: string;

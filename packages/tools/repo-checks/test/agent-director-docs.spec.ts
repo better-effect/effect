@@ -1,23 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { limitsOf } from '@better-effect/zf-process-rules/internal/limits.ts';
-import { markerTextsOf } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
-import { routeDocProblems } from '@better-effect/zf-process-rules/internal/route-docs.ts';
-import { REQUIRED_INPUTS, ROUTE_LINES } from '@better-effect/zf-work-order/internal/route.ts';
 import {
+  limitsOf,
+  markerTextsOf,
+  routeDocProblems,
   parseTransitions,
   stagesOf,
-} from '@better-effect/zf-process-rules/internal/transition-docs.ts';
-import {
   allowedEffectsOf,
   notWorkerRows,
-} from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-import {
   markerKeyOf,
   markerPrefixesOf,
-} from '@better-effect/zf-process-rules/internal/route-facts.ts';
+} from '@better-effect/zf-process-rules';
+import { WORK_STATE_NAMES } from '@better-effect/zf-model';
+import { REQUIRED_INPUTS, ROUTE_LINES } from '@better-effect/zf-work-order';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 const ROUTES = 'ai-sdlc/routes';

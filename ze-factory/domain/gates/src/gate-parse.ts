@@ -1,10 +1,5 @@
-import {
-  GH_EMPTY_FOLDER,
-  guardedEnv,
-  NO_DENIED,
-} from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
+import { GH_EMPTY_FOLDER, guardedEnv, NO_DENIED } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment } from '@better-effect/zf-model';
 
 export type GateName =
   | 'clean-tree'

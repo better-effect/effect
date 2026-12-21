@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError } from '@better-effect/zf-model';
 import { beatLease } from './job-beat.ts';
 import {
   REF_WAIT_MS,
@@ -25,7 +25,7 @@ import type {
   TakeDecision,
 } from './job-lease.ts';
 import { confirmLease, postLease } from './job-post.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { tried } from '@better-effect/zf-model';
 
 const EXPIRY_GRACE_MS = 1000;
 

@@ -2,9 +2,8 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { UsageError } from '@better-effect/zf-model/internal/errors.ts';
-import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorConfig } from '@better-effect/zf-model/internal/model.ts';
+import { UsageError, isHarnessID } from '@better-effect/zf-model';
+import type { DirectorConfig } from '@better-effect/zf-model';
 
 export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError> {
   const parsed = parseJson(text);

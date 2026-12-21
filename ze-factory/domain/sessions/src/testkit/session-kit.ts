@@ -1,11 +1,11 @@
 import { err, fakeClock, ok } from '@better-effect/kernel';
 import type { FakeClock, Op, OpResult, Result } from '@better-effect/kernel';
-import { CORE_CODES, CoreError, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { DirectorState, HarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import { CORE_CODES, CoreError, StateError } from '@better-effect/zf-model';
+import type { DirectorState, HarnessID } from '@better-effect/zf-model';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from '../session-kit.ts';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import { stateCell } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
 import {
   fakeFiles,
   fakeLog,

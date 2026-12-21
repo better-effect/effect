@@ -7,11 +7,10 @@ import type {
   PullSnapshot,
   QueueState,
   TrackerComment,
-} from '@better-effect/zf-model/internal/documents.ts';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { FailureClass } from '@better-effect/zf-model/internal/model.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+  FailureClass,
+} from '@better-effect/zf-model';
+import { TrackerError, isoOf } from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
 import type { Call, Hook } from './fake-bench.ts';
 

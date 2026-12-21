@@ -1,9 +1,9 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
-import { ledgerOf } from '@better-effect/zf-state/internal/effect-ledger.ts';
+import type { ResultEffect } from '@better-effect/zf-model';
+import { ledgerOf } from '@better-effect/zf-state';
 import { ownerOf } from '../src/effect-own.ts';
-import { parseMarker } from '@better-effect/zf-process-rules/internal/markers.ts';
+import { parseMarker } from '@better-effect/zf-process-rules';
 import { readLedger, retryLine, runEffects } from '../src/effects.ts';
 import {
   BUDGETS,

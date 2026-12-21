@@ -4,8 +4,8 @@ import { run as runOp } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { CORE_METHODS } from '../src/core-decode.ts';
 import { corePort } from '../src/core.ts';
-import { CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import { CoreError } from '@better-effect/zf-model';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
 import { result, rpcError, scriptedCore, KNOWN_PROGRAMS, valueOf } from '@better-effect/zf-testkit';
 import type { Scripted, Sent } from '@better-effect/zf-testkit';
 

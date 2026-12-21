@@ -3,17 +3,6 @@ import type {
   ItemSnapshot,
   ResultFile,
   WorkOrder,
-} from '@better-effect/zf-model/internal/documents.ts';
-import {
-  BEAT_EVERY_MS,
-  DEFAULT_BASE_REF,
-  ITEM_COOLDOWN_MS,
-  LEASE_MS,
-  PICK_WAIT_MS,
-  HEAL_EVERY_MS,
-  POLISH_EVERY_MS,
-} from '@better-effect/zf-model/internal/model.ts';
-import type {
   Answer,
   DirectorConfig,
   DirectorState,
@@ -25,7 +14,16 @@ import type {
   SlotRecord,
   StartPlan,
   VendorPolicy,
-} from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-model';
+import {
+  BEAT_EVERY_MS,
+  DEFAULT_BASE_REF,
+  ITEM_COOLDOWN_MS,
+  LEASE_MS,
+  PICK_WAIT_MS,
+  HEAL_EVERY_MS,
+  POLISH_EVERY_MS,
+} from '@better-effect/zf-model';
 
 const KNOWN_IDS: readonly string[] = Object.freeze(['claude', 'codex', 'opencode', 'grok']);
 

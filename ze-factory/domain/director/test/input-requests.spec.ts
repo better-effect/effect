@@ -1,22 +1,17 @@
 import { unreachable } from '@better-effect/core';
 import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
-import type { WorkState, WorktreeRecord } from '@better-effect/zf-model/internal/model.ts';
-import {
-  answerRequests,
-  askedOf,
-  requestFilesOf,
-} from '@better-effect/zf-work-order/internal/input-requests.ts';
+import type { WorkOrder, WorkState, WorktreeRecord } from '@better-effect/zf-model';
+import { answerRequests, askedOf, requestFilesOf } from '@better-effect/zf-work-order';
 import type {
   Answered,
   InputRequest,
   RequestContext,
   RequestRun,
-} from '@better-effect/zf-work-order/internal/input-requests.ts';
+} from '@better-effect/zf-work-order';
 import { removeWorktree } from '../src/finish-worktree.ts';
-import { HOOK_FILE } from '@better-effect/zf-worktrees/internal/prepare.ts';
-import { serialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
+import { HOOK_FILE } from '@better-effect/zf-worktrees';
+import { serialLock } from '@better-effect/zf-model';
 import { finishBench } from '../src/testkit/finish-bench.ts';
 import {
   fakeGit,

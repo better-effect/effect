@@ -1,13 +1,13 @@
-import { JOB_NAMES } from '@better-effect/zf-model/internal/constants.ts';
 import {
+  JOB_NAMES,
   countOrNone,
   fieldsOf,
   firstLineOf,
   markerListOf,
   wordsOf,
-} from '@better-effect/zf-model/internal/marker-fields.ts';
-import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { EndReason, HarnessID, JobName } from '@better-effect/zf-model/internal/model.ts';
+  isHarnessID,
+} from '@better-effect/zf-model';
+import type { EndReason, HarnessID, JobName } from '@better-effect/zf-model';
 
 export type SlotSuffix = '' | 'not-started' | 'job';
 

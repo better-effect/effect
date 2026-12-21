@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
+import { attempt } from '@better-effect/zf-model';
 
 import {
   PREFLIGHT_LOG_DIR,
@@ -19,11 +19,14 @@ import {
   timedOutSpecs,
 } from './gate-parse.ts';
 import type { GateName, GroupLine } from './gate-parse.ts';
-import type { StateError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Command, Environment } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
+import type {
+  StateError,
+  TrackerError,
+  DeniedVariables,
+  Command,
+  Environment,
+} from '@better-effect/zf-model';
+import type { Exec, GitPort } from '@better-effect/zf-ports';
 
 export interface GateCommands {
   readonly redScope: Command;

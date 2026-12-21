@@ -1,6 +1,6 @@
 import { map, recover } from '@better-effect/core';
 import type { Op } from '@better-effect/kernel';
-import type { ExecError } from '@better-effect/zf-model/internal/errors.ts';
+import type { ExecError } from '@better-effect/zf-model';
 import type { ExecOutput } from './exec.ts';
 
 export type Ran =

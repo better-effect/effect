@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
-import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
-import { writeRoundFollowUp } from '@better-effect/zf-work-order/internal/follow-up-write.ts';
-import { runFilesOf } from '@better-effect/zf-state/internal/run-files.ts';
+import type { ResultEffect } from '@better-effect/zf-model';
+import { writeRoundFollowUp } from '@better-effect/zf-work-order';
+import { runFilesOf } from '@better-effect/zf-state';
 import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {

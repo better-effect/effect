@@ -1,8 +1,14 @@
 import { op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
-import type { Log, LogEvent } from '@better-effect/zf-ports/internal/log.ts';
-import type { SignalPort, Signals } from '@better-effect/zf-ports/internal/signals.ts';
+import { ExecError } from '@better-effect/zf-model';
+import type {
+  Exec,
+  ExecInput,
+  ExecOutput,
+  Log,
+  LogEvent,
+  SignalPort,
+  Signals,
+} from '@better-effect/zf-ports';
 
 export interface FakeLog extends Log {
   readonly said: readonly string[];

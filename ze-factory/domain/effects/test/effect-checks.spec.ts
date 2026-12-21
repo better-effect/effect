@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect, TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
+import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
 import {
   checkCloseComment,
   checkLabel,
@@ -20,7 +20,7 @@ import {
 } from '../src/effect-checks.ts';
 import { resolvePlaceholders } from '../src/effect-placeholders.ts';
 import type { CheckFacts, MarkerKey } from '../src/effect-checks.ts';
-import { markerTextsOf } from '@better-effect/zf-process-rules/internal/markers.ts';
+import { markerTextsOf } from '@better-effect/zf-process-rules';
 import {
   SAMPLE_AGENT,
   SAMPLE_ISSUE,

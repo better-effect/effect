@@ -1,14 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ItemSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import type { ItemSnapshot } from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
 import { STAGE_PREFIX } from './route.ts';
-import {
-  commentMarkersOf,
-  SKIPPED_KEYS,
-} from '@better-effect/zf-process-rules/internal/route-facts.ts';
-import type { MarkerText } from '@better-effect/zf-process-rules/internal/route-facts.ts';
-import { errorText, readOf } from '@better-effect/zf-model/internal/tracker-read.ts';
+import { commentMarkersOf, SKIPPED_KEYS } from '@better-effect/zf-process-rules';
+import type { MarkerText } from '@better-effect/zf-process-rules';
+import { errorText, readOf } from '@better-effect/zf-model';
 
 export type LinkSource = 'blocker' | 'body' | 'comment';
 export interface LinkedRef {

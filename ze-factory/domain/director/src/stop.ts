@@ -1,15 +1,9 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import {
-  CORE_LABELS,
-  TEAM_STOP_READ_EVERY_MS,
-} from '@better-effect/zf-model/internal/constants.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { StopFilePort } from '@better-effect/zf-ports/internal/files.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import { resolvePending } from '@better-effect/zf-claims/internal/recover.ts';
+import { CORE_LABELS, TEAM_STOP_READ_EVERY_MS, isoOf } from '@better-effect/zf-model';
+import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
+import type { StopFilePort, TrackerPort } from '@better-effect/zf-ports';
+import { resolvePending } from '@better-effect/zf-claims';
 import { finishStopped } from './stop-release.ts';
 import {
   STATUS_EVERY_MS,
@@ -21,8 +15,8 @@ import {
   teamStopLine,
 } from './stop-policy.ts';
 import type { StopMemory, StopPorts } from './stop-ports.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
 import type { RunControls, StopSignal } from './steps.ts';
 
 export { createStopMemory } from './stop-ports.ts';

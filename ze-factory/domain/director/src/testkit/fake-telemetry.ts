@@ -1,12 +1,8 @@
 import { ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Usage } from '@better-effect/zf-model/internal/documents.ts';
+import type { Usage } from '@better-effect/zf-model';
 import type { TelemetryScope, TelemetryReaderOf } from '../loop-context.ts';
-import type {
-  TelemetryCell,
-  TelemetryReader,
-  TelemetryRun,
-} from '@better-effect/zf-ports/internal/telemetry-types.ts';
+import type { TelemetryCell, TelemetryReader, TelemetryRun } from '@better-effect/zf-ports';
 
 export interface FakeTelemetry {
   readonly of: TelemetryReaderOf;

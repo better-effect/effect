@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
+import { ExecError, valueOp } from '@better-effect/zf-model';
 import type { HarnessHost } from '../contract.ts';
-import type { ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
-import { valueOp } from '@better-effect/zf-model/internal/try-op.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { ExecOutput } from '@better-effect/zf-ports';
+import type { StateError } from '@better-effect/zf-model';
 
 function noExec(): Op<ExecOutput, ExecError> {
   return op<{ errors: ExecError }>('probe-exec')(async (ctx) =>

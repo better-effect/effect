@@ -1,12 +1,9 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { HarnessID, RunRecord, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type {
-  Agent,
-  CorePort,
-} from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import { CORE_CODES, valueOp } from '@better-effect/zf-model';
+import type { Dialog } from '@better-effect/zf-harness-contract';
+import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
+import type { Agent, CorePort } from '@better-effect/zf-session-host-contract';
 import {
   answerDialog,
   followUpLine,
@@ -18,9 +15,7 @@ import {
 } from '../src/launch.ts';
 import type { LaunchDeps } from '../src/launch.ts';
 import { TEST_REQUEST } from '../src/launch-lines.ts';
-import type { FollowUp } from '@better-effect/zf-model/internal/documents.ts';
 import type { Ownership } from '../src/launch-types.ts';
-import { valueOp } from '@better-effect/zf-model/internal/try-op.ts';
 import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import {
   SAMPLE_AGENT,

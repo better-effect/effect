@@ -1,9 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
-import type { EndReason } from '@better-effect/zf-model/internal/model.ts';
 import type { StopSignal } from './steps.ts';
 import { onceDone } from './stop-policy.ts';
 

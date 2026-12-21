@@ -1,4 +1,4 @@
-import type { Independence } from '@better-effect/zf-model/internal/model.ts';
+import type { Independence } from '@better-effect/zf-model';
 
 export type Eligibility =
   | { readonly kind: 'yes'; readonly independence: Independence | null }

@@ -5,11 +5,11 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/kernel';
-import { execOf } from '@better-effect/zf-host-node/internal/airlocks/exec.ts';
-import { gitPort, mainCloneOf } from '@better-effect/zf-git/internal/airlocks/git.ts';
-import { GitError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
+import { execOf } from '@better-effect/zf-host-node';
+import { gitPort, mainCloneOf } from '@better-effect/zf-git';
+import { GitError } from '@better-effect/zf-model';
+import type { Command } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 import { writeStubCommand } from '@better-effect/zf-testkit';
 
 const ENVIRONMENT = Object.freeze({

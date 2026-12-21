@@ -1,5 +1,5 @@
 import { parseJson } from '@better-effect/tools-io';
-import type { WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
+import type { WorkOrder } from '@better-effect/zf-model';
 import { isWorkOrder, workOrderProblems } from './order-schema.ts';
 
 export function orderProblems(value: unknown): readonly string[] {

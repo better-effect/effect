@@ -1,12 +1,15 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GitError, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { WorkState, WorktreeRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
-import { sameSha } from '@better-effect/zf-model/internal/sha.ts';
-import { attemptGit } from '@better-effect/zf-model/internal/serial-lock.ts';
-import type { SerialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
+import type {
+  GitError,
+  StateError,
+  WorkState,
+  WorktreeRecord,
+  SerialLock,
+} from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
+import type { RunFiles } from '@better-effect/zf-state';
+import { sameSha, attemptGit } from '@better-effect/zf-model';
 import type {
   Continued,
   FactsInput,

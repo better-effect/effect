@@ -1,14 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Clock, Op } from '@better-effect/kernel';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { FailureClass } from '@better-effect/zf-model/internal/model.ts';
+import { TrackerError, DEFAULT_WAIT, withBudget, withReadBack } from '@better-effect/zf-model';
+import type { FailureClass } from '@better-effect/zf-model';
 import { DEFAULT_RETRY } from '../src/limits.ts';
-import {
-  DEFAULT_WAIT,
-  withBudget,
-  withReadBack,
-} from '@better-effect/zf-model/internal/retry-budget.ts';
 
 interface Counter {
   tries: number;

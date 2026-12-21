@@ -1,17 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
+import { CheckFailed } from '@better-effect/zf-model';
 import {
   mayChoose,
   offerOf,
   policyOf,
   repositoryOf,
   vendorPolicyOf,
-} from '@better-effect/zf-eligibility/internal/models-policy.ts';
-import type { ModelsPolicy } from '@better-effect/zf-eligibility/internal/models-policy.ts';
-import { claudeHarness } from '@better-effect/zf-harness-claude/internal/claude.ts';
-import { opencodeHarness } from '@better-effect/zf-harness-opencode/internal/opencode.ts';
+} from '@better-effect/zf-eligibility';
+import type { ModelsPolicy } from '@better-effect/zf-eligibility';
+import { claudeHarness } from '@better-effect/zf-harness-claude';
+import { opencodeHarness } from '@better-effect/zf-harness-opencode';
 import { probeHost } from '@better-effect/zf-harness-contract/testkit';
 import { POLICY_TEXT } from './support/check-world.ts';
 

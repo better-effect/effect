@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { DirectorState } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorFiles } from '@better-effect/zf-ports/internal/files.ts';
+import { StateError } from '@better-effect/zf-model';
+import type { DirectorState } from '@better-effect/zf-model';
+import type { DirectorFiles } from '@better-effect/zf-ports';
 
 export interface FilesSeed {
   readonly texts?: Readonly<Record<string, string>>;

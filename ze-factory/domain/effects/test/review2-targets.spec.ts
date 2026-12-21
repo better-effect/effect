@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect, ResultFile } from '@better-effect/zf-model/internal/documents.ts';
+import type { ResultEffect, ResultFile } from '@better-effect/zf-model';
 import { checkNewIssue } from '../src/effect-checks.ts';
-import { checkResult } from '@better-effect/zf-work-order/internal/result.ts';
-import type { FileFact, ResultContext } from '@better-effect/zf-work-order/internal/result.ts';
+import { checkResult } from '@better-effect/zf-work-order';
+import type { FileFact, ResultContext } from '@better-effect/zf-work-order';
 import { SAMPLE_RUN, SAMPLE_RUN_DIR, sampleResult } from '@better-effect/zf-testkit';
 
 const DIR = SAMPLE_RUN_DIR;

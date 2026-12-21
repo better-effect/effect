@@ -1,7 +1,7 @@
 import { map, recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, Read } from '@better-effect/zf-model';
 import {
   collectInputs,
   decideCommentFiles,
@@ -11,7 +11,7 @@ import {
   writeInputs,
 } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
-import { MAX_INPUT_ROUNDS } from '@better-effect/zf-model/internal/model.ts';
+import { MAX_INPUT_ROUNDS, readOf } from '@better-effect/zf-model';
 import {
   askedOf,
   input,
@@ -28,13 +28,11 @@ import type {
   RequestRun,
   Scratched,
 } from './request-kinds.ts';
-import { markersOf } from '@better-effect/zf-process-rules/internal/route-facts.ts';
+import { markersOf } from '@better-effect/zf-process-rules';
 import { scratchGathered, scratchOf, scratchTargetOf } from './scratch-request.ts';
 import type { ScratchRequest } from './scratch-request.ts';
 import { checkStateOf, readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
-import { readOf } from '@better-effect/zf-model/internal/tracker-read.ts';
-import type { Read } from '@better-effect/zf-model/internal/tracker-read.ts';
 import { writeFollowUp } from './work-order.ts';
 import type { FollowUpCause } from './work-order-text.ts';
 

@@ -1,10 +1,8 @@
 import { op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { LoginKind } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import { ExecError, isHarnessID } from '@better-effect/zf-model';
+import type { StateError, LoginKind } from '@better-effect/zf-model';
+import type { Exec } from '@better-effect/zf-ports';
 import { isSafeDialog, keyVariablesSet } from '../contract.ts';
 import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts';
 import { otelCases } from './otel-cases.ts';

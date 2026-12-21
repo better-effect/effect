@@ -1,24 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES } from '@better-effect/zf-model/internal/constants.ts';
-import type {
-  ResultEffect,
-  ResultFile,
-  WorkOrder,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { RUN_FILES } from '@better-effect/zf-model';
+import type { ResultEffect, ResultFile, WorkOrder, StateError } from '@better-effect/zf-model';
 import { endingOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
-import { isWorkOrder } from '@better-effect/zf-work-order/internal/order-schema.ts';
-import {
-  decodeResult,
-  problemsText,
-  readResult,
-} from '@better-effect/zf-work-order/internal/result.ts';
-import { checkSequence } from '@better-effect/zf-effects/internal/transitions.ts';
+import { isWorkOrder, decodeResult, problemsText, readResult } from '@better-effect/zf-work-order';
+import { checkSequence } from '@better-effect/zf-effects';
 
 export const ACCEPTED_FILE = 'result-accepted.json';
 

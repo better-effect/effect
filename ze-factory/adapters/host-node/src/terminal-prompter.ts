@@ -2,8 +2,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { openLines } from './airlocks/terminal-io.ts';
 import type { Lines, Streams } from './airlocks/terminal-io.ts';
-import { PromptError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Prompter } from '@better-effect/zf-ports/internal/prompter.ts';
+import { PromptError } from '@better-effect/zf-model';
+import type { Prompter } from '@better-effect/zf-ports';
 
 export const INPUT_ENDED = 'input ended';
 

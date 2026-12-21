@@ -1,13 +1,13 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { bottomOf, lastLine, matchDialog, showsDialog } from './dialogs.ts';
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { Dialog } from '@better-effect/zf-harness-contract';
+import type { StateError } from '@better-effect/zf-model';
 import { MAX_DIALOG_ANSWERS, patchRun } from './launch-kit.ts';
 import type { LaunchDeps } from './launch-kit.ts';
 import { DIALOG_SETTLE_MS, dialogsOf, patchSession, recordOf, setSummary } from './session-kit.ts';
 import type { DialogOutcome } from './launch-types.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { tried } from '@better-effect/zf-model';
 
 function noticeOf(slot: string): string {
   return `block:${slot}`;

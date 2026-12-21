@@ -1,4 +1,4 @@
-import type { VendorPolicy } from '@better-effect/zf-model/internal/model.ts';
+import type { VendorPolicy } from '@better-effect/zf-model';
 import type { Artifact, Contributors, ItemMarker, MarkerWord } from './eligibility-types.ts';
 
 export const AUTHOR_WORDS: Readonly<Record<Artifact, readonly MarkerWord[]>> = Object.freeze({

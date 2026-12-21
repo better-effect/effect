@@ -1,4 +1,4 @@
-import type { Dialog } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import type { Dialog } from '@better-effect/zf-harness-contract';
 import { sessionRig } from '../../src/testkit/session-kit.ts';
 import type { Rig, RigOptions } from '../../src/testkit/session-kit.ts';
 

@@ -4,9 +4,10 @@ import {
   CORE_GENERATION,
   CORE_LABELS,
   CORE_OWNER,
-} from '@better-effect/zf-model/internal/constants.ts';
-import { CORE_CODES, CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import type { AgentStatus } from '@better-effect/zf-model/internal/model.ts';
+  CORE_CODES,
+  CoreError,
+} from '@better-effect/zf-model';
+import type { AgentStatus } from '@better-effect/zf-model';
 import type { Agent, CoreContract, CorePort, TerminalRow } from '../session-host.ts';
 import { FULL_DOC, bench } from '@better-effect/zf-testkit';
 import type { Call } from '@better-effect/zf-testkit';

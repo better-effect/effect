@@ -1,4 +1,4 @@
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 import type { SessionEvent } from './events.ts';
 import type { Attributes, LogRecord } from './otlp.ts';
 

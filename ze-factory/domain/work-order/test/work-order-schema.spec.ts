@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
+import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import { orderProblems, parseWorkOrder } from '../src/work-order-schema.ts';
 import { sampleOrder } from '@better-effect/zf-testkit';
 

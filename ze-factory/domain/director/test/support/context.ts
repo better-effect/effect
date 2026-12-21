@@ -2,9 +2,9 @@ import { err, fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import { PickError } from '@better-effect/tools-pick';
 import type { LoopDeps } from '../../src/loop.ts';
-import type { DirectorState, StartPlan } from '@better-effect/zf-model/internal/model.ts';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { DirectorState, StartPlan } from '@better-effect/zf-model';
+import { stateCell } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
 import type { Steps } from '../../src/steps.ts';
 import {
   fakeFiles,

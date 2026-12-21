@@ -1,6 +1,6 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
+import type { TrackerComment } from '@better-effect/zf-model';
 import { readBack } from '../src/effects.ts';
 import type { WriteJob } from '../src/effect-types.ts';
 import { CLAIM_ID, LOGIN, seedBench } from '../src/testkit/effects-bench.ts';

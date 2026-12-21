@@ -7,7 +7,10 @@ import {
   CORE_GENERATION,
   CORE_LABELS,
   CORE_OWNER,
-} from '@better-effect/zf-model/internal/constants.ts';
+  CORE_CODES,
+  CoreError,
+  tried,
+} from '@better-effect/zf-model';
 import {
   decodeFailure,
   decodeReply,
@@ -18,17 +21,14 @@ import {
   toRead,
   toTerminalRow,
 } from './core-decode.ts';
-import { CORE_CODES, CoreError } from '@better-effect/zf-model/internal/errors.ts';
-import { isNotFound } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import type { ProgramLookup } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import type { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
+import { isNotFound } from '@better-effect/zf-session-host-contract';
 import type {
+  ProgramLookup,
   CoreContract,
   CorePort,
-} from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { Exec, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+} from '@better-effect/zf-session-host-contract';
+import type { ExecError, Command } from '@better-effect/zf-model';
+import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 
 export interface CorePortInput {
   readonly command: Command;

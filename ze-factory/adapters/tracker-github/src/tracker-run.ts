@@ -1,10 +1,9 @@
 import { asResult, op, panic } from '@better-effect/kernel';
 import type { Err, Result } from '@better-effect/kernel';
 import { makeDirectory, removePath, writeFile } from '@better-effect/tools-io';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import { TrackerError } from '@better-effect/zf-model';
+import type { ExecError, Command } from '@better-effect/zf-model';
+import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import { classOf, statusOf } from './tracker-decode.ts';
 import { BODY_FILE } from './tracker-writes.ts';
 import type { GhRun } from './tracker-writes.ts';

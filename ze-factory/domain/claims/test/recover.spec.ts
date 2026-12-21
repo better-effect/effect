@@ -1,17 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
 import { op } from '@better-effect/kernel';
-import { claimLine } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
+import { claimLine } from '@better-effect/zf-process-rules';
+import { isoOf } from '@better-effect/zf-model';
 import type {
   AgentStatus,
   DirectorState,
   RunRecord,
   SlotPhase,
   SlotRecord,
-} from '@better-effect/zf-model/internal/model.ts';
+} from '@better-effect/zf-model';
 import { recoverAll, recoverDecision, resolvePending } from '../src/recover.ts';
 import type { RecoverAction, RecoverPorts } from '../src/recover.ts';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { Claimed } from '../src/claim-types.ts';
 import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
 import { OTHER_AGENT, claimBody, comment, rig } from '../src/testkit/claim-rig.ts';

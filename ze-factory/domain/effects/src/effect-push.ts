@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
+import { attempt, GitError } from '@better-effect/zf-model';
 import type { Out } from './effect-kinds.ts';
-import type { Receipt } from '@better-effect/zf-state/internal/effect-ledger.ts';
+import type { Receipt } from '@better-effect/zf-state';
 import type { WriteJob } from './effect-types.ts';
-import { GitError } from '@better-effect/zf-model/internal/errors.ts';
 
 const NX_FOREIGN_KEY = 'FOREIGN KEY constraint failed';
 const NOT_FAST_FORWARD = Object.freeze(['non-fast-forward', 'rejected', 'fetch first']);

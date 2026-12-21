@@ -4,31 +4,23 @@ import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { FAKE_HARNESS_IDS, probeHost } from '@better-effect/zf-harness-contract/testkit';
 import type { FakeHarnessID } from '@better-effect/zf-harness-contract/testkit';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { ExecInput } from '@better-effect/zf-ports/internal/exec.ts';
-import {
-  claudeHarness,
-  claudeLoginKind,
-} from '@better-effect/zf-harness-claude/internal/claude.ts';
+import { StateError } from '@better-effect/zf-model';
+import type { ExecInput } from '@better-effect/zf-ports';
+import { claudeHarness, claudeLoginKind } from '@better-effect/zf-harness-claude';
 import {
   CODEX_DISABLED_FEATURES,
   codexHarness,
   codexLoginKind,
   codexModels,
-} from '@better-effect/zf-harness-codex/internal/codex.ts';
-import {
-  grokHarness,
-  grokLoginKind,
-  grokModels,
-} from '@better-effect/zf-harness-grok/internal/grok.ts';
-import { keyVariablesSet } from '@better-effect/zf-harness-contract/internal/contract.ts';
+} from '@better-effect/zf-harness-codex';
+import { grokHarness, grokLoginKind, grokModels } from '@better-effect/zf-harness-grok';
+import { keyVariablesSet, installedVersion, plainText } from '@better-effect/zf-harness-contract';
 import { harnessOf, harnessRegistry } from '../src/harnesses.ts';
 import {
   opencodeHarness,
   opencodeModels,
   opencodeProviders,
-} from '@better-effect/zf-harness-opencode/internal/opencode.ts';
-import { installedVersion, plainText } from '@better-effect/zf-harness-contract/internal/shared.ts';
+} from '@better-effect/zf-harness-opencode';
 import { fakeExec } from '@better-effect/zf-testkit';
 import type { ExecRule } from '@better-effect/zf-testkit';
 

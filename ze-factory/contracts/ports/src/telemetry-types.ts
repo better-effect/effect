@@ -1,5 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { TelemetryRow, Usage } from '@better-effect/zf-model/internal/documents.ts';
+import type { TelemetryRow, Usage } from '@better-effect/zf-model';
 
 export interface TelemetryReading extends TelemetryRow {
   readonly lastEventAt: number;

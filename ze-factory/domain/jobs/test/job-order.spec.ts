@@ -3,9 +3,8 @@ import { err, fakeClock, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { JOB_NAMES } from '@better-effect/zf-model/internal/model.ts';
-import { TEST_REQUEST } from '@better-effect/zf-sessions/internal/launch-lines.ts';
+import { StateError, JOB_NAMES } from '@better-effect/zf-model';
+import { TEST_REQUEST, jobSessionEnv, jobUnset, sessionEnv } from '@better-effect/zf-sessions';
 import {
   EVENTS_TAIL,
   JOB_PHRASE,
@@ -18,12 +17,7 @@ import {
   writeJobOrder,
 } from '../src/job-order.ts';
 import type { JobConfig, JobOrderInput, JobOrderPorts, TeamState } from '../src/job-order.ts';
-import {
-  jobSessionEnv,
-  jobUnset,
-  sessionEnv,
-} from '@better-effect/zf-sessions/internal/session-env.ts';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import { stateCell } from '@better-effect/zf-state';
 import {
   fakeFiles,
   fakeExec,

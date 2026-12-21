@@ -11,22 +11,12 @@ import {
   tried,
 } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import type { StateError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import { withReadBack } from '@better-effect/zf-model/internal/retry-budget.ts';
-import {
-  claimLine,
-  holderOf,
-  newestOf,
-  releasedLine,
-} from '@better-effect/zf-process-rules/internal/markers.ts';
-import type {
-  ClaimMarker,
-  ParsedMarker,
-} from '@better-effect/zf-process-rules/internal/markers.ts';
-import { leaseUntilOf, RUN_FILES } from '@better-effect/zf-model/internal/model.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
+import { withReadBack, leaseUntilOf, RUN_FILES } from '@better-effect/zf-model';
+import { claimLine, holderOf, newestOf, releasedLine } from '@better-effect/zf-process-rules';
+import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
+import type { StateCell } from '@better-effect/zf-state';
+import { patchSlot } from '@better-effect/zf-state';
 import type { Claimed } from './claim-types.ts';
 
 export {

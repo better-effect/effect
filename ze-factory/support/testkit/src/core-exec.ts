@@ -1,8 +1,8 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import { ExecError } from '@better-effect/zf-model';
+import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 export interface Sent {
   readonly command: string;

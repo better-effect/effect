@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
 import { testDeps } from './support/context.ts';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { fakeSteps } from './support/fake-steps.ts';

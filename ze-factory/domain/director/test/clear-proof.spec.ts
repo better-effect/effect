@@ -1,14 +1,16 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { launchMemory, sendOrder } from '@better-effect/zf-sessions/internal/launch.ts';
-import type { LaunchDeps } from '@better-effect/zf-sessions/internal/launch.ts';
+import {
+  launchMemory,
+  sendOrder,
+  clearSession,
+  TRANSCRIPT_LINES,
+} from '@better-effect/zf-sessions';
+import type { LaunchDeps, ClearInput } from '@better-effect/zf-sessions';
 import { newMemory } from '../src/loop-context.ts';
 import { noteFinished } from '../src/loop-memory.ts';
-import type { HarnessID, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import { clearSession } from '@better-effect/zf-sessions/internal/sessions.ts';
-import { TRANSCRIPT_LINES } from '@better-effect/zf-sessions/internal/session-transcript.ts';
-import type { ClearInput } from '@better-effect/zf-sessions/internal/session-types.ts';
-import { valueOp } from '@better-effect/zf-model/internal/try-op.ts';
+import type { HarnessID, SlotRecord } from '@better-effect/zf-model';
+import { valueOp } from '@better-effect/zf-model';
 import {
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,

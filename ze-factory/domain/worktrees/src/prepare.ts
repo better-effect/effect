@@ -1,12 +1,11 @@
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ranOf } from '@better-effect/zf-ports/internal/exec-ran.ts';
-import type { Ran } from '@better-effect/zf-ports/internal/exec-ran.ts';
-import { GH_EMPTY_FOLDER, guardVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
+import { ranOf } from '@better-effect/zf-ports';
+import type { Ran, Exec } from '@better-effect/zf-ports';
+import { GH_EMPTY_FOLDER, guardVariables } from '@better-effect/zf-model';
+import type { Environment } from '@better-effect/zf-model';
+import type { RunFiles } from '@better-effect/zf-state';
 
 export interface PrepareStep {
   readonly key: string;

@@ -1,6 +1,6 @@
 import type { Op } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 import type { OtelReportError } from './errors.ts';
 import type { SessionEvent, UsageEvent } from './events.ts';
 import type { LogRecord } from './otlp.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import type { QueueState } from '@better-effect/zf-model/internal/documents.ts';
+import type { QueueState } from '@better-effect/zf-model';
 import {
   conditionOf,
   missingInputOf,

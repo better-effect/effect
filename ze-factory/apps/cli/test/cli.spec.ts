@@ -12,12 +12,12 @@ import {
   DirectorRunning,
   GitError,
   UsageError,
-} from '@better-effect/zf-model/internal/errors.ts';
+  DEFAULT_BASE_REF,
+  valueOp,
+} from '@better-effect/zf-model';
 import { GO_PROMPT } from '../src/summary.ts';
-import { DEFAULT_BASE_REF } from '@better-effect/zf-model/internal/model.ts';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import { valueOp } from '@better-effect/zf-model/internal/try-op.ts';
+import type { Command } from '@better-effect/zf-model';
+import type { GitPort } from '@better-effect/zf-ports';
 import { world } from './support/check-world.ts';
 import type { World, WorldOverrides } from './support/check-world.ts';
 import {

@@ -6,8 +6,7 @@ import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { directorFiles } from '../src/airlocks/files.ts';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { HOME_FILES } from '@better-effect/zf-model/internal/model.ts';
+import { StateError, HOME_FILES } from '@better-effect/zf-model';
 import { sampleAnswer, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 
 const OWN_PID = 4242;

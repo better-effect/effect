@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
-import { execOf } from '@better-effect/zf-host-node/internal/airlocks/exec.ts';
-import { HOME_FILES, HOME_VARIABLE } from '@better-effect/zf-model/internal/constants.ts';
+import { execOf } from '@better-effect/zf-host-node';
+import { HOME_FILES, HOME_VARIABLE } from '@better-effect/zf-model';
 import { sampleState } from '@better-effect/zf-testkit';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');

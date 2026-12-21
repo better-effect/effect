@@ -12,8 +12,8 @@ import {
   takeDecision,
 } from '../src/job-lease.ts';
 import { takeLease } from '../src/job-take.ts';
-import { jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
+import { jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
+import { isoOf } from '@better-effect/zf-model';
 import { SAMPLE_SHA, SAMPLE_SWEEP_LOG, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import {
   inMinutes,

@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { StateError } from '@better-effect/zf-model';
 import type { RunFiles } from '../run-files.ts';
 
 export function settled<A, E>(result: OpResult<A, E>): Op<A, E> {

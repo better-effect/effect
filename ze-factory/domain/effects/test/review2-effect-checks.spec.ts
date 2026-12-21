@@ -4,14 +4,14 @@ import type {
   ResultEffect,
   TrackerComment,
   TrackerReview,
-} from '@better-effect/zf-model/internal/documents.ts';
+  WorkState,
+} from '@better-effect/zf-model';
 import { checkEffect } from '../src/effect-check.ts';
 import type { CheckEnv, CheckExtras, Refusal } from '../src/effect-check.ts';
 import { itemMarkersOf } from '../src/effect-checks.ts';
 import type { CheckFacts } from '../src/effect-checks.ts';
 import type { Gathered } from '../src/effect-gather.ts';
-import { grantLinkOf } from '@better-effect/zf-process-rules/internal/grant-url.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import { grantLinkOf } from '@better-effect/zf-process-rules';
 import { tableOf } from '../src/transitions.ts';
 import {
   SAMPLE_AGENT,

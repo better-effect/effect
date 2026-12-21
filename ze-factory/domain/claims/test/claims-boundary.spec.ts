@@ -65,6 +65,6 @@ describe('claims boundary: unit tests generated from this BDD description: Given
     const candidates = readFileSync(path.join(CLAIMS_SRC, 'candidates.ts'), 'utf8');
     expect(candidates).not.toContain('pickBoardSource');
     const ports = readFileSync(path.join(CLAIMS_SRC, 'candidate-ports.ts'), 'utf8');
-    expect(ports).toContain("from '@better-effect/zf-ports/internal/board.ts'");
+    expect(ports).toContain("from '@better-effect/zf-ports'");
   });
 });

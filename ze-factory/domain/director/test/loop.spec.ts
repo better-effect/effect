@@ -5,15 +5,16 @@ import type {
   CheckFailed,
   CoreError,
   StateError,
-} from '@better-effect/zf-model/internal/errors.ts';
-import type { Claimed } from '@better-effect/zf-claims/internal/claim-types.ts';
+  DirectorState,
+  SlotRecord,
+} from '@better-effect/zf-model';
+import type { Claimed } from '@better-effect/zf-claims';
 import type { FinishResult, Steps, WatchMemory, WatchOutcome } from '../src/steps.ts';
 import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
-import { RETRY_START_EVERY_MS, TICK_MS } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorState, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { RETRY_START_EVERY_MS, TICK_MS } from '@better-effect/zf-model';
+import { patchSlot } from '@better-effect/zf-state';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';

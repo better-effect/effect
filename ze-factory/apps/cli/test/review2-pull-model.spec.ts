@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { execOf } from '@better-effect/zf-host-node/internal/airlocks/exec.ts';
-import { trackerPort } from '@better-effect/zf-tracker-github/internal/airlocks/tracker.ts';
+import { execOf } from '@better-effect/zf-host-node';
+import { trackerPort } from '@better-effect/zf-tracker-github';
 import type { StubRule } from '@better-effect/zf-testkit';
 import { writeStubCommand } from '@better-effect/zf-testkit';
 

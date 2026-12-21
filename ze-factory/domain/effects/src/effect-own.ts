@@ -1,14 +1,10 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import { WORK_STATE_NAMES, attempt, withBudget } from '@better-effect/zf-model';
+import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-effect/zf-model';
 import type { EffectDeps } from './effect-types.ts';
-import { newestOf, parseMarker } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { ParsedMarker } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { FailureClass, RunRecord, WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { Stage } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-import { withBudget } from '@better-effect/zf-model/internal/retry-budget.ts';
+import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
+import type { ParsedMarker, Stage } from '@better-effect/zf-process-rules';
 
 export type OwnerRead =
   | { readonly kind: 'own' | 'released' }

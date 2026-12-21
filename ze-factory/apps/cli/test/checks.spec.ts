@@ -14,11 +14,8 @@ import {
   SHELL_FIX,
 } from '../src/checks.ts';
 import type { CheckLine, MachineReport } from '../src/checks.ts';
-import {
-  CORE_FIELDS,
-  CORE_METHODS,
-} from '@better-effect/zf-session-host-herdr/internal/core-decode.ts';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model/internal/model.ts';
+import { CORE_FIELDS, CORE_METHODS } from '@better-effect/zf-session-host-herdr';
+import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
 import { FULL_SCHEMA, world } from './support/check-world.ts';
 import type { World, WorldOverrides } from './support/check-world.ts';
 

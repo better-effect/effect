@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { settleSync } from '@better-effect/kernel';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import { probeHost } from '@better-effect/zf-registry';
 
 export interface PackageEntry {

@@ -1,4 +1,4 @@
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import type { Exec } from '@better-effect/zf-ports';
 
 export interface GhCounter {
   readonly calls: () => number;

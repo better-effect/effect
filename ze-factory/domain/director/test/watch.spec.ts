@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { limitsOf } from '@better-effect/zf-process-rules/internal/limits.ts';
-import type { AgentStatus, Limits } from '@better-effect/zf-model/internal/model.ts';
+import { limitsOf } from '@better-effect/zf-process-rules';
+import type { AgentStatus, Limits } from '@better-effect/zf-model';
 import {
   coreHealthOf,
   IDLE_GRACE_MS,

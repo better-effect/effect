@@ -19,12 +19,6 @@
       "import": "./src/testkit/index.ts",
       "default": "./src/testkit/index.ts"
     },
-    "./internal/*": {
-      "@better-effect/source": "./src/*",
-      "types": "./src/*",
-      "import": "./src/*",
-      "default": "./src/*"
-    },
     "./package.json": "./package.json"
   },
   "dependencies": {

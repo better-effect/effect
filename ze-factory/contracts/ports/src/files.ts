@@ -1,6 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Answer, DirectorState } from '@better-effect/zf-model/internal/model.ts';
+import type { StateError, Answer, DirectorState } from '@better-effect/zf-model';
 
 export interface StateStore {
   read: () => Op<DirectorState | undefined, StateError>;

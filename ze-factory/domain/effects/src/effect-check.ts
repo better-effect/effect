@@ -1,5 +1,5 @@
 import { parseJson } from '@better-effect/tools-io';
-import type { EffectKind, ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import type { EffectKind, ResultEffect } from '@better-effect/zf-model';
 import {
   checkCloseComment,
   checkLabel,
@@ -18,9 +18,9 @@ import {
   approvedVerdict,
   markerKeyOfLine,
   markerRoundOf,
-} from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import { eventMarkersOf } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-import type { TransitionTable } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
+  eventMarkersOf,
+} from '@better-effect/zf-process-rules';
+import type { TransitionTable } from '@better-effect/zf-process-rules';
 import { checkClose, checkSwap } from './transitions.ts';
 import type { RowCheck } from './transitions.ts';
 

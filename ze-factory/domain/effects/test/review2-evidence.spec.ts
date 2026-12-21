@@ -1,14 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect, TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
+import type { ResultEffect, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { itemMarkersOf } from '../src/effect-checks.ts';
-import {
-  evidenceOf,
-  listsNoRedFiles,
-} from '@better-effect/zf-process-rules/internal/swap-evidence.ts';
+import { evidenceOf, listsNoRedFiles } from '@better-effect/zf-process-rules';
 import { checkSwap, tableOf } from '../src/transitions.ts';
 import type { RowCheck, Stage, SwapFacts } from '../src/transitions.ts';
-import type { MarkerKey } from '@better-effect/zf-process-rules/internal/marker-keys.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import type { MarkerKey } from '@better-effect/zf-process-rules';
 import { sampleSnapshot } from '@better-effect/zf-testkit';
 
 const TABLE = tableOf();

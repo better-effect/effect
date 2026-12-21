@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { ExecError, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type { HarnessHost } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import { ExecError, StateError } from '@better-effect/zf-model';
+import type { HarnessHost } from '@better-effect/zf-harness-contract';
 
 type ProbeExec = HarnessHost['exec'];
 type ProbeOutput = ReturnType<ProbeExec> extends Op<infer Output, ExecError> ? Output : never;

@@ -1,6 +1,6 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import type { ResultEffect } from '@better-effect/zf-model';
 import { claimComment } from '@better-effect/zf-effects/testkit';
 import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';

@@ -1,6 +1,6 @@
-import { deniedNamesOf } from '@better-effect/zf-model/internal/guarded-env.ts';
-import { CLAUDE_DENIED } from '@better-effect/zf-harness-claude/internal/claude.ts';
-import type { ModelProof } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import { deniedNamesOf, tried, valueOp, CoreError } from '@better-effect/zf-model';
+import { CLAUDE_DENIED } from '@better-effect/zf-harness-claude';
+import type { ModelProof } from '@better-effect/zf-harness-contract';
 import { describe, expect, it } from '@rstest/core';
 import { fakeHarness, fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import {
@@ -13,17 +13,16 @@ import {
   sessionEnv,
   provesModel,
   shellQuote,
-} from '@better-effect/zf-sessions/internal/session-env.ts';
-import { tried, valueOp } from '@better-effect/zf-model/internal/try-op.ts';
-import { CoreError } from '@better-effect/zf-model/internal/errors.ts';
+} from '@better-effect/zf-sessions';
 import { ok, settle } from '@better-effect/kernel';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
+import type { HarnessID } from '@better-effect/zf-model';
 import { HOME, NX_CACHE } from '@better-effect/zf-sessions/testkit';
 
 function withClaude(line: RegExp): ModelProof {
   return { line, prefixes: ['claude-'] };
 }
-const harnessOf = (kind: HarnessID): ReturnType<typeof fakeHarness> => fakeHarness(kind);
+const harnessOf = (kind: HarnessID): ReturnType<typeof fakeHarness> =>
+  fakeHarness(kind, kind === 'claude' ? { denied: CLAUDE_DENIED } : {});
 const KEYS =
   'ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY OPENAI_API_KEY CODEX_API_KEY OPENAI_BASE_URL OPENROUTER_API_KEY DEEPSEEK_API_KEY ZAI_API_KEY ZHIPU_API_KEY GEMINI_API_KEY GOOGLE_API_KEY XAI_API_KEY GROK_API_KEY GH_TOKEN GITHUB_TOKEN NX_WORKSPACE_ROOT_PATH CLAUDECODE CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SSE_PORT VSCODE_IPC_HOOK VSCODE_IPC_HOOK_CLI VSCODE_GIT_IPC_HANDLE';
 const PRINT = "printf 'ad-env-%s-%s\\n' ok n1";
@@ -37,6 +36,8 @@ function claudeEnv(): ReturnType<typeof sessionEnv> {
     harness: harnessOf('claude'),
   });
 }
+
+const CLAUDE_SEEDS = { claude: { denied: CLAUDE_DENIED } };
 
 describe('session environment: unit tests generated from this BDD description: Given a slot, a model and a harness, When the environment of its pane and the line that sets it are made, Then a job pane gets its job variable and its unset list without duplicates (ADEV-15, ADEV-16, ADEV-17), gh has no login, git push has no target, every key variable is unset, the line holds no mark that it prints, a value is quoted for the shell, and the model proof reads one screen line and never takes the echo of the typed harness line, quoted or not, as a proof; and the try helper turns a failure into a value', () => {
   it('[ADEV-01] the pane environment holds the guards of the epic in their order', () => {
@@ -57,7 +58,7 @@ describe('session environment: unit tests generated from this BDD description: G
   it('[ADEV-02] the posix line exports the values, unsets every key variable and prints the nonce', () => {
     const line = envLine({
       env: claudeEnv(),
-      unset: keyVariablesOf(fakeHarnesses({})),
+      unset: keyVariablesOf(fakeHarnesses(CLAUDE_SEEDS)),
       nonce: 'n1',
       shell: 'posix',
     });
@@ -83,7 +84,7 @@ describe('session environment: unit tests generated from this BDD description: G
   it('[ADEV-04] the fish line uses set -gx, set -e, the push guard and then the print', () => {
     const line = envLine({
       env: claudeEnv(),
-      unset: keyVariablesOf(fakeHarnesses({})),
+      unset: keyVariablesOf(fakeHarnesses(CLAUDE_SEEDS)),
       nonce: 'n1',
       shell: 'fish',
     });
@@ -99,11 +100,11 @@ describe('session environment: unit tests generated from this BDD description: G
   });
 
   it('[ADEV-06] the key variables of all four harnesses come once, then the two tokens', () => {
-    const names = keyVariablesOf(fakeHarnesses({}));
+    const names = keyVariablesOf(fakeHarnesses(CLAUDE_SEEDS));
     expect(names.join(' ')).toBe(KEYS);
     expect(new Set(names).size).toBe(names.length);
     const doubled = keyVariablesOf(
-      fakeHarnesses({}).map((harness) => ({
+      fakeHarnesses(CLAUDE_SEEDS).map((harness) => ({
         ...harness,
         auth: { ...harness.auth, keyVariables: ['GH_TOKEN'] },
       })),

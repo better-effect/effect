@@ -1,14 +1,13 @@
 import { ok, panic, fakeClock } from '@better-effect/kernel';
 import type { FakeClock, Op } from '@better-effect/kernel';
-import type { TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
+import type { TrackerComment, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { leaseMemory } from '../job-lease.ts';
 import type { LeaseMemory, LeasePorts, LeaseSelf } from '../job-lease.ts';
-import { jobLeaseLine } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { isoOf, leaseUntilOf } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { StateCell } from '@better-effect/zf-state/internal/state-cell.ts';
+import { jobLeaseLine } from '@better-effect/zf-process-rules';
+import { isoOf, leaseUntilOf } from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
+import { stateCell } from '@better-effect/zf-state';
+import type { StateCell } from '@better-effect/zf-state';
 import {
   fakeFiles,
   fakeGit,

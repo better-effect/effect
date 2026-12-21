@@ -1,6 +1,6 @@
 import { ALWAYS_MARKERS, newestOfKey } from './marker-keys.ts';
 import type { ItemMarker, MarkerKey } from './marker-keys.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
+import type { WorkState } from '@better-effect/zf-model';
 import type { RowRule } from './transition-rows.ts';
 
 export interface StageMarker {

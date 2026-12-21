@@ -1,18 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import {
-  endLine,
-  parseEndLine,
-  parseStartLine,
-} from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { DirectorState, EndReason } from '@better-effect/zf-model/internal/model.ts';
-import type { SlotReport } from '@better-effect/zf-sessions/internal/session-types.ts';
+import type { TrackerComment, StateError, DirectorState, EndReason } from '@better-effect/zf-model';
+import { TrackerError, tried } from '@better-effect/zf-model';
+import { endLine, parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
+import type { SlotReport } from '@better-effect/zf-sessions';
 import { isoStamp, NAME_WINDOW_MS, openStarts, startLineOf } from './sweep-log.ts';
 import type { SweepDeps } from './sweep-log.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
 
 export const END_NOT_POSTED = 'end-line-not-posted';
 

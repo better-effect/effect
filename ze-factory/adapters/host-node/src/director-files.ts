@@ -16,21 +16,22 @@ import {
   renamePath,
   writeAtomicFile,
 } from './airlocks/files-io.ts';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { HOME_FILES, runFolderOf } from '@better-effect/zf-model/internal/model.ts';
-import type { Answer } from '@better-effect/zf-model/internal/model.ts';
+import {
+  StateError,
+  HOME_FILES,
+  runFolderOf,
+  isAnswer,
+  isDirectorState,
+  stateProblems,
+} from '@better-effect/zf-model';
+import type { Answer } from '@better-effect/zf-model';
 import type {
   AnswerFile,
   DirectorFiles,
   RunFolderPort,
   StateStore,
   StopFilePort,
-} from '@better-effect/zf-ports/internal/files.ts';
-import {
-  isAnswer,
-  isDirectorState,
-  stateProblems,
-} from '@better-effect/zf-model/internal/state-schema.ts';
+} from '@better-effect/zf-ports';
 
 export const PRIVATE_FOLDER = 0o700;
 export const JSON_INDENT = 2;

@@ -1,10 +1,9 @@
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { OrderInput } from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { ranOf } from '@better-effect/zf-ports/internal/exec-ran.ts';
-import type { Ran } from '@better-effect/zf-ports/internal/exec-ran.ts';
+import type { OrderInput, StateError } from '@better-effect/zf-model';
+import { ranOf } from '@better-effect/zf-ports';
+import type { Ran } from '@better-effect/zf-ports';
 import { lastLines, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import {
@@ -23,7 +22,7 @@ import {
   reportText,
 } from './measure-kit.ts';
 import type { MeasureReport } from './measure-kit.ts';
-import { prepareEnv } from '@better-effect/zf-worktrees/internal/prepare.ts';
+import { prepareEnv } from '@better-effect/zf-worktrees';
 import { input } from './request-kinds.ts';
 import { scratchOf } from './scratch-request.ts';
 import type { ScratchContext, ScratchTarget } from './scratch-request.ts';

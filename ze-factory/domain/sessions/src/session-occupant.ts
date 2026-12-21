@@ -1,9 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { isShellName } from '@better-effect/zf-session-host-contract/internal/host-vocabulary.ts';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import { isShellName } from '@better-effect/zf-session-host-contract';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { SessionDeps } from './session-kit.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { tried } from '@better-effect/zf-model';
 
 export type Occupant =
   | { readonly ok: true; readonly agent: Agent | undefined }

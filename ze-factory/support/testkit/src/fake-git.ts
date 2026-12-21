@@ -1,7 +1,7 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { GitError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
+import { GitError } from '@better-effect/zf-model';
+import type { Environment } from '@better-effect/zf-model';
 import type {
   GitPort,
   LocalBranch,
@@ -9,7 +9,7 @@ import type {
   ProcessEntry,
   WorktreeAdd,
   WorktreeEntry,
-} from '@better-effect/zf-ports/internal/git.ts';
+} from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
 import type { Call } from './fake-bench.ts';
 

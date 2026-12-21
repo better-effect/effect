@@ -2,10 +2,10 @@ import { describe, expect, it } from '@rstest/core';
 import { op, run } from '@better-effect/kernel';
 import { GhRateLimitError, ghCall, PickError } from '@better-effect/tools-pick';
 import type { GhFailure } from '@better-effect/tools-pick';
-import { BOARD_LIMIT_MS, claimForFreeSlots } from '@better-effect/zf-claims/internal/candidates.ts';
-import { ghCounter } from '@better-effect/zf-tracker-github/internal/gh-count.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
-import type { ClaimTick } from '@better-effect/zf-claims/internal/claim-types.ts';
+import { BOARD_LIMIT_MS, claimForFreeSlots } from '@better-effect/zf-claims';
+import { ghCounter } from '@better-effect/zf-tracker-github';
+import { isoOf } from '@better-effect/zf-model';
+import type { ClaimTick } from '@better-effect/zf-claims';
 import {
   claimBody,
   comment,
@@ -22,7 +22,7 @@ import {
   SAMPLE_AGENT,
   SAMPLE_SWEEP_LOG,
 } from '@better-effect/zf-testkit';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import type { Exec } from '@better-effect/zf-ports';
 
 const REF = 'claim/red-7';
 const LEASE_PAST_AT = '2026-12-18T08:30:00Z';

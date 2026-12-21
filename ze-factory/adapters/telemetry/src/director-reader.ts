@@ -2,17 +2,16 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isArray, isNumber, isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import type { Usage } from '@better-effect/zf-model/internal/documents.ts';
-import { startedAtOf } from '@better-effect/zf-model/internal/model.ts';
-import type { Limits } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
+import type { Usage, Limits } from '@better-effect/zf-model';
+import { startedAtOf } from '@better-effect/zf-model';
 import type {
+  Exec,
   TelemetryCell,
   TelemetryReader,
   TelemetryLayout,
   TelemetryReading,
   TelemetryRun,
-} from '@better-effect/zf-ports/internal/telemetry-types.ts';
+} from '@better-effect/zf-ports';
 
 export const TELEMETRY_TIMEOUT_MS = 60_000;
 export const MIN_WINDOW_MINUTES = 10;

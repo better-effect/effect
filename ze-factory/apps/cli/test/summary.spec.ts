@@ -2,9 +2,9 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run } from '@better-effect/kernel';
 import type { CheckLine, MachineReport } from '../src/checks.ts';
-import type { JobChoice, JobLine } from '@better-effect/zf-model/internal/model.ts';
-import type { JobLease } from '@better-effect/zf-jobs/internal/job-lease.ts';
-import { Declined } from '@better-effect/zf-model/internal/errors.ts';
+import type { JobChoice, JobLine } from '@better-effect/zf-model';
+import type { JobLease } from '@better-effect/zf-jobs';
+import { Declined } from '@better-effect/zf-model';
 import {
   checkLine,
   confirm,
@@ -17,7 +17,7 @@ import {
   summaryLines,
 } from '../src/summary.ts';
 import type { JobSummaryInput, SummaryInput } from '../src/summary.ts';
-import { codexHarness } from '@better-effect/zf-harness-codex/internal/codex.ts';
+import { codexHarness } from '@better-effect/zf-harness-codex';
 import { fakeHarness, probeHost } from '@better-effect/zf-harness-contract/testkit';
 import {
   fakePrompter,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_SWEEP_LOG, sampleAnswer } from '@better-effect/zf-testkit';
 import { drive, sessionRig } from '@better-effect/zf-sessions/testkit';
-import { ensureSlots } from '@better-effect/zf-sessions/internal/sessions.ts';
+import { ensureSlots } from '@better-effect/zf-sessions';
 import { checkSlotNames } from '../src/sweep-log.ts';
 
 const SONNET = 'claude-sonnet-5-5';

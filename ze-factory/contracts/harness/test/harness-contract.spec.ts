@@ -2,8 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { deniedOf, freshOf, isSafeDialog, keyVariablesSet } from '../src/contract.ts';
 import type { Dialog } from '../src/contract.ts';
 import { fakeHarness } from '../src/testkit/fake.ts';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
-import { isHarnessID } from '@better-effect/zf-model/internal/model.ts';
+import { NO_DENIED, isHarnessID } from '@better-effect/zf-model';
 
 function dialog(name: string, source: string): Dialog {
   return { name, patterns: [new RegExp(source, 'iu')], keys: ['enter'], when: 'start' };

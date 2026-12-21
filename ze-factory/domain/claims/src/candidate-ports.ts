@@ -1,10 +1,10 @@
-import type { BoardSource } from '@better-effect/zf-ports/internal/board.ts';
+import type { BoardSource } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
-import type { VendorPolicy } from '@better-effect/zf-eligibility/internal/eligibility.ts';
-import type { Limits } from '@better-effect/zf-model/internal/model.ts';
+import type { VendorPolicy } from '@better-effect/zf-eligibility';
+import type { Limits } from '@better-effect/zf-model';
 import type { PendingPorts } from './recover.ts';
 
-export type { BoardRead, BoardSource } from '@better-effect/zf-ports/internal/board.ts';
+export type { BoardRead, BoardSource } from '@better-effect/zf-ports';
 
 export interface CandidateMemory {
   readonly deferrals: Map<number, Deferral>;

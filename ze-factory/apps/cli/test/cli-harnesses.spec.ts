@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok } from '@better-effect/kernel';
-import { claudeHarness } from '@better-effect/zf-harness-claude/internal/claude.ts';
-import { codexHarness } from '@better-effect/zf-harness-codex/internal/codex.ts';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import { claudeHarness } from '@better-effect/zf-harness-claude';
+import { codexHarness } from '@better-effect/zf-harness-codex';
+import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
-import { NO_DENIED } from '@better-effect/zf-model/internal/guarded-env.ts';
+import { NO_DENIED } from '@better-effect/zf-model';
 import { deniedOfFactories, hostOf, noticesOf, programLookup } from '../src/cli-harnesses.ts';
 import { fakeExec } from '@better-effect/zf-testkit';
 

@@ -1,8 +1,7 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { ResultEffect } from '@better-effect/zf-model/internal/documents.ts';
+import type { ResultEffect, Outcome } from '@better-effect/zf-model';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
-import type { Outcome } from '@better-effect/zf-model/internal/model.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';

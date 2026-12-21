@@ -1,5 +1,5 @@
 import type { Op, OpResult } from '@better-effect/kernel';
-import type { JSONValue } from '@better-effect/zf-model/internal/model.ts';
+import type { JSONValue } from '@better-effect/zf-model';
 
 export interface Call<Method extends string> {
   readonly method: Method;

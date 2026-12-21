@@ -1,14 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model/internal/attempt.ts';
-import { readOwner } from '@better-effect/zf-effects/internal/effect-own.ts';
-import type { ReleaseOutcome } from '@better-effect/zf-effects/internal/effect-types.ts';
-import type { StateError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+import { attempt, withBudget, withReadBack } from '@better-effect/zf-model';
+import { readOwner } from '@better-effect/zf-effects';
+import type { ReleaseOutcome } from '@better-effect/zf-effects';
+import type { StateError, TrackerError, ReleaseReason, RunRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
-import { parseMarker, releasedLine } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { ReleaseReason, RunRecord } from '@better-effect/zf-model/internal/model.ts';
-import { withBudget, withReadBack } from '@better-effect/zf-model/internal/retry-budget.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { parseMarker, releasedLine } from '@better-effect/zf-process-rules';
+import { patchSlot } from '@better-effect/zf-state';
 
 export type SelfCheck =
   | { readonly kind: 'clean' }

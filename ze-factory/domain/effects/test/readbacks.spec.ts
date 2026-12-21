@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ResultEffect, TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
-import { repairDependencyGap } from '@better-effect/zf-claims/internal/claim-io.ts';
+import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
+import { repairDependencyGap } from '@better-effect/zf-claims';
 import { readBack } from '../src/effect-back.ts';
 import type { WriteJob } from '../src/effect-types.ts';
 import { writeEffect } from '../src/effect-write.ts';

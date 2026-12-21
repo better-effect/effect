@@ -1,12 +1,11 @@
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { corePort } from '@better-effect/zf-session-host-herdr/internal/core.ts';
-import { UsageError } from '@better-effect/zf-model/internal/errors.ts';
+import { corePort } from '@better-effect/zf-session-host-herdr';
+import { UsageError } from '@better-effect/zf-model';
 import { parseFlags } from '../src/flags.ts';
-import type { Answer } from '@better-effect/zf-model/internal/model.ts';
-import { ensureSlots } from '@better-effect/zf-sessions/internal/sessions.ts';
-import { spaceLine, spaceOf } from '@better-effect/zf-sessions/internal/space.ts';
+import type { Answer } from '@better-effect/zf-model';
+import { ensureSlots, spaceLine, spaceOf } from '@better-effect/zf-sessions';
 import {
   result,
   scriptedCore,

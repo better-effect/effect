@@ -12,10 +12,8 @@ import {
   snapshotDetails,
 } from '../src/candidate-snapshot.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
-import { PICK_WAIT_MS } from '@better-effect/zf-model/internal/constants.ts';
-import { limitOf } from '@better-effect/zf-process-rules/internal/limits.ts';
-import { releasedLine, traceText } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { isoOf } from '@better-effect/zf-model/internal/model.ts';
+import { PICK_WAIT_MS, isoOf } from '@better-effect/zf-model';
+import { limitOf, releasedLine, traceText } from '@better-effect/zf-process-rules';
 import type { ClaimTick } from '../src/claim-types.ts';
 import {
   EXPIRED_LEASE,

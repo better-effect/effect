@@ -1,8 +1,8 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { HEAL_EVERY_MS, POLISH_EVERY_MS } from '@better-effect/zf-model/internal/constants.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { HEAL_EVERY_MS, POLISH_EVERY_MS, JOB_NAMES } from '@better-effect/zf-model';
+import type { StateError, DirectorState, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease, releaseLease } from './job-beat.ts';
 import {
   DRAIN_PASS_MS,
@@ -26,9 +26,7 @@ import { failPass } from './job-pass.ts';
 import { runJob } from './job-run.ts';
 import { takeLease } from './job-take.ts';
 import { escPass, watchPass } from './job-watch.ts';
-import { limitOf } from '@better-effect/zf-process-rules/internal/limits.ts';
-import { JOB_NAMES } from '@better-effect/zf-model/internal/model.ts';
-import type { DirectorState, JobName, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
+import { limitOf } from '@better-effect/zf-process-rules';
 
 export { isJobSlot, nextPickAfter, passLimitMs, passStartOf } from './job-kit.ts';
 export type { JobIntervals, JobMemory, JobPorts, PassCause, PassView } from './job-kit.ts';

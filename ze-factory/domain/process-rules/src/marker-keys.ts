@@ -1,10 +1,5 @@
-import type { ItemSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import {
-  countOrNone,
-  fieldsOf,
-  firstLineOf,
-  wordsOf,
-} from '@better-effect/zf-model/internal/marker-fields.ts';
+import type { ItemSnapshot } from '@better-effect/zf-model';
+import { countOrNone, fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
 
 export type MarkerKey =
   | 'plan-ready'

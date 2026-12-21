@@ -1,10 +1,9 @@
 import { op, settle } from '@better-effect/kernel';
 import type { Op, Result, Scope } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 import { runControlsOf } from './loop-memory.ts';
-import { TICK_MS } from '@better-effect/zf-model/internal/model.ts';
-import type { EndReason } from '@better-effect/zf-model/internal/model.ts';
+import { TICK_MS } from '@better-effect/zf-model';
 import type { EndReport, LiveClaim, RunControls } from './steps.ts';
 
 const DEFECT_CAUSE = 100;

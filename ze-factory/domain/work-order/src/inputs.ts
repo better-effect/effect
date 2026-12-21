@@ -7,16 +7,17 @@ import type {
   OrderInput,
   PullCheck,
   QueueState,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError, TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+  StateError,
+  TrackerError,
+  TransitionRow,
+  WorkState,
+} from '@better-effect/zf-model';
 import { LINKED_FILE, LINKED_WHAT, linkedIssuesText } from './linked-issues.ts';
-import type { TransitionRow, WorkState } from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import type { GitPort, TrackerPort } from '@better-effect/zf-ports';
 import { FAILED_EXCLUDED } from './route.ts';
-import type { Marker, MarkerText } from '@better-effect/zf-process-rules/internal/route-facts.ts';
-import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
-import { attemptGit } from '@better-effect/zf-model/internal/serial-lock.ts';
+import type { Marker, MarkerText } from '@better-effect/zf-process-rules';
+import type { RunFiles } from '@better-effect/zf-state';
+import { attemptGit } from '@better-effect/zf-model';
 import { checkStateOf } from './snapshot.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT, nextQuestionText } from './next-question.ts';
 

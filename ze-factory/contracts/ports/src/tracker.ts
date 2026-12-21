@@ -6,8 +6,8 @@ import type {
   PullSnapshot,
   QueueState,
   TrackerComment,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
+  TrackerError,
+} from '@better-effect/zf-model';
 
 export interface NewIssue {
   readonly title: string;

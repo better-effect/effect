@@ -1,5 +1,5 @@
-import type { ResultFile } from '@better-effect/zf-model/internal/documents.ts';
-import { checkSchema, frozenSchema } from '@better-effect/zf-model/internal/json-schema.ts';
+import type { ResultFile } from '@better-effect/zf-model';
+import { checkSchema, frozenSchema } from '@better-effect/zf-model';
 
 export const RESULT_SCHEMA = Object.freeze(
   frozenSchema({

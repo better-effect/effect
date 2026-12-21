@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { err } from '@better-effect/kernel';
-import { CheckFailed, StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { CheckFailed, StateError } from '@better-effect/zf-model';
 import { knowledgeOf, KNOWLEDGE_FIX } from '../src/knowledge.ts';
 import type { TransitionsRead } from '../src/knowledge.ts';
 import { fakeFiles, sampleConfig, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';

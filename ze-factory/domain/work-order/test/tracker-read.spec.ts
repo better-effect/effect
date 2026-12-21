@@ -1,7 +1,6 @@
 import { op, panic, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import { errorText, readOf } from '@better-effect/zf-model/internal/tracker-read.ts';
+import { TrackerError, errorText, readOf } from '@better-effect/zf-model';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 
 const DENIED = new TrackerError({

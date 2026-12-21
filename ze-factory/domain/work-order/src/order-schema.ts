@@ -1,7 +1,6 @@
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
-import type { JobResult, WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
-import { checkSchema } from '@better-effect/zf-model/internal/json-schema.ts';
 import {
+  WORK_STATE_NAMES,
+  checkSchema,
   choice,
   flag,
   listOf,
@@ -12,7 +11,8 @@ import {
   schemaOf,
   text,
   whole,
-} from '@better-effect/zf-model/internal/schema-kit.ts';
+} from '@better-effect/zf-model';
+import type { JobResult, WorkOrder } from '@better-effect/zf-model';
 
 const NEWEST_MARKER = Object.freeze(
   orNullRecord({

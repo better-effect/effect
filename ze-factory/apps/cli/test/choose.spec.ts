@@ -14,11 +14,9 @@ import {
   readOrAsk,
 } from '../src/choose.ts';
 import { jobChoiceOf } from '../src/choose-jobs.ts';
-import { VENDOR_LINE } from '@better-effect/zf-jobs/internal/job-lease.ts';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { MACHINE_PATTERN } from '@better-effect/zf-model/internal/model.ts';
-import type { Answer, JobChoice, JobName } from '@better-effect/zf-model/internal/model.ts';
+import { VENDOR_LINE } from '@better-effect/zf-jobs';
+import { CheckFailed, MACHINE_PATTERN } from '@better-effect/zf-model';
+import type { StateError, Answer, JobChoice, JobName } from '@better-effect/zf-model';
 import { fakeFiles, fakePrompter, sampleAnswer, SAMPLE_TIME } from '@better-effect/zf-testkit';
 import type { FakeFiles, FakePrompter } from '@better-effect/zf-testkit';
 import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';

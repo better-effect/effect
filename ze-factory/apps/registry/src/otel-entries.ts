@@ -1,5 +1,5 @@
 import { causeOf, panic } from '@better-effect/kernel';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract/internal/contract.ts';
+import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { HarnessTelemetry, OtelTarget } from '@better-effect/zf-harness-contract/otel';
 import { probeHost } from './probe.ts';
 import { pluginsOf, targetsOf, telemetryOf } from './registry.ts';

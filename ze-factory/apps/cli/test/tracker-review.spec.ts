@@ -4,11 +4,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/kernel';
-import { execOf } from '@better-effect/zf-host-node/internal/airlocks/exec.ts';
-import { trackerPort } from '@better-effect/zf-tracker-github/internal/airlocks/tracker.ts';
-import type { TrackerError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Command } from '@better-effect/zf-model/internal/model.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
+import { execOf } from '@better-effect/zf-host-node';
+import { trackerPort } from '@better-effect/zf-tracker-github';
+import type { TrackerError, Command } from '@better-effect/zf-model';
+import type { TrackerPort } from '@better-effect/zf-ports';
 import { writeStubCommand } from '@better-effect/zf-testkit';
 import type { StubCommand, StubRule } from '@better-effect/zf-testkit';
 

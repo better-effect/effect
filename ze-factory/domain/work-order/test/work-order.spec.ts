@@ -1,20 +1,16 @@
 import { unreachable } from '@better-effect/core';
 import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { WORK_STATE_NAMES } from '@better-effect/zf-model/internal/constants.ts';
-import type {
-  PullCheck,
-  QueueState,
-  TrackerComment,
-} from '@better-effect/zf-model/internal/documents.ts';
-import type { WorkState } from '@better-effect/zf-model/internal/model.ts';
-import { HOOK_FILE } from '@better-effect/zf-worktrees/internal/prepare.ts';
+import { WORK_STATE_NAMES, serialLock } from '@better-effect/zf-model';
+import type { PullCheck, QueueState, TrackerComment, WorkState } from '@better-effect/zf-model';
+import { HOOK_FILE } from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';
-import type { Marker } from '@better-effect/zf-process-rules/internal/route-facts.ts';
-import { parseTransitions } from '@better-effect/zf-process-rules/internal/transition-docs.ts';
-import { allowedEffectsOf as transitionEffectsOf } from '@better-effect/zf-process-rules/internal/transition-rows.ts';
-import { serialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
-import type { Claimed } from '@better-effect/zf-claims/internal/claim-types.ts';
+import type { Marker } from '@better-effect/zf-process-rules';
+import {
+  parseTransitions,
+  allowedEffectsOf as transitionEffectsOf,
+} from '@better-effect/zf-process-rules';
+import type { Claimed } from '@better-effect/zf-claims';
 import { nextFollowUpIndex, prepareOrder, writeFollowUp } from '../src/work-order.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
 import {

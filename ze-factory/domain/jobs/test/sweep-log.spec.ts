@@ -1,15 +1,13 @@
 import { fakeClock } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { TrackerComment } from '@better-effect/zf-model/internal/documents.ts';
-import { CheckFailed } from '@better-effect/zf-model/internal/errors.ts';
-import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { DirectorState } from '@better-effect/zf-model/internal/model.ts';
-import { stateCell } from '@better-effect/zf-state/internal/state-cell.ts';
-import type { SlotReport } from '@better-effect/zf-sessions/internal/session-types.ts';
+import type { TrackerComment, DirectorState } from '@better-effect/zf-model';
+import { CheckFailed } from '@better-effect/zf-model';
+import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
+import { stateCell } from '@better-effect/zf-state';
+import type { SlotReport, SlotPlan } from '@better-effect/zf-sessions';
 import { postEndLine, postStartLine } from '../src/sweep-lines.ts';
 import { checkSlotNames, takenNames } from '../src/sweep-log.ts';
 import type { SweepDeps } from '../src/sweep-log.ts';
-import type { SlotPlan } from '@better-effect/zf-sessions/internal/slots.ts';
 import {
   fakeFiles,
   fakeLog,

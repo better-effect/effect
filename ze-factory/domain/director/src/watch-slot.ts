@@ -3,15 +3,11 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { isRecord, isString } from '@better-effect/kernel/guards';
-import { CORE_LABELS } from '@better-effect/zf-model/internal/constants.ts';
-import type { CoreError, StateError } from '@better-effect/zf-model/internal/errors.ts';
-import { RUN_FILES } from '@better-effect/zf-model/internal/model.ts';
-import type { Limits } from '@better-effect/zf-model/internal/model.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { CorePort } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import type { Log } from '@better-effect/zf-ports/internal/log.ts';
-import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
-import type { TelemetryCell } from '@better-effect/zf-ports/internal/telemetry-types.ts';
+import { CORE_LABELS, RUN_FILES } from '@better-effect/zf-model';
+import type { CoreError, StateError, Limits } from '@better-effect/zf-model';
+import type { GitPort, Log, TelemetryCell } from '@better-effect/zf-ports';
+import type { CorePort } from '@better-effect/zf-session-host-contract';
+import type { RunFiles } from '@better-effect/zf-state';
 import { observe } from './watch.ts';
 import type {
   AgentView,

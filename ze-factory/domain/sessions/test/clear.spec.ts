@@ -1,8 +1,8 @@
 import { ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import type { HarnessID, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
-import { CORE_CODES } from '@better-effect/zf-model/internal/errors.ts';
+import type { HarnessID, SlotRecord } from '@better-effect/zf-model';
+import type { Agent } from '@better-effect/zf-session-host-contract';
+import { CORE_CODES } from '@better-effect/zf-model';
 import { clearSession } from '../src/sessions.ts';
 import type { ClearInput } from '../src/session-types.ts';
 import { SAMPLE_TIME, sampleSlot, sampleState } from '@better-effect/zf-testkit';

@@ -1,10 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type { StateError, HarnessID } from '@better-effect/zf-model';
 import { bottomOf } from './dialogs.ts';
-import type { HarnessID } from '@better-effect/zf-model/internal/model.ts';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract/internal/contract.ts';
-import type { Agent } from '@better-effect/zf-session-host-contract/internal/session-host.ts';
+import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
+import type { Agent } from '@better-effect/zf-session-host-contract';
 import { booted, coreWhy, envProven, GO, notStarted, startDialogs, stop } from './session-boot.ts';
 import type { Mid } from './session-boot.ts';
 import { idleShell, occupantOf, UNPROVEN } from './session-occupant.ts';
@@ -35,8 +34,8 @@ import {
 } from './session-kit.ts';
 import type { SessionDeps } from './session-kit.ts';
 import type { StartResult } from './session-types.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
-import { tried } from '@better-effect/zf-model/internal/try-op.ts';
+import { patchSlot } from '@better-effect/zf-state';
+import { tried } from '@better-effect/zf-model';
 
 export interface StartInput {
   readonly slot: string;

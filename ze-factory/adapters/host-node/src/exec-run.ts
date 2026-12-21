@@ -2,11 +2,9 @@ import type { ChildProcess } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import { DEFAULT_CLOCK } from '@better-effect/kernel';
 import { errorCode, errorMessage } from '@better-effect/kernel/guards';
-import { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import { NO_DENIED, withoutDenied } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { DeniedVariables } from '@better-effect/zf-model/internal/guarded-env.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
-import type { ExecInput, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
+import { ExecError, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment } from '@better-effect/zf-model';
+import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 export const EXEC_OUTPUT_LIMIT = 268_435_456;
 export const EXEC_COLOR_OFF = 'NO_COLOR';

@@ -1,6 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { ExecError } from '@better-effect/zf-model/internal/errors.ts';
-import type { Environment } from '@better-effect/zf-model/internal/model.ts';
+import type { ExecError, Environment } from '@better-effect/zf-model';
 
 export interface ExecInput {
   readonly command: string;

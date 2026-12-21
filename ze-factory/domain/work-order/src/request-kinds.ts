@@ -1,15 +1,16 @@
-import type { ResultRequest, WorkOrder } from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import type {
+  ResultRequest,
+  WorkOrder,
+  StateError,
+  WorktreeRecord,
+  SerialLock,
+} from '@better-effect/zf-model';
 import type { InputFile, TransitionRowView } from './inputs.ts';
-import type { WorktreeRecord } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec } from '@better-effect/zf-ports/internal/exec.ts';
-import type { GitPort } from '@better-effect/zf-ports/internal/git.ts';
-import type { TrackerPort } from '@better-effect/zf-ports/internal/tracker.ts';
-import type { MarkerText } from '@better-effect/zf-process-rules/internal/route-facts.ts';
-import type { RunFiles } from '@better-effect/zf-state/internal/run-files.ts';
-import type { SerialLock } from '@better-effect/zf-model/internal/serial-lock.ts';
-import type { StopSignal } from '@better-effect/zf-worktrees/internal/prepare.ts';
-import type { Claimed } from '@better-effect/zf-claims/internal/claim-types.ts';
+import type { Exec, GitPort, TrackerPort } from '@better-effect/zf-ports';
+import type { MarkerText } from '@better-effect/zf-process-rules';
+import type { RunFiles } from '@better-effect/zf-state';
+import type { StopSignal } from '@better-effect/zf-worktrees';
+import type { Claimed } from '@better-effect/zf-claims';
 import type { FollowUpCause } from './work-order-text.ts';
 import type { Op } from '@better-effect/kernel';
 

@@ -1,11 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { MAX_GATE_ROUNDS } from '@better-effect/zf-model/internal/constants.ts';
-import type { OrderInput } from '@better-effect/zf-model/internal/documents.ts';
-import type { StateError } from '@better-effect/zf-model/internal/errors.ts';
+import { MAX_GATE_ROUNDS } from '@better-effect/zf-model';
+import type { OrderInput, StateError, RunRecord, SlotRecord } from '@better-effect/zf-model';
 import type { Ending, FinishDeps, FinishResult } from './finish-types.ts';
-import type { RunRecord, SlotRecord } from '@better-effect/zf-model/internal/model.ts';
-import { patchSlot } from '@better-effect/zf-state/internal/state-cell.ts';
+import { patchSlot } from '@better-effect/zf-state';
 
 export interface Held {
   readonly slot: SlotRecord;

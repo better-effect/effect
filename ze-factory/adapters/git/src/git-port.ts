@@ -4,7 +4,7 @@ import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { readText, REPOSITORY_LOCAL_VARIABLES, writeFile } from '@better-effect/tools-io';
-import { GitError } from '@better-effect/zf-model/internal/errors.ts';
+import { GitError } from '@better-effect/zf-model';
 import {
   firstColumn,
   isMissingFile,
@@ -13,9 +13,8 @@ import {
   sourceOf,
   worktreesOf,
 } from './git-parse.ts';
-import type { Command, Environment } from '@better-effect/zf-model/internal/model.ts';
-import type { Exec, ExecOutput } from '@better-effect/zf-ports/internal/exec.ts';
-import type { GitPort, LocalBranch, WorktreeAdd } from '@better-effect/zf-ports/internal/git.ts';
+import type { Command, Environment } from '@better-effect/zf-model';
+import type { Exec, ExecOutput, GitPort, LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 
 export const GIT_LIMIT_MS = 60_000;
 export const GIT_FETCH_LIMIT_MS = 120_000;

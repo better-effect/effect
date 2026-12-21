@@ -4,13 +4,8 @@ import { readSnapshot } from './candidate-snapshot.ts';
 import { continuePaused } from './claim.ts';
 import { markersOf } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import { StateError } from '@better-effect/zf-model/internal/errors.ts';
-import type {
-  RunRecord,
-  SlotRecord,
-  VendorPolicy,
-  WorkState,
-} from '@better-effect/zf-model/internal/model.ts';
+import { StateError } from '@better-effect/zf-model';
+import type { RunRecord, SlotRecord, VendorPolicy, WorkState } from '@better-effect/zf-model';
 import { pausedAnswer } from './paused-eligibility.ts';
 import type { Claimed } from './claim-types.ts';
 

@@ -12,10 +12,10 @@ import {
 } from '../src/claim.ts';
 import type { ClaimInput, ClaimResult } from '../src/claim.ts';
 import { markersOf } from '../src/claim-io.ts';
-import type { PullSnapshot } from '@better-effect/zf-model/internal/documents.ts';
-import { claimLine, newestOf } from '@better-effect/zf-process-rules/internal/markers.ts';
-import type { ClaimMarker } from '@better-effect/zf-process-rules/internal/markers.ts';
-import { runIDOf } from '@better-effect/zf-model/internal/model.ts';
+import type { PullSnapshot } from '@better-effect/zf-model';
+import { claimLine, newestOf } from '@better-effect/zf-process-rules';
+import type { ClaimMarker } from '@better-effect/zf-process-rules';
+import { runIDOf } from '@better-effect/zf-model';
 import {
   EXPIRED_LEASE,
   LIVE_LEASE,

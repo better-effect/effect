@@ -1,7 +1,7 @@
 import { timeout, orElse } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CHECK_LIMIT_MS } from '@better-effect/zf-model/internal/model.ts';
+import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
 
 export type CheckID =
   | '1'
