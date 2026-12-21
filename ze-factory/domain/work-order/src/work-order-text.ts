@@ -202,6 +202,14 @@ function commentLines(order: WorkOrder): readonly string[] {
   ];
 }
 
+function directorLines(order: WorkOrder): readonly string[] {
+  return [
+    '- The agent-director sets `worker`, `planner`, `reviewer`, `model` and `round` of a marker line, and the `sha` of a ready marker (`RED READY` and `GREEN READY`). You may write any value there. It writes its own value before it checks the line. It also writes a comment on the one issue or PR that fits the marker, and it uses the one row of the transition table that fits your `from` and `to`. It never sets a claim of yours, such as the `sha` of a verdict: it checks that.',
+    `- A result writes only to issue #${String(order.issue.number)} and to its PR. To say something about another issue, put it in the body of a comment or in \`summary\`. The agent-director refuses an effect on another issue.`,
+    '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
+  ];
+}
+
 function swapLines(order: WorkOrder): readonly string[] {
   const example = swapExampleOf(order.state);
   if (example === undefined || !order.allowedEffects.includes('swap-state-label')) return [];
@@ -238,6 +246,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
     ...commentLines(order),
     ...swapLines(order),
+    ...directorLines(order),
     ...bodyLines(),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\`; \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     '- `trace.read`: each process file that you read, in order. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
