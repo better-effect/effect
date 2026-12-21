@@ -11,6 +11,7 @@ import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import { isoOf, runIDOf } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
+import { rebuildStageViews } from './stage-rebuild.ts';
 import type { SlotWalk } from './candidate-walk.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 
@@ -202,6 +203,8 @@ export function claimForFreeSlots(
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
     };
-    return ctx.use(serveSlots(ports, shared, free));
+    const tick = await ctx.use(serveSlots(ports, shared, free));
+    if (tick.fatal === undefined) await ctx.use(rebuildStageViews(ports, shared.board));
+    return tick;
   });
 }
