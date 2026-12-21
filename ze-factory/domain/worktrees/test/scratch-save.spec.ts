@@ -5,7 +5,6 @@ import type { GitPort } from '@better-effect/zf-ports';
 import { RAW_NEW_SHA, fakeGit, rawLine } from '@better-effect/zf-testkit';
 import { saveThenRemoveScratch } from '../src/scratch-save.ts';
 import type { PatchSink } from '../src/scratch-save.ts';
-import { BUILD_FOLDERS } from '../src/ignored.ts';
 
 const PATH = '/main/.worktrees/scratch/run-1/red-review-7-scratch';
 const NAME = 'red-review-7-scratch';
@@ -87,6 +86,10 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
       'nestedGitPaths',
       'diffCachedRaw',
       'hashFiles',
+      'configValue',
+      'configValue',
+      'checkAttributes',
+      'checkAttributes',
       'head',
       'writePatch',
       'checkPatchApplied',
@@ -107,10 +110,7 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
       STAGE_PATCH,
       FILE,
     ]);
-    expect(git.calls.find((call) => call.method === 'nestedGitPaths')?.args).toStrictEqual([
-      PATH,
-      BUILD_FOLDERS,
-    ]);
+    expect(git.calls.find((call) => call.method === 'nestedGitPaths')?.args).toStrictEqual([PATH]);
     expect(git.calls.at(-1)?.args).toStrictEqual([PATH, true]);
   });
 
@@ -220,6 +220,14 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
       },
       { method: 'hashFiles', reason: `the files of ${PATH} cannot be hashed: broken` },
       { method: 'head', reason: `the head of ${PATH} cannot be read: broken` },
+      {
+        method: 'configValue',
+        reason: `the config of ${PATH} cannot be read: broken`,
+      },
+      {
+        method: 'checkAttributes',
+        reason: `the attributes of ${PATH} cannot be read: broken`,
+      },
       { method: 'writePatch', reason: `the patch of ${PATH} cannot be written: broken` },
       {
         method: 'placePatch',
@@ -236,18 +244,15 @@ describe('saveThenRemoveScratch: unit tests generated from this BDD description.
     }
   });
 
-  it('[ADSS-09] a removal that fails after the patch is sealed keeps the worktree and tells why (exceptional)', async () => {
+  it('[ADSS-09] a removal that fails after the patch is sealed keeps the worktree, tells why and names the patch, and never drops the patch or its side file, because the removal may have deleted files (exceptional)', async () => {
     const git = worldOf();
     git.failNext('removeWorktree', 'locked');
     const made = sinkWith();
     expect(await saved(git, made.sink)).toStrictEqual(
-      keptWith(`${PATH} was not removed: locked (its patch file was ${FILE})`),
+      keptWith(`${PATH} was not removed: locked (its patch file is ${FILE})`),
     );
-    expect(git.calls.find((call) => call.method === 'dropPatch')?.args).toStrictEqual([
-      FILE,
-      `token:${FILE}`,
-    ]);
-    expect(made.discarded).toStrictEqual([FILE]);
+    expect(methods(git)).not.toContain('dropPatch');
+    expect(made.discarded).toStrictEqual([]);
   });
 
   it('[ADSS-10] an entry of mode 160000 in the staged index keeps the worktree even when the raw diff shows no gitlink, as with ignored submodules (invalid)', async () => {

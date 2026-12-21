@@ -44,7 +44,9 @@ export interface GitPort {
   indexEntries: (cwd: string, index?: string) => Op<string, GitError>;
   indexTags: (cwd: string) => Op<string, GitError>;
   hashFiles: (cwd: string, files: readonly string[]) => Op<readonly string[], GitError>;
-  nestedGitPaths: (cwd: string, skip: readonly string[]) => Op<readonly string[], GitError>;
+  nestedGitPaths: (cwd: string) => Op<readonly string[], GitError>;
+  checkAttributes: (cwd: string, paths: readonly string[], source?: string) => Op<string, GitError>;
+  configValue: (cwd: string, key: string) => Op<string | undefined, GitError>;
   writePatch: (cwd: string, index: string) => Op<string, GitError>;
   checkPatchApplied: (cwd: string, file: string, index: string) => Op<void, GitError>;
   placePatch: (from: string, to: string) => Op<string, GitError>;

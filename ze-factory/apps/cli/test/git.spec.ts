@@ -11,6 +11,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  utimesSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -806,26 +807,23 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     valueOf(await git.dropStage(valueOf(await git.stageCopy(scratch)({})))({}));
   });
 
-  it('[ADG-46] nestedGitPaths finds a path named .GIT or .Git in any letter case, finds none at the root of the worktree where its own git file is, skips the folders it is told to skip, and stops with a failure on a folder it cannot read (valid, invalid, exceptional)', async () => {
+  it('[ADG-46] nestedGitPaths finds a path named .GIT or .Git in any letter case, finds none at the root of the worktree where its own git file is, skips no build folder, and stops with a failure on a folder it cannot read (valid, invalid, exceptional)', async () => {
     const scratch = await stagedScratch('scratch-case');
     mkdirSync(path.join(scratch, 'node_modules', 'pkg', '.git'), { recursive: true });
-    expect(valueOf(await git.nestedGitPaths(scratch, ['node_modules'])({}))).toStrictEqual([]);
-    expect(valueOf(await git.nestedGitPaths(scratch, [])({}))).toStrictEqual([
+    expect(valueOf(await git.nestedGitPaths(scratch)({}))).toStrictEqual([
       path.join('node_modules', 'pkg', '.git'),
     ]);
     rmSync(path.join(scratch, 'node_modules'), { recursive: true });
     mkdirSync(path.join(scratch, 'up', '.GIT'), { recursive: true });
-    expect(valueOf(await git.nestedGitPaths(scratch, [])({}))).toStrictEqual([
-      path.join('up', '.GIT'),
-    ]);
+    expect(valueOf(await git.nestedGitPaths(scratch)({}))).toStrictEqual([path.join('up', '.GIT')]);
     rmSync(path.join(scratch, 'up'), { recursive: true });
     mkdirSync(path.join(scratch, 'sub', '.Git'), { recursive: true });
-    expect(valueOf(await git.nestedGitPaths(scratch, [])({}))).toStrictEqual([
+    expect(valueOf(await git.nestedGitPaths(scratch)({}))).toStrictEqual([
       path.join('sub', '.Git'),
     ]);
-    expect(
-      failureOf(await git.nestedGitPaths(path.join(scratch, 'missing'), [])({})),
-    ).toBeInstanceOf(GitError);
+    expect(failureOf(await git.nestedGitPaths(path.join(scratch, 'missing'))({}))).toBeInstanceOf(
+      GitError,
+    );
   });
 
   it('[ADG-48] one save resolves the common git folder once and the admin folder of the worktree once, because stageCopy remembers it until dropStage, and after dropStage it is resolved again (valid)', async () => {
@@ -846,6 +844,93 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     valueOf(await port.status(scratch)({}));
     expect(asked('--absolute-git-dir')).toBe(2);
     expect(asked('--git-common-dir')).toBe(1);
+  });
+
+  it('[ADG-49] checkAttributes gives the NUL separated triples for the paths at the work tree and at a source commit, even for a path with a blank, and configValue gives a value, nothing for an unset key, and a failure for a folder that is no worktree (valid, invalid, exceptional)', async () => {
+    writeFileSync(path.join(main, '.gitattributes'), '*.dat filter=lfs\n');
+    sh(main, 'add', '.gitattributes');
+    sh(main, 'commit', '-m', 'attributes');
+    sh(main, 'push', 'origin', 'main');
+    const scratch = await stagedScratch('scratch-attrs');
+    writeFileSync(path.join(scratch, '.gitattributes'), '*.dat filter=other\n');
+    const asked = ['a b.dat', 'plain.txt'];
+    const work = valueOf(await git.checkAttributes(scratch, asked)({}));
+    expect(work.split('\0').filter((part) => part === 'filter')).toHaveLength(2);
+    expect(work).toContain('a b.dat\0filter\0other\0');
+    expect(work).toContain('plain.txt\0filter\0unspecified\0');
+    const base = valueOf(await git.checkAttributes(scratch, asked, 'HEAD')({}));
+    expect(base).toContain('a b.dat\0filter\0lfs\0');
+    expect(base).toContain('plain.txt\0filter\0unspecified\0');
+    sh(main, 'config', 'core.autocrlf', 'input');
+    expect(valueOf(await git.configValue(scratch, 'core.autocrlf')({}))).toBe('input');
+    expect(valueOf(await git.configValue(scratch, 'core.eol')({}))).toBeUndefined();
+    const outside = path.join(root, 'outside');
+    mkdirSync(outside);
+    expect(failureOf(await git.configValue(outside, 'core.eol')({}))).toBeInstanceOf(GitError);
+  });
+
+  it('[ADG-50] placePatch copies a file of several megabytes in chunks byte for byte with the size and hash compared, refuses a source that is missing without making the target, and an empty source gives an empty target (valid, invalid, exceptional)', async () => {
+    const source = path.join(root, 'source.bin');
+    const bytes = Buffer.alloc(3 * 1024 * 1024 + 4097);
+    for (let at = 0; at < bytes.length; at += 1) bytes[at] = (at * 31 + 7) % 251;
+    writeFileSync(source, bytes);
+    const target = path.join(root, 'target.bin');
+    valueOf(await git.placePatch(source, target)({}));
+    expect(readFileSync(target).equals(bytes)).toBe(true);
+    const missing = path.join(root, 'missing-target.bin');
+    expect(
+      failureOf(await git.placePatch(path.join(root, 'no-source'), missing)({})),
+    ).toBeInstanceOf(GitError);
+    expect(existsSync(missing)).toBe(false);
+    const empty = path.join(root, 'empty.bin');
+    writeFileSync(path.join(root, 'empty-source'), '');
+    valueOf(await git.placePatch(path.join(root, 'empty-source'), empty)({}));
+    expect(readFileSync(empty)).toHaveLength(0);
+  });
+
+  it('[ADG-51] the reverse apply on the check index runs with the same attribute words and environment as the staged index, and the check index is gone after it (valid)', async () => {
+    const scratch = await stagedScratch('scratch-check-words');
+    writeFileSync(path.join(scratch, 'n.txt'), 'x\n');
+    const spy = recorded();
+    const port = gitPort({ mainClone: main, exec: spy.exec });
+    const index = valueOf(await port.stageCopy(scratch)({}));
+    const stagePatch = valueOf(await port.writePatch(scratch, index)({}));
+    spy.calls.length = 0;
+    valueOf(await port.checkPatchApplied(scratch, stagePatch, index)({}));
+    const check = spy.calls.filter(
+      (call) => call.args.includes('apply') || call.args.includes('write-tree'),
+    );
+    expect(check).toHaveLength(2);
+    for (const call of check) {
+      expect(call.args.some((word) => word === `--attr-source=${EMPTY_TREE}`)).toBe(true);
+      expect(call.args).toContain('core.autocrlf=false');
+      expect(call.env?.['GIT_ATTR_NOSYSTEM']).toBe('1');
+      expect(call.env?.['GIT_INDEX_FILE']).toBe(path.join(path.dirname(index), 'check-index'));
+    }
+    expect(existsSync(path.join(path.dirname(index), 'check-index'))).toBe(false);
+    valueOf(await port.dropStage(index)({}));
+  });
+
+  it('[ADG-52] stageCopy removes the stage folders older than an hour and keeps the young ones, and a stage parent that is missing does not fail it (valid, exceptional)', async () => {
+    const scratch = await stagedScratch('scratch-stale');
+    const first = valueOf(await git.stageCopy(scratch)({}));
+    valueOf(await git.dropStage(first)({}));
+    const parent = path.join(main, '.git', 'zf-stage');
+    rmSync(parent, { recursive: true, force: true });
+    const index = valueOf(await git.stageCopy(scratch)({}));
+    valueOf(await git.dropStage(index)({}));
+    const old = path.join(parent, 'run-old');
+    const young = path.join(parent, 'run-young');
+    const other = path.join(parent, 'not-a-run');
+    for (const folder of [old, young, other]) mkdirSync(folder, { recursive: true });
+    const longAgo = new Date(Date.now() - 2 * 3_600_000);
+    utimesSync(old, longAgo, longAgo);
+    utimesSync(other, longAgo, longAgo);
+    const next = valueOf(await git.stageCopy(scratch)({}));
+    expect(readdirSync(parent).toSorted()).toStrictEqual(
+      ['not-a-run', path.basename(path.dirname(next)), 'run-young'].toSorted(),
+    );
+    valueOf(await git.dropStage(next)({}));
   });
 
   it('[ADG-47] a gitdir pointer that is relative is resolved against the folder of the pointer file and not the working folder of the process, so adminDir still trusts such a worktree (valid)', async () => {
@@ -895,11 +980,11 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     sh(scratch, 'update-index', '--no-assume-unchanged', 'file.txt');
     sh(scratch, 'update-index', '--skip-worktree', 'file.txt');
     expect(valueOf(await git.indexTags(scratch)({}))).toBe('S file.txt\0');
-    expect(valueOf(await git.nestedGitPaths(scratch, [])({}))).toStrictEqual([]);
+    expect(valueOf(await git.nestedGitPaths(scratch)({}))).toStrictEqual([]);
     mkdirSync(path.join(scratch, 'a', 'b'), { recursive: true });
     writeFileSync(path.join(scratch, 'a', 'b', '.git'), 'gitdir: /nowhere\n');
     symlinkSync(root, path.join(scratch, 'link-to-root'));
-    expect(valueOf(await git.nestedGitPaths(scratch, [])({}))).toStrictEqual([
+    expect(valueOf(await git.nestedGitPaths(scratch)({}))).toStrictEqual([
       path.join('a', 'b', '.git'),
     ]);
   });

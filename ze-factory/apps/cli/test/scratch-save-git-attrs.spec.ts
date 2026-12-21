@@ -8,7 +8,6 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  chmodSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -41,7 +40,7 @@ function sh(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-describe('scratch save on real git, round two: unit tests generated from this BDD description. Given a main clone with a tracked symlink and a tracked text file and a detached scratch worktree with real git. When the runner saves the changes of the scratch and removes it with force. Then a type change from a symlink to a regular file under an ident rule and a CRLF edit that a new text=auto rule would fold into an unchanged blob both come back byte for byte from a patch that applies in a fresh worktree, a rule in info/attributes keeps the scratch, a nested path named .GIT or .Git in any letter case keeps the scratch, a reverse apply never fails on whitespace rules of the config, and a forced removal that fails drops the placed patch and its side file and names the patch in the reason.', () => {
+describe('scratch save on real git, round two: unit tests generated from this BDD description. Given a main clone with a tracked symlink and a tracked text file and a detached scratch worktree with real git. When the runner saves the changes of the scratch and removes it with force. Then a type change from a symlink to a regular file under an ident rule keeps the scratch, and a CRLF edit that a new text=auto rule would fold into an unchanged blob comes back byte for byte from a patch that applies in a fresh worktree, a rule in info/attributes keeps the scratch, a nested path named .GIT or .Git in any letter case keeps the scratch, a reverse apply never fails on whitespace rules of the config.', () => {
   let root = '';
   let main = '';
   let git: GitPort;
@@ -96,18 +95,16 @@ describe('scratch save on real git, round two: unit tests generated from this BD
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('[ADS2-01] a symlink that became a regular file whose text an ident rule would expand is saved byte for byte, and the patch applies in a fresh worktree (valid)', async () => {
+  it('[ADS2-01] a symlink that became a regular file whose text an ident rule would expand keeps the scratch whole, because a restore would expand the keyword (invalid)', async () => {
     const scratch = worktree('scratch-typechange');
-    const fresh = worktree('scratch-typechange-fresh');
     writeFileSync(path.join(scratch, '.gitattributes'), 'lnk ident\n');
     rmSync(path.join(scratch, 'lnk'));
     writeFileSync(path.join(scratch, 'lnk'), '$Id$\n');
     const outcome = await saveOf(scratch);
-    expect(outcome.kind).toBe('removed');
-    expect(existsSync(scratch)).toBe(false);
-    sh(fresh, 'apply', patchOf(scratch));
-    expect(lstatSync(path.join(fresh, 'lnk')).isSymbolicLink()).toBe(false);
-    expect(readFileSync(path.join(fresh, 'lnk'), 'utf8')).toBe('$Id$\n');
+    expect(outcome.kind).toBe('kept');
+    expect(existsSync(scratch)).toBe(true);
+    expect(lstatSync(path.join(scratch, 'lnk')).isSymbolicLink()).toBe(false);
+    expect(readFileSync(path.join(scratch, 'lnk'), 'utf8')).toBe('$Id$\n');
   });
 
   it('[ADS2-02] a tracked file that gets CRLF bytes beside a new text=auto rule, whose staged blob would be unchanged, is saved with its CRLF bytes and the patch applies in a fresh worktree (valid)', async () => {
@@ -149,7 +146,7 @@ describe('scratch save on real git, round two: unit tests generated from this BD
     }
   });
 
-  it('[ADS2-05] a scratch whose only content is a nested .git file shows no change and is still kept by the check that runs before the plain removal, and a build folder with a .git inside is skipped (invalid, valid)', async () => {
+  it('[ADS2-05] a scratch whose only content is a nested .git file shows no change and is still kept by the check that runs before the plain removal, and a build folder with a .git inside is not skipped (invalid)', async () => {
     const scratch = worktree('scratch-only-nested');
     mkdirSync(path.join(scratch, 'inner'));
     writeFileSync(path.join(scratch, 'inner', '.GIT'), 'gitdir: /nonexistent/place\n');
@@ -157,11 +154,11 @@ describe('scratch save on real git, round two: unit tests generated from this BD
       kind: 'ok',
       value: `${scratch} holds a path named .git at ${path.join('inner', '.GIT')}`,
     });
-    const skipped = worktree('scratch-build-nested');
-    mkdirSync(path.join(skipped, 'node_modules', 'pkg', '.git'), { recursive: true });
-    expect(await run(nestedGitReason(git, skipped))).toStrictEqual({
+    const build = worktree('scratch-build-nested');
+    mkdirSync(path.join(build, 'node_modules', 'pkg', '.git'), { recursive: true });
+    expect(await run(nestedGitReason(git, build))).toStrictEqual({
       kind: 'ok',
-      value: undefined,
+      value: `${build} holds a path named .git at ${path.join('node_modules', 'pkg', '.git')}`,
     });
   });
 
@@ -176,26 +173,6 @@ describe('scratch save on real git, round two: unit tests generated from this BD
     const outcome = await saveOf(scratch);
     expect(outcome.kind).toBe('removed');
     expect(existsSync(scratch)).toBe(false);
-  });
-
-  it('[ADS2-07] a forced removal that fails removes the placed patch and its side file, keeps the scratch and names the patch file in the reason (exceptional)', async () => {
-    const scratch = worktree('scratch-remove-fails');
-    mkdirSync(path.join(scratch, 'ro'));
-    writeFileSync(path.join(scratch, 'ro', 'x'), 'x\n');
-    writeFileSync(path.join(scratch, 'e.txt'), 'e\n');
-    chmodSync(path.join(scratch, 'ro'), 0o500);
-    try {
-      const outcome = await saveOf(scratch);
-      expect(outcome.kind).toBe('kept');
-      expect(outcome.kind === 'kept' ? outcome.reason : '').toContain(
-        `(its patch file was ${patchOf(scratch)})`,
-      );
-      expect(existsSync(patchOf(scratch))).toBe(false);
-      expect(existsSync(`${patchOf(scratch)}.base`)).toBe(false);
-      expect(readFileSync(path.join(scratch, 'e.txt'), 'utf8')).toBe('e\n');
-    } finally {
-      chmodSync(path.join(scratch, 'ro'), 0o700);
-    }
   });
 
   it('[ADS2-08] a leftover stage folder of an older run does not break the save, and no stage folder is left behind after a kept or a removed outcome (exceptional, valid)', async () => {

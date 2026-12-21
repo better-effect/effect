@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   closeSync,
   constants,
@@ -9,7 +10,6 @@ import {
   mkdtempSync,
   openSync,
   readdirSync,
-  readFileSync,
   readSync,
   rmSync,
   writeSync,
@@ -19,13 +19,16 @@ import { airlockSync, err, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { GitError } from '@better-effect/zf-model';
-import { hashOf, tokenOf } from '../stage-bytes.ts';
+import { tokenOf } from '../stage-bytes.ts';
 
 export const STAGE_FOLDER = 'zf-stage';
 export const STAGE_PREFIX = 'run-';
 export const STAGE_INDEX = 'index';
 export const STAGE_PATCH = 'patch';
 export const CHECK_INDEX = 'check-index';
+const PNPM_MARKER = '.modules.yaml';
+const PNPM_STORE = '.pnpm';
+const COPY_CHUNK = 1 << 20;
 const PRIVATE_FILE = 0o600;
 const PRIVATE_FOLDER = 0o700;
 const PLACE_FLAGS = constants.O_RDWR | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW;
@@ -76,26 +79,40 @@ export function removeFile(file: string): SyncResult<void, GitError> {
 
 export function placeFile(from: string, to: string): SyncResult<string, GitError> {
   const opened = attempt('place-open', () => {
-    const bytes = readFileSync(from);
-    const handle = openSync(to, PLACE_FLAGS, PRIVATE_FILE);
-    return { bytes, handle, token: tokenOf(fstatSync(handle)) };
+    const source = openSync(from, constants.O_RDONLY);
+    const target = openSync(to, PLACE_FLAGS, PRIVATE_FILE);
+    return { source, target, token: tokenOf(fstatSync(target)) };
   });
   if (opened.kind !== 'ok') return opened;
-  const { bytes, handle, token } = opened.value;
+  const { source, target, token } = opened.value;
   const written = attempt('place-write', () => {
-    let done = 0;
-    while (done < bytes.length) done += writeSync(handle, bytes, done, bytes.length - done);
-    fsyncSync(handle);
-    const back = Buffer.alloc(bytes.length);
-    const read = bytes.length === 0 ? 0 : readSync(handle, back, 0, bytes.length, 0);
+    const chunk = Buffer.alloc(COPY_CHUNK);
+    const before = createHash('sha256');
+    let total = 0;
+    for (let read = readSync(source, chunk, 0, COPY_CHUNK, null); read > 0;) {
+      before.update(chunk.subarray(0, read));
+      let done = 0;
+      while (done < read) done += writeSync(target, chunk, done, read - done);
+      total += read;
+      read = readSync(source, chunk, 0, COPY_CHUNK, null);
+    }
+    fsyncSync(target);
+    const after = createHash('sha256');
+    let back = 0;
+    for (let read = readSync(target, chunk, 0, COPY_CHUNK, 0); read > 0;) {
+      after.update(chunk.subarray(0, read));
+      back += read;
+      read = readSync(target, chunk, 0, COPY_CHUNK, back);
+    }
     return (
-      fstatSync(handle).size === bytes.length &&
-      read === bytes.length &&
-      hashOf(back) === hashOf(bytes)
+      back === total &&
+      fstatSync(target).size === total &&
+      before.digest('hex') === after.digest('hex')
     );
   });
   const closed = attempt('place-close', () => {
-    closeSync(handle);
+    closeSync(source);
+    closeSync(target);
   });
   if (written.kind === 'ok' && written.value && closed.kind === 'ok') return ok(token);
   dropPlaced(to, token);
@@ -119,11 +136,7 @@ export function dropPlaced(file: string, token: string): SyncResult<boolean, Git
   });
 }
 
-export function findNested(
-  root: string,
-  skip: readonly string[],
-  limitMs: number,
-): SyncResult<Nested, GitError> {
+export function findNested(root: string, limitMs: number): SyncResult<Nested, GitError> {
   return attempt('find-nested-git', () => {
     const until = Date.now() + limitMs;
     const found: string[] = [];
@@ -133,6 +146,11 @@ export function findNested(
       const entries = readdirSync(path.join(root, next), { withFileTypes: true });
       const named = (entry: { readonly name: string }): boolean =>
         entry.name.toLowerCase() === '.git';
+      const store =
+        path.basename(next) === 'node_modules' &&
+        entries.some((entry) => entry.name === PNPM_MARKER)
+          ? PNPM_STORE
+          : undefined;
       found.push(
         ...entries
           .filter((entry) => named(entry) && (next !== '' || entry.name !== '.git'))
@@ -140,11 +158,24 @@ export function findNested(
       );
       pending.push(
         ...entries
-          .filter((entry) => entry.isDirectory() && !named(entry) && !skip.includes(entry.name))
+          .filter((entry) => entry.isDirectory() && !named(entry) && entry.name !== store)
           .map((entry) => path.join(next, entry.name)),
       );
       if (found.length > 0) break;
     }
     return { found, complete: true };
+  });
+}
+
+export function removeStaleStages(common: string, maxAgeMs: number): SyncResult<number, GitError> {
+  return attempt('remove-stale-stages', () => {
+    const parent = path.join(common, STAGE_FOLDER);
+    const limit = Date.now() - maxAgeMs;
+    const stale = readdirSync(parent, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith(STAGE_PREFIX))
+      .map((entry) => path.join(parent, entry.name))
+      .filter((folder) => lstatSync(folder).mtimeMs < limit);
+    for (const folder of stale) rmSync(folder, { recursive: true, force: true });
+    return stale.length;
   });
 }

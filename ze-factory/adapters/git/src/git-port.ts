@@ -310,7 +310,7 @@ export function gitPort(input: GitInput): GitPort {
     diffWorking: (cwd, paths = []) => out({ args: diffArgsOf(false, paths), cwd }),
     operationIn,
     adminDir: tools.adminOf,
-    ...stageMethods({ out, tools, diffWords: diffArgsOf(true, []) }),
+    ...stageMethods({ out, raw, tools, diffWords: diffArgsOf(true, []) }),
     readGitFile,
     writeGitFile,
     restorePaths: (cwd, paths) =>
