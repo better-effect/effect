@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { homeOf, instanceIDOf } from '@better-effect/zf-model';
@@ -45,8 +46,12 @@ export function pruneAtStart(input: StartPruneInput): Op<void> {
   });
 }
 
+export function instanceHomeOf(home: string): string {
+  return path.isAbsolute(home) ? home : path.resolve(home);
+}
+
 export function instanceOf(c: WiringContext): string {
-  return instanceIDOf(homeOf(c.deps.env, c.deps.host.userHome));
+  return instanceIDOf(instanceHomeOf(homeOf(c.deps.env, c.deps.host.userHome)));
 }
 
 export function standingOf(c: WiringContext, files: RunFiles): StandingOf {
