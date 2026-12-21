@@ -46,6 +46,7 @@ import { HERDR_NAME, HERDR_WORKER_RULES } from '@better-effect/zf-session-host-h
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeTelemetry } from '@better-effect/zf-director/testkit';
+import { memoryLanes } from '@better-effect/zf-heavy-queue';
 
 export const WORK_MS = 20_000;
 const FLUSHES = 6;
@@ -323,6 +324,7 @@ export function e2eWorld(options: WorldOptions): World {
     git: () => git,
     board: () => source,
     attempts: () => ledger,
+    lanes: memoryLanes,
     telemetry: fakeTelemetry().of,
     token: () => async () => Promise.resolve(ok('tok')),
     ...(options.ghCalls === undefined ? {} : { ghCalls: options.ghCalls }),

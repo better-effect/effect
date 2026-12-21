@@ -12,7 +12,7 @@ import type { TelemetryCell } from '@better-effect/zf-ports';
 import { attemptsOf, finishDepsOf } from '../src/wiring-finish.ts';
 import { jobPortsOf } from '../src/wiring-jobs.ts';
 import { stepsOf } from '../src/wiring.ts';
-import { testDeps } from './support/context.ts';
+import { testDeps, testHeavy } from './support/context.ts';
 import type { TestOverrides } from './support/context.ts';
 import { memoryAttempts } from '@better-effect/zf-effects/testkit';
 import { fakeTelemetry } from '../src/testkit/fake-telemetry.ts';
@@ -51,6 +51,7 @@ function contextOf(
     cell: base.cell,
     knowledge: sampleKnowledge(),
     lock: serialLock(),
+    heavy: testHeavy(base),
     memory: newMemory(),
     commonDir: COMMON_DIR,
   };

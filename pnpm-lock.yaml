@@ -960,6 +960,9 @@ importers:
         specifier: workspace:*
         version: link:../../domain/worktrees
     devDependencies:
+      '@better-effect/zf-heavy-queue':
+        specifier: workspace:*
+        version: link:../../domain/heavy-queue
       '@better-effect/zf-testkit':
         specifier: workspace:*
         version: link:../../support/testkit
@@ -1132,6 +1135,9 @@ importers:
       '@better-effect/zf-harness-contract':
         specifier: workspace:*
         version: link:../../contracts/harness
+      '@better-effect/zf-heavy-queue':
+        specifier: workspace:*
+        version: link:../heavy-queue
       '@better-effect/zf-jobs':
         specifier: workspace:*
         version: link:../jobs

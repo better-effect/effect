@@ -11,10 +11,12 @@ import {
   attemptLedger,
   execOf,
   directorFiles,
+  fileLanes,
+  LANE_STALE_MS,
   listenSignals,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { HOME_FILES, homeOf } from '@better-effect/zf-model';
+import { HEAVY_LANES_FOLDER, HOME_FILES, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { makeLog } from '@better-effect/zf-state';
@@ -143,6 +145,15 @@ function entryOf(): Op<number, ContributeExit> {
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
               attempts: attemptLedger,
+              lanes: (width) =>
+                fileLanes({
+                  folder: path.join(homedir(), HEAVY_LANES_FOLDER),
+                  width,
+                  pid: process.pid,
+                  isAlive,
+                  clock: DEFAULT_CLOCK,
+                  staleMs: LANE_STALE_MS,
+                }),
               telemetry: (scope) =>
                 telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
               core,

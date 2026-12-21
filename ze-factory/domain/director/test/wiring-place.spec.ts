@@ -17,7 +17,7 @@ import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { placeFor, placeOfFacts } from '../src/wiring-place.ts';
 import type { PlaceFacts } from '../src/wiring-place.ts';
-import { testDeps } from './support/context.ts';
+import { testDeps, testHeavy } from './support/context.ts';
 
 const COMMON_DIR = `${SAMPLE_MAIN_CLONE}/.git`;
 const TREE = `${SAMPLE_MAIN_CLONE}/.worktrees/issue-3562`;
@@ -50,6 +50,7 @@ function contextOf(record: RunRecord | null, texts: Readonly<Record<string, stri
     cell: base.cell,
     knowledge: sampleKnowledge(),
     lock: serialLock(),
+    heavy: testHeavy(base),
     memory: newMemory(),
     commonDir: COMMON_DIR,
   };
