@@ -1,9 +1,10 @@
-import { FAILURE_CLASSES } from './constants.ts';
 import type { Cooldown, DirectorFailures } from './model.ts';
 
 export const FAILURES_BEFORE_SKIP = 2;
+export const FAILURES_IN_TOTAL = 3;
 export const STOP_CAUSE = 'stopped-by-a-person';
-export const NO_WORK_CAUSE = 'no-result-no-work';
+export const SELF_CHECK_CAUSE = 'self-check-failed';
+export const BLOCKED_DIALOG_RUNNING = 'blocked-dialog-running';
 
 export const DIRECTOR_SIDE_CAUSES: readonly string[] = Object.freeze([
   'session-not-ready',
@@ -17,19 +18,22 @@ export const DIRECTOR_SIDE_CAUSES: readonly string[] = Object.freeze([
   'worktree-add-failed',
   'no-worktree-name',
   'order-invalid',
+  'work-order-missing',
+  'route-invalid',
   'run-folder-unwritable',
   'run-folder-unreadable',
   'snapshot-unreadable',
-  'work-order-missing',
-  'route-invalid',
-  'not-eligible',
   'release-unknown',
-  'effect-refused',
-  'effect-refused-after-release',
+  SELF_CHECK_CAUSE,
+  'not-eligible',
   'died',
-  NO_WORK_CAUSE,
-  STOP_CAUSE,
-  ...FAILURE_CLASSES,
+  'outage',
+  'rate-limited',
+  'ambiguous-write',
+  'credentials-lost',
+  'permission-denied',
+  'stale',
+  'unrecognized',
 ]);
 
 export const DIRECTOR_SIDE_PREFIXES: readonly string[] = Object.freeze([
@@ -37,7 +41,9 @@ export const DIRECTOR_SIDE_PREFIXES: readonly string[] = Object.freeze([
   'base-unavailable',
   'ownership-unknown',
   'defect:',
-  'gate-failed: git:',
+  'gate-failed: git',
+  'gate-failed: gate-token:',
+  'gate-failed: gate-output:',
 ]);
 
 export function isDirectorSideCause(cause: string | undefined): boolean {
@@ -48,40 +54,35 @@ export function isDirectorSideCause(cause: string | undefined): boolean {
   );
 }
 
-export interface FailureCount {
+export interface FailureCounts {
   readonly model: number;
   readonly director: number;
   readonly directorCause: string | undefined;
 }
 
-export function countedFailures(cooldown: Cooldown, fingerprint: string | undefined): FailureCount {
-  const stored = cooldown.director;
-  const oldDirectorEntry = stored === undefined && isDirectorSideCause(cooldown.why);
-  const current =
-    stored !== undefined && fingerprint !== undefined && stored.fingerprint === fingerprint;
+export function countsOf(cooldown: Cooldown): FailureCounts {
   return {
-    model: oldDirectorEntry ? 0 : cooldown.failures,
-    director: current ? stored.count : 0,
-    directorCause: current ? stored.cause : undefined,
+    model: cooldown.failures,
+    director: cooldown.director?.count ?? 0,
+    directorCause: cooldown.director?.cause,
   };
 }
 
 export function directorFailuresAfter(
   old: DirectorFailures | undefined,
-  input: { readonly cause: string; readonly fingerprint: string },
+  cause: string,
 ): DirectorFailures {
-  const same = old?.fingerprint === input.fingerprint;
-  return {
-    count: (same ? old.count : 0) + 1,
-    fingerprint: input.fingerprint,
-    cause: input.cause,
-  };
+  return { count: (old?.count ?? 0) + 1, cause };
 }
 
-export function skipWhyOf(cooldown: Cooldown, fingerprint: string | undefined): string | undefined {
-  const counted = countedFailures(cooldown, fingerprint);
-  if (counted.model >= FAILURES_BEFORE_SKIP) return `failed ${String(counted.model)} times`;
-  return counted.director >= FAILURES_BEFORE_SKIP
-    ? `the agent-director failed ${String(counted.director)} times: ${counted.directorCause ?? cooldown.why}`
+export function skipWhyOf(cooldown: Cooldown): string | undefined {
+  const counts = countsOf(cooldown);
+  if (counts.model >= FAILURES_BEFORE_SKIP) return `failed ${String(counts.model)} times`;
+  if (counts.director >= FAILURES_BEFORE_SKIP) {
+    return `the agent-director failed ${String(counts.director)} times: ${counts.directorCause ?? cooldown.why}`;
+  }
+  const total = counts.model + counts.director;
+  return total >= FAILURES_IN_TOTAL
+    ? `failed ${String(total)} times: the model ${String(counts.model)}, the agent-director ${String(counts.director)}`
     : undefined;
 }

@@ -39,7 +39,6 @@ import {
 } from '@better-effect/zf-testkit';
 
 const REF = 'claim/red-7';
-const CHEAP = { now: SAMPLE_TIME, fingerprint: undefined };
 const LEASE_PAST_AT = '2026-12-18T08:30:00Z';
 
 async function tick(r: CandidateRig, exclude: readonly string[] = []): Promise<ClaimTick> {
@@ -387,7 +386,6 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-15B] an item that the model failed twice is skipped with failed 2 times, and one that the agent-director failed twice with its own text (valid)', async () => {
     const past = isoOf(SAMPLE_TIME - 1000);
     const model = candidateRig({
-      fingerprint: 'fp-1',
       state: sampleState({
         cooldowns: [{ issue: 7, until: past, why: 'result-invalid', failures: 2 }],
         slots: [sampleSlot()],
@@ -395,7 +393,6 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     });
     expect((await tick(model)).claimed).toStrictEqual([]);
     const director = candidateRig({
-      fingerprint: 'fp-1',
       state: sampleState({
         cooldowns: [
           {
@@ -403,7 +400,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
             until: past,
             why: 'start-exited',
             failures: 0,
-            director: { count: 2, fingerprint: 'fp-1', cause: 'start-exited' },
+            director: { count: 2, cause: 'start-exited' },
           },
         ],
         slots: [sampleSlot()],
@@ -414,69 +411,81 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(skipsOf(director)).toStrictEqual(['the agent-director failed 2 times: start-exited']);
   });
 
-  it('[ADCA-15C] director failures of another director code, of a director with no fingerprint and of an old file are forgiven, and the item is claimed at once (invalid)', async () => {
+  it('[ADCA-15C] one model failure and one director failure are no skip, so the item is claimed, and an item with no failure record is claimed (invalid)', async () => {
     const past = isoOf(SAMPLE_TIME - 1000);
-    const cases: readonly {
-      readonly fingerprint: string | undefined;
-      readonly cooldown: Cooldown;
-    }[] = [
+    const cooldowns: readonly Cooldown[] = [
       {
-        fingerprint: 'fp-2',
-        cooldown: {
-          issue: 7,
-          until: past,
-          why: 'start-exited',
-          failures: 0,
-          director: { count: 3, fingerprint: 'fp-1', cause: 'start-exited' },
-        },
+        issue: 7,
+        until: past,
+        why: 'start-exited',
+        failures: 1,
+        director: { count: 1, cause: 'start-exited' },
       },
-      {
-        fingerprint: undefined,
-        cooldown: {
-          issue: 7,
-          until: past,
-          why: 'start-exited',
-          failures: 0,
-          director: { count: 3, fingerprint: 'fp-1', cause: 'start-exited' },
-        },
-      },
-      {
-        fingerprint: 'fp-1',
-        cooldown: {
-          issue: 7,
-          until: past,
-          why: 'prepare-failed: pnpm nx run website:sync',
-          failures: 2,
-        },
-      },
+      { issue: 7, until: past, why: 'stopped-by-a-person', failures: 0 },
     ];
-    for (const each of cases) {
+    for (const cooldown of cooldowns) {
       const r = candidateRig({
-        ...(each.fingerprint === undefined ? {} : { fingerprint: each.fingerprint }),
-        state: sampleState({ cooldowns: [each.cooldown], slots: [sampleSlot()] }),
+        state: sampleState({ cooldowns: [cooldown], slots: [sampleSlot()] }),
       });
       expect((await tick(r)).claimed).toHaveLength(1);
     }
   });
 
-  it('[ADCA-15D] a cooldown that has not ended still shows its end, also for director failures (exceptional)', async () => {
+  it('[ADCA-15D] a cooldown that has not ended shows its end, also for director failures (exceptional)', async () => {
+    const until = isoOf(SAMPLE_TIME + 600_000);
     const r = candidateRig({
-      fingerprint: 'fp-1',
       state: sampleState({
         cooldowns: [
           {
             issue: 7,
-            until: isoOf(SAMPLE_TIME + 600_000),
+            until,
             why: 'start-exited',
             failures: 0,
-            director: { count: 2, fingerprint: 'fp-1', cause: 'start-exited' },
+            director: { count: 2, cause: 'start-exited' },
           },
         ],
         slots: [sampleSlot()],
       }),
     });
     expect((await tick(r)).claimed).toStrictEqual([]);
-    expect(skipsOf(r)).toStrictEqual([`cooldown until ${isoOf(SAMPLE_TIME + 600_000)}`]);
+    expect(skipsOf(r)).toStrictEqual([`cooldown until ${until}`]);
+  });
+
+  it('[ADCA-15E] an item that a drain stopped is pickable after both a TRACE with outcome=stopped and a TRACE that an older parser cannot read, with the RELEASED marker as the fallback (valid, exceptional)', async () => {
+    const released = releasedLine({
+      stage: 'red',
+      worker: OTHER_AGENT,
+      leaseUntil: 'none',
+      reason: 'stopped',
+      run: OTHER_RUN,
+    });
+    const trace = traceText({
+      worker: OTHER_AGENT,
+      model: SAMPLE_MODEL,
+      run: OTHER_RUN,
+      outcome: 'stopped',
+      offPath: 0,
+      tokens: 'unknown',
+      cost: 'unknown',
+      read: [],
+      extra: ['cause: stopped-by-a-person'],
+    });
+    for (const body of [trace, trace.replace('outcome=stopped', 'outcome=unknown-to-old')]) {
+      const r = candidateRig({
+        comments: {
+          7: [
+            comment(
+              500,
+              LEASE_PAST_AT,
+              claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE }),
+            ),
+            comment(501, '2026-12-18T08:40:00Z', released),
+            comment(502, '2026-12-18T08:41:00Z', body),
+          ],
+        },
+      });
+      expect((await tick(r)).claimed).toHaveLength(1);
+    }
   });
 
   it('[ADCA-16] a live claim of another worker skips the line and the slot is idle', async () => {
@@ -776,9 +785,15 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-35] cheapSkip names a line reserved in this tick or held as a run by another slot', () => {
     const other = sampleSlot({ slot: 'mbp-worker-2', run: sampleRun({ issue: 7 }) });
     const state = sampleState({ slots: [sampleSlot(), other] });
-    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), CHEAP)).toContain('another slot');
-    expect(cheapSkip(line(), sampleSlot(), state, new Set(), CHEAP)).toContain('mbp-worker-2');
-    expect(cheapSkip(line({ number: 8 }), sampleSlot(), state, new Set(), CHEAP)).toBeUndefined();
+    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), SAMPLE_TIME)).toContain(
+      'another slot',
+    );
+    expect(cheapSkip(line(), sampleSlot(), state, new Set(), SAMPLE_TIME)).toContain(
+      'mbp-worker-2',
+    );
+    expect(
+      cheapSkip(line({ number: 8 }), sampleSlot(), state, new Set(), SAMPLE_TIME),
+    ).toBeUndefined();
   });
 
   it('[ADCA-36] readSnapshot reads the issue, comments, pull, pull comments, dependencies and refs in order; a failure names the read and drops the rest', async () => {

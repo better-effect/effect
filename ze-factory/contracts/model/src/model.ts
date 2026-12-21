@@ -171,7 +171,6 @@ export interface Counters {
 }
 export interface DirectorFailures {
   readonly count: number;
-  readonly fingerprint: string;
   readonly cause: string;
 }
 export interface Cooldown {
@@ -263,7 +262,7 @@ export interface SlotRecord {
   readonly stuckInRow: number;
 }
 export interface DirectorState {
-  readonly version: 2;
+  readonly version: 3;
   readonly repository: string;
   readonly mainClone: string;
   readonly baseRef: string;

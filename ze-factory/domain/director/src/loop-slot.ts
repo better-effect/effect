@@ -1,7 +1,7 @@
 import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { RUN_FILES, isoOf } from '@better-effect/zf-model';
+import { BLOCKED_DIALOG_RUNNING, RUN_FILES, isoOf } from '@better-effect/zf-model';
 import type { StateError, RunRecord, SlotRecord } from '@better-effect/zf-model';
 import {
   endUsed,
@@ -23,7 +23,6 @@ type Step = Op<void, StateError>;
 const NOT_STUCK: readonly string[] = Object.freeze([
   'session-lost',
   'no-result',
-  'no-result-no-work',
   'run-folder-unreadable',
 ]);
 
@@ -98,7 +97,7 @@ function onOutcome(
             finishSlot(context, memory, slot, {
               from: 'release',
               outcome: 'failed',
-              cause: dialog.cause,
+              cause: BLOCKED_DIALOG_RUNNING,
             }),
           );
         }

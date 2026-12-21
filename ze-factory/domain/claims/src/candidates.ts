@@ -195,10 +195,8 @@ export function claimForFreeSlots(
     if (free.length === 0) return EMPTY;
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
-    const fingerprint = await ctx.use(ports.runner());
     const shared: Shared = {
       now: input.now,
-      fingerprint,
       board: outcome.read.board,
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),

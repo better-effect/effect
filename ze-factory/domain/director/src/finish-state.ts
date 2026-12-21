@@ -1,7 +1,6 @@
 import type { Cooldown, DirectorState, Outcome, ReleaseReason } from '@better-effect/zf-model';
 import {
   STOP_CAUSE,
-  countedFailures,
   directorFailuresAfter,
   isDirectorSideCause,
   isoOf,
@@ -49,24 +48,19 @@ export interface AfterEnd {
   readonly cause: string | undefined;
   readonly kept: boolean;
   readonly moved: boolean;
-  readonly fingerprint: string | undefined;
 }
 
 function failuresOf(
   old: Cooldown | undefined,
   end: AfterEnd,
 ): Pick<Cooldown, 'failures' | 'director'> {
-  const before = old === undefined ? 0 : countedFailures(old, undefined).model;
+  const failures = old?.failures ?? 0;
   const director = old?.director;
-  if (end.outcome !== 'failed') return withDirector(before, director);
-  if (!isDirectorSideCause(end.cause)) return withDirector(before + 1, director);
-  if (end.fingerprint === undefined || end.cause === undefined) {
-    return withDirector(before, director);
+  if (end.outcome !== 'failed') return withDirector(failures, director);
+  if (end.cause === undefined || !isDirectorSideCause(end.cause)) {
+    return withDirector(failures + 1, director);
   }
-  return withDirector(
-    before,
-    directorFailuresAfter(director, { cause: end.cause, fingerprint: end.fingerprint }),
-  );
+  return withDirector(failures, directorFailuresAfter(director, end.cause));
 }
 
 function withDirector(

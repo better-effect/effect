@@ -1,4 +1,4 @@
-import { isoOf, startIDOf } from '@better-effect/zf-model';
+import { STATE_VERSION, isoOf, startIDOf } from '@better-effect/zf-model';
 import type { Caps, DirectorState, Flags, StartPlan } from '@better-effect/zf-model';
 
 export interface StartInput {
@@ -33,7 +33,7 @@ export function startStateOf(input: StartInput): DirectorState {
   const { plan, now, startSha, machine, prefix } = input;
   const kept = sameStart(plan, input.previous);
   return {
-    version: 2,
+    version: STATE_VERSION,
     repository: plan.repository,
     mainClone: plan.mainClone,
     baseRef: plan.flags.baseRef,

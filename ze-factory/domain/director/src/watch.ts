@@ -60,7 +60,6 @@ export type WatchDecision =
   | { readonly kind: 'turn-ended' }
   | { readonly kind: 'nudge'; readonly count: number }
   | { readonly kind: 'no-result' }
-  | { readonly kind: 'no-work' }
   | { readonly kind: 'provider-wait'; readonly verdict: string; readonly first: boolean }
   | { readonly kind: 'stuck'; readonly cause: StuckReason }
   | { readonly kind: 'working'; readonly summary: string };
@@ -160,11 +159,7 @@ function idleObserved(run: RunView, input: WatchInput, memory: WatchMemory): Obs
         decision: { kind: 'nudge', count: run.nudges + 1 },
         memory: { ...memory, nudgedAt: input.now },
       }
-    : { decision: { kind: showedWork(run, memory) ? 'no-result' : 'no-work' }, memory };
-}
-
-function showedWork(run: RunView, memory: WatchMemory): boolean {
-  return memory.screenChangedAt > run.promptSentAt || memory.progressAt > run.startedAt;
+    : { decision: { kind: 'no-result' }, memory };
 }
 
 function providerObserved(telemetry: TelemetryRow, memory: WatchMemory): Observed | undefined {

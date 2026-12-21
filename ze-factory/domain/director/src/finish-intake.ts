@@ -58,7 +58,7 @@ function storedEnding(held: Held): Intake {
       outcome: held.run.outcome ?? 'failed',
       releaseReason: held.run.releaseReason ?? undefined,
       cause: held.run.cause ?? undefined,
-      keepWorktree: held.run.outcome === 'failed',
+      keepWorktree: held.run.outcome === 'failed' || held.run.outcome === 'stopped',
     }),
   };
 }

@@ -79,15 +79,11 @@ export function missingFirst(picks: readonly Pick[], first: readonly number[]): 
   return first.filter((number) => !picks.some((pick) => pick.number === number));
 }
 
-function cooldownSkip(
-  line: Pick,
-  state: DirectorState,
-  time: { readonly now: number; readonly fingerprint: string | undefined },
-): string | undefined {
+function cooldownSkip(line: Pick, state: DirectorState, now: number): string | undefined {
   const cooldown = state.cooldowns.find((each) => each.issue === line.number);
   if (cooldown === undefined) return undefined;
-  if (Date.parse(cooldown.until) > time.now) return `cooldown until ${cooldown.until}`;
-  return skipWhyOf(cooldown, time.fingerprint);
+  if (Date.parse(cooldown.until) > now) return `cooldown until ${cooldown.until}`;
+  return skipWhyOf(cooldown);
 }
 
 function prsSkip(line: Pick, state: DirectorState): string | undefined {
@@ -111,10 +107,10 @@ export function cheapSkip(
   slot: SlotRecord,
   state: DirectorState,
   reserved: ReadonlySet<number>,
-  time: { readonly now: number; readonly fingerprint: string | undefined },
+  now: number,
 ): string | undefined {
   if (reserved.has(line.number)) return 'checked by another slot in this tick';
-  return listSkip(line, slot, state) ?? cooldownSkip(line, state, time) ?? prsSkip(line, state);
+  return listSkip(line, slot, state) ?? cooldownSkip(line, state, now) ?? prsSkip(line, state);
 }
 
 export function slotReady(slot: SlotRecord): boolean {

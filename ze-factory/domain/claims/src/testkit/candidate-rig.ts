@@ -1,5 +1,4 @@
 import { op, settle } from '@better-effect/kernel';
-import { valueOp } from '@better-effect/zf-model';
 import type { Board, GhFailure } from '@better-effect/tools-pick';
 import { createCandidateMemory } from '../candidates.ts';
 import type { BoardSource, CandidateMemory, CandidatePorts } from '../candidates.ts';
@@ -105,7 +104,6 @@ export interface CandidateSeed extends RigSeed {
   readonly failure?: GhFailure;
   readonly status?: 'idle' | 'working';
   readonly agents?: number;
-  readonly fingerprint?: string;
 }
 
 export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
@@ -134,7 +132,6 @@ export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
     first: seed.first ?? [],
     once: seed.once ?? false,
     memory,
-    runner: () => valueOp(seed.fingerprint),
   };
   return { ...base, core, memory, reads, ports };
 }

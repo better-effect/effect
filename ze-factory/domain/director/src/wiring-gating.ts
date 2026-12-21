@@ -62,13 +62,10 @@ export function runnerOf(c: WiringContext): () => Op<string | undefined> {
     });
 }
 
-export function gatingOf(
-  c: WiringContext,
-  runner: () => Op<string | undefined> = runnerOf(c),
-): GateRuntime {
+export function gatingOf(c: WiringContext): GateRuntime {
   return {
     queue: c.heavy,
     passes: memoryPassStore(),
-    runner,
+    runner: runnerOf(c),
   };
 }

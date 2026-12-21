@@ -14,7 +14,7 @@ import type { SendOutcome } from '@better-effect/zf-sessions';
 import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
-import { RETRY_START_EVERY_MS, TICK_MS } from '@better-effect/zf-model';
+import { RETRY_START_EVERY_MS, TICK_MS, isDirectorSideCause } from '@better-effect/zf-model';
 import { patchSlot } from '@better-effect/zf-state';
 import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
@@ -218,6 +218,27 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const driven = drive(parts);
     expect(await driven.until(() => sent.length > 0)).toBe(true);
     expect(sent).toStrictEqual([followUp]);
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-04B] a dialog that blocks a session that already runs ends the run with the model-side cause blocked-dialog-running (invalid)', async () => {
+    const causes: (string | undefined)[] = [];
+    const parts = build(
+      {
+        watchSlot: () => done({ kind: 'blocked', memory: WATCH_MEMORY }),
+        answerDialog: () => done({ kind: 'failed', cause: 'blocked-dialog' }),
+        finishRun: (input) => {
+          causes.push(input.cause);
+          return done({ kind: 'no-run' });
+        },
+      },
+      sampleState({ slots: [running()] }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => causes.length > 0)).toBe(true);
+    expect(causes[0]).toBe('blocked-dialog-running');
+    expect(isDirectorSideCause(causes[0])).toBe(false);
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
   });
@@ -465,7 +486,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
           until: '2026-12-18T11:00:00Z',
           why: 'start-exited',
           failures: 1,
-          director: { count: 2, fingerprint: 'fp', cause: 'start-exited' },
+          director: { count: 2, cause: 'start-exited' },
         },
       ],
     });

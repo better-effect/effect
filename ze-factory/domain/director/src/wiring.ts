@@ -36,7 +36,6 @@ import {
   watchContextOf,
 } from './wiring-deps.ts';
 import { finishDepsOf } from './wiring-finish.ts';
-import { runnerOf } from './wiring-gating.ts';
 import { instanceOf, pruneAtStart, standingOf } from './wiring-leftovers.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
@@ -81,10 +80,9 @@ export function stepsOf(c: WiringContext): Steps {
     clock: c.deps.clock,
     log: c.deps.log,
   };
-  const runner = runnerOf(c);
-  const candidates = candidatePortsOf(c, runner);
+  const candidates = candidatePortsOf(c);
   const recover = recoverPortsOf(c, session);
-  const finish = finishDepsOf(c, { commonDir: c.commonDir, session, runner });
+  const finish = finishDepsOf(c, { commonDir: c.commonDir, session });
   const stop = stopPortsOf(c, { session, finish });
   const beat = startBeatOf(c);
   const files = runFilesFor(c);

@@ -11,11 +11,13 @@ import { patchSlot } from '@better-effect/zf-state';
 export type SelfCheck =
   | { readonly kind: 'clean' }
   | { readonly kind: 'no-worktree' }
-  | { readonly kind: 'not-clean'; readonly lines: readonly string[] };
+  | { readonly kind: 'not-clean'; readonly lines: readonly string[] }
+  | { readonly kind: 'could-not-run'; readonly lines: readonly string[] };
 
 const SELF_ARG = '--self';
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const NOT_CLEAN = 'worker-report: not clean';
+const NOT_READY: readonly string[] = Object.freeze(['not-clean', 'could-not-run']);
 const CLEAN_REASONS: readonly ReleaseReason[] = Object.freeze(['done', 'handoff']);
 
 function selfCommand(d: FinishDeps): readonly string[] {
@@ -34,7 +36,7 @@ export function selfCheck(d: FinishDeps, run: RunRecord): Op<SelfCheck> {
     const [command = 'node', ...args] = selfCommand(d);
     const ran = await ctx.use(attempt(d.exec({ command, args, cwd: path, timeout: 120_000 })));
     if (ran.kind === 'failed') {
-      return { kind: 'not-clean', lines: [`self-check could not run: ${ran.error.message}`] };
+      return { kind: 'could-not-run', lines: [`self-check could not run: ${ran.error.message}`] };
     }
     if (ran.value.code === 0) return { kind: 'clean' };
     const lines = ran.value.stdout
@@ -136,7 +138,7 @@ export function releaseClaim(
   return op<{ errors: StateError }>('release-claim')(async (ctx) => {
     if (!allowUnclean && CLEAN_REASONS.includes(reason)) {
       const check = await ctx.use(selfCheck(d, run));
-      if (check.kind === 'not-clean') return 'not-clean';
+      if (NOT_READY.includes(check.kind)) return 'not-clean';
     }
     const owner = await ctx.use(ownerRead(d, run));
     if (owner.kind === 'failed') return 'unknown';

@@ -1,7 +1,6 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
 import type { Op } from '@better-effect/kernel';
-import { runnerOf } from './wiring-gating.ts';
 import type {
   BeatPorts,
   CandidatePorts,
@@ -159,10 +158,7 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
   };
 }
 
-export function candidatePortsOf(
-  c: WiringContext,
-  runner: () => Op<string | undefined> = runnerOf(c),
-): CandidatePorts {
+export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
   return {
     ...claimPortsOf(c),
@@ -175,7 +171,6 @@ export function candidatePortsOf(
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     memory: candidates,
-    runner,
   };
 }
 

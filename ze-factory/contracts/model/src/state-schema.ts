@@ -1,4 +1,4 @@
-import { HARNESS_ID_PATTERN, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
+import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
 import type { Answer, DirectorState, HoldBy, Outcome, ReleaseReason } from './model.ts';
 import type { SessionState, SlotPhase } from './model.ts';
@@ -158,7 +158,7 @@ const COOLDOWN = Object.freeze(
       until: text(),
       why: text(),
       failures: whole(),
-      director: record({ count: whole(), fingerprint: text(), cause: text() }),
+      director: record({ count: whole(), cause: text() }),
     },
     ['director'],
   ),
@@ -167,7 +167,7 @@ const COOLDOWN = Object.freeze(
 export const STATE_SCHEMA = Object.freeze(
   schemaOf(
     record({
-      version: only(2),
+      version: only(STATE_VERSION),
       repository: text(),
       mainClone: text(),
       baseRef: text(),

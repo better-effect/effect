@@ -89,18 +89,23 @@ describe('files: unit tests generated from this BDD description: Given a home fo
   it('[AD-HRC-90] a state of version 2 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {
     const files = filesOf();
     const state = sampleState();
-    expect(state.version).toBe(2);
+    expect(state.version).toBe(3);
     valueOf(await runOp(files.state.write(state)));
     const read = valueOf(await runOp(files.state.read()));
     expect(read?.coreId).toBe('server-1');
     expect(read?.slots[0]?.terminal).toStrictEqual({ name: 'mbp-worker-1', address: 't1' });
-    writeFileSync(path.join(home, HOME_FILES.state), JSON.stringify({ ...state, version: 1 }));
-    const failure = errorOf(await runOp(files.state.read()));
-    expect(failure).toBeInstanceOf(StateError);
-    expect(failure.problems).toStrictEqual([
-      'this state was written by an older runner (state version 1); remove the file once no runner runs',
-    ]);
-    expect(failure.message).toContain(HOME_FILES.state);
+    for (const older of [1, 2]) {
+      writeFileSync(
+        path.join(home, HOME_FILES.state),
+        JSON.stringify({ ...state, version: older }),
+      );
+      const failure = errorOf(await runOp(files.state.read()));
+      expect(failure).toBeInstanceOf(StateError);
+      expect(failure.problems).toStrictEqual([
+        `this state was written by an older runner (state version ${String(older)}); remove the file once no runner runs`,
+      ]);
+      expect(failure.message).toContain(HOME_FILES.state);
+    }
   });
 
   it('[ADF-04] the first lock is taken and a second one sees the pid of a live holder', async () => {
