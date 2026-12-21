@@ -67,7 +67,7 @@ export function withStep(
 }
 
 export function roundOpened(timing: RunTiming | undefined, at: string): RunTiming | undefined {
-  if (timing === undefined || timing.roundSentAt !== null) return timing;
+  if (timing?.roundSentAt !== null) return timing;
   return { ...timing, roundSentAt: at };
 }
 
