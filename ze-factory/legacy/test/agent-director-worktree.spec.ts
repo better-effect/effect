@@ -296,6 +296,17 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(addOf(worktreePlan(facts({ remoteSha: SHA }))).catchUp).toBe('origin/main');
     expect(addOf(worktreePlan(facts({ local: LOCAL }))).catchUp).toBeUndefined();
     expect(addOf(worktreePlan(facts({}))).catchUp).toBeUndefined();
+    expect(
+      addOf(
+        worktreePlan(
+          facts({ local: { ...LOCAL, checkedOutAt: '/main/.worktrees/red-12' }, remoteSha: SHA }),
+        ),
+      ).catchUp,
+    ).toBe('origin/main');
+    expect(
+      addOf(worktreePlan(facts({ local: { ...LOCAL, checkedOutAt: '/main/.worktrees/red-12' } })))
+        .catchUp,
+    ).toBeUndefined();
   });
 
   it('[ADWT-14] nameOf gives red-12, then red-12-2, then red-12-3', () => {
