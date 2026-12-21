@@ -404,14 +404,14 @@ const SAMPLE_TEXT = [
   'SLOT mbp-sweep state=job since=2026-12-21T09:52:30Z item=none runs=3 skips=none',
 ].join('\n');
 
-describe('start comment: unit tests generated from this BDD description: Given a start line with a beat time and one slot line for each slot, When the comment is printed and parsed, Then the text is exact, a comment of today with no beat parses with the new fields absent, and a bad new field is skipped and never makes the parse refuse the comment', () => {
+describe('start comment: unit tests generated from this BDD description: Given a start line with a beat time and one slot line for each slot, When the comment is printed and read, Then the text is exact, a comment of today with no beat parses with the new fields absent, and a bad new field is skipped and never makes the parse refuse the comment', () => {
   it('[ADMK-18] a start comment with a beat and four slot lines prints the exact text and parses back to the same fields (valid)', () => {
     const text = startComment({ ...SAMPLE_START, beat: '2026-12-21T10:04:00Z' }, SAMPLE_LINES);
     expect(text).toBe(SAMPLE_TEXT);
-    const parsed = parseStartLine(text);
-    expect(parsed?.beat).toBe('2026-12-21T10:04:00Z');
-    expect(parsed?.slots).toStrictEqual(SAMPLE_START.slots);
-    expect(parsed?.slotLines).toStrictEqual([
+    const read = parseStartLine(text);
+    expect(read?.beat).toBe('2026-12-21T10:04:00Z');
+    expect(read?.slots).toStrictEqual(SAMPLE_START.slots);
+    expect(read?.slotLines).toStrictEqual([
       {
         slot: 'mbp-worker-1',
         state: 'works',
@@ -454,10 +454,10 @@ describe('start comment: unit tests generated from this BDD description: Given a
   it('[ADMK-19] a start comment of today with no beat and no slot line parses with the fields of today, and beat and slotLines are absent (valid)', () => {
     const text = startComment(SAMPLE_START, []);
     expect(text).toBe(SAMPLE_TEXT.split('\n')[0]?.replace(' beat=2026-12-21T10:04:00Z', ''));
-    const parsed = parseStartLine(`${text}\nA free note below the line.`);
-    expect(parsed).toStrictEqual(SAMPLE_START);
-    expect('beat' in (parsed ?? {})).toBe(false);
-    expect('slotLines' in (parsed ?? {})).toBe(false);
+    const read = parseStartLine(`${text}\nA free note below the line.`);
+    expect(read).toStrictEqual(SAMPLE_START);
+    expect('beat' in (read ?? {})).toBe(false);
+    expect('slotLines' in (read ?? {})).toBe(false);
   });
 
   it('[ADMK-20] unknown fields, an unknown state, an unknown code, a bad count and a bad time in a slot line are skipped, and the comment still parses (invalid)', () => {
@@ -470,10 +470,10 @@ describe('start comment: unit tests generated from this BDD description: Given a
       'SLOT s1 state=dancing since=late item=#7 runs=-1 skips=live-claim:2,made-up:4,cooldown:x,blocker:1 future=9',
       'SLOT s2 state=idle since=2026-12-21T09:20:00Z item=none runs=1 skips=none extra',
     ].join('\n');
-    const parsed = parseStartLine(body);
-    expect(parsed?.slots).toStrictEqual(SAMPLE_START.slots);
-    expect('beat' in (parsed ?? {})).toBe(false);
-    expect(parsed?.slotLines).toStrictEqual([
+    const read = parseStartLine(body);
+    expect(read?.slots).toStrictEqual(SAMPLE_START.slots);
+    expect('beat' in (read ?? {})).toBe(false);
+    expect(read?.slotLines).toStrictEqual([
       {
         slot: 's1',
         skips: new Map([
@@ -496,9 +496,9 @@ describe('start comment: unit tests generated from this BDD description: Given a
       'SLOTS s3 state=idle',
       '',
     ].join('\r\n');
-    const parsed = parseStartLine(body);
-    expect(parsed?.beat).toBe('2026-12-21T10:04:00Z');
-    expect(parsed?.slotLines).toStrictEqual([
+    const read = parseStartLine(body);
+    expect(read?.beat).toBe('2026-12-21T10:04:00Z');
+    expect(read?.slotLines).toStrictEqual([
       {
         slot: 's1',
         state: 'idle',
