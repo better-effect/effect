@@ -242,4 +242,31 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
       },
     ]);
   });
+
+  it('[PRSV-14] for the rebuild source copyStageToPull reads the PR first and the issue last, and for the swap source it reads the issue first (valid)', async () => {
+    const rebuild = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    await copyStageToPull(rebuild.tracker, { ...INPUT, source: 'rebuild' })({});
+    expect(names(rebuild.tracker)).toStrictEqual(['pullLabels', 'issue', 'labelPull']);
+    const swap = world({ issueLabels: ['stage:green'], pullLabels: ['stage:red'] });
+    await copyStageToPull(swap.tracker, INPUT)({});
+    expect(names(swap.tracker)).toStrictEqual(['issue', 'pullLabels', 'labelPull']);
+  });
+
+  it('[PRSV-15] a rebuild whose PR is closed reads no issue and a rebuild whose PR read fails reads no issue (exceptional)', async () => {
+    const closed = world({
+      issueLabels: ['stage:green'],
+      pullLabels: [],
+      pull: { state: 'closed' },
+    });
+    expect(
+      valueOf(await copyStageToPull(closed.tracker, { ...INPUT, source: 'rebuild' })({})),
+    ).toStrictEqual({ kind: 'kept', why: 'not-open' });
+    expect(names(closed.tracker)).toStrictEqual(['pullLabels']);
+    const failing = world({ issueLabels: ['stage:green'], pullLabels: [] });
+    failing.tracker.failNext('pullLabels', 'outage');
+    expect(
+      valueOf(await copyStageLogged(failing, { ...INPUT, source: 'rebuild' })({})),
+    ).toBeUndefined();
+    expect(names(failing.tracker)).toStrictEqual(['pullLabels']);
+  });
 });

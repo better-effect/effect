@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import { attempt } from '@better-effect/zf-model';
-import type { IssueTrackerPort, Log, PullRequestPort } from '@better-effect/zf-ports';
+import type { IssueTrackerPort, Log, PullLabels, PullRequestPort } from '@better-effect/zf-ports';
 
 export const STAGE_PREFIX = 'stage:';
 
@@ -55,15 +55,25 @@ export function stageRepairOf(
   return { kind: 'repair', label, add, remove };
 }
 
+function keptOf(view: PullLabels, issue: number): StageCopyEnd | undefined {
+  if (view.state !== 'open') return { kind: 'kept', why: 'not-open' };
+  if (closedIssueOf(view.body) !== issue) return { kind: 'kept', why: 'not-closing' };
+  return undefined;
+}
+
 export function copyStageToPull(
   tracker: StageCopyTracker,
   input: StageCopyInput,
 ): Op<StageCopyEnd, TrackerError> {
   return op<{ errors: TrackerError }>('copy-stage-to-pull')(async (ctx) => {
+    const first =
+      input.source === 'rebuild' ? await ctx.use(tracker.pullLabels(input.pull)) : undefined;
+    const early = first === undefined ? undefined : keptOf(first, input.issue);
+    if (early !== undefined) return early;
     const issue = await ctx.use(tracker.issue(input.issue));
-    const view = await ctx.use(tracker.pullLabels(input.pull));
-    if (view.state !== 'open') return { kind: 'kept', why: 'not-open' };
-    if (closedIssueOf(view.body) !== input.issue) return { kind: 'kept', why: 'not-closing' };
+    const view = first ?? (await ctx.use(tracker.pullLabels(input.pull)));
+    const kept = keptOf(view, input.issue);
+    if (kept !== undefined) return kept;
     const repair = stageRepairOf(issue.labels, view.labels);
     if (repair.kind === 'none') return { kind: 'kept', why: repair.why };
     await ctx.use(tracker.labelPull(input.pull, { add: repair.add, remove: repair.remove }));

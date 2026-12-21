@@ -204,7 +204,9 @@ export function claimForFreeSlots(
       reserved: new Set(),
     };
     const tick = await ctx.use(serveSlots(ports, shared, free));
-    if (tick.fatal === undefined) await ctx.use(rebuildStageViews(ports, shared.board));
+    if (tick.fatal === undefined && tick.claimed.length === 0) {
+      await ctx.use(rebuildStageViews(ports, shared.board));
+    }
     return tick;
   });
 }

@@ -11,6 +11,7 @@ export interface CandidateMemory {
   readonly said: Set<string>;
   readonly idleSeen: Set<string>;
   readonly stageSeen: Set<string>;
+  readonly stageFailed: Map<string, number>;
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -25,5 +26,11 @@ export interface CandidatePorts extends PendingPorts {
 }
 
 export function createCandidateMemory(): CandidateMemory {
-  return { deferrals: new Map(), said: new Set(), idleSeen: new Set(), stageSeen: new Set() };
+  return {
+    deferrals: new Map(),
+    said: new Set(),
+    idleSeen: new Set(),
+    stageSeen: new Set(),
+    stageFailed: new Map(),
+  };
 }
