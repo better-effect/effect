@@ -15,7 +15,7 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { Rig, RigOptions } from '@better-effect/zf-sessions/testkit';
 import {
   callsOf,

@@ -43,8 +43,8 @@ import type {
 } from '@better-effect/zf-testkit';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
 import { HERDR_NAME, HERDR_WORKER_RULES } from '@better-effect/zf-session-host-herdr';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeTelemetry } from '@better-effect/zf-director/testkit';
 
 export const WORK_MS = 20_000;

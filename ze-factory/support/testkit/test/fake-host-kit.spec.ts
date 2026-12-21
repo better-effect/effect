@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import { CORE_CODES, CoreError } from '@better-effect/zf-model';
-import { fakeHostKit, hostContractCases } from '@better-effect/zf-session-host-contract/testkit';
+import { hostContractCases } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeHostKit } from './support/fake-host-kit.ts';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { HostKit } from '@better-effect/zf-session-host-contract/testkit';
 

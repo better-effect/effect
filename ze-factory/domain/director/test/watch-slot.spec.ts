@@ -15,8 +15,8 @@ import {
 import type { SlotView, WatchContext } from '../src/watch-slot.ts';
 import { limitsOf } from '@better-effect/zf-process-rules';
 import { fakeGit, FAKE_SHA, fakeLog, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeLog } from '@better-effect/zf-testkit';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import type { MemoryFolder } from '@better-effect/zf-state/testkit';

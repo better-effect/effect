@@ -19,11 +19,8 @@ import {
 import type { FakeFiles, FakeLog, FakeTracker } from '@better-effect/zf-testkit';
 import { FAKE_HARNESS_IDS, fakeHarness } from '@better-effect/zf-harness-contract/testkit';
 import type { FakeSeed } from '@better-effect/zf-harness-contract/testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type {
-  FakeSessionHost,
-  SessionHostSeed,
-} from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost, SessionHostSeed } from '@better-effect/zf-testkit';
 
 export const HOME = '/home/octo/.better-effect/agent-director';
 export const NX_CACHE = `${SAMPLE_MAIN_CLONE}/.nx/cache`;

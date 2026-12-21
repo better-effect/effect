@@ -1,6 +1,28 @@
 import type { MergeQueuePort, PullRequestPort } from '@better-effect/zf-ports';
 import { failureOfOp, same, valueOfOp } from './tracker-contract-types.ts';
-import type { ContractCase } from './tracker-contract-types.ts';
+import type { ContractCase, ContractRig } from './tracker-contract-types.ts';
+
+function pullReadFault(
+  id: string,
+  title: string,
+  arm: (rig: ContractRig<PullRequestPort>) => void,
+): ContractCase<PullRequestPort> {
+  return {
+    id,
+    title,
+    kind: 'exceptional',
+    run: async (rig) => {
+      arm(rig);
+      const first = await failureOfOp(rig.port.pull(rig.known.pull));
+      const second = (await valueOfOp(rig.port.pull(rig.known.pull))).number;
+      return same([first, second], ['tracker-error', rig.known.pull]);
+    },
+  };
+}
+
+async function queueStateWorks(port: MergeQueuePort, pull: number): Promise<boolean> {
+  return (await valueOfOp(port.queueState(pull))).state.length > 0;
+}
 
 export function pullContract(): readonly ContractCase<PullRequestPort>[] {
   return [
@@ -46,29 +68,20 @@ export function pullContract(): readonly ContractCase<PullRequestPort>[] {
       run: async ({ port, known }) =>
         same(await failureOfOp(port.markReady(known.missing)), 'tracker-error'),
     },
-    {
-      id: 'ADTK-36',
-      title: 'a pull read that breaks fails with a TrackerError and the next read works again',
-      kind: 'exceptional',
-      run: async ({ port, known, breakNext }) => {
-        breakNext('pull');
-        const first = await failureOfOp(port.pull(known.pull));
-        const second = (await valueOfOp(port.pull(known.pull))).number;
-        return same([first, second], ['tracker-error', known.pull]);
+    pullReadFault(
+      'ADTK-36',
+      'a pull read that breaks fails with a TrackerError and the next read works again',
+      (rig) => {
+        rig.breakNext('pull');
       },
-    },
-    {
-      id: 'ADTK-37',
-      title:
-        'a pull read that answers garbage fails with a TrackerError and the next read works again',
-      kind: 'exceptional',
-      run: async ({ port, known, malformNext }) => {
-        malformNext('pull');
-        const first = await failureOfOp(port.pull(known.pull));
-        const second = (await valueOfOp(port.pull(known.pull))).number;
-        return same([first, second], ['tracker-error', known.pull]);
+    ),
+    pullReadFault(
+      'ADTK-37',
+      'a pull read that answers garbage fails with a TrackerError and the next read works again',
+      (rig) => {
+        rig.malformNext('pull');
       },
-    },
+    ),
   ];
 }
 
@@ -106,8 +119,7 @@ export function queueContract(): readonly ContractCase<MergeQueuePort>[] {
       run: async ({ port, known, breakNext }) => {
         breakNext('enqueuePull');
         const first = await failureOfOp(port.enqueuePull(known.pull));
-        const second = (await valueOfOp(port.queueState(known.pull))).state.length > 0;
-        return same([first, second], ['tracker-error', true]);
+        return same([first, await queueStateWorks(port, known.pull)], ['tracker-error', true]);
       },
     },
     {
@@ -118,8 +130,7 @@ export function queueContract(): readonly ContractCase<MergeQueuePort>[] {
       run: async ({ port, known, malformNext }) => {
         malformNext('queueState');
         const first = await failureOfOp(port.queueState(known.pull));
-        const second = (await valueOfOp(port.queueState(known.pull))).state.length > 0;
-        return same([first, second], ['tracker-error', true]);
+        return same([first, await queueStateWorks(port, known.pull)], ['tracker-error', true]);
       },
     },
   ];

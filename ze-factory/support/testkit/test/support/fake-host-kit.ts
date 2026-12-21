@@ -1,6 +1,6 @@
 import { CORE_CODES } from '@better-effect/zf-model';
-import type { HostKit } from './cases.ts';
-import { fakeSessionHost } from './fake.ts';
+import type { HostKit } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '../../src/fake-session-host.ts';
 
 export function fakeHostKit(): HostKit {
   return {

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from '@rstest/core';
 import {
+  contractDependencyProblems,
   directorProblems,
   domainOrderProblems,
   siblingProblems,
@@ -10,7 +11,7 @@ import { packageText, removeWorkspaces, workspaceWith } from './support/ze-facto
 
 afterEach(removeWorkspaces);
 
-describe('ze-factory layers: unit tests generated from this BDD description: Given the package.json files and the director sources under ze-factory, When the domain order, the harness and adapter siblings and the director imports are checked, Then each domain package depends only on earlier domain packages, no harness or adapter depends on one of its own group, and the director depends on no adapter, harness or app and imports no node I/O module (ZFL-01, ZFL-02, ZFL-03, ZFL-04, ZFL-05)', () => {
+describe('ze-factory layers: unit tests generated from this BDD description: Given the package.json files and the director sources under ze-factory, When the domain order, the harness and adapter siblings and the director imports are checked, Then each domain package depends only on earlier domain packages, no harness or adapter depends on one of its own group, and the director depends on no adapter, harness or app and imports no node I/O module (ZFL-01, ZFL-02, ZFL-03, ZFL-04, ZFL-05), and no contracts package lists a support, domain, adapters, apps, harnesses or tools package under dependencies (ZFL-06, ZFL-07, ZFL-08)', () => {
   it('[ZFL-01] the dependencies of every domain package name only domain packages earlier in the order process-rules, state, eligibility, claims, worktrees, work-order, effects, gates, sessions, jobs, director (valid)', () => {
     expect(readPackages().filter((found) => found.group === 'domain')).toHaveLength(11);
     expect(domainOrderProblems()).toStrictEqual([]);
@@ -73,5 +74,54 @@ describe('ze-factory layers: unit tests generated from this BDD description: Giv
     expect(directorProblems(root)).toStrictEqual([
       'ze-factory/domain/director: the package is missing',
     ]);
+  });
+
+  it('[ZFL-06] no contracts package lists a support, domain, adapters, apps, harnesses or tools package under dependencies (valid)', () => {
+    expect(readPackages().filter((found) => found.group === 'contracts')).toHaveLength(4);
+    expect(contractDependencyProblems()).toStrictEqual([]);
+  });
+
+  it('[ZFL-07] a contracts package that depends on zf-testkit, zf-claims, zf-git, zf-cli, zf-harness-claude or tools-pick at run time is reported (invalid)', () => {
+    const root = workspaceWith({
+      'contracts/ports/package.json': JSON.stringify({
+        name: '@better-effect/zf-ports',
+        dependencies: {
+          '@better-effect/zf-model': 'workspace:*',
+          '@better-effect/zf-testkit': 'workspace:*',
+          '@better-effect/zf-claims': 'workspace:*',
+          '@better-effect/zf-git': 'workspace:*',
+          '@better-effect/zf-cli': 'workspace:*',
+          '@better-effect/zf-harness-claude': 'workspace:*',
+          '@better-effect/tools-pick': 'workspace:*',
+        },
+      }),
+      'contracts/model/package.json': packageText('model', []),
+      'support/testkit/package.json': packageText('testkit', []),
+      'domain/claims/package.json': packageText('claims', []),
+      'adapters/git/package.json': packageText('git', []),
+      'apps/cli/package.json': packageText('cli', []),
+      'harnesses/claude/package.json': packageText('harness-claude', []),
+    });
+    expect(contractDependencyProblems(root)).toStrictEqual([
+      'ze-factory/contracts/ports: depends on @better-effect/zf-testkit, a support package, at run time',
+      'ze-factory/contracts/ports: depends on @better-effect/zf-claims, a domain package, at run time',
+      'ze-factory/contracts/ports: depends on @better-effect/zf-git, a adapters package, at run time',
+      'ze-factory/contracts/ports: depends on @better-effect/zf-cli, a apps package, at run time',
+      'ze-factory/contracts/ports: depends on @better-effect/zf-harness-claude, a harnesses package, at run time',
+      'ze-factory/contracts/ports: depends on @better-effect/tools-pick, a tools package, at run time',
+    ]);
+  });
+
+  it('[ZFL-08] a development dependency on zf-testkit and a contracts package without a dependencies field are not reported (exceptional)', () => {
+    const root = workspaceWith({
+      'contracts/ports/package.json': JSON.stringify({
+        name: '@better-effect/zf-ports',
+        dependencies: { '@better-effect/zf-model': 'workspace:*' },
+        devDependencies: { '@better-effect/zf-testkit': 'workspace:*' },
+      }),
+      'contracts/model/package.json': packageText('model'),
+      'support/testkit/package.json': packageText('testkit', []),
+    });
+    expect(contractDependencyProblems(root)).toStrictEqual([]);
   });
 });

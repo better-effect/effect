@@ -13,7 +13,7 @@ import { recoverAll, recoverDecision, resolvePending } from '../src/recover.ts';
 import type { RecoverAction, RecoverPorts } from '../src/recover.ts';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { Claimed } from '../src/claim-types.ts';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
 import { OTHER_AGENT, claimBody, comment, rig } from '../src/testkit/claim-rig.ts';
 import type { Rig } from '../src/testkit/claim-rig.ts';
 import {

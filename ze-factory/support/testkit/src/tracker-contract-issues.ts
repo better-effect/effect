@@ -1,6 +1,24 @@
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import { failureOfOp, same, valueOfOp } from './tracker-contract-types.ts';
-import type { ContractCase } from './tracker-contract-types.ts';
+import type { ContractCase, ContractRig } from './tracker-contract-types.ts';
+
+function issueReadFault(
+  id: string,
+  title: string,
+  arm: (rig: ContractRig<IssueTrackerPort>) => void,
+): ContractCase<IssueTrackerPort> {
+  return {
+    id,
+    title,
+    kind: 'exceptional',
+    run: async (rig) => {
+      arm(rig);
+      const first = await failureOfOp(rig.port.issue(rig.known.issue));
+      const second = (await valueOfOp(rig.port.issue(rig.known.issue))).number;
+      return same([first, second], ['tracker-error', rig.known.issue]);
+    },
+  };
+}
 
 export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
   return [
@@ -60,17 +78,13 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
       run: async ({ port, known }) =>
         same(await failureOfOp(port.editComment(known.missing, 'text')), 'tracker-error'),
     },
-    {
-      id: 'ADTK-17',
-      title: 'a read that breaks fails with a TrackerError and the next read works again',
-      kind: 'exceptional',
-      run: async ({ port, known, breakNext }) => {
-        breakNext('issue');
-        const first = await failureOfOp(port.issue(known.issue));
-        const second = (await valueOfOp(port.issue(known.issue))).number;
-        return same([first, second], ['tracker-error', known.issue]);
+    issueReadFault(
+      'ADTK-17',
+      'a read that breaks fails with a TrackerError and the next read works again',
+      (rig) => {
+        rig.breakNext('issue');
       },
-    },
+    ),
     {
       id: 'ADTK-18',
       title: 'a write that breaks fails with a TrackerError',
@@ -80,16 +94,12 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
         return same(await failureOfOp(port.postComment(known.issue, 'lost')), 'tracker-error');
       },
     },
-    {
-      id: 'ADTK-19',
-      title: 'a read that answers garbage fails with a TrackerError and the next read works again',
-      kind: 'exceptional',
-      run: async ({ port, known, malformNext }) => {
-        malformNext('issue');
-        const first = await failureOfOp(port.issue(known.issue));
-        const second = (await valueOfOp(port.issue(known.issue))).number;
-        return same([first, second], ['tracker-error', known.issue]);
+    issueReadFault(
+      'ADTK-19',
+      'a read that answers garbage fails with a TrackerError and the next read works again',
+      (rig) => {
+        rig.malformNext('issue');
       },
-    },
+    ),
   ];
 }

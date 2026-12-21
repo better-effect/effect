@@ -7,8 +7,8 @@ import type { JobMemory, JobPorts, PassView } from '../jobs.ts';
 import type { JobConfig } from '../job-order.ts';
 import type { SendOutcome, ClearOutcome } from '@better-effect/zf-sessions';
 import { patchSlot } from '@better-effect/zf-state';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { fakeExec } from '@better-effect/zf-testkit';
 import type { JobNode } from './job-rig.ts';
 

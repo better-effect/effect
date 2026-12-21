@@ -24,6 +24,15 @@ const DIRECTOR_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
   'harnesses',
   'apps',
 ]);
+const CONTRACT_GROUP = 'contracts';
+const CONTRACT_FORBIDDEN_GROUPS: readonly string[] = Object.freeze([
+  'support',
+  'domain',
+  'adapters',
+  'apps',
+  'harnesses',
+]);
+const TOOLS_PREFIX = '@better-effect/tools-';
 const NODE_IO = /^(?:node:)?(?:fs|child_process|net)(?:\/.*)?$/u;
 
 function groupOfName(packages: readonly ZfPackage[], name: string): string | undefined {
@@ -86,4 +95,21 @@ export function directorProblems(root: string = ZE_FACTORY_ROOT): readonly strin
       .map((specifier) => `ze-factory/${file}: imports ${specifier}`);
   });
   return [...forbidden, ...imports];
+}
+
+export function contractDependencyProblems(root: string = ZE_FACTORY_ROOT): readonly string[] {
+  const packages = readPackages(root);
+  return packages
+    .filter((found) => found.group === CONTRACT_GROUP)
+    .flatMap((found) =>
+      found.runtimeDependencies
+        .filter((name) => {
+          const group = groupOfName(packages, name);
+          return name.startsWith(TOOLS_PREFIX) || CONTRACT_FORBIDDEN_GROUPS.includes(group ?? '');
+        })
+        .map((name) => {
+          const group = groupOfName(packages, name) ?? 'tools';
+          return `ze-factory/${found.folder}: depends on ${name}, a ${group} package, at run time`;
+        }),
+    );
 }

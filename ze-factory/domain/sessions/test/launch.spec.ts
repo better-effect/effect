@@ -16,7 +16,7 @@ import {
 import type { LaunchDeps } from '../src/launch.ts';
 import { TEST_REQUEST } from '../src/launch-lines.ts';
 import type { Ownership } from '../src/launch-types.ts';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import {
   SAMPLE_AGENT,
   SAMPLE_MODEL,
