@@ -582,7 +582,7 @@ describe('lint:api/no-duplicate-concept', () => {
   );
 
   it(
-    '[NDC-09] the packages of this repository have no duplicate, and the rule reads their near-duplicate (valid)',
+    '[NDC-09] [regression] the packages of this repository have no duplicate, and the rule reads their near-duplicate (valid)',
     () => {
       const api = apiOf(REPO_ROOT);
       expect(noDuplicateConcept.check(api).map(formatFinding)).toEqual([]);

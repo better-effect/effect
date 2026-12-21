@@ -151,7 +151,7 @@ describe('lint-api/no-negative-option', () => {
   );
 
   it(
-    '[NN-06] the public options of the repository hold no negated name, and the walk is not empty (valid)',
+    '[NN-06] [regression] the public options of the repository hold no negated name, and the walk is not empty (valid)',
     () => {
       expect(findingsOf(REPO_ROOT).map(formatFinding)).toEqual([]);
       const members = optionMembers(apiOf(REPO_ROOT));

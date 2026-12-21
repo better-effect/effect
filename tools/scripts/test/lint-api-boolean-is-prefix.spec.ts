@@ -176,7 +176,7 @@ describe('lint:api/boolean-is-prefix', () => {
   );
 
   it(
-    '[BI-07] the repository has no finding and the walk reads its boolean properties (valid)',
+    '[BI-07] [regression] the repository has no finding and the walk reads its boolean properties (valid)',
     () => {
       const { findings } = reportOk(REPO_ROOT, [booleanIsPrefix], SOURCES);
       expect(findings.map(formatFinding)).toStrictEqual([]);

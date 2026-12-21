@@ -174,7 +174,7 @@ describe('PC-056 importing an entry changes no global', () => {
     expect(field(error, 'cause')).toBeInstanceOf(Error);
   });
 
-  it('[PC-056:10] every JavaScript entry of every package is found from the manifests', async () => {
+  it('[PC-056:10] [regression] every JavaScript entry of every package is found from the manifests', async () => {
     const found = valueOf(await entriesOf(packages, SOURCE_SCAN)).map((url) =>
       relativeTo(root, url),
     );
