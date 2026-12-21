@@ -32,9 +32,7 @@ The browser keeps the token in `localStorage`. The page sends it only to `api.gi
 - `STALE`: the last read failed and the last good read is older than 90 seconds. A line under the head gives the cause. The word changes by the clock, once a second, with no new read.
 - `ERROR`: no read has worked yet. The same line gives the cause.
 
-All clock times on the page are UTC, and the page says so. A time that the board cannot read shows as `unknown`. A long title is cut with `…` and the full title shows as a tooltip.
-
-The cause is `401 bad token`, `403 limit` or `429 limit` with the reset time, a network message, an HTTP status or a bad answer.
+All clock times on the page are UTC, and the page says so. A time that the board cannot read shows as `unknown`. A long title is cut with `…` and the full title shows as a tooltip. The cause is `401 bad token`, `403 limit` or `429 limit` with the reset time, a network message, an HTTP status or a bad answer.
 
 ## The status of a runner
 

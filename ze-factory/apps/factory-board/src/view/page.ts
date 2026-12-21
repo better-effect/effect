@@ -72,9 +72,8 @@ function headHTML(state: FactoryBoardState, status: ReadStatus, now: number): st
 }
 
 export function renderShell(): string {
-  const title = `<h1>ze-factory · ${escapeHTML(BOARD_CONFIG.repo)}</h1>`;
   const controls = `<p><label>contributor <select id="contributor"></select></label> <button id="forget-token" type="button">forget token</button> <span class="meta">times are UTC</span></p>`;
-  return `<header>${title}${controls}</header><div id="data"></div>`;
+  return `<header><h1>ze-factory · ${escapeHTML(BOARD_CONFIG.repo)}</h1>${controls}</header><div id="data"></div>`;
 }
 
 export function renderBoard(state: FactoryBoardState, status: ReadStatus, now: number): string {

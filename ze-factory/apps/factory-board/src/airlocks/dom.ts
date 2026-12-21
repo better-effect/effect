@@ -1,4 +1,4 @@
-import { airlockSync } from '@better-effect/kernel';
+import { airlockSync, causeOf } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { TOKEN_KEY } from '../config.ts';
@@ -97,9 +97,6 @@ export function startBoard(host: BoardHost): SyncResult<BoardHandle, BoardError>
       const found = host.document.querySelector('#board');
       const root = found instanceof host.HTMLElement ? found : host.document.body;
       const now = (): number => host.Date.now();
-      const failureText = (
-        result: Exclude<SyncResult<unknown, BoardError>, { kind: 'ok' }>,
-      ): string => (result.kind === 'failure' ? result.error.message : errorMessage(result.defect));
       let memory: ReaderMemory = EMPTY_MEMORY;
       let generation = 0;
       let closed = false;
@@ -107,14 +104,13 @@ export function startBoard(host: BoardHost): SyncResult<BoardHandle, BoardError>
       let shownBadge: BoardStatus | undefined;
       let shownLogins: string | undefined;
       let problem: string | undefined;
-      let lastReadAt = 0;
-      let holdUntil = 0;
+      let notBefore = 0;
       let wakeUp: (() => void) | undefined;
 
       const tokenOf = (): string | undefined => {
         const read = guarded(() => host.localStorage.getItem(TOKEN_KEY));
         if (read.kind !== 'ok') {
-          problem = failureText(read);
+          problem = errorMessage(causeOf(read));
           return undefined;
         }
         return read.value === null || read.value.trim() === '' ? undefined : read.value;
@@ -169,9 +165,6 @@ export function startBoard(host: BoardHost): SyncResult<BoardHandle, BoardError>
         shownBadge = boardStatus(memory.status, time);
       };
 
-      const holdOf = (time: number): number =>
-        closed ? 0 : Math.max(holdUntil, lastReadAt + WAKE_FLOOR_MS) - time;
-
       const wait = async (ms: number): Promise<void> => {
         await new Promise<void>((resolve) => {
           const deadline = now() + ms;
@@ -187,7 +180,7 @@ export function startBoard(host: BoardHost): SyncResult<BoardHandle, BoardError>
           };
           arm(ms);
           wakeUp = () => {
-            const hold = holdOf(now());
+            const hold = closed ? 0 : notBefore - now();
             if (hold <= 0) finish();
             else arm(Math.min(hold, deadline - now()));
           };
@@ -209,8 +202,8 @@ export function startBoard(host: BoardHost): SyncResult<BoardHandle, BoardError>
             if (mine !== generation) return;
             const time = now();
             memory = next;
-            lastReadAt = time;
-            holdUntil = next.status.failure?.kind === 'limit' ? time + delayAfter(next, time) : 0;
+            const limited = next.status.failure?.kind === 'limit';
+            notBefore = time + (limited ? delayAfter(next, time) : WAKE_FLOOR_MS);
             render();
           },
         });
@@ -229,7 +222,7 @@ export function startBoard(host: BoardHost): SyncResult<BoardHandle, BoardError>
         const saved = guarded(() => {
           host.localStorage.setItem(TOKEN_KEY, token);
         });
-        problem = saved.kind === 'ok' ? undefined : failureText(saved);
+        problem = saved.kind === 'ok' ? undefined : errorMessage(causeOf(saved));
         render();
         wakeUp?.();
       };
@@ -239,11 +232,10 @@ export function startBoard(host: BoardHost): SyncResult<BoardHandle, BoardError>
         const removed = guarded(() => {
           host.localStorage.removeItem(TOKEN_KEY);
         });
-        if (removed.kind !== 'ok') problem = failureText(removed);
+        if (removed.kind !== 'ok') problem = errorMessage(causeOf(removed));
         generation += 1;
         memory = EMPTY_MEMORY;
-        lastReadAt = 0;
-        holdUntil = 0;
+        notBefore = 0;
         wakeUp?.();
         current = poll(generation);
         render();

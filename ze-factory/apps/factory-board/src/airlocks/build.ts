@@ -46,19 +46,13 @@ function bundle(out: string): Op<string, BoardError> {
         },
       ],
     });
-    const kept = Object.values(built.metafile.outputs).flatMap((output) =>
-      Object.entries(output.inputs)
-        .filter(
-          ([path, input]) => path.startsWith(`${EMPTY_NAMESPACE}:`) && input.bytesInOutput > 0,
-        )
-        .map(([path]) => path),
-    );
+    const [output] = Object.values(built.metafile.outputs);
+    const kept = Object.entries(output?.inputs ?? {})
+      .filter(([path, input]) => path.startsWith(`${EMPTY_NAMESPACE}:`) && input.bytesInOutput > 0)
+      .map(([path]) => path);
     if (kept.length > 0) {
-      return Promise.reject(
-        new BoardError({
-          message: `the page bundle uses a node module that the browser lacks: ${kept.join(', ')}`,
-        }),
-      );
+      const message = `the page bundle uses a node module that the browser lacks: ${kept.join(', ')}`;
+      return Promise.reject(new BoardError({ message }));
     }
     await writeFile(join(out, 'index.html'), pageHTML());
     await writeFile(join(out, 'board.css'), BOARD_CSS);
