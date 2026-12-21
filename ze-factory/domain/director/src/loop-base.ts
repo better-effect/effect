@@ -4,6 +4,7 @@ import type { BaseStand } from '@better-effect/zf-worktrees';
 import type { MadeResult } from './finish-types.ts';
 import type { BaseRead, LoopContext, LoopMemory } from './loop-context.ts';
 import type { NoModelRoute } from '@better-effect/zf-work-order';
+import { healBase } from './loop-heal.ts';
 
 async function readStand(task: Task<BaseRead, never>): Promise<BaseRead> {
   const outer = await task.done;
@@ -51,4 +52,16 @@ export function madeOf(result: NoModelRoute): MadeResult | undefined {
     routeLine: result.routeLine,
     read: [],
   };
+}
+
+export function standHealed(context: LoopContext, memory: LoopMemory): Op<BaseRead> {
+  return op('slot-stand-healed')(async (task) => {
+    const first = await standOnce(context, memory);
+    if (first.kind !== 'ok') return first;
+    const changed = await task.use(healBase(context, memory, first.value));
+    if (!changed) return first;
+    memory.base = undefined;
+    const fresh = await standOnce(context, memory);
+    return fresh.kind === 'ok' ? fresh : first;
+  });
 }

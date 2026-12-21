@@ -6,6 +6,7 @@ import { isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import {
   appendTextFile,
+  bytesOfFile,
   createWithText,
   listFolder,
   makeFolder,
@@ -15,6 +16,7 @@ import {
   removePathOf,
   renamePath,
   writeAtomicFile,
+  writeStrayFile,
 } from './airlocks/files-io.ts';
 import {
   StateError,
@@ -31,6 +33,7 @@ import type {
   RunFolderPort,
   StateStore,
   StopFilePort,
+  StrayFilesPort,
 } from '@better-effect/zf-ports';
 
 export const PRIVATE_FOLDER = 0o700;
@@ -173,6 +176,24 @@ function runFolders(input: DirectorFilesInput): RunFolderPort {
   };
 }
 
+function strayFiles(): StrayFilesPort {
+  return {
+    copy: (from, to) =>
+      op<{ errors: StateError }>('stray-copy')(async (ctx) => {
+        const bytes = await ctx.use(bytesOfFile(from));
+        await ctx.use(writeStrayFile(to, bytes, PRIVATE_FOLDER));
+      }),
+    moveCopied: (from, copy) =>
+      op<{ errors: StateError }>('stray-move-copied')(async (ctx) => {
+        const file = await ctx.use(bytesOfFile(from));
+        if (!file.equals(await ctx.use(bytesOfFile(copy)))) {
+          return ctx.fail(invalid(from, [`the copy ${copy} differs from the file`]));
+        }
+        await ctx.use(removePathOf(from, false));
+      }),
+  };
+}
+
 export function directorFiles(input: DirectorFilesInput): DirectorFiles {
   return {
     readText: (file) => through('read-file', readTextFile, file),
@@ -184,6 +205,7 @@ export function directorFiles(input: DirectorFilesInput): DirectorFiles {
     stop: stopFile(input),
     state: stateStore(input),
     runs: runFolders(input),
+    strays: strayFiles(),
     appendEvent: (line) =>
       op<{ errors: StateError }>('append-event')(async (ctx) => {
         await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));

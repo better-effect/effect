@@ -1,5 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { BaseStand, StopSignal as AbortFlag } from '@better-effect/zf-worktrees';
+import type { BaseStand, HealOutcome, StopSignal as AbortFlag } from '@better-effect/zf-worktrees';
 import type {
   BeatEnd,
   BeatHandle,
@@ -164,6 +164,7 @@ export interface Steps {
     readonly runs: RunControls;
   }) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
+  healMainClone: (input: { readonly now: number }) => Op<HealOutcome>;
   prepareOrder: (input: PrepareInput) => Op<OrderOutcome, StateError>;
   answerRequests: (input: RequestsInput) => Op<Answered, StateError>;
   watchSlot: (input: WatchInput) => Op<WatchOutcome, StateError>;

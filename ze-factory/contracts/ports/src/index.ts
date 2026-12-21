@@ -8,6 +8,7 @@ export type {
   AnswerFile,
   DirectorFiles,
   RunFolderPort,
+  StrayFilesPort,
   StateStore,
   StopFilePort,
 } from './files.ts';

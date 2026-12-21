@@ -28,6 +28,10 @@ export interface RunFolderPort {
   list: (dir: string) => Op<readonly string[], StateError>;
   newestChange: (dir: string) => Op<number | undefined, StateError>;
 }
+export interface StrayFilesPort {
+  copy: (from: string, to: string) => Op<void, StateError>;
+  moveCopied: (from: string, copy: string) => Op<void, StateError>;
+}
 export interface DirectorFiles {
   readText: (path: string) => Op<string | undefined, StateError>;
   exists: (path: string) => Op<boolean>;
@@ -35,5 +39,6 @@ export interface DirectorFiles {
   readonly stop: StopFilePort;
   readonly state: StateStore;
   readonly runs: RunFolderPort;
+  readonly strays: StrayFilesPort;
   appendEvent: (line: string) => Op<void, StateError>;
 }

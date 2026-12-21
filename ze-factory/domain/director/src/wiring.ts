@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
 import { claimForFreeSlots, recoverAll, recoveredClaimed } from '@better-effect/zf-claims';
-import { StateError, RUN_FILES } from '@better-effect/zf-model';
+import { StateError, RUN_FILES, homeOf } from '@better-effect/zf-model';
 import { finishRun } from './finish.ts';
 import {
   answerDialog,
@@ -15,7 +15,7 @@ import {
 import type { WiringContext } from './loop-context.ts';
 import type { SweepDeps } from '@better-effect/zf-jobs';
 import { postEndLine, postStartLine } from '@better-effect/zf-jobs';
-import { standOnBase } from '@better-effect/zf-worktrees';
+import { healMainClone, standOnBase } from '@better-effect/zf-worktrees';
 import { prepareOrder, answerRequests, parseWorkOrder } from '@better-effect/zf-work-order';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
@@ -95,6 +95,16 @@ export function stepsOf(c: WiringContext): Steps {
         selfPaths: c.plan.config.selfPaths,
       }),
     );
+  const heal: Steps['healMainClone'] = (input) =>
+    c.lock.run(
+      healMainClone({
+        git: c.git,
+        files: c.deps.files,
+        mainClone: c.plan.mainClone,
+        home: homeOf(c.deps.env, c.deps.host.userHome),
+        now: input.now,
+      }),
+    );
   const watch = watchStepOf(c);
   const jobPorts = jobPortsOf(c, { session, launch, watch, stand });
   if (c.plan.flags.jobs.length > 0) reportMissingLimits(c, jobPorts);
@@ -135,6 +145,7 @@ export function stepsOf(c: WiringContext): Steps {
     stopNow: (input) => stopNow(stop, input),
     endAll: (input) => endAll(stop, input),
     standOnBase: stand,
+    healMainClone: heal,
     prepareOrder: (input) => prepareOrder(prepareContextOf(c, input), input.claimed),
     answerRequests: (input) =>
       op<{ errors: StateError }>('wiring-answer-requests')(async (ctx) => {

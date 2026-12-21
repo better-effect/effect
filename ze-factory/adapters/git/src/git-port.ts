@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
-import { asResult, causeOf, op, panic } from '@better-effect/kernel';
+import { asResult, causeOf, ok, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
 import { readText, REPOSITORY_LOCAL_VARIABLES, writeFile } from '@better-effect/tools-io';
@@ -33,6 +33,14 @@ export const LOCK_TEXT = 'cannot lock ref';
 export const CONFLICT_TEXT = 'CONFLICT';
 export const MARK_FILE = 'run-id';
 export const DEFAULT_BASE = 'origin/main';
+export const RESTORE_ARGS: readonly string[] = Object.freeze([
+  '--literal-pathspecs',
+  'restore',
+  '--source=HEAD',
+  '--staged',
+  '--worktree',
+  '--',
+]);
 
 export interface GitInput {
   readonly mainClone: string;
@@ -148,6 +156,7 @@ export function gitPort(input: GitInput): GitPort {
   const { mainClone } = input;
   const raw = rawOf(input.exec, input.command ?? ['git']);
   const out = checkedOf(raw);
+  const noop: Op<void, GitError> = async () => Promise.resolve(ok(undefined));
   const optional = optionalOf(raw, (output) => output.code === 1);
   const inMain = (args: readonly string[]): Op<string, GitError> => out({ args, cwd: mainClone });
   const revParse: GitPort['revParse'] = (ref, cwd) =>
@@ -286,6 +295,14 @@ export function gitPort(input: GitInput): GitPort {
       map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),
     status: (cwd) => map(out({ args: ['status', '--porcelain'], cwd }), linesOf),
     ignored: (cwd) => map(out({ args: ['status', '--porcelain', '--ignored'], cwd }), ignoredOf),
+    strayStatus: (cwd) =>
+      out({ args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd }),
+    diffCached: (cwd) => out({ args: ['diff', '--cached', '--binary'], cwd }),
+    diffWorking: (cwd) => out({ args: ['diff', '--binary'], cwd }),
+    restorePaths: (cwd, paths) =>
+      paths.length === 0
+        ? noop
+        : map(out({ args: [...RESTORE_ARGS, ...paths], cwd }), () => undefined),
     head: (cwd) => map(out({ args: ['rev-parse', 'HEAD'], cwd }), trimmed),
     changedFiles: (from, to, paths) =>
       map(

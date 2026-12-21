@@ -19,6 +19,7 @@ import {
   sampleState,
 } from '@better-effect/zf-testkit';
 import type {
+  GitSeed,
   FakeFiles,
   FakeGit,
   FakeExec,
@@ -39,6 +40,7 @@ export interface TestOverrides {
   readonly now?: number;
   readonly state?: DirectorState;
   readonly texts?: Readonly<Record<string, string>>;
+  readonly git?: GitSeed;
 }
 
 export interface TestDeps {
@@ -65,7 +67,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     { repository: state.repository, login: state.login, sweepLog: state.sweepLog.issue },
     clock,
   );
-  const git = fakeGit();
+  const git = fakeGit(over.git);
   const files = fakeFiles({
     state,
     pid: FAKE_PID,

@@ -67,6 +67,7 @@ export function quietSteps(): Steps {
     stopNow: () => done({ exit: undefined, live: [] }),
     endAll: () => done({ exit: 0, endPosted: true, lines: ['ended'] }),
     standOnBase: () => done({ mainSha: 'a', dirty: [], newerSelf: false }),
+    healMainClone: () => done({ kind: 'clean' }),
     prepareOrder: () =>
       done({ kind: 'ordered', order: sampleOrder(), step: 'read', note: undefined }),
     answerRequests: () => done({ kind: 'stopped' }),

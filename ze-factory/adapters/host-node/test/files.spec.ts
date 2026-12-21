@@ -1,4 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
@@ -164,5 +173,52 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(readFileSync(path.join(home, HOME_FILES.events), 'utf8')).toBe(
       '{"event":"one"}\n{"event":"two"}\n',
     );
+  });
+
+  it('[ADF-12] a stray file is copied byte for byte into a private folder, and is moved only when its copy is the same (valid)', async () => {
+    const files = filesOf();
+    const from = path.join(folder, 'clone', 'u v.bin');
+    const copy = path.join(folder, 'strays', 'untracked', 'dir', 'u v.bin');
+    mkdirSync(path.dirname(from), { recursive: true });
+    const bytes = Buffer.from([0, 255, 1, 2, 128]);
+    writeFileSync(from, bytes);
+    valueOf(await runOp(files.strays.copy(from, copy)));
+    expect(readFileSync(copy).equals(bytes)).toBe(true);
+    expect(statSync(path.dirname(copy)).mode % 0o1000).toBe(0o700);
+    expect(existsSync(from)).toBe(true);
+    valueOf(await runOp(files.strays.moveCopied(from, copy)));
+    expect(existsSync(from)).toBe(false);
+    expect(readFileSync(copy).equals(bytes)).toBe(true);
+  });
+
+  it('[ADF-13] a file whose copy differs, a missing copy and a missing file are not moved, and the file stays (invalid)', async () => {
+    const files = filesOf();
+    const from = path.join(folder, 'clone-file.txt');
+    const copy = path.join(folder, 'copy.txt');
+    writeFileSync(from, 'new text');
+    writeFileSync(copy, 'old text');
+    expect(errorOf(await runOp(files.strays.moveCopied(from, copy)))).toBeInstanceOf(StateError);
+    expect(readFileSync(from, 'utf8')).toBe('new text');
+    const missingCopy = path.join(folder, 'no-copy.txt');
+    expect(errorOf(await runOp(files.strays.moveCopied(from, missingCopy)))).toBeInstanceOf(
+      StateError,
+    );
+    expect(readFileSync(from, 'utf8')).toBe('new text');
+    const gone = path.join(folder, 'gone.txt');
+    expect(errorOf(await runOp(files.strays.moveCopied(gone, copy)))).toBeInstanceOf(StateError);
+    expect(readFileSync(copy, 'utf8')).toBe('old text');
+  });
+
+  it('[ADF-14] a missing file, a link and a folder are not copied, so that no content from outside the clone reaches the strays folder (exceptional)', async () => {
+    const files = filesOf();
+    const target = path.join(folder, 'secret.txt');
+    writeFileSync(target, 'secret');
+    const link = path.join(folder, 'link.txt');
+    symlinkSync(target, link);
+    const copy = path.join(folder, 'strays', 'x');
+    for (const from of [path.join(folder, 'missing.txt'), link, folder]) {
+      expect(errorOf(await runOp(files.strays.copy(from, copy)))).toBeInstanceOf(StateError);
+    }
+    expect(existsSync(copy)).toBe(false);
   });
 });
