@@ -197,8 +197,8 @@ describe('pick categories', () => {
     }
   });
 
-  it('[PKC-12] treats a whole-state verdict as a verdict of every category, and a whole-state claim as a claim of the item', async () => {
-    const plain = [said(T1, PLAN_READY), verdict(T2, 'APPROVED', 'plan-review')];
+  it('[PKC-12] [regression] treats a whole-state verdict as a verdict of every category, and a whole-state claim as a claim of the item', async () => {
+    const plain = [said(T1, PLAN_READY), said(T2, 'VERDICT: APPROVED\nROUND: 1')];
     expect(stagesOf(await planBoard(plain).picked())).toStrictEqual([]);
 
     const claimed = [
