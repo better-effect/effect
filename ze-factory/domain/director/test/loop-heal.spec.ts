@@ -23,7 +23,7 @@ import { testDeps } from './support/context.ts';
 import type { TestDeps } from './support/context.ts';
 import { done, quietSteps } from './support/quiet-steps.ts';
 
-const FOLDER = '/home/octo/.agent-director/main-clone-strays/20261221T100509Z';
+const FOLDER = '/home/octo/.agent-director/main-clone-strays/20261221T100509000Z';
 const DIRTY: BaseStand = { mainSha: 'a', dirty: ['?? x.txt', ' M y.txt'], newerSelf: false };
 const CLEAN: BaseStand = { mainSha: 'b', dirty: [], newerSelf: false };
 const OTHER: BaseStand = { mainSha: 'a', dirty: ['?? z.txt'], newerSelf: false };
@@ -78,6 +78,7 @@ describe('loop heal: unit tests generated from this BDD description: Given a loo
     expect(parts.log.said).toHaveLength(1);
     expect(parts.log.said[0]).toContain(FOLDER);
     expect(parts.log.said[0]).toContain(`git apply --index ${FOLDER}/staged.patch`);
+    expect(parts.log.said[0]).toContain(`git apply ${FOLDER}/working.patch`);
     expect(memory.dirtySaid).toBe('');
     expect(healsOf(parts)).toBe(1);
   });

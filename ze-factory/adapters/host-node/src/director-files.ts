@@ -8,6 +8,7 @@ import {
   appendTextFile,
   bytesOfFile,
   createWithText,
+  isExecutableFile,
   listFolder,
   makeFolder,
   newestChangeOf,
@@ -181,7 +182,8 @@ function strayFiles(): StrayFilesPort {
     copy: (from, to) =>
       op<{ errors: StateError }>('stray-copy')(async (ctx) => {
         const bytes = await ctx.use(bytesOfFile(from));
-        await ctx.use(writeStrayFile(to, bytes, PRIVATE_FOLDER));
+        const executable = await ctx.use(isExecutableFile(from));
+        await ctx.use(writeStrayFile(to, bytes, { mode: PRIVATE_FOLDER, executable }));
       }),
     moveCopied: (from, copy) =>
       op<{ errors: StateError }>('stray-move-copied')(async (ctx) => {

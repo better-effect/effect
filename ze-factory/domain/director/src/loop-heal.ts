@@ -38,7 +38,7 @@ export function healBase(context: HealContext, memory: LoopMemory, stand: BaseSt
           detail: { files: outcome.files, folder: outcome.folder },
         });
         log.say(
-          `contribute: the main clone had ${String(outcome.files)} stray changes. They are saved in ${outcome.folder} and the clone is restored. Apply a saved patch with: git apply --index ${outcome.folder}/staged.patch`,
+          `contribute: the main clone had ${String(outcome.files)} stray changes. They are saved in ${outcome.folder} and the clone is restored. Apply the saved patches with: git apply --index ${outcome.folder}/staged.patch and git apply ${outcome.folder}/working.patch`,
         );
         return true;
       case 'failed':

@@ -1,6 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
-import { parseStrayStatus, strayFolderOf, strayPlanOf } from '../src/stray-plan.ts';
+import {
+  missingHeaderOf,
+  parseStrayStatus,
+  strayFolderOf,
+  strayPlanOf,
+  unmergedPathOf,
+} from '../src/stray-plan.ts';
 import type { StrayEntry } from '../src/stray-plan.ts';
 
 function raw(...entries: readonly string[]): string {
@@ -93,9 +99,35 @@ describe('stray plan: unit tests generated from this BDD description: Given the 
     });
   });
 
-  it('[ADSP-09] the strays folder is the home, the folder name main-clone-strays and the UTC stamp of the time (valid)', () => {
-    expect(strayFolderOf('/home/octo/.agent-director', Date.UTC(2026, 11, 21, 10, 5, 9))).toBe(
-      '/home/octo/.agent-director/main-clone-strays/20261221T100509Z',
+  it('[ADSP-09] the strays folder is the home, the folder name main-clone-strays and the UTC stamp of the time with milliseconds, and a counter after the stamp when the same instant came before (valid)', () => {
+    const time = Date.UTC(2026, 11, 21, 10, 5, 9, 42);
+    expect(strayFolderOf('/home/octo/.agent-director', time)).toBe(
+      '/home/octo/.agent-director/main-clone-strays/20261221T100509042Z',
     );
+    expect(strayFolderOf('/home/octo/.agent-director', time, 2)).toBe(
+      '/home/octo/.agent-director/main-clone-strays/20261221T100509042Z-2',
+    );
+  });
+
+  it('[ADSP-10] unmergedPathOf names the first entry with U on either side, AA or DD, and nothing for clean entries (valid, invalid)', () => {
+    for (const code of ['UU', 'AU', 'UA', 'DU', 'UD', 'AA', 'DD']) {
+      expect(unmergedPathOf(entriesOf(raw('MM a.txt', `${code} c.txt`)))).toBe('c.txt');
+    }
+    expect(
+      unmergedPathOf(entriesOf(raw('MM a.txt', 'A  b.txt', 'D  d.txt', '?? u.txt'))),
+    ).toBeUndefined();
+    expect(unmergedPathOf([])).toBeUndefined();
+  });
+
+  it('[ADSP-11] missingHeaderOf finds the first path that no diff --git line of any patch names with both prefixes, also one with a space (valid, invalid, exceptional)', () => {
+    const one = 'diff --git a/a b.txt b/a b.txt\n--- a/a b.txt\n+++ b/a b.txt\n';
+    const two = 'diff --git a/c.txt b/c.txt\nnew file mode 100644\n';
+    expect(missingHeaderOf(['a b.txt', 'c.txt'], [one, two])).toBeUndefined();
+    expect(missingHeaderOf(['a b.txt', 'c.txt', 'd.txt'], [one, two])).toBe('d.txt');
+    expect(missingHeaderOf(['c.txt'], [one, ''])).toBe('c.txt');
+    expect(
+      missingHeaderOf(['b.txt'], ['--- a/b.txt\n+++ b/b.txt\ndiff --git a/b.txt b/other.txt\n']),
+    ).toBe('b.txt');
+    expect(missingHeaderOf([], [])).toBeUndefined();
   });
 });

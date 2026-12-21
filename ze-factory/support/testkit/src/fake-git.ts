@@ -37,8 +37,9 @@ export interface GitSeed {
   readonly own?: readonly string[];
   readonly diff?: string;
   readonly strayStatuses?: readonly string[];
-  readonly diffCached?: string;
-  readonly diffWorking?: string;
+  readonly diffCached?: string | readonly string[];
+  readonly diffWorking?: string | readonly string[];
+  readonly operation?: string;
 }
 
 export interface PushRecord {
@@ -62,6 +63,16 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
   const inv = b.invoke;
   let strayReads = 0;
+  const diffReads = { cached: 0, working: 0 };
+  const diffText = (
+    seeded: string | readonly string[] | undefined,
+    key: 'cached' | 'working',
+  ): string => {
+    const list = typeof seeded === 'string' || seeded === undefined ? [seeded ?? ''] : seeded;
+    const text = list[Math.min(diffReads[key], list.length - 1)] ?? '';
+    diffReads[key] += 1;
+    return text;
+  };
   const done = ok(undefined);
   const shaOf = (ref: string): string | undefined =>
     seed.remote?.[ref] ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
@@ -104,8 +115,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         strayReads += 1;
         return ok(text);
       }),
-    diffCached: (cwd) => inv('diffCached', [cwd], () => ok(seed.diffCached ?? '')),
-    diffWorking: (cwd) => inv('diffWorking', [cwd], () => ok(seed.diffWorking ?? '')),
+    diffCached: (cwd, paths = []) =>
+      inv('diffCached', [cwd, paths], () => ok(diffText(seed.diffCached, 'cached'))),
+    diffWorking: (cwd, paths = []) =>
+      inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
+    operationIn: (cwd) => inv('operationIn', [cwd], () => ok(seed.operation)),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),

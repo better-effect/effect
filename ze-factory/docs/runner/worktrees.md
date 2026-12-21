@@ -162,17 +162,19 @@ When the heal runs, with `healMainClone` on:
 - The director reads the status of the main clone when the loop starts. It heals only when that status was empty. When the clone was dirty at start, or the read failed, it never heals. It logs `main-clone-dirty` as before.
 - The heal starts when the base stand of a tick lists changed paths. It runs at most once for each tick, under the same serial lock as the worktree preparation.
 - After a failed heal, the director does not try again for the same list of changed paths. It tries again when the list changes.
+- The heal refuses at once when the status lists an unmerged entry (`U` on either side, `AA` or `DD`), or when the git folder of the main clone holds `MERGE_HEAD`, `REBASE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `rebase-merge` or `rebase-apply`. It saves nothing and restores nothing. The log has `main-clone-heal-failed` with the reason `unmerged: <path>` or `operation-in-progress: <name>`. A git folder that cannot be read refuses the heal too.
 
 What the director saves:
 
-- It makes the folder `<runner home>/main-clone-strays/<UTC time>`, for example `main-clone-strays/20261221T100509Z`.
-- It writes `staged.patch` (`git diff --cached --binary`) and `working.patch` (`git diff --binary`) into it.
+- It makes the folder `<runner home>/main-clone-strays/<UTC time>`, for example `main-clone-strays/20261221T100509042Z`. The time has milliseconds. When that folder exists, the name gets `-1`, `-2` and so on, so two heals never share a folder.
+- It writes `staged.patch` (`git diff --cached --binary`) and `working.patch` (`git diff --binary`) of the listed tracked paths into it. Both diffs ignore the git config of the person: they use `--no-ext-diff`, `--no-textconv`, `--no-color`, `--no-renames`, `--src-prefix=a/`, `--dst-prefix=b/` and `--full-index`, and `core.quotePath=false`.
 - It writes `status.txt`, with the status letters and the path of each entry.
-- It writes `untracked.txt` with the list of untracked files, and copies each file into `untracked/<path>`.
-- Any save step that fails stops the heal. A tracked path with two empty patches also stops it. Nothing is restored in both cases.
+- It writes `untracked.txt` with the list of untracked files, and copies each file into `untracked/<path>`. A copy keeps the exec bit of its file and stays private to the owner.
+- Any save step that fails stops the heal. A tracked path with two empty patches also stops it. A tracked path with no `diff --git a/<path> b/<path>` line in a saved patch stops it too (`no-patch-header: <path>`). Nothing is restored in all these cases.
 
 What the director restores, only after the whole save:
 
+- Just before the restore, it reads both diffs of the listed paths again and compares them with the saved patches, byte for byte. Any difference, or a failed read, stops the heal (`changed-during-heal`, `recheck-failed: <text>`). Nothing is restored and no file is moved.
 - It runs `git restore --source=HEAD --staged --worktree -- <paths>` with the tracked paths that the status listed. A staged rename lists two paths, and it restores both. It takes the paths literally, so a name with `*` or a leading `:` is no pattern.
 - It moves each untracked file out of the clone. It removes the file only when its copy in the strays folder is the same, byte for byte.
 - It reads the status again. An empty status logs `main-clone-healed` with the file count and the folder, and prints one line that names the folder. Any other result logs `main-clone-heal-failed` with the reason.
@@ -185,7 +187,7 @@ What the director never does:
 
 How to apply a saved change again:
 
-1. Go to the folder that the log line names.
+1. Go to the folder that the log line names. The line names both patch files.
 2. Run `git apply --index staged.patch` in the clone where you want the staged change.
 3. Run `git apply working.patch` for the changes that were not staged.
 4. Copy the files from `untracked/` back where you want them.

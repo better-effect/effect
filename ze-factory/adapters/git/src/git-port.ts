@@ -3,7 +3,12 @@ import { map } from '@better-effect/core';
 import { asResult, causeOf, ok, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { readText, REPOSITORY_LOCAL_VARIABLES, writeFile } from '@better-effect/tools-io';
+import {
+  pathExists,
+  readText,
+  REPOSITORY_LOCAL_VARIABLES,
+  writeFile,
+} from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import {
   firstColumn,
@@ -41,6 +46,40 @@ export const RESTORE_ARGS: readonly string[] = Object.freeze([
   '--worktree',
   '--',
 ]);
+
+export const OPERATION_MARKS: readonly string[] = Object.freeze([
+  'MERGE_HEAD',
+  'REBASE_HEAD',
+  'CHERRY_PICK_HEAD',
+  'REVERT_HEAD',
+  'rebase-merge',
+  'rebase-apply',
+]);
+export const DIFF_ARGS: readonly string[] = Object.freeze([
+  '-c',
+  'core.quotePath=false',
+  '--literal-pathspecs',
+  'diff',
+]);
+export const DIFF_WORDS: readonly string[] = Object.freeze([
+  '--binary',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-color',
+  '--no-renames',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--full-index',
+]);
+
+function diffArgsOf(staged: boolean, paths: readonly string[]): readonly string[] {
+  return [
+    ...DIFF_ARGS,
+    ...(staged ? ['--cached'] : []),
+    ...DIFF_WORDS,
+    ...(paths.length === 0 ? [] : ['--', ...paths]),
+  ];
+}
 
 export interface GitInput {
   readonly mainClone: string;
@@ -250,6 +289,21 @@ export function gitPort(input: GitInput): GitPort {
       }
       return found;
     });
+  const operationIn: GitPort['operationIn'] = (cwd) =>
+    op<{ errors: GitError }>('git-operation-in')(async (ctx) => {
+      const printed = await ctx.use(
+        out({ args: ['rev-parse', '--path-format=absolute', '--git-dir'], cwd }),
+      );
+      const dir = trimmed(printed);
+      for (const name of OPERATION_MARKS) {
+        const found = pathExists(path.join(dir, name));
+        if (found.kind !== 'ok') {
+          return ctx.fail(gitFailure(['operation-in', dir], '', `cannot check ${name}`));
+        }
+        if (found.value) return name;
+      }
+      return undefined;
+    });
   const merge: GitPort['merge'] = (cwd, ref, mode) =>
     op<{ errors: GitError }>('git-merge')(async (ctx) => {
       const flags = {
@@ -297,8 +351,9 @@ export function gitPort(input: GitInput): GitPort {
     ignored: (cwd) => map(out({ args: ['status', '--porcelain', '--ignored'], cwd }), ignoredOf),
     strayStatus: (cwd) =>
       out({ args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd }),
-    diffCached: (cwd) => out({ args: ['diff', '--cached', '--binary'], cwd }),
-    diffWorking: (cwd) => out({ args: ['diff', '--binary'], cwd }),
+    diffCached: (cwd, paths = []) => out({ args: diffArgsOf(true, paths), cwd }),
+    diffWorking: (cwd, paths = []) => out({ args: diffArgsOf(false, paths), cwd }),
+    operationIn,
     restorePaths: (cwd, paths) =>
       paths.length === 0
         ? noop

@@ -1,8 +1,10 @@
 import {
   appendFileSync,
+  chmodSync,
   closeSync,
   constants,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
@@ -22,6 +24,8 @@ import { stateErrorOf } from '@better-effect/zf-model';
 const MISSING = 'ENOENT';
 const TAKEN = 'EEXIST';
 const PRIVATE_FILE = 0o600;
+const PRIVATE_EXEC = 0o700;
+const EXEC_BITS = 0o111;
 const PRIVATE_WRITE = Object.freeze({ mode: PRIVATE_FILE });
 
 export function readTextFile(file: string): Op<string | undefined, StateError> {
@@ -152,12 +156,24 @@ export function bytesOfFile(file: string): Op<Buffer, StateError> {
   });
 }
 
-export function writeStrayFile(to: string, bytes: Buffer, mode: number): Op<void, StateError> {
+export function isExecutableFile(file: string): Op<boolean, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => (lstatSync(file).mode & EXEC_BITS) !== 0);
+}
+
+export function writeStrayFile(
+  to: string,
+  bytes: Buffer,
+  input: { readonly mode: number; readonly executable: boolean },
+): Op<void, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(to, thrown),
     retryOnError: false,
   })(() => {
-    mkdirSync(path.dirname(to), { recursive: true, mode });
+    mkdirSync(path.dirname(to), { recursive: true, mode: input.mode });
     writeFileSync(to, bytes, PRIVATE_WRITE);
+    chmodSync(to, input.executable ? PRIVATE_EXEC : PRIVATE_FILE);
   });
 }
