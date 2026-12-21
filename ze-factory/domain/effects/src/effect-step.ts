@@ -13,7 +13,7 @@ import { appendLedger, entryFor, patchSlot } from '@better-effect/zf-state';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
-import { noteApplied } from './effect-applied.ts';
+import { signatureOf } from './effect-applied.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
@@ -227,6 +227,7 @@ function writeStep(
       prHead: g.snapshot.pull?.headSha,
     };
     const at = isoOf(d.clock.now());
+    const sig = await ctx.use(signatureOf(d, i, effect));
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
         index,
@@ -234,6 +235,7 @@ function writeStep(
         kind: effect.kind,
         at,
         receipt: {},
+        sig,
       }),
     );
     const done = await ctx.use(writeRetrying(job, `${effect.kind}-${String(index)}`));
@@ -247,7 +249,6 @@ function writeStep(
         receipt: done.receipt,
       }),
     );
-    await ctx.use(noteApplied(d, i, index, effect));
     await ctx.use(record(d, i, index, done.receipt));
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
     if (effect.kind === 'push') await ctx.use(d.beatNow());
@@ -280,7 +281,6 @@ function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void, StateE
           receipt,
         }),
       );
-      await ctx.use(noteApplied(s.d, s.i, s.index, s.effect));
     }
     await ctx.use(record(s.d, s.i, s.index, receipt));
   });

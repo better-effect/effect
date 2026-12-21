@@ -44,7 +44,7 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import type { FakeFiles, FakeGit, GitSeed, FakeTracker } from '@better-effect/zf-testkit';
+import type { FakeFiles, FakeGit, FakeLog, GitSeed, FakeTracker } from '@better-effect/zf-testkit';
 
 export const CLAIM_ID = 900;
 export const LOGIN = 'octo';
@@ -150,6 +150,7 @@ export interface Bench {
   readonly beats: number[];
   readonly eligibilityCalls: number[];
   readonly clock: FakeClock;
+  readonly log: FakeLog;
   readonly runDir: string;
 }
 
@@ -213,6 +214,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     head: SAMPLE_SHA,
     ...seed.git,
   });
+  const log = fakeLog();
   const attempts = memoryAttempts();
   const releases: string[] = [];
   const beats: number[] = [];
@@ -223,7 +225,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     files: files.runs,
     attempts,
     clock,
-    log: fakeLog(),
+    log,
     state: cell,
     budgets: BUDGETS,
     table: tableOf(),
@@ -283,6 +285,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     beats,
     eligibilityCalls,
     clock,
+    log,
     runDir: SAMPLE_RUN_DIR,
   };
 }

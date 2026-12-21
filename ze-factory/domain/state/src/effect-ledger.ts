@@ -19,6 +19,7 @@ export interface LedgerEntry {
   readonly kind: string;
   readonly at: string;
   readonly receipt: Receipt;
+  readonly sig?: string;
 }
 
 export const LEDGER_FILE = 'effects.jsonl';
@@ -39,12 +40,19 @@ function receiptOf(raw: unknown): Receipt {
 function entryOf(line: string): LedgerEntry | undefined {
   const parsed = parseJson(line);
   if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
-  const { index, phase, kind, at } = parsed.value;
+  const { index, phase, kind, at, sig } = parsed.value;
   if (typeof index !== 'number' || typeof kind !== 'string' || typeof at !== 'string') {
     return undefined;
   }
   if (phase !== 'intent' && phase !== 'done') return undefined;
-  return { index, phase, kind, at, receipt: receiptOf(parsed.value['receipt']) };
+  return {
+    index,
+    phase,
+    kind,
+    at,
+    receipt: receiptOf(parsed.value['receipt']),
+    ...(typeof sig === 'string' ? { sig } : {}),
+  };
 }
 
 export function ledgerOf(text: string | undefined): readonly LedgerEntry[] {
