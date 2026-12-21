@@ -11,6 +11,7 @@ import {
   logFileOf,
   preflightEnv,
   resultLine,
+  runInOrder,
   secondsOf,
   tailOf,
 } from './preflight-model.ts';
@@ -60,8 +61,8 @@ export async function main(root: string, settings: PreflightSettings): Promise<n
   const logDir = path.join(root, settings.logDir);
   mkdirSync(logDir, { recursive: true });
   const groupEnv = preflightEnv(env, { root, cacheDir: cacheDirOf(commonDirOf(root), settings) });
-  const results = await Promise.all(
-    settings.groups.map(async (group) => runGroup(group, { root, logDir, env: groupEnv })),
+  const results = await runInOrder(settings.groups, async (group) =>
+    runGroup(group, { root, logDir, env: groupEnv }),
   );
   for (const result of results) process.stdout.write(`${resultLine(result)}\n`);
   for (const result of results.filter((entry) => entry.code !== 0)) {
