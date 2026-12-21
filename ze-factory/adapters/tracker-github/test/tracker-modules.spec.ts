@@ -217,4 +217,32 @@ describe('github tracker modules: unit tests generated from this BDD description
       ),
     ).toBe('failure:outage');
   });
+
+  it('[ADTG-13] a removed label whose DELETE fails with 403 or 500 reaches the caller, and only 404 counts as done (invalid)', async () => {
+    const refusing =
+      (status: number, failureClass: 'permission-denied' | 'outage'): GhRun =>
+      (args) =>
+      async () =>
+        args.includes('DELETE')
+          ? Promise.resolve(
+              err(
+                new TrackerError({
+                  message: `gh: HTTP ${String(status)}`,
+                  class: failureClass,
+                  status,
+                  write: true,
+                }),
+              ),
+            )
+          : Promise.resolve(ok(''));
+    const change = { add: [], remove: ['stage:red'] };
+    expect(
+      await settled(
+        githubPullRequests(context(refusing(403, 'permission-denied'))).labelPull(9, change),
+      ),
+    ).toBe('failure:permission-denied');
+    expect(
+      await settled(githubPullRequests(context(refusing(500, 'outage'))).labelPull(9, change)),
+    ).toBe('failure:outage');
+  });
 });
