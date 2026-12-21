@@ -1,6 +1,7 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { fakeExec, fakeGit } from '@better-effect/zf-testkit';
+import type { ExecOutput } from '@better-effect/zf-ports';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { isBuildDaemon, stopBuildDaemons } from '../src/daemon.ts';
 
@@ -48,7 +49,7 @@ describe('build daemon: unit tests generated from this BDD description: Given th
 
 const DAEMON_LINE = `/usr/local/bin/node ${PNPM_SCRIPT}`;
 
-async function stopped(fresh: ExecRule['output'] | 'not-installed') {
+async function stopped(fresh: Partial<ExecOutput> | 'not-installed') {
   const rules: ExecRule[] =
     fresh === 'not-installed'
       ? [{ match: ['kill'] }]
