@@ -123,7 +123,7 @@ function fromProblem(
   row: RowRule,
   state: WorkState,
   from: string,
-  f: SwapFacts,
+  f: Pick<SwapFacts, 'label'>,
 ): RowCheck | undefined {
   if (!row.from.some((stage) => stage === state) || !row.from.some((stage) => stage === from)) {
     return refused(`${row.key} does not start in ${state}`, true);
@@ -133,17 +133,25 @@ function fromProblem(
     : refused(`the stage label is ${f.label ?? 'missing'}, not ${from}`, true);
 }
 
+export function swapStart(
+  e: SwapEffect,
+  state: WorkState,
+  t: TransitionTable,
+  f: Pick<SwapFacts, 'label'>,
+): RowCheck | RowRule {
+  if (e.from === e.to) return refused('a swap changes the stage label: from and to are the same');
+  const row = rowFor(e.row, t);
+  return typeof row === 'string' ? refused(row) : (fromProblem(row, state, e.from, f) ?? row);
+}
+
 export function checkSwap(
   e: SwapEffect,
   state: WorkState,
   t: TransitionTable,
   f: SwapFacts,
 ): RowCheck {
-  if (e.from === e.to) return refused('a swap changes the stage label: from and to are the same');
-  const row = rowFor(e.row, t);
-  if (typeof row === 'string') return refused(row);
-  const start = fromProblem(row, state, e.from, f);
-  if (start !== undefined) return start;
+  const row = swapStart(e, state, t, f);
+  if ('kind' in row) return row;
   const reason =
     targetOk(row, state, e.to, f) ??
     eventsProblem(row, f.postedMarkers) ??

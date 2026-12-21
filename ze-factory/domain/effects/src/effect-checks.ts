@@ -240,16 +240,21 @@ function checkQueued(fields: ReadonlyMap<string, string>, f: CheckFacts): string
   });
 }
 
+export function checkMarkerLine(marker: MarkerKey, body: string): string | undefined {
+  const key = markerKeyOfLine(firstLineOf(body));
+  if (marker === 'none') return key === undefined ? undefined : NONE_REASON;
+  if (key === 'never') return 'claim, released and trace markers are the agent-director only';
+  return key === marker ? undefined : `the first line is not a ${marker} marker`;
+}
+
 export function checkMarkerBody(
   marker: MarkerKey,
   body: string,
   f: CheckFacts,
 ): string | undefined {
   const first = firstLineOf(body);
-  const key = markerKeyOfLine(first);
-  if (marker === 'none') return key === undefined ? undefined : NONE_REASON;
-  if (key === 'never') return 'claim, released and trace markers are the agent-director only';
-  if (key !== marker) return `the first line is not a ${marker} marker`;
+  const line = checkMarkerLine(marker, body);
+  if (line !== undefined || marker === 'none') return line;
   if (marker === 'verdict-approved' || marker === 'verdict-changes-requested') {
     return checkVerdict(body, f);
   }

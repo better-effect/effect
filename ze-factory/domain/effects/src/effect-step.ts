@@ -1,11 +1,10 @@
-import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, isoOf, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
-import { checkEffect } from './effect-check.ts';
-import type { CheckEnv, CheckExtras, Refusal } from './effect-check.ts';
-import { resolvePlaceholders } from './effect-placeholders.ts';
+import { checkEarly, checkEffect } from './effect-check.ts';
+import type { CheckEnv, CheckExtras, PlannedVerdict, Refusal } from './effect-check.ts';
+import { bodyOf, refsOf, unresolvedEnd } from './effect-body.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import { gather } from './effect-gather.ts';
 import { reviewFor } from './effect-review.ts';
@@ -14,8 +13,8 @@ import { appendLedger, entryFor, patchSlot } from '@better-effect/zf-state';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
+import { noteApplied } from './effect-applied.ts';
 import { retryLine, writeRetrying } from './effect-retry.ts';
-import { resolvedPathOf } from '@better-effect/zf-work-order';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 
@@ -26,16 +25,6 @@ const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'tests-ready',
   'implementation-ready',
 ]);
-const BODY_OF: Readonly<Partial<Record<ResultEffect['kind'], 'bodyFile' | 'file'>>> = Object.freeze(
-  {
-    comment: 'bodyFile',
-    'edit-issue-body': 'bodyFile',
-    'edit-pr-body': 'bodyFile',
-    'open-pr': 'bodyFile',
-    'file-issue': 'bodyFile',
-    review: 'file',
-  },
-);
 const BLOCKED: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
 
 export function isGuarded(effect: ResultEffect): boolean {
@@ -44,17 +33,6 @@ export function isGuarded(effect: ResultEffect): boolean {
 }
 
 export type Stop = { readonly end: EffectEnd } | undefined;
-
-function refsOf(ledger: readonly LedgerEntry[]): LedgerRefs {
-  const issues = new Map<string, number>();
-  const urls = new Map<number, string>();
-  for (const entry of ledger.filter((item) => item.phase === 'done')) {
-    const { key, issue, url } = entry.receipt;
-    if (key !== undefined && issue !== undefined) issues.set(key, issue);
-    if (url !== undefined) urls.set(entry.index, url);
-  }
-  return { issues, urls };
-}
 
 export function currentRun(d: EffectDeps, i: EffectInput): RunRecord {
   const slot = d.state.get().slots.find((item) => item.slot === i.slot);
@@ -95,33 +73,7 @@ function record(
   });
 }
 
-function bodyNameOf(effect: ResultEffect): string | undefined {
-  if (BODY_OF[effect.kind] === undefined) return undefined;
-  if ('bodyFile' in effect) return effect.bodyFile;
-  return 'file' in effect ? effect.file : undefined;
-}
-
-function bodyOf(
-  d: EffectDeps,
-  i: EffectInput,
-  effect: ResultEffect,
-  refs: LedgerRefs,
-): Op<
-  string | { readonly unresolved: readonly string[] } | { readonly missing: string },
-  StateError
-> {
-  const name = bodyNameOf(effect);
-  return op<{ errors: StateError }>('effect-body')(async (ctx) => {
-    if (name === undefined) return '';
-    const inside = path.relative(i.run.runDir, resolvedPathOf(i.run.runDir, name));
-    const found = await ctx.use(d.files.read(i.run.runDir, inside));
-    if (found === undefined) return { missing: name };
-    const resolved = resolvePlaceholders(found, refs);
-    return 'text' in resolved ? resolved.text : { unresolved: resolved.unresolved };
-  });
-}
-
-function extrasOf(
+export function extrasOf(
   d: EffectDeps,
   i: EffectInput,
   effect: ResultEffect,
@@ -153,13 +105,13 @@ function extrasOf(
   });
 }
 
-function refusalEnd(index: number, r: Refusal): EffectEnd {
+export function refusalEnd(index: number, r: Refusal): EffectEnd {
   return r.fail === undefined
     ? { kind: 'refused', index, why: r.why }
     : { kind: 'failed', index, cause: r.fail, retry: undefined, stop: undefined };
 }
 
-function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | undefined> {
+export function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | undefined> {
   return op('effect-gathered')(async (ctx) => {
     const got = await ctx.use(
       attempt(withBudget(() => gather(d, i), { budgets: d.budgets, wait: d.wait })),
@@ -168,7 +120,12 @@ function gathered(d: EffectDeps, i: EffectInput): Op<Gathered | undefined> {
   });
 }
 
-function invalidEnd(d: EffectDeps, run: RunRecord, index: number, why: string): Op<EffectEnd> {
+export function invalidEnd(
+  d: EffectDeps,
+  run: RunRecord,
+  index: number,
+  why: string,
+): Op<EffectEnd> {
   return op('effect-invalid-transition')(async (ctx) => {
     const owner = await ctx.use(attempt(readOwner(d.tracker, run)));
     if (owner.kind === 'ok' && owner.value.kind === 'lost') {
@@ -197,11 +154,17 @@ export function failedEnd(index: number, cause: string, retry?: string): EffectE
   return { kind: 'failed', index, cause, retry, stop: undefined };
 }
 
-function checkStep(
+export interface Early {
+  readonly changed: boolean;
+  readonly planned: PlannedVerdict | undefined;
+}
+
+export function checkStep(
   s: Step,
   g: Gathered,
   body: string,
   hadIntent: boolean,
+  early?: Early,
 ): Op<EffectEnd | undefined> {
   return op('effect-check')(async (ctx) => {
     const extras = await ctx.use(
@@ -216,7 +179,10 @@ function checkStep(
       table: s.d.table,
       extras,
     };
-    const verdict = checkEffect(s.effect, env);
+    const verdict =
+      early === undefined
+        ? checkEffect(s.effect, env)
+        : checkEarly(s.effect, { ...env, planned: early.planned }, early.changed);
     if (verdict === undefined) return undefined;
     return verdict.invalid
       ? ctx.use(invalidEnd(s.d, s.run, s.index, verdict.why))
@@ -281,6 +247,7 @@ function writeStep(
         receipt: done.receipt,
       }),
     );
+    await ctx.use(noteApplied(d, i, index, effect));
     await ctx.use(record(d, i, index, done.receipt));
     await ctx.use(d.attempts.clear(i.order.issue.number, `${effect.kind}-${String(index)}`));
     if (effect.kind === 'push') await ctx.use(d.beatNow());
@@ -313,6 +280,7 @@ function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void, StateE
           receipt,
         }),
       );
+      await ctx.use(noteApplied(s.d, s.i, s.index, s.effect));
     }
     await ctx.use(record(s.d, s.i, s.index, receipt));
   });
@@ -330,22 +298,8 @@ function afterIntent(s: Step, job: WriteJob): Op<boolean, StateError> {
 function guardStep(s: Step, g: Gathered, first: { guarded: boolean }): EffectEnd | undefined {
   if (!isGuarded(s.effect) || first.guarded) return undefined;
   first.guarded = true;
-  const cause = guardOf(s.d, s.i, s.run, g);
+  const cause = guardOf(s.d, s.i, s.run, g, s.ledger);
   return cause === undefined ? undefined : failedEnd(s.index, cause);
-}
-
-function unresolvedEnd(
-  index: number,
-  body: { readonly unresolved: readonly string[] } | { readonly missing: string },
-): EffectEnd {
-  return {
-    kind: 'refused',
-    index,
-    why:
-      'missing' in body
-        ? `${body.missing} does not exist in the run folder`
-        : `unresolved placeholders ${body.unresolved.join(' ')}`,
-  };
 }
 
 export function precheck(s: Step): Op<EffectEnd | undefined, StateError> {

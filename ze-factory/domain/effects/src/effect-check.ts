@@ -4,6 +4,7 @@ import {
   checkCloseComment,
   checkLabel,
   checkMarkerBody,
+  checkMarkerLine,
   checkNewIssue,
   checkPrBody,
   checkReviewFile,
@@ -14,6 +15,7 @@ import type { Gathered } from './effect-gather.ts';
 import { reviewProblem } from './effect-review.ts';
 import type { ReviewRead } from './effect-review.ts';
 import type { EffectOf } from './effect-types.ts';
+import type { MarkerKey } from './effect-checks.ts';
 import {
   approvedVerdict,
   markerKeyOfLine,
@@ -21,7 +23,7 @@ import {
   eventMarkersOf,
 } from '@better-effect/zf-process-rules';
 import type { TransitionTable } from '@better-effect/zf-process-rules';
-import { checkClose, checkSwap } from './transitions.ts';
+import { checkClose, checkSwap, swapStart } from './transitions.ts';
 import type { RowCheck } from './transitions.ts';
 
 export interface Refusal {
@@ -39,6 +41,10 @@ export interface CheckExtras {
   readonly login: string;
   readonly review: ReviewRead | undefined;
 }
+export interface PlannedVerdict {
+  readonly approved: boolean;
+  readonly round: number;
+}
 export interface CheckEnv {
   readonly index: number;
   readonly state: Gathered['facts']['state'];
@@ -47,6 +53,7 @@ export interface CheckEnv {
   readonly before: readonly ResultEffect[];
   readonly table: TransitionTable;
   readonly extras: CheckExtras;
+  readonly planned?: PlannedVerdict | undefined;
 }
 type Verdict = Refusal | undefined;
 type Check = (e: ResultEffect, env: CheckEnv) => Verdict;
@@ -71,17 +78,22 @@ function noMarkerWhy(marker: string, env: CheckEnv): string {
   return `${marker} is no marker${text}; use one of: ${keys}`;
 }
 
-function checkComment(e: EffectOf<'comment'>, env: CheckEnv): Verdict {
+function wantedOn(key: MarkerKey | 'none', env: CheckEnv): 'pr' | 'issue' {
+  const verdict = key === 'verdict-approved' || key === 'verdict-changes-requested';
+  return verdict && (env.state === 'red-review' || env.state === 'code-review') ? 'pr' : 'issue';
+}
+
+function checkComment(e: EffectOf<'comment'>, env: CheckEnv, full = true): Verdict {
   const key = e.marker === 'none' ? 'none' : markerKeyNamed(e.marker);
   if (key === undefined) return refuse(noMarkerWhy(e.marker, env));
   if (key !== 'none' && !eventMarkersOf(env.state, env.table).has(key)) {
     return refuse(`${key} is no event of ${env.state}; use one of: ${allowedKeysOf(env)}`);
   }
-  const verdict = key === 'verdict-approved' || key === 'verdict-changes-requested';
-  const want =
-    verdict && (env.state === 'red-review' || env.state === 'code-review') ? 'pr' : 'issue';
+  const want = wantedOn(key, env);
   if (e.on !== want) return refuse(`${key} goes on the ${want}, not on the ${e.on}`);
-  return refuse(checkMarkerBody(key, env.body, env.g.facts));
+  return refuse(
+    full ? checkMarkerBody(key, env.body, env.g.facts) : checkMarkerLine(key, env.body),
+  );
 }
 
 function checkOpenPr(e: EffectOf<'open-pr'>, env: CheckEnv): Verdict {
@@ -101,9 +113,8 @@ function jsonOf(text: string): unknown {
   return parsed.kind === 'ok' ? parsed.value : undefined;
 }
 
-function verdictOf(
-  env: CheckEnv,
-): { readonly approved: boolean; readonly round: number } | undefined {
+function verdictOf(env: CheckEnv): PlannedVerdict | undefined {
+  if (env.planned !== undefined) return env.planned;
   const posted = env.g.markers.findLast(
     (marker) => marker.key === 'verdict-approved' || marker.key === 'verdict-changes-requested',
   );
@@ -234,4 +245,28 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
 
 export function checkEffect(effect: ResultEffect, env: CheckEnv): Verdict {
   return CHECKS[effect.kind]?.(effect, env);
+}
+
+const EARLY_KINDS: readonly EffectKind[] = Object.freeze([
+  'add-label',
+  'remove-label',
+  'edit-issue-body',
+  'rerun-verdict',
+  'enqueue-pr',
+  'file-issue',
+  'verdict-status',
+]);
+
+function checkEarlyStatic(effect: ResultEffect, env: CheckEnv): Verdict {
+  if (effect.kind === 'comment') return checkComment(effect, env, false);
+  if (effect.kind === 'swap-state-label') {
+    const row = swapStart(effect, env.state, env.table, swapFactsOf(env.g, []));
+    return 'kind' in row ? fromRow(row) : undefined;
+  }
+  if (effect.kind === 'close-issue') return refuse(checkCloseComment(effect, verdictIndex(env)));
+  return EARLY_KINDS.includes(effect.kind) ? checkEffect(effect, env) : undefined;
+}
+
+export function checkEarly(effect: ResultEffect, env: CheckEnv, changed: boolean): Verdict {
+  return changed ? checkEarlyStatic(effect, env) : checkEffect(effect, env);
 }

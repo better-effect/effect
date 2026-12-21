@@ -1,0 +1,172 @@
+import { describe, expect, it } from '@rstest/core';
+import type { ResultEffect } from '@better-effect/zf-model';
+import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
+import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL, SAMPLE_SHA } from '@better-effect/zf-testkit';
+import {
+  BODIES,
+  GOOD_STATUS,
+  openPull,
+  PULL,
+  reviewSeed,
+  review,
+  status,
+  swap,
+  verdict,
+  writes,
+} from './review-kit.ts';
+
+describe('upfront checks: unit tests generated from this BDD description: Given a result with several effects, When one effect has a bad shape or a bad reference, Then the result is refused with the text of that effect before any effect is written, and a result with no bad effect is written as before', () => {
+  it('[UPF-01] a good four-effect review result is written in order (valid)', async () => {
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
+    const end = await runBench(bench, BODIES);
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 4 });
+    expect(writes(bench)).toStrictEqual([
+      'postReview',
+      'postComment',
+      'setVerdictStatus',
+      'swapLabel',
+    ]);
+  });
+
+  it('[UPF-02] a bad status description at the third effect writes nothing and keeps the refusal text (invalid)', async () => {
+    const bench = seedBench(reviewSeed([review, verdict, status('CHANGES_REQUESTED'), swap]));
+    const end = await runBench(bench, BODIES);
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 2,
+      why: 'the description is <APPROVED|NOT READY|CHANGES REQUESTED> round <n> by <model>',
+    });
+    expect(writes(bench)).toStrictEqual([]);
+    expect(bench.tracker.commentsOf(PULL)).toStrictEqual([]);
+  });
+
+  it('[UPF-03] a bad effect at the first position writes nothing (invalid)', async () => {
+    const bad: ResultEffect = { kind: 'review', file: 'missing.json' };
+    const bench = seedBench(reviewSeed([bad, verdict, status(GOOD_STATUS), swap]));
+    const end = await runBench(bench, BODIES);
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 0,
+      why: 'missing.json does not exist in the run folder',
+    });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[UPF-04] a bad effect in the middle writes nothing (invalid)', async () => {
+    const wrongRound = `VERDICT: CHANGES_REQUESTED\nROUND: 2\nstage=code-review round=2 reviewer=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`;
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
+    const end = await runBench(bench, { ...BODIES, 'bodies/verdict.md': wrongRound });
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 1,
+      why: 'line 2 must be ROUND: 1, it is ROUND: 2',
+    });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[UPF-05] a bad effect at the last position writes nothing (invalid)', async () => {
+    const lastBad: ResultEffect = { kind: 'add-label', label: 'bogus' };
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), lastBad]));
+    const end = await runBench(bench, BODIES);
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 3,
+      why: 'bogus is not a label a result may add',
+    });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[UPF-06] a status that disagrees with the verdict this result posts is refused before the verdict is posted (invalid)', async () => {
+    const wrongWord = status(`APPROVED round 1 by ${SAMPLE_MODEL}`);
+    const bench = seedBench(reviewSeed([review, verdict, wrongWord, swap]));
+    const end = await runBench(bench, BODIES);
+    expect(end).toMatchObject({ kind: 'refused', index: 2 });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[UPF-07] a placeholder that points at no earlier effect is refused before any write (invalid)', async () => {
+    const bench = seedBench({
+      state: 'plan',
+      labels: ['stage:plan'],
+      effects: [
+        { kind: 'add-label', label: 'wait:owner' },
+        { kind: 'edit-issue-body', bodyFile: 'bodies/b.md' },
+      ],
+    });
+    const end = await runBench(bench, { 'bodies/b.md': 'see {{url:5}}' });
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 1,
+      why: 'unresolved placeholders {{url:5}}',
+    });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[UPF-08] a placeholder that points at an earlier effect of the result waits for its receipt and is resolved (valid)', async () => {
+    const bench = seedBench({
+      state: 'plan',
+      labels: ['stage:plan'],
+      effects: [
+        { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'bodies/a.md' },
+        { kind: 'edit-issue-body', bodyFile: 'bodies/b.md' },
+      ],
+    });
+    const end = await runBench(bench, { 'bodies/a.md': 'note', 'bodies/b.md': 'see {{url:0}}' });
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
+    expect(bench.tracker.issueOf(SAMPLE_ISSUE)?.body).toContain('#issuecomment-');
+  });
+
+  it('[UPF-09] a snapshot that cannot be read leaves the checks to the single effects (exceptional)', async () => {
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
+    for (let n = 0; n < 8; n += 1) bench.tracker.failNext('issue', 'outage');
+    const end = await runBench(bench, BODIES);
+    expect(end).toMatchObject({ kind: 'failed', cause: 'snapshot-unreadable' });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[UPF-10] a marker that needs the PR to be ready is not refused for the draft state before the mark-pr-ready of the same result (valid)', async () => {
+    const ready = `GREEN READY round=1 worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} sha=${SAMPLE_SHA}`;
+    const effects: readonly ResultEffect[] = [
+      { kind: 'mark-pr-ready' },
+      { kind: 'comment', on: 'issue', marker: 'implementation-ready', bodyFile: 'bodies/ready.md' },
+    ];
+    const bench = seedBench({
+      state: 'green',
+      labels: ['stage:green'],
+      effects,
+      pulls: [{ ...openPull(), draft: true }],
+      run: { pull: PULL },
+    });
+    const end = await runBench(bench, { 'bodies/ready.md': ready });
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 2 });
+    expect(writes(bench)).toStrictEqual(['markReady', 'postComment']);
+  });
+
+  it('[UPF-11] a bad marker line is refused up front even when a push comes before it (invalid)', async () => {
+    const effects: readonly ResultEffect[] = [
+      { kind: 'push' },
+      { kind: 'comment', on: 'issue', marker: 'tests-ready', bodyFile: 'bodies/ready.md' },
+    ];
+    const bench = seedBench({ state: 'red', labels: ['stage:red'], effects });
+    const end = await runBench(bench, { 'bodies/ready.md': 'PLAN READY round=1' });
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 1,
+      why: 'the first line is not a tests-ready marker',
+    });
+    expect(bench.git.pushes).toStrictEqual([]);
+  });
+
+  it('[UPF-12] a wrong swap row is refused up front even when a comment comes before it (invalid)', async () => {
+    const badSwap: ResultEffect = {
+      kind: 'swap-state-label',
+      from: 'code-review',
+      to: 'green',
+      row: 'no-such-row',
+    };
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), badSwap]));
+    const end = await runBench(bench, BODIES);
+    expect(end).toMatchObject({ kind: 'refused', index: 3 });
+    expect(writes(bench)).toStrictEqual([]);
+  });
+});

@@ -2,7 +2,9 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { entryFor, readLedger } from '@better-effect/zf-state';
 import type { LedgerEntry } from '@better-effect/zf-state';
+import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
+import { upfront } from './effect-upfront.ts';
 import { currentRun, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
@@ -94,10 +96,19 @@ function beforeEffect(s: Step, released: boolean): Op<Before, StateError> {
 
 export function runEffects(d: EffectDeps, i: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
+    const changed = await ctx.use(changedApplied(d, i));
+    if (changed !== undefined) return changed;
+    const effects = i.result.effects;
+    const start = currentRun(d, i).effectsDone;
+    if (start < effects.length) {
+      const lost = await ctx.use(gateBefore(d, currentRun(d, i), start));
+      if (lost !== undefined) return lost;
+      const refused = await ctx.use(upfront(d, i));
+      if (refused !== undefined) return refused;
+    }
     const first = { guarded: false };
     let released = i.run.finish.released;
-    const effects = i.result.effects;
-    for (let index = currentRun(d, i).effectsDone; index < effects.length; index += 1) {
+    for (let index = start; index < effects.length; index += 1) {
       const effect = effects[index];
       if (effect === undefined) break;
       const run = currentRun(d, i);
