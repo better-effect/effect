@@ -3,7 +3,8 @@ import { panic, run } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import { HOME_VARIABLE, serialLock } from '@better-effect/zf-model';
 import { SAMPLE_SHA, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
-import type { FakeGit, GitSeed } from '@better-effect/zf-testkit';
+import { fakeExec } from '@better-effect/zf-testkit';
+import type { ExecRule, FakeExec, FakeGit, GitSeed } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { gatingOf, runnerOf } from '../src/wiring-gating.ts';
@@ -18,18 +19,31 @@ function contextOf(
     readonly startSha?: string;
     readonly env?: Readonly<Record<string, string>>;
     readonly texts?: Readonly<Record<string, string>>;
+    readonly node?: string;
+    readonly pnpm?: string;
+    readonly rules?: readonly ExecRule[];
   } = {},
-): { readonly c: WiringContext; readonly fake: FakeGit; readonly calls: () => number } {
+): {
+  readonly c: WiringContext;
+  readonly fake: FakeGit;
+  readonly calls: () => number;
+  readonly exec: FakeExec;
+} {
   const base = testDeps({
     state: { ...sampleState(), startSha: over.startSha ?? SAMPLE_SHA },
     ...(over.texts === undefined ? {} : { texts: over.texts }),
     git: { remote: TREES, ...over.git },
   });
+  const exec = fakeExec([
+    ...(over.rules ?? []),
+    { match: ['node', '--version'], output: { stdout: `${over.node ?? 'v22.1.0'}\n` } },
+    { match: ['pnpm', '--version'], output: { stdout: `${over.pnpm ?? '10.2.0'}\n` } },
+  ]);
   const memory = newMemory();
   memory.cleanAtStart = over.clean ?? true;
   const c: WiringContext = {
     plan: base.plan,
-    deps: { ...base.deps, env: over.env ?? {} },
+    deps: { ...base.deps, env: over.env ?? {}, exec },
     core: base.core,
     tracker: base.tracker,
     git: base.git,
@@ -44,6 +58,7 @@ function contextOf(
     c,
     fake: base.git,
     calls: () => base.git.calls.filter((call) => call.method === 'revParse').length,
+    exec,
   };
 }
 
@@ -52,10 +67,12 @@ async function valueOf<A>(operation: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file', () => {
+describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, the Node version and the pnpm version are part of it, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file', () => {
   it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
     const { c } = contextOf();
-    expect(await valueOf(runnerOf(c)())).toBe('agent-director=tree-a\npick=tree-b');
+    expect(await valueOf(runnerOf(c)())).toBe(
+      'node=v22.1.0\npnpm=10.2.0\nagent-director=tree-a\npick=tree-b',
+    );
   });
 
   it('[ADWG-02] the fingerprint is undefined when the start commit is empty or the main clone was not clean at the start (invalid)', async () => {
@@ -82,6 +99,32 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(calls()).toBe(2);
   });
 
+  it('[ADWG-07] a changed Node version or a changed pnpm version gives another fingerprint (valid)', async () => {
+    const base = await valueOf(runnerOf(contextOf().c)());
+    const node = await valueOf(runnerOf(contextOf({ node: 'v24.0.0' }).c)());
+    const pnpm = await valueOf(runnerOf(contextOf({ pnpm: '11.0.0' }).c)());
+    expect(node).toBe('node=v24.0.0\npnpm=10.2.0\nagent-director=tree-a\npick=tree-b');
+    expect(pnpm).toBe('node=v22.1.0\npnpm=11.0.0\nagent-director=tree-a\npick=tree-b');
+    expect([...new Set([base, node, pnpm])]).toHaveLength(3);
+  });
+
+  it('[ADWG-08] the versions are read once through the exec port and a version that cannot be read turns the cache off (exceptional)', async () => {
+    const once = contextOf();
+    const runner = runnerOf(once.c);
+    await valueOf(runner());
+    await valueOf(runner());
+    expect(once.exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual([
+      'node --version',
+      'pnpm --version',
+    ]);
+    const noNode = contextOf({ rules: [{ match: ['node', '--version'], error: 'failed' }] });
+    expect(await valueOf(runnerOf(noNode.c)())).toBeUndefined();
+    const noPnpm = contextOf({ rules: [{ match: ['pnpm', '--version'], output: { code: 1 } }] });
+    expect(await valueOf(runnerOf(noPnpm.c)())).toBeUndefined();
+    const empty = contextOf({ pnpm: '' });
+    expect(await valueOf(runnerOf(empty.c)())).toBeUndefined();
+  });
+
   it('[ADWG-05] the gate runtime holds the queue of the loop, and a pass that one slot saves is reused by another slot of the same process (valid)', async () => {
     const { c } = contextOf({ env: { [HOME_VARIABLE]: '/runner-home' } });
     const gating = gatingOf(c);
@@ -91,6 +134,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
       config: 'c',
       head: 'h',
       base: 'b',
+      modules: 'm',
       runner: 'r',
       passedAt: 1,
       issue: 2,
@@ -144,6 +188,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
           config: 'c',
           head: 'h',
           base: 'b',
+          modules: 'm',
           runner: 'r',
           passedAt: 1,
           issue: 2,

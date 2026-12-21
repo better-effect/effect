@@ -9,6 +9,7 @@ export interface GatePass {
   readonly config: string;
   readonly head: string;
   readonly base: string;
+  readonly modules: string;
   readonly runner: string;
   readonly passedAt: number;
   readonly issue: number;
@@ -19,6 +20,7 @@ export interface PassKey {
   readonly config: string;
   readonly head: string;
   readonly base: string;
+  readonly modules: string;
   readonly runner: string;
 }
 export interface PassConfigInput {
@@ -44,6 +46,12 @@ export function configHashOf(
     .digest('hex');
 }
 
+export const MODULES_FILE = 'node_modules/.modules.yaml';
+
+export function modulesHashOf(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
 export function passConfigOf(gate: GateName, input: PassConfigInput): string | undefined {
   const command = GATE_COMMANDS[gate];
   if (command === undefined || !CACHED_GATES.includes(gate)) return undefined;
@@ -61,6 +69,7 @@ function sameKey(pass: GatePass, key: PassKey): boolean {
     pass.config === key.config &&
     pass.head === key.head &&
     pass.base === key.base &&
+    pass.modules === key.modules &&
     pass.runner === key.runner
   );
 }

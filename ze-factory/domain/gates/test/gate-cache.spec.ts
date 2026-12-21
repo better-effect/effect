@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { ok } from '@better-effect/kernel';
+import { err, ok } from '@better-effect/kernel';
+import { StateError } from '@better-effect/zf-model';
 import { FAKE_SHA } from '@better-effect/zf-testkit';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { FakeGit } from '@better-effect/zf-testkit';
@@ -187,6 +188,37 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     });
     const fresh = await gate({ runner: RUNNER, input: { slot: 'mbp-worker-2' } });
     expect(fresh.result).toMatchObject({ kind: 'pass', notes: [] });
+  });
+
+  it('[GPS-19] a changed installed state misses, an unchanged one hits, and a worktree without the installed-state file runs every gate with no cache (valid, invalid)', async () => {
+    const passes = memoryPassStore();
+    const seed = await gate({ runner: RUNNER, passes, modules: 'layout: a' });
+    expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
+    const same = await gate({ runner: RUNNER, passes, modules: 'layout: a' });
+    expect(same.result.kind === 'pass' ? same.result.notes : []).toHaveLength(3);
+    const changed = await gate({ runner: RUNNER, passes, modules: 'layout: b' });
+    expect(changed.result).toMatchObject({ kind: 'pass', notes: [] });
+    const before = (await storedGatesOf(changed.s)).length;
+    const none = await gate({ runner: RUNNER, passes, modules: null });
+    expect(none.result).toMatchObject({ kind: 'pass', notes: [] });
+    expect(await storedGatesOf(none.s)).toHaveLength(before);
+    expect(gateNamesOf(none.s)).toContain('preflight');
+  });
+
+  it('[GPS-20] an installed-state file that cannot be read means no cache for the run (exceptional)', async () => {
+    const made = setup({ runner: RUNNER, modules: 'layout: a' });
+    const broken = {
+      ...made,
+      deps: {
+        ...made.deps,
+        readText: (file: string) => async () => {
+          await Promise.resolve();
+          return err(new StateError({ message: 'unreadable', file, problems: ['unreadable'] }));
+        },
+      },
+    };
+    expect((await again(broken)).kind).toBe('pass');
+    expect(await storedGatesOf(broken)).toStrictEqual([]);
   });
 
   it('[GPS-10] the git state that the cache needs cannot be read: the gate runs without the cache (exceptional)', async () => {

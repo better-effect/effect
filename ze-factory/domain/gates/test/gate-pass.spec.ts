@@ -22,6 +22,7 @@ function passOf(patch: Partial<GatePass> = {}): GatePass {
     config: 'c1',
     head: 'h1',
     base: 'b1',
+    modules: 'm1',
     runner: 'r1',
     passedAt: NOW,
     issue: 7,
@@ -69,15 +70,23 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     expect(Object.keys(GATE_COMMANDS).toSorted()).toStrictEqual([...CACHED_GATES].toSorted());
   });
 
-  it('[GPS-13] a pass is found by the gate, the config, the head, the base and the runner together, and by nothing less (valid, invalid)', () => {
+  it('[GPS-13] a pass is found by the gate, the config, the head, the base, the installed state and the runner together, and by nothing less (valid, invalid)', () => {
     const passes = [passOf()];
-    const key = { gate: 'vocabulary', config: 'c1', head: 'h1', base: 'b1', runner: 'r1' } as const;
+    const key = {
+      gate: 'vocabulary',
+      config: 'c1',
+      head: 'h1',
+      base: 'b1',
+      modules: 'm1',
+      runner: 'r1',
+    } as const;
     expect(foundPass(passes, key)).toBe(passes[0]);
     for (const miss of [
       { gate: 'preflight' },
       { config: 'c2' },
       { head: 'h2' },
       { base: 'b2' },
+      { modules: 'm2' },
       { runner: 'r2' },
     ] as const) {
       expect(foundPass(passes, { ...key, ...miss })).toBeUndefined();

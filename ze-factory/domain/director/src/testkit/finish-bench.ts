@@ -178,7 +178,8 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       ended.push({ slot, transcript });
       return async () => Promise.resolve(ok(seed.endOutcome ?? 'ended'));
     },
-    readText: () => async () => Promise.resolve(ok(undefined)),
+    readText: (file) => async () =>
+      Promise.resolve(ok(file.endsWith('/.modules.yaml') ? 'layout: bench' : undefined)),
     exists: () => async () => Promise.resolve(ok(false)),
     gating,
     running,

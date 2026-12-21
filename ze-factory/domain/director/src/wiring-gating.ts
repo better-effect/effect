@@ -5,10 +5,30 @@ import { attempt } from '@better-effect/zf-model';
 import type { GateRuntime } from './finish-types.ts';
 import type { WiringContext } from './loop-context.ts';
 
+const TOOLCHAIN: readonly string[] = Object.freeze(['node', 'pnpm']);
+const VERSION_TIMEOUT_MS = 60_000;
+
 function treeOf(c: WiringContext, startSha: string, file: string): Op<string | undefined> {
   return op('wiring-runner-tree')(async (ctx) => {
     const tree = await ctx.use(attempt(c.git.revParse(`${startSha}:${file}`, c.plan.mainClone)));
     return tree.kind === 'ok' && tree.value !== undefined ? `${file}=${tree.value}` : undefined;
+  });
+}
+
+function versionOf(c: WiringContext, tool: string): Op<string | undefined> {
+  return op('wiring-runner-version')(async (ctx) => {
+    const ran = await ctx.use(
+      attempt(
+        c.deps.exec({
+          command: tool,
+          args: ['--version'],
+          cwd: c.plan.mainClone,
+          timeout: VERSION_TIMEOUT_MS,
+        }),
+      ),
+    );
+    const version = ran.kind === 'ok' && ran.value.code === 0 ? ran.value.stdout.trim() : '';
+    return version === '' ? undefined : `${tool}=${version}`;
   });
 }
 
@@ -17,6 +37,11 @@ function fingerprintOf(c: WiringContext): Op<string | undefined> {
     const { startSha } = c.cell.get();
     if (startSha === '' || !c.memory.cleanAtStart) return undefined;
     const lines: string[] = [];
+    for (const tool of TOOLCHAIN) {
+      const line = await ctx.use(versionOf(c, tool));
+      if (line === undefined) return undefined;
+      lines.push(line);
+    }
     for (const file of c.plan.config.selfPaths) {
       const line = await ctx.use(treeOf(c, startSha, file));
       if (line === undefined) return undefined;

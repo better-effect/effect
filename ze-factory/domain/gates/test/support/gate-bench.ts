@@ -39,6 +39,8 @@ export const LINT_ARGS = ['nx', 'run', 'tools:changed-lint', '--output-style=sta
 export const MAIN_SHA = 'a'.repeat(40);
 export const RUNNER = 'runner-tree-1';
 export const NOW = 1_800_000_000_000;
+export const MODULES_FILE = `${WORKTREE}/node_modules/.modules.yaml`;
+export const MODULES_TEXT = 'layout: default';
 
 export function text(value: string | undefined): () => Op<string | undefined, StateError> {
   return () => async () => Promise.resolve(ok(value));
@@ -61,6 +63,7 @@ export interface Setup {
   readonly rules?: readonly ExecRule[];
   readonly git?: GitSeed;
   readonly files?: Readonly<Record<string, string>>;
+  readonly modules?: string | null;
   readonly input?: Partial<GateInput>;
   readonly env?: Readonly<Record<string, string>>;
   readonly present?: readonly string[];
@@ -83,7 +86,12 @@ export function setup(s: Setup = {}): Made {
   const git = fakeGit({ commits: 1, remote: { 'origin/main': MAIN_SHA }, ...s.git });
   const log = fakeLog();
   const passes = s.passes ?? memoryPassStore();
-  const files: Readonly<Record<string, string>> = { [LINT_FILE]: LINT_LOG, ...s.files };
+  const modules = s.modules === undefined ? MODULES_TEXT : s.modules;
+  const files: Readonly<Record<string, string>> = {
+    [LINT_FILE]: LINT_LOG,
+    ...(modules === null ? {} : { [MODULES_FILE]: modules }),
+    ...s.files,
+  };
   const deps: GateDeps = {
     exec,
     git: s.tweak === undefined ? git : s.tweak(git),

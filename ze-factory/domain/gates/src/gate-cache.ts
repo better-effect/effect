@@ -1,7 +1,14 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import { foundPass, passConfigOf, passedEarlierLine } from './gate-pass.ts';
+import path from 'node:path';
+import {
+  MODULES_FILE,
+  foundPass,
+  modulesHashOf,
+  passConfigOf,
+  passedEarlierLine,
+} from './gate-pass.ts';
 import type { GatePass, PassKey } from './gate-pass.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateName } from './gate-parse.ts';
@@ -19,6 +26,13 @@ function baseOf(g: Gate): Op<string | undefined> {
     return base.kind === 'ok' && status.kind === 'ok' && status.value.length === 0
       ? base.value
       : undefined;
+  });
+}
+
+function modulesOf(g: Gate): Op<string | undefined> {
+  return op('gate-cache-modules')(async (ctx) => {
+    const text = await ctx.use(attempt(g.d.readText(path.join(g.i.worktree, MODULES_FILE))));
+    return text.kind === 'ok' && text.value !== undefined ? modulesHashOf(text.value) : undefined;
   });
 }
 
@@ -49,6 +63,7 @@ function remember(g: Gate, key: PassKey): Op<void> {
     if (g.i.stopped()) return;
     const [base, head] = [await ctx.use(baseOf(g)), await ctx.use(headOf(g))];
     if (base !== key.base || head !== key.head) return;
+    if ((await ctx.use(modulesOf(g))) !== key.modules) return;
     const now = g.d.now();
     await ctx.use(
       g.d.passes.save({ ...key, passedAt: now, issue: g.i.issue, runId: g.i.runID }, now),
@@ -62,10 +77,16 @@ export function cachedStep(g: Gate, name: GateName, head: string, step: Op<Step>
     const { runner } = g.d;
     const base =
       config === undefined || runner === undefined ? undefined : await ctx.use(baseOf(g));
-    if (config === undefined || runner === undefined || base === undefined) {
+    const modules = base === undefined ? undefined : await ctx.use(modulesOf(g));
+    if (
+      config === undefined ||
+      runner === undefined ||
+      base === undefined ||
+      modules === undefined
+    ) {
       return { step: await ctx.use(step), note: undefined };
     }
-    const key: PassKey = { gate: name, config, head, base, runner };
+    const key: PassKey = { gate: name, config, head, base, modules, runner };
     const found = foundPass(await ctx.use(g.d.passes.read()), key);
     if (found !== undefined) return reused(g, found);
     const ran = await ctx.use(step);
