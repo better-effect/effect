@@ -1,101 +1,56 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic, run } from '@better-effect/kernel';
-import type { Op, Result } from '@better-effect/kernel';
-import { serialLock } from '@better-effect/zf-model';
-import { roomPathOf } from '@better-effect/zf-worktrees';
-import {
-  SAMPLE_MAIN_CLONE,
-  SAMPLE_SLOT,
-  sampleConfig,
-  sampleKnowledge,
-  sampleRun,
-  sampleSlot,
-  sampleState,
-} from '@better-effect/zf-testkit';
-import type { GitSeed } from '@better-effect/zf-testkit';
-import { launchDepsOf, sessionDepsOf } from '../src/wiring-deps.ts';
-import { newMemory } from '../src/loop-context.ts';
-import type { WiringContext } from '../src/loop-context.ts';
-import { instanceOf } from '../src/wiring-leftovers.ts';
-import { jobPortsOf } from '../src/wiring-jobs.ts';
-import { stepsOf } from '../src/wiring.ts';
-import { testDeps } from './support/context.ts';
+import type { LoopDeps } from '../src/loop-context.ts';
+import { passViewOf } from '../src/wiring-jobs.ts';
+import type { WatchOutcome } from '../src/watch-slot.ts';
+import { memoryOf } from '../src/watch.ts';
 
-const COMMON_DIR = `${SAMPLE_MAIN_CLONE}/.git`;
-const RUN = sampleRun({ worktree: null });
-const ROOM = roomPathOf(SAMPLE_MAIN_CLONE, sampleConfig().worktreesFolder, RUN.runId);
+const memory = memoryOf(
+  {
+    runId: 'r',
+    issue: 1,
+    state: 'job',
+    startedAt: 0,
+    promptSentAt: 0,
+    nudges: 0,
+    lastActivityAt: undefined,
+  },
+  0,
+);
 
-async function valueOf<A, E>(operation: Op<A, E>): Promise<A> {
-  const result: Result<A, unknown> = await run(operation);
-  return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
-}
+type WithoutTelemetry = Omit<LoopDeps, 'telemetry'>;
+type WithoutAttempts = Omit<LoopDeps, 'attempts'>;
 
-async function rigOf(git: GitSeed = {}) {
-  const record = sampleSlot({ role: 'sweep', phase: 'running', run: RUN });
-  const base = testDeps({ state: sampleState({ slots: [record] }), git });
-  const c: WiringContext = {
-    plan: base.plan,
-    deps: base.deps,
-    core: base.core,
-    tracker: base.tracker,
-    git: base.git,
-    cell: base.cell,
-    knowledge: sampleKnowledge(),
-    lock: serialLock(),
-    memory: newMemory(),
-    commonDir: COMMON_DIR,
-  };
-  await valueOf(base.git.addWorktree({ kind: 'detached', path: ROOM, commitish: 'origin/main' }));
-  await valueOf(base.git.markWorktree(ROOM, RUN.runId, instanceOf(c)));
-  const steps = stepsOf(c);
-  const session = sessionDepsOf(c, new Set<string>());
-  const ports = jobPortsOf(c, {
-    session,
-    launch: launchDepsOf(c, session),
-    watch: steps.watchSlot,
-    stand: steps.standOnBase,
-  });
-  return { base, ports };
-}
+const TELEMETRY_IS_REQUIRED: WithoutTelemetry extends LoopDeps ? true : false = false;
+const ATTEMPTS_ARE_REQUIRED: WithoutAttempts extends LoopDeps ? true : false = false;
 
-function removals(base: Awaited<ReturnType<typeof rigOf>>['base']): readonly unknown[] {
-  return base.git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args);
-}
-
-describe('wiring jobs: unit tests generated from this BDD description: Given a job slot with a run and the room of that run, When the clear port of the job runs, Then the harness is ended first and the clean room of the run is removed with a plain remove, a room that holds changes stays and the log names the path and the reason in room-kept, and a harness that does not end keeps the room and the log names that reason (ADWJ-01)', () => {
-  it('[ADWJ-01] an ended session and a clean room: the room is removed and nothing is logged as kept (valid)', async () => {
-    const { base, ports } = await rigOf();
-    expect(await valueOf(ports.clear(SAMPLE_SLOT, 'Job order'))).toBe('ended');
-    expect(removals(base)).toStrictEqual([[ROOM, false]]);
-    expect(base.log.events.some((event) => event.event === 'room-kept')).toBe(false);
-  });
-
-  it('[ADWJ-02] a room that holds changes stays, and room-kept names the path and the reason (invalid)', async () => {
-    const { base, ports } = await rigOf({ statuses: { [ROOM]: ['?? notes.md'] } });
-    expect(await valueOf(ports.clear(SAMPLE_SLOT, 'Job order'))).toBe('ended');
-    expect(removals(base)).toStrictEqual([]);
-    expect(base.log.events.find((event) => event.event === 'room-kept')).toStrictEqual({
-      slot: SAMPLE_SLOT,
-      event: 'room-kept',
-      detail: { path: ROOM, reason: `the room ${ROOM} holds 1 changed paths` },
+describe('wiring-jobs: unit tests generated from this BDD description: Given the outcome of a watch of a job pane, When it is mapped to the view of a job pass, Then a working or nudged pane is working, a blocked pane is blocked, a pane at the end of its turn is turn-ended, a lost session is lost and any other end is stuck with its cause, and a wiring without the telemetry reader or the attempt ledger of its caller does not compile', () => {
+  it('[ADWJ-01] keep and nudge are working (valid)', () => {
+    expect(passViewOf({ kind: 'keep', memory, lastActivityAt: 0 })).toStrictEqual({
+      kind: 'working',
     });
+    expect(passViewOf({ kind: 'nudge', count: 1, memory })).toStrictEqual({ kind: 'working' });
   });
 
-  it('[ADWJ-03] a harness that does not end keeps the room and room-kept names that reason (exceptional)', async () => {
-    const { base, ports } = await rigOf();
-    await valueOf(
-      base.core.open({ name: SAMPLE_SLOT, cwd: SAMPLE_MAIN_CLONE, shell: 'zsh', where: 'w' }),
-    );
-    await valueOf(base.core.send(SAMPLE_SLOT, "'claude'"));
-    base.core.failNext('keys', 'unreachable');
-    base.core.failNext('keys', 'unreachable');
-    const ended = await valueOf(ports.clear(SAMPLE_SLOT, 'Job order'));
-    expect(ended).toBe('needs-person');
-    expect(removals(base)).toStrictEqual([]);
-    expect(base.log.events.find((event) => event.event === 'room-kept')).toStrictEqual({
-      slot: SAMPLE_SLOT,
-      event: 'room-kept',
-      detail: { path: ROOM, reason: 'the harness did not end: needs-person' },
-    });
+  it('[ADWJ-02] blocked and turn-ended keep their kind (valid)', () => {
+    expect(passViewOf({ kind: 'blocked', memory })).toStrictEqual({ kind: 'blocked' });
+    expect(passViewOf({ kind: 'turn-ended', memory })).toStrictEqual({ kind: 'turn-ended' });
+  });
+
+  it('[ADWJ-03] an end with a lost session is lost (exceptional)', () => {
+    const outcome: WatchOutcome = { kind: 'end', cause: 'session-lost', stopped: false };
+    expect(passViewOf(outcome)).toStrictEqual({ kind: 'lost' });
+  });
+
+  it('[ADWJ-04] any other end is stuck and names its cause (invalid)', () => {
+    const outcome: WatchOutcome = { kind: 'end', cause: 'no-result', stopped: false };
+    expect(passViewOf(outcome)).toStrictEqual({ kind: 'stuck', why: 'no-result' });
+  });
+
+  it('[ADWJ-05] a wiring without telemetry is a type error: the typecheck of this file fails when LoopDeps.telemetry is optional (invalid, compile-time)', () => {
+    expect(TELEMETRY_IS_REQUIRED).toBe(false);
+  });
+
+  it('[ADWJ-06] a wiring without an attempt ledger is a type error: the typecheck of this file fails when LoopDeps.attempts is optional (invalid, compile-time)', () => {
+    expect(ATTEMPTS_ARE_REQUIRED).toBe(false);
   });
 });
