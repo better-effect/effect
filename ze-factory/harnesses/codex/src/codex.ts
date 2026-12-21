@@ -12,12 +12,10 @@ import {
   outputOf,
   plainText,
   pluginOf,
-  addDirsOf,
-  rootWordsOf,
 } from '@better-effect/zf-harness-contract';
-import type { HarnessPlace } from '@better-effect/zf-harness-contract';
 import { codexTarget, codexTelemetry } from './otel/index.ts';
 import { CODEX_BINARY } from './binary.ts';
+import { codexSandboxWords } from './codex-sandbox.ts';
 
 export const CODEX_DOCS = 'https://developers.openai.com/codex/cli';
 export const CODEX_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -41,9 +39,6 @@ export const CODEX_DISABLED_FEATURES: readonly string[] = Object.freeze([
   'in_app_browser',
 ]);
 
-const CODEX_SANDBOX = 'workspace-write';
-const CODEX_APPROVAL = 'never';
-const CODEX_NO_SANDBOX = '--dangerously-bypass-approvals-and-sandbox';
 const CHATGPT_LOGIN = 'Logged in using ChatGPT';
 const KEY_LOGIN: Readonly<RegExp> = Object.freeze(/API key/iu);
 const NOT_LOGGED_IN: Readonly<RegExp> = Object.freeze(/Not logged in/iu);
@@ -84,18 +79,6 @@ function models(exec: Exec): Op<readonly string[]> {
   });
 }
 
-function sandboxWords(place: HarnessPlace): readonly string[] {
-  if (!place.confine) return [...rootWordsOf(place, '-C'), CODEX_NO_SANDBOX];
-  return [
-    ...rootWordsOf(place, '-C'),
-    '--sandbox',
-    CODEX_SANDBOX,
-    '--ask-for-approval',
-    CODEX_APPROVAL,
-    ...addDirsOf(place),
-  ];
-}
-
 export const codexHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'codex',
@@ -117,7 +100,7 @@ export const codexHarness: HarnessFactory = (host) =>
       '-c',
       CODEX_NO_UPDATE_CHECK,
       ...CODEX_DISABLED_FEATURES.flatMap((feature) => ['--disable', feature]),
-      ...sandboxWords(place),
+      ...codexSandboxWords(place),
     ],
     startEnv: noEnv,
     exitKeys: EXIT_TWICE,

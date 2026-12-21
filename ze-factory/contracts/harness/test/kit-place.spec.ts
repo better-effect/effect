@@ -56,7 +56,7 @@ const CONFINING: HarnessFactory = withStart('writes-confined', ({ model, place }
   ...addDirsOf(place),
 ]);
 
-describe('kit place cases: unit tests generated from this BDD description: Given the contract kit and a plugin that builds its start command from a place with a root and writable folders, When the kit cases 23, 24, 25 and 26 run, Then a plugin that names the root and each writable folder as whole words passes (HCK-17), a plugin that splits a path with a space or names a path that is not the root or a writable folder fails case 23 with the path (HCK-18), a confining plugin that leaves a writable folder out or gives the same command for another writable set fails case 24 (HCK-19), and a plugin that names a path for an empty writable set or a relative path fails case 25 (HCK-20); a plugin that keeps a confining word, a writable folder or the same command for a place that is not confined fails case 26 (HCK-22), and the place helpers keep absolute paths only, without repeats (HCK-21)', () => {
+describe('kit place cases: unit tests generated from this BDD description: Given the contract kit and a plugin that builds its start command from a place with a root and writable folders, When the kit cases 23, 24, 25 and 26 run, Then a plugin that names the root and each writable folder as whole words passes (HCK-17), a plugin that splits a path with a space or names a path that is not the root or a writable folder fails case 23 with the path (HCK-18), a confining plugin that leaves a writable folder out or gives the same command for another writable set fails case 24 (HCK-19), and a plugin that names a path for an empty writable set or a relative path fails case 25 (HCK-20); a plugin that keeps a confining word, a writable folder or the same command for a place that is not confined fails case 26 (HCK-22), and the place helpers keep absolute paths only, without repeats (HCK-21); a plugin may carry a writable folder as a quoted string inside one config word, and a bare path joined into a word still fails (HCK-23)', () => {
   it('[HCK-17] a plugin that names the root and each writable folder as whole words passes the three place cases, and a plugin with no sandbox that ignores the place passes too (valid)', async () => {
     expect(await failures(CONFINING)).toStrictEqual({});
     expect(await failures(withStart('none', ({ model }) => ['-m', model]))).toStrictEqual({});
@@ -170,6 +170,34 @@ describe('kit place cases: unit tests generated from this BDD description: Given
     );
     expect(await failures(drops)).toStrictEqual({
       'HC-pi-26': 'the start command drops the root for a place that is not confined',
+    });
+  });
+
+  it('[HCK-23] a plugin that carries each writable folder as a quoted string inside one config word passes the place cases, and a plugin that joins the bare path into a word or leaves a folder out of the quoted words fails (valid, invalid)', async () => {
+    const quoted = withStart('writes-confined', ({ model, place }) => [
+      '-m',
+      model,
+      ...rootWordsOf(place, '--cwd'),
+      ...(place.confine
+        ? [
+            '-c',
+            `rules={${foldersOf(place)
+              .map((folder) => `${JSON.stringify(folder)}="write"`)
+              .join(', ')}}`,
+          ]
+        : []),
+    ]);
+    expect(await failures(quoted)).toStrictEqual({});
+    const joined = withStart('writes-confined', ({ model, place }) => [
+      '-m',
+      model,
+      ...rootWordsOf(place, '--cwd'),
+      ...foldersOf(place).map((folder) => `--add-dir=${folder}`),
+    ]);
+    expect(await failures(joined)).toStrictEqual({
+      'HC-pi-23': `the start command joins the path ${JSON.stringify(SPACED)} into the word ${JSON.stringify(`--add-dir=${SPACED}`)}`,
+      'HC-pi-24': 'the start command does not name the writable folder "/kit/run"',
+      'HC-pi-26': 'the start command does not change when the place is not confined',
     });
   });
 

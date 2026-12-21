@@ -17,6 +17,11 @@ function commandOf(plugin: HarnessPlugin, place: HarnessPlace): readonly string[
   return plugin.session.startCommand({ model: MODEL, slot: SLOT, place });
 }
 
+function namesFolder(command: readonly string[], folder: string): boolean {
+  const quoted = JSON.stringify(folder);
+  return command.some((word) => word === folder || word.includes(quoted));
+}
+
 function pathWords(command: readonly string[]): readonly string[] {
   return command.filter((word) => word.startsWith('/'));
 }
@@ -28,7 +33,10 @@ export function placeWordsCase(plugin: HarnessPlugin): string | undefined {
   if (stray !== undefined) {
     return `the start command holds the path word ${JSON.stringify(stray)}, which is neither the root nor a writable folder`;
   }
-  const joined = command.find((word) => word !== SPACED && word.includes(SPACED));
+  const quoted = JSON.stringify(SPACED);
+  const joined = command.find(
+    (word) => word !== SPACED && word.includes(SPACED) && !word.includes(quoted),
+  );
   return joined === undefined
     ? undefined
     : `the start command joins the path ${JSON.stringify(SPACED)} into the word ${JSON.stringify(joined)}`;
@@ -37,7 +45,7 @@ export function placeWordsCase(plugin: HarnessPlugin): string | undefined {
 export function placeSetCase(plugin: HarnessPlugin): string | undefined {
   if (plugin.session.sandbox !== 'writes-confined') return undefined;
   const wide = commandOf(plugin, { root: ROOT, writable: [RUN, SPACED], confine: true });
-  const missing = [RUN, SPACED].find((folder) => !wide.includes(folder));
+  const missing = [RUN, SPACED].find((folder) => !namesFolder(wide, folder));
   if (missing !== undefined) {
     return `the start command does not name the writable folder ${JSON.stringify(missing)}`;
   }
@@ -71,7 +79,7 @@ export function placeOpenCase(plugin: HarnessPlugin): string | undefined {
   if (word !== undefined) {
     return `the start command holds the confining word ${word} for a place that is not confined`;
   }
-  const folder = writable.find((each) => open.includes(each));
+  const folder = writable.find((each) => namesFolder(open, each));
   if (folder !== undefined) {
     return `the start command names the writable folder ${JSON.stringify(folder)} for a place that is not confined`;
   }
