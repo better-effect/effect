@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
 import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
 import type { DirectorConfig } from './director-config.ts';
+import type { RunTiming } from './run-timing.ts';
 
 export {
   HARNESS_ID_PATTERN,
@@ -258,6 +259,7 @@ export interface RunRecord {
   readonly screenHash: string | null;
   readonly lastWorkingAt: string | null;
   readonly unknownSince: string | null;
+  readonly timing?: RunTiming;
 }
 export interface SlotRecord {
   readonly slot: string;

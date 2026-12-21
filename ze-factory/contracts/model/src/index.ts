@@ -99,6 +99,22 @@ export type {
   UsageWord,
   WorkOrder,
 } from './documents.ts';
+export {
+  agentMsOf,
+  freshTiming,
+  isoSecondsOf,
+  roundClosed,
+  roundOpened,
+  secondsOf,
+  stepSpansOf,
+  withGates,
+  withOrder,
+  withStep,
+  withWait,
+} from './run-timing.ts';
+export type { RunTiming, StepMark, StepSpan } from './run-timing.ts';
+export { TRACE_CLASSES, traceClassOf } from './trace-class.ts';
+export type { TraceClass } from './trace-class.ts';
 export { costText, gapUsage, noSessionUsage, reportedUsage } from './usage.ts';
 export type { TokenKinds } from './usage.ts';
 export {
