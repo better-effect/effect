@@ -56,5 +56,18 @@ export function refsContract(): readonly ContractCase<ClaimRefsPort>[] {
       kind: 'exceptional',
       run: async ({ port }) => same(await valueOfOp(port.deleteRef('claim/never-made')), 'gone'),
     },
+    {
+      id: 'ADTK-26',
+      title:
+        'a claimRefs read that breaks fails with a TrackerError and the next read lists the claim',
+      kind: 'exceptional',
+      run: async ({ port, breakNext }) => {
+        await valueOfOp(port.createRef(CLAIM, SHA));
+        breakNext('claimRefs');
+        const first = await failureOfOp(port.claimRefs());
+        const second = (await valueOfOp(port.claimRefs())).some((ref) => ref.endsWith(CLAIM));
+        return same([first, second], ['tracker-error', true]);
+      },
+    },
   ];
 }

@@ -63,7 +63,7 @@ function commandOf(text: string | undefined): Parsed<readonly string[] | undefin
   return words.some((word) => word === '') ? usage('--hc needs a command') : ok(words);
 }
 
-function spaceOf(text: string | undefined): Parsed<string | undefined> {
+function placementOf(text: string | undefined): Parsed<string | undefined> {
   if (text === undefined) return ok(undefined);
   return SPACE_PATTERN.test(text) ? ok(text) : usage('--space needs the id of a space');
 }
@@ -98,8 +98,8 @@ const FIELDS: readonly Field[] = Object.freeze([
   (raw) => embed(issuesOf('--only', textOf(raw, 'only')), (only) => ({ only })),
   (raw) => embed(statesOf(textOf(raw, 'states')), (states) => ({ states })),
   (raw) => embed(jobsOf(textOf(raw, 'jobs')), (jobs) => ({ jobs })),
-  (raw) => embed(commandOf(textOf(raw, 'hc')), (hc) => ({ hc })),
-  (raw) => embed(spaceOf(textOf(raw, 'space')), (space) => ({ space })),
+  (raw) => embed(commandOf(textOf(raw, 'hc')), (hostCommand) => ({ hostCommand })),
+  (raw) => embed(placementOf(textOf(raw, 'space')), (placement) => ({ placement })),
   (raw) => embed(refOf(textOf(raw, 'base-ref')), (baseRef) => ({ baseRef })),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({
@@ -132,8 +132,8 @@ function baseOf(raw: Raw): Flags {
     only: undefined,
     states: undefined,
     jobs: [],
-    hc: undefined,
-    space: undefined,
+    hostCommand: undefined,
+    placement: undefined,
     baseRef: DEFAULT_BASE_REF,
     config: textOf(raw, 'config'),
     maxItems: undefined,

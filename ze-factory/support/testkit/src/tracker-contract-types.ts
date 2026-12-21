@@ -16,6 +16,7 @@ export interface ContractRig<Port> {
   readonly port: Port;
   readonly known: ContractKnown;
   readonly breakNext: (method: keyof Port & string) => void;
+  readonly malformNext: (method: keyof Port & string) => void;
 }
 
 export interface ContractOutcome {

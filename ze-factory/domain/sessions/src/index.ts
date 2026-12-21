@@ -48,4 +48,4 @@ export type {
 export { ensureSlots } from './sessions.ts';
 export { SETUP_FIX, slotsOf } from './slots.ts';
 export type { SlotOwner, SlotPlan } from './slots.ts';
-export { spaceOf } from './space.ts';
+export { runnerPlacement } from './placement.ts';

@@ -17,6 +17,7 @@ export interface ZfPackage {
   readonly name: string;
   readonly short: string;
   readonly dependencies: readonly string[];
+  readonly runtimeDependencies: readonly string[];
   readonly hasDependencies: boolean;
 }
 
@@ -108,6 +109,7 @@ function readPackage(root: string, folder: string): ZfPackage | undefined {
     name: parsed['name'],
     short,
     dependencies: [...namesOf(declared), ...namesOf(development)],
+    runtimeDependencies: namesOf(declared),
     hasDependencies: isRecord(declared),
   };
 }

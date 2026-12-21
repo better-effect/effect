@@ -72,7 +72,7 @@ function input(over: Partial<SummaryInput> = {}): SummaryInput {
     hold: undefined,
     repository: SAMPLE_REPOSITORY,
     host: herdrHost,
-    space: undefined,
+    placement: undefined,
     notices: NOTICES,
     ...over,
   };
@@ -189,7 +189,7 @@ describe('summary: unit tests generated from this BDD description: Given the rep
   });
 
   it('[AD-SUM-06] a known space is named in one line, an unknown space says that the sessions stay hidden and names --space, and a dry run prints neither (valid, invalid)', () => {
-    const known = summaryLines(input({ space: 'sp7' }));
+    const known = summaryLines(input({ placement: 'sp7' }));
     expect(known.filter((line) => line.startsWith('Herdr window'))).toStrictEqual([
       'Herdr window: each session shows as a tab in the space sp7.',
     ]);
@@ -197,7 +197,7 @@ describe('summary: unit tests generated from this BDD description: Given the rep
     expect(hidden.filter((line) => line.startsWith('Herdr window'))).toStrictEqual([
       'Herdr window: the sessions stay hidden. Give --space <id> to show each one as a tab.',
     ]);
-    const dry = summaryLines(input({ flags: sampleFlags({ dryRun: true }), space: 'sp7' }));
+    const dry = summaryLines(input({ flags: sampleFlags({ dryRun: true }), placement: 'sp7' }));
     expect(dry.some((line) => line.startsWith('Herdr window'))).toBe(false);
   });
 

@@ -192,7 +192,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         first: [12, 13],
         only: [14],
         jobs: ['sweep', 'heal'],
-        hc: ['node', 'stub.ts'],
+        hostCommand: ['node', 'stub.ts'],
         baseRef: 'origin/issue-3562',
         config: 'x.json',
         maxItems: 3,

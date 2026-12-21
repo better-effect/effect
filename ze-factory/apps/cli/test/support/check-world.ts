@@ -18,8 +18,8 @@ import { FAKE_HARNESS_IDS, fakeHarnesses } from '@better-effect/zf-harness-contr
 import type { FakeSeed } from '@better-effect/zf-harness-contract/testkit';
 import { coreGaps, gapsOf, herdrHost } from '@better-effect/zf-session-host-herdr';
 import type { CoreContract } from '@better-effect/zf-session-host-herdr';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 
 export const POLICY_TEXT = [
   '# Repository config: the models',

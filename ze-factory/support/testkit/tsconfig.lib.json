@@ -9,6 +9,9 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
+      "path": "../../contracts/session-host/tsconfig.lib.json"
+    },
+    {
       "path": "../../contracts/ports/tsconfig.lib.json"
     },
     {

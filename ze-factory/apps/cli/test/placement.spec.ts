@@ -5,7 +5,7 @@ import { corePort, herdrHost } from '@better-effect/zf-session-host-herdr';
 import { UsageError } from '@better-effect/zf-model';
 import { parseFlags } from '../src/flags.ts';
 import type { Answer } from '@better-effect/zf-model';
-import { ensureSlots, spaceOf } from '@better-effect/zf-sessions';
+import { ensureSlots, runnerPlacement } from '@better-effect/zf-sessions';
 import {
   result,
   scriptedCore,
@@ -15,7 +15,7 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { Rig, RigOptions } from '@better-effect/zf-sessions/testkit';
 import {
   callsOf,
@@ -63,9 +63,9 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     expect(
       parseFlags(['--space', 'sp-7']).kind === 'ok' ? parseFlags(['--space', 'sp-7']) : undefined,
     ).toMatchObject({
-      value: { space: 'sp-7' },
+      value: { placement: 'sp-7' },
     });
-    expect(parseFlags([])).toMatchObject({ value: { space: undefined } });
+    expect(parseFlags([])).toMatchObject({ value: { placement: undefined } });
     for (const args of [['--space', ''], ['--space', 'a b'], ['--space', '-x'], ['--space']]) {
       const parsed = parseFlags(args);
       expect(parsed.kind).toBe('failure');
@@ -81,17 +81,19 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
       terminals: [{ name: 'term-9', placement: 'from-terminal' }],
     });
     const env = { AGENT_DIRECTOR_SPACE: 'from-env', HC_TERMINAL_ID: 'term-9' };
-    const flagged = sampleFlags({ space: 'from-flag' });
-    expect(valueOf(await runOp(spaceOf({ flags: flagged, env, core, host: herdrHost })))).toBe(
-      'from-flag',
-    );
+    const flagged = sampleFlags({ placement: 'from-flag' });
     expect(
-      valueOf(await runOp(spaceOf({ flags: sampleFlags(), env, core, host: herdrHost }))),
+      valueOf(await runOp(runnerPlacement({ flags: flagged, env, core, host: herdrHost }))),
+    ).toBe('from-flag');
+    expect(
+      valueOf(await runOp(runnerPlacement({ flags: sampleFlags(), env, core, host: herdrHost }))),
     ).toBe('from-env');
     expect(core.calls).toHaveLength(0);
     const blank = { AGENT_DIRECTOR_SPACE: '  ', HC_TERMINAL_ID: 'term-9' };
     expect(
-      valueOf(await runOp(spaceOf({ flags: sampleFlags(), env: blank, core, host: herdrHost }))),
+      valueOf(
+        await runOp(runnerPlacement({ flags: sampleFlags(), env: blank, core, host: herdrHost })),
+      ),
     ).toBe('from-terminal');
   });
 
@@ -101,7 +103,11 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
       terminals: [{ name: 'term-9', placement: 'sp3' }, { name: 'bare' }],
     });
     const space = async (env: Readonly<Record<string, string | undefined>>, dryRun = false) =>
-      valueOf(await runOp(spaceOf({ flags: sampleFlags({ dryRun }), env, core, host: herdrHost })));
+      valueOf(
+        await runOp(
+          runnerPlacement({ flags: sampleFlags({ dryRun }), env, core, host: herdrHost }),
+        ),
+      );
     expect(await space({ HC_TERMINAL_ID: 'term-9' })).toBe('sp3');
     expect(await space({ HC_TERMINAL_ID: 'bare' })).toBeUndefined();
     expect(await space({ HC_TERMINAL_ID: 'missing' })).toBeUndefined();
@@ -118,7 +124,7 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     expect(
       valueOf(
         await runOp(
-          spaceOf({
+          runnerPlacement({
             flags: sampleFlags(),
             env: { HC_TERMINAL_ID: 'term-9' },
             core: broken,

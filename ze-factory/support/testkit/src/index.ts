@@ -8,6 +8,8 @@ export { FAKE_SHA, fakeGit } from './fake-git.ts';
 export type { FakeGit, GitSeed, PushRecord } from './fake-git.ts';
 export { PROMPT_END, fakePrompter } from './fake-prompter.ts';
 export type { FakePrompter } from './fake-prompter.ts';
+export { fakeSessionHost } from './fake-session-host.ts';
+export type { FakeSessionHost, FakeTerminal, SessionHostSeed } from './fake-session-host.ts';
 export { fakeExec, fakeLog, fakeSignals } from './fake-runtime.ts';
 export type { ExecRule, FakeExec, FakeLog, FakeSignals } from './fake-runtime.ts';
 export { FIRST_COMMENT_ID, fakeTracker } from './fake-tracker.ts';
@@ -65,7 +67,12 @@ export { realTables, realText } from './real-tables.ts';
 export { valueOf } from './results.ts';
 export { answeringExec, scriptedExec, stopper } from './scripted-exec.ts';
 export type { Answer, ScriptedExec, ScriptedHooks, Stopper } from './scripted-exec.ts';
-export { fakeContractRig, trackerContractCases, trackerContractList } from './tracker-contract.ts';
+export {
+  contractKnown,
+  fakeContractRig,
+  trackerContractCases,
+  trackerContractList,
+} from './tracker-contract.ts';
 export type { ListedContract, TrackerContracts } from './tracker-contract.ts';
 export type {
   ContractCase,

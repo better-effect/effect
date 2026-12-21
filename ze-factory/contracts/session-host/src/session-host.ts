@@ -50,9 +50,6 @@ export interface SessionHost {
   read: (name: string, lines?: number) => Op<string, CoreError>;
 }
 
-export type CorePort = SessionHost;
-export type TerminalRow = HostTerminal;
-
 export interface HostVariables {
   readonly command: string;
   readonly placement: string;

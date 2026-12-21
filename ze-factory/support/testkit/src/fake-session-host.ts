@@ -2,9 +2,14 @@ import { err, ok } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { CORE_LABELS, CORE_OWNER, CORE_CODES, CoreError } from '@better-effect/zf-model';
 import type { AgentStatus, JSONValue } from '@better-effect/zf-model';
-import type { Agent, HostGap, HostTerminal, SessionHost } from '../session-host.ts';
-import { bench } from '@better-effect/zf-testkit';
-import type { Call } from '@better-effect/zf-testkit';
+import type {
+  Agent,
+  HostGap,
+  HostTerminal,
+  SessionHost,
+} from '@better-effect/zf-session-host-contract';
+import { bench } from './fake-bench.ts';
+import type { Call } from './fake-bench.ts';
 
 const FAKE_KINDS: readonly string[] = Object.freeze(['claude', 'codex', 'opencode', 'grok']);
 

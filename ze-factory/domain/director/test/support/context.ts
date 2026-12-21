@@ -27,8 +27,8 @@ import type {
   FakeTracker,
 } from '@better-effect/zf-testkit';
 import { fakeHarnesses } from '@better-effect/zf-harness-contract/testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { memoryAttempts } from '@better-effect/zf-effects/testkit';
 import { fakeSteps } from './fake-steps.ts';
 import type { FakeSteps } from './fake-steps.ts';

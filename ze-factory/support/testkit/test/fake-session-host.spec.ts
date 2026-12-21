@@ -3,7 +3,7 @@ import { panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import type { CoreError } from '@better-effect/zf-model';
 import { CORE_CODES, TrackerError } from '@better-effect/zf-model';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
 
 async function go<A, E>(operation: Op<A, E>): Promise<Result<A, E>> {
   return operation({});

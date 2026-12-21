@@ -862,6 +862,10 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+    devDependencies:
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
 
   ze-factory/apps/cli:
     dependencies:
@@ -1065,9 +1069,6 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../ports
-      '@better-effect/zf-testkit':
-        specifier: workspace:*
-        version: link:../../support/testkit
 
   ze-factory/domain/claims:
     dependencies:
@@ -1526,6 +1527,9 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-session-host-contract':
+        specifier: workspace:*
+        version: link:../../contracts/session-host
 
 packages:
 

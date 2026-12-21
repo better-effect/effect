@@ -85,7 +85,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
     shellPath: shellPathOf(c.deps.env),
     shell: shellKindOf(shellPathOf(c.deps.env)) ?? 'posix',
     notices,
-    placement: c.plan.space,
+    placement: c.plan.placement,
     writeText: runFilesFor(c).writeText,
     checkNames: (input) =>
       checkSlotNames(

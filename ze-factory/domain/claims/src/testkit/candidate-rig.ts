@@ -6,8 +6,8 @@ import type { IssueSnapshot, DirectorState } from '@better-effect/zf-model';
 import { limitsOf } from '@better-effect/zf-process-rules';
 import { claimBody, comment, rig } from './claim-rig.ts';
 import type { Rig, RigSeed } from './claim-rig.ts';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import {
   SAMPLE_AGENT,
   SAMPLE_SLOT,

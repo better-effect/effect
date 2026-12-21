@@ -34,8 +34,8 @@ import type {
   FakeTracker,
   TrackerSeed,
 } from '@better-effect/zf-testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 
 export const WORKER: SlotWorker = Object.freeze({
   agentId: SAMPLE_AGENT,

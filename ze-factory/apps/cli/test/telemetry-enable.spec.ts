@@ -156,7 +156,7 @@ describe('telemetry enable: unit tests generated from this BDD description: Give
       hold: undefined,
       repository: 'better-effect/effect',
       host: herdrHost,
-      space: undefined,
+      placement: undefined,
       notices: [],
     };
     const lines = summaryLines(base);

@@ -14,8 +14,8 @@ import {
   sampleOrder,
 } from '@better-effect/zf-testkit';
 import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';

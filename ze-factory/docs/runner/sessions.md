@@ -29,7 +29,7 @@ The runner reaches the terminals through a session host. The contract is `ze-fac
 A host plugin has two parts. The profile is plain data. The port is the object that talks to the host.
 
 - The profile holds the id, the display name, the tested version, the default command, the names of three variables, and the texts of the check lines. The three variables name the command, the placement and the terminal of the person who runs the runner. The profile is `SessionHostProfile` in `ze-factory/contracts/session-host/src/session-host.ts`.
-- The port is `SessionHost` in the same file. `CorePort` and `TerminalRow` stay as aliases of `SessionHost` and `HostTerminal`.
+- The port is `SessionHost` in the same file. A row of the terminal list is `HostTerminal`.
 
 These members of the port are generic. Each host must have them.
 
@@ -66,4 +66,4 @@ Only the plugin of a host names that host. The domain packages and the command l
 4. Add the kit to the table `KITS` in `ze-factory/apps/registry/test/session-hosts.spec.ts`. The table has one key for each registered host, so a host without a kit fails the type check.
 5. Run `pnpm nx run-many -t typecheck,lint,test -p zf-session-host-contract zf-registry` and the package of the new host. Each case `SH-<id>-NN` of `hostContractCases` must pass.
 
-The kit is `hostContractCases` in `ze-factory/contracts/session-host/src/testkit/cases.ts`. It has thirteen cases. They open, reuse, label, place, send, read and probe a terminal. They also check an unknown terminal, a terminal that the runner does not own, a taken name, a broken transport, a malformed reply and a missing host. The in-memory fake is `fakeSessionHost` in `ze-factory/contracts/session-host/src/testkit/fake.ts`. The registry runs the kit for each registered host.
+The kit is `hostContractCases` in `ze-factory/contracts/session-host/src/testkit/cases.ts`. It has thirteen cases. They open, reuse, label, place, send, read and probe a terminal. They also check an unknown terminal, a terminal that the runner does not own, a taken name, a broken transport, a malformed reply and a missing host. The in-memory fake is `fakeSessionHost` in `ze-factory/support/testkit/src/fake-session-host.ts`. The fake lives in the testkit package, so the contract package depends on no support package. The registry runs the kit for each registered host.

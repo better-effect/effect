@@ -306,8 +306,8 @@ export interface Flags {
   readonly only: readonly number[] | undefined;
   readonly states: readonly WorkState[] | undefined;
   readonly jobs: readonly JobName[];
-  readonly hc: readonly string[] | undefined;
-  readonly space: string | undefined;
+  readonly hostCommand: readonly string[] | undefined;
+  readonly placement: string | undefined;
   readonly baseRef: string;
   readonly config: string | undefined;
   readonly maxItems: number | undefined;
@@ -363,7 +363,7 @@ export interface StartPlan {
   readonly report: StartReport;
   readonly vendorPolicy: VendorPolicy;
   readonly coreDouble: boolean;
-  readonly space: string | undefined;
+  readonly placement: string | undefined;
 }
 export interface HostInfo {
   readonly pid: number;

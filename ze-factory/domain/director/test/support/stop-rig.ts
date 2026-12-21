@@ -9,8 +9,8 @@ import type { EndLineInput, EndLineResult } from '@better-effect/zf-jobs';
 import type { Abortable, FinishInput, FinishOutcome, RunControls } from '../../src/steps.ts';
 import { rig } from '@better-effect/zf-claims/testkit';
 import type { Rig, RigSeed } from '@better-effect/zf-claims/testkit';
-import { fakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
-import type { FakeSessionHost } from '@better-effect/zf-session-host-contract/testkit';
+import { fakeSessionHost } from '@better-effect/zf-testkit';
+import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import {
   fakeSignals,
   SAMPLE_ISSUE,

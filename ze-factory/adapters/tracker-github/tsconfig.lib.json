@@ -25,6 +25,9 @@
     },
     {
       "path": "../../../packages/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/testkit/tsconfig.lib.json"
     }
   ]
 }

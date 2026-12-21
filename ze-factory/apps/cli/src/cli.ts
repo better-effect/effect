@@ -30,7 +30,7 @@ import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-co
 import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
 import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
-import { spaceOf } from '@better-effect/zf-sessions';
+import { runnerPlacement } from '@better-effect/zf-sessions';
 import { checkLine, statusLines, summaryLines } from './summary.ts';
 import type { HarnessNotice, JobSummaryInput } from './summary.ts';
 
@@ -92,7 +92,7 @@ function commandOf(
   host: SessionHostProfile,
 ): { readonly command: Command; readonly double: boolean } {
   const named = (env[host.variables.command] ?? '').trim();
-  if (flags.hc !== undefined) return { command: flags.hc, double: true };
+  if (flags.hostCommand !== undefined) return { command: flags.hostCommand, double: true };
   return named === ''
     ? { command: host.defaultCommand, double: false }
     : { command: named.split(/\s+/u), double: true };
@@ -190,7 +190,7 @@ function summaryOf(input: {
   readonly summary: JobSummaryInput | undefined;
   readonly saved: DirectorState | undefined;
   readonly repository: string;
-  readonly space: string | undefined;
+  readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
 }): readonly string[] {
   const { summary, saved, ...rest } = input;
@@ -256,7 +256,9 @@ function startPlan(
     if (slots.kind === 'failure') return ctx.fail(slots.error);
     if (slots.kind !== 'ok') return panic(causeOf(slots));
     const saved = await ctx.use(deps.files.state.read());
-    const space = await ctx.use(spaceOf({ flags, env: deps.env, core, host: deps.sessionHost }));
+    const placement = await ctx.use(
+      runnerPlacement({ flags, env: deps.env, core, host: deps.sessionHost }),
+    );
     const slotNames = slots.value.map((item) => item.slot);
     for (const line of summaryOf({
       host: deps.sessionHost,
@@ -267,7 +269,7 @@ function startPlan(
       summary,
       saved,
       repository,
-      space,
+      placement,
       notices: noticesOf(harnesses),
     })) {
       deps.prompter.say(line);
@@ -294,7 +296,7 @@ function startPlan(
         report,
         vendorPolicy: vendors,
         coreDouble: start.double && isCoreDouble(report.coreVersion),
-        space,
+        placement,
       },
       harnesses,
     };

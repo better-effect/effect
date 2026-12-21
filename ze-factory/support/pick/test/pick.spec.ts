@@ -1006,4 +1006,43 @@ describe('pick eligibility', () => {
     expect(withJobs).toStrictEqual(plain);
     expect(numbers(withJobs)).not.toStrictEqual([]);
   });
+
+  it('[PK-41] the same-vendor waiver offers a code review of work of the own vendor, but a merge of it stays refused (valid, invalid)', async () => {
+    const issues = [issue(1, ['stage:code-review']), issue(2, ['stage:merge'])];
+    const pulls = [pull(20, 1), pull(30, 2)];
+    const comments = new Map<number, readonly Comment[]>([
+      [1, [said(PAST, 'GREEN READY round=1 worker=worker-5 model=gpt-6-luna sha=a')]],
+      [2, [said(PAST, 'GREEN READY round=1 worker=worker-5 model=gpt-6-luna sha=b')]],
+    ]);
+    const waived = { ...LUNA, sameVendorAllowed: true };
+    expect(numbers(await chosen(board(issues, pulls), waived, details(comments)))).toStrictEqual([
+      1,
+    ]);
+    const plain = { ...LUNA, sameVendorAllowed: false };
+    expect(await chosen(board(issues, pulls), plain, details(comments))).toStrictEqual([]);
+  });
+
+  it('[PK-42] the same-vendor waiver leaves the merge of work of the own vendor refused when the merge is the only line (invalid)', async () => {
+    const issues = [issue(2, ['stage:merge'])];
+    const comments = new Map<number, readonly Comment[]>([
+      [2, [said(PAST, 'GREEN READY round=1 worker=worker-5 model=gpt-6-luna sha=b')]],
+    ]);
+    const waived = { ...LUNA, sameVendorAllowed: true };
+    expect(await chosen(board(issues, [pull(30, 2)]), waived, details(comments))).toStrictEqual([]);
+  });
+
+  it('[PK-43] the merge of work of another vendor is offered with and without the waiver (valid)', async () => {
+    const issues = [issue(2, ['stage:merge'])];
+    const comments = new Map<number, readonly Comment[]>([
+      [2, [said(PAST, 'GREEN READY round=1 worker=worker-5 model=claude-sonnet-5-5 sha=b')]],
+    ]);
+    for (const sameVendorAllowed of [true, false]) {
+      const found = await chosen(
+        board(issues, [pull(30, 2)]),
+        { ...LUNA, sameVendorAllowed },
+        details(comments),
+      );
+      expect(numbers(found)).toStrictEqual([2]);
+    }
+  });
 });

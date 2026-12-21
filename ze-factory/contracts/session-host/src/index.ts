@@ -2,7 +2,6 @@ export { isNotFound, isShellName, ownedBy } from './host-vocabulary.ts';
 export type { ProgramLookup } from './host-vocabulary.ts';
 export type {
   Agent,
-  CorePort,
   HostConnectInput,
   HostGap,
   HostOpen,
@@ -12,5 +11,4 @@ export type {
   SessionHost,
   SessionHostPlugin,
   SessionHostProfile,
-  TerminalRow,
 } from './session-host.ts';
