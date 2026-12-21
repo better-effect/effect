@@ -13,6 +13,7 @@ import type {
 import { collectInputs, INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
+import { UPFRONT_STATES, upfrontInputs } from './upfront-scratch.ts';
 import { measureInputs } from './plan-measures.ts';
 import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
@@ -290,27 +291,36 @@ function noteOf(note: string | undefined, snapshot: ItemSnapshot): string | unde
   return note === undefined ? words : `${note}; ${words}`;
 }
 
+function unwritableInput(error: StateError): {
+  readonly kind: 'unwritable';
+  readonly detail: string;
+} {
+  return { kind: 'unwritable', detail: error.message };
+}
+
 function measuredOf(
   context: PrepareContext,
   claimed: Claimed,
   branch: string,
   list: readonly InputFile[],
 ): Op<Measured | { readonly kind: 'unwritable'; readonly detail: string }> {
-  if (!MEASURE_STATES.includes(claimed.state)) {
-    return op('measure-none')(async () =>
-      Promise.resolve<Measured>({ kind: 'measured', refs: [] }),
-    );
-  }
   const target: ScratchTarget = {
+    slot: claimed.slot,
     state: claimed.state,
     issue: claimed.issue,
     branch,
     runId: claimed.runId,
     runDir: claimed.runDir,
   };
-  return recover(measureInputs(context, target, list), {
-    StateError: (error: StateError) => ({ kind: 'unwritable' as const, detail: error.message }),
-  });
+  if (UPFRONT_STATES.includes(claimed.state)) {
+    return recover(upfrontInputs(context, target), { StateError: unwritableInput });
+  }
+  if (!MEASURE_STATES.includes(claimed.state)) {
+    return op('measure-none')(async () =>
+      Promise.resolve<Measured>({ kind: 'measured', refs: [] }),
+    );
+  }
+  return recover(measureInputs(context, target, list), { StateError: unwritableInput });
 }
 
 type Inputs =

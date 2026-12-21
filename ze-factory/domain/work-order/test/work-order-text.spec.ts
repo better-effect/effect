@@ -166,6 +166,10 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(text).toContain('stopped with conflicts in: a.ts. Take the side of main');
     expect(text).toContain('not installed and not built');
+    expect(text).toContain(
+      'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.',
+    );
+    expect(text).not.toContain('removes it at the end of the run');
     expect(text).toContain('result-1.json');
     expect(text).toContain('Go on from where you stopped.');
   });

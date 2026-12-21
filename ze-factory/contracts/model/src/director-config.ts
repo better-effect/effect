@@ -23,6 +23,7 @@ export interface DirectorConfig {
   readonly worktreesFolder: string;
   readonly scratchFolder: string;
   readonly nxCacheFolder: string;
+  readonly builtFiles: readonly string[];
   readonly limitsFile: string;
   readonly markersFile: string;
   readonly transitionFiles: readonly string[];

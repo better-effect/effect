@@ -23,6 +23,7 @@ export interface BoardPull {
   readonly branch: string;
   readonly headSha: string;
   readonly body: string;
+  readonly labels?: readonly string[];
   readonly updatedAt?: string;
 }
 

@@ -47,6 +47,7 @@ export interface PrepareContext {
   readonly mainClone: string;
   readonly worktreesFolder: string;
   readonly nxCacheFolder: string;
+  readonly builtFiles: readonly string[];
   readonly questionQueue: number;
   readonly hostRules: readonly string[];
   readonly base: BaseStand;

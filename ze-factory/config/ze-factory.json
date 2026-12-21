@@ -10,6 +10,12 @@
   "worktreesFolder": ".worktrees",
   "scratchFolder": "ai-sdlc-scratchpad",
   "nxCacheFolder": ".nx/cache",
+  "builtFiles": [
+    "packages/kernel/dist/index.js",
+    "packages/core/dist/index.js",
+    "packages/lint/dist/lint.plugin.js",
+    "packages/lint/dist/internal/index.js"
+  ],
   "limitsFile": "ai-sdlc/common-knowledge/limits.md",
   "markersFile": "ai-sdlc/common-knowledge/tracker/markers.md",
   "transitionFiles": [

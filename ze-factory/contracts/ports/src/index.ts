@@ -13,6 +13,7 @@ export type {
   StopFilePort,
 } from './files.ts';
 export type { HeavyLanes, LaneHolder, LaneTaken } from './heavy-lanes.ts';
+export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
   GitPort,
   LocalBranch,
@@ -25,7 +26,7 @@ export type { IssueTrackerPort, NewIssue } from './issue-tracker-port.ts';
 export type { Log, LogEvent } from './log.ts';
 export type { MergeQueuePort } from './merge-queue-port.ts';
 export type { Prompter } from './prompter.ts';
-export type { PullRequestPort } from './pull-request-port.ts';
+export type { LabelChange, PullLabels, PullRequestPort } from './pull-request-port.ts';
 export type { SignalPort, Signals } from './signals.ts';
 export type {
   TelemetryCache,

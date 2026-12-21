@@ -22,6 +22,7 @@ export interface PullRow {
   draft: boolean;
   readonly branch: string;
   readonly sha: string;
+  labels: string[];
 }
 
 export interface World {
@@ -68,6 +69,7 @@ export function newWorld(known: ContractKnown): World {
         draft: false,
         branch: `issue-${String(known.issue)}`,
         sha: SEED_SHA,
+        labels: [],
       },
     ],
     refs: [],

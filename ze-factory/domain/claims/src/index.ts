@@ -8,6 +8,13 @@ export type { SlotPass } from './slot-pass.ts';
 export { PICK_STATES, wipOf } from './candidate-walk.ts';
 export { BOARD_LIMIT_MS, claimForFreeSlots } from './candidates.ts';
 export type { BoardRead, BoardSource } from './candidates.ts';
+export {
+  STAGE_REBUILD_CAP,
+  rebuildStageViews,
+  stageDriftOf,
+  stageKeysOf,
+} from './stage-rebuild.ts';
+export type { StageDrift } from './stage-rebuild.ts';
 export { CLAIM_WAIT_MS, refIsIn, repairDependencyGap } from './claim-io.ts';
 export type { ClaimPorts } from './claim-io.ts';
 export { blankRun } from './claim-start.ts';

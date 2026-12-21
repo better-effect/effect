@@ -52,6 +52,8 @@ export const PULL_REQUEST_METHODS: Readonly<Record<keyof PullRequestPort, true>>
   rerunVerdict: true,
   rerunFailedJobs: true,
   dismissReview: true,
+  pullLabels: true,
+  labelPull: true,
 });
 
 export const MERGE_QUEUE_METHODS: Readonly<Record<keyof MergeQueuePort, true>> = Object.freeze({

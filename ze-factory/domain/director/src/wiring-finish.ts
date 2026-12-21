@@ -58,6 +58,7 @@ export function finishDepsOf(
   return {
     tracker: c.tracker,
     git: c.git,
+    gitLock: c.lock,
     files: c.deps.files.runs,
     attempts: attemptsOf(c, input.commonDir),
     clock: c.deps.clock,

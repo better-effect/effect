@@ -14,6 +14,7 @@ import type {
   FailureClass,
   Outcome,
   ReleaseReason,
+  SerialLock,
   RunRecord,
 } from '@better-effect/zf-model';
 import type { EffectDeps } from '@better-effect/zf-effects';
@@ -67,6 +68,7 @@ export interface GateRuntime {
   readonly runner: () => Op<string | undefined>;
 }
 export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
+  readonly gitLock?: SerialLock;
   readonly exec: Exec;
   readonly denied: DeniedVariables;
   readonly core: Pick<SessionHost, 'label'>;

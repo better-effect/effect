@@ -59,7 +59,7 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
     await git.abortMerge('/wt')({});
     await git.removeWorktree('/wt', false)({});
     expect(commandsOf(exec)).toStrictEqual([
-      ['status', '--porcelain'],
+      ['-c', 'core.fsmonitor=false', 'status', '--porcelain', '--untracked-files=normal'],
       ['rev-parse', 'HEAD'],
       ['merge', '--abort'],
       ['worktree', 'remove', '/wt'],

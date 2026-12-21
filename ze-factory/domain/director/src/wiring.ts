@@ -37,7 +37,7 @@ import {
   watchContextOf,
 } from './wiring-deps.ts';
 import { finishDepsOf } from './wiring-finish.ts';
-import { instanceOf, pruneAtStart, standingOf } from './wiring-leftovers.ts';
+import { endAllRetiringRooms, pruneAtStart, startPruneOf } from './wiring-leftovers.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -121,17 +121,7 @@ export function stepsOf(c: WiringContext): Steps {
     recoverAll: (input) =>
       op<{ errors: StateError }>('wiring-recover-all')(async (ctx) => {
         const actions = await ctx.use(recoverAll(recover, input));
-        await ctx.use(
-          pruneAtStart({
-            git: c.git,
-            lock: c.lock,
-            log: c.deps.log,
-            state: c.cell.get(),
-            instance: instanceOf(c),
-            standing: standingOf(c, files),
-            root: `${c.plan.mainClone}/${c.plan.config.worktreesFolder}`,
-          }),
-        );
+        await ctx.use(pruneAtStart(startPruneOf(c, files)));
         return actions;
       }),
     claimForFreeSlots: (input) => claimForFreeSlots(candidates, input),
@@ -144,7 +134,7 @@ export function stepsOf(c: WiringContext): Steps {
     mayLiftHold,
     drain: (input) => drain(stop, input),
     stopNow: (input) => stopNow(stop, input),
-    endAll: (input) => endAll(stop, input),
+    endAll: (input) => endAllRetiringRooms(c, endAll(stop, input)),
     standOnBase: stand,
     healMainClone: heal,
     prepareOrder: (input) => prepareOrder(prepareContextOf(c, input), input.claimed),

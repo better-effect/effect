@@ -20,6 +20,7 @@ import {
   worktreesOf,
 } from './git-parse.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
+import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type {
   Exec,
   ExecOutput,
@@ -38,7 +39,14 @@ export const LOCK_TEXT = 'cannot lock ref';
 export const CONFLICT_TEXT = 'CONFLICT';
 export const MARK_FILE = 'run-id';
 export const DEFAULT_BASE = 'origin/main';
-const NO_HOOKS: readonly string[] = Object.freeze(['-c', 'core.hooksPath=/dev/null']);
+export const NO_HOOKS: readonly string[] = GIT_NO_HOOKS;
+export const NO_FSMONITOR: readonly string[] = GIT_NO_FSMONITOR;
+export const STATUS_ARGS: readonly string[] = Object.freeze([
+  ...NO_FSMONITOR,
+  'status',
+  '--porcelain',
+  '--untracked-files=normal',
+]);
 export const RESTORE_ARGS: readonly string[] = Object.freeze([
   '--literal-pathspecs',
   'restore',
@@ -53,10 +61,12 @@ export const OPERATION_MARKS: readonly string[] = Object.freeze([
   'REBASE_HEAD',
   'CHERRY_PICK_HEAD',
   'REVERT_HEAD',
+  'BISECT_LOG',
   'rebase-merge',
   'rebase-apply',
 ]);
 export const DIFF_ARGS: readonly string[] = Object.freeze([
+  ...NO_FSMONITOR,
   '-c',
   'core.quotePath=false',
   '--literal-pathspecs',
@@ -174,10 +184,14 @@ function worktreeArgs(input: WorktreeAdd): readonly string[] {
   }
 }
 
-function markFileOf(out: GitOut, folder: string): Op<string, GitError> {
-  return map(out({ args: ['rev-parse', '--git-path', MARK_FILE], cwd: folder }), (printed) =>
+function gitFileOf(out: GitOut, folder: string, name: string): Op<string, GitError> {
+  return map(out({ args: ['rev-parse', '--git-path', name], cwd: folder }), (printed) =>
     path.resolve(folder, trimmed(printed)),
   );
+}
+
+function markFileOf(out: GitOut, folder: string): Op<string, GitError> {
+  return gitFileOf(out, folder, MARK_FILE);
 }
 
 export function mainCloneOf(input: {
@@ -290,6 +304,19 @@ export function gitPort(input: GitInput): GitPort {
       }
       return found;
     });
+  const readGitFile: GitPort['readGitFile'] = (folder, name) =>
+    op<{ errors: GitError }>('git-read-git-file')(async (ctx) => {
+      const read = readText(await ctx.use(gitFileOf(out, folder, name)));
+      return read.kind === 'ok' ? read.value : undefined;
+    });
+  const writeGitFile: GitPort['writeGitFile'] = (folder, name, text) =>
+    op<{ errors: GitError }>('git-write-git-file')(async (ctx) => {
+      const file = await ctx.use(gitFileOf(out, folder, name));
+      const written = writeFile(file, text);
+      if (written.kind !== 'ok') {
+        return ctx.fail(gitFailure(['write-git-file', file], '', 'cannot write the file'));
+      }
+    });
   const operationIn: GitPort['operationIn'] = (cwd) =>
     op<{ errors: GitError }>('git-operation-in')(async (ctx) => {
       const printed = await ctx.use(
@@ -348,13 +375,35 @@ export function gitPort(input: GitInput): GitPort {
     processesIn,
     commonDir: (cwd) =>
       map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),
-    status: (cwd) => map(out({ args: ['status', '--porcelain'], cwd }), linesOf),
-    ignored: (cwd) => map(out({ args: ['status', '--porcelain', '--ignored'], cwd }), ignoredOf),
+    status: (cwd) => map(out({ args: [...STATUS_ARGS], cwd }), linesOf),
+    ignored: (cwd) => map(out({ args: [...STATUS_ARGS, '--ignored'], cwd }), ignoredOf),
     strayStatus: (cwd) =>
       out({ args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd }),
     diffCached: (cwd, paths = []) => out({ args: diffArgsOf(true, paths), cwd }),
     diffWorking: (cwd, paths = []) => out({ args: diffArgsOf(false, paths), cwd }),
     operationIn,
+    stageAll: (cwd) =>
+      map(out({ args: [...NO_HOOKS, ...NO_FSMONITOR, 'add', '-A'], cwd }), () => undefined),
+    diffCachedRaw: (cwd) =>
+      out({ args: [...NO_FSMONITOR, 'diff', '--cached', '--raw', '--no-renames', 'HEAD'], cwd }),
+    writePatch: (cwd, file) =>
+      map(
+        out({
+          args: [...diffArgsOf(true, []), 'HEAD', `--output=${file}`],
+          cwd,
+        }),
+        () => undefined,
+      ),
+    checkPatchApplied: (cwd, file) =>
+      map(
+        out({
+          args: [...NO_FSMONITOR, 'apply', '--check', '--reverse', '--cached', file],
+          cwd,
+        }),
+        () => undefined,
+      ),
+    readGitFile,
+    writeGitFile,
     restorePaths: (cwd, paths) =>
       paths.length === 0
         ? noop

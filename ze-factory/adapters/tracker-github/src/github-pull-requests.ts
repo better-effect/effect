@@ -2,7 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import { modelOfMessage } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
-import { BODY_FILE, ghTools, numberAtEnd, restIDOf, trimmed } from './gh-tools.ts';
+import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
 import {
   decodeAll,
@@ -10,6 +10,7 @@ import {
   toCommit,
   toComment,
   toPull,
+  toPullLabels,
   toReview,
   toStatuses,
   toThreadID,
@@ -205,8 +206,30 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
       await ctx.use(call(['run', 'rerun', String(runID), '-R', repository, '--failed']));
     });
 
+  const pullLabels: PullRequestPort['pullLabels'] = (pr) =>
+    decoded('pull labels', ['api', `${api}/issues/${String(pr)}`], toPullLabels);
+  const labelPull: PullRequestPort['labelPull'] = (pr, change) =>
+    op<{ errors: TrackerError }>('label-pull')(async (ctx) => {
+      const labels = `${api}/issues/${String(pr)}/labels`;
+      if (change.add.length > 0) {
+        const values = change.add.flatMap((label) => ['-f', `labels[]=${label}`]);
+        await ctx.use(call(['api', '-X', 'POST', labels, ...values]));
+      }
+      for (const label of change.remove) {
+        await ctx.use(
+          recovering(
+            call(['api', '-X', 'DELETE', `${labels}/${encodeURIComponent(label)}`]),
+            undefined,
+            (error) => (error.status === 404 ? { value: undefined } : undefined),
+          ),
+        );
+      }
+    });
+
   return {
     pull,
+    pullLabels,
+    labelPull,
     openPullOf,
     unresolvedThreads,
     reviewDecision,

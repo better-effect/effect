@@ -82,6 +82,42 @@ export function pullContract(): readonly ContractCase<PullRequestPort>[] {
         rig.malformNext('pull');
       },
     ),
+    {
+      id: 'ADTK-38',
+      title:
+        'labelPull adds a stage label and removes another one, and pullLabels shows the other labels kept',
+      kind: 'valid',
+      run: async ({ port, known }) => {
+        await valueOfOp(
+          port.labelPull(known.pull, { add: ['scope:tools', 'stage:red'], remove: [] }),
+        );
+        await valueOfOp(
+          port.labelPull(known.pull, { add: ['stage:green'], remove: ['stage:red'] }),
+        );
+        const view = await valueOfOp(port.pullLabels(known.pull));
+        return same([view.state, view.labels.toSorted()], ['open', ['scope:tools', 'stage:green']]);
+      },
+    },
+    {
+      id: 'ADTK-39',
+      title: 'pullLabels of a pull that does not exist fails with a TrackerError',
+      kind: 'invalid',
+      run: async ({ port, known }) =>
+        same(await failureOfOp(port.pullLabels(known.missing)), 'tracker-error'),
+    },
+    {
+      id: 'ADTK-30',
+      title: 'a label write that breaks fails with a TrackerError and the labels can still be read',
+      kind: 'exceptional',
+      run: async ({ port, known, breakNext }) => {
+        breakNext('labelPull');
+        const first = await failureOfOp(
+          port.labelPull(known.pull, { add: ['stage:red'], remove: [] }),
+        );
+        const view = await valueOfOp(port.pullLabels(known.pull));
+        return same([first, view.state], ['tracker-error', 'open']);
+      },
+    },
   ];
 }
 

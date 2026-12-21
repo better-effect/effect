@@ -22,7 +22,7 @@ export const PAGE = 'per_page=100';
 export const ISSUE_FIELDS =
   '.[] | select(.pull_request == null) | {number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), updated_at}';
 export const PULL_FIELDS =
-  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), updated_at}';
+  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at}';
 export const COMMENT_FIELDS = '.[] | {created_at, body: (.body // "")}';
 export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
 export const OPEN_STATE = 'open';
@@ -117,13 +117,14 @@ function toIssue(row: Row): Issue {
   };
 }
 
-function toPull(row: Row): PullRequest {
+export function toPull(row: Row): PullRequest {
   return {
     number: number(row, 'number'),
     draft: row['draft'] === true,
     branch: text(row, 'branch'),
     headSha: text(row, 'sha'),
     body: text(row, 'body'),
+    labels: labels(row),
     updatedAt: text(row, 'updated_at'),
   };
 }

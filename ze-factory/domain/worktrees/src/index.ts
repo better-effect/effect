@@ -20,3 +20,23 @@ export { healMainClone } from './main-clone-heal.ts';
 export type { HealInput, HealOutcome } from './main-clone-heal.ts';
 export { parseStrayStatus, STRAYS_FOLDER, strayFolderOf, strayPlanOf } from './stray-plan.ts';
 export type { StrayEntry, StrayPlan, StrayPlanResult } from './stray-plan.ts';
+export {
+  acquireRoom,
+  retireRooms,
+  slotRoomPathOf,
+  isSlotRoomPath,
+  ROOM_PREPARED_FILE,
+} from './room-reuse.ts';
+export type {
+  RoomAcquired,
+  RoomAsk,
+  RoomEnd,
+  RoomHow,
+  RoomKept,
+  RoomPrepare,
+} from './room-reuse.ts';
+export { LEGACY_SCRATCH_FOLDER, pruneScratches } from './scratch-prune.ts';
+export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
+export { saveThenRemoveScratch } from './scratch-save.ts';
+export type { PatchSink, ScratchSaveInput, ScratchSaved } from './scratch-save.ts';
+export { operationReason } from './operation.ts';

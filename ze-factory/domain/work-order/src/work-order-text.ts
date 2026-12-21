@@ -31,6 +31,9 @@ export const GATES_RULE =
 
 export const WRITE_FIRST_RULE =
   'Work only in the worktree. Write other files only in the run folder.';
+export const SCRATCH_END_TEXT =
+  'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.';
+
 export const READ_ONLY_FIRST_RULE = `Change no file of the repository. Use a scratch worktree only for measurements: the one that \`inputs/${MEASURE_INDEX}\` names, or the one that the agent-director makes for your \`scratch-worktree\` request. Write other files only in the run folder.`;
 
 const RULES_BEFORE_HOST: readonly string[] = Object.freeze([
@@ -316,7 +319,7 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
         ? ''
         : ` The merge of main stopped with conflicts in: ${conflicts.join(', ')}. Take the side of main in each of them, install, and run the generators again.`;
     lines.push(
-      `- Your scratch worktree is \`${path}\`, detached at \`${base}\`, ${state}.${stopped} The agent-director removes it at the end of the run.`,
+      `- Your scratch worktree is \`${path}\`, detached at \`${base}\`, ${state}.${stopped} ${SCRATCH_END_TEXT}`,
     );
   }
   return lines;

@@ -74,3 +74,12 @@ export function tailOf(log: string, lines: number = DEFAULT_TAIL_LINES): string 
 export function exitCodeOf(results: readonly GroupResult[]): number {
   return results.every((result) => result.code === 0) ? 0 : 1;
 }
+
+export async function runInOrder<Item, Result>(
+  items: readonly Item[],
+  run: (item: Item) => Promise<Result>,
+): Promise<readonly Result[]> {
+  const results: Result[] = [];
+  for (const item of items) results.push(await run(item));
+  return results;
+}

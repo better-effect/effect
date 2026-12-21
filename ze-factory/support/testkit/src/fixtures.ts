@@ -58,6 +58,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     worktreesFolder: '.worktrees',
     scratchFolder: 'scratch',
     nxCacheFolder: '.nx/cache',
+    builtFiles: ['dist/index.js'],
     limitsFile: 'process/limits.md',
     markersFile: 'process/markers.md',
     transitionFiles: ['process/transitions.md', 'process/transitions-merge.md'],

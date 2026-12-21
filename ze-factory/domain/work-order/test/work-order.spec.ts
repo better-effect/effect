@@ -151,7 +151,7 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
   const tracker = trackerOf(seed, needsPull);
   const git = fakeGit({
     head: HEAD,
-    remote: seed.remote === true ? { 'issue-12': SAMPLE_SHA } : {},
+    remote: { 'origin/main': HEAD, ...(seed.remote === true ? { 'issue-12': SAMPLE_SHA } : {}) },
     ...seed.git,
   });
   const log = fakeLog();
@@ -175,6 +175,7 @@ function bed(seed: Seed, given?: ScriptedExec): Bed {
     mainClone: '/main',
     worktreesFolder: '.worktrees',
     nxCacheFolder: '.nx/cache',
+    builtFiles: [],
     questionQueue: 730,
     hostRules: [HOST_RULE],
     base: { mainSha: 'f'.repeat(40), dirty: [], newerSelf: false },
@@ -328,7 +329,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
       [
         {
           kind: 'detached',
-          path: '/main/.worktrees/scratch/octo-mbp-mbp-worker-1@20261218T100000Z/plan-12-scratch',
+          path: '/main/.worktrees/scratch/slot-mbp-worker-1/room',
           commitish: 'origin/main',
         },
       ],
@@ -664,3 +665,48 @@ describe('work-order leftover worktree: unit tests generated from this BDD descr
 });
 
 export type { Marker };
+
+describe('work-order upfront scratch: unit tests generated from this BDD description: Given a review item whose issue branch is on the remote or not, When prepareOrder runs, Then a red review order names a prepared scratch worktree of the issue branch in its inputs and keeps its own detached worktree as the folder of the harness, a red review with no branch on the remote gets no such input, and a code review or a plan review never gets one', () => {
+  const SCRATCH_INPUT = 'scratch-worktree.md';
+
+  it('[ADWO-80] red review with the branch on the remote: the order has its own detached worktree and the input file names the scratch worktree of the issue branch (valid)', async () => {
+    const { b, out } = await prepare({ state: 'red-review', remote: true });
+    const adds = b.git.calls.filter((call) => call.method === 'addWorktree').map((c) => c.args);
+    expect(adds).toStrictEqual([
+      [{ kind: 'detached', path: '/main/.worktrees/red-review-12', commitish: HEAD }],
+      [
+        {
+          kind: 'detached',
+          path: '/main/.worktrees/scratch/octo-mbp-mbp-worker-1@20261218T100000Z/red-review-12-scratch',
+          commitish: 'origin/issue-12',
+        },
+      ],
+    ]);
+    expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).toContain(
+      SCRATCH_INPUT,
+    );
+    expect(out.kind === 'ordered' ? out.order.worktree?.path : '').toBe(
+      '/main/.worktrees/red-review-12',
+    );
+  });
+
+  it('[ADWO-81] red review with no branch on the remote: no scratch worktree and no input file, as before (invalid)', async () => {
+    const { b, out } = await prepare({ state: 'red-review', remote: false });
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(1);
+    expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).not.toContain(
+      SCRATCH_INPUT,
+    );
+  });
+
+  it('[ADWO-82] a code review with the branch on the remote gets no scratch worktree up front (exceptional)', async () => {
+    const { b, out } = await prepare({
+      state: 'code-review',
+      remote: true,
+      pull: pullOf({ number: PULL, checks: [check('lint', 'success')] }),
+    });
+    expect(b.git.calls.filter((call) => call.method === 'addWorktree')).toHaveLength(1);
+    expect(out.kind === 'ordered' ? out.order.inputs.map((input) => input.name) : []).not.toContain(
+      SCRATCH_INPUT,
+    );
+  });
+});

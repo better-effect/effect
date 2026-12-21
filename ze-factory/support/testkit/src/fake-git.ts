@@ -40,6 +40,9 @@ export interface GitSeed {
   readonly diffCached?: string | readonly string[];
   readonly diffWorking?: string | readonly string[];
   readonly operation?: string;
+  readonly operations?: Readonly<Record<string, string>>;
+  readonly rawCached?: string;
+  readonly gitFiles?: Readonly<Record<string, string>>;
 }
 
 export interface PushRecord {
@@ -74,6 +77,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     return text;
   };
   const done = ok(undefined);
+  const gitFiles = new Map<string, string>(Object.entries(seed.gitFiles ?? {}));
   const shaOf = (ref: string): string | undefined =>
     seed.remote?.[ref] ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
   const treeFor = (input: WorktreeAdd): WorktreeEntry => {
@@ -119,7 +123,22 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('diffCached', [cwd, paths], () => ok(diffText(seed.diffCached, 'cached'))),
     diffWorking: (cwd, paths = []) =>
       inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
-    operationIn: (cwd) => inv('operationIn', [cwd], () => ok(seed.operation)),
+    operationIn: (cwd) =>
+      inv('operationIn', [cwd], () => ok(seed.operations?.[cwd] ?? seed.operation)),
+    stageAll: (cwd) => inv('stageAll', [cwd], () => done),
+    diffCachedRaw: (cwd) =>
+      inv('diffCachedRaw', [cwd], () =>
+        ok(seed.rawCached ?? ':100644 100644 aaaa bbbb M\tx.txt\n'),
+      ),
+    writePatch: (cwd, file) => inv('writePatch', [cwd, file], () => done),
+    checkPatchApplied: (cwd, file) => inv('checkPatchApplied', [cwd, file], () => done),
+    readGitFile: (cwd, name) =>
+      inv('readGitFile', [cwd, name], () => ok(gitFiles.get(`${cwd}::${name}`))),
+    writeGitFile: (cwd, name, text) =>
+      inv('writeGitFile', [cwd, name, text], () => {
+        gitFiles.set(`${cwd}::${name}`, text);
+        return done;
+      }),
     restorePaths: (cwd, paths) => inv('restorePaths', [cwd, paths], () => done),
     ignored: (cwd) => inv('ignored', [cwd], () => ok(seed.ignored?.[cwd] ?? [])),
     head: (cwd) => inv('head', [cwd], () => ok(seed.heads?.[cwd] ?? head)),
@@ -167,6 +186,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         trees = trees.filter((tree) => tree.path !== path);
         marks.delete(path);
         instances.delete(path);
+        for (const key of gitFiles.keys()) if (key.startsWith(`${path}::`)) gitFiles.delete(key);
         return done;
       }),
     merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),
