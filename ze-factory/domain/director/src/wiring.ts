@@ -36,7 +36,7 @@ import {
   watchContextOf,
 } from './wiring-deps.ts';
 import { finishDepsOf } from './wiring-finish.ts';
-import { pruneAtStart } from './wiring-leftovers.ts';
+import { instanceOf, pruneAtStart, standingOf } from './wiring-leftovers.ts';
 
 export { DOUBLE_MODEL_PROOF } from './wiring-deps.ts';
 
@@ -116,6 +116,8 @@ export function stepsOf(c: WiringContext): Steps {
             lock: c.lock,
             log: c.deps.log,
             state: c.cell.get(),
+            instance: instanceOf(c),
+            standing: standingOf(c, files),
             root: `${c.plan.mainClone}/${c.plan.config.worktreesFolder}`,
           }),
         );

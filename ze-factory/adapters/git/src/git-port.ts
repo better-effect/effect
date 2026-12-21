@@ -194,20 +194,22 @@ export function gitPort(input: GitInput): GitPort {
       args: ['show', `${ref}:${file}`],
       cwd: mainClone,
     });
-  const mark: GitPort['markWorktree'] = (folder, runID) =>
+  const mark: GitPort['markWorktree'] = (folder, runID, instance) =>
     op<{ errors: GitError }>('git-mark-worktree')(async (ctx) => {
       const file = await ctx.use(markFileOf(out, folder));
-      const written = writeFile(file, `${runID}\n`);
+      const written = writeFile(file, `${runID}\n${instance}\n`);
       if (written.kind !== 'ok') {
         return ctx.fail(gitFailure(['mark-worktree', file], '', 'cannot write the mark'));
       }
     });
-  const readMark: GitPort['readWorktreeMark'] = (folder) =>
+  const markLine = (folder: string, at: number): Op<string | undefined, GitError> =>
     op<{ errors: GitError }>('git-read-worktree-mark')(async (ctx) => {
       const read = readText(await ctx.use(markFileOf(out, folder)));
-      const text = read.kind === 'ok' ? trimmed(read.value) : '';
+      const text = read.kind === 'ok' ? trimmed(read.value.split('\n')[at] ?? '') : '';
       return text === '' ? undefined : text;
     });
+  const readMark: GitPort['readWorktreeMark'] = (folder) => markLine(folder, 0);
+  const readInstance: GitPort['readWorktreeInstance'] = (folder) => markLine(folder, 1);
   const argsOf = (entry: ProcessEntry): Op<ProcessEntry | undefined, GitError> =>
     op<{ errors: GitError }>('git-process-args')(async (ctx) => {
       const reader = rawOf(input.exec, input.ps ?? ['ps']);
@@ -268,6 +270,7 @@ export function gitPort(input: GitInput): GitPort {
     push,
     markWorktree: mark,
     readWorktreeMark: readMark,
+    readWorktreeInstance: readInstance,
     processesIn,
     commonDir: (cwd) =>
       map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),

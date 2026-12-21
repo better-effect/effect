@@ -10,3 +10,5 @@ export { isBuildDaemon, stopBuildDaemons } from './daemon.ts';
 export { ownerOf, pruneLeftovers, inspectWork, holdsWork } from './leftover.ts';
 export type { LeftoverScope, WorkRead } from './leftover.ts';
 export type { Pruned } from './worktree-plan.ts';
+export { endedText, runStandingOf } from './standing.ts';
+export type { RunStanding, StandingInput, StandingOf } from './standing.ts';

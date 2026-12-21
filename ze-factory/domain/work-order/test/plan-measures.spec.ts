@@ -1,6 +1,8 @@
-import { fakeClock, run } from '@better-effect/kernel';
+import { fakeClock, op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { HOOK_FILE } from '@better-effect/zf-worktrees';
+import type { RunStanding } from '@better-effect/zf-worktrees';
 import { scratchOf } from '../src/scratch-request.ts';
 import { serialLock } from '@better-effect/zf-model';
 import { prepareOrder } from '../src/work-order.ts';
@@ -65,6 +67,8 @@ interface Bed {
   readonly controller: Stopper;
 }
 
+const ended = (): Op<RunStanding> => op('ended')(async () => Promise.resolve<RunStanding>('ended'));
+
 function bed(seed: Seed = {}): Bed {
   const state = seed.state ?? 'plan';
   const present = seed.present ?? ['packages/a/src/x.ts', 'packages/a/test/x.spec.ts'];
@@ -118,6 +122,8 @@ function bed(seed: Seed = {}): Bed {
     rows: [{ key: 'r1', file: 'f', from: [state], to: 'closed', event: undefined }],
     slot: { agentId: 'octo/mbp/mbp-worker-1', model: 'claude-sonnet-5-5', vendor: 'claude' },
     lock: serialLock(),
+    instance: 'inst-a',
+    standing: () => ended(),
     signal: controller.signal,
     now: () => SAMPLE_TIME,
     record: () => recorded(),

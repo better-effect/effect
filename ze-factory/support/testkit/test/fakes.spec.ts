@@ -181,8 +181,10 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(
       (await go(git.addWorktree({ kind: 'detached', path: '/w/a', commitish: 'HEAD' }))).kind,
     ).toBe('failure');
-    await value(git.markWorktree('/w/a', 'run-1'));
+    expect(await value(git.readWorktreeInstance('/w/a'))).toBeUndefined();
+    await value(git.markWorktree('/w/a', 'run-1', 'inst-1'));
     expect(await value(git.readWorktreeMark('/w/a'))).toBe('run-1');
+    expect(await value(git.readWorktreeInstance('/w/a'))).toBe('inst-1');
     await value(git.push('/w/a', 'HEAD:b', { GH_TOKEN: undefined }));
     expect(git.pushes).toStrictEqual([
       { cwd: '/w/a', refspec: 'HEAD:b', env: { GH_TOKEN: undefined } },
@@ -198,6 +200,7 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
   it('[ADFK-16B] fake git answers a seeded mark, head, status, range count and log for each path, and falls back to the shared seed (valid)', async () => {
     const git = fakeGit({
       marks: { '/w/a': 'run-9' },
+      instances: { '/w/a': 'inst-9' },
       heads: { '/w/a': 'd'.repeat(40) },
       statuses: { '/w/a': ['?? x'] },
       ranges: { '/w/a origin/main..HEAD': 3 },
@@ -205,6 +208,8 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
       commits: 1,
     });
     expect(await value(git.readWorktreeMark('/w/a'))).toBe('run-9');
+    expect(await value(git.readWorktreeInstance('/w/a'))).toBe('inst-9');
+    expect(await value(git.readWorktreeInstance('/w/b'))).toBeUndefined();
     expect(await value(git.head('/w/a'))).toBe('d'.repeat(40));
     expect(await value(git.head('/w/b'))).toBe(FAKE_SHA);
     expect(await value(git.status('/w/a'))).toStrictEqual(['?? x']);

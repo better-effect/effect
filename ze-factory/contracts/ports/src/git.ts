@@ -43,8 +43,9 @@ export interface GitPort {
   localBranch: (branch: string) => Op<LocalBranch | undefined, GitError>;
   worktrees: () => Op<readonly WorktreeEntry[], GitError>;
   addWorktree: (input: WorktreeAdd) => Op<void, GitError>;
-  markWorktree: (path: string, runId: string) => Op<void, GitError>;
+  markWorktree: (path: string, runId: string, instance: string) => Op<void, GitError>;
   readWorktreeMark: (path: string) => Op<string | undefined, GitError>;
+  readWorktreeInstance: (path: string) => Op<string | undefined, GitError>;
   processesIn: (path: string) => Op<readonly ProcessEntry[], GitError>;
   removeWorktree: (path: string, force: boolean) => Op<void, GitError>;
   merge: (cwd: string, ref: string, mode: MergeMode) => Op<'merged' | 'conflict', GitError>;

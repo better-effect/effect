@@ -128,10 +128,25 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     const wt = path.join(root, 'wt-m');
     valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));
     expect(valueOf(await git.readWorktreeMark(wt)({}))).toBeUndefined();
-    valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261218T100000Z')({}));
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBeUndefined();
+    valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261218T100000Z', 'abc123')({}));
     expect(valueOf(await git.readWorktreeMark(wt)({}))).toBe(
       'octo/mbp/mbp-worker-1@20261218T100000Z',
     );
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBe('abc123');
+  });
+
+  it('[ADG-07b] a mark in the old format holds only the run id: its instance is undefined, and a new mark replaces it (invalid)', async () => {
+    const wt = path.join(root, 'wt-old');
+    valueOf(await git.addWorktree({ kind: 'detached', path: wt, commitish: 'origin/main' })({}));
+    const file = path.join(sh(wt, 'rev-parse', '--absolute-git-dir'), 'run-id');
+    writeFileSync(file, 'octo/mbp/mbp-worker-1@20261218T100000Z\n');
+    expect(valueOf(await git.readWorktreeMark(wt)({}))).toBe(
+      'octo/mbp/mbp-worker-1@20261218T100000Z',
+    );
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBeUndefined();
+    valueOf(await git.markWorktree(wt, 'octo/mbp/mbp-worker-1@20261219T100000Z', 'abc123')({}));
+    expect(valueOf(await git.readWorktreeInstance(wt)({}))).toBe('abc123');
   });
 
   it('[ADG-08] localBranch counts the own commits against the remote branch or main', async () => {

@@ -1,4 +1,5 @@
-import { run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
@@ -7,12 +8,16 @@ import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import { isOwnedMark, ownerOf, pruneLeftovers } from '../src/leftover.ts';
+import type { LeftoverScope } from '../src/leftover.ts';
+import type { RunStanding } from '../src/standing.ts';
 import { makeWorktree, readWorktreeFacts } from '../src/worktree.ts';
 import { worktreePlan } from '../src/worktree-plan.ts';
 import type { WorktreeFacts } from '../src/worktree-plan.ts';
 
 const ROOT = '/main/.worktrees';
 const OWNER = 'octo/mbp/';
+const INSTANCE = 'inst-a';
+const OTHER_INSTANCE = 'inst-b';
 const OLD_RUN = 'octo/mbp/mbp-worker-1@20261218T090000Z';
 const NEW_RUN = 'octo/mbp/mbp-worker-1@20261221T100000Z';
 const SHA = 'a'.repeat(40);
@@ -26,6 +31,16 @@ interface Tree {
   readonly mark: string | undefined;
   readonly commits: number;
   readonly dirty?: readonly string[];
+  readonly instance?: string | null;
+}
+
+function standing(of: Readonly<Record<string, RunStanding>> = {}, fallback: RunStanding = 'ended') {
+  return (runID: string): Op<RunStanding> =>
+    op('standing')(async () => Promise.resolve<RunStanding>(of[runID] ?? fallback));
+}
+
+function scopeOf(patch: Partial<LeftoverScope> = {}): LeftoverScope {
+  return { owner: OWNER, instance: INSTANCE, standing: standing(), lock: serialLock(), ...patch };
 }
 
 function worldOf(
@@ -41,6 +56,13 @@ function worldOf(
     worktrees,
     marks: Object.fromEntries(
       trees.flatMap((tree) => (tree.mark === undefined ? [] : [[tree.path, tree.mark]])),
+    ),
+    instances: Object.fromEntries(
+      trees.flatMap((tree) =>
+        tree.mark === undefined || tree.instance === null
+          ? []
+          : [[tree.path, tree.instance ?? INSTANCE]],
+      ),
     ),
     statuses: Object.fromEntries(trees.map((tree) => [tree.path, tree.dirty ?? []])),
     heads: Object.fromEntries(trees.map((tree) => [tree.path, OLD_HEAD])),
@@ -59,7 +81,11 @@ function worldOf(
 
 function inputOf(
   git: GitPort,
-  patch: { readonly state?: WorkState; readonly owner?: string } = {},
+  patch: {
+    readonly state?: WorkState;
+    readonly owner?: string;
+    readonly scope?: Partial<LeftoverScope>;
+  } = {},
 ): {
   readonly git: GitPort;
   readonly read: () => Promise<WorktreeFacts>;
@@ -75,7 +101,7 @@ function inputOf(
           branch: 'issue-12',
           pull: { number: 41, headSha: SHA },
           continues: undefined,
-          leftovers: { owner: patch.owner ?? OWNER, lock: serialLock() },
+          leftovers: scopeOf({ owner: patch.owner ?? OWNER, ...patch.scope }),
         }),
       ),
     );
@@ -177,6 +203,7 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
         makeWorktree(git, serialLock(), {
           plan: worktreePlan(facts),
           runId: NEW_RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -184,7 +211,8 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
     );
     const after = git.calls.slice(before);
     expect(after.map((call) => call.method)).toStrictEqual(['markWorktree', 'merge', 'head']);
-    expect(after[0]?.args).toStrictEqual([PATH, NEW_RUN]);
+    expect(after[0]?.args).toStrictEqual([PATH, NEW_RUN, INSTANCE]);
+    expect(valueOf(await run(git.readWorktreeInstance(PATH)))).toBe(INSTANCE);
     expect(after[1]?.args).toStrictEqual([PATH, 'origin/main', 'ff-only']);
     expect(made.kind === 'made' ? made.record.madeByThisRun : undefined).toBe(false);
     expect(made.kind === 'made' ? made.resumed : undefined).toBe(facts.resumed?.text);
@@ -255,9 +283,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       { path: `${ROOT}/green-1158-2`, mark: 'octo/mbp/x', commits: 0 },
     ]);
     const pruned = valueOf(
-      await run(
-        pruneLeftovers(git, { owner: OWNER, lock: serialLock() }, { root: ROOT, keep: new Set() }),
-      ),
+      await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() })),
     );
     expect(pruned).toStrictEqual([]);
     expect(methods(git)).not.toContain('removeWorktree');
@@ -297,6 +323,70 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     ).toStrictEqual([[PATH, false]]);
   });
 
+  it('[ADWT-84] a leftover of the same login and machine but of another runner instance is untouched: no reuse, no removal, and the name stays taken, for the prune of the item and for the start prune (invalid)', async () => {
+    const git = worldOf([
+      { path: PATH, mark: OLD_RUN, commits: 2, instance: OTHER_INSTANCE },
+      { path: PATH_2, mark: OLD_RUN, commits: 0, instance: OTHER_INSTANCE },
+    ]);
+    const facts = await inputOf(git).read();
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.pruned).toBeUndefined();
+    expect(facts.taken.has('red-12')).toBe(true);
+    expect(facts.taken.has('red-12-2')).toBe(true);
+    const pruned = valueOf(
+      await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(pruned).toStrictEqual([]);
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-85] a leftover whose run is still live in the director state is untouched, also when the instance is this one, and an ended run of the same instance is pruned beside it (invalid)', async () => {
+    const live = 'octo/mbp/mbp-worker-3@20261220T090000Z';
+    const git = worldOf([
+      { path: PATH, mark: live, commits: 0 },
+      { path: PATH_2, mark: OLD_RUN, commits: 0 },
+    ]);
+    const scope = scopeOf({ standing: standing({ [live]: 'live' }) });
+    const facts = await inputOf(git, { scope }).read();
+    expect(facts.pruned?.map((each) => each.name)).toStrictEqual(['red-12-2']);
+    expect(facts.taken.has('red-12')).toBe(true);
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[PATH_2, false]]);
+  });
+
+  it('[ADWT-86] a mark in the old format, with no instance, is not owned: the leftover stays for a person, whether it holds work or nothing (invalid)', async () => {
+    const git = worldOf([
+      { path: PATH, mark: OLD_RUN, commits: 2, instance: null },
+      { path: PATH_2, mark: OLD_RUN, commits: 0, instance: null },
+    ]);
+    const facts = await inputOf(git).read();
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.pruned).toBeUndefined();
+    const pruned = valueOf(
+      await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(pruned).toStrictEqual([]);
+    expect(methods(git)).not.toContain('removeWorktree');
+  });
+
+  it('[ADWT-87] a run that is not known to have ended, an unreadable director state and a runner with no instance leave the leftover alone (exceptional)', async () => {
+    const trees = [
+      { path: PATH, mark: OLD_RUN, commits: 2 },
+      { path: PATH_2, mark: OLD_RUN, commits: 0 },
+    ] as const;
+    for (const scope of [
+      scopeOf({ standing: standing({}, 'unknown') }),
+      scopeOf({ instance: '' }),
+    ]) {
+      const git = worldOf(trees);
+      const facts = await inputOf(git, { scope }).read();
+      expect(facts.resumed).toBeUndefined();
+      expect(facts.pruned).toBeUndefined();
+      expect(methods(git)).not.toContain('removeWorktree');
+    }
+  });
+
   it('[ADWT-61] a review state never reuses a leftover, and the states with no worktree touch no leftover (invalid)', async () => {
     const review = worldOf([{ path: `${ROOT}/red-review-12`, mark: OLD_RUN, commits: 2 }]);
     const facts = await inputOf(review, { state: 'red-review' }).read();
@@ -319,7 +409,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
           branch: 'issue-12',
           pull: undefined,
           continues: { runId: OLD_RUN, step: 's', head: 'h' },
-          leftovers: { owner: OWNER, lock: serialLock() },
+          leftovers: scopeOf(),
         }),
       ),
     );
@@ -343,7 +433,15 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(methods(git)).not.toContain('removeWorktree');
   });
 
-  it.each(['head', 'status', 'countCommits', 'log', 'processesIn', 'readWorktreeMark'] as const)(
+  it.each([
+    'head',
+    'status',
+    'countCommits',
+    'log',
+    'processesIn',
+    'readWorktreeMark',
+    'readWorktreeInstance',
+  ] as const)(
     '[ADWT-63] a git error in %s while the leftover is inspected leaves it alone: no removal, no reuse, the name stays taken so the next suffix is used (exceptional)',
     async (method) => {
       const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
@@ -372,9 +470,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
     git.failNext('worktrees', 'fatal: no list');
     const pruned = valueOf(
-      await run(
-        pruneLeftovers(git, { owner: OWNER, lock: serialLock() }, { root: ROOT, keep: new Set() }),
-      ),
+      await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set() })),
     );
     expect(pruned).toStrictEqual([]);
   });
@@ -390,13 +486,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       { path: live, mark: OLD_RUN, commits: 0 },
     ]);
     const pruned = valueOf(
-      await run(
-        pruneLeftovers(
-          git,
-          { owner: OWNER, lock: serialLock() },
-          { root: ROOT, keep: new Set([live]) },
-        ),
-      ),
+      await run(pruneLeftovers(git, scopeOf(), { root: ROOT, keep: new Set([live]) })),
     );
     expect(pruned.map((each) => each.name)).toStrictEqual([
       'red-12',

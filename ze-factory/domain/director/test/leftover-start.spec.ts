@@ -1,12 +1,15 @@
-import { run } from '@better-effect/kernel';
+import { op, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
 import { fakeGit, fakeLog, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
+import type { RunStanding } from '@better-effect/zf-worktrees';
 import { pruneAtStart } from '../src/wiring-leftovers.ts';
 
 const ROOT = '/main/.worktrees';
 const MINE = 'octo/mbp/mbp-worker-1@20261217T090000Z';
 const OTHER = 'someone/else/slot@20261217T090000Z';
+const INSTANCE = 'inst-a';
 const LIVE = `${ROOT}/green-7`;
 
 function worldOf(
@@ -14,6 +17,7 @@ function worldOf(
     readonly name: string;
     readonly mark: string | undefined;
     readonly commits: number;
+    readonly instance?: string;
   }[],
 ): ReturnType<typeof fakeGit> {
   const at = (name: string): string => `${ROOT}/${name}`;
@@ -23,6 +27,11 @@ function worldOf(
       head: 'c'.repeat(40),
       branch: undefined,
     })),
+    instances: Object.fromEntries(
+      trees.flatMap((tree) =>
+        tree.mark === undefined ? [] : [[at(tree.name), tree.instance ?? INSTANCE]],
+      ),
+    ),
     marks: Object.fromEntries(
       trees.flatMap((tree) => (tree.mark === undefined ? [] : [[at(tree.name), tree.mark]])),
     ),
@@ -32,9 +41,14 @@ function worldOf(
   });
 }
 
+function standingOf(of: Readonly<Record<string, RunStanding>>): (runID: string) => Op<RunStanding> {
+  return (runID) => op('standing')(async () => Promise.resolve<RunStanding>(of[runID] ?? 'ended'));
+}
+
 async function start(
   git: ReturnType<typeof fakeGit>,
   live: string | undefined,
+  standing: Readonly<Record<string, RunStanding>> = {},
 ): Promise<ReturnType<typeof fakeLog>> {
   const log = fakeLog();
   const worktree =
@@ -53,6 +67,8 @@ async function start(
       git,
       lock: serialLock(),
       log,
+      instance: INSTANCE,
+      standing: standingOf(standing),
       state: sampleState({ slots: [sampleSlot({ run: sampleRun({ worktree }) })] }),
       root: ROOT,
     }),
@@ -110,6 +126,31 @@ describe('start prune: unit tests generated from this BDD description: Given the
     expect(
       git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
     ).toStrictEqual([[`${ROOT}/red-3024`, false]]);
+    expect(log.events).toHaveLength(1);
+  });
+
+  it('[ADLS-04] the start prune of another runner instance removes nothing of this one: same login and machine, an empty review worktree of a live run, and an old format mark all stay (invalid)', async () => {
+    const git = worldOf([
+      { name: 'code-review-31', mark: MINE, commits: 0, instance: 'inst-b' },
+      { name: 'red-935', mark: MINE, commits: 0, instance: 'inst-b' },
+    ]);
+    const log = await start(git, undefined);
+    expect(git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+    expect(log.events).toStrictEqual([]);
+  });
+
+  it('[ADLS-05] an own instance leftover whose run the state still holds live, or whose end is not known, stays, and one with a known end goes (invalid, valid)', async () => {
+    const live = 'octo/mbp/mbp-worker-2@20261217T090000Z';
+    const unknown = 'octo/mbp/mbp-worker-3@20261217T090000Z';
+    const git = worldOf([
+      { name: 'code-review-31', mark: live, commits: 0 },
+      { name: 'green-3024', mark: unknown, commits: 0 },
+      { name: 'red-935', mark: MINE, commits: 0 },
+    ]);
+    const log = await start(git, undefined, { [live]: 'live', [unknown]: 'unknown' });
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[`${ROOT}/red-935`, false]]);
     expect(log.events).toHaveLength(1);
   });
 });

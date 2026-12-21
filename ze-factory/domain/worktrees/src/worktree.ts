@@ -139,7 +139,9 @@ function reuseWorktree(
   plan: Extract<WorktreePlan, { kind: 'reuse' }>,
 ): Op<WorktreeMade, StateError> {
   return op<{ errors: StateError }>('reuse-worktree')(async (ctx) => {
-    const marked = await ctx.use(attemptGit(git.markWorktree(plan.path, input.runId)));
+    const marked = await ctx.use(
+      attemptGit(git.markWorktree(plan.path, input.runId, input.instance)),
+    );
     if (!marked.ok) return failed('worktree-add-failed', marked.detail, undefined);
     const record: WorktreeRecord = {
       path: plan.path,
@@ -200,7 +202,7 @@ function addWorktree(
     const added = await ctx.use(attemptGit(lock.run(git.addWorktree(plan.add))));
     if (!added.ok) return failed('worktree-add-failed', added.detail, undefined);
     const record = recordOf(plan, path, input.scratch);
-    const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runId)));
+    const marked = await ctx.use(attemptGit(git.markWorktree(path, input.runId, input.instance)));
     await ctx.use(input.record(record));
     if (!marked.ok) return failed('worktree-add-failed', marked.detail, record);
     if (plan.fastForward !== undefined) {

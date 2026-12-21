@@ -4,6 +4,7 @@ import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-mod
 import type { SerialLock, WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
+import type { StandingOf } from './standing.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import { DETACHED_STATES, MAIN_REF, NO_WORKTREE_STATES } from './worktree-plan.ts';
 import type { Pruned, Resumed } from './worktree-plan.ts';
@@ -12,6 +13,8 @@ export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
 
 export interface LeftoverScope {
   readonly owner: string;
+  readonly instance: string;
+  readonly standing: StandingOf;
   readonly lock: SerialLock;
 }
 export interface LeftoverTarget {
@@ -128,18 +131,37 @@ export function inspectWork(
   });
 }
 
+function ownedEnded(
+  git: GitPort,
+  scope: LeftoverScope,
+  entry: WorktreeEntry,
+): Op<string | undefined> {
+  return op('owned-ended-worktree')(async (ctx) => {
+    const mark = await ctx.use(attemptGit(git.readWorktreeMark(entry.path)));
+    if (!mark.ok || mark.value === undefined || !isOwnedMark(scope.owner, mark.value)) {
+      return undefined;
+    }
+    const instance = await ctx.use(attemptGit(git.readWorktreeInstance(entry.path)));
+    if (!instance.ok || scope.instance === '' || instance.value !== scope.instance) {
+      return undefined;
+    }
+    return (await ctx.use(scope.standing(mark.value))) === 'ended' ? mark.value : undefined;
+  });
+}
+
 function ownedIdle(
   git: GitPort,
   scope: LeftoverScope,
   entry: WorktreeEntry,
 ): Op<string | undefined> {
   return op('owned-idle-worktree')(async (ctx) => {
-    const mark = await ctx.use(attemptGit(git.readWorktreeMark(entry.path)));
-    if (!mark.ok || !isOwnedMark(scope.owner, mark.value)) return undefined;
+    const mark = await ctx.use(ownedEnded(git, scope, entry));
+    if (mark === undefined) return undefined;
     const busy = await ctx.use(attemptGit(git.processesIn(entry.path)));
-    if (!busy.ok || busy.value.some((each) => !isBuildDaemon(each.command, entry.path)))
+    if (!busy.ok || busy.value.some((each) => !isBuildDaemon(each.command, entry.path))) {
       return undefined;
-    return mark.value;
+    }
+    return mark;
   });
 }
 

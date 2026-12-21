@@ -10,6 +10,7 @@ import {
   SAMPLE_ISSUE,
   SAMPLE_MODEL,
   SAMPLE_RUN,
+  SAMPLE_RUN_DIR,
   sampleState,
 } from '@better-effect/zf-testkit';
 
@@ -631,6 +632,18 @@ describe('finish: invalid input and refusals', () => {
     expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
   });
 
+  it('[FIN-35] the finish writes the ended file of the run into its run folder, so that a later start can prove that the run is over (valid)', async () => {
+    const bench = await started(completedSeed());
+    const { run } = await import('@better-effect/kernel');
+    expect(await run(bench.files.runs.exists(SAMPLE_RUN_DIR, 'run-ended.json'))).toStrictEqual({
+      kind: 'ok',
+      value: false,
+    });
+    await runFinish(bench);
+    const text = await run(bench.files.runs.read(SAMPLE_RUN_DIR, 'run-ended.json'));
+    expect(text.kind === 'ok' ? text.value?.split('\n')[0] : undefined).toBe(SAMPLE_RUN);
+  });
+
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
     const bench = await started(completedSeed({ usage: { tokens: 'unknown', cost: 'unknown' } }));
     const end = await runFinish(bench);
@@ -641,7 +654,7 @@ describe('finish: invalid input and refusals', () => {
   it('[FIN-24] another run mark at the path keeps the worktree', async () => {
     const bench = await started(completedSeed());
     const { run } = await import('@better-effect/kernel');
-    await run(bench.git.markWorktree(WORKTREE, 'someone/else@1'));
+    await run(bench.git.markWorktree(WORKTREE, 'someone/else@1', 'inst'));
     await runFinish(bench);
     expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
     expect(bodies(bench).at(-1)).toContain('it belongs to another run');

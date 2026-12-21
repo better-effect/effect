@@ -17,6 +17,7 @@ import { fakeGit } from '@better-effect/zf-testkit';
 import { failureOf, valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded, settled } from '@better-effect/zf-state/testkit';
 
+const INSTANCE = 'inst-a';
 const ROOT = '/main/.worktrees';
 const RUN = 'octo/mbp/mbp-worker-1@20261218T100000Z';
 const SHA = 'a'.repeat(40);
@@ -171,6 +172,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan: worktreePlan(facts({ state: 'code-review', pull: undefined })),
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -188,6 +190,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan,
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -205,6 +208,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(moved, serialLock(), {
           plan: plan.kind === 'add' ? { ...plan, expectHead: SHA.replaceAll('a', 'e') } : plan,
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -224,6 +228,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan: worktreePlan(facts({ state: 'code-review' })),
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -325,6 +330,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan: worktreePlan(facts()),
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record,
         }),
@@ -335,7 +341,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'markWorktree',
       'head',
     ]);
-    expect(git.calls[1]?.args).toStrictEqual([`${ROOT}/red-12`, RUN]);
+    expect(git.calls[1]?.args).toStrictEqual([`${ROOT}/red-12`, RUN, INSTANCE]);
     expect(order).toStrictEqual(['record:red-12']);
     expect(
       made.kind === 'made' ? [made.record.madeByThisRun, made.record.detached, made.baseSha] : [],
@@ -352,6 +358,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan,
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -378,6 +385,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     const input = (name: string) => ({
       plan: worktreePlan(facts({ taken: new Set(name === 'a' ? [] : ['red-12']) })),
       runId: RUN,
+      instance: INSTANCE,
       scratch: false,
       record: () => recorded(),
     });
@@ -443,6 +451,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan,
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -458,7 +467,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       worktrees: [{ path, head: SHA, branch: 'issue-12' }],
       processes: { [path]: [{ pid: 9, command: 'node' }] },
     });
-    await run(git.markWorktree(path, RUN));
+    await run(git.markWorktree(path, RUN, INSTANCE));
     const read = valueOf(
       await run(
         readWorktreeFacts(git, memoryFolder(), {
@@ -479,7 +488,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
   it('[ADWT-21] a folder under .worktrees that git does not list is taken, and a free paused one is reused', async () => {
     const path = `${ROOT}/red-12`;
     const git = fakeGit({ worktrees: [{ path, head: SHA, branch: 'issue-12' }] });
-    await run(git.markWorktree(path, RUN));
+    await run(git.markWorktree(path, RUN, INSTANCE));
     const files = memoryFolder({ [`${ROOT}/red-12-3/x`]: 'y' });
     const read = valueOf(
       await run(
@@ -547,6 +556,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan: worktreePlan(facts()),
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -570,6 +580,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan,
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: (worktree) => {
             records.push(worktree.name);
@@ -593,6 +604,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan,
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -607,7 +619,13 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
   it('[ADWT-24C] a branch with work of its own refuses the catch-up, and a catch-up that fails is no failure: the worktree is still made (invalid, exceptional)', async () => {
     const refusing = fakeGit({ merge: 'conflict' });
     const plan = worktreePlan(facts({ remoteSha: SHA }));
-    const input = { plan, runId: RUN, scratch: false, record: () => recorded() };
+    const input = {
+      plan,
+      runId: RUN,
+      instance: INSTANCE,
+      scratch: false,
+      record: () => recorded(),
+    };
     expect(valueOf(await run(makeWorktree(refusing, serialLock(), input))).kind).toBe('made');
     const failing = fakeGit();
     failing.failNext('merge', 'fatal: unable to read tree');
@@ -622,6 +640,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan: worktreePlan(facts({ remoteSha: SHA })),
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: (worktree) => {
             records.push(worktree.name);
@@ -653,6 +672,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan,
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () => recorded(),
         }),
@@ -694,6 +714,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
         makeWorktree(git, serialLock(), {
           plan: worktreePlan(facts()),
           runId: RUN,
+          instance: INSTANCE,
           scratch: false,
           record: () =>
             settled({

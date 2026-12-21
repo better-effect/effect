@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, MAX_PAUSED_ROUNDS } from '@better-effect/zf-model';
+import { attempt, isoOf, MAX_PAUSED_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, FailureClass, RunOutcome } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
@@ -9,6 +9,7 @@ import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { traceBody } from './finish-trace.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
+import { endedText } from '@better-effect/zf-worktrees';
 import { removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 import { parseMarker } from '@better-effect/zf-process-rules';
@@ -203,6 +204,11 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
     const now = d.clock.now();
     const usage = ending.made ? { tokens: 0, cost: 0 } : await ctx.use(d.usageOf(held.run));
     const minutes = Math.max(0, Math.round((now - startOf(held.run.runId, now)) / 60_000));
+    await ctx.use(
+      attempt(
+        d.files.write(held.run.runDir, RUN_FILES.ended, endedText(held.run.runId, isoOf(now))),
+      ),
+    );
     await ctx.use(
       d.state.update((state) =>
         afterRun(

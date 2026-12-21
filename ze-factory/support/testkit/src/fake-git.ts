@@ -31,6 +31,7 @@ export interface GitSeed {
   readonly heads?: Readonly<Record<string, string>>;
   readonly statuses?: Readonly<Record<string, readonly string[]>>;
   readonly marks?: Readonly<Record<string, string>>;
+  readonly instances?: Readonly<Record<string, string>>;
   readonly logs?: Readonly<Record<string, readonly string[]>>;
   readonly own?: readonly string[];
   readonly diff?: string;
@@ -52,6 +53,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   const b = bench<keyof GitPort, GitError>();
   const pushes: PushRecord[] = [];
   const marks = new Map<string, string>(Object.entries(seed.marks ?? {}));
+  const instances = new Map<string, string>(Object.entries(seed.instances ?? {}));
   let head = seed.head ?? FAKE_SHA;
   let trees: readonly WorktreeEntry[] = seed.worktrees ?? [];
   const inv = b.invoke;
@@ -120,17 +122,21 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         trees = [...trees, treeFor(input)];
         return done;
       }),
-    markWorktree: (path, runID) =>
-      inv('markWorktree', [path, runID], () => {
+    markWorktree: (path, runID, instance) =>
+      inv('markWorktree', [path, runID, instance], () => {
         marks.set(path, runID);
+        instances.set(path, instance);
         return done;
       }),
     readWorktreeMark: (path) => inv('readWorktreeMark', [path], () => ok(marks.get(path))),
+    readWorktreeInstance: (path) =>
+      inv('readWorktreeInstance', [path], () => ok(instances.get(path))),
     processesIn: (path) => inv('processesIn', [path], () => ok(seed.processes?.[path] ?? [])),
     removeWorktree: (path, force) =>
       inv('removeWorktree', [path, force], () => {
         trees = trees.filter((tree) => tree.path !== path);
         marks.delete(path);
+        instances.delete(path);
         return done;
       }),
     merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),

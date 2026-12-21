@@ -72,9 +72,9 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       seed.crash?.();
       return b.git.removeWorktree(path, force);
     },
-    markWorktree: (path, runID) => {
+    markWorktree: (path, runID, instance) => {
       seed.crash?.();
-      return b.git.markWorktree(path, runID);
+      return b.git.markWorktree(path, runID, instance);
     },
   };
   const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['kill'] }]);

@@ -27,6 +27,7 @@ export interface RequestContext {
   readonly exec: Exec;
   readonly files: RunFiles;
   readonly lock: SerialLock;
+  readonly instance: string;
   readonly mainClone: string;
   readonly worktreesFolder: string;
   readonly nxCacheFolder: string;

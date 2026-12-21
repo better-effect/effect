@@ -106,6 +106,7 @@ export { countOrNone, fieldsOf, firstLineOf, markerListOf, wordsOf } from './mar
 export {
   agentIDOf,
   homeOf,
+  instanceIDOf,
   isHarnessID,
   isoOf,
   leaseUntilOf,
