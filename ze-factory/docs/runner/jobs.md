@@ -9,6 +9,14 @@ The runner reads the team state before it writes a job order, and it writes it t
 - The runner makes the report of the worker with `telemetry:workers`. Its rows hold the slots and the runs of this machine, with the verdicts of each run, for example `UNPUSHED`, `UNCOMMITTED`, `DIED`, `HUNG-TOOL` and `HUNG-MODEL`. A row also holds the worktree, the files and the next step of its run. The runner runs the report again for the file of each job order.
 - The runner reads the sweep log and keeps the start and end lines of each runner, and the lease lines of the sweep, the heal and the polish job. A runner with a start line and no end line is live.
 - A job pass posts a trace on the issue of its lease when it ends. The trace holds the job name as its stage and `round=none`.
+- A pass that does not complete posts its own trace.
+- The completed passes of one job keep one trace comment for each start of the runner. The first completed pass posts it. Each later completed pass edits it.
+- The first line and the `steps` line of that comment hold the newest pass. The line `passes: <count> tokens=<sum> cost=<sum>` holds the totals of the completed passes of the job since the start.
+- The cost has 4 decimals. A total is `unknown` while one of its passes has no figure.
+- The runner keeps the comment id and the totals in memory. A restart of the runner posts a new comment and starts the totals again.
+- An edit that fails goes to the log as the event `job-trace-edit-failed`. The pass still ends. The next edit holds the totals of that pass.
+- The late usage fill of a pass edits the same comment. It keeps the `passes` line right.
+- The code is `ze-factory/domain/jobs/src/job-trace.ts` and `ze-factory/domain/jobs/src/job-trace-totals.ts`.
 - The start lines name the machine of each slot.
 
 ## The beat of the start comment

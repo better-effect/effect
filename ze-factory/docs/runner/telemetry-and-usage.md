@@ -5,6 +5,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 ## The trace note: one note for each run
 
 - Before the runner posts a trace note, it looks for a `trace` marker with the run id on the item. When it exists, the runner posts none.
+- The slot record of a run in the state file holds `timing`. An older runner refuses a state file that holds `timing`. A downgrade of the runner needs a state file from before the change.
 - The first line also holds the times of the run and the class of a failure. `ai-sdlc/common-knowledge/tracker/markers.md` names the fields.
 
 ## The self-check
@@ -15,7 +16,11 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 
 - The runner reads the usage of a run once, when it posts the trace. It reads no usage when the run sent no prompt: the trace then holds 0 and `usage=no-session`.
 - The cost is computed for each request from `ze-factory/support/pricing/prices.json`, with the long-context rates for a request over the threshold. A cost that the harness reports is not used.
+- Claude reports its cache writes apart from the fresh input. The runner prices a cache write at the 5-minute cache-write rate of the row (`cacheWrite`). A row with no `cacheWrite` prices it as fresh input. A cache write of 1 hour costs more, so the runner under-prices it.
+- `tokens-in` holds the fresh input and the cache writes. The cache writes are part of the input count of the harness.
+- OpenCode stays at `tokens: 'none'`. Its token mapping is not verified against a recorded row.
 - A model of a run with no row adds its tokens to the line `unpriced:` of the trace and no cost. The run holds `cost=unpriced` only when the model of its own slot has no row. A start allows that only with `--allow-unpriced`.
 - When the telemetry has no data yet, the runner posts the trace with `unknown`, frees the slot, and reads again every 30 seconds for 3 minutes. When the data comes, it edits the first line of the trace.
+- The late fill stops when the runner stops. A restart loses it. The trace then keeps `unknown`.
 - The end line counts the traces that still hold `unknown` in `usage-unknown`.
 - Package: `ze-factory/support/pricing` holds the price table and the cost function.

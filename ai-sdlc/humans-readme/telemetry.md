@@ -21,9 +21,9 @@ A start refuses a slot whose model has no row. The line names the model and the 
 
 A model that a run uses besides its slot model, and that has no row, does not make the run unpriced. The cost is the sum of the priced part. The line `unpriced: <model>:<tokens>` in the trace names the rest.
 
-To add a model: open the official price page of its vendor. Add a row under `models` with `input`, `cachedInput` and `output` in USD per million tokens. Add `longContext` when the page names a long-context tier. Put the address of the page in `source`. Set `checked` to the date you read the pages.
+To add a model: open the official price page of its vendor. Add a row under `models` with `input`, `cachedInput` and `output` in USD per million tokens. Add `cacheWrite` (the 5-minute cache write rate) when the page names one. Add `longContext` when the page names a long-context tier. Put the address of the page in `source`. Set `checked` to the date you read the pages.
 
-OpenCode reports no tokens. Its traces hold `tokens=unknown usage=harness-reports-none`.
+OpenCode reports no tokens. Its traces hold `tokens=unknown usage=harness-reports-none`. Its token mapping is not verified against a recorded row.
 
 ## Where it stays
 
