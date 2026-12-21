@@ -317,4 +317,18 @@ describe('session end: unit tests generated from this BDD description: Given a s
       rig.log.events.find((event) => event.event === 'transcript-saved')?.detail,
     ).toMatchObject({ lines: 20_000, cut: true, collected: 20_000 });
   });
+
+  it('[ADEN-35] the saved event names the run id when the transcript lies in a run folder, and names none for another folder (valid, exceptional)', async () => {
+    const folder = '/r/scratch/octo/mbp/mbp-worker-1@20261218T100000Z';
+    const rig = rigOf(usedSlot(), agentOf());
+    rig.core.setScreen(FIRST, 'the run');
+    await end(rig, { transcript: `${folder}/transcript.txt` });
+    const saved = rig.log.events.find((event) => event.event === 'transcript-saved');
+    expect(saved?.runId).toBe('octo/mbp/mbp-worker-1@20261218T100000Z');
+    const other = rigOf(usedSlot(), agentOf());
+    await end(other, { transcript: TRANSCRIPT });
+    expect(
+      other.log.events.find((event) => event.event === 'transcript-saved')?.runId,
+    ).toBeUndefined();
+  });
 });

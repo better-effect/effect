@@ -252,4 +252,52 @@ describe('run report: unit tests generated from this BDD description: Given the 
     expect(short).not.toContain('Heavy queue');
     expect(short).toContain('unreadable: 1');
   });
+
+  it('[ADRR-28] a heavy-ended event with a kind is counted by that kind, whatever was queued before it, and it takes its place in the queue of the slot (valid, exceptional)', () => {
+    const text = [
+      lineOf({
+        at: '2026-12-20T09:01:00.000Z',
+        event: 'heavy-queued',
+        slot: 'w9',
+        detail: { kind: 'prepare' },
+      }),
+      lineOf({
+        at: '2026-12-20T09:01:01.000Z',
+        event: 'heavy-queued',
+        slot: 'w9',
+        detail: { kind: 'prepare' },
+      }),
+      lineOf({
+        at: '2026-12-20T09:01:20.000Z',
+        event: 'heavy-ended',
+        slot: 'w9',
+        detail: { waitMs: 20000, kind: 'gate' },
+      }),
+      lineOf({
+        at: '2026-12-20T09:02:00.000Z',
+        event: 'heavy-ended',
+        slot: 'w9',
+        detail: { waitMs: 60000 },
+      }),
+      lineOf({
+        at: '2026-12-20T09:03:00.000Z',
+        event: 'heavy-ended',
+        slot: 'w9',
+        detail: { waitMs: 70000 },
+      }),
+    ].join('\n');
+    const parsed = parseEvents(text);
+    const built = buildReport({
+      events: parsed.events,
+      folders: new Map(),
+      unreadable: 0,
+      from: Date.UTC(2026, 11, 20, 0, 0, 0),
+      to: Date.UTC(2026, 11, 21, 0, 0, 0),
+    });
+    expect(built.heavy).toStrictEqual([
+      { kind: 'gate', jobs: 1, median: 20, p90: 20, max: 20 },
+      { kind: 'prepare', jobs: 1, median: 60, p90: 60, max: 60 },
+      { kind: 'unknown', jobs: 1, median: 70, p90: 70, max: 70 },
+    ]);
+  });
 });

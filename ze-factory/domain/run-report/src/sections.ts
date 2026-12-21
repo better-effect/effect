@@ -152,20 +152,37 @@ export function tokensOf(
   };
 }
 
-export function heavyOf(events: readonly ReportEvent[]): readonly HeavyRow[] {
+interface HeavyJob {
+  readonly kind: string;
+  readonly wait: number;
+}
+
+function heavyJobsOf(events: readonly ReportEvent[]): readonly HeavyJob[] {
   const waiting = new Map<string, string[]>();
-  const jobs: { readonly kind: string; readonly wait: number }[] = [];
-  for (const event of events) {
+  const jobs: HeavyJob[] = [];
+  const queued = (event: ReportEvent): void => {
     const slot = event.slot ?? '';
-    if (event.event === 'heavy-queued') {
-      waiting.set(slot, [...(waiting.get(slot) ?? []), detailText(event, 'kind') ?? 'unknown']);
-    } else if (event.event === 'heavy-ended') {
-      const kinds = waiting.get(slot) ?? [];
-      const kind = kinds.shift() ?? 'unknown';
-      waiting.set(slot, kinds);
-      jobs.push({ kind, wait: (detailNumber(event, 'waitMs') ?? 0) / SECOND_MS });
-    }
+    waiting.set(slot, [...(waiting.get(slot) ?? []), detailText(event, 'kind') ?? 'unknown']);
+  };
+  const ended = (event: ReportEvent): void => {
+    const slot = event.slot ?? '';
+    const kinds = waiting.get(slot) ?? [];
+    const first = kinds.shift() ?? 'unknown';
+    waiting.set(slot, kinds);
+    jobs.push({
+      kind: detailText(event, 'kind') ?? first,
+      wait: (detailNumber(event, 'waitMs') ?? 0) / SECOND_MS,
+    });
+  };
+  for (const event of events) {
+    if (event.event === 'heavy-queued') queued(event);
+    else if (event.event === 'heavy-ended') ended(event);
   }
+  return jobs;
+}
+
+export function heavyOf(events: readonly ReportEvent[]): readonly HeavyRow[] {
+  const jobs = heavyJobsOf(events);
   return [...groupBy(jobs, (job) => job.kind).entries()]
     .map(([kind, items]): HeavyRow => {
       const waits = items.map((item) => item.wait);

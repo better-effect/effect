@@ -116,6 +116,20 @@ export function runIDOf(agentID: string, time: number): string {
   return `${agentID}@${stampOf(time)}`;
 }
 
+const RUN_ID_PATTERN: Readonly<RegExp> = Object.freeze(
+  /^[A-Za-z0-9][A-Za-z0-9_-]{0,38}\/[a-z][a-z0-9-]{0,15}\/[a-z][a-z0-9_-]{0,31}@\d{8}T\d{6}Z$/u,
+);
+
+export function isRunID(text: string): boolean {
+  return RUN_ID_PATTERN.test(text);
+}
+
+export function runIDOfFolder(folder: string): string | undefined {
+  const names = folder.split('/').filter((name) => name !== '');
+  const candidate = names.slice(-3).join('/');
+  return isRunID(candidate) ? candidate : undefined;
+}
+
 export function startedAtOf(runID: string): number | undefined {
   const found = /@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u.exec(runID);
   if (found === null) return undefined;

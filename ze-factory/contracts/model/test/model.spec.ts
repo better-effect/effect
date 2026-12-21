@@ -7,7 +7,9 @@ import {
   HOME_VARIABLE,
   leaseUntilOf,
   instanceIDOf,
+  isRunID,
   runFolderOf,
+  runIDOfFolder,
   runIDOf,
   SLOT_NAME_PATTERN,
   stampOf,
@@ -73,5 +75,38 @@ describe('model: unit tests generated from this BDD description: Given a login, 
 
   it('[ADM-07] an empty home path still gives a well formed instance id (exceptional)', () => {
     expect(instanceIDOf('')).toMatch(/^[0-9a-f]{16}$/u);
+  });
+
+  it('[ADM-09] a run id is <login>/<machine>/<slot>@<YYYYMMDDTHHMMSSZ>, and a text with a dot segment, a missing part, a wrong stamp or another character is not one (valid, invalid)', () => {
+    expect(isRunID('octo/mbp/mbp-worker-1@20261218T100000Z')).toBe(true);
+    expect(isRunID(runIDOf(agentIDOf('Octo_cat-1', 'mbp', 'mbp-sweep'), TEN_OCLOCK))).toBe(true);
+    for (const text of [
+      '',
+      '../mbp/w@20261218T100000Z',
+      'octo/../w@20261218T100000Z',
+      'octo/mbp/../../x@20261218T100000Z',
+      'octo/mbp/w@2026121T100000Z',
+      'octo/mbp/w@20261218T100000',
+      'octo/mbp@20261218T100000Z',
+      'octo/mbp/w/x@20261218T100000Z',
+      '/octo/mbp/w@20261218T100000Z',
+      'octo/mbp/w@20261218T100000Z/',
+      'octo/mbp/w@20261218T100000Z\n',
+      'octo/Mbp/w@20261218T100000Z',
+      'octo/mbp/w x@20261218T100000Z',
+    ]) {
+      expect(isRunID(text)).toBe(false);
+    }
+  });
+
+  it('[ADM-10] the run id of a run folder is its last three names, and a folder that does not end with a run id has none (valid, exceptional)', () => {
+    expect(runIDOfFolder('/r/.git/scratch/octo/mbp/mbp-worker-1@20261218T100000Z')).toBe(
+      'octo/mbp/mbp-worker-1@20261218T100000Z',
+    );
+    expect(runIDOfFolder('/r/scratch/octo/mbp/w@20261218T100000Z/')).toBe(
+      'octo/mbp/w@20261218T100000Z',
+    );
+    expect(runIDOfFolder('/r/scratch/other')).toBeUndefined();
+    expect(runIDOfFolder('')).toBeUndefined();
   });
 });

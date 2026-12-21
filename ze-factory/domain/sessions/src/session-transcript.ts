@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { CORE_CODES, tried } from '@better-effect/zf-model';
+import { CORE_CODES, runIDOfFolder, tried } from '@better-effect/zf-model';
 import type { SessionDeps } from './session-kit.ts';
 import { TRANSCRIPT_CAP, capLines, linesOfText, mergeTranscript } from './transcript-lines.ts';
 
@@ -55,8 +55,10 @@ export function saveTranscript(deps: SessionDeps, slot: string, file: string): O
       });
       return;
     }
+    const runID = runIDOfFolder(file.slice(0, file.lastIndexOf('/')));
     deps.log.event({
       slot,
+      ...(runID === undefined ? {} : { runId: runID }),
       event: 'transcript-saved',
       detail: {
         path: file,

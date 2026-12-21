@@ -109,8 +109,9 @@ export function endedDetail(
   waitMs: number,
   runMs: number,
   result: HeavyResult,
+  kind: string,
 ): Record<string, JSONValue> {
-  return { waitMs, runMs, result };
+  return { waitMs, runMs, result, kind };
 }
 
 export function droppedDetail(waitMs: number): Record<string, JSONValue> {
