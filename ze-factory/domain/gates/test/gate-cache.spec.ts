@@ -3,18 +3,18 @@ import { ok } from '@better-effect/kernel';
 import { FAKE_SHA } from '@better-effect/zf-testkit';
 import type { GitPort } from '@better-effect/zf-ports';
 import type { FakeGit } from '@better-effect/zf-testkit';
-import { CACHED_GATES, decodePasses } from '../src/gate-pass.ts';
+import { CACHED_GATES } from '../src/gate-pass.ts';
+import { memoryPassStore } from '../src/gate-pass-memory.ts';
 import {
   GOOD_PREFLIGHT,
   MAIN_SHA,
   NOW,
-  PASS_FILE,
   RUNNER,
   again,
   gate,
   gateNamesOf,
-  passDisk,
   setup,
+  storedGatesOf,
 } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 
@@ -25,10 +25,6 @@ const RED = {
   pull: { number: 7, branch: 'issue-3570', body: 'Closes #3570' },
 } as const;
 const PREFLIGHT_FAIL = GOOD_PREFLIGHT.replace('no-stubs  4.0s  ok', 'no-stubs  4.0s  FAIL');
-
-function stored(disk: ReturnType<typeof passDisk>): readonly string[] {
-  return decodePasses(disk.files.get(PASS_FILE)).map((pass) => pass.gate);
-}
 
 function heavyCalls(made: ReturnType<typeof setup>): string[] {
   return made.exec.calls
@@ -47,11 +43,11 @@ function dirtyFromCall(call: number): (git: FakeGit) => GitPort {
   });
 }
 
-describe('gate pass cache: unit tests generated from this BDD description: Given a runner fingerprint and a clean worktree, When the same head passes the gates again, Then the four cached gates are skipped with a note and an event, a failed result, a dirty tree, a head that moved during the gate, a stopped run and an undefined runner store nothing, any other value of the key misses, the gates that read other things are never cached, and a store that cannot be read or written never fails a gate', () => {
+describe('gate pass cache: unit tests generated from this BDD description: Given a runner fingerprint and a clean worktree, When the same head passes the gates again, Then the four cached gates are skipped with a note and an event, a failed result, a dirty tree, a head that moved during the gate, a stopped run and an undefined runner store nothing, any other value of the key misses, the gates that read other things are never cached, and the store lives in the memory of the process and is shared by all slots', () => {
   it('[GPS-01] the second run on the same head, base and runner skips the four cached gates, adds one note for each and one event for each (valid)', async () => {
     const first = setup({ runner: RUNNER, input: RED });
     expect((await again(first)).kind).toBe('pass');
-    expect(stored(first.disk)).toStrictEqual([
+    expect(await storedGatesOf(first)).toStrictEqual([
       'changed-lint',
       'vocabulary',
       'preflight',
@@ -79,8 +75,8 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
   });
 
   it('[GPS-02] a pass is reused only for the same head, the same base, the same runner and the same preflight config: any other value misses (valid, invalid)', async () => {
-    const disk = passDisk();
-    const seed = await gate({ runner: RUNNER, disk });
+    const passes = memoryPassStore();
+    const seed = await gate({ runner: RUNNER, passes });
     expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
     const reused = [
       `changed-lint: passed earlier at ${ISO}`,
@@ -94,7 +90,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       [{ input: { expectedRedFailures: true } }, reused],
     ];
     for (const [variant, notes] of variants) {
-      const { result } = await gate({ runner: RUNNER, disk, ...variant });
+      const { result } = await gate({ runner: RUNNER, passes, ...variant });
       expect(result.kind === 'pass' ? result.notes : ['failed']).toStrictEqual(notes);
     }
   });
@@ -105,7 +101,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: PREFLIGHT_FAIL } }],
     });
     expect((await again(made)).kind).toBe('follow-up');
-    expect(stored(made.disk)).toStrictEqual(['changed-lint', 'vocabulary']);
+    expect(await storedGatesOf(made)).toStrictEqual(['changed-lint', 'vocabulary']);
     const heavy = heavyCalls(made).length;
     expect((await again(made)).kind).toBe('follow-up');
     expect(heavyCalls(made).slice(heavy)).toStrictEqual(['preflight']);
@@ -115,7 +111,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     for (const dirtyFrom of [2, 3]) {
       const made = setup({ runner: RUNNER, tweak: dirtyFromCall(dirtyFrom) });
       expect((await again(made)).kind).toBe('pass');
-      expect(made.disk.writes).toStrictEqual([]);
+      expect(await storedGatesOf(made)).toStrictEqual([]);
       expect(made.log.events.some((event) => event.event === 'gate-pass-reused')).toBe(false);
     }
   });
@@ -136,21 +132,20 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       }),
     });
     expect((await again(made)).kind).toBe('pass');
-    expect(stored(made.disk)).not.toContain('changed-lint');
+    expect(await storedGatesOf(made)).not.toContain('changed-lint');
   });
 
   it('[GPS-06] a run that a person stopped stores no pass (exceptional)', async () => {
     const made = setup({ runner: RUNNER, input: { stopped: () => true } });
     expect(await again(made)).toStrictEqual({ kind: 'failed', cause: 'stopped-by-a-person' });
-    expect(made.disk.writes).toStrictEqual([]);
+    expect(await storedGatesOf(made)).toStrictEqual([]);
   });
 
   it('[GPS-07] an undefined runner turns the cache off: nothing is read, nothing is written and every gate runs again (valid)', async () => {
     const made = setup({ runner: undefined });
     await again(made);
     await again(made);
-    expect(made.disk.writes).toStrictEqual([]);
-    expect(made.disk.files.has(PASS_FILE)).toBe(false);
+    expect(await storedGatesOf(made)).toStrictEqual([]);
     expect(gateNamesOf(made)).toStrictEqual([
       'clean-room',
       'changed-lint',
@@ -170,7 +165,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     await again(made);
     expect(gateNamesOf(made).filter((name) => name === 'red-scope')).toHaveLength(2);
     expect(gateNamesOf(made).filter((name) => name === 'clean-room')).toHaveLength(2);
-    const names = decodePasses(made.disk.files.get(PASS_FILE)).map((pass) => pass.gate);
+    const names = await storedGatesOf(made);
     expect(names.every((name) => CACHED_GATES.includes(name))).toBe(true);
     expect(CACHED_GATES).toStrictEqual([
       'changed-lint',
@@ -180,27 +175,18 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     ]);
   });
 
-  it('[GPS-09] a store that cannot be read, cannot be written or holds broken text never fails a gate: the gates run and pass (exceptional)', async () => {
-    const unreadable = passDisk();
-    unreadable.broken.read = true;
-    expect((await gate({ runner: RUNNER, disk: unreadable })).result).toMatchObject({
-      kind: 'pass',
-      notes: [],
+  it('[GPS-09] a pass that slot A saved is reused by slot B in the same process, and a store of another process starts empty (valid)', async () => {
+    const passes = memoryPassStore();
+    const seed = await gate({ runner: RUNNER, passes, input: { slot: 'mbp-worker-1' } });
+    expect(seed.result).toMatchObject({ kind: 'pass', notes: [] });
+    const second = await gate({ runner: RUNNER, passes, input: { slot: 'mbp-worker-2' } });
+    expect(second.result).toMatchObject({ kind: 'pass' });
+    expect(second.result.kind === 'pass' ? second.result.notes : []).toHaveLength(3);
+    expect(second.s.log.events.find((event) => event.event === 'gate-pass-reused')).toMatchObject({
+      slot: 'mbp-worker-2',
     });
-    const unwritable = passDisk();
-    unwritable.broken.write = true;
-    expect((await gate({ runner: RUNNER, disk: unwritable })).result).toMatchObject({
-      kind: 'pass',
-    });
-    const unrenamable = passDisk();
-    unrenamable.broken.rename = true;
-    expect((await gate({ runner: RUNNER, disk: unrenamable })).result).toMatchObject({
-      kind: 'pass',
-    });
-    const broken = passDisk({ [PASS_FILE]: '{"version":1,"passes":' });
-    const { result, s } = await gate({ runner: RUNNER, disk: broken });
-    expect(result).toMatchObject({ kind: 'pass', notes: [] });
-    expect(stored(s.disk)).toStrictEqual(['changed-lint', 'vocabulary', 'preflight']);
+    const fresh = await gate({ runner: RUNNER, input: { slot: 'mbp-worker-2' } });
+    expect(fresh.result).toMatchObject({ kind: 'pass', notes: [] });
   });
 
   it('[GPS-10] the git state that the cache needs cannot be read: the gate runs without the cache (exceptional)', async () => {
@@ -212,7 +198,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       }),
     });
     expect((await again(made)).kind).toBe('pass');
-    expect(made.disk.writes).toStrictEqual([]);
+    expect(await storedGatesOf(made)).toStrictEqual([]);
     expect(gateNamesOf(made)).toContain('preflight');
   });
 });

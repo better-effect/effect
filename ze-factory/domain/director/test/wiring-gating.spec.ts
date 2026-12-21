@@ -17,10 +17,12 @@ function contextOf(
     readonly clean?: boolean;
     readonly startSha?: string;
     readonly env?: Readonly<Record<string, string>>;
+    readonly texts?: Readonly<Record<string, string>>;
   } = {},
 ): { readonly c: WiringContext; readonly fake: FakeGit; readonly calls: () => number } {
   const base = testDeps({
     state: { ...sampleState(), startSha: over.startSha ?? SAMPLE_SHA },
+    ...(over.texts === undefined ? {} : { texts: over.texts }),
     git: { remote: TREES, ...over.git },
   });
   const memory = newMemory();
@@ -50,7 +52,7 @@ async function valueOf<A>(operation: Op<A>): Promise<A> {
   return result.kind === 'ok' ? result.value : panic(new Error(`op ended as ${result.kind}`));
 }
 
-describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, it is read once, and the passes are kept in the file gate-passes.json of the runner home', () => {
+describe('wiring gating: unit tests generated from this BDD description: Given a wiring context with the start commit and the self paths of the config, When the gate runtime is built, Then the runner fingerprint is the tree of each self path at the start commit, it is undefined when the start commit is unknown, the main clone was not clean at the start or a tree cannot be read, it is read once, and the passes are kept only in the memory of the process, shared by all slots, never in a file', () => {
   it('[ADWG-01] the runner fingerprint lists the tree of each self path at the start commit, in the order of the config (valid)', async () => {
     const { c } = contextOf();
     expect(await valueOf(runnerOf(c)())).toBe('agent-director=tree-a\npick=tree-b');
@@ -80,7 +82,7 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     expect(calls()).toBe(2);
   });
 
-  it('[ADWG-05] the gate runtime holds the queue of the loop and keeps the passes in the file gate-passes.json of the runner home (valid)', async () => {
+  it('[ADWG-05] the gate runtime holds the queue of the loop, and a pass that one slot saves is reused by another slot of the same process (valid)', async () => {
     const { c } = contextOf({ env: { [HOME_VARIABLE]: '/runner-home' } });
     const gating = gatingOf(c);
     expect(gating.queue).toBe(c.heavy);
@@ -96,7 +98,60 @@ describe('wiring gating: unit tests generated from this BDD description: Given a
     } as const;
     await run(gating.passes.save(pass, 1));
     expect(await valueOf(gating.passes.read())).toStrictEqual([pass]);
-    const written = await run(c.deps.files.runs.read('/runner-home', 'gate-passes.json'));
-    expect(written.kind === 'ok' ? written.value : undefined).toContain('"version": 1');
+  });
+
+  it('[ADWG-06] a file named gate-passes.json in the runner home is never read and nothing about passes is written (invalid)', async () => {
+    const forged = JSON.stringify({ version: 1, passes: [{ gate: 'preflight', head: 'h' }] });
+    const { c } = contextOf({
+      env: { [HOME_VARIABLE]: '/runner-home' },
+      texts: { '/runner-home/gate-passes.json': forged },
+    });
+    const touched: string[] = [];
+    const watched: WiringContext = {
+      ...c,
+      deps: {
+        ...c.deps,
+        files: {
+          ...c.deps.files,
+          readText: (file) => {
+            touched.push(`readText ${file}`);
+            return c.deps.files.readText(file);
+          },
+          exists: (file) => {
+            touched.push(`exists ${file}`);
+            return c.deps.files.exists(file);
+          },
+          runs: {
+            ...c.deps.files.runs,
+            read: (dir, name) => {
+              touched.push(`read ${dir}/${name}`);
+              return c.deps.files.runs.read(dir, name);
+            },
+            write: (dir, name, text) => {
+              touched.push(`write ${dir}/${name}`);
+              return c.deps.files.runs.write(dir, name, text);
+            },
+          },
+        },
+      },
+    };
+    const gating = gatingOf(watched);
+    expect(await valueOf(gating.passes.read())).toStrictEqual([]);
+    await valueOf(
+      gating.passes.save(
+        {
+          gate: 'vocabulary',
+          config: 'c',
+          head: 'h',
+          base: 'b',
+          runner: 'r',
+          passedAt: 1,
+          issue: 2,
+          runId: 'r2',
+        },
+        1,
+      ),
+    );
+    expect(touched).toStrictEqual([]);
   });
 });

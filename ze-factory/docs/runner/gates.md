@@ -62,5 +62,6 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - The runner fingerprint is the tree sha of each path of `selfPaths` at the start commit of the runner. It is undefined, and the cache is off, when the start commit is empty or the main clone was not clean at the start.
 - The runner saves a pass only when the gate passed, the tree is clean, the head did not change while the gate ran and no person stopped the run. It never saves a failed result.
 - A reused pass skips the gate. The runner logs the event `gate-pass-reused`. The trace of the run gets the line `<gate>: passed earlier at <time>`.
-- The passes are in `<runner home>/gate-passes.json`, with at most 300 entries. An entry older than 14 days is dropped when the file is written.
-- A store that cannot be read or written means no cache. It never fails a gate.
+- The passes live only in the memory of the director process. One store is made when the director starts, and all slots share it. At most 300 entries stay, and an entry older than 14 days is dropped when a pass is saved.
+- No file holds a pass, and the director reads no file for a pass. Why: a pass holds no secret. A worker whose harness has no sandbox can write any file of the runner home, so a copied entry with the head of the worker would skip the preflight. Memory of the director is out of the reach of a worker.
+- A restart of the director starts with an empty cache. The first gates after a restart run in full.

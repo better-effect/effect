@@ -1,11 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
+import { run } from '@better-effect/kernel';
+import { memoryPassStore } from '../src/gate-pass-memory.ts';
 import {
   CACHED_GATES,
   MAX_PASSES,
   PASS_MAX_AGE_MS,
   configHashOf,
-  decodePasses,
-  encodePasses,
   foundPass,
   passConfigOf,
   passedEarlierLine,
@@ -30,7 +30,7 @@ function passOf(patch: Partial<GatePass> = {}): GatePass {
   };
 }
 
-describe('gate pass: unit tests generated from this BDD description: Given the pure part of the gate pass cache, When the config is hashed and the passes are found, added, encoded and decoded, Then the config hash tells the commands and the preflight state apart, a pass is found only by the whole key, the list keeps at most 300 fresh passes, bad text decodes to nothing, and the file text is readable JSON', () => {
+describe('gate pass: unit tests generated from this BDD description: Given the pure part of the gate pass cache, When the config is hashed and the passes are found, and added, Then the config hash tells the commands and the preflight state apart, a pass is found only by the whole key, and the list keeps at most 300 fresh passes', () => {
   it('[GPS-11] the config hash is stable for the same command and differs for another command or another extra value (valid)', () => {
     const one = configHashOf(['pnpm', 'preflight'], { state: 'green', expectedRedFailures: false });
     expect(one).toMatch(/^[0-9a-f]{64}$/u);
@@ -106,31 +106,20 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     expect(kept[0]?.head).toBe('h21');
   });
 
-  it('[GPS-15] the file text is JSON with two spaces and a version, and decoding it gives the passes back (valid)', () => {
-    const passes = [passOf(), passOf({ gate: 'preflight', head: 'h2' })];
-    const text = encodePasses(passes);
-    expect(text.startsWith('{\n  "version": 1,\n  "passes": [\n')).toBe(true);
-    expect(text.endsWith('\n')).toBe(true);
-    expect(decodePasses(text)).toStrictEqual(passes);
-  });
-
-  it('[GPS-16] text that is missing, no JSON, of another version, without a list, or with broken entries decodes to nothing or to the good entries only (invalid, exceptional)', () => {
-    expect(decodePasses(undefined)).toStrictEqual([]);
-    expect(decodePasses('')).toStrictEqual([]);
-    expect(decodePasses('{"version":1,"passes":')).toStrictEqual([]);
-    expect(decodePasses('[]')).toStrictEqual([]);
-    expect(decodePasses('{"version":2,"passes":[]}')).toStrictEqual([]);
-    expect(decodePasses('{"version":1}')).toStrictEqual([]);
-    const text = JSON.stringify({
-      version: 1,
-      passes: [passOf(), { ...passOf(), gate: 'red-scope' }, { ...passOf(), head: 4 }, 'x', null],
-    });
-    expect(decodePasses(text)).toStrictEqual([passOf()]);
-  });
-
   it('[GPS-17] the note of a pass names the gate and the time in ISO form (valid)', () => {
     expect(passedEarlierLine(passOf({ gate: 'preflight', passedAt: 0 }))).toBe(
       'preflight: passed earlier at 1970-01-01T00:00:00.000Z',
     );
+  });
+
+  it('[GPS-18] the memory store returns what it was given, replaces the pass of the same key and starts empty (valid)', async () => {
+    const store = memoryPassStore();
+    expect(await run(store.read())).toStrictEqual({ kind: 'ok', value: [] });
+    await run(store.save(passOf({ issue: 1 }), NOW));
+    await run(store.save(passOf({ issue: 2 }), NOW));
+    await run(store.save(passOf({ head: 'h2' }), NOW));
+    const read = await run(store.read());
+    expect(read.kind === 'ok' ? read.value.map((pass) => pass.issue) : []).toStrictEqual([2, 7]);
+    expect(await run(memoryPassStore().read())).toStrictEqual({ kind: 'ok', value: [] });
   });
 });

@@ -8,7 +8,7 @@ import type {
 } from '@better-effect/zf-model';
 import type { Exec, GitPort, Log } from '@better-effect/zf-ports';
 import type { GateName } from './gate-parse.ts';
-import type { GatePassStore } from './gate-pass-store.ts';
+import type { GatePassStore } from './gate-pass-memory.ts';
 
 export interface GateCommands {
   readonly redScope: Command;
