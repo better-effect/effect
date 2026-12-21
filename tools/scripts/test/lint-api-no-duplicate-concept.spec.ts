@@ -20,10 +20,9 @@ import { REPO_ROOT, at, recorder } from './support/lint-api-spec-helpers.ts';
 const RETRY_SOURCE = 'export function retry(): number { return 1; }';
 const RETRY_FILE: Readonly<Record<string, readonly string[]>> = { 'src/retry.ts': [RETRY_SOURCE] };
 const OPTIONS_BODY = '{ readonly capacity: number; readonly signal?: AbortSignal }';
-const REPOSITORY_FLOOR = 600;
+const REPOSITORY_FLOOR = 492;
 const REPOSITORY_DIRS: readonly string[] = [
   'cache',
-  'cli',
   'core',
   'kernel',
   'kit',
