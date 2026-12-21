@@ -6,7 +6,7 @@ import type {
   WorkState,
   WorktreeRecord,
 } from '@better-effect/zf-model';
-import type { Exec, LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
+import type { LocalBranch, WorktreeAdd } from '@better-effect/zf-ports';
 
 export interface Continued {
   readonly path: string;
@@ -86,7 +86,6 @@ export type WorktreeMade =
 export type ScratchBase = 'origin/main' | 'issue-branch' | 'issue-branch-merged-with-main';
 export interface LeftoverOptions {
   readonly owner: string;
-  readonly exec: Exec;
   readonly lock: SerialLock;
 }
 export interface FactsInput {

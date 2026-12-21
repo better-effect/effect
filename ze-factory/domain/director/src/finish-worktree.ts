@@ -3,7 +3,12 @@ import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { StateError, RunRecord } from '@better-effect/zf-model';
 import type { FinishDeps } from './finish-types.ts';
-import { inspectWork, isBuildDaemon, scratchRootOf } from '@better-effect/zf-worktrees';
+import {
+  inspectWork,
+  isBuildDaemon,
+  scratchRootOf,
+  stopBuildDaemons,
+} from '@better-effect/zf-worktrees';
 import type { WorktreeMode } from './finish-state.ts';
 
 export type WorktreeEnd =
@@ -16,19 +21,9 @@ function pathsOf(d: FinishDeps, run: RunRecord, listed: readonly string[]): read
   return [...own, ...listed.filter((path) => path.startsWith(scratchRoot))];
 }
 
-function stopDaemon(d: FinishDeps, path: string): Op<void> {
-  return op('stop-nx-daemon')(async (ctx) => {
-    await ctx.use(
-      attempt(
-        d.exec({ command: 'pnpm', args: ['nx', 'daemon', '--stop'], cwd: path, timeout: 60_000 }),
-      ),
-    );
-  });
-}
-
 function processReason(d: FinishDeps, path: string): Op<string | undefined> {
   return op('worktree-process-reason')(async (ctx) => {
-    await ctx.use(stopDaemon(d, path));
+    await ctx.use(stopBuildDaemons(d.git, d.exec, path));
     const processes = await ctx.use(attempt(d.git.processesIn(path)));
     const left =
       processes.kind === 'ok'

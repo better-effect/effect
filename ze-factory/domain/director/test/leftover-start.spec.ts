@@ -1,14 +1,7 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
-import {
-  fakeGit,
-  fakeLog,
-  sampleRun,
-  sampleSlot,
-  sampleState,
-  scriptedExec,
-} from '@better-effect/zf-testkit';
+import { fakeGit, fakeLog, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 import { pruneAtStart } from '../src/wiring-leftovers.ts';
 
 const ROOT = '/main/.worktrees';
@@ -58,7 +51,6 @@ async function start(
   await run(
     pruneAtStart({
       git,
-      exec: scriptedExec(),
       lock: serialLock(),
       log,
       state: sampleState({ slots: [sampleSlot({ run: sampleRun({ worktree }) })] }),

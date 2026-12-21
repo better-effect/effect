@@ -113,7 +113,6 @@ export function stepsOf(c: WiringContext): Steps {
         await ctx.use(
           pruneAtStart({
             git: c.git,
-            exec: c.deps.exec,
             lock: c.lock,
             log: c.deps.log,
             state: c.cell.get(),

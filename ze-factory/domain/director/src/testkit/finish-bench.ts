@@ -77,7 +77,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       return b.git.markWorktree(path, runID);
     },
   };
-  const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['pnpm', 'nx', 'daemon'] }]);
+  const exec = fakeExec([...(seed.rules ?? []), SELF_RULE, { match: ['kill'] }]);
   const core = fakeSessionHost();
   const log = fakeLog();
   const followUps: {

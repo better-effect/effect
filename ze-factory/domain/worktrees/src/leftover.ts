@@ -2,8 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attemptGit, startedAtOf, WORK_STATE_NAMES } from '@better-effect/zf-model';
 import type { SerialLock, WorkState } from '@better-effect/zf-model';
-import { ranOf } from '@better-effect/zf-ports';
-import type { Exec, GitPort, WorktreeEntry } from '@better-effect/zf-ports';
+import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import { DETACHED_STATES, MAIN_REF, NO_WORKTREE_STATES } from './worktree-plan.ts';
@@ -13,7 +12,6 @@ export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
 
 export interface LeftoverScope {
   readonly owner: string;
-  readonly exec: Exec;
   readonly lock: SerialLock;
 }
 export interface LeftoverTarget {
@@ -49,7 +47,6 @@ interface Candidate {
   readonly work: Extract<WorkRead, { kind: 'read' }>;
 }
 
-const STOP_DAEMON_MS = 60_000;
 const NO_WORK = 'it holds no commit and no change of its own';
 
 export function ownerOf(runID: string): string {
@@ -164,16 +161,6 @@ function candidateOf(
 function removeEmpty(git: GitPort, scope: LeftoverScope, found: Candidate): Op<Pruned | undefined> {
   return op('remove-empty-leftover')(async (ctx) => {
     const { path } = found.entry;
-    await ctx.use(
-      ranOf(
-        scope.exec({
-          command: 'pnpm',
-          args: ['nx', 'daemon', '--stop'],
-          cwd: path,
-          timeout: STOP_DAEMON_MS,
-        }),
-      ),
-    );
     const removed = await ctx.use(attemptGit(scope.lock.run(git.removeWorktree(path, false))));
     return removed.ok ? { path, name: found.name, why: NO_WORK } : undefined;
   });

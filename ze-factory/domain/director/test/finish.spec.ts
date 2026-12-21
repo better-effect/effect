@@ -595,6 +595,42 @@ describe('finish: invalid input and refusals', () => {
     );
   });
 
+  it('[FIN-33] the finish signals only the build daemon that it saw as a live process of the worktree, by the pid of the process list and never by a pid from a file, and never runs nx daemon --stop (valid)', async () => {
+    const script = `${WORKTREE}/node_modules/.pnpm/nx@24.0.6/node_modules/nx/dist/src/daemon/server/start.js`;
+    const bench = await started(
+      completedSeed({
+        git: {
+          processes: { [WORKTREE]: [{ pid: 77, command: `/usr/local/bin/node ${script}` }] },
+        },
+      }),
+    );
+    await runFinish(bench);
+    const words = bench.exec.calls.map((call) => [call.command, ...call.args].join(' '));
+    expect(words.filter((line) => line.startsWith('kill'))).toStrictEqual(['kill -TERM 77']);
+    expect(words.some((line) => line.includes('daemon'))).toBe(false);
+  });
+
+  it('[FIN-34] a process that is not the nx daemon of the worktree is never signalled, and the worktree stays (invalid)', async () => {
+    const bench = await started(
+      completedSeed({
+        git: {
+          processes: {
+            [WORKTREE]: [
+              { pid: 78, command: 'node server.js' },
+              {
+                pid: 79,
+                command: `node /elsewhere/node_modules/nx/dist/src/daemon/server/start.js`,
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await runFinish(bench);
+    expect(bench.exec.calls.some((call) => call.command === 'kill')).toBe(false);
+    expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
+  });
+
   it('[FIN-23] no telemetry gives unknown tokens and cost', async () => {
     const bench = await started(completedSeed({ usage: { tokens: 'unknown', cost: 'unknown' } }));
     const end = await runFinish(bench);

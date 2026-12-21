@@ -3,7 +3,7 @@ import { describe, expect, it } from '@rstest/core';
 import { serialLock } from '@better-effect/zf-model';
 import type { WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
-import { fakeGit, scriptedExec } from '@better-effect/zf-testkit';
+import { fakeGit } from '@better-effect/zf-testkit';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, recorded } from '@better-effect/zf-state/testkit';
 import { isOwnedMark, ownerOf, pruneLeftovers } from '../src/leftover.ts';
@@ -62,10 +62,8 @@ function inputOf(
   patch: { readonly state?: WorkState; readonly owner?: string } = {},
 ): {
   readonly git: GitPort;
-  readonly exec: ReturnType<typeof scriptedExec>;
   readonly read: () => Promise<WorktreeFacts>;
 } {
-  const exec = scriptedExec();
   const read = async (): Promise<WorktreeFacts> =>
     valueOf(
       await run(
@@ -77,11 +75,11 @@ function inputOf(
           branch: 'issue-12',
           pull: { number: 41, headSha: SHA },
           continues: undefined,
-          leftovers: { owner: patch.owner ?? OWNER, exec, lock: serialLock() },
+          leftovers: { owner: patch.owner ?? OWNER, lock: serialLock() },
         }),
       ),
     );
-  return { git, exec, read };
+  return { git, read };
 }
 
 function methods(git: ReturnType<typeof fakeGit>): readonly string[] {
@@ -135,13 +133,9 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
 
   it('[ADWT-52] an owned leftover that holds nothing is removed with the plain remove, and the fresh worktree takes the base name, never a longer suffix (valid)', async () => {
     const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
-    const { exec, read } = inputOf(git);
-    const facts = await read();
+    const facts = await inputOf(git).read();
     expect(git.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([
       { method: 'removeWorktree', args: [PATH, false] },
-    ]);
-    expect(exec.calls.map((call) => [call.command, ...call.args].join(' '))).toStrictEqual([
-      'pnpm nx daemon --stop',
     ]);
     expect(facts.pruned).toStrictEqual([
       { path: PATH, name: 'red-12', why: 'it holds no commit and no change of its own' },
@@ -240,12 +234,10 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
       { path: '/elsewhere/red-12-4', mark: OLD_RUN, commits: 0 },
       { path: `${ROOT}/scratch/x/red-12-5`, mark: OLD_RUN, commits: 0 },
     ]);
-    const { exec, read } = inputOf(git);
-    const facts = await read();
+    const facts = await inputOf(git).read();
     expect(facts.resumed).toBeUndefined();
     expect(facts.pruned).toBeUndefined();
     expect(methods(git)).not.toContain('removeWorktree');
-    expect(exec.calls).toHaveLength(0);
     expect(facts.taken.has('red-12')).toBe(true);
     expect(facts.taken.has('red-12-2')).toBe(true);
     const plan = worktreePlan(facts);
@@ -264,11 +256,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     ]);
     const pruned = valueOf(
       await run(
-        pruneLeftovers(
-          git,
-          { owner: OWNER, exec: scriptedExec(), lock: serialLock() },
-          { root: ROOT, keep: new Set() },
-        ),
+        pruneLeftovers(git, { owner: OWNER, lock: serialLock() }, { root: ROOT, keep: new Set() }),
       ),
     );
     expect(pruned).toStrictEqual([]);
@@ -297,6 +285,18 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect((await inputOf(daemon).read()).resumed?.path).toBe(PATH);
   });
 
+  it('[ADWT-83] an empty owned leftover with a live nx daemon in it is pruned by the plain remove alone: the prune signals nothing, runs no command and reads no pid from a file (valid)', async () => {
+    const script = `${PATH}/node_modules/.pnpm/nx@24.0.6/node_modules/nx/dist/src/daemon/server/start.js`;
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }], {
+      processes: { [PATH]: [{ pid: 4242, command: `/usr/local/bin/node ${script}` }] },
+    });
+    const facts = await inputOf(git).read();
+    expect(facts.pruned?.map((each) => each.name)).toStrictEqual(['red-12']);
+    expect(
+      git.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
+    ).toStrictEqual([[PATH, false]]);
+  });
+
   it('[ADWT-61] a review state never reuses a leftover, and the states with no worktree touch no leftover (invalid)', async () => {
     const review = worldOf([{ path: `${ROOT}/red-review-12`, mark: OLD_RUN, commits: 2 }]);
     const facts = await inputOf(review, { state: 'red-review' }).read();
@@ -319,7 +319,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
           branch: 'issue-12',
           pull: undefined,
           continues: { runId: OLD_RUN, step: 's', head: 'h' },
-          leftovers: { owner: OWNER, exec: scriptedExec(), lock: serialLock() },
+          leftovers: { owner: OWNER, lock: serialLock() },
         }),
       ),
     );
@@ -373,11 +373,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     git.failNext('worktrees', 'fatal: no list');
     const pruned = valueOf(
       await run(
-        pruneLeftovers(
-          git,
-          { owner: OWNER, exec: scriptedExec(), lock: serialLock() },
-          { root: ROOT, keep: new Set() },
-        ),
+        pruneLeftovers(git, { owner: OWNER, lock: serialLock() }, { root: ROOT, keep: new Set() }),
       ),
     );
     expect(pruned).toStrictEqual([]);
@@ -393,12 +389,11 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       { path: `${ROOT}/red-98`, mark: OLD_RUN, commits: 0, dirty: ['?? x'] },
       { path: live, mark: OLD_RUN, commits: 0 },
     ]);
-    const exec = scriptedExec();
     const pruned = valueOf(
       await run(
         pruneLeftovers(
           git,
-          { owner: OWNER, exec, lock: serialLock() },
+          { owner: OWNER, lock: serialLock() },
           { root: ROOT, keep: new Set([live]) },
         ),
       ),
@@ -415,7 +410,6 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       [`${ROOT}/green-3024-2`, false],
       [`${ROOT}/red-review-5`, false],
     ]);
-    expect(exec.calls).toHaveLength(3);
   });
 
   it('[ADWT-67] ownerOf takes the login and machine of a run id, and a mark is owned only with that prefix and a run id stamp (valid, invalid)', () => {

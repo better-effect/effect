@@ -191,7 +191,7 @@ function factsOf(
             branch: input.branch,
             pull: pullHeadOf(input.snapshot),
             continues: claimed.continues,
-            leftovers: { owner: ownerOf(claimed.runId), exec: context.exec, lock: context.lock },
+            leftovers: { owner: ownerOf(claimed.runId), lock: context.lock },
           }),
           (value): FactsRead => ({ ok: true, value }),
         ),
