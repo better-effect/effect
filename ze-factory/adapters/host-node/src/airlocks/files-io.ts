@@ -104,7 +104,7 @@ export function appendTextFile(file: string, text: string): Op<void, StateError>
     classify: (thrown) => stateErrorOf(file, thrown),
     retryOnError: false,
   })(() => {
-    appendFileSync(file, text);
+    appendFileSync(file, text, PRIVATE_WRITE);
   });
 }
 

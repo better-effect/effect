@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -367,5 +368,18 @@ describe('run files, attempt ledger and files-io: unit tests generated from this
     expect(statSync(path.join(dir, 'mbp-worker-1.sh')).mode % 0o1000).toBe(0o600);
     valueOf(await runOp(files.runs.write(dir, 'mbp-worker-1.sh', 'export A=2\n')));
     expect(readFileSync(path.join(dir, 'mbp-worker-1.sh'), 'utf8')).toBe('export A=2\n');
+  });
+
+  it('[ADRF2-30] appendTextFile creates a file with mode 0600 and leaves the mode of a file that is already there (valid, exceptional)', async () => {
+    const fresh = path.join(folder, 'transcript.txt');
+    valueOf(await runOp(appendTextFile(fresh, 'a\n')));
+    valueOf(await runOp(appendTextFile(fresh, 'b\n')));
+    expect(readFileSync(fresh, 'utf8')).toBe('a\nb\n');
+    expect(statSync(fresh).mode % 0o1000).toBe(0o600);
+    const old = path.join(folder, 'old.txt');
+    writeFileSync(old, 'x', { mode: 0o644 });
+    chmodSync(old, 0o644);
+    valueOf(await runOp(appendTextFile(old, 'y')));
+    expect(statSync(old).mode % 0o1000).toBe(0o644);
   });
 });

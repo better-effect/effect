@@ -115,6 +115,7 @@ const WATCH_MEMORY: WatchMemory = Object.freeze({
   nudgedAt: undefined,
   providerSaid: undefined,
   missedTicks: 0,
+  transcriptLines: undefined,
 });
 
 function endsOnce(): Steps['watchSlot'] {

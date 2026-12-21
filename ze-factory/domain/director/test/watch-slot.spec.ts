@@ -14,6 +14,7 @@ import {
 } from '../src/watch-slot.ts';
 import type { SlotView, WatchContext, WatchOutcome } from '../src/watch-slot.ts';
 import { limitsOf } from '@better-effect/zf-process-rules';
+import { TRANSCRIPT_CAP } from '@better-effect/zf-sessions';
 import { fakeGit, FAKE_SHA, fakeLog, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
@@ -427,5 +428,42 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START + MINUTE));
     expect(parts.files.calls).toContain(`newestChange ${SAMPLE_RUN_DIR}`);
     expect(parts.files.ignored).toStrictEqual([['transcript.txt', 'start-screen.txt']]);
+  });
+
+  it('[ADSL-22] a transcript file that reaches the cap takes only the lines that fit, then no more lines, and the screen still keeps the run (valid, exceptional)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    const seeded = Array.from({ length: TRANSCRIPT_CAP - 3 }, (_, index) => `old ${String(index)}`);
+    parts.files.texts.set(file, `${seeded.join('\n')}\n`);
+    parts.core.setScreen(NAME, 'new 1\nnew 2\nnew 3\nnew 4\nnew 5');
+    const first = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    const lines = (parts.files.texts.get(file) ?? '').trimEnd().split('\n');
+    expect(lines).toHaveLength(TRANSCRIPT_CAP);
+    expect(lines.slice(-3)).toStrictEqual(['new 1', 'new 2', 'new 3']);
+    parts.core.setScreen(NAME, 'new 4\nnew 5\nnew 6');
+    const memory = first.kind === 'keep' ? first.memory : memoryOf(RUN, START);
+    const second = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memory, START + 2 * MINUTE),
+    );
+    expect(second.kind).toBe('keep');
+    expect((parts.files.texts.get(file) ?? '').trimEnd().split('\n')).toHaveLength(TRANSCRIPT_CAP);
+  });
+
+  it('[ADSL-23] a director that starts again counts the lines that the file holds, so a full file stays full (invalid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    const full = Array.from({ length: TRANSCRIPT_CAP }, (_, index) => `old ${String(index)}`);
+    parts.files.texts.set(file, `${full.join('\n')}\n`);
+    parts.core.setScreen(NAME, 'brand new line');
+    await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe(`${full.join('\n')}\n`);
+    expect(parts.files.calls.filter((call) => call.startsWith('appendText'))).toHaveLength(0);
   });
 });

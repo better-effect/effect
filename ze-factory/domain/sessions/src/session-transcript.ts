@@ -42,7 +42,10 @@ export function saveTranscript(deps: SessionDeps, slot: string, file: string): O
       return;
     }
     const collected = await ctx.use(collectedOf(deps, file));
-    const merged = capLines(mergeTranscript(collected, linesOfText(read.text)), TRANSCRIPT_CAP);
+    const merged =
+      collected.length >= TRANSCRIPT_CAP
+        ? { lines: collected, cut: true }
+        : capLines(mergeTranscript(collected, linesOfText(read.text)), TRANSCRIPT_CAP);
     const wrote = await ctx.use(tried(deps.writeText(file, `${merged.lines.join('\n')}\n`)));
     if (!wrote.ok) {
       deps.log.event({

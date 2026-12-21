@@ -304,4 +304,17 @@ describe('session end: unit tests generated from this BDD description: Given a s
       rig.log.events.find((event) => event.event === 'transcript-save-failed')?.detail,
     ).toStrictEqual({ reason: CORE_CODES.noAnswer, path: TRANSCRIPT });
   });
+
+  it('[ADEN-34] a collected file that is at the cap is saved as it is, with cut true in the event, and the last read is not added (invalid, exceptional)', async () => {
+    const collected = Array.from({ length: 20_000 }, (_, index) => `row ${String(index + 1)}`);
+    const rig = rigOf(usedSlot(), agentOf(), {
+      seeded: { [TRANSCRIPT]: `${collected.join('\n')}\n` },
+    });
+    rig.core.setScreen(FIRST, 'a line that came after the cap');
+    await end(rig, { transcript: TRANSCRIPT });
+    expect(rig.written.get(TRANSCRIPT)).toBe(`${collected.join('\n')}\n`);
+    expect(
+      rig.log.events.find((event) => event.event === 'transcript-saved')?.detail,
+    ).toMatchObject({ lines: 20_000, cut: true, collected: 20_000 });
+  });
 });

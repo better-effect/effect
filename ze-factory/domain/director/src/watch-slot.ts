@@ -4,7 +4,12 @@ import type { Op, Result } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { CORE_LABELS, RUN_FILES } from '@better-effect/zf-model';
-import { TRANSCRIPT_TAIL, linesOfText, newLinesOf } from '@better-effect/zf-sessions';
+import {
+  TRANSCRIPT_CAP,
+  TRANSCRIPT_TAIL,
+  linesOfText,
+  newLinesOf,
+} from '@better-effect/zf-sessions';
 import type { CoreError, StateError, Limits } from '@better-effect/zf-model';
 import type { GitPort, Log, TelemetryCell } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
@@ -215,18 +220,26 @@ function outcomeOf(
   });
 }
 
+interface Previous {
+  readonly lines: readonly string[];
+  readonly count: number;
+}
+
 function previousScreenOf(
   context: WatchContext,
   slot: SlotView,
   memory: WatchMemory,
-): Op<readonly string[]> {
+): Op<Previous> {
   return op('watch-transcript-previous')(async (ctx) => {
-    if (memory.screen !== undefined) return linesOfText(memory.screen);
+    if (memory.screen !== undefined && memory.transcriptLines !== undefined) {
+      return { lines: linesOfText(memory.screen), count: memory.transcriptLines };
+    }
     const file = path.join(slot.runDir, RUN_FILES.transcript);
-    const saved = await ctx.use(settle(context.files.readText(file)));
-    return saved.kind === 'ok' && saved.value !== undefined
-      ? linesOfText(saved.value).slice(-TRANSCRIPT_TAIL)
-      : [];
+    const read = await ctx.use(settle(context.files.readText(file)));
+    const saved = read.kind === 'ok' && read.value !== undefined ? linesOfText(read.value) : [];
+    const lines =
+      memory.screen === undefined ? saved.slice(-TRANSCRIPT_TAIL) : linesOfText(memory.screen);
+    return { lines, count: saved.length };
   });
 }
 
@@ -237,13 +250,16 @@ export function collectTranscript(
   screen: string | undefined,
 ): Op<number> {
   return op('watch-transcript')(async (ctx) => {
-    if (screen === undefined) return 0;
     const previous = await ctx.use(previousScreenOf(context, slot, memory));
-    const fresh = newLinesOf(previous, linesOfText(screen));
-    if (fresh.length === 0) return 0;
+    if (screen === undefined) return previous.count;
+    const fresh = newLinesOf(previous.lines, linesOfText(screen)).slice(
+      0,
+      Math.max(0, TRANSCRIPT_CAP - previous.count),
+    );
+    if (fresh.length === 0) return previous.count;
     const file = path.join(slot.runDir, RUN_FILES.transcript);
     const wrote = await ctx.use(settle(context.files.appendText(file, `${fresh.join('\n')}\n`)));
-    return wrote.kind === 'ok' ? fresh.length : 0;
+    return wrote.kind === 'ok' ? previous.count + fresh.length : previous.count;
   });
 }
 
@@ -259,8 +275,12 @@ export function watchSlot(
       say(context, slot, 'run-folder-unreadable', { run: slot.run.runId });
       return { kind: 'end', cause: 'run-folder-unreadable', stopped: false };
     }
-    await ctx.use(collectTranscript(context, slot, memory, read.value.screen));
+    const lines = await ctx.use(collectTranscript(context, slot, memory, read.value.screen));
     const seen = observe(slot.run, read.value, context.limits, memory);
-    return ctx.use(outcomeOf(context, slot, seen, now));
+    const counted: Observed = {
+      ...seen,
+      memory: { ...seen.memory, transcriptLines: lines },
+    };
+    return ctx.use(outcomeOf(context, slot, counted, now));
   });
 }
