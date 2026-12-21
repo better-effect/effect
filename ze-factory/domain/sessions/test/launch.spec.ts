@@ -1,6 +1,6 @@
 import { err, ok } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { CORE_CODES, StateError, valueOp } from '@better-effect/zf-model';
+import { CORE_CODES, freshTiming, StateError, valueOp } from '@better-effect/zf-model';
 import type { Dialog, HarnessPlace } from '@better-effect/zf-harness-contract';
 import type { HarnessID, RunRecord, SlotRecord, FollowUp } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
@@ -1150,5 +1150,49 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
       .map((args) => String(args[1]))
       .filter(sourcesEnv);
     expect(typed[0]?.startsWith(`source '${file}'; and printf `)).toBe(true);
+  });
+
+  it('[ADLA-54] a delivered order opens the round: the timing holds the time of the prompt, and a run with no timing stays without (valid)', async () => {
+    const timed = bed({ run: { timing: freshTiming('claim-an-item', '2026-12-18T09:59:00Z') } });
+    await order(timed);
+    const sent = runOf(timed)?.promptSentAt;
+    expect(sent?.startsWith('2026-12-18T10:00:')).toBe(true);
+    expect(runOf(timed)?.timing).toStrictEqual({
+      ...freshTiming('claim-an-item', '2026-12-18T09:59:00Z'),
+      roundSentAt: sent,
+    });
+    const bare = bed();
+    await order(bare);
+    expect(runOf(bare)).not.toHaveProperty('timing');
+  });
+
+  it('[ADLA-55] a delivered nudge keeps the open round, a delivered follow-up of inputs opens a round that was closed, and a refused order opens none (exceptional)', async () => {
+    const used = {
+      phase: 'running',
+      session: { state: 'used', clearedAt: null, startedIn: SERVER, lastTryAt: null },
+    } as const;
+    const open = {
+      ...freshTiming('claim-an-item', '2026-12-18T09:00:00Z'),
+      roundSentAt: '2026-12-18T09:30:00Z',
+    };
+    const nudged = bed({
+      slot: used,
+      run: { nudges: 1, promptSentAt: '2026-12-18T09:30:00Z', timing: open },
+      files: [ORDER_FILE, RESULT_FILE],
+    });
+    await follow(nudged, NUDGE);
+    expect(runOf(nudged)?.timing?.roundSentAt).toBe('2026-12-18T09:30:00Z');
+    const closed = { ...open, roundSentAt: null };
+    const rounded = bed({
+      slot: used,
+      run: { nudges: 2, promptSentAt: '2026-12-18T09:30:00Z', timing: closed },
+      files: [ROUND_FILE],
+    });
+    await follow(rounded, INPUTS);
+    expect(runOf(rounded)?.timing?.roundSentAt).toBe(runOf(rounded)?.promptSentAt);
+    expect(runOf(rounded)?.timing?.roundSentAt).not.toBe('2026-12-18T09:30:00Z');
+    const refused = bed({ agent: { status: 'blocked' }, run: { timing: closed } });
+    await order(refused);
+    expect(runOf(refused)?.timing?.roundSentAt).toBeNull();
   });
 });
