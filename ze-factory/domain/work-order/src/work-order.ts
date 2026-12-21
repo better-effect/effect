@@ -32,7 +32,7 @@ import {
 import { RESULT_SCHEMA } from './result-schema.ts';
 import { routeOf } from './route.ts';
 import type { NoModelRoute, RouteResult } from './route.ts';
-import { markersOf } from '@better-effect/zf-process-rules';
+import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { readSnapshot, unknownCheckWords } from './snapshot.ts';
@@ -52,8 +52,13 @@ export type Prepared =
       readonly order: WorkOrder;
       readonly step: string;
       readonly note: string | undefined;
+      readonly stageSince: string | null;
     }
-  | { readonly kind: 'no-model'; readonly result: NoModelRoute }
+  | {
+      readonly kind: 'no-model';
+      readonly result: NoModelRoute;
+      readonly stageSince: string | null;
+    }
   | {
       readonly kind: 'failed';
       readonly cause: string;
@@ -385,7 +390,13 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     if (aborted()) return { kind: 'stopped', worktree: worktree?.record };
     const stored = await ctx.use(unwritable(writeOrder(context.files, order)));
     if (!stored.ok) return failed('run-folder-unwritable', stored.detail, worktree?.record);
-    return { kind: 'ordered', order, step: route.step, note: noteOf(tree.note, snapshot) };
+    return {
+      kind: 'ordered',
+      order,
+      step: route.step,
+      note: noteOf(tree.note, snapshot),
+      stageSince: stageSinceOf(markers) ?? null,
+    };
   });
 }
 
@@ -403,7 +414,11 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
         unknown.length === 0
           ? route.result.summary
           : `${route.result.summary}; ${unknownWordsText(unknown)}`;
-      return { kind: 'no-model', result: { ...route.result, summary } };
+      return {
+        kind: 'no-model',
+        result: { ...route.result, summary },
+        stageSince: stageSinceOf(markers) ?? null,
+      };
     }
     if (aborted()) return { kind: 'stopped', worktree: undefined };
     const branch = snapshot.pull?.branch ?? `issue-${String(claimed.issue)}`;

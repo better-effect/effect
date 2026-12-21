@@ -298,6 +298,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
               order: sampleOrder(),
               step: 'read',
               note: undefined,
+              stageSince: null,
             };
           }),
       },
