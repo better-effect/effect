@@ -128,14 +128,16 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     });
   });
 
-  it('[ADPL-03] a relative gitdir line refuses the place and logs why (invalid)', async () => {
+  it('[ADPL-03] a relative gitdir line is read against the worktree and refuses the place when it is not directly under the worktrees folder of the common git directory (invalid)', async () => {
     const { c, base } = contextOf(runWith(OWN_TREE), {
       [`${TREE}/.git`]: 'gitdir: ../.git/worktrees/issue-3562\n',
     });
     expect(await valueOf(placeFor(c)(SAMPLE_SLOT))).toBeUndefined();
     expect(base.log.events.find((event) => event.event === 'place-refused')).toMatchObject({
       slot: SAMPLE_SLOT,
-      detail: { reason: 'the path ../.git/worktrees/issue-3562 is not absolute' },
+      detail: {
+        reason: `the git directory ${SAMPLE_MAIN_CLONE}/.worktrees/.git/worktrees/issue-3562 is not directly under ${COMMON_DIR}/worktrees`,
+      },
     });
   });
 
@@ -206,6 +208,52 @@ describe('wiring place: unit tests generated from this BDD description: Given a 
     const place = await valueOf(placeFor(c)(SAMPLE_SLOT));
     expect(place?.root).toBe(scratch);
     expect(place?.writable).toContain(`${COMMON_DIR}/worktrees/red-review-7`);
+  });
+
+  it('[ADPL-12] a writable folder that contains the main clone or the common git directory refuses the place, not only an equal one (invalid)', () => {
+    const parent = path.dirname(SAMPLE_MAIN_CLONE);
+    expect(placeOfFacts({ ...FACTS, nxCache: parent }, undefined)).toStrictEqual({
+      kind: 'refused',
+      why: `the writable folder ${parent} contains the main clone ${SAMPLE_MAIN_CLONE}`,
+    });
+    expect(placeOfFacts({ ...FACTS, runDir: '/' }, undefined).kind).toBe('refused');
+    const outside = {
+      ...FACTS,
+      commonDir: '/elsewhere/git/.git',
+      gitDir: '/elsewhere/git/.git/worktrees/w',
+    };
+    expect(placeOfFacts({ ...outside, scratchRoot: '/elsewhere' }, undefined)).toStrictEqual({
+      kind: 'refused',
+      why: '/elsewhere contains the git directory /elsewhere/git/.git',
+    });
+    expect(placeOfFacts({ ...outside, scratchRoot: '/elsewhere/git/' }, undefined).kind).toBe(
+      'refused',
+    );
+    expect(placeOfFacts({ ...outside, scratchRoot: '/elsewhere/gitx' }, undefined).kind).toBe('ok');
+    expect(placeOfFacts({ ...FACTS, nxCache: `${parent}/other-clone/.nx` }, undefined).kind).toBe(
+      'ok',
+    );
+  });
+
+  it('[ADPL-13] the gitdir line of the worktree is resolved against the worktree and must be directly under the worktrees folder of the common git directory (valid, invalid)', async () => {
+    const relativeOK = contextOf(runWith(OWN_TREE), {
+      [`${TREE}/.git`]: 'gitdir: ../../.git/worktrees/issue-3562\n',
+    });
+    const place = await valueOf(placeFor(relativeOK.c)(SAMPLE_SLOT));
+    expect(place?.writable).toContain(GIT_DIR);
+    const bad = [
+      '/etc',
+      `${COMMON_DIR}/worktrees`,
+      `${COMMON_DIR}/worktrees/a/b`,
+      `${COMMON_DIR}/other/issue-3562`,
+      COMMON_DIR,
+      `${COMMON_DIR}/worktrees/../objects`,
+    ];
+    for (const dir of bad) {
+      const refused = contextOf(runWith(OWN_TREE), { [`${TREE}/.git`]: `gitdir: ${dir}\n` });
+      expect(await valueOf(placeFor(refused.c)(SAMPLE_SLOT))).toBeUndefined();
+      expect(refused.base.log.events.some((event) => event.event === 'place-refused')).toBe(true);
+    }
   });
 
   it('[ADPL-10] a job order of every job role gets the same writable set with confine false, and a worker order gets confine true (valid, invalid)', async () => {

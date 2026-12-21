@@ -42,6 +42,19 @@ function writableOf(facts: PlaceFacts, root: string): readonly string[] {
   return [...new Set([root, facts.runDir, ...own, facts.nxCache, facts.scratchRoot])];
 }
 
+function holds(folder: string, target: string): boolean {
+  const relative = path.relative(path.resolve(folder), path.resolve(target));
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+}
+
+function gitDirRefusal(facts: PlaceFacts): string | undefined {
+  if (facts.gitDir === undefined) return undefined;
+  const parent = path.resolve(facts.commonDir, 'worktrees');
+  return path.dirname(path.resolve(facts.gitDir)) === parent
+    ? undefined
+    : `the git directory ${facts.gitDir} is not directly under ${parent}`;
+}
+
 function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): string | undefined {
   const relative = [root, ...folders].find((folder) => !path.isAbsolute(folder));
   if (relative !== undefined) return `the path ${relative} is not absolute`;
@@ -49,7 +62,12 @@ function refusal(facts: PlaceFacts, root: string, folders: readonly string[]): s
   if (clone !== undefined) return `the writable set holds the main clone ${clone}`;
   const common = folders.find((folder) => same(folder, facts.commonDir));
   if (common !== undefined) return `the writable set holds the git directory ${common}`;
-  return same(root, facts.mainClone) ? `the root is the main clone ${root}` : undefined;
+  const above = folders.find((folder) => holds(folder, facts.mainClone));
+  if (above !== undefined)
+    return `the writable folder ${above} contains the main clone ${facts.mainClone}`;
+  const over = folders.find((folder) => holds(folder, facts.commonDir));
+  if (over !== undefined) return `${over} contains the git directory ${facts.commonDir}`;
+  return same(root, facts.mainClone) ? `the root is the main clone ${root}` : gitDirRefusal(facts);
 }
 
 export function placeOfFacts(
@@ -73,7 +91,7 @@ function gitDirOf(c: WiringContext, worktree: string): Op<string | undefined, St
   return op<{ errors: StateError }>('place-git-dir')(async (ctx) => {
     const text = await ctx.use(c.deps.files.readText(`${worktree}/.git`));
     const dir = text === undefined ? undefined : GITDIR_LINE.exec(text)?.groups?.['dir'];
-    return dir;
+    return dir === undefined ? undefined : path.resolve(worktree, dir);
   });
 }
 
