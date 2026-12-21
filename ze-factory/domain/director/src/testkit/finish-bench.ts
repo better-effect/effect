@@ -43,6 +43,7 @@ export interface FinishSeed extends BenchSeed {
   readonly queue?: HeavyQueue;
   readonly passes?: GatePassStore;
   readonly runner?: string;
+  readonly texts?: Readonly<Record<string, string>>;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -179,7 +180,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       return async () => Promise.resolve(ok(seed.endOutcome ?? 'ended'));
     },
     readText: (file) => async () =>
-      Promise.resolve(ok(file.endsWith('/.modules.yaml') ? 'layout: bench' : undefined)),
+      Promise.resolve(ok(file.endsWith('/.modules.yaml') ? 'layout: bench' : seed.texts?.[file])),
     exists: () => async () => Promise.resolve(ok(false)),
     gating,
     running,
