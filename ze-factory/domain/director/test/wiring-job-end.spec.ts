@@ -19,7 +19,7 @@ import type { WiringContext } from '../src/loop-context.ts';
 import { instanceOf } from '../src/wiring-leftovers.ts';
 import { jobPortsOf } from '../src/wiring-jobs.ts';
 import { stepsOf } from '../src/wiring.ts';
-import { testDeps } from './support/context.ts';
+import { testDeps, testHeavy } from './support/context.ts';
 
 const COMMON_DIR = `${SAMPLE_MAIN_CLONE}/.git`;
 const RUN = sampleRun({ worktree: null });
@@ -42,6 +42,7 @@ async function rigOf(git: GitSeed = {}) {
     cell: base.cell,
     knowledge: sampleKnowledge(),
     lock: serialLock(),
+    heavy: testHeavy(base),
     memory: newMemory(),
     commonDir: COMMON_DIR,
   };
