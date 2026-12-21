@@ -79,7 +79,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     );
   });
 
-  it('[DX-05] tsx, js, jsx, mjs and javascript blocks each give one language problem on the fence line', () => {
+  it('[DX-05] [regression] tsx, js, jsx, mjs and javascript blocks each give one language problem on the fence line', () => {
     const infos = ['tsx', 'js', 'jsx', 'mjs', 'javascript'];
     const lines = ['# Page', ...infos.flatMap((info) => fenced(info, ['const a = 1;']))];
     const scanned = scan(lines);
@@ -92,7 +92,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     );
   });
 
-  it('[DC-09] reference blocks are counted without samples or problems for supported languages', () => {
+  it('[DOCI-09] acceptance DC-09: reference blocks are counted without samples or problems for supported languages', () => {
     const scanned = scan([
       ...fenced('ts reference', ['not valid TypeScript']),
       ...fenced('typescript reference', ['not valid TypeScript']),
@@ -103,7 +103,7 @@ describe('doc sample blocks: reading samples from a page', () => {
     expect(scanned).toStrictEqual({ samples: [], problems: [], references: 3 });
   });
 
-  it('[DC-10] reference cannot combine with another marker and does not change foreign language errors', () => {
+  it('[DOCI-10] acceptance DC-10: reference cannot combine with another marker and does not change foreign language errors', () => {
     const lines = [
       ...fenced('ts reference exit=2', ['process.exitCode = 2;']),
       ...fenced('ts reference fragment', ['const value = 1;']),

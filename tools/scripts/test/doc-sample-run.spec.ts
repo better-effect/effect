@@ -278,7 +278,7 @@ describe('doc sample run: pages with nothing to run', () => {
     expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [], references: 0 });
   });
 
-  it('[DC-11] docs pages are read at every depth and package docs stay one level deep', () => {
+  it('[DOCI-11] acceptance DC-11: docs pages are read at every depth and package docs stay one level deep', () => {
     const report = runDocSamples({
       pageRoot: pageRootWith({
         'docs/deep/er/page.md': page('ts', ['const answer = 42;']),
@@ -291,7 +291,7 @@ describe('doc sample run: pages with nothing to run', () => {
     expect(problemsOf(report, 'docs/deep/er/page.md')).toStrictEqual([]);
   });
 
-  it('[DC-12] main reports reference blocks before the unchanged summary', () => {
+  it('[DOCI-12] acceptance DC-12: main reports reference blocks before the unchanged summary', () => {
     capture.logs.splice(0);
     capture.errors.splice(0);
     const root = pageRootWith({

@@ -14,7 +14,7 @@ const dependencyEntry = (name: string, specifier: string, version = specifier): 
   `      ${name}:\n        specifier: ${specifier}\n        version: ${version}\n`;
 
 describe('docs CI recipe dependency pins', () => {
-  it('[DC-03] exact pins match both lockfile fields and ranges or stale lock data name the package and kind', () => {
+  it('[DOCI-03] acceptance DC-03: exact pins match both lockfile fields and ranges or stale lock data name the package and kind', () => {
     const manifest = manifestText({
       dependencies: { zod: '1.2.3' },
       devDependencies: { ai: '2.3.4' },
@@ -57,13 +57,13 @@ describe('docs CI recipe dependency pins', () => {
     expect(missingEntry.join('\n')).toContain('zod');
   });
 
-  it('[DC-04] an empty recipe manifest passes without a lockfile dependency entry', () => {
+  it('[DOCI-04] acceptance DC-04: an empty recipe manifest passes without a lockfile dependency entry', () => {
     expect(
       checkRecipePins(manifestText({}), 'lockfileVersion: 9.0\nimporters: {}\n'),
     ).toStrictEqual([]);
   });
 
-  it('[DC-05] invalid manifest text gives a problem without throwing and main returns its status', () => {
+  it('[DOCI-05] acceptance DC-05: invalid manifest text gives a problem without throwing and main returns its status', () => {
     expect(() => checkRecipePins('{', 'lockfileVersion: 9.0\nimporters: {}\n')).not.toThrow();
     expect(checkRecipePins('{', 'lockfileVersion: 9.0\nimporters: {}\n').length).toBeGreaterThan(0);
 
@@ -87,7 +87,7 @@ describe('docs CI recipe dependency pins', () => {
     }
   });
 
-  it('[DC-14] required and optional peer dependencies follow exact pin and lockfile rules', () => {
+  it('[DOCI-14] acceptance DC-14: required and optional peer dependencies follow exact pin and lockfile rules', () => {
     const requiredPeer = manifestText({ peerDependencies: { zod: '4.1.0' } });
     expect(
       checkRecipePins(
@@ -119,7 +119,7 @@ describe('docs CI recipe dependency pins', () => {
     expect(checkRecipePins(optionalPeer, lockText('    dependencies: {}\n'))).toStrictEqual([]);
   });
 
-  it('[DC-15] internal workspace links skip lock comparison while external links and ranged internal packages fail', () => {
+  it('[DOCI-15] acceptance DC-15: internal workspace links skip lock comparison while external links and ranged internal packages fail', () => {
     const internalLinks = manifestText({
       dependencies: { '@better-effect/core': 'workspace:*' },
       devDependencies: { '@better-effect/cache': 'workspace:^' },
@@ -140,7 +140,7 @@ describe('docs CI recipe dependency pins', () => {
     ] as const) {
       const problems = checkRecipePins(
         manifestText({ dependencies: { [name]: version } }),
-        lockText('    dependencies: {}\n'),
+        lockText(`    dependencies:\n${dependencyEntry(name, version)}`),
       ).join('\n');
       expect(problems).toContain(name);
       expect(problems).toContain('dependencies');
