@@ -5,6 +5,7 @@ import { ranOf } from '@better-effect/zf-ports';
 import type { Exec, GitPort } from '@better-effect/zf-ports';
 
 const STOP_MS = 10_000;
+const NODE_PROGRAM: string = Object.freeze(String.raw`(?:\S*/)?node`);
 const SERVER_SCRIPT: string = Object.freeze(
   String.raw`(?:\S*/)?nx/(?:dist/)?src/daemon/server/start\.js`,
 );
@@ -16,7 +17,7 @@ function escaped(text: string): string {
 export function isBuildDaemon(command: string, worktree: string): boolean {
   if (worktree === '') return false;
   const pattern = new RegExp(
-    `(?:^|\\s)${escaped(worktree)}/node_modules/${SERVER_SCRIPT}(?:\\s|$)`,
+    `^${NODE_PROGRAM}(?:\\s+-\\S*)*\\s+${escaped(worktree)}/node_modules/${SERVER_SCRIPT}(?:\\s|$)`,
     'u',
   );
   return pattern.test(command);
