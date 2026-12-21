@@ -406,6 +406,26 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     );
   });
 
+  it('[ADEL-39C] with any reviewer a known author is still barred from its own work when another author marker names no worker, in both orders (invalid)', () => {
+    const open: VendorPolicy = { ...POLICY, unknownAuthorsAllowed: true };
+    const bareFirst = snap([`GREEN READY round=1 model=${GPT}`, greenReady(B, GPT)]);
+    const bareLast = snap([greenReady(B, GPT), `GREEN READY round=2 model=${GPT}`]);
+    for (const s of [bareFirst, bareLast]) {
+      expect(mayWork(s, worker(B, GROK), 'code-review', open)).toStrictEqual({
+        kind: 'no',
+        why: 'contributor',
+      });
+      expect(mayWork(s, worker(C, GROK), 'code-review', open)).toStrictEqual({
+        kind: 'yes',
+        independence: 'cross-vendor',
+      });
+      expect(mayWork(s, worker(C, GROK), 'code-review', POLICY)).toStrictEqual({
+        kind: 'unknown',
+        why: 'author marker without a worker id',
+      });
+    }
+  });
+
   it('[ADEL-40] a verdict line that is neither approved nor changes requested is no verdict', () => {
     const s = snap(['VERDICT: MAYBE\nROUND: 1']);
     expect(verdictsOf(itemMarkers(s))).toHaveLength(0);

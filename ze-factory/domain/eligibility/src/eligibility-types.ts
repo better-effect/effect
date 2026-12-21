@@ -52,4 +52,8 @@ export interface Verdict {
 }
 export type Contributors =
   | { readonly kind: 'ok'; readonly ids: ReadonlySet<string> }
-  | { readonly kind: 'unknown'; readonly why: string };
+  | {
+      readonly kind: 'unknown';
+      readonly why: string;
+      readonly ids: ReadonlySet<string>;
+    };

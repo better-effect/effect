@@ -24,16 +24,15 @@ function workerOf(marker: ItemMarker, key: string): string | undefined {
 
 export function contributorsOf(m: readonly ItemMarker[], artifact: Artifact): Contributors {
   const ids = new Set<string>();
+  const unknown: string[] = [];
   for (const marker of m.filter((each) => AUTHOR_WORDS[artifact].includes(each.word))) {
     const claim = marker.word === 'VERIFIED' ? planClaimBefore(m, marker) : undefined;
-    if (marker.word === 'VERIFIED' && claim === undefined) {
-      return { kind: 'unknown', why: 'VERIFIED with no plan claim' };
-    }
     const id = claim === undefined ? workerOf(marker, 'planner') : claim.fields.get('worker');
-    if (id === undefined) return { kind: 'unknown', why: NO_WORKER };
-    ids.add(id);
+    if (id !== undefined) ids.add(id);
+    else unknown.push(marker.word === 'VERIFIED' ? 'VERIFIED with no plan claim' : NO_WORKER);
   }
-  return { kind: 'ok', ids };
+  const [why] = unknown;
+  return why === undefined ? { kind: 'ok', ids } : { kind: 'unknown', why, ids };
 }
 
 export function knownContributors(
@@ -43,6 +42,6 @@ export function knownContributors(
 ): Contributors {
   const read = contributorsOf(m, artifact);
   return read.kind === 'unknown' && policy.unknownAuthorsAllowed === true
-    ? { kind: 'ok', ids: new Set<string>() }
+    ? { kind: 'ok', ids: read.ids }
     : read;
 }

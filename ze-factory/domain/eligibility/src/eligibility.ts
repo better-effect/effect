@@ -225,7 +225,7 @@ function authorEligibility(
   if (found !== undefined) return found;
   if (state !== 'green') return { kind: 'yes', independence: null };
   const tests = contributorsOf(m, 'tests');
-  if (tests.kind === 'unknown') return tests;
+  if (tests.kind === 'unknown') return { kind: 'unknown', why: tests.why };
   return tests.ids.has(worker.agentId)
     ? { kind: 'no', why: 'contributor of the tests' }
     : { kind: 'yes', independence: null };
@@ -328,7 +328,7 @@ function reviewEligibility(
   const m = itemMarkers(s);
   const artifact = REVIEW_ARTIFACT[stage];
   const contributors = knownContributors(m, artifact, policy);
-  if (contributors.kind === 'unknown') return contributors;
+  if (contributors.kind === 'unknown') return { kind: 'unknown', why: contributors.why };
   if (contributors.ids.has(worker.agentId)) return { kind: 'no', why: 'contributor' };
   const late = lateRound(verdictsOf(m), stage, worker.agentId);
   if (late !== undefined) return late;
