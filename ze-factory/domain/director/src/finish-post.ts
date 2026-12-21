@@ -8,8 +8,8 @@ import type { Held } from './finish-common.ts';
 import { runOutcomeOf, traceRecordOf } from './finish-record.ts';
 import { traceBody } from './finish-trace.ts';
 import type { CloseInput, FinishDeps } from './finish-types.ts';
-import { fillUsageLater, usageOfEnding, waitsForUsage } from './finish-usage.ts';
-import type { LateTrace } from './finish-usage.ts';
+import { afterPosted, usageOfEnding } from './finish-usage.ts';
+import type { LateTrace, PostedTrace } from './finish-usage.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 
 function traceText(
@@ -58,24 +58,22 @@ function hasTrace(d: FinishDeps, held: Held): Op<boolean> {
   });
 }
 
-function unknownAfter(d: FinishDeps, runID: string, usage: Usage): void {
-  if (usage.usage !== 'reported' && usage.usage !== 'no-session') d.usageUnknown.add(runID);
-}
-
-function lateOf(
+function postedOf(
   c: CloseInput,
   held: Held,
   input: {
     readonly commentId: number;
     readonly endedAt: number;
     readonly body: LateTrace['rebuild'];
+    readonly usage: Usage;
   },
-): LateTrace {
+): PostedTrace {
   return {
     slot: c.slot,
     runId: held.run.runId,
     commentId: input.commentId,
     endedAt: input.endedAt,
+    usage: input.usage,
     read: () => usageOfEnding(c.d, held, { made: c.ending.made, endedAt: input.endedAt }),
     rebuild: input.body,
   };
@@ -95,19 +93,9 @@ export function postTrace(
       const body = traceText(c, held, { ...input, endedAt });
       const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, body(usage))));
       if (posted.kind === 'failed') return usage;
-      unknownAfter(d, held.run.runId, usage);
-      if (waitsForUsage(usage)) {
-        d.log.event({
-          slot: c.slot,
-          runId: held.run.runId,
-          event: 'trace-usage-pending',
-          detail: { runId: held.run.runId, usage: usage.usage },
-        });
-        d.later(
-          `usage:${held.run.runId}`,
-          fillUsageLater(d, lateOf(c, held, { commentId: posted.value.id, endedAt, body })),
-        );
-      }
+      await ctx.use(
+        afterPosted(d, postedOf(c, held, { commentId: posted.value.id, endedAt, body, usage })),
+      );
     }
     await ctx.use(
       patchRun(d, c.slot, (run) => ({ ...run, finish: { ...run.finish, tracePosted: true } })),

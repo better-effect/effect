@@ -92,7 +92,7 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
     ]);
   });
 
-  it('[ADWT-02] the job usage of a slot asks the reader for the agent and the run of that slot, and a slot without a record for itself and no run (valid, exceptional)', async () => {
+  it('[ADWT-02] the job usage of a slot asks the reader for the agent, the run, the end time and the model of that slot, a slot without a record has no-slot usage without a read, and a run with no prompt has no-session usage (valid, exceptional)', async () => {
     const reader = fakeTelemetry({ usage: () => doneOf(FOUND) });
     const { c } = contextOf(reader);
     const steps = stepsOf(c);
@@ -102,11 +102,15 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
       watch: steps.watchSlot,
       stand: steps.standOnBase,
     });
-    expect(await valueOf(ports.usageOf(SAMPLE_SLOT, 0))).toBe(FOUND);
-    expect(await valueOf(ports.usageOf('stranger', 0))).toBe(FOUND);
+    expect(await valueOf(ports.usageOf({ slot: SAMPLE_SLOT, run: SENT, endedAt: 7 }))).toBe(FOUND);
+    expect(await valueOf(ports.usageOf({ slot: 'stranger', run: SENT, endedAt: 7 }))).toStrictEqual(
+      gapUsage('no-slot', c.plan.pricesChecked),
+    );
+    expect(
+      await valueOf(ports.usageOf({ slot: SAMPLE_SLOT, run: sampleRun(), endedAt: 7 })),
+    ).toStrictEqual(noSessionUsage(c.plan.pricesChecked));
     expect(reader.usages).toStrictEqual([
-      { agentId: SAMPLE_AGENT, runId: sampleRun().runId },
-      { agentId: 'stranger', runId: '' },
+      { agentId: SAMPLE_AGENT, runId: SENT.runId, endedAt: 7, model: SAMPLE_MODEL },
     ]);
   });
 
@@ -224,5 +228,37 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
     );
     const found = fakeTelemetry({ usage: () => doneOf(FOUND) });
     expect(await valueOf(usageOfRun(contextOf(found).c, input))).toBe(FOUND);
+  });
+
+  it('[ADWT-08] the job port tracePosted counts a trace with no usage as unknown and starts one late task, and counts a reported trace as known and starts none (valid, invalid)', async () => {
+    const started: string[] = [];
+    const reader = fakeTelemetry();
+    const { c } = contextOf(reader);
+    const wired: WiringContext = {
+      ...c,
+      memory: { ...c.memory, start: (key) => started.push(key) },
+    };
+    const steps = stepsOf(wired);
+    const ports = jobPortsOf(wired, {
+      session: sessionDepsOf(wired, new Set<string>()),
+      launch: launchDepsOf(wired, sessionDepsOf(wired, new Set<string>())),
+      watch: steps.watchSlot,
+      stand: steps.standOnBase,
+    });
+    const trace = (runID: string, usage: Usage) => ({
+      slot: SAMPLE_SLOT,
+      runId: runID,
+      commentId: 7,
+      endedAt: 5,
+      usage,
+      read: () => doneOf(usage),
+      rebuild: () => 'TRACE',
+    });
+    await valueOf(
+      ports.tracePosted(trace('r-unknown', gapUsage('no-telemetry', SAMPLE_PRICE_DATE))),
+    );
+    await valueOf(ports.tracePosted(trace('r-known', FOUND)));
+    expect([...wired.memory.usageUnknown]).toStrictEqual(['r-unknown']);
+    expect(started).toStrictEqual(['usage:r-unknown']);
   });
 });

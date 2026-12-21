@@ -6,6 +6,7 @@ import { releaseLease } from './job-beat.ts';
 import { JOB_FAILED_LIMIT, MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
 import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
+import { postJobTrace } from './job-trace.ts';
 import type { Log } from '@better-effect/zf-ports';
 import { patchSlot } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
@@ -108,13 +109,19 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
     if (before === undefined || run === null || run === undefined) return;
     const now = ports.clock.now();
     const start = passStartOf(run.runId);
-    const usage = start === undefined ? undefined : await ctx.use(ports.usageOf(input.slot, start));
+    const usage =
+      start === undefined
+        ? undefined
+        : await ctx.use(ports.usageOf({ slot: input.slot, run, endedAt: now }));
     ports.log.event({
       slot: input.slot,
       runId: run.runId,
       event: 'pass-ended',
       detail: endDetail({ record: before, input, now, start, usage }),
     });
+    if (usage !== undefined) {
+      await ctx.use(postJobTrace(ports, { record: before, run, input, now, usage }));
+    }
     await ctx.use(closeRecord(ports, input, now));
     const after = recordOf(ports, input.slot);
     if (after !== undefined && after.failedInRow >= JOB_FAILED_LIMIT) {

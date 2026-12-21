@@ -1,6 +1,6 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError, isoOf, reportedUsage } from '@better-effect/zf-model';
+import { GitError, isoOf, reportedUsage, valueOp } from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { jobMemory } from '../jobs.ts';
 import type { JobMemory, JobPorts, PassView } from '../jobs.ts';
@@ -155,6 +155,7 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     clear,
     usageOf: () => async () =>
       Promise.resolve(ok(reportedUsage({ tokensIn: 4, tokensCached: 5, tokensOut: 1 }, 0, 'sim'))),
+    tracePosted: () => valueOp(undefined),
     standOnBase: () => {
       const result: Op<string, GitError> = async () =>
         Promise.resolve(

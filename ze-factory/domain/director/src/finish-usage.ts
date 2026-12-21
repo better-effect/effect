@@ -10,7 +10,10 @@ import type { StateError, Usage } from '@better-effect/zf-model';
 import type { Held } from './finish-common.ts';
 import type { FinishDeps } from './finish-types.ts';
 
-export type LateDeps = Pick<FinishDeps, 'clock' | 'log' | 'tracker' | 'usageUnknown' | 'stopping'>;
+export type LateDeps = Pick<
+  FinishDeps,
+  'clock' | 'log' | 'tracker' | 'usageUnknown' | 'stopping' | 'later'
+>;
 
 export interface LateTrace {
   readonly slot: string;
@@ -93,5 +96,26 @@ export function fillUsageLater(d: LateDeps, t: LateTrace): Op<void, StateError> 
     }
     missing(d, t, reason);
     return undefined;
+  });
+}
+
+export interface PostedTrace extends LateTrace {
+  readonly usage: Usage;
+}
+
+export function afterPosted(d: LateDeps, t: PostedTrace): Op<void> {
+  return op('finish-after-posted')(async () => {
+    if (t.usage.usage !== 'reported' && t.usage.usage !== 'no-session') {
+      d.usageUnknown.add(t.runId);
+    }
+    if (!waitsForUsage(t.usage)) return;
+    d.log.event({
+      slot: t.slot,
+      runId: t.runId,
+      event: 'trace-usage-pending',
+      detail: { runId: t.runId, usage: t.usage.usage },
+    });
+    d.later(`usage:${t.runId}`, fillUsageLater(d, t));
+    return Promise.resolve();
   });
 }
