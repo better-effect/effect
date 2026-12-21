@@ -28,19 +28,23 @@ export type FollowUpCause =
 export const CORE_RULE =
   'Do not run `hc kill`, `hc rm`, `hc server`, `hc keep` or `hc send` to another terminal. Never end or close a session.';
 
+export const GATES_RULE =
+  'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.';
+
 export const WRITE_FIRST_RULE =
   'Work only in the worktree. Write other files only in the run folder.';
 export const READ_ONLY_FIRST_RULE = `Change no file of the repository. Use a scratch worktree only for measurements: the one that \`inputs/${MEASURE_INDEX}\` names, or the one that the agent-director makes for your \`scratch-worktree\` request. Write other files only in the run folder.`;
 
 const SHARED_RULES: readonly string[] = Object.freeze([
   'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
-  'Read each process file from the main clone, not from the worktree.',
+  'Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',
   'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.',
   'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.',
   'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
   'Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.',
   'Give a token to no command. A worker session has no token.',
   CORE_RULE,
+  GATES_RULE,
   'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
 ]);
 

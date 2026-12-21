@@ -11,6 +11,7 @@
 - Read the file that the prompt names. It gives your agent id, your model, your run id, the item, its state, the worktree, the inputs, the entry file and the result file.
 - Read each input file when a step of the entry file needs it. An input file is the read of the tracker that the runner did for you.
 - Read each process file from the main clone, not from the worktree. The work order names the main clone.
+- Run no gate yourself: no preflight, no full check and no stub check. Run the tests of the files that you change. The runner runs the gates after your result and sends a failed gate back to you as a follow-up.
 - Work only in the worktree of the order. When the order names no worktree, change no file of the repository.
 - Write each other file into the run folder of the order: a body of a comment, a plan, a verdict, a review, a log.
 - Commit in the worktree with the hooks, with explicit paths.

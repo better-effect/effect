@@ -5,6 +5,7 @@ import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import {
   CORE_RULE,
+  GATES_RULE,
   ORDER_RULES,
   orderRulesOf,
   READ_ONLY_FIRST_RULE,
@@ -38,12 +39,12 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect([...at].toSorted((a, b) => a - b)).toStrictEqual(at);
   });
 
-  it('[ADWX-02] each rule is numbered from 1 to 10', () => {
+  it('[ADWX-02] each rule is numbered from 1 to 11', () => {
     const text = orderWith();
     for (const [at, rule] of ORDER_RULES.entries()) {
       expect(text).toContain(`${String(at + 1)}. ${rule}`);
     }
-    expect(ORDER_RULES).toHaveLength(10);
+    expect(ORDER_RULES).toHaveLength(11);
   });
 
   it('[ADWX-10] the rules hold the two hard rules of worktree.md: no clone, copy or worktree made or removed, and no token given to a command', () => {
@@ -51,6 +52,18 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain('Never make a clone, a copy of the repository or a worktree');
     expect(text).toContain('never remove a worktree');
     expect(text).toContain('Give a token to no command');
+  });
+
+  it('[ADWX-12] the rules tell a worker to run no gate and to read the process files from the main clone, because the copy of the worktree can be older (valid)', () => {
+    const text = orderWith();
+    expect(GATES_RULE).toBe(
+      'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.',
+    );
+    expect(text).toContain(`${String(ORDER_RULES.indexOf(GATES_RULE) + 1)}. ${GATES_RULE}`);
+    expect(orderWith({ state: 'plan-review' })).toContain(GATES_RULE);
+    expect(text).toContain(
+      '3. Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',
+    );
   });
 
   it('[ADWX-11] the rules forbid a worker to kill, remove, keep or restart a terminal of herdr-core and to end a session', () => {
