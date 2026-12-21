@@ -90,6 +90,7 @@ async function start(
             return Promise.resolve(patchAt ?? undefined);
           }),
         seal: () => op('seal')(async () => Promise.resolve(true)),
+        discard: () => op('discard')(async () => Promise.resolve()),
       }),
     }),
   );

@@ -40,3 +40,4 @@ export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
 export { saveThenRemoveScratch } from './scratch-save.ts';
 export type { PatchSink, ScratchSaveInput, ScratchSaved } from './scratch-save.ts';
 export { operationReason } from './operation.ts';
+export { nestedGitReason } from './scratch-keep.ts';

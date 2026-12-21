@@ -11,6 +11,7 @@ import {
   rawEntriesOf,
 } from './scratch-raw.ts';
 import type { RawEntry } from './scratch-raw.ts';
+import { BUILD_FOLDERS } from './ignored.ts';
 
 export interface Staged {
   readonly path: string;
@@ -33,7 +34,7 @@ export function untrustedReason(git: GitPort, path: string): Op<string | undefin
 
 export function nestedGitReason(git: GitPort, path: string): Op<string | undefined> {
   return op('scratch-nested-git-reason')(async (ctx) => {
-    const found = await ctx.use(attemptGit(git.nestedGitPaths(path)));
+    const found = await ctx.use(attemptGit(git.nestedGitPaths(path, BUILD_FOLDERS)));
     if (!found.ok) return `the folders of ${path} cannot be searched for a .git: ${found.detail}`;
     const first = found.value[0];
     return first === undefined ? undefined : `${path} holds a path named .git at ${first}`;
@@ -87,10 +88,11 @@ export function stagedOnlyReason(
   return op('scratch-staged-only-reason')(async (ctx) => {
     const real = await ctx.use(entriesOf(git, staged.path, undefined));
     if (typeof real === 'string') return real;
+    const held = new Map(copy.map((each) => [each.path, each]));
     for (const entry of real) {
       if (entry.status === 'U') return `${staged.path} has an unmerged path ${entry.path}`;
       if (isDeletion(entry)) continue;
-      const same = copy.find((each) => each.path === entry.path);
+      const same = held.get(entry.path);
       if (same?.newSha !== entry.newSha || same.newMode !== entry.newMode) {
         return `${staged.path} has a staged version of ${entry.path} that the files do not hold`;
       }

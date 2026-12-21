@@ -6,6 +6,7 @@ import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
 import { operationReason } from './operation.ts';
 import { workIgnored } from './ignored.ts';
+import { nestedGitReason } from './scratch-keep.ts';
 import type { StandingOf } from './standing.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import type { ResumeFacts } from './leftover-text.ts';
@@ -224,6 +225,7 @@ function removeIfStillEmpty(
       }),
     );
     if (again === undefined || holdsWork(again.work)) return false;
+    if ((await ctx.use(nestedGitReason(git, found.entry.path))) !== undefined) return false;
     await ctx.use(git.removeWorktree(found.entry.path, false));
     return true;
   });
