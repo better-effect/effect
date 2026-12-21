@@ -27,7 +27,7 @@ import type {
 
 const FAKE_ENV: Vars = Object.freeze({ FAKE_OTEL_ENABLED: '1' });
 
-export function fakeTarget(id: HarnessID, displayName: string): OtelTarget {
+export function fakeTarget(id: HarnessID, displayName: string, binary: string = id): OtelTarget {
   const folder = (setup: OtelSetup): string => path.join(setup.paths.home, `.${id}`);
   const file = (setup: OtelSetup): string => path.join(folder(setup), 'settings.json');
   const homeOf = (setup: OtelSetup): PriorHome => priorHomeOf(id, file(setup), undefined);
@@ -45,7 +45,7 @@ export function fakeTarget(id: HarnessID, displayName: string): OtelTarget {
     installedTarget({
       id,
       displayName,
-      detect: (setup): Op<boolean> => hasTool(setup, id, folder(setup)),
+      detect: (setup): Op<boolean> => hasTool(setup, binary, folder(setup)),
       check: (setup): Op<void, SetupError> =>
         op<{ errors: SetupError }>('fake-otel-check')(async (ctx) => {
           const doc = await ctx.use(readDoc(setup, file(setup)));
@@ -60,14 +60,14 @@ export function fakeTarget(id: HarnessID, displayName: string): OtelTarget {
   );
 }
 
-export function fakeUsage(id: HarnessID): HarnessTelemetry {
+export function fakeUsage(id: HarnessID, processNames: readonly string[] = [id]): HarnessTelemetry {
   return Object.freeze({
     harness: id,
     vendor: id,
     modelVendors: [],
     provider: undefined,
     services: [],
-    processNames: [id],
+    processNames,
     sessionDirectory: () => undefined,
     quirks: NO_QUIRKS,
     logs: undefined,

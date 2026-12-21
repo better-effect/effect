@@ -2,7 +2,7 @@ import { err, NamedError, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment, HarnessID } from '@better-effect/zf-model';
-import type { HarnessFactory } from '@better-effect/zf-harness-contract';
+import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeError } from './cli.ts';
@@ -23,6 +23,7 @@ export interface PhaseOneInput {
 export interface PhaseOne {
   readonly exec: Exec;
   readonly ids: readonly HarnessID[];
+  readonly plugins: readonly HarnessPlugin[];
 }
 
 export function lineOf(error: ContributeError): string {
@@ -54,5 +55,9 @@ export function phaseOne(input: PhaseOneInput): SyncResult<PhaseOne, ContributeE
       }),
     );
   }
-  return ok({ exec: input.buildExec(input.base, { denied: probed.denied }), ids: probed.ids });
+  return ok({
+    exec: input.buildExec(input.base, { denied: probed.denied }),
+    ids: probed.ids,
+    plugins: probed.plugins,
+  });
 }

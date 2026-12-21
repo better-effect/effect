@@ -17,6 +17,7 @@ import {
   withGrokBlock,
   withoutGrokBlock,
 } from './setup-grok.ts';
+import { GROK_BINARY } from '../binary.ts';
 
 const NAME = 'Grok';
 
@@ -29,7 +30,7 @@ function configFile(setup: OtelSetup): string {
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
-  return hasTool(setup, 'grok', configFolder(setup));
+  return hasTool(setup, GROK_BINARY, configFolder(setup));
 }
 
 function check(setup: OtelSetup): Op<void, SetupError> {

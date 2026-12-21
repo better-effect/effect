@@ -7,6 +7,8 @@ import { isSafeDialog, keyVariablesSet } from '../contract.ts';
 import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts';
 import { otelCases } from './otel-cases.ts';
 import type { KitOtel } from './otel-cases.ts';
+import { clashCase, clearProofCase, programsCase } from './program-cases.ts';
+import type { KitClear } from './program-cases.ts';
 
 export interface KitOutput {
   readonly code?: number;
@@ -22,6 +24,7 @@ export interface KitFixtures {
   readonly version: { readonly outputs: KitOutputs; readonly expected: string };
   readonly logins: readonly KitLogin[];
   readonly otel: KitOtel;
+  readonly clear: KitClear;
 }
 export interface KitCase {
   readonly id: string;
@@ -108,16 +111,16 @@ function docsCase(plugin: HarnessPlugin): string | undefined {
 function wordsCase(plugin: HarnessPlugin): string | undefined {
   if (plugin.displayName.trim() === '') return 'the display name is blank';
   if (plugin.auth.loginFix.trim() === '') return 'the login fix is blank';
-  return plugin.auth.loginFix.startsWith(plugin.install.command)
+  return plugin.auth.loginFix.startsWith(plugin.install.binary)
     ? undefined
-    : `the login fix ${plugin.auth.loginFix} does not start with ${plugin.install.command}`;
+    : `the login fix ${plugin.auth.loginFix} does not start with ${plugin.install.binary}`;
 }
 
 function startCase(plugin: HarnessPlugin): string | undefined {
   const model = 'kit-model-1';
   const command = plugin.session.startCommand({ model, slot: 'kit-slot-1' });
-  if (command[0] !== plugin.install.command) {
-    return `the start command starts with ${command[0] ?? 'nothing'}, not ${plugin.install.command}`;
+  if (command[0] !== plugin.install.binary) {
+    return `the start command starts with ${command[0] ?? 'nothing'}, not ${plugin.install.binary}`;
   }
   const holdsModel =
     command.includes(model) ||
@@ -237,5 +240,26 @@ export function harnessContractCases(
       name: each.name,
       run: each.check,
     })),
+    plain(
+      22,
+      'the binary is a plain command name and no process name is listed twice',
+      programsCase,
+    ),
+    plain(
+      23,
+      'the clear proof judges a cleared screen, a screen with leftovers and a garbled screen',
+      (built) => clearProofCase(built, fixtures.clear),
+    ),
+  ];
+}
+
+export function registryContractCases(factories: readonly HarnessFactory[]): readonly KitCase[] {
+  const plugins = factories.map((factory) => pluginOf(factory));
+  return [
+    {
+      id: 'HC-registry-01',
+      name: 'no binary and no process name is listed by two plugins of the registry',
+      run: async () => Promise.resolve(clashCase(plugins)),
+    },
   ];
 }

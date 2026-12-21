@@ -7,6 +7,7 @@ import type { LogRecord, SessionFiles, UsageFiles } from '../otel/index.ts';
 import { KIT_SESSION, malformedCase, readersCase, servicesCase } from './otel-reader-cases.ts';
 import { MEMORY_BIN, MEMORY_HOME, memorySetup } from './memory-system.ts';
 import type { MemorySetup } from './memory-system.ts';
+import { PROCESS_NAME } from './program-cases.ts';
 
 export interface KitOtel {
   readonly seed: Readonly<Record<string, string>>;
@@ -15,7 +16,6 @@ export interface KitOtel {
   readonly foreignServices: readonly string[];
 }
 
-const PROCESS_NAME: Readonly<RegExp> = Object.freeze(/^[\w.-]+$/u);
 const HOSTILE_SESSIONS: readonly string[] = Object.freeze([
   KIT_SESSION,
   '../../../etc/passwd',
@@ -35,7 +35,7 @@ async function failedStep(step: Op<void, unknown>, name: string): Promise<string
 
 function bedOf(plugin: HarnessPlugin, seed: Readonly<Record<string, string>>): MemorySetup {
   return memorySetup(seed, {
-    executable: (target) => target === `${MEMORY_BIN}/${plugin.install.command}`,
+    executable: (target) => target === `${MEMORY_BIN}/${plugin.install.binary}`,
   });
 }
 

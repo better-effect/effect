@@ -12,9 +12,11 @@ import {
   EXIT_TWICE,
   noEnv,
   outputOf,
+  markerClearProof,
   pluginOf,
 } from '@better-effect/zf-harness-contract';
 import { claudeTarget, claudeTelemetry } from './otel/index.ts';
+import { CLAUDE_BINARY } from './binary.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -80,7 +82,7 @@ export function claudeSettingsKind(text: string | undefined): SettingsKind {
 
 function login(exec: Exec, settings: Op<string | undefined, StateError>): Op<LoginKind> {
   return op('claude-login')(async (ctx) => {
-    const output = await ctx.use(outputOf(exec, 'claude', ['auth', 'status', '--json']));
+    const output = await ctx.use(outputOf(exec, CLAUDE_BINARY, ['auth', 'status', '--json']));
     const kind = output === undefined ? 'unknown' : claudeLoginKind(output.stdout);
     if (kind !== 'subscription') return kind;
     const read = await ctx.use(tried(settings));
@@ -99,6 +101,7 @@ export function claudeSettingsPath(host: Pick<HarnessHost, 'env' | 'userHome'>):
 export const claudeHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'claude',
+    binary: CLAUDE_BINARY,
     displayName: 'Claude Code',
     exec: host.exec,
     docs: CLAUDE_DOCS,
@@ -122,6 +125,7 @@ export const claudeHarness: HarnessFactory = (host) =>
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     clearCommand: '/clear',
+    clearProof: markerClearProof,
     telemetry: claudeTarget,
     usage: claudeTelemetry,
   });

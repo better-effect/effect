@@ -171,7 +171,14 @@ function passed(deps: SessionDeps, input: ClearInput, now: Agent): Op<boolean | 
     if (now.status !== 'idle' && now.status !== 'done') return false;
     const read = await ctx.use(reply(deps, input, deps.core.read(input.slot)));
     if (read === DEFERRED) return DEFERRED;
-    return read.ok && !read.value.includes(input.proofText ?? RUN_ID_WORDS);
+    const record = recordOf(deps, input.slot);
+    const harness = record === undefined ? undefined : deps.harnessOf(record.harness);
+    if (!read.ok || harness === undefined) return false;
+    const verdict = harness.clear.proof({
+      screen: read.value,
+      marker: input.proofText ?? RUN_ID_WORDS,
+    });
+    return verdict === 'cleared';
   });
 }
 
@@ -273,7 +280,7 @@ function restarted(deps: SessionDeps, input: ClearInput): Op<ClearOutcome, State
     });
     const record = recordOf(deps, input.slot);
     say(deps, input.slot, 'session-cleared', {
-      command: record === undefined ? '' : (deps.harnessOf(record.harness)?.install.command ?? ''),
+      command: record === undefined ? '' : (deps.harnessOf(record.harness)?.install.binary ?? ''),
       how: 'restart',
     });
     return 'restarted';

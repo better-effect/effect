@@ -1,5 +1,5 @@
 import { run } from '@better-effect/kernel';
-import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
+import { fakeHarness, registryContractCases } from '@better-effect/zf-harness-contract/testkit';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
 import { NO_DENIED } from '@better-effect/zf-model';
 import { describe, expect, it } from '@rstest/core';
@@ -26,7 +26,7 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('registry: unit tests generated from this BDD description: Given the factories of the four harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are claude, codex, opencode and grok once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped and every service name of every registered harness has exactly one owner and a name that only looks like it has none (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07, ZFR-08)', () => {
+describe('registry: unit tests generated from this BDD description: Given the factories of the four harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are claude, codex, opencode and grok once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped and every service name of every registered harness has exactly one owner and a name that only looks like it has none (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07, ZFR-08), and no binary or process name belongs to two plugins (ZFR-09)', () => {
   it('[ZFR-01] the ids of the plugins are claude, codex, opencode and grok, once each, and the herdr session host is listed (valid)', () => {
     const found = pluginsOf(probeHost());
     expect(found.kind).toBe('ok');
@@ -162,5 +162,15 @@ describe('registry: unit tests generated from this BDD description: Given the fa
       expect(owners(alike)).toStrictEqual([]);
     }
     expect(owners('')).toStrictEqual([]);
+  });
+
+  it('[ZFR-09] the four registered plugins list no binary and no process name twice, and a fifth plugin that lists the binary of another fails the registry case with both ids (valid, invalid)', async () => {
+    for (const each of registryContractCases(HARNESSES)) expect(await each.run()).toBeUndefined();
+    const thief: HarnessFactory = () => fakeHarness('pi', { binary: 'grok' });
+    const reasons: string[] = [];
+    for (const each of registryContractCases([...HARNESSES, thief])) {
+      reasons.push((await each.run()) ?? 'passed');
+    }
+    expect(reasons).toStrictEqual(['the name "grok" is listed by grok and pi']);
   });
 });

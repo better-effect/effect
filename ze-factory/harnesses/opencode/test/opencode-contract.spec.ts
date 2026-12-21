@@ -47,14 +47,22 @@ const FIXTURES: KitFixtures = {
     ],
     foreignServices: ['claude-code', 'codex_cli_rs', 'codex-app-server', 'grok-cli'],
   },
+  clear: {
+    marker: 'Work order octo/mbp/mbp-worker-1@20261218T100000Z',
+    cleared: ['OpenCode\n\n> ', 'opencode ready for input\n> '],
+    leftover: [
+      '> You are worker mbp-worker-1. Work order octo/mbp/mbp-worker-1@20261218T100000Z: read the file and do exactly what it says.',
+    ],
+    garbled: ['', '  \n\t\n', '\u001b[2J\u001b[H\r'],
+  },
 };
 
 const CASES = harnessContractCases(opencodeHarness, FIXTURES);
 
-describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-one cases and each case passes (HC-opencode-01..21)', () => {
-  it('[HC-opencode-ids] the plugin gets the twenty-one cases, numbered 01 to 21 (valid)', () => {
+describe('opencode contract: unit tests generated from this BDD description: Given the contract kit and the OpenCode plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-three cases and each case passes (HC-opencode-01..23)', () => {
+  it('[HC-opencode-ids] the plugin gets the twenty-three cases, numbered 01 to 23 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 21 }, (_, index) => `HC-opencode-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 23 }, (_, index) => `HC-opencode-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

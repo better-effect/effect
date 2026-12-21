@@ -21,6 +21,7 @@ import type {
   SetupError,
 } from '@better-effect/zf-harness-contract/otel';
 import { CLAUDE_ENV } from './setup-claude.ts';
+import { CLAUDE_BINARY } from '../binary.ts';
 
 const NAME = 'Claude Code';
 const LEGACY_SECTION = 'claude';
@@ -46,7 +47,7 @@ function unsetClaude(setup: OtelSetup): (doc: Doc, prior: Prior) => void {
 }
 
 function detect(setup: OtelSetup): Op<boolean> {
-  return hasTool(setup, 'claude', path.join(setup.paths.home, '.claude'));
+  return hasTool(setup, CLAUDE_BINARY, path.join(setup.paths.home, '.claude'));
 }
 
 function check(setup: OtelSetup): Op<void, SetupError> {

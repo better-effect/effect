@@ -5,8 +5,15 @@ import { parseJson } from '@better-effect/tools-io';
 import type { LoginKind } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
-import { EXIT_ONCE, outputOf, plainText, pluginOf } from '@better-effect/zf-harness-contract';
+import {
+  EXIT_ONCE,
+  markerClearProof,
+  outputOf,
+  plainText,
+  pluginOf,
+} from '@better-effect/zf-harness-contract';
 import { opencodeTarget, opencodeTelemetry } from './otel/index.ts';
+import { OPENCODE_BINARY } from './binary.ts';
 
 export const OPENCODE_DOCS = 'https://opencode.ai/docs';
 export const OPENCODE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -72,7 +79,7 @@ export function opencodeModels(
 function providersOf(exec: Exec): Op<ReadonlyMap<string, LoginKind> | undefined> {
   return op('opencode-providers')(async (ctx) => {
     const output: ExecOutput | undefined = await ctx.use(
-      outputOf(exec, 'opencode', ['auth', 'list', '--format', 'json']),
+      outputOf(exec, OPENCODE_BINARY, ['auth', 'list', '--format', 'json']),
     );
     return output === undefined ? undefined : opencodeProviders(output.stdout);
   });
@@ -92,7 +99,7 @@ function models(exec: Exec): Op<readonly string[]> {
   return op('opencode-models')(async (ctx) => {
     const providers = await ctx.use(providersOf(exec));
     if (providers === undefined) return [];
-    const output = await ctx.use(outputOf(exec, 'opencode', ['models']));
+    const output = await ctx.use(outputOf(exec, OPENCODE_BINARY, ['models']));
     return output === undefined ? [] : opencodeModels(output.stdout, providers);
   });
 }
@@ -105,6 +112,7 @@ export function stripVendor(model: string): string {
 export const opencodeHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'opencode',
+    binary: OPENCODE_BINARY,
     displayName: 'OpenCode',
     exec: host.exec,
     docs: OPENCODE_DOCS,
@@ -117,6 +125,7 @@ export const opencodeHarness: HarnessFactory = (host) =>
     startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
     exitKeys: EXIT_ONCE,
     clearCommand: '/new',
+    clearProof: markerClearProof,
     telemetry: opencodeTarget,
     usage: opencodeTelemetry,
   });

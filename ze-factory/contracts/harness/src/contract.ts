@@ -34,11 +34,17 @@ export interface HarnessStartInput {
   readonly model: string;
   readonly slot: string;
 }
+export type ClearVerdict = 'cleared' | 'not-cleared' | 'unknown';
+export interface ClearScreen {
+  readonly screen: string;
+  readonly marker: string;
+}
+export type ClearProof = (input: ClearScreen) => ClearVerdict;
 export interface HarnessPlugin {
   readonly id: HarnessID;
   readonly displayName: string;
   readonly install: {
-    readonly command: string;
+    readonly binary: string;
     readonly docs: string;
     readonly installed: () => Op<string | undefined>;
   };
@@ -61,7 +67,10 @@ export interface HarnessPlugin {
     readonly reportsStatus: boolean;
     readonly startNotice: string | undefined;
   };
-  readonly clear: { readonly command: string };
+  readonly clear: {
+    readonly command: string;
+    readonly proof: ClearProof;
+  };
   readonly telemetry: OtelTarget;
   readonly usage: HarnessTelemetry;
 }

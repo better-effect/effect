@@ -31,14 +31,22 @@ const FIXTURES: KitFixtures = {
     lines: [],
     foreignServices: ['claude-code', 'codex_cli_rs', 'codex-app-server', 'opencode'],
   },
+  clear: {
+    marker: 'Work order octo/mbp/mbp-worker-1@20261218T100000Z',
+    cleared: ['Grok\n\n> ', 'grok ready for input\n> '],
+    leftover: [
+      '> You are worker mbp-worker-1. Work order octo/mbp/mbp-worker-1@20261218T100000Z: read the file and do exactly what it says.',
+    ],
+    garbled: ['', '  \n\t\n', '\u001b[2J\u001b[H\r'],
+  },
 };
 
 const CASES = harnessContractCases(grokHarness, FIXTURES);
 
-describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-one cases and each case passes (HC-grok-01..21)', () => {
-  it('[HC-grok-ids] the plugin gets the twenty-one cases, numbered 01 to 21 (valid)', () => {
+describe('grok contract: unit tests generated from this BDD description: Given the contract kit and the Grok plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-three cases and each case passes (HC-grok-01..23)', () => {
+  it('[HC-grok-ids] the plugin gets the twenty-three cases, numbered 01 to 23 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 21 }, (_, index) => `HC-grok-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 23 }, (_, index) => `HC-grok-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

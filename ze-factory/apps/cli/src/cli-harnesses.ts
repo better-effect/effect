@@ -8,7 +8,7 @@ import type {
   HarnessHost,
   HarnessPlugin,
 } from '@better-effect/zf-harness-contract';
-import { deniedOf } from '@better-effect/zf-harness-contract';
+import { deniedOf, harnessOfProgram } from '@better-effect/zf-harness-contract';
 import { HARNESSES, harnessRegistry } from './harnesses.ts';
 import type { ProgramLookup } from '@better-effect/zf-session-host-contract';
 import type { Exec } from '@better-effect/zf-ports';
@@ -24,6 +24,7 @@ export interface Probed {
   readonly denied: DeniedVariables;
   readonly impure: readonly string[];
   readonly ids: readonly HarnessID[];
+  readonly plugins: readonly HarnessPlugin[];
 }
 
 export function hostOf(source: HarnessSource, listedIDs: readonly string[]): HarnessHost {
@@ -60,6 +61,7 @@ export function deniedOfFactories(factories: readonly HarnessFactory[] = HARNESS
     denied: deniedOf(plugins.map((plugin) => plugin.auth.deniedVariables)),
     impure,
     ids: plugins.map((plugin) => plugin.id),
+    plugins,
   };
 }
 
@@ -89,6 +91,6 @@ export function noticesOf(plugins: readonly HarnessPlugin[]): readonly HarnessNo
   );
 }
 
-export function programLookup(ids: readonly HarnessID[]): ProgramLookup {
-  return (program) => ids.find((id) => id === program);
+export function programLookup(plugins: readonly HarnessPlugin[]): ProgramLookup {
+  return (program) => harnessOfProgram(plugins, program);
 }
