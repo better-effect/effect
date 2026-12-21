@@ -4,7 +4,7 @@ import { tried } from '@better-effect/zf-model';
 import type { Environment, Flags } from '@better-effect/zf-model';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 
-export interface SpaceInput {
+export interface PlacementInput {
   readonly flags: Flags;
   readonly env: Environment;
   readonly core: Pick<SessionHost, 'placementOf'>;
@@ -16,10 +16,10 @@ function wordOf(value: string | undefined): string | undefined {
   return word === '' ? undefined : word;
 }
 
-export function spaceOf(input: SpaceInput): Op<string | undefined> {
-  return op('space-of')(async (ctx) => {
+export function runnerPlacement(input: PlacementInput): Op<string | undefined> {
+  return op('runner-placement')(async (ctx) => {
     const { variables } = input.host;
-    const named = input.flags.space ?? wordOf(input.env[variables.placement]);
+    const named = input.flags.placement ?? wordOf(input.env[variables.placement]);
     if (named !== undefined || input.flags.dryRun) return named;
     const terminal = wordOf(input.env[variables.terminal]);
     if (terminal === undefined) return undefined;

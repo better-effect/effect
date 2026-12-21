@@ -58,7 +58,7 @@ export interface SummaryInput {
   readonly hold: Hold | null | undefined;
   readonly repository: string;
   readonly host: Pick<SessionHostProfile, 'displayName' | 'testedVersion' | 'texts'>;
-  readonly space: string | undefined;
+  readonly placement: string | undefined;
   readonly notices: readonly HarnessNotice[];
 }
 
@@ -193,7 +193,7 @@ export function summaryLines(input: SummaryInput): readonly string[] {
     ...(input.jobs === undefined ? [] : jobSummaryLines(input.jobs)),
     ...coreLines(input),
     ...telemetryLines(input),
-    ...(flags.dryRun ? [] : [input.host.texts.placementLine(input.space)]),
+    ...(flags.dryRun ? [] : [input.host.texts.placementLine(input.placement)]),
     ...(hold === null || hold === undefined ? [] : [holdLine(hold)]),
     ...(flags.baseRef === DEFAULT_BASE_REF ? [] : [`Base ref: ${flags.baseRef}`]),
     ...(flags.only === undefined
