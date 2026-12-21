@@ -291,6 +291,11 @@ function finished(c: CloseInput, held: Held): Op<FinishResult, StateError> {
         cause: ending.cause ?? null,
         reason: ending.reason ?? ending.stop ?? null,
         at: isoOf(now),
+        state: held.run.state,
+        issue: held.run.issue,
+        harness: held.slot.harness,
+        model: held.slot.model,
+        tokens: usage.tokens === 'unknown' ? null : usage.tokens,
       },
     });
     d.log.line(

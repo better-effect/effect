@@ -84,6 +84,7 @@ export function quietSteps(): Steps {
           nudgedAt: undefined,
           providerSaid: undefined,
           missedTicks: 0,
+          transcriptLines: undefined,
         },
         lastActivityAt: 0,
       }),

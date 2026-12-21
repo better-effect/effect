@@ -8,12 +8,15 @@ import type { Mid } from './session-boot.ts';
 import { occupantOf, shellUp } from './session-occupant.ts';
 import { reopened } from './session-reopen.ts';
 import {
+  envFileOf,
+  envFileText,
   envLine,
   jobSessionEnv,
   jobUnset,
   keyVariablesOf,
   provesModel,
   sessionEnv,
+  sourceLine,
 } from './session-env.ts';
 import type { EnvLineInput } from './session-env.ts';
 import {
@@ -116,6 +119,21 @@ function envOf(
   };
 }
 
+function envTyped(deps: SessionDeps, input: StartInput, env: EnvLineInput): Op<string, StateError> {
+  return op<{ errors: StateError }>('start-env-line')(async (ctx) => {
+    const file = envFileOf({ home: deps.paths.home, slot: input.slot, shell: env.shell });
+    if (file === undefined) return envLine(env);
+    const wrote = await ctx.use(tried(deps.writeText(file, envFileText(env))));
+    if (wrote.ok) return sourceLine({ file, nonce: env.nonce, shell: env.shell });
+    deps.log.event({
+      slot: input.slot,
+      event: 'session-env-file-failed',
+      detail: { file, why: wrote.error.message },
+    });
+    return envLine(env);
+  });
+}
+
 function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
   return op<{ errors: StateError }>('start-shell')(async (ctx) => {
     const harness = deps.harnessOf(input.harness);
@@ -133,9 +151,8 @@ function shellReady(deps: SessionDeps, input: StartInput): Op<Mid, StateError> {
     const proof = await ctx.use(shellUp(deps, input.slot));
     if (!proof.ok) return stop(notStarted(proof.why));
     const nonce = `${input.slot}-${deps.clock.now().toString(36)}`;
-    const typed = await ctx.use(
-      tried(deps.core.send(input.slot, envLine(envOf(deps, input, harness, nonce)))),
-    );
+    const line = await ctx.use(envTyped(deps, input, envOf(deps, input, harness, nonce)));
+    const typed = await ctx.use(tried(deps.core.send(input.slot, line)));
     if (!typed.ok) return stop(notStarted(coreWhy(deps, typed.error.code)));
     const heard = await ctx.use(envProven(deps, input.slot, nonce));
     if (!heard.ok) return stop(notStarted(heard.why));

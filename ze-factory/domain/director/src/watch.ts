@@ -52,6 +52,7 @@ export interface WatchMemory {
   readonly nudgedAt: number | undefined;
   readonly providerSaid: string | undefined;
   readonly missedTicks: number;
+  readonly transcriptLines: number | undefined;
 }
 export type WatchDecision =
   | { readonly kind: 'skip' }
@@ -102,6 +103,7 @@ export function memoryOf(run: RunView, now: number): WatchMemory {
     nudgedAt: undefined,
     providerSaid: undefined,
     missedTicks: 0,
+    transcriptLines: undefined,
   };
 }
 

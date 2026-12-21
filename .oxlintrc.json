@@ -254,6 +254,7 @@
         "ze-factory/domain/heavy-queue/src/**/*.ts",
         "ze-factory/domain/jobs/src/**/*.ts",
         "ze-factory/domain/process-rules/src/**/*.ts",
+        "ze-factory/domain/run-report/src/**/*.ts",
         "ze-factory/domain/sessions/src/**/*.ts",
         "ze-factory/domain/state/src/**/*.ts",
         "ze-factory/domain/work-order/src/**/*.ts",

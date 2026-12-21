@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { contribute, parseFlags, USAGE } from '../src/cli.ts';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
@@ -138,6 +139,11 @@ async function started(
   return { result, prompter, files, w, commands, repositories };
 }
 
+async function finished<A>(operation: Op<A, unknown>): Promise<A> {
+  const result = await run(operation);
+  return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
+}
+
 function endOf(found: Started): ContributeEnd {
   return found.result.kind === 'ok'
     ? found.result.value
@@ -265,7 +271,9 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     }
     const both = flagsOf(['--status', '--stop']);
     if (both.kind !== 'failure') return unreachable('expected a failure');
-    expect(both.error.message).toBe('choose one of --help, --stop, --status, --check-core');
+    expect(both.error.message).toBe(
+      'choose one of --help, --stop, --status, --check-core, --report',
+    );
     expect(flagsOf(['--help', '--status']).kind).toBe('failure');
     return undefined;
   });
@@ -792,5 +800,96 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(result).toStrictEqual({ kind: 'ok', value: { kind: 'done', code: 1 } });
     expect(prompter.said).toStrictEqual(['herdr-core contract: fake gaps failed: no-answer']);
     expect(files.written).toStrictEqual([]);
+  });
+  it('[AD-CLI-34] --report and --report --since 6 parse into Flags with the hours (valid)', () => {
+    expect(flagsOf(['--report'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ report: true }),
+    });
+    expect(flagsOf(['--report', '--since', '6'])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ report: true, sinceHours: 6 }),
+    });
+    expect(USAGE).toContain('--report [--since <hours>]');
+  });
+
+  it('[AD-CLI-35] --since with no --report, with 0, with a word or over 366 days, and --report with another mode are usage errors (invalid)', () => {
+    const alone = flagsOf(['--since', '6']);
+    if (alone.kind !== 'failure') return unreachable('expected a failure');
+    expect(alone.error.message).toBe('--since needs --report');
+    const zero = flagsOf(['--report', '--since', '0']);
+    if (zero.kind !== 'failure') return unreachable('expected a failure');
+    expect(zero.error.message).toBe('--since needs a whole number of 1 or more');
+    expect(flagsOf(['--report', '--since', 'x']).kind).toBe('failure');
+    expect(flagsOf(['--report', '--since', '1e9']).kind).toBe('failure');
+    const limit = String(24 * 366);
+    expect(flagsOf(['--report', '--since', limit])).toStrictEqual({
+      kind: 'ok',
+      value: sampleFlags({ report: true, sinceHours: 24 * 366 }),
+    });
+    for (const huge of [String(24 * 366 + 1), '99999999999999999999']) {
+      const over = flagsOf(['--report', '--since', huge]);
+      if (over.kind !== 'failure') return unreachable('expected a failure');
+      expect(over.error.message).toBe(
+        '--since needs a whole number of hours from 1 to 8784 (366 days)',
+      );
+    }
+    expect(flagsOf(['--report', '--since']).kind).toBe('failure');
+    expect(flagsOf(['--report', '--stop']).kind).toBe('failure');
+    expect(flagsOf(['--report', '--help']).kind).toBe('failure');
+    return undefined;
+  });
+
+  it('[AD-CLI-36] --report prints the report from the event log and the run folders, and starts nothing, claims nothing and takes no lock (valid)', async () => {
+    const home = `${USER_HOME}/.better-effect/agent-director`;
+    const runName = 'octo/mbp/w1@20261218T093000Z';
+    const folder = `${SAMPLE_MAIN_CLONE}/.git/${sampleConfig().scratchFolder}/${runName}`;
+    const ended = JSON.stringify({
+      at: '2026-12-18T09:55:00.000Z',
+      slot: 'w1',
+      runId: runName,
+      event: 'run-ended',
+      detail: {
+        outcome: 'handed-off',
+        cause: null,
+        state: 'red',
+        tokens: 500,
+        harness: 'grok',
+        model: 'm',
+      },
+    });
+    const files = filesOf({ [`${home}/events.jsonl`]: `${ended}\n` });
+    await finished(files.runs.write(folder, 'work-order.md', '# order'));
+    await finished(
+      files.runs.write(
+        folder,
+        'work-order-2.md',
+        '#\n\nYou asked for: issue 4. The agent-director did it:',
+      ),
+    );
+    const found = await started([...WITH_CONFIG, '--report'], [], { files });
+    expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
+    const text = found.prompter.said.join('\n');
+    expect(text).toContain('Report of the agent-director:');
+    expect(text).toMatch(/^red +1 +0 +0 +0 +0 +0 +1$/mu);
+    expect(text).toContain('input request: 1');
+    expect(text).toContain('tokens known for 1 of 1 orders');
+    expect(text).toContain('unreadable: 0');
+    expect(found.commands).toStrictEqual([]);
+    expect(found.repositories).toStrictEqual([]);
+    expect(found.files.written).toStrictEqual([]);
+    expect(await finished(files.state.holder())).toBeUndefined();
+  });
+
+  it('[AD-CLI-37] --report with no event log and no config still prints an empty report and says that there is no log (exceptional)', async () => {
+    const found = await started(['--report', '--since', '3'], []);
+    expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
+    const text = found.prompter.said.join('\n');
+    expect(text).toContain(
+      `report: no event log at ${USER_HOME}/.better-effect/agent-director/events.jsonl`,
+    );
+    expect(text).toContain('orders: 0');
+    expect(text).toContain('(3 h)');
+    expect(text).toContain('unreadable: 0');
   });
 });

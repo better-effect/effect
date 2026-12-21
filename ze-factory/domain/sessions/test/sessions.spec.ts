@@ -21,6 +21,7 @@ import {
   drive,
   failing,
   methodsOf,
+  HOME,
   RIG_PLACE,
   SERVER,
   valueOf,
@@ -156,8 +157,17 @@ function sendsOf(rig: Rig): readonly string[] {
   return callsOf(rig.core, 'send').map((args) => String(args[1]));
 }
 
+function isEnvSend(text: string): boolean {
+  return text.includes('export ') || text.startsWith(`. '${HOME}/session-env/`);
+}
+
 function envSends(rig: Rig): readonly string[] {
-  return sendsOf(rig).filter((text) => text.includes('export '));
+  return sendsOf(rig)
+    .filter(isEnvSend)
+    .map((text) => {
+      const file = /^\. '([^']+)'/u.exec(text)?.[1];
+      return (file === undefined ? undefined : rig.written.get(file)) ?? text;
+    });
 }
 
 function harnessSends(rig: Rig): readonly string[] {
@@ -223,7 +233,8 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
     expect(callsOf(rig.core, 'open')).toHaveLength(0);
     const texts = sendsOf(rig);
-    expect(texts[0]).toContain('export GH_CONFIG_DIR=');
+    expect(texts[0]?.startsWith(`. '${HOME}/session-env/${FIRST}.sh' && `)).toBe(true);
+    expect(rig.written.get(`${HOME}/session-env/${FIRST}.sh`)).toContain('export GH_CONFIG_DIR=');
     expect(texts[0]).not.toContain('ad-env-ok-');
     expect(texts[1]?.startsWith('/bin/sh -c ')).toBe(true);
     expect(harnessSends(rig)[0]?.startsWith("'claude' '--model'")).toBe(true);
@@ -396,9 +407,7 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
       wrap: (base) => ({
         ...base,
         send: (name, text) =>
-          text.includes('export ')
-            ? async () => Promise.resolve(ok(undefined))
-            : base.send(name, text),
+          isEnvSend(text) ? async () => Promise.resolve(ok(undefined)) : base.send(name, text),
       }),
     });
     const result = await ensureStarted(rig, answerOf(1));

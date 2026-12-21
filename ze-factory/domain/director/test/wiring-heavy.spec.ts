@@ -111,7 +111,7 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
         { kind: 'prepare', label: 'prepare-1.log', issue: SAMPLE_ISSUE, ahead: 0 },
       ],
       [SAMPLE_SLOT, 'heavy-started', { waitMs: 0, lane: 0 }],
-      [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok' })],
+      [SAMPLE_SLOT, 'heavy-ended', expect.objectContaining({ result: 'ok', kind: 'prepare' })],
     ]);
     expect(calls.calls.map((call) => call.command)).toStrictEqual(['pnpm', 'git']);
   });

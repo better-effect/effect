@@ -9,6 +9,7 @@ const DOMAIN_ORDER: readonly string[] = Object.freeze([
   'heavy-queue',
   'process-rules',
   'state',
+  'run-report',
   'eligibility',
   'claims',
   'worktrees',

@@ -4,6 +4,12 @@ import type { Op, Result } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { CORE_LABELS, RUN_FILES } from '@better-effect/zf-model';
+import {
+  TRANSCRIPT_CAP,
+  TRANSCRIPT_TAIL,
+  linesOfText,
+  newLinesOf,
+} from '@better-effect/zf-sessions';
 import type { CoreError, StateError, Limits } from '@better-effect/zf-model';
 import type { GitPort, Log, TelemetryCell } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
@@ -28,11 +34,15 @@ export const STOP_KEYS: readonly (readonly string[])[] = Object.freeze([
 ]);
 export const TAIL_LINES = 40;
 const MINUTE_MS = 60_000;
+const DIRECTOR_OWN_FILES: readonly string[] = Object.freeze([
+  RUN_FILES.transcript,
+  RUN_FILES.startScreen,
+]);
 
 export interface WatchContext {
   readonly core: Pick<SessionHost, 'agent' | 'read' | 'keys' | 'label'>;
   readonly git: Pick<GitPort, 'head'>;
-  readonly files: Pick<RunFiles, 'readText' | 'newestChange'>;
+  readonly files: Pick<RunFiles, 'readText' | 'newestChange' | 'appendText'>;
   readonly limits: Limits;
   readonly vendor: string;
   readonly log: Log;
@@ -99,7 +109,7 @@ export function readWatchFacts(
     const screen = await ctx.use(screenOf(context, slot.agentName));
     const text = await ctx.use(context.files.readText(path.join(slot.runDir, RUN_FILES.result)));
     const head = await ctx.use(headOf(context, slot.worktree));
-    const changed = await ctx.use(context.files.newestChange(slot.runDir));
+    const changed = await ctx.use(context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES));
     return {
       now,
       agent,
@@ -210,6 +220,49 @@ function outcomeOf(
   });
 }
 
+interface Previous {
+  readonly lines: readonly string[];
+  readonly count: number;
+}
+
+function previousScreenOf(
+  context: WatchContext,
+  slot: SlotView,
+  memory: WatchMemory,
+): Op<Previous> {
+  return op('watch-transcript-previous')(async (ctx) => {
+    if (memory.screen !== undefined && memory.transcriptLines !== undefined) {
+      return { lines: linesOfText(memory.screen), count: memory.transcriptLines };
+    }
+    const file = path.join(slot.runDir, RUN_FILES.transcript);
+    const read = await ctx.use(settle(context.files.readText(file)));
+    const saved = read.kind === 'ok' && read.value !== undefined ? linesOfText(read.value) : [];
+    const lines =
+      memory.screen === undefined ? saved.slice(-TRANSCRIPT_TAIL) : linesOfText(memory.screen);
+    return { lines, count: saved.length };
+  });
+}
+
+export function collectTranscript(
+  context: WatchContext,
+  slot: SlotView,
+  memory: WatchMemory,
+  screen: string | undefined,
+): Op<number> {
+  return op('watch-transcript')(async (ctx) => {
+    const previous = await ctx.use(previousScreenOf(context, slot, memory));
+    if (screen === undefined) return previous.count;
+    const fresh = newLinesOf(previous.lines, linesOfText(screen)).slice(
+      0,
+      Math.max(0, TRANSCRIPT_CAP - previous.count),
+    );
+    if (fresh.length === 0) return previous.count;
+    const file = path.join(slot.runDir, RUN_FILES.transcript);
+    const wrote = await ctx.use(settle(context.files.appendText(file, `${fresh.join('\n')}\n`)));
+    return wrote.kind === 'ok' ? previous.count + fresh.length : previous.count;
+  });
+}
+
 export function watchSlot(
   context: WatchContext,
   slot: SlotView,
@@ -222,7 +275,12 @@ export function watchSlot(
       say(context, slot, 'run-folder-unreadable', { run: slot.run.runId });
       return { kind: 'end', cause: 'run-folder-unreadable', stopped: false };
     }
+    const lines = await ctx.use(collectTranscript(context, slot, memory, read.value.screen));
     const seen = observe(slot.run, read.value, context.limits, memory);
-    return ctx.use(outcomeOf(context, slot, seen, now));
+    const counted: Observed = {
+      ...seen,
+      memory: { ...seen.memory, transcriptLines: lines },
+    };
+    return ctx.use(outcomeOf(context, slot, counted, now));
   });
 }

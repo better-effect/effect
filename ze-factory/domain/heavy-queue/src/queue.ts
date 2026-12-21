@@ -181,7 +181,11 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
   ): Promise<void> => {
     state = end(state, job.id);
     const now = clock.now();
-    emit(job, 'heavy-ended', endedDetail(startedAt - job.queuedAt, now - startedAt, result));
+    emit(
+      job,
+      'heavy-ended',
+      endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
+    );
     await run(taken.release());
     yieldUntil = clock.now() + poll;
   };

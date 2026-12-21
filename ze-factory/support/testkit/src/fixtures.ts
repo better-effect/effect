@@ -94,6 +94,8 @@ export function sampleFlags(patch: Partial<Flags> = {}): Flags {
     status: false,
     stop: undefined,
     checkCore: false,
+    report: false,
+    sinceHours: undefined,
     first: [],
     only: undefined,
     states: undefined,

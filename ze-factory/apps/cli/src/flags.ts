@@ -6,11 +6,12 @@ import { UsageError, DEFAULT_BASE_REF, JOB_NAMES, WORK_STATE_NAMES } from '@bett
 import type { Flags, JobName, WorkState } from '@better-effect/zf-model';
 
 export const ISSUE_LIST: Readonly<RegExp> = Object.freeze(/^[1-9]\d*(,[1-9]\d*)*$/u);
+const MAX_SINCE_HOURS = 24 * 366;
 export const POSITIVE: Readonly<RegExp> = Object.freeze(/^[1-9]\d*$/u);
 export const NON_NEGATIVE: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 export const SPACE_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/u);
 export const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
-export const EXCLUSIVE_MESSAGE = 'choose one of --help, --stop, --status, --check-core';
+export const EXCLUSIVE_MESSAGE = 'choose one of --help, --stop, --status, --check-core, --report';
 
 type Parsed<A> = OpResult<A, UsageError>;
 
@@ -68,6 +69,19 @@ function placementOf(text: string | undefined): Parsed<string | undefined> {
   return SPACE_PATTERN.test(text) ? ok(text) : usage('--space needs the id of a space');
 }
 
+function sinceOf(raw: Raw): Parsed<number | undefined> {
+  const text = textOf(raw, 'since');
+  if (text === undefined) return ok(undefined);
+  if (raw['report'] !== true) return usage('--since needs --report');
+  const hours = countOf('--since', text, POSITIVE, 1);
+  if (hours.kind !== 'ok' || hours.value === undefined || hours.value <= MAX_SINCE_HOURS) {
+    return hours;
+  }
+  return usage(
+    `--since needs a whole number of hours from 1 to ${String(MAX_SINCE_HOURS)} (366 days)`,
+  );
+}
+
 function refOf(text: string | undefined): Parsed<string> {
   if (text === undefined) return ok(DEFAULT_BASE_REF);
   return REF_PATTERN.test(text) ? ok(text) : usage('--base-ref needs a ref such as origin/main');
@@ -101,6 +115,7 @@ const FIELDS: readonly Field[] = Object.freeze([
   (raw) => embed(commandOf(textOf(raw, 'hc')), (hostCommand) => ({ hostCommand })),
   (raw) => embed(placementOf(textOf(raw, 'space')), (placement) => ({ placement })),
   (raw) => embed(refOf(textOf(raw, 'base-ref')), (baseRef) => ({ baseRef })),
+  (raw) => embed(sinceOf(raw), (sinceHours) => ({ sinceHours })),
   (raw) =>
     embed(countOf('--max-items', textOf(raw, 'max-items'), POSITIVE, 1), (maxItems) => ({
       maxItems,
@@ -128,6 +143,8 @@ function baseOf(raw: Raw): Flags {
     status: raw['status'] === true,
     stop: undefined,
     checkCore: raw['check-core'] === true,
+    report: raw['report'] === true,
+    sinceHours: undefined,
     first: [],
     only: undefined,
     states: undefined,
@@ -144,8 +161,9 @@ function baseOf(raw: Raw): Flags {
 }
 
 function modesOf(flags: Flags): number {
-  return [flags.help, flags.stop !== undefined, flags.status, flags.checkCore].filter(Boolean)
-    .length;
+  return [flags.help, flags.stop !== undefined, flags.status, flags.checkCore, flags.report].filter(
+    Boolean,
+  ).length;
 }
 
 export function parseFlags(args: readonly string[]): Parsed<Flags> {
@@ -163,6 +181,8 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
         status: { type: 'boolean' },
         stop: { type: 'boolean' },
         'check-core': { type: 'boolean' },
+        report: { type: 'boolean' },
+        since: { type: 'string' },
         first: { type: 'string' },
         only: { type: 'string' },
         states: { type: 'string' },

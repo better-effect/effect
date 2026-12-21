@@ -15,7 +15,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { airlock, panic, settleSync } from '@better-effect/kernel';
+import { randomBytes } from 'node:crypto';
+import { airlock, op, panic, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorCode } from '@better-effect/kernel/guards';
 import type { StateError } from '@better-effect/zf-model';
@@ -39,14 +40,62 @@ export function readTextFile(file: string): Op<string | undefined, StateError> {
   });
 }
 
-export function writeAtomicFile(file: string, text: string, pid: number): Op<void, StateError> {
-  const temp = `${file}.tmp-${String(pid)}`;
+const TEMP_TRIES = 8;
+const TEMP_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL;
+const RANDOM_BYTES = 8;
+
+export function writeTempFile(
+  file: string,
+  text: string,
+  pid: number,
+  names: () => string = () => randomBytes(RANDOM_BYTES).toString('hex'),
+): Op<string, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(file, thrown),
     retryOnError: false,
   })(() => {
-    writeFileSync(temp, text, { mode: PRIVATE_FILE });
-    renameSync(temp, file);
+    for (let attempt = 0; attempt < TEMP_TRIES; attempt += 1) {
+      const temp = `${file}.tmp-${String(pid)}-${names()}`;
+      const opened = settleSync(() => openSync(temp, TEMP_FLAGS, PRIVATE_FILE));
+      if (opened.kind !== 'ok') {
+        if (errorCode(opened.defect) === TAKEN) continue;
+        return panic(opened.defect);
+      }
+      const written = settleSync(() => {
+        writeFileSync(opened.value, text);
+      });
+      closeSync(opened.value);
+      if (written.kind === 'ok') return temp;
+      rmSync(temp, { force: true });
+      return panic(written.defect);
+    }
+    return panic(new TypeError(`no free temp name for ${file}`));
+  });
+}
+
+function moveOver(temp: string, file: string): Op<void, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => {
+    const moved = settleSync(() => {
+      renameSync(temp, file);
+    });
+    if (moved.kind === 'ok') return;
+    rmSync(temp, { force: true });
+    panic(moved.defect);
+  });
+}
+
+export function writeAtomicFile(
+  file: string,
+  text: string,
+  pid: number,
+  names?: () => string,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('write-atomic')(async (ctx) => {
+    const temp = await ctx.use(writeTempFile(file, text, pid, names));
+    await ctx.use(moveOver(temp, file));
   });
 }
 
@@ -55,7 +104,7 @@ export function appendTextFile(file: string, text: string): Op<void, StateError>
     classify: (thrown) => stateErrorOf(file, thrown),
     retryOnError: false,
   })(() => {
-    appendFileSync(file, text);
+    appendFileSync(file, text, PRIVATE_WRITE);
   });
 }
 
@@ -84,17 +133,29 @@ export function pathIsThere(target: string): Op<boolean, StateError> {
   })(() => settleSync(() => statSync(target)).kind === 'ok');
 }
 
-export function createWithText(file: string, text: string, pid: number): Op<boolean, StateError> {
-  const temp = `${file}.tmp-${String(pid)}`;
-  const classify = (thrown: unknown): StateError => stateErrorOf(file, thrown);
-  return airlock<StateError>({ classify, retryOnError: false })(() => {
-    writeFileSync(temp, text, PRIVATE_WRITE);
+function linkOver(temp: string, file: string): Op<boolean, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => {
     const made = settleSync(() => {
       linkSync(temp, file);
     });
     rmSync(temp, { force: true });
     if (made.kind === 'ok') return true;
     return errorCode(made.defect) === TAKEN ? false : panic(made.defect);
+  });
+}
+
+export function createWithText(
+  file: string,
+  text: string,
+  pid: number,
+  names?: () => string,
+): Op<boolean, StateError> {
+  return op<{ errors: StateError }>('create-with-text')(async (ctx) => {
+    const temp = await ctx.use(writeTempFile(file, text, pid, names));
+    return ctx.use(linkOver(temp, file));
   });
 }
 
@@ -118,27 +179,44 @@ export function listFolder(folder: string): Op<readonly string[], StateError> {
   });
 }
 
-export function newestChangeOf(folder: string): Op<number | undefined, StateError> {
+export function newestChangeOf(
+  folder: string,
+  ignore: readonly string[] = [],
+): Op<number | undefined, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(folder, thrown),
     retryOnError: false,
   })(() => {
-    const newestIn = (from: string): number | undefined => {
-      let newest: number | undefined;
+    const newer = (left: number | undefined, right: number | undefined): number | undefined => {
+      if (left === undefined) return right;
+      if (right === undefined) return left;
+      return Math.max(left, right);
+    };
+    const newestIn = (from: string, skip: readonly string[]): number | undefined => {
       const read = settleSync(() => readdirSync(from, { withFileTypes: true }));
       if (read.kind !== 'ok') return undefined;
+      let newest: number | undefined;
       for (const entry of read.value) {
+        if (skip.includes(entry.name)) continue;
         const full = path.join(from, entry.name);
         const seen = settleSync(() => statSync(full).mtimeMs);
-        const own = seen.kind === 'ok' ? seen.value : undefined;
-        const inner = entry.isDirectory() ? newestIn(full) : undefined;
-        for (const time of [own, inner]) {
-          if (time !== undefined && (newest === undefined || time > newest)) newest = time;
-        }
+        const inner = entry.isDirectory() ? newestIn(full, []) : undefined;
+        newest = newer(newer(newest, seen.kind === 'ok' ? seen.value : undefined), inner);
       }
       return newest;
     };
-    return newestIn(folder);
+    return newestIn(folder, ignore);
+  });
+}
+
+export function modifiedAtOf(file: string): Op<number | undefined, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => {
+    const seen = settleSync(() => statSync(file).mtimeMs);
+    if (seen.kind === 'ok') return seen.value;
+    return errorCode(seen.defect) === MISSING ? undefined : panic(seen.defect);
   });
 }
 

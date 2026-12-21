@@ -120,6 +120,11 @@ describe('queue state: unit tests generated from this BDD description: Given a p
         ahead: 1,
       },
     );
-    expect(endedDetail(5, 6, 'failed')).toStrictEqual({ waitMs: 5, runMs: 6, result: 'failed' });
+    expect(endedDetail(5, 6, 'failed', 'prepare')).toStrictEqual({
+      waitMs: 5,
+      runMs: 6,
+      result: 'failed',
+      kind: 'prepare',
+    });
   });
 });

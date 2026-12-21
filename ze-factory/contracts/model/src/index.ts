@@ -136,6 +136,8 @@ export {
   leaseUntilOf,
   runFolderOf,
   runIDOf,
+  runIDOfFolder,
+  isRunID,
   startIDOf,
   startedAtOf,
 } from './model.ts';

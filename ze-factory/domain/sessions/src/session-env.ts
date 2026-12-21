@@ -4,6 +4,7 @@ import {
   CLEARED_TOKENS,
   deniedNamesOf,
   GH_EMPTY_FOLDER,
+  SLOT_NAME_PATTERN,
 } from '@better-effect/zf-model';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { HarnessPlugin, ModelProof } from '@better-effect/zf-harness-contract';
@@ -52,6 +53,7 @@ export function sessionEnv(input: SessionEnvInput): Readonly<Record<string, stri
     GIT_CONFIG_VALUE_0: NO_PUSH_URL,
     NX_CACHE_DIRECTORY: input.nxCache,
     NX_DAEMON: 'false',
+    NX_NO_CLOUD: 'true',
     [SLOT_VARIABLE]: input.slot,
     ...input.harness.session.startEnv(input.model),
   });
@@ -95,19 +97,62 @@ function exported(env: Readonly<Record<string, string>>): readonly [string, stri
   );
 }
 
+function printOf(nonce: string): string {
+  return `printf '${ENV_PRINT}\\n' ${ENV_WORD} ${nonce}`;
+}
+
+function fishParts(input: EnvLineInput): readonly string[] {
+  const sets = exported(input.env).map(
+    ([name, value]) => `set -gx ${name} ${shellQuote(value, 'fish')}`,
+  );
+  const unset = input.unset.length === 0 ? [] : [`set -e ${input.unset.join(' ')} 2>/dev/null`];
+  const guard = input.guard === false ? [] : [`test "$${PUSH_GUARD}" = ${NO_PUSH_URL}`];
+  return [...sets, ...unset, ...guard];
+}
+
+function posixParts(input: EnvLineInput): readonly string[] {
+  const sets = exported(input.env).map(([name, value]) => `${name}=${shellQuote(value, 'posix')}`);
+  const unset = input.unset.length === 0 ? [] : [`unset ${input.unset.join(' ')}`];
+  const guard = input.guard === false ? [] : [`test "$${PUSH_GUARD}" = ${NO_PUSH_URL}`];
+  return [...(sets.length === 0 ? [] : [`export ${sets.join(' ')}`]), ...unset, ...guard];
+}
+
 export function envLine(input: EnvLineInput): string {
-  const { shell } = input;
-  const print = `printf '${ENV_PRINT}\\n' ${ENV_WORD} ${input.nonce}`;
-  const pairs = exported(input.env);
-  if (shell === 'fish') {
-    const sets = pairs.map(([name, value]) => `set -gx ${name} ${shellQuote(value, shell)}`);
-    const unset = input.unset.length === 0 ? [] : [`set -e ${input.unset.join(' ')} 2>/dev/null`];
-    const guard = input.guard === false ? [] : [`test "$${PUSH_GUARD}" = ${NO_PUSH_URL}`];
-    return `${[...sets, ...unset, ...guard].join('; ')}; and ${print}`;
-  }
-  const sets = pairs.map(([name, value]) => `${name}=${shellQuote(value, shell)}`).join(' ');
-  const unset = input.unset.length === 0 ? '' : ` && unset ${input.unset.join(' ')}`;
-  return `export ${sets}${unset} && ${print}`;
+  const print = printOf(input.nonce);
+  if (input.shell === 'fish') return `${fishParts(input).join('; ')}; and ${print}`;
+  return `${posixParts(input).join(' && ')} && ${print}`;
+}
+
+const ENV_FOLDER = 'session-env';
+const ENV_EXTENSIONS: Readonly<Record<ShellKind, string>> = Object.freeze({
+  posix: 'sh',
+  fish: 'fish',
+});
+
+export function envFileOf(input: {
+  readonly home: string;
+  readonly slot: string;
+  readonly shell: ShellKind;
+}): string | undefined {
+  if (!SLOT_NAME_PATTERN.test(input.slot)) return undefined;
+  return `${input.home}/${ENV_FOLDER}/${input.slot}.${ENV_EXTENSIONS[input.shell]}`;
+}
+
+export function envFileText(input: EnvLineInput): string {
+  if (input.shell === 'fish') return `${fishParts(input).join('\n')}\n`;
+  return `${posixParts(input).join(' &&\n')}\n`;
+}
+
+export interface SourceLineInput {
+  readonly file: string;
+  readonly nonce: string;
+  readonly shell: ShellKind;
+}
+
+export function sourceLine(input: SourceLineInput): string {
+  const file = shellQuote(input.file, input.shell);
+  const print = printOf(input.nonce);
+  return input.shell === 'fish' ? `source ${file}; and ${print}` : `. ${file} && ${print}`;
 }
 
 const NOT_WORD: Readonly<RegExp> = Object.freeze(/[^a-z0-9]+/u);
@@ -175,6 +220,7 @@ export function jobSessionEnv(input: {
   return Object.freeze({
     NX_CACHE_DIRECTORY: input.nxCache,
     NX_DAEMON: 'false',
+    NX_NO_CLOUD: 'true',
     [SLOT_VARIABLE]: input.slot,
     [JOB_VARIABLE]: input.job,
     ...input.harness.session.startEnv(input.model),

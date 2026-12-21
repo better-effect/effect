@@ -130,7 +130,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
       kind: 'finished',
       summary: { outcome: 'failed' },
     });
-    expect(endedOf(bench)).toStrictEqual({
+    expect(endedOf(bench)).toMatchObject({
       outcome: 'failed',
       cause: 'effect-refused',
       reason: 'effect 0 (comment) was refused: unresolved placeholders {{issue:nope}}.',
@@ -146,7 +146,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
       cause: 'start-exited',
       reason: 'Error: the harness refused its words',
     });
-    expect(endedOf(reasoned)).toStrictEqual({
+    expect(endedOf(reasoned)).toMatchObject({
       outcome: 'failed',
       cause: 'start-exited',
       reason: 'Error: the harness refused its words',
@@ -154,7 +154,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     });
     const plain = await started(seedOf());
     await runFinish(plain, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
-    expect(endedOf(plain)).toStrictEqual({
+    expect(endedOf(plain)).toMatchObject({
       outcome: 'failed',
       cause: 'session-not-ready',
       reason: null,
@@ -191,5 +191,23 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
       summary: { outcome: 'handed-off' },
     });
     expect(endedOf(bench)?.['reason']).toBeNull();
+  });
+  it('[ADRF-10] the run-ended event names the state, the issue, the harness, the model and the tokens of the run, and the tokens are null when the usage is unknown (valid, exceptional)', async () => {
+    const counted = await started(seedOf());
+    await runFinish(counted, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
+    expect(endedOf(counted)).toStrictEqual({
+      outcome: 'failed',
+      cause: 'session-not-ready',
+      reason: null,
+      at: endedOf(counted)?.['at'],
+      state: 'plan',
+      issue: 3562,
+      harness: 'claude',
+      model: 'claude-sonnet-5-5',
+      tokens: 100,
+    });
+    const unknown = await started(seedOf({ usage: { tokens: 'unknown', cost: 'unknown' } }));
+    await runFinish(unknown, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
+    expect(endedOf(unknown)?.['tokens']).toBeNull();
   });
 });

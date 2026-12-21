@@ -39,7 +39,7 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - A taker takes a free lane over with one atomic rename of the lane file. Only one taker wins the rename. A taker that finds another text in the renamed file than the text it judged free puts the text back and takes nothing.
 - A release removes the lane file only when the token in it is the token of the releaser.
 - When the lane folder cannot be written, the director warns once and the jobs run without a lane.
-- The queue logs the events `heavy-queued`, `heavy-started`, `heavy-ended` and `heavy-dropped`. A job that waits longer than `heavyQueue.slowWaitMinutes` of the config (10 minutes by default) also says so on the console.
+- The queue logs the events `heavy-queued`, `heavy-started`, `heavy-ended` and `heavy-dropped`. The event `heavy-ended` has the `kind` of the job in its detail. A job that waits longer than `heavyQueue.slowWaitMinutes` of the config (10 minutes by default) also says so on the console.
 - Only the heavy command waits. The checks that read git run while another slot runs its preflight.
 
 ### Stop

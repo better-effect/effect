@@ -39,6 +39,7 @@
     "@better-effect/zf-ports": "workspace:*",
     "@better-effect/zf-process-rules": "workspace:*",
     "@better-effect/zf-registry": "workspace:*",
+    "@better-effect/zf-run-report": "workspace:*",
     "@better-effect/zf-session-host-contract": "workspace:*",
     "@better-effect/zf-session-host-herdr": "workspace:*",
     "@better-effect/zf-sessions": "workspace:*",

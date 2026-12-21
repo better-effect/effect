@@ -938,6 +938,9 @@ importers:
       '@better-effect/zf-registry':
         specifier: workspace:*
         version: link:../registry
+      '@better-effect/zf-run-report':
+        specifier: workspace:*
+        version: link:../../domain/run-report
       '@better-effect/zf-session-host-contract':
         specifier: workspace:*
         version: link:../../contracts/session-host
@@ -1308,6 +1311,28 @@ importers:
       '@better-effect/zf-ports':
         specifier: workspace:*
         version: link:../../contracts/ports
+      '@better-effect/zf-testkit':
+        specifier: workspace:*
+        version: link:../../support/testkit
+
+  ze-factory/domain/run-report:
+    dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../../packages/kernel
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../../../packages/tools/io
+      '@better-effect/zf-model':
+        specifier: workspace:*
+        version: link:../../contracts/model
+      '@better-effect/zf-state':
+        specifier: workspace:*
+        version: link:../state
+    devDependencies:
       '@better-effect/zf-testkit':
         specifier: workspace:*
         version: link:../../support/testkit

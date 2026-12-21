@@ -11,6 +11,7 @@ import {
   isExecutableFile,
   listFolder,
   makeFolder,
+  modifiedAtOf,
   newestChangeOf,
   pathIsThere,
   readTextFile,
@@ -191,7 +192,8 @@ function runFolders(input: DirectorFilesInput): RunFolderPort {
     rename: (dir, from, to) =>
       through('run-folder-rename', renamePath, path.join(dir, from), path.join(dir, to)),
     list: (dir) => through('run-folder-list', listFolder, dir),
-    newestChange: (dir) => through('run-folder-newest', newestChangeOf, dir),
+    newestChange: (dir, ignore) => through('run-folder-newest', newestChangeOf, dir, ignore ?? []),
+    modifiedAt: (dir, name) => through('run-folder-modified', modifiedAtOf, path.join(dir, name)),
   };
 }
 

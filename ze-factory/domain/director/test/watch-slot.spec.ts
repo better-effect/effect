@@ -12,8 +12,9 @@ import {
   TAIL_LINES,
   watchSlot,
 } from '../src/watch-slot.ts';
-import type { SlotView, WatchContext } from '../src/watch-slot.ts';
+import type { SlotView, WatchContext, WatchOutcome } from '../src/watch-slot.ts';
 import { limitsOf } from '@better-effect/zf-process-rules';
+import { TRANSCRIPT_CAP } from '@better-effect/zf-sessions';
 import { fakeGit, FAKE_SHA, fakeLog, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
@@ -316,5 +317,153 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
       readWatchFacts(parts.context, slotOf({ worktree: undefined }), START),
     );
     expect(noTree.head).toBeUndefined();
+  });
+  it('[ADSL-15] each tick appends only the lines that are new since the last screen to the transcript file, with one read per tick (valid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    const lines = (from: number, to: number): string[] =>
+      Array.from({ length: to - from + 1 }, (_, index) => `row ${String(from + index)}`);
+    parts.core.setScreen(NAME, lines(1, 40).join('\n'));
+    const first = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe(`${lines(1, 40).join('\n')}\n`);
+    parts.core.setScreen(NAME, lines(4, 43).join('\n'));
+    const memory = first.kind === 'keep' ? first.memory : memoryOf(RUN, START);
+    const second = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memory, START + 2 * MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe(`${lines(1, 43).join('\n')}\n`);
+    const again = second.kind === 'keep' ? second.memory : memory;
+    await driven(parts.clock, watchSlot(parts.context, slotOf(), again, START + 3 * MINUTE));
+    expect(parts.files.texts.get(file)).toBe(`${lines(1, 43).join('\n')}\n`);
+    expect(parts.core.calls.filter((call) => call.method === 'read')).toHaveLength(3);
+  });
+
+  it('[ADSL-16] a director that starts again has no screen in memory and does not repeat the lines that the file already holds (valid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    parts.files.texts.set(file, 'a\nb\nc\n');
+    parts.core.setScreen(NAME, 'b\nc\nd');
+    await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe('a\nb\nc\nd\n');
+  });
+
+  it('[ADSL-17] a screen that cannot be read adds nothing and a refused append still keeps the run (invalid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    parts.core.failNext('read', 'no-answer');
+    const quiet = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(quiet.kind).toBe('keep');
+    expect(parts.files.texts.has(file)).toBe(false);
+    parts.core.setScreen(NAME, 'one line');
+    parts.files.failNext('appendText');
+    const refused = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(refused.kind).toBe('keep');
+    expect(parts.files.texts.has(file)).toBe(false);
+  });
+
+  it('[ADSL-18] an empty screen adds nothing to the transcript (exceptional)', async () => {
+    const parts = build();
+    parts.core.setScreen(NAME, '\n\n');
+    await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.has(`${SAMPLE_RUN_DIR}/transcript.txt`)).toBe(false);
+  });
+
+  it('[ADSL-19] a model that only prints new screen lines for longer than the active-run limit ends as active-run, because the transcript the director writes is not progress (invalid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    let memory = memoryOf(RUN, START);
+    let outcome: WatchOutcome = { kind: 'keep', memory, lastActivityAt: START };
+    for (
+      let at = START + MINUTE, count = 1;
+      at <= START + LIMITS.activeRun + 10 * MINUTE;
+      at += 5 * MINUTE, count += 1
+    ) {
+      parts.core.setScreen(NAME, `printed line ${String(count)}`);
+      outcome = await driven(parts.clock, watchSlot(parts.context, slotOf(), memory, at));
+      parts.files.times.set(file, at);
+      if (outcome.kind !== 'keep') break;
+      memory = outcome.memory;
+    }
+    expect(outcome).toStrictEqual({ kind: 'end', cause: 'active-run', stopped: false });
+  });
+
+  it('[ADSL-20] a change of another file in the run folder is still progress, so the same long run is kept (valid)', async () => {
+    const parts = build();
+    const note = `${SAMPLE_RUN_DIR}/inputs/notes.md`;
+    let memory = memoryOf(RUN, START);
+    let last: WatchOutcome = { kind: 'keep', memory, lastActivityAt: START };
+    for (
+      let at = START + MINUTE, count = 1;
+      at <= START + LIMITS.activeRun + 10 * MINUTE;
+      at += 5 * MINUTE, count += 1
+    ) {
+      parts.core.setScreen(NAME, `printed line ${String(count)}`);
+      last = await driven(parts.clock, watchSlot(parts.context, slotOf(), memory, at));
+      parts.files.texts.set(note, String(count));
+      parts.files.times.set(note, at);
+      if (last.kind !== 'keep') break;
+      memory = last.memory;
+    }
+    expect(last.kind).toBe('keep');
+  });
+
+  it('[ADSL-21] the facts of a tick ask for the newest change with the director files left out (exceptional)', async () => {
+    const parts = build();
+    await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START + MINUTE));
+    expect(parts.files.calls).toContain(`newestChange ${SAMPLE_RUN_DIR}`);
+    expect(parts.files.ignored).toStrictEqual([['transcript.txt', 'start-screen.txt']]);
+  });
+
+  it('[ADSL-22] a transcript file that reaches the cap takes only the lines that fit, then no more lines, and the screen still keeps the run (valid, exceptional)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    const seeded = Array.from({ length: TRANSCRIPT_CAP - 3 }, (_, index) => `old ${String(index)}`);
+    parts.files.texts.set(file, `${seeded.join('\n')}\n`);
+    parts.core.setScreen(NAME, 'new 1\nnew 2\nnew 3\nnew 4\nnew 5');
+    const first = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    const lines = (parts.files.texts.get(file) ?? '').trimEnd().split('\n');
+    expect(lines).toHaveLength(TRANSCRIPT_CAP);
+    expect(lines.slice(-3)).toStrictEqual(['new 1', 'new 2', 'new 3']);
+    parts.core.setScreen(NAME, 'new 4\nnew 5\nnew 6');
+    const memory = first.kind === 'keep' ? first.memory : memoryOf(RUN, START);
+    const second = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memory, START + 2 * MINUTE),
+    );
+    expect(second.kind).toBe('keep');
+    expect((parts.files.texts.get(file) ?? '').trimEnd().split('\n')).toHaveLength(TRANSCRIPT_CAP);
+  });
+
+  it('[ADSL-23] a director that starts again counts the lines that the file holds, so a full file stays full (invalid)', async () => {
+    const parts = build();
+    const file = `${SAMPLE_RUN_DIR}/transcript.txt`;
+    const full = Array.from({ length: TRANSCRIPT_CAP }, (_, index) => `old ${String(index)}`);
+    parts.files.texts.set(file, `${full.join('\n')}\n`);
+    parts.core.setScreen(NAME, 'brand new line');
+    await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + MINUTE),
+    );
+    expect(parts.files.texts.get(file)).toBe(`${full.join('\n')}\n`);
+    expect(parts.files.calls.filter((call) => call.startsWith('appendText'))).toHaveLength(0);
   });
 });

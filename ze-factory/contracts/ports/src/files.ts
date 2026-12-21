@@ -26,7 +26,8 @@ export interface RunFolderPort {
   append: (dir: string, name: string, text: string) => Op<void, StateError>;
   rename: (dir: string, from: string, to: string) => Op<void, StateError>;
   list: (dir: string) => Op<readonly string[], StateError>;
-  newestChange: (dir: string) => Op<number | undefined, StateError>;
+  newestChange: (dir: string, ignore?: readonly string[]) => Op<number | undefined, StateError>;
+  modifiedAt: (dir: string, name: string) => Op<number | undefined, StateError>;
 }
 export interface StrayFilesPort {
   copy: (from: string, to: string) => Op<void, StateError>;

@@ -92,7 +92,11 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
         detail: { kind: 'gate', label: 'preflight', issue: 7, ahead: 0 },
       },
       { slot: 'one', event: 'heavy-started', detail: { waitMs: 0, lane: 0 } },
-      { slot: 'one', event: 'heavy-ended', detail: { waitMs: 0, runMs: 30, result: 'ok' } },
+      {
+        slot: 'one',
+        event: 'heavy-ended',
+        detail: { waitMs: 0, runMs: 30, result: 'ok', kind: 'gate' },
+      },
     ]);
     expect(rig.lanes.held.size).toBe(0);
     expect(rig.lanes.holders).toStrictEqual([
@@ -150,7 +154,7 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     expect(rig.log.events.at(-1)).toStrictEqual({
       slot: 'one',
       event: 'heavy-ended',
-      detail: { waitMs: 0, runMs: 0, result: 'failed' },
+      detail: { waitMs: 0, runMs: 0, result: 'failed', kind: 'gate' },
     });
     const second = run(rig.queue.run(request('two'), NEVER, rig.sleeping(1, 'ok')));
     await rig.clock.advance(0);

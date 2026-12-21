@@ -8,7 +8,7 @@ import { readOrAsk } from './choose.ts';
 import { decodeConfig } from './cli-config.ts';
 import { readJobs } from './cli-jobs.ts';
 import { USAGE } from './cli-usage.ts';
-import { CheckFailed, DirectorRunning, UsageError } from '@better-effect/zf-model';
+import { CheckFailed, DirectorRunning, UsageError, tried } from '@better-effect/zf-model';
 import type {
   Declined,
   GitError,
@@ -31,6 +31,7 @@ import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
 import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { runnerPlacement } from '@better-effect/zf-sessions';
+import { reportLines, sinceOf } from './report-run.ts';
 import { checkLine, statusLines, summaryLines } from './summary.ts';
 import type { HarnessNotice, JobSummaryInput } from './summary.ts';
 
@@ -127,6 +128,35 @@ function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateErr
     deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${asked}.`);
     return DONE;
   });
+}
+
+function scratchRoot(flags: Flags, deps: ContributeDeps): Op<string | undefined> {
+  return op('report-root')(async (ctx) => {
+    const config = await ctx.use(tried(readConfig(flags, deps)));
+    if (!config.ok) return undefined;
+    const clone = await ctx.use(tried(deps.mainCloneOf(deps.cwd)));
+    return clone.ok ? path.join(clone.value, '.git', config.value.scratchFolder) : undefined;
+  });
+}
+
+function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
+  return op('report-run')(async (ctx) => {
+    const root = await ctx.use(scratchRoot(flags, deps));
+    const lines = await ctx.use(
+      reportLines(deps, {
+        from: sinceOf(flags.sinceHours, deps.now()),
+        root,
+        short: false,
+      }),
+    );
+    for (const line of lines) deps.prompter.say(line);
+    return DONE;
+  });
+}
+
+function earlyRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateError> | undefined {
+  if (flags.report) return reportRun(flags, deps);
+  return flags.stop === undefined ? undefined : stopRun(flags, deps);
 }
 
 function coreGaps(
@@ -318,7 +348,8 @@ export function contribute(
       deps.prompter.say(USAGE);
       return DONE;
     }
-    if (flags.stop !== undefined) return ctx.use(stopRun(flags, deps));
+    const early = earlyRun(flags, deps);
+    if (early !== undefined) return ctx.use(early);
     if (flags.status) {
       const state = await ctx.use(deps.files.state.read());
       for (const line of statusLines(state)) deps.prompter.say(line);

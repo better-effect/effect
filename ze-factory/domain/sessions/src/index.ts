@@ -23,8 +23,10 @@ export { sendFollowUp, sendOrder } from './launch.ts';
 export { endSession } from './session-end.ts';
 export {
   DEFAULT_SHELL,
+  envFileOf,
   ENV_MARK,
   JOB_VARIABLE,
+  envFileText,
   envLine,
   jobSessionEnv,
   jobUnset,
@@ -34,10 +36,19 @@ export {
   sessionEnv,
   shellKindOf,
   shellQuote,
+  sourceLine,
 } from './session-env.ts';
 export type { SessionDeps } from './session-kit.ts';
 export { retryStart } from './session-start.ts';
 export { TRANSCRIPT_LINES } from './session-transcript.ts';
+export {
+  TRANSCRIPT_CAP,
+  TRANSCRIPT_TAIL,
+  capLines,
+  linesOfText,
+  mergeTranscript,
+  newLinesOf,
+} from './transcript-lines.ts';
 export type {
   EndInput,
   EndOutcome,

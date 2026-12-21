@@ -38,6 +38,7 @@ export interface SessionDeps {
   readonly placement: string | undefined;
   readonly placeOf: (slot: string) => Op<HarnessPlace | undefined, StateError>;
   readonly writeText: (path: string, text: string) => Op<void, StateError>;
+  readonly readText: (path: string) => Op<string | undefined, StateError>;
   readonly checkNames: (input: {
     readonly plans: readonly SlotPlan[];
     readonly self: SlotOwner;
