@@ -48,6 +48,8 @@ export interface GitSeed {
   readonly tags?: string;
   readonly hashes?: Readonly<Record<string, string>>;
   readonly nested?: Readonly<Record<string, readonly string[]>>;
+  readonly attributes?: Readonly<Record<string, string>>;
+  readonly config?: Readonly<Record<string, string>>;
   readonly admins?: Readonly<Record<string, string | null>>;
   readonly gitFiles?: Readonly<Record<string, string>>;
 }
@@ -178,8 +180,12 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('hashFiles', [cwd, files], () =>
         ok(files.map((file) => seed.hashes?.[file] ?? RAW_NEW_SHA)),
       ),
-    nestedGitPaths: (cwd, skip) =>
-      inv('nestedGitPaths', [cwd, skip], () => ok(seed.nested?.[cwd] ?? [])),
+    nestedGitPaths: (cwd) => inv('nestedGitPaths', [cwd], () => ok(seed.nested?.[cwd] ?? [])),
+    checkAttributes: (cwd, paths, source) =>
+      inv('checkAttributes', [cwd, paths, source ?? null], () =>
+        ok(seed.attributes?.[`${cwd}|${source ?? 'tree'}`] ?? seed.attributes?.[cwd] ?? ''),
+      ),
+    configValue: (cwd, key) => inv('configValue', [cwd, key], () => ok(seed.config?.[key])),
     writePatch: (cwd, index) =>
       inv('writePatch', [cwd, index], () => ok(`${dirname(index)}/patch`)),
     placePatch: (from, to) => inv('placePatch', [from, to], () => ok(`token:${to}`)),

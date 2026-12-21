@@ -13,6 +13,7 @@ import {
   untrustedReason,
 } from './scratch-keep.ts';
 import type { Staged } from './scratch-keep.ts';
+import { conversionReason } from './scratch-convert.ts';
 
 export type ScratchSaved =
   | { readonly kind: 'removed'; readonly patch: string; readonly base: string }
@@ -25,12 +26,7 @@ export interface PatchSink {
 }
 
 type Written =
-  | {
-      readonly kind: 'written';
-      readonly patch: string;
-      readonly base: string;
-      readonly token: string;
-    }
+  | { readonly kind: 'written'; readonly patch: string; readonly base: string }
   | { readonly kind: 'kept'; readonly reason: string };
 
 export interface ScratchSaveInput {
@@ -56,6 +52,7 @@ function checkedStage(git: GitPort, staged: Staged): Op<string | undefined> {
       nestedGitReason(git, staged.path),
       stagedOnlyReason(git, staged, entries),
       filterReason(git, staged, entries),
+      conversionReason(git, staged, entries),
     ]) {
       const why = await ctx.use(check);
       if (why !== undefined) return why;
@@ -102,7 +99,7 @@ function writtenOf(git: GitPort, input: ScratchSaveInput, staged: Staged): Op<Wr
     const patched = await ctx.use(patchedOf(git, input, staged, file));
     if ('reason' in patched) return kept(patched.reason);
     const sealed = await ctx.use(input.sink.seal({ file, base: base.value }));
-    if (sealed) return { kind: 'written', patch: file, base: base.value, token: patched.token };
+    if (sealed) return { kind: 'written', patch: file, base: base.value };
     await ctx.use(dropped(git, input, file, patched.token));
     return kept(`the patch ${file} of ${path} was not saved or not read back`);
   });
@@ -134,7 +131,6 @@ export function saveThenRemoveScratch(git: GitPort, input: ScratchSaveInput): Op
     if (written.kind === 'kept') return written;
     const removed = await ctx.use(locked(input.lock, attemptGit(git.removeWorktree(path, true))));
     if (removed.ok) return { kind: 'removed', patch: written.patch, base: written.base };
-    await ctx.use(dropped(git, input, written.patch, written.token));
-    return kept(`${path} was not removed: ${removed.detail} (its patch file was ${written.patch})`);
+    return kept(`${path} was not removed: ${removed.detail} (its patch file is ${written.patch})`);
   });
 }

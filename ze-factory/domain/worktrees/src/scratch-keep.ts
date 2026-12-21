@@ -11,7 +11,6 @@ import {
   rawEntriesOf,
 } from './scratch-raw.ts';
 import type { RawEntry } from './scratch-raw.ts';
-import { BUILD_FOLDERS } from './ignored.ts';
 
 export interface Staged {
   readonly path: string;
@@ -34,7 +33,7 @@ export function untrustedReason(git: GitPort, path: string): Op<string | undefin
 
 export function nestedGitReason(git: GitPort, path: string): Op<string | undefined> {
   return op('scratch-nested-git-reason')(async (ctx) => {
-    const found = await ctx.use(attemptGit(git.nestedGitPaths(path, BUILD_FOLDERS)));
+    const found = await ctx.use(attemptGit(git.nestedGitPaths(path)));
     if (!found.ok) return `the folders of ${path} cannot be searched for a .git: ${found.detail}`;
     const first = found.value[0];
     return first === undefined ? undefined : `${path} holds a path named .git at ${first}`;

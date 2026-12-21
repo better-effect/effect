@@ -18,9 +18,10 @@ import {
   placeFile,
   removeFile,
   removeStageFolder,
+  removeStaleStages,
 } from './airlocks/stage-files.ts';
 import { gitFailure, trimmed } from './git-call.ts';
-import type { GitOut } from './git-call.ts';
+import type { GitOut, GitRaw } from './git-call.ts';
 import { linesOf } from './git-parse.ts';
 import type { AdminTools } from './git-admin.ts';
 
@@ -28,6 +29,14 @@ export const NESTED_LIMIT_MS = 20_000;
 export const NO_ATTRIBUTES_ENV = Object.freeze({ GIT_ATTR_NOSYSTEM: '1' });
 const INDEX_FILE = 'index';
 const INFO_ATTRIBUTES = 'info/attributes';
+const CONVERSION_ATTRIBUTES = Object.freeze([
+  'filter',
+  'ident',
+  'working-tree-encoding',
+  'eol',
+  'text',
+]);
+export const STALE_STAGE_MS = 3_600_000;
 
 export type StageMethods = Pick<
   GitPort,
@@ -38,6 +47,8 @@ export type StageMethods = Pick<
   | 'indexTags'
   | 'hashFiles'
   | 'nestedGitPaths'
+  | 'checkAttributes'
+  | 'configValue'
   | 'writePatch'
   | 'checkPatchApplied'
   | 'placePatch'
@@ -46,6 +57,7 @@ export type StageMethods = Pick<
 
 export interface StageInput {
   readonly out: GitOut;
+  readonly raw: GitRaw;
   readonly tools: AdminTools;
   readonly diffWords: readonly string[];
 }
@@ -85,7 +97,7 @@ function holdsRules(text: string): boolean {
 }
 
 export function stageMethods(input: StageInput): StageMethods {
-  const { out, tools, diffWords } = input;
+  const { out, raw, tools, diffWords } = input;
   const opened = new Map<string, Opened>();
   const call = (
     cwd: string,
@@ -149,6 +161,7 @@ export function stageMethods(input: StageInput): StageMethods {
     op<{ errors: GitError }>('git-stage-copy')(async (ctx) => {
       const admin = await ctx.use(tools.adminFor(cwd));
       const common = await ctx.use(tools.commonOf());
+      removeStaleStages(common, STALE_STAGE_MS);
       tools.remember(cwd, admin);
       const made = await ctx.use(asResult(copied(cwd, admin, common)));
       if (made.kind === 'ok') return made.value;
@@ -201,9 +214,32 @@ export function stageMethods(input: StageInput): StageMethods {
             gitFailure(['hash-object'], '', 'the count of hashes is not the count of files'),
           );
     });
-  const nestedGitPaths: GitPort['nestedGitPaths'] = (cwd, skip) =>
+  const checkAttributes: GitPort['checkAttributes'] = (cwd, paths, source) =>
+    call(
+      cwd,
+      [
+        'check-attr',
+        '-z',
+        '--stdin',
+        ...(source === undefined ? [] : [`--source=${source}`]),
+        ...CONVERSION_ATTRIBUTES,
+      ],
+      { stdin: paths.map((each) => `${each}\0`).join('') },
+    );
+  const configValue: GitPort['configValue'] = (cwd, key) =>
+    op<{ errors: GitError }>('git-config-value')(async (ctx) => {
+      const pin = await ctx.use(tools.pinOf(cwd));
+      const output = await ctx.use(raw({ args: [...pin, 'config', '--get', key], cwd }));
+      if (output.code === 0) return trimmed(output.stdout);
+      return output.code === 1
+        ? undefined
+        : ctx.fail(
+            gitFailure(['config', '--get', key], output.stderr, `exit ${String(output.code)}`),
+          );
+    });
+  const nestedGitPaths: GitPort['nestedGitPaths'] = (cwd) =>
     op<{ errors: GitError }>('git-nested-git-paths')(async (ctx) => {
-      const nested = await ctx.use(settled(findNested(cwd, skip, NESTED_LIMIT_MS)));
+      const nested = await ctx.use(settled(findNested(cwd, NESTED_LIMIT_MS)));
       return nested.complete || nested.found.length > 0
         ? nested.found
         : ctx.fail(gitFailure(['nested-git-paths', cwd], '', 'the search ran out of time'));
@@ -219,6 +255,8 @@ export function stageMethods(input: StageInput): StageMethods {
     op<{ errors: GitError }>('git-check-patch-applied')(async (ctx) => {
       const check = path.join(path.dirname(index), CHECK_INDEX);
       await ctx.use(settled(copyIndexFile(index, check)));
+      const own = opened.get(index);
+      if (own !== undefined) opened.set(check, own);
       const tree = await ctx.use(
         asResult(
           op<{ errors: GitError }>('git-reverse-tree')(async (inner) => {
@@ -243,6 +281,7 @@ export function stageMethods(input: StageInput): StageMethods {
         ),
       );
       removeFile(check);
+      opened.delete(check);
       if (tree.kind === 'failure') return ctx.fail(tree.error);
       if (tree.kind !== 'ok') return panic(causeOf(tree));
       const head = trimmed(await ctx.use(call(cwd, ['rev-parse', 'HEAD^{tree}'])));
@@ -272,6 +311,8 @@ export function stageMethods(input: StageInput): StageMethods {
     indexTags,
     hashFiles,
     nestedGitPaths,
+    checkAttributes,
+    configValue,
     writePatch,
     checkPatchApplied,
     placePatch,
