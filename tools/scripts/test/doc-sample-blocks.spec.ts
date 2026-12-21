@@ -74,8 +74,9 @@ describe('doc sample blocks: reading samples from a page', () => {
       [1, 4, 7, 10, 13].map((line) => problem(line, 'marker')),
     );
     expect(scanned.problems.every(({ message }) => message.length > 0)).toBe(true);
-    expect(scanned.problems[0]?.message).toContain('fragment');
-    expect(scanned.problems[0]?.message).toContain('exit=');
+    expect(scanned.problems[0]?.message).toBe(
+      'unknown word "skip"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
+    );
   });
 
   it('[DX-05] tsx, js, jsx, mjs and javascript blocks each give one language problem on the fence line', () => {
@@ -86,7 +87,40 @@ describe('doc sample blocks: reading samples from a page', () => {
     expect(scanned.problems.map(({ file, line, kind }) => ({ file, line, kind }))).toStrictEqual(
       [2, 5, 8, 11, 14].map((line) => problem(line, 'language')),
     );
-    expect(scanned.problems[0]?.message).toContain('fragment');
+    expect(scanned.problems[0]?.message).toBe(
+      'a tsx block is not a sample; write it as ts, or mark it "ts fragment"',
+    );
+  });
+
+  it('[DC-09] reference blocks are counted without samples or problems for supported languages', () => {
+    const scanned = scan([
+      ...fenced('ts reference', ['not valid TypeScript']),
+      ...fenced('typescript reference', ['not valid TypeScript']),
+      ...fenced('mts reference', ['not valid TypeScript']),
+      ...fenced('dts reference', ['export declare const value: number;']),
+      ...fenced('', ['plain text']),
+    ]);
+    expect(scanned).toStrictEqual({ samples: [], problems: [], references: 3 });
+  });
+
+  it('[DC-10] reference cannot combine with another marker and does not change foreign language errors', () => {
+    const lines = [
+      ...fenced('ts reference exit=2', ['process.exitCode = 2;']),
+      ...fenced('ts reference fragment', ['const value = 1;']),
+      ...fenced('ts fragment reference', ['const value = 1;']),
+      ...fenced('tsx reference', ['const value = 1;']),
+    ];
+    const scanned = scan(lines);
+    expect(scanned.samples).toStrictEqual([]);
+    expect(scanned.problems.map(({ file, line, kind }) => ({ file, line, kind }))).toStrictEqual(
+      [1, 4, 7].map((line) => problem(line, 'marker')).concat(problem(10, 'language')),
+    );
+    expect(scanned.problems.map(({ message }) => message)).toStrictEqual([
+      'unknown word "reference exit=2"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
+      'unknown word "reference fragment"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
+      'unknown word "fragment reference"; use "fragment", "reference" or "exit=<1 to 255>", one of them at most',
+      'a tsx block is not a sample; write it as ts, or mark it "ts fragment"',
+    ]);
   });
 
   it('[DX-06] a page with no block, an empty block and a block that is never closed give no crash and no sample', () => {

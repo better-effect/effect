@@ -93,8 +93,8 @@ describe('doc sample run: the whole gate over fixture pages', () => {
     '[DX-19] a block that type-checks and exits 0 gives no problem; this case runs the sample for real, so it fails if the scratch folder sits under node_modules',
     () => {
       const report = sharedReport();
-      expect(report.pages).toBe(14);
-      expect(report.samples).toBe(13);
+      expect(report.pages).toBe(15);
+      expect(report.samples).toBe(14);
       expect(problemsOf(report, `${DOCS}/ok.md`)).toStrictEqual([]);
       expect(problemsOf(report, `${DOCS}/ok-twin.md`)).toStrictEqual([]);
       expect(report.problems.map(({ file }) => file).toSorted()).toStrictEqual(
@@ -106,6 +106,7 @@ describe('doc sample run: the whole gate over fixture pages', () => {
           `${DOCS}/rejects.md`,
           `${DOCS}/throws.md`,
           `${DOCS}/type-error.md`,
+          'docs/other.md',
           'docs/recipes/recipe.md',
         ].toSorted(),
       );
@@ -249,11 +250,13 @@ describe('doc sample run: the whole gate over fixture pages', () => {
   );
 
   it(
-    '[DX-30] a README.md next to the packages and a docs/other.md are not read, and a page under docs/recipes is read',
+    '[DX-30] a README.md next to packages is not read, and pages at any depth under docs are read',
     () => {
       const report = sharedReport();
       expect(problemsOf(report, 'packages/alpha/README.md')).toStrictEqual([]);
-      expect(problemsOf(report, 'docs/other.md')).toStrictEqual([]);
+      const other = problemsOf(report, 'docs/other.md');
+      expect(other).toHaveLength(1);
+      expect(other[0]).toMatchObject({ line: FENCE_LINE + 1, column: 7, kind: 'type' });
       const recipe = problemsOf(report, 'docs/recipes/recipe.md');
       expect(recipe).toHaveLength(1);
       expect(recipe[0]).toMatchObject({ line: FENCE_LINE + 1, column: 7, kind: 'type' });
@@ -267,12 +270,43 @@ describe('doc sample run: pages with nothing to run', () => {
 
   it('[DX-29] a page root with no page, and a page with only dts blocks, give zero samples and no problem', () => {
     const empty = runDocSamples({ pageRoot: pageRootWith({}), workspace: WORKSPACE });
-    expect(empty).toStrictEqual({ pages: 0, samples: 0, problems: [] });
+    expect(empty).toStrictEqual({ pages: 0, samples: 0, problems: [], references: 0 });
     const signatures = runDocSamples({
       pageRoot: pageRootWith({ [`${DOCS}/signatures.md`]: PAGES[`${DOCS}/signatures.md`] ?? [] }),
       workspace: WORKSPACE,
     });
-    expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [] });
+    expect(signatures).toStrictEqual({ pages: 1, samples: 0, problems: [], references: 0 });
+  });
+
+  it('[DC-11] docs pages are read at every depth and package docs stay one level deep', () => {
+    const report = runDocSamples({
+      pageRoot: pageRootWith({
+        'docs/deep/er/page.md': page('ts', ['const answer = 42;']),
+        'packages/alpha/docs/sub/page.md': page('ts', ["const answer: number = 'text';"]),
+      }),
+      workspace: WORKSPACE,
+    });
+    expect(report.pages).toBe(1);
+    expect(report.samples).toBe(1);
+    expect(problemsOf(report, 'docs/deep/er/page.md')).toStrictEqual([]);
+  });
+
+  it('[DC-12] main reports reference blocks before the unchanged summary', () => {
+    capture.logs.splice(0);
+    capture.errors.splice(0);
+    const root = pageRootWith({
+      [`${DOCS}/references.md`]: [
+        ...fenced('ts reference', ['not valid TypeScript']),
+        ...fenced('typescript reference', ['also not valid TypeScript']),
+        ...fenced('ts', ['const answer = 42;']),
+      ],
+    });
+    expect(main(['--pages', root], WORKSPACE)).toBe(0);
+    expect(capture.logs).toStrictEqual([
+      'doc-samples: 2 reference blocks, not checked',
+      'doc-samples: 0 problems in 1 samples of 1 pages',
+    ]);
+    expect(capture.errors).toStrictEqual([]);
   });
 
   it('[DX-31] main with an unknown option prints the usage and returns 2, and main with --pages naming a clean page root returns 0', () => {

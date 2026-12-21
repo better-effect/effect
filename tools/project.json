@@ -356,6 +356,8 @@
         "{projectRoot}/scripts/api-map-workspace.ts",
         "{projectRoot}/scripts/test/doc-pages*",
         "{projectRoot}/scripts/test/docs-samples*",
+        "{projectRoot}/scripts/docs-ci*.ts",
+        "{projectRoot}/scripts/test/docs-ci*",
         "{projectRoot}/scripts/test/migration-guide*",
         "{projectRoot}/scripts/test/render-migration-guide*",
         "{projectRoot}/scripts/test/dns-recipe*",
@@ -370,7 +372,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/doc-pages scripts/test/docs-samples scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
+        "command": "rstest run scripts/test/doc-pages scripts/test/docs-samples scripts/test/docs-ci scripts/test/migration-guide scripts/test/render-migration-guide scripts/test/dns-recipe scripts/test/datagram-socket-recipe scripts/test/geolocation-recipe scripts/test/doc-sample scripts/test/editor-tooling",
         "cwd": "tools"
       }
     },
