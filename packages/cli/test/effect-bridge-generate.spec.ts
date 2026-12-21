@@ -1,6 +1,6 @@
 import { lstat, mkdir, readFile, readdir, symlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { run, unwrap } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import {
   bridgeMajorOf,
@@ -33,8 +33,9 @@ async function generate(
   const dir = await makeProject({ 'package.json': '{"dependencies":{"effect":"^3.10.0"}}' });
   const project = await projectInfo(dir, { importStyle, extension: '.ts' });
   const request = file === undefined ? { major } : { major, file };
-  const result = unwrap(await run(generateBridge(project, request, realPorts)));
-  return { dir, result };
+  const generated = await run(generateBridge(project, request, realPorts));
+  if (generated.kind !== 'ok') panic(causeOf(generated));
+  return { dir, result: generated.value };
 }
 
 describe('cli/effect-bridge-generate', () => {
@@ -119,9 +120,9 @@ describe('cli/effect-bridge-generate', () => {
   it('[EBR-09] an existing file stays unchanged for both majors', async () => {
     for (const major of [3, 4] as const) {
       const dir = await makeProject({ [DEFAULT_BRIDGE_FILE]: 'keep these bytes\n' });
-      const result = unwrap(
-        await run(generateBridge(await projectInfo(dir), { major }, realPorts)),
-      );
+      const generated = await run(generateBridge(await projectInfo(dir), { major }, realPorts));
+      if (generated.kind !== 'ok') panic(causeOf(generated));
+      const result = generated.value;
       expect(result.status).toBe('present');
       expect(await readFileText(dir, DEFAULT_BRIDGE_FILE)).toBe('keep these bytes\n');
     }

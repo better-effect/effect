@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { run, unwrap } from '@better-effect/core';
+import { causeOf, panic, run } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
 import { DEFAULT_BRIDGE_FILE, generateBridge } from '../src/bridge.ts';
 import { STAND_IN_NAMES, writeOldEffectStandIn } from './support/old-effect-stand-in.ts';
@@ -21,59 +21,58 @@ async function bridgeFixture(major: 3 | 4, importStyle: 'packages' | 'kit' = 'pa
   const dir = await makeProject({ 'package.json': '{"type":"module"}' });
   await writeOldEffectStandIn(dir, major);
   await linkWorkspace(dir, ['core', 'kernel', ...(importStyle === 'kit' ? ['kit'] : [])]);
-  unwrap(
-    await run(
-      generateBridge(
-        await projectInfo(dir, { importStyle }),
-        { major },
-        {
-          exec: {
-            run: async () => {
-              await Promise.resolve();
-              return { code: 0, stdout: '', stderr: '' };
-            },
-          },
-          git: {
-            isClean: async () => {
-              await Promise.resolve();
-              return true;
-            },
-            headSha: async () => {
-              await Promise.resolve();
-              return 'head';
-            },
-          },
-          fs: {
-            readText: async () => {
-              await Promise.resolve();
-              return '';
-            },
-            writeText: async () => {
-              await Promise.resolve();
-            },
-            exists: async () => {
-              await Promise.resolve();
-              return false;
-            },
-            list: async () => {
-              await Promise.resolve();
-              return [];
-            },
-            rename: async () => {
-              await Promise.resolve();
-            },
-            remove: async () => {
-              await Promise.resolve();
-            },
-            realpath: async (path) => {
-              await Promise.resolve();
-              return path;
-            },
+  const generated = await run(
+    generateBridge(
+      await projectInfo(dir, { importStyle }),
+      { major },
+      {
+        exec: {
+          run: async () => {
+            await Promise.resolve();
+            return { code: 0, stdout: '', stderr: '' };
           },
         },
-      ),
+        git: {
+          isClean: async () => {
+            await Promise.resolve();
+            return true;
+          },
+          headSha: async () => {
+            await Promise.resolve();
+            return 'head';
+          },
+        },
+        fs: {
+          readText: async () => {
+            await Promise.resolve();
+            return '';
+          },
+          writeText: async () => {
+            await Promise.resolve();
+          },
+          exists: async () => {
+            await Promise.resolve();
+            return false;
+          },
+          list: async () => {
+            await Promise.resolve();
+            return [];
+          },
+          rename: async () => {
+            await Promise.resolve();
+          },
+          remove: async () => {
+            await Promise.resolve();
+          },
+          realpath: async (path) => {
+            await Promise.resolve();
+            return path;
+          },
+        },
+      },
     ),
   );
+  if (generated.kind !== 'ok') panic(causeOf(generated));
   return dir;
 }
 
@@ -85,13 +84,13 @@ function runProbe(dir: string, source: string): string {
     { encoding: 'utf8' },
   );
   expect(write.status).toBe(0);
-  const run = spawnSync(process.execPath, ['--conditions=@better-effect/source', path], {
+  const child = spawnSync(process.execPath, ['--conditions=@better-effect/source', path], {
     cwd: dir,
     encoding: 'utf8',
     timeout: 120_000,
   });
-  expect(run.status).toBe(0);
-  return run.stdout;
+  expect(child.status).toBe(0);
+  return child.stdout;
 }
 
 const VALUE_PROBE = `
