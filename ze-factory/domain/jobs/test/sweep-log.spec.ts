@@ -319,7 +319,7 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
       previous: undefined,
       liftHold: false,
     })({});
-    expect(result).toStrictEqual({ kind: 'ok', value: 55 });
+    expect(result.kind === 'ok' && result.value.id).toBe(55);
     expect(bodies(rig)).toHaveLength(1);
     expect(rig.cell.get().sweepLog.startCommentId).toBe(55);
   });
@@ -442,5 +442,52 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     })({});
     expect(again.kind === 'ok' ? again.value.kind : undefined).toBe('posted');
     expect(bodies(rig).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(1);
+  });
+
+  it('[ADSW-24] postStartLine returns the id and the fields of the posted line (valid)', async () => {
+    const rig = rigOf(sampleState());
+    const reports = [
+      reportOf('mbp-worker-1', 'ready'),
+      reportOf('mbp-worker-2', 'not-started', 'codex', 'gpt-6-luna'),
+    ];
+    const result = await postStartLine(rig.deps, { reports, previous: undefined, liftHold: false })(
+      {},
+    );
+    const [only] = rig.tracker.commentsOf(SAMPLE_SWEEP_LOG);
+    expect(result.kind === 'ok' && result.value).toStrictEqual({
+      id: only?.id,
+      fields: parseStartLine(only?.body ?? ''),
+    });
+    expect(
+      result.kind === 'ok' && result.value.fields.slots.map((slot) => slot.suffix),
+    ).toStrictEqual(['', 'not-started']);
+  });
+
+  it('[ADSW-25] a start line that is already on the log, or that an ambiguous write posted, returns its parsed fields (exceptional)', async () => {
+    const found = rigOf(sampleState());
+    await postStartLine(found.deps, { reports: [], previous: undefined, liftHold: false })({});
+    const again = await postStartLine(found.deps, {
+      reports: [reportOf('mbp-worker-9', 'ready')],
+      previous: undefined,
+      liftHold: false,
+    })({});
+    const [first] = found.tracker.commentsOf(SAMPLE_SWEEP_LOG);
+    expect(found.tracker.commentsOf(SAMPLE_SWEEP_LOG)).toHaveLength(1);
+    expect(again.kind === 'ok' && again.value).toStrictEqual({
+      id: first?.id,
+      fields: parseStartLine(first?.body ?? ''),
+    });
+    const lost = rigOf(sampleState());
+    lost.tracker.failNext('postComment', 'ambiguous-write', { applied: true });
+    const result = await postStartLine(lost.deps, {
+      reports: [reportOf('mbp-worker-1', 'ready')],
+      previous: undefined,
+      liftHold: false,
+    })({});
+    const [posted] = lost.tracker.commentsOf(SAMPLE_SWEEP_LOG);
+    expect(result.kind === 'ok' && result.value).toStrictEqual({
+      id: posted?.id,
+      fields: parseStartLine(posted?.body ?? ''),
+    });
   });
 });

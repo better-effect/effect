@@ -1,3 +1,4 @@
+import { map } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import { endAll, stopNow, applyStop, checkBreakers, drain, readTeamStop } from './stop.ts';
 import { capsReached, mayLiftHold, stopKind } from './stop-policy.ts';
@@ -112,7 +113,7 @@ export function stepsOf(c: WiringContext): Steps {
     ensureSlots: (input) => ensureSlots(session, input),
     retryStart: (input) => retryStart(session, input),
     endSession: (input) => endSession(session, input),
-    postStartLine: (input) => postStartLine(sweep, input),
+    postStartLine: (input) => map(postStartLine(sweep, input), (posted) => posted.id),
     postEndLine: (input) => postEndLine(sweep, input),
     sendOrder: (input) => sendOrder(launch, input),
     sendFollowUp: (input) => sendFollowUp(launch, input),
