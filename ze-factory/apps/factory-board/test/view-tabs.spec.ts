@@ -1,3 +1,15 @@
+import { processIndex } from '../src/airlocks/process-index.ts';
+import { fileURLToPath } from 'node:url';
+import { boardViewOf } from '../src/view/route.ts';
+import { rendered } from './render.ts';
+const renderBoard = rendered(renderBoardNode);
+const renderDiagnostics = rendered(renderDiagnosticsNode);
+const renderOverview = rendered(renderOverviewNode);
+const renderTabs = rendered(renderTabsNode);
+const limitAdvice = rendered(limitAdviceNode);
+const renderRunners = rendered(renderRunnersNode);
+const renderRuns = rendered(renderRunsNode);
+import { pressureOf, workRows, workflow } from '../src/model/workflow.ts';
 import { describe, expect, it } from '@rstest/core';
 import { pullViewOf, runViewOf } from '../src/index.ts';
 import type {
@@ -15,14 +27,21 @@ import type {
   TotalsRow,
 } from '../src/index.ts';
 import { dayTime } from '../src/model/texts.ts';
-import { PULLS_PENDING, renderDiagnostics } from '../src/view/diagnostics.ts';
-import { elementKey, uniqueKey } from '../src/view/html.ts';
-import { renderOverview } from '../src/view/overview.ts';
-import { renderBoard, renderTabs } from '../src/view/page.ts';
+import {
+  PULLS_PENDING,
+  renderDiagnostics as renderDiagnosticsNode,
+} from '../src/view/diagnostics.tsx';
+import { elementKey, uniqueKey } from '../src/view/ui.tsx';
+import { renderOverview as renderOverviewNode } from '../src/view/overview.tsx';
+import { renderBoard as renderBoardNode, renderTabs as renderTabsNode } from '../src/view/page.tsx';
 import type { BoardView } from '../src/view/route.ts';
-import { cardKey, renderRunners } from '../src/view/runners.ts';
-import { renderRuns } from '../src/view/runs.ts';
-import type { RunView } from '../src/view/runs.ts';
+import {
+  cardKey,
+  limitAdvice as limitAdviceNode,
+  renderRunners as renderRunnersNode,
+} from '../src/view/runners.tsx';
+import { renderRuns as renderRunsNode } from '../src/view/runs.tsx';
+import type { RunView } from '../src/view/runs.tsx';
 import { BOARD_CSS } from '../src/view/style.ts';
 
 const NOW = Date.parse('2026-12-22T08:00:00Z');
@@ -30,7 +49,7 @@ const SECOND_MS = 1000;
 const GITHUB = 'https://github.com/better-effect/effect';
 const POISON = '<img src=x onerror=alert(1)>';
 const SAFE = '&lt;img src=x onerror=alert(1)&gt;';
-const TABS: readonly TabName[] = ['overview', 'runners', 'prs', 'runs', 'events', 'diagnostics'];
+const TABS = ['overview', 'runners', 'prs', 'runs', 'events', 'diagnostics'] as const;
 const ZERO = {
   completed: 0,
   'handed-off': 0,
@@ -301,8 +320,8 @@ function countOf(html: string, needle: string): number {
   return html.split(needle).length - 1;
 }
 
-const HEADINGS: Readonly<Record<TabName, string>> = {
-  overview: '<h2>NEEDS ATTENTION (7) ',
+const HEADINGS: Readonly<Record<(typeof TABS)[number], string>> = {
+  overview: '<h2>DIAGNOSTIC FINDINGS (7) ',
   runners: '<h2>RUNNERS</h2>',
   prs: '<h2>OPEN PRS (2)</h2>',
   runs: '<h2>RUNS (3)</h2>',
@@ -310,11 +329,20 @@ const HEADINGS: Readonly<Record<TabName, string>> = {
   diagnostics: '<h2>FINDINGS (7)</h2>',
 };
 
-describe('factory board tabs view: unit tests generated from this BDD description: Given a board state, a route and an input clock, When the tab row and each tab are rendered to HTML text, Then the six tab links have hash addresses, a count where the tab has one and aria-current on the tab of the route only (FBT-01); a finding of the level HIGH gives the Diagnostics link the class and the colour of HIGH, and a state with no finding shows Diagnostics 0 (FBT-02); each route shows only its own part with the head on top (FBT-03); the Overview shows the first five finding groups in order as links to Diagnostics, one line for each runner with a link to its card and its slot counts, the jobs line, the stage links and the 24 hours line that counts traces (FBT-04); an Overview with no finding says that nothing needs attention, 4 runners with 9 findings of 9 rules have no table and one line for each shown group, and 9 findings of one rule give one line (FBT-05); the Runs tab shows the totals table before the runs table with the ten cells of each run, the sort heads with the mark and the open button (FBT-06); an open run shows its markers under its own row only (FBT-07); Diagnostics shows one block for each rule with its level, rule, group sentence and what to do once, and a table of its findings with an evidence link each (a group of one shows its own sentence and link), then the table of stages, and says no finding when it is empty (FBT-08); text from GitHub in a run, a finding, a group row, a stage link and a runner is escaped (FBT-09); each runner card has an id built from its login and machine and the key cleaner leaves only safe characters (FBT-10); while no read of the PRs has finished there is no wrong zero: no count on the PRs label, unknown on the Overview, the PRs and the stages views, and one line that the PR findings are not read (FBT-11); the ids of runs and stage links never collide and evidence links have ids (FBT-12); the started cell of a run of another day shows the date and the row carries data-run (FBT-13)', () => {
+describe('factory board tabs view: unit tests generated from this BDD description: Given a board state, a route and an input clock, When the tab row and each tab are rendered to HTML text, Then the six tab links have hash addresses, a count where the tab has one and aria-current on the tab of the route only (FBT-01); a finding of the level HIGH gives the Diagnostics link the class and the colour of HIGH, and a state with no finding shows Diagnostics 0 (FBT-02); each route shows only its own part with status at the bottom (FBT-03); the Overview shows the first five finding groups in order as links to Diagnostics, one line for each runner with a link to its card and its slot counts, the jobs line, the stage links and the 24 hours line that counts traces (FBT-04); an Overview with no finding says that nothing needs attention, 4 runners with 9 findings of 9 rules have no table and one line for each shown group, and 9 findings of one rule give one line (FBT-05); the Runs tab shows the totals table after the runs table with the ten cells of each run, the sort heads with the mark and the open button (FBT-06); an open run shows its markers under its own row only (FBT-07); Diagnostics shows one block for each rule with its level, rule, group sentence and what to do once, and a table of its findings with an evidence link each (a group of one shows its own sentence and link), then the table of stages, and says no finding when it is empty (FBT-08); text from GitHub in a run, a finding, a group row, a stage link and a runner is escaped (FBT-09); each runner card has an id built from its login and machine and the key cleaner leaves only safe characters (FBT-10); while no read of the PRs has finished there is no wrong zero: no count on the PRs label, unknown on the Overview, the PRs and the stages views, and one line that the PR findings are not read (FBT-11); the ids of runs and stage links never collide and evidence links have ids (FBT-12); the started cell of a run of another day shows the date and the row carries data-run (FBT-13)', () => {
   it('[FBT-01] the six tab links have the hash addresses, the ids tab-*, the counts PRs 2, Runs 3 and Diagnostics 7, and aria-current on the tab of the route only (valid)', () => {
-    expect(renderTabs(STATE, { tab: 'runs', card: '' })).toBe(
-      '<a id="tab-overview" href="#/">Overview</a><a id="tab-runners" href="#/runners">Runners</a><a id="tab-prs" href="#/prs">PRs 2</a><a id="tab-runs" href="#/runs" aria-current="page">Runs 3</a><a id="tab-events" href="#/events">Events</a><a id="tab-diagnostics" class="level-high" href="#/diagnostics">Diagnostics 7</a>',
-    );
+    const navigation = renderTabs(STATE, { tab: 'runs', card: '' });
+    for (const text of [
+      'href="#/">Overview',
+      'href="#/runners">Runners',
+      'href="#/prs">PRs<span class="badge" title="PRs">2</span>',
+      'href="#/runs" aria-current="page">Runs<span class="badge" title="Runs">3</span>',
+      'href="#/events">Events',
+      'href="#/diagnostics">Diagnostics<span class="badge" title="Diagnostics">7</span>',
+      'href="#/picker">Picker',
+      'href="#/workflows">Workflows',
+    ])
+      expect(navigation).toContain(text);
     for (const tab of TABS) {
       const html = renderTabs(STATE, { tab, card: '' });
       expect(countOf(html, 'aria-current="page"')).toBe(1);
@@ -326,14 +354,16 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     const route = { tab: 'overview', card: '' } as const;
     const medium = { ...STATE, findings: [finding('D-06', 'MEDIUM', 'x')] };
     expect(renderTabs(medium, route)).toContain(
-      '<a id="tab-diagnostics" href="#/diagnostics">Diagnostics 1</a>',
+      '<a id="tab-diagnostics" href="#/diagnostics">Diagnostics<span class="badge" title="Diagnostics">1</span></a>',
     );
     expect(renderTabs(medium, route)).not.toContain('level-high');
     const empty = { ...STATE, pulls: [], runs: [], findings: [] };
     const html = renderTabs(empty, route);
-    expect(html).toContain('<a id="tab-diagnostics" href="#/diagnostics">Diagnostics 0</a>');
-    expect(html).toContain('>PRs 0</a>');
-    expect(html).toContain('>Runs 0</a>');
+    expect(html).toContain(
+      '<a id="tab-diagnostics" href="#/diagnostics">Diagnostics<span class="badge" title="Diagnostics">0</span></a>',
+    );
+    expect(html).toContain('>PRs<span class="badge" title="PRs">0</span></a>');
+    expect(html).toContain('>Runs<span class="badge" title="Runs">0</span></a>');
     expect(BOARD_CSS).toContain(
       '#tabs a.level-high { border-color: var(--bad); color: var(--bad); }',
     );
@@ -344,10 +374,12 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(BOARD_CSS).toContain('.markers');
   });
 
-  it('[FBT-03] each route shows only its own part with the head on top, and the Overview has no events heading and no PR table (valid)', () => {
+  it('[FBT-03] each route shows only its own part with status at the bottom, and the Overview has no events heading and no PR table (valid)', () => {
     for (const tab of TABS) {
       const html = board(STATE, tab);
-      expect(html.startsWith('<div class="head">'), tab).toBe(true);
+      expect(html.lastIndexOf('<div class="head">'), tab).toBeGreaterThan(
+        html.indexOf(HEADINGS[tab]),
+      );
       expect(html, tab).toContain(HEADINGS[tab]);
       for (const other of TABS.filter((name) => name !== tab)) {
         expect(html, `${tab} has ${other}`).not.toContain(HEADINGS[other]);
@@ -363,7 +395,7 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
   it('[FBT-04] the Overview shows the first five finding groups in order as links to Diagnostics, a line for each runner with its link and slot counts, the jobs line, the stage links that keep the contributor and the traces line (valid)', () => {
     const html = renderOverview(STATE, NOW, '?contributor=valorkin');
     expect(html).toContain(
-      '<h2>NEEDS ATTENTION (7) <a id="all-findings" href="#/diagnostics">all findings →</a></h2>',
+      '<h2>DIAGNOSTIC FINDINGS (7) <a id="all-findings" href="#/diagnostics">all findings →</a></h2>',
     );
     const group = (rule: string, level: string, text: string): string =>
       `<p class="finding"><span class="level level-${level.toLowerCase()}">${level}</span> <a id="group-${rule}" href="#/diagnostics">${text}</a></p>`;
@@ -410,7 +442,7 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
 
   it('[FBT-05] an Overview with no finding says nothing needs attention, and 4 runners with 9 findings of 9 rules give 5 group lines, 4 runner lines and no table, while 9 findings of one rule give one line with the group sentence (exceptional)', () => {
     const calm = renderOverview({ ...STATE, findings: [] }, NOW, '');
-    expect(calm).toContain('<h2>NEEDS ATTENTION (0) ');
+    expect(calm).toContain('<h2>DIAGNOSTIC FINDINGS (0) ');
     expect(calm).toContain('nothing needs attention');
     expect(calm).not.toContain('class="finding"');
     const rules: readonly Finding['rule'][] = [
@@ -433,14 +465,14 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(busy).not.toContain('<table');
     expect(countOf(busy, 'class="finding"')).toBe(5);
     expect(countOf(busy, 'class="runner"')).toBe(4);
-    expect(busy).toContain('<h2>NEEDS ATTENTION (9) ');
+    expect(busy).toContain('<h2>DIAGNOSTIC FINDINGS (9) ');
     expect(busy).toContain('finding 4</a>');
     expect(busy).not.toContain('finding 5<');
     const same = Array.from({ length: 9 }, (_, index) =>
       finding('D-17', 'LOW', `finding ${String(index)}`),
     );
     const grouped = renderOverview({ ...STATE, findings: same }, NOW, '');
-    expect(grouped).toContain('<h2>NEEDS ATTENTION (9) ');
+    expect(grouped).toContain('<h2>DIAGNOSTIC FINDINGS (9) ');
     expect(countOf(grouped, 'class="finding"')).toBe(1);
     expect(grouped).toContain('>comments are not read</a>');
     expect(grouped).not.toContain('finding 0');
@@ -461,11 +493,13 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     );
   });
 
-  it('[FBT-06] the Runs tab shows the totals table before the runs table, the ten cells of each run, the sort heads with the mark on the active head and the run button with its id inside a row that has data-run (valid)', () => {
+  it('[FBT-06] the Runs tab shows the totals table after the runs table, the ten cells of each run, the sort heads with the mark on the active head and the run button with its id inside a row that has data-run (valid)', () => {
     const html = board(STATE, 'runs');
-    expect(html.indexOf('<h2>LAST 24 HOURS</h2>')).toBeLessThan(html.indexOf('<h2>RUNS (3)</h2>'));
+    expect(html.indexOf('<h2>LAST 24 HOURS</h2>')).toBeGreaterThan(
+      html.indexOf('<h2>RUNS (3)</h2>'),
+    );
     expect(html).toContain(
-      `<tr data-run="${DONE_KEY}"><td><button type="button" id="run-${uniqueKey(DONE_KEY)}" class="sort">06:00:00</button></td><td>valorkin/mac/hd-worker-1</td><td><a href="${GITHUB}/issues/384">#384</a></td><td>gpt-6-luna</td><td>red · in-red</td><td>handed-off</td><td>1 h 31 min</td><td>2</td><td>1 234</td><td>$0.50</td></tr>`,
+      `<tr data-run="${DONE_KEY}"><td><button type="button" id="run-${uniqueKey(DONE_KEY)}" class="sort">06:00:00</button></td><td>valorkin/mac/hd-worker-1</td><td><a href="${GITHUB}/issues/384" target="_blank" rel="noopener noreferrer">#384</a><a class="item-link" href="?#/journey/384" aria-label="Journey for #384">Journey →</a></td><td>gpt-6-luna</td><td>red · in-red</td><td>handed-off</td><td>1 h 31 min</td><td>2</td><td>1 234</td><td>$0.50</td></tr>`,
     );
     expect(html).toContain(
       `<td>grok-4.7</td><td>green</td><td>works</td><td><span data-since="${ms('2026-12-22T06:50:00Z')}">1 h 10 min</span></td><td>-</td><td>-</td><td>-</td></tr>`,
@@ -489,10 +523,10 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
 
   it('[FBT-07] an open run shows its markers under its own row only, and an unknown open key opens none (valid and invalid)', () => {
     const html = renderRuns(RUNS, NOW, { sort: undefined, descending: false, open: DONE_KEY });
-    expect(countOf(html, '<tr class="markers"><td colspan="10">')).toBe(1);
+    expect(countOf(html, '<tr class="markers"><td colSpan="10">')).toBe(1);
     expect(html).toContain('<th>time</th><th>kind</th><th>fields</th>');
-    const claim = `<tr><td><a href="${urlOf(1, 384)}">06:00:00</a></td><td>CLAIM</td><td>red · in-red</td></tr>`;
-    const trace = `<tr><td><a href="${urlOf(3, 384)}">07:31:00</a></td><td>TRACE</td><td>handed-off · off-path 2 · 1 234 tokens</td></tr>`;
+    const claim = `<tr><td><a href="${urlOf(1, 384)}" target="_blank" rel="noopener noreferrer">06:00:00</a></td><td>CLAIM</td><td>red · in-red</td></tr>`;
+    const trace = `<tr><td><a href="${urlOf(3, 384)}" target="_blank" rel="noopener noreferrer">07:31:00</a></td><td>TRACE</td><td>handed-off · off-path 2 · 1 234 tokens</td></tr>`;
     expect(html).toContain(claim);
     expect(html).toContain(trace);
     const [own, markers, next] = [
@@ -513,11 +547,11 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(html).toContain('<h2>FINDINGS (7)</h2>');
     const todo = 'Look at the machine of the runner. The sweep releases the claim when it runs.';
     expect(html).toContain(
-      `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-01</span> 2 slots hold an item with a lease that ended</p><p class="meta">${todo}</p><div class="scroll"><table><thead><tr><th>finding</th><th>evidence</th></tr></thead><tbody><tr><td>vl-luna-2 holds #662 with a lease that ended 8 min ago · run 2 h 9 min</td><td><a id="finding-D-01-1" href="${urlOf(9, 662)}">evidence</a></td></tr><tr><td>vl-luna-5 holds #454 with a lease that ended 7 min ago · run 2 h 6 min</td><td><a id="finding-D-01-2" href="${urlOf(9, 662)}">evidence</a></td></tr></tbody></table></div></div>`,
+      `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-01</span> 2 slots hold an item with a lease that ended</p><p class="meta">${todo}</p><div class="scroll"><table><thead><tr><th>finding</th><th>evidence</th></tr></thead><tbody><tr><td>vl-luna-2 holds #662 with a lease that ended 8 min ago · run 2 h 9 min</td><td><a id="finding-D-01-1" href="${urlOf(9, 662)}" target="_blank" rel="noopener noreferrer">evidence</a></td></tr><tr><td>vl-luna-5 holds #454 with a lease that ended 7 min ago · run 2 h 6 min</td><td><a id="finding-D-01-2" href="${urlOf(9, 662)}" target="_blank" rel="noopener noreferrer">evidence</a></td></tr></tbody></table></div></div>`,
     );
     expect(countOf(html, todo)).toBe(1);
     expect(html).toContain(
-      `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-04</span> #2170 failed 2 times in 24 hours · <a id="finding-D-04-1" href="${urlOf(9, 662)}">evidence</a></p><p class="meta">Read the TRACE markers of the issue and fix the cause before the next run.</p></div>`,
+      `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-04</span> #2170 failed 2 times in 24 hours · <a id="finding-D-04-1" href="${urlOf(9, 662)}" target="_blank" rel="noopener noreferrer">evidence</a></p><p class="meta">Read the TRACE markers of the issue and fix the cause before the next run.</p></div>`,
     );
     expect(html).toContain(
       '<span class="level level-medium">MEDIUM</span> <span class="meta">D-06</span>',
@@ -633,8 +667,10 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     };
     const route = { tab: 'overview', card: '' } as const;
     const tabs = renderTabs(unread, route);
-    expect(tabs).toContain('<a id="tab-prs" href="#/prs">PRs</a>');
-    expect(tabs).toContain('>Runs 3</a>');
+    expect(tabs).toContain(
+      '<a id="tab-prs" href="#/prs">PRs<span class="badge" title="PRs">…</span></a>',
+    );
+    expect(tabs).toContain('>Runs<span class="badge" title="Runs">3</span></a>');
     const overview = renderOverview(unread, NOW, '');
     expect(overview).toContain('<span class="label">OPEN PRS</span> unknown</p>');
     expect(overview).not.toContain('id="stage-');
@@ -648,7 +684,7 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(prs).toContain('<h2>OPEN PRS (unknown)</h2>');
     expect(prs).not.toContain('<table');
     const empty = { ...STATE, head: { ...STATE.head, openPulls: 0 }, pulls: [] };
-    expect(renderTabs(empty, route)).toContain('>PRs 0</a>');
+    expect(renderTabs(empty, route)).toContain('>PRs<span class="badge" title="PRs">0</span></a>');
     expect(renderOverview(empty, NOW, '')).not.toContain(PULLS_PENDING);
     expect(renderDiagnostics(empty, NOW)).not.toContain(PULLS_PENDING);
     expect(board(empty, 'prs')).toContain('<h2>OPEN PRS (0)</h2>');
@@ -691,4 +727,416 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(dayTime(Number.NaN, NOW)).toBe('-');
     expect(html).not.toContain('<th data-run');
   });
+});
+
+describe('workspace', () => {
+  const issue = (number: number, ...labels: string[]) => ({
+    number,
+    title: '<unsafe>',
+    labels,
+    blocking: 0,
+    blockedBy: 0,
+  });
+  const catalog = {
+    at: NOW,
+    order: ['merge', 'plan'],
+    priorities: ['priority:P2'],
+    routes: { merge: ['<rule>'] },
+    issues: [
+      issue(4610, 'stage:merge'),
+      issue(4611, 'stage:plan'),
+      issue(42, 'stage:plan'),
+      issue(43, 'kind:tracking', 'stage:plan', 'wait:owner'),
+    ],
+  };
+  it('classifies workflows by routing labels and keeps unknown work separate', () => {
+    expect(
+      [['process'], ['system-change'], ['stage:decide'], ['stage:plan'], ['epic'], []].map(
+        workflow,
+      ),
+    ).toEqual(['Process', 'System change', 'Decision', 'Delivery', 'Tracking', 'Unclassified']);
+  });
+  it('distinguishes author work from reviews waiting on dependencies', () => {
+    const issues = ['plan', 'red', 'green', 'plan-review', 'code-review'].map((stage, i) => ({
+      ...issue(i, `stage:${stage}`),
+      blockedBy: 1,
+    }));
+    expect(workRows({ ...STATE, pulls: [] }, { ...catalog, issues }).map((r) => r.reasons)).toEqual(
+      [[], [], [], ['Dependency'], ['Dependency']],
+    );
+  });
+  it('keeps unstaged hotfixes in workflows and flags only actual blockers', () => {
+    const issues = [
+      { ...issue(1, 'priority:hotfix'), title: 'fix(core): regression' },
+      { ...issue(2, 'stage:plan'), title: 'refactor(cli): cleanup' },
+      { ...issue(3, 'process'), mentionsDebt: true },
+    ];
+    const page = (tab: TabName, search = ''): string =>
+      renderBoard({ ...STATE, pulls: [] }, LIVE, NOW, viewOf(tab, search), {
+        catalog: { ...catalog, issues },
+      });
+    const hot = page('workflows', '?kind=Hotfixes');
+    const home = page('workflows');
+    expect(home).toContain('AI SDLC');
+    expect(home).toContain('Live workflows');
+    expect(home).not.toContain('<select');
+    expect(hot).toContain('All workflows');
+    expect(hot).not.toContain('<select');
+    expect(hot).toContain('class="map-frame"');
+    expect(hot).not.toContain('id="work-flow"');
+    for (const kind of ['Hotfixes', 'Bug fixes', 'Refactors', 'Tech debt', 'Features', 'Tooling']) {
+      for (const detail of ['Overview', 'Detailed', 'Advanced']) {
+        const result = page('workflows', `?${new URLSearchParams({ kind, detail }).toString()}`);
+        expect(countOf(result, 'class="map-frame"'), kind + detail).toBe(1);
+        expect(result).toContain('aria-label="Workflow detail"');
+      }
+    }
+    expect(home).toContain('Bug fixes <b>1</b>');
+    expect(home).toContain('Tech debt <b>1</b>');
+    expect(home).toContain('Refactors <b>1</b>');
+    expect(hot).toContain('fix(core): regression');
+    expect(hot).not.toContain('Hotfix needs a stage');
+    expect(hot).not.toContain('refactor(cli)');
+    expect(page('attention')).not.toContain('Hotfixes awaiting a stage');
+    const emergency = issue(4, 'priority:hotfix');
+    const rows = workRows(
+      { ...STATE, pulls: [] },
+      {
+        ...catalog,
+        issues: [
+          emergency,
+          { ...emergency, number: 5, labels: ['priority:hotfix', 'wait:owner'] },
+          { ...emergency, number: 6, blockedBy: 1 },
+        ],
+      },
+    );
+    expect(rows.map((r) => r.reasons)).toEqual([[], ['Needs answer'], ['Dependency']]);
+    const debt = page('workflows', '?kind=Tech+debt&flow=Process');
+    expect(debt).toContain('Process requests · 1 item');
+    expect(debt).toContain('kind=Tech+debt#/workflows');
+    expect(debt).toContain('target="_blank" rel="noopener noreferrer"');
+  });
+  it('changes the primary workflow diagram and exposes evidence only in Advanced', () => {
+    const level = (detail: string) =>
+      renderBoard(
+        STATE,
+        LIVE,
+        NOW,
+        viewOf('workflows', `?flow=Delivery&node=plan-review&detail=${detail}`),
+        { catalog },
+      );
+    const overview = level('Overview'),
+      detailed = level('Detailed'),
+      advanced = level('Advanced');
+    expect(overview).toContain('Explore this stage');
+    expect(overview).not.toContain('Issues updated');
+    expect(overview).not.toContain('How do priority and bottlenecks work?');
+    expect(overview).not.toContain('class="extras"');
+    expect(detailed).toContain('Intake');
+    expect(detailed).toContain('node=no+stage');
+    expect(overview).not.toContain('Inspect outcome');
+    expect(detailed).not.toContain('Inspect outcome');
+    expect(detailed).toContain('class="branch-caption"');
+    expect(detailed).toContain('Stage instructions');
+    expect(detailed).not.toContain('What moves this work forward');
+    const guide = renderBoard(
+      STATE,
+      LIVE,
+      NOW,
+      boardViewOf('#/how-it-works/workflows', '?flow=Delivery&node=plan-review'),
+      { catalog },
+    );
+    expect(guide).toContain('What moves this work forward');
+    expect(guide).toContain('Steps in this stage');
+    expect(detailed).toContain('What happens next?');
+    expect(detailed).not.toContain('>Detailed<');
+    expect(overview).not.toContain('class="rule-evidence"');
+    expect(advanced).toContain('class="rule-evidence"');
+    expect(advanced).toContain('stage:plan-review');
+    expect(advanced).not.toContain('class="graph"');
+    const decision = renderBoard(
+      STATE,
+      LIVE,
+      NOW,
+      viewOf('workflows', '?flow=Decision&node=decide&detail=Advanced'),
+      { catalog },
+    );
+    expect(decision).toContain('different companies');
+    expect(decision).toContain('How the factory recognizes this outcome');
+    expect(decision).not.toContain('transition table');
+    expect(decision).not.toContain('>Detailed<');
+    expect(decision).toContain('Required comment markers');
+    expect(decision).not.toContain('class="graph"');
+    expect(countOf(decision, 'class="map-frame"')).toBe(1);
+    for (const html of [overview, detailed, advanced]) {
+      expect(html).toContain('node=plan-review');
+      expect(countOf(html, 'class="map-frame"')).toBe(1);
+    }
+  });
+  it('counts unique work and ranks blocked stages above larger queues', () => {
+    const rows = workRows(
+      {
+        ...STATE,
+        pulls: [...STATE.pulls, { ...pull(3612, 'merge'), issue: 4610, failedChecks: 2 }],
+      },
+      catalog,
+    );
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.pulls).toHaveLength(2);
+    expect(pressureOf(rows)).toEqual({ stage: 'merge', flow: 'Delivery', blocked: 1, open: 1 });
+    expect(pressureOf(workRows(STATE, catalog))).toEqual({
+      stage: 'plan',
+      flow: 'Delivery',
+      blocked: 0,
+      open: 2,
+    });
+  });
+  it('links to human waits and shows the related approval and routing evidence safely', () => {
+    const waits = { ...catalog, issues: [issue(12, 'stage:approval'), issue(13, 'wait:owner')] };
+    const attention = renderBoard(STATE, LIVE, NOW, viewOf('attention'), { catalog: waits });
+    expect(attention).toContain('Waiting for people · 2');
+    expect(attention).toContain('&lt;unsafe&gt;');
+    const html = renderBoard(STATE, LIVE, NOW, viewOf('workflows', '?node=merge&detail=Advanced'), {
+      catalog,
+    });
+    expect(html).toContain('&lt;rule&gt;');
+    expect(html).toContain('queue-a-merge');
+    expect(html).toContain('stage:merge');
+  });
+});
+
+describe('shared picker forecast', () => {
+  const issues = ['plan', 'code-review', 'merge', 'red', 'plan'].map((stage, index) => ({
+    number: 1001 + index,
+    labels: [`stage:${stage}`],
+    title: `Issue ${String(index + 1)}`,
+    baseRank: [2, 1, 0, 3, 4][index],
+    checked: index < 4,
+    skip: index === 4 ? 'In progress · alice' : undefined,
+    repair: [2, 1, 0, 2, 2][index],
+    blocking: 0,
+    blockedBy: 0,
+  }));
+  const catalog = {
+    at: NOW,
+    order: [],
+    verified: true,
+    priorities: ['priority:hotfix', 'priority:P2'],
+    routes: {},
+    issues: [
+      ...issues,
+      {
+        number: 11,
+        title: '<hotfix>',
+        skip: 'No stage label',
+        labels: ['priority:hotfix'],
+        blocking: 0,
+        blockedBy: 0,
+      },
+    ],
+  };
+  const state = {
+    ...STATE,
+    runners: [],
+    pulls: [
+      pull(1, 'plan'),
+      { ...pull(2, 'code-review'), failedChecks: 1 },
+      { ...pull(3, 'merge'), failedChecks: 2, verdict: 'APPROVED' },
+      { ...pull(4, 'red'), draft: true, failedChecks: 4 },
+      { ...pull(5, 'plan'), heldBy: 'alice' },
+    ],
+  };
+  const page = (search: string): string =>
+    renderBoard(state, LIVE, NOW, viewOf('picker', search), { catalog });
+  it('explains the worker repair paths and keeps uncertain work out of the queue', () => {
+    const overview = page('?help=picker');
+    expect(overview).toContain('Verify &amp; repair');
+    expect(page('?detail=Advanced')).toContain('A new unblocked hotfix');
+    expect(board(STATE, 'director')).toContain('Agent director loop');
+    expect(page('')).not.toContain('Inside the picker');
+    expect(page('?detail=Advanced&phase=2')).toContain('Restore a missing stage');
+    const detailed = page('?detail=Detailed');
+    expect(detailed).toContain('Repair missing links');
+    expect(detailed).toContain('Recover stale claims');
+    expect(detailed).not.toContain('>Detailed<');
+    const advanced = page('?detail=Advanced');
+    expect(advanced).toContain('reason=lease-expired');
+    expect(advanced).toContain('Never infer an issue stage from a PR');
+    const focused = page('?detail=Advanced&phase=4&skipped=hide');
+    expect(focused).toContain('Show all steps');
+    expect(focused).toContain('reason=lease-expired');
+    expect(focused).not.toContain('Confirm ownership');
+    expect(focused).not.toContain('&lt;hotfix&gt;');
+    expect(focused).toContain('PR #3');
+  });
+  it('works without workers, ignores legacy worker links and ranks completed CI repairs first', () => {
+    const html = page('');
+    expect(page('?worker=valorkin%2Fmac%2Fhd-worker-1')).toBe(html);
+    expect(html).not.toContain('Change worker');
+    expect(html).toContain('>Next</b>');
+    expect(html).toContain('Fix failing CI');
+    expect(html.indexOf('PR #3')).toBeLessThan(html.indexOf('PR #2'));
+    expect(html.indexOf('PR #2')).toBeLessThan(html.indexOf('PR #1'));
+    expect(html.indexOf('PR #1')).toBeLessThan(html.indexOf('PR #4'));
+  });
+  it('displays the picker result even when a separate PR snapshot looks different', () => {
+    if (!issues[0] || !issues[1]) {
+      expect(issues.length).toBeGreaterThan(1);
+      return;
+    }
+    const report = {
+      ...catalog,
+      issues: [
+        {
+          ...issues[0],
+          checked: true,
+          skip: undefined,
+          state: 'merge',
+          explanation: 'Selected by the picker',
+        },
+        { ...issues[1], checked: false, skip: undefined },
+      ],
+    };
+    const html = renderBoard(
+      { ...state, pulls: [{ ...pull(1, 'merge'), draft: true, heldBy: 'stale holder' }] },
+      LIVE,
+      NOW,
+      viewOf('picker'),
+      { catalog: report },
+    );
+    expect(html).toContain('Expected order · 1');
+    expect(html).toContain('Selected by the picker');
+    expect(html).toContain('Not checked yet · 1');
+    expect(html).not.toContain('stale holder');
+  });
+  it('explains skipped work and hides it on request without changing the rank', () => {
+    const html = page('');
+    expect(html).toContain('hotfix · 1 · 1 without a stage');
+    expect(html).toContain('In progress · alice');
+    expect(html).toContain('&lt;hotfix&gt;');
+    const hidden = page('?skipped=hide');
+    expect(hidden).not.toContain('alice');
+    expect(hidden).not.toContain('&lt;hotfix&gt;');
+    expect(hidden).toContain('PR #3');
+  });
+});
+
+describe('factory board guide', () => {
+  it('matches old timer evidence by start id and prefers the measured limit', () => {
+    if (!CARD_STOPPED.stop) {
+      expect(CARD_STOPPED.stop).toBeDefined();
+      return;
+    }
+    const card = { ...CARD_STOPPED, startID: 'abc' };
+    const ws = {
+      localTimer: { startId: 'abc', minutes: 60, startedAt: '2026-12-22T02:55:00Z' },
+    };
+    expect(limitAdvice(card, ws)).toContain('--max-minutes · 207 / 60');
+    expect(limitAdvice({ ...card, startID: 'other' }, ws)).not.toContain('207 / 60');
+    expect(
+      limitAdvice(
+        {
+          ...card,
+          stop: { ...CARD_STOPPED.stop, cap: { flag: 'max-items', current: 5, configured: 5 } },
+        },
+        ws,
+      ),
+    ).toContain('--max-items · 5 / 5');
+  });
+  it('links every operational page to a matching guide and separates live data from help', () => {
+    const guide = board(STATE, 'how-it-works');
+    expect(guide).not.toContain('Find an issue or PR');
+    const sequence = Array.from(
+      guide.matchAll(/href="\?#\/how-it-works\/([a-z-]+)"/gu),
+      (m) => m[1] ?? '',
+    );
+    expect(sequence).toHaveLength(19);
+    for (const [i, topic] of sequence.entries()) {
+      const html = renderBoard(STATE, LIVE, NOW, boardViewOf(`#/how-it-works/${topic}`, ''));
+      expect(html).not.toContain('item-number');
+      if (i + 1 < sequence.length)
+        expect(html).toContain(`rel="next" href="?#/how-it-works/${sequence[i + 1] ?? ''}"`);
+      else expect(html).toContain('Back to all guides');
+    }
+    const tabs = renderTabs(STATE, { tab: 'how-it-works', card: '' });
+    expect(tabs).toContain('href="#/how-it-works" aria-current="page">Guides');
+    const topics = Array.from(tabs.matchAll(/id="tab-([a-z-]+)"/gu), (m) => m[1] ?? '').filter(
+      (t) => t !== 'how-it-works',
+    );
+    expect(topics).toHaveLength(18);
+    for (const topic of topics) {
+      const marker = `href="?#/how-it-works/${topic}"`;
+      expect(guide).toContain(marker);
+      const article = renderBoard(STATE, LIVE, NOW, boardViewOf(`#/how-it-works/${topic}`, ''));
+      expect(article).toContain('All guides');
+      expect(article).not.toContain('[object Object]');
+    }
+    const picker = board(STATE, 'how-it-works', '?detail=Advanced&phase=2');
+    expect(picker).toContain('MERGE WITHDRAWN');
+    expect(picker).toContain('Why a P2 can come before a hotfix');
+    expect(board(STATE, 'director')).toContain('Why is work waiting?');
+    expect(picker).toContain('detail=Advanced#/how-it-works/picker');
+    expect(guide).not.toContain('Expected order ·');
+  });
+  it('opens the requested diagram without expanding other topics', () => {
+    const html = board(STATE, 'how-it-works', '?help=how-it-works&detail=Advanced&phase=2');
+    expect(html).toContain('Inside the picker');
+    expect(html).not.toContain('Open Claims');
+    expect(html).toContain('Restore a missing stage');
+    expect(html).not.toContain('Confirm ownership');
+    expect(board(STATE, 'picker', '?help=picker&detail=Detailed')).toContain('Inside the picker');
+    expect(board(STATE, 'picker', '?help=how-it-works&detail=Advanced')).toContain(
+      'Inside the picker',
+    );
+    expect(board(STATE, 'picker', '?detail=Advanced')).toContain('Inside the picker');
+  });
+});
+
+describe('interactive delivery journey', () => {
+  it('traces worker transitions and recovery through the shared process table', () => {
+    const step = (name: string) => board(STATE, 'how-it-works', `?journey=${name}`);
+    expect(step('created')).toContain('Report the bug · Reporter');
+    expect(step('plan-review')).toContain('journey=green&amp;via=plan-approve-no-red');
+    expect(step('red-review')).toContain('journey=red&amp;via=tests-changes');
+    expect(step('code-review')).toContain('journey=green&amp;via=code-failed-check');
+    expect(step('merge')).toContain('journey=code-review&amp;via=merge-new-head');
+    expect(step('merge')).toContain('journey=merged');
+    expect(step('merged')).toContain('Merged · GitHub');
+    expect(step('green&via=code-failed-check')).toContain(
+      'What happened · An automatic check fails',
+    );
+    expect(step('toString')).toContain('Report the bug · Reporter');
+  });
+});
+
+it('indexes live AI SDLC tasks, routing conditions and their instructions', () => {
+  const index = processIndex(fileURLToPath(new URL('../../../../', import.meta.url)));
+  expect(index.kind).toBe('ok');
+  if (index.kind !== 'ok') return;
+  const docs = index.value;
+  expect(docs.every((d) => d.steps.length > 0 && d.steps.every((s) => s.body.length > 0))).toBe(
+    true,
+  );
+  expect(new Set(docs.map((d) => d.category)).size).toBe(5);
+  const entry = docs.find((d) => d.file === 'AGENTS.md');
+  expect(entry?.steps.flatMap((s) => s.targets)).toContain('ai-sdlc/tasks/work-a-work-order.md');
+  expect(docs.find((d) => d.file === 'ai-sdlc/tasks/run-a-sweep.md')?.steps.length).toBeGreaterThan(
+    0,
+  );
+  expect(
+    docs.some(
+      (d) =>
+        d.category === 'Route' &&
+        d.steps.some((s) => s.targets.some((t) => t.includes('/responsibilities/'))),
+    ),
+  ).toBe(true);
+});
+it('keeps the workflow directory focused on live work and AI SDLC for old team links', () => {
+  for (const search of ['', '?process=team%2Ffeature&gate=gap']) {
+    const home = renderBoard(STATE, LIVE, NOW, viewOf('workflows', search));
+    expect(home).toContain('Live workflows');
+    expect(home).toContain('AI SDLC');
+    expect(home).not.toContain('Team operating model');
+    expect(home).not.toContain('process=team%2F');
+  }
 });

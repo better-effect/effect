@@ -37,7 +37,7 @@ function rowOf(login: string, machine: string, entries: readonly TraceEntry[]): 
   const count = (name: TraceMarker['outcome']): number =>
     traces.filter((trace) => trace.outcome === name).length;
   const known = traces.flatMap((trace) =>
-    trace.tokens === 'unknown' || trace.cost === 'unknown'
+    trace.tokens === 'unknown' || typeof trace.cost !== 'number'
       ? []
       : [{ tokens: trace.tokens, cost: trace.cost }],
   );
@@ -55,7 +55,13 @@ function rowOf(login: string, machine: string, entries: readonly TraceEntry[]): 
       stopped: count('stopped'),
     },
     offPath: totalOf(traces.map((trace) => trace.offPath)),
-    tokens: totalOf(known.map((item) => item.tokens)),
+    tokens:
+      totalOf(known.map((item) => item.tokens)) +
+      totalOf(
+        traces.flatMap((t) =>
+          t.cost === 'unpriced' && typeof t.tokens === 'number' ? [t.tokens] : [],
+        ),
+      ),
     cost: totalOf(known.map((item) => item.cost)),
     unknown: traces.length - known.length,
     models: countsOf(traces.map((trace) => trace.model)),

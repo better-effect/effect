@@ -8,11 +8,14 @@ const PURE_VALUES: readonly string[] = [
   'AUTHOR_STATES',
   'GhRateLimitError',
   'OWN_HINT',
+  'PICK_LIMIT',
   'REVIEW_STATES',
   'URGENT_PRIORITIES',
   'WORK_STATES',
   'choose',
   'claimRef',
+  'issueOfPull',
+  'SKIPPED_KINDS',
   'vendorOf',
 ];
 const importFromPick = (): RegExp =>

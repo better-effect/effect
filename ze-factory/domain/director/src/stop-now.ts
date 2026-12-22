@@ -1,3 +1,4 @@
+import type { CapReading } from '@better-effect/zf-process-rules';
 import { all, any, timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -127,11 +128,14 @@ function postEnd(
     readonly ledger: readonly RunSummary[];
     readonly live: readonly LiveClaim[];
     readonly usageUnknown: number;
+    readonly cap?: CapReading;
   },
 ): Op<boolean> {
   return op('stop-post-end')(async (ctx) => {
     const line = endLineInputOf(input.reason, input.ledger, input.live, input.usageUnknown);
-    const posted = await ctx.use(settle(ports.endLine(line)));
+    const posted = await ctx.use(
+      settle(ports.endLine(input.cap ? { ...line, cap: input.cap } : line)),
+    );
     if (posted.kind === 'ok' && posted.value.kind === 'posted') return true;
     if (posted.kind === 'ok' && posted.value.kind === 'refused') ports.log.say(posted.value.line);
     ports.log.event({ event: 'end-line-not-posted', detail: { reason: input.reason } });
@@ -195,6 +199,7 @@ export function endAll(
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
     readonly usageUnknown: number;
+    readonly cap?: CapReading;
   },
 ): Op<EndReport> {
   return op('stop-end-all')(async (ctx) => {
@@ -207,6 +212,11 @@ export function endAll(
     await ctx.use(settleState(ports));
     const lines = [
       ...runTable(input.ledger),
+      ...(input.cap
+        ? [
+            `Limit reached: --${input.cap.flag} ${String(input.cap.current)} / ${String(input.cap.configured)}`,
+          ]
+        : []),
       stoppedLine(ports.core.name),
       ...live.map(liveClaimLine),
       ...leftLeases.map(leaseLeftLine),

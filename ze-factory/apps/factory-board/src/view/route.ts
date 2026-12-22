@@ -1,10 +1,30 @@
-import { elementKey } from './html.ts';
+import { elementKey } from './ui.tsx';
 import { PULL_SORT, pullViewOf, sortSearch } from './pull-view.ts';
 import type { PullView } from './pull-view.ts';
-import { RUN_SORT, openSearch, runSortSearch, runViewOf } from './runs.ts';
-import type { RunView } from './runs.ts';
+import { RUN_SORT, openSearch, runSortSearch, runViewOf } from './runs.tsx';
+import type { RunView } from './runs.tsx';
 
-export type TabName = 'overview' | 'runners' | 'prs' | 'runs' | 'events' | 'diagnostics';
+export type TabName =
+  | 'overview'
+  | 'runners'
+  | 'prs'
+  | 'runs'
+  | 'events'
+  | 'diagnostics'
+  | 'attention'
+  | 'workflows'
+  | 'director'
+  | 'picker'
+  | 'contributors'
+  | 'jobs'
+  | 'issues'
+  | 'questions'
+  | 'decisions'
+  | 'claims'
+  | 'analytics'
+  | 'journey'
+  | 'how-it-works'
+  | 'concepts';
 
 export interface Route {
   readonly tab: TabName;
@@ -25,6 +45,20 @@ const TAB_NAMES: readonly TabName[] = Object.freeze([
   'runs',
   'events',
   'diagnostics',
+  'attention',
+  'workflows',
+  'director',
+  'picker',
+  'contributors',
+  'jobs',
+  'issues',
+  'questions',
+  'decisions',
+  'claims',
+  'analytics',
+  'journey',
+  'how-it-works',
+  'concepts',
 ]);
 
 export function routeOf(hash: string): Route {
@@ -32,6 +66,9 @@ export function routeOf(hash: string): Route {
   const [lead, name, card = ''] = path.split('/');
   const tab = TAB_NAMES.find((known) => known === name);
   if (lead !== '' || tab === undefined) return { tab: 'overview', card: '' };
+  if (tab === 'how-it-works')
+    return { tab, card: TAB_NAMES.find((t) => t === card && t !== tab) ?? '' };
+  if (tab === 'journey') return { tab, card: /^[1-9]\d{0,8}$/u.test(card) ? card : '' };
   return { tab, card: tab === 'runners' ? elementKey(card) : '' };
 }
 

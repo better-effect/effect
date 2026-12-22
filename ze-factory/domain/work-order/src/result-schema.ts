@@ -15,6 +15,17 @@ export const RESULT_SCHEMA = Object.freeze(
       summary: { type: 'string', maxLength: 500 },
       cause: { type: 'string', maxLength: 500 },
       expectedRedFailures: { type: 'boolean' },
+      verification: { type: 'string', maxLength: 2000 },
+      change: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['base', 'message', 'patch'],
+        properties: {
+          base: { type: 'string', pattern: '^[a-f0-9]{40}$' },
+          message: { type: 'string', maxLength: 200 },
+          patch: { type: 'string', maxLength: 262144 },
+        },
+      },
       effects: { type: 'array', maxItems: 30, items: { $ref: '#/$defs/effect' } },
       requests: { type: 'array', maxItems: 10, items: { $ref: '#/$defs/request' } },
       trace: {

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { list } from './ui.tsx';
 import { textOrder } from '../model/order.ts';
 import { durationText } from '../model/texts.ts';
 import type { RunRow } from '../model/types.ts';
@@ -6,16 +8,15 @@ import {
   digits,
   dayTime,
   hhmmss,
-  escapeHTML,
   link,
   sinceAt,
   table,
   tableOf,
   uniqueKey,
-} from './html.ts';
-import { issueLink } from './runners.ts';
-import { searchWith, sortHeads, sortViewOf, sortedBy, toggleSort } from './sort.ts';
-import type { SortSpec, SortView } from './sort.ts';
+} from './ui.tsx';
+import { issueLink } from './runners.tsx';
+import { searchWith, sortHeads, sortViewOf, sortedBy, toggleSort } from './sort.tsx';
+import type { SortSpec, SortView } from './sort.tsx';
 
 export type RunSortKey =
   | 'started'
@@ -51,7 +52,7 @@ const OPEN_KEY = 'run';
 const NONE = '-';
 const MARKER_HEADERS = Object.freeze(['time', 'kind', 'fields']);
 
-function numberOf(value: number | 'unknown' | undefined): number {
+function numberOf(value: number | 'unknown' | 'unpriced' | undefined): number {
   return typeof value === 'number' ? value : -1;
 }
 
@@ -111,10 +112,10 @@ export function viewRuns(rows: readonly RunRow[], view: RunView): readonly RunRo
 
 function stageText(run: RunRow): string {
   const text = [run.stage, run.step].filter((part) => part !== undefined).join(' · ');
-  return text === '' ? NONE : escapeHTML(text);
+  return text === '' ? NONE : text;
 }
 
-function timeCell(run: RunRow, now: number): string {
+function timeCell(run: RunRow, now: number): ReactNode {
   return run.result === 'works' ? sinceAt(run.startedAt, now) : durationText(durationOf(run));
 }
 
@@ -129,37 +130,55 @@ function factCells(run: RunRow): readonly string[] {
   ];
 }
 
-function runCells(run: RunRow, now: number): readonly string[] {
-  const open = `<button type="button" id="${RUN_PREFIX}${uniqueKey(run.key)}" class="sort">${dayTime(run.startedAt, now)}</button>`;
+function runCells(run: RunRow, now: number): readonly ReactNode[] {
+  const open = (
+    <button type="button" id={`${RUN_PREFIX}${uniqueKey(run.key)}`} className="sort">
+      {dayTime(run.startedAt, now)}
+    </button>
+  );
   return [
     open,
-    escapeHTML(run.worker),
+    run.worker,
     issueLink(run.issue),
-    escapeHTML(run.model),
+    run.model,
     stageText(run),
-    escapeHTML(run.result),
+    run.result,
     timeCell(run, now),
     ...factCells(run),
   ];
 }
 
-function runRow(run: RunRow, now: number): string {
-  return bodyRow(runCells(run, now), ` data-run="${escapeHTML(run.key)}"`);
+function runRow(run: RunRow, now: number): ReactNode {
+  return bodyRow(runCells(run, now), run.key);
 }
 
-function markersRow(run: RunRow): string {
+function markersRow(run: RunRow): ReactNode {
   const rows = run.markers.map((marker) => [
     link(marker.url, hhmmss(marker.at)),
-    escapeHTML(marker.kind),
-    escapeHTML(marker.fields),
+    marker.kind,
+    marker.fields,
   ]);
-  return `<tr class="markers"><td colspan="10">${table(MARKER_HEADERS, rows)}</td></tr>`;
+  return (
+    <tr className="markers">
+      <td colSpan={10}>{table(MARKER_HEADERS, rows)}</td>
+    </tr>
+  );
 }
 
-export function renderRuns(rows: readonly RunRow[], now: number, view: RunView): string {
+export function renderRuns(rows: readonly RunRow[], now: number, view: RunView): ReactNode {
   const shown = viewRuns(rows, view);
-  const body = shown
-    .map((run) => `${runRow(run, now)}${run.key === view.open ? markersRow(run) : ''}`)
-    .join('');
-  return `<h2>RUNS (${String(shown.length)})</h2>${tableOf(sortHeads(RUN_SORT, view), body)}`;
+  const body = list(
+    shown.map((run) => (
+      <>
+        {runRow(run, now)}
+        {run.key === view.open ? markersRow(run) : null}
+      </>
+    )),
+  );
+  return (
+    <>
+      <h2>RUNS ({String(shown.length)})</h2>
+      {tableOf(sortHeads(RUN_SORT, view), body)}
+    </>
+  );
 }

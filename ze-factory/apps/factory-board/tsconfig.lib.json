@@ -1,13 +1,16 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
+    "jsx": "react-jsx",
     "rootDir": "src",
     "outDir": "out-tsc/lib",
     "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "references": [
+    { "path": "../../support/process-docs/tsconfig.lib.json" },
+    { "path": "../../support/pick/tsconfig.lib.json" },
     {
       "path": "../../domain/process-rules/tsconfig.lib.json"
     },

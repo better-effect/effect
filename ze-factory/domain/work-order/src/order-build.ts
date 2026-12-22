@@ -1,3 +1,4 @@
+import { workflowOf } from '@better-effect/tools-pick';
 import { RUN_FILES } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
@@ -127,7 +128,10 @@ function factsOf(parts: OrderParts): OrderFacts {
 export function orderOf(parts: OrderParts): WorkOrder {
   const { context, claimed, snapshot, markers, worktree } = parts;
   const { pull } = snapshot;
+  const name = workflowOf(snapshot.issue);
+  const expedited = snapshot.issue.labels.includes('priority:hotfix');
   return {
+    workflow: { name, expedited },
     version: 1,
     runId: claimed.runId,
     agentId: context.slot.agentId,

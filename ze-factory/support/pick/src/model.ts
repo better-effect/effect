@@ -1,30 +1,14 @@
 import type { Op } from '@better-effect/kernel';
 
-export const WORK_STATES: readonly string[] = Object.freeze([
-  'plan',
-  'plan-review',
-  'red',
-  'red-review',
-  'green',
-  'code-review',
-  'merge',
-]);
-export const REVIEW_STATES: readonly string[] = Object.freeze([
-  'plan-review',
-  'red-review',
-  'code-review',
-  'merge',
-]);
-export const AUTHOR_STATES: readonly string[] = Object.freeze(['plan', 'red', 'green']);
-export const STAGE_ORDER: readonly string[] = Object.freeze([
-  'merge',
-  'code-review',
-  'green',
-  'red-review',
-  'red',
-  'plan-review',
-  'plan',
-]);
+import { DELIVERY, STAGES, WORKFLOWS, workflowOf, TRACKING_LABELS } from './workflows.ts';
+export const WORK_STATES: readonly string[] = DELIVERY;
+export const REVIEW_STATES: readonly string[] = Object.freeze(
+  DELIVERY.filter((s) => STAGES[s]?.review === true),
+);
+export const AUTHOR_STATES: readonly string[] = Object.freeze(
+  DELIVERY.filter((s) => !(STAGES[s]?.review ?? false)),
+);
+export const STAGE_ORDER: readonly string[] = Object.freeze(DELIVERY.toReversed());
 export const URGENT_PRIORITIES: readonly string[] = Object.freeze([
   'priority:hotfix',
   'priority:P0',
@@ -47,8 +31,7 @@ export const DECIDE_STATE = 'decide';
 export const BLOCKED_REASON = 'blocked';
 export const SKIPPED_KINDS: readonly string[] = Object.freeze([
   'kind:process-polish',
-  'kind:tracking',
-  'epic',
+  ...TRACKING_LABELS,
 ]);
 export const PRIORITY_ORDER: readonly string[] = Object.freeze([
   'priority:hotfix',
@@ -59,6 +42,7 @@ export const PRIORITY_ORDER: readonly string[] = Object.freeze([
 ]);
 export const DEFAULT_PRIORITY = 'priority:P2';
 export const DEFAULT_LIMIT = 5;
+export const PICK_LIMIT = 20;
 export const LATE_ROUND = 3;
 export const STALE_HINT = 'free claim ref: delete it, then claim';
 export const OWN_HINT = 'your claim: continue at its step';
@@ -89,7 +73,14 @@ export interface Blocker {
   readonly labels: readonly string[];
 }
 
+export interface PullSignals {
+  readonly failed: boolean;
+  readonly running: boolean;
+  readonly approved: boolean;
+  readonly conflict: boolean | undefined;
+}
 export interface PullRequest {
+  readonly signals?: PullSignals;
   readonly number: number;
   readonly draft: boolean;
   readonly branch: string;
@@ -193,13 +184,13 @@ export function mayDecide(issue: Issue, worker: Worker): boolean {
   return asker !== undefined && asker !== worker.vendor && !represented(issue, worker.vendor);
 }
 
-function stateOf(issue: Issue): string | undefined {
+export function stateOf(issue: Issue): string | undefined {
   const label = issue.labels.find((name) => name.startsWith(STAGE_PREFIX));
   return label?.slice(STAGE_PREFIX.length);
 }
 
-function priorityOf(issue: Issue): string {
-  return issue.labels.find((name) => PRIORITY_ORDER.includes(name)) ?? DEFAULT_PRIORITY;
+export function priorityOf(issue: Issue): string {
+  return PRIORITY_ORDER.find((name) => issue.labels.includes(name)) ?? DEFAULT_PRIORITY;
 }
 
 function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
@@ -211,15 +202,46 @@ function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
   return pulls;
 }
 
-function takes(issue: Issue, state: string | undefined, worker: Worker): state is string {
-  return (
-    state !== undefined &&
-    worker.states.includes(state) &&
-    !issue.labels.includes(WAIT_LABEL) &&
-    !issue.labels.some((name) => SKIPPED_KINDS.includes(name)) &&
-    !represented(issue, worker.vendor) &&
-    (state !== DECIDE_STATE || mayDecide(issue, worker))
-  );
+export interface PickTrace {
+  readonly ranked?: (items: readonly Candidate[]) => void;
+  readonly skip: (issue: number, reason: string) => void;
+  readonly conflict: (issue: number) => void;
+}
+function profileExclusion(
+  issue: Issue,
+  state: string,
+  worker: Worker | undefined,
+): string | undefined {
+  if (!worker) {
+    if (!WORK_STATES.includes(state) && state !== DECIDE_STATE) return 'Outside picker stages';
+    if (state === DECIDE_STATE && askerVendor(issue.body) === undefined)
+      return 'Missing or ambiguous asker vendor';
+    return undefined;
+  }
+  if (represented(issue, worker.vendor)) return 'Vendor already represented';
+  if (state === DECIDE_STATE && !mayDecide(issue, worker))
+    return 'Asker vendor missing, ambiguous or the same';
+  return undefined;
+}
+export function exclusion(
+  issue: Issue,
+  state: string,
+  worker: Worker | undefined,
+): string | undefined {
+  if (worker?.states.includes(state) === false) return 'Stage outside worker profile';
+  if (issue.labels.includes(WAIT_LABEL)) return 'Waiting for owner';
+  if (issue.labels.some((name) => SKIPPED_KINDS.includes(name)))
+    return 'Tracking, epic or process polish';
+  if (issue.labels.filter((l) => l.startsWith(STAGE_PREFIX)).length > 1)
+    return 'Conflicting stage labels';
+  const route = workflowOf(issue);
+  const outside = () => !WORKFLOWS[route].stages.includes(state) || state === 'approval';
+  if (outside()) return 'Outside picker stages';
+  const reason = profileExclusion(issue, state, worker);
+  if (reason !== undefined) return reason;
+  if (issue.blockedBy > 0 && !AUTHOR_STATES.includes(state))
+    return 'Open dependencies prevent review or decision';
+  return undefined;
 }
 
 function counts(issue: Issue): boolean {
@@ -240,14 +262,25 @@ function heldStates(board: Board): readonly string[] {
   return held;
 }
 
-export function candidates(board: Board, worker: Worker): readonly Candidate[] {
+export function candidates(
+  board: Board,
+  worker: Worker | undefined,
+  trace?: PickTrace,
+): readonly Candidate[] {
   const pulls = pullsByIssue(board);
   const full = heldStates(board);
   const found: Candidate[] = [];
   for (const issue of board.issues) {
     const state = stateOf(issue);
-    if (!takes(issue, state, worker)) continue;
-    if (issue.blockedBy > 0 && !AUTHOR_STATES.includes(state)) continue;
+    if (state === undefined) {
+      trace?.skip(issue.number, 'No stage label');
+      continue;
+    }
+    const reason = exclusion(issue, state, worker);
+    if (reason !== undefined) {
+      trace?.skip(issue.number, reason);
+      continue;
+    }
     const priority = priorityOf(issue);
     const pull = pulls.get(issue.number);
     found.push({
@@ -262,15 +295,42 @@ export function candidates(board: Board, worker: Worker): readonly Candidate[] {
   return found.toSorted(byPickOrder);
 }
 
-export function byPickOrder(left: Candidate, right: Candidate): number {
+export function repairRank(item: Candidate): number {
+  const pull = item.pull;
+  if (!pull || pull.draft || pull.signals?.failed !== true) return 2;
+  if (pull.signals.approved || item.state === 'merge') return 0;
+  return item.state === 'code-review' ? 1 : 2;
+}
+function conflict(item: Candidate): boolean {
+  return item.pull?.draft === false && item.pull.signals?.conflict === true;
+}
+
+export function comparePicks(
+  left: Candidate,
+  right: Candidate,
+  conflicts?: ReadonlySet<number>,
+): readonly [number, string] {
+  const repair = repairRank(left) - repairRank(right);
+  if (repair !== 0) return [repair, 'Failing CI on completed implementation ranks first'];
+  const hasConflict = (c: Candidate) => Number(conflicts?.has(c.issue.number) ?? conflict(c));
+  const dirty = hasConflict(right) - hasConflict(left);
+  if (dirty !== 0) return [dirty, 'Conflicting PRs move ahead of the normal queue'];
   const withPull = Number(left.pull === undefined) - Number(right.pull === undefined);
-  if (withPull !== 0) return withPull;
+  if (withPull !== 0) return [withPull, 'Open PRs rank ahead of issues without PRs'];
   const held = Number(left.held) - Number(right.held);
-  if (held !== 0) return held;
+  if (held !== 0) return [held, 'Downstream capacity delays new work'];
   const priority = PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority);
-  if (priority !== 0) return priority;
+  if (priority !== 0) return [priority, 'Priority breaks the tie'];
   const stage = STAGE_ORDER.indexOf(left.state) - STAGE_ORDER.indexOf(right.state);
-  if (stage !== 0) return stage;
-  if (left.dependents !== right.dependents) return right.dependents - left.dependents;
-  return left.issue.createdAt.localeCompare(right.issue.createdAt);
+  if (stage !== 0) return [stage, 'Stage order breaks the priority tie'];
+  if (left.dependents !== right.dependents)
+    return [right.dependents - left.dependents, 'More dependent issues rank first'];
+  const age = left.issue.createdAt.localeCompare(right.issue.createdAt);
+  return [
+    age,
+    age !== 0 ? 'Older issue wins the tie' : 'Equal ranking factors preserve source order',
+  ];
+}
+export function byPickOrder(left: Candidate, right: Candidate): number {
+  return comparePicks(left, right)[0];
 }

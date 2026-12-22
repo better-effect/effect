@@ -41,6 +41,7 @@ import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
 export interface StopSignal {
+  readonly cap?: NonNullable<EndLineInput['cap']>;
   readonly kind: StopKind;
   readonly by: HoldBy | undefined;
   readonly reason: EndReason | undefined;
@@ -164,6 +165,7 @@ export interface Steps {
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
     readonly usageUnknown: number;
+    readonly cap?: NonNullable<EndLineInput['cap']>;
   }) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
   healMainClone: (input: { readonly now: number }) => Op<HealOutcome>;

@@ -2,7 +2,7 @@ import type { FollowUp } from '@better-effect/zf-model';
 
 export const LINE_MAX = 2_000;
 export const TEST_REQUEST =
-  'I ask you to run each test, build and check that a step of your task names. This is an explicit request.';
+  'Read the work order and return text only in the run folder. Do not run any commands, builds or tests or change repository files. The director executes and verifies changes.';
 
 export const ROUTE_NOTE =
   'This is a work order of the agent-director. The work of this order is approved: do not plan it as a new task and do not ask for an approval of it. The work order file is your route, also when the AGENTS.md of your folder names no route for a work order.';

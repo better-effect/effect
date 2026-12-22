@@ -256,7 +256,27 @@ export function placeFor(
         room,
         record.role === 'worker' && c.plan.config.sandboxWorkOrders,
       );
-      if (verdict.kind === 'ok') return verdict.place;
+      if (verdict.kind === 'ok') {
+        const launchPlace = (): HarnessPlace | undefined => {
+          if (record.role !== 'worker' || run.orderDigest === undefined) return verdict.place;
+
+          const place: HarnessPlace = {
+            root: run.runDir,
+            writable: [run.runDir],
+            readOnly: [c.plan.mainClone, c.commonDir, verdict.place.root],
+            confine: true,
+            textReply: true,
+          };
+          if (unsafePathWhyOf(place) === undefined) return place;
+          c.deps.log.event({
+            slot,
+            event: 'place-refused',
+            detail: { reason: 'Unsafe reply folder' },
+          });
+          return undefined;
+        };
+        return launchPlace();
+      }
       c.deps.log.event({ slot, event: 'place-refused', detail: { reason: verdict.why } });
       return undefined;
     });

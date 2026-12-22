@@ -18,10 +18,20 @@
   "dependencies": {
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
-    "@better-effect/zf-process-rules": "workspace:*"
+    "@better-effect/zf-process-rules": "workspace:*",
+    "@dagrejs/dagre": "^2.0.4",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-table": "^8.21.3",
+    "@xyflow/react": "^12.12.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@better-effect/tools-process-docs": "workspace:*",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "catalog:"
   },
   "engines": {

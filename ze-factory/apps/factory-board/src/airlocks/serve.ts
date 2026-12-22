@@ -1,10 +1,11 @@
-import { execFile } from 'node:child_process';
+import { workspaceReader } from './catalog.ts';
+import { ghCall } from '@better-effect/tools-pick';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import process, { argv, env } from 'node:process';
-import { promisify } from 'node:util';
+
 import { airlock, airlockSync, causeOf, runMain } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -25,21 +26,6 @@ const DEFAULT_PORT = 4180;
 const FAILED = 1;
 const GH_TIMEOUT_MS = 10_000;
 
-function ghToken(): Op<string, BoardError> {
-  const reader = airlock({
-    classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
-    retryOnError: false,
-  });
-  return reader(async (signal) => {
-    const runFile = promisify(execFile);
-    const { stdout } = await runFile('gh', ['auth', 'token', '--hostname', 'github.com'], {
-      timeout: GH_TIMEOUT_MS,
-      signal,
-    });
-    return stdout;
-  });
-}
-
 function serveBoard(folder: string, rawPort: string | undefined): Op<string, BoardError> {
   const serving = airlock({
     classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
@@ -59,13 +45,16 @@ function serveBoard(folder: string, rawPort: string | undefined): Op<string, Boa
         route.paths.map((path) => [path, { body, type: route.type }] as const),
       ),
     );
+    const reader = await workspaceReader()({});
     const proxy = await startProxy({
+      workspace: reader.kind === 'ok' ? reader.value : undefined,
       fetch: async (url, init) => {
         const result = await timedExchange(globalThis.fetch, UPSTREAM_TIMEOUT_MS, url, init)({});
         if (result.kind === 'ok') return result.value;
         return Promise.reject(new BoardError({ message: errorMessage(causeOf(result)) }));
       },
-      token: async () => ghToken()({}),
+      token: async () =>
+        ghCall(['auth', 'token', '--hostname', 'github.com'], { timeoutMs: GH_TIMEOUT_MS })({}),
       files,
       port: () => bound,
     });

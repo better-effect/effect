@@ -1,3 +1,4 @@
+import type { WorkspaceReader } from './workspace.ts';
 import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
@@ -6,9 +7,8 @@ import { factoryBoardState, filterByContributor } from '../model/board.ts';
 import { EMPTY_MEMORY, runPolling } from '../reader/poll.ts';
 import { boardStatus, delayAfter } from '../reader/policy.ts';
 import type { BoardStatus, CommentStore, FetchLike, ReaderMemory } from '../reader/types.ts';
-import { ageText, countdownText } from '../view/html.ts';
-import { renderBoard, renderOptions, renderShell, renderTabs } from '../view/page.ts';
-import { searchWith } from '../view/sort.ts';
+import { ageText, countdownText } from '../view/ui.tsx';
+import { searchWith } from '../view/sort.tsx';
 import { boardViewOf, plainClick, searchAfterClick } from '../view/route.ts';
 import type { BoardView } from '../view/route.ts';
 import { BoardError } from './board-error.ts';
@@ -42,7 +42,6 @@ export interface FocusOptions {
 }
 
 export interface HostRegion extends HostNode {
-  innerHTML: string;
   hidden: string | boolean;
   focus: (options?: FocusOptions) => void;
   scrollIntoView: () => void;
@@ -55,7 +54,6 @@ export interface HostRegion extends HostNode {
 }
 
 export interface HostSelect extends HostNode {
-  innerHTML: string;
   value: string;
 }
 
@@ -95,16 +93,27 @@ export interface BoardHandle {
   readonly stop: () => void;
 }
 
+export interface BoardFrame {
+  readonly all: ReturnType<typeof factoryBoardState>;
+  readonly state: ReturnType<typeof factoryBoardState>;
+  readonly view: BoardView;
+  readonly chosen: string;
+  readonly scoped: boolean;
+  readonly ws: ReturnType<WorkspaceReader>;
+  readonly time: number;
+  readonly status: ReaderMemory['status'];
+}
 export function startBoard(
   host: BoardHost,
   store: CommentStore,
+  observe: WorkspaceReader | undefined,
+  app: { paint: (frame: BoardFrame) => void; stop: () => void },
 ): SyncResult<BoardHandle, BoardError> {
   return airlockSync(
     () => {
       const found = host.document.querySelector('#board');
       const root = found instanceof host.HTMLElement ? found : host.document.body;
       const now = (): number => host.Date.now();
-      const shown = new Map<string, string>();
       let memory: ReaderMemory = EMPTY_MEMORY;
       let closed = false;
       let shownBadge: BoardStatus | undefined;
@@ -112,40 +121,7 @@ export function startBoard(
       let scrolledTo = '';
       let wakeUp: (() => void) | undefined;
 
-      const fill = (id: string, values: readonly string[], selected: string): void => {
-        const select = root.querySelector(`#${id}`);
-        if (!(select instanceof host.HTMLSelectElement)) return;
-        const all = selected === '' || values.includes(selected) ? values : [...values, selected];
-        const key = all.join('\n');
-        if (key !== shown.get(id)) {
-          select.innerHTML = renderOptions(all);
-          shown.set(id, key);
-        }
-        select.value = selected;
-      };
-
-      const focusedID = (region: HostRegion): string | undefined => {
-        const active = host.document.activeElement;
-        if (!(active instanceof host.HTMLElement) || active.id === '') return undefined;
-        return region.querySelector(`#${active.id}`) === active ? active.id : undefined;
-      };
-
-      const replaceRegion = (id: string, html: string): HostRegion | undefined => {
-        const region = root.querySelector(`#${id}`);
-        if (!(region instanceof host.HTMLElement)) return undefined;
-        if (html === shown.get(id)) return region;
-        shown.set(id, html);
-        const offsets = Array.from(region.querySelectorAll('.scroll'), (cell) => cell.scrollLeft);
-        const focused = focusedID(region);
-        region.innerHTML = html;
-        const again = focused === undefined ? undefined : region.querySelector(`#${focused}`);
-        if (again instanceof host.HTMLElement) again.focus({ preventScroll: true });
-        for (const [index, cell] of Array.from(region.querySelectorAll('.scroll')).entries()) {
-          cell.scrollLeft = offsets[index] ?? 0;
-        }
-        return region;
-      };
-
+      let previousTab = '';
       const scrollToCard = (data: HostRegion | undefined, card: string): void => {
         if (card === '') scrolledTo = '';
         if (card === '' || card === scrolledTo || data === undefined) return;
@@ -155,30 +131,84 @@ export function startBoard(
         scrolledTo = card;
       };
 
-      const showLists = (view: BoardView): void => {
-        const lists = root.querySelector('#pr-lists');
-        if (lists instanceof host.HTMLElement) lists.hidden = view.route.tab !== 'prs';
+      const clearLegacyWorker = (view: BoardView): void => {
+        if (
+          view.route.tab === 'picker' &&
+          new URLSearchParams(host.location.search).has('worker')
+        ) {
+          const url = new URL(host.location.href);
+          url.searchParams.delete('worker');
+          host.history.replaceState(null, '', url);
+        }
       };
-
       const render = (): void => {
         if (closed) return;
         const time = now();
         const { search, hash } = host.location;
         const chosen = new URLSearchParams(search).get('contributor') ?? '';
         const view = boardViewOf(hash, search);
+        clearLegacyWorker(view);
         const { pullsTotal, ...rest } = memory;
         const total = pullsTotal === undefined ? {} : { pullsTotal };
         const all = factoryBoardState({ ...rest, ...total, now: time });
         const state = filterByContributor(all, chosen);
-        const unique = (values: readonly string[]): readonly string[] =>
-          [...new Set(values)].toSorted();
-        fill('contributor', state.contributors, chosen);
-        fill('stage', unique(all.pulls.map((pull) => pull.stage)), view.pulls.stage);
-        fill('author', unique(all.pulls.map((pull) => pull.author)), view.pulls.author);
-        showLists(view);
-        replaceRegion('tabs', renderTabs(state, view.route));
-        const data = replaceRegion('data', renderBoard(state, memory.status, time, view));
-        scrollToCard(data, view.route.card);
+        const scoped = [
+          'overview',
+          'runners',
+          'prs',
+          'runs',
+          'events',
+          'diagnostics',
+          'analytics',
+          'claims',
+        ].includes(view.route.tab);
+        const idle = all.runners.flatMap((r) =>
+          r.rows
+            .filter(
+              (slot) => slot.status === 'IDLE' && slot.model !== '' && slot.model !== 'unknown',
+            )
+            .map((slot) => ({ id: slot.agentID, model: slot.model })),
+        );
+        const item =
+          view.route.tab === 'journey' && view.route.card.length > 0
+            ? Number(view.route.card)
+            : undefined;
+        const ws =
+          observe?.(
+            render,
+            ['picker', 'runners', 'director'].includes(view.route.tab) ||
+              view.route.card === 'picker' ||
+              item !== undefined,
+            idle,
+            item,
+          ) ?? {};
+        let data: HostRegion | undefined;
+        app.paint({ all, state, chosen, view, scoped, ws, time, status: memory.status });
+        const restoreScroll = () => {
+          const node = root.querySelector('#data');
+          if (node instanceof host.HTMLElement) data = node;
+          const workflowParams = new URLSearchParams(search);
+          const pageOf = () => {
+            if (view.route.tab === 'how-it-works') return `guide/${view.route.card}`;
+            if (view.route.tab === 'workflows') {
+              const mode = ['kind', 'flow', 'node'].some((k) => workflowParams.has(k))
+                ? 'live'
+                : 'index';
+              return `workflows/${workflowParams.get('process') ?? mode}`;
+            }
+            return item !== undefined ? `journey/${String(item)}` : view.route.tab;
+          };
+          const page = pageOf();
+          if (
+            previousTab.length > 0 &&
+            previousTab !== page &&
+            (view.route.tab !== 'runners' || view.route.card.length === 0)
+          )
+            root.scrollIntoView();
+          previousTab = page;
+          scrollToCard(data, view.route.tab === 'runners' ? view.route.card : '');
+        };
+        restoreScroll();
         shownBadge = boardStatus(memory.status, time);
       };
 
@@ -226,7 +256,6 @@ export function startBoard(
         writeURL(url);
       };
 
-      root.innerHTML = renderShell();
       const current = runPolling({
         fetch: async (url, init) => await host.fetch(url, init),
         now,
@@ -254,7 +283,55 @@ export function startBoard(
       const onClick = (event: HostEvent): void => {
         const { target } = event;
         if (!(target instanceof host.HTMLElement)) return;
-        const href = target.getAttribute('href');
+        const link = () => {
+          const anchor = target.closest('a');
+          return anchor instanceof host.HTMLElement
+            ? anchor.getAttribute('href')
+            : target.getAttribute('href');
+        };
+        const href = link();
+        const internal = () => href?.startsWith('#/') === true && plainClick(event);
+        if (href !== null && internal()) {
+          const url = new URL(href, host.location.href);
+          const current = boardViewOf(host.location.hash, host.location.search).route.tab;
+          const destination = boardViewOf(url.hash, url.search).route.tab;
+          const clear = () =>
+            (current !== destination || destination === 'workflows') &&
+            [
+              'how-it-works',
+              'picker',
+              'workflows',
+              'issues',
+              'questions',
+              'decisions',
+              'attention',
+              'journey',
+            ].some((tab) => tab === current || tab === destination);
+          if (clear()) {
+            for (const field of [
+              'detail',
+              'phase',
+              'process',
+              'gate',
+              'help',
+              'skipped',
+              'node',
+              'flow',
+              'kind',
+              'type',
+              'page',
+              'focus',
+              'show',
+              'journey',
+              'via',
+              'moment',
+            ])
+              url.searchParams.delete(field);
+            event.preventDefault();
+            pushURL(url);
+            return;
+          }
+        }
         if (href?.startsWith('?') === true) {
           if (!plainClick(event)) return;
           event.preventDefault();
@@ -267,7 +344,8 @@ export function startBoard(
       };
       const onChange = (event: HostEvent): void => {
         const { target } = event;
-        if (!(target instanceof host.HTMLSelectElement) || !CONTROLS.includes(target.id)) return;
+        if (!(target instanceof host.HTMLSelectElement)) return;
+        if (!CONTROLS.includes(target.id)) return;
         writeSearch(searchWith(host.location.search, target.id, target.value));
       };
       const onVisible = (): void => {
@@ -290,6 +368,7 @@ export function startBoard(
       render();
       const stop = (): void => {
         closed = true;
+        app.stop();
         host.clearInterval(ticker);
         root.removeEventListener('click', onClick);
         root.removeEventListener('change', onChange);

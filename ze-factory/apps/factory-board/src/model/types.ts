@@ -1,3 +1,4 @@
+import type { CapReading } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import type { JobName, RunOutcome } from '@better-effect/zf-model';
 
@@ -72,6 +73,7 @@ export interface SlotRow {
 }
 
 export interface RunnerStop {
+  readonly cap?: CapReading;
   readonly reason: string;
   readonly at: string;
   readonly runs: number;
@@ -174,7 +176,7 @@ export interface RunTrace {
   readonly outcome: RunOutcome;
   readonly offPath: number;
   readonly tokens: number | 'unknown';
-  readonly cost: number | 'unknown';
+  readonly cost: number | 'unknown' | 'unpriced';
 }
 
 export interface RunRow {

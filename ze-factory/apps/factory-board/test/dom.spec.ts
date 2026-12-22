@@ -1,7 +1,8 @@
 import { panic, yieldNow } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { POLL_MS, STALE_MS } from '../src/config.ts';
-import { WAKE_FLOOR_MS, startBoard } from '../src/airlocks/dom.ts';
+import { startBoard } from './host.ts';
+import { WAKE_FLOOR_MS } from '../src/airlocks/dom.ts';
 import type { BoardHost } from '../src/airlocks/dom.ts';
 import type {
   BoardComment,
@@ -101,7 +102,7 @@ function decoded(text: string): string {
     .replaceAll('&quot;', '"')
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
-    .replaceAll('&#39;', "'")
+    .replaceAll('&#x27;', "'")
     .replaceAll('&amp;', '&');
 }
 
@@ -633,7 +634,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     for (const id of ['contributor', 'stage', 'author']) {
       expect(shell).toContain(`<select id="${id}">`);
     }
-    expect(shell).toContain('times are UTC');
+    expect(shell).toContain('Times in UTC');
     expect(shell).not.toContain('token-form');
     expect(shell).not.toContain('password');
     expect(shell).not.toContain('forget-token');
@@ -774,7 +775,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     const shellWrites = kit.board.writes;
     for (const list of lists) expect(list).toBeDefined();
     expect(kit.board.innerHTML).not.toContain('forget-token');
-    expect(kit.board.innerHTML).toContain('times are UTC');
+    expect(kit.board.innerHTML).toContain('Times in UTC');
     const firstData = kit.board.data;
     const firstWrites = firstData?.writes ?? 0;
     const scroll = firstData?.scrolls[0];
@@ -916,16 +917,16 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     const kit = makeKit();
     await started(kit);
     const tabs = kit.board.tabs?.innerHTML ?? '';
-    expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+    expect(dataOf(kit)).toContain('DIAGNOSTIC FINDINGS');
     expect(dataOf(kit)).not.toContain('<h2>OPEN PRS');
     expect(dataOf(kit)).not.toContain('<h2>EVENTS');
     expect(dataOf(kit)).not.toContain('<h2>JOBS');
     expect(tabs).toContain('<a id="tab-overview" href="#/" aria-current="page">Overview</a>');
     expect(tabs.split('aria-current').length - 1).toBe(1);
-    expect(tabs).toContain('>PRs 2</a>');
-    expect(tabs).toContain('>Runs 2</a>');
+    expect(tabs).toContain('>PRs<span class="badge" title="PRs">2</span></a>');
+    expect(tabs).toContain('>Runs<span class="badge" title="Runs">2</span></a>');
     expect(kit.board.prLists?.hidden).toBe(true);
-    expect(kit.board.innerHTML).toContain('<nav id="tabs"></nav>');
+    expect(kit.board.innerHTML).toContain('<nav id="tabs"><div>');
   });
 
   it('[DOM-15] a hash change to the Runs tab shows the runs, keeps the contributor in the address and moves the current mark to the Runs tab link (valid)', async () => {
@@ -936,9 +937,11 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     kit.navigate('#/runs');
     expect(kit.location.search).toBe('?contributor=valorkin');
     expect(dataOf(kit)).toContain('<h2>RUNS (1)</h2>');
-    expect(dataOf(kit)).not.toContain('NEEDS ATTENTION');
+    expect(dataOf(kit)).not.toContain('DIAGNOSTIC FINDINGS');
     const tabs = kit.board.tabs?.innerHTML ?? '';
-    expect(tabs).toContain('<a id="tab-runs" href="#/runs" aria-current="page">Runs 1</a>');
+    expect(tabs).toContain(
+      '<a id="tab-runs" href="#/runs" aria-current="page">Runs<span class="badge" title="Runs">1</span></a>',
+    );
     expect(tabs).not.toContain('id="tab-overview" href="#/" aria-current');
     expect(valueOf(kit, 'contributor')).toBe('valorkin');
   });
@@ -955,7 +958,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(dataOf(kit)).not.toContain('<h2>OPEN PRS');
     kit.navigate('#/x');
     expect(kit.board.prLists?.hidden).toBe(true);
-    expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+    expect(dataOf(kit)).toContain('DIAGNOSTIC FINDINGS');
     expect(kit.board.tabs?.innerHTML).toContain('id="tab-overview" href="#/" aria-current="page"');
   });
 
@@ -965,7 +968,11 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     kit.clock.now = Date.parse('2026-12-21T19:26:30Z');
     await started(kit);
     const countOf = (): number =>
-      Number(/Diagnostics (\d+)</.exec(kit.board.tabs?.innerHTML ?? '')?.[1] ?? Number.NaN);
+      Number(
+        /Diagnostics<span class="badge" title="Diagnostics">(\d+)</.exec(
+          kit.board.tabs?.innerHTML ?? '',
+        )?.[1] ?? Number.NaN,
+      );
     const before = countOf();
     expect(before).toBeGreaterThan(0);
     expect(dataOf(kit)).toContain('<h2>FINDINGS (');
@@ -996,7 +1003,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(dataOf(kit)).not.toContain('class="markers"');
     expect(kit.clickShown(id)).toBe(false);
     expect(kit.location.search).toBe('?run=valorkin%2Fmac%2Fhd-worker-1%4020261221T173253Z');
-    expect(dataOf(kit)).toContain('<tr class="markers"><td colspan="10">');
+    expect(dataOf(kit)).toContain('<tr class="markers"><td colSpan="10">');
     expect(dataOf(kit)).toContain('<td>CLAIM</td>');
     await kit.clock.advance(POLL_MS);
     expect(dataOf(kit)).toContain('<tr class="markers">');
@@ -1071,14 +1078,18 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     kit.location.search = '?contributor=viktoriialurie';
     await started(kit);
     const tabs = kit.board.tabs?.innerHTML ?? '';
-    expect(tabs).toContain('>PRs 1</a>');
-    expect(tabs).toContain('>Runs 0</a>');
+    expect(tabs).toContain('>PRs<span class="badge" title="PRs">1</span></a>');
+    expect(tabs).toContain('>Runs<span class="badge" title="Runs">0</span></a>');
     kit.choose('contributor', 'valorkin');
-    expect(kit.board.tabs?.innerHTML).toContain('>PRs 1</a>');
-    expect(kit.board.tabs?.innerHTML).toContain('>Runs 1</a>');
+    expect(kit.board.tabs?.innerHTML).toContain('>PRs<span class="badge" title="PRs">1</span></a>');
+    expect(kit.board.tabs?.innerHTML).toContain(
+      '>Runs<span class="badge" title="Runs">1</span></a>',
+    );
     kit.choose('contributor', '');
-    expect(kit.board.tabs?.innerHTML).toContain('>PRs 2</a>');
-    expect(kit.board.tabs?.innerHTML).toContain('>Runs 2</a>');
+    expect(kit.board.tabs?.innerHTML).toContain('>PRs<span class="badge" title="PRs">2</span></a>');
+    expect(kit.board.tabs?.innerHTML).toContain(
+      '>Runs<span class="badge" title="Runs">2</span></a>',
+    );
   });
   it('[DOM-23] any element with an id in the data region or the tab row gets the focus back after a read, by its id and with no scroll, and an element outside the region does not (valid and exceptional)', async () => {
     const kit = makeKit();
@@ -1153,13 +1164,13 @@ describe('factory board page wiring: unit tests generated from this BDD descript
       expect(kit.clickShown('stage-green', modifiers), JSON.stringify(modifiers)).toBe(false);
       expect(kit.pushes).toStrictEqual([]);
       expect(kit.location.search).toBe('');
-      expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+      expect(dataOf(kit)).toContain('DIAGNOSTIC FINDINGS');
     }
     expect(kit.clickShown('stage-green', { button: 0 })).toBe(true);
     expect(kit.pushes).toStrictEqual([`${ORIGIN}/?stage=green#/prs`]);
     expect(dataOf(kit)).toContain('<h2>OPEN PRS (1)</h2>');
     kit.back('', '');
-    expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+    expect(dataOf(kit)).toContain('DIAGNOSTIC FINDINGS');
     expect(dataOf(kit)).not.toContain('<h2>OPEN PRS');
     expect(kit.board.prLists?.hidden).toBe(true);
     expect(valueOf(kit, 'stage')).toBe('');
@@ -1190,7 +1201,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     kit.open('#/runs');
     for (const listener of late) listener();
     expect(kit.board.data?.writes).toBe(writes);
-    expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+    expect(dataOf(kit)).toContain('DIAGNOSTIC FINDINGS');
   });
 
   it('[DOM-27] after a reload the stored comments show with no count on the PRs label, open PRs unknown, one line that the PR findings are not read and no wrong zero on the PRs tab, and the first finished read gives the counts (valid)', async () => {
@@ -1202,7 +1213,9 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     });
     await started(kit);
     const tabs = (): string => kit.board.tabs?.innerHTML ?? '';
-    expect(tabs()).toContain('<a id="tab-prs" href="#/prs">PRs</a>');
+    expect(tabs()).toContain(
+      '<a id="tab-prs" href="#/prs">PRs<span class="badge" title="PRs">…</span></a>',
+    );
     expect(dataOf(kit)).toContain('open PRs unknown');
     expect(dataOf(kit)).toContain('<span class="label">OPEN PRS</span> unknown</p>');
     expect(dataOf(kit)).toContain('The PRs are not read yet');
@@ -1214,7 +1227,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     release();
     kit.net.hang = undefined;
     await flush();
-    expect(tabs()).toContain('>PRs 2</a>');
+    expect(tabs()).toContain('>PRs<span class="badge" title="PRs">2</span></a>');
     expect(dataOf(kit)).not.toContain('The PRs are not read yet');
   });
 });

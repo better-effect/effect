@@ -114,6 +114,13 @@ const RUN = Object.freeze(
       rounds: whole(),
       nudges: whole(),
       gateRounds: whole(),
+      orderDigest: text(),
+      proposal: record({
+        head: text(),
+        base: text(),
+        digest: text(),
+        verified: { type: 'boolean' },
+      }),
       pausedRounds: whole(),
       dialogAnswers: whole(),
       lastActivityAt: orNull('string'),
@@ -129,7 +136,7 @@ const RUN = Object.freeze(
       unknownSince: orNull('string'),
       timing: TIMING,
     },
-    ['timing'],
+    ['timing', 'proposal', 'orderDigest'],
     true,
   ),
 );

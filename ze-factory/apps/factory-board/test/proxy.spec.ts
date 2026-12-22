@@ -552,3 +552,56 @@ describe('factory board gh proxy: unit tests generated from this BDD description
     expect(JSON.stringify(Object.keys(reply.headers))).not.toContain('factory');
   });
 });
+
+describe('workspace proxy', () => {
+  it('exposes read-only same-origin views and checks worker inputs before doing any work', async () => {
+    const rig = rigOf();
+    const seen: string[] = [];
+    const proxy = await startProxy({
+      ...rig,
+      files: new Map(),
+      port: () => PORT,
+      workspace: {
+        timer: async () =>
+          Promise.resolve({ startId: 'id', minutes: 60, startedAt: '2026-12-22T02:55:00Z' }),
+        history: async (n) => {
+          seen.push(String(n));
+          return Promise.resolve(undefined);
+        },
+        catalog: async () => {
+          await Promise.resolve();
+          return undefined;
+        },
+        queue: async (worker, model) => {
+          seen.push(worker);
+          return await Promise.resolve({ worker, model, items: [], at: 1 });
+        },
+      },
+    });
+    expect(proxy.kind).toBe('ok');
+    if (proxy.kind !== 'ok') return;
+    const target = '/api/queue?worker=user%2Fmachine%2Fslot&model=gpt-6';
+    for (const req of [
+      request(target, { fetchSite: 'cross-site' }),
+      request(target, { method: 'POST' }),
+      request('/api/timer?home=other'),
+      request('/api/timer', { fetchSite: 'cross-site' }),
+      request('/api/history?number=0'),
+      request('/api/history?number=7&repo=elsewhere'),
+      request('/api/history?number=7', { fetchSite: 'cross-site' }),
+      request('/api/history?number=7', { method: 'POST' }),
+      request('/api/queue?worker=x'),
+      request('/api/queue?worker=x%0A&model=y'),
+    ]) {
+      expect((await proxy.handle(req)).status).toBe(403);
+    }
+    expect(seen).toEqual([]);
+    expect((await proxy.handle(request(target))).status).toBe(200);
+    expect(seen).toEqual(['user/machine/slot']);
+    expect((await proxy.handle(request('/api/history?number=7'))).status).toBe(503);
+    expect(seen).toEqual(['user/machine/slot', '7']);
+    expect((await proxy.handle(request('/api/timer'))).status).toBe(200);
+    expect((await proxy.handle(request('/api/catalog'))).status).toBe(503);
+    expect(rig.calls).toEqual([]);
+  });
+});

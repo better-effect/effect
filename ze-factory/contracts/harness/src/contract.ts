@@ -31,6 +31,7 @@ export interface HarnessHost {
   readonly listedModels: (pattern: Readonly<RegExp>) => readonly string[];
 }
 export interface HarnessPlace {
+  readonly textReply?: boolean;
   readonly root: string;
   readonly writable: readonly string[];
   readonly readOnly?: readonly string[];
@@ -63,7 +64,7 @@ export interface HarnessPlugin {
   };
   readonly session: {
     readonly startCommand: (input: HarnessStartInput) => Command;
-    readonly startEnv: (model: string) => Readonly<Record<string, string>>;
+    readonly startEnv: (model: string, textReply?: boolean) => Readonly<Record<string, string>>;
     readonly dialogs: readonly Dialog[];
     readonly exitKeys: readonly (readonly string[])[];
     readonly reportsStatus: boolean;

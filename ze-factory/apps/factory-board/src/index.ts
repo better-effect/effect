@@ -54,9 +54,9 @@ export type {
   StoredBoard,
 } from './reader/types.ts';
 export { PULL_SORT_KEYS, pullViewOf, sortSearch, viewPulls } from './view/pull-view.ts';
-export { searchWith } from './view/sort.ts';
+export { searchWith } from './view/sort.tsx';
 export type { PullSortKey, PullView } from './view/pull-view.ts';
-export { RUN_SORT_KEYS, runSortSearch, runViewOf, viewRuns } from './view/runs.ts';
-export type { RunSortKey, RunView } from './view/runs.ts';
+export { RUN_SORT_KEYS, runSortSearch, runViewOf, viewRuns } from './view/runs.tsx';
+export type { RunSortKey, RunView } from './view/runs.tsx';
 export { boardViewOf, plainClick, routeOf, searchAfterClick } from './view/route.ts';
 export type { BoardView, Route, TabName } from './view/route.ts';

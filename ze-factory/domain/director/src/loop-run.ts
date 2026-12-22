@@ -109,6 +109,7 @@ export function finishAll(
         live,
         runs: controlsOf(memory),
         usageUnknown: memory.usageUnknown.size,
+        ...(reason === 'cap' && memory.signal.cap ? { cap: memory.signal.cap } : {}),
       }),
     );
   });

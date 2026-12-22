@@ -11,6 +11,7 @@ function raisedOf(signal: StopSignal, minutes: number): StopSignal {
   return {
     kind: 'now',
     by: signal.by,
+    ...(signal.cap ? { cap: signal.cap } : {}),
     reason: 'cap',
     why: `the drain after the cap took longer than ${String(minutes)} minutes`,
   };

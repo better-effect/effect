@@ -79,6 +79,7 @@ function cardOf(
   if (end !== undefined) {
     const stop = {
       reason: end.reason,
+      ...(end.cap ? { cap: end.cap } : {}),
       at: end.at,
       runs: end.runs,
       outcomes: outcomesText(end.outcomes),

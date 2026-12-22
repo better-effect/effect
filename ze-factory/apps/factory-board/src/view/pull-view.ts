@@ -1,8 +1,8 @@
 import { stageRank } from '../model/pulls.ts';
 import { firstDiff, textOrder, timeOf } from '../model/order.ts';
 import type { PullRow } from '../model/types.ts';
-import { sortViewOf, sortedBy, toggleSort } from './sort.ts';
-import type { SortSpec, SortView } from './sort.ts';
+import { sortViewOf, sortedBy, toggleSort } from './sort.tsx';
+import type { SortSpec, SortView } from './sort.tsx';
 
 export type PullSortKey =
   | 'pr'

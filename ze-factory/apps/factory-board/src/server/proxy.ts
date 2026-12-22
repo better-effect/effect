@@ -1,3 +1,19 @@
+async function timerReply(workspace: ReadWorkspace, url: URL): Promise<ProxyReply> {
+  if (!workspace.timer || url.search.length > 0) return forbidden();
+  const [timer] = await Promise.allSettled([workspace.timer()]);
+  const result = timer.status === 'fulfilled' ? timer.value : undefined;
+  return {
+    status: OK,
+    headers: {
+      ...SECURITY,
+      'cache-control': 'no-store',
+      'content-type': 'application/json; charset=utf-8',
+    },
+    body: JSON.stringify(result ?? null),
+  };
+}
+
+import type { ReadWorkspace, Profile } from '../model/workflow.ts';
 import { causeOf } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
@@ -61,6 +77,7 @@ export const STATIC_ROUTES = Object.freeze([
 ]);
 
 export interface ProxyDeps {
+  readonly workspace?: ReadWorkspace | undefined;
   readonly fetch: UpstreamFetch;
   readonly token: TokenSource;
   readonly files: ReadonlyMap<string, StaticFile>;
@@ -286,7 +303,15 @@ export async function startProxy(deps: ProxyDeps): Promise<ProxyStart> {
   const api = async (request: ProxyRequest, url: URL, host: string): Promise<ProxyReply> => {
     const route = routeOf(request.method, url.pathname);
     const crossSite = request.fetchSite !== undefined && request.fetchSite !== SAME_ORIGIN;
-    if (route === undefined || crossSite) return forbidden();
+    if (crossSite) return forbidden();
+    if (
+      deps.workspace &&
+      request.method === 'GET' &&
+      ['/api/timer', '/api/catalog', '/api/queue', '/api/history'].includes(url.pathname)
+    ) {
+      return workspaceReply(deps.workspace, url);
+    }
+    if (route === undefined) return forbidden();
     const call = callOf(request, url, route);
     return isReply(call) ? call : forward(call, host);
   };
@@ -298,4 +323,47 @@ export async function startProxy(deps: ProxyDeps): Promise<ProxyStart> {
     return inApi ? api(request, url, host) : staticReply(request, url, deps);
   };
   return { kind: 'ok', handle };
+}
+
+function idleProfiles(url: URL): Profile[] | undefined {
+  const slots = url.searchParams.getAll('slot');
+  const models = url.searchParams.getAll('model');
+  const profiles: Profile[] = [];
+  for (const [index, id] of slots.entries()) {
+    const model = models[index] ?? '';
+    if (![id, model].every((v) => /^[a-zA-Z0-9._:@/+-]{1,160}$/u.test(v))) return undefined;
+    profiles.push({ id, model });
+  }
+  return profiles;
+}
+async function workspaceReply(workspace: ReadWorkspace, url: URL): Promise<ProxyReply> {
+  const profiles = idleProfiles(url);
+  if (!profiles) return forbidden();
+  const param = (key: string) => url.searchParams.get(key) ?? '';
+  const worker = param('worker');
+  const model = param('model');
+  const invalidQueue = () =>
+    url.pathname === '/api/queue' &&
+    ![worker, model].every((v) => /^[a-zA-Z0-9._:@/+-]{1,160}$/u.test(v));
+  if (invalidQueue()) return forbidden();
+  if (url.pathname === '/api/timer') return timerReply(workspace, url);
+  const history = url.pathname === '/api/history';
+  const id = url.searchParams.get('number') ?? '';
+  const invalidHistory = () =>
+    !workspace.history || !/^[1-9]\d{0,8}$/u.test(id) || url.searchParams.size !== 1;
+  if (history && invalidHistory()) return forbidden();
+  const read = async () => {
+    if (history) return workspace.history?.(Number(id));
+    if (url.pathname === '/api/catalog')
+      return workspace.catalog(url.searchParams.get('verify') === '1', profiles);
+    return await workspace.queue(worker, model, url.searchParams.get('preview') === '1');
+  };
+  const [result] = await Promise.allSettled([read()]);
+  if (result.status === 'rejected' || result.value === undefined)
+    return plain(503, 'Workspace temporarily unavailable');
+  return {
+    status: OK,
+    headers: { ...SECURITY, 'content-type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(result.value),
+  };
 }

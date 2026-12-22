@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 export interface SortView<K extends string> {
   readonly sort: K | undefined;
   readonly descending: boolean;
@@ -64,9 +65,11 @@ function markOf<K extends string>(key: K, view: SortView<K>): string {
 export function sortHeads<K extends string, R>(
   spec: SortSpec<K, R>,
   view: SortView<K>,
-): readonly string[] {
-  return spec.keys.map(
-    (key) =>
-      `<button type="button" id="${spec.prefix}${key}" class="sort">${spec.labels[key]}${markOf(key, view)}</button>`,
-  );
+): readonly ReactNode[] {
+  return spec.keys.map((key) => (
+    <button type="button" id={`${spec.prefix}${key}`} className="sort">
+      {spec.labels[key]}
+      {markOf(key, view)}
+    </button>
+  ));
 }

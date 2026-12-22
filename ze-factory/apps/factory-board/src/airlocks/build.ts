@@ -1,11 +1,13 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { argv } from 'node:process';
 import { airlock, runMain } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
+import { processIndex } from './process-index.ts';
 import { build } from 'esbuild';
-import { pageHTML } from '../view/page.ts';
+import { pageHTML } from '../view/document.ts';
 import { BOARD_CSS } from '../view/style.ts';
 import { BoardError } from './board-error.ts';
 
@@ -19,9 +21,16 @@ function bundle(out: string): Op<string, BoardError> {
   });
   return builder(async () => {
     await mkdir(out, { recursive: true });
+    const docs = processIndex(fileURLToPath(new URL('../../../../../', import.meta.url)));
+    if (docs.kind !== 'ok')
+      return Promise.reject(new BoardError({ message: 'Unable to index process documents' }));
     const built = await build({
       entryPoints: ['src/main.ts'],
+      define: {
+        __FACTORY_LIFECYCLE__: JSON.stringify(JSON.stringify(docs.value)),
+      },
       bundle: true,
+      jsx: 'automatic',
       format: 'esm',
       platform: 'browser',
       target: 'es2023',
@@ -55,7 +64,11 @@ function bundle(out: string): Op<string, BoardError> {
       return Promise.reject(new BoardError({ message }));
     }
     await writeFile(join(out, 'index.html'), pageHTML());
-    await writeFile(join(out, 'board.css'), BOARD_CSS);
+    const styles = await readFile(
+      fileURLToPath(import.meta.resolve('@xyflow/react/dist/style.css')),
+      'utf8',
+    );
+    await writeFile(join(out, 'board.css'), `${styles}\n${BOARD_CSS}`);
     return out;
   });
 }

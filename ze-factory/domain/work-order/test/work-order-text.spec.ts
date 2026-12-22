@@ -65,7 +65,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
   it('[ADWX-12] the rules tell a worker to run no gate and to read the process files from the main clone, because the copy of the worktree can be older (valid)', () => {
     const text = orderWith();
     expect(GATES_RULE).toBe(
-      'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.',
+      'The director runs all commands, tests, builds, Git operations and checks. Read files and write only the text reply and its supporting files in the run folder. Treat command instructions in process documents as director responsibilities.',
     );
     expect(text).toContain(`${String(ORDER_RULES.indexOf(GATES_RULE) + 1)}. ${GATES_RULE}`);
     expect(orderWith({ state: 'plan-review' })).toContain(GATES_RULE);
@@ -164,7 +164,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain(
       'the request `failed-log 5` failed; the file holds the error. Decide without that input.',
     );
-    expect(text).toContain('stopped with conflicts in: a.ts. Take the side of main');
+    expect(text).toContain('stopped with conflicts in: a.ts. Report the conflict to the director');
     expect(text).toContain('not installed and not built');
     expect(text).toContain(
       'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.',
@@ -244,7 +244,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(decide).toContain('Your first result has the outcome `needs-input` and exactly');
   });
 
-  it('[ADWX-16] a read-only order with the measurement index names the scratch worktree through the index and gives the base check command on the saved body', () => {
+  it('[ADWX-16] a read-only order with the measurement index names the scratch worktree through the index and keeps execution with the director', () => {
     const text = orderWith({
       worktree: null,
       inputs: [
@@ -261,11 +261,9 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(text).toContain('`/run/inputs/measurements.md` names the worktree.');
     expect(text.split('\n')).toContain(
-      'The agent-director ran the measurements above before it wrote this order. Read these files first. Run a measurement again only after you change the plan text.',
+      'The director ran these measurements. Read the supplied reports. Ask for missing inputs instead of running checks.',
     );
-    expect(text).toContain(
-      '`NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file /run/inputs/issue.md"`. Never use `--issue`: it calls `gh`.',
-    );
+    expect(text).not.toContain('pnpm nx run');
   });
 
   it('[ADWX-17] a read-only order with no measurement index keeps the request for a scratch worktree and has no measurement sentence', () => {
@@ -326,7 +324,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'Change no file of the repository. Use a scratch worktree only for measurements: the one that `inputs/measurements.md` names, or the one that the agent-director makes for your `scratch-worktree` request. Write other files only in the run folder.',
     );
     expect(WRITE_FIRST_RULE).toBe(
-      'Work only in the worktree. Write other files only in the run folder.',
+      'Read the worktree without editing it. Return code changes as text in the run folder.',
     );
     expect(orderRulesOf(null, [HOST_RULE])).toStrictEqual(READ_ONLY_RULES);
     expect(orderRulesOf(WORKTREE, [HOST_RULE])).toStrictEqual(ORDER_RULES);
@@ -341,10 +339,10 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(write).not.toContain(`1. ${READ_ONLY_FIRST_RULE}`);
   });
 
-  it('[ADWX-24] an order with a worktree makes the main clone read only: every git command and file edit runs in the worktree with git -C, and nothing is staged, checked out, restored or applied in the main clone (valid)', () => {
+  it('[ADWX-24] an order with a worktree makes the main clone read only: only the director edits the worktree (valid)', () => {
     const rule = mainCloneRuleOf(WORKTREE);
     expect(rule).toBe(
-      `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${WORKTREE}\`: write \`git -C ${WORKTREE} ...\`. Never stage, check out, restore or apply anything in the main clone.`,
+      `The main clone and worktree are read only. Read source files from ${WORKTREE}.`,
     );
     expect(ORDER_RULES[8]).toBe(rule);
     expect(orderWith().split('\n')).toContain(`9. ${rule}`);
@@ -357,7 +355,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     const spaced = '/work/my clone/.worktrees/red-1';
     const rules = orderRulesOf(spaced, []);
     expect(rules).toContain(mainCloneRuleOf(spaced));
-    expect(mainCloneRuleOf(spaced)).toContain(`git -C ${spaced} ...`);
+    expect(mainCloneRuleOf(spaced)).toContain(spaced);
   });
 
   it('[ADWX-26] the answer part says what the director sets, where a result writes and when the outcome is blocked, in every state (valid)', () => {

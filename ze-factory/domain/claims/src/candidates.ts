@@ -1,3 +1,4 @@
+import { restoreMissingStages } from './restore-stage.ts';
 import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -202,7 +203,7 @@ export function claimForFreeSlots(
     if (outcome.kind === 'failed') return outcome.tick;
     const shared: Shared = {
       now: input.now,
-      board: outcome.read.board,
+      board: await ctx.use(restoreMissingStages(ports, outcome.read.board)),
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),

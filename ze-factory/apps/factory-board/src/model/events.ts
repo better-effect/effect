@@ -36,7 +36,7 @@ function describeLine(comment: BoardComment): Described | undefined {
   }
   const end = parseEndLine(comment.body);
   if (end === undefined) return undefined;
-  const fields = `${end.reason} · runs ${String(end.runs)}`;
+  const fields = `${end.reason}${end.cap ? ` --${end.cap.flag} ${String(end.cap.current)} / ${String(end.cap.configured)}` : ''} · runs ${String(end.runs)}`;
   return { kind: 'CONTRIBUTE END', worker: end.startId, fields };
 }
 

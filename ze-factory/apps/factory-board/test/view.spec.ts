@@ -1,3 +1,25 @@
+import { rendered } from './render.ts';
+import { shell, renderOptions, markup as escapeHTML } from './render.ts';
+import { boardViewOf } from '../src/view/route.ts';
+import { pageHTML } from '../src/view/document.ts';
+function renderShell() {
+  return shell({
+    all: STATE,
+    state: STATE,
+    chosen: '',
+    view: boardViewOf('#/prs', ''),
+    scoped: true,
+    ws: {},
+    time: NOW,
+    status: LIVE,
+  });
+}
+const link = rendered(linkNode);
+const table = rendered(tableNode);
+const renderBoard = rendered(renderBoardNode);
+const renderFailure = rendered(renderFailureNode);
+const renderJobs = rendered(renderJobsNode);
+const renderPulls = rendered(renderPullsNode);
 import { describe, expect, it } from '@rstest/core';
 import { factoryBoardState, pullViewOf, runViewOf } from '../src/index.ts';
 import type {
@@ -18,19 +40,18 @@ import {
   countdownText,
   digits,
   durationText,
-  escapeHTML,
-  link,
-  table,
-} from '../src/view/html.ts';
+  link as linkNode,
+  table as tableNode,
+} from '../src/view/ui.tsx';
 import {
-  pageHTML,
-  renderBoard,
-  renderFailure,
-  renderOptions,
-  renderShell,
-} from '../src/view/page.ts';
+  renderBoard as renderBoardNode,
+  renderFailure as renderFailureNode,
+} from '../src/view/page.tsx';
 import { BOARD_CSS } from '../src/view/style.ts';
-import { renderPulls } from '../src/view/tables.ts';
+import {
+  renderJobs as renderJobsNode,
+  renderPulls as renderPullsNode,
+} from '../src/view/tables.tsx';
 
 const NOW = Date.parse('2026-12-21T18:52:00Z');
 const SECOND_MS = 1000;
@@ -391,20 +412,24 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(html).toContain('slots 7 work, 3 idle, 1 expired');
     expect(html).toContain('open PRs 39');
     expect(html).toContain('questions waiting 4');
-    expect(html).toContain(`<a href="${urlOf(7, 384)}">3 comments not read</a>`);
+    expect(html).toContain(
+      `<a href="${urlOf(7, 384)}" target="_blank" rel="noopener noreferrer">3 comments not read</a>`,
+    );
     expect(renderOptions(['alice', 'valorkin'])).toBe(
       '<option value="">all</option><option value="alice">alice</option><option value="valorkin">valorkin</option>',
     );
-    expect(renderShell()).toContain('<select id="contributor"></select>');
-    expect(renderShell()).toContain('<select id="stage"></select>');
-    expect(renderShell()).toContain('<select id="author"></select>');
+    expect(renderShell()).toContain('<select id="contributor"><option');
+    expect(renderShell()).toContain('<select id="stage"><option');
+    expect(renderShell()).toContain('<select id="author"><option');
     expect(renderShell()).toContain('PR stage');
     expect(renderShell()).toContain('PR author');
-    expect(renderShell()).toContain('times are UTC');
-    expect(renderShell()).toContain('<div id="data"></div>');
+    expect(renderShell()).toContain('Times in UTC');
+    expect(renderShell()).toContain('<div id="data"');
     expect(html).not.toContain('class="cause"');
     const one = board({ ...STATE, head: { ...STATE.head, skipped: 1 } });
-    expect(one).toContain(`<a href="${urlOf(7, 384)}">1 comment not read</a>`);
+    expect(one).toContain(
+      `<a href="${urlOf(7, 384)}" target="_blank" rel="noopener noreferrer">1 comment not read</a>`,
+    );
     const bare = board(EMPTY_STATE, { ...LIVE, limit: undefined });
     expect(bare).toContain('open PRs 0');
     expect(bare).toContain('questions waiting unknown');
@@ -468,16 +493,16 @@ describe('factory board view: unit tests generated from this BDD description: Gi
       '<tr><th>slot</th><th>harness</th><th>model</th><th>status</th><th>item</th><th>stage</th><th>step</th><th>head</th><th>lease left</th><th>run time</th></tr>',
     );
     expect(html).toContain(
-      `<tr><td>hd-worker-1</td><td>codex</td><td>gpt-6-luna</td><td><span class="status works">WORKS</span></td><td><a href="${issueURL(384)}">#384</a> ${clipped('feat(lint): the rule x')}</td><td>red</td><td>in-red</td><td>7bf2a9e</td><td><span data-until="${ms('2026-12-21T19:21:48Z')}">29:48</span></td><td><a href="${urlOf(100, 384)}"><span data-since="${ms('2026-12-21T17:32:53Z')}">1 h 19 min</span></a></td></tr>`,
+      `<tr><td>hd-worker-1</td><td>codex</td><td>gpt-6-luna</td><td><span class="status works">WORKS</span></td><td><a href="${issueURL(384)}" target="_blank" rel="noopener noreferrer">#384</a><a class="item-link" href="?#/journey/384" aria-label="Journey for #384">Journey →</a> ${clipped('feat(lint): the rule x')}</td><td>red</td><td>in-red</td><td>7bf2a9e</td><td><span data-until="${ms('2026-12-21T19:21:48Z')}">29:48</span></td><td><a href="${urlOf(100, 384)}" target="_blank" rel="noopener noreferrer"><span data-since="${ms('2026-12-21T17:32:53Z')}">1 h 19 min</span></a></td></tr>`,
     );
     expect(html).toContain(
-      `<tr><td>hd-worker-2</td><td>codex</td><td>gpt-6-luna</td><td><span class="status idle">IDLE</span></td><td>last <a href="${issueURL(3060)}">#3060</a> handed-off 18:24</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>`,
+      `<tr><td>hd-worker-2</td><td>codex</td><td>gpt-6-luna</td><td><span class="status idle">IDLE</span></td><td>last <a href="${issueURL(3060)}" target="_blank" rel="noopener noreferrer">#3060</a><a class="item-link" href="?#/journey/3060" aria-label="Journey for #3060">Journey →</a> handed-off 18:24</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>`,
     );
     expect(html).toContain(
       '<td><span class="status idle">IDLE</span></td><td>no run yet</td><td>-</td>',
     );
     expect(html).toContain(
-      `<td><span class="status expired">EXPIRED</span></td><td><a href="${issueURL(3060)}">#3060</a> ${clipped('chore(sync): the sync pack')}</td><td>red-review</td><td>review-tests</td><td>-</td><td><span data-until="${ms('2026-12-21T18:47:48Z')}">-4:12</span></td>`,
+      `<td><span class="status expired">EXPIRED</span></td><td><a href="${issueURL(3060)}" target="_blank" rel="noopener noreferrer">#3060</a><a class="item-link" href="?#/journey/3060" aria-label="Journey for #3060">Journey →</a> ${clipped('chore(sync): the sync pack')}</td><td>red-review</td><td>review-tests</td><td>-</td><td><span data-until="${ms('2026-12-21T18:47:48Z')}">-4:12</span></td>`,
     );
     expect(html).toContain('<td><span class="status job">JOB</span></td><td>job sweep</td>');
     expect(html).toContain(
@@ -509,23 +534,23 @@ describe('factory board view: unit tests generated from this BDD description: Gi
       '<tr><th>job</th><th>holder</th><th>model</th><th>vendor</th><th>lease left</th><th>run</th></tr>',
     );
     expect(html).toContain(
-      `<tr><td>sweep</td><td>valorkin/mac/hd-sweep</td><td>claude-opus-5-5</td><td>anthropic</td><td><span data-until="${ms('2026-12-21T19:13:03Z')}">21:03</span></td><td><a href="${urlOf(150, 3050)}">valorkin/mac/hd-sweep@20261221T184500Z</a></td></tr>`,
+      `<tr><td>sweep</td><td>valorkin/mac/hd-sweep</td><td>claude-opus-5-5</td><td>anthropic</td><td><span data-until="${ms('2026-12-21T19:13:03Z')}">21:03</span></td><td><a href="${urlOf(150, 3050)}" target="_blank" rel="noopener noreferrer">valorkin/mac/hd-sweep@20261221T184500Z</a></td></tr>`,
     );
     expect(html).toContain(
       '<tr><td>watch</td><td>nobody</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>',
     );
     expect(html).toContain(
-      `<tr><td>polish</td><td>nobody</td><td>-</td><td>-</td><td>-</td><td><a href="${urlOf(151, 3050)}">last lease 14:00</a></td></tr>`,
+      `<tr><td>polish</td><td>nobody</td><td>-</td><td>-</td><td>-</td><td><a href="${urlOf(151, 3050)}" target="_blank" rel="noopener noreferrer">last lease 14:00</a></td></tr>`,
     );
     expect(html).toContain('<h2>OPEN PRS (2)</h2>');
     expect(html).toContain(
       `<tr>${sortHead('pr', 'PR')}${sortHead('title', 'title')}${sortHead('author', 'author')}${sortHead('issue', 'issue')}${sortHead('stage', 'stage')}${sortHead('label', 'PR label')}${sortHead('checks', 'checks')}${sortHead('verdict', 'verdict')}${sortHead('held', 'held by')}${sortHead('updated', 'updated')}</tr>`,
     );
     expect(html).toContain(
-      `<tr><td><a href="${GITHUB}/pull/3610">#3610</a></td><td>${clipped('chore(sync): the sync pack')}</td><td>valorkin</td><td><a href="${issueURL(3024)}">#3024</a></td><td>green</td><td>missing</td><td>12/12 ok</td><td>APPROVED round 2</td><td>valorkin/mac/hd-worker-1</td><td><span data-since="${ms('2026-12-21T18:48:00Z')}">4 min</span></td></tr>`,
+      `<tr><td><a href="${GITHUB}/pull/3610" target="_blank" rel="noopener noreferrer">#3610</a><a class="item-link" href="?#/journey/3610" aria-label="Journey for #3610">Journey →</a></td><td>${clipped('chore(sync): the sync pack')}</td><td>valorkin</td><td><a href="${issueURL(3024)}" target="_blank" rel="noopener noreferrer">#3024</a><a class="item-link" href="?#/journey/3024" aria-label="Journey for #3024">Journey →</a></td><td>green</td><td>missing</td><td>12/12 ok</td><td>APPROVED round 2</td><td>valorkin/mac/hd-worker-1</td><td><span data-since="${ms('2026-12-21T18:48:00Z')}">4 min</span></td></tr>`,
     );
     expect(html).toContain(
-      `<tr><td><a href="${GITHUB}/pull/1175">#1175</a></td><td>${clipped('docs(wire): Wiring API page')} <span class="draft">draft</span></td><td>viktoriialurie</td><td><a href="${issueURL(1175)}">#1175</a></td><td>code-review wait:owner</td><td>differs</td><td>1 failed</td><td>none</td><td>nobody</td><td><span data-since="${ms('2026-12-21T15:52:00Z')}">3 h</span></td></tr>`,
+      `<tr><td><a href="${GITHUB}/pull/1175" target="_blank" rel="noopener noreferrer">#1175</a><a class="item-link" href="?#/journey/1175" aria-label="Journey for #1175">Journey →</a></td><td>${clipped('docs(wire): Wiring API page')} <span class="draft">draft</span></td><td>viktoriialurie</td><td><a href="${issueURL(1175)}" target="_blank" rel="noopener noreferrer">#1175</a><a class="item-link" href="?#/journey/1175" aria-label="Journey for #1175">Journey →</a></td><td>code-review wait:owner</td><td>differs</td><td>1 failed</td><td>none</td><td>nobody</td><td><span data-since="${ms('2026-12-21T15:52:00Z')}">3 h</span></td></tr>`,
     );
     expect(board({ ...EMPTY_STATE, pulls: [PULL_NO_ISSUE] })).toContain(
       `<td>carol</td><td>no issue</td><td>no stage</td><td>missing</td><td>none</td><td>none</td><td>nobody</td>`,
@@ -547,7 +572,7 @@ describe('factory board view: unit tests generated from this BDD description: Gi
       '<tr><th>time</th><th>author</th><th>worker</th><th>kind</th><th>issue</th><th>fields</th></tr>',
     );
     expect(html).toContain(
-      `<tr><td><a href="${urlOf(200, 300)}">18:51:59</a></td><td>viktoriialurie</td><td>vl-luna-5</td><td>CLAIM</td><td><a href="${issueURL(300)}">#300</a></td><td>red · answer-review-findings</td></tr>`,
+      `<tr><td><a href="${urlOf(200, 300)}" target="_blank" rel="noopener noreferrer">18:51:59</a></td><td>viktoriialurie</td><td>vl-luna-5</td><td>CLAIM</td><td><a href="${issueURL(300)}" target="_blank" rel="noopener noreferrer">#300</a><a class="item-link" href="?#/journey/300" aria-label="Journey for #300">Journey →</a></td><td>red · answer-review-findings</td></tr>`,
     );
     const empty = board(EMPTY_STATE);
     expect(empty).toContain('<h2>OPEN PRS (0)</h2>');
@@ -557,13 +582,13 @@ describe('factory board view: unit tests generated from this BDD description: Gi
 
   it('[FBV-05] the shell has the contributor, stage and author lists with their labels and the UTC note, and it has no form, no password field, no forget token button and no advice for a token, and the board and the page have none either (valid)', () => {
     const shell = renderShell();
-    expect(shell).toContain('<label>contributor <select id="contributor"></select></label>');
-    expect(shell).toContain('<label>PR stage <select id="stage"></select></label>');
-    expect(shell).toContain('<label>PR author <select id="author"></select></label>');
-    expect(shell).toContain('<span class="meta">times are UTC</span>');
-    expect(shell).toContain('<nav id="tabs"></nav>');
+    expect(shell).toContain('<label>Contributor <select id="contributor"><option');
+    expect(shell).toContain('<label>PR stage <select id="stage"><option');
+    expect(shell).toContain('<label>PR author <select id="author"><option');
+    expect(shell).toContain('<span class="meta">Times in UTC</span>');
+    expect(shell).toContain('<nav id="tabs"><div>');
     expect(shell).toContain('<span id="pr-lists"><label>PR stage');
-    expect(shell.indexOf('<nav id="tabs">')).toBeLessThan(shell.indexOf('<div id="data">'));
+    expect(shell.indexOf('<nav id="tabs">')).toBeLessThan(shell.indexOf('<div id="data"'));
     expect(shell.indexOf('<select id="contributor">')).toBeLessThan(shell.indexOf('id="pr-lists"'));
     for (const gone of ['<form', 'password', 'forget token', 'forget-token', 'fine-grained']) {
       expect(shell).not.toContain(gone);
@@ -639,17 +664,19 @@ describe('factory board view: unit tests generated from this BDD description: Gi
   });
 
   it('[FBV-08] the html helpers escape, link only to GitHub, build a table, and give exact texts for durations, countdowns, ages and numbers with space groups (valid, invalid and exceptional)', () => {
-    expect(escapeHTML('<a href="x">&\'')).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
+    expect(escapeHTML('<a href="x">&\'')).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&#x27;');
     expect(escapeHTML('plain')).toBe('plain');
-    expect(link(`${GITHUB}/issues/1`, 'a<b')).toBe(`<a href="${GITHUB}/issues/1">a&lt;b</a>`);
+    expect(link(`${GITHUB}/issues/1`, 'a<b')).toBe(
+      `<a href="${GITHUB}/issues/1" target="_blank" rel="noopener noreferrer">a&lt;b</a>`,
+    );
     expect(link('https://evil.example/x', 't')).toBe('<a href="#">t</a>');
     expect(link('javascript:alert(1)', 't')).toBe('<a href="#">t</a>');
     expect(link('https://github.com.evil.example/x', 't')).toBe('<a href="#">t</a>');
     expect(link('https://github.com/x"onclick="y', 't')).toBe(
-      '<a href="https://github.com/x&quot;onclick=&quot;y">t</a>',
+      '<a href="https://github.com/x&quot;onclick=&quot;y" target="_blank" rel="noopener noreferrer">t</a>',
     );
     expect(table(['a', 'b'], [['1', '<b>2</b>']])).toBe(
-      '<div class="scroll"><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td><b>2</b></td></tr></tbody></table></div>',
+      '<div class="scroll"><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>&lt;b&gt;2&lt;/b&gt;</td></tr></tbody></table></div>',
     );
     expect(table(['a'], [])).toBe(
       '<div class="scroll"><table><thead><tr><th>a</th></tr></thead><tbody></tbody></table></div>',
@@ -818,7 +845,9 @@ describe('factory board view: unit tests generated from this BDD description: Gi
       pulls: [{ ...PULL_ONE, url: 'https://evil.example/pull/1' }],
     });
     expect(foreign).toContain('<a href="#">2 comments not read</a>');
-    expect(foreign).toContain('<td><a href="#">#3610</a></td>');
+    expect(foreign).toContain(
+      '<td><a href="#">#3610</a><a class="item-link" href="?#/journey/3610" aria-label="Journey for #3610">Journey →</a></td>',
+    );
     expect(foreign).not.toContain('evil.example');
   });
 
@@ -841,9 +870,13 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     const rowsOf = (rows: readonly SlotRow[]): string =>
       board({ ...EMPTY_STATE, runners: [{ ...CARD_RUNS, rows }] });
     const timed = rowsOf([ROW_IDLE]);
-    expect(timed).toContain(`last <a href="${issueURL(3060)}">#3060</a> handed-off 18:24</td>`);
+    expect(timed).toContain(
+      `last <a href="${issueURL(3060)}" target="_blank" rel="noopener noreferrer">#3060</a><a class="item-link" href="?#/journey/3060" aria-label="Journey for #3060">Journey →</a> handed-off 18:24</td>`,
+    );
     const bare = rowsOf([ROW_IDLE_BARE]);
-    expect(bare).toContain(`<td>last <a href="${issueURL(3061)}">#3061</a> completed</td>`);
+    expect(bare).toContain(
+      `<td>last <a href="${issueURL(3061)}" target="_blank" rel="noopener noreferrer">#3061</a><a class="item-link" href="?#/journey/3061" aria-label="Journey for #3061">Journey →</a> completed</td>`,
+    );
     expect(bare).not.toMatch(/completed \d\d:\d\d/);
     const lost = rowsOf([{ ...ROW_IDLE, lastAt: 'yesterday' }]);
     expect(lost).toContain('handed-off -</td>');
@@ -854,13 +887,17 @@ describe('factory board view: unit tests generated from this BDD description: Gi
   });
 
   it('[FBV-13] the run and the last lease of a job link to the lease comment, a url outside GitHub gives #, a job with no url is plain text, and a job with no run and no lease shows a dash with no link (valid and invalid)', () => {
-    const jobs = (rows: readonly JobRow[]): string => board({ ...EMPTY_STATE, jobs: rows });
+    const jobs = (rows: readonly JobRow[]): string => renderJobs(rows, NOW);
     const linked = jobs([
       { job: 'sweep', holder: 'h', run: 'h@20261221T184500Z', url: urlOf(150, 3050) },
       { job: 'polish', lastLease: '2026-12-21T14:00:00Z', url: urlOf(151, 3050) },
     ]);
-    expect(linked).toContain(`<td><a href="${urlOf(150, 3050)}">h@20261221T184500Z</a></td>`);
-    expect(linked).toContain(`<td><a href="${urlOf(151, 3050)}">last lease 14:00</a></td>`);
+    expect(linked).toContain(
+      `<td><a href="${urlOf(150, 3050)}" target="_blank" rel="noopener noreferrer">h@20261221T184500Z</a></td>`,
+    );
+    expect(linked).toContain(
+      `<td><a href="${urlOf(151, 3050)}" target="_blank" rel="noopener noreferrer">last lease 14:00</a></td>`,
+    );
     const foreign = jobs([
       { job: 'sweep', holder: 'h', run: 'r1', url: 'https://evil.example/x' },
       { job: 'polish', lastLease: '2026-12-21T14:00:00Z', url: 'javascript:alert(1)' },
