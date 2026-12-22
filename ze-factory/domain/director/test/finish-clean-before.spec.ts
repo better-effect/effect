@@ -63,7 +63,15 @@ const approveTests: ResultEffect = {
 
 function commentOf(id: number, body: string): TrackerComment {
   const at = `2026-12-18T10:0${String(id - 10)}:00Z`;
-  return { id, url: `u${String(id)}`, author: 'octo', createdAt: at, updatedAt: at, body };
+  return {
+    id,
+    url: `u${String(id)}`,
+    author: 'octo',
+    createdAt: at,
+    updatedAt: at,
+    body,
+    trusted: true,
+  };
 }
 
 const VERDICTS: readonly TrackerComment[] = [

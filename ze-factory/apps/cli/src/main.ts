@@ -88,6 +88,7 @@ function entryOf(): Op<number, ContributeExit> {
     const tracker: ContributeDeps['tracker'] = (repository) =>
       trackerPort({
         repository,
+        trustedLogins: [],
         command: ['gh'],
         git: ['git'],
         mainClone,

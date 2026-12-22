@@ -54,6 +54,7 @@ export function comment(id: number, body: string, minutes = id): TrackerComment 
     createdAt: at,
     updatedAt: at,
     body,
+    trusted: true,
   };
 }
 
@@ -66,6 +67,7 @@ export function review(id: number, body: string, minutes = id): TrackerReview {
     body,
     submittedAt: stampOf(minutes),
     url: `https://example.test/r/${String(id)}`,
+    trusted: true,
   };
 }
 
@@ -90,6 +92,8 @@ export function pullOf(patch: Partial<PullSnapshot> = {}): PullSnapshot {
     mergeState: 'clean',
     branch: 'issue-12',
     headSha: HEAD,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

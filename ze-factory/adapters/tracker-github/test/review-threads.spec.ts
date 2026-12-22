@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
 import { classOf, githubIssues, githubPullRequests } from '../src/index.ts';
 import type { GhRun } from '../src/index.ts';
@@ -46,7 +47,7 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<string> {
     : result.kind;
 }
 
-const context = (run: GhRun) => ({ run, repository: REPOSITORY });
+const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
 const THREADS_QUERY =
   'query($endCursor:String){repository(owner:"octo",name:"repo"){pullRequest(number:9){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body createdAt}} recent:comments(last:20){nodes{author{login} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}';

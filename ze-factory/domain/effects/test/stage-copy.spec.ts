@@ -36,6 +36,8 @@ function pullOf(patch: Partial<PullSnapshot> = {}): PullSnapshot {
     mergeState: 'clean',
     branch: `issue-${String(ISSUE)}`,
     headSha: SAMPLE_SHA,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

@@ -18,6 +18,8 @@ function approvedPull() {
     mergeState: 'clean',
     branch: `issue-${String(SAMPLE_ISSUE)}`,
     headSha: SAMPLE_SHA,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

@@ -117,6 +117,7 @@ export function comment(
     createdAt,
     updatedAt: createdAt,
     body,
+    trusted: true,
   };
 }
 

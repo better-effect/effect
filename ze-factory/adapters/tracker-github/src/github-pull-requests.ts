@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import { modelOfMessage } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
+import { toComment, toReview } from './author-decode.ts';
 import { githubReviewThreads } from './github-review-threads.ts';
 import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
@@ -9,10 +10,8 @@ import {
   decodeAll,
   toChecks,
   toCommit,
-  toComment,
   toPull,
   toPullLabels,
-  toReview,
   toStatuses,
   toThreadID,
   unreadable,
@@ -27,7 +26,7 @@ function threadsQuery(owner: string, name: string, pr: number): string {
 }
 
 export function githubPullRequests(context: GhContext): PullRequestPort {
-  const { repository } = context;
+  const { repository, trust } = context;
   const {
     api,
     owner,
@@ -44,7 +43,9 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
   } = ghTools(context);
   const pull: PullRequestPort['pull'] = (n) =>
     op<{ errors: TrackerError }>('pull')(async (ctx) => {
-      const base = await ctx.use(decoded('pull', ['api', `${api}/pulls/${String(n)}`], toPull));
+      const base = await ctx.use(
+        decoded('pull', ['api', `${api}/pulls/${String(n)}`], (row) => toPull(row, trust)),
+      );
       const checks = await ctx.use(
         pagedRows(
           'checks',
@@ -63,12 +64,12 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
       );
       const reviews = await ctx.use(
         pagedRows('reviews', `${api}/pulls/${String(n)}/reviews?per_page=100`, (lines) =>
-          decodeAll(lines, toReview),
+          decodeAll(lines, (row) => toReview(row, trust)),
         ),
       );
       const reviewComments = await ctx.use(
         pagedRows('review comments', `${api}/pulls/${String(n)}/comments?per_page=100`, (lines) =>
-          decodeAll(lines, toComment),
+          decodeAll(lines, (row) => toComment(row, trust)),
         ),
       );
       const commits = await ctx.use(

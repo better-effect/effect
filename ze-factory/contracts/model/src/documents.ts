@@ -8,6 +8,7 @@ export interface TrackerComment {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly body: string;
+  readonly trusted: boolean;
 }
 export interface TrackerReview {
   readonly id: number;
@@ -17,6 +18,7 @@ export interface TrackerReview {
   readonly body: string;
   readonly submittedAt: string;
   readonly url: string;
+  readonly trusted: boolean;
 }
 export interface IssueSnapshot {
   readonly number: number;
@@ -46,6 +48,8 @@ export interface PullSnapshot {
   readonly mergeState: string;
   readonly branch: string;
   readonly headSha: string;
+  readonly headRepository: string;
+  readonly trusted: boolean;
   readonly checks: readonly PullCheck[];
   readonly reviews: readonly TrackerReview[];
   readonly reviewComments: readonly TrackerComment[];

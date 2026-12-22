@@ -1015,6 +1015,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
             mergeState: 'blocked',
             branch: 'issue-7',
             headSha: head,
+            headRepository: 'octo/repo',
+            trusted: true,
             checks: statuses.map((status) => ({ name: status, status, link: '', runId: null })),
             reviews: [],
             reviewComments: [],

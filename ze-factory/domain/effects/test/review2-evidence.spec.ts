@@ -28,6 +28,7 @@ function comments(bodies: readonly string[]): readonly TrackerComment[] {
     createdAt: at(index),
     updatedAt: at(index),
     body,
+    trusted: true,
   }));
 }
 

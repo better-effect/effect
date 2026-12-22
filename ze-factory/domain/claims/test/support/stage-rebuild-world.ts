@@ -20,6 +20,8 @@ export function pullSnapshot(number: number, issue: number): PullSnapshot {
     mergeState: 'clean',
     branch: `issue-${String(issue)}`,
     headSha: SAMPLE_SHA,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

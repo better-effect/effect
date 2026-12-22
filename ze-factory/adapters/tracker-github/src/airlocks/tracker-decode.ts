@@ -5,11 +5,10 @@ export {
   statusOf,
   toBlocker,
   toChecks,
-  toComment,
   toIssue,
   toIssueRef,
   toPull,
   toQueueState,
-  toReview,
 } from '../tracker-decode.ts';
 export type { PullBase, Row } from '../tracker-decode.ts';
+export { toComment, toReview } from '../author-decode.ts';

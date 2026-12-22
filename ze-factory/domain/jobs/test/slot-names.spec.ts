@@ -26,6 +26,7 @@ describe('slot names: unit tests generated from this BDD description: Given a se
       createdAt: at,
       updatedAt: at,
       body: `CONTRIBUTE START 2026-12-17T10:00:00Z start=ann/box@20261217T100000Z login=ann machine=box prefix=mbp slots=${FIRST}:claude:${SONNET}`,
+      trusted: true,
     });
     const answer = sampleAnswer({ lines: [{ harness: 'claude', model: SONNET, workers: 1 }] });
     const result = await drive(ensureSlots(deps, { answer, coreId: 'server-1' })({}), rig.clock);

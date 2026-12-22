@@ -1,4 +1,9 @@
-import type { FailureClass } from '@better-effect/zf-model';
+import type {
+  FailureClass,
+  PullSnapshot,
+  TrackerComment,
+  TrackerReview,
+} from '@better-effect/zf-model';
 import { TrackerError } from '@better-effect/zf-model';
 import type { LabelChange, TrackerPort } from '@better-effect/zf-ports';
 
@@ -56,5 +61,36 @@ export function pullLabelBook(
       const kept = of(pr).filter((label) => !change.remove.includes(label));
       held.set(pr, [...kept, ...change.add.filter((label) => !kept.includes(label))]);
     },
+  };
+}
+
+export function ownComment(input: {
+  readonly id: number;
+  readonly url: string;
+  readonly author: string;
+  readonly at: string;
+  readonly body: string;
+}): TrackerComment {
+  const { id, url, author, at, body } = input;
+  return { id, url, author, createdAt: at, updatedAt: at, body, trusted: true };
+}
+
+export function ownReview(input: {
+  readonly id: number;
+  readonly author: string;
+  readonly pull: PullSnapshot;
+  readonly body: string;
+  readonly at: string;
+}): TrackerReview {
+  const { id, author, pull, body, at } = input;
+  return {
+    id,
+    author,
+    state: 'COMMENTED',
+    commitId: pull.headSha,
+    body,
+    submittedAt: at,
+    url: `${pull.url}#pullrequestreview-${String(id)}`,
+    trusted: true,
   };
 }

@@ -90,6 +90,7 @@ function comment(id: number, ageMs: number, body: string) {
     createdAt: at,
     updatedAt: at,
     body,
+    trusted: true,
   };
 }
 

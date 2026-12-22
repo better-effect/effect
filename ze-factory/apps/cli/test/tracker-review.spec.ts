@@ -39,6 +39,7 @@ describe('tracker review reads: unit tests generated from this BDD description: 
   const portOn = (gh: Command): TrackerPort =>
     trackerPort({
       repository: REPOSITORY,
+      trustedLogins: [],
       command: gh,
       git: ['git'],
       mainClone: '/main',

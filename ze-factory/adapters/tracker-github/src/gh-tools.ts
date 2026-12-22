@@ -1,8 +1,10 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
+import type { AuthorTrust } from '@better-effect/tools-pick';
 import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
-import { decodeAll, linesOf, toComment, unreadable } from './tracker-decode.ts';
+import { toComment } from './author-decode.ts';
+import { decodeAll, linesOf, unreadable } from './tracker-decode.ts';
 
 export const BODY_FILE = '{body-file}';
 
@@ -15,6 +17,7 @@ export type GhRun = (args: readonly string[], options: GhRunOptions) => Op<strin
 export interface GhContext {
   readonly run: GhRun;
   readonly repository: string;
+  readonly trust: AuthorTrust;
 }
 
 export interface GhTools {
@@ -84,7 +87,7 @@ export function recovering<A, B>(
 }
 
 export function ghTools(context: GhContext): GhTools {
-  const { run, repository } = context;
+  const { run, repository, trust } = context;
   const api = `repos/${repository}`;
   const [owner = '', name = ''] = repository.split('/');
   const read = (args: readonly string[]): Op<string, TrackerError> => run(args, { write: false });
@@ -110,7 +113,7 @@ export function ghTools(context: GhContext): GhTools {
   const commentsOf: GhTools['commentsOf'] = (n, since) => {
     const from = since === undefined ? '' : `since=${since}&`;
     const path = `${api}/issues/${String(n)}/comments?${from}per_page=100`;
-    return pagedRows('comments', path, (lines) => decodeAll(lines, toComment));
+    return pagedRows('comments', path, (lines) => decodeAll(lines, (row) => toComment(row, trust)));
   };
   const headOf: GhTools['headOf'] = (pr) =>
     op<{ errors: TrackerError }>('head-of')(async (ctx) => {

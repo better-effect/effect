@@ -60,6 +60,7 @@ function commentOf(author: string, body: string, ago: number, id: number): Track
     createdAt: at,
     updatedAt: at,
     body,
+    trusted: true,
   };
 }
 

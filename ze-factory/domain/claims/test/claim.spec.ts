@@ -138,6 +138,8 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       mergeState: 'clean',
       branch: 'issue-7',
       headSha: 'd'.repeat(40),
+      headRepository: 'octo/repo',
+      trusted: true,
       checks: [],
       reviews: [],
       reviewComments: [],

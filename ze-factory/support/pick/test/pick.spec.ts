@@ -20,6 +20,7 @@ import {
   vendorOf,
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
+import { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
 import { PULL_FIELDS, toPull, trackerDetails } from '../src/tracker.ts';
 import { BOARD_MAX_AGE } from '../src/cache.ts';
 import { PickError } from '../src/gh-support.ts';
@@ -1061,5 +1062,35 @@ describe('pick eligibility', () => {
       'scope:tools',
     ]);
     expect(toPull(row).labels).toStrictEqual([]);
+  });
+});
+
+const TRUST = Object.freeze({ trustedLogins: Object.freeze(['Octo-Bot', 'dev2']) });
+
+describe('author-trust: unit tests generated from this BDD description: Given the login and the author association of a comment, a review or a pull request and the trusted logins of the config, When the runner asks whether the author is trusted, Then the associations OWNER, MEMBER and COLLABORATOR and every listed login in any case are trusted, every other author is not, and an empty login is never trusted', () => {
+  it('[PK-60] the associations of the team and a login of the config in another case are trusted (valid)', () => {
+    expect(TRUSTED_ASSOCIATIONS).toEqual(['OWNER', 'MEMBER', 'COLLABORATOR']);
+    for (const association of TRUSTED_ASSOCIATIONS)
+      expect(isTrustedAuthor({ login: 'someone', association }, NO_TRUSTED_LOGINS)).toBe(true);
+    expect(isTrustedAuthor({ login: 'member', association: 'member' }, NO_TRUSTED_LOGINS)).toBe(
+      true,
+    );
+    expect(isTrustedAuthor({ login: 'octo-bot', association: 'NONE' }, TRUST)).toBe(true);
+    expect(isTrustedAuthor({ login: 'DEV2', association: 'NONE' }, TRUST)).toBe(true);
+  });
+
+  it('[PK-61] an outsider, a contributor, an unknown association and an unlisted login are not trusted (invalid)', () => {
+    for (const association of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'MANNEQUIN', ''])
+      expect(isTrustedAuthor({ login: 'someone', association }, TRUST)).toBe(false);
+    expect(isTrustedAuthor({ login: 'octo', association: 'NONE' }, TRUST)).toBe(false);
+    expect(isTrustedAuthor({ login: 'octo-bot-2', association: 'NONE' }, TRUST)).toBe(false);
+  });
+
+  it('[PK-62] an empty login is never trusted, even with the association of a member or a blank entry in the list (exceptional)', () => {
+    expect(isTrustedAuthor({ login: '', association: 'OWNER' }, NO_TRUSTED_LOGINS)).toBe(false);
+    expect(
+      isTrustedAuthor({ login: '', association: 'NONE' }, { trustedLogins: Object.freeze(['']) }),
+    ).toBe(false);
+    expect(NO_TRUSTED_LOGINS.trustedLogins).toEqual([]);
   });
 });

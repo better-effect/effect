@@ -13,6 +13,8 @@ export function samplePull(number: number, patch: Partial<PullSnapshot> = {}): P
     mergeState: 'clean',
     branch: `issue-${String(SAMPLE_ISSUE)}`,
     headSha: SAMPLE_SHA,
+    headRepository: SAMPLE_REPOSITORY,
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

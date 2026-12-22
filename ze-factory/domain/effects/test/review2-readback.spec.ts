@@ -17,6 +17,7 @@ function commentOf(id: number, body: string, author = LOGIN): TrackerComment {
     createdAt: '2026-12-18T09:58:00Z',
     updatedAt: '2026-12-18T09:58:00Z',
     body,
+    trusted: true,
   };
 }
 

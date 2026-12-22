@@ -35,7 +35,7 @@ function comment(
   url = `https://example.test/${String(id)}`,
 ): TrackerComment {
   const at = `2026-12-18T10:00:${String(id).padStart(2, '0')}Z`;
-  return { id, url, author: LOGIN, createdAt: at, updatedAt: at, body };
+  return { id, url, author: LOGIN, createdAt: at, updatedAt: at, body, trusted: true };
 }
 
 function review(patch: Partial<TrackerReview>): TrackerReview {
@@ -47,6 +47,7 @@ function review(patch: Partial<TrackerReview>): TrackerReview {
     body: '',
     submittedAt: '2026-12-18T10:00:00Z',
     url: 'https://example.test/r',
+    trusted: true,
     ...patch,
   };
 }
@@ -66,6 +67,8 @@ function pullOf(
     mergeState: 'clean',
     branch: `issue-${String(SAMPLE_ISSUE)}`,
     headSha: HEAD,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews,
     reviewComments: [],

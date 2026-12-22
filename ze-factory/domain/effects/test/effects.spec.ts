@@ -564,6 +564,8 @@ function openPull(number: number) {
     mergeState: 'clean',
     branch: `issue-${String(ISSUE)}`,
     headSha: SAMPLE_SHA,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

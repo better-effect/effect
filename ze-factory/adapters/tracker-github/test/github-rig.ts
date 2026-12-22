@@ -66,6 +66,7 @@ export function githubContractRig(): GithubRig {
     });
   const port = trackerPort({
     repository: REPOSITORY,
+    trustedLogins: [],
     command: ['gh'],
     git: ['git'],
     mainClone: '/main',
