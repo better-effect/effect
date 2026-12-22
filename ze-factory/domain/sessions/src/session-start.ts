@@ -185,6 +185,10 @@ export function startSession(deps: SessionDeps, given: StartInput): Op<StartResu
     if (deps.harnessOf(given.harness) === undefined) {
       return notStarted(unregisteredWhy(given.harness));
     }
+    const harness = deps.harnessOf(given.harness);
+    const keyed =
+      harness === undefined ? undefined : await ctx.use(placeKeyStop(deps, given, harness));
+    if (keyed !== undefined) return keyed;
     const sight = await ctx.use(liveCore(deps, given.coreId));
     const input: StartInput = { ...given, coreId: sight.id };
     const place = await ctx.use(reopened(deps, input.slot));
@@ -195,6 +199,34 @@ export function startSession(deps: SessionDeps, given: StartInput): Op<StartResu
     if (!agent.go) return agent.result;
     return ctx.use(proveAndMark(deps, input));
   });
+}
+
+function placeKeyStop(
+  deps: SessionDeps,
+  input: StartInput,
+  harness: HarnessPlugin,
+): Op<StartResult | undefined, StateError> {
+  return op<{ errors: StateError }>('start-place-keys')(
+    async (ctx): Promise<StartResult | undefined> => {
+      for (const file of harness.auth.placeKeyFiles(input.place.root)) {
+        const read = await ctx.use(tried(deps.readText(file)));
+        const kind = !read.ok ? 'unreadable' : harness.auth.placeKeyKind(read.value ?? '');
+        if (read.ok && read.value === undefined) continue;
+        if (kind === 'clean') continue;
+        const why =
+          kind === 'key'
+            ? `the place sets an API key in ${file}`
+            : `the project settings ${file} cannot be read`;
+        deps.log.event({
+          slot: input.slot,
+          event: 'start-place-key',
+          detail: { file, kind },
+        });
+        return { start: 'needs-person', why, screen: why };
+      }
+      return undefined;
+    },
+  );
 }
 
 function vacate(deps: SessionDeps, slot: string, sight: CoreSight): Op<Mid, StateError> {

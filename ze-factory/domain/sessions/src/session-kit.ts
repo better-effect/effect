@@ -51,10 +51,8 @@ export const PROOF_MS = 10_000;
 export const EXIT_WAIT_MS = 20_000;
 export const POLL_MS = 1_000;
 export const SHELL_WAIT_MS = 15_000;
-export const DIALOG_SETTLE_MS = 3_000;
 export const DIALOG_PROBE_MS = 10_000;
 export const HARNESS_APPEAR_MS = 5_000;
-export const MAX_START_DIALOGS = 3;
 export const RETRY_START_MS = 300_000;
 export const WHY_MAX = 200;
 

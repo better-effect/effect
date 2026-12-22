@@ -6,6 +6,7 @@ import { codexHarness } from '../src/codex.ts';
 const NOW = Date.parse('2026-12-20T10:00:00Z');
 
 const FIXTURES: KitFixtures = {
+  unusable: [],
   version: {
     outputs: { 'codex --version': { stdout: 'codex-cli 0.178.0\n' } },
     expected: '0.178.0',
@@ -52,10 +53,10 @@ const FIXTURES: KitFixtures = {
 
 const CASES = harnessContractCases(codexHarness, FIXTURES);
 
-describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-five cases and each case passes (HC-codex-01..26)', () => {
-  it('[HC-codex-ids] the plugin gets the twenty-six cases, numbered 01 to 26 (valid)', () => {
+describe('codex contract: unit tests generated from this BDD description: Given the contract kit and the Codex plugin, When each kit case runs against the plugin with the words of its command outputs, Then the plugin gets the twenty-seven cases and each case passes (HC-codex-01..27)', () => {
+  it('[HC-codex-ids] the plugin gets the twenty-seven cases, numbered 01 to 27 (valid)', () => {
     expect(CASES.map((each) => each.id)).toStrictEqual(
-      Array.from({ length: 26 }, (_, index) => `HC-codex-${String(index + 1).padStart(2, '0')}`),
+      Array.from({ length: 27 }, (_, index) => `HC-codex-${String(index + 1).padStart(2, '0')}`),
     );
   });
 

@@ -26,52 +26,41 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('registry: unit tests generated from this BDD description: Given the factories of the four harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are claude, codex, opencode and grok once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped and every service name of every registered harness has exactly one owner and a name that only looks like it has none (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07, ZFR-08), and no binary or process name belongs to two plugins (ZFR-09)', () => {
-  it('[ZFR-01] the ids of the plugins are claude, codex, opencode and grok, once each, and the herdr session host is listed (valid)', () => {
+describe('registry: unit tests generated from this BDD description: Given the factories of the registered harnesses and the probe host, When the plugins, the OTel targets, the usage entries and the denied variables are built, Then the ids are the ids of the factories once each, each target and entry belongs to its plugin, an empty list gives no denied variable, a factory that touches the probe host is counted, a duplicate id is a CheckFailed that names the id, and the setup orders keep the two known orders first and append every other target in registry order, so none is dropped and every service name of every registered harness has exactly one owner and a name that only looks like it has none (ZFR-01, ZFR-02, ZFR-03, ZFR-04, ZFR-06, ZFR-07, ZFR-08), no binary or process name belongs to two plugins (ZFR-09), and a fifth factory needs no other edit of the tests (ZFR-10)', () => {
+  it('[ZFR-01] the ids of the plugins are the ids of the registered factories, once each, and the four known harnesses and the herdr session host are in the lists (valid)', () => {
     const found = pluginsOf(probeHost());
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
-    expect(found.value.map((plugin) => plugin.id)).toStrictEqual([
-      'claude',
-      'codex',
-      'opencode',
-      'grok',
-    ]);
-    expect(HARNESSES).toHaveLength(4);
+    const ids = found.value.map((plugin) => plugin.id);
+    expect(ids).toStrictEqual(HARNESSES.map((factory) => factory(probeHost()).id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toStrictEqual(expect.arrayContaining(['claude', 'codex', 'opencode', 'grok']));
     expect(Object.keys(SESSION_HOSTS)).toStrictEqual(['herdr']);
   });
 
-  it('[ZFR-02] the targets give the four display names, and the entries give each harness its vendor and its own service (valid)', () => {
+  it('[ZFR-02] each target and each usage entry belongs to its plugin, and each service of a plugin has that plugin as its only owner (valid)', () => {
     const found = pluginsOf(probeHost());
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
-    expect(targetsOf(found.value).map((target) => target.displayName)).toStrictEqual([
-      'Claude Code',
-      'Codex',
-      'OpenCode',
-      'Grok',
-    ]);
-    expect(telemetryOf(found.value).map((entry) => entry.harness)).toStrictEqual([
-      'claude',
-      'codex',
-      'opencode',
-      'grok',
-    ]);
+    expect(targetsOf(found.value).map((target) => target.displayName)).toStrictEqual(
+      found.value.map((plugin) => plugin.displayName),
+    );
+    expect(telemetryOf(found.value).map((entry) => entry.harness)).toStrictEqual(
+      found.value.map((plugin) => plugin.id),
+    );
     expect(OTEL_TARGETS).toStrictEqual(targetsOf(found.value));
-    expect(OTEL_ENTRIES.map((entry) => entry.vendor)).toStrictEqual([
-      'anthropic',
-      'openai',
-      'opencode',
-      'xai',
-    ]);
+    expect(OTEL_ENTRIES.map((entry) => entry.vendor)).toStrictEqual(
+      found.value.map((plugin) => plugin.usage.vendor),
+    );
     const owners = (service: string): readonly string[] =>
       OTEL_ENTRIES.filter(
         (entry) => entry.logs?.ownsService(service) === true || entry.traces?.service === service,
       ).map((entry) => entry.harness);
-    expect(owners('claude-code')).toStrictEqual(['claude']);
-    expect(owners('codex-app-server')).toStrictEqual(['codex']);
-    expect(owners('opencode')).toStrictEqual(['opencode']);
-    expect(owners('grok-cli')).toStrictEqual(['grok']);
+    for (const plugin of found.value) {
+      for (const service of plugin.usage.services) {
+        expect(owners(service)).toStrictEqual([plugin.id]);
+      }
+    }
   });
 
   it('[ZFR-03] an empty list gives no denied variable, the four factories give the union, and a factory that touches the probe host is counted (invalid)', () => {
@@ -172,5 +161,21 @@ describe('registry: unit tests generated from this BDD description: Given the fa
       reasons.push((await each.run()) ?? 'passed');
     }
     expect(reasons).toStrictEqual(['the name "grok" is listed by grok and pi']);
+  });
+
+  it('[ZFR-10] a fake fifth factory in a local list passes pluginsOf, the registry kit and the per-plugin kit checks with no other edit (valid)', async () => {
+    const fifth: HarnessFactory = () => fakeHarness('pi');
+    const list = [...HARNESSES, fifth];
+    const found = pluginsOf(probeHost(), list);
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect(found.value.map((plugin) => plugin.id)).toStrictEqual([
+      ...HARNESSES.map((factory) => factory(probeHost()).id),
+      'pi',
+    ]);
+    expect(targetsOf(found.value).at(-1)?.displayName).toBe(found.value.at(-1)?.displayName);
+    for (const each of registryContractCases(list)) {
+      expect(await each.run()).toBeUndefined();
+    }
   });
 });

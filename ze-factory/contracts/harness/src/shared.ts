@@ -9,6 +9,7 @@ import type {
   HarnessPlugin,
   HarnessStartInput,
   ModelProof,
+  PlaceKeyKind,
   SandboxSupport,
 } from './contract.ts';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
@@ -52,6 +53,8 @@ export interface PluginSeed {
   readonly loginFix: string;
   readonly keyVariables: readonly string[];
   readonly deniedVariables?: DeniedVariables;
+  readonly placeKeyFiles?: (root: string) => readonly string[];
+  readonly placeKeyKind?: (text: string) => PlaceKeyKind;
   readonly loginKind: () => Op<LoginKind>;
   readonly modelList: () => Op<readonly string[]>;
   readonly normalize?: (model: string) => string;
@@ -91,6 +94,8 @@ export function pluginOf(seed: PluginSeed): HarnessPlugin {
       loginFix: seed.loginFix,
       keyVariables: seed.keyVariables,
       deniedVariables: seed.deniedVariables ?? NO_DENIED,
+      placeKeyFiles: seed.placeKeyFiles ?? noFiles,
+      placeKeyKind: seed.placeKeyKind ?? cleanKind,
     },
     models: { list: seed.modelList, normalize: seed.normalize ?? identity, proof: seed.proof },
     session: {
@@ -111,6 +116,14 @@ const INTERRUPT: readonly string[] = Object.freeze(['ctrl+c']);
 const INTERRUPT_TWICE: readonly string[] = Object.freeze(['ctrl+c', 'ctrl+c']);
 export const EXIT_TWICE: readonly (readonly string[])[] = Object.freeze([INTERRUPT_TWICE]);
 export const EXIT_ONCE: readonly (readonly string[])[] = Object.freeze([INTERRUPT]);
+
+function noFiles(): readonly string[] {
+  return [];
+}
+
+function cleanKind(): PlaceKeyKind {
+  return 'clean';
+}
 
 export function noEnv(): Readonly<Record<string, string>> {
   return {};

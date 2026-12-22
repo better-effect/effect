@@ -7,7 +7,7 @@ For a person who runs agent sessions on their own machine next to the owner's te
 - Write access to `better-effect/effect` for your GitHub account. Run `gh auth login`, then check that `gh auth status` is green.
 - Node 24 or newer and pnpm, at the version of `ai-sdlc/repository/setup/toolchain.md`.
 - herdr-core (the `hc` command). `hc server status --json` must show that the server runs. If you used the old Herdr terminal program, remove its hooks: `herdr integration uninstall <harness>` for each harness.
-- At least one harness, logged in with a subscription: Claude Code, Codex, OpenCode or Grok. The runner leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
+- At least one harness, logged in with a subscription: Claude Code, Codex or Grok. OpenCode is not usable yet: it gives no proof of the model, no status and no token report, so the runner leaves it out. The runner leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
 - The local telemetry collector: `pnpm setup-otel` (`telemetry.md`).
 - The per-machine steps in `prerequisites.md`: the clone and the clean-room reference.
 

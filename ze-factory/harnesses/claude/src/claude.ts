@@ -6,7 +6,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { StateError, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import { tried } from '@better-effect/zf-model';
-import type { Dialog, HarnessFactory, HarnessHost } from '@better-effect/zf-harness-contract';
+import type { Dialog, HarnessFactory } from '@better-effect/zf-harness-contract';
 import {
   anyLineProof,
   EXIT_TWICE,
@@ -17,6 +17,7 @@ import {
 } from '@better-effect/zf-harness-contract';
 import { claudeTarget, claudeTelemetry } from './otel/index.ts';
 import { CLAUDE_BINARY } from './binary.ts';
+import { claudeSettingsPath } from './settings-path.ts';
 
 export const CLAUDE_DOCS = 'https://code.claude.com/docs/en/setup';
 export const CLAUDE_KEY_VARIABLES: readonly string[] = Object.freeze([
@@ -39,18 +40,18 @@ export const CLAUDE_DENIED: DeniedVariables = Object.freeze({
   ]),
   prefixes: Object.freeze(['CLAUDE_CODE_']),
 });
-export const CLAUDE_DIALOGS: readonly Dialog[] = Object.freeze([
+export const CLAUDE_START_SCREENS: readonly Dialog[] = Object.freeze([
   Object.freeze({
     name: 'trust-folder',
     patterns: Object.freeze([/Do you trust the files in this folder/u]),
-    keys: Object.freeze(['enter']),
     when: 'start',
+    step: 'Claude Code asks to trust this folder. Do the one-time trust step in ai-sdlc/humans-readme/prerequisites.md.',
   } satisfies Dialog),
   Object.freeze({
     name: 'bypass-warning',
     patterns: Object.freeze([/Bypass Permissions mode/u, /Yes, I accept/u]),
-    keys: Object.freeze(['down', 'enter']),
     when: 'start',
+    step: 'Claude Code asks to accept the bypass mode. Do the one-time bypass step in ai-sdlc/humans-readme/prerequisites.md.',
   } satisfies Dialog),
 ]);
 
@@ -93,11 +94,6 @@ function login(exec: Exec, settings: Op<string | undefined, StateError>): Op<Log
   });
 }
 
-export function claudeSettingsPath(host: Pick<HarnessHost, 'env' | 'userHome'>): string {
-  const named = (host.env['CLAUDE_CONFIG_DIR'] ?? '').trim();
-  return path.join(named === '' ? path.join(host.userHome, '.claude') : named, 'settings.json');
-}
-
 export const claudeHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'claude',
@@ -109,6 +105,11 @@ export const claudeHarness: HarnessFactory = (host) =>
     keyVariables: CLAUDE_KEY_VARIABLES,
     deniedVariables: CLAUDE_DENIED,
     loginKind: () => login(host.exec, host.readText(claudeSettingsPath(host))),
+    placeKeyFiles: (root) => [
+      path.join(root, '.claude', 'settings.json'),
+      path.join(root, '.claude', 'settings.local.json'),
+    ],
+    placeKeyKind: (text) => claudeSettingsKind(text),
     modelList: () =>
       op('claude-models')(async () => Promise.resolve(host.listedModels(CLAUDE_MODEL_ID))),
     proof: anyLineProof(['claude-']),
@@ -122,7 +123,7 @@ export const claudeHarness: HarnessFactory = (host) =>
       ...addDirsOf(place),
     ],
     startEnv: noEnv,
-    dialogs: CLAUDE_DIALOGS,
+    dialogs: CLAUDE_START_SCREENS,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'none',

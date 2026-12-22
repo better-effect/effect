@@ -107,7 +107,7 @@ function readerOver(found: Scripted, times: number[]) {
   });
 }
 
-describe('director reader: unit tests generated from this BDD description: Given the telemetry reader port that the director holds, When read or usage runs for a run of a slot, Then the row of the slot and the sums of its tokens and cost come back, the clock is read once for each call, and a failed report, a lost command, a run id without a time or no run at all gives no-data and unknown values without a throw (DRD-01, DRD-02, DRD-03, DRD-04, DRD-05, DRD-06, DRD-07, DRD-08, DRD-09, DRD-10)', () => {
+describe('director reader: unit tests generated from this BDD description: Given the telemetry reader port that the director holds, When read or usage runs for a run of a slot, Then the row of the slot and the sums of its tokens and cost come back, the clock is read once for each call, and a failed report, a lost command, a run id without a time or no run at all gives no-data and unknown values without a throw (DRD-01, DRD-02, DRD-03, DRD-04, DRD-05, DRD-06, DRD-07, DRD-08, DRD-09, DRD-10, DRR-01, DRR-02)', () => {
   it('[DRD-01] read gives the row of the slot of the run, and the command gets the window from the clock (valid)', async () => {
     const found = scripted({ stdout: reportOf(SMALL) });
     const reader = readerOver(found, [RUN_START + 5 * MINUTE]);
@@ -263,5 +263,23 @@ describe('director reader: unit tests generated from this BDD description: Given
     const broken = readerOver(scripted({ stdout: '{' }), []);
     const none = await run(broken.usage({ agentId: AGENT, runId: RUN, endedAt: RUN_START }));
     expect(none).toStrictEqual({ kind: 'ok', value: gapUsage('no-telemetry', 'unknown') });
+  });
+
+  it('[DRR-01] a row of the previous session that began before the run and ended after its start is not summed (invalid)', async () => {
+    const earlier: ReportFacts = {
+      ...SMALL,
+      first: RUN_START - 5 * MINUTE,
+      last: RUN_START + MINUTE,
+    };
+    const reader = readerOver(scripted({ stdout: reportOf(earlier) }), []);
+    const result = await run(reader.usage({ agentId: AGENT, runId: RUN }));
+    expect(result).toStrictEqual({ kind: 'ok', value: gapUsage('no-telemetry', 'unknown') });
+  });
+
+  it('[DRR-02] a row that begins exactly at the start of the run is summed (valid)', async () => {
+    const edge: ReportFacts = { ...SMALL, first: RUN_START, last: RUN_START + MINUTE };
+    const reader = readerOver(scripted({ stdout: reportOf(edge) }), []);
+    const result = await run(reader.usage({ agentId: AGENT, runId: RUN }));
+    expect(result.kind === 'ok' ? result.value.usage : '').toBe('reported');
   });
 });

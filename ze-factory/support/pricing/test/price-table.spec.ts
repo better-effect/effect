@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { parsePrices, priceOf, readPrices } from '../src/index.ts';
+import { PRICE_AGE_DAYS, parsePrices, priceAgeDays, priceOf, readPrices } from '../src/index.ts';
 
 const dirs: string[] = [];
 
@@ -155,5 +155,22 @@ describe('price table: unit tests generated from this BDD description: Given a p
     expect(
       parsePrices({ checked: '2026-12-21', models: { 'claude-w': { ...rows, cacheWrite: '2' } } }),
     ).toBeUndefined();
+  });
+
+  it('[PRA-01] a table checked 30 days before now is 30 days old and under the limit (valid)', () => {
+    const now = Date.parse('2027-01-20T12:00:00Z');
+    expect(priceAgeDays({ checked: '2026-12-21', models: {} }, now)).toBe(30);
+    expect(PRICE_AGE_DAYS).toBe(90);
+  });
+
+  it('[PRA-02] a table checked 91 days before now is 91 days old (invalid)', () => {
+    const now = Date.parse('2027-03-22T00:00:00Z');
+    expect(priceAgeDays({ checked: '2026-12-21', models: {} }, now)).toBe(91);
+  });
+
+  it('[PRA-03] a bad date gives undefined and a date in the future gives 0 (exceptional)', () => {
+    const now = Date.parse('2026-12-22T00:00:00Z');
+    expect(priceAgeDays({ checked: 'soon', models: {} }, now)).toBeUndefined();
+    expect(priceAgeDays({ checked: '2027-02-01', models: {} }, now)).toBe(0);
   });
 });

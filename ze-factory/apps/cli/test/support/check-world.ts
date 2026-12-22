@@ -97,12 +97,14 @@ function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
   });
 }
 
+const ANY_TEXT = /\S/u;
+
 function harnessesOf(over: WorldOverrides): readonly HarnessPlugin[] {
   const seeds: Record<HarnessID, FakeSeed> = {
-    claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'] },
-    codex: { models: ['gpt-6-luna', 'gpt-6-sol'] },
-    opencode: { version: null },
-    grok: { version: null },
+    claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'], modelProof: ANY_TEXT },
+    codex: { models: ['gpt-6-luna', 'gpt-6-sol'], modelProof: ANY_TEXT },
+    opencode: { version: null, modelProof: ANY_TEXT },
+    grok: { version: null, modelProof: ANY_TEXT },
   };
   return fakeHarnesses(
     Object.fromEntries(

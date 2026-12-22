@@ -11,7 +11,6 @@ export type LaunchCause =
   | 'start-exited';
 export type DialogOutcome =
   | { readonly kind: 'released' }
-  | { readonly kind: 'answered'; readonly dialog: string }
   | { readonly kind: 'still-blocked' }
   | { readonly kind: 'waiting-person'; readonly since: number }
   | { readonly kind: 'failed'; readonly cause: 'blocked-dialog' };

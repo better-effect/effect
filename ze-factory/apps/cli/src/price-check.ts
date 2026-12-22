@@ -1,7 +1,7 @@
 import { CheckFailed } from '@better-effect/zf-model';
 import type { HarnessID } from '@better-effect/zf-model';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { priceOf } from '@better-effect/zf-pricing';
+import { PRICE_AGE_DAYS, priceAgeDays, priceOf } from '@better-effect/zf-pricing';
 import type { PriceTable, PricingError } from '@better-effect/zf-pricing';
 import type { SyncResult } from '@better-effect/kernel';
 import { lineOf } from './check-line.ts';
@@ -21,6 +21,7 @@ export interface PriceCheckInput {
   readonly file: string;
   readonly allowUnpriced: boolean;
   readonly plugins: readonly HarnessPlugin[];
+  readonly now?: number;
 }
 
 export interface PriceCheck {
@@ -94,6 +95,22 @@ function tokenLine(input: PriceCheckInput): CheckLine {
   );
 }
 
+function ageLine(input: PriceCheckInput): readonly CheckLine[] {
+  const { prices, now } = input;
+  if (prices.kind !== 'ok' || now === undefined) return [];
+  const age = priceAgeDays(prices.value, now);
+  return age === undefined || age <= PRICE_AGE_DAYS
+    ? []
+    : [
+        lineOf(
+          '12',
+          'prices age',
+          'WARN',
+          `the price table was checked ${String(age)} days ago; check the vendor pages`,
+        ),
+      ];
+}
+
 export function priceCheck(input: PriceCheckInput): PriceCheck {
   const missing = unpricedOf(input, modelsOf(input));
   const line = pricesLine(input, missing);
@@ -106,7 +123,7 @@ export function priceCheck(input: PriceCheckInput): PriceCheck {
         })
       : undefined;
   return {
-    lines: [line, tokenLine(input)],
+    lines: [line, tokenLine(input), ...ageLine(input)],
     refusal,
     checked: input.prices.kind === 'ok' ? input.prices.value.checked : 'unknown',
   };
