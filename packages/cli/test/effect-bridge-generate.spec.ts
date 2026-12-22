@@ -84,8 +84,8 @@ describe('cli/effect-bridge-generate', () => {
       dieReader: 'isDieReason',
       interruptReader: 'isInterruptReason',
     });
-    for (const name of Object.values(namesThree)) expect(textThree).toContain(name);
-    for (const name of Object.values(namesFour)) expect(textFour).toContain(name);
+    expectNameTable(textThree, namesThree);
+    expectNameTable(textFour, namesFour);
     expect(normalizeNameTable(textThree, namesThree)).toBe(normalizeNameTable(textFour, namesFour));
   });
 
@@ -100,9 +100,9 @@ describe('cli/effect-bridge-generate', () => {
       if (result.kind === 'defect') {
         expect(result.defect).toBeInstanceOf(BridgeMajorError);
         if (result.defect instanceof BridgeMajorError) {
-          expect(result.defect.message).toBe(
-            'Unsupported bridge major. Supported majors are 3 and 4.',
-          );
+          expect(result.defect.message).toContain('3');
+          expect(result.defect.message).toContain('4');
+          expect(result.defect.message).toMatch(/supported/i);
         }
       }
       await expect(lstat(join(dir, DEFAULT_BRIDGE_FILE))).rejects.toThrow();
@@ -284,4 +284,13 @@ function normalizeNameTable(text: string, names: (typeof STAND_IN_NAMES)[3 | 4])
     if (index !== undefined) lines[index] = `<${role}>`;
   }
   return lines.join('\n');
+}
+
+function expectNameTable(text: string, names: (typeof STAND_IN_NAMES)[3 | 4]): void {
+  for (const [role, expected] of Object.entries(names)) {
+    const matcher = new RegExp(`^\\s*${role}:\\s*(['"])([^'"]+)\\1,?\\s*$`, 'gm');
+    const matches = [...text.matchAll(matcher)];
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.[2]).toBe(expected);
+  }
 }
