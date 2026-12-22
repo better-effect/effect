@@ -2,7 +2,8 @@ import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import type { AuthorTrust } from '@better-effect/tools-pick';
-import type { TrackerComment, TrackerError } from '@better-effect/zf-model';
+import { TrackerError } from '@better-effect/zf-model';
+import type { TrackerComment } from '@better-effect/zf-model';
 import { toComment } from './author-decode.ts';
 import { decodeAll, linesOf, unreadable } from './tracker-decode.ts';
 
@@ -38,6 +39,7 @@ export interface GhTools {
     what: string,
     args: readonly string[],
     decode: (lines: readonly unknown[]) => readonly A[] | undefined,
+    refuse?: (lines: readonly unknown[]) => string | undefined,
   ) => Op<readonly A[], TrackerError>;
   readonly pagedRows: <A>(
     what: string,
@@ -102,9 +104,20 @@ export function ghTools(context: GhContext): GhTools {
       const value = parsed.kind === 'ok' ? decode(parsed.value) : undefined;
       return value === undefined ? ctx.fail(unreadable(what, false)) : value;
     });
-  const rows: GhTools['rows'] = (what, args, decode) =>
+  const rows: GhTools['rows'] = (what, args, decode, refuse) =>
     op<{ errors: TrackerError }>('tracker-rows')(async (ctx) => {
       const lines = linesOf(await ctx.use(read(args)));
+      const refused = lines === undefined ? undefined : refuse?.(lines);
+      if (refused !== undefined) {
+        return ctx.fail(
+          new TrackerError({
+            message: refused,
+            class: 'unrecognized',
+            status: undefined,
+            write: false,
+          }),
+        );
+      }
       const value = lines === undefined ? undefined : decode(lines);
       return value ?? ctx.fail(unreadable(what, false));
     });

@@ -52,18 +52,16 @@ describe('the findings of the preflight gate: unit tests generated from this BDD
     });
   });
 
-  it('[GFD-06] a failed tools:pr-size whose log cannot be read is a finding with no plan-gap exit (exceptional)', async () => {
+  it('[GFD-06] a failed tools:pr-size whose log cannot be read is a fault of the runner and gives no plan-gap exit (exceptional)', async () => {
     const stdout = GOOD_PREFLIGHT.replace('repository  3.0s  ok', 'repository  3.0s  FAIL');
     const { result } = await gate({
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
       files: { [LINT_FILE]: '✖ nx run tools:pr-size\n  full log: /size.log' },
     });
-    expect(result).toMatchObject({
-      kind: 'follow-up',
-      findings: [
-        { what: 'the group repository failed' },
-        { what: 'the task tools:pr-size failed', logs: ['/size.log'], exit: undefined },
-      ],
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: preflight: the log of the task tools:pr-size cannot be read: /size.log',
     });
   });
 

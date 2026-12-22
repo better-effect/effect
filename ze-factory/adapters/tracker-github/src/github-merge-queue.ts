@@ -10,6 +10,7 @@ import { decodeAll, textField, toGroupRun, toQueueState, unreadable } from './tr
 const QUEUE_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}';
 const GROUP_RUN_LIMIT = 50;
+const PAGE_LIMIT = 100;
 const TIME_TEXT: Readonly<RegExp> = Object.freeze(/^[0-9TZ:.+-]+$/u);
 const ENQUEUE_MUTATION =
   'mutation($id:ID!,$sha:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}){mergeQueueEntry{state}}}';
@@ -17,7 +18,8 @@ const ENQUEUE_MUTATION =
 function groupJq(pr: number, removedAt: string): string {
   const pick = `select((.head_branch // "") | test("^gh-readonly-queue/.+/pr-${String(pr)}-")) | select(.created_at <= "${removedAt}")`;
   const shape = '{name: (.name // ""), conclusion: (.conclusion // "pending"), runId: .id}';
-  return `[.workflow_runs[] | ${pick}] | (max_by(.created_at) | .head_branch) as $newest | limit(${String(GROUP_RUN_LIMIT)}; .[] | select(.head_branch == $newest) | ${shape})`;
+  const found = `(max_by(.created_at) | .head_branch) as $newest | limit(${String(GROUP_RUN_LIMIT)}; .[] | select(.head_branch == $newest) | ${shape})`;
+  return `.workflow_runs as $all | [$all[] | ${pick}] as $hits | if ($hits | length) == 0 and ($all | length) >= ${String(PAGE_LIMIT)} then {notFound: ($all | length)} else ($hits | ${found}) end`;
 }
 
 export function githubMergeQueue(context: GhContext): MergeQueuePort {
@@ -57,6 +59,10 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
               groupJq(pr, removedAt),
             ],
             (lines) => decodeAll(lines, toGroupRun),
+            (lines) =>
+              lines.some((line) => isRecord(line) && 'notFound' in line)
+                ? `the merge group run of PR #${String(pr)} is not among the newest ${String(PAGE_LIMIT)} merge group runs`
+                : undefined,
           ),
         );
       }),

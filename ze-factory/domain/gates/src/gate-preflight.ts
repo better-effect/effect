@@ -68,7 +68,13 @@ interface Found {
   readonly fault: string | undefined;
 }
 
-function sizeOf(size: FailedTask | undefined, text: string): Found {
+interface SizeText {
+  readonly text: string;
+  readonly unreadable: boolean;
+}
+
+function sizeOf(size: FailedTask | undefined, read: SizeText): Found {
+  const { text } = read;
   if (size === undefined) return { findings: [], fault: undefined };
   const logs = fullLogOf(size);
   if (SIZE_VERDICT.test(text)) {
@@ -81,13 +87,20 @@ function sizeOf(size: FailedTask | undefined, text: string): Found {
   if (line !== undefined) {
     return { findings: [], fault: `the task ${PR_SIZE_TASK} failed: ${line.trimEnd()}` };
   }
+  if (read.unreadable) {
+    return {
+      findings: [],
+      fault: `the log of the task ${PR_SIZE_TASK} cannot be read: ${size.fullLog ?? ''}`,
+    };
+  }
   return { findings: [findingOf(`the task ${PR_SIZE_TASK} failed`, logs)], fault: undefined };
 }
 
-function sizeTextOf(g: Gate, text: string, size: FailedTask | undefined): Op<string> {
+function sizeTextOf(g: Gate, text: string, size: FailedTask | undefined): Op<SizeText> {
   return op('gate-size-text')(async (ctx) => {
-    if (size?.fullLog === undefined) return text;
-    return `${(await ctx.use(readOf(g, size.fullLog))) ?? ''}\n${text}`;
+    if (size?.fullLog === undefined) return { text, unreadable: false };
+    const read = await ctx.use(readOf(g, size.fullLog));
+    return { text: `${read ?? ''}\n${text}`, unreadable: read === undefined };
   });
 }
 

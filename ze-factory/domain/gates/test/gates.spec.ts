@@ -492,7 +492,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     for (const [log, why] of cases) {
       const { result } = await gate({
         rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
-        files: { [LINT_FILE]: log },
+        files: { [LINT_FILE]: log, '/a': 'lint output', '/b': 'size output' },
       });
       expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
       expect(whyOf(result)).toBe(why);

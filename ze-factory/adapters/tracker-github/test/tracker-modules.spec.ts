@@ -413,4 +413,18 @@ describe('github tracker modules: unit tests generated from this BDD description
       await settled(githubMergeQueue(context(none.run)).groupRuns(9, '2026-12-18T10:00:00Z')),
     ).toBe('ok:[]');
   });
+
+  it('[ADTG-38] groupRuns says that the run of the group is not among the newest 100 runs when the page is full and no row fits, and the jq names that case (exceptional)', async () => {
+    const note = JSON.stringify({ notFound: 100 });
+    const { run, seen } = scripted([['actions/runs', note]]);
+    const result = await githubMergeQueue(context(run)).groupRuns(9, '2026-12-18T10:00:00Z')({});
+    expect(result.kind).toBe('failure');
+    expect(result.kind === 'failure' ? result.error.message : '').toBe(
+      'the merge group run of PR #9 is not among the newest 100 merge group runs',
+    );
+    expect(result.kind === 'failure' ? result.error.class : '').toBe('unrecognized');
+    const jq = seen[0]?.args[3] ?? '';
+    expect(jq).toContain('{notFound: ($all | length)}');
+    expect(jq).toContain('>= 100');
+  });
 });
