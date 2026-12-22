@@ -2,8 +2,9 @@ import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
+import { issueOfPull, pullsByIssue } from '@better-effect/tools-pick';
 import type { Board } from '@better-effect/zf-model';
-import { closedIssueOf, copyStageLogged, stageRepairOf } from '@better-effect/zf-process-rules';
+import { copyStageLogged, stageRepairOf } from '@better-effect/zf-process-rules';
 import type { CandidatePorts } from './candidate-ports.ts';
 
 export const STAGE_REBUILD_CAP = 5;
@@ -22,10 +23,11 @@ export interface StageDrift {
 
 export function stageKeysOf(board: Board): readonly StageDrift[] {
   const drifts: StageDrift[] = [];
+  const chosen = new Set(pullsByIssue(board.pulls).values());
   for (const pull of board.pulls.toSorted((a, b) => a.number - b.number)) {
-    const issueNumber = closedIssueOf(pull.body);
+    const issueNumber = issueOfPull(pull);
     const issue = board.issues.find((each) => each.number === issueNumber);
-    if (issueNumber === undefined || issue === undefined) continue;
+    if (issueNumber === undefined || issue === undefined || !chosen.has(pull)) continue;
     if (stageRepairOf(issue.labels, pull.labels ?? []).kind === 'none') continue;
     drifts.push({
       issue: issueNumber,

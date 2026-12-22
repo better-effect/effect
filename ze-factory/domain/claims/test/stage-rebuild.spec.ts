@@ -249,4 +249,25 @@ describe('stage rebuild: unit tests generated from this BDD description: Given t
     await rebuild(r, changed);
     expect(r.tracker.pullLabelsOf(61)).toStrictEqual(['stage:red']);
   });
+
+  it('[ADSR-30] the rebuild copies no stage label to an outside PR with Closes #n on line 1 and another branch (invalid)', async () => {
+    const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
+    const outsider = boardPull(61, 7, { branch: 'patch-1', trusted: false });
+    const board = boardOf([redIssue(7)], [outsider]);
+    await rebuild(r, board);
+    expect(stageKeysOf(board)).toStrictEqual([]);
+    expect(r.tracker.calls).toStrictEqual([]);
+    const member = boardOf([redIssue(7)], [{ ...outsider, trusted: true }]);
+    expect(stageKeysOf(member).map((drift) => drift.pull)).toStrictEqual([61]);
+    const branched = boardOf([redIssue(7)], [{ ...outsider, branch: 'issue-7' }]);
+    expect(stageKeysOf(branched).map((drift) => drift.pull)).toStrictEqual([61]);
+  });
+
+  it('[ADSR-31] the rebuild uses the PR that the pick rule chooses when two PRs close one issue (valid)', () => {
+    const board = boardOf(
+      [redIssue(7)],
+      [boardPull(61, 7, { branch: 'other' }), boardPull(62, 7), boardPull(63, 7)],
+    );
+    expect(stageKeysOf(board).map((drift) => drift.pull)).toStrictEqual([62]);
+  });
 });
