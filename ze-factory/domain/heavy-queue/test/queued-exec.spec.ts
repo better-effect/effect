@@ -20,8 +20,15 @@ function input(
 function rig(width = 1) {
   const log = fakeLog();
   const queue = heavyQueue(
-    { clock: DEFAULT_CLOCK, log, lanes: memoryLanes(width), pid: 1, home: '/h' },
-    { width, slowWaitMs: 60_000, pollMs: 1 },
+    {
+      clock: DEFAULT_CLOCK,
+      log,
+      lanes: memoryLanes(width),
+      shortLanes: memoryLanes(width),
+      pid: 1,
+      home: '/h',
+    },
+    { width, shortWidth: width, slowWaitMs: 60_000, pollMs: 1 },
   );
   const exec = fakeExec([
     { match: ['pnpm'], output: { stdout: 'done' } },
@@ -188,7 +195,14 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
   function slowRig() {
     const clock = fakeClock();
     const queue = heavyQueue(
-      { clock, log: fakeLog(), lanes: memoryLanes(1), pid: 1, home: '/h' },
+      {
+        clock,
+        log: fakeLog(),
+        lanes: memoryLanes(1),
+        shortLanes: memoryLanes(1),
+        pid: 1,
+        home: '/h',
+      },
       { width: 1, slowWaitMs: 60_000, pollMs: 1 },
     );
     const exec: Exec = () =>
@@ -270,5 +284,69 @@ describe('memory lanes: unit tests generated from this BDD description: Given in
       kind: 'ok',
       value: { code: 0, stdout: 'done', stderr: '' },
     });
+  });
+  it('[HVQ-42] a command with the gate name preflight goes to the long group and a command with another gate name or none goes to the short group, so a prepare command runs beside a preflight and reports a wait of 0 (valid)', async () => {
+    const clock = fakeClock();
+    const log = fakeLog();
+    const queue = heavyQueue(
+      {
+        clock,
+        log,
+        lanes: memoryLanes(1),
+        shortLanes: memoryLanes(1),
+        pid: 1,
+        home: '/h',
+      },
+      { width: 1, slowWaitMs: 60_000, pollMs: 1 },
+    );
+    const exec: Exec = () =>
+      op<{ errors: ExecError }>('slow-exec')(async () => {
+        await clock.sleep(2000);
+        return { code: 0, stdout: 'done', stderr: '' };
+      });
+    const waits: number[] = [];
+    const noteWait = (waitMs: number): Op<void> =>
+      op('note')(async () => {
+        waits.push(waitMs);
+        return Promise.resolve();
+      });
+    const ownerOf = (kind: 'gate' | 'prepare', slot: string): QueuedOwner => ({
+      kind,
+      slot,
+      issue: 7,
+      cancelled: () => false,
+      noteWait,
+    });
+    const preflight = run(
+      queuedExec(
+        queue,
+        ownerOf('gate', 'one'),
+        exec,
+      )(input('pnpm', ['preflight'], { gate: 'preflight' })),
+    );
+    await clock.advance(0);
+    const prepare = run(
+      queuedExec(queue, ownerOf('prepare', 'two'), exec)(input('pnpm', ['install'])),
+    );
+    const vocabulary = run(
+      queuedExec(
+        queue,
+        ownerOf('gate', 'three'),
+        exec,
+      )(input('pnpm', ['vocabulary'], { gate: 'vocabulary' })),
+    );
+    await clock.advance(0);
+    const eventsOf = (slot: string): readonly string[] =>
+      log.events.filter((event) => event.slot === slot).map((event) => event.event);
+    expect(eventsOf('one')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    expect(eventsOf('two')).toStrictEqual(['heavy-queued', 'heavy-started']);
+    expect(eventsOf('three')).toStrictEqual(['heavy-queued']);
+    await clock.advance(2000);
+    await clock.advance(1);
+    await clock.advance(2000);
+    expect((await preflight).kind).toBe('ok');
+    expect((await prepare).kind).toBe('ok');
+    expect((await vocabulary).kind).toBe('ok');
+    expect(waits).toStrictEqual([0, 0, 2001]);
   });
 });

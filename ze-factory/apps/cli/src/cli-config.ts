@@ -26,6 +26,22 @@ function wholeIn(source: unknown, key: string, fallback: number, max: number): n
   return valid ? found : undefined;
 }
 
+function namesIn(
+  source: unknown,
+  key: string,
+  fallback: readonly string[],
+): readonly string[] | undefined {
+  if (!isRecord(source) || !Object.hasOwn(source, key)) return fallback;
+  const found = source[key];
+  if (!isArray(found)) return undefined;
+  const names: string[] = [];
+  for (const item of found) {
+    if (!isString(item) || item === '') return undefined;
+    names.push(item);
+  }
+  return names;
+}
+
 function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
   const found = isRecord(root) ? root['heavyQueue'] : undefined;
   if (found === undefined) return DEFAULT_HEAVY_QUEUE;
@@ -33,18 +49,23 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
     problems.push('heavyQueue');
     return DEFAULT_HEAVY_QUEUE;
   }
-  const width = wholeIn(found, 'width', DEFAULT_HEAVY_QUEUE.width, HEAVY_WIDTH_MAX);
-  const slow = wholeIn(
-    found,
-    'slowWaitMinutes',
-    DEFAULT_HEAVY_QUEUE.slowWaitMinutes,
-    Number.MAX_SAFE_INTEGER,
-  );
-  if (width === undefined) problems.push('heavyQueue.width');
-  if (slow === undefined) problems.push('heavyQueue.slowWaitMinutes');
+  const fallback = DEFAULT_HEAVY_QUEUE;
+  const width = wholeIn(found, 'width', fallback.width, HEAVY_WIDTH_MAX);
+  const shortWidth = wholeIn(found, 'shortWidth', fallback.shortWidth, HEAVY_WIDTH_MAX);
+  const longGates = namesIn(found, 'longGates', fallback.longGates);
+  const slow = wholeIn(found, 'slowWaitMinutes', fallback.slowWaitMinutes, Number.MAX_SAFE_INTEGER);
+  const bad = [
+    ['width', width],
+    ['shortWidth', shortWidth],
+    ['longGates', longGates],
+    ['slowWaitMinutes', slow],
+  ].filter(([, value]) => value === undefined);
+  problems.push(...bad.map(([key]) => `heavyQueue.${String(key)}`));
   return {
-    width: width ?? DEFAULT_HEAVY_QUEUE.width,
-    slowWaitMinutes: slow ?? DEFAULT_HEAVY_QUEUE.slowWaitMinutes,
+    width: width ?? fallback.width,
+    shortWidth: shortWidth ?? fallback.shortWidth,
+    longGates: longGates ?? fallback.longGates,
+    slowWaitMinutes: slow ?? fallback.slowWaitMinutes,
   };
 }
 

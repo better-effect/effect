@@ -38,7 +38,7 @@ function rerunTimedOut(g: Gate, ran: Ran, group: string): Op<boolean> {
         g,
         `rerun-${group}`,
         ['node', `${g.i.mainClone}/node_modules/@rstest/core/bin/rstest.js`, 'run', ...files],
-        { heavy: true },
+        { heavy: true, gate: 'preflight' },
       ),
     );
     return rerun.code === 0;

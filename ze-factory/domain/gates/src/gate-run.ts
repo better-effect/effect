@@ -33,13 +33,14 @@ export function failed(cause: string): Step {
 
 export interface RunHow {
   readonly heavy: boolean;
+  readonly gate?: string;
   readonly env?: Environment;
   readonly cwd?: string;
 }
 
 export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<Ran> {
   return op('gate-command')(async (ctx) => {
-    const { heavy, env = {}, cwd = g.i.worktree } = how;
+    const { heavy, gate = name, env = {}, cwd = g.i.worktree } = how;
     const [program = '', ...args] = command;
     const log = logOf(g, name);
     const result = await ctx.use(
@@ -52,6 +53,7 @@ export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<
           timeout: GATE_LIMIT_MS,
           logFile: log,
           heavy,
+          gate,
         }),
       ),
     );

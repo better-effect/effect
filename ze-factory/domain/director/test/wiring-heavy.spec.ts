@@ -12,7 +12,13 @@ import {
   serialLock,
   valueOp,
 } from '@better-effect/zf-model';
-import type { ExecInput, ExecOutput, HeavyLanes, LaneHolder } from '@better-effect/zf-ports';
+import type {
+  ExecInput,
+  ExecOutput,
+  HeavyLanes,
+  LaneGroup,
+  LaneHolder,
+} from '@better-effect/zf-ports';
 import {
   SAMPLE_ISSUE,
   SAMPLE_SLOT,
@@ -40,8 +46,15 @@ const BASE = { mainSha: 'abc', dirty: [], newerSelf: false };
 
 function heavyOf(base: TestDeps, lanes: HeavyLanes, width = 1) {
   return heavyQueue(
-    { clock: DEFAULT_CLOCK, log: base.log, lanes, pid: 1, home: '/h' },
-    { width, slowWaitMs: 600_000, pollMs: 1 },
+    {
+      clock: DEFAULT_CLOCK,
+      log: base.log,
+      lanes,
+      shortLanes: lanes,
+      pid: 1,
+      home: '/h',
+    },
+    { width, shortWidth: width, slowWaitMs: 600_000, pollMs: 1 },
   );
 }
 
@@ -280,10 +293,10 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
 
   it('[ADWH-06] the loop builds the queue from the heavy queue config, the lanes of the caller, the pid and the runner home of the host (valid)', async () => {
     const base = testDeps();
-    const widths: number[] = [];
+    const widths: (readonly [number, string])[] = [];
     const holders: LaneHolder[] = [];
-    const lanes = (width: number): HeavyLanes => {
-      widths.push(width);
+    const lanes = (width: number, group: LaneGroup): HeavyLanes => {
+      widths.push([width, group]);
       const inner = memoryLanes(width);
       return {
         take: (holder) => {
@@ -293,15 +306,79 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       };
     };
     const queue = heavyQueueOf(
-      { ...base.plan.config, heavyQueue: { width: 3, slowWaitMinutes: 4 } },
+      {
+        ...base.plan.config,
+        heavyQueue: { width: 3, shortWidth: 2, longGates: ['preflight'], slowWaitMinutes: 4 },
+      },
       { ...base.deps, lanes, env: { [HOME_VARIABLE]: '/runner-home' } },
     );
-    const request = { kind: 'gate', slot: 'one', issue: 5, label: 'x.log' } as const;
+    const request = {
+      kind: 'gate',
+      slot: 'one',
+      issue: 5,
+      label: 'x.log',
+      gate: 'preflight',
+    } as const;
     const queued = await run(queue.run(request, () => false, valueOp('ran')));
-    expect(widths).toStrictEqual([3]);
+    expect(widths).toStrictEqual([
+      [3, 'long'],
+      [2, 'short'],
+    ]);
     expect(queued.kind === 'ok' ? queued.value.kind : 'none').toBe('ran');
     expect(
       holders.map((holder) => [holder.pid, holder.home, holder.slot, holder.issue]),
     ).toStrictEqual([[base.deps.host.pid, '/runner-home', 'one', 5]]);
+  });
+  it('[ADWH-09] the queue of the loop gives the gates of the config list their own lane group: a prepare job and a short gate start beside a running preflight at once (valid)', async () => {
+    const base = testDeps();
+    const config = {
+      ...base.plan.config,
+      heavyQueue: { ...base.plan.config.heavyQueue, shortWidth: 2 },
+    };
+    const queue = heavyQueueOf(config, {
+      ...base.deps,
+      clock: DEFAULT_CLOCK,
+      lanes: memoryLanes,
+      env: {},
+    });
+    const order: string[] = [];
+    const work = (name: string, ms: number): Op<string> =>
+      op(name)(async (ctx) => {
+        order.push(`${name}-start`);
+        await ctx.sleep(ms);
+        order.push(`${name}-end`);
+        return name;
+      });
+    const gate = run(
+      queue.run(
+        { kind: 'gate', slot: 'one', issue: 5, label: 'g', gate: 'preflight' },
+        () => false,
+        work('gate', 80),
+      ),
+    );
+    await DEFAULT_CLOCK.sleep(10);
+    const [prepare, short] = await Promise.all([
+      run(
+        queue.run(
+          { kind: 'prepare', slot: 'two', issue: 6, label: 'p1' },
+          () => false,
+          work('p1', 5),
+        ),
+      ),
+      run(
+        queue.run(
+          { kind: 'gate', slot: 'three', issue: 7, label: 'v', gate: 'vocabulary' },
+          () => false,
+          work('v', 5),
+        ),
+      ),
+    ]);
+    const waits = [prepare, short].map((done) =>
+      done.kind === 'ok' && done.value.kind === 'ran' ? done.value.waitMs : -1,
+    );
+    expect(waits).toStrictEqual([0, 0]);
+    expect(order).not.toContain('gate-end');
+    expect((await gate).kind).toBe('ok');
+    expect(order.at(-1)).toBe('gate-end');
   });
 });

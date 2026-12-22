@@ -6,7 +6,7 @@ import type { Clock, Op } from '@better-effect/kernel';
 import { isNumber, isString, propertyOf } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import type { StateError } from '@better-effect/zf-model';
-import type { HeavyLanes, LaneHolder, LaneTaken } from '@better-effect/zf-ports';
+import type { HeavyLanes, LaneGroup, LaneHolder, LaneTaken } from '@better-effect/zf-ports';
 import {
   createWithText,
   makeFolder,
@@ -18,12 +18,17 @@ import {
 
 export const LANE_FOLDER_MODE = 0o700;
 export const LANE_STALE_MS = 120_000;
+export const LANE_FILE_NAMES: Readonly<Record<LaneGroup, string>> = Object.freeze({
+  long: 'lane',
+  short: 'short-lane',
+});
 const JSON_INDENT = 2;
 const TOKEN_BYTES = 8;
 
 export interface FileLanesInput {
   readonly folder: string;
   readonly width: number;
+  readonly group?: LaneGroup;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
   readonly clock: Clock;
@@ -55,7 +60,8 @@ function newToken(): string {
 }
 
 export function fileLanes(input: FileLanesInput): HeavyLanes {
-  const fileOf = (lane: number): string => path.join(input.folder, `lane-${String(lane)}.json`);
+  const fileOf = (lane: number): string =>
+    path.join(input.folder, `${LANE_FILE_NAMES[input.group ?? 'long']}-${String(lane)}.json`);
 
   const stale = (text: string): boolean => {
     const facts = factsOf(text);

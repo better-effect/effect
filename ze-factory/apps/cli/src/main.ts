@@ -149,10 +149,11 @@ function entryOf(): Op<number, ContributeExit> {
               steps: stepsOf,
               tools: { otel, worker: workerEntry((specifier) => import.meta.resolve(specifier)) },
               attempts: attemptLedger,
-              lanes: (width) =>
+              lanes: (width, group) =>
                 fileLanes({
                   folder: path.join(homedir(), HEAVY_LANES_FOLDER),
                   width,
+                  group,
                   pid: process.pid,
                   isAlive,
                   clock: DEFAULT_CLOCK,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_CLOCK, ok, op, run } from '@better-effect/kernel';
 import type { ExecError } from '@better-effect/zf-model';
+import type { ExecInput } from '@better-effect/zf-ports';
 import { heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
 import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import { fakeLog, SAMPLE_ISSUE, SAMPLE_SHA } from '@better-effect/zf-testkit';
@@ -62,10 +63,22 @@ async function started(seed: FinishSeed): Promise<FinishBench> {
   return bench;
 }
 
-function queueOf(log: FakeLog): HeavyQueue {
+function queueOf(log: FakeLog, longGates?: readonly string[]): HeavyQueue {
   return heavyQueue(
-    { clock: DEFAULT_CLOCK, log, lanes: memoryLanes(1), pid: 1, home: '/h' },
-    { width: 1, slowWaitMs: 600_000, pollMs: POLL_MS },
+    {
+      clock: DEFAULT_CLOCK,
+      log,
+      lanes: memoryLanes(1),
+      shortLanes: memoryLanes(1),
+      pid: 1,
+      home: '/h',
+    },
+    {
+      width: 1,
+      slowWaitMs: 600_000,
+      pollMs: POLL_MS,
+      ...(longGates === undefined ? {} : { longGates }),
+    },
   );
 }
 
@@ -80,13 +93,17 @@ function eventsOf(log: FakeLog, name: string): number {
   return log.events.filter((event) => event.event === name).length;
 }
 
-function watching(bench: FinishBench, seen: { active: number; peak: number }): FinishDeps {
+function watching(
+  bench: FinishBench,
+  seen: { active: number; peak: number },
+  counts: (input: ExecInput) => boolean = (input) => input.command === 'pnpm',
+): FinishDeps {
   const inner = bench.deps.exec;
   return {
     ...bench.deps,
     exec: (input) =>
       op<{ errors: ExecError }>('watched-exec')(async (ctx) => {
-        const heavy = input.command === 'pnpm';
+        const heavy = counts(input);
         if (heavy) {
           seen.active += 1;
           seen.peak = Math.max(seen.peak, seen.active);
@@ -143,7 +160,7 @@ async function hold(queue: HeavyQueue, log: FakeLog): Promise<Blocker> {
   });
   const ended = run(
     queue.run(
-      { kind: 'prepare', slot: 'other', issue: 1, label: 'blocker' },
+      { kind: 'gate', slot: 'other', issue: 1, label: 'blocker' },
       () => false,
       async () => {
         await held;
@@ -245,9 +262,9 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     ]);
   });
 
-  it('[FIN-63] two slots that finish together never run two heavy commands at once with width 1, and both runs are pushed (valid)', async () => {
+  it('[FIN-63] two slots that finish together never run two heavy commands of one group at once with width 1, and both runs are pushed: with no long gate in the list, all their commands are in one group (valid)', async () => {
     const log = fakeLog();
-    const queue = queueOf(log);
+    const queue = queueOf(log, []);
     const seen = { active: 0, peak: 0 };
     const benches = await Promise.all([
       started(pushSeed({ queue, rules: rules(HOLD_MS) })),
@@ -270,6 +287,31 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     expect(benches.map((bench) => bench.git.pushes.length)).toStrictEqual([1, 1]);
     expect(eventsOf(log, 'heavy-started')).toBe(eventsOf(log, 'heavy-ended'));
     expect(eventsOf(log, 'heavy-started')).toBeGreaterThanOrEqual(6);
+  });
+
+  it('[FIN-68] two slots that finish together with width 1 never run two preflights at once, because the preflight is a long gate, and both runs are pushed (valid)', async () => {
+    const log = fakeLog();
+    const queue = queueOf(log);
+    const seen = { active: 0, peak: 0 };
+    const isPreflight = (input: ExecInput): boolean => input.args[0] === 'preflight';
+    const benches = await Promise.all([
+      started(pushSeed({ queue, rules: rules(HOLD_MS) })),
+      started(pushSeed({ queue, rules: rules(HOLD_MS) })),
+    ]);
+    const ends = await Promise.all(
+      benches.map(async (bench) =>
+        run(
+          finishRun(watching(bench, seen, isPreflight), {
+            slot: bench.input.slot,
+            from: 'result',
+            stopping: 'none',
+          }),
+        ),
+      ),
+    );
+    expect(ends.map((end) => end.kind)).toStrictEqual(['ok', 'ok']);
+    expect(seen.peak).toBe(1);
+    expect(benches.map((bench) => bench.git.pushes.length)).toStrictEqual([1, 1]);
   });
 
   it('[FIN-66] two slots that finish together with width 1 never overlap their clean-room commands, because the gate says the clean room is heavy (valid)', async () => {

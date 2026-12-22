@@ -53,7 +53,7 @@
     "heal": "ai-sdlc/tasks/heal-the-process.md"
   },
   "selfPaths": ["ze-factory"],
-  "heavyQueue": { "width": 1, "slowWaitMinutes": 10 },
+  "heavyQueue": { "width": 1, "shortWidth": 1, "longGates": ["preflight"], "slowWaitMinutes": 10 },
   "healMainClone": false,
   "sandboxWorkOrders": false
 }

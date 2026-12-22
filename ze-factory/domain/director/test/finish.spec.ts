@@ -192,8 +192,20 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     const bench = await started(seed);
     await runFinish(bench);
     expect(bench.queued).toStrictEqual([
-      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-clean-room.log' },
-      { kind: 'gate', slot: bench.input.slot, issue: ISSUE, label: 'gate-1-vocabulary.log' },
+      {
+        kind: 'gate',
+        slot: bench.input.slot,
+        issue: ISSUE,
+        label: 'gate-1-clean-room.log',
+        gate: 'clean-room',
+      },
+      {
+        kind: 'gate',
+        slot: bench.input.slot,
+        issue: ISSUE,
+        label: 'gate-1-vocabulary.log',
+        gate: 'vocabulary',
+      },
     ]);
   });
 
