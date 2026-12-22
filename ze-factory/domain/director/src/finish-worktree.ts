@@ -194,18 +194,17 @@ function savedScratch(d: FinishDeps, run: RunRecord, path: string): Op<WorktreeE
       });
       return { path, kind: 'removed' };
     }
-    d.log.event({ event: 'scratch-kept', detail: { path, reason: saved.reason } });
     return { path, kind: 'kept', why: saved.reason };
   });
 }
 
-function removeOne(
+function endOfOne(
   d: FinishDeps,
   run: RunRecord,
   path: string,
   mode: Exclude<WorktreeMode, 'keep'>,
 ): Op<WorktreeEnd, StateError> {
-  return op<{ errors: StateError }>('remove-worktree-one')(async (ctx) => {
+  return op<{ errors: StateError }>('remove-worktree-end')(async (ctx) => {
     const listed = await ctx.use(attempt(d.git.worktrees()));
     if (listed.kind === 'ok' && !listed.value.some((entry) => entry.path === path)) {
       return { path, kind: 'gone' };
@@ -224,6 +223,25 @@ function removeOne(
   });
 }
 
+function isScratchOf(d: FinishDeps, run: RunRecord, path: string): boolean {
+  return path.startsWith(`${scratchRootOf(d.mainClone, d.worktreesFolder, run.runId)}/`);
+}
+
+function removeOne(
+  d: FinishDeps,
+  run: RunRecord,
+  path: string,
+  mode: Exclude<WorktreeMode, 'keep'>,
+): Op<WorktreeEnd, StateError> {
+  return op<{ errors: StateError }>('remove-worktree-one')(async (ctx) => {
+    const end = await ctx.use(endOfOne(d, run, path, mode));
+    if (end.kind === 'kept' && isScratchOf(d, run, path)) {
+      d.log.event({ event: 'scratch-kept', detail: { path, reason: end.why } });
+    }
+    return end;
+  });
+}
+
 export function removeWorktree(
   d: FinishDeps,
   run: RunRecord,
@@ -238,6 +256,28 @@ export function removeWorktree(
     );
     const ends: WorktreeEnd[] = [];
     for (const path of paths) ends.push(await ctx.use(removeOne(d, run, path, mode)));
+    return ends;
+  });
+}
+
+export function endScratches(
+  d: FinishDeps,
+  run: RunRecord,
+  kept?: string,
+): Op<readonly WorktreeEnd[], StateError> {
+  return op<{ errors: StateError }>('end-scratches')(async (ctx) => {
+    const listed = await ctx.use(attempt(d.git.worktrees()));
+    const trees = listed.kind === 'ok' ? listed.value.map((entry) => entry.path) : [];
+    const mine = await ctx.use(listedScratches(d, run));
+    const ends: WorktreeEnd[] = [];
+    for (const path of mine.filter((each) => trees.includes(each) && isScratchOf(d, run, each))) {
+      if (kept === undefined) {
+        ends.push(await ctx.use(removeOne(d, run, path, 'remove-when-clean')));
+        continue;
+      }
+      d.log.event({ event: 'scratch-kept', detail: { path, reason: kept } });
+      ends.push({ path, kind: 'kept', why: kept });
+    }
     return ends;
   });
 }

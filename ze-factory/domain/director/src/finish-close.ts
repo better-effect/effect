@@ -17,7 +17,7 @@ import type { WorktreeMode } from './finish-state.ts';
 import { postTrace } from './finish-post.ts';
 import type { CloseInput, Ending, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
-import { removeWorktree } from './finish-worktree.ts';
+import { endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 
 const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
@@ -64,7 +64,9 @@ function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateErr
     const mode = modeOf(c);
     if (mode === 'keep') {
       const path = held.run.worktree?.path;
-      return path === undefined ? [] : [{ path, kind: 'kept', why: 'the outcome keeps it' }];
+      const own: readonly WorktreeEnd[] =
+        path === undefined ? [] : [{ path, kind: 'kept', why: 'the outcome keeps it' }];
+      return continues(c) ? own : [...own, ...(await ctx.use(endScratches(c.d, held.run)))];
     }
     if (held.run.finish.worktreeRemoved) return [];
     const ends = await ctx.use(removeWorktree(c.d, held.run, mode));
@@ -115,10 +117,10 @@ function roomPathOfHeld(c: CloseInput, held: Held): Op<string> {
   });
 }
 
-function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly WorktreeEnd[]> {
-  return op('finish-kept-whole')(async (ctx) => {
+function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly WorktreeEnd[], StateError> {
+  return op<{ errors: StateError }>('finish-kept-whole')(async (ctx) => {
     const path = held.run.worktree?.path ?? (await ctx.use(roomPathOfHeld(c, held)));
-    return [{ path, kind: 'kept', why }];
+    return [{ path, kind: 'kept', why }, ...(await ctx.use(endScratches(c.d, held.run, why)))];
   });
 }
 
