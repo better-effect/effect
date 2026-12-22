@@ -1,7 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
 import { GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
-import { AFFECTED_FILE, GRAPH, GRAPH_FILE, failedTasksFooter } from './support/gate-logs.ts';
+import {
+  AFFECTED_FILE,
+  GRAPH,
+  GRAPH_FILE,
+  RSTEST_BIN,
+  assertion,
+  failedTasksFooter,
+  reportOf,
+} from './support/gate-logs.ts';
 import { rstestFixture } from './support/rstest-fixtures.ts';
 
 const FAILED_AFFECTED = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
@@ -12,6 +20,12 @@ const NEW_SPECS = [
 ];
 const OLD_SPEC = `${SCRIPTS}/lint-api-no-bare-unknown.spec.ts`;
 const LLMS_SPEC = `${SCRIPTS}/llms.spec.ts`;
+const ALONE = [
+  'scripts/test/lint-api-boolean-is-prefix.spec.ts',
+  'scripts/test/lint-api-bytes-are-uint8array.spec.ts',
+  'scripts/test/lint-api-no-bare-unknown.spec.ts',
+  'scripts/test/llms.spec.ts',
+];
 const SUPPORT = `${SCRIPTS}/support/lint-api-sources.ts`;
 
 function realRed(diff: readonly string[], main: Readonly<Record<string, string>>): Setup {
@@ -63,6 +77,19 @@ describe('the RED gate on the real RED report of issue 2170: unit tests generate
     const { result } = await gate({
       ...setup,
       input: { state: 'red', expectedRedFailures: false },
+      rules: [
+        {
+          match: ['node', RSTEST_BIN],
+          output: {
+            code: 1,
+            stdout: reportOf(
+              ALONE.map((spec) => assertion(spec)),
+              { failedFiles: ALONE.length },
+            ),
+          },
+        },
+        ...(setup.rules ?? []),
+      ],
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });

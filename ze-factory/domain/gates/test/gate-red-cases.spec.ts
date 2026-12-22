@@ -14,6 +14,7 @@ import {
   failedTasksFooter,
   loadError,
   reportOf,
+  rerunRule,
   stub,
   stubAtLoad,
   stubError,
@@ -36,7 +37,10 @@ function redRun(
     ) + failedTasksFooter(['tools:test']);
   return {
     input: { state: 'red', expectedRedFailures: true },
-    rules: [{ match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } }],
+    rules: [
+      rerunRule([OUTSIDE_SPEC], 'fail'),
+      { match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } },
+    ],
     files: { [GRAPH_FILE]: GRAPH, [AFFECTED_FILE]: log },
     git: {
       diff: more.diff ?? RED_DIFF,

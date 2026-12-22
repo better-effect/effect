@@ -180,18 +180,18 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
 
   it('[GAT-08] returns a follow-up with the group log file when a preflight group fails', async () => {
     const stdout = [
-      'build-lint  1.0s  ok',
-      'affected  2.0s  FAIL',
+      'build-lint  1.0s  FAIL',
+      'affected  2.0s  ok',
       'repository  3.0s  ok',
       'no-stubs  4.0s  ok',
-      '--- affected (.nx/preflight-logs/affected.log) ---',
+      '--- build-lint (.nx/preflight-logs/build-lint.log) ---',
       'boom',
     ].join('\n');
     const { result } = await gate({
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
-    expect(logsOf(result)).toContain('.nx/preflight-logs/affected.log');
+    expect(logsOf(result)).toContain('.nx/preflight-logs/build-lint.log');
   });
 
   it('[GAT-09] a preflight that prints no group line ends the gates with gate-tool-fault (exceptional)', async () => {
@@ -327,7 +327,10 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
   it('[GAT-12c] m5: a failing affected group in a spec that no RED commit changed is a follow-up that names the spec', async () => {
     const { result } = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      rules: [
+        rerunRule(['test/old.spec.ts'], 'fail'),
+        { match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } },
+      ],
       files: {
         [AFFECTED_FILE]:
           affectedLog('packages/old', ['test/old.spec.ts']) +
@@ -350,7 +353,10 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(own.result.kind).toBe('pass');
     const other = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      rules: [
+        rerunRule(['test/x.spec.ts'], 'fail'),
+        { match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } },
+      ],
       files: { [AFFECTED_FILE]: affectedLog('packages/other', ['test/x.spec.ts']) },
       git: { diff: 'packages/x/test/x.spec.ts\n' },
     });
@@ -360,7 +366,10 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
   it('[GAT-12d] m5: a failing spec with an empty diff of the RED commits is unverified and refused', async () => {
     const { result } = await gate({
       input: { state: 'red', expectedRedFailures: true },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } }],
+      rules: [
+        rerunRule(['test/b.spec.ts'], 'fail'),
+        { match: ['pnpm', 'preflight'], output: { stdout: AFFECTED_FAIL } },
+      ],
       files: { [AFFECTED_FILE]: affectedLog('tools', ['test/b.spec.ts']) },
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
@@ -370,7 +379,11 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { result } = await gate({
       input: { state: 'red' },
-      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      rules: [
+        rerunRule(['test/b.spec.ts'], 'fail'),
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+      ],
+      files: { [AFFECTED_FILE]: affectedLog('tools', ['test/b.spec.ts']) },
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
