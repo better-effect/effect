@@ -423,8 +423,15 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
   it('[ADLP-12] a cap drains and ends with the reason cap and exit 0', async () => {
     const reasons: string[] = [];
     const parts = build({
-      capsReached: () => ({ kind: 'drain', by: 'cap', reason: 'cap', why: 'max items' }),
+      capsReached: () => ({
+        kind: 'drain',
+        by: 'cap',
+        reason: 'cap',
+        why: 'max items',
+        cap: { flag: 'max-items', current: 4, configured: 4 },
+      }),
       endAll: (input) => {
+        expect(input.cap).toEqual({ flag: 'max-items', current: 4, configured: 4 });
         reasons.push(input.reason);
         return done({ exit: 0, endPosted: true, lines: ['ended'] });
       },

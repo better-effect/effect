@@ -90,6 +90,7 @@ export function controlStep(
     const signal = strongest(read, capped);
     if (isNewStop(signal, memory.signal)) {
       memory.signal = signal;
+      if (signal.cap) deps.log.event({ event: 'limit-reached', detail: { ...signal.cap } });
       await task.use(steps.applyStop({ signal }));
     }
     memory.signal = signal.kind === 'none' ? memory.signal : signal;

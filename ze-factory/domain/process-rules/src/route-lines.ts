@@ -243,3 +243,21 @@ export function targetOf(switchLine: string, folder: string): string {
   const path = /\b(?:read|with) `([^`]+\.md)`/u.exec(splitLine(switchLine).rest)?.[1] ?? '';
   return path.startsWith(`${folder}/`) ? path.slice(folder.length + 1) : path;
 }
+
+export function routeSteps(stage: string): readonly string[] {
+  const entry = new Map([
+    ['plan', L.plan],
+    ['plan-review', L.planReview],
+    ['red', L.red],
+    ['red-review', L.redReview],
+    ['green', L.green],
+    ['code-review', L.codeReview],
+    ['merge', L.merge],
+    ['decide', L.decide],
+  ]).get(stage);
+  if (!entry) return [];
+  const file = (target: string) => target.split('/').at(-1)?.replace(/\.md$/u, '') ?? '';
+  return [entry, ...ROUTE_LINES.filter((line) => line.file === file(entry.target))]
+    .map((line) => file(line.target))
+    .filter(Boolean);
+}

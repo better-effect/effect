@@ -1,3 +1,4 @@
+import { proposal } from './proposal.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS } from '@better-effect/zf-model';
@@ -207,6 +208,7 @@ const effects: Stage = (a, held) =>
 const STAGES: readonly Stage[] = Object.freeze([
   ownership,
   sessionPush,
+  proposal,
   cleanBefore,
   gates,
   effects,

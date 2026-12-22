@@ -142,6 +142,7 @@ export interface OrderEntry {
   readonly line: string;
 }
 export interface WorkOrder {
+  readonly workflow?: { readonly name: string; readonly expedited: boolean };
   readonly version: 1;
   readonly runId: string;
   readonly agentId: string;
@@ -246,6 +247,8 @@ export interface OffPath {
   readonly missing: string;
 }
 export interface ResultFile {
+  readonly change?: { readonly base: string; readonly patch: string; readonly message: string };
+  readonly verification?: string;
   readonly version: 1;
   readonly runId: string;
   readonly outcome: ResultOutcome;

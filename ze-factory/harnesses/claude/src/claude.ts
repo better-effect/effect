@@ -115,8 +115,9 @@ export const claudeHarness: HarnessFactory = (host) =>
     startArgs: ({ model, slot, place }) => [
       '--model',
       model,
-      '--permission-mode',
-      'bypassPermissions',
+      ...(place.textReply === true
+        ? ['--tools', 'Read,Glob,Grep,Write,Edit', '--permission-mode', 'acceptEdits']
+        : ['--permission-mode', 'bypassPermissions']),
       '-n',
       slot,
       ...addDirsOf(place),

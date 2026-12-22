@@ -13,6 +13,7 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./workflows": "./src/workflows.ts",
     "./package.json": "./package.json"
   },
   "dependencies": {

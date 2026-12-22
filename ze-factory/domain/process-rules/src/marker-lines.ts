@@ -31,7 +31,28 @@ export interface StartLineFields {
   readonly slotLines?: readonly ParsedSlotLine[];
 }
 
+export interface CapReading {
+  readonly flag: 'max-items' | 'max-items-per-slot' | 'max-minutes';
+  readonly current: number;
+  readonly configured: number;
+}
+function capOf(fields: ReadonlyMap<string, string>): CapReading | undefined {
+  const flag = fields.get('cap');
+  const current = countOrNone(fields.get('current'));
+  const configured = countOrNone(fields.get('configured'));
+  if (
+    (flag !== 'max-items' && flag !== 'max-items-per-slot' && flag !== 'max-minutes') ||
+    current === undefined ||
+    configured === undefined ||
+    configured < 1 ||
+    current < configured ||
+    !Number.isSafeInteger(current)
+  )
+    return undefined;
+  return { flag, current, configured };
+}
 export interface EndLineFields {
+  readonly cap?: CapReading;
   readonly at: string;
   readonly startId: string;
   readonly login: string;
@@ -170,7 +191,11 @@ function unknownText(usageUnknown: number | undefined): string {
 }
 
 export function endLine(fields: EndLineFields): string {
-  return `${END_WORDS} ${fields.at} start=${fields.startId} login=${fields.login} machine=${fields.machine} reason=${fields.reason} runs=${String(fields.runs)} outcomes=${outcomesText(fields.outcomes)} ${claimsText(fields.liveClaims)}${unknownText(fields.usageUnknown)}`;
+  const cap = fields.reason === 'cap' ? fields.cap : undefined;
+  const evidence = cap
+    ? ` cap=${cap.flag} current=${String(cap.current)} configured=${String(cap.configured)}`
+    : '';
+  return `${END_WORDS} ${fields.at} start=${fields.startId} login=${fields.login} machine=${fields.machine} reason=${fields.reason} runs=${String(fields.runs)} outcomes=${outcomesText(fields.outcomes)} ${claimsText(fields.liveClaims)}${unknownText(fields.usageUnknown)}${evidence}`;
 }
 
 function outcomesOf(text: string): ReadonlyMap<string, number> | undefined {
@@ -217,7 +242,13 @@ export function parseEndLine(body: string): EndLineFields | undefined {
   const tail = endTailOf(fields);
   if (who === undefined || tail === undefined) return undefined;
   const usageUnknown = countOrNone(fields.get('usage-unknown'));
-  return { ...who, ...tail, ...(usageUnknown === undefined ? {} : { usageUnknown }) };
+  const cap = tail.reason === 'cap' ? capOf(fields) : undefined;
+  return {
+    ...who,
+    ...tail,
+    ...(cap ? { cap } : {}),
+    ...(usageUnknown === undefined ? {} : { usageUnknown }),
+  };
 }
 
 export function jobLeaseLine(fields: JobLeaseFields): string {

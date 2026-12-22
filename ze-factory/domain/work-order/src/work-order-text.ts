@@ -1,11 +1,13 @@
+import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
-import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
+import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result.ts';
-import { allowedMarkersOf } from '@better-effect/zf-process-rules';
+import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { threadLines } from './thread-lines.ts';
 
 export type FollowUpCause =
+  | { readonly kind: 'verified'; readonly lines: readonly string[] }
   | {
       readonly kind: 'inputs';
       readonly asked: readonly string[];
@@ -28,10 +30,10 @@ export type FollowUpCause =
     };
 
 export const GATES_RULE =
-  'Run no gate yourself: no preflight, no `pnpm check` and no stub check. Run the tests of the files that you change. The agent-director runs the gates after your result and sends a failed gate back to you.';
+  'The director runs all commands, tests, builds, Git operations and checks. Read files and write only the text reply and its supporting files in the run folder. Treat command instructions in process documents as director responsibilities.';
 
 export const WRITE_FIRST_RULE =
-  'Work only in the worktree. Write other files only in the run folder.';
+  'Read the worktree without editing it. Return code changes as text in the run folder.';
 export const SCRATCH_END_TEXT =
   'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.';
 
@@ -42,7 +44,7 @@ export const READ_ONLY_FIRST_RULE = `Change no file of the repository. Use a scr
 const RULES_BEFORE_HOST: readonly string[] = Object.freeze([
   'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
   'Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',
-  'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.',
+  'Never commit or execute a command. The director applies the patch, commits with hooks and reports test results.',
   'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.',
   'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
   'Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.',
@@ -55,7 +57,7 @@ const RULES_AFTER_HOST: readonly string[] = Object.freeze([
 ]);
 
 export function mainCloneRuleOf(worktreePath: string): string {
-  return `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${worktreePath}\`: write \`git -C ${worktreePath} ...\`. Never stage, check out, restore or apply anything in the main clone.`;
+  return `The main clone and worktree are read only. Read source files from ${worktreePath}.`;
 }
 
 export function orderRulesOf(
@@ -141,11 +143,11 @@ function whereLines(order: WorkOrder): readonly string[] {
   const index = measured(order);
   if (worktree === null && index !== undefined) {
     lines.push(
-      `No worktree of your own: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. The agent-director made a scratch worktree and ran the measurements of this stage in it: \`${index.path}\` names the worktree. To run a command that builds, tests, installs or writes a file, use that scratch worktree. When it is missing, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
+      `No worktree of your own: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. The agent-director made a scratch worktree and ran the measurements of this stage in it: \`${index.path}\` names the worktree. Read the supplied measurements only. If absent, request a scratch-worktree from the director.`,
     );
   } else if (worktree === null) {
     lines.push(
-      `No worktree: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. To run a command that builds, tests, installs or writes a file, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
+      `No worktree: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. For a missing snapshot, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
     );
   } else {
     const target = pull?.branch ?? `issue-${String(order.issue.number)}`;
@@ -235,8 +237,7 @@ function measureLines(order: WorkOrder): readonly string[] {
   if (measured(order) === undefined) return [];
   return [
     '',
-    `The agent-director ran the measurements above before it wrote this order. Read these files first. Run a measurement again only after you change the plan text.`,
-    `To run the plan-base check again, run it on the saved body of the issue, from the root of the scratch worktree: \`${baseCheckLine(`${order.runDir}/inputs/${ISSUE_FILE}`)}\`. Never use \`--issue\`: it calls \`gh\`.`,
+    'The director ran these measurements. Read the supplied reports. Ask for missing inputs instead of running checks.',
   ];
 }
 
@@ -285,6 +286,20 @@ export function renderOrder(order: WorkOrder): string {
     [
       '',
       '## What you do',
+      ...(order.workflow && isWorkflow(order.workflow.name)
+        ? [
+            `Possible steps in this stage (follow the matching instruction) — ${routeSteps(
+              order.state,
+            ).join(', ')}`,
+            workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
+            'For a handoff, push, close or merge include verification, a short description of the evidence you checked. Never invent passing tests.',
+            ...(STAGES[order.state]?.code === true
+              ? [
+                  'For code changes return outcome needs-input with effects [] and a change object instead of requests. Set change.base to the current 40-character commit, change.message to the commit subject and change.patch to a git unified diff as a JSON string (diff --git a/path b/path, ordinary text files, final newline, maximum 256 KiB). Wait for the director to apply, commit and check it. Only then return the normal push and review effects using the confirmed commit.',
+                ]
+              : []),
+          ]
+        : []),
       '',
       `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
       `The agent-director already took these lines with the data of the tracker: ${oneLine(order.entry.line)}.`,
@@ -321,7 +336,7 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
     const stopped =
       conflicts.length === 0
         ? ''
-        : ` The merge of main stopped with conflicts in: ${conflicts.join(', ')}. Take the side of main in each of them, install, and run the generators again.`;
+        : ` The merge of main stopped with conflicts in: ${conflicts.join(', ')}. Report the conflict to the director. Do not edit the scratch worktree.`;
     lines.push(
       `- Your scratch worktree is \`${path}\`, detached at \`${base}\`, ${state}.${stopped} ${SCRATCH_END_TEXT}`,
     );
@@ -341,11 +356,13 @@ function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
   switch (cause.kind) {
     case 'inputs':
       return inputsPart(cause);
+    case 'verified':
+      return cause.lines;
     case 'refused':
       return refusedPart(cause);
     case 'gate':
       return [
-        `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
+        `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Return a corrected text proposal. Do not execute commands.`,
         'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
       ];
     default:

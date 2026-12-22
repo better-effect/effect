@@ -1,3 +1,5 @@
+import { orderDigest } from './proposal.ts';
+import { endingOf } from './finish-common.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CAP_DRAIN_CAUSE } from '@better-effect/zf-model';
@@ -35,9 +37,29 @@ function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
     if (held === undefined) return { kind: 'no-run' };
     await ctx.use(patchSlot(d.state, r.slot, (record) => ({ ...record, phase: 'finishing' })));
     const stored = await ctx.use(orderOf(d, held.run.runDir));
-    const order =
+    const changed = () =>
+      r.from === 'result' &&
+      held.run.orderDigest !== undefined &&
+      (!stored || orderDigest(stored) !== held.run.orderDigest);
+    if (changed()) {
+      return ctx.use(
+        close({
+          d,
+          r,
+          slot: r.slot,
+          ending: endingOf({
+            outcome: 'failed',
+            releaseReason: 'stopped',
+            cause: 'work-order-changed',
+            keepWorktree: true,
+          }),
+        }),
+      );
+    }
+    const assigned = () =>
       stored ??
       (r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined);
+    const order = assigned();
     const intake = await ctx.use(intakeOf(d, r, held, order));
     if (intake.kind === 'out') return intake.value;
     if (intake.kind === 'ending')

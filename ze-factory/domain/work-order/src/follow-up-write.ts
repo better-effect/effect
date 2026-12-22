@@ -11,7 +11,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { writeFollowUp } from './work-order.ts';
 
 export interface RoundFollowUp {
-  readonly kind: 'gate' | 'refused';
+  readonly kind: 'gate' | 'refused' | 'verified';
   readonly lines: readonly string[];
   readonly files: readonly OrderInput[];
   readonly effectsDone: number;
@@ -23,8 +23,9 @@ export function writeRoundFollowUp(
   run: RunRecord,
   input: RoundFollowUp,
 ): Op<FollowUp, StateError> {
-  const cause =
-    input.kind === 'refused'
+  const cause = (() => {
+    if (input.kind === 'verified') return { kind: 'verified' as const, lines: input.lines };
+    return input.kind === 'refused'
       ? ({ kind: 'refused', lines: input.lines, effectsDone: input.effectsDone } as const)
       : ({
           kind: 'gate',
@@ -32,8 +33,9 @@ export function writeRoundFollowUp(
           log: input.files[0]?.path ?? '',
           round: run.gateRounds,
         } as const);
+  })();
   return map(writeFollowUp(files, order, cause), (made): FollowUp => ({
-    kind: 'gate',
+    kind: input.kind === 'verified' ? 'inputs' : 'gate',
     runId: run.runId,
     round: made.k,
     file: made.path,
