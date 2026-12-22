@@ -1,6 +1,7 @@
 import { firstLineOf } from '@better-effect/zf-model';
 import type { ItemSnapshot, TrackerComment, WorkState } from '@better-effect/zf-model';
 import type { ReviewStage } from './marker-keys.ts';
+import { endedSinceOf } from './stage-since.ts';
 
 export interface ProcessLayout {
   readonly folder: string;
@@ -298,26 +299,59 @@ export const PULL_STATES: readonly WorkState[] = Object.freeze([
   'merge',
 ]);
 
-function mergedOpenOf(
-  snapshot: ItemSnapshot,
-  now: number,
-  graceMs: number | undefined,
-): PullEnd | undefined {
-  const mergedAt = snapshot.pull?.mergedAt;
-  if (snapshot.pull?.state !== 'merged' || snapshot.issue.state !== 'open') return undefined;
-  if (graceMs === undefined || mergedAt === undefined) return undefined;
-  const merged = Date.parse(mergedAt);
-  return Number.isNaN(merged) || now - merged < graceMs ? undefined : 'merged-open';
+interface EndedFact {
+  readonly state: 'closed' | 'merged';
+  readonly closedAt: string | undefined;
+  readonly mergedAt: string | undefined;
+  readonly sound: boolean;
+}
+
+function endedFactOf(snapshot: ItemSnapshot): EndedFact | undefined {
+  const { endedPull, pull } = snapshot;
+  if (endedPull !== undefined) {
+    return {
+      state: endedPull.state,
+      closedAt: endedPull.closedAt,
+      mergedAt: endedPull.mergedAt,
+      sound: !endedPull.crossRepository,
+    };
+  }
+  if (pull === undefined || pull.state === 'open') return undefined;
+  return {
+    state: pull.state,
+    closedAt: pull.closedAt,
+    mergedAt: pull.mergedAt,
+    sound: pull.trusted,
+  };
+}
+
+function timeAfter(text: string | undefined, since: number): number | undefined {
+  const time = text === undefined ? Number.NaN : Date.parse(text);
+  return Number.isNaN(time) || time <= since ? undefined : time;
+}
+
+export function mergedByPullOf(snapshot: ItemSnapshot, markers: readonly Marker[]): boolean {
+  const fact = endedFactOf(snapshot);
+  if (fact?.state !== 'merged' || !fact.sound) return false;
+  return timeAfter(fact.mergedAt, endedSinceOf(markers)) !== undefined;
 }
 
 export function pullEndOf(
   snapshot: ItemSnapshot,
+  markers: readonly Marker[],
   state: WorkState,
   now: number,
   graceMs: number | undefined,
 ): PullEnd | undefined {
-  if (snapshot.pull === undefined || !PULL_STATES.includes(state)) return undefined;
-  return snapshot.pull.state === 'closed'
-    ? 'closed-unmerged'
-    : mergedOpenOf(snapshot, now, graceMs);
+  const fact = endedFactOf(snapshot);
+  if (fact === undefined || !fact.sound || !PULL_STATES.includes(state)) return undefined;
+  const since = endedSinceOf(markers);
+  if (fact.state === 'closed') {
+    return timeAfter(fact.closedAt, since) === undefined ? undefined : 'closed-unmerged';
+  }
+  const merged = timeAfter(fact.mergedAt, since);
+  if (snapshot.issue.state !== 'open' || graceMs === undefined || merged === undefined) {
+    return undefined;
+  }
+  return now - merged < graceMs ? undefined : 'merged-open';
 }

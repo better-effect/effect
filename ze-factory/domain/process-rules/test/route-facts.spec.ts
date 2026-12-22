@@ -17,6 +17,7 @@ import { markerTextsOf } from '../src/markers.ts';
 import { STAGE_MARKER_KEYS, stageSinceOf } from '../src/stage-since.ts';
 import {
   comment,
+  endedOf,
   itemOf,
   markersFor,
   MARKERS_MD,
@@ -240,52 +241,118 @@ const NOW = Date.parse('2026-12-22T12:00:00Z');
 const GRACE = 600_000;
 const MERGED_AGO = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString();
 
-describe('pull end facts: unit tests generated from this BDD description: Given an item with a PR of its branch, When the runner reads how the PR ended, Then a closed PR in red to merge is closed-unmerged (PEN-01), a merged PR with an open issue older than the grace is merged-open (PEN-02), a merge inside the grace gives nothing (PEN-03), a merged PR with no mergedAt gives nothing (PEN-04), and a state before red gives nothing (PEN-05)', () => {
-  it('[PEN-01] code-review with a closed PR is closed-unmerged, in each state from red to merge (valid)', () => {
-    const snapshot = itemOf({ pull: pullOf({ state: 'closed' }) });
-    for (const state of ['red', 'red-review', 'green', 'code-review', 'merge'] as const) {
-      expect(pullEndOf(snapshot, state, NOW, GRACE)).toBe('closed-unmerged');
+const STAGE_MARKER = comment(10, 'RED READY round=1 worker=a model=m sha=abc');
+const BLOCKED_RELEASE = (minutes: number) =>
+  comment(30, 'RELEASED stage=red worker=a reason=blocked run=r', minutes);
+const WAITING_RELEASE = (minutes: number) =>
+  comment(31, 'RELEASED stage=red worker=a reason=waiting run=r', minutes);
+const IN_RED = ['red', 'red-review', 'green', 'code-review', 'merge'] as const;
+
+type EndState = (typeof IN_RED)[number] | 'plan' | 'plan-review';
+
+function endWith(snapshot: ReturnType<typeof itemOf>, state: EndState, grace: number | undefined) {
+  return pullEndOf(snapshot, markersFor(snapshot), state, NOW, grace);
+}
+
+function endOf(snapshot: ReturnType<typeof itemOf>, state: EndState) {
+  return endWith(snapshot, state, GRACE);
+}
+
+describe('pull end facts: unit tests generated from this BDD description: Given an item whose branch has an ended PR, When the runner reads how the PR ended, Then a PR of this repository that closed after the stage began is closed-unmerged in red to merge (PEN-01), a merge older than the grace with an open issue is merged-open (PEN-02), a merge inside the grace gives nothing (PEN-03), a merged PR with no or a bad mergedAt or no grace gives nothing (PEN-04), a state before red gives nothing (PEN-05), a close from before the stage began gives nothing (PEN-06), a close after the stage began counts (PEN-07), a close that a blocked release followed gives nothing (PEN-08), a PR of a fork or of an untrusted author gives nothing (PEN-09), and an old merge gives nothing (PEN-10)', () => {
+  it('[PEN-01] an ended PR closed after the stage began is closed-unmerged, in each state from red to merge (valid)', () => {
+    const snapshot = itemOf({ issueComments: [STAGE_MARKER], endedPull: endedOf() });
+    for (const state of IN_RED) {
+      expect(endOf(snapshot, state)).toBe('closed-unmerged');
     }
   });
 
   it('[PEN-02] merge with a PR merged 20 minutes ago and an open issue is merged-open, and a closed issue is not (valid)', () => {
-    const pull = pullOf({ state: 'merged', mergedAt: MERGED_AGO(20) });
-    expect(pullEndOf(itemOf({ pull }), 'merge', NOW, GRACE)).toBe('merged-open');
-    expect(pullEndOf(itemOf({ pull, state: 'closed' }), 'merge', NOW, GRACE)).toBeUndefined();
+    const endedPull = endedOf({ state: 'merged', mergedAt: MERGED_AGO(20) });
+    expect(endOf(itemOf({ endedPull }), 'merge')).toBe('merged-open');
+    expect(endOf(itemOf({ endedPull, state: 'closed' }), 'merge')).toBeUndefined();
+    const supplied = pullOf({ state: 'merged', mergedAt: MERGED_AGO(20) });
+    expect(endOf(itemOf({ pull: supplied }), 'merge')).toBe('merged-open');
   });
 
   it('[PEN-03] a PR merged 2 minutes ago is inside the grace and gives nothing (invalid)', () => {
-    const pull = pullOf({ state: 'merged', mergedAt: MERGED_AGO(2) });
-    expect(pullEndOf(itemOf({ pull }), 'merge', NOW, GRACE)).toBeUndefined();
+    const endedPull = endedOf({ state: 'merged', mergedAt: MERGED_AGO(2) });
+    expect(endOf(itemOf({ endedPull }), 'merge')).toBeUndefined();
   });
 
   it('[PEN-04] a merged PR with no mergedAt, a bad mergedAt or no grace gives nothing (exceptional)', () => {
+    expect(endOf(itemOf({ endedPull: endedOf({ state: 'merged' }) }), 'merge')).toBeUndefined();
+    const bad = endedOf({ state: 'merged', mergedAt: 'not a time' });
+    expect(endOf(itemOf({ endedPull: bad }), 'merge')).toBeUndefined();
+    const good = endedOf({ state: 'merged', mergedAt: MERGED_AGO(20) });
+    expect(endWith(itemOf({ endedPull: good }), 'merge', undefined)).toBeUndefined();
     expect(
-      pullEndOf(itemOf({ pull: pullOf({ state: 'merged' }) }), 'merge', NOW, GRACE),
-    ).toBeUndefined();
-    expect(
-      pullEndOf(
-        itemOf({ pull: pullOf({ state: 'merged', mergedAt: 'not a time' }) }),
-        'merge',
-        NOW,
-        GRACE,
-      ),
-    ).toBeUndefined();
-    expect(
-      pullEndOf(
-        itemOf({ pull: pullOf({ state: 'merged', mergedAt: MERGED_AGO(20) }) }),
-        'merge',
-        NOW,
-        undefined,
-      ),
+      endOf(itemOf({ endedPull: endedOf({ closedAt: 'not a time' }) }), 'red'),
     ).toBeUndefined();
   });
 
-  it('[PEN-05] a plan state with a closed PR, no PR and an open PR give nothing (invalid)', () => {
-    const closed = itemOf({ pull: pullOf({ state: 'closed' }) });
-    expect(pullEndOf(closed, 'plan', NOW, GRACE)).toBeUndefined();
-    expect(pullEndOf(closed, 'plan-review', NOW, GRACE)).toBeUndefined();
-    expect(pullEndOf(itemOf(), 'merge', NOW, GRACE)).toBeUndefined();
-    expect(pullEndOf(itemOf({ pull: pullOf() }), 'merge', NOW, GRACE)).toBeUndefined();
+  it('[PEN-05] a plan state with an ended PR, no ended PR and an open PR give nothing (invalid)', () => {
+    const closed = itemOf({ endedPull: endedOf() });
+    expect(endOf(closed, 'plan')).toBeUndefined();
+    expect(endOf(closed, 'plan-review')).toBeUndefined();
+    expect(endOf(itemOf(), 'merge')).toBeUndefined();
+    expect(endOf(itemOf({ pull: pullOf() }), 'merge')).toBeUndefined();
+  });
+
+  it('[PEN-06] a PR that closed before the newest stage marker is of an earlier cycle and gives nothing (invalid)', () => {
+    const old = endedOf({ closedAt: stampOf(5) });
+    const snapshot = itemOf({ issueComments: [STAGE_MARKER], endedPull: old });
+    for (const state of IN_RED) {
+      expect(endOf(snapshot, state)).toBeUndefined();
+    }
+  });
+
+  it('[PEN-07] a PR that closed after the stage marker parks the item, and a closed PR that the pick supplied counts the same way (valid)', () => {
+    const closedAfter = endedOf({ closedAt: stampOf(11) });
+    expect(endOf(itemOf({ issueComments: [STAGE_MARKER], endedPull: closedAfter }), 'red')).toBe(
+      'closed-unmerged',
+    );
+    const supplied = pullOf({ state: 'closed', closedAt: stampOf(40) });
+    expect(endOf(itemOf({ issueComments: [STAGE_MARKER], pull: supplied }), 'green')).toBe(
+      'closed-unmerged',
+    );
+    expect(
+      endOf(itemOf({ issueComments: [STAGE_MARKER], pull: pullOf({ state: 'closed' }) }), 'green'),
+    ).toBeUndefined();
+  });
+
+  it('[PEN-08] a blocked release after the close ends the park for good, and a waiting release does not (valid)', () => {
+    const ended = endedOf({ closedAt: stampOf(50) });
+    const parked = itemOf({ issueComments: [STAGE_MARKER, BLOCKED_RELEASE(60)], endedPull: ended });
+    expect(endOf(parked, 'red')).toBeUndefined();
+    const waited = itemOf({ issueComments: [STAGE_MARKER, WAITING_RELEASE(60)], endedPull: ended });
+    expect(endOf(waited, 'red')).toBe('closed-unmerged');
+    const earlier = itemOf({
+      issueComments: [STAGE_MARKER, BLOCKED_RELEASE(20)],
+      endedPull: ended,
+    });
+    expect(endOf(earlier, 'red')).toBe('closed-unmerged');
+  });
+
+  it('[PEN-09] a PR of a fork and a closed PR of an untrusted author give nothing (invalid)', () => {
+    const fork = endedOf({ headRepository: 'eve/repo', crossRepository: true });
+    expect(
+      endOf(itemOf({ issueComments: [STAGE_MARKER], endedPull: fork }), 'red'),
+    ).toBeUndefined();
+    const forkMerged = endedOf({
+      state: 'merged',
+      mergedAt: MERGED_AGO(20),
+      crossRepository: true,
+    });
+    expect(endOf(itemOf({ endedPull: forkMerged }), 'merge')).toBeUndefined();
+    const untrusted = pullOf({ state: 'closed', closedAt: stampOf(40), trusted: false });
+    expect(
+      endOf(itemOf({ issueComments: [STAGE_MARKER], pull: untrusted }), 'red'),
+    ).toBeUndefined();
+  });
+
+  it('[PEN-10] a PR merged before the newest stage marker is of an earlier cycle and gives nothing (exceptional)', () => {
+    const queued = comment(40, 'QUEUED sha=abc', 3000);
+    const merged = endedOf({ state: 'merged', mergedAt: stampOf(2000) });
+    expect(endOf(itemOf({ issueComments: [queued], endedPull: merged }), 'merge')).toBeUndefined();
   });
 });

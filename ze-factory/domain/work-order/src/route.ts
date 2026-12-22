@@ -16,6 +16,7 @@ import {
   frozenOf,
   newestDecisionOf,
   newestMarkerOf,
+  mergedByPullOf,
   pullEndOf,
   verdictFieldsOf,
   verdictStageOf,
@@ -221,7 +222,8 @@ function codeReviewRoute(input: RouteInput): RouteResult {
 }
 
 function mergedOf(input: RouteInput): boolean {
-  return input.queue?.state === 'MERGED' || input.snapshot.pull?.state === 'merged';
+  if (input.queue?.state === 'MERGED' || input.snapshot.pull?.state === 'merged') return true;
+  return mergedByPullOf(input.snapshot, input.markers);
 }
 
 function queuedOf(queue: QueueState | undefined): boolean {
@@ -242,7 +244,8 @@ function notReadyOf(pull: PullSnapshot | undefined): boolean {
 
 function mergedRoute(input: RouteInput): RouteResult | undefined {
   const { snapshot } = input;
-  if (pullEndOf(snapshot, 'merge', input.now, input.mergedOpenGraceMs) === 'merged-open') {
+  const ended = pullEndOf(snapshot, input.markers, 'merge', input.now, input.mergedOpenGraceMs);
+  if (ended === 'merged-open') {
     return noModel('blocked', L.mergedOpen, WAIT_LABEL);
   }
   return mergedOf(input)
@@ -344,7 +347,8 @@ export function routeOf(input: RouteInput): RouteResult {
   if (state === undefined) return noModel('stopped', L.otherwise);
   const cause = missingInputOf(state, snapshot, input.markers);
   if (cause !== undefined) return inconsistent(cause);
-  if (pullEndOf(snapshot, state, input.now, input.mergedOpenGraceMs) === 'closed-unmerged') {
+  const ended = pullEndOf(snapshot, input.markers, state, input.now, input.mergedOpenGraceMs);
+  if (ended === 'closed-unmerged') {
     return noModel('blocked', L.pullClosed, WAIT_LABEL);
   }
   return byState(state, input, newestMarkerOf(input.markers, state));

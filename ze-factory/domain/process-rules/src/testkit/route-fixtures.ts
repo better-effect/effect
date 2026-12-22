@@ -1,6 +1,7 @@
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/kernel';
 import type {
+  EndedPull,
   ItemSnapshot,
   PullCheck,
   PullSnapshot,
@@ -107,6 +108,18 @@ export interface ItemSeed {
   readonly issueComments?: readonly TrackerComment[];
   readonly pullComments?: readonly TrackerComment[];
   readonly pull?: PullSnapshot;
+  readonly endedPull?: EndedPull;
+}
+
+export function endedOf(patch: Partial<EndedPull> = {}): EndedPull {
+  return {
+    number: 40,
+    state: 'closed',
+    closedAt: stampOf(50),
+    headRepository: SAMPLE_REPOSITORY,
+    crossRepository: false,
+    ...patch,
+  };
 }
 
 export function itemOf(seed: ItemSeed = {}): ItemSnapshot {
@@ -119,6 +132,7 @@ export function itemOf(seed: ItemSeed = {}): ItemSnapshot {
     issueComments: seed.issueComments ?? [],
     pullComments: seed.pullComments ?? [],
     pull: seed.pull,
+    ...(seed.endedPull === undefined ? {} : { endedPull: seed.endedPull }),
   });
 }
 

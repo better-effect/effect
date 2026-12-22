@@ -55,6 +55,15 @@ export interface PullSnapshot {
   readonly reviewComments: readonly TrackerComment[];
   readonly workModel?: string;
   readonly mergedAt?: string;
+  readonly closedAt?: string;
+}
+export interface EndedPull {
+  readonly number: number;
+  readonly state: 'closed' | 'merged';
+  readonly closedAt: string;
+  readonly mergedAt?: string;
+  readonly headRepository: string;
+  readonly crossRepository: boolean;
 }
 export interface QueueEvent {
   readonly kind: 'added' | 'removed';
@@ -84,6 +93,7 @@ export interface ItemSnapshot {
   readonly issue: IssueSnapshot;
   readonly issueComments: readonly TrackerComment[];
   readonly pull: PullSnapshot | undefined;
+  readonly endedPull?: EndedPull;
   readonly pullComments: readonly TrackerComment[];
   readonly blockers: readonly Blocker[];
   readonly claimRefs: readonly string[];

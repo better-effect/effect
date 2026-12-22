@@ -5,6 +5,7 @@ import { checkStateOf, knownCheckWord } from '@better-effect/zf-model';
 import type {
   Blocker,
   CheckState,
+  EndedPull,
   ItemSnapshot,
   PullSnapshot,
   QueueState,
@@ -73,14 +74,12 @@ function pullOf(tracker: PullRequestPort, number: number | undefined) {
     : all([viaRead('pull', tracker.pull(number)), viaRead('pull', tracker.pullComments(number))]);
 }
 
-function pullNumberOf(
+function endedOf(
   tracker: PullRequestPort,
   input: SnapshotInput,
-): Op<number | undefined, SnapshotUnreadable> {
-  if (input.pull !== undefined || !PULL_STATES.includes(input.state)) {
-    return op('snapshot-pull-number')(async () => Promise.resolve(input.pull));
-  }
-  return viaRead('pull', tracker.newestPullOf(`issue-${String(input.issue)}`));
+): Op<EndedPull | undefined, SnapshotUnreadable> {
+  if (input.pull !== undefined || !PULL_STATES.includes(input.state)) return none<EndedPull>();
+  return viaRead('pull', tracker.endedPullOf(`issue-${String(input.issue)}`));
 }
 
 export function readSnapshot(
@@ -88,8 +87,8 @@ export function readSnapshot(
   input: SnapshotInput,
 ): Op<ItemView, SnapshotUnreadable> {
   return op<{ errors: SnapshotUnreadable }>('read-snapshot')(async (ctx) => {
-    const pullNumber = await ctx.use(pullNumberOf(tracker, input));
-    const [issue, comments, blockers, pulled, queue] = await ctx.use(
+    const pullNumber = input.pull;
+    const [issue, comments, blockers, pulled, queue, ended] = await ctx.use(
       all([
         viaRead('issue', tracker.issue(input.issue)),
         viaRead('issue', tracker.comments(input.issue)),
@@ -98,6 +97,7 @@ export function readSnapshot(
         input.state === 'merge' && pullNumber !== undefined
           ? viaRead('queue-state', tracker.queueState(pullNumber))
           : none<QueueState>(),
+        endedOf(tracker, input),
       ]),
     );
     const [pull, pullComments] = pulled;
@@ -107,6 +107,7 @@ export function readSnapshot(
         issue,
         issueComments: comments.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),
         pull: pull ?? undefined,
+        ...(ended === undefined ? {} : { endedPull: ended }),
         pullComments: (pullComments ?? []).toSorted((a, b) =>
           a.createdAt.localeCompare(b.createdAt),
         ),

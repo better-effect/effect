@@ -1,5 +1,10 @@
 import type { Op } from '@better-effect/kernel';
-import type { PullSnapshot, TrackerComment, TrackerError } from '@better-effect/zf-model';
+import type {
+  EndedPull,
+  PullSnapshot,
+  TrackerComment,
+  TrackerError,
+} from '@better-effect/zf-model';
 import type { ReviewThreadPort } from './review-thread-port.ts';
 
 export interface PullLabels {
@@ -18,7 +23,7 @@ export interface PullRequestPort extends ReviewThreadPort {
   pull: (n: number) => Op<PullSnapshot, TrackerError>;
   pullComments: (pr: number) => Op<readonly TrackerComment[], TrackerError>;
   openPullOf: (branch: string) => Op<number | undefined, TrackerError>;
-  newestPullOf: (branch: string) => Op<number | undefined, TrackerError>;
+  endedPullOf: (branch: string) => Op<EndedPull | undefined, TrackerError>;
   unresolvedThreads: (pr: number) => Op<number, TrackerError>;
   reviewDecision: (pr: number) => Op<string, TrackerError>;
   failedLog: (runId: number) => Op<string, TrackerError>;

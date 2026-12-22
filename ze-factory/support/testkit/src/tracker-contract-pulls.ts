@@ -57,15 +57,15 @@ export function pullContract(): readonly ContractCase<PullRequestPort>[] {
     {
       id: 'ADTK-46',
       title:
-        'newestPullOf answers the newest pull of a branch and nothing for a branch without a pull',
+        'endedPullOf answers nothing for a branch without a pull and for a branch whose pull is open',
       kind: 'valid',
       run: async ({ port, known }) => {
-        const none = (await valueOfOp(port.newestPullOf(known.freeBranch))) ?? null;
-        const number = await valueOfOp(
+        const none = (await valueOfOp(port.endedPullOf(known.freeBranch))) === undefined;
+        await valueOfOp(
           port.openPull({ branch: known.freeBranch, title: 'contract', body: 'text', draft: true }),
         );
-        const found = (await valueOfOp(port.newestPullOf(known.freeBranch))) ?? null;
-        return same([none, found], [null, number]);
+        const open = (await valueOfOp(port.endedPullOf(known.freeBranch))) === undefined;
+        return same([none, open], [true, true]);
       },
     },
     {

@@ -36,3 +36,18 @@ export function stageSinceOf(markers: readonly Marker[]): string | undefined {
   }
   return newest?.createdAt;
 }
+
+const BLOCKED_RELEASE: Readonly<RegExp> = Object.freeze(/(?:^|\s)reason=blocked(?:\s|$)/u);
+
+function entersStage(marker: Marker): boolean {
+  if (STAGE_MARKER_KEYS.includes(marker.key)) return true;
+  return marker.key === 'released' && BLOCKED_RELEASE.test(marker.firstLine);
+}
+
+export function endedSinceOf(markers: readonly Marker[]): number {
+  let newest = Number.NEGATIVE_INFINITY;
+  for (const marker of markers) {
+    if (entersStage(marker)) newest = Math.max(newest, timeOf(marker));
+  }
+  return newest;
+}

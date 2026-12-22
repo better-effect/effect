@@ -89,6 +89,7 @@ export type {
   GateFinding,
   RoundGate,
   CreatedIssue,
+  EndedPull,
   IssueRef,
   IssueSnapshot,
   IssueTarget,

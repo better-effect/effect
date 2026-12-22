@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type { ExecOutput } from '@better-effect/zf-ports';
-import { HOST_URL, SEED_SHA, nextNumber, notFound, ok, refused } from './github-world.ts';
+import {
+  HOST_URL,
+  REPOSITORY,
+  SEED_SHA,
+  nextNumber,
+  notFound,
+  ok,
+  refused,
+} from './github-world.ts';
 import type { IssueRow, PullRow, World } from './github-world.ts';
 
 type Handler = (world: World, args: readonly string[], found: readonly string[]) => ExecOutput;
@@ -277,9 +285,21 @@ function issueAnswer(world: World, args: readonly string[]): ExecOutput {
 
 function listAnswer(world: World, args: readonly string[]): ExecOutput {
   const branch = valueAfter(args, '--head');
-  const found = world.pulls.filter((row) => row.branch === branch).map((row) => row.number);
-  const wanted = valueAfter(args, '--state') === 'all' ? Math.max(...found) : found[0];
-  return ok(found.length === 0 || wanted === undefined ? 'null\n' : `${String(wanted)}\n`);
+  const found = world.pulls.filter((row) => row.branch === branch);
+  if (valueAfter(args, '--state') === 'all') {
+    const lines = found.map((row) =>
+      JSON.stringify({
+        number: row.number,
+        state: 'OPEN',
+        closedAt: null,
+        mergedAt: null,
+        headRepository: REPOSITORY,
+      }),
+    );
+    return ok(lines.map((line) => `${line}\n`).join(''));
+  }
+  const first = found.at(0);
+  return ok(first === undefined ? 'null\n' : `${String(first.number)}\n`);
 }
 
 function pullAnswer(world: World, args: readonly string[]): ExecOutput {

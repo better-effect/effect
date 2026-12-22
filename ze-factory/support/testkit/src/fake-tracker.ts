@@ -4,6 +4,7 @@ import type { Blocker } from '@better-effect/tools-pick';
 import type {
   IssueSnapshot,
   PullCheck,
+  EndedPull,
   PullSnapshot,
   QueueState,
   TrackerComment,
@@ -70,9 +71,21 @@ export interface FakeTracker extends TrackerPort {
 
 export const FIRST_COMMENT_ID = 1000;
 
-function newestNumberOf(list: readonly PullSnapshot[]): number | undefined {
-  const numbers = list.map((p) => p.number);
-  return numbers.length === 0 ? undefined : Math.max(...numbers);
+function endedOf(list: readonly PullSnapshot[], repository: string): EndedPull | undefined {
+  if (list.some((p) => p.state === 'open' && p.headRepository === repository)) return undefined;
+  const ended = list
+    .filter((p) => p.state !== 'open')
+    .toSorted((a, b) => b.number - a.number)
+    .at(0);
+  if (ended === undefined || ended.state === 'open') return undefined;
+  return {
+    number: ended.number,
+    state: ended.state,
+    closedAt: ended.closedAt ?? '',
+    headRepository: ended.headRepository,
+    crossRepository: ended.headRepository !== repository,
+    ...(ended.mergedAt === undefined ? {} : { mergedAt: ended.mergedAt }),
+  };
 }
 
 export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
@@ -182,9 +195,14 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
       inv('openPullOf', [branch], () =>
         ok([...pulls.values()].find((p) => p.branch === branch && p.state === 'open')?.number),
       ),
-    newestPullOf: (branch) =>
-      inv('newestPullOf', [branch], () =>
-        ok(newestNumberOf([...pulls.values()].filter((p) => p.branch === branch))),
+    endedPullOf: (branch) =>
+      inv('endedPullOf', [branch], () =>
+        ok(
+          endedOf(
+            [...pulls.values()].filter((p) => p.branch === branch),
+            seed.repository,
+          ),
+        ),
       ),
     queueState: (pr) =>
       inv('queueState', [pr], () =>

@@ -1,7 +1,8 @@
 import { op, settle } from '@better-effect/kernel';
-import type { TrackerError } from '@better-effect/zf-model';
+import type { EndedPull, TrackerError } from '@better-effect/zf-model';
 import { modelOfMessage } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
+import type { ListedPull } from './airlocks/tracker-decode.ts';
 import { toComment, toReview } from './author-decode.ts';
 import { githubReviewThreads } from './github-review-threads.ts';
 import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
@@ -10,6 +11,7 @@ import {
   decodeAll,
   toChecks,
   toCommit,
+  toListedPull,
   toPull,
   toPullLabels,
   toStatuses,
@@ -18,6 +20,23 @@ import {
 } from './tracker-decode.ts';
 
 export const FAILED_LOG_LINES = 400;
+const ENDED_FILTER =
+  '.[] | select(.isCrossRepository == false) | {number, state, closedAt, mergedAt, headRepository: .headRepository.nameWithOwner}';
+
+function endedOf(listed: readonly ListedPull[], repository: string): EndedPull | undefined {
+  const own = listed.filter((row) => row.headRepository.toLowerCase() === repository.toLowerCase());
+  if (own.some((row) => row.state === 'open')) return undefined;
+  const newest = own.toSorted((a, b) => b.number - a.number).at(0);
+  if (newest === undefined || newest.state === 'open') return undefined;
+  return {
+    number: newest.number,
+    state: newest.state,
+    closedAt: newest.closedAt,
+    headRepository: newest.headRepository,
+    crossRepository: false,
+    ...(newest.mergedAt === undefined ? {} : { mergedAt: newest.mergedAt }),
+  };
+}
 const THREADS_FILTER =
   '.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)|{id}';
 
@@ -115,11 +134,12 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
       );
       return listed === '' || listed === 'null' ? undefined : Number(listed);
     });
-  const newestPullOf: PullRequestPort['newestPullOf'] = (branch) =>
-    op<{ errors: TrackerError }>('newest-pull-of')(async (ctx) => {
-      const listed = trimmed(
-        await ctx.use(
-          read([
+  const endedPullOf: PullRequestPort['endedPullOf'] = (branch) =>
+    op<{ errors: TrackerError }>('ended-pull-of')(async (ctx) => {
+      const listed = await ctx.use(
+        rows(
+          'ended pulls',
+          [
             'pr',
             'list',
             '-R',
@@ -131,13 +151,14 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
             '--limit',
             '100',
             '--json',
-            'number',
+            'number,state,closedAt,mergedAt,isCrossRepository,headRepository',
             '--jq',
-            'map(.number)|max',
-          ]),
+            ENDED_FILTER,
+          ],
+          (lines) => decodeAll(lines, toListedPull),
         ),
       );
-      return listed === '' || listed === 'null' ? undefined : Number(listed);
+      return endedOf(listed, repository);
     });
   const unresolvedThreads: PullRequestPort['unresolvedThreads'] = (pr) =>
     op<{ errors: TrackerError }>('unresolved-threads')(async (ctx) => {
@@ -258,7 +279,7 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
     pullLabels,
     labelPull,
     openPullOf,
-    newestPullOf,
+    endedPullOf,
     unresolvedThreads,
     reviewDecision,
     failedLog,
