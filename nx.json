@@ -8,8 +8,6 @@
   "namedInputs": {
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
-      "{workspaceRoot}/pnpm-workspace.yaml",
-      "{workspaceRoot}/package.json",
       "{workspaceRoot}/tools/rslib/lowered-using.json"
     ],
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
@@ -47,6 +45,7 @@
   "sync": {
     "applyChanges": true
   },
+  "parallel": 4,
   "targetDefaults": {
     "typecheck": {
       "cache": true,
