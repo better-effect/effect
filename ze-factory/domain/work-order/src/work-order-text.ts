@@ -147,6 +147,9 @@ function factLines(order: WorkOrder): readonly string[] {
       `- Independence of your review: ${facts.independence}. Write it as it stands into the third line of your verdict. The agent-director already judged who may review this item, with the caps of this run. Do not judge the vendor rule again, and do not refuse this review for its independence.`,
     );
   }
+  if (facts.independence === 'waived') {
+    lines.push('  This review runs under --any-reviewer. It is no independent review.');
+  }
   lines.push(`- Blockers: ${blockers === '' ? NONE : blockers}`);
   if (facts.continues !== null) {
     lines.push(

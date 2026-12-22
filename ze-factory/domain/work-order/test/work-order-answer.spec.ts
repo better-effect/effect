@@ -71,4 +71,13 @@ describe('the state texts of a work order: unit tests generated from this BDD de
     });
     expect(text).toContain(`# Work order ${sampleOrder().runId}, follow-up 3`);
   });
+
+  it('[WOA-07] a waived independence says that the review is no independent review, and another level says nothing of it (valid, invalid)', () => {
+    const base = sampleOrder({ state: 'red-review' });
+    const waived = renderOrder({ ...base, facts: { ...base.facts, independence: 'waived' } });
+    expect(waived).toContain('Independence of your review: waived.');
+    expect(waived).toContain('This review runs under --any-reviewer. It is no independent review.');
+    const cross = renderOrder({ ...base, facts: { ...base.facts, independence: 'cross-vendor' } });
+    expect(cross).not.toContain('--any-reviewer');
+  });
 });
