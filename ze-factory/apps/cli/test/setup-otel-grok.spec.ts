@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { bedAt, runSetup, TIMEOUT, writeFile } from './setup-fixture.ts';
-import type { Bed } from './setup-fixture.ts';
+import { bedAt, runSetup, TIMEOUT, writeFile } from './support/setup-fixture.ts';
+import type { Bed } from './support/setup-fixture.ts';
 
 const CONFIG = 'model = "grok-x"\n\n[ui]\ntheme = "dark"\n';
 const OWN = '[telemetry]\ntrace_upload = false\n';

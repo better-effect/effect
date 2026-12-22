@@ -5,8 +5,8 @@ import path from 'node:path';
 import { env } from 'node:process';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { ENTRY } from './support/setup-fixture.ts';
 
-const SCRIPT = path.resolve(import.meta.dirname, '../../../../tools/scripts/setup-otel.sh');
 const TIMEOUT = 60_000;
 
 const CLAUDE = {
@@ -16,6 +16,31 @@ const CLAUDE = {
 const OPENCODE = { model: 'x', experimental: { foo: 1 } };
 const T3 = { other: true, providerInstances: { codex: { driver: 'codex' } } };
 const CODEX = 'model = "a"\n\n[otel]\ntrace_exporter = "x"\n';
+const CODEX_PLAIN = 'model = "a"\n';
+const OLD_CODEX_BLOCK = [
+  '# >>> better-effect otel (tools/scripts/setup-otel.sh)',
+  '[otel]',
+  'environment = "better-effect"',
+  'log_user_prompt = true',
+  'exporter = { otlp-http = { endpoint = "http://127.0.0.1:4318/v1/logs", protocol = "binary" } }',
+  '# <<< better-effect otel',
+].join('\n');
+const GROK_PLAIN = 'model = "grok-x"\n\n[ui]\ntheme = "dark"\n';
+const OLD_GROK_BLOCK = [
+  '# >>> better-effect otel grok (tools/scripts/setup-otel.sh)',
+  'telemetry.otel_enabled = true',
+  'telemetry.otel_metrics_exporter = "otlp"',
+  'telemetry.otel_logs_exporter = "otlp"',
+  'telemetry.otel_endpoint = "http://127.0.0.1:4318"',
+  'telemetry.otel_protocol = "http/protobuf"',
+  '# <<< better-effect otel grok',
+].join('\n');
+
+function markerLines(file: string): readonly string[] {
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('better-effect otel'));
+}
 
 function withKey(value: unknown, key: string, next: (inner: unknown) => unknown): unknown {
   return isRecord(value) ? { ...value, [key]: next(value[key]) } : value;
@@ -57,14 +82,18 @@ describe('[setup-otel-uninstall] uninstall removes key by key and gives back the
   }
 
   function setup(mode: readonly string[]): string {
-    const result = spawnSync('bash', [SCRIPT, ...mode], {
-      encoding: 'utf8',
-      env: {
-        PATH: `${bin}:${env['PATH'] ?? ''}`,
-        HOME: home,
-        BE_OTEL_HOME: base,
+    const result = spawnSync(
+      process.execPath,
+      ['--conditions=@better-effect/source', ENTRY, ...mode],
+      {
+        encoding: 'utf8',
+        env: {
+          PATH: `${bin}:${env['PATH'] ?? ''}`,
+          HOME: home,
+          BE_OTEL_HOME: base,
+        },
       },
-    });
+    );
     return `${result.stdout}${result.stderr}`;
   }
 
@@ -152,6 +181,34 @@ describe('[setup-otel-uninstall] uninstall removes key by key and gives back the
       expect(json(paths.claude)).toStrictEqual(CLAUDE);
       expect(json(paths.t3)).toStrictEqual(T3);
       expect(readFileSync(paths.codex, 'utf8').trim()).toBe(CODEX.trim());
+    },
+    TIMEOUT,
+  );
+
+  it(
+    '[SOU-04] a Codex and a Grok config with the block of the old shell script get one new block, keep it on a second install and lose every marker line on uninstall',
+    () => {
+      const codex = files().codex;
+      const grok = path.join(home, '.grok/config.toml');
+      write(codex, `${CODEX_PLAIN}\n${OLD_CODEX_BLOCK}\n`);
+      write(grok, `${OLD_GROK_BLOCK}\n\n${GROK_PLAIN}`);
+      setup([]);
+      expect(markerLines(codex)).toStrictEqual([
+        '# >>> better-effect otel (pnpm setup-otel)',
+        '# <<< better-effect otel',
+      ]);
+      expect(markerLines(grok)).toStrictEqual([
+        '# >>> better-effect otel grok (pnpm setup-otel)',
+        '# <<< better-effect otel grok',
+      ]);
+      const installed = [readFileSync(codex, 'utf8'), readFileSync(grok, 'utf8')];
+      setup([]);
+      expect([readFileSync(codex, 'utf8'), readFileSync(grok, 'utf8')]).toStrictEqual(installed);
+      setup(['--uninstall']);
+      expect(markerLines(codex)).toStrictEqual([]);
+      expect(markerLines(grok)).toStrictEqual([]);
+      expect(readFileSync(codex, 'utf8').trim()).toBe(CODEX_PLAIN.trim());
+      expect(readFileSync(grok, 'utf8').trim()).toBe(GROK_PLAIN.trim());
     },
     TIMEOUT,
   );

@@ -9,6 +9,19 @@ import { codexUsage } from '../src/otel/usage.ts';
 const NOW = Date.parse('2026-12-20T10:00:00Z');
 const CONFIG = `${MEMORY_HOME}/.codex/config.toml`;
 const SEED = 'model = "gpt-x"\n';
+const OLD_BLOCK = [
+  '# >>> better-effect otel (tools/scripts/setup-otel.sh)',
+  '[otel]',
+  'environment = "better-effect"',
+  'log_user_prompt = true',
+  'exporter = { otlp-http = { endpoint = "http://127.0.0.1:4318/v1/logs", protocol = "binary" } }',
+  '# <<< better-effect otel',
+].join('\n');
+const OLD_CONFIG = `${SEED}\n${OLD_BLOCK}\n`;
+
+function markerLines(text: string | undefined): readonly string[] {
+  return (text ?? '').split('\n').filter((line) => line.includes('better-effect otel'));
+}
 
 function record(attributes: LogRecord['attributes']): LogRecord {
   return { service: 'codex_cli_rs', time: NOW, body: '', attributes };
@@ -24,7 +37,7 @@ const COMPLETED = {
   output_token_count: 9,
 };
 
-describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08)', () => {
+describe('codex otel: unit tests generated from this BDD description: Given the Codex event mapper, the usage reader and the setup target, When a record, a CODEX_HOME or a config file goes in, Then the event, the usage and the printed lines match what the adapter gave before the move, and a missing conversation, a record of another kind or a second otel table gives nothing or a failure line, and a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable (CDO-01, CDO-02, CDO-03, CDO-04, CDO-05, CDO-06, CDO-07, CDO-08, CDO-09)', () => {
   it('[CDO-01] the entry names the harness, its vendor, both service names, its session key and both quirks (valid)', () => {
     expect(codexTelemetry.harness).toBe('codex');
     expect(codexTelemetry.vendor).toBe('openai');
@@ -172,5 +185,29 @@ describe('codex otel: unit tests generated from this BDD description: Given the 
     expect(dropped).toBe(40);
     const plain = record({ ...rest, input_token_count: 100 });
     expect(codexEvent(plain, 'conv-1')).toMatchObject({ tokensIn: 100, tokensCached: 0 });
+  });
+
+  it('[CDO-09] a config with the block of the old shell script passes the check, gets one block with the new marker on enable and loses every marker line on disable (valid)', async () => {
+    const bed = memorySetup(
+      { [CONFIG]: OLD_CONFIG },
+      { executable: (target) => target === `${MEMORY_BIN}/codex` },
+    );
+    await run(codexTarget.check(bed.setup));
+    expect(bed.lines).toStrictEqual([`OK   Codex (${CONFIG}, one [otel] table)`]);
+    expect((await run(codexTarget.enable(bed.setup))).kind).toBe('ok');
+    const enabled = bed.files.get(CONFIG);
+    expect(markerLines(enabled)).toStrictEqual([
+      '# >>> better-effect otel (pnpm setup-otel)',
+      '# <<< better-effect otel',
+    ]);
+    expect((enabled ?? '').split('\n').filter((line) => line === '[otel]')).toHaveLength(1);
+    expect(enabled).toContain('model = "gpt-x"');
+    bed.lines.length = 0;
+    await run(codexTarget.enable(bed.setup));
+    expect(bed.lines).toStrictEqual([]);
+    expect(bed.files.get(CONFIG)).toBe(enabled);
+    await run(codexTarget.disable(bed.setup));
+    expect(markerLines(bed.files.get(CONFIG))).toStrictEqual([]);
+    expect(bed.files.get(CONFIG)?.trim()).toBe(SEED.trim());
   });
 });

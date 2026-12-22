@@ -10,9 +10,9 @@
 
 <actions>
 
-- `check`: `bash tools/scripts/setup-otel.sh --check` Each line starts with `OK`, `FAIL` or `SKIP`.
-- `uninstall`: `bash tools/scripts/setup-otel.sh --uninstall` Only a person runs it.
-- `report`: `node --conditions=@better-effect/source ze-factory/adapters/telemetry/src/main.ts --process-folder ai-sdlc --process-entry AGENTS.md --window 120` Run it from the root of the main clone. When it fails because it cannot resolve a workspace package, for example `@better-effect/tools-process-docs`, a new dependency is not linked in the main clone yet: run <action>build:install</action> in the main clone and run the report again. Add `--slot <agent id>` for one slot with its slow split and the process files that it read. Add `--json` for all fields.
+- `check`: `pnpm setup-otel --check` Each line starts with `OK`, `FAIL` or `SKIP`.
+- `uninstall`: `pnpm setup-otel --uninstall` Only a person runs it.
+- `report`: `node --conditions=@better-effect/source ze-factory/apps/cli/src/otel-report-main.ts --process-folder ai-sdlc --process-entry AGENTS.md --window 120` Run it from the root of the main clone. When it fails because it cannot resolve a workspace package, for example `@better-effect/tools-process-docs`, a new dependency is not linked in the main clone yet: run <action>build:install</action> in the main clone and run the report again. Add `--slot <agent id>` for one slot with its slow split and the process files that it read. Add `--json` for all fields.
 - `workers`: `node --conditions=@better-effect/source ze-factory/apps/worker-report/src/main.ts --window 120` Run it from the root of the main clone. Add `--slot <agent id>` or `--issue <n>` for one row with its worktree and its changed files. It takes about 20 seconds.
 
 </actions>

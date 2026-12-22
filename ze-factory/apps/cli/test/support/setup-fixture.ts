@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { env } from 'node:process';
 
-export const SCRIPT = path.resolve(import.meta.dirname, '../../../../tools/scripts/setup-otel.sh');
+export const ENTRY = path.resolve(import.meta.dirname, '../../src/setup-otel-main.ts');
 export const TIMEOUT = 60_000;
 
 export interface Bed {
@@ -42,13 +42,17 @@ export function bedAt(root: string): Bed {
 }
 
 export function runSetup(bed: Bed, mode: readonly string[]): string {
-  const result = spawnSync('bash', [SCRIPT, ...mode], {
-    encoding: 'utf8',
-    env: {
-      PATH: `${bed.bin}:${env['PATH'] ?? ''}`,
-      HOME: bed.home,
-      BE_OTEL_HOME: bed.base,
+  const result = spawnSync(
+    process.execPath,
+    ['--conditions=@better-effect/source', ENTRY, ...mode],
+    {
+      encoding: 'utf8',
+      env: {
+        PATH: `${bed.bin}:${env['PATH'] ?? ''}`,
+        HOME: bed.home,
+        BE_OTEL_HOME: bed.base,
+      },
     },
-  });
+  );
   return `${result.stdout}${result.stderr}`;
 }

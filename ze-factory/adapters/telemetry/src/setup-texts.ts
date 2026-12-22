@@ -16,15 +16,15 @@ export const OTELCOL_SHA256: Readonly<Record<string, string>> = Object.freeze({
 
 export const SETUP_USAGE = `setup-otel: one local OpenTelemetry Collector per machine, and every agent harness sends to it.
 
-  bash tools/scripts/setup-otel.sh             install or update (idempotent)
-  bash tools/scripts/setup-otel.sh --check     check only, change nothing
-  bash tools/scripts/setup-otel.sh --uninstall remove the service, the binary and the harness settings
+  pnpm setup-otel             install or update (idempotent)
+  pnpm setup-otel --check     check only, change nothing
+  pnpm setup-otel --uninstall remove the service, the binary and the harness settings
 
 Nothing leaves the machine: the collector listens on 127.0.0.1 only and writes JSON lines
 to ~/.better-effect/otel/. The tool never prints, stores or passes a token.`;
 
 export function collectorConfig(base: string, minSpanNanos: string): string {
-  return `# Written by tools/scripts/setup-otel.sh. Loopback only. Nothing leaves this machine.
+  return `# Written by setup-otel (pnpm setup-otel). Loopback only. Nothing leaves this machine.
 receivers:
   otlp:
     protocols:
