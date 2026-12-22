@@ -6,11 +6,13 @@ import {
   GRAPH,
   GRAPH_FILE,
   failedTasksFooter,
+  rerunRule,
   taskLog,
 } from './support/gate-logs.ts';
 
 const FAILED_AFFECTED = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
 const RED = { state: 'red', expectedRedFailures: true } as const;
+const RED_PLAIN = { state: 'red' } as const;
 const NO_STUBS_NOTE = 'The group no-stubs is not checked at RED: its FAIL in the log is expected.';
 
 describe('the findings of the preflight gate: unit tests generated from this BDD description: Given a preflight that fails in some groups, When the gate reads its logs, Then one follow-up names every failing group with its logs (GFD-04), a failed tools:pr-size names the exit that hands the item back to plan (GFD-01), a FAIL of no-stubs at RED is named as expected and does not count (GFD-02), and only owned targets that failed at RED give no finding (GFD-03)', () => {
@@ -33,13 +35,13 @@ describe('the findings of the preflight gate: unit tests generated from this BDD
   it('[GFD-02] a FAIL of no-stubs at RED is not counted, and the follow-up of another failing group names it as expected (valid)', async () => {
     const onlyStubs = GOOD_PREFLIGHT.replace('no-stubs  4.0s  ok', 'no-stubs  4.0s  FAIL');
     const alone = await gate({
-      input: RED,
+      input: RED_PLAIN,
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: onlyStubs } }],
     });
     expect(alone.result.kind).toBe('pass');
     const both = onlyStubs.replace('build-lint  1.0s  ok', 'build-lint  1.0s  FAIL');
     const { result } = await gate({
-      input: RED,
+      input: RED_PLAIN,
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: both } }],
     });
     expect(whyOf(result)).toBe(`the group build-lint failed; ${NO_STUBS_NOTE}`);
@@ -49,7 +51,13 @@ describe('the findings of the preflight gate: unit tests generated from this BDD
     const log = taskLog('tools:lint', 'boom') + failedTasksFooter(['tools:lint']);
     const files = { [GRAPH_FILE]: GRAPH, [AFFECTED_FILE]: log };
     const rules = [{ match: ['pnpm', 'preflight'], output: { stdout: FAILED_AFFECTED } }];
-    const red = await gate({ input: RED, rules, files, git: { diff: '' } });
+    const proof = rerunRule(['test/a.spec.ts'], 'fail');
+    const red = await gate({
+      input: RED,
+      rules: [...rules, proof],
+      files,
+      git: { diff: 'tools/test/a.spec.ts\n' },
+    });
     expect(red.result.kind).toBe('pass');
     const green = await gate({ rules, files });
     expect(green.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });

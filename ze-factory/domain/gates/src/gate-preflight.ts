@@ -26,6 +26,7 @@ import {
   findingOf,
   findingsFollowUp,
 } from './gate-findings.ts';
+import { redProof } from './gate-red-proof.ts';
 import { affectedProblem } from './gate-affected.ts';
 import type { Step } from './gate-types.ts';
 
@@ -125,26 +126,33 @@ interface AffectedOutcome {
   readonly fault: Step | undefined;
   readonly findings: readonly GateFinding[];
   readonly notes: readonly string[];
+  readonly red: number;
 }
 
 const NO_AFFECTED: AffectedOutcome = Object.freeze({
   fault: undefined,
   findings: Object.freeze([]),
   notes: Object.freeze([]),
+  red: 0,
 });
 
 function affectedOutcome(g: Gate, ran: Ran, groups: readonly GroupLine[]): Op<AffectedOutcome> {
   return op('gate-affected-step')(async (ctx) => {
     if (groups.every((line) => line.ok || line.name !== AFFECTED_GROUP)) return NO_AFFECTED;
     const found = await ctx.use(affectedProblem(g, ran));
-    if (found.kind === 'none') return { fault: undefined, findings: [], notes: found.notes };
+    if (found.kind === 'none')
+      return { fault: undefined, findings: [], notes: found.notes, red: found.red.length };
     if (found.kind === 'fault') {
-      return { fault: toolFault('preflight', found.why), findings: [], notes: [] };
+      return { fault: toolFault('preflight', found.why), findings: [], notes: [], red: 0 };
     }
     const file = groupLogFileOf(ran.stdout, AFFECTED_GROUP);
     const logs = [ran.log, ...(file === undefined ? [] : [file])];
-    return { fault: undefined, findings: [findingOf(found.why, logs)], notes: [] };
+    return { fault: undefined, findings: [findingOf(found.why, logs)], notes: [], red: 0 };
   });
+}
+
+function proofWanted(g: Gate, affected: AffectedOutcome): boolean {
+  return g.i.state === 'red' && g.i.expectedRedFailures && affected.red === 0;
 }
 
 function withAffectedOk(groups: readonly GroupLine[]): readonly GroupLine[] {
@@ -188,6 +196,11 @@ export function preflight(g: Gate): Op<Step> {
     const all = [...found, ...affected.findings];
     if (all.length > 0) return findingsFollowUp('preflight', [...all, ...noStubsNote(g, parsed)]);
     if (await ctx.use(lintMissing(g))) return followUp('preflight', LINT_NOT_RUN, [ran.log]);
+    const proof = proofWanted(g, affected);
+    if (proof) {
+      const proved = await ctx.use(redProof(g));
+      if (proved.kind !== 'ok') return proved;
+    }
     return { kind: 'ok', notes: affected.notes };
   });
 }

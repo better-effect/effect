@@ -32,7 +32,7 @@ function affectedLogOf(g: Gate, ran: Ran): Op<string> {
   });
 }
 
-function projectRootsOf(g: Gate): Op<ReadonlyMap<string, string>> {
+export function projectRootsOf(g: Gate): Op<ReadonlyMap<string, string>> {
   return op('gate-project-roots')(async (ctx) => {
     const text = await ctx.use(textOf(g, path.join(g.i.worktree, GRAPH_FILE)));
     const parsed = settleSync((): unknown => JSON.parse(text ?? ''));
@@ -60,7 +60,7 @@ function fullLogsOf(g: Gate, log: string): Op<ReadonlyMap<string, string>> {
   });
 }
 
-function changedFilesOf(g: Gate): Op<ReadonlySet<string> | undefined> {
+export function changedFilesOf(g: Gate): Op<ReadonlySet<string> | undefined> {
   return op('gate-changed-files')(async (ctx) => {
     const changed = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
     return changed.kind === 'failed'
