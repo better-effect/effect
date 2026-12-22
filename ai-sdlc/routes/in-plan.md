@@ -22,7 +22,7 @@ Route by the newest marker that is not a claim, released or trace marker: `ai-sd
 - When it is an `ANSWER` marker after a `QUESTION`, plan with the answer. Read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
 - When it is a verdict that requests changes, and a "conflict" or "failed check" marker came before it with no "plan ready" marker between: answer the findings and fix the break in one round. Take the conflict or the failed check as one more finding. Read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
 - When it is a verdict that requests changes: read `ai-sdlc/responsibilities/plan/answer-plan-findings.md`.
-- When it is "red ready" or "green ready": a review sent the issue back to plan and posted its finding only on the PR. Read the newest review of the PR, its inline comments too (`pulls/<pr>/comments`), and take its critical finding as the plan gap. A comment that is no marker, for example a desk note, does not change this route. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
+- When it is "red ready" or "green ready": a review sent the issue back to plan and posted its finding only on the PR. Read the newest review of the PR, its inline comments too (`inputs/pr-review-comments.json` in a worker run), and take its critical finding as the plan gap. A comment that is no marker, for example a desk note, does not change this route. Read `ai-sdlc/responsibilities/plan/amend-a-plan-for-a-plan-gap.md`.
 - Otherwise: read `ai-sdlc/routes/in-plan-by-kind-of-issue.md`.
 
 </switch>
