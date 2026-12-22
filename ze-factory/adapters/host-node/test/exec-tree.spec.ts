@@ -97,21 +97,29 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
       expect(idle.message).toBe(
         `${process.execPath}: hung: no process of its tree changed in 600 ms`,
       );
-      expect(failureOf(working).message).toContain('no end after');
+      expect(failureOf(working).message).toBe(
+        `${process.execPath}: no end after ${String(WORK_LIMIT_MS)} ms`,
+      );
       expect(await until(() => !isAlive(pidOf('busy')))).toBe(true);
       expect(await until(() => !isAlive(pidOf('idle')))).toBe(true);
     },
     TEST_MS,
   );
 
-  it('[ADX-21] a deadline ends a child that left the process group, and nothing of the tree lives after it (exceptional)', async () => {
-    const result = await runOp(
-      execOf({}, { killGrace: GRACE })(spawner('escaped', SLEEP_FOREVER, 1500)),
-    );
-    expect(failureOf(result).reason).toBe('timeout');
-    expect(written('escaped')).toBe(true);
-    expect(await until(() => !isAlive(pidOf('escaped')))).toBe(true);
-  });
+  it(
+    '[ADX-21] an abort ends a child that left the process group, and nothing of the tree lives after it (exceptional)',
+    async () => {
+      const abort = { aborted: false };
+      const running = runOp(
+        execOf({}, { killGrace: GRACE })({ ...spawner('escaped', SLEEP_FOREVER, 60_000), abort }),
+      );
+      expect(await until(() => written('escaped'))).toBe(true);
+      abort.aborted = true;
+      expect(failureOf(await running).reason).toBe('failed');
+      expect(await until(() => !isAlive(pidOf('escaped')))).toBe(true);
+    },
+    TEST_MS,
+  );
 
   it('[ADX-22] a deadline that falls into the pipe grace after a normal exit sends no signal, ends nobody and gives the real exit (valid)', async () => {
     const helper = pidFile('helper');
@@ -122,8 +130,8 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
         { killGrace: GRACE },
       )({
         command: '/bin/sh',
-        args: ['-c', `sleep 4 & echo $! > ${helper}; sleep 0.4; echo hi`],
-        timeout: 700,
+        args: ['-c', `sleep 4 & echo $! > ${helper}; sleep 1; echo hi`],
+        timeout: 1500,
       }),
     );
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });

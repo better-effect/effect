@@ -157,9 +157,15 @@ function stop(running: Running, failure: ExecError | undefined): void {
   if (running.killer !== undefined) return;
   const pid = running.child.pid;
   if (pid !== undefined && !running.exited) {
-    running.tree = descendantsOf(parseProcesses(running.host.processesOf()), pid);
+    const listed = parseProcesses(running.host.processesOf());
+    running.tree = descendantsOf(listed, pid);
     running.host.signalGroup(pid, 'SIGTERM');
-    signalTree(running, 'SIGTERM');
+    const targets = verifiedTargets({
+      snapshot: running.tree,
+      fresh: listed,
+      ownPid: running.host.ownPid,
+    });
+    for (const target of targets) running.host.signalPid(target.pid, 'SIGTERM');
     running.signalled = true;
   }
   running.killer = killLater(running);

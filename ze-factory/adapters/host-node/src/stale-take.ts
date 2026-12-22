@@ -3,13 +3,9 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
 import { createWithText, readTextFile, removePathOf } from './airlocks/files-io.ts';
+import { pidOf } from './pid-text.ts';
 
 export const TAKE_GUARD_SUFFIX = '.taking';
-
-function pidOf(text: string | undefined): number | undefined {
-  const pid = Number.parseInt(text?.trim() ?? '', 10);
-  return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined;
-}
 
 function underGuard(file: string, seen: string): Op<'free' | 'held', StateError> {
   return op<{ errors: StateError }>('take-stale-guarded')(async (ctx) => {

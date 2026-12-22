@@ -81,8 +81,8 @@ export function verifiedTargets(input: {
   const now = new Map(fresh.map((entry) => [entry.pid, entry]));
   return snapshot.flatMap((before) => {
     const after = now.get(before.pid);
-    const same = after !== undefined && after.started === before.started;
     const allowed = before.pid >= FIRST_USER_PID && before.pid !== ownPid;
-    return same && allowed && after.pgid !== ownGroup ? [after] : [];
+    if (after?.started !== before.started || !allowed) return [];
+    return after.pgid === ownGroup ? [] : [after];
   });
 }

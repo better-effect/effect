@@ -22,6 +22,7 @@ import {
 } from './airlocks/files-io.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
 import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
+import { pidOf } from './pid-text.ts';
 import { takeStale } from './stale-take.ts';
 
 export { EVENTS_ROTATE_BYTES, EVENTS_ROTATED_FILE } from './home-tidy.ts';
@@ -62,11 +63,6 @@ function through<Args extends readonly unknown[], A>(
   ...args: Args
 ): Op<A, StateError> {
   return op<{ errors: StateError }>(name)(async (ctx) => ctx.use(make(...args)));
-}
-
-function pidOf(text: string | undefined): number | undefined {
-  const pid = Number.parseInt(text?.trim() ?? '', 10);
-  return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined;
 }
 
 function homeWrite(input: DirectorFilesInput, file: string, text: string): Op<void, StateError> {
