@@ -5,6 +5,7 @@ export type GateName =
   | 'clean-tree'
   | 'has-commits'
   | 'remote-moved'
+  | 'main-merge'
   | 'preflight'
   | 'red-lint-types'
   | 'clean-room'
@@ -47,7 +48,15 @@ export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
         'preflight',
         'red-lint-types',
       ]
-    : ['clean-tree', 'has-commits', 'remote-moved', 'clean-room', 'vocabulary', 'preflight'];
+    : [
+        'clean-tree',
+        'has-commits',
+        'remote-moved',
+        'main-merge',
+        'clean-room',
+        'vocabulary',
+        'preflight',
+      ];
 }
 
 export function parsePreflight(stdout: string): readonly GroupLine[] {

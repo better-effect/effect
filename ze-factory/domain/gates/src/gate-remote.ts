@@ -95,3 +95,17 @@ export function remoteMoved(g: Gate): Op<Step> {
     return followUp('remote-moved', `${moved} ${how}`);
   });
 }
+
+export function mainMerge(g: Gate): Op<Step> {
+  return op('gate-main-merge')(async (ctx) => {
+    const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
+    if (head.kind === 'failed') return failed(`git: ${head.error.message}`);
+    const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, 'origin/main')));
+    if (merge.kind === 'failed') return toolFault('main-merge', merge.error.message);
+    if (merge.value.kind === 'clean') return { kind: 'ok' };
+    return followUp(
+      'main-merge',
+      `Your branch conflicts with main in: ${namesOf(merge.value.files)}. Merge origin/main into your worktree (git -C ${g.i.worktree} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+    );
+  });
+}

@@ -5,7 +5,7 @@ import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import { faultOf, missingToolFault, nxFailedIn, toolFault, verdictLess } from './gate-fault.ts';
-import { hasCommits, remoteMoved } from './gate-remote.ts';
+import { hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
@@ -119,6 +119,8 @@ function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
       return hasCommits(g);
     case 'remote-moved':
       return remoteMoved(g);
+    case 'main-merge':
+      return mainMerge(g);
     case 'preflight':
       return preflight(g);
     case 'red-lint-types':
