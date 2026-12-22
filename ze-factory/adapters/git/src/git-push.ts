@@ -36,7 +36,11 @@ function pushFailure(message: string, detail: string): GitError {
   });
 }
 
+const CONTENT_REFUSED_WORD = 'push-content-refused';
+const CONTENT_REFUSED_TEXT: Readonly<RegExp> = Object.freeze(/\bGH(?:013|001)\b/u);
+
 export function pushWord(text: string): string {
+  if (CONTENT_REFUSED_TEXT.test(text)) return CONTENT_REFUSED_WORD;
   if (text.includes('[remote rejected]')) return 'remote-refused';
   const moved = text.includes('non-fast-forward') || text.includes('fetch first');
   if (text.includes('[rejected]') && moved) return 'remote-moved';
@@ -76,6 +80,7 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         'push',
         '--porcelain',
         '--no-recurse-submodules',
+        '--no-follow-tags',
         target.url,
         `${sha}:refs/heads/${branch}`,
       ];

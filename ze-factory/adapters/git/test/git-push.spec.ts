@@ -69,10 +69,11 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       const pushes = world.seen.filter((call) => call.args.includes('push'));
       expect(pushes).toHaveLength(1);
       const words = pushes[0]?.args ?? [];
-      expect(words.slice(-5)).toStrictEqual([
+      expect(words.slice(-6)).toStrictEqual([
         'push',
         '--porcelain',
         '--no-recurse-submodules',
+        '--no-follow-tags',
         world.remote,
         `${sha}:refs/heads/issue-7`,
       ]);
@@ -109,6 +110,52 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       const failure = errorOf(await run(world.port().pushSha({ sha, branch: 'issue-7' })));
       expect(failure.message).toBe('remote-refused');
       expect(failure.stderr).toContain('declined');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGP-11] a pre-receive hook that prints GH013 or GH001 gives push-content-refused, and any other refusal stays remote-refused (invalid)',
+    async () => {
+      const world = build(lab);
+      const hook = path.join(world.remote, 'hooks', 'pre-receive');
+      const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      for (const [line, word] of [
+        [
+          'remote: error: GH013: Repository rule violations found for refs/heads/issue-7.',
+          'push-content-refused',
+        ],
+        [
+          'remote: error: GH001: Large files detected. You may want to try Git Large File Storage',
+          'push-content-refused',
+        ],
+        ['remote: error: GH006: Protected branch update failed', 'remote-refused'],
+      ] as const) {
+        writeFileSync(hook, `#!/bin/sh\necho '${line}' >&2\nexit 1\n`);
+        chmodSync(hook, 0o755);
+        const failure = errorOf(await run(world.port().pushSha({ sha, branch: 'issue-7' })));
+        expect(failure.message).toBe(word);
+        expect(failure.stderr).toContain(line.slice(8, 20));
+      }
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGP-12] a tag on the pushed commit is not sent with the branch (valid)',
+    async () => {
+      const world = build(lab);
+      const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      sh(lab, world.main, 'tag', '-a', '-m', 'release', 'v9', sha);
+      const pushed = await run(world.port().pushSha({ sha, branch: 'issue-7' }));
+      expect(pushed.kind).toBe('ok');
+      expect(sh(lab, world.remote, 'rev-parse', 'refs/heads/issue-7')).toBe(sha);
+      expect(sh(lab, world.remote, 'tag', '--list')).toBe('');
+      sh(lab, world.main, 'config', 'push.followTags', 'true');
+      const second = commit(lab, world.main, 'h.txt', 'three\n', 'third');
+      sh(lab, world.main, 'tag', '-a', '-m', 'release', 'v10', second);
+      await run(world.port().pushSha({ sha: second, branch: 'issue-8' }));
+      expect(sh(lab, world.remote, 'tag', '--list')).toBe('');
     },
     LAB_TEST_MS,
   );
