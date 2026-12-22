@@ -1,26 +1,33 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import {
   cacheDirOf,
+  CLOUD_OFF,
   DAEMON_OFF,
   exitCodeOf,
   logFileOf,
   mainCloneOf,
   preflightEnv,
   resultLine,
-  runInOrder,
+  runUntilFailure,
   secondsOf,
+  skippedNote,
   tailOf,
 } from '../src/preflight-model.ts';
 import { main } from '../src/main.ts';
+import type { PreflightGroup } from '../src/preflight-model.ts';
 
 const SETTINGS = { cacheDir: '.nx/cache', gitDirName: '.git' };
 const COMMON_DIR = '/work/effect/.git';
 const ROOT = '/work/effect/.claude/worktrees/issue-1';
 
-describe('preflight model: unit tests generated from this BDD description: Given the groups of a preflight config, When the preflight runs them in one worktree, Then each group runs after the one before it ended, a failed group does not stop the next one, a group that cannot start ends the run, the results keep the order of the config, and the report lines, the tails and the exit code stay as they were', () => {
+function groupOf(name: string, continueOnFail: boolean = false): PreflightGroup {
+  return { name, command: 'node', args: [], env: {}, continueOnFail };
+}
+
+describe('preflight model: unit tests generated from this BDD description: Given the groups of a preflight config, When the preflight runs them in one worktree, Then each group runs after the one before it ended, the first failed group stops the run and the groups after it are skipped unless the failed group is marked continueOnFail, a group that cannot start counts as failed, the results keep the order of the config, and the report lines, the tails and the exit code stay as they were', () => {
   it('[PF-01] derives the shared cache folder from the main clone git folder', () => {
     expect(mainCloneOf(`${COMMON_DIR}\n`, SETTINGS.gitDirName)).toBe('/work/effect');
     expect(cacheDirOf(COMMON_DIR, SETTINGS)).toBe(path.join('/work/effect', '.nx', 'cache'));
@@ -38,6 +45,13 @@ describe('preflight model: unit tests generated from this BDD description: Given
     expect(made['NX_DAEMON']).toBe(DAEMON_OFF);
     expect(made['NX_WORKSPACE_ROOT_PATH']).toBe(ROOT);
     expect(made['PATH']).toBe('/bin');
+  });
+
+  it('[PF-21] turns the Nx cloud off, even when the caller turned it on, so no group prints an unauthorised cloud error (valid, invalid)', () => {
+    expect(preflightEnv({}, { root: ROOT, cacheDir: undefined })['NX_NO_CLOUD']).toBe(CLOUD_OFF);
+    expect(
+      preflightEnv({ NX_NO_CLOUD: 'false' }, { root: ROOT, cacheDir: undefined })['NX_NO_CLOUD'],
+    ).toBe('true');
   });
 
   it('[PF-07] keeps a cache folder the caller already set', () => {
@@ -91,43 +105,57 @@ describe('preflight model: unit tests generated from this BDD description: Given
 
   it('[PF-15] a second group starts only after the first group ended, and the results keep the order of the groups (valid)', async () => {
     const events: string[] = [];
-    const slow = async (name: string): Promise<string> => {
-      events.push(`start ${name}`);
-      for (let tick = 0; tick < (name === 'a' ? 20 : 1); tick += 1) await Promise.resolve();
-      events.push(`end ${name}`);
-      return name;
+    const slow = async (group: PreflightGroup) => {
+      events.push(`start ${group.name}`);
+      for (let tick = 0; tick < (group.name === 'a' ? 20 : 1); tick += 1) await Promise.resolve();
+      events.push(`end ${group.name}`);
+      return { name: group.name, code: 0, seconds: 0 };
     };
-    const results = await runInOrder(['a', 'b', 'c'], slow);
-    expect(results).toStrictEqual(['a', 'b', 'c']);
+    const results = await runUntilFailure([groupOf('a'), groupOf('b'), groupOf('c')], slow);
+    expect(results.map((result) => result.name)).toStrictEqual(['a', 'b', 'c']);
     expect(events).toStrictEqual(['start a', 'end a', 'start b', 'end b', 'start c', 'end c']);
   });
 
-  it('[PF-16] a group that fails does not stop the groups after it, so the report names every failure (invalid)', async () => {
+  it('[PF-16] the first group that fails stops the run, the groups after it are skipped with code 0 and name the failed group, and the exit code is 1 (invalid)', async () => {
     const seen: string[] = [];
-    const results = await runInOrder(['a', 'b', 'c'], async (name) => {
-      seen.push(name);
-      return Promise.resolve({ name, code: name === 'a' ? 1 : 0, seconds: 0 });
-    });
-    expect(seen).toStrictEqual(['a', 'b', 'c']);
+    const results = await runUntilFailure(
+      [groupOf('a'), groupOf('b'), groupOf('c'), groupOf('d')],
+      async (group) => {
+        seen.push(group.name);
+        return Promise.resolve({ name: group.name, code: group.name === 'b' ? 1 : 0, seconds: 2 });
+      },
+    );
+    expect(seen).toStrictEqual(['a', 'b']);
+    expect(results).toStrictEqual([
+      { name: 'a', code: 0, seconds: 2 },
+      { name: 'b', code: 1, seconds: 2 },
+      { name: 'c', code: 0, seconds: 0, skippedAfter: 'b' },
+      { name: 'd', code: 0, seconds: 0, skippedAfter: 'b' },
+    ]);
     expect(exitCodeOf(results)).toBe(1);
+    expect(skippedNote(results)).toBe('skipped: c, d (not run: the group b failed first)');
   });
 
-  it('[PF-17] no group means no result and no call (valid)', async () => {
+  it('[PF-17] no group means no result and no call, and a run with no skipped group has no note (valid)', async () => {
     let calls = 0;
-    const results = await runInOrder([], async () => {
+    const results = await runUntilFailure([], async () => {
       calls += 1;
-      return Promise.resolve(0);
+      return Promise.resolve({ name: 'x', code: 0, seconds: 0 });
     });
     expect(results).toStrictEqual([]);
     expect(calls).toBe(0);
+    expect(skippedNote(results)).toBeUndefined();
+    expect(skippedNote([{ name: 'a', code: 0, seconds: 1 }])).toBeUndefined();
   });
 
   it('[PF-18] a runner that rejects ends the run at once and no later group starts (exceptional)', async () => {
     const started: string[] = [];
     await expect(
-      runInOrder(['a', 'b', 'c'], async (name) => {
-        started.push(name);
-        return name === 'b' ? Promise.reject(new Error('spawn failed')) : Promise.resolve(name);
+      runUntilFailure([groupOf('a'), groupOf('b'), groupOf('c')], async (group) => {
+        started.push(group.name);
+        return group.name === 'b'
+          ? Promise.reject(new Error('spawn failed'))
+          : Promise.resolve({ name: group.name, code: 0, seconds: 0 });
       }),
     ).rejects.toThrow('spawn failed');
     expect(started).toStrictEqual(['a', 'b']);
@@ -146,8 +174,8 @@ describe('preflight model: unit tests generated from this BDD description: Given
         logDir: 'logs',
         gitDirName: '.git',
         groups: [
-          { name: 'first', command: 'node', args: script('first', 300), env: {} },
-          { name: 'second', command: 'node', args: script('second', 1), env: {} },
+          { ...groupOf('first'), args: script('first', 300) },
+          { ...groupOf('second'), args: script('second', 1) },
         ],
       });
       expect(code).toBe(0);
@@ -159,7 +187,7 @@ describe('preflight model: unit tests generated from this BDD description: Given
     }
   });
 
-  it('[PF-20] the real preflight runs the next group after a failed one, and a command that does not exist fails its group only (invalid, exceptional)', async () => {
+  it('[PF-20] the real preflight does not start the group after a failed one, and a command that does not exist fails its group (invalid, exceptional)', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'preflight-fail-'));
     try {
       const code = await main(root, {
@@ -167,13 +195,13 @@ describe('preflight model: unit tests generated from this BDD description: Given
         logDir: 'logs',
         gitDirName: '.git',
         groups: [
-          { name: 'missing', command: 'no-such-command-for-preflight', args: [], env: {} },
-          { name: 'bad', command: 'node', args: ['-e', 'process.exit(3)'], env: {} },
-          { name: 'good', command: 'node', args: ['-e', ''], env: {} },
+          { ...groupOf('missing'), command: 'no-such-command-for-preflight' },
+          { ...groupOf('good'), args: ['-e', ''] },
         ],
       });
       expect(code).toBe(1);
-      expect(readFileSync(path.join(root, 'logs', 'good.log'), 'utf8')).toBe('');
+      expect(existsSync(path.join(root, 'logs', 'missing.log'))).toBe(true);
+      expect(existsSync(path.join(root, 'logs', 'good.log'))).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

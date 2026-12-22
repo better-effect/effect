@@ -4,22 +4,13 @@
   "gitDirName": ".git",
   "groups": [
     {
-      "name": "build-lint",
+      "name": "no-stubs",
       "command": "pnpm",
-      "args": ["nx", "run-many", "-t", "build", "-p", "lint"],
-      "env": {}
-    },
-    {
-      "name": "affected",
-      "command": "pnpm",
-      "args": [
-        "nx",
-        "affected",
-        "-t",
-        "lint,typecheck,test,e2e,build,size,dist-scan,api-report",
-        "--base=origin/main"
-      ],
-      "env": {}
+      "args": ["nx", "run", "tools:no-stubs"],
+      "env": {
+        "STUBS": "error"
+      },
+      "continueOnFail": true
     },
     {
       "name": "repository",
@@ -35,10 +26,33 @@
       "env": {}
     },
     {
-      "name": "no-stubs",
+      "name": "build-lint",
       "command": "pnpm",
-      "args": ["nx", "run", "tools:no-stubs"],
-      "env": { "STUBS": "error" }
+      "args": ["nx", "run-many", "-t", "build", "-p", "lint"],
+      "env": {}
+    },
+    {
+      "name": "affected",
+      "command": "pnpm",
+      "args": [
+        "nx",
+        "affected",
+        "-t",
+        "lint,typecheck,test,test-api-map,test-api-report,test-exports,test-lint-api,test-changed-lint,test-frozen-gates,test-pr-process,test-vocabulary,test-quality-gates,test-release,test-repo-scans,test-lint-rules,test-lint-fixtures,test-docs,e2e,build,size,dist-scan,api-report",
+        "--base=origin/main"
+      ],
+      "env": {},
+      "argsByEnv": {
+        "variable": "PREFLIGHT_STATE",
+        "values": {
+          "green": ["--nx-bail"],
+          "code-review": ["--nx-bail"]
+        }
+      },
+      "narrowBy": {
+        "base": "origin/main",
+        "lockfile": "pnpm-lock.yaml"
+      }
     }
   ]
 }
