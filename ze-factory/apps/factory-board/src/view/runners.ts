@@ -1,7 +1,16 @@
-import { notImplemented } from '@better-effect/kernel';
 import { issueURL } from '../model/texts.ts';
 import type { RunnerCard, SlotRow } from '../model/types.ts';
-import { anchor, clip, escapeHTML, hhmm, link, sinceAt, table, untilAt } from './html.ts';
+import {
+  anchor,
+  clip,
+  elementKey,
+  escapeHTML,
+  hhmm,
+  link,
+  sinceAt,
+  table,
+  untilAt,
+} from './html.ts';
 
 const NONE = '-';
 const SLOT_HEADERS = Object.freeze([
@@ -19,7 +28,9 @@ const SLOT_HEADERS = Object.freeze([
 
 export { issueURL } from '../model/texts.ts';
 
-export const cardKey: (card: RunnerCard) => string = notImplemented;
+export function cardKey(card: RunnerCard): string {
+  return elementKey(`${card.login}_${card.machine ?? 'unknown'}`);
+}
 
 export function issueLink(issue: number): string {
   return link(issueURL(issue), `#${String(issue)}`);
@@ -108,7 +119,7 @@ function cardHTML(card: RunnerCard, now: number): string {
     SLOT_HEADERS,
     card.rows.map((row) => slotCells(row, now)),
   );
-  return `<section class="card">${title}${meta}${slots}</section>`;
+  return `<section class="card" id="card-${cardKey(card)}">${title}${meta}${slots}</section>`;
 }
 
 export function renderRunners(runners: readonly RunnerCard[], now: number): string {

@@ -1,6 +1,6 @@
 # The factory board
 
-The factory board is one web page. It shows the runners, their slots, the jobs, the open pull requests, the totals of the last 24 hours and the newest events of the factory. It reads GitHub through a small server on your machine. The browser keeps the comments that it read in IndexedDB. The board has no database of its own.
+The factory board is one web page with tabs. It shows the runners, their slots, the jobs, the open pull requests, the totals of the last 24 hours and the newest events of the factory. It reads GitHub through a small server on your machine. The browser keeps the comments that it read in IndexedDB. The board has no database of its own.
 
 ## Start the board
 
@@ -63,11 +63,48 @@ The newest marker of the slot decides.
 - `JOB`: the slot runs a job, and the row shows that job.
 - `STOPPED`: the runner is stopped.
 
+## The tabs
+
+The head holds one link for each tab. The address of a tab is a hash, for example `http://127.0.0.1:4180/?contributor=<login>#/runs`. The query keeps the contributor, the sort and the filters when you change the tab. An address that names no tab, or an unknown tab, opens the Overview.
+
+- `Overview` (`#/`): the findings that need attention, the first five, with a link to all of them. Then one line for each runner with its status and its slot counts, the holders of the jobs, the open pull requests by stage and the totals of the last 24 hours. A stage link opens the PRs tab with that stage chosen.
+- `Runners` (`#/runners`): the cards of the runners and the jobs. The address `#/runners/<login>_<machine>` scrolls to one card. A link of the Overview uses it.
+- `PRs <n>` (`#/prs`): the open pull requests. The lists `PR stage` and `PR author` show on this tab only.
+- `Runs <n>` (`#/runs`): the totals of the last 24 hours, then one row for each run. A run starts with a claim, and its end is a release or a trace. Click the start time of a run to show its markers under the row. Click it again to close them. The key `run=` in the address keeps the open run. Click a column head to sort. The keys `runsort=` and `runorder=` keep the sort.
+- `Events` (`#/events`): the newest 50 markers.
+- `Diagnostics <n>` (`#/diagnostics`): the findings, each with its level, its rule, a sentence, a link to the evidence and what to do. Then a table of the stages with the open pull requests, the held ones, the failed checks and the oldest update. The label of the tab has the class of the level HIGH when a finding of that level exists.
+
+The number in a tab label follows the contributor list. A finding that has no login, such as D-06 and D-17, stays in the list for each contributor.
+
+## Diagnostics
+
+A finding has a level and a rule. The list shows the levels in the order HIGH, MEDIUM, LOW. In a level the rules go in the order of their number, and then the oldest first. The limits are in `ze-factory/apps/factory-board/src/config.ts`.
+
+| Rule | Level  | Condition                                                                                                                | What to do                                                                      |
+| ---- | ------ | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| D-01 | HIGH   | A slot has a claim with a lease that ended more than 5 minutes ago.                                                      | Look at the machine of the runner. The sweep releases the claim when it runs.   |
+| D-02 | HIGH   | A slot of a stopped runner still holds its claim.                                                                        | Start the runner again, or release the claim by hand.                           |
+| D-03 | HIGH   | A runner has a start line, no stop line and no sign of life.                                                             | Look at the machine of the runner. Stop it with a stop line, or start it again. |
+| D-04 | HIGH   | An issue has 2 or more runs with the outcome `failed` in 24 hours.                                                       | Read the TRACE markers of the issue and fix the cause before the next run.      |
+| D-05 | MEDIUM | A slot has worked on one issue for more than 2 hours.                                                                    | Read the newest markers of the run. Stop the run when it makes no progress.     |
+| D-06 | MEDIUM | Nobody holds the job `sweep` and at least one slot works.                                                                | Start a runner with a sweep slot, or run the sweep by hand.                     |
+| D-07 | MEDIUM | A pull request is approved and has failed checks.                                                                        | Fix the failed checks, then merge.                                              |
+| D-08 | MEDIUM | A pull request waits in `merge`, `code-review`, `red-review` or `plan-review` for more than 8 hours and nobody holds it. | Start a runner for this stage, or take the item by hand.                        |
+| D-09 | MEDIUM | A pull request has the label `wait:owner`.                                                                               | Answer the question of the issue.                                               |
+| D-10 | MEDIUM | A pull request closes no issue.                                                                                          | Add a Closes line with the issue to the body of the PR.                         |
+| D-11 | LOW    | The issue of a pull request has no stage label.                                                                          | Add the stage label to the issue.                                               |
+| D-12 | LOW    | The stage label of a pull request differs from the stage of its issue.                                                   | Set the stage label of the PR to the stage of its issue.                        |
+| D-13 | LOW    | A pull request has the label `blocked`.                                                                                  | Remove the cause of the block, then remove the label blocked.                   |
+| D-14 | LOW    | A run left the path 3 times or more.                                                                                     | Read the TRACE of the run and fix the step that left the path.                  |
+| D-15 | LOW    | A runner has runs with no tokens or no price.                                                                            | Update the runner so that its TRACE reports the tokens and the price.           |
+| D-16 | LOW    | A runner has slots with an old worker id and no start line.                                                              | Update the runner and start it with a start line.                               |
+| D-17 | LOW    | The board cannot read one or more comments.                                                                              | Open the first comment that is not read and fix its marker.                     |
+
 ## The other parts
 
 - Jobs show who holds each job now, or `nobody` with the time of the last lease. The run of a job links to its lease comment.
 - An idle slot shows the time of its last run.
-- Open pull requests show the stage, the checks, the verdict and who holds the issue. Click a column head to sort by it. Click it again to turn the order. The head keeps the focus after the click and after each render.
+- Open pull requests (tab `PRs`) show the stage, the checks, the verdict and who holds the issue. Click a column head to sort by it. Click it again to turn the order. The head keeps the focus after the click and after each render.
 - The lists `PR stage` and `PR author` filter the open pull requests.
 - The last 24 hours show the runs, the outcomes, the tokens and the cost of each runner. A dash means that no run of the runner reported the number.
 - Events show the newest 50 markers. A token count has a space between the thousands, like the other numbers on the page.

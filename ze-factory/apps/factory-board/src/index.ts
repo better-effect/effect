@@ -49,7 +49,8 @@ export type {
   ResponseLike,
   StoredBoard,
 } from './reader/types.ts';
-export { PULL_SORT_KEYS, pullViewOf, searchWith, sortSearch, viewPulls } from './view/pull-view.ts';
+export { PULL_SORT_KEYS, pullViewOf, sortSearch, viewPulls } from './view/pull-view.ts';
+export { searchWith } from './view/sort.ts';
 export type { PullSortKey, PullView } from './view/pull-view.ts';
 export { RUN_SORT_KEYS, runSortSearch, runViewOf, viewRuns } from './view/runs.ts';
 export type { RunSortKey, RunView } from './view/runs.ts';

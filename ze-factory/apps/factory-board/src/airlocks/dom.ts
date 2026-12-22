@@ -1,8 +1,22 @@
-import { notImplemented } from '@better-effect/kernel';
+import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import type { CommentStore, FetchLike } from '../reader/types.ts';
-import type { BoardError } from './board-error.ts';
+import { errorMessage } from '@better-effect/kernel/guards';
+import { API_PREFIX } from '../config.ts';
+import { factoryBoardState, filterByContributor } from '../model/board.ts';
+import { EMPTY_MEMORY, runPolling } from '../reader/poll.ts';
+import { boardStatus, delayAfter } from '../reader/policy.ts';
+import type { BoardStatus, CommentStore, FetchLike, ReaderMemory } from '../reader/types.ts';
+import { ageText, countdownText } from '../view/html.ts';
+import { renderBoard, renderOptions, renderShell, renderTabs } from '../view/page.ts';
+import { searchWith } from '../view/sort.ts';
+import { boardViewOf, searchAfterClick } from '../view/route.ts';
+import type { BoardView } from '../view/route.ts';
+import { BoardError } from './board-error.ts';
 
+const TICK_MS = 1000;
+const VISIBLE = 'visible';
+const FOCUS_PREFIXES: readonly string[] = Object.freeze(['sort-', 'runsort-', 'run-', 'tab-']);
+const CONTROLS: readonly string[] = Object.freeze(['contributor', 'stage', 'author']);
 export const WAKE_FLOOR_MS = 5000;
 
 export interface HostNode {
@@ -67,7 +81,196 @@ export interface BoardHandle {
   readonly stop: () => void;
 }
 
-export const startBoard: (
+export function startBoard(
   host: BoardHost,
   store: CommentStore,
-) => SyncResult<BoardHandle, BoardError> = notImplemented;
+): SyncResult<BoardHandle, BoardError> {
+  return airlockSync(
+    () => {
+      const found = host.document.querySelector('#board');
+      const root = found instanceof host.HTMLElement ? found : host.document.body;
+      const now = (): number => host.Date.now();
+      const shown = new Map<string, string>();
+      let memory: ReaderMemory = EMPTY_MEMORY;
+      let closed = false;
+      let shownBadge: BoardStatus | undefined;
+      let notBefore = 0;
+      let scrolledTo = '';
+      let wakeUp: (() => void) | undefined;
+
+      const fill = (id: string, values: readonly string[], selected: string): void => {
+        const select = root.querySelector(`#${id}`);
+        if (!(select instanceof host.HTMLSelectElement)) return;
+        const all = selected === '' || values.includes(selected) ? values : [...values, selected];
+        const key = all.join('\n');
+        if (key !== shown.get(id)) {
+          select.innerHTML = renderOptions(all);
+          shown.set(id, key);
+        }
+        select.value = selected;
+      };
+
+      const focusedID = (): string | undefined => {
+        const active = host.document.activeElement;
+        return active instanceof host.HTMLElement &&
+          FOCUS_PREFIXES.some((prefix) => active.id.startsWith(prefix))
+          ? active.id
+          : undefined;
+      };
+
+      const replaceRegion = (id: string, html: string): HostRegion | undefined => {
+        const region = root.querySelector(`#${id}`);
+        if (!(region instanceof host.HTMLElement)) return undefined;
+        if (html === shown.get(id)) return region;
+        shown.set(id, html);
+        const offsets = Array.from(region.querySelectorAll('.scroll'), (cell) => cell.scrollLeft);
+        const focused = focusedID();
+        region.innerHTML = html;
+        const again = focused === undefined ? undefined : region.querySelector(`#${focused}`);
+        if (again instanceof host.HTMLElement) again.focus();
+        for (const [index, cell] of Array.from(region.querySelectorAll('.scroll')).entries()) {
+          cell.scrollLeft = offsets[index] ?? 0;
+        }
+        return region;
+      };
+
+      const scrollToCard = (data: HostRegion | undefined, card: string): void => {
+        if (card === '') scrolledTo = '';
+        if (card === '' || card === scrolledTo || data === undefined) return;
+        const target = data.querySelector(`#card-${card}`);
+        if (!(target instanceof host.HTMLElement)) return;
+        target.scrollIntoView();
+        scrolledTo = card;
+      };
+
+      const showLists = (view: BoardView): void => {
+        const lists = root.querySelector('#pr-lists');
+        if (lists instanceof host.HTMLElement) lists.hidden = view.route.tab !== 'prs';
+      };
+
+      const render = (): void => {
+        const time = now();
+        const { search, hash } = host.location;
+        const chosen = new URLSearchParams(search).get('contributor') ?? '';
+        const view = boardViewOf(hash, search);
+        const { pullsTotal, ...rest } = memory;
+        const total = pullsTotal === undefined ? {} : { pullsTotal };
+        const all = factoryBoardState({ ...rest, ...total, now: time });
+        const state = filterByContributor(all, chosen);
+        const unique = (values: readonly string[]): readonly string[] =>
+          [...new Set(values)].toSorted();
+        fill('contributor', state.contributors, chosen);
+        fill('stage', unique(all.pulls.map((pull) => pull.stage)), view.pulls.stage);
+        fill('author', unique(all.pulls.map((pull) => pull.author)), view.pulls.author);
+        showLists(view);
+        replaceRegion('tabs', renderTabs(state, view.route));
+        const data = replaceRegion('data', renderBoard(state, memory.status, time, view));
+        scrollToCard(data, view.route.card);
+        shownBadge = boardStatus(memory.status, time);
+      };
+
+      const wait = async (ms: number): Promise<void> => {
+        await new Promise<void>((resolve) => {
+          const deadline = now() + ms;
+          let timer: number | undefined;
+          const finish = (): void => {
+            host.clearTimeout(timer);
+            wakeUp = undefined;
+            resolve();
+          };
+          const arm = (delay: number): void => {
+            host.clearTimeout(timer);
+            timer = host.setTimeout(finish, delay);
+          };
+          arm(ms);
+          wakeUp = () => {
+            const hold = closed ? 0 : notBefore - now();
+            if (hold <= 0) finish();
+            else arm(Math.min(hold, deadline - now()));
+          };
+        });
+      };
+
+      const refresh = (attribute: string, textOf: (time: number) => string): void => {
+        for (const element of Array.from(root.querySelectorAll(`[${attribute}]`))) {
+          element.textContent = textOf(Number(element.getAttribute(attribute)));
+        }
+      };
+
+      const writeURL = (url: URL): void => {
+        host.history.replaceState(null, '', url);
+        render();
+      };
+
+      const writeSearch = (search: string): void => {
+        const url = new URL(host.location.href);
+        url.search = search;
+        writeURL(url);
+      };
+
+      root.innerHTML = renderShell();
+      const current = runPolling({
+        fetch: async (url, init) => await host.fetch(url, init),
+        now,
+        wait,
+        visible: () => host.document.visibilityState === VISIBLE,
+        running: () => !closed,
+        publish: (next) => {
+          if (closed) return;
+          const time = now();
+          memory = next;
+          const limited = next.status.failure?.kind === 'limit';
+          notBefore = time + (limited ? delayAfter(next, time) : WAKE_FLOOR_MS);
+          render();
+        },
+        apiRoot: `${host.location.origin}${API_PREFIX}`,
+        store,
+      });
+
+      root.addEventListener('click', (event) => {
+        const { target } = event;
+        if (!(target instanceof host.HTMLElement)) return;
+        const href = target.getAttribute('href');
+        if (href?.startsWith('?') === true) {
+          event.preventDefault();
+          writeURL(new URL(href, host.location.href));
+          return;
+        }
+        const { search } = host.location;
+        const next = searchAfterClick(search, target.id, target.getAttribute('data-run'));
+        if (next !== search) writeSearch(next);
+      });
+      root.addEventListener('change', (event) => {
+        const { target } = event;
+        if (!(target instanceof host.HTMLSelectElement) || !CONTROLS.includes(target.id)) return;
+        writeSearch(searchWith(host.location.search, target.id, target.value));
+      });
+      host.addEventListener('hashchange', render);
+      host.document.addEventListener('visibilitychange', () => {
+        if (host.document.visibilityState === VISIBLE) wakeUp?.();
+      });
+
+      const ticker = host.setInterval(() => {
+        const time = now();
+        refresh('data-until', (at) => countdownText(at, time));
+        refresh('data-next', (at) => countdownText(Math.max(at, time), time));
+        refresh('data-since', (at) => ageText(at, time));
+        if (shownBadge !== undefined && shownBadge !== boardStatus(memory.status, time)) render();
+      }, TICK_MS);
+
+      render();
+      const stop = (): void => {
+        closed = true;
+        host.clearInterval(ticker);
+        wakeUp?.();
+      };
+      return {
+        finished: async () => {
+          await current;
+        },
+        stop,
+      };
+    },
+    (thrown) => new BoardError({ message: errorMessage(thrown) }),
+  );
+}

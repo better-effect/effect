@@ -305,13 +305,13 @@ describe('factory board findings: unit tests generated from this BDD description
 
   it('[FND-10] D-05: a run of exactly 2 hours gives none, a WORKS slot with no run start gives none and a slot with no step says step - (invalid and exceptional)', () => {
     const works = (row: SlotRow): FindingInput => input({ runners: [card({}, [row])] });
-    const waiting = { status: 'WORKS', runStartedAt: NOW - 3 * HOUR_MS } as const;
+    const running = { status: 'WORKS', runStartedAt: NOW - 3 * HOUR_MS } as const;
     expect(limits.longRunMs).toBe(2 * HOUR_MS);
-    expect(of('D-05', works(slot({ ...waiting, runStartedAt: NOW - 2 * HOUR_MS })))).toStrictEqual(
+    expect(of('D-05', works(slot({ ...running, runStartedAt: NOW - 2 * HOUR_MS })))).toStrictEqual(
       [],
     );
-    expect(of('D-05', works(noStart(waiting)))).toStrictEqual([]);
-    const bare = of('D-05', works(noStep(waiting)));
+    expect(of('D-05', works(noStart(running)))).toStrictEqual([]);
+    const bare = of('D-05', works(noStep(running)));
     expect(bare.map((item) => item.text)).toStrictEqual([
       'valorkin/mac/hd-worker-1 works on #662 for 3 h · step -',
     ]);

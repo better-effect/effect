@@ -29,7 +29,7 @@ function keyOf(entry: MarkedComment): string {
 }
 
 function traceOf(entry: MarkedComment | undefined): RunTrace | undefined {
-  if (entry === undefined || entry.marker.kind !== 'trace') return undefined;
+  if (entry?.marker.kind !== 'trace') return undefined;
   const { outcome, offPath, tokens, cost } = entry.marker;
   const at = timeOf(entry.comment.createdAt);
   return { at, url: entry.comment.url, outcome, offPath, tokens, cost };

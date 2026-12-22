@@ -1,24 +1,13 @@
 import type { BoardEvent, DayTotals, JobRow, PullRow, TotalsRow } from '../model/types.ts';
 import { clip, digits, escapeHTML, hhmm, hhmmss, link, table } from './html.ts';
-import { PULL_SORT_KEYS, viewPulls } from './pull-view.ts';
-import type { PullSortKey, PullView } from './pull-view.ts';
+import { PULL_SORT, viewPulls } from './pull-view.ts';
+import type { PullView } from './pull-view.ts';
 import { issueLink, sinceSpan, text, untilSpan } from './runners.ts';
+import { sortHeads } from './sort.ts';
 
 const NONE = '-';
 const JOB_HEADERS = Object.freeze(['job', 'holder', 'model', 'vendor', 'lease left', 'run']);
-const PULL_LABELS: Readonly<Record<PullSortKey, string>> = Object.freeze({
-  pr: 'PR',
-  title: 'title',
-  author: 'author',
-  issue: 'issue',
-  stage: 'stage',
-  label: 'PR label',
-  checks: 'checks',
-  verdict: 'verdict',
-  held: 'held by',
-  updated: 'updated',
-});
-const OUTCOME_ORDER = Object.freeze([
+export const OUTCOME_ORDER = Object.freeze([
   'handed-off',
   'completed',
   'blocked',
@@ -77,18 +66,9 @@ function pullCells(pull: PullRow, now: number): readonly string[] {
   ];
 }
 
-function markOf(key: PullSortKey, view: PullView): string {
-  if (view.sort !== key) return '';
-  return view.descending ? ' ▼' : ' ▲';
-}
-
-function sortHead(key: PullSortKey, view: PullView): string {
-  return `<button type="button" id="sort-${key}" class="sort">${PULL_LABELS[key]}${markOf(key, view)}</button>`;
-}
-
 export function renderPulls(pulls: readonly PullRow[], now: number, view: PullView): string {
   const shown = viewPulls(pulls, view);
-  const heads = PULL_SORT_KEYS.map((key) => sortHead(key, view));
+  const heads = sortHeads(PULL_SORT, view);
   const rows = shown.map((pull) => pullCells(pull, now));
   return `<h2>OPEN PRS (${String(shown.length)})</h2>${table(heads, rows)}`;
 }

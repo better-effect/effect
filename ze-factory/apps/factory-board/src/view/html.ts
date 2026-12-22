@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import { countdownText, durationText } from '../model/texts.ts';
 
 export { countdownText, digits, durationText, hhmm, hhmmss } from '../model/texts.ts';
@@ -28,10 +27,17 @@ function row(tag: string, cells: readonly string[]): string {
   return `<tr>${cells.map((cell) => `<${tag}>${cell}</${tag}>`).join('')}</tr>`;
 }
 
-export function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
+export function bodyRow(cells: readonly string[]): string {
+  return row('td', cells);
+}
+
+export function tableOf(headers: readonly string[], body: string): string {
   const head = `<thead>${row('th', headers)}</thead>`;
-  const body = `<tbody>${rows.map((cells) => row('td', cells)).join('')}</tbody>`;
-  return `<div class="scroll"><table>${head}${body}</table></div>`;
+  return `<div class="scroll"><table>${head}<tbody>${body}</tbody></table></div>`;
+}
+
+export function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
+  return tableOf(headers, rows.map(bodyRow).join(''));
 }
 
 export function ageText(sinceMs: number, now: number): string {
@@ -54,4 +60,6 @@ export function clip(text: string): string {
   return `<span class="clip" title="${escapeHTML(text)}">${escapeHTML(text)}</span>`;
 }
 
-export const elementKey: (text: string) => string = notImplemented;
+export function elementKey(text: string): string {
+  return text.replaceAll(/[^A-Za-z0-9_-]/gu, '_');
+}
