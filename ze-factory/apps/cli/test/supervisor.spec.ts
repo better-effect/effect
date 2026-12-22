@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
+import process from 'node:process';
 import { describe, expect, it } from '@rstest/core';
+import { yieldNow } from '@better-effect/core';
 import { op, run } from '@better-effect/kernel';
 import type { Clock } from '@better-effect/kernel';
 import type { ChildEnd, SpawnedSelf, SpawnSelfInput } from '@better-effect/zf-host-node';
@@ -299,8 +301,8 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
     await Promise.resolve();
     rigged.target.emit('SIGHUP');
     rigged.children[0]?.ended(endOf(75, SECOND));
-    for (let turn = 0; turn < 20 && rigged.children.length < 2; turn += 1) {
-      await Promise.resolve();
+    for (let turn = 0; turn < 200 && rigged.children.length < 2; turn += 1) {
+      await yieldNow();
     }
     expect(rigged.children[0]?.input.args).toStrictEqual(['--setup']);
     expect(rigged.children[1]?.input.args).toStrictEqual([]);
@@ -310,5 +312,30 @@ describe('supervisor entry: unit tests generated from this BDD description: Give
     );
     rigged.children[1]?.ended(endOf(0));
     expect((await running).kind).toBe('ok');
+  });
+
+  it('[AD-SUP-16] a real child that ends with 4 is started again with the restart number, and a second child that ends with 0 ends the supervisor with 0 (valid)', async () => {
+    const target = new EventEmitter();
+    const names: string[] = [];
+    const clock: Clock = { now: () => 0, sleep: async () => Promise.resolve() };
+    const result = await run(
+      supervisorEntry({
+        args: [],
+        env: { PATH: process.env['PATH'] },
+        target,
+        clock,
+        event: (name) => {
+          names.push(name);
+        },
+        say: () => undefined,
+        entry: [
+          process.execPath,
+          '-e',
+          'process.exit(process.env.AGENT_DIRECTOR_RESTART === "0" ? 4 : 0)',
+        ],
+      }),
+    );
+    expect(result.kind).toBe('ok');
+    expect(names).toStrictEqual(['supervisor-start', 'supervisor-restart', 'supervisor-end']);
   });
 });

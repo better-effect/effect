@@ -50,7 +50,21 @@ function spawned(input: SpawnSelfInput): SpawnedSelf {
 function nap(clock: Clock, ms: number, arrival: () => Promise<void>): Op<void> {
   return any([
     op('supervisor-timer')(async (ctx) => clock.sleep(ms, { signal: ctx.signal })),
-    op('supervisor-arrival')(async () => arrival()),
+    op('supervisor-arrival')(async (ctx) => {
+      await Promise.race([
+        arrival(),
+        new Promise<void>((resolve) => {
+          if (ctx.signal.aborted) resolve();
+          ctx.signal.addEventListener(
+            'abort',
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
+        }),
+      ]);
+    }),
   ]);
 }
 
