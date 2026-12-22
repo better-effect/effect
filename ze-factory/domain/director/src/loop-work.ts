@@ -170,29 +170,38 @@ export function launchTelemetry(context: LoopContext, memory: LoopMemory): void 
   );
 }
 
-export function healthStep(context: LoopContext, memory: LoopMemory): Op<boolean> {
+function timeNow(context: LoopContext): number {
+  const { clock } = context.deps;
+  return clock.monotonic === undefined ? clock.now() : clock.monotonic();
+}
+
+export function healthStep(context: LoopContext, memory: LoopMemory): Op<string | undefined> {
   return op('loop-health')(async (task) => {
     const missed = Math.max(0, ...[...memory.watch.values()].map((watch) => watch.missedTicks));
     memory.missedTicks = missed;
     if (missed < HEALTH_MISSED) {
       memory.coreDownSince = undefined;
-      return false;
+      return undefined;
     }
-    const now = context.deps.clock.now();
+    const now = timeNow(context);
     const asked = await task.use(settle(context.core.answers()));
-    const coreRuns = asked.kind === 'ok' ? asked.value : undefined;
-    if (coreRuns === false && memory.coreDownSince === undefined) memory.coreDownSince = now;
-    if (coreRuns === true) memory.coreDownSince = undefined;
+    const coreRuns = asked.kind === 'ok' ? asked.value : false;
+    if (!coreRuns && memory.coreDownSince === undefined) memory.coreDownSince = now;
+    if (coreRuns) memory.coreDownSince = undefined;
+    const coreDownMs = context.plan.config.breakers.coreDownSeconds * 1000;
     const health = coreHealthOf({
       missedTicks: missed,
       coreRuns,
       coreDownSince: memory.coreDownSince,
+      coreDownMs,
       now,
     });
     if (health.kind === 'silent' && health.first) {
       context.deps.log.event({ event: 'core-silent', detail: { missedTicks: missed } });
     }
-    return health.kind === 'core-down';
+    if (health.kind !== 'core-down') return undefined;
+    const seconds = Math.floor((now - (memory.coreDownSince ?? now)) / 1000);
+    return `${context.core.name} does not answer: ${String(missed)} missed ticks, ${String(seconds)} s down`;
   });
 }
 

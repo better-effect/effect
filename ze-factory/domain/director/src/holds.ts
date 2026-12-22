@@ -1,6 +1,8 @@
+import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
+  CHECK_LIMIT_MS,
   HALF_OPEN_CAUSES,
   boundedEvidence,
   dueHolds,
@@ -135,14 +137,23 @@ function applyResult(
   });
 }
 
-function probeOne(context: LoopContext, record: HoldRecord, now: number): Op<void, StateError> {
+function probeOne(
+  context: LoopContext,
+  memory: LoopMemory,
+  record: HoldRecord,
+  now: number,
+): Op<void, StateError> {
   return op<{ errors: StateError }>('holds-probe-one')(async (task) => {
     if (HALF_OPEN_CAUSES.includes(record.cause)) {
       await task.use(updateHolds(context.cell, (holds) => probeStarted(holds, keyOf(record))));
       holdEvent(context.deps.log, 'hold-probe', record, { kind: 'half-open' });
       return;
     }
-    const probed = await task.use(settle(context.steps.probeHold({ record, now })));
+    const work =
+      record.cause === 'core-down'
+        ? coreProbe(context, memory)
+        : context.steps.probeHold({ record, now });
+    const probed = await task.use(settle(work));
     if (probed.kind === 'aborted') return;
     const result: ProbeResult =
       probed.kind === 'ok'
@@ -178,6 +189,7 @@ export function quietHolds(
 
 function probeAll(
   context: LoopContext,
+  memory: LoopMemory,
   due: readonly HoldRecord[],
   quiet: readonly HoldRecord[],
   now: number,
@@ -190,7 +202,7 @@ function probeAll(
         quiet: true,
       });
     }
-    for (const record of due) await task.use(probeOne(context, record, now));
+    for (const record of due) await task.use(probeOne(context, memory, record, now));
   });
 }
 
@@ -204,7 +216,7 @@ export function launchHoldProbes(context: LoopContext, memory: LoopMemory): void
   if (due.length === 0 && quiet.length === 0) return;
   memory.holdTask = memory.spawn(
     op('loop-holds')(async (task) => {
-      const probed = await task.use(settle(probeAll(context, due, quiet, now)));
+      const probed = await task.use(settle(probeAll(context, memory, due, quiet, now)));
       if (probed.kind === 'failure' || probed.kind === 'defect') {
         context.deps.log.warn(`contribute: a hold probe step failed: ${messageOf(probed)}`);
       }
@@ -319,5 +331,58 @@ export function fatalStep(
     }
     const evidence = `${fatal} confirmed: ${result.evidence}`;
     await task.use(startHolds(context, [{ scope: 'runner', cause, evidence }], now));
+  });
+}
+
+function coreDownHeld(state: DirectorState): boolean {
+  return holdsOf(state).some((record) => record.scope === 'runner' && record.cause === 'core-down');
+}
+
+export function coreIsHeld(context: LoopContext): boolean {
+  return coreDownHeld(context.cell.get());
+}
+
+export function coreDownStep(
+  context: LoopContext,
+  evidence: string | undefined,
+  now: number,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-core-down')(async (task) => {
+    if (evidence === undefined || coreDownHeld(context.cell.get())) return;
+    await task.use(startHolds(context, [{ scope: 'runner', cause: 'core-down', evidence }], now));
+  });
+}
+
+function coreProbe(context: LoopContext, memory: LoopMemory): Op<ProbeResult, StateError> {
+  return op<{ errors: StateError }>('holds-core-probe')(async (task) => {
+    const asked = await task.use(settle(timeout(context.core.answers(), CHECK_LIMIT_MS)));
+    if (asked.kind !== 'ok' || !asked.value) {
+      return { kind: 'failed', evidence: `${context.core.name} does not answer` };
+    }
+    const read = await task.use(settle(timeout(context.core.instanceID(), CHECK_LIMIT_MS)));
+    if (read.kind !== 'ok') {
+      return { kind: 'failed', evidence: `${context.core.name} gives no id: ${messageOf(read)}` };
+    }
+    memory.coreDownSince = undefined;
+    if (read.value === memory.coreID) return { kind: 'passed' };
+    const from = memory.coreID ?? null;
+    memory.coreID = read.value;
+    await task.use(context.cell.update((state) => ({ ...state, coreId: read.value ?? null })));
+    context.deps.log.event({ event: 'core-changed', detail: { from, to: read.value ?? null } });
+    const { plan } = context;
+    const ensured = await task.use(
+      settle(
+        context.steps.ensureSlots({
+          answer: plan.answer,
+          coreId: memory.coreID,
+          jobs: plan.flags.jobs,
+        }),
+      ),
+    );
+    if (ensured.kind !== 'ok') {
+      return { kind: 'failed', evidence: `the slots are not ready: ${messageOf(ensured)}` };
+    }
+    for (const warning of ensured.value.warnings) context.deps.log.warn(warning);
+    return { kind: 'passed' };
   });
 }

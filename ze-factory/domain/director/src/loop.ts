@@ -28,7 +28,7 @@ import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
-import { launchHoldProbes } from './holds.ts';
+import { coreDownStep, coreIsHeld, launchHoldProbes } from './holds.ts';
 import {
   launchClaim,
   healthStep,
@@ -41,7 +41,6 @@ import { launchStartBeat } from './start-beat.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport } from '@better-effect/zf-sessions';
-import type { StopSignal } from './steps.ts';
 
 export type { DirectorEnd, LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 
@@ -209,16 +208,8 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     launchHousekeeping(context, memory);
     launchTelemetry(context, memory);
     launchStartBeat(context, memory);
-    if (await task.use(healthStep(context, memory))) {
-      const signal: StopSignal = {
-        kind: 'now',
-        by: 'breaker',
-        reason: 'error',
-        why: `${context.core.name} is down`,
-      };
-      memory.signal = signal;
-      await task.use(context.steps.applyStop({ signal }));
-    }
+    const down = coreIsHeld(context) ? undefined : await task.use(healthStep(context, memory));
+    await task.use(coreDownStep(context, down, context.deps.clock.now()));
     await task.use(refreshSummaries(context, memory));
     return undefined;
   });
