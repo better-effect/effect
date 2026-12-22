@@ -113,7 +113,7 @@ describe('finish record: unit tests generated from this BDD description: Given a
     });
   });
 
-  it('[FIN-87] a step that began after the end counts zero seconds and a bad run stamp gives claimed unknown (exceptional)', () => {
+  it('[FIN-87] a step that began after the end counts zero seconds and a bad run stamp still gives the time of the first step as claimed (exceptional)', () => {
     const late = timing({
       steps: [
         { step: 'claim-an-item', at: '2026-12-18T10:00:00Z' },
@@ -129,7 +129,7 @@ describe('finish record: unit tests generated from this BDD description: Given a
       { step: 'claim-an-item', seconds: 3600 },
       { step: 'write-the-code', seconds: 0 },
     ]);
-    expect(lines.record.claimed).toBe('unknown');
+    expect(lines.record.claimed).toBe('2026-12-18T10:00:00Z');
   });
 
   it('[FIN-88] the class follows the outcome and the cause: a refused gate, a runner fault, a stop by a person and an unknown cause that is unrecognized (invalid)', () => {

@@ -68,11 +68,11 @@ describe('run record: unit tests generated from this BDD description: Given the 
     expect(lines.steps).toStrictEqual([]);
   });
 
-  it('[ADRR-03] a timing with no order gives round none and stage-since unknown, and a run id with no stamp gives claimed unknown (invalid)', () => {
+  it('[ADRR-03] a timing with no order gives round none and stage-since unknown, and a run id with no stamp and no timing gives claimed unknown (invalid)', () => {
     const lines = runRecordLines({
       run: sampleRun({
         runId: 'no stamp',
-        timing: freshTiming('job-lease', '2026-12-18T10:00:00Z'),
+        timing: { ...freshTiming('job-lease', 'x'), steps: [] },
       }),
       stage: 'sweep',
       harness: 'codex',
@@ -85,5 +85,55 @@ describe('run record: unit tests generated from this BDD description: Given the 
       claimed: 'unknown',
       agentS: 0,
     });
+  });
+
+  it('[ADRR-04] two runs of one tick with the same stamp in their run ids print the time of their own first step as claimed, and their steps sum to ended minus claimed (valid)', () => {
+    const lineOf = (at: string) =>
+      runRecordLines({
+        run: sampleRun({
+          runId: RUN,
+          issue: 3611,
+          timing: {
+            ...freshTiming('claim-an-item', at),
+            steps: [
+              { step: 'claim-an-item', at },
+              { step: 'write-the-code', at: '2026-12-18T10:05:00Z' },
+            ],
+          },
+        }),
+        stage: 'green',
+        harness: 'claude',
+        failureClass: 'none',
+        now: NOW,
+      });
+    const early = lineOf('2026-12-18T10:01:12Z');
+    const late = lineOf('2026-12-18T10:03:41Z');
+    expect(early.record.claimed).toBe('2026-12-18T10:01:12Z');
+    expect(late.record.claimed).toBe('2026-12-18T10:03:41Z');
+    expect(early.steps).toStrictEqual([
+      { step: 'claim-an-item', seconds: 228 },
+      { step: 'write-the-code', seconds: 1500 },
+    ]);
+    expect(late.steps).toStrictEqual([
+      { step: 'claim-an-item', seconds: 79 },
+      { step: 'write-the-code', seconds: 1500 },
+    ]);
+    const total = (lines: typeof early): number =>
+      lines.steps.reduce((sum, span) => sum + span.seconds, 0);
+    expect(total(early)).toBe((NOW - Date.parse('2026-12-18T10:01:12Z')) / 1000);
+    expect(total(late)).toBe((NOW - Date.parse('2026-12-18T10:03:41Z')) / 1000);
+  });
+
+  it('[ADRR-05] a first step time with milliseconds prints in whole seconds, and a first step time that is not a time falls back to the stamp of the run id (valid, exceptional)', () => {
+    const claimedOf = (at: string) =>
+      runRecordLines({
+        run: sampleRun({ runId: RUN, timing: freshTiming('claim-an-item', at) }),
+        stage: 'green',
+        harness: 'claude',
+        failureClass: 'none',
+        now: NOW,
+      }).record.claimed;
+    expect(claimedOf('2026-12-18T10:02:03.456Z')).toBe('2026-12-18T10:02:03Z');
+    expect(claimedOf('not a time')).toBe('2026-12-18T10:00:00Z');
   });
 });

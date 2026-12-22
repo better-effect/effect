@@ -24,8 +24,10 @@ export interface RunRecordFacts {
   readonly now: number;
 }
 
-function claimedOf(runID: string): string {
-  const started = startedAtOf(runID);
+function claimedOf(run: RunRecord): string {
+  const first = Date.parse(run.timing?.steps[0]?.at ?? '');
+  if (Number.isFinite(first)) return isoSecondsOf(first);
+  const started = startedAtOf(run.runId);
   return started === undefined ? UNKNOWN : isoSecondsOf(started);
 }
 
@@ -49,7 +51,7 @@ export function runRecordLines(facts: RunRecordFacts): RunRecordLines {
     stage: facts.stage,
     harness: facts.harness,
     stageSince: timing?.stageSince ?? UNKNOWN,
-    claimed: claimedOf(run.runId),
+    claimed: claimedOf(run),
     ended: isoSecondsOf(now),
     failureClass: facts.failureClass,
     gate: timing?.refusedGate ?? NO_GATE,
