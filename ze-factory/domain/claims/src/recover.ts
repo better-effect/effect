@@ -13,7 +13,7 @@ import type {
 } from '@better-effect/zf-model';
 import { newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
-import { endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
+import { LEASE_MS, endedText, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { Agent, SessionHost } from '@better-effect/zf-session-host-contract';
 import { patchSlot } from '@better-effect/zf-state';
 import type { Claimed, RecoverAction } from './claim-types.ts';
@@ -29,6 +29,7 @@ export interface RecoverFacts {
   readonly resultExists: boolean;
   readonly refCreated: boolean;
   readonly now: number;
+  readonly leaseMs?: number;
 }
 
 export interface RecoverPlan {
@@ -57,8 +58,15 @@ function ownClaim(markers: readonly ParsedMarker[], runID: string): ClaimMarker 
   );
 }
 
+function unreadPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
+  const lapsed = facts.now - Date.parse(run.phaseAt) >= (facts.leaseMs ?? LEASE_MS);
+  return lapsed
+    ? { action: { kind: 'drop', slot: slot.slot, why: 'markers unread past the lease' } }
+    : { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
+}
+
 function pendingPlan(slot: SlotRecord, run: RunRecord, facts: RecoverFacts): RecoverPlan {
-  if (facts.readFailed) return { action: { kind: 'wait', slot: slot.slot, why: 'markers unread' } };
+  if (facts.readFailed) return unreadPlan(slot, run, facts);
   const own = ownClaim(facts.markers, run.runId);
   if (own !== undefined) {
     return { action: { kind: 'continue', slot: slot.slot, phase: 'claimed' }, foundId: own.id };
@@ -192,6 +200,7 @@ function factsOf(ports: PendingPorts, slot: SlotRecord, run: RunRecord): Op<Reco
       resultExists: result.kind === 'ok' && result.value,
       refCreated: created.kind === 'ok' && created.value,
       now: ports.clock.now(),
+      leaseMs: ports.leaseMs,
     };
   });
 }
