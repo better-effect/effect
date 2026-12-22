@@ -392,7 +392,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     const s = snap([`GREEN READY round=1 model=${GPT}`]);
     expect(mayWork(s, worker(B, GROK), 'code-review', open)).toStrictEqual({
       kind: 'yes',
-      independence: 'cross-vendor',
+      independence: 'waived',
     });
     const mixed = snap([`GREEN READY round=1 worker=${B} model=${GPT}`]);
     expect(mayWork(mixed, worker(B, GROK), 'code-review', open)).toStrictEqual({
@@ -407,14 +407,14 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     const bare = snap([`GREEN READY round=3 sha=${HEAD}`]);
     expect(mayWork(bare, worker(B, GROK), 'code-review', open)).toStrictEqual({
       kind: 'yes',
-      independence: 'same-vendor',
+      independence: 'waived',
     });
     expect(why(bare, worker(B, GROK), 'code-review')).toBe(
       'unknown: author marker without a worker id',
     );
   });
 
-  it('[ADEL-39C] with any reviewer a known author is still barred from its own work when another author marker names no worker, in both orders (invalid)', () => {
+  it('[ADEL-39C] with any reviewer a known author is still barred from its own work when another author marker names no worker, in both orders, and the others are waived (invalid)', () => {
     const open: VendorPolicy = { ...POLICY, unknownAuthorsAllowed: true };
     const bareFirst = snap([`GREEN READY round=1 model=${GPT}`, greenReady(B, GPT)]);
     const bareLast = snap([greenReady(B, GPT), `GREEN READY round=2 model=${GPT}`]);
@@ -426,7 +426,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
       });
       expect(mayWork(s, worker(C, GROK), 'code-review', open)).toStrictEqual({
         kind: 'yes',
-        independence: 'cross-vendor',
+        independence: 'waived',
       });
       expect(mayWork(s, worker(C, GROK), 'code-review', POLICY)).toStrictEqual({
         kind: 'unknown',
@@ -435,18 +435,17 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     }
   });
 
-  it('[ADEL-39D] with any reviewer and no author model a reviewer of the vendor of the work commit still needs a same-vendor slot or a grant (invalid)', () => {
+  it('[ADEL-39D] with any reviewer and no author model every review is waived, and only a usable grant gives granted (invalid)', () => {
     const open: VendorPolicy = { ...POLICY, unknownAuthorsAllowed: true };
     const bare = `GREEN READY round=3 sha=${HEAD}`;
     const s = snap([bare], { workModel: GPT });
     expect(mayWork(s, worker(B, GPT), 'code-review', open)).toStrictEqual({
-      kind: 'no',
-      code: 'vendor-rule',
-      why: 'same vendor, no grant',
+      kind: 'yes',
+      independence: 'waived',
     });
     expect(mayWork(s, worker(B, GROK), 'code-review', open)).toStrictEqual({
       kind: 'yes',
-      independence: 'same-vendor',
+      independence: 'waived',
     });
     const granted = snap([bare, grant('code-review', HEAD, B, C)], { workModel: GPT });
     expect(mayWork(granted, worker(B, GPT), 'code-review', open)).toStrictEqual({
@@ -456,7 +455,7 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     const anthropic = snap([bare], { workModel: OPUS });
     expect(mayWork(anthropic, worker(B, SONNET), 'code-review', open)).toStrictEqual({
       kind: 'yes',
-      independence: 'same-vendor',
+      independence: 'waived',
     });
   });
 
@@ -544,5 +543,90 @@ describe('eligibility: unit tests generated from this BDD description: Given one
     );
     expect(late.kind).toBe('unknown');
     expect('code' in late).toBe(false);
+  });
+
+  const waiver: VendorPolicy = { ...POLICY, unknownAuthorsAllowed: true };
+
+  it('[ADEL-60] under the waiver an OpenAI reviewer of an OpenAI plan is waived, with the real policy of the vendors (valid)', () => {
+    const s = snap([planReady(A, GPT)]);
+    expect(mayWork(s, worker(B, GPT), 'plan-review', waiver)).toStrictEqual({
+      kind: 'yes',
+      independence: 'waived',
+    });
+    expect(mayWork(s, worker(B, GPT), 'plan-review', POLICY)).toStrictEqual({
+      kind: 'no',
+      code: 'vendor-rule',
+      why: 'plan of OpenAI goes to Anthropic',
+    });
+  });
+
+  it('[ADEL-61] under the waiver a Grok reviewer of an OpenAI plan is waived, because the plan goes to Claude (valid)', () => {
+    const s = snap([planReady(A, GPT)]);
+    expect(mayWork(s, worker(B, GROK), 'plan-review', waiver)).toStrictEqual({
+      kind: 'yes',
+      independence: 'waived',
+    });
+    expect(mayWork(s, worker(B, SONNET), 'plan-review', waiver)).toStrictEqual({
+      kind: 'yes',
+      independence: 'cross-vendor',
+    });
+  });
+
+  it('[ADEL-62] under the waiver an Anthropic reviewer of Anthropic work stays same-vendor (valid)', () => {
+    const s = snap([greenReady(A, OPUS)]);
+    expect(mayWork(s, worker(B, SONNET), 'code-review', waiver)).toStrictEqual({
+      kind: 'yes',
+      independence: 'same-vendor',
+    });
+  });
+
+  it('[ADEL-63] with no waiver no answer is waived (invalid)', () => {
+    const answers = [
+      mayWork(snap([planReady(A, GPT)]), worker(B, GPT), 'plan-review', POLICY),
+      mayWork(snap([greenReady(A, GPT)]), worker(B, GPT), 'code-review', POLICY),
+      mayWork(snap([`GREEN READY round=1 model=${GPT}`]), worker(B, GROK), 'code-review', POLICY),
+      mayWork(snap([]), worker(B, GROK), 'code-review', POLICY),
+      mayWork(snap([greenReady(A, GPT)]), worker(B, GROK), 'code-review', POLICY),
+    ];
+    expect(JSON.stringify(answers)).not.toContain('waived');
+  });
+
+  it('[ADEL-64] a waived approved verdict does not block a grant (valid)', () => {
+    const s = snap([
+      greenReady(A, GPT),
+      verdict(true, 'code-review', C, 'waived'),
+      grant('code-review', HEAD, B, C),
+    ]);
+    expect(mayWork(s, worker(B, GPT), 'code-review', waiver)).toStrictEqual({
+      kind: 'yes',
+      independence: 'granted',
+    });
+    const better = snap([
+      greenReady(A, GPT),
+      verdict(true, 'code-review', C, 'same-vendor'),
+      grant('code-review', HEAD, B, C),
+    ]);
+    expect(mayWork(better, worker(B, GPT), 'code-review', waiver)).toStrictEqual({
+      kind: 'yes',
+      independence: 'waived',
+    });
+  });
+
+  it('[ADEL-65] a verdict line with independence=waived parses as waived (valid)', () => {
+    const found = verdictsOf(itemMarkers(snap([verdict(true, 'code-review', B, 'waived')])));
+    expect(found.map((each) => each.independence)).toStrictEqual(['waived']);
+  });
+
+  it('[ADEL-66] a waived verdict counts only in a run with the waiver, and reads as no verdict in any other run (exceptional)', () => {
+    const s = snap([redReady(A, GPT), verdict(false, 'red-review', B, 'waived')]);
+    expect(mayWork(s, worker(B, GROK), 'red', waiver)).toStrictEqual({
+      kind: 'no',
+      code: 'not-pickable',
+      why: 'wrote findings',
+    });
+    expect(mayWork(s, worker(B, GROK), 'red', POLICY)).toStrictEqual({
+      kind: 'yes',
+      independence: null,
+    });
   });
 });

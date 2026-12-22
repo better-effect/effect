@@ -39,9 +39,9 @@ export function knownContributors(
   m: readonly ItemMarker[],
   artifact: Artifact,
   policy: VendorPolicy,
-): Contributors {
+): Contributors & { readonly dropped: boolean } {
   const read = contributorsOf(m, artifact);
   return read.kind === 'unknown' && policy.unknownAuthorsAllowed === true
-    ? { kind: 'ok', ids: read.ids }
-    : read;
+    ? { kind: 'ok', ids: read.ids, dropped: true }
+    : { ...read, dropped: false };
 }

@@ -7,6 +7,7 @@ import { ghCounter } from '@better-effect/zf-tracker-github';
 import { isoOf } from '@better-effect/zf-model';
 import type { ClaimTick } from '@better-effect/zf-claims';
 import {
+  BEAT_AT,
   claimBody,
   comment,
   LIVE_LEASE,
@@ -56,6 +57,8 @@ describe('final review board reads: unit tests generated from this BDD descripti
               leaseUntil: LIVE_LEASE,
               worker: SAMPLE_AGENT,
             }),
+            'octo',
+            BEAT_AT,
           ),
         ],
       },
