@@ -152,6 +152,7 @@ export interface LoopMemory {
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
   dirtySaid: string;
   cleanAtStart: boolean;
+  previousStart: { readonly startId: string; readonly startCommentId: number | null } | undefined;
   healTick: number;
   healFailedFor: string;
   newerSaid: boolean;
@@ -222,6 +223,7 @@ export function newMemory(): LoopMemory {
     base: undefined,
     dirtySaid: '',
     cleanAtStart: false,
+    previousStart: undefined,
     healTick: -1,
     healFailedFor: '',
     newerSaid: false,

@@ -70,6 +70,10 @@ function begin(
     const git = deps.git(plan.mainClone, plan.repository);
     const previous = await task.use(deps.files.state.read());
     noteReplaced(plan, deps, previous);
+    memory.previousStart =
+      previous === undefined
+        ? undefined
+        : { startId: previous.startId, startCommentId: previous.sweepLog.startCommentId };
     const head = await task.use(settle(git.head(plan.mainClone)));
     const common = await task.use(settle(git.commonDir(plan.mainClone)));
     memory.cleanAtStart = await task.use(cleanAtStartOf(git, plan.mainClone));

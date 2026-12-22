@@ -96,6 +96,7 @@ export function sessionDepsOf(c: WiringContext, notices: Set<string>): SessionDe
       checkSlotNames(
         { tracker: c.tracker, book: c.cell, clock: c.deps.clock, log: c.deps.log },
         input,
+        c.memory.previousStart,
       ),
   };
 }

@@ -446,6 +446,21 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     expect((await checkSlotNames(other.deps, { plans: PLANS, self: SELF })({})).kind).toBe('ok');
   });
 
+  it('[ADSW-30] the start line of the earlier start of this machine, which the new state no longer names, is no clash when the check is given that earlier start, and another live start still is (valid, invalid)', async () => {
+    const rig = rigOf(sampleState());
+    seeded(rig, [twinStart('mbp-worker-1', 10 * MINUTE, 41)]);
+    const earlier = { startId: 'octo/mbp@20261218T093000Z', startCommentId: 41 };
+    const input = { plans: PLANS, self: SELF };
+    expect((await checkSlotNames(rig.deps, input, earlier)({})).kind).toBe('ok');
+    const byComment = { startId: 'octo/mbp@20261218T080000Z', startCommentId: 41 };
+    expect((await checkSlotNames(rig.deps, input, byComment)({})).kind).toBe('ok');
+    const other = { startId: 'octo/mbp@20261218T080000Z', startCommentId: 40 };
+    expect(failedCheck(await checkSlotNames(rig.deps, input, other)({})).check).toBe(
+      'machine-name',
+    );
+    expect(failedCheck(await checkSlotNames(rig.deps, input)({})).check).toBe('machine-name');
+  });
+
   it('[ADSW-22] a crash end line is posted for an unknown open start of this machine only when it is older than the lease', async () => {
     const young = rigOf(sampleState());
     seeded(young, [twinStart('mbp-worker-1', 10 * MINUTE, 1)]);
