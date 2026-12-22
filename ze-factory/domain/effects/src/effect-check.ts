@@ -261,6 +261,14 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'reopen-thread': checkThread,
   review: (_e, env) => refuse(checkReviewFile(jsonOf(env.body), env.g.facts)),
   'verdict-status': (e, env) => (e.kind === 'verdict-status' ? checkStatus(e, env) : undefined),
+  'rerun-failed-jobs': (e, env) =>
+    e.kind === 'rerun-failed-jobs'
+      ? checkPull(env, (pull) =>
+          pull.checks.some((check) => check.runId === e.run)
+            ? undefined
+            : `run ${String(e.run)} is no check run of the PR head`,
+        )
+      : undefined,
   'rerun-verdict': (_e, env) =>
     lastIs(env, 'verdict-status', 'success')
       ? undefined
