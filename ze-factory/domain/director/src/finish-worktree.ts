@@ -1,9 +1,9 @@
-import { op } from '@better-effect/kernel';
+import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, RUN_FILES, valueOp } from '@better-effect/zf-model';
 import type { StateError, RunRecord } from '@better-effect/zf-model';
 import { parseJson } from '@better-effect/tools-io';
-import { isRecord, isString } from '@better-effect/kernel/guards';
+import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
 import { runFilesOf } from '@better-effect/zf-state';
 import type { FinishDeps } from './finish-types.ts';
 import { patchSinkOf } from './scratch-patch-sink.ts';
@@ -232,6 +232,19 @@ function isScratchOf(d: FinishDeps, run: RunRecord, path: string): boolean {
   return path.startsWith(`${scratchRootOf(d.mainClone, d.worktreesFolder, run.runId)}/`);
 }
 
+function guardedEnd(path: string, work: Op<WorktreeEnd, StateError>): Op<WorktreeEnd> {
+  return op('scratch-end-guarded')(async (ctx) => {
+    const result = await ctx.use(settle(work));
+    if (result.kind === 'ok') return result.value;
+    if (result.kind === 'aborted') return panic(causeOf(result));
+    return {
+      path,
+      kind: 'kept',
+      why: `the end of this scratch worktree failed: ${errorMessage(causeOf(result))}`,
+    };
+  });
+}
+
 function removeOne(
   d: FinishDeps,
   run: RunRecord,
@@ -239,8 +252,10 @@ function removeOne(
   mode: Exclude<WorktreeMode, 'keep'>,
 ): Op<WorktreeEnd, StateError> {
   return op<{ errors: StateError }>('remove-worktree-one')(async (ctx) => {
-    const end = await ctx.use(endOfOne(d, run, path, mode));
-    if (end.kind === 'kept' && isScratchOf(d, run, path)) {
+    const scratch = isScratchOf(d, run, path);
+    const work = endOfOne(d, run, path, mode);
+    const end = await ctx.use(scratch ? guardedEnd(path, work) : work);
+    if (end.kind === 'kept' && scratch) {
       d.log.event({ event: 'scratch-kept', detail: { path, reason: end.why } });
     }
     return end;

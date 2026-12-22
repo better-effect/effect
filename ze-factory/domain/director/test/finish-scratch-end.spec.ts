@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
+import { panic, run } from '@better-effect/kernel';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import type { FinishRequest } from '../src/finish-types.ts';
@@ -103,7 +103,7 @@ const KEEP_ENDS: readonly {
   },
 ];
 
-describe('finish scratch pass at each end: unit tests generated from this BDD description. Given a run that made and listed scratch worktrees, When the order ends in a way that keeps the own worktree (a failed run during a drain, a stop of a person, a failed run with gate rounds under a stop), Then each listed scratch is saved and removed or kept with a scratch-kept event that names the reason, and the own worktree stays (FSP-01, FSP-02). Given a run that goes on after a pause, Then no scratch is touched (FSP-03). Given a harness that did not exit, Then each scratch stays and the event names it (FSP-04). Given a scratch that is kept for another reason, such as a process, a mark of another run or a merge in progress, Then the event names that reason (FSP-05, FSP-06). Given a clean-looking scratch with a file that an index flag hides (assume-unchanged or skip-worktree), Then it is kept with the path of the file in the reason and no remove is run (FSP-07). Given a scratch that holds an unsaved file, Then the process check runs once for it (FSP-08)', () => {
+describe('finish scratch pass at each end: unit tests generated from this BDD description. Given a run that made and listed scratch worktrees, When the order ends in a way that keeps the own worktree (a failed run during a drain, a stop of a person, a failed run with gate rounds under a stop), Then each listed scratch is saved and removed or kept with a scratch-kept event that names the reason, and the own worktree stays (FSP-01, FSP-02). Given a run that goes on after a pause, Then no scratch is touched (FSP-03). Given a harness that did not exit, Then each scratch stays and the event names it (FSP-04). Given a scratch that is kept for another reason, such as a process, a mark of another run or a merge in progress, Then the event names that reason (FSP-05, FSP-06). Given a clean-looking scratch with a file that an index flag hides (assume-unchanged or skip-worktree), Then it is kept with the path of the file in the reason and no remove is run (FSP-07). Given a scratch that holds an unsaved file, Then the process check runs once for it (FSP-08). Given a scratch whose end panics, Then the trace is still posted once with a worktree kept line that names the failure, and the run ends (FSP-09)', () => {
   it('[FSP-01] each end that keeps the own worktree saves a dirty listed scratch as a patch, removes both scratches and leaves the own worktree (valid)', async () => {
     for (const item of KEEP_ENDS) {
       const { bench } = await finished(item.seed, item.request);
@@ -222,6 +222,31 @@ describe('finish scratch pass at each end: unit tests generated from this BDD de
     expect(removals(bench)).toStrictEqual([
       [FIRST, true],
       [SECOND, false],
+    ]);
+  });
+
+  it('[FSP-09] a panic while a scratch is ended cannot skip the trace: the trace is posted once with a worktree kept line for each scratch, and the run is finished (exceptional)', async () => {
+    const crash = (): void => {
+      panic('the remove blew up');
+    };
+    const { bench, end } = await finished(seedOf({}, { crash }), {
+      stopping: 'drain',
+      keepWorktree: true,
+      from: 'release',
+      outcome: 'stopped',
+      cause: 'stopped-by-a-person',
+    });
+    expect(end).toMatchObject({ kind: 'finished' });
+    const traces = bench.tracker
+      .commentsOf(3562)
+      .filter((comment) => comment.body.includes('TRACE'));
+    expect(traces).toHaveLength(1);
+    const why = 'the end of this scratch worktree failed: the remove blew up';
+    expect(traces[0]?.body).toContain(`worktree kept: ${FIRST} (${why})`);
+    expect(traces[0]?.body).toContain(`worktree kept: ${SECOND} (${why})`);
+    expect(eventsOf(bench, 'scratch-kept')).toStrictEqual([
+      { path: FIRST, reason: why },
+      { path: SECOND, reason: why },
     ]);
   });
 });
