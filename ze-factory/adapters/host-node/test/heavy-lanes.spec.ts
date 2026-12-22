@@ -23,6 +23,7 @@ const DEAD_PID = 999_999;
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
 const STALE_MS = 2 * MINUTE;
+const LIMIT_MS = 10 * STALE_MS;
 
 function valueOf<A, E>(result: Result<A, E>): A {
   return result.kind === 'ok' ? result.value : unreachable(`expected ok, got ${result.kind}`);
@@ -44,8 +45,10 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
   let folder = '';
   let lanesFolder = '';
   let alive: number[] = [];
+  let starts = new Map<number, string>();
 
   beforeEach(() => {
+    starts = new Map<number, string>();
     folder = mkdtempSync(path.join(tmpdir(), 'ad-lanes-'));
     lanesFolder = path.join(folder, 'heavy-lanes');
     alive = [OWN_PID, OTHER_PID];
@@ -61,6 +64,7 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
       width,
       pid,
       isAlive: (candidate) => alive.includes(candidate),
+      startOf: (candidate) => starts.get(candidate),
       clock: fakeClock({ now }),
       staleMs: STALE_MS,
     });
@@ -111,10 +115,10 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
   });
 
-  it('[HLN-04] a live pid with a heartbeat older than the limit is a reused pid and loses the lane, and a heartbeat just inside the limit keeps it (valid, invalid)', async () => {
+  it('[HLN-04] a live pid with a heartbeat older than ten times the limit loses the lane, and a heartbeat just inside it keeps it (valid, invalid)', async () => {
     await take(1, OTHER_PID);
-    expect(await take(1, OWN_PID, NOW + STALE_MS)).toBeUndefined();
-    const taken = await take(1, OWN_PID, NOW + STALE_MS + 1);
+    expect(await take(1, OWN_PID, NOW + LIMIT_MS)).toBeUndefined();
+    const taken = await take(1, OWN_PID, NOW + LIMIT_MS + 1);
     expect(taken?.lane).toBe(0);
     expect(propertyOf(laneRecord(0), 'pid', isNumber)).toBe(OWN_PID);
     expect(readdirSync(lanesFolder)).toStrictEqual(['lane-0.json']);
@@ -199,8 +203,8 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
       await take(1, OTHER_PID);
       alive = [OWN_PID, OTHER_PID, OWN_PID + 1];
       const both = await Promise.all([
-        runOp(lanesOf(1, OWN_PID, NOW + STALE_MS + 1).take(holder())),
-        runOp(lanesOf(1, OWN_PID + 1, NOW + STALE_MS + 1).take(holder())),
+        runOp(lanesOf(1, OWN_PID, NOW + LIMIT_MS + 1).take(holder())),
+        runOp(lanesOf(1, OWN_PID + 1, NOW + LIMIT_MS + 1).take(holder())),
       ]);
       const winners = both.filter((result) => result.kind === 'ok' && result.value !== undefined);
       expect(winners).toHaveLength(1);
@@ -283,5 +287,34 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     expect(laneRecord(0)['slot']).toBe('one');
     if (long !== undefined) valueOf(await runOp(long.release()));
     expect(readdirSync(lanesFolder)).toStrictEqual([]);
+  });
+
+  it('[HLN-16] a lane holds the start time of its holder, and a live holder with the same start and a heartbeat of 15 minutes keeps its lane after a sleep (valid)', async () => {
+    starts.set(OTHER_PID, 'Tue Dec 22 10:00:00 2026');
+    await take(1, OTHER_PID);
+    expect(propertyOf(laneRecord(0), 'start', isString)).toBe('Tue Dec 22 10:00:00 2026');
+    expect(await take(1, OWN_PID, NOW + 15 * MINUTE)).toBeUndefined();
+    expect(propertyOf(laneRecord(0), 'pid', isNumber)).toBe(OTHER_PID);
+  });
+
+  it('[HLN-17] a lane whose pid is alive with another start time is a reused pid and is taken over at once (invalid)', async () => {
+    starts.set(OTHER_PID, 'Tue Dec 22 10:00:00 2026');
+    await take(1, OTHER_PID);
+    starts.set(OTHER_PID, 'Wed Dec 23 08:30:00 2026');
+    const taken = await take(1, OWN_PID, NOW + 1);
+    expect(taken?.lane).toBe(0);
+    expect(propertyOf(laneRecord(0), 'pid', isNumber)).toBe(OWN_PID);
+  });
+
+  it('[HLN-18] a lane of the old form with no start, and a lane when the start of its pid cannot be read, keep the pid rule (exceptional)', async () => {
+    await take(1, OTHER_PID);
+    expect(propertyOf(laneRecord(0), 'start', isString)).toBeUndefined();
+    starts.set(OTHER_PID, 'Wed Dec 23 08:30:00 2026');
+    expect(await take(1, OWN_PID, NOW + 1)).toBeUndefined();
+    rmSync(lanesFolder, { recursive: true, force: true });
+    starts.set(OTHER_PID, 'Tue Dec 22 10:00:00 2026');
+    await take(1, OTHER_PID);
+    starts.delete(OTHER_PID);
+    expect(await take(1, OWN_PID, NOW + 1)).toBeUndefined();
   });
 });

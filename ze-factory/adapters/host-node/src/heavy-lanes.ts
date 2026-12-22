@@ -31,12 +31,16 @@ export interface FileLanesInput {
   readonly group?: LaneGroup;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
+  readonly startOf?: (pid: number) => string | undefined;
   readonly clock: Clock;
   readonly staleMs: number;
 }
 
+export const LANE_STALE_FACTOR = 10;
+
 interface LaneFacts {
   readonly pid: number;
+  readonly start: string | undefined;
   readonly beat: number;
   readonly token: string;
 }
@@ -48,7 +52,8 @@ function factsOf(text: string): LaneFacts | undefined {
   const beat = propertyOf(parsed.value, 'beat', isNumber);
   const token = propertyOf(parsed.value, 'token', isString);
   if (pid === undefined || beat === undefined || token === undefined) return undefined;
-  return Number.isSafeInteger(pid) && pid > 0 ? { pid, beat, token } : undefined;
+  const start = propertyOf(parsed.value, 'start', isString);
+  return Number.isSafeInteger(pid) && pid > 0 ? { pid, start, beat, token } : undefined;
 }
 
 function unreadable(source: Op<string | undefined, StateError>): Op<string | undefined> {
@@ -63,17 +68,38 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   const fileOf = (lane: number): string =>
     path.join(input.folder, `${LANE_FILE_NAMES[input.group ?? 'long']}-${String(lane)}.json`);
 
+  const startOf = (pid: number): string | undefined => input.startOf?.(pid);
+
+  const other = (facts: LaneFacts): boolean => {
+    if (facts.start === undefined) return false;
+    const now = startOf(facts.pid);
+    return now !== undefined && now !== facts.start;
+  };
+
   const stale = (text: string): boolean => {
     const facts = factsOf(text);
     return (
       facts === undefined ||
       !input.isAlive(facts.pid) ||
-      input.clock.now() - facts.beat > input.staleMs
+      other(facts) ||
+      input.clock.now() - facts.beat > input.staleMs * LANE_STALE_FACTOR
     );
   };
 
-  const textOf = (holder: LaneHolder, token: string): string =>
-    `${JSON.stringify({ ...holder, pid: input.pid, token, beat: input.clock.now() }, null, JSON_INDENT)}\n`;
+  const textOf = (holder: LaneHolder, token: string): string => {
+    const start = startOf(input.pid);
+    return `${JSON.stringify(
+      {
+        ...holder,
+        pid: input.pid,
+        ...(start === undefined ? {} : { start }),
+        token,
+        beat: input.clock.now(),
+      },
+      null,
+      JSON_INDENT,
+    )}\n`;
+  };
 
   const removeIfOwn = (file: string, token: string): Op<void, StateError> =>
     op<{ errors: StateError }>('lane-release')(async (ctx) => {

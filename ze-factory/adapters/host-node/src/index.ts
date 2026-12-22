@@ -28,4 +28,5 @@ export {
 export type { SignalHooks, SignalTarget, SupervisorSignals } from './signal-listener.ts';
 export { SPAWN_FAILED, spawnSelf } from './airlocks/spawn-self.ts';
 export type { ChildEnd, SpawnedSelf, SpawnSelfInput } from './airlocks/spawn-self.ts';
+export { startOfPid } from './process-start.ts';
 export { terminalPrompter } from './terminal-prompter.ts';

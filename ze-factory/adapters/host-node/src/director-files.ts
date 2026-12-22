@@ -23,7 +23,7 @@ import {
 import { freeBytesOf } from './airlocks/disk.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
 import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
-import { pidOf } from './pid-text.ts';
+import { lockTextOf, pidOf, sameProcess } from './pid-text.ts';
 import { takeStale } from './stale-take.ts';
 
 export { EVENTS_ROTATE_BYTES, EVENTS_ROTATED_FILE } from './home-tidy.ts';
@@ -55,6 +55,7 @@ export interface DirectorFilesInput {
   readonly scratchFolder: string;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
+  readonly startOf?: (pid: number) => string | undefined;
   readonly rotateBytes?: number;
 }
 
@@ -107,12 +108,23 @@ function versionedOf(value: unknown): Versioned {
 function stateStore(input: DirectorFilesInput): StateStore {
   const stateFile = path.join(input.home, HOME_FILES.state);
   const lockFile = path.join(input.home, HOME_FILES.lock);
+  const startOf = (pid: number): string | undefined => input.startOf?.(pid);
+  const heldBy = (text: string | undefined): boolean => {
+    const pid = pidOf(text);
+    return pid !== undefined && input.isAlive(pid) && sameProcess(text, startOf);
+  };
   const claim = (): Op<boolean, StateError> =>
-    through('lock-claim', createWithText, lockFile, String(input.pid), input.pid);
+    through(
+      'lock-claim',
+      createWithText,
+      lockFile,
+      lockTextOf(input.pid, startOf(input.pid)),
+      input.pid,
+    );
   const holderOf = (): Op<number | undefined, StateError> =>
     op<{ errors: StateError }>('lock-holder')(async (ctx) => {
-      const pid = pidOf(await ctx.use(readTextFile(lockFile)));
-      return pid !== undefined && input.isAlive(pid) ? pid : undefined;
+      const text = await ctx.use(readTextFile(lockFile));
+      return heldBy(text) ? pidOf(text) : undefined;
     });
   const attempt = (): Op<'locked' | { readonly pid: number }, StateError> =>
     op<{ errors: StateError }>('state-lock-attempt')(async (ctx) => {
@@ -120,7 +132,7 @@ function stateStore(input: DirectorFilesInput): StateStore {
       if (await ctx.use(claim())) return 'locked';
       const text = await ctx.use(readTextFile(lockFile));
       const holder = pidOf(text);
-      if (holder !== undefined && input.isAlive(holder)) return { pid: holder };
+      if (holder !== undefined && heldBy(text)) return { pid: holder };
       const taken =
         text === undefined
           ? 'free'

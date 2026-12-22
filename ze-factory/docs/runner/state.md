@@ -11,9 +11,10 @@ This file says what the runner keeps on disk between ticks and between starts. P
 
 ## The lock
 
-- A start takes the lock by writing its pid to `director.lock`. A start that finds a live pid in the file ends with exit 5. The line names the home folder, the pid and the file to remove when no runner runs: `remove <home>/director.lock`.
+- A start takes the lock by writing its pid and its start time to `director.lock`, as `<pid> <start>` (the start time is the output of `ps -o lstart=`). A start that finds a live pid in the file ends with exit 5. The line names the home folder, the pid and the file to remove when no runner runs: `remove <home>/director.lock`.
 - A lock whose pid is not alive is stale. A start takes a stale lock over under a take guard: it makes the file `director.lock.taking` with its pid, and only the holder of that guard may remove the lock file. The holder reads the lock again, removes it only when it still holds the stale text, and drops the guard. It never moves a lock that a live start made. Then the start claims the empty path, and the file system lets one starter create it. Of three starters at one stale lock, one holds it and the others get exit 5. A guard of a dead start is removed by the next start.
-- A pid can be reused by another process. The runner then sees a live lock that no runner holds. The fix line says what to do: remove the lock file when no runner runs.
+- The lock holds the pid and the start time of the runner. A reused pid has another start time, and the next start takes the lock over. A lock of the old form (the pid alone) and a start time that `ps` cannot read keep the rule of the pid alone: the runner then sees a live lock that no runner holds, and the fix line says what to do: remove the lock file when no runner runs.
+- A heavy lane file holds the start time of its holder in the field `start`. A lane is stale when its holder is dead, when its start time differs, or when its beat is older than ten times the stale limit. A holder that wakes from a sleep keeps its lane.
 - A start removes the stop file of an earlier runner when it takes the lock. A start that fails to get the lock leaves the stop file alone.
 - Each end of the command frees the lock. A killed process leaves a stale one.
 - At the lock the runner also tidies the home folder: it removes the temp files of dead processes and rotates a large event log (see "The event log").

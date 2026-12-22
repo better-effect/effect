@@ -22,6 +22,7 @@ import {
   fileLanes,
   LANE_STALE_MS,
   listenSignals,
+  startOfPid,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
 import { HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
@@ -96,7 +97,14 @@ function entryOf(): Op<number, ContributeExit> {
       ),
     );
     const filesFor = (scratchFolder: string, commonDir: string): ReturnType<typeof directorFiles> =>
-      directorFiles({ home, commonDir, scratchFolder, pid: process.pid, isAlive });
+      directorFiles({
+        home,
+        commonDir,
+        scratchFolder,
+        pid: process.pid,
+        isAlive,
+        startOf: startOfPid,
+      });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
     const core: ContributeDeps['core'] = (command) =>
       DEFAULT_SESSION_HOST.connect(
@@ -184,6 +192,7 @@ function entryOf(): Op<number, ContributeExit> {
                   group,
                   pid: process.pid,
                   isAlive,
+                  startOf: startOfPid,
                   clock: DEFAULT_CLOCK,
                   staleMs: LANE_STALE_MS,
                 }),
@@ -236,6 +245,7 @@ const REPORT_LOG = Object.freeze(
       scratchFolder: NO_SCRATCH,
       pid: process.pid,
       isAlive,
+      startOf: startOfPid,
     }).appendEvent,
     clock: DEFAULT_CLOCK,
     out: CONSOLE.out,
