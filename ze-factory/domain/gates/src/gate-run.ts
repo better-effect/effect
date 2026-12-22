@@ -12,6 +12,8 @@ export interface Gate {
   readonly i: GateInput;
   readonly env: Environment;
 }
+export const GATE_HANG_MS = 300_000;
+
 export interface ExecFault {
   readonly reason: ExecError['reason'];
   readonly message: string;
@@ -64,6 +66,7 @@ export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<
           logFile: log,
           heavy,
           gate,
+          hang: { checkMs: GATE_HANG_MS },
         }),
       ),
     );

@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { CLEAN_ROOM, gate } from './support/gate-bench.ts';
+import { GATE_HANG_MS } from '../src/gate-run.ts';
+import { CLEAN_ROOM, GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
+import { AFFECTED_FILE, slowLog } from './support/gate-logs.ts';
 
 const RED = {
   state: 'red',
@@ -123,6 +125,31 @@ describe('a failure of the gate tool is a fault of the runner: unit tests genera
       kind: 'follow-up',
       gate: 'clean-room',
       why: 'the clean room check found 4 shared lines',
+    });
+  });
+
+  it('[GTF-06] every gate command asks the exec for the hang check of 5 minutes (valid)', async () => {
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
+    const { s } = await gate({
+      input: RED,
+      rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: { [AFFECTED_FILE]: slowLog() },
+    });
+    expect(s.exec.calls.length).toBeGreaterThan(5);
+    expect(s.exec.calls.map((call) => call.hang)).toStrictEqual(
+      s.exec.calls.map(() => ({ checkMs: GATE_HANG_MS })),
+    );
+    expect(GATE_HANG_MS).toBe(300_000);
+  });
+
+  it('[GTF-07] an exec that ends with a hung timeout is a runner fault that says hung (exceptional)', async () => {
+    const { result } = await gate({
+      rules: [{ match: ['pnpm', 'preflight'], error: 'timeout' }],
+    });
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: preflight: ran longer than its limit or hung (fake exec timeout: pnpm)',
     });
   });
 });
