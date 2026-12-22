@@ -125,4 +125,14 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     const fault = after(start(), { cause: 'gate-tool-fault: preflight: crashed' }, NOW);
     expect(only(fault).director?.count).toBe(1);
   });
+
+  it('[FST-07] three failed runs with a transient cause leave the failed-in-row count of the slot at 0, and a model-side failure still counts (valid, invalid)', () => {
+    let state = start();
+    for (let run = 0; run < 3; run += 1) {
+      state = after(state, { cause: 'outage' }, NOW + run * HOUR);
+    }
+    expect(state.slots.map((slot) => slot.failedInRow)).toStrictEqual([0]);
+    const counted = after(after(state, { cause: 'no-result' }, NOW), { cause: 'no-result' }, NOW);
+    expect(counted.slots.map((slot) => slot.failedInRow)).toStrictEqual([2]);
+  });
 });

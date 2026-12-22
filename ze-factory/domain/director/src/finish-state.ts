@@ -169,7 +169,7 @@ function cooldownsOf(
 function slotFailureOf(end: AfterEnd, before: number): number {
   if (end.outcome === 'stopped') return before;
   if (end.outcome !== 'failed') return 0;
-  return end.cause === STOP_CAUSE ? before : before + 1;
+  return end.cause === STOP_CAUSE || isTransientCause(end.cause) ? before : before + 1;
 }
 
 export function afterRun(
