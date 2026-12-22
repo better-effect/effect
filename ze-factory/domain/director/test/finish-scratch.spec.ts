@@ -312,4 +312,44 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
     );
     expect(removals(named).some((args) => args[0] === SCRATCH)).toBe(false);
   });
+
+  it('[FSW-01] lines that a model appends to scratch-worktrees.jsonl never make another worktree a scratch: a path outside the scratch root, the main clone, a path with .., broken lines and a path that is no text are ignored, and the real scratch is still saved (exceptional)', async () => {
+    const outside = '/elsewhere/worktrees/other-job';
+    const climbing = `${SCRATCH_ROOT}/../other-run/red-1-scratch`;
+    const foreign = [
+      { path: outside, head: 'c'.repeat(40), branch: undefined },
+      { path: SAMPLE_MAIN_CLONE, head: 'd'.repeat(40), branch: undefined },
+      { path: climbing, head: 'e'.repeat(40), branch: undefined },
+    ];
+    const listed = [
+      listLine(SCRATCH),
+      listLine(outside),
+      listLine(SAMPLE_MAIN_CLONE),
+      listLine(climbing),
+      'not json\n',
+      `${JSON.stringify({ path: 7 })}\n`,
+      `${JSON.stringify({ ref: 'no path' })}\n`,
+    ].join('');
+    const bench = await finished(
+      dirtySeed(
+        {
+          worktrees: [OWN_TREE, DETACHED, ...foreign],
+          statuses: {
+            [SCRATCH]: ['?? merge.txt'],
+            [outside]: ['?? x.txt'],
+            [SAMPLE_MAIN_CLONE]: ['?? y.txt'],
+            [climbing]: ['?? z.txt'],
+          },
+          marks: { ...OWN_MARK, [outside]: SAMPLE_RUN, [climbing]: SAMPLE_RUN },
+        },
+        { texts: { [LIST_FILE]: listed } },
+      ),
+    );
+    expect(forced(bench)).toStrictEqual([[SCRATCH, true]]);
+    expect(removals(bench)).toStrictEqual([
+      [WORKTREE, false],
+      [SCRATCH, true],
+    ]);
+    expect(await patchOf(bench)).toBe(PATCH);
+  });
 });

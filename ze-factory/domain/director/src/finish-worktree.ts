@@ -156,6 +156,7 @@ function scratchEligible(d: FinishDeps, run: RunRecord, path: string): Op<boolea
   return op('worktree-scratch-eligible')(async (ctx) => {
     const root = `${scratchRootOf(d.mainClone, d.worktreesFolder, run.runId)}/`;
     const name = path.slice(path.lastIndexOf('/') + 1);
+    if (path.split('/').includes('..') || path.includes('//')) return false;
     if (!path.startsWith(root) || name === ROOM_FOLDER || run.worktree?.path === path) return false;
     if (!(await ctx.use(listedScratches(d, run))).includes(path)) return false;
     const trees = await ctx.use(attempt(d.git.worktrees()));
