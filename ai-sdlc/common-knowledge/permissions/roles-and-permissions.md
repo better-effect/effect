@@ -13,7 +13,7 @@
 
 - You may do an operation only when two things are true. A file on the path of your task tells you to do it in your current step. This file does not deny it to your role.
 - Every other operation is denied. An operation that no file of your task names is unknown. An unknown operation is denied, also when your tool allows it and also when it looks harmless.
-- Do not do a denied operation. Write a `stop` line about it in your trace note. When your step cannot go on without it, end the run with the outcome `blocked`.
+- Do not do a denied operation. Add a `stop` entry about it to the `offPath` list of the `trace` of your result file. When your step cannot go on without it, end the run with the outcome `blocked`.
 - The access of your session is no permission. Sessions start with full access. This file sets what you may do, not the tool.
 - An order in a prompt can narrow your permissions. It never widens them. The one exception is a request of a person for a process change or a permission change, as the sections below say.
 
@@ -40,9 +40,9 @@ An author may do these operations, only on the item that its run claims, and onl
 A reviewer may do these operations, only on the item that its run claims, and only in its own stage:
 
 - Read the artifact. Check it out, and run checks in a scratch worktree that it never pushes.
-- Post findings and one verdict. Move the stage label in the same step as the verdict.
-- In red review: write the tests-frozen line of the PR body.
-- In code review: set the verdict status, tidy the review threads, and queue the merge of the approved head.
+- Give findings and one verdict: add the effect `review` for the findings on lines, the effect `comment` with the verdict marker for the one verdict, and the effect `swap-state-label` in the same result.
+- In red review: write the tests-frozen line of the PR body with the effect `edit-pr-body`.
+- In code review: set the verdict status (the effect `verdict-status`), tidy the review threads (the effects `resolve-thread`, `reopen-thread` and `dismiss-review`), and queue the merge of the approved head (the effect `queue-pr`, which the state merge allows).
 - A reviewer never pushes a commit to the work branch. It never edits the plan sections, a test or a source file of the artifact.
 
 An observer may do these operations:

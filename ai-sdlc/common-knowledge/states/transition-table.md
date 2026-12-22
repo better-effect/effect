@@ -75,7 +75,7 @@ The route lines that move no stage:
 - The event names a marker by its key, as `ai-sdlc/common-knowledge/tracker/markers.md` does. A tool can write the key in camel case: `tests-ready` is TestsReady.
 - A rejected row posts no event. It can post the comment of a stop hand-off, but that comment is the event of another row.
 - A repair row posts no event. The event of the missed transition is on the item already.
-- Sample: a RED hand-off reads the remote head `abc123` and posts one tests-ready marker with `sha=abc123`. A second attempt after a timeout reads the issue, finds that marker, and posts none. A RED run whose remote head lacks its last commit posts no tests-ready marker.
+- Sample: a RED result holds a `push` effect and a `comment` effect with the marker `tests-ready`. The runner pushes, reads the remote head `abc123` and posts one tests-ready marker with `sha=abc123`. A second attempt after a timeout reads the issue, finds that marker, and posts none. A RED run whose remote head lacks its last commit posts no tests-ready marker.
 
 ## Postconditions
 
