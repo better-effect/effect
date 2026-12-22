@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { causeOf, panic, run } from '@better-effect/core';
 import { afterAll, describe, expect, it } from '@rstest/core';
@@ -13,15 +14,26 @@ import {
   projectInfo,
   realPorts,
 } from './support/project.ts';
+import { hasFields, isRecord, readJson } from './support/json-read.ts';
 
 const tscPath = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
 afterAll(cleanupProjects);
 
+async function mapKitRootToCore(dir: string): Promise<void> {
+  const config = readJson(FIXTURE_TSCONFIG, hasFields({ compilerOptions: isRecord }), 'tsconfig');
+  const paths = { '@better-effect/kit': ['./node_modules/@better-effect/kit/src/core.ts'] };
+  await writeFile(
+    join(dir, 'tsconfig.json'),
+    JSON.stringify({ ...config, compilerOptions: { ...config.compilerOptions, paths } }),
+  );
+}
+
 async function bridgeFixture(major: 3 | 4, importStyle: 'packages' | 'kit' = 'packages') {
   const dir = await makeProject({ 'package.json': '{"type":"module"}' });
   await writeOldEffectStandIn(dir, major);
   await linkWorkspace(dir, ['core', 'kernel', ...(importStyle === 'kit' ? ['kit'] : [])]);
+  if (importStyle === 'kit') await mapKitRootToCore(dir);
   const generated = await run(
     generateBridge(
       await projectInfo(dir, { importStyle }),
