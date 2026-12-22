@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
+import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { GATE_HANG_MS } from '../src/gate-run.ts';
 import { CLEAN_ROOM, GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
 import { AFFECTED_FILE, rerunRule, slowLog } from './support/gate-logs.ts';
@@ -124,7 +124,13 @@ describe('a failure of the gate tool is a fault of the runner: unit tests genera
     expect(shared.result).toMatchObject({
       kind: 'follow-up',
       gate: 'clean-room',
-      why: 'the clean room check found 4 shared lines',
+      findings: [
+        {
+          what: 'the clean room check found 4 shared lines',
+          logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-clean-room.log`],
+          exit: undefined,
+        },
+      ],
     });
   });
 

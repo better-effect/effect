@@ -3,6 +3,7 @@ import type {
   Command,
   DeniedVariables,
   Environment,
+  GateFinding,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
@@ -55,8 +56,7 @@ export type GateResult =
   | {
       readonly kind: 'follow-up';
       readonly gate: GateName;
-      readonly why: string;
-      readonly logs: readonly string[];
+      readonly findings: readonly GateFinding[];
     }
   | { readonly kind: 'failed'; readonly cause: string };
 export type Step = Exclude<GateResult, { readonly kind: 'pass' }> | { readonly kind: 'ok' };

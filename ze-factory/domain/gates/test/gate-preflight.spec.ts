@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { GOOD_PREFLIGHT, WORKTREE, gate } from './support/gate-bench.ts';
+import { GOOD_PREFLIGHT, WORKTREE, gate, whyOf } from './support/gate-bench.ts';
 
 const TOOL = `${SAMPLE_MAIN_CLONE}/packages/tools/preflight/src/main.ts`;
 const CONFIG = `${SAMPLE_MAIN_CLONE}/tools/config/preflight/preflight.json`;
@@ -41,7 +41,7 @@ describe('the preflight gate: unit tests generated from this BDD description: Gi
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
-    expect(result.kind === 'follow-up' ? result.why : '').toBe('the group security failed');
+    expect(whyOf(result)).toBe('the group security failed');
   });
 
   it('[GPF-03] an exit code not 0 with every group ok is a runner fault (exceptional)', async () => {

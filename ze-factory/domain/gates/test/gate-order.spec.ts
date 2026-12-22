@@ -93,8 +93,13 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'preflight',
-      why: 'the group no-stubs failed',
-      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+      findings: [
+        {
+          what: 'the group no-stubs failed',
+          logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+          exit: undefined,
+        },
+      ],
     });
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
+import { GOOD_PREFLIGHT, gate, whyOf } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 import {
   AFFECTED_FILE,
@@ -55,10 +55,6 @@ function taskOf(
   notRun: readonly string[] = [],
 ): string {
   return taskLog(task, reportOf(failures, options)) + failedTasksFooter([task], notRun);
-}
-
-function whyOf(result: Awaited<ReturnType<typeof gate>>['result']): string {
-  return result.kind === 'follow-up' ? result.why : '';
 }
 
 function rerunsOf(

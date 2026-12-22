@@ -17,15 +17,18 @@ function gateFollow(
   held: Held,
   gate: Extract<GateResult, { readonly kind: 'follow-up' }>,
 ): Op<Step, StateError> {
-  const files: readonly OrderInput[] = gate.logs.map((path, at) => ({
+  const logs = [...new Set(gate.findings.flatMap((found) => found.logs))];
+  const files: readonly OrderInput[] = logs.map((path, at) => ({
     name: `log-${String(at)}`,
     path,
     what: `the log of the gate ${gate.gate}`,
   }));
+  const whats = gate.findings.map((found) => found.what).join('; ');
   return roundOrFail(a.d, held.slot.slot, held.run, {
     cause: `gate-failed: ${gate.gate}`,
-    lines: [`The gate ${gate.gate} failed: ${gate.why}`],
+    lines: [`The gate ${gate.gate} failed: ${whats}`],
     files,
+    gate: { name: gate.gate, findings: gate.findings },
   });
 }
 

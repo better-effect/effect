@@ -20,6 +20,7 @@ import {
 } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import { preflight } from './gate-preflight.ts';
+import { RED_SCOPE_UNREAD_EXIT } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
@@ -105,9 +106,12 @@ function redScope(g: Gate, head: string): Op<Step> {
     const unread = output.includes(RED_SCOPE_UNREAD);
     if (ran.code === 0 && !unread) return { kind: 'ok' };
     if (!unread && !RED_SCOPE_VERDICT.test(ran.stdout)) return verdictLess('red-scope', ran);
-    return followUp('red-scope', unread ? unreadReason(output) : 'the red scope check failed', [
-      ran.log,
-    ]);
+    return followUp(
+      'red-scope',
+      unread ? unreadReason(output) : 'the red scope check failed',
+      [ran.log],
+      unread ? RED_SCOPE_UNREAD_EXIT : undefined,
+    );
   });
 }
 

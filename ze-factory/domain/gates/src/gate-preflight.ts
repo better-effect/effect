@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import type { Environment } from '@better-effect/zf-model';
+import type { Environment, GateFinding } from '@better-effect/zf-model';
 import { faultOf, missingToolFault, refusalOf, toolFault } from './gate-fault.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import { followUp, runOf } from './gate-run.ts';
@@ -18,7 +18,14 @@ import {
   parsePreflight,
   preflightVerdict,
 } from './gate-parse.ts';
-import type { GroupLine } from './gate-parse.ts';
+import type { FailedTask, GroupLine } from './gate-parse.ts';
+import {
+  NO_STUBS_AT_RED_NOTE,
+  PR_SIZE_EXIT,
+  PR_SIZE_TASK,
+  findingOf,
+  findingsFollowUp,
+} from './gate-findings.ts';
 import { affectedProblem } from './gate-affected.ts';
 import type { Step } from './gate-types.ts';
 
@@ -28,6 +35,7 @@ const NOT_LINTED = 'nothing was linted';
 export const LINT_NOT_RUN = 'changed-lint did not run in the repository group';
 export const LINT_COULD_NOT_RUN = 'changed-lint could not run';
 const AFFECTED_GROUP = 'affected';
+const NO_STUBS = 'no-stubs';
 
 function readOf(g: Gate, file: string): Op<string | undefined> {
   return op('gate-read-log')(async (ctx) => {
@@ -49,23 +57,34 @@ function lintWhy(others: number, setup: boolean): string {
   return setup ? LINT_COULD_NOT_RUN : LINT_NOT_ZERO;
 }
 
-function repositoryFailure(g: Gate, ran: Ran): Op<Step> {
-  return op('gate-repository-failure')(async (ctx) => {
+function sizeFindingsOf(size: FailedTask | undefined): readonly GateFinding[] {
+  return size === undefined
+    ? []
+    : [findingOf(`the task ${PR_SIZE_TASK} failed`, fullLogOf(size), PR_SIZE_EXIT)];
+}
+
+function repositoryFindings(g: Gate, ran: Ran): Op<readonly GateFinding[]> {
+  return op('gate-repository-findings')(async (ctx) => {
     const file = groupLogFileOf(ran.stdout, 'repository');
     const logs = [ran.log, ...(file === undefined ? [] : [file])];
     const text = (await ctx.use(repositoryLogOf(g))) ?? '';
     const tasks = failedTasksOf(text);
     const lint = changedLintTaskOf(tasks);
+    const size = tasks.find((task) => task.name === PR_SIZE_TASK);
+    const sizeFindings = sizeFindingsOf(size);
     if (!changedLintFailedIn(text)) {
-      return followUp('preflight', 'the group repository failed', logs);
+      return [findingOf('the group repository failed', logs), ...sizeFindings];
     }
     const full = lint?.fullLog;
     const fullText = full === undefined ? '' : ((await ctx.use(readOf(g, full))) ?? '');
     const others = tasks.filter((task) => task !== lint).length;
-    const setup = `${text}\n${fullText}`.includes(NOT_LINTED);
-    const why = lintWhy(others, setup);
-    return followUp('preflight', why, [...logs, ...(full === undefined ? [] : [full])]);
+    const why = lintWhy(others, `${text}\n${fullText}`.includes(NOT_LINTED));
+    return [findingOf(why, [...logs, ...(full === undefined ? [] : [full])]), ...sizeFindings];
   });
+}
+
+function fullLogOf(task: FailedTask): readonly string[] {
+  return task.fullLog === undefined ? [] : [task.fullLog];
 }
 
 function lintMissing(g: Gate): Op<boolean> {
@@ -75,25 +94,52 @@ function lintMissing(g: Gate): Op<boolean> {
   });
 }
 
-function groupFailure(g: Gate, ran: Ran, group: string): Op<Step> {
-  return op('gate-group-failure')(async (ctx) => {
-    if (group === 'repository') return ctx.use(repositoryFailure(g, ran));
+function groupFindings(g: Gate, ran: Ran, group: string): Op<readonly GateFinding[]> {
+  return op('gate-group-findings')(async (ctx) => {
+    if (group === 'repository') return ctx.use(repositoryFindings(g, ran));
     const file = groupLogFileOf(ran.stdout, group);
-    return followUp('preflight', `the group ${group} failed`, [
-      ran.log,
-      ...(file === undefined ? [] : [file]),
-    ]);
+    return [
+      findingOf(`the group ${group} failed`, [ran.log, ...(file === undefined ? [] : [file])]),
+    ];
   });
 }
 
-function affectedStep(g: Gate, ran: Ran, groups: readonly GroupLine[]): Op<Step | undefined> {
+function failingFindings(
+  g: Gate,
+  ran: Ran,
+  failing: readonly string[],
+): Op<readonly GateFinding[]> {
+  return op('gate-failing-findings')(async (ctx) => {
+    const found: GateFinding[] = [];
+    for (const group of failing) found.push(...(await ctx.use(groupFindings(g, ran, group))));
+    return found;
+  });
+}
+
+function noStubsNote(g: Gate, parsed: readonly GroupLine[]): readonly GateFinding[] {
+  const failed = parsed.some((line) => line.name === NO_STUBS && !line.ok);
+  return g.i.state === 'red' && failed ? [findingOf(NO_STUBS_AT_RED_NOTE, [])] : [];
+}
+
+interface AffectedOutcome {
+  readonly fault: Step | undefined;
+  readonly findings: readonly GateFinding[];
+}
+
+const NO_AFFECTED: AffectedOutcome = Object.freeze({
+  fault: undefined,
+  findings: Object.freeze([]),
+});
+
+function affectedOutcome(g: Gate, ran: Ran, groups: readonly GroupLine[]): Op<AffectedOutcome> {
   return op('gate-affected-step')(async (ctx) => {
-    if (groups.every((line) => line.ok || line.name !== AFFECTED_GROUP)) return undefined;
+    if (groups.every((line) => line.ok || line.name !== AFFECTED_GROUP)) return NO_AFFECTED;
     const found = await ctx.use(affectedProblem(g, ran));
-    if (found.kind === 'none') return undefined;
-    if (found.kind === 'fault') return toolFault('preflight', found.why);
+    if (found.kind === 'none') return NO_AFFECTED;
+    if (found.kind === 'fault') return { fault: toolFault('preflight', found.why), findings: [] };
     const file = groupLogFileOf(ran.stdout, AFFECTED_GROUP);
-    return followUp('preflight', found.why, [ran.log, ...(file === undefined ? [] : [file])]);
+    const logs = [ran.log, ...(file === undefined ? [] : [file])];
+    return { fault: undefined, findings: [findingOf(found.why, logs)] };
   });
 }
 
@@ -131,10 +177,12 @@ export function preflight(g: Gate): Op<Step> {
     const parsed = parsePreflight(ran.stdout);
     const shaped = shapeFault(g, ran, parsed);
     if (shaped !== undefined) return shaped;
-    const refused = await ctx.use(affectedStep(g, ran, parsed));
-    if (refused !== undefined) return refused;
-    const [failing] = preflightVerdict(g.i.state, withAffectedOk(parsed)).failing;
-    if (failing !== undefined) return ctx.use(groupFailure(g, ran, failing));
+    const affected = await ctx.use(affectedOutcome(g, ran, parsed));
+    if (affected.fault !== undefined) return affected.fault;
+    const { failing } = preflightVerdict(g.i.state, withAffectedOk(parsed));
+    const found = await ctx.use(failingFindings(g, ran, failing));
+    const all = [...found, ...affected.findings];
+    if (all.length > 0) return findingsFollowUp('preflight', [...all, ...noStubsNote(g, parsed)]);
     if (await ctx.use(lintMissing(g))) return followUp('preflight', LINT_NOT_RUN, [ran.log]);
     return { kind: 'ok' };
   });

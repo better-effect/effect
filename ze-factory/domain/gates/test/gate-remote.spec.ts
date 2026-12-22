@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { FAKE_SHA, FAKE_TREE, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { WORKTREE, gate, movedBy, setup } from './support/gate-bench.ts';
+import { WORKTREE, gate, movedBy, setup, whyOf } from './support/gate-bench.ts';
 
 const FROZEN = 'f'.repeat(40);
 const made = setup();
@@ -93,8 +93,13 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'main-merge',
-      why: `Your branch conflicts with main in: a.ts, b.ts. Merge origin/main into your worktree (git -C ${WORKTREE} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
-      logs: [],
+      findings: [
+        {
+          what: `Your branch conflicts with main in: a.ts, b.ts. Merge origin/main into your worktree (git -C ${WORKTREE} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+          logs: [],
+          exit: undefined,
+        },
+      ],
     });
   });
 
@@ -112,9 +117,7 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
       },
     });
     expect(long.result).toMatchObject({ kind: 'follow-up', gate: 'main-merge' });
-    expect(long.result.kind === 'follow-up' ? long.result.why : '').toContain(
-      'f29.ts and 10 more.',
-    );
+    expect(whyOf(long.result)).toContain('f29.ts and 10 more.');
     const made = await gate({
       tweak: (git) => {
         git.failNext('mergeCheck', 'fatal: bad object', 'merge-check-failed: no tree id');
@@ -138,8 +141,13 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'frozen-paths',
-      why: 'GREEN changed frozen paths since the RED commit fffffff: tools/test/x.spec.ts. Undo each change. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.',
-      logs: [],
+      findings: [
+        {
+          what: 'GREEN changed frozen paths since the RED commit fffffff: tools/test/x.spec.ts. Undo each change. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.',
+          logs: [],
+          exit: undefined,
+        },
+      ],
     });
   });
 

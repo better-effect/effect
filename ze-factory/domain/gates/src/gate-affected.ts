@@ -200,7 +200,9 @@ export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
     const real = outside.filter((spec) => !spec.onlyTimeouts);
     const settled = whyOf({ report, others, outside: real, expectedRed });
     if (settled !== undefined) return problemOf(settled);
-    if (report.specs.length === 0 && others.length === 0) return problemOf(UNREAD_WHY);
+    if (report.specs.length === 0 && others.length === 0) {
+      return report.otherTasks.length > 0 ? NONE : problemOf(UNREAD_WHY);
+    }
     const timeouts = outside.filter((spec) => spec.onlyTimeouts);
     if (timeouts.length === 0) return NONE;
     const rerun = await ctx.use(rerunStill(g, timeouts, place.projectRoots.size > 0));

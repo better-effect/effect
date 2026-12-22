@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, run } from '@better-effect/kernel';
 import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT, TrackerError } from '@better-effect/zf-model';
+import { RED_SCOPE_UNREAD_EXIT } from '../src/gate-findings.ts';
 import { runGates, sessionPushCheck } from '../src/gates.ts';
 import {
   FAKE_SHA,
@@ -16,8 +17,10 @@ import {
   LINT_FILE,
   WORKTREE,
   gate,
+  logsOf,
   movedBy,
   setup,
+  whyOf,
 } from './support/gate-bench.ts';
 import {
   AFFECTED_FILE,
@@ -116,8 +119,13 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'remote-moved',
-      why: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. Run git -C ${WORKTREE} merge --no-edit origin/issue-3570, then write the result again.`,
-      logs: [],
+      findings: [
+        {
+          what: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. Run git -C ${WORKTREE} merge --no-edit origin/issue-3570, then write the result again.`,
+          logs: [],
+          exit: undefined,
+        },
+      ],
     });
   });
 
@@ -137,8 +145,13 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'remote-moved',
-      why: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. Merge it in your worktree and resolve each file.`,
-      logs: [],
+      findings: [
+        {
+          what: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. Merge it in your worktree and resolve each file.`,
+          logs: [],
+          exit: undefined,
+        },
+      ],
     });
     const methods = s.git.calls.map((call) => call.method);
     expect(methods).not.toContain('merge');
@@ -167,9 +180,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
-    expect(result.kind === 'follow-up' ? result.logs : []).toContain(
-      '.nx/preflight-logs/affected.log',
-    );
+    expect(logsOf(result)).toContain('.nx/preflight-logs/affected.log');
   });
 
   it('[GAT-09] a preflight that prints no group line ends the gates with gate-tool-fault (exceptional)', async () => {
@@ -271,12 +282,8 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       git: { diff: 'packages/x/test/x.spec.ts\n' },
     });
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
-    expect(result.kind === 'follow-up' ? result.why : '').toContain(
-      'packages/old/test/old.spec.ts',
-    );
-    expect(result.kind === 'follow-up' ? result.why : '').not.toContain(
-      'packages/x/test/x.spec.ts',
-    );
+    expect(whyOf(result)).toContain('packages/old/test/old.spec.ts');
+    expect(whyOf(result)).not.toContain('packages/x/test/x.spec.ts');
   });
 
   it('[GAT-12e] a failing spec with the same short path in another package is not the changed spec: the report folder gives the exact path (exceptional)', async () => {
@@ -342,14 +349,19 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       expect(result).toStrictEqual({
         kind: 'follow-up',
         gate: 'preflight',
-        why: 'changed-lint did not run in the repository group',
-        logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+        findings: [
+          {
+            what: 'changed-lint did not run in the repository group',
+            logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`],
+            exit: undefined,
+          },
+        ],
       });
     }
     const missing = await gate({ missing: [LINT_FILE] });
     expect(missing.result).toMatchObject({
       kind: 'follow-up',
-      why: 'changed-lint did not run in the repository group',
+      findings: [{ what: 'changed-lint did not run in the repository group' }],
     });
   });
 
@@ -371,11 +383,16 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       expect(result).toStrictEqual({
         kind: 'follow-up',
         gate: 'preflight',
-        why: 'changed-lint did not report 0 findings',
-        logs: [
-          `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
-          '.nx/preflight-logs/repository.log',
-          ...extra,
+        findings: [
+          {
+            what: 'changed-lint did not report 0 findings',
+            logs: [
+              `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
+              '.nx/preflight-logs/repository.log',
+              ...extra,
+            ],
+            exit: undefined,
+          },
         ],
       });
     }
@@ -392,24 +409,30 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'preflight',
-      why: 'changed-lint could not run',
-      logs: [
-        `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
-        '.nx/preflight-logs/repository.log',
-        '/full.txt',
+      findings: [
+        {
+          what: 'changed-lint could not run',
+          logs: [
+            `${SAMPLE_RUN_DIR}/logs/gate-1-preflight.log`,
+            '.nx/preflight-logs/repository.log',
+            '/full.txt',
+          ],
+          exit: undefined,
+        },
       ],
     });
   });
 
   it('[GAT-14H] changed-lint and other tasks fail together: the follow-up names both and counts the other tasks, in the colored list, in the list of failed tasks, with one or more (invalid)', async () => {
+    const size = 'the task tools:pr-size failed';
     const cases: readonly (readonly [string, string])[] = [
       [
         '✖ nx run tools:changed-lint\n  full log: /a\n✖ nx run tools:pr-size\n  full log: /b',
-        'changed-lint and 1 other task failed',
+        `changed-lint and 1 other task failed; ${size}`,
       ],
       [
         'Failed tasks:\n\n- tools:docs-samples\n- tools:changed-lint\n- tools:pr-size\n',
-        'changed-lint and 2 other tasks failed',
+        `changed-lint and 2 other tasks failed; ${size}`,
       ],
     ];
     for (const [log, why] of cases) {
@@ -417,33 +440,34 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
         rules: [{ match: ['pnpm', 'preflight'], output: { stdout: failedRepository() } }],
         files: { [LINT_FILE]: log },
       });
-      expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight', why });
+      expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+      expect(whyOf(result)).toBe(why);
     }
   });
 
   it('[GAT-14F] the repository group fails for another reason, or its log is missing, or changed-lint is only in the list of the passed tasks or printed "0 files": the follow-up names the group, not changed-lint (invalid, exceptional)', async () => {
     const stdout = failedRepository();
-    const logs = [
-      '✖ nx run tools:docs-samples\n✔ nx run tools:changed-lint',
-      'changed-lint: 0 files\n✖ nx run tools:pr-size',
-      '',
+    const cases: readonly (readonly [string, string])[] = [
+      ['✖ nx run tools:docs-samples\n✔ nx run tools:changed-lint', 'the group repository failed'],
+      [
+        'changed-lint: 0 files\n✖ nx run tools:pr-size',
+        'the group repository failed; the task tools:pr-size failed',
+      ],
+      ['', 'the group repository failed'],
     ];
-    for (const log of logs) {
+    for (const [log, why] of cases) {
       const { result } = await gate({
         rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
         files: { [LINT_FILE]: log },
       });
-      expect(result).toMatchObject({
-        kind: 'follow-up',
-        gate: 'preflight',
-        why: 'the group repository failed',
-      });
+      expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+      expect(whyOf(result)).toBe(why);
     }
     const missing = await gate({
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
       missing: [LINT_FILE],
     });
-    expect(missing.result).toMatchObject({ why: 'the group repository failed' });
+    expect(whyOf(missing.result)).toBe('the group repository failed');
   });
 
   it('[GAT-16] returns a follow-up when the clean room does not print 0 shared lines', async () => {
@@ -579,8 +603,13 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'red-scope',
-      why: 'the red scope check failed',
-      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
+      findings: [
+        {
+          what: 'the red scope check failed',
+          logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
+          exit: undefined,
+        },
+      ],
     });
   });
 
@@ -623,8 +652,13 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toStrictEqual({
       kind: 'follow-up',
       gate: 'red-scope',
-      why: `the approved red-files list was not read: ${reason}`,
-      logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
+      findings: [
+        {
+          what: `the approved red-files list was not read: ${reason}`,
+          logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
+          exit: RED_SCOPE_UNREAD_EXIT,
+        },
+      ],
     });
   });
 

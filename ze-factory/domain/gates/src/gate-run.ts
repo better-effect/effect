@@ -30,8 +30,13 @@ export function logOf(g: Gate, name: string): string {
   return path.join(g.i.runDir, 'logs', `gate-${String(g.i.round)}-${name}.log`);
 }
 
-export function followUp(gate: GateName, why: string, logs: readonly string[] = []): Step {
-  return { kind: 'follow-up', gate, why, logs };
+export function followUp(
+  gate: GateName,
+  why: string,
+  logs: readonly string[] = [],
+  exit?: string,
+): Step {
+  return { kind: 'follow-up', gate, findings: [{ what: why, logs, exit }] };
 }
 
 export function failed(cause: string): Step {

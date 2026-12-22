@@ -200,3 +200,11 @@ export function movedBy(
     ranges: { [`${SAMPLE_MAIN_CLONE} ${FAKE_SHA}..origin/${branch}`]: ahead },
   };
 }
+
+export function whyOf(result: GateResult): string {
+  return result.kind === 'follow-up' ? result.findings.map((found) => found.what).join('; ') : '';
+}
+
+export function logsOf(result: GateResult): readonly string[] {
+  return result.kind === 'follow-up' ? result.findings.flatMap((found) => found.logs) : [];
+}
