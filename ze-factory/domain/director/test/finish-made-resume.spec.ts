@@ -2,7 +2,9 @@ import path from 'node:path';
 import { panic, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_ISSUE, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
-import { MADE_FILE } from '../src/finish-made.ts';
+import { MADE_FILE, madeOrderOf } from '../src/finish-made.ts';
+import { heldOf } from '../src/finish-common.ts';
+import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
 import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import type { MadeResult } from '../src/finish-types.ts';
@@ -111,5 +113,15 @@ describe('finish made resume: unit tests generated from this BDD description: Gi
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
     expect(traces(bench)[0]).toContain('cause: work-order-missing');
+  });
+
+  it('[MAD-06] the order made for a made result reads its round limits from the shared constants (valid)', async () => {
+    const bench = await started(SEED);
+    const held = heldOf(bench.deps, bench.input.slot) ?? panic(new Error('no held run'));
+    const order = madeOrderOf(bench.deps, held, MADE);
+    expect(order?.limits).toStrictEqual({
+      inputRounds: MAX_INPUT_ROUNDS,
+      gateRounds: MAX_GATE_ROUNDS,
+    });
   });
 });
