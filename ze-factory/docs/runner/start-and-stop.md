@@ -106,7 +106,8 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - Follow: at each start beat the runner reads the open sweep log (`tracker.sweepLog()`). When the log rotated, the runner moves START, beat and END to the open log and writes the event `sweep-log-followed`. When it cannot, it writes `sweep-log-follow-failed` and goes on.
 - END: the runner posts it after the last run ends. A stop with live claims names each claim in it.
 - Crash END: at the next start, a state with a START comment and no END comment gets an END line that says the earlier start crashed.
-- GitHub failing at the START line: the start ends with exit 4 before any recovery runs.
+- GitHub failing at the START line: the runner logs the event `start-line-later` and goes on with the recovery. It posts the line again every 5 minutes (the event `start-line-posted-later`). The start does not end.
+- The slot start (`ensureSlots`) that fails with no state fault is tried again with waits of 5 seconds, 10 seconds and so on up to 5 minutes (the event `ensure-slots-retry`). A signal or the stop file during a wait ends the runner with exit 0 and the reason `drain`. When no slot is usable after the start, the runner warns once (`contribute: no slot is usable yet; the runner tries the starts again`) and goes on: the retry of the slot starts brings slots up. A fault of the knowledge read at the start still ends with exit 1, and the supervisor tries again.
 
 ## Supervisor and restart
 
@@ -127,7 +128,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 | 1    | A check of the machine failed and nothing started.                                                                            |
 | 2    | Usage: a wrong flag, two modes, a mode with a run flag.                                                                       |
 | 3    | No "go": the answer was no, or the input ended.                                                                               |
-| 4    | A fault after "go", an invalid state file before go, a breaker, or GitHub failing at the START line.                          |
+| 4    | A fault after "go", an invalid state file before go, or a breaker.                                                            |
 | 5    | Another runner runs with this home folder.                                                                                    |
 | 75   | A newer runner or newer process files on main: the runner drained. The supervisor starts it again.                            |
 | 130  | A third signal during the stop now.                                                                                           |
@@ -181,7 +182,7 @@ The first column is the step of a run. A test id names the case that holds the r
 | stop      | `--once`                                                        | valid       | `stop-policy.ts`                         | one run for each slot                                                    | AD-CLI-18                     |
 | stop      | the exit code of a stop with live claims                        | valid       | `exitCodeOf`                             | 0, each live claim named                                                 | ADST-17                       |
 | recover   | markers unread at start, or a late beat unknown                 | exceptional | `ensureBeat`                             | the beat decides; a give-up ends the run as `ownership-unknown: <class>` | ADLP-28, ADLP-30              |
-| recover   | GitHub fails at the START line                                  | exceptional | `loop.ts`                                | exit 4 before recovery                                                   | ADLP-43                       |
+| recover   | GitHub fails at the START line                                  | exceptional | `loop.ts`, `start-retry.ts`              | the runner goes on and posts the line again within 5 minutes             | ADLP-43                       |
 | recover   | a crash between the first state write and the START line        | exceptional | `loop-start.ts`                          | no crash END for a start that never posted                               | ADLP-14K, ADSW-29             |
 | heavy     | the put-back of a moved live lane file                          | exceptional | `stale-take.ts`                          | the live file goes back by a link, or a third taker holds it             | HLN-14, HLN-15                |
 | heavy     | a job hangs                                                     | exceptional | `exec-run.ts`                            | the job ends at its limit; the lane frees                                | ADX-11                        |

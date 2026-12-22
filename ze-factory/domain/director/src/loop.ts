@@ -37,6 +37,7 @@ import {
   refreshSummaries,
 } from './loop-work.ts';
 import { launchStartBeat } from './start-beat.ts';
+import { ensureSlotsRetrying } from './start-retry.ts';
 import type { Scope } from '@better-effect/kernel';
 import { stateCell } from '@better-effect/zf-state';
 import type { SlotReport } from '@better-effect/zf-sessions';
@@ -120,12 +121,15 @@ function begin(
   });
 }
 
+const NO_SLOT_LINE = 'contribute: no slot is usable yet; the runner tries the starts again';
+
 function usable(reports: readonly SlotReport[]): boolean {
   return reports.some((report) => report.start === 'ready' || report.start === 'reused');
 }
 
 function announce(
   context: LoopContext,
+  memory: LoopMemory,
   previous: DirectorState | undefined,
   reports: readonly SlotReport[],
 ): Op<DirectorEnd | undefined, StateError> {
@@ -140,7 +144,13 @@ function announce(
     if (posted.kind === 'failure' && posted.error.name === 'StateError') {
       return task.fail(posted.error);
     }
-    if (posted.kind !== 'ok') return endOf(4, 'error', [failLine(messageOf(posted), '')]);
+    if (posted.kind !== 'ok') {
+      memory.startLinePending = true;
+      deps.log.event({
+        event: 'start-line-later',
+        detail: { why: failLine(messageOf(posted), '').slice(0, 300) },
+      });
+    }
     const actions = await task.use(steps.recoverAll({ now }));
     for (const action of actions) {
       deps.log.event({ slot: action.slot, event: `recover-${action.kind}` });
@@ -155,32 +165,20 @@ function setup(
   previous: DirectorState | undefined,
 ): Op<DirectorEnd | undefined, StateError> {
   return op<{ errors: StateError }>('loop-setup')(async (task) => {
-    const { plan, steps, deps } = context;
+    const { deps } = context;
     const found = await task.use(settle(context.core.instanceID()));
     memory.coreID = found.kind === 'ok' ? found.value : undefined;
     await task.use(context.cell.update((state) => ({ ...state, coreId: memory.coreID ?? null })));
-    const ensured = await task.use(
-      guard(() =>
-        steps.ensureSlots({
-          answer: plan.answer,
-          coreId: memory.coreID,
-          jobs: plan.flags.jobs,
-        }),
-      ),
-    );
-    if (ensured.kind === 'failure' && ensured.error.name === 'StateError') {
-      return task.fail(ensured.error);
-    }
-    if (ensured.kind !== 'ok') return endOf(1, 'error', [failLine(messageOf(ensured), '')]);
-    const report = ensured.value;
+    const ensured = await task.use(ensureSlotsRetrying(context, memory));
+    if (ensured.kind === 'end') return ensured.end;
+    const { report } = ensured;
     memory.pending = report.pendingChange;
     memory.retiring = report.retiring;
     for (const warning of report.warnings) deps.log.warn(warning);
     if (!usable(report.reports)) {
-      const end = await task.use(finishAll(context, memory, 'no-slot', []));
-      return endOf(end.exit, 'no-slot', end.lines);
+      deps.log.warn(NO_SLOT_LINE);
     }
-    return task.use(announce(context, previous, report.reports));
+    return task.use(announce(context, memory, previous, report.reports));
   });
 }
 
