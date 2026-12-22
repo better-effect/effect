@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import {
   isArray,
   isBoolean,
@@ -8,7 +7,7 @@ import {
   isString,
 } from '@better-effect/kernel/guards';
 import { SWEEP_LOG_WINDOW_MS } from '@better-effect/zf-model';
-import { DAY_MS } from '../config.ts';
+import { BOARD_CONFIG } from '../config.ts';
 import { firstDiff, timeOf } from '../model/order.ts';
 import type { BoardComment, CheckState, IssueFacts, PullFacts } from '../model/types.ts';
 
@@ -171,33 +170,62 @@ function pullOf(value: unknown): PullFacts | undefined {
   };
 }
 
-export const storedComments: (value: unknown) => readonly BoardComment[] = notImplemented;
+function storedOf(value: unknown): BoardComment | undefined {
+  const id = at(value, ['id'], isNumber);
+  const issue = at(value, ['issue'], isNumber);
+  const keys = ['author', 'createdAt', 'updatedAt', 'url', 'body'];
+  const [author, createdAt, updatedAt, url, body] = keys.map((key) => textOf(value, key));
+  if (id === undefined || issue === undefined || author === undefined) return undefined;
+  if (createdAt === undefined || updatedAt === undefined) return undefined;
+  if (url === undefined || body === undefined) return undefined;
+  return { id, issue, author, createdAt, updatedAt, url, body };
+}
 
-export const issuesOf: (
-  value: unknown,
-  numbers: readonly number[],
-) => readonly IssueFacts[] | string = notImplemented;
+export function storedComments(value: unknown): readonly BoardComment[] {
+  return isArray(value) ? value.flatMap((item) => storedOf(item) ?? []) : [];
+}
 
 export function rateLimited(value: unknown): boolean {
   const errors = at(value, ['errors'], isArray) ?? [];
   return errors.some((error) => textOf(error, 'type') === RATE_LIMITED);
 }
 
-export function graphOf(value: unknown, numbers: readonly number[]): GraphAnswer | string {
+function failureOf(value: unknown, numbers: readonly number[]): string | undefined {
   const aliases = numbers.map((number) => `i${String(number)}`);
   const errors = (at(value, ['errors'], isArray) ?? []).filter(
     (error) => !aliases.includes(at(error, ['path', '1'], isString) ?? ''),
   );
-  if (errors.length > 0) return textOf(errors.at(0), 'message') ?? 'GraphQL error';
+  return errors.length === 0 ? undefined : (textOf(errors.at(0), 'message') ?? 'GraphQL error');
+}
+
+function aliasIssues(repository: unknown, numbers: readonly number[]): readonly IssueFacts[] {
+  return numbers.flatMap(
+    (number) => issueOf(at(repository, [`i${String(number)}`], isRecord)) ?? [],
+  );
+}
+
+export function issuesOf(
+  value: unknown,
+  numbers: readonly number[],
+): readonly IssueFacts[] | string {
+  const failure = failureOf(value, numbers);
+  if (failure !== undefined) return failure;
+  const repository = at(value, ['data', 'repository'], isRecord);
+  return repository === undefined
+    ? 'GraphQL answer has no repository'
+    : aliasIssues(repository, numbers);
+}
+
+export function graphOf(value: unknown, numbers: readonly number[]): GraphAnswer | string {
+  const failure = failureOf(value, numbers);
+  if (failure !== undefined) return failure;
   const repository = at(value, ['data', 'repository'], isRecord);
   const pulls = listOf(at(repository, ['pullRequests', 'nodes'], isArray), pullOf);
   if (pulls === undefined) return 'GraphQL answer has no pull requests';
   return {
     kind: 'ok',
     pulls,
-    issues: numbers.flatMap(
-      (number) => issueOf(at(repository, [`i${String(number)}`], isRecord)) ?? [],
-    ),
+    issues: aliasIssues(repository, numbers),
     sweepLog: at(repository, ['sweepLog', 'nodes', '0', 'number'], isNumber),
     questionsWaiting: at(value, ['data', 'waiting', 'issueCount'], isNumber),
     pullsTotal: at(repository, ['pullRequests', 'totalCount'], isNumber),
@@ -206,7 +234,8 @@ export function graphOf(value: unknown, numbers: readonly number[]): GraphAnswer
 
 function keptAt(comment: BoardComment, sweepLog: number, now: number): boolean {
   const time = timeOf(comment.updatedAt);
-  return time >= now - DAY_MS || (comment.issue === sweepLog && time >= now - SWEEP_LOG_WINDOW_MS);
+  const kept = time >= now - BOARD_CONFIG.storeWindowMs;
+  return kept || (comment.issue === sweepLog && time >= now - SWEEP_LOG_WINDOW_MS);
 }
 
 export function mergeComments(

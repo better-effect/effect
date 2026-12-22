@@ -1,81 +1,148 @@
-import { readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import process, { argv, env } from 'node:process';
-import { airlockSync } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
+import { promisify } from 'node:util';
+import { airlock, airlockSync, runMain } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
+import { PROXY_BODY_MAX } from '../config.ts';
+import { STATIC_ROUTES, startProxy } from '../server/proxy.ts';
+import type { ProxyRequest } from '../server/proxy.ts';
 import { BoardError } from './board-error.ts';
+
+interface ReadBody {
+  readonly text: string;
+  readonly tooLarge: boolean;
+}
 
 const HOST = '127.0.0.1';
 const BASE = `http://${HOST}`;
 const DEFAULT_PORT = 4180;
-const OK = 200;
-const NOT_FOUND = 404;
 const FAILED = 1;
-const ROUTES = Object.freeze([
-  Object.freeze({
-    paths: Object.freeze(['/', '/index.html']),
-    file: 'index.html',
-    type: 'text/html; charset=utf-8',
-  }),
-  Object.freeze({
-    paths: Object.freeze(['/board.js']),
-    file: 'board.js',
-    type: 'text/javascript; charset=utf-8',
-  }),
-  Object.freeze({
-    paths: Object.freeze(['/board.css']),
-    file: 'board.css',
-    type: 'text/css; charset=utf-8',
-  }),
-]);
+const GH_TIMEOUT_MS = 10_000;
 
-interface Served {
-  readonly body: Buffer;
-  readonly type: string;
+function ghToken(): Op<string, BoardError> {
+  const reader = airlock({
+    classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
+    retryOnError: false,
+  });
+  return reader(async (signal) => {
+    const runFile = promisify(execFile);
+    const { stdout } = await runFile('gh', ['auth', 'token'], { timeout: GH_TIMEOUT_MS, signal });
+    return stdout;
+  });
 }
 
-function serveBoard(folder: string, rawPort: string | undefined): SyncResult<string, BoardError> {
-  return airlockSync(
-    () => {
-      const port = rawPort === undefined || rawPort === '' ? DEFAULT_PORT : Number(rawPort);
-      const files = new Map<string, Served>();
-      for (const route of ROUTES) {
-        const served = { body: readFileSync(join(folder, route.file)), type: route.type };
-        for (const path of route.paths) files.set(path, served);
-      }
-      const server = createServer((request, response) => {
-        const target = request.url ?? '/';
-        const found = URL.canParse(target, BASE)
-          ? files.get(new URL(target, BASE).pathname)
-          : undefined;
-        response.writeHead(found === undefined ? NOT_FOUND : OK, {
-          'content-type': found?.type ?? 'text/plain; charset=utf-8',
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-          'x-frame-options': 'DENY',
+function serveBoard(folder: string, rawPort: string | undefined): Op<string, BoardError> {
+  const serving = airlock({
+    classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
+    retryOnError: false,
+  });
+  return serving(async (signal) => {
+    const requested = rawPort === undefined || rawPort === '' ? DEFAULT_PORT : Number(rawPort);
+    let bound = requested;
+    const loaded = await Promise.all(
+      STATIC_ROUTES.map(async (route) => ({
+        route,
+        body: await readFile(join(folder, route.file), { signal }),
+      })),
+    );
+    const files = new Map(
+      loaded.flatMap(({ route, body }) =>
+        route.paths.map((path) => [path, { body, type: route.type }] as const),
+      ),
+    );
+    const proxy = await startProxy({
+      fetch: globalThis.fetch,
+      token: async () => ghToken()({}),
+      files,
+      port: () => bound,
+    });
+    if (proxy.kind === 'failure') return Promise.reject(new BoardError({ message: proxy.message }));
+    const readBody = async (request: IncomingMessage): Promise<ReadBody> =>
+      new Promise((resolve) => {
+        const chunks: Buffer[] = [];
+        let size = 0;
+        request.on('data', (chunk: Buffer) => {
+          size += chunk.length;
+          if (size <= PROXY_BODY_MAX) chunks.push(chunk);
         });
-        response.end(found?.body ?? 'not found');
+        request.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          resolve({ text, tooLarge: size > PROXY_BODY_MAX });
+        });
+        request.on('error', () => {
+          resolve({ text: '', tooLarge: false });
+        });
       });
-      server.on('error', (error) => {
-        console.error(`factory board: ${errorMessage(error)}`);
-        process.exitCode = FAILED;
+    const headerOf = (request: IncomingMessage, name: string): string | undefined => {
+      const value = request.headers[name];
+      return typeof value === 'string' ? value : undefined;
+    };
+    const parsed = (text: string): unknown => {
+      const result = airlockSync(
+        () => {
+          const value: unknown = JSON.parse(text);
+          return value;
+        },
+        (thrown) => new BoardError({ message: errorMessage(thrown) }),
+      );
+      return text === '' || result.kind !== 'ok' ? undefined : result.value;
+    };
+    const requestOf = async (request: IncomingMessage): Promise<ProxyRequest> => {
+      const method = request.method ?? 'GET';
+      const body = method === 'POST' ? await readBody(request) : { text: '', tooLarge: false };
+      return {
+        method,
+        target: request.url ?? '/',
+        host: headerOf(request, 'host'),
+        origin: headerOf(request, 'origin'),
+        fetchSite: headerOf(request, 'sec-fetch-site'),
+        ifNoneMatch: headerOf(request, 'if-none-match'),
+        body: parsed(body.text),
+        tooLarge: body.tooLarge,
+      };
+    };
+    const pending = new Map<number, Promise<void>>();
+    let next = 0;
+    const server = createServer((request, response) => {
+      next += 1;
+      const id = next;
+      const answering = serving(async () => {
+        const reply = await proxy.handle(await requestOf(request));
+        response.writeHead(reply.status, reply.headers);
+        response.end(reply.body);
       });
-      server.listen(port, HOST, () => {
-        const bound = server.address();
-        const real = typeof bound === 'object' && bound !== null ? bound.port : port;
-        console.log(`factory board: ${BASE}:${String(real)}/`);
+      const finished = (async (): Promise<void> => {
+        const result = await answering({}, { signal });
+        if (result.kind !== 'ok') response.destroy();
+        pending.delete(id);
+      })();
+      pending.set(id, finished);
+    });
+    server.on('error', (error) => {
+      console.error(`factory board: ${errorMessage(error)}`);
+      process.exitCode = FAILED;
+    });
+    bound = await new Promise<number>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(requested, HOST, () => {
+        const address = server.address();
+        resolve(typeof address === 'object' && address !== null ? address.port : requested);
       });
-      return `${BASE}:${String(port)}/`;
-    },
-    (thrown) => {
-      console.error(`factory board: ${errorMessage(thrown)}`);
-      return new BoardError({ message: errorMessage(thrown) });
-    },
-  );
+    });
+    return `${BASE}:${String(bound)}/`;
+  });
 }
 
-if (serveBoard(argv[2] ?? 'dist', env['PORT']).kind !== 'ok') {
-  process.exitCode = FAILED;
-}
+runMain(serveBoard(argv[2] ?? 'dist', env['PORT']), {
+  exitCode: () => FAILED,
+  report: (result) => {
+    if (result.kind === 'ok') console.log(`factory board: ${result.value}`);
+    if (result.kind === 'failure') console.error(`factory board: ${result.error.message}`);
+    if (result.kind === 'defect') console.error(result.defect);
+  },
+});
