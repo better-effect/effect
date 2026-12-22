@@ -258,7 +258,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - After: as `plan-approve-no-red`.
 - `plan-changes`: plan review to plan.
   - From: plan review.
-  - Entry: `in-plan-review` "verified", when the reviewer disagrees. `in-plan-review-by-conclusion` both lines, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated".
+  - Entry: `in-plan-review` "verified", when the reviewer disagrees. `in-plan-review-by-conclusion` both lines, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated". `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact>, with the round.
   - To: plan.
@@ -329,7 +329,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - After: the tests-frozen line names that sha. The findings that are not critical are in one follow-up issue.
 - `tests-changes`: red review to red.
   - From: red review.
-  - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated".
+  - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated". `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding, and its fix is no plan gap.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact> on the PR.
   - To: red.

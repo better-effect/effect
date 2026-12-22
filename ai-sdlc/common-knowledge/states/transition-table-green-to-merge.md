@@ -89,7 +89,7 @@ The rows of code review are in the order of the route. The first row whose guard
   - After: the verdict status of the head is pending. The round does not count as a new review round.
 - `code-changes`: code review to green.
   - From: code review.
-  - Entry: `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated", after a code verdict.
+  - Entry: `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated", after a code verdict. `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding, and its fix is no plan gap.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact> on the PR.
   - To: green.

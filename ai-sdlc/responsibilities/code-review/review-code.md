@@ -11,6 +11,7 @@
 
 - First look at the state of the PR. A conflict or a failed check ends the review.
 - Work in the worktree of your work order. Note the head commit of the PR that the order names. The verdict is for that commit only. Do not check out the local branch `issue-<n>`.
+- Read `inputs/body-history.json`. When the body of the issue changed after the approving plan verdict, review against the approved text. A change of a criterion after the approval has no approval: report it as a critical finding that only a new plan review can fix, and move the item to plan review with the row `review-to-earlier-review`.
 - Do these checks in order: the mechanics, the test integrity, the standards, the steps of this repository.
 - Do the security, the performance and the bug review.
 - Do not do these checks from memory. Each file names the next one in its `then` block: follow that chain file by file, from the route below to `ai-sdlc/responsibilities/code-review/review-bugs.md` and the verdict.
