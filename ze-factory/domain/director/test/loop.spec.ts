@@ -116,6 +116,8 @@ const WATCH_MEMORY: WatchMemory = Object.freeze({
   progressAt: 0,
   nudgedAt: undefined,
   providerSaid: undefined,
+  providerSince: undefined,
+  tickAt: undefined,
   missedTicks: 0,
   transcriptLines: undefined,
 });

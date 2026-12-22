@@ -1,5 +1,5 @@
 import type { TelemetryRow, AgentStatus, Limits, RunRecord } from '@better-effect/zf-model';
-import { MAX_NUDGES, startedAtOf } from '@better-effect/zf-model';
+import { MAX_NUDGES, TICK_MS, startedAtOf } from '@better-effect/zf-model';
 
 export const IDLE_GRACE_MS = 60_000;
 export const STUCK_LIMIT = 3;
@@ -19,6 +19,7 @@ export const STUCK_REASONS = Object.freeze([
   'silent-run',
   'active-run',
   'unknown-state',
+  'provider-wait',
 ] as const);
 export type StuckReason = (typeof STUCK_REASONS)[number];
 export type AgentView =
@@ -53,6 +54,8 @@ export interface WatchMemory {
   readonly progressAt: number;
   readonly nudgedAt: number | undefined;
   readonly providerSaid: string | undefined;
+  readonly providerSince: number | undefined;
+  readonly tickAt: number | undefined;
   readonly missedTicks: number;
   readonly transcriptLines: number | undefined;
 }
@@ -69,6 +72,7 @@ export type WatchDecision =
 export interface Observed {
   readonly decision: WatchDecision;
   readonly memory: WatchMemory;
+  readonly clockJump?: number;
 }
 export type CoreHealth =
   | { readonly kind: 'ok' }
@@ -104,6 +108,8 @@ export function memoryOf(run: RunView, now: number): WatchMemory {
     progressAt: run.startedAt,
     nudgedAt: undefined,
     providerSaid: undefined,
+    providerSince: undefined,
+    tickAt: undefined,
     missedTicks: 0,
     transcriptLines: undefined,
   };
@@ -264,12 +270,44 @@ function statusObserved(
   }
 }
 
-export function observe(
-  run: RunView,
-  input: WatchInput,
-  limits: Limits,
-  memory: WatchMemory,
-): Observed {
+export const CLOCK_JUMP_TICKS = 3;
+const CLEARS_PROVIDER_WAIT: readonly string[] = Object.freeze([
+  'working',
+  'nudge',
+  'no-result',
+  'turn-ended',
+]);
+
+function shiftOf(memory: WatchMemory, now: number): number | undefined {
+  if (memory.tickAt === undefined) return undefined;
+  if (now < memory.tickAt) return now - memory.tickAt;
+  const gap = now - memory.tickAt;
+  return gap > CLOCK_JUMP_TICKS * TICK_MS ? gap - TICK_MS : undefined;
+}
+
+function shifted(memory: WatchMemory, by: number): WatchMemory {
+  return {
+    ...memory,
+    screenChangedAt: memory.screenChangedAt + by,
+    progressAt: memory.progressAt + by,
+    providerSince: memory.providerSince === undefined ? undefined : memory.providerSince + by,
+  };
+}
+
+function withProviderWait(seen: Observed, now: number, limits: Limits): Observed {
+  const { decision, memory } = seen;
+  if (decision.kind === 'provider-wait') {
+    const since = memory.providerSince ?? now;
+    const held = { ...memory, providerSince: since };
+    return now - since >= limits.providerWait
+      ? stuck('provider-wait', held)
+      : { decision, memory: held };
+  }
+  if (!CLEARS_PROVIDER_WAIT.includes(decision.kind)) return seen;
+  return { decision, memory: { ...memory, providerSince: undefined } };
+}
+
+function observeAt(run: RunView, input: WatchInput, limits: Limits, memory: WatchMemory): Observed {
   const next = nextMemory(memory, input);
   switch (input.agent.kind) {
     case 'no-answer':
@@ -281,6 +319,22 @@ export function observe(
     default:
       return input.agent satisfies never;
   }
+}
+
+export function observe(
+  run: RunView,
+  input: WatchInput,
+  limits: Limits,
+  memory: WatchMemory,
+): Observed {
+  const by = shiftOf(memory, input.now);
+  const base = by === undefined ? memory : shifted(memory, by);
+  const seen = withProviderWait(observeAt(run, input, limits, base), input.now, limits);
+  return {
+    ...seen,
+    memory: { ...seen.memory, tickAt: input.now },
+    ...(by === undefined ? {} : { clockJump: by }),
+  };
 }
 
 export function stuckCountAfter(count: number, cause: StuckReason | undefined): number {

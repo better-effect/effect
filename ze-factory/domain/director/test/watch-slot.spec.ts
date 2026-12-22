@@ -404,7 +404,7 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
       outcome = await driven(parts.clock, watchSlot(parts.context, slotOf(), memory, at));
       parts.files.times.set(file, at);
       if (outcome.kind !== 'keep') break;
-      memory = outcome.memory;
+      memory = { ...outcome.memory, tickAt: at + 5 * MINUTE - 15_000 };
     }
     expect(outcome).toStrictEqual({ kind: 'end', cause: 'active-run', stopped: false });
   });
@@ -471,5 +471,57 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     );
     expect(parts.files.texts.get(file)).toBe(`${full.join('\n')}\n`);
     expect(parts.files.calls.filter((call) => call.startsWith('appendText'))).toHaveLength(0);
+  });
+  it('[ADSL-24] a provider verdict held for the provider-wait limit stops the harness by its exit keys and ends the run with the cause provider-wait (valid)', async () => {
+    const parts = build();
+    const slot = slotOf({
+      telemetry: {
+        state: 'model',
+        verdict: 'usage-limit',
+        tokensIn: 0,
+        tokensCached: 0,
+        tokensOut: 0,
+        cost: 0,
+        unpriced: [],
+        lastEventAt: 0,
+        sessions: 1,
+        pricesChecked: undefined,
+      },
+    });
+    const now = START + 120 * MINUTE;
+    const memory = {
+      ...memoryOf(RUN, START),
+      providerSaid: 'usage-limit',
+      providerSince: START,
+      tickAt: now - 15_000,
+    };
+    const outcome = await driven(parts.clock, watchSlot(parts.context, slot, memory, now));
+    expect(outcome).toStrictEqual({ kind: 'end', cause: 'provider-wait', stopped: false });
+    const keys = parts.core.calls.filter((call) => call.method === 'keys');
+    expect(keys.map((call) => call.args)).toStrictEqual([
+      [NAME, ['esc']],
+      [NAME, ['esc']],
+      [NAME, ['ctrl+c']],
+    ]);
+    const stopped = parts.log.events.filter((entry) => entry.event === 'stuck-stopped');
+    expect(stopped).toHaveLength(1);
+    expect(stopped[0]?.detail).toMatchObject({ cause: 'provider-wait' });
+  });
+
+  it('[ADSL-25] a clock jump between two ticks writes one watch-clock-jump event and the next tick writes none (exceptional)', async () => {
+    const parts = build();
+    const first = await driven(
+      parts.clock,
+      watchSlot(parts.context, slotOf(), memoryOf(RUN, START), START + 15_000),
+    );
+    const memory = first.kind === 'keep' ? first.memory : memoryOf(RUN, START);
+    const later = START + 3 * 60 * MINUTE;
+    const second = await driven(parts.clock, watchSlot(parts.context, slotOf(), memory, later));
+    expect(second.kind).toBe('keep');
+    const afterJump = second.kind === 'keep' ? second.memory : memoryOf(RUN, START);
+    await driven(parts.clock, watchSlot(parts.context, slotOf(), afterJump, later + 15_000));
+    const events = parts.log.events.filter((entry) => entry.event === 'watch-clock-jump');
+    expect(events).toHaveLength(1);
+    expect(events[0]?.detail).toMatchObject({ shiftMs: 3 * 60 * MINUTE - 30_000 });
   });
 });
