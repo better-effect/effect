@@ -155,6 +155,7 @@ function isWithin(row: SessionRow, run: TimedRun): boolean {
   return (
     row.slot === run.agentId &&
     row.lastEventAt >= run.startedAt &&
+    row.firstEventAt >= run.startedAt &&
     (run.endedAt === undefined || row.firstEventAt <= run.endedAt)
   );
 }

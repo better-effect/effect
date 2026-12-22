@@ -12,7 +12,12 @@ const OURS = {
   name: 's1',
   address: 't1',
   state: 'live',
-  labels: { ad: 'agent-director', 'ad-slot': 's1', 'herdr.space': 'sp4' },
+  labels: {
+    ad: 'agent-director',
+    'ad-slot': 's1',
+    'ad-instance': 'test-instance',
+    'herdr.space': 'sp4',
+  },
   foreground: { pid: 5, name: 'zsh', argv: ['zsh', '-l'], cwd: '/repo' },
   status: null,
   turn: 0,
@@ -21,7 +26,12 @@ const FOREIGN = { ...OURS, name: 'other', address: 't9', labels: { 'herdr.space'
 
 function rigged(script: (sent: Sent) => Scripted) {
   const scripted = scriptedCore(script);
-  const port = corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS });
+  const port = corePort({
+    command: ['hc'],
+    exec: scripted.exec,
+    harnessOf: KNOWN_PROGRAMS,
+    instance: 'test-instance',
+  });
   return { port, sent: scripted.sent };
 }
 

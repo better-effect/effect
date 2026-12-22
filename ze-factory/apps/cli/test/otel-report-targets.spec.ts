@@ -22,9 +22,9 @@ import {
   SETUP_CHECK_ORDER,
   SETUP_INSTALL_ORDER,
 } from '@better-effect/zf-registry';
-import { SETUP_SYSTEM, pathsOf, t3TargetFor } from '@better-effect/tools-otel-report';
+import { SETUP_SYSTEM, pathsOf, t3TargetFor } from '@better-effect/zf-otel-setup';
 import { SetupReport as Report } from '@better-effect/zf-harness-contract/otel';
-import type { Setup } from '@better-effect/tools-otel-report';
+import type { Setup } from '@better-effect/zf-otel-setup';
 
 const t3Target = t3TargetFor(OTEL_ENTRIES);
 const TARGETS: readonly OtelTarget[] = orderedTargets(SETUP_CHECK_ORDER, [

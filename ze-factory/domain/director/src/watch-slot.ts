@@ -47,6 +47,7 @@ export interface WatchContext {
   readonly limits: Limits;
   readonly vendor: string;
   readonly log: Log;
+  readonly mono?: () => number;
 }
 export interface SlotView {
   readonly agentName: string;
@@ -125,6 +126,7 @@ export function readWatchFacts(
       telemetry: slot.telemetry,
       head,
       runFolderChangedAt: changed,
+      ...(context.mono === undefined ? {} : { mono: context.mono() }),
     };
   });
 }
@@ -284,6 +286,9 @@ export function watchSlot(
     }
     const lines = await ctx.use(collectTranscript(context, slot, memory, read.value.screen));
     const seen = observe(slot.run, read.value, context.limits, memory);
+    if (seen.clockJump !== undefined) {
+      say(context, slot, 'watch-clock-jump', { shiftMs: seen.clockJump, run: slot.run.runId });
+    }
     const counted: Observed = {
       ...seen,
       memory: { ...seen.memory, transcriptLines: lines },

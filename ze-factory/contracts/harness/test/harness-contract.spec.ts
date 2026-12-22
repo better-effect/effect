@@ -1,14 +1,20 @@
 import { describe, expect, it } from '@rstest/core';
-import { deniedOf, freshOf, isSafeDialog, keyVariablesSet } from '../src/contract.ts';
+import { deniedOf, freshOf, keyVariablesSet, unusableReasons } from '../src/contract.ts';
 import type { Dialog } from '../src/contract.ts';
+import { dialogsCase } from '../src/testkit/cases.ts';
 import { fakeHarness } from '../src/testkit/fake.ts';
 import { NO_DENIED, isHarnessID } from '@better-effect/zf-model';
 
 function dialog(name: string, source: string): Dialog {
-  return { name, patterns: [new RegExp(source, 'iu')], keys: ['enter'], when: 'start' };
+  return {
+    name,
+    patterns: [new RegExp(source, 'iu')],
+    when: 'start',
+    step: 'Do the one-time step by hand.',
+  };
 }
 
-describe('harness contract: unit tests generated from this BDD description: Given the helpers of the harness contract, When an id, a dialog, a list of denied names and a list of key variables are checked, Then an open slug is an id and other text is not (HCT-01), a dialog that would allow or approve is not safe (HCT-02), the denied lists are joined without duplicates (HCT-03), the key variables are named by plugin in sorted order and blank values are not named (HCT-04), and a global pattern is copied without its sticky flags (HCT-05)', () => {
+describe('harness contract: unit tests generated from this BDD description: Given the helpers of the harness contract, When an id, a dialog, a list of denied names and a list of key variables are checked, Then an open slug is an id and other text is not (HCT-01), a start screen with a key or a blank person step fails kit case 8 (HCT-02), the denied lists are joined without duplicates (HCT-03), the key variables are named by plugin in sorted order and blank values are not named (HCT-04), a plugin is usable only with a model proof, a status report and a token report (HCT-USE-01 to HCT-USE-03), and a global pattern is copied without its sticky flags (HCT-05)', () => {
   it('[HCT-01] an open lower-case slug is a harness id; an empty text, an upper-case text, a text with a space and a non-string are not (valid)', () => {
     expect(['claude', 'pi', 'my-agent-2'].map((text) => isHarnessID(text))).toStrictEqual([
       true,
@@ -20,11 +26,44 @@ describe('harness contract: unit tests generated from this BDD description: Give
     ).toStrictEqual([false, false, false, false, false, false, false]);
   });
 
-  it('[HCT-02] a dialog that holds allow, approve or run this command is not safe; a trust dialog is (invalid)', () => {
-    expect(isSafeDialog(dialog('trust-folder', 'trust this folder'))).toBe(true);
-    expect(isSafeDialog(dialog('allow-all', 'press enter'))).toBe(false);
-    expect(isSafeDialog(dialog('ask', 'Approve the edit'))).toBe(false);
-    expect(isSafeDialog(dialog('ask', 'run this command now'))).toBe(false);
+  it('[HCT-02] a start screen with a person step passes kit case 8; one with a key or a blank step does not (invalid)', () => {
+    const withDialogs = (...list: readonly Dialog[]) => fakeHarness('claude', { dialogs: list });
+    expect(dialogsCase(withDialogs(dialog('trust-folder', 'trust this folder')))).toBeUndefined();
+    const keyed = { ...dialog('trust-folder', 'trust'), keys: ['enter'] };
+    expect(dialogsCase(withDialogs(keyed))).toBe(
+      'the start screen trust-folder holds the key keys',
+    );
+    const blank = { ...dialog('ask', 'x'), step: '  ' };
+    expect(dialogsCase(withDialogs(blank))).toBe('the start screen ask names no person step');
+  });
+
+  it('[HCT-USE-01] a plugin with a proof, a status report and token reports has no unusable reason (valid)', () => {
+    expect(unusableReasons(fakeHarness('claude', { modelProof: /\S/u }))).toStrictEqual([]);
+  });
+
+  it('[HCT-USE-02] each missing part gives its own reason, in a fixed order (invalid)', () => {
+    const base = fakeHarness('claude', { modelProof: /\S/u });
+    const noProof = { ...base, models: { ...base.models, proof: undefined } };
+    const noStatus = { ...base, session: { ...base.session, reportsStatus: false } };
+    const noTokens = { ...base, usage: { ...base.usage, tokens: 'none' as const } };
+    expect(unusableReasons(noProof)).toStrictEqual(['no-model-proof']);
+    expect(unusableReasons(noStatus)).toStrictEqual(['no-status-report']);
+    expect(unusableReasons(noTokens)).toStrictEqual(['no-token-report']);
+  });
+
+  it('[HCT-USE-03] a plugin that lacks all three names them in the order proof, status, tokens (exceptional)', () => {
+    const base = fakeHarness('opencode');
+    const none = {
+      ...base,
+      models: { ...base.models, proof: undefined },
+      session: { ...base.session, reportsStatus: false },
+      usage: { ...base.usage, tokens: 'none' as const },
+    };
+    expect(unusableReasons(none)).toStrictEqual([
+      'no-model-proof',
+      'no-status-report',
+      'no-token-report',
+    ]);
   });
 
   it('[HCT-03] the denied lists are joined in order without duplicates, and no list gives the empty value (valid)', () => {

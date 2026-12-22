@@ -1,4 +1,4 @@
-export { NO_DENIED, deniedOf, freshOf, isSafeDialog, keyVariablesSet } from './contract.ts';
+export { NO_DENIED, deniedOf, freshOf, keyVariablesSet, unusableReasons } from './contract.ts';
 export type {
   DeniedVariables,
   Dialog,
@@ -9,7 +9,9 @@ export type {
   HarnessPlugin,
   HarnessStartInput,
   ModelProof,
+  PlaceKeyKind,
   SandboxSupport,
+  UnusableReason,
 } from './contract.ts';
 export {
   EXIT_ONCE,

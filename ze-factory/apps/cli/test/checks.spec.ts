@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
+import type { Exec } from '@better-effect/zf-ports';
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { BASE_REF_FIX, firstStop, isCoreDouble, runChecks, SHELL_FIX } from '../src/checks.ts';
@@ -57,7 +58,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     const { report } = await checkedWorld();
     expect(firstStop(report)).toBeUndefined();
     expect(idsOf(report)).toStrictEqual(
-      ['1b', '1c', '1', '2', '2b', '3', '4', '5', '6', '7', '7b', '7c'].concat([
+      ['1b', '1c', '1', '2', '2b', '3', '4', '4b', '5', '6', '7', '7b', '7c'].concat([
         '8',
         '8',
         '8',
@@ -392,5 +393,84 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
       stops: true,
     });
     expect(idsOf(report)).not.toContain('2');
+  });
+  it('[AD-CHK-42] a harness that does not answer in 20 s is left out with a WARN line and the other harness stays (exceptional)', async () => {
+    const w = world();
+    const harnesses = w.harnesses.map((harness) =>
+      harness.id === 'claude'
+        ? { ...harness, install: { ...harness.install, installed: () => slow(undefined) } }
+        : harness,
+    );
+    const report = await late(w, runChecks(w.input, { ...w.deps, harnesses: () => harnesses }));
+    const warn = report.lines.find((line) => line.detail.includes('did not answer'));
+    expect(warn?.level).toBe('WARN');
+    expect(warn?.detail).toBe('claude did not answer in 20 s; left out');
+    expect(report.usable.map((entry) => entry.harness.id)).not.toContain('claude');
+    expect(report.usable.map((entry) => entry.harness.id)).toContain('codex');
+  });
+
+  it('[AD-CHK-43] a telemetry check that never ends is cut after 20 s: a dry run warns with the reason and a real run stops with the same reason (exceptional)', async () => {
+    const hang = (w: World): Exec => {
+      return (input) =>
+        input.command === 'bash'
+          ? op('hang')(async (ctx) => {
+              await ctx.sleep(HOUR);
+              return { code: 0, stdout: '', stderr: '' };
+            })
+          : w.exec(input);
+    };
+    const dry = world({ dryRun: true });
+    const dryReport = await late(dry, runChecks(dry.input, { ...dry.deps, exec: hang(dry) }));
+    const dryLine = lineOf(dryReport, '13');
+    expect(dryLine.level).toBe('WARN');
+    expect(dryLine.detail).toContain('the command did not answer in time');
+    const real = world();
+    const pending = run(
+      runChecks(real.input, { ...real.deps, exec: hang(real) }),
+      {},
+      { clock: real.clock },
+    );
+    for (let count = 0; count < FLUSHES; count += 1) await real.clock.advance(0);
+    await real.clock.advance(CHECK_LIMIT_MS);
+    for (let count = 0; count < FLUSHES; count += 1) await real.clock.advance(0);
+    await real.clock.advance(300_000);
+    for (let count = 0; count < FLUSHES; count += 1) await real.clock.advance(0);
+    await real.clock.advance(CHECK_LIMIT_MS);
+    const done = await pending;
+    const report = done.kind === 'ok' ? done.value : unreachable(`expected ok, got ${done.kind}`);
+    const line = lineOf(report, '13');
+    expect(line.level).toBe('FAIL');
+    expect(line.detail).toContain('the command did not answer in time');
+    expect(firstStop(report)?.id).toBe('13');
+  });
+
+  it('[AD-CHK-44] a key that can run code in the main clone config: FAIL names each key and the fix of each, stops the start (invalid)', async () => {
+    const { w, report } = await checkedWorld({
+      mainConfig: [
+        { scope: 'local', key: 'filter.x.clean' },
+        { scope: 'worktree', key: 'core.fsmonitor' },
+      ],
+    });
+    const line = lineOf(report, '4b');
+    expect(line.level).toBe('FAIL');
+    expect(line.stops).toBe(true);
+    expect(line.detail).toBe('local filter.x.clean; worktree core.fsmonitor');
+    expect(line.fix).toBe(
+      "git -C <main clone> config --unset-all 'filter.x.clean'; git -C <main clone> config --worktree --unset-all 'core.fsmonitor'",
+    );
+    expect(firstStop(report)?.id).toBe('4b');
+    expect(w.git.calls.map((call) => call.method)).toContain('configFindings');
+  });
+
+  it('[AD-CHK-45] a main clone config with no such key passes and names no key (valid)', async () => {
+    const { report } = await checkedWorld({ mainConfig: [] });
+    expect(lineOf(report, '4b')).toStrictEqual({
+      id: '4b',
+      name: 'main clone config',
+      level: 'OK',
+      detail: 'no key that can run code',
+      fix: undefined,
+      stops: false,
+    });
   });
 });

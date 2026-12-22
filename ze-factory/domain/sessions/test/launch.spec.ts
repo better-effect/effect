@@ -54,8 +54,8 @@ const EXIT_KEYS = ['ctrl+c', 'ctrl+c'] as const;
 const WELCOME_DIALOG: Dialog = {
   name: 'welcome-notice',
   patterns: [/Welcome notice/u],
-  keys: ['enter'],
   when: 'run',
+  step: 'Press enter once by hand when the welcome notice shows.',
 };
 const INPUTS: FollowUp = { kind: 'inputs', runId: SAMPLE_RUN, round: 2, file: ROUND_FILE };
 const NUDGE: FollowUp = {
@@ -299,7 +299,7 @@ function orderPrompts(core: FakeSessionHost): readonly (readonly unknown[])[] {
   );
 }
 
-describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try', () => {
+describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try (ADLA-46 to ADLA-48). Given a send, Then the text of an earlier order on the screen proves nothing (ADLA-58), a not_found answer writes nothing and waits (ADLA-59), and a blocked answer goes to the dialog path with no key (ADLA-60)', () => {
   it('[ADLA-01] an idle, cleared session gets the order and the turn starts', async () => {
     const held = bed();
     const result = await order(held);
@@ -356,7 +356,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.phase).toBe('running');
   });
 
-  it('[ADLA-05] a known dialog before the send gets its keys, and the next call sends the line', async () => {
+  it('[ADLA-05] a known run dialog before the send gets no key, the person is told once and the send waits (invalid)', async () => {
     const held = bed({
       agent: { status: 'blocked' },
       dialogs: [WELCOME_DIALOG],
@@ -364,16 +364,36 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     });
     held.rig.core.setScreen(SAMPLE_SLOT, WELCOME);
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({
-      kind: 'blocked',
-      dialog: { kind: 'answered', dialog: 'welcome-notice' },
-    });
+    expect(valueOf(first)).toMatchObject({ kind: 'blocked', dialog: { kind: 'waiting-person' } });
     expect(orderPrompts(held.rig.core)).toHaveLength(0);
-    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
-    expect(runOf(held)?.dialogAnswers).toBe(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+    expect(runOf(held)?.dialogAnswers).toBe(0);
     const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+    expect(valueOf(second)).toMatchObject({ kind: 'blocked', dialog: { kind: 'waiting-person' } });
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-56] a line that arrived but was not submitted with an approval screen below it gets no enter and the person is told (invalid)', async () => {
+    const screen = `> Work order ${SAMPLE_RUN}: read the file\n${APPROVAL}`;
+    const held = bed({ wrap: layers(idleAfterPrompt(screen), enterStarts) });
+    const result = await order(held);
+    expect(valueOf(result)).toMatchObject({ kind: 'blocked', dialog: { kind: 'waiting-person' } });
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+  });
+
+  it('[ADLA-57] a line that arrived but was not submitted on a plain screen gets one enter, as before (valid)', async () => {
+    const held = bed({
+      wrap: layers(
+        idleAfterPrompt(`> Work order ${SAMPLE_RUN}: read the file\nready`),
+        enterStarts,
+      ),
+    });
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'started', beat: true });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
   });
 
   it('[ADLA-06] an agent that is gone is started in the place of the run and the same call sends the line (valid)', async () => {
@@ -647,20 +667,22 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
 
-  it('[ADLA-20] a known dialog that comes back four times gets keys three times and then waits for the person', async () => {
+  it('[ADLA-20] a known run dialog that comes back four times gets no key and ends blocked-dialog after the silence (exceptional)', async () => {
     const held = bed({ agent: { status: 'blocked' }, dialogs: [WELCOME_DIALOG] });
     held.rig.core.setScreen(SAMPLE_SLOT, WELCOME);
     const outcomes = [];
     for (let at = 0; at < 4; at += 1) outcomes.push(valueOf(await dialog(held))?.kind);
     expect(outcomes).toStrictEqual([
-      'still-blocked',
-      'still-blocked',
-      'still-blocked',
+      'waiting-person',
+      'waiting-person',
+      'waiting-person',
       'waiting-person',
     ]);
-    expect(callsOf(held.rig.core, 'keys')).toHaveLength(3);
+    await held.rig.clock.advance(900_000);
+    expect(valueOf(await dialog(held))).toStrictEqual({ kind: 'failed', cause: 'blocked-dialog' });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
     expect(needsYou(held.rig.core)).toHaveLength(1);
-    expect(runOf(held)?.dialogAnswers).toBe(3);
+    expect(runOf(held)?.dialogAnswers).toBe(0);
   });
 
   it('[ADLA-21] a busy answer during the read of the proof reads the agent again and sends no second prompt', async () => {
@@ -1194,5 +1216,34 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const refused = bed({ agent: { status: 'blocked' }, run: { timing: closed } });
     await order(refused);
     expect(runOf(refused)?.timing?.roundSentAt).toBeNull();
+  });
+  it('[ADLA-58] the text of an earlier order on the screen is no proof of this order: no enter is pressed and the order waits (invalid)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', 'no-answer');
+    held.rig.core.setScreen(SAMPLE_SLOT, '> Work order octo/other-slot@20261201T000000Z: read');
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(slotOf(held)?.session.state).not.toBe('cleared');
+  });
+
+  it('[ADLA-59] herdr-core answers not_found to the send: nothing was written, the order waits with the code and is sent at the next call (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.notFound);
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'fake-host: not_found' });
+    expect(slotOf(held)?.phase).toBe('ordered');
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+  });
+
+  it('[ADLA-60] herdr-core answers blocked to the send: the dialog path decides, the phase stays ordered and no key is sent (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.blocked);
+    const first = await order(held);
+    expect(valueOf(first)).toMatchObject({ kind: 'blocked' });
+    expect(slotOf(held)?.phase).toBe('ordered');
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
 });

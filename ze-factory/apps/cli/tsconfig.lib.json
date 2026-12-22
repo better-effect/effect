@@ -45,6 +45,9 @@
       "path": "../../contracts/ports/tsconfig.lib.json"
     },
     {
+      "path": "../../adapters/otel-setup/tsconfig.lib.json"
+    },
+    {
       "path": "../../contracts/model/tsconfig.lib.json"
     },
     {

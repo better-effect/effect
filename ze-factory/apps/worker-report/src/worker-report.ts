@@ -14,14 +14,16 @@ import { OTEL_ENTRIES } from '@better-effect/zf-registry';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_REPOSITORY, ghCall } from '@better-effect/tools-pick';
 import { readDirectorFiles } from './airlocks/director-state.ts';
-import { gitRun } from './airlocks/git.ts';
+import { gitRunOf } from './airlocks/git-run.ts';
 import { harnessProcesses } from './airlocks/processes.ts';
 import { runsOfDatabase, runsOfFile } from './airlocks/runs.ts';
 import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
 import { costReport } from './cost-run.ts';
+import { configVerdictOf, refusalText } from './config-check.ts';
 import { inspectOne, topLevelOf } from './git-facts.ts';
+import { hardenedSelf } from './self-hardened.ts';
 import { directorFactsOf, directorHome, recordedIssues } from './director-rows.ts';
 import { diagnose, isFault, leftoverWorktrees, nameOfWorktree } from './diagnose.ts';
 import type {
@@ -48,11 +50,12 @@ export const DEFAULT_COST_WINDOW = 1440;
 export const MILLIS_IN_MINUTE = 60_000;
 export const T3_DATA_VARIABLE = 'T3_STATE_FILE';
 export const USAGE =
-  'usage: worker-report [--self [--tracked-only]] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json] [--cost] [--prices <file>]';
+  'usage: worker-report [--self [--tracked-only] [--main-clone <path>]] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json] [--cost] [--prices <file>]';
 
 export interface Options {
   readonly self: boolean;
   readonly trackedOnly: boolean;
+  readonly mainClone: string | undefined;
   readonly window: number;
   readonly slot: string | undefined;
   readonly issue: number | undefined;
@@ -83,6 +86,7 @@ export interface Outcome {
 const FLAGS: FlagKinds = Object.freeze({
   self: 'boolean',
   'tracked-only': 'boolean',
+  'main-clone': 'string',
   window: 'string',
   slot: 'string',
   issue: 'string',
@@ -110,6 +114,7 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   return {
     self: values['self'] === true,
     trackedOnly: values['tracked-only'] === true,
+    mainClone: textFlag(values, 'main-clone'),
     window: window * MILLIS_IN_MINUTE,
     slot: textFlag(values, 'slot'),
     issue,
@@ -124,14 +129,31 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   };
 }
 
-const selfCheck = (environment: Environment, trackedOnly: boolean): Op<Outcome> =>
+const selfCheck = (environment: Environment, options: Options): Op<Outcome> =>
   op('selfCheck')(async (ctx) => {
-    const root = await topLevelOf(environment.cwd, gitRun);
+    const { trackedOnly, mainClone } = options;
+    if (mainClone !== undefined) {
+      return ctx.use(
+        hardenedSelf({ env: environment.env, cwd: environment.cwd, mainClone, trackedOnly }),
+      );
+    }
+    const unpinned = gitRunOf(environment.env);
+    const root = await topLevelOf(environment.cwd, unpinned);
     if (root === undefined) {
       return { code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` };
     }
+    const verdict = await configVerdictOf(root, unpinned);
+    if (verdict.kind === 'unreadable') {
+      return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
+    }
+    if (verdict.kind === 'refused') {
+      return {
+        code: EXIT_FAILURE,
+        text: `${LINE_PREFIX} ${refusalText(root, verdict.scope, verdict.key)}`,
+      };
+    }
     const worktree = await ctx.use(
-      inspectOne({ path: root, branch: undefined }, gitRun, trackedOnly),
+      inspectOne({ path: root, branch: undefined }, unpinned, trackedOnly),
     );
     if (worktree === undefined) {
       return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
@@ -272,7 +294,10 @@ export const gatherFacts = (options: Options, environment: Environment): Op<Fact
     const found = await ctx.use(
       readSources({
         tracker: trackerOf(environment),
-        repository: repositoryFacts(environment.cwd),
+        repository: repositoryFacts(environment.cwd, undefined, {
+          repository: options.repository,
+          env: environment.env,
+        }),
         processes: processesOf(),
         runs: runsOf(options, environment),
         sessions: sessionsOf(options, environment),
@@ -367,7 +392,7 @@ export const run = (args: readonly string[], environment: Environment): Op<Outco
   op('run')(async (ctx) => {
     const options = parseOptions(args);
     if (options === undefined) return { code: EXIT_USAGE, text: USAGE };
-    if (options.self) return ctx.use(selfCheck(environment, options.trackedOnly));
+    if (options.self) return ctx.use(selfCheck(environment, options));
     if (options.cost) return ctx.use(costOf(options, environment));
     const facts = await ctx.use(gatherFacts(options, environment));
     if (noSourceRead(facts))

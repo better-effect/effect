@@ -1,12 +1,12 @@
 import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import path from 'node:path';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { REPOSITORY_LOCAL_VARIABLES, realPath } from '@better-effect/tools-io';
+import { REPOSITORY_LOCAL_VARIABLES } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { Command, Environment } from '@better-effect/zf-model';
-import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
+import { hardenedEnvironment, withHardenedWords } from './git-hardened.ts';
+import type { NetworkWords } from './git-hardened.ts';
 
 export const GIT_LIMIT_MS = 60_000;
 
@@ -16,6 +16,7 @@ export interface GitCall {
   readonly env?: Environment;
   readonly timeout?: number;
   readonly stdin?: string;
+  readonly network?: NetworkWords;
 }
 
 export type GitRaw = (call: GitCall) => Op<ExecOutput, GitError>;
@@ -54,30 +55,28 @@ export function rawOf(exec: Exec, command: Command): GitRaw {
     });
 }
 
-const PIN_WORD = Object.freeze(/^--(git-dir|work-tree)=/u);
+export const CALLER_NAMES: readonly string[] = Object.freeze([
+  'GIT_INDEX_FILE',
+  'GIT_ATTR_NOSYSTEM',
+  'NX_CACHE_DIRECTORY',
+]);
 
-function realOr(target: string): string {
-  const real = realPath(target);
-  return real.kind === 'ok' ? real.value : path.resolve(target);
-}
-
-export function withoutModelCode(args: readonly string[]): readonly string[] {
-  const pinned = args.findIndex((word) => !PIN_WORD.test(word));
-  const at = pinned === -1 ? args.length : pinned;
-  const missing = [GIT_NO_HOOKS, GIT_NO_FSMONITOR].flatMap((words) =>
-    args.includes(words.at(-1) ?? '') ? [] : words,
+function callerEnvironment(env: Environment | undefined): Environment {
+  return Object.fromEntries(
+    CALLER_NAMES.flatMap((name) => {
+      const value = env?.[name];
+      return value === undefined ? [] : [[name, value]];
+    }),
   );
-  return [...args.slice(0, at), ...missing, ...args.slice(at)];
 }
 
-export function guardedRaw(raw: GitRaw, mainClone: string): GitRaw {
-  const main = realOr(mainClone);
+export function hardenedRaw(raw: GitRaw, base: Environment): GitRaw {
   return (call) =>
-    raw(
-      call.cwd === undefined || realOr(call.cwd) === main
-        ? call
-        : { ...call, args: withoutModelCode(call.args) },
-    );
+    raw({
+      ...call,
+      args: withHardenedWords(call.args),
+      env: { ...hardenedEnvironment(base, call.network), ...callerEnvironment(call.env) },
+    });
 }
 
 export function checkedOf(raw: GitRaw): GitOut {

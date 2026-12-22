@@ -1,0 +1,134 @@
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { run } from '@better-effect/kernel';
+import { gitPort } from '../src/index.ts';
+import {
+  LAB_TEST_MS,
+  commit,
+  dropLab,
+  makeLab,
+  markersOf,
+  realExec,
+  repo,
+  script,
+  sh,
+} from './support/real-git.ts';
+import type { Lab } from './support/real-git.ts';
+
+function build(lab: Lab): {
+  readonly main: string;
+  readonly port: ReturnType<typeof gitPort>;
+  readonly first: string;
+} {
+  const main = repo(lab, 'main');
+  const first = commit(lab, main, 'f.txt', 'base\n', 'first');
+  const port = gitPort({ mainClone: main, exec: realExec(lab.env), env: lab.env });
+  return { main, port, first };
+}
+
+function messageOf(result: {
+  readonly kind: string;
+  readonly error?: { readonly message: string };
+}): string {
+  return result.kind === 'failure' ? (result.error?.message ?? '') : result.kind;
+}
+
+describe('git merge check and commit list: unit tests generated from this BDD description: Given two branches of a main clone, When the runner checks a merge in memory or lists the commits of a range, Then branches that touch other files are clean with a tree id (ZGM-01), branches that change one line are a conflict with the file (ZGM-02), an unknown ref is a failed check although git exits 1 (ZGM-03), a merge driver of the local config is refused before the call and never runs (ZGM-04), and a range lists the foreign commits, full shas newest first (ZGM-05)', () => {
+  let lab: Lab;
+  beforeEach(() => {
+    lab = makeLab();
+  });
+  afterEach(() => {
+    dropLab(lab);
+  });
+
+  it(
+    '[ZGM-01] two branches that touch other files are clean with a tree id and move no ref (valid)',
+    async () => {
+      const { main, port, first } = build(lab);
+      sh(lab, main, 'checkout', '-q', '-b', 'a');
+      const a = commit(lab, main, 'a.txt', 'a\n', 'a');
+      sh(lab, main, 'checkout', '-q', '-b', 'b', first);
+      const b = commit(lab, main, 'b.txt', 'b\n', 'b');
+      const before = sh(lab, main, 'for-each-ref', '--format=%(refname) %(objectname)');
+      const checked = await run(port.mergeCheck(a, b));
+      expect(checked.kind === 'ok' ? checked.value.kind : checked.kind).toBe('clean');
+      expect(checked.kind === 'ok' ? checked.value.tree : '').toMatch(/^[0-9a-f]{40}$/u);
+      expect(sh(lab, main, 'for-each-ref', '--format=%(refname) %(objectname)')).toBe(before);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-02] two branches that change one line are a conflict with the file name (invalid)',
+    async () => {
+      const { main, port, first } = build(lab);
+      sh(lab, main, 'checkout', '-q', '-b', 'a');
+      const a = commit(lab, main, 'f.txt', 'from a\n', 'a');
+      sh(lab, main, 'checkout', '-q', '-b', 'b', first);
+      const b = commit(lab, main, 'f.txt', 'from b\n', 'b');
+      const checked = await run(port.mergeCheck(a, b));
+      expect(checked.kind === 'ok' ? checked.value : checked.kind).toMatchObject({
+        kind: 'conflict',
+        files: ['f.txt'],
+      });
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-03] an unknown ref and a ref that starts with a dash fail the check (exceptional)',
+    async () => {
+      const { port, first } = build(lab);
+      expect(messageOf(await run(port.mergeCheck(first, 'deadbeef')))).toBe('merge-check-failed');
+      expect(messageOf(await run(port.mergeCheck(first, '--help')))).toBe('ref-invalid: --help');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-04] a merge driver of the local config is refused before merge-tree and never runs (invalid)',
+    async () => {
+      const { main, port, first } = build(lab);
+      const driver = script(lab, 'driver', 'cp "$2" "$1"');
+      writeFileSync(path.join(main, '.gitattributes'), 'f.txt merge=x\n');
+      sh(lab, main, 'add', '.gitattributes');
+      sh(lab, main, 'commit', '-q', '-m', 'attrs');
+      sh(lab, main, 'checkout', '-q', '-b', 'a');
+      const a = commit(lab, main, 'f.txt', 'from a\n', 'a');
+      sh(lab, main, 'checkout', '-q', '-b', 'b', first);
+      const b = commit(lab, main, 'f.txt', 'from b\n', 'b');
+      sh(lab, main, 'config', 'merge.x.driver', `${driver} %A %B`);
+      expect(messageOf(await run(port.mergeCheck(a, b)))).toBe(
+        'git-config-refused: main-clone: merge.x.driver',
+      );
+      expect(markersOf(lab)).toStrictEqual([]);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-05] listCommits gives the foreign commits of a range, full shas, newest first, with and without merges (valid)',
+    async () => {
+      const { main, port, first } = build(lab);
+      sh(lab, main, 'checkout', '-q', '-b', 'work');
+      const one = commit(lab, main, 'a.txt', 'a\n', 'one');
+      const two = commit(lab, main, 'b.txt', 'b\n', 'two');
+      const listed = await run(
+        port.listCommits(main, { include: 'work', exclude: [first], noMerges: true }),
+      );
+      expect(listed.kind === 'ok' ? listed.value : listed.kind).toStrictEqual([two, one]);
+      const none = await run(
+        port.listCommits(main, { include: 'work', exclude: ['work'], noMerges: false }),
+      );
+      expect(none.kind === 'ok' ? none.value : none.kind).toStrictEqual([]);
+      expect(
+        messageOf(
+          await run(port.listCommits(main, { include: '-x', exclude: [], noMerges: true })),
+        ),
+      ).toBe('ref-invalid: -x');
+    },
+    LAB_TEST_MS,
+  );
+});

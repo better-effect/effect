@@ -22,6 +22,7 @@ const REGISTERED: readonly PackageEntry[] = [
   { name: 'zf-harness-grok', factory: grokHarness },
 ];
 const CODEX_FIXTURES: KitFixtures = {
+  unusable: [],
   version: {
     outputs: { 'codex --version': { stdout: 'codex-cli 0.178.0\n' } },
     expected: '0.178.0',

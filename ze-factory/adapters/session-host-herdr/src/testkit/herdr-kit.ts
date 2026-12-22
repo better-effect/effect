@@ -6,6 +6,7 @@ import {
   scriptedCore,
 } from '@better-effect/zf-testkit';
 import type { HcStubState, Scripted, Sent, StubTerminal } from '@better-effect/zf-testkit';
+import { KIT_INSTANCE } from '@better-effect/zf-session-host-contract/testkit';
 import type { HostKit, HostWorld } from '@better-effect/zf-session-host-contract/testkit';
 import { corePort } from '../core.ts';
 
@@ -58,6 +59,7 @@ function herdrWorld(): HostWorld {
     command: ['hc'],
     exec: scripted.exec,
     harnessOf: (program) => PROGRAMS[program],
+    instance: KIT_INSTANCE,
   });
   return {
     host,
@@ -85,6 +87,7 @@ export function herdrHostKit(): HostKit {
         command: ['hc'],
         exec: scriptedCore(() => ({ kind: 'exec-error', reason: 'not-installed' })).exec,
         harnessOf: (program) => PROGRAMS[program],
+        instance: KIT_INSTANCE,
       }),
   };
 }

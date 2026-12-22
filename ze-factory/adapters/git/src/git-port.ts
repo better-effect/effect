@@ -1,15 +1,26 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
-import { ok, op } from '@better-effect/kernel';
+import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { pathExists, readText, writeFile } from '@better-effect/tools-io';
-import type { GitError } from '@better-effect/zf-model';
+import { GitError } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
-import { checkedOf, gitFailure, guardedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
-import { plannedMembers } from './git-planned.ts';
+import {
+  CONFIG_LIST_ARGS,
+  CONFIG_LIST_LIMIT,
+  DIFF_SAFE_WORDS,
+  configFindingsOf,
+  refusalMessage,
+} from './git-hardened.ts';
+import { checkedOf, gitFailure, hardenedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
+import type { GitCall, GitRaw } from './git-call.ts';
+import { fetchMethods } from './git-fetch.ts';
+import { remoteTools } from './git-network.ts';
+import type { GitNetwork } from './git-network.ts';
+import { listCommitsOf, mergeCheckOf } from './git-merge-check.ts';
+import { GIT_PUSH_LIMIT_MS, pushShaOf } from './git-push.ts';
 import { stageMethods } from './git-stage.ts';
 import {
-  firstColumn,
   ignoredOf,
   isMissingFile,
   linesOf,
@@ -18,88 +29,30 @@ import {
   worktreesOf,
 } from './git-parse.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
-import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
-import type {
-  Exec,
-  ExecOutput,
-  GitPort,
-  LocalBranch,
-  ProcessEntry,
-  WorktreeAdd,
-} from '@better-effect/zf-ports';
+import type { Exec, ExecOutput, GitPort, LocalBranch, ProcessEntry } from '@better-effect/zf-ports';
+
+import {
+  OPERATION_MARKS,
+  RESTORE_ARGS,
+  STATUS_ARGS,
+  SUBMODULE_WORD,
+  diffArgsOf,
+  worktreeArgs,
+} from './git-args.ts';
 
 export { GIT_LIMIT_MS } from './git-call.ts';
-export const GIT_FETCH_LIMIT_MS = 120_000;
-export const GIT_PUSH_LIMIT_MS = 1_800_000;
-export const FETCH_RETRIES = 2;
-export const FETCH_RETRY_WAIT_MS = 200;
-export const LOCK_TEXT = 'cannot lock ref';
+export { GIT_FETCH_LIMIT_MS } from './git-fetch.ts';
+export { GIT_PUSH_LIMIT_MS } from './git-push.ts';
 export const CONFLICT_TEXT = 'CONFLICT';
 export const MARK_FILE = 'run-id';
 export const DEFAULT_BASE = 'origin/main';
-export const NO_HOOKS: readonly string[] = GIT_NO_HOOKS;
-export const NO_FSMONITOR: readonly string[] = GIT_NO_FSMONITOR;
-export const STATUS_ARGS: readonly string[] = Object.freeze([
-  ...NO_FSMONITOR,
-  'status',
-  '--porcelain',
-  '--untracked-files=normal',
-]);
-export const RESTORE_ARGS: readonly string[] = Object.freeze([
-  '--literal-pathspecs',
-  'restore',
-  '--source=HEAD',
-  '--staged',
-  '--worktree',
-  '--',
-]);
-
-export const OPERATION_MARKS: readonly string[] = Object.freeze([
-  'MERGE_HEAD',
-  'REBASE_HEAD',
-  'CHERRY_PICK_HEAD',
-  'REVERT_HEAD',
-  'BISECT_LOG',
-  'rebase-merge',
-  'rebase-apply',
-  'sequencer',
-  'BISECT_START',
-]);
-export const DIFF_ARGS: readonly string[] = Object.freeze([
-  ...NO_FSMONITOR,
-  '-c',
-  'core.quotePath=false',
-  '--literal-pathspecs',
-  'diff',
-]);
-export const DIFF_WORDS: readonly string[] = Object.freeze([
-  '--binary',
-  '--no-ext-diff',
-  '--no-textconv',
-  '--no-color',
-  '--no-renames',
-  '--src-prefix=a/',
-  '--dst-prefix=b/',
-  '--full-index',
-]);
-
-function diffArgsOf(staged: boolean, paths: readonly string[]): readonly string[] {
-  return [
-    ...DIFF_ARGS,
-    ...(staged ? ['--cached'] : []),
-    ...DIFF_WORDS,
-    ...(paths.length === 0 ? [] : ['--', ...paths]),
-  ];
-}
-
-export type GitNetwork =
-  | { readonly kind: 'repository'; readonly repository: string }
-  | { readonly kind: 'url'; readonly url: string };
+export type { GitNetwork } from './git-network.ts';
 
 export interface GitInput {
   readonly mainClone: string;
   readonly exec: Exec;
   readonly network?: GitNetwork;
+  readonly defaultBranch?: string;
   readonly env?: Environment;
   readonly command?: Command;
   readonly lsof?: Command;
@@ -110,25 +63,13 @@ function lsofFound(output: ExecOutput): boolean {
   return output.stdout.trim() !== '' || output.stderr.trim() === '';
 }
 
-function worktreeArgs(input: WorktreeAdd): readonly string[] {
-  switch (input.kind) {
-    case 'new-branch':
-      return [...NO_HOOKS, 'worktree', 'add', '-b', input.branch, input.path, input.base];
-    case 'branch':
-      return [...NO_HOOKS, 'worktree', 'add', input.path, input.branch];
-    case 'detached':
-      return [...NO_HOOKS, 'worktree', 'add', '--detach', input.path, input.commitish];
-    default:
-      return input satisfies never;
-  }
-}
-
 export function mainCloneOf(input: {
   readonly cwd: string;
   readonly exec: Exec;
   readonly command?: Command;
+  readonly env?: Environment;
 }): Op<string, GitError> {
-  const out = checkedOf(rawOf(input.exec, input.command ?? ['git']));
+  const out = checkedOf(hardenedRaw(rawOf(input.exec, input.command ?? ['git']), input.env ?? {}));
   return map(
     out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd: input.cwd }),
     (common) => path.dirname(trimmed(common)),
@@ -137,12 +78,68 @@ export function mainCloneOf(input: {
 
 export function gitPort(input: GitInput): GitPort {
   const { mainClone } = input;
-  const raw = guardedRaw(rawOf(input.exec, input.command ?? ['git']), mainClone);
+  const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git']), input.env ?? {});
+  const bareOut = checkedOf(bare);
+  const tools = adminTools({ mainClone, raw: bare, out: bareOut });
+  const raw: GitRaw = (call) =>
+    op<{ errors: GitError }>('git-pinned-raw')(async (ctx) => {
+      const pinWord = call.args[0] ?? '';
+      const pin =
+        call.cwd === undefined || pinWord.startsWith('--git-dir=')
+          ? []
+          : await ctx.use(tools.pinOf(call.cwd));
+      return ctx.use(bare({ ...call, args: [...pin, ...call.args] }));
+    });
   const out = checkedOf(raw);
+  const withPin = <A>(
+    cwd: string,
+    use: (pin: readonly string[]) => Op<A, GitError>,
+  ): Op<A, GitError> =>
+    op<{ errors: GitError }>('git-with-pin')(async (ctx) =>
+      ctx.use(use(await ctx.use(tools.pinOf(cwd)))),
+    );
+  const findingsWith = (
+    cwd: string,
+    pin: readonly string[],
+  ): Op<ReturnType<typeof configFindingsOf>, GitError> =>
+    op<{ errors: GitError }>('git-config-findings')(async (ctx) => {
+      const listing = await ctx.use(bareOut({ args: [...pin, ...CONFIG_LIST_ARGS], cwd }));
+      if (listing.split('\0').length > CONFIG_LIST_LIMIT * 2) {
+        return ctx.fail(gitFailure(['config-check', cwd], '', 'git-config-too-long'));
+      }
+      return configFindingsOf(listing);
+    });
+  const refuseWith = (cwd: string, pin: readonly string[], where = cwd): Op<void, GitError> =>
+    op<{ errors: GitError }>('git-config-guard')(async (ctx) => {
+      const first = (await ctx.use(findingsWith(cwd, pin)))[0];
+      if (first === undefined) return;
+      return ctx.fail(
+        new GitError({
+          message: refusalMessage(first, where),
+          args: ['config-check', where],
+          stderr: '',
+        }),
+      );
+    });
+  const configFindings: GitPort['configFindings'] = (cwd) =>
+    withPin(cwd, (pin) => findingsWith(cwd, pin));
+  const guard = (cwd: string): Op<void, GitError> => withPin(cwd, (pin) => refuseWith(cwd, pin));
+  const checkedCall = (
+    cwd: string,
+    args: readonly string[],
+    extra: Pick<GitCall, 'timeout' | 'network'> = {},
+  ): Op<string, GitError> =>
+    withPin(cwd, (pin) =>
+      op<{ errors: GitError }>('git-checked-call')(async (ctx) => {
+        await ctx.use(refuseWith(cwd, pin));
+        return ctx.use(bareOut({ args: [...pin, ...args], cwd, ...extra }));
+      }),
+    );
   const noop: Op<void, GitError> = async () => Promise.resolve(ok(undefined));
   const optional = optionalOf(raw, (output) => output.code === 1);
-  const tools = adminTools({ mainClone, raw, out });
   const inMain = (args: readonly string[]): Op<string, GitError> => out({ args, cwd: mainClone });
+  const checkedInMain = (args: readonly string[]): Op<string, GitError> =>
+    checkedCall(mainClone, args);
   const revParse: GitPort['revParse'] = (ref, cwd) =>
     map(
       optional({
@@ -151,26 +148,25 @@ export function gitPort(input: GitInput): GitPort {
       }),
       (sha) => (sha === undefined ? undefined : trimmed(sha)),
     );
-  const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> =>
-    op<{ errors: GitError }>('git-pinned')(async (ctx) => {
-      const pin = await ctx.use(tools.pinOf(cwd));
-      return ctx.use(out({ args: [...pin, ...args], cwd }));
-    });
+  const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> => out({ args, cwd });
+  const checked = (cwd: string, args: readonly string[]): Op<string, GitError> =>
+    checkedCall(cwd, args);
   const worktrees: GitPort['worktrees'] = () =>
     map(inMain(['worktree', 'list', '--porcelain']), worktreesOf);
-  const fetch: GitPort['fetch'] = (refspec) =>
-    op<{ errors: GitError }>('git-fetch')(async (ctx) => {
-      const args = ['fetch', '--prune', 'origin', ...(refspec === undefined ? [] : [refspec])];
-      for (let attempt = 0; ; attempt += 1) {
-        const output = await ctx.use(raw({ args, cwd: mainClone, timeout: GIT_FETCH_LIMIT_MS }));
-        if (output.code === 0) return;
-        const locked = output.stderr.includes(LOCK_TEXT);
-        if (!locked || attempt >= FETCH_RETRIES) {
-          return ctx.fail(gitFailure(args, output.stderr, `exit ${String(output.code)}`));
-        }
-        await ctx.sleep(FETCH_RETRY_WAIT_MS * (attempt + 1));
-      }
-    });
+  const network = remoteTools({
+    mainClone,
+    network: input.network,
+    env: input.env ?? {},
+    raw: bare,
+    guard,
+  });
+  const { fetch, remoteHead } = fetchMethods({
+    mainClone,
+    raw,
+    out,
+    guard,
+    remote: network.remote,
+  });
   const localBranch: GitPort['localBranch'] = (branch) =>
     op<{ errors: GitError }>('git-local-branch')(async (ctx) => {
       const local = `refs/heads/${branch}`;
@@ -189,7 +185,7 @@ export function gitPort(input: GitInput): GitPort {
     });
   const standOn: GitPort['standOn'] = (ref) =>
     op<{ errors: GitError }>('git-stand-on')(async (ctx) => {
-      await ctx.use(inMain([...NO_HOOKS, 'checkout', '--detach', ref]));
+      await ctx.use(checkedInMain(['checkout', '--detach', ref]));
       return trimmed(await ctx.use(inMain(['rev-parse', 'HEAD'])));
     });
   const showFile: GitPort['showFile'] = (ref, file) =>
@@ -273,8 +269,10 @@ export function gitPort(input: GitInput): GitPort {
         'no-edit': ['--no-edit'],
         'no-commit-no-ff': ['--no-commit', '--no-ff'],
       }[mode];
-      const args = [...NO_HOOKS, 'merge', ...flags, ref];
-      const output = await ctx.use(raw({ args, cwd }));
+      const args = ['merge', ...flags, ref];
+      const pin = await ctx.use(tools.pinOf(cwd));
+      await ctx.use(refuseWith(cwd, pin));
+      const output = await ctx.use(bare({ args: [...pin, ...args], cwd }));
       if (output.code === 0) return 'merged';
       const text = `${output.stdout}\n${output.stderr}`;
       return text.includes(CONFLICT_TEXT)
@@ -283,15 +281,27 @@ export function gitPort(input: GitInput): GitPort {
     });
   const push: GitPort['push'] = (cwd, refspec, env) =>
     op<{ errors: GitError }>('git-push')(async (ctx) => {
+      await ctx.use(guard(cwd));
+      const target = await ctx.use(network.remote());
       await ctx.use(
         out({
-          args: [...NO_HOOKS, 'push', 'origin', refspec],
+          args: ['push', '--no-recurse-submodules', target.url, refspec],
           cwd,
           env,
           timeout: GIT_PUSH_LIMIT_MS,
+          network: target.words,
         }),
       );
-      return trimmed(await ctx.use(out({ args: ['rev-parse', sourceOf(refspec)], cwd })));
+      const sha = trimmed(await ctx.use(out({ args: ['rev-parse', sourceOf(refspec)], cwd })));
+      const branch = /:refs\/heads\/(?<name>[^:]+)$/u.exec(refspec)?.groups?.['name'];
+      if (branch !== undefined) {
+        await ctx.use(
+          settle(
+            out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
+          ),
+        );
+      }
+      return sha;
     });
 
   return {
@@ -308,46 +318,69 @@ export function gitPort(input: GitInput): GitPort {
     readWorktreeInstance: readInstance,
     processesIn,
     commonDir: (cwd) =>
-      map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),
-    status: (cwd) => map(pinned(cwd, [...STATUS_ARGS]), linesOf),
-    ignored: (cwd) => map(pinned(cwd, [...STATUS_ARGS, '--ignored']), ignoredOf),
+      map(
+        bareOut({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }),
+        trimmed,
+      ),
+    status: (cwd) => map(checked(cwd, [...STATUS_ARGS]), linesOf),
+    ignored: (cwd) => map(checked(cwd, [...STATUS_ARGS, '--ignored']), ignoredOf),
     strayStatus: (cwd) =>
-      out({ args: ['status', '--porcelain=v1', '-z', '--untracked-files=all'], cwd }),
-    diffCached: (cwd, paths = []) => out({ args: diffArgsOf(true, paths), cwd }),
-    diffWorking: (cwd, paths = []) => out({ args: diffArgsOf(false, paths), cwd }),
+      checked(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all', SUBMODULE_WORD]),
+    diffCached: (cwd, paths = []) => checked(cwd, diffArgsOf(true, paths)),
+    diffWorking: (cwd, paths = []) => checked(cwd, diffArgsOf(false, paths)),
     operationIn,
     adminDir: tools.adminOf,
-    ...stageMethods({ out, raw, tools, diffWords: diffArgsOf(true, []) }),
-    ...plannedMembers(),
+    ...stageMethods({
+      out: bareOut,
+      raw: bare,
+      tools,
+      guard: refuseWith,
+      diffWords: diffArgsOf(true, []),
+    }),
+    configFindings,
+    pushSha: pushShaOf({
+      mainClone,
+      raw,
+      out,
+      guard,
+      remote: network.remote,
+      ...(input.defaultBranch === undefined ? {} : { defaultBranch: input.defaultBranch }),
+    }),
+    mergeCheck: mergeCheckOf({ mainClone, raw, guard }),
+    listCommits: listCommitsOf(out),
     readGitFile,
     writeGitFile,
     restorePaths: (cwd, paths) =>
-      paths.length === 0
-        ? noop
-        : map(out({ args: [...RESTORE_ARGS, ...paths], cwd }), () => undefined),
+      paths.length === 0 ? noop : map(checked(cwd, [...RESTORE_ARGS, ...paths]), () => undefined),
     head: (cwd) => map(pinned(cwd, ['rev-parse', 'HEAD']), trimmed),
     changedFiles: (from, to, paths) =>
       map(
-        inMain(['diff', '--name-only', from, to, ...(paths.length === 0 ? [] : ['--', ...paths])]),
+        checkedInMain([
+          'diff',
+          ...DIFF_SAFE_WORDS,
+          '--name-only',
+          from,
+          to,
+          ...(paths.length === 0 ? [] : ['--', ...paths]),
+        ]),
         linesOf,
       ),
     diff: (cwd, range, namesOnly) =>
-      out({ args: ['diff', ...(namesOnly ? ['--name-only'] : []), range], cwd }),
-    remoteHead: (branch) =>
-      map(inMain(['ls-remote', 'origin', `refs/heads/${branch}`]), firstColumn),
-    addWorktree: (added) => map(inMain(worktreeArgs(added)), () => undefined),
+      checked(cwd, [
+        'diff',
+        ...DIFF_SAFE_WORDS,
+        SUBMODULE_WORD,
+        ...(namesOnly ? ['--name-only'] : []),
+        range,
+      ]),
+    remoteHead,
+    addWorktree: (added) => map(checkedInMain(worktreeArgs(added)), () => undefined),
     removeWorktree: (folder, force) =>
-      map(
-        inMain([
-          ...NO_FSMONITOR,
-          ...NO_HOOKS,
-          'worktree',
-          'remove',
-          ...(force ? ['--force'] : []),
-          folder,
-        ]),
-        () => undefined,
-      ),
+      op<{ errors: GitError }>('git-remove-worktree')(async (ctx) => {
+        const own = await ctx.use(settle(tools.pinOf(folder)));
+        if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, folder));
+        await ctx.use(checkedInMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]));
+      }),
     abortMerge: (cwd) => map(out({ args: ['merge', '--abort'], cwd }), () => undefined),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),

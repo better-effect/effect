@@ -11,13 +11,14 @@ import { NO_DENIED } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
+export type PlaceKeyKind = 'clean' | 'key' | 'unreadable';
 export type DialogWhen = 'start' | 'run' | 'any';
 export type DialogPhase = 'start' | 'run';
 export interface Dialog {
   readonly name: string;
   readonly patterns: readonly RegExp[];
-  readonly keys: readonly string[];
   readonly when: DialogWhen;
+  readonly step: string;
 }
 export interface ModelProof {
   readonly line: Readonly<RegExp>;
@@ -55,6 +56,8 @@ export interface HarnessPlugin {
     readonly loginFix: string;
     readonly keyVariables: readonly string[];
     readonly deniedVariables: DeniedVariables;
+    readonly placeKeyFiles: (root: string) => readonly string[];
+    readonly placeKeyKind: (text: string) => PlaceKeyKind;
   };
   readonly models: {
     readonly list: () => Op<readonly string[]>;
@@ -81,19 +84,18 @@ export interface KeyVariableHit {
   readonly harnesses: readonly HarnessID[];
 }
 
-export const FORBIDDEN_WORDS: readonly RegExp[] = Object.freeze([
-  /\ballow\b/iu,
-  /\bapprove\b/iu,
-  /run this command/iu,
-]);
-
 export function freshOf(pattern: RegExp): RegExp {
   return new RegExp(pattern.source, pattern.flags.replaceAll(/[gy]/gu, ''));
 }
 
-export function isSafeDialog(dialog: Dialog): boolean {
-  const sources = [dialog.name, ...dialog.patterns.map((pattern) => pattern.source)];
-  return !sources.some((text) => FORBIDDEN_WORDS.some((word) => freshOf(word).test(text)));
+export type UnusableReason = 'no-model-proof' | 'no-status-report' | 'no-token-report';
+
+export function unusableReasons(plugin: HarnessPlugin): readonly UnusableReason[] {
+  return [
+    ...(plugin.models.proof === undefined ? (['no-model-proof'] as const) : []),
+    ...(plugin.session.reportsStatus ? [] : (['no-status-report'] as const)),
+    ...(plugin.usage.tokens === 'none' ? (['no-token-report'] as const) : []),
+  ];
 }
 
 export function keyVariablesSet(

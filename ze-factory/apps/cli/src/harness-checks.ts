@@ -3,8 +3,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { constant, limitText, lineOf } from './check-line.ts';
 import type { CheckID, CheckLine } from './check-line.ts';
-import { keyVariablesSet } from '@better-effect/zf-harness-contract';
-import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
+import { keyVariablesSet, unusableReasons } from '@better-effect/zf-harness-contract';
+import type { HarnessPlugin, UnusableReason } from '@better-effect/zf-harness-contract';
 import { CHECK_LIMIT_MS } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import { offerOf } from '@better-effect/zf-eligibility';
@@ -130,6 +130,27 @@ function keyLine(found: readonly HarnessPlugin[], env: Environment): CheckLine {
   );
 }
 
+function reasonsOf(item: Installed, input: HarnessChecksInput): readonly UnusableReason[] {
+  return unusableReasons(item.harness).filter(
+    (reason) => !(input.coreDouble && reason === 'no-status-report'),
+  );
+}
+
+function usableLine(item: Installed, reasons: readonly UnusableReason[]): readonly CheckLine[] {
+  const id = item.harness.id;
+  const onlyStatus = reasons.length === 1 && reasons[0] === 'no-status-report';
+  return reasons.length === 0 || onlyStatus
+    ? []
+    : [
+        lineOf(
+          '8b',
+          `${id} is usable`,
+          'WARN',
+          `${id} is not usable yet: ${reasons.join(', ')}; left out`,
+        ),
+      ];
+}
+
 function verifiedLines(
   found: readonly Installed[],
   input: HarnessChecksInput,
@@ -137,9 +158,10 @@ function verifiedLines(
   if (input.dryRun) return { lines: [], kept: found };
   const marked = found.map((item) => ({
     item,
+    reasons: reasonsOf(item, input),
     verified: item.harness.session.reportsStatus || input.coreDouble,
   }));
-  const lines = marked.map(({ item, verified }) =>
+  const lines = marked.flatMap(({ item, reasons, verified }) => [
     verified
       ? lineOf('8b', `${item.harness.id} reports its status to ${input.hostName}`, 'OK', 'yes')
       : lineOf(
@@ -148,14 +170,23 @@ function verifiedLines(
           'WARN',
           `${item.harness.id} does not report its status to ${input.hostName} yet; left out`,
         ),
-  );
-  const kept = marked.filter(({ verified }) => verified).map(({ item }) => item);
+    ...usableLine(item, reasons),
+  ]);
+  const kept = marked.filter(({ reasons }) => reasons.length === 0).map(({ item }) => item);
+  const statusMissing = marked.some(({ verified }) => !verified);
   return {
     lines:
       kept.length === 0
         ? [
             ...lines,
-            lineOf('8b', 'harnesses', 'FAIL', `no harness reports its status to ${input.hostName}`),
+            lineOf(
+              '8b',
+              'harnesses',
+              'FAIL',
+              statusMissing
+                ? `no harness reports its status to ${input.hostName}`
+                : 'no harness is usable',
+            ),
           ]
         : lines,
     kept,

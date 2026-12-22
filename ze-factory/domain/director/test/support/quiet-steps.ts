@@ -91,6 +91,8 @@ export function quietSteps(): Steps {
           progressAt: 0,
           nudgedAt: undefined,
           providerSaid: undefined,
+          providerSince: undefined,
+          tickAt: undefined,
           missedTicks: 0,
           transcriptLines: undefined,
         },

@@ -50,11 +50,7 @@ export {
 export { DEFAULT_LIMITS, sessionFolder, slotOf, verdictOf } from './sessions.ts';
 export type { SessionFolder } from './sessions.ts';
 export { defaultProcessRoot } from './airlocks/process-root.ts';
-export { SETUP_SYSTEM } from './airlocks/setup-system.ts';
 export { USAGE_FILES } from './airlocks/usage-files.ts';
-export { setupOtel } from './setup-otel.ts';
-export type { SetupOrder } from './setup-otel.ts';
-export { t3Observed, t3TargetFor, t3Want } from './setup-t3.ts';
 export { serveScan } from './airlocks/scan-worker.ts';
 export { compareReads, entryTaskOf, fileCounts, hasDeviation, withComparison } from './compare.ts';
 export type { FileCount } from './compare.ts';
@@ -123,5 +119,3 @@ export {
   windowOf,
 } from './director-reader.ts';
 export type { TelemetryInput } from './director-reader.ts';
-export { pathsOf } from './setup-context.ts';
-export type { Setup } from './setup-context.ts';

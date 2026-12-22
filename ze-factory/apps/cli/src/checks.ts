@@ -10,7 +10,7 @@ import type { UsableHarness } from './harness-checks.ts';
 import { policyOf } from '@better-effect/zf-eligibility';
 import type { ModelsPolicy } from '@better-effect/zf-eligibility';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import type { Exec, GitPort, IssueTrackerPort } from '@better-effect/zf-ports';
+import type { ConfigFinding, Exec, GitPort, IssueTrackerPort } from '@better-effect/zf-ports';
 import type {
   HostGap,
   SessionHost,
@@ -174,6 +174,36 @@ function ghWrite(tracker: CheckDeps['tracker'], login: string, repository: strin
   );
 }
 
+export function configFixOf(found: readonly ConfigFinding[]): string {
+  return found
+    .map(
+      (item) =>
+        `git -C <main clone> config ${item.scope === 'worktree' ? '--worktree ' : ''}--unset-all '${item.key}'`,
+    )
+    .join('; ');
+}
+
+function cloneConfig(git: GitPort, mainClone: string): Op<CheckLine> {
+  const name = 'main clone config';
+  const fix = 'remove each key that can run code from the config of the main clone';
+  return checked(
+    '4b',
+    name,
+    map(git.configFindings(mainClone), (found) =>
+      found.length === 0
+        ? lineOf('4b', name, 'OK', 'no key that can run code')
+        : lineOf(
+            '4b',
+            name,
+            'FAIL',
+            found.map((item) => `${item.scope} ${item.key}`).join('; '),
+            configFixOf(found),
+          ),
+    ),
+    fix,
+  );
+}
+
 function fetched(git: GitPort): Op<CheckLine> {
   return checked(
     '5',
@@ -286,6 +316,7 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     const loginLine = add(await ctx.use(ghLogin(deps.tracker)));
     const login = loginLine.level === 'OK' ? loginLine.detail : undefined;
     if (login !== undefined) add(await ctx.use(ghWrite(deps.tracker, login, input.repository)));
+    add(await ctx.use(cloneConfig(deps.git, input.mainClone)));
     add(await ctx.use(fetched(deps.git)));
     const clean = add(await ctx.use(cleanClone(deps.git, input.mainClone))).level === 'OK';
     const baseLine = add(await ctx.use(headAt(input, deps.git, clean)));

@@ -15,9 +15,13 @@ The files:
 - `ze-factory/docs/runner/pick-and-claim-scenarios.md`: the scenarios of the pick and the claim in nine steps, each with its kind, its code and its test. Step 10 is in `jobs.md`.
 - `ze-factory/docs/runner/sessions.md`: the slots, the terminals, the start of a harness in the place of an order and its end. Package: `ze-factory/domain/sessions`. The exit keys are in `ze-factory/harnesses/`.
 - `ze-factory/docs/runner/worktrees.md`: the worktree of a run, the scratch worktree, the prepare steps and the stand on the base. Package: `ze-factory/domain/worktrees`.
+- `ze-factory/docs/runner/git-calls.md`: how a git call of the runner is built: the pin, the hardened words, the minimal environment, the config check, the network rules, the merge check and what the calls do not close. Package: `ze-factory/adapters/git`.
+- `ze-factory/docs/runner/worktrees-scenarios.md`: each scenario of the worktree steps, the code that handles it and the test that proves it.
+- `ze-factory/docs/runner/harnesses.md`: the contract of a harness plugin, the usable rule and the dialogs. Packages: `ze-factory/contracts/harness` and `ze-factory/harnesses/`.
+- `ze-factory/docs/runner/sessions-scenarios.md`: each scenario of the start of a session, its dialogs, the usable rule and the telemetry self-check, with the test that proves it.
 - `ze-factory/docs/runner/effects-and-writes.md`: the result file, the effects, the write of each effect, the ownership check before a write and the retry of a failed call. Package: `ze-factory/domain/effects`. The finish of a run is in `ze-factory/domain/director`.
 - `ze-factory/docs/runner/gates.md`: the checks that run before a push. Package: `ze-factory/domain/gates`.
-- `ze-factory/docs/runner/telemetry-and-usage.md`: the trace note, the usage of a run and the telemetry self-check. Package: `ze-factory/domain/director`. The usage reader is in `ze-factory/adapters/telemetry`. `ze-factory/support/pricing` holds the price table and the cost function.
+- `ze-factory/docs/runner/telemetry-and-usage.md`: the trace note, the usage of a run and the telemetry self-check. Package: `ze-factory/domain/director`. The usage reader is in `ze-factory/adapters/telemetry`. The OTel setup is in `ze-factory/adapters/otel-setup`. `ze-factory/support/pricing` holds the price table and the cost function.
 - `ze-factory/docs/runner/work-order.md`: the input files of a work order, the measurements that run before an order and the checks of a result file. Package: `ze-factory/domain/work-order`.
 - `ze-factory/docs/runner/jobs.md`: the job lease, the team state and the sweep log. Package: `ze-factory/domain/jobs`.
 - `ze-factory/docs/runner/report.md`: the report of the runs (`pnpm contribute --report`). Package: `ze-factory/domain/run-report`.

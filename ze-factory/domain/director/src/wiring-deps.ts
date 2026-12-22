@@ -343,6 +343,7 @@ export function watchContextOf(c: WiringContext, vendor: string): WatchContext {
     limits: c.knowledge.limits,
     vendor,
     log: c.deps.log,
+    ...(c.deps.clock.monotonic === undefined ? {} : { mono: c.deps.clock.monotonic }),
   };
 }
 

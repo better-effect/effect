@@ -2,6 +2,7 @@ import { fakeClock } from '@better-effect/kernel';
 import type { FakeClock } from '@better-effect/kernel';
 import type { CheckDeps, CheckInput } from '../../src/checks.ts';
 import type { HarnessID } from '@better-effect/zf-model';
+import type { ConfigFinding } from '@better-effect/zf-ports';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import {
   fakeGit,
@@ -52,6 +53,7 @@ export interface WorldOverrides {
   readonly baseRef?: string;
   readonly status?: readonly string[];
   readonly head?: string;
+  readonly mainConfig?: readonly ConfigFinding[];
   readonly baseSha?: string | null;
   readonly files?: Readonly<Record<string, string>>;
   readonly harnesses?: Partial<Record<HarnessID, FakeSeed>>;
@@ -89,6 +91,9 @@ function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
   return fakeGit({
     ...(over.head === undefined ? {} : { head: over.head }),
     status: over.status ?? [],
+    ...(over.mainConfig === undefined
+      ? {}
+      : { configFindings: { [SAMPLE_MAIN_CLONE]: over.mainConfig } }),
     remote: over.baseSha === null ? {} : { [baseRef]: over.baseSha ?? FAKE_SHA },
     files: over.files ?? {
       [`${baseRef}:${config.modelsFile}`]: POLICY_TEXT,
@@ -97,12 +102,14 @@ function gitOf(over: WorldOverrides, baseRef: string): FakeGit {
   });
 }
 
+const ANY_TEXT = /\S/u;
+
 function harnessesOf(over: WorldOverrides): readonly HarnessPlugin[] {
   const seeds: Record<HarnessID, FakeSeed> = {
-    claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'] },
-    codex: { models: ['gpt-6-luna', 'gpt-6-sol'] },
-    opencode: { version: null },
-    grok: { version: null },
+    claude: { models: ['claude-sonnet-5-5', 'claude-opus-5-5'], modelProof: ANY_TEXT },
+    codex: { models: ['gpt-6-luna', 'gpt-6-sol'], modelProof: ANY_TEXT },
+    opencode: { version: null, modelProof: ANY_TEXT },
+    grok: { version: null, modelProof: ANY_TEXT },
   };
   return fakeHarnesses(
     Object.fromEntries(

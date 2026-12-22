@@ -397,7 +397,7 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(over.decision).toStrictEqual({ kind: 'stuck', cause: 'unknown-state' });
   });
 
-  it('[ADWA-40] STUCK_REASONS lists the six stuck reasons once each, in one frozen list (valid)', () => {
+  it('[ADWA-40] STUCK_REASONS lists the seven stuck reasons once each, in one frozen list (valid)', () => {
     expect(STUCK_REASONS).toStrictEqual([
       'hung-model',
       'hung-tool',
@@ -405,25 +405,20 @@ describe('watch: unit tests generated from this BDD description: Given the facts
       'silent-run',
       'active-run',
       'unknown-state',
+      'provider-wait',
     ]);
     expect(Object.isFrozen(STUCK_REASONS)).toBe(true);
     expect(new Set(STUCK_REASONS).size).toBe(STUCK_REASONS.length);
   });
 
-  it('[ADWA-41] a stuck decision of the watch names a reason of the list, and the three words that are not stuck are not in it (invalid, exceptional)', () => {
+  it('[ADWA-41] a stuck decision of the watch names a reason of the list, and the words that are not stuck are not in it (invalid, exceptional)', () => {
     const run = runOf();
     const start = lastOf(run, [statusInput(0, 'unknown')]).memory;
     const over = observe(run, statusInput(15 * MINUTE + SECOND, 'unknown'), LIMITS, start);
     expect(
       over.decision.kind === 'stuck' ? STUCK_REASONS.includes(over.decision.cause) : false,
     ).toBe(true);
-    for (const word of [
-      'session-lost',
-      'no-result',
-      'run-folder-unreadable',
-      '',
-      'provider-wait',
-    ]) {
+    for (const word of ['session-lost', 'no-result', 'run-folder-unreadable', '']) {
       expect(STUCK_REASONS.some((reason) => reason === word)).toBe(false);
     }
   });
@@ -459,5 +454,139 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(
       runViewOf(sampleRun({ promptSentAt: null, lastActivityAt: null })).lastActivityAt,
     ).toBeUndefined();
+  });
+  it('[ADWA-32] a usage-limit verdict held for 120 minutes ends stuck provider-wait, and at 119 minutes it still waits (exceptional)', () => {
+    const run = runOf();
+    const hold = (until: number): Observed =>
+      lastOf(
+        run,
+        ticksOf(0, until, (at) =>
+          statusInput(at, 'working', { telemetry: telemetryOf('usage-limit') }),
+        ),
+      );
+    const before = hold(119 * MINUTE);
+    expect(before.decision).toMatchObject({ kind: 'provider-wait', verdict: 'usage-limit' });
+    expect(before.memory.providerSince).toBe(START);
+    const after = hold(120 * MINUTE);
+    expect(after.decision).toStrictEqual({ kind: 'stuck', cause: 'provider-wait' });
+  });
+
+  it('[ADWA-33] the status error with no result file for 120 minutes ends provider-wait (exceptional)', () => {
+    const run = runOf();
+    const seen = lastOf(
+      run,
+      ticksOf(0, 120 * MINUTE, (at) => statusInput(at, 'error')),
+    );
+    expect(seen.decision).toStrictEqual({ kind: 'stuck', cause: 'provider-wait' });
+    const short = lastOf(
+      run,
+      ticksOf(0, 30 * MINUTE, (at) => statusInput(at, 'error')),
+    );
+    expect(short.decision).toMatchObject({ kind: 'provider-wait', verdict: 'agent-error' });
+  });
+
+  it('[ADWA-34] a verdict that clears resets the wait, and a new verdict starts it again (valid)', () => {
+    const run = runOf();
+    const verdict = (at: number): WatchInput =>
+      statusInput(at, 'working', {
+        telemetry: telemetryOf('provider-errors'),
+        screen: `screen ${String(at)}`,
+      });
+    const held = lastOf(run, ticksOf(0, 100 * MINUTE, verdict));
+    expect(held.memory.providerSince).toBe(START);
+    const cleared = observe(
+      run,
+      statusInput(100 * MINUTE + TICK, 'working', { screen: 'a new screen' }),
+      LIMITS,
+      held.memory,
+    );
+    expect(cleared.decision.kind).toBe('working');
+    expect(cleared.memory.providerSince).toBeUndefined();
+    const again = lastOf(run, ticksOf(101 * MINUTE, 200 * MINUTE, verdict), cleared.memory);
+    expect(again.decision).toMatchObject({ kind: 'provider-wait' });
+    expect(again.memory.providerSince).toBe(START + 101 * MINUTE);
+    const turn = observe(
+      run,
+      statusInput(201 * MINUTE, 'error', { result: 'this-run' }),
+      LIMITS,
+      again.memory,
+    );
+    expect(turn.decision.kind).toBe('turn-ended');
+    expect(turn.memory.providerSince).toBeUndefined();
+  });
+
+  it('[ADWA-35] a clock jump of 3 hours between two ticks gives no silent-run and no active-run and reports the shift (exceptional)', () => {
+    const run = runOf();
+    const first = observe(run, inputOf(TICK), LIMITS, memoryOf(run, START));
+    expect(first.clockJump).toBeUndefined();
+    const jumped = observe(run, inputOf(TICK + 3 * 60 * MINUTE), LIMITS, first.memory);
+    expect(jumped.decision.kind).toBe('working');
+    expect(jumped.clockJump).toBe(3 * 60 * MINUTE - TICK);
+    const next = observe(run, inputOf(2 * TICK + 3 * 60 * MINUTE), LIMITS, jumped.memory);
+    expect(next.clockJump).toBeUndefined();
+    const backwards = observe(run, inputOf(-MINUTE), LIMITS, next.memory);
+    expect(backwards.clockJump).toBeLessThan(0);
+    const plain = observe(run, inputOf(TICK + 3 * 60 * MINUTE), LIMITS, memoryOf(run, START));
+    expect(plain.decision).toStrictEqual({ kind: 'stuck', cause: 'silent-run' });
+  });
+
+  it('[ADWA-36] an unknown status over a clock jump of 3 hours stays alive, because the jump shifts the time of the status too (exceptional)', () => {
+    const run = runOf();
+    const slept = 3 * 60 * MINUTE;
+    const first = observe(
+      run,
+      statusInput(TICK, 'unknown', { mono: 1000 }),
+      LIMITS,
+      memoryOf(run, START),
+    );
+    const jumped = observe(
+      run,
+      statusInput(TICK + slept + TICK, 'unknown', { mono: 1000 + TICK }),
+      LIMITS,
+      first.memory,
+    );
+    expect(jumped.decision.kind).toBe('working');
+    expect(jumped.memory.statusSince).toBe(first.memory.statusSince + slept);
+    const later = observe(
+      run,
+      statusInput(TICK + slept + TICK + LIMITS.silence + MINUTE, 'unknown', {
+        mono: 1000 + TICK + LIMITS.silence + MINUTE,
+      }),
+      LIMITS,
+      jumped.memory,
+    );
+    expect(later.decision).toStrictEqual({ kind: 'stuck', cause: 'unknown-state' });
+  });
+
+  it('[ADWA-37] a tick that is 60 s late while the monotonic clock ran along moves no timer and reports no jump (valid)', () => {
+    const run = runOf();
+    const first = observe(run, inputOf(TICK, { mono: 1000 }), LIMITS, memoryOf(run, START));
+    const late = observe(run, inputOf(TICK + 60 * SECOND, { mono: 61_000 }), LIMITS, first.memory);
+    expect(late.clockJump).toBeUndefined();
+    expect(late.memory.screenChangedAt).toBe(first.memory.screenChangedAt);
+    expect(late.memory.progressAt).toBe(first.memory.progressAt);
+    expect(late.memory.statusSince).toBe(first.memory.statusSince);
+    expect(late.memory.monoAt).toBe(61_000);
+  });
+
+  it('[ADWA-38] a sleep of 3 hours that the monotonic clock did not count shifts every timer by the sleep, the nudge time too (exceptional)', () => {
+    const run = runOf();
+    const first = observe(run, inputOf(TICK, { mono: 1000 }), LIMITS, memoryOf(run, START));
+    const nudged = { ...first.memory, nudgedAt: START + TICK };
+    const slept = 3 * 60 * MINUTE;
+    const woke = observe(run, inputOf(TICK + slept + TICK, { mono: 1000 + TICK }), LIMITS, nudged);
+    expect(woke.clockJump).toBe(slept);
+    expect(woke.memory.nudgedAt).toBe(START + TICK + slept);
+    expect(woke.memory.statusSince).toBe(first.memory.statusSince + slept);
+    expect(woke.memory.screenChangedAt).toBe(first.memory.screenChangedAt + slept);
+    const back = observe(run, inputOf(TICK, { mono: 1000 + 2 * TICK }), LIMITS, woke.memory);
+    expect(back.clockJump).toBeLessThan(0);
+  });
+
+  it('[ADWA-39] without a monotonic reading the old wall rule still decides (valid)', () => {
+    const run = runOf();
+    const first = observe(run, inputOf(TICK), LIMITS, memoryOf(run, START));
+    const plain = observe(run, inputOf(TICK + 60 * SECOND), LIMITS, first.memory);
+    expect(plain.clockJump).toBe(60 * SECOND - TICK);
   });
 });

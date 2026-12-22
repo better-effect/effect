@@ -140,7 +140,11 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
     writeFileSync(path.join(main, 'file.txt'), 'main\n');
     sh(main, 'commit', '-am', 'main change and delete');
     sh(main, 'push', 'origin', 'main');
-    real = gitPort({ mainClone: main, exec: execOf(ENVIRONMENT) });
+    real = gitPort({
+      mainClone: main,
+      exec: execOf(ENVIRONMENT),
+      network: { kind: 'url', url: origin },
+    });
   });
 
   afterEach(() => {

@@ -1,6 +1,6 @@
 import { argv, env } from 'node:process';
 import { op, runMain } from '@better-effect/kernel';
-import { setupOtel, t3TargetFor } from '@better-effect/tools-otel-report';
+import { setupOtel, t3TargetFor } from '@better-effect/zf-otel-setup';
 import {
   orderedTargets,
   OTEL_ENTRIES,

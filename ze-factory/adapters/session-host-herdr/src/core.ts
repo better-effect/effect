@@ -32,6 +32,7 @@ export interface CorePortInput {
   readonly command: Command;
   readonly exec: Exec;
   readonly harnessOf: ProgramLookup;
+  readonly instance: string;
   readonly timeout?: number;
 }
 
@@ -121,6 +122,24 @@ function guarded<A>(
         ),
       );
     }
+    const held = labels[CORE_LABELS.instance];
+    if (held !== undefined && held !== input.instance) {
+      return ctx.fail(
+        failure(
+          `the terminal ${name} belongs to another runner instance`,
+          CORE_CODES.notOurs,
+          true,
+        ),
+      );
+    }
+    if (held === undefined) {
+      await ctx.use(
+        call(input, 'terminal.label', {
+          terminal: address,
+          labels: { [CORE_LABELS.instance]: input.instance },
+        }),
+      );
+    }
     return ctx.use(act(address));
   });
 }
@@ -202,6 +221,7 @@ export function corePort(input: CorePortInput): HerdrPort {
               cwd: open.cwd,
               labels: {
                 [CORE_LABELS.owner]: CORE_OWNER,
+                [CORE_LABELS.instance]: input.instance,
                 [CORE_LABELS.slot]: open.name,
                 [CORE_LABELS.summary]: 'free',
                 [CORE_LABELS.where]: open.where,

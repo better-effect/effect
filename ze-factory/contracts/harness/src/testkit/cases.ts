@@ -3,8 +3,8 @@ import type { Op } from '@better-effect/kernel';
 import { ExecError, isHarnessID } from '@better-effect/zf-model';
 import type { StateError, LoginKind } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
-import { isSafeDialog, keyVariablesSet } from '../contract.ts';
-import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts';
+import { keyVariablesSet, unusableReasons } from '../contract.ts';
+import type { HarnessFactory, HarnessHost, HarnessPlugin, UnusableReason } from '../contract.ts';
 import { otelCases } from './otel-cases.ts';
 import type { KitOtel } from './otel-cases.ts';
 import { clashCase, programsCase } from './program-cases.ts';
@@ -24,6 +24,7 @@ export interface KitFixtures {
   readonly version: { readonly outputs: KitOutputs; readonly expected: string };
   readonly logins: readonly KitLogin[];
   readonly otel: KitOtel;
+  readonly unusable: readonly UnusableReason[];
 }
 export interface KitCase {
   readonly id: string;
@@ -136,9 +137,15 @@ function startCase(plugin: HarnessPlugin): string | undefined {
     : `the start command holds the shell character ${JSON.stringify(found)}`;
 }
 
-function dialogsCase(plugin: HarnessPlugin): string | undefined {
-  const unsafe = plugin.session.dialogs.find((dialog) => !isSafeDialog(dialog));
-  return unsafe === undefined ? undefined : `the dialog ${unsafe.name} would answer a permission`;
+const SCREEN_KEYS: readonly string[] = Object.freeze(['name', 'patterns', 'when', 'step']);
+
+export function dialogsCase(plugin: HarnessPlugin): string | undefined {
+  for (const dialog of plugin.session.dialogs) {
+    const extra = Object.keys(dialog).find((key) => !SCREEN_KEYS.includes(key));
+    if (extra !== undefined) return `the start screen ${dialog.name} holds the key ${extra}`;
+    if (dialog.step.trim() === '') return `the start screen ${dialog.name} names no person step`;
+  }
+  return undefined;
 }
 
 function exitCase(plugin: HarnessPlugin): string | undefined {
@@ -165,6 +172,16 @@ function keyCase(plugin: HarnessPlugin): string | undefined {
   return keyVariablesSet([plugin], { [name]: '  ' }).length === 0
     ? undefined
     : `the key variable ${name} is named when blank`;
+}
+
+function unusableCase(
+  plugin: HarnessPlugin,
+  expected: readonly UnusableReason[],
+): string | undefined {
+  const found = unusableReasons(plugin);
+  return found.join(',') === expected.join(',')
+    ? undefined
+    : `the unusable reasons are [${found.join(', ')}], not [${expected.join(', ')}]`;
 }
 
 export function harnessContractCases(
@@ -221,7 +238,7 @@ export function harnessContractCases(
       'the start command starts with the program, holds the model and holds no shell character',
       startCase,
     ),
-    plain(8, 'no dialog answers a permission', dialogsCase),
+    plain(8, 'a start screen holds no keys and names a person step', dialogsCase),
     plain(9, 'the exit keys are not empty', exitCase),
     {
       id: label(10),
@@ -267,6 +284,11 @@ export function harnessContractCases(
       'a place that is not confined adds no sandbox word and no writable folder, keeps the root, and differs from the confined command for a plugin that confines writes',
       placeOpenCase,
     ),
+    {
+      id: label(27),
+      name: 'the usable verdict matches the fixture',
+      run: async () => Promise.resolve(unusableCase(plugin, fixtures.unusable)),
+    },
   ];
 }
 

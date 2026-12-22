@@ -8,11 +8,8 @@ import { outputAfter, startExitReason } from './session-exit.ts';
 import { idleShell } from './session-occupant.ts';
 import {
   DIALOG_PROBE_MS,
-  DIALOG_SETTLE_MS,
   ENV_WAIT_MS,
   HARNESS_APPEAR_MS,
-  MAX_START_DIALOGS,
-  PROOF_MS,
   POLL_MS,
   dialogsOf,
   setSummary,
@@ -88,55 +85,31 @@ function waitingFor(deps: SessionDeps, input: BootInput, screen: string): Op<Sta
   });
 }
 
-type Settled =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'blocked' }
-  | { readonly kind: 'stop'; readonly result: StartResult };
-
-function settledAfter(deps: SessionDeps, input: BootInput, dialog: Dialog): Op<Settled> {
-  return op('start-settled')(async (ctx) => {
-    const until = deps.clock.now() + PROOF_MS;
-    for (;;) {
-      const found = await ctx.use(tried(deps.core.agent(input.slot)));
-      if (!found.ok) return { kind: 'stop', result: notStarted(coreWhy(deps, found.error.code)) };
-      const agent = found.value;
-      if (agent === undefined) {
-        return { kind: 'stop', result: notStarted(`the harness exited after ${dialog.name}`) };
-      }
-      if (agent.status === 'idle' || agent.status === 'done') return { kind: 'idle' };
-      if (agent.status === 'blocked') return { kind: 'blocked' };
-      if (deps.clock.now() >= until) {
-        return {
-          kind: 'stop',
-          result: notStarted(`the harness did not settle after ${dialog.name}`),
-        };
-      }
-      await deps.clock.sleep(POLL_MS, { signal: ctx.signal });
-    }
+function knownScreen(
+  deps: SessionDeps,
+  input: BootInput,
+  screen: Dialog,
+  text: string,
+): Op<StartResult> {
+  return op('start-known-screen')(async (ctx) => {
+    deps.log.warn(`agent-director: ${input.slot} waits for you: ${screen.name}: ${screen.step}`);
+    await ctx.use(setSummary(deps, input.slot, 'needs you'));
+    deps.log.event({
+      slot: input.slot,
+      event: 'start-screen-known',
+      detail: { screen: screen.name },
+    });
+    return { start: 'needs-person', why: `${screen.name}: ${screen.step}`, screen: text };
   });
 }
 
 export function startDialogs(deps: SessionDeps, input: BootInput): Op<Mid> {
   return op('start-dialogs')(async (ctx) => {
-    for (let round = 0; round < MAX_START_DIALOGS; round += 1) {
-      const read = await ctx.use(tried(deps.core.read(input.slot)));
-      if (!read.ok) return stop(notStarted(coreWhy(deps, read.error.code)));
-      const dialog = matchDialog(read.value, dialogsOf(deps, input.harness), 'start');
-      if (dialog === undefined) return stop(await ctx.use(waitingFor(deps, input, read.value)));
-      const sent = await ctx.use(tried(deps.core.keys(input.slot, dialog.keys)));
-      if (!sent.ok) return stop(notStarted(coreWhy(deps, sent.error.code)));
-      deps.log.event({
-        slot: input.slot,
-        event: 'dialog-answered',
-        detail: { dialog: dialog.name },
-      });
-      await deps.clock.sleep(DIALOG_SETTLE_MS, { signal: ctx.signal });
-      const settled = await ctx.use(settledAfter(deps, input, dialog));
-      if (settled.kind === 'idle') return GO;
-      if (settled.kind === 'stop') return stop(settled.result);
-    }
-    const last = await ctx.use(tried(deps.core.read(input.slot)));
-    return stop(await ctx.use(waitingFor(deps, input, last.ok ? last.value : '')));
+    const read = await ctx.use(tried(deps.core.read(input.slot)));
+    if (!read.ok) return stop(notStarted(coreWhy(deps, read.error.code)));
+    const screen = matchDialog(read.value, dialogsOf(deps, input.harness), 'start');
+    if (screen === undefined) return stop(await ctx.use(waitingFor(deps, input, read.value)));
+    return stop(await ctx.use(knownScreen(deps, input, screen, read.value)));
   });
 }
 

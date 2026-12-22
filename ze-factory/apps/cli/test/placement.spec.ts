@@ -137,7 +137,12 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
 
   it('[ADSP-04] the adapter opens the terminal with the herdr.space label next to the labels of the director, and with no label when no space is known (valid)', async () => {
     const scripted = scriptedCore(() => result({ name: 's1', address: 't1' }));
-    const port = corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS });
+    const port = corePort({
+      command: ['hc'],
+      exec: scripted.exec,
+      harnessOf: KNOWN_PROGRAMS,
+      instance: 'test-instance',
+    });
     const base = { name: 's1', cwd: '/repo', shell: 'zsh', where: 's1 model' };
     await runOp(port.open({ ...base, placement: 'sp9' }));
     await runOp(port.open(base));
@@ -146,13 +151,19 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     expect(labels).toStrictEqual([
       {
         ad: 'agent-director',
+        'ad-instance': 'test-instance',
         'ad-slot': 's1',
         'ad-summary': 'free',
         where: 's1 model',
         'herdr.space': 'sp9',
       },
-      { ad: 'agent-director', 'ad-slot': 's1', 'ad-summary': 'free', where: 's1 model' },
-      { ad: 'agent-director', 'ad-slot': 's1', 'ad-summary': 'free', where: 's1 model' },
+      ...[0, 1].map(() => ({
+        ad: 'agent-director',
+        'ad-instance': 'test-instance',
+        'ad-slot': 's1',
+        'ad-summary': 'free',
+        where: 's1 model',
+      })),
     ]);
   });
 
@@ -160,7 +171,12 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
     const scripted = scriptedCore(() =>
       result({ name: 'x', address: 't4', labels: { 'herdr.space': 'sp2', n: 3 } }),
     );
-    const port = corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS });
+    const port = corePort({
+      command: ['hc'],
+      exec: scripted.exec,
+      harnessOf: KNOWN_PROGRAMS,
+      instance: 'test-instance',
+    });
     expect(valueOf(await runOp(port.terminalLabels('t4')))).toStrictEqual({ 'herdr.space': 'sp2' });
     expect(scripted.sent.map((line) => [line.method, line.params])).toStrictEqual([
       ['terminal.get', { terminal: 't4' }],
@@ -169,6 +185,7 @@ describe("space: unit tests generated from this BDD description: Given a Herdr s
       command: ['hc'],
       exec: scriptedCore(() => ({ kind: 'exec-error', reason: 'timeout' })).exec,
       harnessOf: KNOWN_PROGRAMS,
+      instance: 'test-instance',
     });
     const failed = await runOp(down.terminalLabels('t4'));
     expect(failed.kind === 'failure' ? failed.error.code : unreachable('no failure')).toBe(

@@ -1,11 +1,9 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { airlockSync, causeOf, panic } from '@better-effect/kernel';
+import { airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import type { WorkerReportError } from '../errors.ts';
 import { failureOf } from '../failure-of.ts';
-import type { GitRun } from '../model.ts';
-import { execAnswer } from './exec.ts';
 
 export const BROKEN_MARKS: readonly (readonly [string, string])[] = Object.freeze([
   Object.freeze(['index.lock', 'a lock file is left'] as const),
@@ -34,7 +32,6 @@ export function brokenIn(gitDirectory: string): SyncResult<string | undefined, W
   );
 }
 
-export const gitRun: GitRun = async (directory, args) => {
-  const answered = await execAnswer('git', ['-C', directory, ...args]);
-  return answered.kind === 'ok' ? answered.value : panic(causeOf(answered));
-};
+export function realpathOf(folder: string): SyncResult<string, WorkerReportError> {
+  return airlockSync(() => realpathSync(folder), failureOf);
+}

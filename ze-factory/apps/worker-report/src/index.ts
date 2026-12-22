@@ -46,6 +46,7 @@ export {
   wrongPlace,
 } from './diagnose.ts';
 export { WorkerReportError } from './errors.ts';
+export type { GitRunOf } from './airlocks/git-run.ts';
 export { INSPECT_CONCURRENCY, inspectWorktrees, repositoryFacts } from './repository.ts';
 export { readSources } from './sources.ts';
 export type { SourceFacts, Sources } from './sources.ts';

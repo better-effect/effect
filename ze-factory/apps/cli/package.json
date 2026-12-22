@@ -36,6 +36,7 @@
     "@better-effect/zf-host-node": "workspace:*",
     "@better-effect/zf-jobs": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
+    "@better-effect/zf-otel-setup": "workspace:*",
     "@better-effect/zf-ports": "workspace:*",
     "@better-effect/zf-pricing": "workspace:*",
     "@better-effect/zf-process-rules": "workspace:*",

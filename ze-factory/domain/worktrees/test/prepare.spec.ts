@@ -1,6 +1,10 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { HOOK_FILE, prepareEnv, prepareWorktree } from '../src/prepare.ts';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { ExecError, GitError } from '@better-effect/zf-model';
+import type { Exec, ExecInput, GitPort } from '@better-effect/zf-ports';
+import { HOOK_FILE, PREPARE_STEPS, prepareEnv, prepareWorktree } from '../src/prepare.ts';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
 import { scriptedExec, stopper } from '@better-effect/zf-testkit';
@@ -23,8 +27,45 @@ const FIVE = [
 ];
 const INSTALL = FIVE[0] ?? '';
 
+function statusReads(
+  answers: readonly (readonly string[] | string)[],
+): Pick<GitPort, 'status'> & { readonly reads: string[] } {
+  const reads: string[] = [];
+  const queue = [...answers];
+  const status = (cwd: string): Op<readonly string[], GitError> =>
+    op<{ errors: GitError }>('status-reads')(async (ctx) => {
+      reads.push(cwd);
+      const next = queue.shift() ?? [];
+      return Promise.resolve(
+        typeof next === 'string'
+          ? ctx.fail(new GitError({ message: next, args: [], stderr: '' }))
+          : next,
+      );
+    });
+  return { status, reads };
+}
+
+function timingOutExec(command: string): Exec & { readonly calls: ExecInput[] } {
+  const calls: ExecInput[] = [];
+  const exec: Exec = (input) =>
+    op<{ errors: ExecError }>('timing-out-exec')(async (ctx) => {
+      calls.push(input);
+      if (`${input.command} ${input.args.join(' ')}` !== command) {
+        return Promise.resolve({ code: 0, stdout: '', stderr: '' });
+      }
+      return ctx.fail(
+        new ExecError({
+          message: `${input.command}: no end after ${String(input.timeout)} ms`,
+          command: [input.command],
+          reason: 'timeout',
+        }),
+      );
+    });
+  return Object.assign(exec, { calls });
+}
+
 describe('prepare: unit tests generated from this BDD description: Given a new worktree and a scripted exec, When prepareWorktree runs, Then five commands run in order in the worktree with the shared cache and no daemon, one failure is retried, two failures end with the command named, a missing hook file fails, an abort stops, and a step that fails twice with a graph error of the build tool gets one more attempt and no other failure does, and a website step that the build tool refuses three times because the branch has no website project is skipped with a line in the log', () => {
-  it('[ADPR-01] five calls in order, in the worktree, with the shared cache and no daemon, and no short time limit', async () => {
+  it('[ADPR-01] five calls in order, in the worktree, with the shared cache and no daemon, and each step has its own time limit', async () => {
     const exec = scriptedExec();
     const out = valueOf(
       await run(
@@ -40,7 +81,9 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       NX_CACHE_DIRECTORY: '/main/.nx/cache',
       NX_DAEMON: 'false',
     });
-    expect(exec.calls[0]?.timeout).toBeGreaterThanOrEqual(3_600_000);
+    expect(exec.calls.map((call) => call.timeout)).toStrictEqual([
+      1_200_000, 1_800_000, 1_800_000, 600_000, 300_000,
+    ]);
     expect(out.kind).toBe('ready');
     expect(prepareEnv('/m', 'c')).toStrictEqual({
       GH_CONFIG_DIR: '/m/c/gh-empty',
@@ -317,5 +360,106 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: controller.signal })),
     );
     expect([out.kind, exec.calls.length]).toStrictEqual(['stopped', 6]);
+  });
+
+  it('[ADPR-19] an install that hits its time limit ends with the limit in the cause and is not retried (exceptional)', async () => {
+    const exec = timingOutExec(INSTALL);
+    const out = valueOf(
+      await run(prepareWorktree(exec, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
+    );
+    expect(out).toStrictEqual({
+      kind: 'failed',
+      cause: 'prepare-failed: pnpm install --frozen-lockfile --prefer-offline (time limit 20 min)',
+      log: `${RUN_DIR}/logs/prepare-1.log`,
+    });
+    expect(exec.calls).toHaveLength(1);
+  });
+
+  it('[ADPR-20] each step passes its own limit to the exec, and the table holds the five limits of limits.md (valid)', async () => {
+    expect(PREPARE_STEPS.map((step) => [step.key, step.limitMs])).toStrictEqual([
+      ['install', 1_200_000],
+      ['build-lint', 1_800_000],
+      ['build-core', 1_800_000],
+      ['sync-website', 600_000],
+      ['hooks', 300_000],
+    ]);
+    const hooks = timingOutExec(FIVE[4] ?? '');
+    const out = valueOf(
+      await run(prepareWorktree(hooks, memoryFolder(HOOKED), { ...ALL, signal: stopper().signal })),
+    );
+    expect(out.kind === 'failed' ? out.cause : out.kind).toBe(
+      'prepare-failed: pnpm run prepare (time limit 5 min)',
+    );
+  });
+
+  it('[ADPR-21] a step that changes a tracked file fails the prepare and names the files, untracked files are no change (invalid)', async () => {
+    const git = statusReads([[], [' M a.txt', '?? new.txt', 'M  b.txt']]);
+    const out = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), {
+          ...ALL,
+          git,
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(out).toStrictEqual({
+      kind: 'failed',
+      cause: 'prepare-failed: prepare changed tracked files (a.txt, b.txt)',
+      log: `${RUN_DIR}/logs/prepare-5.log`,
+    });
+    expect(git.reads).toStrictEqual([WORKTREE, WORKTREE]);
+  });
+
+  it('[ADPR-22] a resumed worktree that a model changed before prepare passes when prepare changes nothing more (valid)', async () => {
+    const git = statusReads([[' M model.txt'], [' M model.txt']]);
+    const out = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), {
+          ...ALL,
+          git,
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(out.kind).toBe('ready');
+  });
+
+  it('[ADPR-23] a status read that fails before or after the steps fails the prepare with the read text (exceptional)', async () => {
+    const after = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), {
+          ...ALL,
+          git: statusReads([[], 'status: no git folder']),
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(after.kind === 'failed' ? after.cause : after.kind).toBe(
+      'prepare-failed: the status after prepare cannot be read: status: no git folder',
+    );
+    const exec = scriptedExec();
+    const before = valueOf(
+      await run(
+        prepareWorktree(exec, memoryFolder(HOOKED), {
+          ...ALL,
+          git: statusReads(['status: no git folder']),
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(before.kind === 'failed' ? before.cause : before.kind).toBe(
+      'prepare-failed: the status before prepare cannot be read: status: no git folder',
+    );
+    expect(exec.calls).toHaveLength(0);
+  });
+
+  it('[ADPR-24] a prepare with no git keeps today behaviour and reads no status (valid)', async () => {
+    const out = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+      ),
+    );
+    expect(out.kind).toBe('ready');
   });
 });

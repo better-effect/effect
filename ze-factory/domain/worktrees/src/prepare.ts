@@ -2,8 +2,8 @@ import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ranOf } from '@better-effect/zf-ports';
-import type { Ran, Exec } from '@better-effect/zf-ports';
-import { GH_EMPTY_FOLDER, guardVariables } from '@better-effect/zf-model';
+import type { Ran, Exec, GitPort } from '@better-effect/zf-ports';
+import { GH_EMPTY_FOLDER, attemptGit, guardVariables } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 
@@ -11,6 +11,7 @@ export interface PrepareStep {
   readonly key: string;
   readonly args: readonly string[];
   readonly project?: string;
+  readonly limitMs: number;
 }
 export type PrepareOutcome =
   | { readonly kind: 'ready'; readonly logs: readonly string[] }
@@ -25,15 +26,38 @@ export interface PrepareInput {
   readonly nxCacheFolder: string;
   readonly runDir: string;
   readonly signal: StopSignal;
+  readonly git?: Pick<GitPort, 'status'>;
 }
+
+const MINUTE_MS = 60_000;
+const UNTRACKED_MARK = '??';
+const PATHS_NAMED = 5;
+const TIMEOUT_TEXT: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms$/u);
 
 function prepareSteps(): readonly PrepareStep[] {
   return [
-    { key: 'install', args: ['install', '--frozen-lockfile', '--prefer-offline'] },
-    { key: 'build-lint', args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'] },
-    { key: 'build-core', args: ['nx', 'run-many', '-t', 'build', '-p', 'core'] },
-    { key: 'sync-website', args: ['nx', 'run', 'website:sync'], project: 'website' },
-    { key: 'hooks', args: ['run', 'prepare'] },
+    {
+      key: 'install',
+      args: ['install', '--frozen-lockfile', '--prefer-offline'],
+      limitMs: 20 * MINUTE_MS,
+    },
+    {
+      key: 'build-lint',
+      args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'],
+      limitMs: 30 * MINUTE_MS,
+    },
+    {
+      key: 'build-core',
+      args: ['nx', 'run-many', '-t', 'build', '-p', 'core'],
+      limitMs: 30 * MINUTE_MS,
+    },
+    {
+      key: 'sync-website',
+      args: ['nx', 'run', 'website:sync'],
+      project: 'website',
+      limitMs: 10 * MINUTE_MS,
+    },
+    { key: 'hooks', args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
   ];
 }
 
@@ -50,7 +74,6 @@ export const NX_LINE_ERRORS: readonly string[] = Object.freeze(["Cannot find pro
 const NX_LINE_MARK = 'NX ';
 const GRAPH_ATTEMPT = PREPARE_ATTEMPTS + 1;
 const GRAPH_NOTE = ' (nx graph)';
-export const PREPARE_LIMIT_MS = 7_200_000;
 export const HOOK_FILE = '.husky/_/pre-push';
 export const PREPARE_COMMAND = 'pnpm';
 
@@ -79,7 +102,7 @@ function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
       args: step.args,
       cwd: input.worktree,
       env: prepareEnv(input.mainClone, input.nxCacheFolder),
-      timeout: PREPARE_LIMIT_MS,
+      timeout: step.limitMs,
       abort: input.signal,
     }),
   );
@@ -114,6 +137,10 @@ function projectAbsent(step: PrepareStep, ran: Ran): boolean {
   return nxLinesOf(ran).some((line) => line.includes(text));
 }
 
+function timedOut(ran: Ran): boolean {
+  return ran.kind === 'error' && TIMEOUT_TEXT.test(ran.text);
+}
+
 function passedRan(ran: Ran): boolean {
   return ran.kind === 'ran' && ran.output.code === 0;
 }
@@ -136,7 +163,20 @@ function attemptOf(work: StepRun, attempt: number, note: string): Op<Ran | undef
   });
 }
 
-type StepEnd = 'passed' | 'failed' | 'stopped';
+type StepEnd = 'passed' | 'failed' | 'stopped' | 'timed-out';
+
+function graphAttempt(work: StepRun): Op<StepEnd> {
+  return op('prepare-graph-attempt')(async (ctx) => {
+    const extra = await ctx.use(attemptOf(work, GRAPH_ATTEMPT, GRAPH_NOTE));
+    if (extra === undefined) return 'stopped';
+    if (passedRan(extra)) return 'passed';
+    if (timedOut(extra)) return 'timed-out';
+    if (!projectAbsent(work.step, extra)) return 'failed';
+    const skipped = `=== ${work.step.key} skipped: the branch has no project ${work.step.project ?? ''}\n`;
+    await ctx.use(tryAppend(work.files, work.log, skipped));
+    return 'passed';
+  });
+}
 
 function stepOutcome(work: StepRun): Op<StepEnd> {
   return op('prepare-step')(async (ctx) => {
@@ -145,15 +185,81 @@ function stepOutcome(work: StepRun): Op<StepEnd> {
       last = await ctx.use(attemptOf(work, attempt, ''));
       if (last === undefined) return 'stopped';
       if (passedRan(last)) return 'passed';
+      if (timedOut(last)) return 'timed-out';
     }
     if (last === undefined || !graphFailed(last)) return 'failed';
-    const extra = await ctx.use(attemptOf(work, GRAPH_ATTEMPT, GRAPH_NOTE));
-    if (extra === undefined) return 'stopped';
-    if (passedRan(extra)) return 'passed';
-    if (!projectAbsent(work.step, extra)) return 'failed';
-    const skipped = `=== ${work.step.key} skipped: the branch has no project ${work.step.project ?? ''}\n`;
-    await ctx.use(tryAppend(work.files, work.log, skipped));
-    return 'passed';
+    return ctx.use(graphAttempt(work));
+  });
+}
+
+type Tracked =
+  | { readonly ok: true; readonly paths: readonly string[] }
+  | { readonly ok: false; readonly detail: string };
+
+function trackedOf(git: Pick<GitPort, 'status'>, worktree: string): Op<Tracked> {
+  return op('prepare-tracked-paths')(async (ctx) => {
+    const read = await ctx.use(attemptGit(git.status(worktree)));
+    if (!read.ok) return { ok: false, detail: read.detail };
+    const paths = read.value
+      .filter((line) => !line.startsWith(UNTRACKED_MARK))
+      .map((line) => line.slice(3));
+    return { ok: true, paths };
+  });
+}
+
+function dirtyCause(
+  before: readonly string[],
+  after: Tracked,
+): `prepare-failed: ${string}` | undefined {
+  if (!after.ok) return `prepare-failed: the status after prepare cannot be read: ${after.detail}`;
+  const changed = after.paths.filter((path) => !before.includes(path));
+  if (changed.length === 0) return undefined;
+  return `prepare-failed: prepare changed tracked files (${changed.slice(0, PATHS_NAMED).join(', ')})`;
+}
+
+type StepsEnd = PrepareOutcome | { readonly kind: 'done'; readonly logs: readonly string[] };
+
+function runSteps(exec: Exec, files: RunFiles, input: PrepareInput): Op<StepsEnd> {
+  return op('prepare-steps')(async (ctx) => {
+    const logs: string[] = [];
+    for (const [at, step] of PREPARE_STEPS.entries()) {
+      const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
+      logs.push(log);
+      const end = await ctx.use(stepOutcome({ exec, files, input, step, log }));
+      if (end === 'stopped') return { kind: 'stopped' };
+      if (end === 'failed' || end === 'timed-out') {
+        const limit =
+          end === 'timed-out' ? ` (time limit ${String(step.limitMs / MINUTE_MS)} min)` : '';
+        return {
+          kind: 'failed',
+          cause: `prepare-failed: ${PREPARE_COMMAND} ${step.args.join(' ')}${limit}`,
+          log,
+        };
+      }
+    }
+    return { kind: 'done', logs };
+  });
+}
+
+function afterSteps(
+  files: RunFiles,
+  input: PrepareInput,
+  done: { readonly before: Tracked | undefined; readonly logs: readonly string[] },
+): Op<PrepareOutcome> {
+  const { before, logs } = done;
+  return op('prepare-after-steps')(async (ctx) => {
+    const last = logs.at(-1) ?? '';
+    const hook = await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`));
+    if (!hook) {
+      return {
+        kind: 'failed',
+        cause: `prepare-failed: ${PREPARE_COMMAND} run prepare (no ${HOOK_FILE})`,
+        log: last,
+      };
+    }
+    if (input.git === undefined || before?.ok !== true) return { kind: 'ready', logs };
+    const cause = dirtyCause(before.paths, await ctx.use(trackedOf(input.git, input.worktree)));
+    return cause === undefined ? { kind: 'ready', logs } : { kind: 'failed', cause, log: last };
   });
 }
 
@@ -163,26 +269,17 @@ export function prepareWorktree(
   input: PrepareInput,
 ): Op<PrepareOutcome> {
   return op('prepare-worktree')(async (ctx) => {
-    const logs: string[] = [];
-    for (const [at, step] of PREPARE_STEPS.entries()) {
-      const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
-      logs.push(log);
-      const end = await ctx.use(stepOutcome({ exec, files, input, step, log }));
-      if (end === 'stopped') return { kind: 'stopped' };
-      if (end === 'failed') {
-        return {
-          kind: 'failed',
-          cause: `prepare-failed: ${PREPARE_COMMAND} ${step.args.join(' ')}`,
-          log,
-        };
-      }
+    const before =
+      input.git === undefined ? undefined : await ctx.use(trackedOf(input.git, input.worktree));
+    if (before?.ok === false) {
+      return {
+        kind: 'failed',
+        cause: `prepare-failed: the status before prepare cannot be read: ${before.detail}`,
+        log: '',
+      };
     }
-    const hook = await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`));
-    if (hook) return { kind: 'ready', logs };
-    return {
-      kind: 'failed',
-      cause: `prepare-failed: ${PREPARE_COMMAND} run prepare (no ${HOOK_FILE})`,
-      log: logs.at(-1) ?? '',
-    };
+    const steps = await ctx.use(runSteps(exec, files, input));
+    if (steps.kind !== 'done') return steps;
+    return ctx.use(afterSteps(files, input, { before, logs: steps.logs }));
   });
 }

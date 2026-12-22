@@ -37,7 +37,13 @@ describe('herdr-core stub: unit tests generated from this BDD description: Given
     const stub = hcStubCommand(stateFile, scriptFile);
     const exec = execOf({ ...process.env, ...stub.env });
     return {
-      port: corePort({ command: stub.command, exec, harnessOf: KNOWN_PROGRAMS, timeout: LIMIT }),
+      port: corePort({
+        command: stub.command,
+        exec,
+        harnessOf: KNOWN_PROGRAMS,
+        instance: 'test-instance',
+        timeout: LIMIT,
+      }),
       stateFile,
     };
   };

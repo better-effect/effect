@@ -2,7 +2,11 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { FAKE_HARNESS_IDS, probeHost } from '@better-effect/zf-harness-contract/testkit';
+import {
+  FAKE_HARNESS_IDS,
+  fakeHarness,
+  probeHost,
+} from '@better-effect/zf-harness-contract/testkit';
 import type { FakeHarnessID } from '@better-effect/zf-harness-contract/testkit';
 import { StateError } from '@better-effect/zf-model';
 import type { ExecInput } from '@better-effect/zf-ports';
@@ -14,8 +18,15 @@ import {
   codexModels,
 } from '@better-effect/zf-harness-codex';
 import { grokHarness, grokLoginKind, grokModels } from '@better-effect/zf-harness-grok';
-import { keyVariablesSet, installedVersion, plainText } from '@better-effect/zf-harness-contract';
+import {
+  keyVariablesSet,
+  installedVersion,
+  plainText,
+  unusableReasons,
+} from '@better-effect/zf-harness-contract';
+import { HARNESSES } from '@better-effect/zf-registry';
 import { harnessOf, harnessRegistry } from '../src/harnesses.ts';
+import { harnessChecks } from '../src/harness-checks.ts';
 import {
   opencodeHarness,
   opencodeModels,
@@ -548,37 +559,83 @@ describe('harness: unit tests generated from this BDD description: Given the com
     return undefined;
   });
 
-  it('[AD-HAR-15] the registry has the four harnesses in order; claude, codex and grok are verified with herdr-core by a fake harness and opencode is not; each verified harness has a model proof that takes any line (valid)', async () => {
+  it('[AD-HAR-15] the registry lists each harness once in the order of its factories; each harness with a status report has a model proof that takes any line, and one with no proof has no proof (valid)', async () => {
     const list = harnessRegistry(
       probeHost({ exec: fakeExec([]), listedModels: listed(['claude-opus-5-5']) }),
     );
-    expect(list.map((harness) => harness.id)).toStrictEqual([
-      'claude',
-      'codex',
-      'opencode',
-      'grok',
-    ]);
-    expect(list.map((harness) => harness.session.reportsStatus)).toStrictEqual([
-      true,
-      true,
-      false,
-      true,
-    ]);
+    const ids = list.map((harness) => harness.id);
+    expect(ids).toStrictEqual(HARNESSES.map((factory) => factory(probeHost()).id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toStrictEqual(expect.arrayContaining(['claude', 'codex', 'opencode', 'grok']));
+    expect(
+      list.map((harness) => unusableReasons(harness).includes('no-status-report')),
+    ).toStrictEqual(list.map((harness) => !harness.session.reportsStatus));
     expect(
       list.map((harness) => harness.models.proof?.line.test('  ▝▜█████▛▘  Sonnet 5.5 · Max')),
-    ).toStrictEqual([true, true, undefined, true]);
-    expect(list.map((harness) => harness.models.proof?.line.test('   '))).toStrictEqual([
-      false,
-      false,
-      undefined,
-      false,
-    ]);
+    ).toStrictEqual(list.map((harness) => (harness.models.proof === undefined ? undefined : true)));
+    expect(list.map((harness) => harness.models.proof?.line.test('   '))).toStrictEqual(
+      list.map((harness) => (harness.models.proof === undefined ? undefined : false)),
+    );
     expect(harnessOf(list, 'grok')?.install.binary).toBe('grok');
     expect(harnessOf([], 'grok')).toBeUndefined();
     const claude = harnessOf(list, 'claude');
     if (claude === undefined) return unreachable('expected claude');
     expect(await valueOf(claude.models.list())).toStrictEqual(['claude-opus-5-5']);
     return undefined;
+  });
+
+  it('[AD-HAR-40] opencode is left out at the start with a WARN line that names its three reasons (invalid)', async () => {
+    const opencode = opencodeHarness(probeHost({ exec: fakeExec(versionRules()) }));
+    const checked = await valueOf(
+      harnessChecks({
+        harnesses: [opencode],
+        policy: undefined,
+        coreDouble: false,
+        hostName: 'herdr-core',
+        dryRun: false,
+        env: {},
+      }),
+    );
+    const usable = checked.lines.find((line) => line.name === 'opencode is usable');
+    expect(usable?.level).toBe('WARN');
+    expect(usable?.detail).toBe(
+      'opencode is not usable yet: no-model-proof, no-status-report, no-token-report; left out',
+    );
+    expect(checked.usable).toStrictEqual([]);
+  });
+
+  it('[AD-HAR-41] with the core double a harness that lacks only the status report is kept, and without it is left out (valid)', async () => {
+    const lacking = fakeHarness('claude', { verified: false, modelProof: /\S/u });
+    const input = {
+      harnesses: [lacking],
+      policy: undefined,
+      hostName: 'herdr-core',
+      dryRun: false,
+      env: {},
+    };
+    const double = await valueOf(harnessChecks({ ...input, coreDouble: true }));
+    expect(double.lines.some((line) => line.name === 'claude is usable')).toBe(false);
+    expect(double.lines.find((line) => line.id === '8b')?.level).toBe('OK');
+    const real = await valueOf(harnessChecks({ ...input, coreDouble: false }));
+    expect(real.lines.find((line) => line.id === '8b')?.level).toBe('WARN');
+  });
+
+  it('[AD-HAR-42] a harness with a status report but no model proof is left out with its one reason (invalid)', async () => {
+    const base = fakeHarness('claude', { modelProof: /\S/u });
+    const noProof = { ...base, models: { ...base.models, proof: undefined } };
+    const checked = await valueOf(
+      harnessChecks({
+        harnesses: [noProof],
+        policy: undefined,
+        coreDouble: false,
+        hostName: 'herdr-core',
+        dryRun: false,
+        env: {},
+      }),
+    );
+    expect(checked.lines.find((line) => line.name === 'claude is usable')?.detail).toBe(
+      'claude is not usable yet: no-model-proof; left out',
+    );
   });
 
   it('[AD-HAR-16] keyVariablesSet names ANTHROPIC_API_KEY for claude and opencode, ignores an empty value, and holds no value (invalid)', () => {
