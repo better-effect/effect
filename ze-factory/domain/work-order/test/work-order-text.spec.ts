@@ -147,6 +147,34 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text.split('\n').filter((line) => line === '## Rules')).toHaveLength(1);
   });
 
+  it('[ADWX-43] a title of more than 200 characters is cut and says so, a title of 200 stays whole (exceptional)', () => {
+    const base = sampleOrder();
+    const long = orderWith({ issue: { ...base.issue, title: 'x'.repeat(250) } });
+    expect(long).toContain(`"${'x'.repeat(200)} [cut]"`);
+    expect(long).not.toContain('x'.repeat(201));
+    const exact = orderWith({ issue: { ...base.issue, title: 'y'.repeat(200) } });
+    expect(exact).toContain(`"${'y'.repeat(200)}"`);
+  });
+
+  it('[ADWX-44] the newest marker line says that it is data of the tracker (valid)', () => {
+    const base = sampleOrder();
+    const text = orderWith({
+      facts: {
+        ...base.facts,
+        newestMarker: {
+          key: 'plan-ready',
+          on: 'issue',
+          createdAt: '2026-12-18T10:00:00Z',
+          firstLine: 'PLAN READY round=1',
+          url: 'https://example.test/c/1',
+        },
+      },
+    });
+    expect(text).toContain(
+      '- Newest marker: `plan-ready` on the issue, 2026-12-18T10:00:00Z: `PLAN READY round=1` (https://example.test/c/1) (data: text of the tracker)',
+    );
+  });
+
   it('[ADWX-08] a follow-up of inputs lists each file, each failed request and the scratch worktree with its conflicts', () => {
     const text = renderFollowUp(sampleOrder(), 2, {
       kind: 'inputs',

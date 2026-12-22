@@ -47,12 +47,19 @@ function oneLine(text: string): string {
   return text.replaceAll(/\s+/gu, ' ').replaceAll('`', "'").trim();
 }
 
+const TITLE_MAX = 200;
+
+function titleLine(text: string): string {
+  const line = oneLine(text);
+  return line.length <= TITLE_MAX ? line : `${line.slice(0, TITLE_MAX)} [cut]`;
+}
+
 function whoLines(order: WorkOrder): readonly string[] {
   const round = order.round === null ? NONE : String(order.round);
   return [
     '## Who you are',
     '',
-    `You are worker ${order.agentId}, model ${order.model}, vendor ${order.vendor}. This is run ${order.runId} on issue #${String(order.issue.number)} "${oneLine(order.issue.title)}" (${order.issue.url}) of ${order.repository}, state \`${order.state}\`, round ${round}.`,
+    `You are worker ${order.agentId}, model ${order.model}, vendor ${order.vendor}. This is run ${order.runId} on issue #${String(order.issue.number)} "${titleLine(order.issue.title)}" (${order.issue.url}) of ${order.repository}, state \`${order.state}\`, round ${round}.`,
     'The agent-director claimed this item for you and beats the claim while you work. It posts nothing that your result file does not ask for.',
   ];
 }
@@ -131,7 +138,7 @@ function factLines(order: WorkOrder): readonly string[] {
   const newest =
     marker === null
       ? `Newest marker: ${NONE}`
-      : `Newest marker: \`${marker.key}\` on the ${marker.on === 'pr' ? 'PR' : 'issue'}, ${marker.createdAt}: \`${oneLine(marker.firstLine)}\` (${marker.url})`;
+      : `Newest marker: \`${marker.key}\` on the ${marker.on === 'pr' ? 'PR' : 'issue'}, ${marker.createdAt}: \`${oneLine(marker.firstLine)}\` (${marker.url}) (data: text of the tracker)`;
   const blockers = facts.blockers
     .map((b) => `#${String(b.number)}${b.decision ? ' (decision)' : ''}`)
     .join(', ');
