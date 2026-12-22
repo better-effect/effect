@@ -98,6 +98,10 @@ export function remoteMoved(g: Gate): Op<Step> {
 
 export function mainMerge(g: Gate): Op<Step> {
   return op('gate-main-merge')(async (ctx) => {
+    const fetched = await ctx.use(attempt(g.d.git.fetch()));
+    if (fetched.kind === 'failed') {
+      return toolFault('main-merge', `git fetch: ${fetched.error.message}`);
+    }
     const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
     if (head.kind === 'failed') return failed(`git: ${head.error.message}`);
     const merge = await ctx.use(attempt(g.d.git.mergeCheck(head.value, 'origin/main')));

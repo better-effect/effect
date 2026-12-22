@@ -130,6 +130,28 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     });
   });
 
+  it('[GMM-05] the main merge check first refreshes origin/main in the main clone, so a stale ref is never judged (valid)', async () => {
+    const { result, s } = await gate();
+    expect(result.kind).toBe('pass');
+    const methods = s.git.calls.map((call) => call.method);
+    expect(methods.indexOf('fetch')).toBeGreaterThanOrEqual(0);
+    expect(methods.indexOf('fetch')).toBeLessThan(methods.indexOf('mergeCheck'));
+  });
+
+  it('[GMM-06] a failed fetch before the main merge check is a runner fault and no merge check runs on the stale ref (exceptional)', async () => {
+    const ended = await gate({
+      tweak: (git) => {
+        git.failNext('fetch', 'fatal: unable to access origin', 'fetch-failed: no route');
+        return git;
+      },
+    });
+    expect(ended.result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: main-merge: git fetch: fetch-failed: no route',
+    });
+    expect(ended.s.git.calls.map((call) => call.method)).not.toContain('mergeCheck');
+  });
+
   it('[GFP-01] a GREEN change of a spec since the RED commit is a follow-up that names the spec (invalid)', async () => {
     const { result } = await gate({
       input: { frozenSha: FROZEN },

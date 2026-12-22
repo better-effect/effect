@@ -516,6 +516,19 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
   });
 
+  it('[GAT-18B] the red-scope environment names the branch that the work order recorded, before the branch of the PR (valid)', async () => {
+    const { result, s } = await gate({
+      input: {
+        state: 'red',
+        branch: 'feature-x',
+        pull: { number: 7, branch: 'issue-3570', body: 'Closes #3570' },
+      },
+    });
+    expect(result.kind).toBe('pass');
+    const call = s.exec.calls.find((entry) => entry.args.includes('red-scope.ts'));
+    expect(call?.env).toMatchObject({ GITHUB_HEAD_REF: 'feature-x' });
+  });
+
   it('[GAT-18A] a red-scope command that the config names with pnpm runs as pnpm with the head last and no inserted flag (valid)', async () => {
     const { result, s } = await gate({
       rules: [{ match: ['pnpm', '--silent', 'red-scope'] }],

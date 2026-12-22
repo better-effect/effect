@@ -5,7 +5,7 @@ import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import { faultOf, missingToolFault, nxFailedIn, toolFault, verdictLess } from './gate-fault.ts';
-import { frozenPaths, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
+import { branchOf, frozenPaths, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
@@ -83,11 +83,11 @@ function unreadReason(output: string): string {
   return line.trimEnd();
 }
 
-function redScopeEnv(i: GateInput, token: string): Environment {
+function redScopeEnv(i: GateInput, branch: string, token: string): Environment {
   return {
     GITHUB_TOKEN: token,
     GITHUB_REPOSITORY: i.repository,
-    GITHUB_HEAD_REF: i.pull?.branch ?? `issue-${String(i.issue)}`,
+    GITHUB_HEAD_REF: branch,
     PR_BODY: i.pull?.body ?? `Closes #${String(i.issue)}`,
   };
 }
@@ -96,7 +96,7 @@ function redScope(g: Gate, head: string): Op<Step> {
   return op('gate-red-scope')(async (ctx) => {
     const token = await ctx.use(attempt(g.i.token()));
     if (token.kind === 'failed') return failed(`gate-token: ${token.error.message}`);
-    const extra = redScopeEnv(g.i, token.value);
+    const extra = redScopeEnv(g.i, branchOf(g), token.value);
     const command = [...g.i.commands.redScope, head];
     const ran = await ctx.use(
       runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
