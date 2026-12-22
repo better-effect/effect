@@ -214,6 +214,29 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     ]);
   });
 
+  it('[ADCA-84] a decision in approval that models decided blocks no state, and the same decision with no decided-by:models label blocks a review state (valid, invalid)', async () => {
+    const decided = {
+      number: 9,
+      open: true,
+      labels: ['kind:decision', 'stage:approval', 'decided-by:models'],
+    };
+    const person = { number: 9, open: true, labels: ['kind:decision', 'stage:approval'] };
+    const review = { ...inputOf().line, state: 'plan-review' };
+    const reviewIssue = (blockers: (typeof decided)[]) =>
+      withIssue(['stage:plan-review'], { blockers });
+    expect((await checked({ line: review, snapshot: reviewIssue([decided]) })).kind).not.toBe(
+      'skip',
+    );
+    expect(await checked({ line: review, snapshot: reviewIssue([person]) })).toStrictEqual({
+      kind: 'skip',
+      code: 'blocker',
+      why: 'open blocker in a review state',
+    });
+    expect(
+      (await checked({ snapshot: withIssue(['stage:red'], { blockers: [decided] }) })).kind,
+    ).not.toBe('skip');
+  });
+
   it('[ADCA-47] a fresh refusal of the models policy is vendor-rule, a Depends on gap is blocker, a failed dependency repair is unknown, and a released ref that waits is claim-ref (valid, invalid)', async () => {
     const plan = comment(
       400,

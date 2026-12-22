@@ -8,6 +8,7 @@ import {
   DECISION_LABEL,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
+  isModelDecision,
   OWN_HINT,
   STALE_HINT,
   vendorOf,
@@ -188,12 +189,12 @@ function conflictFirst(listed: readonly Candidate[], details: Details): Op<reado
 function blockedFor(candidate: Candidate, details: Details): Op<boolean> {
   return op('blocked-for')(async (ctx) => {
     if (candidate.issue.blockedBy === 0) return false;
-    if (!AUTHOR_STATES.includes(candidate.state)) return true;
     const found = await ctx.use(details.blockers(candidate.issue.number));
-    return (
-      found.length === 0 ||
-      found.some((blocker) => blocker.open && !blocker.labels.includes(DECISION_LABEL))
-    );
+    if (found.length === 0) return true;
+    const open = found.filter((blocker) => blocker.open && !isModelDecision(blocker));
+    return AUTHOR_STATES.includes(candidate.state)
+      ? open.some((blocker) => !blocker.labels.includes(DECISION_LABEL))
+      : open.length > 0;
   });
 }
 
@@ -214,7 +215,10 @@ function waitsForDecision(
     const last = newestClaimOrRelease(markers);
     if (last?.word !== 'RELEASED' || last.fields.get('reason') !== BLOCKED_REASON) return false;
     const found = await ctx.use(details.blockers(candidate.issue.number));
-    return found.some((blocker) => blocker.open && blocker.labels.includes(DECISION_LABEL));
+    return found.some(
+      (blocker) =>
+        blocker.open && blocker.labels.includes(DECISION_LABEL) && !isModelDecision(blocker),
+    );
   });
 }
 

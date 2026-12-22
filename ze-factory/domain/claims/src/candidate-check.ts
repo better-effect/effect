@@ -1,6 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { AUTHOR_STATES, OWN_HINT, REVIEW_STATES, choose } from '@better-effect/tools-pick';
+import {
+  AUTHOR_STATES,
+  OWN_HINT,
+  REVIEW_STATES,
+  choose,
+  isModelDecision,
+} from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
 import { eligibilityView, snapshotBoard, snapshotDetails } from './candidate-snapshot.ts';
 import { markersOf, refIsIn, repairDependencyGap } from './claim-io.ts';
@@ -148,7 +154,9 @@ function raceCheck(input: CheckInput, markers: readonly ParsedMarker[]): Early {
 }
 
 function blockerCheck(input: CheckInput, markers: readonly ParsedMarker[]): Early {
-  const open = input.snapshot.blockers.filter((blocker) => blocker.open);
+  const open = input.snapshot.blockers.filter(
+    (blocker) => blocker.open && !isModelDecision(blocker),
+  );
   const state = input.line.state;
   if (REVIEW_STATES.includes(state) && open.length > 0) {
     return { kind: 'skip', code: 'blocker', why: 'open blocker in a review state' };

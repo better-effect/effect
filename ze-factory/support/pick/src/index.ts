@@ -24,6 +24,7 @@ export {
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
+  isModelDecision,
   issueOfPull,
   LATE_ROUND,
   OWN_HINT,

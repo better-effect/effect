@@ -42,6 +42,11 @@ const STAGES_AFTER_RED: readonly string[] = Object.freeze([
 export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const DECISION_LABEL = 'kind:decision';
+export const MODEL_DECISION_LABELS: readonly string[] = Object.freeze([
+  DECISION_LABEL,
+  'stage:approval',
+  'decided-by:models',
+]);
 export const PICKED_BY_PREFIX = 'picked-by:';
 export const DECIDE_STATE = 'decide';
 export const BLOCKED_REASON = 'blocked';
@@ -87,6 +92,10 @@ export interface Blocker {
   readonly number: number;
   readonly open: boolean;
   readonly labels: readonly string[];
+}
+
+export function isModelDecision(blocker: Blocker): boolean {
+  return MODEL_DECISION_LABELS.every((label) => blocker.labels.includes(label));
 }
 
 export interface PullRequest {
@@ -266,7 +275,6 @@ export function candidates(board: Board, worker: Worker): readonly Candidate[] {
   for (const issue of board.issues) {
     const state = stateOf(issue);
     if (!takes(issue, state, worker)) continue;
-    if (issue.blockedBy > 0 && !AUTHOR_STATES.includes(state)) continue;
     const priority = priorityOf(issue);
     const pull = pulls.get(issue.number);
     found.push({
