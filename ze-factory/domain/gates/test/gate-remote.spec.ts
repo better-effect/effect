@@ -198,4 +198,18 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
       cause: 'gate-tool-fault: frozen-paths: git diff failed',
     });
   });
+
+  it('[GRM-05] the gates read the branch that the work order recorded, before the branch of the PR and the name issue-<n> (valid)', async () => {
+    const recorded = await gate({
+      input: {
+        branch: 'feature-x',
+        pull: { number: 7, branch: 'issue-3570', body: 'Closes #3570' },
+      },
+      git: movedBy(1, 'feature-x'),
+    });
+    expect(recorded.result).toMatchObject({ kind: 'follow-up', gate: 'remote-moved' });
+    expect(whyOf(recorded.result)).toContain('The branch feature-x moved on the remote');
+    const fallback = await gate({ git: movedBy(1) });
+    expect(whyOf(fallback.result)).toContain('The branch issue-3570 moved on the remote');
+  });
 });

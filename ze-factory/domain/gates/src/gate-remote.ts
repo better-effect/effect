@@ -10,7 +10,7 @@ const SHORT = 7;
 const NAMES_LIMIT = 30;
 
 export function branchOf(g: Gate): string {
-  return g.i.pull?.branch ?? `issue-${String(g.i.issue)}`;
+  return g.i.branch ?? g.i.pull?.branch ?? `issue-${String(g.i.issue)}`;
 }
 
 export function namesOf(names: readonly string[]): string {
