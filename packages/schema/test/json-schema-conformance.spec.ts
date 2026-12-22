@@ -1,0 +1,225 @@
+import { ok } from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from '@rstest/core';
+import {
+  AJV_VERSION,
+  JSON_SCHEMA_CASES,
+  JSON_SCHEMA_TARGETS,
+  TO_JSON_SCHEMA_VERSION,
+  readReport,
+} from './support/json-schema-cases.ts';
+import type { Family, Report, ReportRow, Target } from './support/json-schema-cases.ts';
+import { JSON_SCHEMA_FIXTURE_SOURCE } from './airlocks/json-schema-families-source.ts';
+
+const SCHEMA_DIR = join(import.meta.dirname, '..');
+const TSC_PATH = join(SCHEMA_DIR, '..', '..', 'node_modules', 'typescript-7', 'bin', 'tsc');
+const CHILD_TIMEOUT_MS = 30_000;
+const TYPECHECK_TIMEOUT_MS = 120_000;
+const TARGET_SCHEMAS: Readonly<Record<Target, string>> = {
+  'draft-2020-12': 'https://json-schema.org/draft/2020-12/schema',
+  'draft-07': 'http://json-schema.org/draft-07/schema#',
+};
+
+let fixtureDir: string | undefined;
+let attempted: { readonly report?: Report; readonly failure?: string } | undefined;
+
+function fixture(): string {
+  if (fixtureDir === undefined) {
+    mkdirSync(join(SCHEMA_DIR, 'out-tsc'), { recursive: true });
+    fixtureDir = mkdtempSync(join(SCHEMA_DIR, 'out-tsc', 'json-schema-families-'));
+    writeFileSync(join(fixtureDir, 'families.ts'), JSON_SCHEMA_FIXTURE_SOURCE);
+  }
+  return join(fixtureDir, 'families.ts');
+}
+
+function report(): Report {
+  if (attempted === undefined) {
+    const done = spawnSync(process.execPath, ['--conditions=@better-effect/source', fixture()], {
+      cwd: SCHEMA_DIR,
+      encoding: 'utf8',
+      timeout: CHILD_TIMEOUT_MS,
+      env: { ...process.env, NODE_OPTIONS: '' },
+    });
+    attempted =
+      done.status === 0
+        ? { report: readReport(done.stdout) }
+        : { failure: `${done.stdout}${done.stderr}` };
+  }
+  ok(attempted.report !== undefined, attempted.failure ?? 'fixture returned no report');
+  return attempted.report;
+}
+
+function rowFor(rows: readonly ReportRow[], family: Family, id: string, target: Target): ReportRow {
+  const found = rows.find((row) => row.family === family && row.id === id && row.target === target);
+  ok(found !== undefined, `missing ${family} ${id} ${target}`);
+  return found;
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function bodyOf(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(bodyOf);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== '$schema'));
+}
+
+function acceptanceFor(id: string, family: Family, index: number, fallback: boolean): boolean {
+  const testCase = JSON_SCHEMA_CASES.find((entry) => entry.id === id);
+  return testCase?.sampleAcceptance?.[family]?.[index] ?? fallback;
+}
+
+function assertSamples(
+  testCase: (typeof JSON_SCHEMA_CASES)[number],
+  row: ReportRow,
+  family: Family,
+): void {
+  expect(row.samples).toHaveLength(testCase.samples.length);
+  for (const [index, sample] of row.samples.entries()) {
+    const pinned = testCase.samples[index];
+    ok(pinned !== undefined, `missing pinned sample ${String(index)} for ${testCase.id}`);
+    expect(sample.value).toEqual(pinned.value);
+    expect(sample.valid).toBe(acceptanceFor(testCase.id, family, index, pinned.accepted));
+    if (!sample.valid) continue;
+    expect(sample.matches).toBe(!(family === 'valibot' && testCase.id === 'JS02' && index === 0));
+  }
+}
+
+function assertDocument(row: ReportRow, target: Target, expected: unknown): void {
+  expect(row.built).toBe(row.strict.kind !== 'build-error');
+  if (!row.built) return;
+  expect(bodyOf(row.document)).toEqual(expected);
+  expect(isRecord(row.document) && row.document['$schema']).toBe(TARGET_SCHEMAS[target]);
+}
+
+function assertPattern(row: ReportRow): void {
+  expect(isRecord(row.document) && typeof row.document['pattern'] === 'string').toBe(true);
+}
+
+function assertCase(testCase: (typeof JSON_SCHEMA_CASES)[number]): void {
+  const { rows } = report();
+  for (const family of testCase.families) {
+    for (const target of JSON_SCHEMA_TARGETS) {
+      const row = rowFor(rows, family, testCase.id, target);
+      const expected =
+        testCase.expected[family][target] ?? testCase.expected[family]['draft-2020-12'];
+      const strict = testCase.strict[family];
+      expect(row.strict).toEqual(strict);
+      assertDocument(row, target, expected);
+      if (testCase.id === 'JS09' && family === 'zod' && row.built) assertPattern(row);
+      expect(row.compileErrors ?? []).toHaveLength(testCase.id === 'JS14' ? 2 : 0);
+      assertSamples(testCase, row, family);
+    }
+  }
+}
+
+function readme(): string {
+  return readFileSync(join(SCHEMA_DIR, 'README.md'), 'utf8').replaceAll('\r\n', '\n');
+}
+
+function section(text: string, heading: string): string {
+  const lines = text.split('\n');
+  const start = lines.indexOf(heading);
+  expect(start, `README.md has no ${heading} heading`).toBeGreaterThanOrEqual(0);
+  const level = /^#+/.exec(heading)?.[0].length ?? 0;
+  const tail = lines.slice(start + 1);
+  const end = tail.findIndex((line) => (/^#+/.exec(line)?.[0].length ?? level + 1) <= level);
+  return (end < 0 ? tail : tail.slice(0, end)).join('\n');
+}
+
+function readSection(text: string, name: string): Readonly<Record<string, unknown>> {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) return {};
+  const value = parsed[name];
+  return isRecord(value) ? value : {};
+}
+
+afterAll(() => {
+  if (fixtureDir !== undefined) rmSync(fixtureDir, { recursive: true, force: true });
+});
+
+describe('JSON Schema conformance', () => {
+  for (const testCase of JSON_SCHEMA_CASES) {
+    it(`[${testCase.id}] [${testCase.source}] ${testCase.title} matches every available family and dialect`, () => {
+      expect(() => {
+        assertCase(testCase);
+      }).not.toThrow();
+    });
+  }
+
+  it('[JS17] [B-Schema-schema06-03] decode and jsonSchema accept each family wrapper on the same object', () => {
+    expect(report().shared).toEqual([
+      { family: 'zod', works: true },
+      { family: 'zod-mini', works: true },
+      { family: 'valibot', works: true },
+    ]);
+    expect(report().bareErrors.map((entry) => entry.name)).toEqual(['TypeError', 'TypeError']);
+    expect(report().bareErrors[0]?.message).toBe(
+      "jsonSchema: the 'zod' validator does not implement Standard JSON Schema",
+    );
+    expect(report().bareErrors[1]?.message).toBe(
+      "jsonSchema: the 'valibot' validator does not implement Standard JSON Schema",
+    );
+  });
+
+  it('[JS18] [D-33] the schema manifest pins both compiler packages as development dependencies', () => {
+    const manifest: unknown = JSON.parse(readFileSync(join(SCHEMA_DIR, 'package.json'), 'utf8'));
+    const devDependencies = readSection(JSON.stringify(manifest), 'devDependencies');
+    expect(devDependencies['@valibot/to-json-schema']).toBe(TO_JSON_SCHEMA_VERSION);
+    expect(devDependencies['ajv']).toBe(AJV_VERSION);
+    for (const sectionName of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+      const sectionValue = readSection(JSON.stringify(manifest), sectionName);
+      expect(sectionValue).not.toHaveProperty('@valibot/to-json-schema');
+      expect(sectionValue).not.toHaveProperty('ajv');
+    }
+  });
+
+  it(
+    '[JS19] [D-33] the fixture typechecks with the repository strict compiler flags',
+    () => {
+      const config = join(fixtureDir ?? dirnameFixture(), 'tsconfig.fixture.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          extends: '../../../../tsconfig.base.json',
+          compilerOptions: {
+            noEmit: true,
+            types: ['node'],
+            composite: false,
+            declaration: false,
+            declarationMap: false,
+            emitDeclarationOnly: false,
+            isolatedDeclarations: false,
+            rootDir: '../../../..',
+          },
+          files: ['families.ts'],
+        }),
+      );
+      const done = spawnSync(process.execPath, [TSC_PATH, '-p', config], {
+        cwd: SCHEMA_DIR,
+        encoding: 'utf8',
+        timeout: TYPECHECK_TIMEOUT_MS,
+      });
+      expect(done.status, `${done.stdout}${done.stderr}`).toBe(0);
+    },
+    TYPECHECK_TIMEOUT_MS,
+  );
+
+  it('[JS20] [D-33] the README documents both wrappers and the pinned string length caveat', () => {
+    const text = readme();
+    const jsonSchemaSection = section(text, '## JSON Schema');
+    expect(text.indexOf('## JSON Schema')).toBeGreaterThan(text.indexOf('## Validators'));
+    expect(jsonSchemaSection).toContain('jsonSchema(toJSONSchema(schema))');
+    expect(jsonSchemaSection).toContain('toStandardJsonSchema(schema)');
+    expect(jsonSchemaSection).toContain(TO_JSON_SCHEMA_VERSION);
+    expect(jsonSchemaSection).toContain('UTF-16');
+    expect(jsonSchemaSection).toContain('😀');
+  });
+});
+
+function dirnameFixture(): string {
+  return fixture().replace(/\/families\.ts$/, '');
+}
