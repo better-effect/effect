@@ -7,7 +7,12 @@ export {
   tokenOf,
 } from './airlocks/gh.ts';
 export type { GhOptions } from './airlocks/gh.ts';
-export { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from './author-trust.ts';
+export {
+  isTrustedAuthor,
+  NO_TRUSTED_LOGINS,
+  TRUSTED_ASSOCIATIONS,
+  withOwnLogin,
+} from './author-trust.ts';
 export type { AuthorTrust } from './author-trust.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';

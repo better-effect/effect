@@ -21,3 +21,7 @@ export function isTrustedAuthor(
   const login = author.login.toLowerCase();
   return trust.trustedLogins.some((listed) => listed.toLowerCase() === login);
 }
+
+export function withOwnLogin(trust: AuthorTrust, login: string): AuthorTrust {
+  return login === '' ? trust : { trustedLogins: [...trust.trustedLogins, login] };
+}

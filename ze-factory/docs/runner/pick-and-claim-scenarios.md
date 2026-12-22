@@ -47,12 +47,12 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 
 ## Step 4: claim
 
-| Scenario                                               | Kind        | Handled by                                | End state                                                                | Test             |
-| ------------------------------------------------------ | ----------- | ----------------------------------------- | ------------------------------------------------------------------------ | ---------------- |
-| The post is unclear, the read back fails, no beat runs | exceptional | `ClaimTick.resumed` (WP1 starts the beat) | the beat runs and the slot goes on                                       | ADCA-79, ADCA-90 |
-| A crash before `ref-created`                           | exceptional | not done                                  | a quarantined ref. A person or the heal pass deletes it                  | ADRC-12          |
-| A ref `claim/job-<job>`                                | valid       | the name check of the ref                 | ignored                                                                  | PK-40            |
-| The own claim marker reads as untrusted                | exceptional | `claim` after the read back               | the claim is given back, and the event `own-marker-untrusted` is written | ADCL-52          |
+| Scenario                                               | Kind        | Handled by                                | End state                                                                                                       | Test             |
+| ------------------------------------------------------ | ----------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------- |
+| The post is unclear, the read back fails, no beat runs | exceptional | `ClaimTick.resumed` (WP1 starts the beat) | the beat runs and the slot goes on                                                                              | ADCA-79, ADCA-90 |
+| A crash before `ref-created`                           | exceptional | not done                                  | a quarantined ref. A person or the heal pass deletes it                                                         | ADRC-12          |
+| A ref `claim/job-<job>`                                | valid       | the name check of the ref                 | ignored                                                                                                         | PK-40            |
+| The own claim marker reads as untrusted                | exceptional | `claim` after the read back               | the own comment is deleted, the ref is given back, one event is written, and no slot claims again in that start | ADCL-52, ADCA-92 |
 
 ## Step 5: the holder and the beat
 
@@ -65,13 +65,13 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 
 ## Step 6: takeover and escalation
 
-| Scenario                                                 | Kind        | Handled by                         | End state                                                                        | Test             |
-| -------------------------------------------------------- | ----------- | ---------------------------------- | -------------------------------------------------------------------------------- | ---------------- |
-| The runs of an item keep expiring                        | exceptional | `escalationCheck`                  | `wait:owner` after 3 expired or failed runs in 7 days                            | ADES-02          |
-| A transient failure                                      | invalid     | `escalationCheck`                  | it counts for nothing                                                            | ADES-03          |
-| A person removes the label                               | valid       | the newest escalation of the stage | earlier failures count no more                                                   | ADES-04          |
-| The released marker posts and the ref delete fails       | exceptional | `takeOverExpired`                  | the answer is `unknown`. A later pass clears the released ref                    | ADCL-53          |
-| The label or the comment of an escalation fails to write | exceptional | `escalateItem`                     | the event `escalation-failed` or `escalation-note-failed`. The next tick repeats | ADES-06, ADES-07 |
+| Scenario                                                 | Kind        | Handled by                             | End state                                                                                                                                                       | Test             |
+| -------------------------------------------------------- | ----------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| The runs of an item keep expiring                        | exceptional | `escalationCheck`                      | `wait:owner` after 3 expired or failed runs in 7 days                                                                                                           | ADES-02          |
+| A failed run with a transient or director-side cause     | invalid     | `escalationCheck` with the trace class | it counts for nothing                                                                                                                                           | ADES-03, ADES-13 |
+| A person removes the label                               | valid       | the newest escalation of the stage     | earlier failures count no more                                                                                                                                  | ADES-04          |
+| The released marker posts and the ref delete fails       | exceptional | `takeOverExpired`                      | the answer is `unknown`. A later pass clears the released ref                                                                                                   | ADCL-53          |
+| The label or the comment of an escalation fails to write | exceptional | `escalateItem`                         | a failed label: the event `escalation-failed` and a retry at the next tick. A failed note: the event `escalation-note-failed`, the label stands, no second note | ADES-06, ADES-07 |
 
 ## Step 7: the cooldown and the counts
 
@@ -85,11 +85,12 @@ Packages: `ze-factory/support/pick` and `ze-factory/domain/claims`. Each table l
 
 ## Step 8: the stage rebuild
 
-| Scenario                                       | Kind        | Handled by     | End state                                            | Test             |
-| ---------------------------------------------- | ----------- | -------------- | ---------------------------------------------------- | ---------------- |
-| No slot is free, or a hold stands              | exceptional | `timedRebuild` | a repair within 10 minutes, and none under a hold    | ADSR-32, ADSR-33 |
-| The board read of the timed rebuild fails      | exceptional | `timedRebuild` | the event `stage-rebuild-board-failed`. No pick time | ADSR-34          |
-| A PR of an outsider with `Closes #n` on line 1 | valid       | `pullsByIssue` | no stage label unless the branch is `issue-<n>`      | ADSR-30          |
+| Scenario                                       | Kind        | Handled by                          | End state                                            | Test                  |
+| ---------------------------------------------- | ----------- | ----------------------------------- | ---------------------------------------------------- | --------------------- |
+| No slot is free, or a hold stands              | exceptional | `timedRebuild`                      | a repair within 10 minutes, and none under a hold    | ADSR-32, ADSR-33      |
+| The board read of the timed rebuild fails      | exceptional | `timedRebuild`                      | the event `stage-rebuild-board-failed`. No pick time | ADSR-34               |
+| A PR of an outsider with `Closes #n` on line 1 | valid       | `pullsByIssue`                      | no stage label unless the branch is `issue-<n>`      | ADSR-30               |
+| A PR from a fork on the branch `issue-<n>`     | invalid     | `issueOfPull` with `sameRepository` | no stage label, and never the PR of the item         | ADSR-35, PK-86, PK-87 |
 
 ## Step 9: continue a paused run
 

@@ -1,7 +1,16 @@
 import { describe, expect, it } from '@rstest/core';
 import { op, run as runOp } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { candidates, choose, closesLineOf, issueOfPull, pullsByIssue } from '../src/index.ts';
+import {
+  NO_TRUSTED_LOGINS,
+  candidates,
+  choose,
+  closesLineOf,
+  isTrustedAuthor,
+  issueOfPull,
+  pullsByIssue,
+  withOwnLogin,
+} from '../src/index.ts';
 import type { Board, Comment, Details, Issue, PullRequest, Worker } from '../src/index.ts';
 import { valueOf } from './support/results.ts';
 
@@ -128,6 +137,14 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     expect(pullsByIssue([fork]).get(5)).toBeUndefined();
     const listed = candidates(board([issue(5, ['stage:red'])], [fork]), WORKER);
     expect(listed[0]?.pull).toBeUndefined();
+  });
+
+  it('[PK-89] withOwnLogin trusts the login of the runner with any association, keeps the listed logins, and an empty login adds nothing (valid, invalid)', () => {
+    const own = withOwnLogin({ trustedLogins: ['bot'] }, 'Runner');
+    expect(isTrustedAuthor({ login: 'runner', association: 'NONE' }, own)).toBe(true);
+    expect(isTrustedAuthor({ login: 'bot', association: 'NONE' }, own)).toBe(true);
+    expect(isTrustedAuthor({ login: 'other', association: 'NONE' }, own)).toBe(false);
+    expect(withOwnLogin(NO_TRUSTED_LOGINS, '')).toBe(NO_TRUSTED_LOGINS);
   });
 
   it('[PK-84] a forged CLAIM comment does not make the line live in the pick (invalid)', async () => {
