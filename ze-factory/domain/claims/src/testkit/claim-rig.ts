@@ -45,6 +45,7 @@ export const WORKER: SlotWorker = Object.freeze({
 export const OTHER_AGENT = 'octo/mbp/mbp-worker-2';
 export const OTHER_RUN = `${OTHER_AGENT}@20261218T083000Z`;
 export const LIVE_LEASE = '2026-12-18T10:30:00Z';
+export const BEAT_AT = '2026-12-18T09:50:00Z';
 export const EXPIRED_LEASE = '2026-12-18T09:00:00Z';
 
 export interface Rig {
@@ -109,13 +110,14 @@ export function comment(
   createdAt: string,
   body: string,
   author = 'octo',
+  updatedAt = createdAt,
 ): TrackerComment {
   return {
     id,
     url: `https://github.com/${SAMPLE_REPOSITORY}/issues/7#issuecomment-${String(id)}`,
     author,
     createdAt,
-    updatedAt: createdAt,
+    updatedAt,
     body,
     trusted: true,
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { op, panic } from '@better-effect/kernel';
 import {
   clearReleasedRef,
   claimItem,
@@ -12,7 +12,7 @@ import {
 } from '../src/claim.ts';
 import type { ClaimInput, ClaimResult } from '../src/claim.ts';
 import { markersOf } from '../src/claim-io.ts';
-import type { PullSnapshot } from '@better-effect/zf-model';
+import type { PullSnapshot, TrackerComment, TrackerError } from '@better-effect/zf-model';
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { isoOf, runIDOf } from '@better-effect/zf-model';
@@ -115,6 +115,7 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       'comments',
       'postComment',
       'assign',
+      'comments',
       'claimRefs',
     ]);
     expect(atCreate.slots[0]?.run?.claimCommentId).toBeNull();
@@ -306,6 +307,38 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       step: 'write-tests',
       head: 'e'.repeat(40),
     });
+  });
+
+  it('[ADCL-54] a continuation after a restart starts at the paused count of the markers, and with no paused trace of the agent at 0 (valid, exceptional)', async () => {
+    const old = comment(
+      500,
+      EXPIRED_AT,
+      claimBody({
+        stage: 'red',
+        worker: SAMPLE_AGENT,
+        run: `${SAMPLE_AGENT}@20261218T083000Z`,
+        leaseUntil: LIVE_LEASE,
+        step: 'write-tests',
+        head: 'e'.repeat(40),
+      }),
+    );
+    const traceOf = (id: number, outcome: string, worker = SAMPLE_AGENT) =>
+      comment(
+        id,
+        EXPIRED_AT,
+        `TRACE worker=${worker} model=m run=${SAMPLE_AGENT}@${String(id)} outcome=${outcome} off-path=0 tokens=1 cost=0\nread: x`,
+      );
+    const marker = markersOf([old])[0];
+    if (marker?.kind !== 'claim') return panic(new Error('no claim'));
+    const roundsOf = async (comments: readonly TrackerComment[]): Promise<number | undefined> => {
+      const r = rig({ comments: { [ISSUE]: [old] }, refs: [REF] });
+      const snapshot = sampleSnapshot({ issueComments: comments });
+      await continuePaused(r.ports, { ...input({ snapshot }), old: marker })({});
+      return r.cell.get().slots.find((slot) => slot.slot === SAMPLE_SLOT)?.run?.pausedRounds;
+    };
+    expect(await roundsOf([old, traceOf(501, 'paused'), traceOf(502, 'paused')])).toBe(2);
+    expect(await roundsOf([old, traceOf(501, 'paused'), traceOf(502, 'failed')])).toBe(0);
+    expect(await roundsOf([old])).toBe(0);
   });
 
   it('[ADCL-10] a refused create (422) is a rejected line: no delete, no marker, the slot has no run', async () => {
@@ -714,5 +747,46 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(run?.runId).toBe(runIDOf(SAMPLE_AGENT, tick));
     expect(run?.phaseAt).toBe(isoOf(SAMPLE_TIME));
     expect(run?.timing?.steps).toStrictEqual([{ step: 'claim-an-item', at: isoOf(SAMPLE_TIME) }]);
+  });
+
+  it('[ADCL-52] the own claim marker that reads back as untrusted abandons the claim, deletes the own comment, gives the ref back and writes own-marker-untrusted once for the claim (exceptional)', async () => {
+    const r = rig();
+    const tracker = {
+      ...r.ports.tracker,
+      comments: (issue: number) =>
+        op<{ errors: TrackerError }>('untrusted-comments')(async (ctx) => {
+          const read = await ctx.use(r.tracker.comments(issue));
+          return read.map((each) => ({ ...each, trusted: false }));
+        }),
+    };
+    const result = await claimItem({ ...r.ports, tracker }, input())({});
+    expect(result.kind === 'ok' ? result.value : undefined).toStrictEqual({
+      kind: 'own-untrusted',
+      why: 'the login of this runner reads as untrusted: add it to trustedLogins',
+    });
+    expect(r.tracker.refs()).toStrictEqual([]);
+    expect(r.tracker.commentsOf(ISSUE)).toStrictEqual([]);
+    expect(r.cell.get().slots[0]?.run).toBeNull();
+    expect(r.log.events.filter((each) => each.event === 'own-marker-untrusted')).toHaveLength(1);
+  });
+
+  it('[ADCL-53] a takeover whose ref delete fails after the released marker answers unknown, and the next pass clears the released ref (exceptional)', async () => {
+    const r = withExpired();
+    r.tracker.failNext('deleteRef', 'permission-denied');
+    const first = await takeOverExpired(r.ports, {
+      ...input({ mode: 'takeover' }),
+      expired: expiredClaim(),
+    })({});
+    expect(first).toStrictEqual({ kind: 'ok', value: 'unknown' });
+    expect(r.tracker.refs()).toStrictEqual([REF]);
+    expect(markersOf(r.tracker.commentsOf(ISSUE)).map((marker) => marker.kind)).toStrictEqual([
+      'claim',
+      'released',
+    ]);
+    const next = await clearReleasedRef(r.ports, { issue: ISSUE, state: 'red', seenClaimId: 500 })(
+      {},
+    );
+    expect(next).toStrictEqual({ kind: 'ok', value: 'go' });
+    expect(r.tracker.refs()).toStrictEqual([]);
   });
 });

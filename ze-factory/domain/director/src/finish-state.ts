@@ -5,6 +5,7 @@ import {
   directorFailuresAfter,
   failureExpired,
   isDirectorSideCause,
+  isTransientCause,
   isoOf,
 } from '@better-effect/zf-model';
 
@@ -92,25 +93,28 @@ function staleCount(old: Cooldown | undefined, end: AfterEnd, times: Times): boo
   return failureExpired(old, window) || (old.stage !== undefined && old.stage !== end.stage);
 }
 
+function directorAfter(
+  director: Cooldown['director'],
+  end: AfterEnd,
+  times: Times,
+): Cooldown['director'] {
+  if (end.outcome !== 'failed') return undefined;
+  const { cause } = end;
+  if (cause === undefined || isTransientCause(cause)) return director;
+  const moment = { now: times.now, ms: times.failureWindowMs, stage: end.stage };
+  return directorFailuresAfter(director, cause, moment);
+}
+
 function failuresOf(old: Cooldown | undefined, end: AfterEnd, times: Times): Counted {
   const kept = staleCount(old, end, times) ? undefined : old;
   const failures = kept?.failures ?? 0;
-  const at = { failedAt: kept?.failedAt, stage: kept?.stage };
-  const director = old?.director;
   if (countsAsModelFailure(end)) {
-    return counted({
-      failures: failures + 1,
-      failedAt: isoOf(times.now),
-      stage: end.stage,
-      director,
-    });
+    const director = old?.director;
+    const stamp = { failedAt: isoOf(times.now), stage: end.stage };
+    return counted({ failures: failures + 1, ...stamp, director });
   }
-  const failedCause = end.outcome === 'failed' ? end.cause : undefined;
-  return counted({
-    failures,
-    ...at,
-    director: failedCause === undefined ? director : directorFailuresAfter(director, failedCause),
-  });
+  const at = { failedAt: kept?.failedAt, stage: kept?.stage };
+  return counted({ failures, ...at, director: directorAfter(old?.director, end, times) });
 }
 
 function resetCount(
@@ -127,7 +131,7 @@ function resetCount(
             failures: 0,
             failedAt: undefined,
             stage: undefined,
-            director: cooldown.director,
+            director: undefined,
           }),
         }
       : cooldown,
@@ -165,7 +169,7 @@ function cooldownsOf(
 function slotFailureOf(end: AfterEnd, before: number): number {
   if (end.outcome === 'stopped') return before;
   if (end.outcome !== 'failed') return 0;
-  return end.cause === STOP_CAUSE ? before : before + 1;
+  return end.cause === STOP_CAUSE || isTransientCause(end.cause) ? before : before + 1;
 }
 
 export function afterRun(

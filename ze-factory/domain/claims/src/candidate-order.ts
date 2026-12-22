@@ -84,13 +84,20 @@ function movedLabel(cooldown: Cooldown, line: Pick): boolean {
   return cooldown.stage !== undefined && cooldown.stage !== line.state;
 }
 
+function afterMove(cooldown: Cooldown, line: Pick): Cooldown {
+  const model = movedLabel(cooldown, line) ? { ...cooldown, failures: 0 } : cooldown;
+  const { director, ...rest } = model;
+  const moved = director?.stage !== undefined && director.stage !== line.state;
+  return moved ? rest : model;
+}
+
 function cooldownSkip(line: Pick, state: DirectorState, window: FailureWindow): Skip | undefined {
   const cooldown = state.cooldowns.find((each) => each.issue === line.number);
   if (cooldown === undefined) return undefined;
   const why =
     Date.parse(cooldown.until) > window.now
       ? `cooldown until ${cooldown.until}`
-      : skipWhyOf(movedLabel(cooldown, line) ? { ...cooldown, failures: 0 } : cooldown, window);
+      : skipWhyOf(afterMove(cooldown, line), window);
   return why === undefined ? undefined : skipOf('cooldown', why);
 }
 

@@ -10,7 +10,7 @@ import type {
   RunRecord,
   SlotRecord,
 } from '@better-effect/zf-model';
-import { jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
+import { LEASE_CAP_FACTOR, jobLeaseLine, parseJobLease } from '@better-effect/zf-process-rules';
 import type { ClaimRefsPort, GitPort, IssueTrackerPort, Log } from '@better-effect/zf-ports';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
@@ -138,6 +138,7 @@ export function leasesOf(
   now: number,
 ): readonly JobLease[] {
   return comments.flatMap((comment): readonly JobLease[] => {
+    if (!comment.trusted) return [];
     if (Date.parse(comment.updatedAt) < now - LEASE_WINDOW_MS) return [];
     const fields = parseJobLease(comment.body);
     if (fields === undefined) return [];
@@ -169,7 +170,9 @@ export function newestLease(leases: readonly JobLease[], job: JobName): JobLease
 }
 
 export function isLive(lease: JobLease | undefined, now: number): boolean {
-  return lease !== undefined && Date.parse(lease.leaseUntil) > now;
+  if (lease === undefined) return false;
+  const cap = Date.parse(lease.updatedAt) + LEASE_CAP_FACTOR * LEASE_MS;
+  return Math.min(Date.parse(lease.leaseUntil), cap) > now;
 }
 
 export function olderLease(a: JobLease, b: JobLease): boolean {
@@ -195,11 +198,12 @@ export function takeDecision(input: {
   readonly leases: readonly JobLease[];
   readonly self: LeaseSelf;
   readonly now: number;
+  readonly ownLeaseID: number | undefined;
 }): TakeDecision {
   const { leases, self, now } = input;
   const newest = newestLease(leases, self.job);
   if (newest !== undefined && isLive(newest, now)) {
-    return newest.holder === self.agentId
+    return newest.holder === self.agentId && newest.id === input.ownLeaseID
       ? { kind: 'adopt', lease: newest }
       : { kind: 'standby', why: 'held', lease: newest };
   }

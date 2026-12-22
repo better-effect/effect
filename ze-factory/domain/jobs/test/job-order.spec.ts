@@ -58,6 +58,7 @@ const INPUT: JobOrderInput = {
   runDir: RUN_DIR,
   mainClone: '/work/effect',
   taskFile: 'process/tasks/sweep.md',
+  passEndsAt: '2026-12-18T10:30:00Z',
 };
 
 function result(patch: Record<string, unknown> = {}): string {
@@ -175,14 +176,28 @@ describe('job-order: unit tests generated from this BDD description: Feature: a 
     expect(text).toContain('You are sweep octo/mbp/mbp-sweep, model claude-sonnet-5-5.');
   });
 
-  it('[JOR-15] the rules of the session host stand as rule 8 and each further host rule gets the next number (valid)', () => {
+  it('[JOR-15] the rules of the session host stand as rule 10 and each further host rule gets the next number (valid)', () => {
     const text = jobOrderText(INPUT, CONFIG.hostRules);
-    expect(text).toContain('8. Do not touch a terminal of the session host that you did not open.');
+    expect(text).toContain(
+      '10. Do not touch a terminal of the session host that you did not open.',
+    );
     const two = jobOrderText(INPUT, ['first host rule', 'second host rule']);
-    expect(two).toContain('8. first host rule\n9. second host rule\n');
+    expect(two).toContain('10. first host rule\n11. second host rule\n');
     const none = jobOrderText(INPUT, []);
-    expect(none).not.toContain('8. ');
-    expect(none).toContain('7. Write files only in');
+    expect(none).not.toContain('10. ');
+    expect(none).toContain('9. Each tracker write of your task');
+  });
+
+  it('[JOR-30] rule 8 names the end of the pass as an ISO time and says that the runner cuts the pass then (valid)', () => {
+    const text = jobOrderText(INPUT, []);
+    expect(text).toContain('8. Your pass ends at 2026-12-18T10:30:00Z. The runner cuts it then.\n');
+  });
+
+  it('[JOR-31] rule 9 tells the job to make each tracker write safe to repeat (valid)', () => {
+    const text = jobOrderText(INPUT, []);
+    expect(text).toContain(
+      '9. Each tracker write of your task must be safe to repeat: read first, and skip a write that stands. A pass can be cut at its end. The next pass of the job repeats the steps, and so it finishes a cut write.\n',
+    );
   });
 
   it('[JOR-02] jobLine for each job holds the phrase, the request and the proof (valid)', () => {

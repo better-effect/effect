@@ -9,6 +9,7 @@ import { claimForFreeSlots } from '../src/candidates.ts';
 import type { ClaimTick } from '../src/claim-types.ts';
 import type { SlotPass } from '../src/slot-pass.ts';
 import {
+  BEAT_AT,
   LIVE_LEASE,
   OTHER_AGENT,
   OTHER_RUN,
@@ -27,6 +28,7 @@ import {
   sampleSnapshot,
   sampleState,
   sampleVendorPolicy,
+  SAMPLE_REPOSITORY,
 } from '@better-effect/zf-testkit';
 
 const PAST_AT = '2026-12-18T08:30:00Z';
@@ -59,6 +61,8 @@ function inputOf(patch: Partial<CheckInput> = {}): CheckInput {
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
+    repository: SAMPLE_REPOSITORY,
+    leaseMs: 1_800_000,
     ...patch,
   };
 }
@@ -82,6 +86,8 @@ describe('candidate skips: unit tests generated from this BDD description: Given
       500,
       PAST_AT,
       claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE }),
+      'octo',
+      BEAT_AT,
     );
     const parked = comment(
       501,
@@ -210,6 +216,29 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     ]);
   });
 
+  it('[ADCA-84] a decision in approval that models decided blocks no state, and the same decision with no decided-by:models label blocks a review state (valid, invalid)', async () => {
+    const decided = {
+      number: 9,
+      open: true,
+      labels: ['kind:decision', 'stage:approval', 'decided-by:models'],
+    };
+    const person = { number: 9, open: true, labels: ['kind:decision', 'stage:approval'] };
+    const review = { ...inputOf().line, state: 'plan-review' };
+    const reviewIssue = (blockers: (typeof decided)[]) =>
+      withIssue(['stage:plan-review'], { blockers });
+    expect((await checked({ line: review, snapshot: reviewIssue([decided]) })).kind).not.toBe(
+      'skip',
+    );
+    expect(await checked({ line: review, snapshot: reviewIssue([person]) })).toStrictEqual({
+      kind: 'skip',
+      code: 'blocker',
+      why: 'open blocker in a review state',
+    });
+    expect(
+      (await checked({ snapshot: withIssue(['stage:red'], { blockers: [decided] }) })).kind,
+    ).not.toBe('skip');
+  });
+
   it('[ADCA-47] a fresh refusal of the models policy is vendor-rule, a Depends on gap is blocker, a failed dependency repair is unknown, and a released ref that waits is claim-ref (valid, invalid)', async () => {
     const plan = comment(
       400,
@@ -223,6 +252,7 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     });
     expect(policy).toStrictEqual({
       kind: 'skip',
+      scope: 'worker',
       code: 'vendor-rule',
       why: 'plan of claude goes to gpt',
     });

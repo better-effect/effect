@@ -55,6 +55,7 @@ export interface JobOrderInput {
   readonly runDir: string;
   readonly mainClone: string;
   readonly taskFile: string;
+  readonly passEndsAt: string;
 }
 export type ReportOut =
   | { readonly ok: true; readonly text: string; readonly json: unknown }
@@ -114,7 +115,9 @@ export function jobOrderText(input: JobOrderInput, hostRules: readonly string[])
     '5. Do not claim, beat or release an item. Never change or delete a ref claim/job-*.',
     '6. Write your note as the task says.',
     `7. Write files only in ${runDir}, and in a worktree only when your task says so.`,
-    ...hostRules.map((rule, at) => `${String(8 + at)}. ${rule}`),
+    `8. Your pass ends at ${input.passEndsAt}. The runner cuts it then.`,
+    '9. Each tracker write of your task must be safe to repeat: read first, and skip a write that stands. A pass can be cut at its end. The next pass of the job repeats the steps, and so it finishes a cut write.',
+    ...hostRules.map((rule, at) => `${String(10 + at)}. ${rule}`),
     '',
     '## How you end',
     `Write ${runDir}/${RUN_FILES.resultTemp}, then rename it to ${runDir}/${RUN_FILES.result}:`,

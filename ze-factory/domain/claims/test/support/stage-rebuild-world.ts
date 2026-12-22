@@ -42,6 +42,7 @@ export function boardPull(
     labels: [],
     updatedAt: 'p1',
     trusted: true,
+    sameRepository: true,
     ...patch,
   };
 }

@@ -1,18 +1,24 @@
 import { timeout } from '@better-effect/core';
-import { op, settle } from '@better-effect/kernel';
+import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GhRateLimitError, choose } from '@better-effect/tools-pick';
 import type { Pick } from '@better-effect/tools-pick';
 import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
-import { noteOnce, walkLines, wipOf, workerOf } from './candidate-walk.ts';
+import { noteOnce } from './candidate-skip.ts';
+import { walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
-import { isoOf, runIDOf } from '@better-effect/zf-model';
+import { clampCooldowns, isoOf, runIDOf } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
-import { rebuildStageViews, STAGE_BUSY_CAP, STAGE_BUSY_LIMIT_MS } from './stage-rebuild.ts';
+import {
+  rebuildStageViews,
+  STAGE_BUSY_CAP,
+  STAGE_BUSY_LIMIT_MS,
+  STAGE_REBUILD_EVERY_MS,
+} from './stage-rebuild.ts';
 import type { SlotWalk } from './candidate-walk.ts';
 import type { Claimed, ClaimTick } from './claim-types.ts';
 
@@ -80,6 +86,44 @@ function earliestDeferral(ports: CandidatePorts, picks: readonly Pick[], now: nu
   return Math.min(Number.POSITIVE_INFINITY, ...times);
 }
 
+function clampTick(ports: CandidatePorts, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('candidate-clamp-cooldowns')(async (ctx) => {
+    const times = {
+      cooldownMs: ports.limits.itemCooldown,
+      failureWindowMs: ports.limits.itemFailureWindow,
+    };
+    const before = ports.state.get().cooldowns;
+    const after = clampCooldowns(before, now, times);
+    if (JSON.stringify(after) === JSON.stringify(before)) return;
+    await ctx.use(ports.state.update((state) => ({ ...state, cooldowns: after })));
+  });
+}
+
+function timedRebuild(ports: CandidatePorts, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('candidate-timed-rebuild')(async (ctx) => {
+    const { rebuild } = ports.memory;
+    if (rebuild.at === 0) rebuild.at = now;
+    if (now - rebuild.at < STAGE_REBUILD_EVERY_MS) return;
+    rebuild.at = now;
+    const read = await ctx.use(settle(timeout(ports.source.board(now), BOARD_LIMIT_MS)));
+    switch (read.kind) {
+      case 'ok':
+        await ctx.use(
+          rebuildStageViews(ports, read.value.board, STAGE_BUSY_LIMIT_MS, STAGE_BUSY_CAP),
+        );
+        return;
+      case 'failure':
+      case 'defect':
+        ports.log.event({ event: 'stage-rebuild-board-failed', detail: { reason: read.kind } });
+        return;
+      case 'aborted':
+        return panic(causeOf(read));
+      default:
+        return read satisfies never;
+    }
+  });
+}
+
 function room(state: DirectorState): boolean {
   return state.caps.maxItems === null || state.counters.runs < state.caps.maxItems;
 }
@@ -141,6 +185,7 @@ function serveSlot(
     const chosen = await ctx.use(
       choose(shared.board, workerOf(slot, ports.policy), shared.details, PICK_LIMIT),
     );
+    if (shared.keepGoing?.() === false) return { kind: 'cut' };
     const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);
     for (const number of missingFirst(picks, ports.first)) {
       noteOnce(ports, `first-${slot.slot}-${String(number)}`, () => {
@@ -165,6 +210,24 @@ function serveSlot(
   });
 }
 
+function outageTick(
+  ports: CandidatePorts,
+  input: {
+    readonly shared: Shared;
+    readonly free: readonly SlotRecord[];
+    readonly claimed: readonly Claimed[];
+    readonly idle: readonly string[];
+    readonly failure: 'outage' | 'rate-limited';
+  },
+): Op<ClaimTick, StateError> {
+  return op<{ errors: StateError }>('candidate-outage-tick')(async (ctx) => {
+    const { claimed, idle, failure } = input;
+    const waiting = input.free.filter((each) => !claimed.some((made) => made.slot === each.slot));
+    await ctx.use(setPickTime(ports, waiting, input.shared.now + ports.limits.breaker));
+    return { claimed, idle, resumed: [], boardFailure: failure, fatal: undefined };
+  });
+}
+
 function serveSlots(
   ports: CandidatePorts,
   shared: Shared,
@@ -175,10 +238,16 @@ function serveSlots(
     const idle: string[] = [];
     for (const slot of free) {
       if (!room(ports.state.get())) break;
+      if (shared.keepGoing?.() === false) break;
       const walked = await ctx.use(serveSlot(ports, shared, slot));
+      if (walked.kind === 'outage') {
+        const done = { claimed, idle, failure: walked.failure };
+        return ctx.use(outageTick(ports, { shared, free, ...done }));
+      }
       if (walked.kind === 'fatal') {
         return { claimed, idle, resumed: [], boardFailure: undefined, fatal: walked.fatal };
       }
+      if (walked.kind === 'cut') break;
       if (walked.kind === 'claimed') claimed.push(walked.claimed);
       if (walked.kind === 'none') idle.push(slot.slot);
     }
@@ -186,23 +255,21 @@ function serveSlots(
   });
 }
 
-export function claimForFreeSlots(
-  ports: CandidatePorts,
-  input: {
-    readonly now: number;
-    readonly exclude: readonly string[];
-    readonly keepGoing?: () => boolean;
-  },
-): Op<ClaimTick, StateError> {
-  return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
-    for (const slot of ports.state.get().slots) {
-      if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
-        await ctx.use(resolvePending(ports, slot));
-      }
-    }
+interface TickInput {
+  readonly now: number;
+  readonly exclude: readonly string[];
+  readonly keepGoing?: () => boolean;
+}
+
+function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateError> {
+  return op<{ errors: StateError }>('candidate-walk-free')(async (ctx) => {
+    await ctx.use(clampTick(ports, input.now));
     if (ports.state.get().hold !== null) return EMPTY;
     const free = await ctx.use(freeSlots(ports, input));
-    if (free.length === 0) return EMPTY;
+    if (free.length === 0) {
+      await ctx.use(timedRebuild(ports, input.now));
+      return EMPTY;
+    }
     const outcome = await ctx.use(readBoard(ports, free, input.now));
     if (outcome.kind === 'failed') return outcome.tick;
     const shared: Shared = {
@@ -211,9 +278,11 @@ export function claimForFreeSlots(
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
+      ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
     };
     const tick = await ctx.use(serveSlots(ports, shared, free));
-    if (tick.fatal === undefined) {
+    if (tick.fatal === undefined && tick.boardFailure === undefined) {
+      ports.memory.rebuild.at = input.now;
       await ctx.use(
         tick.claimed.length === 0
           ? rebuildStageViews(ports, shared.board)
@@ -221,5 +290,22 @@ export function claimForFreeSlots(
       );
     }
     return tick;
+  });
+}
+
+export function claimForFreeSlots(
+  ports: CandidatePorts,
+  input: TickInput,
+): Op<ClaimTick, StateError> {
+  return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
+    const resumed: string[] = [];
+    for (const slot of ports.state.get().slots) {
+      if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
+        const action = await ctx.use(resolvePending(ports, slot));
+        if (action.kind === 'continue') resumed.push(slot.slot);
+      }
+    }
+    const tick = await ctx.use(walkFree(ports, input));
+    return resumed.length === 0 ? tick : { ...tick, resumed };
   });
 }

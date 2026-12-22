@@ -19,6 +19,7 @@ import type { Cooldown } from '@better-effect/zf-model';
 import type { ClaimTick } from '../src/claim-types.ts';
 import {
   EXPIRED_LEASE,
+  BEAT_AT,
   LIVE_LEASE,
   OTHER_AGENT,
   OTHER_RUN,
@@ -43,6 +44,8 @@ import {
   sampleSnapshot,
   sampleState,
   sampleVendorPolicy,
+  SAMPLE_REPOSITORY,
+  samplePull,
 } from '@better-effect/zf-testkit';
 
 const WINDOW = Object.freeze({ now: SAMPLE_TIME, ms: ITEM_FAILURE_WINDOW_MS });
@@ -133,22 +136,22 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(held.resumed).toStrictEqual([]);
   });
 
-  it('[ADCA-91] a keepGoing check that says no changes nothing yet: the tick equals the tick without it (invalid, exceptional)', async () => {
+  it('[ADCA-91] a keepGoing check that says no stops the tick before any line is taken, and one that says yes changes nothing (invalid, valid)', async () => {
     const plain = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
-    const asked = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
-    let calls = 0;
-    const withCheck = await claimForFreeSlots(asked.ports, {
-      now: asked.clock.now(),
+    const stopped = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
+    const never = await claimForFreeSlots(stopped.ports, {
+      now: stopped.clock.now(),
       exclude: [],
-      keepGoing: () => {
-        calls += 1;
-        return false;
-      },
+      keepGoing: () => false,
     })({});
-    const without = await tick(plain);
-    expect(withCheck.kind).toBe('ok');
-    expect(withCheck.kind === 'ok' ? withCheck.value : undefined).toStrictEqual(without);
-    expect(calls).toBe(0);
+    expect(never.kind === 'ok' ? never.value.claimed : undefined).toStrictEqual([]);
+    const yes = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
+    const allowed = await claimForFreeSlots(yes.ports, {
+      now: yes.clock.now(),
+      exclude: [],
+      keepGoing: () => true,
+    })({});
+    expect(allowed.kind === 'ok' ? allowed.value : undefined).toStrictEqual(await tick(plain));
   });
 
   it('[ADCA-04] the --first issues come before the order of the tool', async () => {
@@ -288,6 +291,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
               step: 'write-tests',
               head: 'abc123',
             }),
+            'octo',
+            BEAT_AT,
           ),
           comment(501, '2026-12-18T09:00:00Z', paused),
         ],
@@ -334,6 +339,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
             500,
             LEASE_PAST_AT,
             claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE }),
+            'octo',
+            BEAT_AT,
           ),
           comment(501, '2026-12-18T08:40:00Z', released),
         ],
@@ -364,6 +371,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
             500,
             LEASE_PAST_AT,
             claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE }),
+            'octo',
+            BEAT_AT,
           ),
           comment(501, '2026-12-18T09:55:00Z', released),
         ],
@@ -454,7 +463,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
             until: past,
             why: 'start-exited',
             failures: 0,
-            director: { count: 2, cause: 'start-exited' },
+            director: { count: 2, cause: 'start-exited', at: isoOf(SAMPLE_TIME - 3_600_000) },
           },
         ],
         slots: [sampleSlot()],
@@ -465,6 +474,28 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       `failed 2 runs in 24 hours, pickable again at ${isoOf(SAMPLE_TIME + 82_800_000)}`,
     ]);
     expect(skipsOf(director)).toStrictEqual(['the agent-director failed 2 times: start-exited']);
+  });
+
+  it('[ADCA-96] two director failures in red do not skip the line after a person moved the stage label to plan, and still skip red (valid, invalid)', () => {
+    const cooldown = {
+      issue: 7,
+      until: isoOf(SAMPLE_TIME - 3_600_000),
+      why: 'failed',
+      failures: 0,
+      director: {
+        count: 2,
+        cause: 'start-exited',
+        at: isoOf(SAMPLE_TIME - 3_600_000),
+        stage: 'red',
+      },
+    };
+    const state = sampleState({ cooldowns: [cooldown], slots: [sampleSlot()] });
+    expect(cheapSkip(line({ state: 'red' }), sampleSlot(), state, new Set(), WINDOW)?.code).toBe(
+      'cooldown',
+    );
+    expect(
+      cheapSkip(line({ state: 'plan' }), sampleSlot(), state, new Set(), WINDOW),
+    ).toBeUndefined();
   });
 
   it('[ADCA-15C] one model failure and one director failure are no skip, so the item is claimed, and an item with no failure record is claimed (invalid)', async () => {
@@ -497,7 +528,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
             until,
             why: 'start-exited',
             failures: 0,
-            director: { count: 2, cause: 'start-exited' },
+            director: { count: 2, cause: 'start-exited', at: isoOf(SAMPLE_TIME - 3_600_000) },
           },
         ],
         slots: [sampleSlot()],
@@ -677,6 +708,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
               500,
               LEASE_PAST_AT,
               claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE }),
+              'octo',
+              BEAT_AT,
             ),
             comment(501, '2026-12-18T08:40:00Z', released),
             comment(502, '2026-12-18T08:41:00Z', body),
@@ -695,6 +728,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
             500,
             LEASE_PAST_AT,
             claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE }),
+            'octo',
+            BEAT_AT,
           ),
         ],
       },
@@ -718,6 +753,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
               leaseUntil: LIVE_LEASE,
               worker: SAMPLE_AGENT,
             }),
+            'octo',
+            BEAT_AT,
           ),
         ],
       },
@@ -1006,6 +1043,25 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(bad.kind === 'ok' && bad.value).toMatchObject({ kind: 'failed', read: 'dependencies' });
   });
 
+  it('[ADCA-94] the snapshot board marks the pull as of this repository only when its head repository is this repository (valid, invalid)', () => {
+    const same = snapshotBoard(sampleSnapshot({ pull: samplePull(9) }), 0, {
+      now: SAMPLE_TIME,
+      repository: SAMPLE_REPOSITORY.toUpperCase(),
+    });
+    expect(same.pulls.map((pull) => pull.sameRepository)).toStrictEqual([true]);
+    const fork = snapshotBoard(
+      sampleSnapshot({ pull: samplePull(9, { headRepository: 'evil/fork' }) }),
+      0,
+      { now: SAMPLE_TIME, repository: SAMPLE_REPOSITORY },
+    );
+    expect(fork.pulls.map((pull) => pull.sameRepository)).toStrictEqual([false]);
+    const none = snapshotBoard(sampleSnapshot({ pull: samplePull(9, { headRepository: '' }) }), 0, {
+      now: SAMPLE_TIME,
+      repository: SAMPLE_REPOSITORY,
+    });
+    expect(none.pulls.map((pull) => pull.sameRepository)).toStrictEqual([false]);
+  });
+
   it('[ADCA-37] the snapshot view holds the labels, body, comments and reviews; the board holds the blockers and refs; details sort the comments', async () => {
     const snapshot = sampleSnapshot({
       issueComments: [
@@ -1016,7 +1072,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       claimRefs: ['refs/heads/claim/red-3562'],
     });
     expect(eligibilityView(snapshot).issueComments).toHaveLength(2);
-    const board = snapshotBoard(snapshot, 2, SAMPLE_TIME);
+    const board = snapshotBoard(snapshot, 2, { now: SAMPLE_TIME, repository: SAMPLE_REPOSITORY });
     expect(board.issues[0]).toMatchObject({ blockedBy: 1, blocking: 2 });
     expect(board.claimRefs.has('claim/red-3562')).toBe(true);
     const found = await snapshotDetails(snapshot).comments(3562, undefined)({});
@@ -1077,6 +1133,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       deferral: undefined,
       blocking: 0,
       now: SAMPLE_TIME,
+      leaseMs: 1_800_000,
+      repository: SAMPLE_REPOSITORY,
     };
     const moved = await checkLine(r.ports, base)({});
     expect(moved).toStrictEqual({

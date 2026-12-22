@@ -19,13 +19,14 @@ export interface BoardIssue {
 
 export interface BoardPull {
   readonly number: number;
+  readonly trusted: boolean;
+  readonly sameRepository: boolean;
   readonly draft: boolean;
   readonly branch: string;
   readonly headSha: string;
   readonly body: string;
   readonly labels?: readonly string[];
   readonly updatedAt?: string;
-  readonly trusted: boolean;
 }
 
 export interface BoardComment {

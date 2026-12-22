@@ -24,6 +24,7 @@
   "dependencies": {
     "@better-effect/core": "workspace:*",
     "@better-effect/kernel": "workspace:*",
+    "@better-effect/tools-pick": "workspace:*",
     "@better-effect/zf-model": "workspace:*",
     "@better-effect/zf-ports": "workspace:*",
     "@better-effect/zf-testkit": "workspace:*"

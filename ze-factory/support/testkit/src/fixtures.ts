@@ -89,6 +89,11 @@ export function sampleVendorPolicy(): VendorPolicy {
     vendorOf: (model) => model.split('-')[0],
     sameVendorReviewers: [],
     planReviewerOf: (authorVendor) => (authorVendor === 'claude' ? 'gpt' : 'claude'),
+    vendors: [
+      { prefix: 'gpt-', vendor: 'gpt' },
+      { prefix: 'claude-', vendor: 'claude' },
+      { prefix: 'grok-', vendor: 'grok' },
+    ],
   };
 }
 

@@ -15,6 +15,8 @@ export interface CandidateMemory {
   readonly passes: Map<string, SlotPass>;
   readonly stageSeen: Set<string>;
   readonly stageFailed: Map<string, number>;
+  readonly rebuild: { at: number };
+  readonly own: { untrusted: boolean };
 }
 
 export interface CandidatePorts extends PendingPorts {
@@ -37,5 +39,7 @@ export function createCandidateMemory(): CandidateMemory {
     passes: new Map(),
     stageSeen: new Set(),
     stageFailed: new Map(),
+    rebuild: { at: 0 },
+    own: { untrusted: false },
   };
 }

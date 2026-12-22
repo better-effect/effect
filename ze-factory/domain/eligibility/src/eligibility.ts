@@ -1,5 +1,5 @@
-import { fieldsOf, firstLineOf, wordsOf } from '@better-effect/zf-model';
-import type { Independence, VendorPolicy, WorkState } from '@better-effect/zf-model';
+import { fieldsOf, firstLineOf, isIndependence, wordsOf } from '@better-effect/zf-model';
+import type { VendorPolicy, WorkState } from '@better-effect/zf-model';
 
 export type { Independence, VendorPolicy } from '@better-effect/zf-model';
 export type {
@@ -26,6 +26,9 @@ import type {
   Verdict,
 } from './eligibility-types.ts';
 import { refused } from './eligibility-types.ts';
+import { decideEligibility } from './decide-eligibility.ts';
+
+export { askerVendorOf } from './decide-eligibility.ts';
 
 import {
   AUTHOR_WORDS,
@@ -110,10 +113,6 @@ function isStage(text: string | undefined): text is ReviewStage {
   return text === 'plan-review' || text === 'red-review' || text === 'code-review';
 }
 
-function isIndependence(text: string | undefined): text is Independence {
-  return text === 'cross-vendor' || text === 'same-vendor' || text === 'granted';
-}
-
 function stageBefore(m: readonly ItemMarker[], verdict: ItemMarker): ReviewStage | undefined {
   const named = verdict.fields.get('stage');
   if (isStage(named)) return named;
@@ -135,6 +134,12 @@ function reviewerBefore(
     .slice(0, Math.max(at, 0))
     .findLast((marker) => marker.word === 'CLAIM' && marker.fields.get('stage') === stage);
   return claim?.fields.get('worker');
+}
+
+function counted(verdicts: readonly Verdict[], policy: VendorPolicy): readonly Verdict[] {
+  return verdicts.filter(
+    (verdict) => verdict.independence !== 'waived' || policy.unknownAuthorsAllowed === true,
+  );
 }
 
 export function verdictsOf(m: readonly ItemMarker[]): readonly Verdict[] {
@@ -187,25 +192,6 @@ export function grantFor(
   });
 }
 
-export function askerVendorOf(body: string): string | undefined {
-  const named = new Set<string>();
-  for (const found of body.matchAll(/^Asker-vendor:[ \t]*(\S.*?)[ \t]*\r?$/gmu))
-    named.add((found[1] ?? '').toLowerCase());
-  const [only] = named;
-  return named.size === 1 && only !== undefined && only !== '' ? only : undefined;
-}
-
-function decideEligibility(s: EligibilitySnapshot, worker: SlotWorker): Eligibility {
-  const asker = askerVendorOf(s.body);
-  const own = worker.vendor.toLowerCase();
-  if (asker === undefined) return refused('unknown', 'asker vendor unknown');
-  if (asker === own) return refused('vendor-rule', 'asker vendor');
-  if (s.labels.some((label) => label.toLowerCase() === `picked-by:${own}`)) {
-    return refused('vendor-rule', 'vendor represented');
-  }
-  return { kind: 'yes', independence: null };
-}
-
 function wroteFindings(verdicts: readonly Verdict[], agentID: string): Eligibility | undefined {
   const requested = verdicts.filter((verdict) => !verdict.approved);
   if (requested.some((verdict) => verdict.reviewer === agentID)) {
@@ -221,8 +207,9 @@ function authorEligibility(
   m: readonly ItemMarker[],
   worker: SlotWorker,
   state: WorkState,
+  policy: VendorPolicy,
 ): Eligibility {
-  const found = wroteFindings(verdictsOf(m), worker.agentId);
+  const found = wroteFindings(counted(verdictsOf(m), policy), worker.agentId);
   if (found !== undefined) return found;
   if (state !== 'green') return { kind: 'yes', independence: null };
   const tests = contributorsOf(m, 'tests');
@@ -280,8 +267,11 @@ function levelOf(input: {
     return { kind: 'yes', independence: 'same-vendor' };
   }
   const head = headOf(m, stage, input.s.headSha);
-  return grantUsable(m, stage, head, input.barred, worker.agentId)
-    ? { kind: 'yes', independence: 'granted' }
+  if (grantUsable(m, stage, head, input.barred, worker.agentId)) {
+    return { kind: 'yes', independence: 'granted' };
+  }
+  return policy.unknownAuthorsAllowed === true
+    ? { kind: 'yes', independence: 'waived' }
     : refused('vendor-rule', 'same vendor, no grant');
 }
 
@@ -323,11 +313,30 @@ function noAuthorModel(input: {
   if (policy.unknownAuthorsAllowed !== true || newestAuthor(m, artifact) === undefined) {
     return { kind: 'unknown', why: 'no author model' };
   }
-  const workVendor = workVendorOf(s, stage, policy);
-  if (workVendor === undefined || worker.vendor !== workVendor) {
-    return { kind: 'yes', independence: 'same-vendor' };
-  }
-  return levelOf({ m, s, worker, policy, stage, authorVendor: workVendor, workVendor, barred });
+  const head = headOf(m, stage, s.headSha);
+  return grantUsable(m, stage, head, barred, worker.agentId)
+    ? { kind: 'yes', independence: 'granted' }
+    : { kind: 'yes', independence: 'waived' };
+}
+
+function downgraded(answer: Eligibility): Eligibility {
+  return answer.kind === 'yes' &&
+    (answer.independence === 'cross-vendor' || answer.independence === 'same-vendor')
+    ? { kind: 'yes', independence: 'waived' }
+    : answer;
+}
+
+function planMismatch(
+  stage: ReviewStage,
+  worker: SlotWorker,
+  authorVendor: string,
+  policy: VendorPolicy,
+): Eligibility | undefined {
+  const planVendor = stage === 'plan-review' ? policy.planReviewerOf(authorVendor) : undefined;
+  if (planVendor === undefined || planVendor === worker.vendor) return undefined;
+  return policy.unknownAuthorsAllowed === true
+    ? { kind: 'yes', independence: 'waived' }
+    : refused('vendor-rule', `plan of ${authorVendor} goes to ${planVendor}`);
 }
 
 function reviewEligibility(
@@ -341,7 +350,7 @@ function reviewEligibility(
   const contributors = knownContributors(m, artifact, policy);
   if (contributors.kind === 'unknown') return { kind: 'unknown', why: contributors.why };
   if (contributors.ids.has(worker.agentId)) return refused('not-pickable', 'contributor');
-  const late = lateRound(verdictsOf(m), stage, worker.agentId);
+  const late = lateRound(counted(verdictsOf(m), policy), stage, worker.agentId);
   if (late !== undefined) return late;
   const model = authorModelOf(m, artifact);
   const barred = new Set([...contributors.ids, worker.agentId]);
@@ -350,12 +359,11 @@ function reviewEligibility(
   if (authorVendor === undefined) {
     return refused('unknown', 'author model has no vendor: ask a person');
   }
-  const planVendor = stage === 'plan-review' ? policy.planReviewerOf(authorVendor) : undefined;
-  if (planVendor !== undefined && planVendor !== worker.vendor) {
-    return refused('vendor-rule', `plan of ${authorVendor} goes to ${planVendor}`);
-  }
+  const mismatch = planMismatch(stage, worker, authorVendor, policy);
+  if (mismatch !== undefined) return mismatch;
   const workVendor = workVendorOf(s, stage, policy);
-  return levelOf({ m, s, worker, policy, stage, authorVendor, workVendor, barred });
+  const level = levelOf({ m, s, worker, policy, stage, authorVendor, workVendor, barred });
+  return contributors.dropped ? downgraded(level) : level;
 }
 
 export function mayWork(
@@ -380,7 +388,7 @@ export function mayWork(
     case 'plan':
     case 'red':
     case 'green':
-      return authorEligibility(itemMarkers(s), worker, state);
+      return authorEligibility(itemMarkers(s), worker, state, policy);
     default:
       return state satisfies never;
   }

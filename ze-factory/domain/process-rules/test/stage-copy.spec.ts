@@ -10,6 +10,7 @@ import {
   sampleIssue,
   valueOf,
 } from '@better-effect/zf-testkit';
+import { closesLineOf } from '@better-effect/tools-pick';
 import {
   closedIssueOf,
   copyStageLogged,
@@ -113,6 +114,19 @@ describe('stage copy: unit tests generated from this BDD description: Given the 
       add: [],
       remove: ['stage:plan'],
     });
+  });
+
+  it('[PRSV-20] closedIssueOf gives the same answers as the pick parser for line 1, CRLF, line 2 and trailing text (valid, invalid)', () => {
+    const bodies = ['Closes #5', 'Closes #5\r\nx', 'x\nCloses #5', 'Closes #5 x', 'Fixes #5', ''];
+    for (const body of bodies) expect(closedIssueOf(body)).toBe(closesLineOf(body));
+    expect(bodies.map(closedIssueOf)).toStrictEqual([
+      5,
+      5,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 
   it('[PRSV-06] closedIssueOf reads Closes #42 on line 1, also with CRLF (valid)', () => {

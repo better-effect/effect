@@ -7,6 +7,8 @@ import {
   failureExpired,
   FAILURE_CLASSES,
   countsOf,
+  clampCooldowns,
+  directorExpired,
   directorFailuresAfter,
   isDirectorSideCause,
   isDirectorState,
@@ -106,7 +108,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
   });
 
   it('[ADDF-05] the counts are the stored model count and the stored director count, with no fingerprint and no forgiveness (valid)', () => {
-    expect(countsOf(cooldown({ failures: 2 }))).toStrictEqual({
+    expect(countsOf(cooldown({ failures: 2 }), WINDOW)).toStrictEqual({
       model: 2,
       director: 0,
       directorCause: undefined,
@@ -114,17 +116,31 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     const old = cooldown({
       why: 'prepare-failed: pnpm nx run website:sync',
       failures: 2,
-      director: { count: 1, cause: 'start-exited' },
+      director: { count: 1, cause: 'start-exited', at: FRESH },
     });
-    expect(countsOf(old)).toStrictEqual({ model: 2, director: 1, directorCause: 'start-exited' });
+    expect(countsOf(old, WINDOW)).toStrictEqual({
+      model: 2,
+      director: 1,
+      directorCause: 'start-exited',
+    });
   });
 
-  it('[ADDF-06] each director failure adds one and keeps the last cause (valid)', () => {
-    const first = directorFailuresAfter(undefined, 'start-exited');
-    expect(first).toStrictEqual({ count: 1, cause: 'start-exited' });
-    expect(directorFailuresAfter(first, 'session-not-ready')).toStrictEqual({
+  it('[ADDF-06] each director failure adds one and keeps the last cause, the time and the stage (valid)', () => {
+    const moment = { now: NOW, ms: ITEM_FAILURE_WINDOW_MS, stage: 'red' };
+    const first = directorFailuresAfter(undefined, 'start-exited', moment);
+    expect(first).toStrictEqual({
+      count: 1,
+      cause: 'start-exited',
+      at: new Date(NOW).toISOString(),
+      stage: 'red',
+    });
+    expect(
+      directorFailuresAfter(first, 'session-not-ready', { ...moment, now: NOW + HOUR }),
+    ).toStrictEqual({
       count: 2,
       cause: 'session-not-ready',
+      at: new Date(NOW + HOUR).toISOString(),
+      stage: 'red',
     });
   });
 
@@ -134,7 +150,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     );
     const director = cooldown({
       why: 'start-exited',
-      director: { count: 2, cause: 'start-exited' },
+      director: { count: 2, cause: 'start-exited', at: FRESH },
     });
     expect(skipWhyOf(director, WINDOW)).toBe('the agent-director failed 2 times: start-exited');
   });
@@ -143,7 +159,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     const both = cooldown({
       failures: 2,
       failedAt: FRESH,
-      director: { count: 2, cause: 'start-exited' },
+      director: { count: 2, cause: 'start-exited', at: FRESH },
     });
     expect(skipWhyOf(both, WINDOW)).toBe(
       `failed 2 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
@@ -152,17 +168,20 @@ describe('director-fault: unit tests generated from this BDD description: Given 
 
   it('[ADDF-09] one model failure and one director failure give no skip, the third run is never free (invalid)', () => {
     expect(skipWhyOf(cooldown({ failures: 1 }), WINDOW)).toBeUndefined();
-    const mixed = cooldown({ failures: 1, director: { count: 1, cause: 'start-exited' } });
+    const mixed = cooldown({
+      failures: 1,
+      director: { count: 1, cause: 'start-exited', at: FRESH },
+    });
     expect(skipWhyOf(mixed, WINDOW)).toBeUndefined();
     const three = cooldown({
       failures: 3,
       failedAt: FRESH,
-      director: { count: 0, cause: 'start-exited' },
+      director: { count: 0, cause: 'start-exited', at: FRESH },
     });
     expect(skipWhyOf(three, WINDOW)).toBe(
       `failed 3 runs in 24 hours, pickable again at ${FRESH_PICKABLE}`,
     );
-    const total = cooldown({ failures: 1, director: { count: 2, cause: 'x' } });
+    const total = cooldown({ failures: 1, director: { count: 2, cause: 'x', at: FRESH } });
     expect(skipWhyOf(total, WINDOW)).toBe('the agent-director failed 2 times: x');
   });
 
@@ -188,7 +207,7 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     const plain = { ...base, cooldowns: [cooldown()] };
     const stored = {
       ...base,
-      cooldowns: [cooldown({ director: { count: 1, cause: 'x' } })],
+      cooldowns: [cooldown({ director: { count: 1, cause: 'x', at: FRESH } })],
     };
     const bad = { ...base, cooldowns: [{ ...cooldown(), director: { count: 'one' } }] };
     const older = { ...plain, version: 2 };
@@ -228,13 +247,13 @@ describe('director-fault: unit tests generated from this BDD description: Given 
     const both = cooldown({
       failures: 2,
       failedAt: old,
-      director: { count: 2, cause: 'start-exited' },
+      director: { count: 2, cause: 'start-exited', at: FRESH },
     });
     expect(skipWhyOf(both, WINDOW)).toBe('the agent-director failed 2 times: start-exited');
     const total = cooldown({
       failures: 1,
       failedAt: old,
-      director: { count: 1, cause: 'start-exited' },
+      director: { count: 1, cause: 'start-exited', at: FRESH },
     });
     expect(skipWhyOf(total, WINDOW)).toBeUndefined();
     expect(skipWhyOf(cooldown({ failures: 4, failedAt: 'yesterday' }), WINDOW)).toBeUndefined();
@@ -351,5 +370,90 @@ describe('transient causes: unit tests generated from this BDD description: Give
     expect(isDirectorSideCause('the model said provider-wait')).toBe(false);
     expect(isDirectorSideCause('see gate-tool-fault: x')).toBe(false);
     expect(isDirectorSideCause('see continue-refused: x')).toBe(false);
+  });
+});
+
+describe('director record time: unit tests generated from this BDD description: Given a director count with or without a time and a stage, When the runner reads the skip line or the state schema, Then a count with no time or an old time reads as 0, and the schema accepts the time and the stage as text only', () => {
+  it('[ADDF-40] the state schema accepts a director record with at and stage, and refuses an at that is not a string (invalid)', () => {
+    const state = (director: unknown) => ({
+      version: 3,
+      repository: 'o/r',
+      mainClone: '/m',
+      baseRef: 'main',
+      login: 'l',
+      machine: 'mac',
+      prefix: 'p',
+      startId: 's',
+      startedAt: '2026-12-21T10:00:00Z',
+      startSha: 'a',
+      coreId: null,
+      caps: { only: null, maxItems: null, maxItemsPerSlot: null, maxMinutes: null, maxPrs: null },
+      counters: { runs: 0, prsOpened: 0, failedAt: [] },
+      hold: null,
+      sweepLog: { issue: 0, startCommentId: null, endCommentId: null },
+      slots: [],
+      cooldowns: [{ ...cooldown(), director }],
+    });
+    const good = { count: 1, cause: 'x', at: FRESH, stage: 'red' };
+    expect(isDirectorState(state(good))).toBe(true);
+    expect(isDirectorState(state({ ...good, at: 12 }))).toBe(false);
+    expect(isDirectorState(state({ count: 1, cause: 'x' }))).toBe(true);
+  });
+
+  it('[ADDF-41] a director count with no time, an invalid time or a time older than the window reads as 0 in the skip line (exceptional)', () => {
+    const old = new Date(NOW - 2 * ITEM_FAILURE_WINDOW_MS).toISOString();
+    for (const at of [undefined, 'never', old]) {
+      const record = cooldown({
+        failures: 0,
+        director: at === undefined ? { count: 2, cause: 'x' } : { count: 2, cause: 'x', at },
+      });
+      expect(skipWhyOf(record, WINDOW)).toBeUndefined();
+      expect(directorExpired(record, WINDOW)).toBe(true);
+    }
+    const fresh = cooldown({ director: { count: 2, cause: 'x', at: FRESH } });
+    expect(directorExpired(fresh, WINDOW)).toBe(false);
+  });
+});
+
+describe('clamp of the cooldowns: unit tests generated from this BDD description: Given cooldown records with times in the future, or with every cooldown and count ended, When the runner clamps the list at a time, Then a future time is set to the time now or to now plus the cooldown, and a record with nothing left is dropped', () => {
+  const TIMES = { cooldownMs: 1_800_000, failureWindowMs: ITEM_FAILURE_WINDOW_MS };
+
+  it('[ADDF-32] clampCooldowns sets a future failedAt and director.at to now and caps until at now plus the cooldown (exceptional)', () => {
+    const future = new Date(NOW + 10 * HOUR).toISOString();
+    const clamped = clampCooldowns(
+      [
+        cooldown({
+          until: future,
+          failures: 1,
+          failedAt: future,
+          director: { count: 1, cause: 'x', at: future },
+        }),
+      ],
+      NOW,
+      TIMES,
+    );
+    expect(clamped).toStrictEqual([
+      cooldown({
+        until: new Date(NOW + 1_800_000).toISOString(),
+        failures: 1,
+        failedAt: new Date(NOW).toISOString(),
+        director: { count: 1, cause: 'x', at: new Date(NOW).toISOString() },
+      }),
+    ]);
+  });
+
+  it('[ADDF-33] clampCooldowns drops a record whose cooldown, model count and director count all ended, and keeps one that has any left (valid)', () => {
+    const ended = cooldown({ until: new Date(NOW - HOUR).toISOString() });
+    const model = cooldown({ issue: 8, failures: 1, failedAt: FRESH });
+    const director = cooldown({
+      issue: 9,
+      director: { count: 1, cause: 'x', at: FRESH },
+    });
+    const running = cooldown({ issue: 10, until: new Date(NOW + 60_000).toISOString() });
+    expect(clampCooldowns([ended, model, director, running], NOW, TIMES)).toStrictEqual([
+      model,
+      director,
+      running,
+    ]);
   });
 });

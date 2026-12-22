@@ -5,7 +5,7 @@ import type { TrackerError, FailureClass, RunRecord, WorkState } from '@better-e
 import type { ClaimRefsPort, IssueTrackerPort } from '@better-effect/zf-ports';
 import type { EffectDeps } from './effect-types.ts';
 import { newestOf, parseMarker } from '@better-effect/zf-process-rules';
-import type { ParsedMarker, Stage } from '@better-effect/zf-process-rules';
+import type { MarkerComment, ParsedMarker, Stage } from '@better-effect/zf-process-rules';
 
 export type OwnerRead =
   | { readonly kind: 'own' | 'released' }
@@ -22,9 +22,7 @@ export function workStateOf(text: string): WorkState | undefined {
   return WORK_STATE_NAMES.find((name) => name === text);
 }
 
-function markersOf(
-  comments: readonly { readonly id: number; readonly createdAt: string; readonly body: string }[],
-): readonly ParsedMarker[] {
+function markersOf(comments: readonly MarkerComment[]): readonly ParsedMarker[] {
   return comments.flatMap((comment) => {
     const marker = parseMarker(comment);
     return marker === undefined ? [] : [marker];

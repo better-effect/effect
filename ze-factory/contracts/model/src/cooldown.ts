@@ -2,6 +2,8 @@ export type HoldBy = 'sigint' | 'stop-flag' | 'stop-file' | 'sweep-log' | 'cap' 
 export interface DirectorFailures {
   readonly count: number;
   readonly cause: string;
+  readonly at?: string;
+  readonly stage?: string;
 }
 export interface Cooldown {
   readonly issue: number;

@@ -1,13 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { closesLineOf } from '@better-effect/tools-pick';
 import type { TrackerError } from '@better-effect/zf-model';
 import { attempt } from '@better-effect/zf-model';
 import type { IssueTrackerPort, Log, PullLabels, PullRequestPort } from '@better-effect/zf-ports';
 
 export const STAGE_PREFIX = 'stage:';
-
-const CLOSES_LINE: Readonly<RegExp> = Object.freeze(/^Closes #(\d+)$/u);
-const LINE_BREAK: Readonly<RegExp> = Object.freeze(/\r?\n/u);
 
 export type StageKeepWhy = 'same' | 'many-stages';
 export type StageRepair =
@@ -38,8 +36,7 @@ export interface StageCopyInput {
 }
 
 export function closedIssueOf(body: string): number | undefined {
-  const found = CLOSES_LINE.exec(body.split(LINE_BREAK)[0] ?? '')?.[1];
-  return found === undefined ? undefined : Number(found);
+  return closesLineOf(body);
 }
 
 export function stageRepairOf(

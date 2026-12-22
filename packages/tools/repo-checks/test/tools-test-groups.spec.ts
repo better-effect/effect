@@ -14,7 +14,16 @@ const FILTER_PATTERN = /^(?:scripts|lint-fixtures)\/test\/[\w./-]*$/u;
 const SUPPORT = path.resolve(TOOLS_ROOT, '../ze-factory/support');
 const PICK = path.join(SUPPORT, 'pick');
 const PROCESS_DOCS = path.join(SUPPORT, 'process-docs');
-const PICK_SUITES: readonly string[] = ['pick', 'pick-cache', 'pick-gh'];
+const PICK_SUITES: readonly string[] = [
+  'pick',
+  'pick-board',
+  'pick-cache',
+  'pick-decisions',
+  'pick-gh',
+  'pick-ownership',
+  'pick-vendors',
+  'pick-verdicts',
+];
 const PROCESS_DOCS_SUITES: readonly string[] = ['m2', 'process-doc', 'process-trace'];
 
 type JSONValue = Readonly<Record<string, unknown>>;

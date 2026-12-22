@@ -36,3 +36,36 @@ The runner reads the team state before it writes a job order, and it writes it t
 - The runner does not edit the comment after its end line. The comment keeps its last beat.
 - A new start of the runner posts a new start comment. The old comment keeps its last beat, and a crash end line closes it.
 - Sample: `SLOT mbp-worker-2 state=idle since=2026-12-21T09:20:00Z item=none runs=1 skips=live-claim:2,vendor-rule:3`.
+
+## The job lease
+
+- A single-job slot works only while it holds the lease of its job. One lease for each job stands over all machines of the team. The code is `ze-factory/domain/jobs/src/job-lease.ts` and `ze-factory/domain/jobs/src/job-take.ts`.
+- The lease has two parts. The ref `claim/job-<job>` is the lock. A lease comment on the sweep log issue is the record: the holder, the model, the vendor and the end of the lease. The pick tool and the sort of claim refs skip every ref `claim/job-<job>`.
+- The runner reads the lease comments of the last 7 days. Only a trusted author counts. A lease is live until `min(lease-until, updated_at + 2 x lease)`. The lease is 30 minutes (`limits:lease`). The runner beats it every 4 minutes with an edit of the comment.
+- The runner adopts a live lease only when the comment is its own: the holder is the agent id of the slot, and the comment id is the one that this slot wrote at its start. A live lease of another comment makes the slot stand by, also when the holder has the same agent id. The runner then logs once: `another runner works as <agent id>; choose another prefix`.
+- A slot also stands by when another job runs on a model of the same vendor: the watch runs on a model of another vendor than the sweep. The standby why is `held`, `vendor`, `ref-busy`, `no-log` or `failed`.
+- A take of a free job creates the ref, then posts or edits the lease comment, then reads the comment back. When the read back fails, the runner undoes the lease and stands by with the why `failed`. It never keeps a lease that it did not confirm.
+- A pass has a limit of three times the interval of the job, at least 30 minutes. The runner cuts a pass at that time. The job order names the end of the pass.
+- A pass that fails 3 times in a row trips the slot: it needs a person, and the runner releases the lease.
+- The release acts only when the newest lease is the own comment of the slot. It ends that lease and gives the ref back. When the newest lease is another comment, the release drops the run and writes nothing.
+
+## Tracker writes of a pass
+
+- The runner cuts a pass at its limit. A write of the job can be cut in the middle: the first write stands and the second is not done.
+- The job order says that each tracker write of the task is safe to repeat: the job reads first and skips a write that stands. The next pass of the job runs the same steps in the same order, and so it finishes a cut write.
+- The runner bounds a write only by this limit. It keeps no list of the writes of a pass and repairs none.
+- The job order holds rule 8, `Your pass ends at <ISO time>. The runner cuts it then.`, and rule 9, the rule of the repeat. The rules of the session host follow from rule 10.
+
+## Scenarios
+
+The scenarios of steps 1 to 9 are in `ze-factory/docs/runner/pick-and-claim-scenarios.md`.
+
+| Step | Scenario                             | Kind        | Handled by                       | End state                                                        | Test id        |
+| ---- | ------------------------------------ | ----------- | -------------------------------- | ---------------------------------------------------------------- | -------------- |
+| 10   | Take the lease                       | valid       | the section "The job lease"      | the slot holds the lease and beats it                            | doc            |
+| 10   | The confirm read fails               | exceptional | `publish`                        | the lease is undone and the slot stands by with the why `failed` | JLS-44         |
+| 10   | Two machines use one agent id        | invalid     | `takeDecision` with `ownLeaseID` | the second machine stands by and warns once                      | JLS-42, JLS-43 |
+| 10   | A lease of an untrusted login        | invalid     | `leasesOf`                       | ignored                                                          | JLS-40         |
+| 10   | A lease that nobody beats            | exceptional | `isLive` cap                     | the lease ends 2 leases after its last edit                      | JLS-41         |
+| 10   | A job write is cut at the pass limit | invalid     | rules 8 and 9 of the job order   | the next pass repeats the steps and finishes the write           | JOR-30, JOR-31 |
+| 10   | A person starts a job by hand        | invalid     | the task step 1 (WP6, m14)       | the task stops                                                   | WP6            |

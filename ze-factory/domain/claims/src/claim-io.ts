@@ -81,7 +81,9 @@ export function markersOf(comments: readonly TrackerComment[]): readonly ParsedM
     const marker = parseMarker({
       id: comment.id,
       createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
       body: comment.body,
+      trusted: comment.trusted,
     });
     return marker === undefined ? [] : [marker];
   });
@@ -164,4 +166,5 @@ export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
   | ({ readonly kind: 'rejected' } & Skip)
   | { readonly kind: 'pending'; readonly why: string }
+  | { readonly kind: 'own-untrusted'; readonly why: string }
   | { readonly kind: 'lost'; readonly runId: string; readonly why: string };
