@@ -41,3 +41,12 @@ Each table lists a situation of a session, the rule that the runner follows and 
 | T1: `CLAUDE_CONFIG_DIR` is set                             | The setup writes the settings file of that folder. A blank value uses the home.             | `CLO-10`, `CLO-09` in `ze-factory/harnesses/claude/test/claude-otel.spec.ts`       |
 | T2: a row of the previous session ends after the run began | The usage reader does not sum it. A row that begins at the start of the run is summed.      | `DRR-01`, `DRR-02` in `ze-factory/adapters/telemetry/test/director-reader.spec.ts` |
 | T3: the price table is older than 90 days                  | The self-check adds a WARN line with the age. A fresh table and an unreadable one add none. | `PRA-01`, `PRA-02`, `PRA-03`, `AD-CHK-40`, `AD-CHK-41`                             |
+
+## Watch time (C)
+
+| Scenario                                                    | The runner does                                                                                                                                                                      | Test                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| C1: the wall clock jumps 3 hours with no monotonic reading  | Shifts the screen, progress and provider times by the gap. Reports the shift in the event `watch-clock-jump`.                                                                        | `ADWA-35`, `ADSL-25` |
+| C2: the machine sleeps 3 hours and the status is `unknown`  | The monotonic clock did not count the sleep, so the gap minus the monotonic gap is the shift. It moves the status time and the nudge time too. The run is not `stuck unknown-state`. | `ADWA-36`, `ADWA-38` |
+| C3: a tick is 60 seconds late and the machine did not sleep | The wall gap and the monotonic gap are the same. No timer moves and no jump is reported.                                                                                             | `ADWA-37`            |
+| C4: the context has no monotonic clock                      | The old wall rule decides and moves only the screen, progress and provider times.                                                                                                    | `ADWA-39`, `ADSL-26` |
