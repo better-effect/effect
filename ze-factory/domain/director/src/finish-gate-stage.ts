@@ -122,12 +122,32 @@ function planGapEnding(): Step {
   };
 }
 
+const NO_BRANCH = 'defect: the run records no branch for a push';
+
+function noBranchEnding(): Step {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'failed',
+      releaseReason: 'stopped',
+      cause: NO_BRANCH,
+      keepWorktree: true,
+    }),
+  };
+}
+
+function defectOf(a: ActInput, held: Held): Step | undefined {
+  if ((held.run.worktree?.branch ?? '') === '') return noBranchEnding();
+  return dirtyHandoff(a.result.effects) ? planGapEnding() : undefined;
+}
+
 export const gates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
     const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
     if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
-    if (dirtyHandoff(a.result.effects)) return planGapEnding();
+    const refused = defectOf(a, held);
+    if (refused !== undefined) return refused;
     const pull = await ctx.use(pullOf(a.d, held));
     const runner = await ctx.use(a.d.gating.runner());
     const tally: Tally = { waitedMs: 0 };

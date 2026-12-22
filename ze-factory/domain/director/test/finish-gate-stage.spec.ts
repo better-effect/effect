@@ -17,7 +17,7 @@ const planGap: ResultEffect = {
   bodyFile: 'bodies/0.md',
 };
 
-describe('the gate stage: unit tests generated from this BDD description: Given a result with a push and a plan-gap hand-off, When the finish reaches the gate stage, Then the run ends as a defect and no gate runs (GST-01)', () => {
+describe('the gate stage: unit tests generated from this BDD description: Given a result with a push and a plan-gap hand-off, or a write run whose record holds no branch, When the finish reaches the gate stage, Then the run ends as a defect, no gate runs and nothing is pushed (GST-01, GST-02), and a write run with a branch goes through the gates (GST-03)', () => {
   it('[GST-01] a plan-gap hand-off that reaches the gates ends the run as a defect with no gate run (invalid)', async () => {
     const seed: FinishSeed = {
       state: 'red',
@@ -32,5 +32,38 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
       'cause: defect: a plan-gap hand-off reached the gates',
     );
     expect(bench.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
+  });
+
+  it('[GST-02] a write run whose record holds no branch ends as a defect before any gate and any push (invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'red',
+      run: { worktree: null },
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').toContain(
+      'cause: defect: the run records no branch for a push',
+    );
+    expect(bench.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
+    expect(bench.git.calls.map((call) => call.method)).not.toContain('pushSha');
+  });
+
+  it('[GST-03] a write run with a recorded branch reaches the gates and is not a defect (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'red',
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    await runFinish(bench);
+    expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').not.toContain(
+      'the run records no branch',
+    );
+    expect(bench.exec.calls.length).toBeGreaterThan(0);
   });
 });
