@@ -216,10 +216,12 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
             cause: ending.cause,
             kept: ending.kept,
             moved: ending.moved,
+            stage: held.run.state,
           },
           now,
           d.cooldownMs,
           d.breakerMs,
+          d.failureWindowMs,
         ),
       ),
     );

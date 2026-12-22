@@ -11,8 +11,7 @@ These rules say who may pick an option of a decision issue, what a picker may re
 
 ## Discovery by a runner slot
 
-- The runner lists the candidates of each worker slot in every worker state and in decide. Give <action>pick:next</action> the states `plan,plan-review,red,red-review,green,code-review,merge,decide`. Without `decide` in the list, the tool lists no decision issue.
-- A runner started with a list of items lists only those items. A decision issue that is not on the list gives no line.
+- The runner lists the candidates of each worker slot in every worker state and in decide.
 - A decision issue in the state approval matches no state of any worker. A decision issue with the label <fact>tracker.labels:waiting-on-a-person</fact> is not pickable. Neither one gives a line.
 - In the stage key of the pick order, decide comes first, before merge. A decision issue has no PR. So every line with an open PR still comes before it.
 - Sample: the only open item is decision issue #7 in decide. Its asker vendor is A. A runner slot of vendor B lists every state and decide. Its list holds the one line #7. The runner claims #7 for that slot. When #7 moves to approval, no slot gets a line for it.
@@ -86,7 +85,6 @@ These rules say who may pick an option of a decision issue, what a picker may re
 
 - `ai-sdlc/repository/config/models.md`
 - `ai-sdlc/setup/sessions.md`
-- `ai-sdlc/repository/setup/pick.md`
 - `ai-sdlc/setup/tracker.md`
 
 </setup>

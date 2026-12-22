@@ -10,7 +10,7 @@
 <do>
 
 - Do no work of the state.
-- Read each input from its authority again, just before you act.
+- Read each input file of the work order again, just before you act. When an input is stale, ask for a fresh one: the outcome `needs-input`, with a request of the kind `issue` or `pr` and its number.
 - Find the hand-off of the stopped item that fits, and do it.
 - Change only the copies that the hand-off names. Leave every other label as it is.
 - The outcome and the release reason are the ones that the hand-off names.

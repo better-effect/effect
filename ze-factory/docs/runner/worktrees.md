@@ -16,7 +16,7 @@ Package: `ze-factory/domain/worktrees`. It does the worktree of a run, the scrat
 ## The flow of a worktree
 
 1. The runner makes the worktree with `vcs:add-worktree`, from the main clone (`vcs:main-clone-root`). RED creates the branch through the claim first, and later stages check it out.
-2. The runner sets up the worktree: first what this repository needs there (`ai-sdlc/repository/knowledge/checks.md`), then `build:install`, `build:build-lint-plugin` (lint hosts load the built plugin), `build:sync-website` (the website lint in the pre-push hook needs the generated `.astro` folder) and `build:install-hooks`. It marks the worktree with the run id (`vcs:mark-worktree-run`).
+2. The runner sets up the worktree: first what this repository needs there (`ai-sdlc/repository/knowledge/checks.md`), then `build:install`, `build:build-lint-plugin` (lint hosts load the built plugin), `pnpm nx run website:sync` (the prepare step `sync-website` in `ze-factory/domain/worktrees/src/prepare.ts`: the website lint in the pre-push hook needs the generated `.astro` folder) and `build:install-hooks`. It marks the worktree with the run id (`vcs:mark-worktree-run`).
 3. The runner removes the worktree when the outcome of the run removes it (`vcs:remove-worktree`): the section "The worktree of a run" above.
 
 ## A worktree that an earlier run left
@@ -94,15 +94,14 @@ The runner reads these facts of a leftover with git: the head, the status, the c
 - A plan, a plan review, a decision and a merge start with no worktree (`NO_WORKTREE_STATES` in `ze-factory/domain/worktrees/src/worktree-plan.ts`). A step that only posts comments or changes labels needs none.
 - A scratch worktree is detached. Its name is `<state>-<n>-scratch`, in the folder `scratch/<run id>` of the folder `.worktrees`. Its base is `origin/main`, `origin/issue-<n>`, or `origin/issue-<n>` with `vcs:merge-main-no-commit`. The runner makes it when a result asks for it. In plan and plan review it also makes one at `origin/main` before the order. It marks each one with the run id and sets it up as in step 2.
 - The runner never gives the worktree of a slot as a scratch worktree. A new scratch worktree costs about 10 minutes of install and build.
-- Before the removal of a scratch worktree, a worker may stop the daemon of the build tool in it (`build:stop-daemon`): a daemon of a removed worktree keeps a stale project graph. The runner itself signals a daemon only as the section "Who owns a worktree" says. It removes the scratch worktree with `vcs:remove-scratch-worktree`.
+- Before the removal of a scratch worktree, a daemon of the build tool in it can keep a stale project graph. The runner never runs `nx daemon --stop`. It signals a daemon only as the section "Who owns a worktree" says, and a worker stops no daemon. It removes the scratch worktree with `vcs:remove-scratch-worktree`.
 - A command that needs a token gets it through the environment (`tracker:export-token`), never on the command line. A worker session gets no token.
 
 ## The prepare steps
 
-The runner runs these steps in this order in each new worktree and scratch worktree: `install`, `build-lint-plugin`, `build-core`, `sync-website`, `install-hooks` (the actions of the build tool setup). The text that each action had in the setup file for a worker follows.
+The runner runs these steps in this order in each new worktree and scratch worktree: `install`, `build-lint-plugin`, `build-core`, `sync-website`, `install-hooks`. The steps `install`, `build-lint-plugin`, `build-core` and `install-hooks` are actions of the build tool setup (`install-hooks` is `build:install-hooks`), and `sync-website` runs `pnpm nx run website:sync`. The text that each step had for a worker follows.
 
 - `install`: Run it in the root of the worktree that will run the next command, for example the pick worktree, never in the root of the main clone. Check the current folder first.
-- `stop-daemon`: Run it in the root of the worktree whose daemon you stop.
 - `install-hooks`: Then `.husky/_/pre-push` must exist in the worktree. Without that folder, a push runs no pre-push hook and prints nothing.
 - `build-lint-plugin`: A new worktree needs it before the lint tests, the pre-commit hook and the clean-room tool; without it they fail on a missing `dist`.
 - `build-core`: A new worktree needs it before a spec that imports `@better-effect/core`, for example the vocabulary spec. `build-lint-plugin` does not build core. Without it, the first case fails on a missing module.
@@ -253,3 +252,9 @@ How to apply a saved change again:
 2. Run `git apply --index staged.patch` in the clone where you want the staged change.
 3. Run `git apply working.patch` for the changes that were not staged.
 4. Copy the files from `untracked/` back where you want them.
+
+## Version control actions of the runner for a worktree
+
+- `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
+- `merge-main-no-commit`: `git merge --no-commit --no-ff origin/main` Run it in a scratch worktree. It merges main into the tree and the index and makes no commit. With a conflict it stops with the conflict markers in the files.
+- `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`

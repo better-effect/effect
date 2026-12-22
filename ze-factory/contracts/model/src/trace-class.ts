@@ -1,5 +1,5 @@
 import { FAILURE_CLASSES } from './constants.ts';
-import { isDirectorSideCause } from './director-fault.ts';
+import { CAP_DRAIN_CAUSE, isDirectorSideCause } from './director-fault.ts';
 import type { RunOutcome } from './model.ts';
 
 export const TRACE_CLASSES = Object.freeze([
@@ -14,6 +14,7 @@ export const TRACE_CLASSES = Object.freeze([
   'lease-expired',
   'model-reported',
   'stopped-by-person',
+  'cap-stop',
   'needs-person',
   'none',
 ] as const);
@@ -24,6 +25,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'ownership-lost': 'ownership-lost',
   'lease-lost': 'ownership-lost',
   'stopped-by-a-person': 'stopped-by-person',
+  'cap-drain-timeout': 'cap-stop',
   stopped: 'stopped-by-person',
   retired: 'stopped-by-person',
   'start-exited': 'harness-exited',
@@ -96,14 +98,19 @@ export type CauseSource = 'runner' | 'model';
 
 function modelClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass | undefined {
   if (cause === undefined || cause.trim() === '') return undefined;
-  if (outcome === 'blocked') return 'model-reported';
-  return outcome === 'failed' ? (namedClassOf(cause) ?? 'model-reported') : undefined;
+  return outcome === 'failed' || outcome === 'blocked'
+    ? (namedClassOf(cause) ?? 'model-reported')
+    : undefined;
 }
 
-function fixedClassOf(outcome: RunOutcome): TraceClass | undefined {
+function stoppedClassOf(cause: string | undefined): TraceClass {
+  return cause === CAP_DRAIN_CAUSE ? 'cap-stop' : 'stopped-by-person';
+}
+
+function fixedClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass | undefined {
   if (outcome === 'completed' || outcome === 'handed-off') return 'none';
   if (outcome === 'ownership-lost') return 'ownership-lost';
-  return outcome === 'stopped' ? 'stopped-by-person' : undefined;
+  return outcome === 'stopped' ? stoppedClassOf(cause) : undefined;
 }
 
 function freeClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass {
@@ -119,7 +126,7 @@ export function traceClassOf(
   source: CauseSource = 'runner',
 ): TraceClass {
   return (
-    fixedClassOf(outcome) ??
+    fixedClassOf(outcome, cause) ??
     (source === 'model' ? modelClassOf(outcome, cause) : undefined) ??
     freeClassOf(outcome, cause)
   );

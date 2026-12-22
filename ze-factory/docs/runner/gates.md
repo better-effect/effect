@@ -4,7 +4,7 @@ Package: `ze-factory/domain/gates`. It does the checks that run before a push.
 
 ## The local preflight
 
-- Before every push, the runner runs the local preflight from `ai-sdlc/common-knowledge/gates/gates.md`: the affected projects and the repository gates, as PR CI runs them. It does not push a branch that fails it. A worker runs no gate for it: the runner sends each failure back as a follow-up. At RED, the new cases fail on the stubs by design: the preflight passes when only the expected failures of the hand-off fail. RED also runs the type check, the lint and the build of the affected projects, the clean-room check, the test-scope check and the vocabulary check (`ai-sdlc/common-knowledge/commands/red-scope-check.md`). GREEN also runs the clean-room check and the vocabulary check. In the config, a word of the clean-room command that starts with `{present}` names a folder that the check scans only when the worktree holds it: the runner leaves the word out when the folder is absent.
+- Before every push, the runner runs `pnpm preflight` (`PREFLIGHT_COMMAND` in `ze-factory/domain/gates/src/gate-parse.ts`, the key `build:preflight`): the affected projects and the repository gates, as PR CI runs them. It never runs the list of lines of `ai-sdlc/common-knowledge/gates/gates.md`: that list is for a person and for a measurement. It does not push a branch that fails it. A worker runs no gate for it: the runner sends each failure back as a follow-up. At RED, the new cases fail on the stubs by design: the preflight passes when only the expected failures of the hand-off fail. RED also runs the type check, the lint and the build of the affected projects, the clean-room check, the test-scope check and the vocabulary check (`ai-sdlc/common-knowledge/commands/red-scope-check.md`). GREEN also runs the clean-room check and the vocabulary check. In the config, a word of the clean-room command that starts with `{present}` names a folder that the check scans only when the worktree holds it: the runner leaves the word out when the folder is absent.
 - Before a RED push, the runner runs the affected and repository gates, then check RED scope against the RED head and the approved `red-files` block.
 - The runner keeps the claim alive while it runs. A run is hung only when no process of its tree changes in two lists of the tree 5 minutes apart: no new process id and no change in the time of any process.
 - The runner runs the preflight in a shell without the token of `tracker:export-token`: a spec of the push checks (`PC-RED-06`) fails when the token is set.
@@ -22,7 +22,7 @@ Package: `ze-factory/domain/gates`. It does the checks that run before a push.
 
 All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The build tool keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first command of the build tool, `build:build-lint-plugin` included:
 
-- `build:set-cache-directory`
+- `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"`
 
 Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not. The runner sets it for each session, each gate and each prepare step.
 

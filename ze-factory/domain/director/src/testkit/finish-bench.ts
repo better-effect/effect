@@ -44,6 +44,7 @@ export interface FinishSeed extends BenchSeed {
   readonly usage?: Usage;
   readonly usages?: readonly Usage[];
   readonly stoppedFlag?: boolean;
+  readonly capCutFlag?: boolean;
   readonly orderPatch?: Partial<WorkOrder>;
   readonly noOrder?: boolean;
   readonly resultText?: string;
@@ -71,7 +72,7 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
   readonly timeline: string[];
   readonly ended: { readonly slot: string; readonly transcript: string }[];
   readonly queued: HeavyRequest[];
-  readonly flags: { stopped: boolean; stopping: boolean };
+  readonly flags: { stopped: boolean; stopping: boolean; capCut: boolean };
   readonly usageReads: UsageInput[];
   readonly later: { readonly key: string; readonly work: Op<void, StateError> }[];
   readonly usageUnknown: Set<string>;
@@ -104,6 +105,14 @@ export function recordingQueue(queued: HeavyRequest[]): HeavyQueue {
         const value = await ctx.use(work);
         return { kind: 'ran', value, waitMs: 0, runMs: 0 };
       }),
+  };
+}
+
+function flagsOf(seed: FinishSeed): { stopped: boolean; stopping: boolean; capCut: boolean } {
+  return {
+    stopped: seed.stoppedFlag ?? false,
+    stopping: false,
+    capCut: seed.capCutFlag ?? false,
   };
 }
 
@@ -160,7 +169,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   }[] = [];
   const beatLog: string[] = [];
   const queued: HeavyRequest[] = [];
-  const flags = { stopped: seed.stoppedFlag ?? false, stopping: false };
+  const flags = flagsOf(seed);
   const usageReads: UsageInput[] = [];
   const later: { readonly key: string; readonly work: Op<void, StateError> }[] = [];
   const usageUnknown = new Set<string>();
@@ -226,7 +235,9 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     mainClone: SAMPLE_MAIN_CLONE,
     worktreesFolder: '.worktrees',
     cooldownMs: 1_800_000,
+    failureWindowMs: 86_400_000,
     stopped: () => flags.stopped,
+    capCut: () => flags.capCut,
     commands: {
       redScope: ['node', 'red-scope.ts'],
       cleanRoom: ['node', 'clean-room', '{mainClone}'],

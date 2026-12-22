@@ -1,7 +1,9 @@
 import type { Cooldown, DirectorState, Outcome, ReleaseReason } from '@better-effect/zf-model';
 import {
+  CAP_DRAIN_CAUSE,
   STOP_CAUSE,
   directorFailuresAfter,
+  failureExpired,
   isDirectorSideCause,
   isoOf,
 } from '@better-effect/zf-model';
@@ -48,46 +50,116 @@ export interface AfterEnd {
   readonly cause: string | undefined;
   readonly kept: boolean;
   readonly moved: boolean;
+  readonly stage: string;
 }
 
-function failuresOf(
-  old: Cooldown | undefined,
-  end: AfterEnd,
-): Pick<Cooldown, 'failures' | 'director'> {
-  const failures = old?.failures ?? 0;
+type Counted = Pick<Cooldown, 'failures' | 'failedAt' | 'stage' | 'director'>;
+
+interface Times {
+  readonly now: number;
+  readonly cooldownMs: number;
+  readonly failureWindowMs: number;
+}
+
+function counted(parts: {
+  readonly failures: number;
+  readonly failedAt: string | undefined;
+  readonly stage: string | undefined;
+  readonly director: Cooldown['director'];
+}): Counted {
+  const { failures, failedAt, stage, director } = parts;
+  return {
+    failures,
+    ...(failedAt === undefined ? {} : { failedAt }),
+    ...(stage === undefined ? {} : { stage }),
+    ...(director === undefined ? {} : { director }),
+  };
+}
+
+function isCapCut(end: AfterEnd): boolean {
+  return end.outcome === 'stopped' && end.cause === CAP_DRAIN_CAUSE;
+}
+
+function countsAsModelFailure(end: AfterEnd): boolean {
+  if (isCapCut(end)) return true;
+  if (end.outcome !== 'failed') return false;
+  return end.cause === undefined || !isDirectorSideCause(end.cause);
+}
+
+function staleCount(old: Cooldown | undefined, end: AfterEnd, times: Times): boolean {
+  if (old === undefined) return false;
+  const window = { now: times.now, ms: times.failureWindowMs };
+  return failureExpired(old, window) || (old.stage !== undefined && old.stage !== end.stage);
+}
+
+function failuresOf(old: Cooldown | undefined, end: AfterEnd, times: Times): Counted {
+  const kept = staleCount(old, end, times) ? undefined : old;
+  const failures = kept?.failures ?? 0;
+  const at = { failedAt: kept?.failedAt, stage: kept?.stage };
   const director = old?.director;
-  if (end.outcome !== 'failed') return withDirector(failures, director);
-  if (end.cause === undefined || !isDirectorSideCause(end.cause)) {
-    return withDirector(failures + 1, director);
+  if (countsAsModelFailure(end)) {
+    return counted({
+      failures: failures + 1,
+      failedAt: isoOf(times.now),
+      stage: end.stage,
+      director,
+    });
   }
-  return withDirector(failures, directorFailuresAfter(director, end.cause));
+  const failedCause = end.outcome === 'failed' ? end.cause : undefined;
+  return counted({
+    failures,
+    ...at,
+    director: failedCause === undefined ? director : directorFailuresAfter(director, failedCause),
+  });
 }
 
-function withDirector(
-  failures: number,
-  director: Cooldown['director'],
-): Pick<Cooldown, 'failures' | 'director'> {
-  return director === undefined ? { failures } : { failures, director };
+function resetCount(
+  cooldowns: DirectorState['cooldowns'],
+  issue: number,
+): DirectorState['cooldowns'] {
+  return cooldowns.map((cooldown) =>
+    cooldown.issue === issue
+      ? {
+          issue: cooldown.issue,
+          until: cooldown.until,
+          why: cooldown.why,
+          ...counted({
+            failures: 0,
+            failedAt: undefined,
+            stage: undefined,
+            director: cooldown.director,
+          }),
+        }
+      : cooldown,
+  );
+}
+
+function movesLabel(end: AfterEnd): boolean {
+  return end.moved && end.outcome !== 'failed' && !isDirectorSideCause(end.cause);
+}
+
+function setsCooldown(end: AfterEnd): boolean {
+  const unmoved = !end.moved && STAYED.includes(end.outcome);
+  return end.outcome === 'failed' || end.made || unmoved || end.released === 'stopped';
 }
 
 function cooldownsOf(
   state: DirectorState,
   issue: number,
   end: AfterEnd,
-  time: { readonly now: number; readonly cooldownMs: number },
+  times: Times,
 ): DirectorState['cooldowns'] {
-  if (end.outcome === 'stopped') return state.cooldowns;
-  const failed = end.outcome === 'failed';
-  const unmoved = !end.moved && STAYED.includes(end.outcome);
-  if (!failed && !end.made && !unmoved && end.released !== 'stopped') return state.cooldowns;
-  const old = state.cooldowns.find((cooldown) => cooldown.issue === issue);
+  if (end.outcome === 'stopped' && !isCapCut(end)) return state.cooldowns;
+  const kept = movesLabel(end) ? resetCount(state.cooldowns, issue) : state.cooldowns;
+  if (!setsCooldown(end)) return kept;
+  const old = kept.find((cooldown) => cooldown.issue === issue);
   const next: Cooldown = {
     issue,
-    until: isoOf(time.now + time.cooldownMs),
+    until: isoOf(times.now + times.cooldownMs),
     why: end.cause ?? end.outcome,
-    ...failuresOf(old, end),
+    ...failuresOf(old, end, times),
   };
-  return [...state.cooldowns.filter((cooldown) => cooldown.issue !== issue), next];
+  return [...kept.filter((cooldown) => cooldown.issue !== issue), next];
 }
 
 function slotFailureOf(end: AfterEnd, before: number): number {
@@ -103,6 +175,7 @@ export function afterRun(
   now: number,
   cooldownMs: number,
   breakerMs: number,
+  failureWindowMs: number,
 ): DirectorState {
   const record = state.slots.find((item) => item.slot === slot);
   const issue = record?.run?.issue;
@@ -113,7 +186,7 @@ export function afterRun(
     counters: failed
       ? { ...state.counters, failedAt: [...state.counters.failedAt, isoOf(now)] }
       : state.counters,
-    cooldowns: cooldownsOf(state, issue, end, { now, cooldownMs }),
+    cooldowns: cooldownsOf(state, issue, end, { now, cooldownMs, failureWindowMs }),
     slots: state.slots.map((item) =>
       item.slot === slot
         ? {

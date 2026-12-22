@@ -121,23 +121,35 @@ describe('trace class: unit tests generated from this BDD description: Given the
     expect(new Set(TRACE_CLASSES).size).toBe(TRACE_CLASSES.length);
   });
 
-  it('[ADTC-06] a failed or blocked run with a cause that the model wrote is model-reported, and a failure class that the text names still wins on a failed run (valid)', () => {
+  it('[ADTC-06] a run that the cap bound cut has the class cap-stop, as a stopped run and as a failed one, and a stop by a person keeps its class (valid, invalid)', () => {
+    expect(TRACE_CLASSES).toContain('cap-stop');
+    expect(traceClassOf('stopped', 'cap-drain-timeout')).toBe('cap-stop');
+    expect(traceClassOf('failed', 'cap-drain-timeout')).toBe('cap-stop');
+    expect(traceClassOf('stopped', 'stopped-by-a-person')).toBe('stopped-by-person');
+    expect(traceClassOf('stopped', undefined)).toBe('stopped-by-person');
+    expect(traceClassOf('failed', 'gate-failed: cap-drain-timeout')).toBe('gate-refused');
+  });
+
+  it('[ADTC-09] a failed or blocked run with a cause that the model wrote is model-reported, and a failure class that the text names still wins on a failed or blocked run (valid)', () => {
     const text = 'The required pre-commit hook exited 1 and gave no further failure detail.';
     expect(traceClassOf('failed', text, 'model')).toBe('model-reported');
     expect(traceClassOf('blocked', text, 'model')).toBe('model-reported');
     expect(traceClassOf('failed', 'the tracker had an outage again', 'model')).toBe('outage');
+    expect(traceClassOf('blocked', 'got rate-limited by the tracker', 'model')).toBe(
+      'rate-limited',
+    );
     expect(traceClassOf('failed', 'stuck', 'model')).toBe('model-reported');
     expect(traceClassOf('failed', 'gate-failed: preflight', 'model')).toBe('model-reported');
   });
 
-  it('[ADTC-07] a cause of the runner keeps the class of the runner and an unknown runner cause stays unrecognized, as the source is runner when none is given (invalid)', () => {
+  it('[ADTC-10] a cause of the runner keeps the class of the runner and an unknown runner cause stays unrecognized, as the source is runner when none is given (invalid)', () => {
     expect(traceClassOf('failed', 'something new', 'runner')).toBe('unrecognized');
     expect(traceClassOf('failed', 'something new')).toBe('unrecognized');
     expect(traceClassOf('failed', 'gate-failed: preflight', 'runner')).toBe('gate-refused');
     expect(traceClassOf('blocked', 'something new', 'runner')).toBe('needs-person');
   });
 
-  it('[ADTC-08] a model cause that is empty or blank, and an outcome that is not failed or blocked, never give model-reported (exceptional)', () => {
+  it('[ADTC-11] a model cause that is empty or blank, and an outcome that is not failed or blocked, never give model-reported (exceptional)', () => {
     expect(traceClassOf('failed', undefined, 'model')).toBe('unrecognized');
     expect(traceClassOf('failed', '', 'model')).toBe('unrecognized');
     expect(traceClassOf('failed', '   ', 'model')).toBe('unrecognized');

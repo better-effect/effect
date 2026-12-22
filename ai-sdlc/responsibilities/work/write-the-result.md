@@ -42,5 +42,6 @@
 - `ai-sdlc/common-knowledge/tracker/markers.md`
 - `ai-sdlc/common-knowledge/states/transition-table.md`
 - `ai-sdlc/common-knowledge/tracing/trace-note.md`
+- `ai-sdlc/common-knowledge/context.md`
 
 </knowledge>

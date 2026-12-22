@@ -102,7 +102,7 @@ The rows of merge are in the order of the route. A new head wins over every othe
 - `merge-new-head`: merge to code review.
   - From: merge.
   - Entry: `in-merge` "the head is not the approved commit".
-  - Inputs: the head sha from <action>tracker:queue-state</action>, and the `sha=` of the newest approving code verdict.
+  - Inputs: the head sha from `inputs/queue-state.json`, and the `sha=` of the newest approving code verdict.
   - Guards: the head is not the approved commit. A queue entry or an ejection does not change this.
   - Event: <fact>tracker.markers:merge-withdrawn</fact>, with the new commit.
   - To: code review.
@@ -129,12 +129,12 @@ The rows of merge are in the order of the route. A new head wins over every othe
 - `merge-queue`: merge to merge, queued.
   - From: merge.
   - Entry: `in-merge` "Otherwise".
-  - Inputs: the approved sha, the head sha and the queue entry, from <action>tracker:queue-state</action>.
+  - Inputs: the approved sha, the head sha and the queue entry, from `inputs/queue-state.json`.
   - Guards: the head is the approved commit. The PR is merge-ready. The issue waits on no person and holds no <fact>tracker.labels:system-change</fact> label.
   - Event: <fact>tracker.markers:queued</fact>, with the approved head.
   - To: merge.
   - After: the queue entry is set for the approved head. The release reason is `waiting`.
-  - Recovery: after a lost response of the queue request, read <action>tracker:queue-state</action> before any second request. The entry is set and the head is the approved commit: the queue step is done. Post the queued marker when it is missing, and go on. No entry, the head is the approved commit, and no add to the queue after the attempt start: request again within the budget. The head is another commit: do not queue again. Start the merge route again at its first line, so that `merge-new-head` decides.
+  - Recovery: after a lost response of the queue request, the runner reads the queue state back before any second request (`inputs/queue-state.json` shows it in the next order). The entry is set and the head is the approved commit: the queue step is done. Post the queued marker when it is missing, and go on. No entry, the head is the approved commit, and no add to the queue after the attempt start: request again within the budget. The head is another commit: do not queue again. Start the merge route again at its first line, so that `merge-new-head` decides.
 - `merge-done`: merge to closed.
   - From: merge.
   - Entry: the merge queue. No route line: the line "the PR is merged, or it is in the merge queue" only releases.

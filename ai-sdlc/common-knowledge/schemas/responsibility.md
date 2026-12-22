@@ -39,8 +39,7 @@
 
 - Default: none. The file only reads. The runner posts the claim, beat, released and trace markers of a worker run, and a single-job pass posts the report that its task names. A report changes no state of an item.
 - In a worker run, each change of this field is an effect of the result file: `ai-sdlc/common-knowledge/team-tools/work-order.md`.
-- An item starts with the kind of the change, then its scope: `artifact`, `commit`, `push`, `merge`, `pull-request`, `pr-body-line`, `marker`, `verdict`, `label`, `dependency`, `comment`, `issue`, `close` or `run-stop`. `none` states the default.
-- `run-stop` stops the run of a slot. No change kind starts, wakes or messages a session.
+- An item starts with the kind of the change, then its scope: `artifact`, `commit`, `push`, `merge`, `pull-request`, `pr-body-line`, `marker`, `verdict`, `label`, `dependency`, `comment`, `issue` or `close`. `none` states the default. No change kind starts, wakes, messages or stops a session.
 - Local work in a scratch worktree, and a run of a check, are no change. A file on the work branch that a later push carries is an `artifact`.
 - A step may make only a change that this field names. `ai-sdlc/common-knowledge/permissions/roles-and-permissions.md` sets what the role may do at all. This field narrows it and never widens it.
 - A step that makes a change that the field does not name is a denied operation. The run writes a `stop` line and does not make the change. Sample: a file with a contract section but no `changes` field has a step that merges main into a branch. The merge is denied, also for an observer, whose role may update a branch. The same file may still read the item and post its report.

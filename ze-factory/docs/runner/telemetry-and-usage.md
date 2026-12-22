@@ -28,3 +28,19 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - The late fill stops when the runner stops. A restart loses it. The trace then keeps `unknown`.
 - The end line counts the traces that still hold `unknown` in `usage-unknown`.
 - Package: `ze-factory/support/pricing` holds the price table and the cost function.
+
+## The usage window and the action `read-usage`
+
+- The runner takes the counts of a run from the telemetry report for the window of the run. `tokens` is the sum of `tokens-in`, `tokens-cached` and `tokens-out`.
+- A single-job pass is priced the same way, with the window of its pass. A job order asks the model for no usage: the runner writes the tokens and the cost of the pass in its trace.
+- `read-usage`: `node --conditions=@better-effect/source ze-factory/adapters/telemetry/src/main.ts --process-folder ai-sdlc --process-entry AGENTS.md --window <minutes> --hung-tool <minutes> --hung-model <minutes> --all --json` The runner calls the report this way (`otelArgs` in `ze-factory/adapters/telemetry/src/director-reader.ts`), for all slots at once. The window is the age of the oldest run that it reads, at least the minimum. A session row holds `counts.tokensIn`, `counts.tokensCached`, `counts.tokensOut` and `counts.cost`, and the models with no price (`unpriced`). The cost comes from the report, which prices the tokens with the table of `ze-factory/support/pricing`. For one run, the runner sums the session rows of its slot in the window of the run. A kept session holds the earlier runs of the slot too, and a wider window adds their tokens to yours.
+
+## What the runner writes into a trace note
+
+- A run posts one trace note. A run with the outcome `idle` posts none.
+- The first line holds the agent id, the model, the run id, the outcome of the run, the number of places off the path, the tokens and the cost, then the issue, the stage, the round, the harness, the times of the run and the class of a failure. The run id is made as `ze-factory/docs/runner/claims.md` says in the section "Runs: the run id and the beat". The fields are in `ai-sdlc/common-knowledge/tracker/markers.md`.
+- The runner writes the times of the run. A model writes none of them.
+- Then one line `read:` with the paths of `trace.read`, in order.
+- Then one line `steps:` with each step of the claim and its seconds, in order.
+- Then one line for each entry of `trace.offPath`: the kind (`guess`, `search` or `stop`), the file, and what was missing.
+- A `retry` line records the attempts of one operation, as the failure classes say (`ai-sdlc/common-knowledge/failures/failure-classes.md`). It is no place off the path.
