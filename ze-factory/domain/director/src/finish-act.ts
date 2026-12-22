@@ -149,10 +149,15 @@ function gateFollow(
     path,
     what: `the log of the gate ${gate.gate}`,
   }));
+  const refused = gate.toolRefused === true;
+  const free = refused && !(held.run.freeGates ?? []).includes(gate.gate);
   return roundOrFail(a.d, held.slot.slot, held.run, {
-    cause: `gate-failed: ${gate.gate}`,
+    cause: refused
+      ? `gate-failed: gate-output: ${gate.gate} refused the command line of the agent-director`
+      : `gate-failed: ${gate.gate}`,
     lines: [`The gate ${gate.gate} failed: ${gate.why}`],
     files,
+    ...(free ? { freeGate: gate.gate } : {}),
   });
 }
 

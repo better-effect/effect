@@ -246,6 +246,7 @@ export interface RunRecord {
   readonly rounds: number;
   readonly nudges: number;
   readonly gateRounds: number;
+  readonly freeGates?: readonly string[];
   readonly pausedRounds: number;
   readonly dialogAnswers: number;
   readonly lastActivityAt: string | null;

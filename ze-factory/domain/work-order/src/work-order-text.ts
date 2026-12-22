@@ -19,7 +19,13 @@ export type FollowUpCause =
           }
         | undefined;
     }
-  | { readonly kind: 'gate'; readonly gate: string; readonly log: string; readonly round: number }
+  | {
+      readonly kind: 'gate';
+      readonly gate: string;
+      readonly log: string;
+      readonly round: number;
+      readonly free?: boolean;
+    }
   | {
       readonly kind: 'refused';
       readonly lines: readonly string[];
@@ -333,6 +339,20 @@ function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readon
   return [`Your result was refused: ${cause.lines.join(' ')}`, done];
 }
 
+function freeGatePart(
+  order: WorkOrder,
+  cause: Extract<FollowUpCause, { kind: 'gate' }>,
+): readonly string[] {
+  const where = order.worktree === null ? '' : ` -C ${order.worktree.path}`;
+  const place = order.worktree === null ? ' in your worktree' : '';
+  return [
+    `${cause.gate}. Its log is \`${cause.log}\`.`,
+    `This round does not count against the ${String(order.limits.gateRounds)} rounds of your order: the fault is the tool of your branch, not your change. Each gate has one such free round in a run.`,
+    `Merge \`origin/main\` into your branch: run \`git${where} fetch origin main\` and \`git${where} merge origin/main\`${place}, resolve each conflict, and commit with the hooks. This is the one case where a branch behind main is a blocker: in every other case a branch behind main is no blocker.`,
+    'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
+  ];
+}
+
 function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
   switch (cause.kind) {
     case 'inputs':
@@ -340,10 +360,12 @@ function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
     case 'refused':
       return refusedPart(cause);
     case 'gate':
-      return [
-        `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
-        'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
-      ];
+      return cause.free === true
+        ? freeGatePart(order, cause)
+        : [
+            `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
+            'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
+          ];
     default:
       return cause satisfies never;
   }

@@ -79,10 +79,12 @@ export function roundOrFail(
     readonly lines: readonly string[];
     readonly files: readonly OrderInput[];
     readonly effectsDone?: number;
+    readonly freeGate?: string;
   },
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-round')(async (ctx) => {
-    const round = run.gateRounds + 1;
+    const free = input.freeGate !== undefined;
+    const round = free ? run.gateRounds : run.gateRounds + 1;
     if (round > MAX_GATE_ROUNDS) {
       return {
         kind: 'ending',
@@ -95,7 +97,15 @@ export function roundOrFail(
         }),
       };
     }
-    await ctx.use(patchRun(d, slot, (record) => ({ ...record, gateRounds: round })));
+    await ctx.use(
+      patchRun(d, slot, (record) => ({
+        ...record,
+        gateRounds: round,
+        ...(input.freeGate === undefined
+          ? {}
+          : { freeGates: [...(record.freeGates ?? []), input.freeGate] }),
+      })),
+    );
     await ctx.use(patchSlot(d.state, slot, (record) => ({ ...record, phase: 'running' })));
     const followUp = await ctx.use(
       d.followUp({
@@ -104,6 +114,7 @@ export function roundOrFail(
         lines: input.lines,
         files: input.files,
         effectsDone: input.effectsDone ?? 0,
+        free,
       }),
     );
     return { kind: 'out', value: { kind: 'follow-up', followUp } };
