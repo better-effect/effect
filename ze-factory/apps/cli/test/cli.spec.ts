@@ -1106,6 +1106,19 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(found.prompter.said.join('\n')).toMatch(/^red +2 +0 +0 +0 +0 +0 +2$/mu);
   });
 
+  it('[AD-CLI-47] --status says that no runner runs when the state file is from an earlier start, and says nothing of it when a runner holds the lock or no state file exists (valid)', async () => {
+    const state = sampleState();
+    const dead = await started(['--status'], [], { files: fakeFiles({ state }) });
+    expect(dead.prompter.said[0]).toBe(
+      `contribute: no agent-director runs with the home ${USER_HOME}/.better-effect/agent-director. The state below is from the start at ${state.startedAt}.`,
+    );
+    expect(dead.prompter.said.length).toBeGreaterThan(1);
+    const live = await started(['--status'], [], { files: fakeFiles({ state, lockPid: 777 }) });
+    expect(live.prompter.said.join('\n')).not.toContain('no agent-director runs');
+    const none = await started(['--status'], []);
+    expect(none.prompter.said.join('\n')).not.toContain('no agent-director runs');
+  });
+
   it('[AD-CLI-37] --report with no event log and no config still prints an empty report and says that there is no log (exceptional)', async () => {
     const found = await started(['--report', '--since', '3'], []);
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });

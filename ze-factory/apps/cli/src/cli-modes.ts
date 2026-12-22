@@ -83,6 +83,12 @@ export function earlyRun(
 function statusRun(deps: ContributeDeps): Op<ContributeEnd, StateError> {
   return op<{ errors: StateError }>('status-run')(async (ctx) => {
     const state = await ctx.use(deps.files.state.read());
+    const holder = await ctx.use(deps.files.state.holder());
+    if (state !== undefined && holder === undefined) {
+      deps.prompter.say(
+        `contribute: no agent-director runs with the home ${homeOf(deps.env, deps.userHome)}. The state below is from the start at ${state.startedAt}.`,
+      );
+    }
     for (const line of statusLines(state)) deps.prompter.say(line);
     return DONE;
   });
