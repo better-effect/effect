@@ -60,15 +60,15 @@ async function stopped(fresh: Partial<ExecOutput> | 'not-installed') {
   return exec.calls.map((call) => [call.command, ...call.args].join(' '));
 }
 
-describe('stop build daemons: unit tests generated from this BDD description: Given a process list that shows the build daemon of a worktree, When the runner stops the daemons of that worktree, Then it reads the command line of the pid again right before the signal and signals the pid only when that fresh line is still the daemon of the same worktree, so that a pid the system gave to another program in between is never signalled (ADWT-100)', () => {
-  it('[ADWT-100] the pid whose fresh command line is still the daemon of the worktree gets one SIGTERM, after the fresh read (valid)', async () => {
+describe('stop build daemons: unit tests generated from this BDD description: Given a process list that shows the build daemon of a worktree, When the runner stops the daemons of that worktree, Then it reads the command line of the pid again right before the signal and signals the pid only when that fresh line is still the daemon of the same worktree, so that a pid the system gave to another program in between is never signalled (ADWT-104, ADWT-105, ADWT-106)', () => {
+  it('[ADWT-104] the pid whose fresh command line is still the daemon of the worktree gets one SIGTERM, after the fresh read (valid)', async () => {
     expect(await stopped({ code: 0, stdout: `${DAEMON_LINE}\n` })).toStrictEqual([
       'ps -o args= -p 77',
       'kill -TERM 77',
     ]);
   });
 
-  it('[ADWT-101] a pid whose fresh command line is another program, is gone, or cannot be read gets no signal (invalid)', async () => {
+  it('[ADWT-105] a pid whose fresh command line is another program, is gone, or cannot be read gets no signal (invalid)', async () => {
     const reused = await stopped({ code: 0, stdout: `vim ${PNPM_SCRIPT}\n` });
     expect(reused).toStrictEqual(['ps -o args= -p 77']);
     const gone = await stopped({ code: 1, stdout: '' });
@@ -82,7 +82,7 @@ describe('stop build daemons: unit tests generated from this BDD description: Gi
     expect(other).toStrictEqual(['ps -o args= -p 77']);
   });
 
-  it('[ADWT-102] a ps that cannot start gives no signal, and a process list that is empty runs no command (exceptional)', async () => {
+  it('[ADWT-106] a ps that cannot start gives no signal, and a process list that is empty runs no command (exceptional)', async () => {
     expect(await stopped('not-installed')).toStrictEqual(['ps -o args= -p 77']);
     const exec = fakeExec([{ match: ['kill'] }]);
     await run(stopBuildDaemons(fakeGit({}), exec, TREE));

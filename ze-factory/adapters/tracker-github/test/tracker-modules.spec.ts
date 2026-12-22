@@ -395,7 +395,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(jq).toContain(`.created_at <= "${removed}"`);
   });
 
-  it('[ADTG-09] groupRuns refuses a time that is not a time without a gh call, fails with the class of a failed call, and refuses an unreadable row (invalid)', async () => {
+  it('[ADTG-40] groupRuns refuses a time that is not a time without a gh call, fails with the class of a failed call, and refuses an unreadable row (invalid)', async () => {
     const { run, seen } = scripted([]);
     expect(await settled(githubMergeQueue(context(run)).groupRuns(9, '" or true; "'))).toBe(
       'failure:unrecognized',
@@ -414,7 +414,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     ).toBe('ok:[]');
   });
 
-  it('[ADTG-38] groupRuns says that the run of the group is not among the newest 100 runs when the page is full and no row fits, and the jq names that case (exceptional)', async () => {
+  it('[ADTG-39] groupRuns says that the run of the group is not among the newest 100 runs when the page is full and no row fits, and the jq names that case (exceptional)', async () => {
     const note = JSON.stringify({ notFound: 100 });
     const { run, seen } = scripted([['actions/runs', note]]);
     const result = await githubMergeQueue(context(run)).groupRuns(9, '2026-12-18T10:00:00Z')({});

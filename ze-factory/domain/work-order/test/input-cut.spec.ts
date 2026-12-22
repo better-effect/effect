@@ -94,7 +94,7 @@ describe('input cut: unit tests generated from this BDD description: Given the t
     });
   });
 
-  it('[WOIC-06] the real serialized list stays under the limit for 300 items of 1500 bytes and for 150 items of 2000 bytes (exceptional)', () => {
+  it('[WOIC-08] the real serialized list stays under the limit for 300 items of 1500 bytes and for 150 items of 2000 bytes (exceptional)', () => {
     for (const [count, length] of [
       [300, 1500],
       [150, 2000],
