@@ -33,7 +33,7 @@ export function gateInputOf(
     slot: held.slot.slot,
     issue: held.run.issue,
     frozenSha: frozenSha ?? undefined,
-    branch: held.run.worktree?.branch ?? undefined,
+    branch: held.run.targetBranch,
     runID: held.run.runId,
     worktree: held.run.worktree?.path ?? '',
     mainClone: d.mainClone,

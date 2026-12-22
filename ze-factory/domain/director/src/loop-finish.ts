@@ -267,6 +267,7 @@ function ordered(
                 ...ordering(record.run, result.stageSince, result.order.round),
                 entry: result.order.entry.path,
                 step: result.step,
+                targetBranch: result.targetBranch,
               },
       })),
     );

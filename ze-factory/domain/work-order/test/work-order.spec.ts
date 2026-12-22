@@ -772,3 +772,67 @@ describe('work-order PR in a fork: unit tests generated from this BDD descriptio
     );
   });
 });
+
+function targetOf(out: Prepared): string | undefined {
+  return out.kind === 'ordered' ? out.targetBranch : undefined;
+}
+
+describe('the target branch of an order: unit tests generated from this BDD description: Given an item whose local branch holds commits, is checked out elsewhere, or whose PR has an own branch, When prepareOrder makes a detached or a branch worktree, Then the order records the branch that the runner pushes to, and a detached worktree does not change it (ADWO-92 to ADWO-96)', () => {
+  it('[ADWO-92] green: local branch with own commits and a remote branch gives a detached worktree and the target issue-12 (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, branch: 'issue-12' }),
+      git: {
+        branches: { 'issue-12': { sha: SAMPLE_SHA, ownCommits: 2, checkedOutAt: undefined } },
+      },
+    });
+    expect(out.kind === 'ordered' ? out.order.worktree?.branch : 'x').toBeNull();
+    expect(out.kind === 'ordered' ? out.order.worktree?.detached : false).toBe(true);
+    expect(targetOf(out)).toBe('issue-12');
+  });
+
+  it('[ADWO-93] green: local branch checked out in another worktree gives a detached worktree and the target issue-12 (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, branch: 'issue-12' }),
+      git: {
+        branches: {
+          'issue-12': { sha: SAMPLE_SHA, ownCommits: 0, checkedOutAt: '/main/.worktrees/old' },
+        },
+      },
+    });
+    expect(out.kind === 'ordered' ? out.order.worktree?.branch : 'x').toBeNull();
+    expect(targetOf(out)).toBe('issue-12');
+  });
+
+  it('[ADWO-94] green: local commits and no remote branch give a detached worktree and the target issue-12 (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      pull: pullOf({ number: PULL, branch: 'issue-12' }),
+      git: {
+        branches: { 'issue-12': { sha: SAMPLE_SHA, ownCommits: 2, checkedOutAt: undefined } },
+      },
+    });
+    expect(out.kind === 'ordered' ? out.order.worktree?.branch : 'x').toBeNull();
+    expect(targetOf(out)).toBe('issue-12');
+  });
+
+  it('[ADWO-95] green with an own PR on another branch records that head branch as the target (valid)', async () => {
+    const { out } = await prepare({
+      state: 'green',
+      remote: true,
+      pull: pullOf({ number: PULL, branch: 'feature-x' }),
+    });
+    expect(targetOf(out)).toBe('feature-x');
+  });
+
+  it('[ADWO-96] a review order on a fork PR records issue-12 and never the branch of the fork (valid)', async () => {
+    const { out } = await prepare({
+      state: 'code-review',
+      pull: pullOf({ number: PULL, branch: 'fork-branch', headRepository: 'other/repo' }),
+    });
+    expect(targetOf(out)).toBe('issue-12');
+  });
+});

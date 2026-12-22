@@ -314,6 +314,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
             return {
               kind: 'ordered' as const,
               order: sampleOrder(),
+              targetBranch: 'issue-12',
               step: 'read',
               note: undefined,
               stageSince: null,
@@ -930,6 +931,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
           done({
             kind: 'ordered' as const,
             order: sampleOrder({ round: 3 }),
+            targetBranch: 'issue-12',
             step: 'read',
             note: undefined,
             stageSince: '2026-12-18T09:00:00Z',
@@ -946,6 +948,29 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       stageSince: '2026-12-18T09:00:00Z',
       round: 3,
     });
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-22C] an ordered run records the target branch of its order in the run record (valid)', async () => {
+    const parts: TestDeps = build(
+      {
+        claimForFreeSlots: claimOnce(sampleClaimed()),
+        prepareOrder: () =>
+          done({
+            kind: 'ordered' as const,
+            order: sampleOrder({ round: 1 }),
+            targetBranch: 'feature-x',
+            step: 'read',
+            note: undefined,
+            stageSince: null,
+          }),
+      },
+      sampleState({ slots: [sampleSlot({ phase: 'claimed', run: sampleRun() })] }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => parts.cell.get().slots[0]?.run?.entry !== null)).toBe(true);
+    expect(parts.cell.get().slots[0]?.run?.targetBranch).toBe('feature-x');
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
   });

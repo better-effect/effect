@@ -151,6 +151,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
   const b = seedBench({
     ...seed,
     state,
+    run: { targetBranch: `issue-${String(SAMPLE_ISSUE)}`, ...seed.run },
     git: {
       worktrees:
         seed.listed === false

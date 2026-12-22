@@ -775,6 +775,15 @@ describe('sessionPushCheck: unit tests generated from this BDD description: Give
     });
   });
 
+  it('[GAT-26B] reads the recorded branch of an adopted PR and not issue-<n> (valid)', async () => {
+    const git = fakeGit({ remote: { 'feature-x': 'c'.repeat(40) }, own: ['c'.repeat(40)] });
+    expect(await run(sessionPushCheck(git, { ...input, branch: 'feature-x' }))).toStrictEqual({
+      kind: 'ok',
+      value: 'c'.repeat(40),
+    });
+    expect(await run(sessionPushCheck(git, input))).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
   it('[GAT-27] returns nothing when there is no remote branch', async () => {
     const git = fakeGit({ own: ['c'.repeat(40)] });
     expect(await run(sessionPushCheck(git, input))).toStrictEqual({ kind: 'ok', value: undefined });

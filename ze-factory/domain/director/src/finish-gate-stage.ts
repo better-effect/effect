@@ -138,7 +138,7 @@ function noBranchEnding(): Step {
 }
 
 function defectOf(a: ActInput, held: Held): Step | undefined {
-  if ((held.run.worktree?.branch ?? '') === '') return noBranchEnding();
+  if ((held.run.targetBranch ?? '') === '') return noBranchEnding();
   return dirtyHandoff(a.result.effects) ? planGapEnding() : undefined;
 }
 

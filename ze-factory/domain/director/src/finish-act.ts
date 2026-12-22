@@ -63,6 +63,7 @@ const sessionPush: Stage = (a, held) =>
     const sha = await ctx.use(
       sessionPushCheck(a.d.git, {
         issue: held.run.issue,
+        branch: held.run.targetBranch,
         worktree,
         baseSha: base,
         directorHead: held.run.head,

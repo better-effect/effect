@@ -240,6 +240,7 @@ export interface RunRecord {
   readonly lastWorkingAt: string | null;
   readonly unknownSince: string | null;
   readonly timing?: RunTiming;
+  readonly targetBranch?: string;
 }
 export interface SlotRecord {
   readonly slot: string;

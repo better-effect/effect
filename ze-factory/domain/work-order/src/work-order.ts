@@ -51,6 +51,7 @@ export type Prepared =
   | {
       readonly kind: 'ordered';
       readonly order: WorkOrder;
+      readonly targetBranch: string;
       readonly step: string;
       readonly note: string | undefined;
       readonly stageSince: string | null;
@@ -171,7 +172,7 @@ function forkEnd(
 
 function branchOf(context: PrepareContext, claimed: Claimed, snapshot: ItemSnapshot): string {
   const own = inForkOf(context, snapshot) ? undefined : snapshot.pull?.branch;
-  return own ?? `issue-${String(claimed.issue)}`;
+  return own === undefined || own === '' ? `issue-${String(claimed.issue)}` : own;
 }
 
 function failed(cause: string, detail: string, worktree: WorktreeRecord | undefined): Prepared {
@@ -420,6 +421,7 @@ function finishOrder(context: PrepareContext, input: Finish): Op<Prepared, State
     return {
       kind: 'ordered',
       order,
+      targetBranch: input.branch,
       step: route.step,
       note: noteOf(tree.note, snapshot),
       stageSince: stageSinceOf(markers) ?? null,

@@ -128,8 +128,9 @@ const RUN = Object.freeze(
       lastWorkingAt: orNull('string'),
       unknownSince: orNull('string'),
       timing: TIMING,
+      targetBranch: text(),
     },
-    ['timing'],
+    ['timing', 'targetBranch'],
     true,
   ),
 );

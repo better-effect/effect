@@ -210,13 +210,14 @@ export function sessionPushCheck(
   git: GitPort,
   i: {
     readonly issue: number;
+    readonly branch?: string | undefined;
     readonly worktree: string;
     readonly baseSha: string;
     readonly directorHead: string;
   },
 ): Op<string | undefined, StateError> {
   return op<{ errors: StateError }>('session-push-check')(async (ctx) => {
-    const remote = await ctx.use(attempt(git.remoteHead(`issue-${String(i.issue)}`)));
+    const remote = await ctx.use(attempt(git.remoteHead(i.branch ?? `issue-${String(i.issue)}`)));
     const own = await ctx.use(attempt(git.ownCommits(i.worktree, i.baseSha)));
     if (remote.kind === 'failed' || own.kind === 'failed') return undefined;
     return sessionPushed({
