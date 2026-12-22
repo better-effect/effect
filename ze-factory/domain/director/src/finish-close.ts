@@ -55,7 +55,8 @@ function modeOf(c: CloseInput): WorktreeMode {
   if (ending.keepWorktree && (c.r.stopping !== 'none' || ending.outcome !== 'failed')) {
     return 'keep';
   }
-  return WORKTREE_OF[ending.outcome];
+  const mode = WORKTREE_OF[ending.outcome];
+  return ending.toPlan && mode === 'remove' ? 'remove-when-clean' : mode;
 }
 
 function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateError> {
@@ -138,7 +139,7 @@ function releaseStep(c: CloseInput, held: Held, check: SelfCheck): Op<Released, 
     ) {
       return { kind: 'ok' };
     }
-    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason, ending.moved));
+    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason, ending.toPlan));
     if (outcome === 'released' || outcome === 'already') return { kind: 'ok' };
     if (outcome === 'lost')
       return { kind: 'again', ending: endingOf({ outcome: 'ownership-lost' }) };

@@ -1,0 +1,196 @@
+import { describe, expect, it } from '@rstest/core';
+import type { ResultEffect } from '@better-effect/zf-model';
+import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_MODEL } from '@better-effect/zf-testkit';
+import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
+
+const ISSUE = SAMPLE_ISSUE;
+const BODY = 'bodies/0.md';
+const SELF = ['node', '--conditions=@better-effect/source'];
+const NOT_CLEAN_TEXT =
+  'worker-report: not clean (/work/wt)\n  files not committed: 2\n    a.ts\n    b.ts';
+const GAP_TEXT = 'PLAN GAP: the change needs a file that the plan does not list.';
+const READY_TEXT = `PLAN READY round=1 planner=${SAMPLE_AGENT} model=${SAMPLE_MODEL}`;
+const gapComment: ResultEffect = {
+  kind: 'comment',
+  on: 'issue',
+  marker: 'plan-gap',
+  bodyFile: BODY,
+};
+const planGapSwap: ResultEffect = {
+  kind: 'swap-state-label',
+  from: 'red',
+  to: 'plan',
+  row: 'red-to-plan',
+};
+const readyComment: ResultEffect = {
+  kind: 'comment',
+  on: 'issue',
+  marker: 'plan-ready',
+  bodyFile: BODY,
+};
+const forwardSwap: ResultEffect = {
+  kind: 'swap-state-label',
+  from: 'plan',
+  to: 'plan-review',
+  row: 'plan-handoff',
+};
+
+function selfRule(output: { code: number; stdout?: string; stderr?: string }) {
+  return { match: SELF, output };
+}
+
+function backToPlan(patch: FinishSeed = {}): FinishSeed {
+  return {
+    state: 'red',
+    effects: [gapComment, planGapSwap],
+    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    ...patch,
+  };
+}
+
+function forward(patch: FinishSeed = {}): FinishSeed {
+  return {
+    state: 'plan',
+    effects: [readyComment, forwardSwap],
+    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    ...patch,
+  };
+}
+
+async function finished(
+  seed: FinishSeed,
+  text: string,
+): Promise<{ bench: FinishBench; end: Awaited<ReturnType<typeof runFinish>> }> {
+  const bench = finishBench(seed);
+  await prepareFiles(bench, seed, { [BODY]: text });
+  const end = await runFinish(bench);
+  return { bench, end };
+}
+
+function bodies(bench: FinishBench): readonly string[] {
+  return bench.tracker.commentsOf(ISSUE).map((comment) => comment.body);
+}
+
+function released(bench: FinishBench): number {
+  return bodies(bench).filter((body) => body.startsWith('RELEASED')).length;
+}
+
+function removedWorktree(bench: FinishBench): boolean {
+  return bench.git.calls.some(
+    (call) => call.method === 'removeWorktree' && call.args[0] === WORKTREE,
+  );
+}
+
+function traceOf(bench: FinishBench): string {
+  return bodies(bench).find((body) => body.startsWith('TRACE')) ?? '';
+}
+
+describe('finish self-check: unit tests generated from this BDD description: Given a run whose worktree is not clean and a self-check that prints its report on stderr, When the finish reads the check, Then the trace names the real reasons and never an empty list (FSC-01, FSC-02, FSC-03); Given a result that moves the item back to plan for a plan gap, When the worktree is not clean, Then the claim is released, the worktree stays and the trace names the count of files (FSC-10, FSC-11); Given a hand-off forward or a done result with a tree that is not clean, When the claim is released, Then the release is refused and the model gets a follow-up (FSC-12, FSC-13, FSC-14)', () => {
+  it('[FSC-01] the report that the self-check prints on stderr gives the reasons of the trace line (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      run: { gateRounds: 3 },
+      rules: [selfRule({ code: 1, stderr: NOT_CLEAN_TEXT })],
+    };
+    const { bench } = await finished(seed, '');
+    expect(traceOf(bench)).toContain('self-check: not clean: files not committed: 2; a.ts; b.ts');
+  });
+
+  it('[FSC-02] a report on both streams keeps the lines of stdout first and the lines of stderr after them (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      run: { gateRounds: 3 },
+      rules: [
+        selfRule({
+          code: 1,
+          stdout: 'worker-report: not clean (/work/wt)\n  commits not pushed: 4',
+          stderr: '  files not committed: 1\n    a.ts',
+        }),
+      ],
+    };
+    const { bench } = await finished(seed, '');
+    expect(traceOf(bench)).toContain(
+      'self-check: not clean: commits not pushed: 4; files not committed: 1; a.ts',
+    );
+  });
+
+  it('[FSC-03] a failed self-check that prints nothing names its exit code instead of an empty list (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      run: { gateRounds: 3 },
+      rules: [selfRule({ code: 3 })],
+    };
+    const { bench } = await finished(seed, '');
+    expect(traceOf(bench)).toContain(
+      'self-check: not clean: the self-check exited 3 and printed nothing',
+    );
+  });
+
+  it('[FSC-10] a plan gap that moves the item back to plan releases the claim with a tree that is not clean, keeps the worktree and names the count of files (valid)', async () => {
+    const seed = backToPlan({
+      rules: [selfRule({ code: 1, stderr: NOT_CLEAN_TEXT })],
+      git: { statuses: { [WORKTREE]: ['?? a.ts', '?? b.ts', ' M c.ts'] } },
+    });
+    const { bench, end } = await finished(seed, GAP_TEXT);
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(released(bench)).toBe(1);
+    expect(removedWorktree(bench)).toBe(false);
+    expect(traceOf(bench)).toContain('self-check: not clean: files not committed: 2; a.ts; b.ts');
+    expect(traceOf(bench)).toContain(`worktree kept: ${WORKTREE} (3 files are not committed)`);
+  });
+
+  it('[FSC-11] a plan gap with local commits that are not pushed releases the claim and keeps the worktree, although no file is changed (exceptional)', async () => {
+    const seed = backToPlan({
+      rules: [
+        selfRule({
+          code: 1,
+          stderr: 'worker-report: not clean (/work/wt)\n  commits not pushed: 2',
+        }),
+      ],
+      git: {
+        ranges: { [`${WORKTREE} origin/main..HEAD`]: 2 },
+        remote: { 'issue-3562': 'c'.repeat(40) },
+      },
+    });
+    const { bench, end } = await finished(seed, GAP_TEXT);
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(released(bench)).toBe(1);
+    expect(removedWorktree(bench)).toBe(false);
+    expect(traceOf(bench)).toContain(`worktree kept: ${WORKTREE} (commits are not pushed)`);
+  });
+
+  it('[FSC-12] a hand-off forward with a tree that is not clean is refused: the model gets a follow-up and no claim is released (invalid)', async () => {
+    const seed = forward({ rules: [selfRule({ code: 1, stderr: NOT_CLEAN_TEXT })] });
+    const { bench, end } = await finished(seed, READY_TEXT);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(bench.followUps[0]?.lines[0]).toContain('commit and push first');
+    expect(released(bench)).toBe(0);
+    expect(removedWorktree(bench)).toBe(false);
+  });
+
+  it('[FSC-13] a clean hand-off forward releases the claim and removes the worktree as before (valid)', async () => {
+    const { bench, end } = await finished(forward(), READY_TEXT);
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(released(bench)).toBe(1);
+    expect(removedWorktree(bench)).toBe(true);
+  });
+
+  it('[FSC-14] a done result that closes the issue with a tree that is not clean is refused (invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      rules: [selfRule({ code: 1, stderr: NOT_CLEAN_TEXT })],
+    };
+    const { bench, end } = await finished(seed, '');
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(released(bench)).toBe(0);
+  });
+});

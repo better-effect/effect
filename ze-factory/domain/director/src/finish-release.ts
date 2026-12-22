@@ -39,11 +39,17 @@ export function selfCheck(d: FinishDeps, run: RunRecord): Op<SelfCheck> {
       return { kind: 'could-not-run', lines: [`self-check could not run: ${ran.error.message}`] };
     }
     if (ran.value.code === 0) return { kind: 'clean' };
-    const lines = ran.value.stdout
+    const lines = `${ran.value.stdout}\n${ran.value.stderr}`
       .split(/\r?\n/u)
       .filter((line) => line.trim() !== '' && !line.startsWith(NOT_CLEAN))
       .map((line) => line.trim());
-    return { kind: 'not-clean', lines };
+    return {
+      kind: 'not-clean',
+      lines:
+        lines.length > 0
+          ? lines
+          : [`the self-check exited ${String(ran.value.code)} and printed nothing`],
+    };
   });
 }
 

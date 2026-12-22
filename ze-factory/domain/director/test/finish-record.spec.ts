@@ -17,6 +17,7 @@ function ending(outcome: Outcome, cause?: string): Ending {
     noWrite: false,
     kept: false,
     moved: false,
+    toPlan: false,
     retry: undefined,
     stop: undefined,
     reason: undefined,

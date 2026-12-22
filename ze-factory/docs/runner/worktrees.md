@@ -63,7 +63,7 @@ The runner reads these facts of a leftover with git: the head, the status, the c
 - Every mode that removes also keeps the worktree for the checks of "The worktree of a run": the mark, the processes, the changed files and the ignored work files. A blocked run that wrote an ignored note, for example `ai-plans/blocker-notes.md`, keeps its worktree.
 - `failed`: keep the worktree when it holds uncommitted edits, ignored work files or commits that are not pushed, or when the runner cannot inspect it. Remove it when it holds none. A stop by a person (a drain or a stop now) keeps the worktree.
 - `blocked`: remove the worktree when it is clean and all its commits are pushed. Keep it otherwise.
-- `completed` and `handed-off`: remove the worktree when it is clean.
+- `completed` and `handed-off`: remove the worktree when it is clean. A `handed-off` run that moved the stage label back to plan keeps the worktree when it is not clean or holds commits that are not pushed (`ze-factory/docs/runner/effects-and-writes.md`, "Runs: finish once"). The trace names the count of files in the line `worktree kept:`.
 - `paused` and `needs-input`: keep the worktree.
 - Before any of these checks, the finish ends the harness of the run by its exit keys (`endSession` in `ze-factory/domain/sessions/src/session-end.ts`). A harness that does not end keeps the worktree whole, with no check and no removal, and the slot goes to `needs-person`.
 

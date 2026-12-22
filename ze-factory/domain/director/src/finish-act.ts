@@ -4,6 +4,7 @@ import { attempt, CORE_LABELS, STOP_CAUSE, withGates, withWait } from '@better-e
 import type {
   EffectKind,
   OrderInput,
+  ResultEffect,
   ResultFile,
   WorkOrder,
   StateError,
@@ -35,6 +36,10 @@ const MOVING: readonly EffectKind[] = Object.freeze([
   'enqueue-pr',
 ]);
 const GO: Step = Object.freeze({ kind: 'go' });
+
+function movesBackToPlan(effects: readonly ResultEffect[]): boolean {
+  return effects.some((effect) => effect.kind === 'swap-state-label' && effect.to === 'plan');
+}
 
 export function lostEnding(
   d: FinishDeps,
@@ -250,13 +255,7 @@ function effectDeps(a: ActInput, held: Held): EffectDeps {
   return {
     ...d,
     release: (reason) =>
-      releaseClaim(
-        d,
-        held.slot.slot,
-        held.run,
-        reason,
-        a.result.effects.some((effect) => MOVING.includes(effect.kind)),
-      ),
+      releaseClaim(d, held.slot.slot, held.run, reason, movesBackToPlan(a.result.effects)),
     beatNow: () => {
       const beat = d.beatOf(held.slot.slot);
       return beat === undefined
@@ -391,6 +390,7 @@ function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
         routeLine: a.r.made?.routeLine,
         made: a.r.from === 'made',
         moved: result.effects.some((effect) => MOVING.includes(effect.kind)),
+        toPlan: movesBackToPlan(result.effects),
         keepWorktree: a.r.keepWorktree ?? false,
         extra: [...(a.r.traceExtra ?? []), ...notes],
         read: result.trace.read,
