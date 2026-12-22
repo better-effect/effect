@@ -1,7 +1,7 @@
 import { fakeClock, run } from '@better-effect/kernel';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
-import { collectInputs } from '../src/inputs.ts';
+import { collectInputs } from '../src/inputs-collect.ts';
 import { linkedIssuesText, linkedRefsOf, LINKED_LIMIT } from '../src/linked-issues.ts';
 import {
   fakeGit,

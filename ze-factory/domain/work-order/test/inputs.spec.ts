@@ -3,8 +3,8 @@ import { describe, expect, it } from '@rstest/core';
 import { GitError, StateError, TrackerError } from '@better-effect/zf-model';
 import type { QueueState } from '@better-effect/zf-model';
 import { isArray, isRecord } from '@better-effect/kernel/guards';
+import { collectInputs } from '../src/inputs-collect.ts';
 import {
-  collectInputs,
   decideCommentFiles,
   failedRuns,
   inputFilesOf,

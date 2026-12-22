@@ -10,7 +10,8 @@ import type {
   StateError,
   WorktreeRecord,
 } from '@better-effect/zf-model';
-import { collectInputs, INPUTS_FOLDER, writeInputs } from './inputs.ts';
+import { collectInputs } from './inputs-collect.ts';
+import { INPUTS_FOLDER, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
 import { MEASURE_STATES } from './measure-kit.ts';
 import { UPFRONT_STATES, upfrontInputs } from './upfront-scratch.ts';

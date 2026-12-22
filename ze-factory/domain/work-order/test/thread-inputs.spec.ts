@@ -2,7 +2,7 @@ import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { ReviewThread, WorkState } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
-import { collectInputs } from '../src/inputs.ts';
+import { collectInputs } from '../src/inputs-collect.ts';
 import type { InputFile } from '../src/inputs.ts';
 import { HISTORY_WHAT, THREADS_WHAT } from '../src/thread-inputs.ts';
 import {

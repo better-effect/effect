@@ -5,7 +5,8 @@ import type { TrackerError } from '@better-effect/zf-model';
 import type { MergeQueuePort } from '@better-effect/zf-ports';
 import { ghTools } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
-import { decodeAll, textField, toGroupRun, toQueueState, unreadable } from './tracker-decode.ts';
+import { toGroupRun, toQueueState } from './queue-decode.ts';
+import { decodeAll, textField, unreadable } from './tracker-decode.ts';
 
 const QUEUE_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){state headRefOid mergeQueueEntry{state} timelineItems(last:50,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on AddedToMergeQueueEvent{createdAt} ... on RemovedFromMergeQueueEvent{createdAt reason beforeCommit{oid}}}}}}}';

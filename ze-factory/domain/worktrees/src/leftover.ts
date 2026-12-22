@@ -5,15 +5,18 @@ import type { GitError, SerialLock, WorkState } from '@better-effect/zf-model';
 import type { GitPort, WorktreeEntry } from '@better-effect/zf-ports';
 import { isBuildDaemon } from './daemon.ts';
 import { operationReason } from './operation.ts';
-import { workIgnored } from './ignored.ts';
+import { holdsWork, inspectWork } from './leftover-work.ts';
+import type { WorkRead } from './leftover-work.ts';
 import { hiddenReason, nestedGitReason } from './scratch-keep.ts';
 import type { StandingOf } from './standing.ts';
 import { resumeNote, resumeText } from './leftover-text.ts';
 import type { ResumeFacts } from './leftover-text.ts';
-import { DETACHED_STATES, MAIN_REF, NO_WORKTREE_STATES } from './worktree-plan.ts';
+import { DETACHED_STATES, NO_WORKTREE_STATES } from './worktree-plan.ts';
 import type { Pruned, Resumed } from './worktree-plan.ts';
 
 export { RESUMED_FILE, RESUMED_WHAT } from './leftover-text.ts';
+export { holdsWork, inspectWork } from './leftover-work.ts';
+export type { WorkRead } from './leftover-work.ts';
 
 export interface LeftoverScope {
   readonly owner: string;
@@ -39,18 +42,6 @@ export interface LeftoverRead {
   readonly kept?: readonly Pruned[];
 }
 export const WORKTREE_CONFIG_WORD = 'git-config-refused: worktree';
-export type WorkRead =
-  | { readonly kind: 'unknown'; readonly detail: string }
-  | {
-      readonly kind: 'read';
-      readonly head: string;
-      readonly dirty: readonly string[];
-      readonly ignored: readonly string[];
-      readonly own: number;
-      readonly behind: number;
-      readonly log: readonly string[];
-    };
-
 export interface Candidate {
   readonly entry: WorktreeEntry;
   readonly branch: string;
@@ -74,10 +65,6 @@ export function isOwnedMark(owner: string, mark: string | undefined): boolean {
   );
 }
 
-export function holdsWork(work: Extract<WorkRead, { kind: 'read' }>): boolean {
-  return work.dirty.length > 0 || work.ignored.length > 0 || work.own > 0;
-}
-
 function nameOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
@@ -89,60 +76,6 @@ function issueOfName(name: string): string | undefined {
 
 function nameFits(state: WorkState, issue: number, name: string): boolean {
   return new RegExp(`^${state}-${String(issue)}(?:-[2-9])?$`, 'u').test(name);
-}
-
-function unknown(detail: string): WorkRead {
-  return { kind: 'unknown', detail };
-}
-
-type Counted =
-  | { readonly ok: true; readonly ahead: number; readonly own: number; readonly behind: number }
-  | { readonly ok: false; readonly detail: string };
-
-function countsOf(
-  git: GitPort,
-  input: { readonly path: string; readonly branch: string; readonly remote: boolean },
-): Op<Counted> {
-  const { path, branch, remote } = input;
-  return op('count-work')(async (ctx) => {
-    const ahead = await ctx.use(attemptGit(git.countCommits(path, `${MAIN_REF}..HEAD`)));
-    if (!ahead.ok) return ahead;
-    if (!remote) return { ok: true, ahead: ahead.value, own: ahead.value, behind: 0 };
-    const unpushed = await ctx.use(attemptGit(git.countCommits(path, `origin/${branch}..HEAD`)));
-    const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..origin/${branch}`)));
-    if (!unpushed.ok) return unpushed;
-    if (!behind.ok) return behind;
-    const own = ahead.value > 0 ? unpushed.value : 0;
-    return { ok: true, ahead: ahead.value, own, behind: behind.value };
-  });
-}
-
-export function inspectWork(
-  git: GitPort,
-  input: { readonly path: string; readonly branch: string; readonly remote: boolean },
-): Op<WorkRead> {
-  const { path } = input;
-  return op('inspect-work')(async (ctx) => {
-    const head = await ctx.use(attemptGit(git.head(path)));
-    const dirty = await ctx.use(attemptGit(git.status(path)));
-    const ignored = await ctx.use(attemptGit(git.ignored(path)));
-    const counts = await ctx.use(countsOf(git, input));
-    const log = await ctx.use(attemptGit(git.log(path, `${MAIN_REF}..HEAD`)));
-    if (!head.ok) return unknown(head.detail);
-    if (!dirty.ok) return unknown(dirty.detail);
-    if (!ignored.ok) return unknown(ignored.detail);
-    if (!counts.ok) return unknown(counts.detail);
-    if (!log.ok) return unknown(log.detail);
-    return {
-      kind: 'read',
-      head: head.value,
-      dirty: dirty.value,
-      ignored: workIgnored(ignored.value),
-      own: counts.own,
-      behind: counts.behind,
-      log: log.value,
-    };
-  });
 }
 
 function ownedEnded(
