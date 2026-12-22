@@ -87,7 +87,7 @@ function checked(d: FinishDeps, held: Held, result: ResultFile): Op<Intake, Stat
           cause: 'result-invalid',
           lines: [problemsText(problems, held.run.gateRounds + 1)],
           files: [],
-          effectsDone: 0,
+          effectsDone: held.run.effectsDone,
         }),
       );
       return step.kind === 'go' ? { kind: 'result', result } : step;
@@ -129,7 +129,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         cause: 'result-invalid',
         lines: [problemsText(read.problems, held.run.gateRounds + 1)],
         files: [],
-        effectsDone: 0,
+        effectsDone: held.run.effectsDone,
       }),
     );
     return step.kind === 'go' ? { kind: 'ending', ending: endingOf({ outcome: 'failed' }) } : step;
