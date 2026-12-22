@@ -118,6 +118,7 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - A result with the same head and the same `origin/main` as the gate that failed gets the same failure at once, with the first finding `The same result after a failed gate: change the tree, or end blocked.` No gate runs, and the event `gate-failure-repeated` is logged. The memory is in the director process only. A failure of `clean-tree` is not kept.
 - Every gate reads the head again after it ran. A head that moved is a follow-up of that gate with the finding `The worktree head moved while the gate ran`.
 - A plan-gap hand-off never reaches the gates: the run ends with the cause `defect: a plan-gap hand-off reached the gates`.
+- The gates run only for a result with the outcome `handed-off` or `completed`. A `blocked`, `paused` or `failed` result starts no gate, also after a gate follow-up: this is the blocked exit of a failure that the work did not cause (`gate not mine: <gate>:`). The result has no `push`: a result with the outcome `blocked` and a waiting `push` is refused at the intake with one follow-up, and the worktree is kept.
 
 ## The RED check
 

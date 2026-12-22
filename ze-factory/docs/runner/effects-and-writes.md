@@ -16,7 +16,9 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The clean check comes before the first effect, never after a label moved. Before the effects start, the runner runs the self-check for each result whose release needs `clean` and whose run has a worktree. This holds for each row, whether the row releases before the swap or after it. When the tree is not clean, the runner refuses the result with the follow-up, writes no effect, leaves the label as it is and holds the claim. The code is `cleanBefore` in `ze-factory/domain/director/src/finish-clean.ts`. The check at the release stays as a second guard.
 - A push effect that still waits pushes the local commits, so `commits not pushed` does not refuse the result before that push. Files that are not committed, and a git operation in progress, refuse it.
 - A review worktree is detached: it has no branch, so nothing can be pushed from it. For a run in `red-review` or `code-review`, the self-check runs with `--tracked-only`. Only changed tracked files and commits that are not pushed make the tree not clean. An untracked scratch note does not block a verdict. The follow-up for a detached worktree does not say commit and push. It says that nothing can be pushed from the review worktree, and it names the changed paths to remove.
-- One exception: a result that swaps the stage label back to `plan` and carries a comment with the marker `plan-gap` reports a plan gap, with a row such as `red-to-plan` or `green-plan-gap`. The unfinished files of such a run are real, so the runner releases the claim without the clean check. It then keeps the worktree: it removes the worktree only when the worktree is clean and its commits are pushed. A plan gap carries no `push` effect: a result that swaps back to `plan` with the marker `plan-gap` and a `push` effect is refused with a follow-up, and the gates do not run for it. The trace note names the worktree and the count of files that are not committed in the line `worktree kept: <path> (<n> files are not committed)`, or `commits are not pushed`. A move back to `plan` with no `plan-gap` marker, which the row `red-to-plan` allows, has no such exception: it needs a clean tree like any other `done` or `handoff` result. The code is `dirtyHandoff` in `ze-factory/domain/director/src/finish-clean.ts` and `releaseClaim` in `ze-factory/domain/director/src/finish-release.ts`.
+- Two exceptions. First, a plan-gap hand-off: a swap to `plan` by the row `red-to-plan`, `green-plan-gap` or `lint-plan-gap`, or a result with a comment of the marker `plan-gap` or `lint-plan-gap`. The unfinished files of such a run are real, so the runner releases the claim without the clean check, and it keeps the worktree: it removes the worktree only when the worktree is clean and its commits are pushed. A plan gap carries no `push` effect: a plan-gap hand-off with a `push` effect is refused at the intake with a follow-up, and the gates do not run for it. The trace note names the worktree and the count of files that are not committed in the line `worktree kept: <path> (<n> files are not committed)`, or `commits are not pushed`. A move back to `plan` by another row, such as a verdict move, needs a clean tree like any other `done` or `handoff` result. The helper is `planGapHandoff` in `ze-factory/domain/effects/src/plan-gap-handoff.ts`, and the check is `dirtyHandoff` in `ze-factory/domain/director/src/finish-clean.ts`.
+- Second, a dispute hand-off: a swap by the row `green-dispute` with no `push` effect. The commits stay in the worktree and the worktree is kept. Before the release the stage `disputePatch` (`ze-factory/domain/director/src/finish-dispute-patch.ts`) saves the commits that the remote does not hold as `dispute-<12 sha>.patch` in the run folder, and the trace names the file and the two shas. A diff that cannot be read writes no patch and does not stop the release. A dispute with a `push` effect keeps the normal rule.
+- A result with the outcome `blocked`, `paused` or `failed` and a waiting `push` is refused at the intake with the follow-up `a <outcome> result has no push: remove it; the worktree is kept`, and no gate runs. The gates run only for the outcomes `handed-off` and `completed`. A blocked run commits its work in the worktree and the runner keeps it. A `push` that an earlier round already did stays in the list.
 - The self-check prints its report on stderr when it fails. The runner reads stdout and stderr, and it takes only the lines of the report with these shapes: `worker-report: <note>` for a fault such as an unreadable worktree, `  git: <fault>`, `  commits not pushed: <n>`, `  files not committed: <n>` and, directly below that line, `    <path>`. A node warning, a stack line or any other text is no reason. The trace line `self-check: not clean:` holds these reasons. A failed check that prints no such line gives the line `the self-check exited <code> and printed nothing`, and that result blocks the release.
 - A crash between step 3 and step 4 leaves the worktree removed and no trace note. The second finish skips the release, skips the removal because the path is not listed or holds another run id, and posts the trace note once.
 
@@ -269,50 +271,57 @@ Kinds: V is a valid case, I an invalid one, X an exceptional one. The code is in
 
 Scenarios of the finish:
 
-| Step | Scenario                                               | Kind | End state                                                       |
-| ---- | ------------------------------------------------------ | ---- | --------------------------------------------------------------- |
-| E1   | valid result                                           | V    | `result-accepted.json`, the stages run                          |
-| E1   | result missing                                         | X    | failed `result-missing`, worktree kept                          |
-| E1   | result invalid by schema, files or prefix              | I    | follow-up, at most 5 intake rounds, then failed                 |
-| E1   | invalid result after effects were done                 | I    | follow-up that keeps the done prefix                            |
-| E1   | `result.json` or a body is a link or a FIFO            | I    | follow-up "is a link" or "not a regular file"                   |
-| E1   | body over 65536 bytes, result over 1 MiB               | I    | follow-up                                                       |
-| E1   | body swapped for a link after intake                   | I    | refused round, nothing posted                                   |
-| E1   | outcome contradicts the effects                        | I    | follow-up                                                       |
-| E1   | event marker that moves the stage with no swap         | I    | follow-up                                                       |
-| E1   | a hand-off outcome with no hand-off effect             | I    | follow-up                                                       |
-| E1   | plan-gap hand-off with a push                          | I    | follow-up, no gate run                                          |
-| E1   | blocked with no record                                 | I    | follow-up, at most 5 intake rounds                              |
-| E1   | comment with no `on`                                   | V    | `on: issue`                                                     |
-| E1   | crash during a made result                             | X    | effects resume from `made.json` and the ledger                  |
-| E1   | stored outcome after a crash                           | X    | the same class, from `ending.json`                              |
-| E2   | the newest marker is the own claim                     | V    | go                                                              |
-| E2   | another run holds the item                             | X    | `ownership-lost`                                                |
-| E2   | the comments cannot be read                            | X    | failed with no write, trace tried once                          |
-| E2   | owner lost during an ambiguous retry                   | X    | `ownership-lost`, no resend                                     |
-| E3   | session pushed itself                                  | I    | failed `session-pushed`, slot needs a person                    |
-| E4   | dirty files                                            | I    | follow-up                                                       |
-| E4   | self-check crashes with no report                      | X    | failed `self-check-failed`, no round                            |
-| E5   | HEAD moved after the gates                             | I    | refused round, gates again                                      |
-| E5   | push with no gated sha                                 | X    | failed `defect: push-not-gated`                                 |
-| E5   | PR cap reached before the gates                        | V    | stopped `pr-cap`, class `cap-stop`, no gate run                 |
-| E6   | first snapshot unreadable                              | X    | failed with no write, `snapshot-unreadable`                     |
-| E6   | two identical comments                                 | I    | the second is posted, the receipt url is not a match            |
-| E6   | lost answer of a review                                | X    | found by read-back, no second review                            |
-| E6   | lost answer of `file-issue`                            | X    | found by `issuesCreatedBy` and the exact title, no second issue |
-| E6   | `rerun-failed-jobs` of a foreign run                   | I    | refused round                                                   |
-| E6   | push refused by a hook or protection                   | I    | blocked `permission-denied` with a `QUESTION`                   |
-| E6   | push is not a fast-forward                             | X    | failed `stale`                                                  |
-| E6   | an effect fails after a done swap                      | X    | failed, with `moved: true` in the trace                         |
-| E6   | `remove-label` of `wait:owner` after a settled comment | V    | the label is removed                                            |
-| E6   | `remove-label` of any other label                      | I    | refused round                                                   |
-| E6   | `remove-dependency`                                    | I    | refused round with the job text                                 |
-| E6   | owner merge                                            | V    | row `merge-owner`: `wait:owner`, release `waiting`              |
-| E7   | each worker row                                        | V    | accepted by `checkSwap` and `checkClose`                        |
-| E8   | not clean at the release, new commit after a push      | X    | failed `release-not-clean-after-push`, no round                 |
-| E8   | not clean at the release, only files                   | I    | follow-up                                                       |
-| E8   | release unknown                                        | X    | failed with no write, trace tried once                          |
-| E11  | crash after the event, before the slot is free         | X    | one row in the report                                           |
-| E12  | `run-ended` with no run id                             | I    | counted in `unreadable`                                         |
+| Step | Scenario                                               | Kind | End state                                                        |
+| ---- | ------------------------------------------------------ | ---- | ---------------------------------------------------------------- |
+| E1   | valid result                                           | V    | `result-accepted.json`, the stages run                           |
+| E1   | result missing                                         | X    | failed `result-missing`, worktree kept                           |
+| E1   | result invalid by schema, files or prefix              | I    | follow-up, at most 5 intake rounds, then failed                  |
+| E1   | invalid result after effects were done                 | I    | follow-up that keeps the done prefix                             |
+| E1   | `result.json` or a body is a link or a FIFO            | I    | follow-up "is a link" or "not a regular file"                    |
+| E1   | body over 65536 bytes, result over 1 MiB               | I    | follow-up                                                        |
+| E1   | body swapped for a link after intake                   | I    | refused round, nothing posted                                    |
+| E1   | outcome contradicts the effects                        | I    | follow-up                                                        |
+| E1   | event marker that moves the stage with no swap         | I    | follow-up                                                        |
+| E1   | a hand-off outcome with no hand-off effect             | I    | follow-up                                                        |
+| E1   | plan-gap hand-off with a push                          | I    | follow-up, no gate run                                           |
+| E1   | blocked with no record                                 | I    | follow-up, at most 5 intake rounds                               |
+| E1   | blocked or paused or failed with a waiting `push`      | I    | follow-up "has no push: remove it", no gate run                  |
+| E1   | blocked with the cause `environment: <why>`, no record | V    | blocked, class `environment`, cooldown, no count                 |
+| E1   | intake rounds used up                                  | X    | failed `result-invalid`, the gate rounds are not touched         |
+| E1   | `trace.read` with an absolute path under the clone     | V    | cut to a relative path, no round                                 |
+| E1   | decide second result with no effect                    | V    | the done prefix is implied, the pick is posted once              |
+| E1   | comment with no `on`                                   | V    | `on: issue`                                                      |
+| E1   | crash during a made result                             | X    | effects resume from `made.json` and the ledger                   |
+| E1   | stored outcome after a crash                           | X    | the same class, from `ending.json`                               |
+| E2   | the newest marker is the own claim                     | V    | go                                                               |
+| E2   | another run holds the item                             | X    | `ownership-lost`                                                 |
+| E2   | the comments cannot be read                            | X    | failed with no write, trace tried once                           |
+| E2   | owner lost during an ambiguous retry                   | X    | `ownership-lost`, no resend                                      |
+| E3   | session pushed itself                                  | I    | failed `session-pushed`, slot needs a person                     |
+| E4   | dirty files                                            | I    | follow-up                                                        |
+| E4   | plan-gap hand-off with files not committed             | V    | released, worktree kept, no push                                 |
+| E4   | dispute hand-off with commits not pushed               | V    | released, worktree kept, `dispute-<sha>.patch` in the run folder |
+| E4   | self-check crashes with no report                      | X    | failed `self-check-failed`, no round                             |
+| E5   | HEAD moved after the gates                             | I    | refused round, gates again                                       |
+| E5   | push with no gated sha                                 | X    | failed `defect: push-not-gated`                                  |
+| E5   | PR cap reached before the gates                        | V    | stopped `pr-cap`, class `cap-stop`, no gate run                  |
+| E6   | first snapshot unreadable                              | X    | failed with no write, `snapshot-unreadable`                      |
+| E6   | two identical comments                                 | I    | the second is posted, the receipt url is not a match             |
+| E6   | lost answer of a review                                | X    | found by read-back, no second review                             |
+| E6   | lost answer of `file-issue`                            | X    | found by `issuesCreatedBy` and the exact title, no second issue  |
+| E6   | `rerun-failed-jobs` of a foreign run                   | I    | refused round                                                    |
+| E6   | push refused by a hook or protection                   | I    | blocked `permission-denied` with a `QUESTION`                    |
+| E6   | push is not a fast-forward                             | X    | failed `stale`                                                   |
+| E6   | an effect fails after a done swap                      | X    | failed, with `moved: true` in the trace                          |
+| E6   | `remove-label` of `wait:owner` after a settled comment | V    | the label is removed                                             |
+| E6   | `remove-label` of any other label                      | I    | refused round                                                    |
+| E6   | `remove-dependency`                                    | I    | refused round with the job text                                  |
+| E6   | owner merge                                            | V    | row `merge-owner`: `wait:owner`, release `waiting`               |
+| E7   | each worker row                                        | V    | accepted by `checkSwap` and `checkClose`                         |
+| E8   | not clean at the release, new commit after a push      | X    | failed `release-not-clean-after-push`, no round                  |
+| E8   | not clean at the release, only files                   | I    | follow-up                                                        |
+| E8   | release unknown                                        | X    | failed with no write, trace tried once                           |
+| E11  | crash after the event, before the slot is free         | X    | one row in the report                                            |
+| E12  | `run-ended` with no run id                             | I    | counted in `unreadable`                                          |
 
 The effect `remove-label` is allowed only for `wait:owner`. The issue must hold the label, and a settled comment of the same result must come before the effect. A stage label is never removed this way.
