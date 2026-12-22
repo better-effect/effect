@@ -4,11 +4,17 @@ import { attempt } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { toolFault } from './gate-fault.ts';
 import { followUp } from './gate-run.ts';
-import type { Gate } from './gate-run.ts';
 import { namesOf } from './gate-remote.ts';
-import type { Step } from './gate-types.ts';
+import type { GateInput, Step } from './gate-types.ts';
 
 const SHORT = 7;
+
+export interface FrozenSite {
+  readonly d: { readonly git: GitPort };
+  readonly i: Pick<GateInput, 'frozenSha' | 'worktree' | 'mainClone'> & {
+    readonly commands: Pick<GateInput['commands'], 'frozenPaths'>;
+  };
+}
 export const OWN_COMMIT_LIMIT = 200;
 
 type Files = { readonly kind: 'files'; readonly files: readonly string[] } | Fault;
@@ -46,33 +52,31 @@ function ownFiles(git: GitPort, commits: readonly string[]): Op<Files> {
 interface Parents {
   readonly first: string;
   readonly second: string;
-  readonly tree: string;
 }
 
-function parentsOf(git: GitPort, merge: string): Op<Parents | Fault> {
+function parentsOf(git: GitPort, cwd: string, merge: string): Op<Parents | Fault> {
   return op('gate-frozen-parents')(async (ctx) => {
-    const refs = [`${merge}^1`, `${merge}^2`, `${merge}^{tree}`];
-    const shas: string[] = [];
-    for (const ref of refs) {
-      const read = await ctx.use(attempt(git.revParse(ref)));
-      if (read.kind === 'failed') return { kind: 'fault', why: read.error.message };
-      if (read.value === undefined) {
-        return { kind: 'fault', why: `the parents of the merge ${merge} cannot be read` };
-      }
-      shas.push(read.value);
+    const read = await ctx.use(attempt(git.parentsOf(cwd, merge)));
+    if (read.kind === 'failed') return { kind: 'fault', why: read.error.message };
+    const [first, second, ...rest] = read.value;
+    if (first === undefined || second === undefined || rest.length > 0) {
+      const count = String(read.value.length);
+      return {
+        kind: 'fault',
+        why: `the merge ${merge} has ${count} parents; the frozen check reads merges of two parents`,
+      };
     }
-    const [first = '', second = '', tree = ''] = shas;
-    return { first, second, tree };
+    return { first, second };
   });
 }
 
-function handFiles(git: GitPort, merge: string): Op<Files> {
+function handFiles(g: FrozenSite, merge: string): Op<Files> {
   return op('gate-frozen-merge')(async (ctx) => {
-    const parents = await ctx.use(parentsOf(git, merge));
+    const { git } = g.d;
+    const parents = await ctx.use(parentsOf(git, g.i.mainClone, merge));
     if ('kind' in parents) return parents;
     const check = await ctx.use(attempt(git.mergeCheck(parents.first, parents.second)));
     if (check.kind === 'failed') return { kind: 'fault', why: check.error.message };
-    if (check.value.tree === parents.tree) return files([]);
     const changed = await ctx.use(attempt(git.changedFiles(check.value.tree, merge, [])));
     if (changed.kind === 'failed') return { kind: 'fault', why: changed.error.message };
     const resolved = check.value.kind === 'conflict' ? check.value.files : [];
@@ -86,7 +90,7 @@ interface Listed {
   readonly all: readonly string[];
 }
 
-function listed(g: Gate, frozenSha: string, head: string): Op<Listed | Fault> {
+function listed(g: FrozenSite, frozenSha: string, head: string): Op<Listed | Fault> {
   return op('gate-frozen-list')(async (ctx) => {
     const exclude = [frozenSha, 'origin/main'];
     const cwd = g.i.mainClone;
@@ -106,7 +110,7 @@ function listed(g: Gate, frozenSha: string, head: string): Op<Listed | Fault> {
   });
 }
 
-function gathered(g: Gate, frozenSha: string, head: string): Op<Files> {
+function gathered(g: FrozenSite, frozenSha: string, head: string): Op<Files> {
   return op('gate-frozen-gather')(async (ctx) => {
     const { git } = g.d;
     const found = await ctx.use(listed(g, frozenSha, head));
@@ -116,7 +120,7 @@ function gathered(g: Gate, frozenSha: string, head: string): Op<Files> {
     if (commits.kind === 'fault') return commits;
     names.push(...commits.files);
     for (const merge of found.all.filter((sha) => !found.own.includes(sha))) {
-      const hand = await ctx.use(handFiles(git, merge));
+      const hand = await ctx.use(handFiles(g, merge));
       if (hand.kind === 'fault') return hand;
       names.push(...hand.files);
     }
@@ -124,7 +128,7 @@ function gathered(g: Gate, frozenSha: string, head: string): Op<Files> {
   });
 }
 
-export function frozenPaths(g: Gate): Op<Step> {
+export function frozenPaths(g: FrozenSite): Op<Step> {
   return op('gate-frozen-paths')(async (ctx) => {
     const { frozenSha } = g.i;
     if (frozenSha === undefined) return { kind: 'ok' };

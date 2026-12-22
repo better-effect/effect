@@ -59,3 +59,15 @@ export function listCommitsOf(out: GitOut): GitPort['listCommits'] {
       return linesOf(await ctx.use(out({ args, cwd })));
     });
 }
+
+export function parentsOfCommit(out: GitOut): GitPort['parentsOf'] {
+  return (cwd, sha) =>
+    op<{ errors: GitError }>('git-parents-of')(async (ctx) => {
+      const fault = refsFault([sha]);
+      if (fault !== undefined) return ctx.fail(fault);
+      const line = await ctx.use(
+        out({ args: ['rev-list', '--parents', '-n', '1', sha, '--'], cwd }),
+      );
+      return trimmed(line).split(/\s+/u).slice(1);
+    });
+}

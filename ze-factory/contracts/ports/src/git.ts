@@ -98,4 +98,5 @@ export interface GitPort {
   pushSha: (push: ShaPush) => Op<void, GitError>;
   mergeCheck: (ours: string, theirs: string) => Op<MergeCheck, GitError>;
   listCommits: (cwd: string, range: CommitRange) => Op<readonly string[], GitError>;
+  parentsOf: (cwd: string, sha: string) => Op<readonly string[], GitError>;
 }

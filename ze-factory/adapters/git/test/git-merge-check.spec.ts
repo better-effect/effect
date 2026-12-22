@@ -34,7 +34,7 @@ function messageOf(result: {
   return result.kind === 'failure' ? (result.error?.message ?? '') : result.kind;
 }
 
-describe('git merge check and commit list: unit tests generated from this BDD description: Given two branches of a main clone, When the runner checks a merge in memory or lists the commits of a range, Then branches that touch other files are clean with a tree id (ZGM-01), branches that change one line are a conflict with the file (ZGM-02), an unknown ref is a failed check although git exits 1 (ZGM-03), a merge driver of the local config is refused before the call and never runs (ZGM-04), and a range lists the foreign commits, full shas newest first (ZGM-05)', () => {
+describe('git merge check and commit list: unit tests generated from this BDD description: Given two branches of a main clone, When the runner checks a merge in memory or lists the commits of a range, Then branches that touch other files are clean with a tree id (ZGM-01), branches that change one line are a conflict with the file (ZGM-02), an unknown ref is a failed check although git exits 1 (ZGM-03), a merge driver of the local config is refused before the call and never runs (ZGM-04), and a range lists the foreign commits, full shas newest first (ZGM-05), and the parents of a commit are listed in order (ZGM-06)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -128,6 +128,29 @@ describe('git merge check and commit list: unit tests generated from this BDD de
           await run(port.listCommits(main, { include: '-x', exclude: [], noMerges: true })),
         ),
       ).toBe('ref-invalid: -x');
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGM-06] parentsOf gives the parents of a merge in order, one parent of an own commit, none of the root, and refuses a dash name (valid, invalid, exceptional)',
+    async () => {
+      const { main, port, first } = build(lab);
+      sh(lab, main, 'checkout', '-q', '-b', 'a');
+      const a = commit(lab, main, 'a.txt', 'a\n', 'a');
+      sh(lab, main, 'checkout', '-q', 'main');
+      const b = commit(lab, main, 'b.txt', 'b\n', 'b');
+      sh(lab, main, 'merge', '--no-ff', '-q', '-m', 'merge', 'a');
+      const merge = sh(lab, main, 'rev-parse', 'HEAD');
+      const parents = async (sha: string): Promise<unknown> => {
+        const read = await run(port.parentsOf(main, sha));
+        return read.kind === 'ok' ? read.value : messageOf(read);
+      };
+      expect(await parents(merge)).toStrictEqual([b, a]);
+      expect(await parents(a)).toStrictEqual([first]);
+      expect(await parents(first)).toStrictEqual([]);
+      expect(await parents('--help')).toBe('ref-invalid: --help');
+      expect(await parents('e'.repeat(40))).toMatch(/^git /u);
     },
     LAB_TEST_MS,
   );
