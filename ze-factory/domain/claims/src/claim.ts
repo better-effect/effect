@@ -27,6 +27,7 @@ import type { ClaimInput, ClaimResult } from './claim-io.ts';
 export type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export const POST_TRIES = 3;
+const UNTRUSTED_WHY = 'the login of this runner reads as untrusted: add it to trustedLogins';
 
 function postClaim(
   ports: ClaimPorts,
@@ -95,6 +96,14 @@ export function recordClaimPost(
         ),
       })),
     );
+  });
+}
+
+function ownMarkerIsUntrusted(ports: ClaimPorts, issue: number, commentID: number): Op<boolean> {
+  return op('claim-own-marker-trust')(async (ctx) => {
+    const read = await ctx.use(tried(ports, () => ports.tracker.comments(issue)));
+    if (!read.ok) return false;
+    return read.value.some((comment) => comment.id === commentID && !comment.trusted);
   });
 }
 
@@ -167,6 +176,15 @@ function finishClaim(
     const assigned = await ctx.use(tried(ports, () => ports.tracker.assign(input.issue)));
     if (!assigned.ok) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
+    }
+    if (await ctx.use(ownMarkerIsUntrusted(ports, input.issue, posted.id))) {
+      ports.log.event({
+        slot: input.slot,
+        runId: started.runId,
+        event: 'own-marker-untrusted',
+        detail: { issue: input.issue },
+      });
+      return ctx.use(abandoned(ports, input, started, skipOf('unknown', UNTRUSTED_WHY)));
     }
     const back = await ctx.use(readBack(ports, input, started, sha));
     if (back === 'lost') {

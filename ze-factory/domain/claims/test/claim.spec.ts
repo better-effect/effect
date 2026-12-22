@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
+import { op, panic } from '@better-effect/kernel';
 import {
   clearReleasedRef,
   claimItem,
@@ -12,7 +12,7 @@ import {
 } from '../src/claim.ts';
 import type { ClaimInput, ClaimResult } from '../src/claim.ts';
 import { markersOf } from '../src/claim-io.ts';
-import type { PullSnapshot } from '@better-effect/zf-model';
+import type { PullSnapshot, TrackerError } from '@better-effect/zf-model';
 import { claimLine, newestOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { isoOf, runIDOf } from '@better-effect/zf-model';
@@ -115,6 +115,7 @@ describe('claim: unit tests generated from this BDD description: Given a free it
       'comments',
       'postComment',
       'assign',
+      'comments',
       'claimRefs',
     ]);
     expect(atCreate.slots[0]?.run?.claimCommentId).toBeNull();
@@ -714,5 +715,26 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(run?.runId).toBe(runIDOf(SAMPLE_AGENT, tick));
     expect(run?.phaseAt).toBe(isoOf(SAMPLE_TIME));
     expect(run?.timing?.steps).toStrictEqual([{ step: 'claim-an-item', at: isoOf(SAMPLE_TIME) }]);
+  });
+
+  it('[ADCL-52] the own claim marker that reads back as untrusted abandons the claim, gives the ref back and writes own-marker-untrusted once (exceptional)', async () => {
+    const r = rig();
+    const tracker = {
+      ...r.ports.tracker,
+      comments: (issue: number) =>
+        op<{ errors: TrackerError }>('untrusted-comments')(async (ctx) => {
+          const read = await ctx.use(r.tracker.comments(issue));
+          return read.map((each) => ({ ...each, trusted: false }));
+        }),
+    };
+    const result = await claimItem({ ...r.ports, tracker }, input())({});
+    expect(result.kind === 'ok' ? result.value : undefined).toStrictEqual({
+      kind: 'rejected',
+      code: 'unknown',
+      why: 'the login of this runner reads as untrusted: add it to trustedLogins',
+    });
+    expect(r.tracker.refs()).toStrictEqual([]);
+    expect(r.cell.get().slots[0]?.run).toBeNull();
+    expect(r.log.events.filter((each) => each.event === 'own-marker-untrusted')).toHaveLength(1);
   });
 });

@@ -90,6 +90,7 @@ export function sourceOf(
                     createdAt: each.createdAt,
                     body: each.body,
                     trusted: each.trusted,
+                    updatedAt: each.updatedAt,
                   })),
                 ),
               ),

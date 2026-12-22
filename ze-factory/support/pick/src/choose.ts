@@ -6,6 +6,7 @@ import {
   candidates,
   claimRef,
   DECISION_LABEL,
+  DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
   LATE_ROUND,
   OWN_HINT,
@@ -28,6 +29,7 @@ const VERDICT_STATES: readonly string[] = Object.freeze([
 interface Marker {
   readonly word: string;
   readonly createdAt: string;
+  readonly editedAt: string;
   readonly fields: ReadonlyMap<string, string>;
   readonly round: number | undefined;
 }
@@ -44,20 +46,39 @@ const AUTHOR_MARKERS: ReadonlyMap<string, readonly [string, string]> = new Map([
   ['merge', ['GREEN READY', 'worker']],
 ]);
 
-function markerOf(comment: Comment): Marker {
-  const firstLine = comment.body.split('\n', 1)[0] ?? '';
-  const word = firstLine.startsWith(VERDICT_PREFIX)
+const LEASE_CAP_FACTOR = 2;
+
+function validTime(time: string | undefined): time is string {
+  return time !== undefined && !Number.isNaN(Date.parse(time));
+}
+
+function editedAtOf(comment: Comment): string {
+  return validTime(comment.updatedAt) ? comment.updatedAt : comment.createdAt;
+}
+
+function wordOf(firstLine: string): string {
+  return firstLine.startsWith(VERDICT_PREFIX)
     ? 'VERDICT'
     : (WORD_PATTERN.exec(firstLine)?.[1] ?? '');
+}
+
+function fieldsOfLine(firstLine: string): ReadonlyMap<string, string> {
   const fields = new Map<string, string>();
   for (const found of firstLine.matchAll(/(\w[\w-]*)=(\S+)/gu)) {
     fields.set(found[1] ?? '', found[2] ?? '');
   }
+  return fields;
+}
+
+function markerOf(comment: Comment): Marker {
+  const base = { createdAt: comment.createdAt, editedAt: editedAtOf(comment) };
+  if (!comment.trusted) return { ...base, word: '', fields: new Map(), round: undefined };
+  const firstLine = comment.body.split('\n', 1)[0] ?? '';
   const round = ROUND_PATTERN.exec(comment.body)?.[1];
   return {
-    word,
-    createdAt: comment.createdAt,
-    fields,
+    ...base,
+    word: wordOf(firstLine),
+    fields: fieldsOfLine(firstLine),
     round: round === undefined ? undefined : Number(round),
   };
 }
@@ -76,6 +97,14 @@ function sameWorker(id: string | undefined, worker: Worker): boolean {
   return id !== undefined && (id === worker.id || id.endsWith(`/${worker.id}`));
 }
 
+function isLive(claim: Marker, released: Marker | undefined, now: number, worker: Worker): boolean {
+  const lease = Date.parse(claim.fields.get('lease-until') ?? '');
+  const cap = Date.parse(claim.editedAt) + LEASE_CAP_FACTOR * (worker.leaseMs ?? DEFAULT_LEASE_MS);
+  return (
+    (released === undefined || claim.createdAt > released.createdAt) && Math.min(lease, cap) > now
+  );
+}
+
 function claimState(
   candidate: Candidate,
   markers: readonly Marker[],
@@ -86,12 +115,9 @@ function claimState(
   const hasRef = board.claimRefs.has(ref);
   const claim = newest(markers, 'CLAIM', candidate.state);
   const released = newest(markers, 'RELEASED', candidate.state);
-  const lease = Date.parse(claim?.fields.get('lease-until') ?? '');
-  const live =
-    claim !== undefined &&
-    (released === undefined || claim.createdAt > released.createdAt) &&
-    lease > board.now;
-  if (!live) return hasRef ? 'stale' : 'free';
+  if (claim === undefined || !isLive(claim, released, board.now, worker)) {
+    return hasRef ? 'stale' : 'free';
+  }
   return sameWorker(claim.fields.get('worker'), worker) ? 'mine' : 'live';
 }
 

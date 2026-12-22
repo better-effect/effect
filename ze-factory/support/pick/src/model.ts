@@ -70,8 +70,8 @@ export const VENDOR_PREFIXES: readonly (readonly [string, string])[] = Object.fr
   Object.freeze(['opencode-go/deepseek', 'DeepSeek'] as const),
 ]);
 
-const CLOSES_PATTERN: Readonly<RegExp> = Object.freeze(/^(?:closes|fixes|resolves) #(\d+)\b/imu);
-const BRANCH_PATTERN: Readonly<RegExp> = Object.freeze(/^issue-(\d+)$/u);
+const CLOSES_LINE: Readonly<RegExp> = Object.freeze(/^closes #([1-9]\d*)[ \t]*$/iu);
+export const DEFAULT_LEASE_MS = 1_800_000;
 export interface Issue {
   readonly number: number;
   readonly title: string;
@@ -131,6 +131,7 @@ export interface Worker {
   readonly vendor: string;
   readonly states: readonly string[];
   readonly sameVendorAllowed?: boolean;
+  readonly leaseMs?: number;
 }
 
 export interface Candidate {
@@ -164,11 +165,16 @@ export function claimRef(state: string, issue: number): string {
   return `claim/${state}-${String(issue)}`;
 }
 
+export function closesLineOf(body: string): number | undefined {
+  const first = (body.split('\n', 1)[0] ?? '').replace(/\r$/u, '');
+  const found = CLOSES_LINE.exec(first);
+  return found?.[1] === undefined ? undefined : Number(found[1]);
+}
+
 export function issueOfPull(pull: PullRequest): number | undefined {
-  const closes = CLOSES_PATTERN.exec(pull.body);
-  if (closes?.[1] !== undefined) return Number(closes[1]);
-  const branch = BRANCH_PATTERN.exec(pull.branch);
-  return branch?.[1] === undefined ? undefined : Number(branch[1]);
+  const issue = closesLineOf(pull.body);
+  if (issue === undefined) return undefined;
+  return pull.branch === `issue-${String(issue)}` || pull.trusted ? issue : undefined;
 }
 
 function knownVendor(name: string): string | undefined {
@@ -205,11 +211,21 @@ function priorityOf(issue: Issue): string {
   return issue.labels.find((name) => PRIORITY_ORDER.includes(name)) ?? DEFAULT_PRIORITY;
 }
 
-function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
+function pullRank(pull: PullRequest, issue: number): number {
+  return pull.branch === `issue-${String(issue)}` ? 0 : 1;
+}
+
+export function pullsByIssue(pullList: readonly PullRequest[]): ReadonlyMap<number, PullRequest> {
   const pulls = new Map<number, PullRequest>();
-  for (const pull of board.pulls) {
+  for (const pull of pullList) {
     const issue = issueOfPull(pull);
-    if (issue !== undefined && !pulls.has(issue)) pulls.set(issue, pull);
+    if (issue === undefined) continue;
+    const held = pulls.get(issue);
+    const better =
+      held === undefined ||
+      pullRank(pull, issue) - pullRank(held, issue) < 0 ||
+      (pullRank(pull, issue) === pullRank(held, issue) && pull.number < held.number);
+    if (better) pulls.set(issue, pull);
   }
   return pulls;
 }
@@ -244,7 +260,7 @@ function heldStates(board: Board): readonly string[] {
 }
 
 export function candidates(board: Board, worker: Worker): readonly Candidate[] {
-  const pulls = pullsByIssue(board);
+  const pulls = pullsByIssue(board.pulls);
   const full = heldStates(board);
   const found: Candidate[] = [];
   for (const issue of board.issues) {

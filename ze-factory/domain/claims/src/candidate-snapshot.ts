@@ -72,13 +72,15 @@ export function eligibilityView(s: ItemSnapshot): EligibilitySnapshot {
     labels: s.issue.labels,
     body: s.issue.body,
     headSha: s.pull?.headSha,
-    issueComments: s.issueComments.map(plain),
-    pullComments: s.pullComments.map(plain),
-    reviews: (s.pull?.reviews ?? []).map((review) => ({
-      id: review.id,
-      createdAt: review.submittedAt,
-      body: review.body,
-    })),
+    issueComments: s.issueComments.filter((comment) => comment.trusted).map(plain),
+    pullComments: s.pullComments.filter((comment) => comment.trusted).map(plain),
+    reviews: (s.pull?.reviews ?? [])
+      .filter((review) => review.trusted)
+      .map((review) => ({
+        id: review.id,
+        createdAt: review.submittedAt,
+        body: review.body,
+      })),
     ...(s.pull?.workModel === undefined ? {} : { workModel: s.pull.workModel }),
   };
 }

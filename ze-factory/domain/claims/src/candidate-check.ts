@@ -203,7 +203,14 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
     const board = snapshotBoard(input.snapshot, input.blocking, input.now);
     const { model, vendor } = input.worker;
     const sameVendorAllowed = input.policy.unknownAuthorsAllowed === true;
-    const worker = { id: input.worker.agentId, model, vendor, states: [state], sameVendorAllowed };
+    const worker = {
+      id: input.worker.agentId,
+      model,
+      vendor,
+      states: [state],
+      sameVendorAllowed,
+      leaseMs: input.leaseMs,
+    };
     const picks = await ctx.use(choose(board, worker, snapshotDetails(input.snapshot), 1));
     if (picks.length === 0) {
       return { kind: 'skip', code: 'not-pickable', why: 'not pickable on fresh data' };

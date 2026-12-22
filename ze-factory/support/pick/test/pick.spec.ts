@@ -124,7 +124,8 @@ function details(
 }
 
 function said(createdAt: string, body: string): Comment {
-  return { createdAt, body, trusted: true };
+  const zoned = createdAt.endsWith('Z') ? createdAt : `${createdAt}Z`;
+  return { createdAt: zoned, body, trusted: true };
 }
 
 const numbers = (picked: readonly { number: number }[]): readonly number[] =>
@@ -184,7 +185,7 @@ describe('pick', () => {
         1,
         [
           said(
-            '2026-12-12T19:50',
+            '2026-12-12T19:50Z',
             `CLAIM stage=plan worker=worker-3 model=claude-sonnet-5-5 lease-until=${FUTURE}`,
           ),
         ],
@@ -193,7 +194,7 @@ describe('pick', () => {
         2,
         [
           said(
-            '2026-12-12T19:50',
+            '2026-12-12T19:50Z',
             `CLAIM stage=plan worker=worker-3 model=claude-sonnet-5-5 lease-until=${FUTURE}`,
           ),
           said(
@@ -329,7 +330,7 @@ describe('pick', () => {
         2,
         [
           said(
-            '2026-12-12T19:50',
+            '2026-12-12T19:50Z',
             `CLAIM stage=plan worker=org/machine/worker-1 model=gpt-6-luna lease-until=${FUTURE}`,
           ),
         ],
@@ -684,7 +685,12 @@ describe('pick', () => {
       ],
       [3, [said('2026-12-12T19:50', `${other} lease-until=${FUTURE}`)]],
     ]);
-    const beaten = [said('2026-12-12T18:50', `${other} lease-until=${FUTURE}`)];
+    const beaten = [
+      {
+        ...said('2026-12-12T18:50', `${other} lease-until=${FUTURE}`),
+        updatedAt: '2026-12-12T19:55:00Z',
+      },
+    ];
     const recording: Details = {
       ...details(),
       comments: (number, _pull, fresh) =>

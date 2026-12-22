@@ -7,6 +7,7 @@ import { gapUsage } from '@better-effect/zf-model';
 import { traceText } from '@better-effect/zf-process-rules';
 import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import {
+  BEAT_AT,
   LIVE_LEASE,
   OTHER_AGENT,
   OTHER_RUN,
@@ -59,6 +60,8 @@ function pausedComments(plan: string) {
         step: 'review',
         head: 'abc123',
       }),
+      'octo',
+      BEAT_AT,
     ),
     comment(501, '2026-12-18T09:00:00Z', paused),
   ];
