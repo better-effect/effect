@@ -20,6 +20,7 @@
 <do>
 
 - Commit only the RED scope: the test files, the stubs, the generated files, the changeset and the RED changes of the plan, with the message form for tests.
+- When the commit hook refuses the commit: fix each finding in a file that your scope allows, and commit again. When the fix needs a file that the plan does not list, or the plan asks for what the hook refuses, report a plan gap with the output of the hook, as `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md` says.
 - In a later round, add a new commit.
 - Add the effect `push` to the result. The runner pushes after its gates; the gates replace the hook.
 
@@ -35,6 +36,7 @@
 
 - First round: `ai-sdlc/responsibilities/red/open-the-draft-pr.md`.
 - Later rounds: `ai-sdlc/responsibilities/red/hand-off-failing-tests.md`.
+- The hook refuses the commit and the fix is a plan gap: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`.
 
 </then>
 
@@ -42,6 +44,7 @@
 
 - `ai-sdlc/common-knowledge/commands/commit-messages.md`
 - `ai-sdlc/common-knowledge/commands/forbidden-vcs-actions.md`
+- `ai-sdlc/common-knowledge/gates/before-every-push.md`
 - `ai-sdlc/common-knowledge/pipeline/system-change.md`
 - `ai-sdlc/common-knowledge/worktree.md`
 
