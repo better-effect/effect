@@ -19,9 +19,9 @@ function gateFollow(
   gate: Extract<GateResult, { readonly kind: 'follow-up' }>,
 ): Op<Step, StateError> {
   const logs = [...new Set(gate.findings.flatMap((found) => found.logs))];
-  const files: readonly OrderInput[] = logs.map((path, at) => ({
+  const files: readonly OrderInput[] = logs.map((file, at) => ({
     name: `log-${String(at)}`,
-    path,
+    path: file,
     what: `the log of the gate ${gate.gate}`,
   }));
   const whats = gate.findings.map((found) => found.what).join('; ');

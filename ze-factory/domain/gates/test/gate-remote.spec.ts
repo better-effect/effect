@@ -3,7 +3,7 @@ import { FAKE_SHA, FAKE_TREE, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testki
 import { WORKTREE, gate, movedBy, setup, whyOf } from './support/gate-bench.ts';
 
 const FROZEN = 'f'.repeat(40);
-const made = setup();
+const base = setup();
 const CONFIG_REFUSED = 'git config refuses the merge driver merge.custom.driver';
 
 describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), a GREEN change of a frozen path since the RED commit is a follow-up and a path that only a merge of main changed is not (GFP-01 to GFP-05), an adopted PR is compared with its own branch (GRM-02), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
@@ -39,7 +39,7 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
   });
 
   it('[GRM-03] a merge check error ends the gates with gate-tool-fault and no model round (exceptional)', async () => {
-    const made = await gate({
+    const ended = await gate({
       git: movedBy(1),
       tweak: (git) => {
         git.failNext(
@@ -50,21 +50,21 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
         return git;
       },
     });
-    expect(made.result).toStrictEqual({
+    expect(ended.result).toStrictEqual({
       kind: 'failed',
       cause: 'gate-tool-fault: remote-moved: merge-check-failed: no tree id',
     });
   });
 
   it('[GRM-04] a git config that the git adapter refuses ends the gates with gate-tool-fault (exceptional)', async () => {
-    const made = await gate({
+    const ended = await gate({
       git: movedBy(1),
       tweak: (git) => {
         git.failNext('listCommits', CONFIG_REFUSED, `git-config-refused: ${CONFIG_REFUSED}`);
         return git;
       },
     });
-    expect(made.result).toStrictEqual({
+    expect(ended.result).toStrictEqual({
       kind: 'failed',
       cause: `gate-tool-fault: remote-moved: git-config-refused: ${CONFIG_REFUSED}`,
     });
@@ -118,13 +118,13 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     });
     expect(long.result).toMatchObject({ kind: 'follow-up', gate: 'main-merge' });
     expect(whyOf(long.result)).toContain('f29.ts and 10 more.');
-    const made = await gate({
+    const ended = await gate({
       tweak: (git) => {
         git.failNext('mergeCheck', 'fatal: bad object', 'merge-check-failed: no tree id');
         return git;
       },
     });
-    expect(made.result).toStrictEqual({
+    expect(ended.result).toStrictEqual({
       kind: 'failed',
       cause: 'gate-tool-fault: main-merge: merge-check-failed: no tree id',
     });
@@ -172,7 +172,7 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     });
     expect(source.result.kind).toBe('pass');
     const config = await gate({
-      input: { frozenSha: FROZEN, commands: { ...made.input.commands, frozenPaths: ['^src/'] } },
+      input: { frozenSha: FROZEN, commands: { ...base.input.commands, frozenPaths: ['^src/'] } },
       git: { changed: ['src/a.ts'], diff: 'src/a.ts\n' },
     });
     expect(config.result).toMatchObject({ kind: 'follow-up', gate: 'frozen-paths' });
@@ -180,7 +180,7 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
 
   it('[GFP-05] a pattern that is no regular expression, and a failed git read, are runner faults (exceptional)', async () => {
     const pattern = await gate({
-      input: { frozenSha: FROZEN, commands: { ...made.input.commands, frozenPaths: ['('] } },
+      input: { frozenSha: FROZEN, commands: { ...base.input.commands, frozenPaths: ['('] } },
     });
     expect(pattern.result).toStrictEqual({
       kind: 'failed',
