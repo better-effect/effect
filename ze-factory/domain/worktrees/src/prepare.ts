@@ -11,6 +11,7 @@ export interface PrepareStep {
   readonly key: string;
   readonly args: readonly string[];
   readonly project?: string;
+  readonly limitMs: number;
 }
 export type PrepareOutcome =
   | { readonly kind: 'ready'; readonly logs: readonly string[] }
@@ -27,13 +28,33 @@ export interface PrepareInput {
   readonly signal: StopSignal;
 }
 
+const MINUTE_MS = 60_000;
+const TIMEOUT_TEXT: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms$/u);
+
 function prepareSteps(): readonly PrepareStep[] {
   return [
-    { key: 'install', args: ['install', '--frozen-lockfile', '--prefer-offline'] },
-    { key: 'build-lint', args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'] },
-    { key: 'build-core', args: ['nx', 'run-many', '-t', 'build', '-p', 'core'] },
-    { key: 'sync-website', args: ['nx', 'run', 'website:sync'], project: 'website' },
-    { key: 'hooks', args: ['run', 'prepare'] },
+    {
+      key: 'install',
+      args: ['install', '--frozen-lockfile', '--prefer-offline'],
+      limitMs: 20 * MINUTE_MS,
+    },
+    {
+      key: 'build-lint',
+      args: ['nx', 'run-many', '-t', 'build', '-p', 'lint'],
+      limitMs: 30 * MINUTE_MS,
+    },
+    {
+      key: 'build-core',
+      args: ['nx', 'run-many', '-t', 'build', '-p', 'core'],
+      limitMs: 30 * MINUTE_MS,
+    },
+    {
+      key: 'sync-website',
+      args: ['nx', 'run', 'website:sync'],
+      project: 'website',
+      limitMs: 10 * MINUTE_MS,
+    },
+    { key: 'hooks', args: ['run', 'prepare'], limitMs: 5 * MINUTE_MS },
   ];
 }
 
@@ -50,7 +71,6 @@ export const NX_LINE_ERRORS: readonly string[] = Object.freeze(["Cannot find pro
 const NX_LINE_MARK = 'NX ';
 const GRAPH_ATTEMPT = PREPARE_ATTEMPTS + 1;
 const GRAPH_NOTE = ' (nx graph)';
-export const PREPARE_LIMIT_MS = 7_200_000;
 export const HOOK_FILE = '.husky/_/pre-push';
 export const PREPARE_COMMAND = 'pnpm';
 
@@ -79,7 +99,7 @@ function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
       args: step.args,
       cwd: input.worktree,
       env: prepareEnv(input.mainClone, input.nxCacheFolder),
-      timeout: PREPARE_LIMIT_MS,
+      timeout: step.limitMs,
       abort: input.signal,
     }),
   );
@@ -114,6 +134,10 @@ function projectAbsent(step: PrepareStep, ran: Ran): boolean {
   return nxLinesOf(ran).some((line) => line.includes(text));
 }
 
+function timedOut(ran: Ran): boolean {
+  return ran.kind === 'error' && TIMEOUT_TEXT.test(ran.text);
+}
+
 function passedRan(ran: Ran): boolean {
   return ran.kind === 'ran' && ran.output.code === 0;
 }
@@ -136,7 +160,20 @@ function attemptOf(work: StepRun, attempt: number, note: string): Op<Ran | undef
   });
 }
 
-type StepEnd = 'passed' | 'failed' | 'stopped';
+type StepEnd = 'passed' | 'failed' | 'stopped' | 'timed-out';
+
+function graphAttempt(work: StepRun): Op<StepEnd> {
+  return op('prepare-graph-attempt')(async (ctx) => {
+    const extra = await ctx.use(attemptOf(work, GRAPH_ATTEMPT, GRAPH_NOTE));
+    if (extra === undefined) return 'stopped';
+    if (passedRan(extra)) return 'passed';
+    if (timedOut(extra)) return 'timed-out';
+    if (!projectAbsent(work.step, extra)) return 'failed';
+    const skipped = `=== ${work.step.key} skipped: the branch has no project ${work.step.project ?? ''}\n`;
+    await ctx.use(tryAppend(work.files, work.log, skipped));
+    return 'passed';
+  });
+}
 
 function stepOutcome(work: StepRun): Op<StepEnd> {
   return op('prepare-step')(async (ctx) => {
@@ -145,15 +182,10 @@ function stepOutcome(work: StepRun): Op<StepEnd> {
       last = await ctx.use(attemptOf(work, attempt, ''));
       if (last === undefined) return 'stopped';
       if (passedRan(last)) return 'passed';
+      if (timedOut(last)) return 'timed-out';
     }
     if (last === undefined || !graphFailed(last)) return 'failed';
-    const extra = await ctx.use(attemptOf(work, GRAPH_ATTEMPT, GRAPH_NOTE));
-    if (extra === undefined) return 'stopped';
-    if (passedRan(extra)) return 'passed';
-    if (!projectAbsent(work.step, extra)) return 'failed';
-    const skipped = `=== ${work.step.key} skipped: the branch has no project ${work.step.project ?? ''}\n`;
-    await ctx.use(tryAppend(work.files, work.log, skipped));
-    return 'passed';
+    return ctx.use(graphAttempt(work));
   });
 }
 
@@ -169,10 +201,12 @@ export function prepareWorktree(
       logs.push(log);
       const end = await ctx.use(stepOutcome({ exec, files, input, step, log }));
       if (end === 'stopped') return { kind: 'stopped' };
-      if (end === 'failed') {
+      if (end === 'failed' || end === 'timed-out') {
+        const limit =
+          end === 'timed-out' ? ` (time limit ${String(step.limitMs / MINUTE_MS)} min)` : '';
         return {
           kind: 'failed',
-          cause: `prepare-failed: ${PREPARE_COMMAND} ${step.args.join(' ')}`,
+          cause: `prepare-failed: ${PREPARE_COMMAND} ${step.args.join(' ')}${limit}`,
           log,
         };
       }
