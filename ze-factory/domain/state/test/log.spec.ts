@@ -13,7 +13,7 @@ interface Harness {
   readonly log: ReturnType<typeof makeLog>;
 }
 
-function harness(failOn?: string): Harness {
+function harness(failOn?: string, quiet?: () => boolean): Harness {
   const appended: string[] = [];
   const out: string[] = [];
   const errors: string[] = [];
@@ -33,6 +33,7 @@ function harness(failOn?: string): Harness {
     clock,
     out: (line) => out.push(line),
     err: (line) => errors.push(line),
+    ...(quiet === undefined ? {} : { quiet }),
   });
   return { appended, out, errors, log };
 }
@@ -88,5 +89,44 @@ describe('log: unit tests generated from this BDD description: Given a log on a 
       '{"at":"2026-12-18T10:00:00.000Z","event":"first"}',
       '{"at":"2026-12-18T10:00:00.000Z","event":"second"}',
     ]);
+  });
+
+  it('[ADL-06] a quiet log writes say, line and warn as console events and prints nothing (valid)', async () => {
+    const { appended, out, errors, log } = harness(undefined, () => true);
+    log.say('the core is ready');
+    log.line('mbp-worker-1', 'claimed #7');
+    log.warn('contribute: a warning');
+    expect((await log.flush()({})).kind).toBe('ok');
+    expect(out).toStrictEqual([]);
+    expect(errors).toStrictEqual([]);
+    expect(appended.map((line): unknown => JSON.parse(line))).toStrictEqual([
+      {
+        at: '2026-12-18T10:00:00.000Z',
+        event: 'console',
+        detail: { stream: 'out', text: 'contribute: the core is ready' },
+      },
+      {
+        at: '2026-12-18T10:00:00.000Z',
+        event: 'console',
+        detail: { stream: 'out', text: 'mbp-worker-1  claimed #7' },
+      },
+      {
+        at: '2026-12-18T10:00:00.000Z',
+        event: 'console',
+        detail: { stream: 'err', text: 'contribute: a warning' },
+      },
+    ]);
+  });
+
+  it('[ADL-07] a log that turns quiet in the middle keeps the order of its lines: the lines before go to the console, the lines after to the event log (exceptional)', async () => {
+    let quiet = false;
+    const { appended, out, log } = harness(undefined, () => quiet);
+    log.say('first');
+    quiet = true;
+    log.say('second');
+    expect((await log.flush()({})).kind).toBe('ok');
+    expect(out).toStrictEqual(['contribute: first']);
+    expect(appended).toHaveLength(1);
+    expect(appended[0]).toContain('contribute: second');
   });
 });

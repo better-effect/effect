@@ -9,6 +9,7 @@ export interface SignalTarget {
 }
 
 export interface SignalHooks {
+  readonly onQuiet?: (name: 'SIGHUP' | 'SIGTERM') => void;
   readonly force?: { readonly after: number; readonly run: () => void };
 }
 
@@ -38,6 +39,7 @@ export function listenSignals(
         seen.sigint += 1;
       } else {
         seen.sigterm += 1;
+        hooks.onQuiet?.(name);
       }
       const wake = waiting;
       waiting = [];

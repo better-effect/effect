@@ -70,4 +70,19 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     expect(port.counts()).toStrictEqual({ sigint: 3, sigterm: 2 });
     expect(FORCE_AFTER).toBe(4);
   });
+
+  it('[ADSG-20] SIGHUP and SIGTERM call the quiet hook and count as a drain signal, and SIGINT does not call it (valid)', () => {
+    const target = new EventEmitter();
+    const quiet: string[] = [];
+    const port = listenSignals(target, {
+      onQuiet: (name) => {
+        quiet.push(name);
+      },
+    });
+    target.emit('SIGINT');
+    target.emit('SIGHUP');
+    target.emit('SIGTERM');
+    expect(quiet).toStrictEqual(['SIGHUP', 'SIGTERM']);
+    expect(port.counts()).toStrictEqual({ sigint: 1, sigterm: 2 });
+  });
 });

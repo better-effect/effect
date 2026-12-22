@@ -12,6 +12,7 @@ import {
   attemptLedger,
   execOf,
   directorFiles,
+  guardedConsole,
   FORCE_AFTER,
   fileLanes,
   LANE_STALE_MS,
@@ -65,19 +66,13 @@ function forceEnd(): void {
   settleSync(() => process.kill(process.pid, 'SIGKILL'));
 }
 
-async function write(stream: NodeJS.WriteStream, text: string): Promise<void> {
-  await new Promise<void>((resolve) => {
-    stream.write(`${text}\n`, () => {
-      resolve();
-    });
-  });
-}
+const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
 
 function report(result: Result<number, ContributeExit>): void {
   if (result.kind === 'failure' && result.error.line !== '') {
-    stderr.write(`${result.error.line}\n`);
+    CONSOLE.err(result.error.line);
   } else if (result.kind === 'defect') {
-    stderr.write(`contribute: fault: ${String(result.defect)}\n`);
+    CONSOLE.err(`contribute: fault: ${String(result.defect)}`);
   }
 }
 
@@ -132,7 +127,12 @@ function entryOf(): Op<number, ContributeExit> {
       if (end.kind === 'done') {
         return end.code === 0 ? 0 : ctx.fail(new ContributeExit({ code: end.code, line: '' }));
       }
-      const signals = listenSignals(process, { force: { after: FORCE_AFTER, run: forceEnd } });
+      const signals = listenSignals(process, {
+        onQuiet: (name) => {
+          CONSOLE.quiet(name);
+        },
+        force: { after: FORCE_AFTER, run: forceEnd },
+      });
       const otel = otelEntry((specifier) => import.meta.resolve(specifier));
       const loopFiles = filesFor(
         end.plan.config.scratchFolder,
@@ -141,13 +141,17 @@ function entryOf(): Op<number, ContributeExit> {
       const log = makeLog({
         append: loopFiles.appendEvent,
         clock: DEFAULT_CLOCK,
-        out: (line) => {
-          stdout.write(`${line}\n`);
-        },
-        err: (line) => {
-          stderr.write(`${line}\n`);
-        },
+        out: CONSOLE.out,
+        err: CONSOLE.err,
+        quiet: CONSOLE.isQuiet,
       });
+      const show = (stream: 'out' | 'err', lines: readonly string[]): void => {
+        for (const text of lines) {
+          if (CONSOLE.isQuiet()) log.event({ event: 'console', detail: { stream, text } });
+          else if (stream === 'out') CONSOLE.out(text);
+          else CONSOLE.err(text);
+        }
+      };
       const startedAt = DEFAULT_CLOCK.now();
       try {
         const ended = await ctx.use(
@@ -198,8 +202,9 @@ function entryOf(): Op<number, ContributeExit> {
             },
           ),
         );
-        for (const line of summary) await write(stdout, line);
-        for (const line of ended.lines) await write(ended.exit === 0 ? stdout : stderr, line);
+        show('out', summary);
+        show(ended.exit === 0 ? 'out' : 'err', ended.lines);
+        await ctx.use(log.flush());
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
         signals.close();

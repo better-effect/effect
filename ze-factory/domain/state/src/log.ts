@@ -14,6 +14,7 @@ export interface LogInput {
   readonly clock: Clock;
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
+  readonly quiet?: () => boolean;
 }
 
 export interface FlushableLog extends Log {
@@ -47,19 +48,29 @@ export function makeLog(input: LogInput): FlushableLog {
     const why = written.kind === 'failure' ? written.error.message : written.kind;
     input.err(`contribute: the event log was not written: ${why}`);
   };
+  const event = (logged: LogEvent): void => {
+    tail = appendAfter(tail, eventLine(isoOf(input.clock.now()), logged));
+  };
+  const printed = (stream: 'out' | 'err', text: string): void => {
+    if (input.quiet?.() === true) {
+      event({ event: 'console', detail: { stream, text } });
+    } else if (stream === 'out') {
+      input.out(text);
+    } else {
+      input.err(text);
+    }
+  };
   return {
     say: (line) => {
-      input.out(`contribute: ${line}`);
+      printed('out', `contribute: ${line}`);
     },
     line: (who, text) => {
-      input.out(`${who}  ${text}`);
+      printed('out', `${who}  ${text}`);
     },
     warn: (line) => {
-      input.err(line);
+      printed('err', line);
     },
-    event: (event) => {
-      tail = appendAfter(tail, eventLine(isoOf(input.clock.now()), event));
-    },
+    event,
     flush: () =>
       op('log-flush')(async () => {
         await tail;
