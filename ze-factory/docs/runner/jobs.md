@@ -35,6 +35,7 @@ The runner reads the team state before it writes a job order, and it writes it t
 - An edit that fails goes to the log as the event `start-beat-failed`. The next beat tries again. No run fails, and no slot stops.
 - The runner does not edit the comment after its end line. The comment keeps its last beat.
 - A new start of the runner posts a new start comment. The old comment keeps its last beat, and a crash end line closes it.
+- When the sweep log rotates, the start beat follows the open log. The follow, the team stop and the crash end line are in `ze-factory/docs/runner/start-and-stop.md`, section "The sweep log lines".
 - Sample: `SLOT mbp-worker-2 state=idle since=2026-12-21T09:20:00Z item=none runs=1 skips=live-claim:2,vendor-rule:3`.
 
 ## The job lease

@@ -80,6 +80,10 @@ function uncountedClassesOf(): readonly TraceClass[] {
 
 const UNCOUNTED: readonly TraceClass[] = Object.freeze(uncountedClassesOf());
 
+export function isUncountedCause(cause: string | undefined): boolean {
+  return cause !== undefined && UNCOUNTED.includes(traceClassOf('failed', cause));
+}
+
 export function escalationRuleOf(limitsText: string): EscalationRule | undefined {
   const line = limitsText.split('\n').find((each) => each.startsWith(`- \`${ESCALATION_KEY}\`:`));
   const runs = line === undefined ? undefined : /(\d+) failed/u.exec(line)?.[1];
