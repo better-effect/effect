@@ -21,6 +21,7 @@ const FACT_WRITERS: readonly EffectKind[] = Object.freeze([
   'open-pr',
   'update-branch',
   'mark-pr-ready',
+  'convert-pr-to-draft',
   'edit-pr-body',
   'dismiss-review',
   'queue-pr',

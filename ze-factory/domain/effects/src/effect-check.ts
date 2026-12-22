@@ -13,7 +13,10 @@ import {
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import { reviewProblem } from './effect-review.ts';
+import { threadProblem } from './effect-thread.ts';
+import type { ThreadRead } from './effect-thread.ts';
 import type { ReviewRead } from './effect-review.ts';
+import { isThread } from './effect-kinds.ts';
 import type { EffectOf } from './effect-types.ts';
 import {
   approvedVerdict,
@@ -39,6 +42,7 @@ export interface CheckExtras {
   readonly hadIntent: boolean;
   readonly login: string;
   readonly review: ReviewRead | undefined;
+  readonly threads?: ThreadRead | undefined;
 }
 export interface PlannedVerdict {
   readonly approved: boolean;
@@ -191,6 +195,12 @@ function checkDismiss(e: EffectOf<'dismiss-review'>, env: CheckEnv): Verdict {
     : undefined;
 }
 
+function checkThread(e: ResultEffect, env: CheckEnv): Verdict {
+  return isThread(e)
+    ? refuse(threadProblem(e, env.g.snapshot.pull?.number, env.extras.threads, env.body))
+    : undefined;
+}
+
 function checkEditPrBody(env: CheckEnv): Verdict {
   const found = checkPull(env, (pull) => checkPrBody(env.body, env.g.facts, false, pull.draft));
   if (found !== undefined || env.state !== 'red-review') return found;
@@ -234,6 +244,11 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'open-pr': (e, env) => (e.kind === 'open-pr' ? checkOpenPr(e, env) : undefined),
   'mark-pr-ready': (_e, env) =>
     checkPull(env, (pull) => (pull.draft ? undefined : 'the PR is not a draft')),
+  'convert-pr-to-draft': (_e, env) =>
+    checkPull(env, (pull) => (pull.state === 'open' ? undefined : 'the PR is not open')),
+  'reply-thread': checkThread,
+  'resolve-thread': checkThread,
+  'reopen-thread': checkThread,
   review: (_e, env) => refuse(checkReviewFile(jsonOf(env.body), env.g.facts)),
   'verdict-status': (e, env) => (e.kind === 'verdict-status' ? checkStatus(e, env) : undefined),
   'rerun-verdict': (_e, env) =>
@@ -265,6 +280,10 @@ const EARLY_KINDS: readonly EffectKind[] = Object.freeze([
   'enqueue-pr',
   'file-issue',
   'verdict-status',
+  'convert-pr-to-draft',
+  'reply-thread',
+  'resolve-thread',
+  'reopen-thread',
 ]);
 
 function checkEarlyStatic(effect: ResultEffect, env: CheckEnv): Verdict {

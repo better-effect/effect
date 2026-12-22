@@ -207,7 +207,16 @@ export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
     case 'plan-review':
       return [...base, 'swap-state-label', 'close-issue'];
     case 'red':
-      return [...base, 'push', 'swap-state-label', 'open-pr', 'edit-pr-body'];
+      return [
+        ...base,
+        'push',
+        'swap-state-label',
+        'open-pr',
+        'edit-pr-body',
+        'convert-pr-to-draft',
+        'reply-thread',
+        'resolve-thread',
+      ];
     case 'red-review':
       return [...base, 'swap-state-label', 'edit-pr-body'];
     case 'green':
@@ -217,8 +226,11 @@ export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
         'swap-state-label',
         'open-pr',
         'mark-pr-ready',
+        'convert-pr-to-draft',
         'edit-pr-body',
         'rerun-failed-jobs',
+        'reply-thread',
+        'resolve-thread',
       ];
     case 'code-review':
       return [
@@ -230,6 +242,8 @@ export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
         'rerun-failed-jobs',
         'dismiss-review',
         'update-branch',
+        'resolve-thread',
+        'reopen-thread',
       ];
     case 'merge':
       return [

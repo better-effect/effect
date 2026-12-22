@@ -8,6 +8,7 @@ import { bodyOf, refsOf, unresolvedEnd } from './effect-body.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import { gather } from './effect-gather.ts';
 import { reviewFor } from './effect-review.ts';
+import { threadsFor } from './effect-thread.ts';
 import type { Gathered } from './effect-gather.ts';
 import { appendLedger, entryFor, patchSlot } from '@better-effect/zf-state';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
@@ -95,6 +96,7 @@ export function extrasOf(
     const remote =
       effect.kind === 'open-pr' ? await ctx.use(attempt(d.git.remoteHead(branch))) : undefined;
     const review = await ctx.use(reviewFor(d.tracker, effect, pullNumber));
+    const threads = await ctx.use(threadsFor(d.tracker, effect, pullNumber));
     return {
       openTitles: titles?.kind === 'ok' ? titles.value.map((issue) => issue.title) : [],
       remoteHasBranch: remote?.kind === 'ok' ? remote.value !== undefined : false,
@@ -104,6 +106,7 @@ export function extrasOf(
       hadIntent,
       login: d.login,
       review,
+      threads,
     };
   });
 }

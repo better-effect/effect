@@ -191,6 +191,7 @@ export type ResultEffect =
   | {
       readonly kind:
         | 'mark-pr-ready'
+        | 'convert-pr-to-draft'
         | 'queue-pr'
         | 'enqueue-pr'
         | 'update-branch'
@@ -218,7 +219,18 @@ export type ResultEffect =
       readonly issue?: IssueTarget;
     }
   | { readonly kind: 'rerun-failed-jobs'; readonly run: number }
-  | { readonly kind: 'dismiss-review'; readonly review: number; readonly message: string };
+  | { readonly kind: 'dismiss-review'; readonly review: number; readonly message: string }
+  | {
+      readonly kind: 'reply-thread';
+      readonly pr: number;
+      readonly thread: string;
+      readonly bodyFile: string;
+    }
+  | {
+      readonly kind: 'resolve-thread' | 'reopen-thread';
+      readonly pr: number;
+      readonly thread: string;
+    };
 export type EffectKind = ResultEffect['kind'];
 export type ResultRequest =
   | { readonly kind: 'issue' | 'pr'; readonly number: number }

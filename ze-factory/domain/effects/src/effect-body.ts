@@ -15,6 +15,7 @@ const BODY_OF: Readonly<Partial<Record<ResultEffect['kind'], 'bodyFile' | 'file'
     'edit-pr-body': 'bodyFile',
     'open-pr': 'bodyFile',
     'file-issue': 'bodyFile',
+    'reply-thread': 'bodyFile',
     review: 'file',
   },
 );
