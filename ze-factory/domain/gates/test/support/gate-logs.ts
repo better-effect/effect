@@ -35,10 +35,25 @@ export interface Failure {
   readonly spec: string;
   readonly title: string;
   readonly message: string;
+  readonly type?: string;
+  readonly frame?: string;
 }
 
 export function stub(spec = RED_SPEC, title = '[BB-01] passes a ratio'): Failure {
   return { spec, title, message: STUB_MESSAGE };
+}
+
+export function stubError(
+  spec: string,
+  title: string,
+  frame: string,
+  type = 'NotImplemented',
+): Failure {
+  return { spec, title, message: STUB_MESSAGE, type, frame };
+}
+
+export function loadError(spec: string): Failure {
+  return { spec, title: '', message: 'Cannot find module ./missing.ts' };
 }
 
 export function timeout(spec = OUTSIDE_SPEC, title = '[RSG-01] the case (valid)'): Failure {
@@ -54,8 +69,9 @@ function idOf(at: number): string {
 }
 
 function detail(failure: Failure, at: number): string {
+  const head = failure.title === '' ? failure.spec : `${failure.spec} :: ${failure.title}`;
   return [
-    `### [${idOf(at)}] ${failure.spec} :: ${failure.title}`,
+    `### [${idOf(at)}] ${head}`,
     '',
     'repro:',
     '',
@@ -73,8 +89,16 @@ function detail(failure: Failure, at: number): string {
     '  "status": "fail",',
     '  "errors": [',
     '    {',
-    '      "type": "Error",',
+    `      "type": "${failure.type ?? 'Error'}",`,
     `      "message": "${failure.message}",`,
+    ...(failure.frame === undefined
+      ? []
+      : [
+          '      "topFrame": {',
+          `        "file": "${failure.frame}",`,
+          '        "line": 3',
+          '      },',
+        ]),
     '      "stackFrames": []',
     '    }',
     '  ],',

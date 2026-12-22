@@ -39,6 +39,14 @@ describe('failure report of the group affected: unit tests generated from this B
           folder: TOOLS,
           task: 'tools:test-pr-process',
           onlyTimeouts: false,
+          cases: [
+            {
+              title: '[BB-01] passes a ratio',
+              types: ['Error'],
+              messages: ['not implemented (RED placeholder)'],
+              files: [RED_SPEC],
+            },
+          ],
         },
         {
           path: OUTSIDE_SPEC,
@@ -46,6 +54,14 @@ describe('failure report of the group affected: unit tests generated from this B
           folder: TOOLS,
           task: 'tools:test-pr-process',
           onlyTimeouts: true,
+          cases: [
+            {
+              title: '[RSG-01] the case (valid)',
+              types: ['Error'],
+              messages: ['test timed out in 60000ms (no expect assertions completed)'],
+              files: [OUTSIDE_SPEC],
+            },
+          ],
         },
       ],
       unread: [],

@@ -143,6 +143,7 @@ export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> 
       if (i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
       if (found.step.kind !== 'ok') return found.step;
       if (found.note !== undefined) notes.push(found.note);
+      if (found.step.notes !== undefined) notes.push(...found.step.notes);
     }
     const head = await ctx.use(attempt(d.git.head(i.worktree)));
     return head.kind === 'ok'

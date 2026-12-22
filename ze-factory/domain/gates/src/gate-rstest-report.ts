@@ -4,6 +4,10 @@ import { isRecord } from '@better-effect/kernel/guards';
 export interface ReportFailure {
   readonly path: string;
   readonly timeout: boolean;
+  readonly title: string | undefined;
+  readonly types: readonly string[];
+  readonly messages: readonly string[];
+  readonly files: readonly string[];
 }
 
 export interface ReportCounts {
@@ -22,11 +26,14 @@ export interface ReportRead {
 
 interface Entry {
   readonly path: string;
+  readonly title: string | undefined;
   readonly messages: string[];
+  readonly types: string[];
+  readonly files: string[];
 }
 
 const REPORT_HEADER = '# Rstest Test Execution Report';
-const SPEC_ENTRY = '(\\S[^\\n]{0,500}?\\.spec\\.ts)(?: :: [^\\n]*)?';
+const SPEC_ENTRY = '(\\S[^\\n]{0,500}?\\.spec\\.ts)(?: :: ([^\\n]*))?';
 const LIST_ENTRY: Readonly<RegExp> = Object.freeze(
   new RegExp(String.raw`^- \[F(\d+)\] ${SPEC_ENTRY}$`, 'u'),
 );
@@ -34,6 +41,9 @@ const DETAIL_ENTRY: Readonly<RegExp> = Object.freeze(
   new RegExp(String.raw`^### \[F(\d+)\] ${SPEC_ENTRY}$`, 'u'),
 );
 const PASSED_ENTRY: Readonly<RegExp> = Object.freeze(/^- (\S[^\n]*?) :: /u);
+const LIST_TYPE: Readonly<RegExp> = Object.freeze(/^ {2}- type: (\S.*)$/u);
+const DETAIL_TYPE: Readonly<RegExp> = Object.freeze(/^\s*"type":\s*"([^"]{1,200})"/u);
+const DETAIL_FILE: Readonly<RegExp> = Object.freeze(/^\s*"(?:file|path)":\s*"([^"]{1,500})"/u);
 const LIST_MESSAGE: Readonly<RegExp> = Object.freeze(/^ {2}- message: (.*)$/u);
 const DETAIL_MESSAGE: Readonly<RegExp> = Object.freeze(
   /^\s*\{?\s*"message":\s*"(.*)"\s*\}?\s*,?$/u,
@@ -87,13 +97,36 @@ function passedPathsOf(lines: readonly string[]): readonly string[] {
   return [...new Set(found)];
 }
 
-function headOf(line: string): readonly [string, string] | undefined {
-  const [, id, path] = LIST_ENTRY.exec(line) ?? DETAIL_ENTRY.exec(line) ?? [];
-  return id !== undefined && path !== undefined ? [id, path] : undefined;
+interface Head {
+  readonly id: string;
+  readonly path: string;
+  readonly title: string | undefined;
+}
+
+function headOf(line: string): Head | undefined {
+  const [, id, path, title] = LIST_ENTRY.exec(line) ?? DETAIL_ENTRY.exec(line) ?? [];
+  return id !== undefined && path !== undefined ? { id, path, title } : undefined;
+}
+
+function typeOf(line: string): string | undefined {
+  return (LIST_TYPE.exec(line) ?? DETAIL_TYPE.exec(line))?.[1];
 }
 
 function messageOf(line: string): string | undefined {
   return (LIST_MESSAGE.exec(line) ?? DETAIL_MESSAGE.exec(line))?.[1];
+}
+
+function entryOf(head: Head): Entry {
+  return { path: head.path, title: head.title, messages: [], types: [], files: [] };
+}
+
+function noteLine(entry: Entry, line: string): void {
+  const message = messageOf(line);
+  if (message !== undefined) entry.messages.push(message);
+  const type = typeOf(line);
+  if (type !== undefined) entry.types.push(type);
+  const file = DETAIL_FILE.exec(line)?.[1];
+  if (file !== undefined) entry.files.push(file);
 }
 
 function entriesOf(lines: readonly string[]): ReadonlyMap<string, Entry> {
@@ -102,13 +135,12 @@ function entriesOf(lines: readonly string[]): ReadonlyMap<string, Entry> {
   for (const line of lines) {
     const head = headOf(line);
     if (head !== undefined) {
-      current = found.get(head[0]) ?? { path: head[1], messages: [] };
-      found.set(head[0], current);
+      current = found.get(head.id) ?? entryOf(head);
+      found.set(head.id, current);
       continue;
     }
     if (line.startsWith('#')) current = undefined;
-    const message = messageOf(line);
-    if (message !== undefined) current?.messages.push(message);
+    if (current !== undefined) noteLine(current, line);
   }
   return found;
 }
@@ -124,6 +156,10 @@ export function readReport(lines: readonly string[]): ReportRead {
   const failures = [...entries.values()].map((entry): ReportFailure => ({
     path: entry.path,
     timeout: entry.messages.length > 0 && entry.messages.every(isTimeoutMessage),
+    title: entry.title,
+    types: entry.types,
+    messages: entry.messages,
+    files: entry.files,
   }));
   const expected = Math.max(totalOf(lines), counts?.failedTests ?? 0);
   const unhandled = lines.some((line) => UNHANDLED.test(line));
