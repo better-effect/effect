@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import { SAMPLE_TIME, sampleSlot, sampleState } from '@better-effect/zf-testkit';
-import { isoOf } from '@better-effect/zf-model';
+import { isoOf, traceClassOf } from '@better-effect/zf-model';
 import type { TrackerComment } from '@better-effect/zf-model';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import { itemMarkersOf } from '@better-effect/zf-process-rules';
@@ -59,7 +59,7 @@ function rigOf(seed: CandidateSeed): CandidateRig {
 const THREE = [
   ['r1', 1, 'red', 'failed', 'model-result-invalid'],
   ['r2', 2, 'red', 'failed', 'gate-refused'],
-  ['r3', 3, 'red', 'failed', 'harness-exited'],
+  ['r3', 3, 'red', 'failed', 'session-stuck'],
 ] as const;
 
 describe('item escalation: unit tests generated from this BDD description: Given an item with failed or expired runs or many review rounds in one stage, When a slot checks the line before the claim, Then at the limit the runner adds wait:owner and posts one NEEDS-HUMAN comment and skips the line, transient causes and old runs and runs before the newest escalation do not count, a failed label write skips the line as unknown, and a failed note keeps the label', () => {
@@ -73,7 +73,7 @@ describe('item escalation: unit tests generated from this BDD description: Given
       'NEEDS-HUMAN escalation stage=red runs=3 window=7d',
       `- ${isoOf(SAMPLE_TIME - DAY)} run=r1 failed class=model-result-invalid`,
       `- ${isoOf(SAMPLE_TIME - 2 * DAY)} run=r2 failed class=gate-refused`,
-      `- ${isoOf(SAMPLE_TIME - 3 * DAY)} run=r3 failed class=harness-exited`,
+      `- ${isoOf(SAMPLE_TIME - 3 * DAY)} run=r3 failed class=session-stuck`,
       'Remove the label wait:owner when the item may run again.',
     ]);
     expect(eventsOf(r, 'item-escalated')).toStrictEqual([{ issue: 7, stage: 'red', count: 3 }]);
@@ -108,6 +108,46 @@ describe('item escalation: unit tests generated from this BDD description: Given
     expect(r.tracker.labelsOf(7)).not.toContain('wait:owner');
   });
 
+  it('[ADES-13] 3 failed traces with a transient or director-side cause, through the real trace class, do not escalate (invalid)', async () => {
+    const causes = [
+      'died',
+      'session-lost',
+      'outage',
+      'rate-limited',
+      'stale',
+      'provider-wait',
+      'ownership-unknown: read failed',
+      'continue-refused: not paused',
+      'start-needs-person',
+      'start-exited',
+      'gate-tool-fault: git',
+      'self-check-failed',
+    ];
+    for (const cause of causes) {
+      const failureClass = traceClassOf('failed', cause);
+      const r = rigOf({
+        comments: traces([
+          ['r1', 1, 'red', 'failed', failureClass],
+          ['r2', 2, 'red', 'failed', failureClass],
+          ['r3', 3, 'red', 'failed', failureClass],
+        ]),
+      });
+      await tick(r);
+      expect({ cause, posted: posted(r) }).toStrictEqual({ cause, posted: [] });
+    }
+  });
+
+  it('[ADES-14] an escalation of red-review does not reset the count of red (invalid)', async () => {
+    const other = `NEEDS-HUMAN escalation stage=red-review runs=3 window=7d\n- x`;
+    const r = rigOf({
+      comments: {
+        7: [...(traces(THREE)[7] ?? []), comment(40, isoOf(SAMPLE_TIME - 12 * 3_600_000), other)],
+      },
+    });
+    await tick(r);
+    expect(posted(r)[1]?.split('\n')[0]).toBe('NEEDS-HUMAN escalation stage=red runs=3 window=7d');
+  });
+
   it('[ADES-04] failures before the newest escalation of the stage do not count, so a label removed by a person frees the item (valid)', async () => {
     const old = `NEEDS-HUMAN escalation stage=red runs=3 window=7d\n- x`;
     const r = rigOf({
@@ -125,7 +165,7 @@ describe('item escalation: unit tests generated from this BDD description: Given
       comments: traces([
         ['r1', 1, 'green', 'failed', 'model-result-invalid'],
         ['r2', 8, 'red', 'failed', 'gate-refused'],
-        ['r3', 3, 'red', 'failed', 'harness-exited'],
+        ['r3', 3, 'red', 'failed', 'session-stuck'],
       ]),
     });
     await tick(r);
@@ -218,7 +258,7 @@ describe('item escalation: unit tests generated from this BDD description: Given
     expect(rounds('plan-review', six)).toBeUndefined();
   });
 
-  it('[ADES-11] 6 DISPUTE markers escalate in any stage, and the newest escalation of the stage resets the count (valid)', () => {
+  it('[ADES-11] 6 DISPUTE markers escalate in any stage, and the newest escalation of any stage resets the count (valid)', () => {
     const six = [1, 2, 3, 4, 5, 6].map((id) => dispute(id, 20 - id));
     expect(rounds('red', six)?.lines).toStrictEqual(['NEEDS-HUMAN escalation stage=red rounds=6']);
     const reset = comment(
@@ -227,6 +267,18 @@ describe('item escalation: unit tests generated from this BDD description: Given
       'NEEDS-HUMAN escalation stage=red rounds=6',
     );
     expect(rounds('red', [...six, reset])).toBeUndefined();
+  });
+
+  it('[ADES-15] disputes that a person cleared by an escalation do not fire again in the next stage (invalid)', () => {
+    const six = [1, 2, 3, 4, 5, 6].map((id) => dispute(id, 20 - id));
+    const cleared = comment(
+      9,
+      isoOf(SAMPLE_TIME - 3_600_000),
+      'NEEDS-HUMAN escalation stage=green rounds=6',
+    );
+    for (const stage of ['plan', 'red', 'code-review', 'merge']) {
+      expect(rounds(stage, [...six, cleared])).toBeUndefined();
+    }
   });
 
   it('[ADES-12] a verdict or a DISPUTE of an untrusted author counts for nothing (invalid)', () => {

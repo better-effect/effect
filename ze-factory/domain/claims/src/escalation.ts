@@ -1,6 +1,15 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { REVIEW_STATES } from '@better-effect/tools-pick';
+import {
+  CAP_DRAIN_CAUSE,
+  DIRECTOR_SIDE_CAUSES,
+  DIRECTOR_SIDE_PREFIXES,
+  STOP_CAUSE,
+  TRANSIENT_CAUSES,
+  TRANSIENT_PREFIXES,
+  traceClassOf,
+} from '@better-effect/zf-model';
 import type { TraceClass } from '@better-effect/zf-model';
 import type {
   ItemMarker,
@@ -54,17 +63,22 @@ export interface EscalateCheck {
   readonly lines: readonly string[];
 }
 
-const UNCOUNTED: readonly TraceClass[] = Object.freeze([
-  'outage',
-  'rate-limited',
-  'stale',
-  'ambiguous-write',
-  'credentials-lost',
-  'permission-denied',
-  'unrecognized',
-  'stopped-by-person',
-  'ownership-lost',
-]);
+function uncountedClassesOf(): readonly TraceClass[] {
+  const causes = [
+    ...DIRECTOR_SIDE_CAUSES,
+    ...TRANSIENT_CAUSES,
+    ...[...DIRECTOR_SIDE_PREFIXES, ...TRANSIENT_PREFIXES].map((prefix) => `${prefix}: x`),
+  ];
+  const classes: readonly TraceClass[] = [
+    ...causes.map((cause) => traceClassOf('failed', cause)),
+    traceClassOf('stopped', STOP_CAUSE),
+    traceClassOf('stopped', CAP_DRAIN_CAUSE),
+    traceClassOf('ownership-lost', undefined),
+  ];
+  return Object.freeze(classes.filter((each, at) => classes.indexOf(each) === at));
+}
+
+const UNCOUNTED: readonly TraceClass[] = Object.freeze(uncountedClassesOf());
 
 export function escalationRuleOf(limitsText: string): EscalationRule | undefined {
   const line = limitsText.split('\n').find((each) => each.startsWith(`- \`${ESCALATION_KEY}\`:`));
@@ -89,10 +103,12 @@ export function escalationLimitsOf(limitsText: string): EscalationLimits {
   };
 }
 
-function sinceOf(items: readonly ItemMarker[], state: string): number {
-  const head = `${ESCALATION_HEAD} stage=${state}`;
+function sinceOf(items: readonly ItemMarker[], state: string | undefined): number {
+  const head = state === undefined ? ESCALATION_HEAD : `${ESCALATION_HEAD} stage=${state}`;
   const newest = items.findLast(
-    (item) => item.key === 'needs-a-person' && item.firstLine.startsWith(head),
+    (item) =>
+      item.key === 'needs-a-person' &&
+      (item.firstLine === head || item.firstLine.startsWith(`${head} `)),
   );
   return newest === undefined ? 0 : Date.parse(newest.createdAt);
 }
@@ -143,14 +159,16 @@ function failedRunsCheck(input: EscalationInput, since: number): EscalateCheck |
 }
 
 function roundsCheck(input: EscalationInput, since: number): EscalateCheck | undefined {
+  const sinceAny = sinceOf(input.items, undefined);
   const after = input.items.filter((item) => Date.parse(item.createdAt) > since);
+  const disputed = input.items.filter((item) => Date.parse(item.createdAt) > sinceAny);
   const verdicts = REVIEW_STATES.includes(input.state)
     ? after.filter(
         (item) =>
           item.key === 'verdict-changes-requested' && item.fields.get('stage') === input.state,
       ).length
     : 0;
-  const disputes = after.filter((item) => item.key === 'dispute').length;
+  const disputes = disputed.filter((item) => item.key === 'dispute').length;
   const rounds = Math.max(verdicts, disputes);
   if (rounds < input.limits.rounds) return undefined;
   return {
