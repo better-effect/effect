@@ -51,12 +51,16 @@ export interface EffectDeps {
   readonly release: (reason: NonNullable<ReleasePlan['reason']>) => Op<ReleaseOutcome, StateError>;
   readonly beatNow: () => Op<unknown>;
 }
+export type PushPlan =
+  | { readonly kind: 'gated'; readonly sha: string }
+  | { readonly kind: 'nothing-to-push' };
 export interface EffectInput {
   readonly slot: string;
   readonly run: RunRecord;
   readonly order: WorkOrder;
   readonly result: ResultFile;
   readonly plan: ReleasePlan;
+  readonly push?: PushPlan;
 }
 export type EffectEnd =
   | { readonly kind: 'done'; readonly effectsDone: number; readonly released: boolean }
