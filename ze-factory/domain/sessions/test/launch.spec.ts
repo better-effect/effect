@@ -299,7 +299,7 @@ function orderPrompts(core: FakeSessionHost): readonly (readonly unknown[])[] {
   );
 }
 
-describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try', () => {
+describe('launch: unit tests generated from this BDD description: Given a slot with a lasting session and a work order, When the order or a follow-up line is sent through herdr-core, Then one exact line goes out after the checks of the agent, the session, the files and the screen, the start of a turn is proven by the status, a very short turn or the run id on the screen, an order is never sent a second time after Herdr accepted it or may have written it, a follow-up is sent again only with its own proof missing from the screen, a screen is a dialog only by its chrome and the status blocked and never by the words of the model, no key goes into a dialog that is not on the closed list, and a harness that exits at once with text on the screen ends the order as start-exited with its first line, with no second start and the slot free, while an exit with no text uses the second try (ADLA-46 to ADLA-48). Given a send, Then the text of an earlier order on the screen proves nothing (ADLA-58), a not_found answer writes nothing and waits (ADLA-59), and a blocked answer goes to the dialog path with no key (ADLA-60)', () => {
   it('[ADLA-01] an idle, cleared session gets the order and the turn starts', async () => {
     const held = bed();
     const result = await order(held);
@@ -1216,5 +1216,34 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     const refused = bed({ agent: { status: 'blocked' }, run: { timing: closed } });
     await order(refused);
     expect(runOf(refused)?.timing?.roundSentAt).toBeNull();
+  });
+  it('[ADLA-58] the text of an earlier order on the screen is no proof of this order: no enter is pressed and the order waits (invalid)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', 'no-answer');
+    held.rig.core.setScreen(SAMPLE_SLOT, '> Work order octo/other-slot@20261201T000000Z: read');
+    const result = await order(held);
+    expect(valueOf(result)).toStrictEqual({ kind: 'waiting', why: 'proof pending' });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(slotOf(held)?.session.state).not.toBe('cleared');
+  });
+
+  it('[ADLA-59] herdr-core answers not_found to the send: nothing was written, the order waits with the code and is sent at the next call (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.notFound);
+    const first = await order(held);
+    expect(valueOf(first)).toStrictEqual({ kind: 'waiting', why: 'fake-host: not_found' });
+    expect(slotOf(held)?.phase).toBe('ordered');
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    const second = await order(held);
+    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
+  });
+
+  it('[ADLA-60] herdr-core answers blocked to the send: the dialog path decides, the phase stays ordered and no key is sent (exceptional)', async () => {
+    const held = bed();
+    held.rig.core.failNext('send', CORE_CODES.blocked);
+    const first = await order(held);
+    expect(valueOf(first)).toMatchObject({ kind: 'blocked' });
+    expect(slotOf(held)?.phase).toBe('ordered');
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
   });
 });
