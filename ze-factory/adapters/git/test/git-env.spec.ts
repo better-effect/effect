@@ -120,43 +120,38 @@ describe('git environment: unit tests generated from this BDD description: Given
     '[ZGE-05] a caller env adds only GIT_INDEX_FILE, GIT_ATTR_NOSYSTEM and NX_CACHE_DIRECTORY and never changes a hardened variable, a token or a ssh command (invalid)',
     async () => {
       const seen: ExecInput[] = [];
-      const lab = makeLab();
-      try {
-        const main = repo(lab, 'main');
-        commit(lab, main, 'f.txt', 'one\n', 'first');
-        const git = gitPort({
-          mainClone: main,
-          exec: realExec(lab.env, seen),
-          env: { ...lab.env, GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret' },
-          network: { kind: 'url', url: path.join(lab.root, 'nowhere.git') },
-        });
-        const refspec = 'HEAD:refs/heads/issue-1';
-        const url = path.join(lab.root, 'nowhere.git');
-        sh(lab, main, 'remote', 'add', 'origin', url);
-        await run(
-          git.push(main, refspec, {
-            LC_ALL: 'de',
-            GIT_TERMINAL_PROMPT: '1',
-            GIT_SSH_COMMAND: '/bin/evil',
-            GIT_ALLOW_PROTOCOL: 'ext',
-            GH_TOKEN: 'secret',
-            NX_CACHE_DIRECTORY: '/cache',
-            GIT_INDEX_FILE: '/idx',
-          }),
-        );
-        const call = seen.find((input) => input.args.includes('push'));
-        const env = call?.env ?? {};
-        expect(env['LC_ALL']).toBe('C');
-        expect(env['GIT_TERMINAL_PROMPT']).toBe('0');
-        expect(env['GIT_SSH_COMMAND']).not.toBe('/bin/evil');
-        expect(env['GIT_ALLOW_PROTOCOL']).not.toBe('ext');
-        expect(env['GH_TOKEN']).toBeUndefined();
-        expect(env['GITHUB_TOKEN']).toBeUndefined();
-        expect(env['NX_CACHE_DIRECTORY']).toBe('/cache');
-        expect(env['GIT_INDEX_FILE']).toBe('/idx');
-      } finally {
-        dropLab(lab);
-      }
+      const main = repo(lab, 'main');
+      commit(lab, main, 'f.txt', 'one\n', 'first');
+      const git = gitPort({
+        mainClone: main,
+        exec: realExec(lab.env, seen),
+        env: { ...lab.env, GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret' },
+        network: { kind: 'url', url: path.join(lab.root, 'nowhere.git') },
+      });
+      const refspec = 'HEAD:refs/heads/issue-1';
+      const url = path.join(lab.root, 'nowhere.git');
+      sh(lab, main, 'remote', 'add', 'origin', url);
+      await run(
+        git.push(main, refspec, {
+          LC_ALL: 'de',
+          GIT_TERMINAL_PROMPT: '1',
+          GIT_SSH_COMMAND: '/bin/evil',
+          GIT_ALLOW_PROTOCOL: 'ext',
+          GH_TOKEN: 'secret',
+          NX_CACHE_DIRECTORY: '/cache',
+          GIT_INDEX_FILE: '/idx',
+        }),
+      );
+      const call = seen.find((input) => input.args.includes('push'));
+      const env = call?.env ?? {};
+      expect(env['LC_ALL']).toBe('C');
+      expect(env['GIT_TERMINAL_PROMPT']).toBe('0');
+      expect(env['GIT_SSH_COMMAND']).not.toBe('/bin/evil');
+      expect(env['GIT_ALLOW_PROTOCOL']).not.toBe('ext');
+      expect(env['GH_TOKEN']).toBeUndefined();
+      expect(env['GITHUB_TOKEN']).toBeUndefined();
+      expect(env['NX_CACHE_DIRECTORY']).toBe('/cache');
+      expect(env['GIT_INDEX_FILE']).toBe('/idx');
     },
     LAB_TEST_MS,
   );

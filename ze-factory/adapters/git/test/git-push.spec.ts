@@ -247,7 +247,7 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       const refused = errorOf(
         await run(world.port().push(world.main, 'HEAD:refs/heads/issue-2', {})),
       );
-      expect(refused.message).toContain('git-config-refused');
+      expect(refused.message).toBe('git-config-refused: main-clone: credential.helper');
     },
     LAB_TEST_MS,
   );
