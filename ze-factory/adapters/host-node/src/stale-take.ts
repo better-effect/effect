@@ -1,39 +1,45 @@
-import { randomBytes } from 'node:crypto';
-import { map, recover } from '@better-effect/core';
+import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError } from '@better-effect/zf-model';
-import { linkBack, readTextFile, removePathOf, renamePath } from './airlocks/files-io.ts';
+import { createWithText, readTextFile, removePathOf } from './airlocks/files-io.ts';
 
-const TOKEN_BYTES = 8;
+export const TAKE_GUARD_SUFFIX = '.taking';
 
-export interface TakeHooks {
-  readonly afterMove?: () => void;
+function pidOf(text: string | undefined): number | undefined {
+  const pid = Number.parseInt(text?.trim() ?? '', 10);
+  return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined;
+}
+
+function underGuard(file: string, seen: string): Op<'free' | 'held', StateError> {
+  return op<{ errors: StateError }>('take-stale-guarded')(async (ctx) => {
+    const current = await ctx.use(
+      recover(readTextFile(file), { StateError: (): undefined => undefined }),
+    );
+    if (current === undefined) return 'free';
+    if (current !== seen) return 'held';
+    await ctx.use(removePathOf(file, false));
+    return 'free';
+  });
 }
 
 export function takeStale(
   file: string,
   seen: string,
   pid: number,
-  hooks: TakeHooks = {},
+  isAlive: (pid: number) => boolean,
 ): Op<'free' | 'held', StateError> {
   return op<{ errors: StateError }>('take-stale')(async (ctx) => {
-    const aside = `${file}.${String(pid)}.${randomBytes(TOKEN_BYTES).toString('hex')}.stale`;
-    const moved = await ctx.use(
-      recover(
-        map(renamePath(file, aside), (): boolean => true),
-        { StateError: (): boolean => false },
-      ),
-    );
-    if (!moved) return 'held';
-    hooks.afterMove?.();
-    const text = await ctx.use(recover(readTextFile(aside), { StateError: (): string => '' }));
-    if (text === seen) {
-      await ctx.use(removePathOf(aside, false));
-      return 'free';
+    const guard = `${file}${TAKE_GUARD_SUFFIX}`;
+    if (!(await ctx.use(createWithText(guard, String(pid), pid)))) {
+      const holder = pidOf(await ctx.use(readTextFile(guard)));
+      if (holder === undefined || !isAlive(holder)) await ctx.use(removePathOf(guard, false));
+      return 'held';
     }
-    if (text !== undefined && text !== '') await ctx.use(linkBack(aside, file));
-    await ctx.use(removePathOf(aside, false));
-    return 'held';
+    try {
+      return await ctx.use(underGuard(file, seen));
+    } finally {
+      await ctx.use(removePathOf(guard, false));
+    }
   });
 }

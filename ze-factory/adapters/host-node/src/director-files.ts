@@ -125,7 +125,9 @@ function stateStore(input: DirectorFilesInput): StateStore {
       const holder = pidOf(text);
       if (holder !== undefined && input.isAlive(holder)) return { pid: holder };
       const taken =
-        text === undefined ? 'free' : await ctx.use(takeStale(lockFile, text, input.pid));
+        text === undefined
+          ? 'free'
+          : await ctx.use(takeStale(lockFile, text, input.pid, input.isAlive));
       if (taken === 'free' && (await ctx.use(claim()))) return 'locked';
       return { pid: pidOf(await ctx.use(readTextFile(lockFile))) ?? 0 };
     });

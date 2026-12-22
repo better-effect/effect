@@ -103,7 +103,7 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   });
 
   const claimStale = (file: string, seen: string): Op<boolean, StateError> =>
-    map(takeStale(file, seen, input.pid), (taken): boolean => taken === 'free');
+    map(takeStale(file, seen, input.pid, input.isAlive), (taken): boolean => taken === 'free');
 
   const takeLane = (lane: number, holder: LaneHolder): Op<LaneTaken | undefined, StateError> =>
     op<{ errors: StateError }>('lane-take')(async (ctx) => {
