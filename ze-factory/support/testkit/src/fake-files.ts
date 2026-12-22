@@ -3,7 +3,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { StateError } from '@better-effect/zf-model';
 import type { DirectorState } from '@better-effect/zf-model';
-import type { DirectorFiles } from '@better-effect/zf-ports';
+import type { DirectorFiles, SafeRead } from '@better-effect/zf-ports';
 
 export interface FilesSeed {
   readonly texts?: Readonly<Record<string, string>>;
@@ -13,6 +13,7 @@ export interface FilesSeed {
   readonly stop?: string;
   readonly pid?: number;
   readonly strayFiles?: Readonly<Record<string, string>>;
+  readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
 }
 
 export interface FakeFiles extends DirectorFiles {
@@ -29,6 +30,24 @@ export const FAKE_RUN_ROOT = '/fake/run';
 
 function fault(file: string, message: string): StateError {
   return new StateError({ message, file, problems: [message] });
+}
+
+function isOutside(name: string): boolean {
+  return path.isAbsolute(name) || name.split('/').includes('..');
+}
+
+function safeReadOf(
+  found: { readonly text: string | undefined; readonly special: 'link' | 'fifo' | undefined },
+  maxBytes: number,
+): SafeRead {
+  if (found.special !== undefined) {
+    return { kind: 'refused', why: found.special === 'link' ? 'link' : 'not-regular' };
+  }
+  if (found.text === undefined) return { kind: 'missing' };
+  const size = Buffer.byteLength(found.text, 'utf8');
+  return size > maxBytes
+    ? { kind: 'refused', why: 'too-large' }
+    : { kind: 'text', text: found.text, size };
 }
 
 export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
@@ -118,6 +137,12 @@ export function fakeFiles(seed: FilesSeed = {}): FakeFiles {
         }),
       exists: (dir, name) => wrap(() => ok(runs.has(keyOf(dir, name)))),
       read: (dir, name) => wrap(() => ok(runs.get(keyOf(dir, name)))),
+      readSafe: (dir, name, maxBytes) =>
+        wrap(() => {
+          if (isOutside(name)) return ok({ kind: 'refused', why: 'outside' });
+          const key = keyOf(dir, name);
+          return ok(safeReadOf({ text: runs.get(key), special: seed.special?.[key] }, maxBytes));
+        }),
       remove: (dir) =>
         wrap(() => {
           runs.delete(dir);

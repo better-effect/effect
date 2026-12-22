@@ -68,6 +68,7 @@ export const STATE_VERSION = 3;
 export const HEAVY_LANES_FOLDER = '.better-effect/heavy-lanes';
 export const SLOT_VARIABLE = 'AGENT_DIRECTOR_SLOT';
 export const NO_PUSH_URL = 'no-push://agent-director';
+export const NOT_BUILT = 'not-built';
 export const CORE_LABELS = Object.freeze({
   owner: 'ad',
   slot: 'ad-slot',

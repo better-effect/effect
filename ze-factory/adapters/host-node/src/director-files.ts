@@ -23,6 +23,7 @@ import {
 import {
   StateError,
   HOME_FILES,
+  NOT_BUILT,
   STATE_VERSION,
   runFolderOf,
   isAnswer,
@@ -166,6 +167,14 @@ function stopFile(input: DirectorFilesInput): StopFilePort {
   };
 }
 
+function notBuilt(member: string, file: string): Op<never, StateError> {
+  return op<{ errors: StateError }>(`run-folder-${member}`)(async (ctx) =>
+    Promise.resolve(
+      ctx.fail(new StateError({ message: `${NOT_BUILT}: ${member}`, file, problems: [NOT_BUILT] })),
+    ),
+  );
+}
+
 function runFolders(input: DirectorFilesInput): RunFolderPort {
   return {
     make: (runID) =>
@@ -182,6 +191,7 @@ function runFolders(input: DirectorFilesInput): RunFolderPort {
       }),
     exists: (dir, name) => through('exists', pathIsThere, path.join(dir, name)),
     read: (dir, name) => through('read-file', readTextFile, path.join(dir, name)),
+    readSafe: (dir, name) => notBuilt('readSafe', path.join(dir, name)),
     remove: (dir) => through('remove-folder', removePathOf, dir, true),
     append: (dir, name, text) =>
       op<{ errors: StateError }>('run-folder-append')(async (ctx) => {

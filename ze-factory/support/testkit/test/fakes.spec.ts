@@ -278,4 +278,53 @@ describe('stub command: unit tests generated from this BDD description: Given a 
     expect(answer.status).toBe(127);
     expect(answer.stderr).toContain('unknown');
   });
+
+  it('[ADFK-40] the fake run folder reads a seeded file as text with its size (valid)', async () => {
+    const files = fakeFiles();
+    await value(files.runs.write('/run/a', 'result.json', 'héllo'));
+    expect(await value(files.runs.readSafe('/run/a', 'result.json', 1024))).toStrictEqual({
+      kind: 'text',
+      text: 'héllo',
+      size: 6,
+    });
+  });
+
+  it('[ADFK-41] the fake run folder refuses a seeded link, a seeded fifo, a file over the cap and a name with .. (invalid)', async () => {
+    const files = fakeFiles({
+      special: { '/run/a/link.json': 'link', '/run/a/pipe.json': 'fifo' },
+    });
+    for (const name of ['link.json', 'pipe.json', 'big.json']) {
+      await value(files.runs.write('/run/a', name, '0123456789'));
+    }
+    expect(await value(files.runs.readSafe('/run/a', 'link.json', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'link',
+    });
+    expect(await value(files.runs.readSafe('/run/a', 'pipe.json', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'not-regular',
+    });
+    expect(await value(files.runs.readSafe('/run/a', 'big.json', 9))).toStrictEqual({
+      kind: 'refused',
+      why: 'too-large',
+    });
+    expect(await value(files.runs.readSafe('/run/a', '../secret.json', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'outside',
+    });
+    expect(await value(files.runs.readSafe('/run/a', '/etc/passwd', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'outside',
+    });
+  });
+
+  it('[ADFK-42] the fake run folder gives missing for an absent file, and the fake exec records a hang input (exceptional)', async () => {
+    const files = fakeFiles();
+    expect(await value(files.runs.readSafe('/run/a', 'nothing.json', 1024))).toStrictEqual({
+      kind: 'missing',
+    });
+    const exec = fakeExec([{ match: ['sleep'], output: { stdout: '' } }]);
+    await value(exec({ command: 'sleep', args: ['1'], timeout: 5000, hang: { checkMs: 300 } }));
+    expect(exec.calls[0]?.hang).toStrictEqual({ checkMs: 300 });
+  });
 });

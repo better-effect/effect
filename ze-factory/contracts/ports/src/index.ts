@@ -8,6 +8,8 @@ export type {
   AnswerFile,
   DirectorFiles,
   RunFolderPort,
+  SafeRead,
+  SafeRefusal,
   StrayFilesPort,
   StateStore,
   StopFilePort,

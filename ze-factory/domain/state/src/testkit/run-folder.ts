@@ -1,6 +1,7 @@
 import { err, ok } from '@better-effect/kernel';
 import type { Op, OpResult } from '@better-effect/kernel';
 import { StateError } from '@better-effect/zf-model';
+import type { SafeRead } from '@better-effect/zf-ports';
 import type { RunFiles } from '../run-files.ts';
 
 export function settled<A, E>(result: OpResult<A, E>): Op<A, E> {
@@ -61,6 +62,15 @@ export function memoryFolder(seed: Readonly<Record<string, string>> = {}): Memor
       ]),
     exists: (path) => act('exists', path, () => texts.has(path) || under(path).length > 0),
     readText: (path) => act('readText', path, () => texts.get(path)),
+    readSafe: (path, maxBytes) =>
+      act<SafeRead>('readSafe', path, () => {
+        const text = texts.get(path);
+        if (text === undefined) return { kind: 'missing' };
+        const size = Buffer.byteLength(text, 'utf8');
+        return size > maxBytes
+          ? { kind: 'refused', why: 'too-large' }
+          : { kind: 'text', text, size };
+      }),
     writeText: (path, text) =>
       act('writeText', path, () => {
         texts.set(path, text);
