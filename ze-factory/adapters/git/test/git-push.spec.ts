@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { ok, op, run } from '@better-effect/kernel';
@@ -273,6 +273,30 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       const failure = errorOf(await run(world.port().pushSha({ sha, branch: 'issue-9' })));
       expect(failure.message).toBe('push-tracking-failed');
       expect(sh(lab, world.remote, 'rev-parse', 'refs/heads/issue-9')).toBe(sha);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGP-13] a tracking ref that is locked at the first try and free at the second is written, and the push is not a failure (valid)',
+    async () => {
+      const world = build(lab);
+      const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      const folder = path.join(world.main, '.git', 'refs', 'remotes', 'origin');
+      mkdirSync(folder, { recursive: true });
+      const lock = path.join(folder, 'issue-9.lock');
+      writeFileSync(lock, '');
+      const inner = realExec(lab.env, world.seen);
+      const freeing: Exec = (input) =>
+        op<{ errors: ExecError }>('free-the-lock')(async (ctx) => {
+          const done = await ctx.use(inner(input));
+          if (input.args.includes('update-ref')) rmSync(lock, { force: true });
+          return done;
+        });
+      const pushed = await run(world.port(freeing).pushSha({ sha, branch: 'issue-9' }));
+      expect(pushed).toStrictEqual({ kind: 'ok', value: undefined });
+      expect(sh(lab, world.main, 'rev-parse', 'refs/remotes/origin/issue-9')).toBe(sha);
+      expect(world.seen.filter((call) => call.args.includes('update-ref'))).toHaveLength(2);
     },
     LAB_TEST_MS,
   );

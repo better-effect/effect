@@ -8,6 +8,8 @@ import type { Remote } from './git-network.ts';
 export const GIT_PUSH_LIMIT_MS = 1_800_000;
 export const PUSH_STDERR_LIMIT = 4096;
 export const TRACKING_WORD = 'push-tracking-failed';
+const TRACKING_RETRIES = 2;
+const TRACKING_RETRY_WAIT_MS = 200;
 const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 const BRANCH_FORM = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
 const PROTECTED_BRANCHES: readonly string[] = Object.freeze(['main', 'master']);
@@ -96,14 +98,18 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         const text = `${pushed.value.stdout}\n${pushed.value.stderr}`;
         return ctx.fail(pushFailure(pushWord(text), pushed.value.stderr));
       }
-      const tracked = await ctx.use(
-        asResult(
-          out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
-        ),
-      );
-      if (tracked.kind === 'failure') {
-        return ctx.fail(pushFailure(TRACKING_WORD, tracked.error.message));
+      for (let attempt = 0; ; attempt += 1) {
+        const tracked = await ctx.use(
+          asResult(
+            out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
+          ),
+        );
+        if (tracked.kind === 'ok') return;
+        if (tracked.kind !== 'failure') return panic(causeOf(tracked));
+        if (attempt >= TRACKING_RETRIES) {
+          return ctx.fail(pushFailure(TRACKING_WORD, tracked.error.message));
+        }
+        await ctx.sleep(TRACKING_RETRY_WAIT_MS * (attempt + 1));
       }
-      if (tracked.kind !== 'ok') return panic(causeOf(tracked));
     });
 }
