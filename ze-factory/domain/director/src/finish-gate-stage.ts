@@ -28,18 +28,6 @@ function gateFollow(
   });
 }
 
-function nothingToPush(a: ActInput, held: Held, at: number): Op<Step, StateError> {
-  return op<{ errors: StateError }>('finish-nothing-to-push')(async (ctx) => {
-    await ctx.use(
-      patchRun(a.d, held.slot.slot, (run) => ({
-        ...run,
-        effectsDone: Math.max(run.effectsDone, at + 1),
-      })),
-    );
-    return GO;
-  });
-}
-
 interface Tally {
   waitedMs: number;
 }
@@ -105,8 +93,11 @@ export const gates: Stage = (a, held) =>
       ),
     );
     await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));
-    if (outcome.kind === 'pass') return { kind: 'go', extra: outcome.notes };
-    if (outcome.kind === 'nothing-to-push') return ctx.use(nothingToPush(a, held, at));
+    if (outcome.kind === 'pass') {
+      return { kind: 'go', extra: outcome.notes, push: { kind: 'gated', sha: outcome.head } };
+    }
+    if (outcome.kind === 'nothing-to-push')
+      return { kind: 'go', push: { kind: 'nothing-to-push' } };
     if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));
     const stopped = outcome.cause === STOP_CAUSE;
     return {

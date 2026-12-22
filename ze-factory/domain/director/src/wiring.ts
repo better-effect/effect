@@ -17,7 +17,12 @@ import type { SweepDeps } from '@better-effect/zf-jobs';
 import { postEndLine } from '@better-effect/zf-jobs';
 import { startBeatStepsOf } from './wiring-start-beat.ts';
 import { healMainClone, standOnBase } from '@better-effect/zf-worktrees';
-import { prepareOrder, answerRequests, parseWorkOrder } from '@better-effect/zf-work-order';
+import {
+  prepareOrder,
+  answerRequests,
+  parseWorkOrder,
+  RUNNER_FILE_MAX,
+} from '@better-effect/zf-work-order';
 import { watchSlot } from './watch-slot.ts';
 import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
@@ -145,8 +150,10 @@ export function stepsOf(c: WiringContext): Steps {
         if (record === undefined || run === null || run === undefined) {
           return ctx.fail(refused(input.slot, 'no run'));
         }
-        const text = await ctx.use(files.readText(`${run.runDir}/${RUN_FILES.order}`));
-        const order = text === undefined ? undefined : parseWorkOrder(text);
+        const read = await ctx.use(
+          runFilesFor(c).readSafe(`${run.runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
+        );
+        const order = read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
         if (order === undefined) return ctx.fail(refused(input.slot, 'no work order'));
         const signal = { aborted: false };
         return ctx.use(

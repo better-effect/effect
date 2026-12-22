@@ -121,12 +121,12 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(ownerReads.length).toBeGreaterThan(0);
   });
 
-  it('[EFX-05] pushes HEAD to the issue branch, records the head and beats once', async () => {
+  it('[EFX-05] pushes the gated sha to the recorded branch, records the head and beats once', async () => {
     const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'done' });
-    expect(bench.git.pushes.map((push) => push.refspec)).toStrictEqual([
-      `HEAD:refs/heads/issue-${String(ISSUE)}`,
+    expect(bench.git.shaPushes).toStrictEqual([
+      { sha: SAMPLE_SHA, branch: `issue-${String(ISSUE)}` },
     ]);
     expect(runOf(bench)?.head).toBe(SAMPLE_SHA);
     expect(bench.beats).toHaveLength(1);
@@ -141,25 +141,16 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     });
     const end = await runBench(bench);
     expect(end.kind).not.toBe('done');
-    expect(bench.git.pushes).toHaveLength(0);
-  });
-
-  it('[EFX-06] pushes again with the run folder Nx cache after a FOREIGN KEY error', async () => {
-    const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
-    bench.git.failNext('push', 'FOREIGN KEY constraint failed');
-    const end = await runBench(bench);
-    expect(end).toMatchObject({ kind: 'done' });
-    expect(bench.git.pushes).toHaveLength(1);
-    expect(bench.git.pushes[0]?.env['NX_CACHE_DIRECTORY']).toBe(`${bench.runDir}/nx-cache`);
+    expect(bench.git.shaPushes).toHaveLength(0);
   });
 
   it('[EFX-07] counts a push as done when the hook failed but the remote has HEAD', async () => {
     const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
-    bench.git.failNext('push', 'stream closed (141)');
+    bench.git.failNext('pushSha', 'stream closed (141)');
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'done' });
-    expect(bench.git.pushes).toHaveLength(0);
-    expect(bench.git.calls.filter((call) => call.method === 'push')).toHaveLength(1);
+    expect(bench.git.shaPushes).toHaveLength(0);
+    expect(bench.git.calls.filter((call) => call.method === 'pushSha')).toHaveLength(1);
   });
 
   it('[EFX-08] opens a draft PR for a red run and counts it', async () => {
@@ -240,7 +231,7 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(end).toMatchObject({ kind: 'refused', index: 0 });
   });
 
-  it('[EFX-14] fails with pr-cap when --max-prs is reached', async () => {
+  it('[EFX-14] the effect end names pr-cap for the director when --max-prs is reached (invalid)', async () => {
     const bench = seedBench({
       state: 'red',
       effects: [{ kind: 'open-pr', draft: true, bodyFile: BODY }],
@@ -449,7 +440,7 @@ describe('effects: unit tests generated from this BDD description: Given the eff
       effects: [{ kind: 'push' }],
       git: { remote: { [`issue-${String(ISSUE)}`]: 'c'.repeat(40) } },
     });
-    bench.git.failNext('push', '! [rejected] HEAD -> issue (non-fast-forward)');
+    bench.git.failNext('pushSha', '! [rejected] HEAD -> issue (non-fast-forward)');
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'failed', cause: 'stale' });
   });
@@ -549,32 +540,6 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'done', effectsDone: 0 });
     expect(CLAIM_ID).toBe(900);
-  });
-
-  it('[EFX-90] a gated push plan in the input changes nothing yet: the push effect pushes HEAD as before (valid)', async () => {
-    const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
-    const planned = {
-      ...bench,
-      input: { ...bench.input, push: { kind: 'gated' as const, sha: SAMPLE_SHA } },
-    };
-    const end = await runBench(planned);
-    expect(end).toMatchObject({ kind: 'done' });
-    expect(planned.git.pushes.map((push) => push.refspec)).toStrictEqual([
-      `HEAD:refs/heads/issue-${String(ISSUE)}`,
-    ]);
-  });
-
-  it('[EFX-91] a nothing-to-push plan in the input changes nothing yet, and the same bench without a plan gives the same end (invalid, exceptional)', async () => {
-    const plain = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
-    const planned = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
-    const withPlan = {
-      ...planned,
-      input: { ...planned.input, push: { kind: 'nothing-to-push' as const } },
-    };
-    expect(await runBench(withPlan)).toStrictEqual(await runBench(plain));
-    expect(withPlan.git.pushes.map((push) => push.refspec)).toStrictEqual(
-      plain.git.pushes.map((push) => push.refspec),
-    );
   });
 });
 

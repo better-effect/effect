@@ -1,7 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { EffectKind, ResultEffect, StateError } from '@better-effect/zf-model';
-import { entryFor, readLedger } from '@better-effect/zf-state';
+import { entryFor } from '@better-effect/zf-state';
+import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { bodyOf, refsOf, unresolvedEnd } from './effect-body.ts';
 import type { BodyRead } from './effect-body.ts';
@@ -128,7 +129,7 @@ function waits(p: Plan, index: number, placeholder: string): boolean {
 
 function bodyEnd(p: Plan, index: number, body: BodyRead): EffectEnd | 'later' | undefined {
   if (typeof body === 'string') return undefined;
-  if ('missing' in body) return unresolvedEnd(index, body);
+  if ('missing' in body || 'unsafe' in body) return unresolvedEnd(index, body);
   const stuck = body.unresolved.filter((placeholder) => !waits(p, index, placeholder));
   return stuck.length === 0 ? 'later' : unresolvedEnd(index, { unresolved: stuck });
 }
@@ -172,6 +173,16 @@ function oneUpfront(
   });
 }
 
+export function snapshotUnreadable(index: number): EffectEnd {
+  return {
+    kind: 'failed-no-write',
+    index,
+    cause: 'snapshot-unreadable',
+    retry: undefined,
+    stop: undefined,
+  };
+}
+
 export function upfront(
   d: EffectDeps,
   i: EffectInput,
@@ -182,7 +193,7 @@ export function upfront(
   return op<{ errors: StateError }>('effect-upfront')(async (ctx) => {
     const start = currentRun(d, i).effectsDone;
     const ledger = await ctx.use(readLedger(d.files, i.run.runDir));
-    if (g === undefined) return undefined;
+    if (g === undefined) return snapshotUnreadable(start);
     const p: Plan = { d, i, ledger, start, g, effects, threads };
     const first = { guarded: false };
     for (let index = start; index < effects.length; index += 1) {

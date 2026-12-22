@@ -5,6 +5,7 @@ import type {
   OrderInput,
   RoundGate,
   ResultEffect,
+  ResultFile,
   ResultRequest,
   Usage,
   WorkOrder,
@@ -105,6 +106,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly worktreesFolder: string;
   readonly cooldownMs: number;
   readonly failureWindowMs: number;
+  readonly pausedRounds: number;
   readonly stopped: (slot: string) => boolean;
   readonly capCut: () => boolean;
   readonly commands: GateCommands;
@@ -130,6 +132,7 @@ export interface Ending {
   readonly keepWorktree: boolean;
   readonly read: readonly string[];
   readonly offPath: readonly OffPath[];
+  readonly summary: string | undefined;
 }
 export interface Work {
   readonly d: FinishDeps;
@@ -141,4 +144,5 @@ export interface CloseInput {
   readonly r: FinishRequest;
   readonly slot: string;
   readonly ending: Ending;
+  readonly result?: ResultFile;
 }

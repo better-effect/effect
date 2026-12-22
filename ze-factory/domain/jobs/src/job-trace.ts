@@ -118,13 +118,13 @@ function keptTrace(
     const { facts, usage } = input;
     countPass(state, facts, usage);
     const body = keptBody(state, facts, usage);
-    const commentID = await ctx.use(
+    const edited =
       state.commentId === undefined
-        ? postTrace(ports, facts, body)
-        : editTrace(ports, facts, state.commentId, body),
-    );
-    if (commentID === undefined) return;
+        ? undefined
+        : await ctx.use(editTrace(ports, facts, state.commentId, body));
+    const commentID = edited ?? (await ctx.use(postTrace(ports, facts, body)));
     state.commentId = commentID;
+    if (commentID === undefined) return;
     const late = lateOf(ports, { facts, usage, commentID }, (filled) => {
       fillPass(state, facts.run.runId, filled);
       return keptBody(state, facts, filled);

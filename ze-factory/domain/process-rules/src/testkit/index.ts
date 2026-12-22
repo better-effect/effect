@@ -5,6 +5,7 @@ export {
   REPOSITORY,
   check,
   comment,
+  endedOf,
   failureOf,
   itemOf,
   markersFor,

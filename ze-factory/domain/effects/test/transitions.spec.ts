@@ -109,7 +109,12 @@ describe('transitions: unit tests generated from this BDD description: Given the
     const plan = releasePlan(effects, TABLE, { outcome: 'handed-off' });
     expect(plan).toMatchObject({ at: 1, reason: 'waiting' });
     expect(
-      checkSequence(effects, TABLE, { outcome: 'handed-off', releaseReason: 'waiting' }),
+      checkSequence(
+        effects,
+        TABLE,
+        { outcome: 'handed-off', releaseReason: 'waiting' },
+        'code-review',
+      ),
     ).toStrictEqual([]);
   });
 
@@ -166,7 +171,7 @@ describe('transitions: unit tests generated from this BDD description: Given the
       'red-review',
       'plan-review',
     ] as const) {
-      expect(allowedEffectsOf(state)).not.toContain('remove-label');
+      expect(allowedEffectsOf(state)).toContain('remove-label');
     }
   });
 
@@ -228,7 +233,8 @@ describe('transitions: unit tests generated from this BDD description: Given the
       ),
     ).toContain('needs the event');
     expect(
-      checkSequence(list, TABLE, { outcome: 'handed-off', releaseReason: 'handoff' })[0]?.message,
+      checkSequence(list, TABLE, { outcome: 'handed-off', releaseReason: 'handoff' }, 'red')[0]
+        ?.message,
     ).toBe('no effect follows a swap that comes after the release');
   });
 
@@ -247,7 +253,12 @@ describe('transitions: unit tests generated from this BDD description: Given the
       swap('plan-approve', 'plan-review', 'red'),
       swap('plan-approve', 'red', 'green'),
     ];
-    const problems = checkSequence(list, TABLE, { outcome: 'completed', releaseReason: 'done' });
+    const problems = checkSequence(
+      list,
+      TABLE,
+      { outcome: 'completed', releaseReason: 'done' },
+      'plan-review',
+    );
     expect(problems.map((problem) => problem.message)).toContain(
       'at most one swap-state-label effect in a result',
     );
@@ -258,10 +269,12 @@ describe('transitions: unit tests generated from this BDD description: Given the
       swap('green-handoff', 'green', 'code-review'),
       { kind: 'mark-pr-ready' },
     ];
-    const problems = checkSequence(list, TABLE, {
-      outcome: 'handed-off',
-      releaseReason: 'handoff',
-    });
+    const problems = checkSequence(
+      list,
+      TABLE,
+      { outcome: 'handed-off', releaseReason: 'handoff' },
+      'green',
+    );
     expect(problems[0]?.message).toBe('no effect follows a swap that comes after the release');
   });
 
@@ -294,8 +307,13 @@ describe('transitions: unit tests generated from this BDD description: Given the
       { kind: 'comment', on: 'issue', marker: 'queued', bodyFile: 'bodies/0.md' },
       swap('merge-queue', 'merge', 'merge'),
     ];
-    const problems = checkSequence(list, TABLE, { outcome: 'completed', releaseReason: 'done' });
-    expect(problems[0]).toMatchObject({ path: '/releaseReason' });
+    const problems = checkSequence(
+      list,
+      TABLE,
+      { outcome: 'completed', releaseReason: 'done' },
+      'merge',
+    );
+    expect(problems.map((problem) => problem.path)).toContain('/releaseReason');
   });
 
   it('[TRN-22] a success status without rerun-verdict is a problem', () => {
@@ -304,12 +322,19 @@ describe('transitions: unit tests generated from this BDD description: Given the
       state: 'success',
       description: 'APPROVED round 1 by m',
     };
-    const bad = checkSequence([status], TABLE, { outcome: 'completed', releaseReason: 'done' });
+    const bad = checkSequence(
+      [status],
+      TABLE,
+      { outcome: 'completed', releaseReason: 'done' },
+      'code-review',
+    );
     expect(bad[0]?.message).toBe('a success status is followed by rerun-verdict');
-    const good = checkSequence([status, { kind: 'rerun-verdict' }], TABLE, {
-      outcome: 'completed',
-      releaseReason: 'done',
-    });
+    const good = checkSequence(
+      [status, { kind: 'rerun-verdict' }],
+      TABLE,
+      { outcome: 'completed', releaseReason: 'done' },
+      'code-review',
+    );
     expect(good).toStrictEqual([]);
   });
 

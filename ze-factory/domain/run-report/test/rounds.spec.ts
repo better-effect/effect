@@ -24,7 +24,7 @@ describe('run report rounds: unit tests generated from this BDD description: Giv
   it('[ADRR-12] result file problems and a dirty worktree are grouped as result file problems (valid)', () => {
     expect(
       roundCauseOf(
-        'Your result was refused: Your result file has 2 problems (round 1 of 3). Fix each one:',
+        'Your result was refused: Your result file has 2 problems (result round 1 of 3). Fix each one:',
       ).group,
     ).toBe('result file problems');
     expect(
@@ -40,7 +40,7 @@ describe('run report rounds: unit tests generated from this BDD description: Giv
       ),
     ).toStrictEqual({ group: 'gate failed', key: 'preflight' });
     expect(
-      roundCauseOf('The gate `clean-room` failed after your result (round 1 of 3).'),
+      roundCauseOf('The gate `clean-room` failed after your result (result round 1 of 3).'),
     ).toStrictEqual({
       group: 'gate failed',
       key: 'clean-room',

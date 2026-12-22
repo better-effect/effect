@@ -12,13 +12,18 @@ import type { RouteResult } from '../src/route.ts';
 import {
   check,
   comment,
+  endedOf,
   HEAD,
   itemOf,
   markersFor,
   pullOf,
+  stampOf,
 } from '@better-effect/zf-process-rules/testkit';
 import type { ItemSeed } from '@better-effect/zf-process-rules/testkit';
 
+const NOW = Date.parse('2026-12-22T12:00:00Z');
+const GRACE = 600_000;
+const MERGED_AGO = (minutes: number): string => new Date(NOW - minutes * 60_000).toISOString();
 const APPROVED = (sha: string, stage = 'code-review'): string =>
   `VERDICT: APPROVED\nROUND: 1\nstage=${stage} reviewer=octo sha=${sha}`;
 const PLAN_OK = [
@@ -28,7 +33,14 @@ const PLAN_OK = [
 
 function route(seed: ItemSeed, queue?: QueueState): RouteResult {
   const snapshot = itemOf(seed);
-  return routeOf({ snapshot, queue, markers: markersFor(snapshot), vendor: 'claude' });
+  return routeOf({
+    snapshot,
+    queue,
+    markers: markersFor(snapshot),
+    vendor: 'claude',
+    now: NOW,
+    mergedOpenGraceMs: GRACE,
+  });
 }
 
 function entryPath(result: RouteResult): string {
@@ -290,6 +302,10 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     pullComments: [comment(2, APPROVED(HEAD), 2)],
     pull: pullOf(),
   };
+  const MERGED_ONLY: ItemSeed = {
+    labels: ['stage:merge'],
+    issueComments: [comment(1, 'GREEN READY round=1 worker=a sha=cccc', 1)],
+  };
 
   it('[ADRT-25] merge of a merged pull with a closed issue: completed done, with an open issue: waiting', () => {
     const merged: QueueState = { state: 'MERGED', headSha: HEAD, entry: null, events: [] };
@@ -361,6 +377,94 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
         route({ ...MERGING, pull: pullOf({ checks: [check('Verdict', 'failure')] }) }, open),
       ),
     ).toBe('responsibilities/merge/queue-a-merge.md');
+  });
+
+  it('[ADRT-45] a PR closed and not merged after the stage began, in code review, ends with no model: blocked, wait:owner, and the line names the PR (valid)', () => {
+    const result = route({ ...REVIEWING, endedPull: endedOf({ closedAt: stampOf(50) }) });
+    expect(result.kind === 'no-model' ? result.result : undefined).toMatchObject({
+      outcome: 'blocked',
+      releaseReason: 'blocked',
+      effects: [{ kind: 'add-label', label: 'wait:owner' }],
+      routeLine:
+        'by-state: When the item has a PR of its branch, and the PR is closed and not merged',
+    });
+  });
+
+  it('[ADRT-46] a merged PR with an open issue older than the grace ends with no model in merge: blocked, wait:owner (invalid)', () => {
+    const result = route({
+      ...MERGED_ONLY,
+      endedPull: endedOf({ state: 'merged', mergedAt: MERGED_AGO(20) }),
+    });
+    expect(result.kind === 'no-model' ? result.result : undefined).toMatchObject({
+      outcome: 'blocked',
+      effects: [{ kind: 'add-label', label: 'wait:owner' }],
+      routeLine: 'in-merge: When the PR is merged and the issue is still open',
+    });
+  });
+
+  it('[ADRT-47] a PR merged inside the grace keeps the old route: waiting with no label, also when only the ended fact holds the merge (exceptional)', () => {
+    const waiting = {
+      outcome: 'handed-off',
+      releaseReason: 'waiting',
+      effects: [],
+    };
+    const found = route({
+      ...MERGED_ONLY,
+      endedPull: endedOf({ state: 'merged', mergedAt: MERGED_AGO(2) }),
+    });
+    expect(found.kind === 'no-model' ? found.result : undefined).toMatchObject(waiting);
+    const supplied = route({
+      ...MERGING,
+      pull: pullOf({ state: 'merged', mergedAt: MERGED_AGO(2) }),
+    });
+    expect(supplied.kind === 'no-model' ? supplied.result : undefined).toMatchObject(waiting);
+  });
+
+  it('[ADRT-48] a closed PR in plan review and a merged PR in code review do not end the route (valid)', () => {
+    expect(
+      entryPath(
+        route({
+          labels: ['stage:plan-review'],
+          issueComments: PLAN_OK,
+          endedPull: endedOf({ closedAt: stampOf(50) }),
+        }),
+      ),
+    ).toBe('responsibilities/plan-review/write-the-plan-verdict.md');
+    const merged = route({
+      ...REVIEWING,
+      endedPull: endedOf({ state: 'merged', mergedAt: MERGED_AGO(20) }),
+    });
+    expect(merged.kind).toBe('entry');
+  });
+
+  it('[ADRT-49] a closed PR from before the stage began, a PR of a fork and a close that a blocked release followed give no park, and the item routes by its state (invalid)', () => {
+    const before = route({ ...REVIEWING, endedPull: endedOf({ closedAt: stampOf(0) }) });
+    expect(before.kind).toBe('entry');
+    const fork = route({
+      ...REVIEWING,
+      endedPull: endedOf({ closedAt: stampOf(50), crossRepository: true }),
+    });
+    expect(fork.kind).toBe('entry');
+    const parked = route({
+      ...REVIEWING,
+      issueComments: [
+        ...(REVIEWING.issueComments ?? []),
+        comment(9, 'RELEASED stage=code-review worker=a reason=blocked run=r', 60),
+      ],
+      endedPull: endedOf({ closedAt: stampOf(50) }),
+    });
+    expect(parked.kind).toBe('entry');
+  });
+
+  it('[ADRT-50] an old merged PR of an earlier cycle in red is no source of markers: the red route ignores it (exceptional)', () => {
+    const result = route({
+      labels: ['stage:red'],
+      issueComments: [
+        comment(1, 'VERDICT: APPROVED\nROUND: 1\nstage=plan-review reviewer=a sha=-', 1),
+      ],
+      endedPull: endedOf({ state: 'merged', mergedAt: stampOf(0) }),
+    });
+    expect(result.kind).toBe('entry');
   });
 
   it('[ADRT-29] no stage label: failed stopped, step by-state', () => {

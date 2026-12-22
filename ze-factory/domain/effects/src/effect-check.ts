@@ -2,7 +2,6 @@ import { parseJson } from '@better-effect/tools-io';
 import type { EffectKind, ResultEffect } from '@better-effect/zf-model';
 import {
   checkCloseComment,
-  checkLabel,
   checkMarkerBody,
   checkMarkerLine,
   checkNewIssue,
@@ -10,6 +9,7 @@ import {
   checkReviewFile,
   checkVerdictStatus,
 } from './effect-checks.ts';
+import { checkLabel } from './effect-labels.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
 import { draftHandOffProblem } from './effect-draft.ts';
@@ -241,7 +241,7 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
     e.kind === 'add-label' ? refuse(checkLabel('add-label', e.label, env.g.facts)) : undefined,
   'remove-label': (e, env) =>
     e.kind === 'remove-label'
-      ? refuse(checkLabel('remove-label', e.label, env.g.facts))
+      ? refuse(checkLabel('remove-label', e.label, env.g.facts, env.before))
       : undefined,
   'edit-issue-body': (_e, env) =>
     refuse(env.body.trim() === '' ? 'the new body is empty' : undefined),
@@ -261,6 +261,14 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'reopen-thread': checkThread,
   review: (_e, env) => refuse(checkReviewFile(jsonOf(env.body), env.g.facts)),
   'verdict-status': (e, env) => (e.kind === 'verdict-status' ? checkStatus(e, env) : undefined),
+  'rerun-failed-jobs': (e, env) =>
+    e.kind === 'rerun-failed-jobs'
+      ? checkPull(env, (pull) =>
+          pull.checks.some((check) => check.runId === e.run)
+            ? undefined
+            : `run ${String(e.run)} is no check run of the PR head`,
+        )
+      : undefined,
   'rerun-verdict': (_e, env) =>
     lastIs(env, 'verdict-status', 'success')
       ? undefined

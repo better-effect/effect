@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   EffectKind,
   IssueTarget,
@@ -14,16 +14,22 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import type { RunFolderPort } from '@better-effect/zf-ports';
+import { blockedProblems } from './result-blocked.ts';
+import {
+  RESULT_FILE_MAX,
+  factsViaFolder,
+  filesOf,
+  filesProblems,
+  isInside,
+  refusalText,
+} from './result-files.ts';
+import type { FactReader, FileFact } from './result-files.ts';
 import { isResultFile, resultProblems, withDefaultEffects } from './result-schema.ts';
 
 export interface ResultProblem {
   readonly path: string;
   readonly message: string;
 }
-export type FileFact =
-  | { readonly kind: 'ok'; readonly size: number; readonly real: string }
-  | { readonly kind: 'missing' };
-export type FactReader = (dir: string, relative: string) => Op<FileFact, StateError>;
 export interface ResultContext {
   readonly runId: string;
   readonly state: WorkState;
@@ -48,8 +54,6 @@ export const RELEASE_PAIRS: Readonly<
   blocked: Object.freeze<ReleaseReason[]>(['blocked']),
   failed: Object.freeze<ReleaseReason[]>(['stopped']),
 });
-export const BODY_MAX = 65_536;
-export const MAX_RESULT_ROUNDS = 3;
 
 const NO_EFFECT_OUTCOMES: readonly ResultOutcome[] = Object.freeze([
   'paused',
@@ -72,11 +76,6 @@ function schemaProblemsOf(value: unknown): readonly ResultProblem[] {
   });
 }
 
-function filesOfEffect(effect: ResultEffect): readonly string[] {
-  if ('bodyFile' in effect) return [effect.bodyFile];
-  return effect.kind === 'review' ? [effect.file] : [];
-}
-
 function targetsOfEffect(effect: ResultEffect): readonly IssueTarget[] {
   if (effect.kind === 'add-dependency' || effect.kind === 'remove-dependency') {
     return [effect.blocker];
@@ -90,44 +89,6 @@ function targetsOfEffect(effect: ResultEffect): readonly IssueTarget[] {
     return effect.issue === undefined ? [] : [effect.issue];
   }
   return [];
-}
-
-export function resolvedPathOf(runDir: string, file: string): string {
-  return path.resolve(runDir, file);
-}
-
-export function filesOf(result: ResultFile, runDir: string): readonly string[] {
-  return result.effects.flatMap((effect) =>
-    filesOfEffect(effect).map((file) => resolvedPathOf(runDir, file)),
-  );
-}
-
-function isInside(runDir: string, file: string): boolean {
-  return file.startsWith(`${path.resolve(runDir)}${path.sep}`);
-}
-
-function filesProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
-  const problems: ResultProblem[] = [];
-  for (const [index, effect] of result.effects.entries()) {
-    for (const file of filesOfEffect(effect)) {
-      const at = `/effects/${String(index)}/${effect.kind === 'review' ? 'file' : 'bodyFile'}`;
-      const resolved = resolvedPathOf(ctx.runDir, file);
-      const fact = ctx.facts.get(resolved);
-      if (!isInside(ctx.runDir, resolved)) {
-        problems.push({ path: at, message: `${file} is outside the run folder` });
-      } else if (fact === undefined || fact.kind === 'missing') {
-        problems.push({ path: at, message: `${file} does not exist` });
-      } else if (!isInside(ctx.runDir, fact.real)) {
-        problems.push({ path: at, message: `${file} leaves the run folder by a link` });
-      } else if (fact.size === 0 || fact.size > BODY_MAX) {
-        problems.push({
-          path: at,
-          message: `${file} must hold 1 to ${String(BODY_MAX)} bytes, it holds ${String(fact.size)}`,
-        });
-      }
-    }
-  }
-  return problems;
 }
 
 function releaseProblems(result: ResultFile): readonly ResultProblem[] {
@@ -225,6 +186,12 @@ function stageNameProblems(
   );
 }
 
+function notAllowedText(kind: EffectKind, state: WorkState): string {
+  return kind === 'remove-dependency'
+    ? 'remove-dependency is a job action: name the blocker in the summary'
+    : `${kind} is not allowed in ${state}`;
+}
+
 function effectListProblems(result: ResultFile, ctx: ResultContext): readonly ResultProblem[] {
   const problems: ResultProblem[] = [...requestProblems(result)];
   const first = isFirstDecide(result, ctx);
@@ -236,7 +203,7 @@ function effectListProblems(result: ResultFile, ctx: ResultContext): readonly Re
     if (!ctx.allowed.includes(effect.kind) && !(first && index < 2)) {
       problems.push({
         path: `/effects/${String(index)}/kind`,
-        message: `${effect.kind} is not allowed in ${ctx.state}`,
+        message: notAllowedText(effect.kind, ctx.state),
       });
     }
   }
@@ -326,6 +293,7 @@ export function checkResult(result: ResultFile, ctx: ResultContext): readonly Re
     ...headProblems(result, ctx),
     ...filesProblems(result, ctx),
     ...effectListProblems(result, ctx),
+    ...blockedProblems(result),
     ...referenceProblems(result, ctx),
     ...prefixProblems(result, ctx),
   ];
@@ -335,29 +303,21 @@ export function decodeResult(value: unknown): ResultFile | undefined {
   return isResultFile(value) ? value : undefined;
 }
 
-export function factsViaFolder(files: RunFolderPort): FactReader {
-  return (dir, relative) =>
-    op<{ errors: StateError }>('result-fact')(async (ctx) => {
-      const text = await ctx.use(files.read(dir, relative));
-      return text === undefined
-        ? { kind: 'missing' }
-        : {
-            kind: 'ok',
-            size: Buffer.byteLength(text, 'utf8'),
-            real: resolvedPathOf(dir, relative),
-          };
-    });
-}
-
 export function readResult(
   files: RunFolderPort,
   ctx: Omit<ResultContext, 'facts'>,
   reader: FactReader = factsViaFolder(files),
 ): Op<ReadResult, StateError> {
   return op<{ errors: StateError }>('read-result')(async (task) => {
-    const text = await task.use(files.read(ctx.runDir, RUN_FILES.result));
-    if (text === undefined) return { kind: 'missing' };
-    const parsed = parseJson(text);
+    const read = await task.use(files.readSafe(ctx.runDir, RUN_FILES.result, RESULT_FILE_MAX));
+    if (read.kind === 'missing') return { kind: 'missing' };
+    if (read.kind === 'refused') {
+      return {
+        kind: 'invalid',
+        problems: [{ path: '', message: refusalText(RUN_FILES.result, read.why, RESULT_FILE_MAX) }],
+      };
+    }
+    const parsed = parseJson(read.text);
     if (parsed.kind !== 'ok') {
       return { kind: 'invalid', problems: [{ path: '', message: 'the file is not valid JSON' }] };
     }
@@ -384,7 +344,7 @@ export function readResult(
 
 export function problemsText(problems: readonly ResultProblem[], round: number): string {
   return [
-    `Your result file has ${String(problems.length)} problems (round ${String(round)} of ${String(MAX_RESULT_ROUNDS)}). Fix each one and write result.json again:`,
+    `Your result file has ${String(problems.length)} problems (result round ${String(round)} of ${String(MAX_GATE_ROUNDS)}). Fix each one and write result.json again:`,
     ...problems.map((problem) => `- ${problem.path}: ${problem.message}`),
   ].join('\n');
 }

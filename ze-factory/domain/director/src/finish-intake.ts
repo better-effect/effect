@@ -1,9 +1,16 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES, STOP_CAUSE } from '@better-effect/zf-model';
-import type { ResultEffect, ResultFile, WorkOrder, StateError } from '@better-effect/zf-model';
-import { endingOf, roundOrFail } from './finish-common.ts';
+import { RUN_FILES, STOP_CAUSE, attempt } from '@better-effect/zf-model';
+import type {
+  ResultEffect,
+  ResultFile,
+  WorkOrder,
+  WorkState,
+  StateError,
+} from '@better-effect/zf-model';
+import { endingOf, roundOrFail, runnerFileOf } from './finish-common.ts';
+import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
@@ -18,7 +25,7 @@ export type Intake =
 
 export function orderOf(d: FinishDeps, runDir: string): Op<WorkOrder | undefined, StateError> {
   return op<{ errors: StateError }>('read-order')(async (ctx) => {
-    const text = await ctx.use(d.files.read(runDir, RUN_FILES.order));
+    const text = await ctx.use(runnerFileOf(d, runDir, RUN_FILES.order));
     if (text === undefined) return undefined;
     const parsed = parseJson(text);
     return parsed.kind === 'ok' && isWorkOrder(parsed.value) ? parsed.value : undefined;
@@ -27,7 +34,7 @@ export function orderOf(d: FinishDeps, runDir: string): Op<WorkOrder | undefined
 
 function acceptedPrefix(d: FinishDeps, run: Held['run']): Op<readonly ResultEffect[], StateError> {
   return op<{ errors: StateError }>('accepted-prefix')(async (ctx) => {
-    const text = await ctx.use(d.files.read(run.runDir, ACCEPTED_FILE));
+    const text = await ctx.use(runnerFileOf(d, run.runDir, ACCEPTED_FILE));
     if (text === undefined) return [];
     const parsed = parseJson(text);
     const result = parsed.kind === 'ok' ? decodeResult(parsed.value) : undefined;
@@ -51,16 +58,22 @@ function madeResult(r: FinishRequest, run: Held['run']): ResultFile | undefined 
       };
 }
 
-function storedEnding(held: Held): Intake {
-  return {
-    kind: 'ending',
-    ending: endingOf({
-      outcome: held.run.outcome ?? 'failed',
-      releaseReason: held.run.releaseReason ?? undefined,
-      cause: held.run.cause ?? undefined,
-      keepWorktree: held.run.outcome === 'failed' || held.run.outcome === 'stopped',
-    }),
-  };
+function storedEnding(d: FinishDeps, held: Held): Op<Intake, StateError> {
+  return op<{ errors: StateError }>('stored-ending')(async (ctx) => {
+    const text = await ctx.use(attempt(runnerFileOf(d, held.run.runDir, ENDING_FILE)));
+    const kept = storedEndingOf(text.kind === 'ok' ? text.value : undefined, held.run);
+    return {
+      kind: 'ending',
+      ending:
+        kept ??
+        endingOf({
+          outcome: held.run.outcome ?? 'failed',
+          releaseReason: held.run.releaseReason ?? undefined,
+          cause: held.run.cause ?? undefined,
+          keepWorktree: held.run.outcome === 'failed' || held.run.outcome === 'stopped',
+        }),
+    };
+  });
 }
 
 function directEnding(r: FinishRequest): Intake {
@@ -78,16 +91,21 @@ function directEnding(r: FinishRequest): Intake {
   };
 }
 
-function checked(d: FinishDeps, held: Held, result: ResultFile): Op<Intake, StateError> {
+function checked(
+  d: FinishDeps,
+  held: Held,
+  result: ResultFile,
+  state: WorkState,
+): Op<Intake, StateError> {
   return op<{ errors: StateError }>('intake-checked')(async (ctx) => {
-    const problems = checkSequence(result.effects, d.table, result);
+    const problems = checkSequence(result.effects, d.table, result, state);
     if (problems.length > 0) {
       const step = await ctx.use(
         roundOrFail(d, held.slot.slot, held.run, {
           cause: 'result-invalid',
           lines: [problemsText(problems, held.run.gateRounds + 1)],
           files: [],
-          effectsDone: 0,
+          effectsDone: held.run.effectsDone,
         }),
       );
       return step.kind === 'go' ? { kind: 'result', result } : step;
@@ -123,13 +141,13 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         }),
       };
     }
-    if (read.kind === 'ok') return ctx.use(checked(d, held, read.result));
+    if (read.kind === 'ok') return ctx.use(checked(d, held, read.result, order.state));
     const step = await ctx.use(
       roundOrFail(d, held.slot.slot, held.run, {
         cause: 'result-invalid',
         lines: [problemsText(read.problems, held.run.gateRounds + 1)],
         files: [],
-        effectsDone: 0,
+        effectsDone: held.run.effectsDone,
       }),
     );
     return step.kind === 'go' ? { kind: 'ending', ending: endingOf({ outcome: 'failed' }) } : step;
@@ -143,7 +161,7 @@ export function intakeOf(
   order: WorkOrder | undefined,
 ): Op<Intake, StateError> {
   return op<{ errors: StateError }>('finish-intake')(async (ctx) => {
-    if (held.run.outcome !== null) return storedEnding(held);
+    if (held.run.outcome !== null) return ctx.use(storedEnding(d, held));
     if (r.from === 'release') return directEnding(r);
     if (order === undefined) {
       return {

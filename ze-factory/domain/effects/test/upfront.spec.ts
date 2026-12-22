@@ -117,12 +117,27 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
     expect(bench.tracker.issueOf(SAMPLE_ISSUE)?.body).toContain('#issuecomment-');
   });
 
-  it('[UPF-09] a snapshot that cannot be read leaves the checks to the single effects (exceptional)', async () => {
+  it('[UPF-09] an unreadable snapshot ends the effects before the first write (exceptional)', async () => {
     const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
     for (let n = 0; n < 8; n += 1) bench.tracker.failNext('issue', 'outage');
     const end = await runBench(bench, BODIES);
-    expect(end).toMatchObject({ kind: 'failed', cause: 'snapshot-unreadable' });
+    expect(end).toMatchObject({ kind: 'failed-no-write', cause: 'snapshot-unreadable', index: 0 });
     expect(writes(bench)).toStrictEqual([]);
+  });
+
+  it('[UPF-15] a first snapshot read that fails while later reads work writes nothing and ends failed-no-write (exceptional)', async () => {
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
+    for (let n = 0; n < 3; n += 1) bench.tracker.failNext('issue', 'outage');
+    const end = await runBench(bench, BODIES);
+    expect(end).toMatchObject({ kind: 'failed-no-write', cause: 'snapshot-unreadable' });
+    expect(writes(bench)).toStrictEqual([]);
+    const again = await runBench(bench, BODIES);
+    expect(again).toMatchObject({ kind: 'done', effectsDone: 4 });
+  });
+
+  it('[UPF-16] a readable snapshot runs the up-front checks and the effects as before (valid)', async () => {
+    const bench = seedBench(reviewSeed([review, verdict, status(GOOD_STATUS), swap]));
+    expect(await runBench(bench, BODIES)).toMatchObject({ kind: 'done', effectsDone: 4 });
   });
 
   it('[UPF-10] a marker that needs the PR to be ready is not refused for the draft state before the mark-pr-ready of the same result (valid)', async () => {
@@ -155,7 +170,7 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
       index: 1,
       why: 'the first line is not a tests-ready marker',
     });
-    expect(bench.git.pushes).toStrictEqual([]);
+    expect(bench.git.shaPushes).toStrictEqual([]);
   });
 
   it('[UPF-12] a wrong swap row is refused up front even when a comment comes before it (invalid)', async () => {

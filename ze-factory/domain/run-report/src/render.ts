@@ -107,6 +107,10 @@ function windowText(report: RunReport): string {
   return `${new Date(report.from).toISOString()} to ${new Date(report.to).toISOString()} (${String(hours)} h)`;
 }
 
+function unpostedLines(report: RunReport): readonly string[] {
+  return report.unposted === 0 ? [] : [`traces not posted: ${String(report.unposted)}`];
+}
+
 export function renderReport(report: RunReport): readonly string[] {
   return [
     `Report of the agent-director: ${windowText(report)}`,
@@ -134,6 +138,7 @@ export function renderReport(report: RunReport): readonly string[] {
     ...skipsLines(report),
     '',
     `unreadable: ${String(report.unreadable)}`,
+    ...unpostedLines(report),
   ];
 }
 

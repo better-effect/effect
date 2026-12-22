@@ -18,6 +18,7 @@ import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
+import { graceOf } from './wiring-grace.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
 import type { ProcessLayout } from '@better-effect/zf-process-rules';
@@ -294,6 +295,7 @@ export function prepareContextOf(
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
+    ...graceOf(c),
     record: patchOf(c, input.claimed.slot),
   };
 }

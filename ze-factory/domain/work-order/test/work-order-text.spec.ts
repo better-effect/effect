@@ -1,6 +1,6 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
-import { BODY_MAX } from '../src/result.ts';
+import { BODY_MAX } from '../src/result-files.ts';
 import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import {

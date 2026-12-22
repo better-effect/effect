@@ -3,9 +3,10 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { ResultEffect, StateError } from '@better-effect/zf-model';
-import { readLedger } from '@better-effect/zf-state';
+import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { rawBodyOf } from './effect-body.ts';
+import type { RawBody } from './effect-body.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 
 function canonical(value: unknown): string {
@@ -16,6 +17,11 @@ function canonical(value: unknown): string {
   );
 }
 
+function signedBodyOf(raw: RawBody): string {
+  if (raw === undefined) return '';
+  return typeof raw === 'string' ? raw : `unsafe:${raw.unsafe}`;
+}
+
 export function signatureOf(
   d: EffectDeps,
   i: EffectInput,
@@ -24,7 +30,7 @@ export function signatureOf(
   return op<{ errors: StateError }>('effect-signature')(async (ctx) => {
     const raw = await ctx.use(rawBodyOf(d, i, effect));
     return createHash('sha256')
-      .update(`${canonical(effect)}\n${raw ?? ''}`)
+      .update(`${canonical(effect)}\n${signedBodyOf(raw)}`)
       .digest('hex');
   });
 }

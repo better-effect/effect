@@ -70,6 +70,7 @@ const BY_PREFIX: readonly (readonly [string, string])[] = [
   ['gate-failed: gate-token: x', 'runner-fault'],
   ['gate-failed: gate-output: x', 'runner-fault'],
   ['ownership-unknown: outage', 'lease-expired'],
+  ['pull-head-in-fork: octo-fork/repo', 'needs-person'],
   ['prepare-failed: a', 'runner-fault'],
   ['base-unavailable: a', 'runner-fault'],
   ['defect: boom', 'runner-fault'],
@@ -169,5 +170,20 @@ describe('trace class: unit tests generated from this BDD description: Given the
   it('[ADTC-21] gate-tool-fault: preflight: crashed gives runner-fault and continue-refused: no run gives runner-fault (valid)', () => {
     expect(traceClassOf('failed', 'gate-tool-fault: preflight: crashed')).toBe('runner-fault');
     expect(traceClassOf('failed', 'continue-refused: no run')).toBe('runner-fault');
+  });
+
+  it('[TCX-01] paused with the model cause stopped gives needs-person, not stopped-by-person (invalid)', () => {
+    expect(traceClassOf('paused', 'stopped', 'model')).toBe('needs-person');
+    expect(traceClassOf('paused', 'waiting for a key', 'model')).toBe('needs-person');
+    expect(traceClassOf('paused', undefined, 'model')).toBe('needs-person');
+  });
+
+  it('[TCX-02] stopped with the cause pr-cap gives cap-stop, and another stopped cause stays stopped-by-person (valid)', () => {
+    expect(traceClassOf('stopped', 'pr-cap')).toBe('cap-stop');
+    expect(traceClassOf('stopped', 'stopped-by-a-person')).toBe('stopped-by-person');
+  });
+
+  it('[TCX-03] release-not-clean-after-push gives model-result-invalid (valid)', () => {
+    expect(traceClassOf('failed', 'release-not-clean-after-push')).toBe('model-result-invalid');
   });
 });

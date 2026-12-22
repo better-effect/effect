@@ -3,7 +3,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ResultEffect, StateError } from '@better-effect/zf-model';
 import type { LedgerEntry } from '@better-effect/zf-state';
-import { resolvedPathOf } from '@better-effect/zf-work-order';
+import type { SafeRefusal } from '@better-effect/zf-ports';
+import { BODY_MAX, refusalText, resolvedPathOf } from '@better-effect/zf-work-order';
 import { resolvePlaceholders } from './effect-placeholders.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
@@ -23,7 +24,9 @@ const BODY_OF: Readonly<Partial<Record<ResultEffect['kind'], 'bodyFile' | 'file'
 export type BodyRead =
   | string
   | { readonly unresolved: readonly string[] }
-  | { readonly missing: string };
+  | { readonly missing: string }
+  | { readonly unsafe: string; readonly why: SafeRefusal };
+export type RawBody = string | undefined | { readonly unsafe: SafeRefusal };
 
 export function refsOf(ledger: readonly LedgerEntry[]): LedgerRefs {
   const issues = new Map<string, number>();
@@ -46,12 +49,14 @@ export function rawBodyOf(
   d: EffectDeps,
   i: EffectInput,
   effect: ResultEffect,
-): Op<string | undefined, StateError> {
+): Op<RawBody, StateError> {
   const name = bodyNameOf(effect);
   return op<{ errors: StateError }>('effect-raw-body')(async (ctx) => {
     if (name === undefined) return undefined;
     const inside = path.relative(i.run.runDir, resolvedPathOf(i.run.runDir, name));
-    return ctx.use(d.files.read(i.run.runDir, inside));
+    const read = await ctx.use(d.files.readSafe(i.run.runDir, inside, BODY_MAX));
+    if (read.kind === 'missing') return undefined;
+    return read.kind === 'refused' ? { unsafe: read.why } : read.text;
   });
 }
 
@@ -66,21 +71,18 @@ export function bodyOf(
     if (name === undefined) return '';
     const found = await ctx.use(rawBodyOf(d, i, effect));
     if (found === undefined) return { missing: name };
+    if (typeof found !== 'string') return { unsafe: name, why: found.unsafe };
     const resolved = resolvePlaceholders(found, refs);
     return 'text' in resolved ? resolved.text : { unresolved: resolved.unresolved };
   });
 }
 
-export function unresolvedEnd(
-  index: number,
-  body: { readonly unresolved: readonly string[] } | { readonly missing: string },
-): EffectEnd {
-  return {
-    kind: 'refused',
-    index,
-    why:
-      'missing' in body
-        ? `${body.missing} does not exist in the run folder`
-        : `unresolved placeholders ${body.unresolved.join(' ')}`,
-  };
+export function unresolvedEnd(index: number, body: Exclude<BodyRead, string>): EffectEnd {
+  return { kind: 'refused', index, why: unresolvedText(body) };
+}
+
+function unresolvedText(body: Exclude<BodyRead, string>): string {
+  if ('missing' in body) return `${body.missing} does not exist in the run folder`;
+  if ('unsafe' in body) return refusalText(body.unsafe, body.why, BODY_MAX);
+  return `unresolved placeholders ${body.unresolved.join(' ')}`;
 }

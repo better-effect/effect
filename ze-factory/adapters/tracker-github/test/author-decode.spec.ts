@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { toComment, toPull, toReview } from '../src/airlocks/tracker-decode.ts';
+import { toComment, toCreatedIssue, toPull, toReview } from '../src/airlocks/tracker-decode.ts';
 
 const TRUST = Object.freeze({ trustedLogins: Object.freeze(['Bot-One']) });
 const NOBODY = Object.freeze({ trustedLogins: Object.freeze([]) });
@@ -125,5 +125,45 @@ describe('author-decode: unit tests generated from this BDD description: Given t
     expect(toPull(pullRow({ head: { ref: 'x', sha: 'c'.repeat(40) } }), NOBODY)).toStrictEqual(
       expect.objectContaining({ headRepository: '', trusted: false }),
     );
+  });
+
+  it('[ADTG-34] toPull carries mergedAt of a merged pull, and leaves it out for an open pull and for a null time (valid, exceptional)', () => {
+    const merged = toPull(
+      pullRow({
+        merged: true,
+        state: 'closed',
+        merged_at: '2026-12-22T10:00:00Z',
+        closed_at: '2026-12-22T10:00:00Z',
+      }),
+      NOBODY,
+    );
+    expect(merged?.state).toBe('merged');
+    expect(merged?.mergedAt).toBe('2026-12-22T10:00:00Z');
+    expect(merged?.closedAt).toBe('2026-12-22T10:00:00Z');
+    expect(toPull(pullRow({}), NOBODY)).not.toHaveProperty('closedAt');
+    expect(toPull(pullRow({}), NOBODY)).not.toHaveProperty('mergedAt');
+    expect(toPull(pullRow({ merged_at: null }), NOBODY)).not.toHaveProperty('mergedAt');
+  });
+
+  it('[ADTG-35] toCreatedIssue keeps the number, title, state, body and creation time, and a row with no time or number is no issue (valid, invalid)', () => {
+    const row = {
+      number: 5,
+      title: 'T',
+      state: 'closed',
+      body: 'The body.',
+      created_at: '2026-12-18T10:00:00Z',
+    };
+    expect(toCreatedIssue(row)).toStrictEqual({
+      number: 5,
+      title: 'T',
+      state: 'closed',
+      body: 'The body.',
+      createdAt: '2026-12-18T10:00:00Z',
+    });
+    expect(toCreatedIssue({ ...row, state: 'open' })?.state).toBe('open');
+    expect(toCreatedIssue({ ...row, body: null })?.body).toBe('');
+    expect(toCreatedIssue({ number: 5, title: 'T' })).toBeUndefined();
+    expect(toCreatedIssue({ title: 'T', created_at: row.created_at })).toBeUndefined();
+    expect(toCreatedIssue('text')).toBeUndefined();
   });
 });

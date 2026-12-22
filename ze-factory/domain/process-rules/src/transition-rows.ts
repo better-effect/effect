@@ -154,6 +154,10 @@ export function rowRules(): readonly RowRule[] {
       { reason: 'handoff' },
     ),
     rowOf('merge-queue', ['merge'], ['same'], all('queued'), { reason: 'waiting' }),
+    rowOf('merge-owner', ['merge'], ['same'], all('ready-for-owner-merge'), {
+      reason: 'waiting',
+      labels: ['wait:owner'],
+    }),
     rowOf(
       'stop-frozen-line-missing',
       ['green', 'code-review', 'merge'],
@@ -181,12 +185,6 @@ export function rowRules(): readonly RowRule[] {
       all('verdict-changes-requested'),
     ),
     rowOf(
-      'review-dispute-question',
-      ['plan-review', 'red-review', 'code-review'],
-      ['same'],
-      all('verdict-changes-requested'),
-    ),
-    rowOf(
       'decision-amends-plan',
       ['red', 'red-review', 'green', 'code-review', 'merge'],
       ['same', 'plan-review'],
@@ -200,7 +198,13 @@ export function tableOf(rules: readonly RowRule[] = rowRules()): TransitionTable
 }
 
 export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
-  const base: readonly EffectKind[] = ['comment', 'add-label', 'file-issue', 'add-dependency'];
+  const base: readonly EffectKind[] = [
+    'comment',
+    'add-label',
+    'remove-label',
+    'file-issue',
+    'add-dependency',
+  ];
   switch (state) {
     case 'plan':
       return [...base, 'swap-state-label', 'edit-issue-body'];
@@ -256,7 +260,14 @@ export function allowedEffectsOf(state: WorkState): readonly EffectKind[] {
         'rerun-failed-jobs',
       ];
     case 'decide':
-      return ['comment', 'add-label', 'swap-state-label', 'file-issue', 'add-dependency'];
+      return [
+        'comment',
+        'add-label',
+        'remove-label',
+        'swap-state-label',
+        'file-issue',
+        'add-dependency',
+      ];
     default:
       return state satisfies never;
   }

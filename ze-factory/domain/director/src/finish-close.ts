@@ -1,22 +1,16 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  attempt,
-  isoOf,
-  MAX_PAUSED_ROUNDS,
-  RUN_FILES,
-  SELF_CHECK_CAUSE,
-} from '@better-effect/zf-model';
+import { attempt, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
-import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
+import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
-import { notCleanLines } from './finish-clean.ts';
-import { releaseClaim, selfCheck, selfCheckText } from './finish-release.ts';
-import type { SelfCheck } from './finish-release.ts';
-import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
+import { ENDING_FILE, endingText } from './finish-close-ending.ts';
+import { selfCheck, selfCheckText } from './finish-release.ts';
+import { releaseStep } from './finish-release-step.ts';
+import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { postTrace } from './finish-post.ts';
-import type { CloseInput, Ending, FinishDeps, FinishResult } from './finish-types.ts';
+import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
 import { endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
@@ -125,76 +119,6 @@ function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly Worktree
   });
 }
 
-type Released =
-  | { readonly kind: 'ok' }
-  | { readonly kind: 'again'; readonly ending: Ending }
-  | { readonly kind: 'out'; readonly value: FinishResult };
-
-function releaseStep(c: CloseInput, held: Held, check: SelfCheck): Op<Released, StateError> {
-  return op<{ errors: StateError }>('finish-release')(async (ctx) => {
-    const { d, ending } = c;
-    const reason = ending.releaseReason;
-    if (
-      RELEASE_OF[ending.outcome] === 'none' ||
-      reason === undefined ||
-      ending.noWrite ||
-      held.run.finish.released
-    ) {
-      return { kind: 'ok' };
-    }
-    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason, ending.toPlan));
-    if (outcome === 'released' || outcome === 'already') return { kind: 'ok' };
-    if (outcome === 'lost')
-      return { kind: 'again', ending: endingOf({ outcome: 'ownership-lost' }) };
-    if (outcome === 'unknown') {
-      return {
-        kind: 'again',
-        ending: endingOf({
-          outcome: 'failed',
-          cause: 'release-unknown',
-          noWrite: true,
-          keepWorktree: true,
-        }),
-      };
-    }
-    return ctx.use(notClean(c, held, check));
-  });
-}
-
-function notClean(c: CloseInput, held: Held, check: SelfCheck): Op<Released, StateError> {
-  return op<{ errors: StateError }>('finish-not-clean')(async (ctx) => {
-    if (check.kind === 'could-not-run') {
-      return {
-        kind: 'again',
-        ending: endingOf({
-          outcome: 'failed',
-          releaseReason: 'stopped',
-          cause: SELF_CHECK_CAUSE,
-          keepWorktree: true,
-        }),
-      };
-    }
-    const step = await ctx.use(
-      roundOrFail(c.d, c.slot, held.run, {
-        cause: 'release-not-clean',
-        lines: notCleanLines(check, held.run.worktree?.detached === true),
-        files: [],
-        effectsDone: held.run.effectsDone,
-      }),
-    );
-    if (step.kind === 'out') return { kind: 'out', value: step.value };
-    return {
-      kind: 'again',
-      ending: endingOf({
-        outcome: 'failed',
-        releaseReason: 'stopped',
-        cause: 'release-not-clean',
-        keepWorktree: true,
-      }),
-    };
-  });
-}
-
 function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-finished')(async (ctx) => {
     const { d, ending } = c;
@@ -203,27 +127,6 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
     await ctx.use(
       attempt(
         d.files.write(held.run.runDir, RUN_FILES.ended, endedText(held.run.runId, isoOf(now))),
-      ),
-    );
-    await ctx.use(
-      d.state.update((state) =>
-        afterRun(
-          state,
-          c.slot,
-          {
-            outcome: ending.outcome,
-            released: ending.releaseReason,
-            made: ending.made,
-            cause: ending.cause,
-            kept: ending.kept,
-            moved: ending.moved,
-            stage: held.run.state,
-          },
-          now,
-          d.cooldownMs,
-          d.breakerMs,
-          d.failureWindowMs,
-        ),
       ),
     );
     d.log.event({
@@ -248,6 +151,27 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
         usage: usage.usage,
       },
     });
+    await ctx.use(
+      d.state.update((state) =>
+        afterRun(
+          state,
+          c.slot,
+          {
+            outcome: ending.outcome,
+            released: ending.releaseReason,
+            made: ending.made,
+            cause: ending.cause,
+            kept: ending.kept,
+            moved: ending.moved,
+            stage: held.run.state,
+          },
+          now,
+          d.cooldownMs,
+          d.breakerMs,
+          d.failureWindowMs,
+        ),
+      ),
+    );
     d.log.line(
       c.slot,
       `#${String(held.run.issue)} ${held.run.state}  ${ending.outcome}  ${String(minutes)}m  ${String(usage.tokens)} tokens`,
@@ -290,7 +214,7 @@ function continued(c: CloseInput, held: Held): Op<FinishResult, StateError> {
 function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, StateError> {
   return op<{ errors: StateError }>('finish-paused')(async (ctx) => {
     const rounds = held.run.pausedRounds + 1;
-    if (rounds > MAX_PAUSED_ROUNDS) {
+    if (rounds > c.d.pausedRounds) {
       return {
         ...c,
         ending: endingOf({
@@ -327,6 +251,9 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
         cause: ending.cause ?? null,
         releaseReason: ending.releaseReason ?? null,
       })),
+    );
+    await ctx.use(
+      attempt(d.files.write(held.run.runDir, ENDING_FILE, endingText(held.run.runId, ending))),
     );
     const check =
       held.run.worktree === null

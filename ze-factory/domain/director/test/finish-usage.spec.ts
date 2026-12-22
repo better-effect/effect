@@ -47,6 +47,19 @@ function lateTask(bench: FinishBench): FinishBench['later'][number] {
   return bench.later.at(0) ?? panic(new Error('no late task'));
 }
 
+function rereadTask(bench: FinishBench): FinishBench['later'][number] {
+  return (
+    bench.later.find((task) => task.key === `usage-reread:${SAMPLE_RUN}`) ??
+    panic(new Error('no re-read task'))
+  );
+}
+
+async function rereadRun(bench: FinishBench): Promise<void> {
+  const done = run(rereadTask(bench).work);
+  await bench.clock.advance(STALE_MS);
+  await done;
+}
+
 async function lateRun(bench: FinishBench, steps: number): Promise<void> {
   const done = run(lateTask(bench).work);
   for (let n = 0; n < steps; n += 1) await bench.clock.advance(USAGE_RETRY_MS);
@@ -78,7 +91,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     await runFinish(bench, { from: 'release', outcome: 'failed', cause: 'stuck' });
     expect(firstLine(bench)).toContain(FIRST_LINE_TAIL);
     expect(bench.usageReads).toHaveLength(1);
-    expect(bench.later).toHaveLength(0);
+    expect(bench.later.map((task) => task.key)).toStrictEqual([`usage-reread:${SAMPLE_RUN}`]);
     expect(bench.usageUnknown.size).toBe(0);
   });
 
@@ -179,5 +192,58 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     const lines = (traces(bench).at(0) ?? '').split('\n');
     expect(lines[0]).toContain(FIRST_LINE_TAIL);
     expect(lines[3]).toBe('unpriced: codex-auto-review:40');
+  });
+
+  it('[FIN-98] a reported usage is read once more after the late window and the trace is edited when the counts grew (exceptional)', async () => {
+    const grown = reportedUsage({ tokensIn: 200, tokensCached: 800, tokensOut: 50 }, 0.02, PRICE);
+    const bench = await started(completedSeed({ usages: [REPORTED, grown] }));
+    await runFinish(bench);
+    expect(firstLine(bench)).toContain(FIRST_LINE_TAIL);
+    expect(bench.usageReads).toHaveLength(1);
+    await rereadRun(bench);
+    expect(bench.usageReads).toHaveLength(2);
+    expect(firstLine(bench)).toContain(
+      `tokens=1050 tokens-in=200 tokens-cached=800 tokens-out=50 cost=0.0200 price=${PRICE} usage=reported`,
+    );
+    expect(events(bench, 'trace-usage-reread')).toStrictEqual([{ runId: SAMPLE_RUN, grew: true }]);
+    expect(traces(bench)).toHaveLength(1);
+  });
+
+  it('[FIN-99] a re-read with the same counts or a smaller report edits nothing, and a stop before the wait reads nothing (invalid)', async () => {
+    const same = await started(completedSeed({ usages: [REPORTED, REPORTED] }));
+    await runFinish(same);
+    await rereadRun(same);
+    expect(same.usageReads).toHaveLength(2);
+    expect(same.tracker.calls.filter((call) => call.method === 'editComment')).toHaveLength(0);
+    expect(events(same, 'trace-usage-reread')).toStrictEqual([{ runId: SAMPLE_RUN, grew: false }]);
+    const smaller = await started(
+      completedSeed({
+        usages: [
+          REPORTED,
+          reportedUsage({ tokensIn: 10, tokensCached: 0, tokensOut: 1 }, 0.001, PRICE),
+        ],
+      }),
+    );
+    await runFinish(smaller);
+    await rereadRun(smaller);
+    expect(smaller.tracker.calls.filter((call) => call.method === 'editComment')).toHaveLength(0);
+    const stopped = await started(completedSeed({ usages: [REPORTED, REPORTED] }));
+    await runFinish(stopped);
+    stopped.flags.stopping = true;
+    await run(rereadTask(stopped).work);
+    expect(stopped.usageReads).toHaveLength(1);
+  });
+
+  it('[FIN-100] a usage that was filled late is read once more after the late window too (valid)', async () => {
+    const grown = reportedUsage({ tokensIn: 300, tokensCached: 800, tokensOut: 50 }, 0.03, PRICE);
+    const bench = await started(completedSeed({ usages: [MISSING, REPORTED, grown] }));
+    await runFinish(bench);
+    await lateRun(bench, 1);
+    expect(bench.later.map((task) => task.key)).toStrictEqual([
+      `usage:${SAMPLE_RUN}`,
+      `usage-reread:${SAMPLE_RUN}`,
+    ]);
+    await rereadRun(bench);
+    expect(firstLine(bench)).toContain('tokens=1150 tokens-in=300');
   });
 });

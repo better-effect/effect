@@ -1,8 +1,13 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
+import {
+  DEFAULT_FROZEN_PATHS,
+  DEFAULT_PREFLIGHT,
+  MAX_PAUSED_ROUNDS,
+} from '@better-effect/zf-model';
 import type {
   FollowUp,
+  ResultEffect,
   RoundGate,
   Usage,
   WorkOrder,
@@ -27,6 +32,7 @@ import {
   SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
+  SAMPLE_SHA,
   sampleOrder,
   sampleUsage,
 } from '@better-effect/zf-testkit';
@@ -65,6 +71,7 @@ export interface FinishSeed extends BenchSeed {
   readonly runner?: string;
   readonly texts?: Readonly<Record<string, string>>;
   readonly patchText?: string;
+  readonly pausedRounds?: number;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -251,6 +258,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     worktreesFolder: '.worktrees',
     cooldownMs: 1_800_000,
     failureWindowMs: 86_400_000,
+    pausedRounds: seed.pausedRounds ?? MAX_PAUSED_ROUNDS,
     stopped: () => flags.stopped,
     capCut: () => flags.capCut,
     commands: {
@@ -290,6 +298,26 @@ function benchText(file: string): string | undefined {
   return undefined;
 }
 
+export const GREEN_HANDOFF: readonly ResultEffect[] = Object.freeze([
+  Object.freeze({ kind: 'push' as const }),
+  Object.freeze({
+    kind: 'comment' as const,
+    on: 'issue' as const,
+    marker: 'verified',
+    bodyFile: 'bodies/ready.md',
+  }),
+  Object.freeze({
+    kind: 'swap-state-label' as const,
+    from: 'green',
+    to: 'plan-review',
+    row: 'plan-verify',
+  }),
+]);
+
+export const GREEN_READY_BODIES: Readonly<Record<string, string>> = Object.freeze({
+  'bodies/ready.md': `VERIFIED sha=${SAMPLE_SHA} files=1 command="pnpm test" findings=0`,
+});
+
 export async function prepareFiles(
   bench: FinishBench,
   seed: FinishSeed,
@@ -312,6 +340,11 @@ export async function prepareFiles(
   );
   for (const [name, text] of Object.entries(bodies))
     await run(bench.files.runs.write(SAMPLE_RUN_DIR, name, text));
+  const inRun = `${SAMPLE_RUN_DIR}/`;
+  for (const [file, text] of Object.entries(seed.texts ?? {})) {
+    if (file.startsWith(inRun))
+      await run(bench.files.runs.write(SAMPLE_RUN_DIR, file.slice(inRun.length), text));
+  }
 }
 
 export async function runFinish(

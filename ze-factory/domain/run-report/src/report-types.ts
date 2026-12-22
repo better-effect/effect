@@ -81,4 +81,5 @@ export interface RunReport {
   readonly heavy: readonly HeavyRow[];
   readonly skips: readonly SkipRow[];
   readonly unreadable: number;
+  readonly unposted: number;
 }

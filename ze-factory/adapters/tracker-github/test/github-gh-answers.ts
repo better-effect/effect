@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type { ExecOutput } from '@better-effect/zf-ports';
-import { HOST_URL, SEED_SHA, nextNumber, notFound, ok, refused } from './github-world.ts';
+import {
+  HOST_URL,
+  REPOSITORY,
+  SEED_SHA,
+  nextNumber,
+  notFound,
+  ok,
+  refused,
+} from './github-world.ts';
 import type { IssueRow, PullRow, World } from './github-world.ts';
 
 type Handler = (world: World, args: readonly string[], found: readonly string[]) => ExecOutput;
@@ -111,6 +119,20 @@ const ROUTES: readonly Route[] = [
       }
       return ok(args.includes('.id') ? `${String(issue.id)}\n` : issueJSON(issue));
     },
+  },
+  {
+    method: 'GET',
+    pattern: /^repos\/octo\/repo\/issues\?creator=([^&]+)&/u,
+    handle: (world, _args, found) =>
+      ok(
+        world.issues
+          .filter((row) => row.createdBy === decodeURIComponent(found[1] ?? ''))
+          .map(
+            (row) =>
+              `${JSON.stringify({ number: row.number, title: row.title, state: 'open', created_at: '2026-12-18T10:00:00Z' })}\n`,
+          )
+          .join(''),
+      ),
   },
   {
     method: 'POST',
@@ -248,6 +270,7 @@ function issueAnswer(world: World, args: readonly string[]): ExecOutput {
       title: valueAfter(args, '--title') ?? '',
       body: bodyOf(args),
       labels,
+      createdBy: 'octo',
     });
     return ok(`${HOST_URL}/issues/${String(number)}\n`);
   }
@@ -258,6 +281,25 @@ function issueAnswer(world: World, args: readonly string[]): ExecOutput {
   if (added !== undefined && !issue.labels.includes(added)) issue.labels.push(added);
   if (removed !== undefined) issue.labels = issue.labels.filter((name) => name !== removed);
   return ok('');
+}
+
+function listAnswer(world: World, args: readonly string[]): ExecOutput {
+  const branch = valueAfter(args, '--head');
+  const found = world.pulls.filter((row) => row.branch === branch);
+  if (valueAfter(args, '--state') === 'all') {
+    const lines = found.map((row) =>
+      JSON.stringify({
+        number: row.number,
+        state: 'OPEN',
+        closedAt: null,
+        mergedAt: null,
+        headRepository: REPOSITORY,
+      }),
+    );
+    return ok(lines.map((line) => `${line}\n`).join(''));
+  }
+  const first = found.at(0);
+  return ok(first === undefined ? 'null\n' : `${String(first.number)}\n`);
 }
 
 function pullAnswer(world: World, args: readonly string[]): ExecOutput {
@@ -274,10 +316,7 @@ function pullAnswer(world: World, args: readonly string[]): ExecOutput {
     });
     return ok(`${HOST_URL}/pull/${String(number)}\n`);
   }
-  if (args[1] === 'list') {
-    const found = world.pulls.find((row) => row.branch === valueAfter(args, '--head'));
-    return ok(found === undefined ? 'null\n' : `${String(found.number)}\n`);
-  }
+  if (args[1] === 'list') return listAnswer(world, args);
   const pull = world.pulls.find((row) => row.number === numberOf(args[2]));
   if (pull === undefined) return notFound();
   if (args[1] === 'ready') pull.draft = false;

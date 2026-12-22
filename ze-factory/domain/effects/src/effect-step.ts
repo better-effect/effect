@@ -3,15 +3,15 @@ import type { Op } from '@better-effect/kernel';
 import { attempt, isoOf, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, StateError, FailureClass, RunRecord } from '@better-effect/zf-model';
 import { checkEarly, checkEffect } from './effect-check.ts';
-import type { CheckEnv, CheckExtras, PlannedVerdict, Refusal } from './effect-check.ts';
+import type { CheckEnv, PlannedVerdict, Refusal } from './effect-check.ts';
 import { bodyOf, refsOf, unresolvedEnd } from './effect-body.ts';
 import type { LedgerRefs } from './effect-placeholders.ts';
 import { gather } from './effect-gather.ts';
-import { reviewFor } from './effect-review.ts';
-import { threadsFor } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
+import { extrasOf } from './effect-extras.ts';
 import type { Gathered } from './effect-gather.ts';
-import { appendLedger, entryFor, patchSlot } from '@better-effect/zf-state';
+import { entryFor, patchSlot } from '@better-effect/zf-state';
+import { appendLedger } from './ledger-safe.ts';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
 import { ownershipGate, readOwner } from './effect-own.ts';
 import { guardOf } from './effect-guard.ts';
@@ -22,6 +22,7 @@ import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
+import { pushProblem } from './effect-push-plan.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -78,39 +79,8 @@ function record(
   });
 }
 
-export function extrasOf(
-  d: EffectDeps,
-  i: EffectInput,
-  effect: ResultEffect,
-  hadIntent: boolean,
-  pullNumber: number | undefined,
-  known: ThreadRead | undefined,
-): Op<CheckExtras> {
-  const branch = `issue-${String(i.order.issue.number)}`;
-  return op('effect-extras')(async (ctx) => {
-    const base = d.state.get();
-    const titles =
-      effect.kind === 'file-issue'
-        ? await ctx.use(attempt(d.tracker.search(`"${effect.title}" in:title is:open`)))
-        : undefined;
-    const pull =
-      effect.kind === 'open-pr' ? await ctx.use(attempt(d.tracker.openPullOf(branch))) : undefined;
-    const remote =
-      effect.kind === 'open-pr' ? await ctx.use(attempt(d.git.remoteHead(branch))) : undefined;
-    const review = await ctx.use(reviewFor(d.tracker, effect, pullNumber));
-    const threads = await ctx.use(threadsFor(d, effect, pullNumber, known));
-    return {
-      openTitles: titles?.kind === 'ok' ? titles.value.map((issue) => issue.title) : [],
-      remoteHasBranch: remote?.kind === 'ok' ? remote.value !== undefined : false,
-      branchPull: pull?.kind === 'ok' ? pull.value : undefined,
-      prsOpened: base.counters.prsOpened,
-      maxPrs: base.caps.maxPrs,
-      hadIntent,
-      login: d.login,
-      review,
-      threads,
-    };
-  });
+function claimAtOf(g: Gathered, run: RunRecord): string | undefined {
+  return g.snapshot.issueComments.find((comment) => comment.id === run.claimCommentId)?.createdAt;
 }
 
 export function refusalEnd(index: number, r: Refusal): EffectEnd {
@@ -177,7 +147,16 @@ export function checkStep(
 ): Op<EffectEnd | undefined> {
   return op('effect-check')(async (ctx) => {
     const pull = s.run.pull ?? g.snapshot.pull?.number;
-    const extras = await ctx.use(extrasOf(s.d, s.i, s.effect, hadIntent, pull, s.threads));
+    const unfit = s.effect.kind === 'push' ? await ctx.use(pushProblem(s.d, s.i, g)) : undefined;
+    if (unfit !== undefined) return refusalEnd(s.index, unfit);
+    const extras = await ctx.use(
+      extrasOf(s.d, s.i, s.effect, {
+        hadIntent,
+        pullNumber: pull,
+        known: s.threads,
+        claimAt: claimAtOf(g, s.run),
+      }),
+    );
     const env: CheckEnv = {
       index: s.index,
       pull,
@@ -246,6 +225,10 @@ function writeStep(
       }),
     );
     const done = await ctx.use(writeRetrying(job, `${effect.kind}-${String(index)}`));
+    if (done.kind === 'lost') {
+      return { kind: 'ownership-lost', index, holderState: done.holderState };
+    }
+    if (done.kind === 'defect') return failedEnd(index, done.cause);
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done.cls, done.attempts));
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
@@ -280,13 +263,12 @@ function jobOf(
     refs,
     pull: s.run.pull ?? g.snapshot.pull?.number,
     prHead: g.snapshot.pull?.headSha,
-    claimAt: g.snapshot.issueComments.find((comment) => comment.id === s.run.claimCommentId)
-      ?.createdAt,
+    claimAt: claimAtOf(g, s.run),
     signed,
   };
 }
 
-function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void, StateError> {
+export function landedEntry(s: Step, receipt: Receipt, fresh: boolean): Op<void, StateError> {
   return op<{ errors: StateError }>('effect-landed')(async (ctx) => {
     if (fresh) {
       await ctx.use(

@@ -26,6 +26,7 @@ function ending(outcome: Outcome, cause?: string, modelCause = false): Ending {
     keepWorktree: false,
     read: [],
     offPath: [],
+    summary: undefined,
   };
 }
 

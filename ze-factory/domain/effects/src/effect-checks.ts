@@ -262,19 +262,6 @@ export function checkMarkerBody(
   return FIELD_CHECKS[marker]?.(fieldsOf(wordsOf(first)), f);
 }
 
-export function checkLabel(
-  kind: 'add-label' | 'remove-label',
-  label: string,
-  f: CheckFacts,
-): string | undefined {
-  if (label.startsWith('stage:')) return 'a stage label moves only by swap-state-label';
-  if (kind === 'remove-label') return 'no label is removed by a result';
-  if (label === 'wait:owner') return undefined;
-  return label === `picked-by:${f.vendor}` && f.state === 'decide'
-    ? undefined
-    : `${label} is not a label a result may add`;
-}
-
 function redShaLine(body: string): string | undefined {
   return body.split(/\r?\n/u).find((line) => line.startsWith('RED-SHA:'));
 }

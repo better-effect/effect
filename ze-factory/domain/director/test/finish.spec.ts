@@ -19,7 +19,14 @@ import type {
 import type { AfterEnd } from '../src/finish-state.ts';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
-import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import {
+  finishBench,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
+  prepareFiles,
+  runFinish,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {
   SAMPLE_AGENT,
@@ -214,30 +221,30 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       'build-lint  1.0s  FAIL\naffected  1.0s  ok\nrepository  1.0s  ok\nno-stubs  1.0s  ok';
     const seed: FinishSeed = {
       state: 'green',
-      effects: [{ kind: 'push' }],
+      effects: GREEN_HANDOFF,
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }, { match: ['git', 'rev-list'] }],
     };
-    const bench = await started(seed);
+    const bench = await started(seed, GREEN_READY_BODIES);
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps).toHaveLength(1);
     expect(slotOf(bench)?.run?.gateRounds).toBe(1);
     expect(slotOf(bench)?.phase).toBe('running');
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
   });
 
   it('[FIN-03B] the heavy commands of the gates of a push, the clean room included, go through the heavy queue as gate jobs of the slot and the issue, and the cheap gates run before any of them (valid)', async () => {
     const seed: FinishSeed = {
       state: 'green',
-      effects: [{ kind: 'push' }],
+      effects: GREEN_HANDOFF,
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
       rules: [
         { match: ['git', 'rev-list'] },
         { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
       ],
     };
-    const bench = await started(seed);
+    const bench = await started(seed, GREEN_READY_BODIES);
     await runFinish(bench);
     expect(bench.queued).toStrictEqual([
       {
@@ -335,7 +342,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(bodies(bench)[1]).toContain('reason=stopped');
     expect(bodies(bench).at(-1)).toContain(`worktree kept: ${WORKTREE}`);
     expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
-    expect(bench.git.calls.some((call) => call.method === 'push')).toBe(false);
+    expect(bench.git.calls.some((call) => call.method === 'pushSha')).toBe(false);
   });
 
   it('[FIN-08] a paused result under a drain ends as stopped and does not continue', async () => {
@@ -735,17 +742,18 @@ describe('finish: invalid input and refusals', () => {
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'ownership-lost' } });
     expect(firstWords(bench)).toStrictEqual(['CLAIM', 'CLAIM', 'TRACE']);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
     expect(bench.tracker.refs()).not.toContain(slotOf(bench)?.run?.claimRef ?? '');
     expect(bench.beatLog).toContain('stop');
   });
 
-  it('[FIN-19] ownership unknown for the whole budget: no write, the slot is freed', async () => {
+  it('[FIN-19] ownership unknown for the whole budget: no write but the one TRACE that is tried, the slot is freed', async () => {
     const bench = await started(completedSeed());
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('comments', 'outage');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
-    expect(mutating(bench)).toStrictEqual([]);
+    expect(mutating(bench)).toStrictEqual(['postComment']);
+    expect(firstWords(bench)).toStrictEqual(['CLAIM', 'TRACE']);
     expect(slotOf(bench)?.run).toBeNull();
   });
 
@@ -1055,13 +1063,13 @@ describe('finish: invalid input and refusals', () => {
     expect(bench.beatLog.indexOf('stop')).toBeLessThan(bench.beatLog.indexOf('deleteRef'));
   });
 
-  it('[FIN-29] a tracker that refuses every write posts nothing and still frees the slot', async () => {
+  it('[FIN-29] a tracker that refuses every release write posts no release, tries the TRACE once and still frees the slot', async () => {
     const bench = await started(completedSeed());
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('deleteRef', 'outage');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
     expect(count(bench, 'RELEASED')).toBe(0);
-    expect(count(bench, 'TRACE')).toBe(0);
+    expect(count(bench, 'TRACE')).toBe(1);
     expect(slotOf(bench)?.run).toBeNull();
   });
 
@@ -1399,6 +1407,7 @@ describe('finish: pure parts', () => {
       read: ['ai-sdlc/a.md', 'other/b.md'],
       selfCheck: 'clean',
       cause: 'boom',
+      summary: undefined,
       kept: ['worktree kept: /w (why)'],
       route: undefined,
       retry: 'retry in handle-a-refused-write: outage add-label attempt 3 of 3',

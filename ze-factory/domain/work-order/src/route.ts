@@ -16,6 +16,8 @@ import {
   frozenOf,
   newestDecisionOf,
   newestMarkerOf,
+  mergedByPullOf,
+  pullEndOf,
   verdictFieldsOf,
   verdictStageOf,
   conditionOf,
@@ -48,6 +50,28 @@ export interface RouteInput {
   readonly queue: QueueState | undefined;
   readonly markers: readonly Marker[];
   readonly vendor: string;
+  readonly now: number;
+  readonly mergedOpenGraceMs: number | undefined;
+}
+
+export interface RouteContext {
+  readonly slot: { readonly vendor: string };
+  readonly now: () => number;
+  readonly mergedOpenGraceMs?: number | undefined;
+}
+export interface RouteFacts {
+  readonly snapshot: ItemSnapshot;
+  readonly queue: QueueState | undefined;
+  readonly markers: readonly Marker[];
+}
+
+export function routeInputOf(context: RouteContext, facts: RouteFacts): RouteInput {
+  return {
+    ...facts,
+    vendor: context.slot.vendor,
+    now: context.now(),
+    mergedOpenGraceMs: context.mergedOpenGraceMs,
+  };
 }
 
 export const WAIT_LABEL = 'wait:owner';
@@ -218,7 +242,8 @@ function codeReviewRoute(input: RouteInput): RouteResult {
 }
 
 function mergedOf(input: RouteInput): boolean {
-  return input.queue?.state === 'MERGED' || input.snapshot.pull?.state === 'merged';
+  if (input.queue?.state === 'MERGED' || input.snapshot.pull?.state === 'merged') return true;
+  return mergedByPullOf(input.snapshot, input.markers);
 }
 
 function queuedOf(queue: QueueState | undefined): boolean {
@@ -237,11 +262,21 @@ function notReadyOf(pull: PullSnapshot | undefined): boolean {
   return failed.length > 0 || pull.mergeable === 'false' || pull.mergeState === 'dirty';
 }
 
+function mergedRoute(input: RouteInput): RouteResult | undefined {
+  const { snapshot } = input;
+  const ended = pullEndOf(snapshot, input.markers, 'merge', input.now, input.mergedOpenGraceMs);
+  if (ended === 'merged-open') {
+    return noModel('blocked', L.mergedOpen, WAIT_LABEL);
+  }
+  return mergedOf(input)
+    ? noModel(snapshot.issue.state === 'closed' ? 'done' : 'waiting', L.queued)
+    : undefined;
+}
+
 function mergeRoute(input: RouteInput): RouteResult {
   const { snapshot, queue } = input;
-  if (mergedOf(input)) {
-    return noModel(snapshot.issue.state === 'closed' ? 'done' : 'waiting', L.queued);
-  }
+  const ended = mergedRoute(input);
+  if (ended !== undefined) return ended;
   const approved = approvedShaOf(input.markers);
   if (approved === undefined) return entryOf('route', 'routes/in-merge.md', L.queue);
   const head = snapshot.pull?.headSha;
@@ -332,5 +367,9 @@ export function routeOf(input: RouteInput): RouteResult {
   if (state === undefined) return noModel('stopped', L.otherwise);
   const cause = missingInputOf(state, snapshot, input.markers);
   if (cause !== undefined) return inconsistent(cause);
+  const ended = pullEndOf(snapshot, input.markers, state, input.now, input.mergedOpenGraceMs);
+  if (ended === 'closed-unmerged') {
+    return noModel('blocked', L.pullClosed, WAIT_LABEL);
+  }
   return byState(state, input, newestMarkerOf(input.markers, state));
 }

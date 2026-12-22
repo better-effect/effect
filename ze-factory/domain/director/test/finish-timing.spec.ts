@@ -34,7 +34,7 @@ function pushSeed(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'green',
     effects: [{ kind: 'push' }],
-    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    result: { outcome: 'handed-off', releaseReason: 'waiting' },
     rules: [
       { match: ['git', 'rev-list'] },
       { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
@@ -218,5 +218,23 @@ describe('finish timing: unit tests generated from this BDD description: Given a
     });
     expect(firstLine(person)).toContain(' class=stopped-by-person gate=none');
     expect(person.cell.get().cooldowns).toStrictEqual([]);
+  });
+
+  it('[FTE-01] the run-ended event is logged before the slot is free, so a crash between them leaves a run that ends once in the report (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+    };
+    const bench = await started(seed);
+    const holders: (boolean | undefined)[] = [];
+    const write = bench.log.event;
+    bench.log.event = (event) => {
+      if (event.event === 'run-ended') holders.push(bench.cell.get().slots[0]?.run !== null);
+      write(event);
+    };
+    await runFinish(bench);
+    expect(holders).toStrictEqual([true]);
+    expect(bench.cell.get().slots[0]?.run).toBeNull();
   });
 });

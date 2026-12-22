@@ -303,4 +303,71 @@ describe('github tracker modules: unit tests generated from this BDD description
       ['eve', false],
     ]);
   });
+
+  it('[ADTG-36] endedPullOf asks for the pulls of the branch that are no cross-repository pulls, answers the newest ended one, and answers nothing while an own pull is open (valid, invalid)', async () => {
+    const row = (number: number, state: string, repo: string, closed: string | null) =>
+      JSON.stringify({
+        number,
+        state,
+        closedAt: closed,
+        mergedAt: state === 'MERGED' ? closed : null,
+        headRepository: repo,
+      });
+    const rows = [
+      row(40, 'CLOSED', REPOSITORY, '2026-12-01T10:00:00Z'),
+      row(42, 'MERGED', REPOSITORY, '2026-12-03T10:00:00Z'),
+      row(43, 'CLOSED', 'eve/repo', '2026-12-04T10:00:00Z'),
+    ].join('\n');
+    const { run, seen } = scripted([['pr list', rows]]);
+    const found = await githubPullRequests(context(run)).endedPullOf('issue-7')({});
+    expect(found).toStrictEqual({
+      kind: 'ok',
+      value: {
+        number: 42,
+        state: 'merged',
+        closedAt: '2026-12-03T10:00:00Z',
+        mergedAt: '2026-12-03T10:00:00Z',
+        headRepository: REPOSITORY,
+        crossRepository: false,
+      },
+    });
+    const args = seen[0]?.args.join(' ') ?? '';
+    expect(args).toContain('--head issue-7 --state all');
+    expect(args).toContain('isCrossRepository');
+    expect(args).toContain('select(.isCrossRepository == false)');
+    expect(seen[0]?.write).toBe(false);
+    const withOpen = scripted([['pr list', `${rows}\n${row(44, 'OPEN', REPOSITORY, null)}`]]);
+    const blocked = await githubPullRequests(context(withOpen.run)).endedPullOf('issue-7')({});
+    expect(blocked).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[ADTG-37] endedPullOf drops a pull whose head repository is another repository or unnamed, answers nothing for an empty list, and fails on a row it cannot read (exceptional)', async () => {
+    const foreign = JSON.stringify({
+      number: 5,
+      state: 'CLOSED',
+      closedAt: '2026-12-01T10:00:00Z',
+      mergedAt: null,
+      headRepository: 'eve/repo',
+    });
+    const unnamed = JSON.stringify({
+      number: 6,
+      state: 'CLOSED',
+      closedAt: '2026-12-01T10:00:00Z',
+    });
+    const dropped = scripted([['pr list', `${foreign}\n${unnamed}`]]);
+    expect(await githubPullRequests(context(dropped.run)).endedPullOf('issue-7')({})).toStrictEqual(
+      {
+        kind: 'ok',
+        value: undefined,
+      },
+    );
+    const empty = scripted([['pr list', '']]);
+    expect(await githubPullRequests(context(empty.run)).endedPullOf('issue-7')({})).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
+    const bad = scripted([['pr list', '{"number":"x"}']]);
+    const failed = await githubPullRequests(context(bad.run)).endedPullOf('issue-7')({});
+    expect(failed.kind).toBe('failure');
+  });
 });

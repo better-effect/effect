@@ -1,4 +1,7 @@
 import type { ResultEffect } from '@better-effect/zf-model';
+import type { CheckFacts } from './effect-checks.ts';
+
+const OWNER_WAIT = 'wait:owner';
 
 export function labelsAfter(
   labels: readonly string[],
@@ -10,4 +13,30 @@ export function labelsAfter(
     if (effect.kind === 'remove-label') current.delete(effect.label);
   }
   return [...current];
+}
+
+function removeProblem(
+  label: string,
+  f: CheckFacts,
+  before: readonly ResultEffect[],
+): string | undefined {
+  if (label !== OWNER_WAIT) return `a result removes only the label ${OWNER_WAIT}`;
+  if (!f.labels.includes(label)) return `the issue does not hold ${OWNER_WAIT}`;
+  return before.some((effect) => effect.kind === 'comment' && effect.marker === 'settled')
+    ? undefined
+    : `remove-label of ${OWNER_WAIT} follows a settled comment of the same result`;
+}
+
+export function checkLabel(
+  kind: 'add-label' | 'remove-label',
+  label: string,
+  f: CheckFacts,
+  before: readonly ResultEffect[] = [],
+): string | undefined {
+  if (label.startsWith('stage:')) return 'a stage label moves only by swap-state-label';
+  if (kind === 'remove-label') return removeProblem(label, f, before);
+  if (label === OWNER_WAIT) return undefined;
+  return label === `picked-by:${f.vendor}` && f.state === 'decide'
+    ? undefined
+    : `${label} is not a label a result may add`;
 }

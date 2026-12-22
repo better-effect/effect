@@ -30,6 +30,10 @@ const INPUT: SnapshotInput = {
   now: SAMPLE_TIME,
 };
 
+function ownPull(patch: Parameters<typeof pullOf>[0]) {
+  return pullOf({ headRepository: SAMPLE_REPOSITORY, ...patch });
+}
+
 function trackerOf(withPull: boolean) {
   const reviews = [review(7, 'VERDICT: APPROVED', 7)];
   return fakeTracker(
@@ -83,6 +87,90 @@ describe('snapshot: unit tests generated from this BDD description: Given a fake
     expect(view.snapshot.pullComments).toStrictEqual([]);
     expect(CALLS(tracker)).not.toContain('pull');
     expect(CALLS(tracker)).not.toContain('pullComments');
+  });
+
+  it('[ADSN-09] with no known pull, a state from red to merge reads the newest ended pull of the branch as a separate fact, and snapshot.pull stays empty (valid)', async () => {
+    const closed = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [sampleIssue({ number: 12 })],
+        pulls: [
+          ownPull({ number: 40, state: 'closed', closedAt: '2026-12-01T10:00:00Z' }),
+          ownPull({ number: 41, state: 'closed', closedAt: '2026-12-02T10:00:00Z' }),
+        ],
+        comments: { 12: [] },
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    );
+    const view = valueOf(await run(readSnapshot(closed, { ...INPUT, pull: undefined })));
+    expect(view.snapshot.pull).toBeUndefined();
+    expect(view.snapshot.pullComments).toStrictEqual([]);
+    expect(view.snapshot.endedPull).toStrictEqual({
+      number: 41,
+      state: 'closed',
+      closedAt: '2026-12-02T10:00:00Z',
+      headRepository: SAMPLE_REPOSITORY,
+      crossRepository: false,
+    });
+    const early = valueOf(
+      await run(readSnapshot(closed, { ...INPUT, pull: undefined, state: 'plan' })),
+    );
+    expect(early.snapshot.endedPull).toBeUndefined();
+    expect(CALLS(closed).filter((method) => method === 'endedPullOf')).toHaveLength(1);
+    expect(CALLS(closed)).not.toContain('pull');
+    expect(CALLS(closed)).not.toContain('pullComments');
+  });
+
+  it('[ADSN-10] an old merged pull of the branch never becomes snapshot.pull, and a known open pull reads no ended fact (exceptional)', async () => {
+    const merged = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [sampleIssue({ number: 12 })],
+        pulls: [ownPull({ number: 40, state: 'merged', mergedAt: '2026-12-01T10:00:00Z' })],
+        comments: { 12: [], 40: [comment(2, 'RED READY round=1 worker=a model=m sha=abc')] },
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    );
+    const old = valueOf(
+      await run(readSnapshot(merged, { ...INPUT, pull: undefined, state: 'red' })),
+    );
+    expect(old.snapshot.pull).toBeUndefined();
+    expect(old.snapshot.pullComments).toStrictEqual([]);
+    expect(old.snapshot.endedPull?.state).toBe('merged');
+    expect(old.snapshot.endedPull?.mergedAt).toBe('2026-12-01T10:00:00Z');
+    const open = trackerOf(true);
+    const known = valueOf(await run(readSnapshot(open, INPUT)));
+    expect(known.snapshot.endedPull).toBeUndefined();
+    expect(CALLS(open)).not.toContain('endedPullOf');
+  });
+
+  it('[ADSN-11] a pull of another repository is read as an ended pull of a fork, and an open pull of the repository leaves no ended fact (invalid)', async () => {
+    const fork = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [sampleIssue({ number: 12 })],
+        pulls: [pullOf({ number: 40, state: 'closed', headRepository: 'eve/repo' })],
+        comments: { 12: [] },
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    );
+    const view = valueOf(await run(readSnapshot(fork, { ...INPUT, pull: undefined })));
+    expect(view.snapshot.endedPull?.crossRepository).toBe(true);
+    const beside = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [sampleIssue({ number: 12 })],
+        pulls: [ownPull({ number: 40, state: 'closed' }), ownPull({ number: 41, state: 'open' })],
+        comments: { 12: [] },
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    );
+    const open = valueOf(await run(readSnapshot(beside, { ...INPUT, pull: undefined })));
+    expect(open.snapshot.endedPull).toBeUndefined();
   });
 
   it('[ADSN-04] checkStateOf maps each check conclusion and status to one of four states', () => {

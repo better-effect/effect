@@ -60,6 +60,7 @@ export interface PrepareContext {
   readonly log?: Log;
   readonly signal: StopSignal;
   readonly now: () => number;
+  readonly mergedOpenGraceMs?: number;
   readonly record: (patch: { readonly worktree: WorktreeRecord }) => Op<void, StateError>;
 }
 export interface OrderParts {

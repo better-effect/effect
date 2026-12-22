@@ -1,8 +1,23 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_SHA } from '@better-effect/zf-testkit';
-import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import { run } from '@better-effect/kernel';
+import { allowedEffectsOf } from '@better-effect/zf-effects';
+import {
+  SAMPLE_AGENT,
+  SAMPLE_ISSUE,
+  SAMPLE_RUN_DIR,
+  SAMPLE_SHA,
+  sampleOrder,
+} from '@better-effect/zf-testkit';
+import {
+  finishBench,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
+  prepareFiles,
+  runFinish,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
 const ISSUE = SAMPLE_ISSUE;
@@ -85,7 +100,7 @@ const VERDICTS: readonly TrackerComment[] = [
 function pushSeed(rule: ExecRule): FinishSeed {
   return {
     state: 'green',
-    effects: [{ kind: 'push' }],
+    effects: GREEN_HANDOFF,
     result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules: [...GATE_RULES, rule],
     git: {
@@ -109,7 +124,7 @@ function reviewerSeed(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'red-review',
     effects: [approveTests],
-    result: { outcome: 'completed', releaseReason: 'done' },
+    result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules: [DIRTY_RULE],
     comments: VERDICTS,
     run: { worktree: DETACHED_TREE },
@@ -119,7 +134,7 @@ function reviewerSeed(patch: FinishSeed = {}): FinishSeed {
 
 async function finished(seed: FinishSeed) {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed);
+  await prepareFiles(bench, seed, GREEN_READY_BODIES);
   const end = await runFinish(bench);
   return { bench, end };
 }
@@ -181,7 +196,7 @@ describe('finish clean before the first effect: unit tests generated from this B
   it('[FCB-06] local commits that are not pushed do not refuse a result whose push effect still waits: the push runs (valid)', async () => {
     const seed = pushSeed({ match: SELF, output: { code: 1, stdout: UNPUSHED } });
     const { bench } = await finished(seed);
-    expect(bench.git.pushes).toHaveLength(1);
+    expect(bench.git.shaPushes).toHaveLength(1);
   });
 
   it('[FCB-07] files that are not committed refuse a result with a waiting push effect before the push (invalid)', async () => {
@@ -190,7 +205,7 @@ describe('finish clean before the first effect: unit tests generated from this B
     expect(bench.followUps[0]?.lines).toStrictEqual([
       'The worktree is not clean: commit and push first, then write the result again.',
     ]);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
   });
 
   it('[FCB-08] a move back to plan with no plan-gap marker needs a clean tree and is refused before any effect (invalid)', async () => {
@@ -201,6 +216,21 @@ describe('finish clean before the first effect: unit tests generated from this B
 
   it('[FCB-09] a clean tree moves back to plan with no plan-gap marker and the claim is released (valid)', async () => {
     const { bench, end } = await finished(authorSeed({ rules: [] }));
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
+  });
+
+  it('[SPB-01] a run with no base sha skips the session push check and goes on (valid)', async () => {
+    const seed = authorSeed({ rules: [] });
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    const order = sampleOrder({
+      state: bench.state,
+      allowedEffects: allowedEffectsOf(bench.state),
+      worktree: null,
+    });
+    await run(bench.files.runs.write(SAMPLE_RUN_DIR, 'work-order.json', JSON.stringify(order)));
+    const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
   });

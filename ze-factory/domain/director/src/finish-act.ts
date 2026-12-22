@@ -1,9 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS } from '@better-effect/zf-model';
-import type { EffectKind, StateError } from '@better-effect/zf-model';
+import { attempt, CORE_LABELS, PR_CAP_CAUSE } from '@better-effect/zf-model';
+import type { EffectKind, ResultEffect, StateError } from '@better-effect/zf-model';
 import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
-import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects';
+import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
@@ -12,7 +12,7 @@ import { releaseClaim } from './finish-release.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
-import type { FinishDeps } from './finish-types.ts';
+import type { Ending, FinishDeps } from './finish-types.ts';
 import { sessionPushCheck } from '@better-effect/zf-gates';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -88,6 +88,27 @@ const sessionPush: Stage = (a, held) =>
     };
   });
 
+function capEnding(): Step {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'stopped',
+      releaseReason: 'stopped',
+      cause: PR_CAP_CAUSE,
+      keepWorktree: true,
+    }),
+  };
+}
+
+const prCap: Stage = (a, held) =>
+  op<{ errors: StateError }>('finish-pr-cap')(async () => {
+    const { caps, counters } = a.d.state.get();
+    const opensAt = a.result.effects.findIndex((effect) => effect.kind === 'open-pr');
+    const waiting = opensAt >= 0 && opensAt >= held.run.effectsDone;
+    const reached = caps.maxPrs !== null && counters.prsOpened >= caps.maxPrs;
+    return Promise.resolve(waiting && reached ? capEnding() : GO);
+  });
+
 function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
   return {
@@ -142,6 +163,10 @@ function refusedStep(
   });
 }
 
+function movedBefore(effects: readonly ResultEffect[], index: number): boolean {
+  return effects.slice(0, index).some((effect) => MOVING.includes(effect.kind));
+}
+
 function endOf(
   a: ActInput,
   held: Held,
@@ -162,18 +187,27 @@ function endOf(
             releaseReason: 'blocked',
             cause: end.cause,
             retry: end.retry,
+            moved: movedBefore(a.result.effects, end.index),
           }),
         };
       case 'kept':
         return {
           kind: 'ending',
-          ending: endingOf({ outcome: 'paused', cause: end.cause, retry: end.retry, kept: true }),
+          ending: endingOf({
+            outcome: 'paused',
+            cause: end.cause,
+            retry: end.retry,
+            kept: true,
+            moved: movedBefore(a.result.effects, end.index),
+          }),
         };
       case 'failed':
       case 'failed-no-write':
+        if (end.cause === PR_CAP_CAUSE) return capEnding();
         return {
           kind: 'ending',
           ending: endingOf({
+            moved: movedBefore(a.result.effects, end.index),
             outcome: 'failed',
             releaseReason: 'stopped',
             cause: end.cause,
@@ -199,6 +233,7 @@ const effects: Stage = (a, held) =>
         order: a.order,
         result: a.result,
         plan,
+        ...(a.push === undefined ? {} : { push: a.push }),
       }),
     );
     return end.kind === 'done' ? GO : ctx.use(endOf(a, held, end));
@@ -207,6 +242,7 @@ const effects: Stage = (a, held) =>
 const STAGES: readonly Stage[] = Object.freeze([
   ownership,
   sessionPush,
+  prCap,
   cleanBefore,
   gates,
   effects,
@@ -240,20 +276,35 @@ function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
         extra: [...(a.r.traceExtra ?? []), ...notes],
         read: result.trace.read,
         offPath: result.trace.offPath,
+        summary: a.r.from === 'made' ? undefined : result.summary,
       }),
     };
   });
 }
 
+function withResultTrace(a: ActInput, ending: Ending): Ending {
+  const { result } = a;
+  return {
+    ...ending,
+    read: ending.read.length > 0 ? ending.read : result.trace.read,
+    offPath: ending.offPath.length > 0 ? ending.offPath : result.trace.offPath,
+    summary: ending.summary ?? (a.r.from === 'made' ? undefined : result.summary),
+  };
+}
+
 export function act(a: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
     const notes: string[] = [];
+    let push: PushPlan | undefined;
     for (const stage of STAGES) {
       const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
-      const step = await ctx.use(stage(a, held));
+      const step = await ctx.use(stage(push === undefined ? a : { ...a, push }, held));
+      if (step.kind === 'ending')
+        return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;
       notes.push(...(step.extra ?? []));
+      push = step.push ?? push;
     }
     return ctx.use(closing(a, notes));
   });

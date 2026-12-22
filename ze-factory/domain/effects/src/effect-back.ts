@@ -1,5 +1,8 @@
 import { op } from '@better-effect/kernel';
-import type { TrackerError } from '@better-effect/zf-model';
+import { isRecord, isString } from '@better-effect/kernel/guards';
+import { parseJson } from '@better-effect/tools-io';
+import { isoOf } from '@better-effect/zf-model';
+import type { TrackerError, TrackerReview } from '@better-effect/zf-model';
 import type { WriteJob } from './effect-types.ts';
 import {
   backWithPull,
@@ -26,14 +29,63 @@ function signedAs(job: WriteJob, body: string): boolean {
   return job.signed?.includes(bodySigOf(body)) ?? false;
 }
 
+const RUN_STAMP = Object.freeze(/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u);
+
+function claimTimeOf(job: WriteJob): number {
+  return claimMsOf(job.i.run.runId, job.claimAt);
+}
+
+export function claimMsOf(runID: string, claimAt: string | undefined): number {
+  if (claimAt !== undefined) return Date.parse(claimAt);
+  const m = RUN_STAMP.exec(runID);
+  if (m === null) return 0;
+  const [year = 0, month = 1, day = 0, hour = 0, minute = 0, second = 0] = m.slice(1).map(Number);
+  return Date.UTC(year, month - 1, day, hour, minute, second);
+}
+
+export function claimIsoOf(runID: string, claimAt: string | undefined): string {
+  return isoOf(claimMsOf(runID, claimAt));
+}
+
+interface ReviewFile {
+  readonly body: string;
+  readonly commitId: string | undefined;
+}
+
+function reviewFileOf(text: string): ReviewFile | undefined {
+  const parsed = parseJson(text);
+  if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return undefined;
+  const { body, commit_id: commit } = parsed.value;
+  return isString(body) ? { body, commitId: isString(commit) ? commit : undefined } : undefined;
+}
+
+function isOwnReview(job: WriteJob, file: ReviewFile, review: TrackerReview): boolean {
+  return (
+    review.author === job.d.login &&
+    review.body === file.body &&
+    (file.commitId === undefined || review.commitId === file.commitId) &&
+    Date.parse(review.submittedAt) > claimTimeOf(job)
+  );
+}
+
+function foundReview(job: WriteJob, reviews: readonly TrackerReview[]): boolean {
+  const file = reviewFileOf(job.body);
+  return file !== undefined && reviews.some((review) => isOwnReview(job, file, review));
+}
+
 function foundComment(job: WriteJob, n: number, pick: boolean): Back {
   return op<{ errors: TrackerError }>('back-comment')(async (ctx) => {
     const list = await ctx.use(job.d.tracker.comments(n));
     const since = job.i.run.claimCommentId ?? 0;
     const same = (body: string): boolean =>
       pick ? isOwnPick(job, body) : body === job.body || signedAs(job, body);
+    const taken = [...job.refs.urls.values()];
     const found = list.findLast(
-      (comment) => comment.author === job.d.login && same(comment.body) && comment.id > since,
+      (comment) =>
+        comment.author === job.d.login &&
+        same(comment.body) &&
+        comment.id > since &&
+        !taken.includes(comment.url),
     );
     return found === undefined ? undefined : { comment: found.id, url: found.url };
   });
@@ -59,12 +111,7 @@ function backPull(
     readonly mergeState: string;
     readonly headSha: string;
     readonly checks: readonly { readonly name: string; readonly status: string }[];
-    readonly reviews: readonly {
-      readonly commitId: string;
-      readonly body: string;
-      readonly state: string;
-      readonly id: number;
-    }[];
+    readonly reviews: readonly TrackerReview[];
   }) => boolean,
 ): Back {
   return op<{ errors: TrackerError }>('back-pull')(async (ctx) => {
@@ -107,8 +154,12 @@ function backIssueB(job: WriteJob, e: IssueB): Back {
       return backIssue(job, targetOf(e.issue, job), (_labels, _body, state) => state === 'closed');
     case 'file-issue':
       return op<{ errors: TrackerError }>('back-file-issue')(async (ctx) => {
-        const open = await ctx.use(tracker.search(`"${e.title}" in:title is:open`));
-        const found = open.find((issue) => issue.title === e.title);
+        const since = claimIsoOf(job.i.run.runId, job.claimAt);
+        const made = await ctx.use(tracker.issuesCreatedBy(job.d.login, since));
+        const found = made.find(
+          (issue) =>
+            issue.title === e.title && (issue.body === job.body || signedAs(job, issue.body)),
+        );
         return found === undefined ? undefined : { issue: found.number, key: e.id };
       });
     case 'add-dependency':
@@ -139,9 +190,7 @@ function backPullA(job: WriteJob, e: PullA): Back {
     case 'edit-pr-body':
       return backWithPull(job, (pr) => backPull(job, pr, (pull) => pull.body === job.body));
     case 'review':
-      return backWithPull(job, (pr) =>
-        backPull(job, pr, (pull) => pull.reviews.some((review) => review.body === job.body)),
-      );
+      return backWithPull(job, (pr) => backPull(job, pr, (pull) => foundReview(job, pull.reviews)));
     case 'verdict-status':
       return backWithPull(job, (pr) =>
         backPull(

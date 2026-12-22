@@ -252,17 +252,56 @@ describe('job trace: unit tests generated from this BDD description: Given a job
     ]);
   });
 
-  it('[ADJT-08] a failed edit logs job-trace-edit-failed, the pass still ends, and the next edit holds the sums of the pass that failed to edit (exceptional)', async () => {
+  it('[JTE-01] a failed edit logs job-trace-edit-failed and posts a new kept comment in the same pass, and the next pass edits the new comment (exceptional)', async () => {
     const run = one(2 * MINUTE);
     const ports = portsWith(run.rig, [1, 2, 3].map(usageNumber));
     await passesEnded(run, ports, 1);
     await passesEnded(run, failingEdit(run, ports), 2);
     const failed = run.node.log.events.filter((event) => event.event === 'job-trace-edit-failed');
     expect(failed).toHaveLength(1);
-    expect(passesLineOf(onlyTrace(run.node))).toBe('passes: 1 tokens=10 cost=0.0100');
+    const traces = tracesOf(run.node);
+    expect(traces).toHaveLength(2);
+    expect(passesLineOf(traces[1] ?? '')).toBe('passes: 2 tokens=30 cost=0.0300');
     expect(run.node.cell.get().slots[0]?.runsDone).toBe(2);
     await passesEnded(run, ports, 3);
-    expect(passesLineOf(onlyTrace(run.node))).toBe('passes: 3 tokens=60 cost=0.0600');
+    expect(tracesOf(run.node)).toHaveLength(2);
+    expect(passesLineOf(tracesOf(run.node)[1] ?? '')).toBe('passes: 3 tokens=60 cost=0.0600');
+    expect(passesLineOf(tracesOf(run.node)[0] ?? '')).toBe('passes: 1 tokens=10 cost=0.0100');
+  });
+
+  it('[JTE-02] a failed edit and a failed post clear the comment id, and the next pass posts a new comment (exceptional)', async () => {
+    const run = one(2 * MINUTE);
+    const ports = portsWith(run.rig, [1, 2, 3].map(usageNumber));
+    await passesEnded(run, ports, 1);
+    const { tracker } = run.world;
+    const failing: JobPorts = {
+      ...ports,
+      tracker: {
+        ...ports.tracker,
+        editComment: (id, body) => {
+          if (body.startsWith('TRACE ')) tracker.failNext('editComment', 'outage');
+          return tracker.editComment(id, body);
+        },
+        postComment: (issue, body) => {
+          if (body.startsWith('TRACE ')) tracker.failNext('postComment', 'outage');
+          return tracker.postComment(issue, body);
+        },
+      },
+    };
+    await passesEnded(run, failing, 2);
+    expect(tracesOf(run.node)).toHaveLength(1);
+    await passesEnded(run, ports, 3);
+    expect(tracesOf(run.node)).toHaveLength(2);
+    expect(passesLineOf(tracesOf(run.node)[1] ?? '')).toBe('passes: 3 tokens=60 cost=0.0600');
+  });
+
+  it('[JTE-03] a working edit keeps the comment id and posts no new comment (valid)', async () => {
+    const run = one(2 * MINUTE);
+    const ports = portsWith(run.rig, [1, 2].map(usageNumber));
+    await passesEnded(run, ports, 1);
+    await passesEnded(run, ports, 2);
+    expect(traceCalls(run.node, 'postComment')).toHaveLength(1);
+    expect(traceCalls(run.node, 'editComment')).toHaveLength(1);
   });
 
   it('[ADJT-09] a pass with unknown usage makes the sums unknown until the late fill of that pass, even when a later pass has replaced the first line (valid)', async () => {

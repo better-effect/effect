@@ -1,13 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
+import type { ResultEffect, TrackerComment, TrackerReview } from '@better-effect/zf-model';
 import { repairDependencyGap } from '@better-effect/zf-claims';
 import { readBack } from '../src/effect-back.ts';
+import { bodySigOf } from '../src/effect-normalize.ts';
 import type { WriteJob } from '../src/effect-types.ts';
 import { writeEffect } from '../src/effect-write.ts';
 import { rig } from '@better-effect/zf-claims/testkit';
-import { LOGIN, seedBench } from '../src/testkit/effects-bench.ts';
+import { LOGIN, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { BenchSeed } from '../src/testkit/effects-bench.ts';
 import { SAMPLE_ISSUE, SAMPLE_RUN, SAMPLE_SHA, sampleIssue } from '@better-effect/zf-testkit';
 
@@ -72,11 +73,36 @@ function pickComment(id: number, body: string, author = LOGIN): TrackerComment {
   };
 }
 
+const REVIEW_BODY = 'APPROVED round 1';
+const REVIEW_FILE = JSON.stringify({ event: 'COMMENT', body: REVIEW_BODY, commit_id: HEAD });
+
+function ownReview(patch: Partial<TrackerReview> = {}): TrackerReview {
+  return {
+    id: 5,
+    author: LOGIN,
+    state: 'COMMENTED',
+    commitId: HEAD,
+    body: REVIEW_BODY,
+    submittedAt: '2026-12-18T10:05:00Z',
+    url: 'https://example.test/r/5',
+    trusted: true,
+    ...patch,
+  };
+}
+
+function reviewJob(reviews: readonly TrackerReview[], file = REVIEW_FILE): WriteJob {
+  return jobOf(
+    { state: 'code-review', pulls: [{ ...pullOf([]), reviews }] },
+    { kind: 'review', file: 'review.json' },
+    { body: file, claimAt: '2026-12-18T10:00:00Z' },
+  );
+}
+
 const cycleOp: Op<'cycle'> = async () => Promise.resolve(ok('cycle' as const));
 
 const PICK: ResultEffect = { kind: 'comment', on: 'issue', marker: 'pick', bodyFile: 'b.md' };
 
-describe('read-backs: unit tests generated from this BDD description: Given a write whose answer was lost, When the effect reads the tracker back, Then a verdict status is found by its state on the head, an own pick comment is found by its run even when the body was changed, and a dependency write tells added, exists or cycle', () => {
+describe('read-backs: unit tests generated from this BDD description: Given a write whose answer was lost, When the effect reads the tracker back, Then a verdict status is found by its state on the head, an own pick comment is found by its run even when the body was changed, and a dependency write tells added, exists or cycle; a review is found by the login, the body, the commit and the time after the claim, and a comment that an earlier effect of the run wrote is never taken as the read-back of a later equal comment', () => {
   it('[ADBK-01] a verdict status of the same state on the same head is found (valid)', async () => {
     const job = jobOf(
       { state: 'code-review', pulls: [pullOf([{ name: 'review/verdict', status: 'success' }])] },
@@ -182,5 +208,152 @@ describe('read-backs: unit tests generated from this BDD description: Given a wr
     };
     const answer = await run(repairDependencyGap(cyclic, 7, 'Depends on #9', []));
     expect(answer).toStrictEqual({ kind: 'ok', value: 'unknown' });
+  });
+
+  it('[RBK-01] a review of the login with the same body and commit after the claim is found, so a lost answer posts no second review (valid)', async () => {
+    const job = reviewJob([ownReview()]);
+    expect(await back(job)).toStrictEqual({ pull: 7 });
+  });
+
+  it('[RBK-02] a review of another login, of another commit, with another body or from before the claim is not found (invalid)', async () => {
+    expect(await back(reviewJob([ownReview({ author: 'mallory' })]))).toBeUndefined();
+    expect(await back(reviewJob([ownReview({ commitId: SAMPLE_SHA })]))).toBeUndefined();
+    expect(await back(reviewJob([ownReview({ body: 'other' })]))).toBeUndefined();
+    expect(
+      await back(reviewJob([ownReview({ submittedAt: '2026-12-18T09:00:00Z' })])),
+    ).toBeUndefined();
+  });
+
+  it('[RBK-03] a review file that is not JSON, or has no body, is not found (exceptional)', async () => {
+    expect(await back(reviewJob([ownReview()], '{broken'))).toBeUndefined();
+    expect(
+      await back(reviewJob([ownReview()], JSON.stringify({ event: 'COMMENT' }))),
+    ).toBeUndefined();
+  });
+
+  it('[DUP-01] two equal comments in one list and a lost answer on the second: the read-back does not take the comment that an earlier effect wrote (exceptional)', async () => {
+    const first = pickComment(950, 'the same text');
+    const job = jobOf(
+      { state: 'plan', labels: ['stage:plan'], comments: [first] },
+      { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'b.md' },
+      {
+        body: 'the same text',
+        index: 1,
+        refs: { issues: new Map(), urls: new Map([[0, first.url]]) },
+      },
+    );
+    expect(await back(job)).toBeUndefined();
+  });
+
+  it('[DUP-02] one comment with a lost answer is found once (valid)', async () => {
+    const only = pickComment(950, 'the same text');
+    const job = jobOf(
+      { state: 'plan', labels: ['stage:plan'], comments: [only] },
+      { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'b.md' },
+      { body: 'the same text' },
+    );
+    expect(await back(job)).toMatchObject({ comment: 950, url: only.url });
+  });
+});
+
+const FILE_ISSUE: ResultEffect = {
+  kind: 'file-issue',
+  id: 'f1',
+  title: 'A follow-up',
+  bodyFile: 'b.md',
+  labels: [],
+  parent: SAMPLE_ISSUE,
+};
+const MADE_NUMBER = 77;
+const MADE_ISSUE = sampleIssue({
+  number: MADE_NUMBER,
+  title: 'A follow-up',
+  createdAt: '2026-12-18T10:00:00Z',
+});
+
+describe('file-issue read-back: unit tests generated from this BDD description: Given a file-issue whose answer was lost, When the runner reads back, Then the issue that the login created since the claim and that has the exact title and the written or signed body is the read-back (FIR-05), even when the search does not list it yet (FIR-01), an issue with the same title by another login is not (FIR-02), and a write that landed with a lost answer is never filed twice (FIR-03)', () => {
+  it('[FIR-01] an issue of the login with the exact title, created after the claim, is found with no search hit (exceptional)', async () => {
+    const job = jobOf(
+      { state: 'plan', otherIssues: [MADE_ISSUE], authors: { [MADE_NUMBER]: LOGIN } },
+      FILE_ISSUE,
+      { claimAt: '2026-12-18T09:59:00Z', body: MADE_ISSUE.body },
+    );
+    expect(await back(job)).toStrictEqual({ issue: MADE_NUMBER, key: 'f1' });
+  });
+
+  it('[FIR-02] an issue with the same title by another login, one made before the claim and one with another title are not the read-back (invalid)', async () => {
+    const other = (patch: Parameters<typeof sampleIssue>[0], author: string) =>
+      jobOf(
+        {
+          state: 'plan',
+          otherIssues: [
+            sampleIssue({
+              number: MADE_NUMBER,
+              title: 'A follow-up',
+              createdAt: '2026-12-18T10:00:00Z',
+              ...patch,
+            }),
+          ],
+          authors: { [MADE_NUMBER]: author },
+        },
+        FILE_ISSUE,
+        {
+          claimAt: '2026-12-18T09:59:00Z',
+        },
+      );
+    expect(await back(other({}, 'someone-else'))).toBeUndefined();
+    expect(await back(other({ createdAt: '2026-12-18T09:00:00Z' }, LOGIN))).toBeUndefined();
+    expect(await back(other({ title: 'Another title' }, LOGIN))).toBeUndefined();
+  });
+
+  it('[FIR-03] a file-issue that landed with a lost answer is filed once and the effect is done (exceptional)', async () => {
+    const bench = seedBench({ state: 'plan', labels: ['stage:plan'], effects: [FILE_ISSUE] });
+    bench.tracker.failNext('fileIssue', 'ambiguous-write', { applied: true });
+    const end = await runBench(bench, { 'b.md': 'The follow-up body.' });
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(1);
+  });
+
+  it('[FIR-04] a file-issue whose title an issue of the login made since the claim already holds is refused before the write (invalid)', async () => {
+    const bench = seedBench({
+      state: 'plan',
+      labels: ['stage:plan'],
+      effects: [FILE_ISSUE],
+      otherIssues: [MADE_ISSUE],
+      authors: { [MADE_NUMBER]: LOGIN },
+    });
+    const end = await runBench(bench, { 'b.md': 'The follow-up body.' });
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 0,
+      why: 'an open issue has the title A follow-up',
+    });
+    expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(0);
+  });
+
+  it('[FIR-05] an issue of the login with the exact title and another body is not the read-back, and the same body or a signed body is (invalid)', async () => {
+    const issueWith = (body: string, signed?: readonly string[]) =>
+      jobOf(
+        {
+          state: 'plan',
+          otherIssues: [sampleIssue({ ...MADE_ISSUE, body })],
+          authors: { [MADE_NUMBER]: LOGIN },
+        },
+        FILE_ISSUE,
+        {
+          claimAt: '2026-12-18T09:59:00Z',
+          body: 'The follow-up body.',
+          ...(signed === undefined ? {} : { signed }),
+        },
+      );
+    expect(await back(issueWith('A body of another slot.'))).toBeUndefined();
+    expect(await back(issueWith('The follow-up body.'))).toStrictEqual({
+      issue: MADE_NUMBER,
+      key: 'f1',
+    });
+    expect(await back(issueWith('The model body.', [bodySigOf('The model body.')]))).toStrictEqual({
+      issue: MADE_NUMBER,
+      key: 'f1',
+    });
   });
 });

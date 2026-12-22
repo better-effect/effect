@@ -29,6 +29,28 @@ export function issueContract(): readonly ContractCase<IssueTrackerPort>[] {
       run: async ({ port }) => same((await valueOfOp(port.login())).length > 0, true),
     },
     {
+      id: 'ADTK-27',
+      title:
+        'issuesCreatedBy lists the issue that the login filed after the time and not the issue it did not file',
+      kind: 'valid',
+      run: async ({ port, known }) => {
+        const login = await valueOfOp(port.login());
+        const filed = await valueOfOp(
+          port.fileIssue({ title: 'contract created', body: 'text', labels: [] }),
+        );
+        const listed = await valueOfOp(port.issuesCreatedBy(login, '2020-01-01T00:00:00Z'));
+        const other = await valueOfOp(port.issuesCreatedBy('nobody-else', '2020-01-01T00:00:00Z'));
+        return same(
+          [
+            listed.map((issue) => issue.number).includes(filed.number),
+            listed.map((issue) => issue.number).includes(known.issue),
+            other.length,
+          ],
+          [true, false, 0],
+        );
+      },
+    },
+    {
       id: 'ADTK-12',
       title: 'a posted comment is listed with the id and the body that postComment answered',
       kind: 'valid',

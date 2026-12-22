@@ -2,13 +2,14 @@ import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, WorkState } from '@better-effect/zf-model';
 import { allowedEffectsOf } from '@better-effect/zf-process-rules';
 import { checkResult } from '../src/result.ts';
-import type { FileFact, ResultContext } from '../src/result.ts';
+import type { ResultContext } from '../src/result.ts';
+import type { FileFact } from '../src/result-files.ts';
 import { SAMPLE_RUN, SAMPLE_RUN_DIR, sampleResult } from '@better-effect/zf-testkit';
 
 const BODY = `${SAMPLE_RUN_DIR}/bodies/reply.md`;
 
 function contextOf(state: WorkState, size = 100): ResultContext {
-  const fact: FileFact = { kind: 'ok', size, real: BODY };
+  const fact: FileFact = { kind: 'ok', size };
   return {
     runId: SAMPLE_RUN,
     state,

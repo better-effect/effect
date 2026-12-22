@@ -19,6 +19,7 @@ import type {
   EffectEnd,
   EffectInput,
   Eligibility,
+  PushPlan,
   ReleaseOutcome,
 } from '../effect-types.ts';
 import { runEffects } from '../effects.ts';
@@ -45,7 +46,14 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import type { FakeFiles, FakeGit, FakeLog, GitSeed, FakeTracker } from '@better-effect/zf-testkit';
+import type {
+  FakeFiles,
+  FakeGit,
+  FakeLog,
+  FilesSeed,
+  GitSeed,
+  FakeTracker,
+} from '@better-effect/zf-testkit';
 
 export const CLAIM_ID = 900;
 export const LOGIN = 'octo';
@@ -83,6 +91,26 @@ export interface BenchSeed {
   readonly threads?: Readonly<Record<number, number>>;
   readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>>;
   readonly decisions?: Readonly<Record<number, string>>;
+  readonly push?: PushPlan | 'none';
+  readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
+  readonly otherIssues?: readonly IssueSnapshot[];
+  readonly authors?: Readonly<Record<number, string>>;
+}
+
+function filesSeedOf(state: DirectorState, seed: BenchSeed): FilesSeed {
+  return seed.special === undefined ? { state } : { state, special: seed.special };
+}
+
+function issuesOf(seed: BenchSeed, state: WorkState): readonly IssueSnapshot[] {
+  return [
+    sampleIssue({ labels: seed.labels ?? [`stage:${state}`], ...seed.issue }),
+    ...(seed.otherIssues ?? []),
+  ];
+}
+
+function pushPlanOf(seed: BenchSeed): { readonly push?: PushPlan } {
+  if (seed.push === 'none') return {};
+  return { push: seed.push ?? { kind: 'gated', sha: seed.git?.head ?? SAMPLE_SHA } };
 }
 
 export function claimComment(id = CLAIM_ID, owner = SAMPLE_RUN, stage = 'plan'): TrackerComment {
@@ -192,13 +220,14 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     ...base,
     slots: [sampleSlot({ phase: 'finishing', run: runRecord })],
   };
-  const files = fakeFiles({ state: initial });
+  const files = fakeFiles(filesSeedOf(initial, seed));
   const cell = stateCell(files.state, initial);
   const tracker = fakeTracker(
     {
       repository: SAMPLE_REPOSITORY,
       login: LOGIN,
-      issues: [sampleIssue({ labels: seed.labels ?? [`stage:${state}`], ...seed.issue })],
+      issues: issuesOf(seed, state),
+      authors: seed.authors,
       pulls: seed.pulls ?? [],
       pullLabels: seed.pullLabels,
       refs: seed.refs ?? [runRecord.claimRef],
@@ -278,6 +307,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     order,
     result,
     plan: releasePlan(result.effects, tableOf(), result),
+    ...pushPlanOf(seed),
   };
   return {
     deps,

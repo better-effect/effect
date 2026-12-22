@@ -5,6 +5,7 @@ import { checkStateOf, knownCheckWord } from '@better-effect/zf-model';
 import type {
   Blocker,
   CheckState,
+  EndedPull,
   ItemSnapshot,
   PullSnapshot,
   QueueState,
@@ -13,6 +14,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import type { IssueTrackerPort, MergeQueuePort, PullRequestPort } from '@better-effect/zf-ports';
+import { PULL_STATES } from '@better-effect/zf-process-rules';
 
 export { checkStateOf };
 export type { CheckState };
@@ -72,20 +74,30 @@ function pullOf(tracker: PullRequestPort, number: number | undefined) {
     : all([viaRead('pull', tracker.pull(number)), viaRead('pull', tracker.pullComments(number))]);
 }
 
+function endedOf(
+  tracker: PullRequestPort,
+  input: SnapshotInput,
+): Op<EndedPull | undefined, SnapshotUnreadable> {
+  if (input.pull !== undefined || !PULL_STATES.includes(input.state)) return none<EndedPull>();
+  return viaRead('pull', tracker.endedPullOf(`issue-${String(input.issue)}`));
+}
+
 export function readSnapshot(
   tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
   input: SnapshotInput,
 ): Op<ItemView, SnapshotUnreadable> {
   return op<{ errors: SnapshotUnreadable }>('read-snapshot')(async (ctx) => {
-    const [issue, comments, blockers, pulled, queue] = await ctx.use(
+    const pullNumber = input.pull;
+    const [issue, comments, blockers, pulled, queue, ended] = await ctx.use(
       all([
         viaRead('issue', tracker.issue(input.issue)),
         viaRead('issue', tracker.comments(input.issue)),
         viaRead('dependencies', tracker.dependencies(input.issue)),
-        pullOf(tracker, input.pull),
-        input.state === 'merge' && input.pull !== undefined
-          ? viaRead('queue-state', tracker.queueState(input.pull))
+        pullOf(tracker, pullNumber),
+        input.state === 'merge' && pullNumber !== undefined
+          ? viaRead('queue-state', tracker.queueState(pullNumber))
           : none<QueueState>(),
+        endedOf(tracker, input),
       ]),
     );
     const [pull, pullComments] = pulled;
@@ -95,6 +107,7 @@ export function readSnapshot(
         issue,
         issueComments: comments.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt)),
         pull: pull ?? undefined,
+        ...(ended === undefined ? {} : { endedPull: ended }),
         pullComments: (pullComments ?? []).toSorted((a, b) =>
           a.createdAt.localeCompare(b.createdAt),
         ),

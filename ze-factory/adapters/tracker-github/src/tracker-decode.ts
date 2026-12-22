@@ -4,6 +4,7 @@ import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
   BodyHistory,
+  CreatedIssue,
   IssueRef,
   IssueSnapshot,
   PullCheck,
@@ -195,6 +196,45 @@ export function toPull(row: unknown, trust: AuthorTrust): PullBase | undefined {
     headSha,
     headRepository: headRepositoryOf(head),
     trusted: trustedOf(row, trust),
+    ...mergedAtOf(row),
+  };
+}
+
+function mergedAtOf(row: Row): { readonly mergedAt?: string; readonly closedAt?: string } {
+  const merged = textField(row, 'merged_at');
+  const closed = textField(row, 'closed_at');
+  return {
+    ...(merged === undefined ? {} : { mergedAt: merged }),
+    ...(closed === undefined ? {} : { closedAt: closed }),
+  };
+}
+
+export interface ListedPull {
+  readonly number: number;
+  readonly state: 'open' | 'closed' | 'merged';
+  readonly closedAt: string;
+  readonly mergedAt?: string;
+  readonly headRepository: string;
+}
+
+function listedState(text: string | undefined): ListedPull['state'] | undefined {
+  if (text === 'OPEN') return 'open';
+  if (text === 'CLOSED') return 'closed';
+  return text === 'MERGED' ? 'merged' : undefined;
+}
+
+export function toListedPull(row: unknown): ListedPull | undefined {
+  if (!isRecord(row)) return undefined;
+  const number = numberField(row, 'number');
+  const state = listedState(textField(row, 'state'));
+  if (number === undefined || state === undefined) return undefined;
+  const merged = textField(row, 'mergedAt');
+  return {
+    number,
+    state,
+    closedAt: textOrEmpty(row, 'closedAt'),
+    headRepository: textOrEmpty(row, 'headRepository'),
+    ...(merged === undefined ? {} : { mergedAt: merged }),
   };
 }
 
@@ -329,6 +369,20 @@ export function toBlocker(row: unknown): Blocker | undefined {
     number,
     open: row['state'] === 'open',
     labels: namesOf(row, 'labels', 'name'),
+  };
+}
+
+export function toCreatedIssue(row: unknown): CreatedIssue | undefined {
+  if (!isRecord(row)) return undefined;
+  const number = numberField(row, 'number');
+  const createdAt = textField(row, 'created_at');
+  if (number === undefined || createdAt === undefined) return undefined;
+  return {
+    number,
+    title: textOrEmpty(row, 'title'),
+    state: row['state'] === 'closed' ? 'closed' : 'open',
+    body: textOrEmpty(row, 'body'),
+    createdAt,
   };
 }
 

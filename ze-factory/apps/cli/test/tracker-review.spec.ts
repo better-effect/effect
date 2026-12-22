@@ -25,6 +25,16 @@ function failureOf<A>(result: Result<A, TrackerError>): TrackerError {
 
 const THREAD = (id: string): string => `${JSON.stringify({ id })}\n`;
 
+const COMMENT = (id: number, body: string, association = 'OWNER', login = 'alice'): string =>
+  `${JSON.stringify({
+    id,
+    body,
+    user: { login },
+    author_association: association,
+    created_at: '2026-12-18T10:00:00Z',
+    html_url: `https://github.com/octo/repo/issues/1#issuecomment-${String(id)}`,
+  })}\n`;
+
 describe('tracker review reads: unit tests generated from this BDD description: Given a stub gh, When the runner reads the unresolved review threads and the review decision of a PR, or the newest question number, Then it counts the threads of every page, passes the decision through, takes the highest Q number of the question queue, the decision issue titles and the recent question comments, and fails with a class instead of counting an unreadable answer as zero', () => {
   let folder = '';
 
@@ -125,7 +135,7 @@ describe('tracker review reads: unit tests generated from this BDD description: 
       questionRules(
         '- Q7 waits\n- Q12 waits\n',
         'Q9: pick a name\nQ31: a late one\n',
-        '"## Q28: a comment"\nQUESTION Q15 text\n',
+        `${COMMENT(1, '## Q28: a comment')}${COMMENT(2, 'QUESTION Q15 text')}`,
       ),
     );
     expect(valueOf(await portOn(gh.command).newestQuestion(730)({}))).toBe(31);
@@ -138,7 +148,11 @@ describe('tracker review reads: unit tests generated from this BDD description: 
 
   it('[TRV-09] words that only look like a question number are not counted, and no number is zero (invalid)', async () => {
     const gh = stubbed(
-      questionRules('QUESTION text, FAQ12, q44, Q-5, Q\n', 'no number here\n', ''),
+      questionRules(
+        'QUESTION text, FAQ12, q44, Q-5, Q\n',
+        'no number here\n',
+        COMMENT(3, 'QUESTION text, FAQ12, q44, Q-5, Q'),
+      ),
     );
     expect(valueOf(await portOn(gh.command).newestQuestion(730)({}))).toBe(0);
   });
@@ -154,5 +168,20 @@ describe('tracker review reads: unit tests generated from this BDD description: 
       { match: ['api', '--paginate'], stderr: 'HTTP 502: Bad Gateway', exit: 1 },
     ]);
     expect(failureOf(await portOn(comments.command).newestQuestion(730)({})).class).toBe('outage');
+  });
+
+  it('[TRV-11] a question or answer comment of an author who is no member, owner or collaborator is never counted, and an ANSWER of a trusted author is (invalid)', async () => {
+    const gh = stubbed(
+      questionRules(
+        '- Q7 waits\n',
+        '',
+        `${COMMENT(4, 'QUESTION Q999 text', 'NONE', 'mallory')}${COMMENT(5, '## Q888: bump', 'CONTRIBUTOR', 'eve')}${COMMENT(6, 'ANSWER (owner, 2026-12-18): Q12 is settled', 'MEMBER', 'bob')}`,
+      ),
+    );
+    expect(valueOf(await portOn(gh.command).newestQuestion(730)({}))).toBe(12);
+    const outsiders = stubbed(
+      questionRules('- Q7 waits\n', '', COMMENT(7, 'QUESTION Q999 text', 'FIRST_TIMER', 'x')),
+    );
+    expect(valueOf(await portOn(outsiders.command).newestQuestion(730)({}))).toBe(7);
   });
 });

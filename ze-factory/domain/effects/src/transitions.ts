@@ -8,6 +8,7 @@ import type {
 } from '@better-effect/zf-process-rules';
 import type { ResultProblem } from '@better-effect/zf-work-order';
 import { swapEvidenceProblem, notWorkerRows } from '@better-effect/zf-process-rules';
+import { outcomeProblems } from './outcome-rules.ts';
 
 export {
   allowedEffectsOf,
@@ -270,9 +271,14 @@ export function checkSequence(
   effects: readonly ResultEffect[],
   t: TransitionTable,
   r: Outcome,
+  state: WorkState,
 ): readonly ResultProblem[] {
   const plan = releasePlan(effects, t, r);
-  const problems = [...countProblems(effects), ...orderProblems(effects, plan)];
+  const problems = [
+    ...countProblems(effects),
+    ...orderProblems(effects, plan),
+    ...outcomeProblems(effects, t, r, state),
+  ];
   if (
     plan.row?.reason !== undefined &&
     r.releaseReason !== undefined &&

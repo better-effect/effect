@@ -11,7 +11,7 @@ function seedOf(stderr: string): FinishSeed {
   return {
     state: 'green',
     effects: [{ kind: 'push' }],
-    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    result: { outcome: 'handed-off', releaseReason: 'waiting' },
     rules: [
       { match: ['git', 'rev-list'] },
       { match: ['node', 'clean-room'], output: { code: 2, stderr } },

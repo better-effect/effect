@@ -1,5 +1,12 @@
 import { describe, expect, it } from '@rstest/core';
-import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import {
+  finishBench,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
+  prepareFiles,
+  runFinish,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import { run } from '@better-effect/kernel';
 import { roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
@@ -33,7 +40,7 @@ function completedSeed(patch: FinishSeed = {}): FinishSeed {
 
 async function started(seed: FinishSeed): Promise<FinishBench> {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed);
+  await prepareFiles(bench, seed, GREEN_READY_BODIES);
   return bench;
 }
 
@@ -82,7 +89,7 @@ describe('finish end of the harness: unit tests generated from this BDD descript
       'build-lint  1.0s  FAIL\naffected  1.0s  ok\nrepository  1.0s  ok\nno-stubs  1.0s  ok';
     const bench = await started({
       state: 'green',
-      effects: [{ kind: 'push' }],
+      effects: GREEN_HANDOFF,
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }, { match: ['git', 'rev-list'] }],
     });

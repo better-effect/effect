@@ -11,6 +11,8 @@ import {
   WORKTREE,
   finishBench,
   memoryPasses,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
   prepareFiles,
   runFinish,
 } from '../src/testkit/finish-bench.ts';
@@ -46,7 +48,7 @@ function rules(delay?: number): readonly ExecRule[] {
 function pushSeed(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'green',
-    effects: [{ kind: 'push' }],
+    effects: GREEN_HANDOFF,
     result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules: rules(),
     git: {
@@ -59,7 +61,7 @@ function pushSeed(patch: FinishSeed = {}): FinishSeed {
 
 async function started(seed: FinishSeed): Promise<FinishBench> {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed);
+  await prepareFiles(bench, seed, GREEN_READY_BODIES);
   return bench;
 }
 
@@ -199,7 +201,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     bench.flags.stopped = true;
     const end = await finished;
     expect(eventsOf(log, 'heavy-dropped')).toBe(1);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
     expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').toContain(
       'cause: stopped-by-a-person',
@@ -219,13 +221,13 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     await until(() => eventsOf(log, 'heavy-queued') === 2);
     await DEFAULT_CLOCK.sleep(HOLD_MS);
     expect(eventsOf(log, 'heavy-dropped')).toBe(0);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
     blocker.free();
     await blocker.ended;
     const end = await finished;
     expect(eventsOf(log, 'heavy-dropped')).toBe(0);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
-    expect(bench.git.pushes).toHaveLength(1);
+    expect(bench.git.shaPushes).toHaveLength(1);
   });
 
   it('[FIN-64] a stop now keeps the gate job that already runs: it ends by itself, the gates then stop and nothing is pushed (valid)', async () => {
@@ -239,7 +241,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     expect(eventsOf(log, 'heavy-ended')).toBe(1);
     expect(eventsOf(log, 'heavy-dropped')).toBe(0);
     expect(eventsOf(log, 'heavy-queued')).toBe(1);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
     expect(bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '').toContain(
       'cause: stopped-by-a-person',
@@ -284,7 +286,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     expect(ends.map((end) => end.kind)).toStrictEqual(['ok', 'ok']);
     expect(seen.peak).toBe(1);
     expect(seen.active).toBe(0);
-    expect(benches.map((bench) => bench.git.pushes.length)).toStrictEqual([1, 1]);
+    expect(benches.map((bench) => bench.git.shaPushes.length)).toStrictEqual([1, 1]);
     expect(eventsOf(log, 'heavy-started')).toBe(eventsOf(log, 'heavy-ended'));
     expect(eventsOf(log, 'heavy-started')).toBeGreaterThanOrEqual(6);
   });
@@ -311,7 +313,7 @@ describe('finish gating: unit tests generated from this BDD description: Given a
     );
     expect(ends.map((end) => end.kind)).toStrictEqual(['ok', 'ok']);
     expect(seen.peak).toBe(1);
-    expect(benches.map((bench) => bench.git.pushes.length)).toStrictEqual([1, 1]);
+    expect(benches.map((bench) => bench.git.shaPushes.length)).toStrictEqual([1, 1]);
   });
 
   it('[FIN-66] two slots that finish together with width 1 never overlap their clean-room commands, because the gate says the clean room is heavy (valid)', async () => {

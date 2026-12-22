@@ -25,12 +25,15 @@ export type SelfCheck =
     }
   | { readonly kind: 'could-not-run'; readonly lines: readonly string[] };
 
+const SELF_CHECK_NOT_CLEAN = 1;
 const SELF_ARG = '--self';
 const TRACKED_ARG = '--tracked-only';
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const NOT_READY: readonly string[] = Object.freeze(['not-clean', 'could-not-run']);
 const CLEAN_REASONS: readonly ReleaseReason[] = Object.freeze(['done', 'handoff']);
 const REVIEW_STAGES: readonly string[] = Object.freeze(['red-review', 'code-review']);
+const NOT_CLEAN_HEAD = Object.freeze(/^worker-report: not clean\b/u);
+const EXIT_LINE_MAX = 200;
 const NOTE = Object.freeze(/^worker-report: (?!not clean\b|clean\b)\S/u);
 const BROKEN = Object.freeze(/^ {2}git: \S/u);
 const UNPUSHED = Object.freeze(/^ {2}commits not pushed: (\d+)$/u);
@@ -80,13 +83,33 @@ function uncleanOf(raw: readonly string[]): Unclean | undefined {
   };
 }
 
+function firstLineOf(text: string, pattern?: RegExp): string | undefined {
+  return text
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => line !== '' && (pattern === undefined || pattern.test(line)));
+}
+
+function crashedOf(code: number, stdout: string, stderr: string): SelfCheck {
+  const first =
+    firstLineOf(`${stdout}\n${stderr}`, NOTE) ?? firstLineOf(stderr) ?? firstLineOf(stdout);
+  const tail = first === undefined ? '' : `: ${first.slice(0, EXIT_LINE_MAX)}`;
+  return { kind: 'could-not-run', lines: [`self-check exited ${String(code)}${tail}`] };
+}
+
 function notCleanOf(code: number, stdout: string, stderr: string): SelfCheck {
-  const raw = reportLines(`${stdout}\n${stderr}`);
+  const text = `${stdout}\n${stderr}`;
+  const raw = reportLines(text);
+  const reported = text.split(/\r?\n/u).some((line) => NOT_CLEAN_HEAD.test(line));
+  const unclean = uncleanOf(raw);
+  if (code !== SELF_CHECK_NOT_CLEAN || (!reported && unclean === undefined)) {
+    return crashedOf(code, stdout, stderr);
+  }
   const lines = raw.map((line) => line.trim());
   return {
     kind: 'not-clean',
     lines: lines.length > 0 ? lines : [`the self-check exited ${String(code)} and printed nothing`],
-    unclean: uncleanOf(raw),
+    unclean,
   };
 }
 
@@ -111,6 +134,7 @@ export function selfCheck(d: FinishDeps, run: RunRecord): Op<SelfCheck> {
 export function selfCheckText(check: SelfCheck, commits: number): string {
   if (check.kind === 'clean') return 'clean';
   if (check.kind === 'no-worktree') return 'no worktree';
+  if (check.kind === 'could-not-run') return `could not run: ${check.lines.join('; ')}`;
   const unpushed = commits > 0 ? `; commits not pushed: ${String(commits)}` : '';
   return `not clean: ${check.lines.join('; ')}${unpushed}`;
 }

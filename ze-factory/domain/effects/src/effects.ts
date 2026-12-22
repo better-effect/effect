@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { entryFor, readLedger } from '@better-effect/zf-state';
+import { entryFor } from '@better-effect/zf-state';
+import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
@@ -8,14 +9,15 @@ import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
 import { threadsOnce } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
-import { upfront } from './effect-upfront.ts';
-import { currentRun, gathered, oneEffect, precheck } from './effect-step.ts';
+import { snapshotUnreadable, upfront } from './effect-upfront.ts';
+import { headReceipt } from './effect-push-plan.ts';
+import { currentRun, gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
 
 export { readBack } from './effect-back.ts';
-export { readLedger } from '@better-effect/zf-state';
+export { readLedger } from './ledger-safe.ts';
 export { ownershipGate } from './effect-own.ts';
 export { retryLine } from './effect-retry.ts';
 export { isGuarded } from './effect-step.ts';
@@ -27,6 +29,7 @@ export type {
   EffectEnd,
   EffectInput,
   Eligibility,
+  PushPlan,
   ReleaseOutcome,
 } from './effect-types.ts';
 
@@ -130,14 +133,23 @@ function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
     const lost = await ctx.use(gateBefore(d, currentRun(d, given), start));
     if (lost !== undefined) return stop(lost);
     const g = await ctx.use(gathered(d, given));
+    if (g === undefined) return stop(snapshotUnreadable(start));
     const resolved = await ctx.use(resolveEffects(d, given, start, g));
     logResolved(d, given.slot, resolved);
     const i: EffectInput = { ...given, plan: resolved.plan };
     const threads = await ctx.use(
-      threadsOnce(d, resolved.effects, i.run.pull ?? g?.snapshot.pull?.number),
+      threadsOnce(d, resolved.effects, i.run.pull ?? g.snapshot.pull?.number),
     );
     const refused = await ctx.use(upfront(d, i, resolved.effects, g, threads));
     return { end: refused, i, effects: resolved.effects, start, threads };
+  });
+}
+
+function skipPush(step: Step): Op<void, StateError> {
+  return op<{ errors: StateError }>('skip-push')(async (ctx) => {
+    const mine = entryFor(step.ledger, step.index);
+    const receipt = mine.done?.receipt ?? (await ctx.use(headReceipt(step.d, step.i)));
+    await ctx.use(landedEntry(step, receipt, mine.done === undefined));
   });
 }
 
@@ -154,6 +166,10 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       const run = currentRun(d, i);
       const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
       const step: Step = { d, i, index, effect, ledger, run, threads };
+      if (effect.kind === 'push' && i.push?.kind === 'nothing-to-push') {
+        await ctx.use(skipPush(step));
+        continue;
+      }
       const before = await ctx.use(beforeEffect(step, released));
       if (before.end !== undefined) return before.end;
       released = before.released;
