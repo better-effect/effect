@@ -135,6 +135,7 @@ export interface Steps {
   claimForFreeSlots: (input: {
     readonly now: number;
     readonly exclude: readonly string[];
+    readonly keepGoing?: () => boolean;
   }) => Op<ClaimTick, StateError>;
   startBeat: (input: {
     readonly claimed: Claimed;

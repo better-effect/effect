@@ -27,7 +27,7 @@ import { heavyQueueOf } from './loop-heavy.ts';
 import { startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
-  claimStep,
+  launchClaim,
   healthStep,
   launchJobs,
   launchTelemetry,
@@ -185,7 +185,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
-    await task.use(claimStep(context, memory));
+    launchClaim(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);
     launchTelemetry(context, memory);

@@ -8,7 +8,7 @@ import { dropBeat } from './loop-memory.ts';
 
 const DEFECT_CAUSE = 100;
 
-export function problemOf(result: Result<void, StateError>): string | undefined {
+export function problemOf(result: Result<unknown, StateError>): string | undefined {
   switch (result.kind) {
     case 'ok':
     case 'aborted':
@@ -47,7 +47,7 @@ function abandonRun(context: LoopContext, memory: LoopMemory, key: string): Op<v
   });
 }
 
-function stateBroken(context: LoopContext): Op<boolean> {
+export function stateBroken(context: LoopContext): Op<boolean> {
   return op('slot-probe-state')(async (task) => {
     const probe = await task.use(settle(context.cell.update((state) => ({ ...state }))));
     return probe.kind !== 'ok';

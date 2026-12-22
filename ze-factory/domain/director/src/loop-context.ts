@@ -157,6 +157,7 @@ export interface LoopMemory {
   telemetry: TelemetryCache | undefined;
   telemetryTask: Task<void, never> | undefined;
   jobsTask: Task<void, never> | undefined;
+  claimTask: Task<void, never> | undefined;
   missedTicks: number;
   coreDownSince: number | undefined;
   silentSaid: boolean;
@@ -225,6 +226,7 @@ export function newMemory(): LoopMemory {
     telemetry: undefined,
     telemetryTask: undefined,
     jobsTask: undefined,
+    claimTask: undefined,
     missedTicks: 0,
     coreDownSince: undefined,
     silentSaid: false,

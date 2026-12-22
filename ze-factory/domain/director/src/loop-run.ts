@@ -65,10 +65,13 @@ export async function settleWithin(
   clock: Clock,
   ms: number,
 ): Promise<readonly string[]> {
-  const live = [...memory.tasks.values()];
+  const live = [
+    ...memory.tasks.values(),
+    ...(memory.claimTask === undefined ? [] : [memory.claimTask]),
+  ];
   if (live.length === 0) return [];
   await raced(memory, clock, Promise.allSettled(live.map(async (task) => task.done)), ms);
-  return [...memory.tasks.keys()];
+  return [...memory.tasks.keys(), ...(memory.claimTask === undefined ? [] : ['claim'])];
 }
 
 async function stopStartBeat(memory: LoopMemory, clock: Clock): Promise<void> {
@@ -107,6 +110,7 @@ export function finishAll(
     const running = await settleWithin(memory, clock, SETTLE_LIMIT_MS);
     if (running.length > 0) {
       abortTasks(memory, 'end');
+      memory.claimTask?.abort('end');
       const left = await settleWithin(memory, clock, ABORT_WAIT_MS);
       if (left.length > 0) log.event({ event: 'tasks-left', detail: { keys: [...left] } });
     }
