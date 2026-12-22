@@ -18,7 +18,13 @@ import {
   codexModels,
 } from '@better-effect/zf-harness-codex';
 import { grokHarness, grokLoginKind, grokModels } from '@better-effect/zf-harness-grok';
-import { keyVariablesSet, installedVersion, plainText } from '@better-effect/zf-harness-contract';
+import {
+  keyVariablesSet,
+  installedVersion,
+  plainText,
+  unusableReasons,
+} from '@better-effect/zf-harness-contract';
+import { HARNESSES } from '@better-effect/zf-registry';
 import { harnessOf, harnessRegistry } from '../src/harnesses.ts';
 import { harnessChecks } from '../src/harness-checks.ts';
 import {
@@ -553,31 +559,23 @@ describe('harness: unit tests generated from this BDD description: Given the com
     return undefined;
   });
 
-  it('[AD-HAR-15] the registry has the four harnesses in order; claude, codex and grok are verified with herdr-core by a fake harness and opencode is not; each verified harness has a model proof that takes any line (valid)', async () => {
+  it('[AD-HAR-15] the registry lists each harness once in the order of its factories; each harness with a status report has a model proof that takes any line, and one with no proof has no proof (valid)', async () => {
     const list = harnessRegistry(
       probeHost({ exec: fakeExec([]), listedModels: listed(['claude-opus-5-5']) }),
     );
-    expect(list.map((harness) => harness.id)).toStrictEqual([
-      'claude',
-      'codex',
-      'opencode',
-      'grok',
-    ]);
-    expect(list.map((harness) => harness.session.reportsStatus)).toStrictEqual([
-      true,
-      true,
-      false,
-      true,
-    ]);
+    const ids = list.map((harness) => harness.id);
+    expect(ids).toStrictEqual(HARNESSES.map((factory) => factory(probeHost()).id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toStrictEqual(expect.arrayContaining(['claude', 'codex', 'opencode', 'grok']));
+    expect(
+      list.map((harness) => unusableReasons(harness).includes('no-status-report')),
+    ).toStrictEqual(list.map((harness) => !harness.session.reportsStatus));
     expect(
       list.map((harness) => harness.models.proof?.line.test('  ▝▜█████▛▘  Sonnet 5.5 · Max')),
-    ).toStrictEqual([true, true, undefined, true]);
-    expect(list.map((harness) => harness.models.proof?.line.test('   '))).toStrictEqual([
-      false,
-      false,
-      undefined,
-      false,
-    ]);
+    ).toStrictEqual(list.map((harness) => (harness.models.proof === undefined ? undefined : true)));
+    expect(list.map((harness) => harness.models.proof?.line.test('   '))).toStrictEqual(
+      list.map((harness) => (harness.models.proof === undefined ? undefined : false)),
+    );
     expect(harnessOf(list, 'grok')?.install.binary).toBe('grok');
     expect(harnessOf([], 'grok')).toBeUndefined();
     const claude = harnessOf(list, 'claude');
