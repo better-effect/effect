@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from '@rstest/core';
-import { listenSignals } from '../src/airlocks/signals.ts';
+import { FORCE_AFTER, listenSignals } from '../src/airlocks/signals.ts';
 
 describe('signals: unit tests generated from this BDD description: Given the listeners, When signals come, Then they are counted and never acted on', () => {
   it('[ADSG-01] SIGINT and SIGTERM are counted apart', () => {
@@ -46,5 +46,28 @@ describe('signals: unit tests generated from this BDD description: Given the lis
     expect(target.listenerCount('SIGTERM')).toBe(0);
     target.emit('SIGINT');
     expect(port.counts()).toStrictEqual({ sigint: 0, sigterm: 0 });
+  });
+
+  it('[ADSG-19] the fourth signal runs the force hook once, and a fifth signal runs nothing more (exceptional)', () => {
+    const target = new EventEmitter();
+    let forced = 0;
+    const port = listenSignals(target, {
+      force: {
+        after: FORCE_AFTER,
+        run: () => {
+          forced += 1;
+        },
+      },
+    });
+    target.emit('SIGINT');
+    target.emit('SIGTERM');
+    target.emit('SIGHUP');
+    expect(forced).toBe(0);
+    target.emit('SIGINT');
+    expect(forced).toBe(1);
+    target.emit('SIGINT');
+    expect(forced).toBe(1);
+    expect(port.counts()).toStrictEqual({ sigint: 3, sigterm: 2 });
+    expect(FORCE_AFTER).toBe(4);
   });
 });

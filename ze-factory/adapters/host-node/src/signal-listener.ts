@@ -8,6 +8,12 @@ export interface SignalTarget {
   readonly off: (name: SignalName, handler: () => void) => unknown;
 }
 
+export interface SignalHooks {
+  readonly force?: { readonly after: number; readonly run: () => void };
+}
+
+export const FORCE_AFTER = 4;
+
 export interface SignalListener extends SignalPort {
   readonly close: () => void;
 }
@@ -18,7 +24,10 @@ export const WATCHED_SIGNALS: readonly SignalName[] = Object.freeze([
   'SIGHUP',
 ]);
 
-export function listenSignals(target: SignalTarget = process): SignalListener {
+export function listenSignals(
+  target: SignalTarget = process,
+  hooks: SignalHooks = {},
+): SignalListener {
   const seen = { sigint: 0, sigterm: 0 };
   let waiting: (() => void)[] = [];
   const handlers = new Map<SignalName, () => void>();
@@ -33,6 +42,9 @@ export function listenSignals(target: SignalTarget = process): SignalListener {
       const wake = waiting;
       waiting = [];
       for (const resolve of wake) resolve();
+      if (hooks.force !== undefined && seen.sigint + seen.sigterm === hooks.force.after) {
+        hooks.force.run();
+      }
     };
   for (const name of WATCHED_SIGNALS) {
     const handler = handlerOf(name);

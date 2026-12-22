@@ -78,7 +78,7 @@ export interface StopNowReport {
   readonly live: readonly LiveClaim[];
 }
 export interface EndReport {
-  readonly exit: 0 | 4;
+  readonly exit: 0 | 4 | 130;
   readonly endPosted: boolean;
   readonly lines: readonly string[];
 }
@@ -165,6 +165,7 @@ export interface Steps {
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
     readonly usageUnknown: number;
+    readonly hurry?: boolean;
   }) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
   healMainClone: (input: { readonly now: number }) => Op<HealOutcome>;

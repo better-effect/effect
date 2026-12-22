@@ -1,3 +1,4 @@
+import { timeout } from '@better-effect/core';
 import { op, settle } from '@better-effect/kernel';
 import type { Clock, Op, Scope } from '@better-effect/kernel';
 import type { StateError, EndReason } from '@better-effect/zf-model';
@@ -5,11 +6,14 @@ import type { LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 import { contain, problemOf } from './loop-contain.ts';
 import { runControlsOf } from './loop-memory.ts';
 import { KILL_GRACE_MS, TICK_MS } from '@better-effect/zf-model';
+import { HURRY_STEP_MS, liveClaimLine, runTable } from './stop-policy.ts';
 import type { EndReport, LiveClaim, RunControls } from './steps.ts';
 
 const PIPE_GRACE_MS = 600;
 export const SETTLE_LIMIT_MS = 30_000;
 export const ABORT_WAIT_MS = KILL_GRACE_MS + PIPE_GRACE_MS;
+export const HURRY_END_MS = 20_000;
+const HURRY_ABORT_WAIT_MS = 2_000;
 
 export function countOf(deps: LoopDeps): number {
   const counts = deps.signals.counts();
@@ -98,30 +102,53 @@ export function nextTick(scope: Scope<never, object>, deps: LoopDeps): Op<void> 
   });
 }
 
+async function awaitTasks(context: LoopContext, memory: LoopMemory, hurry: boolean): Promise<void> {
+  const { clock, log } = context.deps;
+  const running = await settleWithin(memory, clock, hurry ? KILL_GRACE_MS : SETTLE_LIMIT_MS);
+  if (running.length === 0) return;
+  abortTasks(memory, 'end');
+  memory.claimTask?.abort('end');
+  const left = await settleWithin(memory, clock, hurry ? HURRY_ABORT_WAIT_MS : ABORT_WAIT_MS);
+  if (left.length > 0) log.event({ event: 'tasks-left', detail: { keys: [...left] } });
+}
+
+function hurriedEnd(
+  memory: LoopMemory,
+  live: readonly LiveClaim[],
+  log: LoopDeps['log'],
+): EndReport {
+  log.event({ event: 'end-cut', detail: { limitMs: HURRY_END_MS } });
+  return {
+    exit: 130,
+    endPosted: false,
+    lines: [...runTable(memory.ledger), ...live.map(liveClaimLine)],
+  };
+}
+
 export function finishAll(
   context: LoopContext,
   memory: LoopMemory,
   reason: EndReason,
   live: readonly LiveClaim[],
+  hurry = false,
 ): Op<EndReport> {
   return op('loop-end-all')(async (task) => {
     const { clock, log } = context.deps;
+    const startedAt = clock.now();
     await stopStartBeat(memory, clock);
-    const running = await settleWithin(memory, clock, SETTLE_LIMIT_MS);
-    if (running.length > 0) {
-      abortTasks(memory, 'end');
-      memory.claimTask?.abort('end');
-      const left = await settleWithin(memory, clock, ABORT_WAIT_MS);
-      if (left.length > 0) log.event({ event: 'tasks-left', detail: { keys: [...left] } });
-    }
-    return task.use(
-      context.steps.endAll({
-        reason,
-        ledger: memory.ledger,
-        live,
-        runs: controlsOf(memory),
-        usageUnknown: memory.usageUnknown.size,
-      }),
+    await awaitTasks(context, memory, hurry);
+    const ending = context.steps.endAll({
+      reason,
+      ledger: memory.ledger,
+      live,
+      runs: controlsOf(memory),
+      usageUnknown: memory.usageUnknown.size,
+      ...(hurry ? { hurry } : {}),
+    });
+    if (!hurry) return task.use(ending);
+    const cut = await task.use(
+      settle(timeout(ending, Math.max(HURRY_STEP_MS, HURRY_END_MS - (clock.now() - startedAt)))),
     );
+    return cut.kind === 'ok' ? cut.value : hurriedEnd(memory, live, log);
   });
 }

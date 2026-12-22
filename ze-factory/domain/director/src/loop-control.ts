@@ -54,7 +54,9 @@ function stopNowStep(context: LoopContext, memory: LoopMemory): Op<DirectorEnd, 
     );
     abortTasks(memory, 'stop now');
     const reason = reasonOf(memory.signal);
-    const end = await task.use(finishAll(context, memory, reason, report.live));
+    const end = await task.use(
+      finishAll(context, memory, reason, report.live, report.exit === 130),
+    );
     return ended(reason, report.exit ?? end.exit, end.lines);
   });
 }

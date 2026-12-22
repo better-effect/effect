@@ -20,6 +20,7 @@ export const CLEAR_BUDGET_MS = 60_000;
 export const RELEASE_BUDGET_MS = 120_000;
 export const RELEASE_REPEAT_MS = 10_000;
 export const SIGNAL_POLL_MS = 250;
+export const HURRY_STEP_MS = 5_000;
 export const FAILED_WINDOW_MS = 1_800_000;
 export const FAILED_LIMIT = 6;
 export const SLOT_FAILED_LIMIT = 3;

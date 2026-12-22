@@ -5,6 +5,7 @@ import { CORE_LABELS, endedText, isoOf, RUN_FILES } from '@better-effect/zf-mode
 import type { StateError, EndReason, SlotRecord } from '@better-effect/zf-model';
 import {
   CLEAR_BUDGET_MS,
+  HURRY_STEP_MS,
   SIGNAL_POLL_MS,
   endLineInputOf,
   exitCodeOf,
@@ -12,6 +13,7 @@ import {
   runTable,
 } from './stop-policy.ts';
 import { leaseLeftLine, pressEscape, releaseJobLeases } from './stop-jobs.ts';
+import type { LeaseLeft } from './stop-jobs.ts';
 import type { StopPorts } from './stop-ports.ts';
 import { isReleased, releaseWithin } from './stop-release.ts';
 import type { EndReport, LiveClaim, RunControls, RunSummary, StopNowReport } from './steps.ts';
@@ -187,6 +189,41 @@ function releaseLeft(ports: StopPorts, runs: RunControls): Op<readonly LiveClaim
   });
 }
 
+function leasesReleased(ports: StopPorts): Op<readonly LeaseLeft[]> {
+  return op('stop-leases-released')(async (ctx) => {
+    const released = await ctx.use(settle(releaseJobLeases(ports, { escPasses: true })));
+    if (released.kind === 'ok') return released.value;
+    ports.log.event({ event: 'stop-lease-release-failed' });
+    return [];
+  });
+}
+
+function paced<A>(
+  ports: StopPorts,
+  input: { readonly name: string; readonly hurry: boolean; readonly fallback: A },
+  step: Op<A>,
+): Op<A> {
+  return op('stop-paced')(async (ctx) => {
+    if (!input.hurry) return ctx.use(step);
+    const done = await ctx.use(settle(timeout(step, HURRY_STEP_MS)));
+    if (done.kind === 'ok') return done.value;
+    ports.log.event({ event: 'stop-end-step-cut', detail: { step: input.name } });
+    return input.fallback;
+  });
+}
+
+function liveOf(
+  ports: StopPorts,
+  input: { readonly live: readonly LiveClaim[]; readonly runs: RunControls },
+  hurry: boolean,
+): Op<readonly LiveClaim[]> {
+  return op('stop-live-of')(async (ctx) => {
+    if (!hurry) return [...input.live, ...(await ctx.use(releaseLeft(ports, input.runs)))];
+    const known = new Set(input.live.map((claim) => claim.ref));
+    return [...input.live, ...unreleasedClaims(ports).filter((claim) => !known.has(claim.ref))];
+  });
+}
+
 export function endAll(
   ports: StopPorts,
   input: {
@@ -195,15 +232,25 @@ export function endAll(
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
     readonly usageUnknown: number;
+    readonly hurry?: boolean;
   },
 ): Op<EndReport> {
   return op('stop-end-all')(async (ctx) => {
-    const live = [...input.live, ...(await ctx.use(releaseLeft(ports, input.runs)))];
-    const released = await ctx.use(settle(releaseJobLeases(ports, { escPasses: true })));
-    if (released.kind !== 'ok') ports.log.event({ event: 'stop-lease-release-failed' });
-    const leftLeases = released.kind === 'ok' ? released.value : [];
-    const posted = await ctx.use(postEnd(ports, { ...input, live }));
-    await ctx.use(sessionsStopped(ports));
+    const hurry = input.hurry === true;
+    const live = await ctx.use(liveOf(ports, input, hurry));
+    const leftLeases = await ctx.use(
+      paced(ports, { name: 'leases', hurry, fallback: [] }, leasesReleased(ports)),
+    );
+    const posted = await ctx.use(
+      paced(
+        ports,
+        { name: 'end-line', hurry, fallback: false },
+        postEnd(ports, { ...input, live }),
+      ),
+    );
+    await ctx.use(
+      paced(ports, { name: 'sessions', hurry, fallback: undefined }, sessionsStopped(ports)),
+    );
     await ctx.use(settleState(ports));
     const lines = [
       ...runTable(input.ledger),

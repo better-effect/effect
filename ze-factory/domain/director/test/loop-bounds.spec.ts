@@ -23,7 +23,7 @@ describe('loop bounds: unit tests generated from this BDD description: Given tas
         sendOrder: () => op('stuck-send')(async () => new Promise<never>(never)),
         stopNow: () => {
           stoppedAt = parts.clock.now();
-          return done({ exit: 130, live: [] });
+          return done({ exit: undefined, live: [] });
         },
         endAll: () => {
           endedAt.push(parts.clock.now());

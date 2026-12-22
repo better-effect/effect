@@ -1,3 +1,4 @@
+import { writeSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
@@ -11,6 +12,7 @@ import {
   attemptLedger,
   execOf,
   directorFiles,
+  FORCE_AFTER,
   fileLanes,
   LANE_STALE_MS,
   listenSignals,
@@ -51,6 +53,16 @@ function workerEntry(resolve: (specifier: string) => string): string {
 
 function isAlive(pid: number): boolean {
   return settleSync(() => process.kill(pid, 0)).kind === 'ok';
+}
+
+function forceEnd(): void {
+  settleSync(() =>
+    writeSync(
+      2,
+      'contribute: the fourth signal ends the runner now. Claims stay live until their lease ends.\n',
+    ),
+  );
+  settleSync(() => process.kill(process.pid, 'SIGKILL'));
 }
 
 async function write(stream: NodeJS.WriteStream, text: string): Promise<void> {
@@ -120,7 +132,7 @@ function entryOf(): Op<number, ContributeExit> {
       if (end.kind === 'done') {
         return end.code === 0 ? 0 : ctx.fail(new ContributeExit({ code: end.code, line: '' }));
       }
-      const signals = listenSignals();
+      const signals = listenSignals(process, { force: { after: FORCE_AFTER, run: forceEnd } });
       const otel = otelEntry((specifier) => import.meta.resolve(specifier));
       const loopFiles = filesFor(
         end.plan.config.scratchFolder,
