@@ -75,9 +75,9 @@ describe('the preflight gate: unit tests generated from this BDD description: Gi
       PR_NUMBER: '7',
     });
     const without = await gate();
-    expect(
-      without.s.exec.calls.find((call) => call.args[0] === 'preflight')?.env,
-    ).not.toHaveProperty('PR_NUMBER');
+    const plain = without.s.exec.calls.find((call) => call.args[0] === 'preflight')?.env;
+    expect(plain).not.toHaveProperty('PR_NUMBER');
+    expect(typeof plain?.['PREFLIGHT_STATE']).toBe('string');
   });
 
   it('[GPF-06] a missing preflight tool or config in the main clone ends the gates before the run, and a usage line is a refusal (exceptional)', async () => {

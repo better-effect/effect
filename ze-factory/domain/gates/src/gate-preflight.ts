@@ -220,7 +220,8 @@ function withAffectedOk(groups: readonly GroupLine[]): readonly GroupLine[] {
 }
 
 function preflightEnvOf(g: Gate): Environment {
-  return g.i.pull === undefined ? {} : { PR_NUMBER: String(g.i.pull.number) };
+  const state = { PREFLIGHT_STATE: g.i.state };
+  return g.i.pull === undefined ? state : { ...state, PR_NUMBER: String(g.i.pull.number) };
 }
 
 function shapeFault(g: Gate, ran: Ran, parsed: readonly GroupLine[]): Step | undefined {
