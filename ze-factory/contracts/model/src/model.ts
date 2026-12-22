@@ -90,7 +90,7 @@ export type EndReason =
 export type StopKind = 'none' | 'drain' | 'now';
 export type LoginKind = 'subscription' | 'api-key' | 'none' | 'unknown';
 export type AgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'unknown';
-export type Independence = 'cross-vendor' | 'same-vendor' | 'granted';
+export type { Independence } from './independence.ts';
 export type FailureClass = (typeof FAILURE_CLASSES)[number];
 export type RetryBudget = Readonly<Record<FailureClass, number>>;
 export type ExitCode = 0 | 1 | 2 | 3 | 4 | 5 | 130;

@@ -15,6 +15,7 @@ import {
   stampOf,
   startIDOf,
 } from '../src/model.ts';
+import { INDEPENDENCE_LEVELS, isIndependence } from '../src/independence.ts';
 
 const TEN_OCLOCK = Date.UTC(2026, 11, 18, 10, 0, 0);
 
@@ -108,5 +109,18 @@ describe('model: unit tests generated from this BDD description: Given a login, 
     );
     expect(runIDOfFolder('/r/scratch/other')).toBeUndefined();
     expect(runIDOfFolder('')).toBeUndefined();
+  });
+
+  it('[ADM-20] isIndependence accepts the four levels, waived included (valid)', () => {
+    expect(INDEPENDENCE_LEVELS).toEqual(['cross-vendor', 'same-vendor', 'granted', 'waived']);
+    for (const level of INDEPENDENCE_LEVELS) expect(isIndependence(level)).toBe(true);
+    expect(isIndependence('waived')).toBe(true);
+  });
+
+  it('[ADM-21] isIndependence refuses an unknown word, an empty text and undefined (invalid)', () => {
+    expect(isIndependence('none')).toBe(false);
+    expect(isIndependence('Waived')).toBe(false);
+    expect(isIndependence('')).toBe(false);
+    expect(isIndependence(undefined)).toBe(false);
   });
 });

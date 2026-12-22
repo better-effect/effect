@@ -1,4 +1,5 @@
 import {
+  INDEPENDENCE_LEVELS,
   WORK_STATE_NAMES,
   checkSchema,
   choice,
@@ -32,7 +33,7 @@ const FACTS = Object.freeze(
     failedChecks: listOf(text()),
     runningChecks: whole(),
     frozenSha: orNull('string'),
-    independence: choice(['cross-vendor', 'same-vendor', 'granted', null]),
+    independence: choice([...INDEPENDENCE_LEVELS, null]),
     blockers: listOf(record({ number: whole(), decision: flag() })),
     continues: orNullRecord({ runId: text(), step: text(), head: text() }),
   }),

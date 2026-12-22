@@ -9,6 +9,7 @@ export type {
   Details,
 } from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
+export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
 export {
   BLOCKED_DIALOG_RUNNING,
   DIRECTOR_SIDE_CAUSES,
