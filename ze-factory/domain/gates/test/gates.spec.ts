@@ -731,22 +731,4 @@ describe('sessionPushCheck: unit tests generated from this BDD description: Give
     git.failNext('ownCommits', 'fatal');
     expect(await run(sessionPushCheck(git, input))).toStrictEqual({ kind: 'ok', value: undefined });
   });
-
-  it('[ADWK-11] the preflight gate still runs pnpm preflight while commands.preflight is unread (exceptional: pins no behaviour change)', async () => {
-    const { result, s } = await gate({
-      input: {
-        commands: {
-          redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
-          cleanRoom: ['node', 'clean-room', '{mainClone}'],
-          cacheFolder: '.nx/cache',
-          preflight: ['pnpm', 'run', 'other-preflight'],
-          frozenPaths: ['\\.snap$'],
-        },
-      },
-    });
-    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
-    const calls = s.exec.calls.map((call) => [call.command, ...call.args].join(' '));
-    expect(calls).toContain('pnpm preflight');
-    expect(calls.some((line) => line.includes('other-preflight'))).toBe(false);
-  });
 });

@@ -17,10 +17,6 @@ export interface GroupLine {
   readonly seconds: number;
   readonly ok: boolean;
 }
-export type PreflightVerdict =
-  | { readonly kind: 'pass' | 'red-check' }
-  | { readonly kind: 'fail'; readonly group: string };
-
 export const PREFLIGHT_GROUPS: readonly string[] = Object.freeze([
   'build-lint',
   'affected',
@@ -70,34 +66,22 @@ export function parsePreflight(stdout: string): readonly GroupLine[] {
   });
 }
 
-function groupVerdict(
-  state: 'red' | 'green',
-  name: string,
-  line: GroupLine | undefined,
-  expectedRedFailures: boolean,
-): 'ok' | 'red-check' | 'fail' {
-  if (line?.ok === true || (state === 'red' && name === 'no-stubs')) return 'ok';
-  const expected = state === 'red' && name === 'affected' && expectedRedFailures;
-  return expected && line !== undefined ? 'red-check' : 'fail';
+export interface PreflightVerdict {
+  readonly missing: readonly string[];
+  readonly failing: readonly string[];
 }
 
 export function preflightVerdict(
   state: 'red' | 'green',
   groups: readonly GroupLine[],
-  expectedRedFailures: boolean,
 ): PreflightVerdict {
-  let redCheck = false;
-  for (const name of PREFLIGHT_GROUPS) {
-    const found = groupVerdict(
-      state,
-      name,
-      groups.find((group) => group.name === name),
-      expectedRedFailures,
-    );
-    if (found === 'fail') return { kind: 'fail', group: name };
-    redCheck ||= found === 'red-check';
-  }
-  return { kind: redCheck ? 'red-check' : 'pass' };
+  const named = new Set(groups.map((line) => line.name));
+  return {
+    missing: PREFLIGHT_GROUPS.filter((name) => !named.has(name)),
+    failing: groups
+      .filter((line) => !line.ok && !(state === 'red' && line.name === 'no-stubs'))
+      .map((line) => line.name),
+  };
 }
 
 export function groupLogOf(stdout: string, group: string): string {
@@ -132,7 +116,6 @@ export function doubledGroups(lines: readonly GroupLine[]): readonly string[] {
   return [...doubled];
 }
 
-export const PREFLIGHT_COMMAND: readonly string[] = Object.freeze(['pnpm', 'preflight']);
 export const VOCABULARY_COMMAND: readonly string[] = Object.freeze([
   'pnpm',
   'nx',
@@ -153,7 +136,6 @@ export const RED_LINT_TYPES_COMMAND: readonly string[] = Object.freeze([
 ]);
 export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>>> = Object.freeze({
   vocabulary: VOCABULARY_COMMAND,
-  preflight: PREFLIGHT_COMMAND,
   'red-lint-types': RED_LINT_TYPES_COMMAND,
 });
 

@@ -2,11 +2,12 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
-import { faultOf, toolFault } from './gate-fault.ts';
+import type { Environment } from '@better-effect/zf-model';
+import { faultOf, missingToolFault, refusalOf, toolFault } from './gate-fault.ts';
+import { mainCloneCommandOf } from './main-clone-command.ts';
 import { followUp, runOf } from './gate-run.ts';
 import type { Gate, Ran } from './gate-run.ts';
 import {
-  PREFLIGHT_COMMAND,
   PREFLIGHT_LOG_DIR,
   changedLintFailedIn,
   changedLintRanIn,
@@ -100,22 +101,40 @@ function withAffectedOk(groups: readonly GroupLine[]): readonly GroupLine[] {
   return groups.map((line) => (line.name === AFFECTED_GROUP ? { ...line, ok: true } : line));
 }
 
+function preflightEnvOf(g: Gate): Environment {
+  return g.i.pull === undefined ? {} : { PR_NUMBER: String(g.i.pull.number) };
+}
+
+function shapeFault(g: Gate, ran: Ran, parsed: readonly GroupLine[]): Step | undefined {
+  const [doubled] = doubledGroups(parsed);
+  if (doubled !== undefined) {
+    return toolFault('preflight', `the preflight log holds two lines of the group ${doubled}`);
+  }
+  if (parsed.length === 0)
+    return refusalOf('preflight', ran) ?? toolFault('preflight', 'printed no group line');
+  const [missing] = preflightVerdict(g.i.state, parsed).missing;
+  if (missing !== undefined) return toolFault('preflight', `the group ${missing} printed no line`);
+  return ran.code !== 0 && parsed.every((line) => line.ok)
+    ? toolFault('preflight', `preflight exited with ${String(ran.code)} but every group passed`)
+    : undefined;
+}
+
 export function preflight(g: Gate): Op<Step> {
   return op('gate-preflight')(async (ctx) => {
-    const ran = await ctx.use(runOf(g, 'preflight', PREFLIGHT_COMMAND, { heavy: true }));
+    const made = await ctx.use(mainCloneCommandOf(g.i.commands.preflight, g.i, g.d.exists));
+    if (made.kind === 'missing') return missingToolFault('preflight', made.path);
+    const ran = await ctx.use(
+      runOf(g, 'preflight', made.command, { heavy: true, env: preflightEnvOf(g) }),
+    );
     const fault = faultOf('preflight', ran);
     if (fault !== undefined) return fault;
     const parsed = parsePreflight(ran.stdout);
-    const [doubled] = doubledGroups(parsed);
-    if (doubled !== undefined) {
-      return toolFault('preflight', `the preflight log holds two lines of the group ${doubled}`);
-    }
-    if (parsed.length === 0) return toolFault('preflight', 'printed no group line');
+    const shaped = shapeFault(g, ran, parsed);
+    if (shaped !== undefined) return shaped;
     const refused = await ctx.use(affectedStep(g, ran, parsed));
     if (refused !== undefined) return refused;
-    const groups = withAffectedOk(parsed);
-    const verdict = preflightVerdict(g.i.state, groups, false);
-    if (verdict.kind === 'fail') return ctx.use(groupFailure(g, ran, verdict.group));
+    const [failing] = preflightVerdict(g.i.state, withAffectedOk(parsed)).failing;
+    if (failing !== undefined) return ctx.use(groupFailure(g, ran, failing));
     if (await ctx.use(lintMissing(g))) return followUp('preflight', LINT_NOT_RUN, [ran.log]);
     return { kind: 'ok' };
   });

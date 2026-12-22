@@ -44,13 +44,19 @@ describe('config keys trustedLogins, preflight and frozenPaths: unit tests gener
     });
   });
 
-  it('[AD-CLI-91] the repository config gives trustedLogins [], preflight pnpm preflight and the four frozen patterns (valid)', () => {
+  it('[AD-CLI-91] the repository config gives trustedLogins [], the preflight tool and config of the main clone and the four frozen patterns (valid)', () => {
     const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
     const found = decodeConfig(readFileSync(file, 'utf8'));
     expect(found.kind).toBe('ok');
     if (found.kind !== 'ok') return;
     expect(found.value.trustedLogins).toStrictEqual([]);
-    expect(found.value.preflight).toStrictEqual(['pnpm', 'preflight']);
+    expect(found.value.preflight).toStrictEqual([
+      'node',
+      '--conditions=@better-effect/source',
+      '{mainClone}/packages/tools/preflight/src/main.ts',
+      '--config',
+      '{mainClone}/tools/config/preflight/preflight.json',
+    ]);
     expect(found.value.frozenPaths).toStrictEqual(REPOSITORY_FROZEN);
     const own = decodeConfig(
       JSON.stringify({

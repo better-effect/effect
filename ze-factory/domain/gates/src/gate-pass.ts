@@ -26,6 +26,7 @@ export interface PassKey {
 export interface PassConfigInput {
   readonly state: 'red' | 'green';
   readonly expectedRedFailures: boolean;
+  readonly commands: { readonly preflight: Command };
 }
 
 export const CACHED_GATES: readonly GateName[] = Object.freeze([
@@ -52,7 +53,7 @@ export function modulesHashOf(text: string): string {
 }
 
 export function passConfigOf(gate: GateName, input: PassConfigInput): string | undefined {
-  const command = GATE_COMMANDS[gate];
+  const command = gate === 'preflight' ? input.commands.preflight : GATE_COMMANDS[gate];
   if (command === undefined || !CACHED_GATES.includes(gate)) return undefined;
   return configHashOf(
     command,

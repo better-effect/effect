@@ -17,6 +17,7 @@ const VERDICT_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>
   'clean-room': CLEAN_ROOM_VERDICT,
   'red-scope': RED_SCOPE_VERDICT,
 });
+const PREFLIGHT_USAGE: Readonly<RegExp> = Object.freeze(/^preflight: usage: .*$/mu);
 const NX_TASK_LINE: Readonly<RegExp> = Object.freeze(/^(?:Failed tasks:|\s*✖\s+nx run )/mu);
 
 export function toolFault(gate: GateName, why: string): Step {
@@ -42,13 +43,19 @@ export function faultOf(gate: GateName, ran: Ran): Step | undefined {
   }
 }
 
-function refusedStep(gate: GateName, ran: Ran): Step | undefined {
-  if (gate !== 'clean-room' && gate !== 'red-scope') return undefined;
-  if (ran.code === 0 || VERDICT_LINE[gate].test(ran.stdout)) return undefined;
-  const line = USAGE_LINE[gate].exec(ran.stdout)?.[0];
+function usageFault(gate: GateName, line: string | undefined): Step | undefined {
   return line === undefined
     ? undefined
     : toolFault(gate, `refused the command line of the agent-director (${line.trim()})`);
+}
+
+export function refusalOf(gate: GateName, ran: Ran): Step | undefined {
+  if (ran.code === 0) return undefined;
+  if (gate === 'preflight') return usageFault(gate, PREFLIGHT_USAGE.exec(ran.stdout)?.[0]);
+  if (gate !== 'clean-room' && gate !== 'red-scope') return undefined;
+  return VERDICT_LINE[gate].test(ran.stdout)
+    ? undefined
+    : usageFault(gate, USAGE_LINE[gate].exec(ran.stdout)?.[0]);
 }
 
 export function verdictLess(gate: GateName, ran: Ran): Step {
@@ -59,7 +66,7 @@ export function verdictLess(gate: GateName, ran: Ran): Step {
     .slice(-TAIL_LINES)
     .join(' | ');
   return (
-    refusedStep(gate, ran) ??
+    refusalOf(gate, ran) ??
     toolFault(
       gate,
       `exited with ${String(ran.code)} and printed no verdict line; last lines: ${tail}`,
