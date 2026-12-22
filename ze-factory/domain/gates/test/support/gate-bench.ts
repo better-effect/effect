@@ -139,6 +139,7 @@ export function setup(s: Setup = {}): Made {
     state: 'green',
     slot: 'mbp-worker-1',
     issue: 3570,
+    frozenSha: undefined,
     runID: 'run-1',
     worktree: WORKTREE,
     mainClone: SAMPLE_MAIN_CLONE,

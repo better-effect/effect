@@ -34,6 +34,7 @@ export interface GateInput {
   readonly state: 'red' | 'green';
   readonly slot: string;
   readonly issue: number;
+  readonly frozenSha: string | undefined;
   readonly runID: string;
   readonly worktree: string;
   readonly mainClone: string;

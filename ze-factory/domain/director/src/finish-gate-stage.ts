@@ -103,7 +103,7 @@ export const gates: Stage = (a, held) =>
     const outcome = await ctx.use(
       runGates(
         gateDepsOf(a, held, { runner, tally }),
-        gateInputOf(a.d, a.result, held, state, pull),
+        gateInputOf(a.d, a.result, held, state, pull, a.order.facts.frozenSha),
       ),
     );
     await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));

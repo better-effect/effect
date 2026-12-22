@@ -5,7 +5,7 @@ import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import { faultOf, missingToolFault, nxFailedIn, toolFault, verdictLess } from './gate-fault.ts';
-import { hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
+import { frozenPaths, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
@@ -111,29 +111,21 @@ function redScope(g: Gate, head: string): Op<Step> {
   });
 }
 
+const STEPS: Readonly<Record<GateName, (g: Gate, head: string) => Op<Step>>> = Object.freeze({
+  'clean-tree': (g) => cleanTree(g),
+  'has-commits': (g) => hasCommits(g),
+  'remote-moved': (g) => remoteMoved(g),
+  'main-merge': (g) => mainMerge(g),
+  'frozen-paths': (g) => frozenPaths(g),
+  preflight: (g) => preflight(g),
+  'red-lint-types': (g) => plain(g, 'red-lint-types', RED_LINT_TYPES_COMMAND),
+  'clean-room': (g) => cleanRoom(g),
+  'red-scope': (g, head) => redScope(g, head),
+  vocabulary: (g) => plain(g, 'vocabulary', VOCABULARY_COMMAND),
+});
+
 function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
-  switch (name) {
-    case 'clean-tree':
-      return cleanTree(g);
-    case 'has-commits':
-      return hasCommits(g);
-    case 'remote-moved':
-      return remoteMoved(g);
-    case 'main-merge':
-      return mainMerge(g);
-    case 'preflight':
-      return preflight(g);
-    case 'red-lint-types':
-      return plain(g, name, RED_LINT_TYPES_COMMAND);
-    case 'clean-room':
-      return cleanRoom(g);
-    case 'red-scope':
-      return redScope(g, head);
-    case 'vocabulary':
-      return plain(g, name, VOCABULARY_COMMAND);
-    default:
-      return name satisfies never;
-  }
+  return STEPS[name](g, head);
 }
 
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {

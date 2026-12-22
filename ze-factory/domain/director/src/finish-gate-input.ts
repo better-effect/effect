@@ -26,11 +26,13 @@ export function gateInputOf(
   held: Held,
   state: 'red' | 'green',
   pull: GateInput['pull'],
+  frozenSha: string | null,
 ): GateInput {
   return {
     state,
     slot: held.slot.slot,
     issue: held.run.issue,
+    frozenSha: frozenSha ?? undefined,
     runID: held.run.runId,
     worktree: held.run.worktree?.path ?? '',
     mainClone: d.mainClone,

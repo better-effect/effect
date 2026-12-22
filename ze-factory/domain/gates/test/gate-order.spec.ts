@@ -78,6 +78,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       'has-commits',
       'remote-moved',
       'main-merge',
+      'frozen-paths',
       'clean-room',
       'vocabulary',
       'preflight',

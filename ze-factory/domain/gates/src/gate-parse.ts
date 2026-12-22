@@ -6,6 +6,7 @@ export type GateName =
   | 'has-commits'
   | 'remote-moved'
   | 'main-merge'
+  | 'frozen-paths'
   | 'preflight'
   | 'red-lint-types'
   | 'clean-room'
@@ -53,6 +54,7 @@ export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
         'has-commits',
         'remote-moved',
         'main-merge',
+        'frozen-paths',
         'clean-room',
         'vocabulary',
         'preflight',

@@ -1,4 +1,4 @@
-import { op } from '@better-effect/kernel';
+import { op, settleSync } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import { toolFault } from './gate-fault.ts';
@@ -106,6 +106,45 @@ export function mainMerge(g: Gate): Op<Step> {
     return followUp(
       'main-merge',
       `Your branch conflicts with main in: ${namesOf(merge.value.files)}. Merge origin/main into your worktree (git -C ${g.i.worktree} merge --no-edit origin/main), resolve each file, run the tests of the files, then write the result again.`,
+    );
+  });
+}
+
+function compiled(patterns: readonly string[]): readonly RegExp[] | undefined {
+  const found: RegExp[] = [];
+  for (const source of patterns) {
+    const made = settleSync(() => new RegExp(source, 'u'));
+    if (made.kind !== 'ok') return undefined;
+    found.push(made.value);
+  }
+  return found;
+}
+
+function linesOf(text: string): readonly string[] {
+  return text.split(/\r?\n/u).filter((line) => line.trim() !== '');
+}
+
+export function frozenPaths(g: Gate): Op<Step> {
+  return op('gate-frozen-paths')(async (ctx) => {
+    const { frozenSha } = g.i;
+    if (frozenSha === undefined) return { kind: 'ok' };
+    const patterns = compiled(g.i.commands.frozenPaths);
+    if (patterns === undefined)
+      return toolFault('frozen-paths', 'a frozen path pattern is no regular expression');
+    const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
+    if (head.kind === 'failed') return failed(`git: ${head.error.message}`);
+    const since = await ctx.use(attempt(g.d.git.changedFiles(frozenSha, head.value, [])));
+    const branch = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
+    if (since.kind === 'failed') return toolFault('frozen-paths', since.error.message);
+    if (branch.kind === 'failed') return toolFault('frozen-paths', branch.error.message);
+    const own = new Set(linesOf(branch.value));
+    const touched = since.value.filter(
+      (file) => own.has(file) && patterns.some((pattern) => pattern.test(file)),
+    );
+    if (touched.length === 0) return { kind: 'ok' };
+    return followUp(
+      'frozen-paths',
+      `GREEN changed frozen paths since the RED commit ${short(frozenSha)}: ${namesOf(touched)}. Undo each change. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
     );
   });
 }
