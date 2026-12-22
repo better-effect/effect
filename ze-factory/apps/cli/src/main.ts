@@ -17,6 +17,8 @@ import {
   directorFiles,
   guardedConsole,
   FORCE_AFTER,
+  ignoreHangups,
+  listenCrashes,
   fileLanes,
   LANE_STALE_MS,
   listenSignals,
@@ -134,6 +136,9 @@ function entryOf(): Op<number, ContributeExit> {
       const signals = listenSignals(process, {
         onQuiet: (name) => {
           CONSOLE.quiet(name);
+        },
+        onIgnored: (name) => {
+          log.event({ event: 'sighup-ignored', detail: { signal: name } });
         },
         force: { after: FORCE_AFTER, run: forceEnd },
       });
@@ -266,5 +271,9 @@ if (roleOf(env, argv.slice(2)) === 'supervisor') {
     mainOptions(),
   );
 } else {
+  listenCrashes(process, (event, detail) => {
+    REPORT_LOG.event({ event, detail });
+  });
+  if (roleOf(env, argv.slice(2)) === 'child') ignoreHangups(process);
   runMain(entryOf(), mainOptions());
 }

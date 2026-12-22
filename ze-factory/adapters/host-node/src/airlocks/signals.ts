@@ -1,5 +1,6 @@
 export {
   FORCE_AFTER,
+  ignoreHangups,
   listenSignals,
   listenSupervisorSignals,
   WATCHED_SIGNALS,

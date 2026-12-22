@@ -10,6 +10,7 @@ export interface SignalTarget {
 
 export interface SignalHooks {
   readonly onQuiet?: (name: 'SIGHUP' | 'SIGTERM') => void;
+  readonly onIgnored?: (name: 'SIGHUP') => void;
   readonly force?: { readonly after: number; readonly run: () => void };
 }
 
@@ -31,15 +32,22 @@ export function listenSignals(
 ): SignalListener {
   const seen = { sigint: 0, sigterm: 0 };
   let waiting: (() => void)[] = [];
+  let hangupSaid = false;
   const handlers = new Map<SignalName, () => void>();
   const handlerOf =
     (name: SignalName): (() => void) =>
     () => {
+      if (name === 'SIGHUP') {
+        hooks.onQuiet?.(name);
+        if (!hangupSaid) hooks.onIgnored?.(name);
+        hangupSaid = true;
+        return;
+      }
       if (name === 'SIGINT') {
         seen.sigint += 1;
       } else {
         seen.sigterm += 1;
-        hooks.onQuiet?.(name);
+        hooks.onQuiet?.('SIGTERM');
       }
       const wake = waiting;
       waiting = [];
@@ -114,5 +122,13 @@ export function listenSupervisorSignals(
       handlers.clear();
       wake();
     },
+  };
+}
+
+export function ignoreHangups(target: SignalTarget): () => void {
+  const ignore = (): void => undefined;
+  target.on('SIGHUP', ignore);
+  return () => {
+    target.off('SIGHUP', ignore);
   };
 }

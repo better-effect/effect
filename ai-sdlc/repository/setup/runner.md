@@ -21,7 +21,7 @@
 - `setup`: `pnpm contribute --setup` It asks each question again.
 - `dry-run`: `pnpm contribute --dry-run` The checks of the machine, the pick and the checks before a claim. It takes the lock like a start, so it refuses to run while a runner runs. It prints the work orders that it would make, writes nothing to the tracker and starts no session.
 - `status`: `pnpm contribute --status` It prints each slot of this machine with its run, its item and its phase.
-- `stop`: `pnpm contribute --stop` From another terminal: no new pick, and each running run ends by itself. A first `ctrl+c` in the terminal of the runner does the same. SIGTERM and SIGHUP do the same. After SIGHUP the runner writes its console lines to the event log.
+- `stop`: `pnpm contribute --stop` From another terminal: no new pick, and each running run ends by itself. A first `ctrl+c` in the terminal of the runner does the same. SIGTERM does the same. SIGHUP does not stop the runner: it goes on and writes its console lines to the event log.
 - `stop-now`: `pnpm contribute --stop now` Each run stops now and releases its claim with the reason `stopped`. A second `ctrl+c` does the same. A third one ends the runner within 20 seconds and names each claim that can still be live.
 - `start-with-items`: `pnpm contribute --first <n>[,<n>]` The runner takes these items first, when a slot may work them.
 - `start-limited`: `pnpm contribute --only <n>[,<n>] --max-items <n> --max-items-per-slot <n> --max-minutes <n> --max-prs <n>` Each flag works alone too. `--max-prs` opens no new pull request after n, and the runner goes on. `--only` is the allow list of the pick.
