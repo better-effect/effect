@@ -257,7 +257,7 @@ function prepareInPlace(
   const { path } = placed;
   return op('room-prepare-in-place')(async (ctx) => {
     const done = await ctx.use(
-      prepareWorktree(prepare.exec, ask.files, { ...prepare.input, worktree: path }),
+      prepareWorktree(prepare.exec, ask.files, { ...prepare.input, worktree: path, git }),
     );
     if (done.kind === 'stopped') return { kind: 'stopped', path };
     if (done.kind === 'failed') {

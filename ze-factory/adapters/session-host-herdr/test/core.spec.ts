@@ -9,11 +9,12 @@ import type { HerdrPort } from '../src/herdr-port.ts';
 import { result, rpcError, scriptedCore, KNOWN_PROGRAMS, valueOf } from '@better-effect/zf-testkit';
 import type { Scripted, Sent } from '@better-effect/zf-testkit';
 
+const INSTANCE = 'inst-a';
 const OURS = {
   name: 's1',
   address: 't1',
   state: 'live',
-  labels: { ad: 'agent-director', 'ad-slot': 's1' },
+  labels: { ad: 'agent-director', 'ad-slot': 's1', 'ad-instance': INSTANCE },
   foreground: { pid: 5, name: 'zsh', argv: ['zsh', '-l'], cwd: '/repo' },
   status: null,
   turn: 0,
@@ -45,6 +46,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
       command: options.command ?? ['hc'],
       exec: scripted.exec,
       harnessOf: KNOWN_PROGRAMS,
+      instance: INSTANCE,
       ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
     });
     return { port, sent: scripted.sent };
@@ -85,6 +87,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
       labels: {
         ad: 'agent-director',
         'ad-slot': 's1',
+        'ad-instance': INSTANCE,
         'ad-summary': 'free',
         where: 's1 model',
       },
@@ -112,6 +115,7 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
       command: [],
       exec: scriptedCore(() => ({ kind: 'exec-error', reason: 'not-installed' })).exec,
       harnessOf: KNOWN_PROGRAMS,
+      instance: 'test-instance',
     });
     expect((await failureOf(empty.version())).code).toBe('not-installed');
     const late = rigged(() => ({ kind: 'exec-error', reason: 'timeout' }));
@@ -177,6 +181,42 @@ describe('herdr-core adapter: unit tests generated from this BDD description: Gi
     expect(
       sent.filter((line) => line.method === 'terminal.get').map((line) => line.params),
     ).toStrictEqual([{ terminal: 's1' }, { terminal: 's1' }, { terminal: 's1' }]);
+  });
+
+  it('[AD-HRC-16] send, keys, label and place to a terminal of another runner instance fail with not_ours and write nothing (invalid; safety)', async () => {
+    const other = { ...OURS, labels: { ...OURS.labels, 'ad-instance': 'inst-b' } };
+    const { port, sent } = rigged(() => result(other));
+    for (const failure of [
+      await failureOf(port.send('s1', 'hi')),
+      await failureOf(port.keys('s1', ['esc'])),
+      await failureOf(port.label('s1', { a: 'b' })),
+      await failureOf(port.place('s1', 'sp1')),
+    ]) {
+      expect(failure.code).toBe('not_ours');
+      expect(failure.unwritten).toBe(true);
+    }
+    expect(writes(sent)).toStrictEqual([]);
+    expect(sent.map((line) => line.method)).toStrictEqual([
+      'terminal.get',
+      'terminal.get',
+      'terminal.get',
+      'terminal.get',
+    ]);
+  });
+
+  it('[AD-HRC-17] a terminal of the director with no instance label is accepted once and gets the label before the write (exceptional)', async () => {
+    const old = { ...OURS, labels: { ad: 'agent-director', 'ad-slot': 's1' } };
+    const { port, sent } = rigged((line) =>
+      line.method === 'terminal.get' ? result(old) : result({ turn: 1 }),
+    );
+    valueOf(await runOp(port.send('s1', 'hello')));
+    expect(
+      sent.map((line) => [line.method, line.params['labels'] ?? line.params['text']]),
+    ).toStrictEqual([
+      ['terminal.get', undefined],
+      ['terminal.label', { 'ad-instance': INSTANCE }],
+      ['terminal.send', 'hello'],
+    ]);
   });
 
   it('[AD-HRC-09] send has a 90 000 ms limit, keys and open 30 000, the rest 20 000 or the given limit (valid)', async () => {

@@ -708,6 +708,27 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     ).toStrictEqual([[`${ROOT}/red-13`, false]]);
   });
 
+  it('[ADWT-100] an owned empty leftover with a rebase in progress is kept during a claim: no removal, the name stays taken and the next suffix is used (invalid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }], {
+      operations: { [PATH]: 'rebase-merge' },
+    });
+    const facts = await inputOf(git).read();
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect(facts.pruned).toBeUndefined();
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.taken.has('red-12')).toBe(true);
+    const plan = worktreePlan(facts);
+    expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-2');
+  });
+
+  it('[ADWT-101] a leftover whose operation state cannot be read is kept during a claim (exceptional)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    git.failNext('operationIn', 'fatal: broken');
+    const facts = await inputOf(git).read();
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect(facts.taken.has('red-12')).toBe(true);
+  });
+
   it('[ADWT-69] the start prune keeps an owned empty leftover that hides an edit behind an index flag, and still removes the others (invalid)', async () => {
     const hiding = worldOf(
       [
