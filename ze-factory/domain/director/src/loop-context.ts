@@ -26,6 +26,7 @@ import type {
   Exec,
   GitPort,
   HeavyLanes,
+  LaneGroup,
   Log,
   SignalPort,
   TrackerPort,
@@ -92,7 +93,7 @@ export interface LoopDeps {
   readonly cell?: StateCell;
   readonly board: (repository: string) => BoardSource;
   readonly attempts: AttemptLedgerOf;
-  readonly lanes: (width: number) => HeavyLanes;
+  readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
   readonly telemetry: TelemetryReaderOf;
   readonly token: () => Op<string, TrackerError>;
   readonly ghCalls?: () => number;

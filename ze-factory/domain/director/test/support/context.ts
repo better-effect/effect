@@ -63,7 +63,14 @@ export interface TestDeps {
 
 export function testHeavy(base: Pick<TestDeps, 'clock' | 'log'>): HeavyQueue {
   return heavyQueue(
-    { clock: base.clock, log: base.log, lanes: memoryLanes(1), pid: FAKE_PID, home: '/h' },
+    {
+      clock: base.clock,
+      log: base.log,
+      lanes: memoryLanes(1),
+      shortLanes: memoryLanes(1),
+      pid: FAKE_PID,
+      home: '/h',
+    },
     { width: 1, slowWaitMs: 60_000 },
   );
 }

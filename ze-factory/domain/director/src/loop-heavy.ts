@@ -10,15 +10,16 @@ export function heavyQueueOf(
   config: Pick<DirectorConfig, 'heavyQueue'>,
   deps: Pick<LoopDeps, 'clock' | 'log' | 'lanes' | 'host' | 'env'>,
 ): HeavyQueue {
-  const { width, slowWaitMinutes } = config.heavyQueue;
+  const { width, shortWidth, longGates, slowWaitMinutes } = config.heavyQueue;
   return heavyQueue(
     {
       clock: deps.clock,
       log: deps.log,
-      lanes: deps.lanes(width),
+      lanes: deps.lanes(width, 'long'),
+      shortLanes: deps.lanes(shortWidth, 'short'),
       pid: deps.host.pid,
       home: homeOf(deps.env, deps.host.userHome),
     },
-    { width, slowWaitMs: slowWaitMinutes * MS_PER_MINUTE },
+    { width, shortWidth, longGates, slowWaitMs: slowWaitMinutes * MS_PER_MINUTE },
   );
 }

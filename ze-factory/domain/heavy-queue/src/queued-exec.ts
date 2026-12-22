@@ -40,6 +40,7 @@ export function queuedExec(queue: HeavyQueue, owner: QueuedOwner, exec: Exec): E
       slot: owner.slot,
       issue: owner.issue,
       label: labelOf(input),
+      ...(input.gate === undefined ? {} : { gate: input.gate }),
     };
     const cancelled = (): boolean => owner.cancelled() || input.abort?.aborted === true;
     return op<{ errors: ExecError }>('queued-exec')(async (ctx) => {
