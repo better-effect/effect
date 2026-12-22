@@ -88,7 +88,6 @@ Attributes stay on. An attribute alone runs no code: a filter, a diff driver or 
 - A clone of the owner that holds a refused local key, for example `credential.helper`, `url.*.insteadOf`, `include.path` or the `filter.lfs.*` keys of `git lfs install --local`, stops every checked call, and the message names the key. The owner removes the key or moves it to the global config.
 - A remote that is not ssh or https on GitHub is refused.
 - A model can hide untracked work from every `status` and `strayStatus` of the runner with `*` in `info/exclude` of the common folder or with `core.excludesFile`. A failed run of another slot can then read as "no work", and a `worktree remove` without force deletes ignored files. Only an unconfined model can write that file, and the confined place closes it. The runner does not refuse it.
-- Left until the tail commit: the old `push` (the one with a refspec) now has the config check and the pinned network of `pushSha`, but it stays in the port until the callers use `pushSha`. `abortMerge` still runs `merge --abort` in a worktree of a model. Both go away with the gates that call them.
 - Each exec of the git adapter has its own time limit, and the host stops only the child that the exec started, with TERM and then KILL. The runner sends no signal to a process that it did not start.
 
 ## The proofs

@@ -21,16 +21,15 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
   it('[AGH-01] each merge mode starts with the pins and the hardened words and keeps its flags and the ref (valid)', async () => {
     const exec = lab.scripted();
     const git = gitPort({ mainClone: lab.main, exec });
-    for (const mode of ['ff-only', 'no-edit', 'no-commit-no-ff'] as const) {
+    for (const mode of ['ff-only', 'no-commit-no-ff'] as const) {
       expect((await git.merge(lab.wt, 'origin/issue-1', mode)({})).kind).toBe('ok');
     }
     const pin = lab.pinOf(lab.wt);
     expect(commandsOf(lab.verbsOf(exec))).toStrictEqual([
       [...pin, ...HARDENED_WORDS, 'merge', '--ff-only', 'origin/issue-1'],
-      [...pin, ...HARDENED_WORDS, 'merge', '--no-edit', 'origin/issue-1'],
       [...pin, ...HARDENED_WORDS, 'merge', '--no-commit', '--no-ff', 'origin/issue-1'],
     ]);
-    expect(lab.verbsOf(exec).map((call) => call.cwd)).toStrictEqual([lab.wt, lab.wt, lab.wt]);
+    expect(lab.verbsOf(exec).map((call) => call.cwd)).toStrictEqual([lab.wt, lab.wt]);
   });
 
   it('[AGH-02] standOn detaches with the hardened words (valid)', async () => {
@@ -94,12 +93,12 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
   });
 
   it('[AGH-05] a merge that fails without a conflict is a GitError, and a merge that prints a conflict answers conflict (invalid, exceptional)', async () => {
-    const key = lab.keyOf(lab.wt, 'merge', '--no-edit', 'origin/issue-1');
+    const key = lab.keyOf(lab.wt, 'merge', '--no-commit', '--no-ff', 'origin/issue-1');
     const failing = lab.scripted({ [key]: [1] });
     const result = await gitPort({ mainClone: lab.main, exec: failing }).merge(
       lab.wt,
       'origin/issue-1',
-      'no-edit',
+      'no-commit-no-ff',
     )({});
     expect(result.kind === 'failure' ? result.error : undefined).toBeInstanceOf(GitError);
     const conflicted = lab.scripted(
@@ -109,7 +108,7 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
     const answered = await gitPort({ mainClone: lab.main, exec: conflicted }).merge(
       lab.wt,
       'origin/issue-1',
-      'no-edit',
+      'no-commit-no-ff',
     )({});
     expect(answered.kind === 'ok' ? answered.value : undefined).toBe('conflict');
   });

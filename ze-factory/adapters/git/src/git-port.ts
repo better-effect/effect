@@ -18,16 +18,9 @@ import { fetchMethods } from './git-fetch.ts';
 import { remoteTools } from './git-network.ts';
 import type { GitNetwork } from './git-network.ts';
 import { listCommitsOf, mergeCheckOf } from './git-merge-check.ts';
-import { GIT_PUSH_LIMIT_MS, pushShaOf } from './git-push.ts';
+import { pushShaOf } from './git-push.ts';
 import { stageMethods } from './git-stage.ts';
-import {
-  ignoredOf,
-  isMissingFile,
-  linesOf,
-  processesOf,
-  sourceOf,
-  worktreesOf,
-} from './git-parse.ts';
+import { ignoredOf, isMissingFile, linesOf, processesOf, worktreesOf } from './git-parse.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
 import type { Exec, ExecOutput, GitPort, LocalBranch, ProcessEntry } from '@better-effect/zf-ports';
 
@@ -266,7 +259,6 @@ export function gitPort(input: GitInput): GitPort {
     op<{ errors: GitError }>('git-merge')(async (ctx) => {
       const flags = {
         'ff-only': ['--ff-only'],
-        'no-edit': ['--no-edit'],
         'no-commit-no-ff': ['--no-commit', '--no-ff'],
       }[mode];
       const args = ['merge', ...flags, ref];
@@ -279,31 +271,6 @@ export function gitPort(input: GitInput): GitPort {
         ? 'conflict'
         : ctx.fail(gitFailure(args, output.stderr, `exit ${String(output.code)}`));
     });
-  const push: GitPort['push'] = (cwd, refspec, env) =>
-    op<{ errors: GitError }>('git-push')(async (ctx) => {
-      await ctx.use(guard(cwd));
-      const target = await ctx.use(network.remote());
-      await ctx.use(
-        out({
-          args: ['push', '--no-recurse-submodules', target.url, refspec],
-          cwd,
-          env,
-          timeout: GIT_PUSH_LIMIT_MS,
-          network: target.words,
-        }),
-      );
-      const sha = trimmed(await ctx.use(out({ args: ['rev-parse', sourceOf(refspec)], cwd })));
-      const branch = /:refs\/heads\/(?<name>[^:]+)$/u.exec(refspec)?.groups?.['name'];
-      if (branch !== undefined) {
-        await ctx.use(
-          settle(
-            out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
-          ),
-        );
-      }
-      return sha;
-    });
-
   return {
     fetch,
     revParse,
@@ -312,7 +279,6 @@ export function gitPort(input: GitInput): GitPort {
     standOn,
     showFile,
     merge,
-    push,
     markWorktree: mark,
     readWorktreeMark: readMark,
     readWorktreeInstance: readInstance,
@@ -381,7 +347,6 @@ export function gitPort(input: GitInput): GitPort {
         if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, folder));
         await ctx.use(checkedInMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]));
       }),
-    abortMerge: (cwd) => map(out({ args: ['merge', '--abort'], cwd }), () => undefined),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),
     log: (cwd, range) =>

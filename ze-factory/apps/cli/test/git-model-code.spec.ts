@@ -60,7 +60,6 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
     await git.log(lab.wt, 'origin/main..HEAD')({});
     await git.ownCommits(lab.wt, 'origin/main')({});
     await git.restorePaths(lab.wt, ['a.txt'])({});
-    await git.abortMerge(lab.wt)({});
     await git.merge(lab.wt, 'origin/main', 'ff-only')({});
     await git.commonDir(lab.wt)({});
     await git.revParse('HEAD', lab.wt)({});
@@ -107,7 +106,6 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
         '--',
         'a.txt',
       ],
-      [...wtWords, 'merge', '--abort'],
       [...wtWords, 'merge', '--ff-only', 'origin/main'],
       [...HARDENED_WORDS, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
       [...wtWords, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
@@ -115,34 +113,20 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
     expect(lab.verbsOf(exec).every((call) => call.cwd === lab.wt)).toBe(true);
   });
 
-  it('[AGM-02] the push of the runner and the read of the pushed sha carry both words (valid)', async () => {
-    const wtWords = [...lab.pinOf(lab.wt), ...HARDENED_WORDS];
+  it('[AGM-02] every call of the push by sha runs in the main clone and carries the pins and both words (valid)', async () => {
     const exec = lab.scripted();
     const git = gitPort({
       mainClone: lab.main,
       exec,
       network: { kind: 'url', url: '/remote.git' },
     });
-    await git.push(lab.wt, 'HEAD:refs/heads/issue-1', {})({});
-    expect(lab.verbsOf(exec).map((call) => [call.cwd, ...call.args])).toStrictEqual([
-      [
-        lab.wt,
-        ...wtWords,
-        'push',
-        '--no-recurse-submodules',
-        '/remote.git',
-        'HEAD:refs/heads/issue-1',
-      ],
-      [lab.wt, ...wtWords, 'rev-parse', 'HEAD'],
-      [
-        lab.main,
-        ...lab.pinOf(lab.main),
-        ...HARDENED_WORDS,
-        'update-ref',
-        'refs/remotes/origin/issue-1',
-        '',
-      ],
-    ]);
+    await git.pushSha({ sha: 'a'.repeat(40), branch: 'issue-1' })({});
+    const calls = lab.verbsOf(exec);
+    const words = [...lab.pinOf(lab.main), ...HARDENED_WORDS];
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((call) => call.cwd === lab.main)).toBe(true);
+    expect(calls.every((call) => words.every((word) => call.args.includes(word)))).toBe(true);
+    expect(calls.some((call) => call.args.includes('push'))).toBe(true);
   });
 
   it('[AGM-03] a call in the main clone carries the hardened words too (valid)', async () => {

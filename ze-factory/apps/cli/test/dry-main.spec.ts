@@ -69,8 +69,7 @@ const GIT_WRITES = [
   'markWorktree',
   'removeWorktree',
   'merge',
-  'abortMerge',
-  'push',
+  'pushSha',
 ] as const;
 
 const TEXTS: Readonly<Record<string, string>> = Object.freeze({

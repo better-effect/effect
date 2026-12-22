@@ -231,22 +231,20 @@ describe('git push by sha: unit tests generated from this BDD description: Given
   );
 
   it(
-    '[ZGP-10] the legacy push checks the config, pushes by the pinned url, writes the tracking ref and runs no core.sshCommand of the model (invalid, valid)',
+    '[ZGP-10] the push by sha checks the config, pushes by the pinned url, writes the tracking ref and runs no core.sshCommand of the model (invalid, valid)',
     async () => {
       const world = build(lab);
       const marker = script(lab, 'localssh', 'exit 1');
       sh(lab, world.main, 'remote', 'set-url', 'origin', 'ssh://git@example.invalid/x.git');
       sh(lab, world.main, 'config', 'core.sshCommand', marker);
       const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
-      const pushed = await run(world.port().push(world.main, 'HEAD:refs/heads/issue-1', {}));
-      expect(pushed).toStrictEqual({ kind: 'ok', value: sha });
+      const pushed = await run(world.port().pushSha({ sha, branch: 'issue-1' }));
+      expect(pushed).toStrictEqual({ kind: 'ok', value: undefined });
       expect(markersOf(lab)).toStrictEqual([]);
       expect(sh(lab, world.remote, 'rev-parse', 'refs/heads/issue-1')).toBe(sha);
       expect(sh(lab, world.main, 'rev-parse', 'refs/remotes/origin/issue-1')).toBe(sha);
       sh(lab, world.main, 'config', 'credential.helper', 'x');
-      const refused = errorOf(
-        await run(world.port().push(world.main, 'HEAD:refs/heads/issue-2', {})),
-      );
+      const refused = errorOf(await run(world.port().pushSha({ sha, branch: 'issue-2' })));
       expect(refused.message).toBe('git-config-refused: main-clone: credential.helper');
     },
     LAB_TEST_MS,

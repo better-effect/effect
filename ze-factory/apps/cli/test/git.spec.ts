@@ -213,15 +213,15 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(valueOf(await git.localBranch('missing')({}))).toBeUndefined();
   });
 
-  it('[ADG-09] a merge with a conflict answers conflict and can be aborted', async () => {
+  it('[ADG-09] a merge with a conflict answers conflict and leaves the merge to git, which a person aborts', async () => {
     sh(main, 'checkout', '-b', 'feature');
     writeFileSync(path.join(main, 'file.txt'), 'feature\n');
     sh(main, 'commit', '-am', 'feature');
     sh(main, 'checkout', 'main');
     writeFileSync(path.join(main, 'file.txt'), 'main\n');
     sh(main, 'commit', '-am', 'main change');
-    expect(valueOf(await git.merge(main, 'feature', 'no-edit')({}))).toBe('conflict');
-    valueOf(await git.abortMerge(main)({}));
+    expect(valueOf(await git.merge(main, 'feature', 'no-commit-no-ff')({}))).toBe('conflict');
+    sh(main, 'merge', '--abort');
     expect(valueOf(await git.status(main)({}))).toStrictEqual([]);
   });
 
@@ -351,24 +351,25 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(readFileSync(counter, 'utf8')).toBe('xxx');
   });
 
-  it('[ADG-15] push sends the refspec with the hooks of the worktree off and returns the pushed sha', async () => {
+  it('[ADG-15] pushSha sends the sha to the branch with the hooks of the worktree off and the tracking ref follows', async () => {
     writeFileSync(path.join(main, 'more.txt'), 'x');
     sh(main, 'add', 'more.txt');
     sh(main, 'commit', '-m', 'second');
-    const sha = valueOf(await git.push(main, 'HEAD:refs/heads/issue-9', {})({}));
-    expect(sha).toBe(sh(main, 'rev-parse', 'HEAD'));
+    const sha = sh(main, 'rev-parse', 'HEAD');
+    valueOf(await git.pushSha({ sha, branch: 'issue-9' })({}));
     expect(valueOf(await git.remoteHead('issue-9')({}))).toBe(sha);
     expect(valueOf(await git.remoteHead('no-such-branch')({}))).toBeUndefined();
   });
 
-  it('[ADG-15b] push does not run a pre-push hook of the worktree, which a model may have written', async () => {
+  it('[ADG-15b] pushSha does not run a pre-push hook of the worktree, which a model may have written', async () => {
     const hook = path.join(main, '.git', 'hooks', 'pre-push');
     writeFileSync(hook, '#!/bin/sh\nexit 1\n');
     chmodSync(hook, 0o755);
     writeFileSync(path.join(main, 'hooked.txt'), 'x');
     sh(main, 'add', 'hooked.txt');
     sh(main, 'commit', '-m', 'hooked');
-    const sha = valueOf(await git.push(main, 'HEAD:refs/heads/issue-10', {})({}));
+    const sha = sh(main, 'rev-parse', 'HEAD');
+    valueOf(await git.pushSha({ sha, branch: 'issue-10' })({}));
     expect(valueOf(await git.remoteHead('issue-10')({}))).toBe(sha);
   });
 

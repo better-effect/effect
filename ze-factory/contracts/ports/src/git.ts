@@ -1,5 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { GitError, Environment } from '@better-effect/zf-model';
+import type { GitError } from '@better-effect/zf-model';
 
 export const GIT_NO_HOOKS: readonly string[] = Object.freeze(['-c', 'core.hooksPath=/dev/null']);
 export const GIT_NO_FSMONITOR: readonly string[] = Object.freeze(['-c', 'core.fsmonitor=false']);
@@ -27,7 +27,7 @@ export type WorktreeAdd =
     }
   | { readonly kind: 'branch'; readonly path: string; readonly branch: string }
   | { readonly kind: 'detached'; readonly path: string; readonly commitish: string };
-export type MergeMode = 'ff-only' | 'no-edit' | 'no-commit-no-ff';
+export type MergeMode = 'ff-only' | 'no-commit-no-ff';
 export interface ConfigFinding {
   readonly scope: 'local' | 'worktree';
   readonly key: string;
@@ -91,11 +91,9 @@ export interface GitPort {
   processesIn: (path: string) => Op<readonly ProcessEntry[], GitError>;
   removeWorktree: (path: string, force: boolean) => Op<void, GitError>;
   merge: (cwd: string, ref: string, mode: MergeMode) => Op<'merged' | 'conflict', GitError>;
-  abortMerge: (cwd: string) => Op<void, GitError>;
   countCommits: (cwd: string, range: string) => Op<number, GitError>;
   ownCommits: (cwd: string, base: string) => Op<readonly string[], GitError>;
   log: (cwd: string, range: string) => Op<readonly string[], GitError>;
-  push: (cwd: string, refspec: string, env: Environment) => Op<string, GitError>;
   configFindings: (cwd: string) => Op<readonly ConfigFinding[], GitError>;
   pushSha: (push: ShaPush) => Op<void, GitError>;
   mergeCheck: (ours: string, theirs: string) => Op<MergeCheck, GitError>;

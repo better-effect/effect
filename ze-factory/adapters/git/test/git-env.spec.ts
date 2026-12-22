@@ -117,7 +117,7 @@ describe('git environment: unit tests generated from this BDD description: Given
   });
 
   it(
-    '[ZGE-05] a caller env adds only GIT_INDEX_FILE, GIT_ATTR_NOSYSTEM and NX_CACHE_DIRECTORY and never changes a hardened variable, a token or a ssh command (invalid)',
+    '[ZGE-05] the env of the port never changes a hardened variable, a token or a ssh command in a push by sha, and a push by sha carries no per-call variable (invalid)',
     async () => {
       const seen: ExecInput[] = [];
       const main = repo(lab, 'main');
@@ -125,23 +125,21 @@ describe('git environment: unit tests generated from this BDD description: Given
       const git = gitPort({
         mainClone: main,
         exec: realExec(lab.env, seen),
-        env: { ...lab.env, GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret' },
-        network: { kind: 'url', url: path.join(lab.root, 'nowhere.git') },
-      });
-      const refspec = 'HEAD:refs/heads/issue-1';
-      const url = path.join(lab.root, 'nowhere.git');
-      sh(lab, main, 'remote', 'add', 'origin', url);
-      await run(
-        git.push(main, refspec, {
+        env: {
+          ...lab.env,
           LC_ALL: 'de',
           GIT_TERMINAL_PROMPT: '1',
           GIT_SSH_COMMAND: '/bin/evil',
           GIT_ALLOW_PROTOCOL: 'ext',
           GH_TOKEN: 'secret',
-          NX_CACHE_DIRECTORY: '/cache',
-          GIT_INDEX_FILE: '/idx',
-        }),
-      );
+          GITHUB_TOKEN: 'secret',
+        },
+        network: { kind: 'url', url: path.join(lab.root, 'nowhere.git') },
+      });
+      const sha = sh(lab, main, 'rev-parse', 'HEAD');
+      const url = path.join(lab.root, 'nowhere.git');
+      sh(lab, main, 'remote', 'add', 'origin', url);
+      await run(git.pushSha({ sha, branch: 'issue-1' }));
       const call = seen.find((input) => input.args.includes('push'));
       const env = call?.env ?? {};
       expect(env['LC_ALL']).toBe('C');
@@ -150,8 +148,8 @@ describe('git environment: unit tests generated from this BDD description: Given
       expect(env['GIT_ALLOW_PROTOCOL']).not.toBe('ext');
       expect(env['GH_TOKEN']).toBeUndefined();
       expect(env['GITHUB_TOKEN']).toBeUndefined();
-      expect(env['NX_CACHE_DIRECTORY']).toBe('/cache');
-      expect(env['GIT_INDEX_FILE']).toBe('/idx');
+      expect(env['NX_CACHE_DIRECTORY']).toBeUndefined();
+      expect(env['GIT_INDEX_FILE']).toBeUndefined();
     },
     LAB_TEST_MS,
   );

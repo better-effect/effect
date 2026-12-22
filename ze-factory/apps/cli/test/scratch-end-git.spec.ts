@@ -63,7 +63,6 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
   let root = '';
   let main = '';
   let real: GitPort;
-  let calls: string[] = [];
 
   const scratchRoot = (): string =>
     path.join(main, '.worktrees', 'scratch', SAMPLE_RUN.replaceAll('/', '-'));
@@ -96,16 +95,9 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
       },
     };
     const bench = finishBench(seed);
-    const recording: GitPort = {
-      ...real,
-      abortMerge: (cwd) => {
-        calls.push('abortMerge');
-        return real.abortMerge(cwd);
-      },
-    };
     const wired: FinishBench = {
       ...bench,
-      deps: { ...bench.deps, git: recording, mainClone: main, worktreesFolder: '.worktrees' },
+      deps: { ...bench.deps, git: real, mainClone: main, worktreesFolder: '.worktrees' },
     };
     await prepareFiles(wired, seed);
     await runFinish(wired, KEEP_END);
@@ -121,7 +113,6 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-end-')));
     const origin = path.join(root, 'origin.git');
     main = path.join(root, 'main');
-    calls = [];
     sh(root, 'init', '--bare', '-b', 'main', origin);
     sh(root, 'init', '-b', 'main', main);
     writeFileSync(path.join(main, 'file.txt'), 'one\n');
@@ -181,7 +172,7 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
     );
     expect(sh(scratch, 'rev-parse', 'HEAD')).toBe(head);
     expect(sh(scratch, 'rev-parse', 'MERGE_HEAD')).toBe(mergeHead);
-    expect(calls).not.toContain('abortMerge');
+    expect(Object.keys(real)).not.toContain('abortMerge');
     expect(existsSync(path.join(root, 'HOOKRAN'))).toBe(false);
   });
 

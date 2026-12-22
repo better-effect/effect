@@ -2,7 +2,6 @@ import { basename, dirname, join } from 'node:path';
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
-import type { Environment } from '@better-effect/zf-model';
 import type {
   CommitRange,
   ConfigFinding,
@@ -84,15 +83,8 @@ export function rawLine(input: {
   return `${head}\0${input.path}\0`;
 }
 
-export interface PushRecord {
-  readonly cwd: string;
-  readonly refspec: string;
-  readonly env: Environment;
-}
-
 export interface FakeGit extends GitPort {
   readonly calls: readonly Call<keyof GitPort>[];
-  readonly pushes: readonly PushRecord[];
   readonly shaPushes: readonly ShaPush[];
   failNext: (method: keyof GitPort, stderr: string, message?: string) => void;
 }
@@ -103,7 +95,6 @@ function listKey(cwd: string, range: CommitRange): string {
 
 export function fakeGit(seed: GitSeed = {}): FakeGit {
   const b = bench<keyof GitPort, GitError>();
-  const pushes: PushRecord[] = [];
   const shaPushes: ShaPush[] = [];
   const remote = new Map<string, string>(Object.entries(seed.remote ?? {}));
   const marks = new Map<string, string>(Object.entries(seed.marks ?? {}));
@@ -151,7 +142,6 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   const mergeOf = (): OpResult<'merged' | 'conflict', GitError> => ok(seed.merge ?? 'merged');
   return {
     calls: b.calls,
-    pushes,
     shaPushes,
     failNext: (method, stderr, message) => {
       b.failNext(
@@ -272,18 +262,12 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return done;
       }),
     merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),
-    abortMerge: (cwd) => inv('abortMerge', [cwd], () => done),
     countCommits: (cwd, range) =>
       inv('countCommits', [cwd, range], () =>
         ok(seed.ranges?.[`${cwd} ${range}`] ?? seed.commits ?? 0),
       ),
     log: (cwd, range) => inv('log', [cwd, range], () => ok(seed.logs?.[cwd] ?? [])),
     ownCommits: (cwd, base) => inv('ownCommits', [cwd, base], () => ok(seed.own ?? [])),
-    push: (cwd, refspec, env) =>
-      inv('push', [cwd, refspec], () => {
-        pushes.push({ cwd, refspec, env });
-        return ok(head);
-      }),
     configFindings: (cwd) =>
       inv('configFindings', [cwd], () => ok(seed.configFindings?.[cwd] ?? [])),
     pushSha: (push) =>
