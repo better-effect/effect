@@ -10,6 +10,7 @@ const SEED: FinishSeed = {
   state: 'plan',
   effects: [],
   result: { outcome: 'completed', releaseReason: 'done' },
+  run: { leaseUntil: '2026-12-18T09:00:00Z' },
 };
 
 function traces(bench: FinishBench): readonly string[] {

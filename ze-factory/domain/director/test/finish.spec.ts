@@ -747,8 +747,8 @@ describe('finish: invalid input and refusals', () => {
     expect(bench.beatLog).toContain('stop');
   });
 
-  it('[FIN-19] ownership unknown for the whole budget: no write but the one TRACE that is tried, the slot is freed', async () => {
-    const bench = await started(completedSeed());
+  it('[FIN-19] ownership unknown for the whole budget and past the lease: no write but the one TRACE that is tried, the slot is freed', async () => {
+    const bench = await started(completedSeed({ run: { leaseUntil: '2026-12-18T09:00:00Z' } }));
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('comments', 'outage');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
@@ -1063,8 +1063,8 @@ describe('finish: invalid input and refusals', () => {
     expect(bench.beatLog.indexOf('stop')).toBeLessThan(bench.beatLog.indexOf('deleteRef'));
   });
 
-  it('[FIN-29] a tracker that refuses every release write posts no release, tries the TRACE once and still frees the slot', async () => {
-    const bench = await started(completedSeed());
+  it('[FIN-29] a tracker that refuses every release write past the lease posts no release, tries the TRACE once and still frees the slot', async () => {
+    const bench = await started(completedSeed({ run: { leaseUntil: '2026-12-18T09:00:00Z' } }));
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('deleteRef', 'outage');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });

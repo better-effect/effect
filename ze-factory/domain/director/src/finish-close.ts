@@ -5,6 +5,7 @@ import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import { ENDING_FILE, endingText } from './finish-close-ending.ts';
+import { unknownBound } from './finish-release-bound.ts';
 import { selfCheck, selfCheckText } from './finish-release.ts';
 import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
@@ -257,6 +258,8 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
   return op<{ errors: StateError }>('finish-prepare')(async (ctx) => {
     const held = heldOf(c.d, c.slot);
     if (held === undefined) return { kind: 'done', value: { kind: 'no-run' } };
+    const bound = unknownBound(c);
+    if (bound !== undefined) return { kind: 'done', value: bound };
     const { d, ending } = c;
     await ctx.use(
       patchRun(d, c.slot, (run) => ({
