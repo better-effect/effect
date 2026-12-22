@@ -7,6 +7,15 @@ import {
 const RUN_MAIN_PAGE = 'packages/core/docs/run-main.md';
 const SAMPLE_FENCE = /^```ts exit=78$/mu;
 const SIGNATURE_FENCE = /^```dts$/mu;
+const RUN_MAIN_NAME_PAGES: readonly string[] = [
+  'packages/core/docs/main-options.md',
+  'packages/core/docs/main-args.md',
+  'packages/core/docs/main-signal.md',
+  'packages/core/docs/default-signals.md',
+  'packages/core/docs/default-exit-timeout.md',
+];
+const EXAMPLES_HEADING = '\n## Examples\n';
+const CORE_SAMPLE = /^```ts\n[^`]*from '@better-effect\/core';\n[^`]*^```$/mu;
 
 function projectTargets(): unknown {
   const project: unknown = JSON.parse(readRepoFile('tools/project.json'));
@@ -36,5 +45,13 @@ describe('doc sample gate: wiring', () => {
     expect(page).toMatch(SAMPLE_FENCE);
     expect(page).toMatch(SIGNATURE_FENCE);
     expect(page.match(/^```ts$/gmu)).toBeNull();
+  });
+
+  it('[DX-35] each page of the five runMain names holds a ts sample that imports from @better-effect/core, below Examples', () => {
+    for (const page of RUN_MAIN_NAME_PAGES) {
+      const [, examples = ''] = readRepoFile(page).split(EXAMPLES_HEADING);
+      expect(examples, page).not.toContain('No examples yet.');
+      expect(examples, page).toMatch(CORE_SAMPLE);
+    }
   });
 });
