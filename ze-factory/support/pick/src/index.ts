@@ -36,9 +36,11 @@ export {
   SKIPPED_KINDS,
   STAGE_ORDER,
   URGENT_PRIORITIES,
-  vendorOf,
   WORK_STATES,
 } from './model.ts';
+export { vendorRulesFromFile } from './models-file.ts';
+export { VENDOR_LINE, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
+export type { VendorRule } from './vendors.ts';
 export type {
   Blocker,
   Board,

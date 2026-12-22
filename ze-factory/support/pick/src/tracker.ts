@@ -1,3 +1,4 @@
+import { vendorRulesFromFile } from './models-file.ts';
 import { memo } from '@better-effect/cache';
 import { map, orElse } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
@@ -365,5 +366,6 @@ export function trackerSources(): Sources {
         NO_TRUSTED_LOGINS,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
+    vendorRules: (file) => (file === undefined ? [] : vendorRulesFromFile(file)),
   };
 }

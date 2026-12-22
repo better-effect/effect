@@ -11,8 +11,8 @@ import {
   isModelDecision,
   OWN_HINT,
   STALE_HINT,
-  vendorOf,
 } from './model.ts';
+import { vendorOf } from './vendors.ts';
 import type { Board, Candidate, Comment, Details, Pick, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 
@@ -145,7 +145,9 @@ function reviewRefused(candidate: Candidate, markers: readonly Marker[], worker:
   const waived = worker.sameVendorAllowed === true && VERDICT_STATES.includes(candidate.state);
   return (
     sameWorker(ready?.fields.get(author[1]), worker) ||
-    (!waived && model !== undefined && vendorOf(model) === worker.vendor) ||
+    (!waived &&
+      model !== undefined &&
+      vendorOf(model, worker.vendorRules ?? []) === worker.vendor) ||
     reviewedBefore(candidate, markers, worker)
   );
 }

@@ -229,6 +229,7 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
       states: [state],
       sameVendorAllowed,
       leaseMs: input.leaseMs,
+      vendorRules: input.policy.vendors ?? [],
     };
     const picks = await ctx.use(choose(board, worker, snapshotDetails(input.snapshot), 1));
     if (picks.length === 0) {

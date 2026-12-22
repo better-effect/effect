@@ -81,11 +81,8 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     });
   });
 
-  it('[AD-POL-06] glm-5 is refused because the pick tool does not know its vendor (invalid)', () => {
-    expect(mayChoose(STRIP, 'glm-5', policy())).toStrictEqual({
-      ok: false,
-      why: 'the pick tool does not know the vendor of `glm-5`',
-    });
+  it('[AD-POL-06] glm-5 is offered with the vendor that models.md names, as the pick tool reads the same line (valid)', () => {
+    expect(mayChoose(STRIP, 'glm-5', policy())).toStrictEqual({ ok: true, vendor: 'Z.ai' });
   });
 
   it('[AD-POL-07] opencode/flint-v1.1-free is refused as an unknown vendor (invalid)', () => {

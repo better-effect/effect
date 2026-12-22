@@ -18,6 +18,7 @@ import {
   tokenOf,
   USAGE,
   vendorOf,
+  vendorRulesOf,
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
 import { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
@@ -44,11 +45,15 @@ const NOW = Date.parse('2026-12-12T20:00:00Z');
 const FUTURE = '2026-12-12T20:30:00Z';
 const PAST = '2026-12-12T19:00:00Z';
 const EVERY_LINE = 100;
+const MODELS_TEXT =
+  '- Find the vendor by the start of the model id: `gpt-` is OpenAI, `claude-` is Anthropic, `grok-` is xAI, `deepseek-` is DeepSeek, `glm-` is Z.ai.';
+const RULES = vendorRulesOf(MODELS_TEXT);
 const LUNA: Worker = {
   id: 'worker-1',
   model: 'gpt-6-luna',
   vendor: 'OpenAI',
   states: ['plan', 'plan-review', 'red', 'red-review', 'green', 'code-review', 'merge'],
+  vendorRules: RULES,
 };
 
 function issue(
@@ -293,6 +298,7 @@ describe('pick', () => {
     const sources = (listed: readonly Issue[]): Sources => ({
       board: () => resolved(board(listed)),
       details: () => details(),
+      vendorRules: () => RULES,
     });
     const args = ['--worker', 'worker-1', '--model', 'gpt-6-luna'];
     const full = await outcomeOf(args, sources(issues));
@@ -304,7 +310,8 @@ describe('pick', () => {
       code: EXIT_USAGE,
       lines: [USAGE],
     });
-    expect(vendorOf('claude-opus-5-5')).toBe('Anthropic');
+    expect(vendorOf('claude-opus-5-5', RULES)).toBe('Anthropic');
+    expect(vendorOf('claude-opus-5-5', [])).toBe('claude-opus-5-5');
   });
   it('[PK-09] reads dependencies from GitHub, not from the issue text, and lists an issue that blocks more first', async () => {
     const issues = [
@@ -845,6 +852,7 @@ const DECIDER: Worker = {
   model: 'gpt-6-luna',
   vendor: 'OpenAI',
   states: ['plan', 'plan-review', 'red', 'red-review', 'green', 'code-review', 'merge', 'decide'],
+  vendorRules: RULES,
 };
 const OPEN_DECISION: Blocker = { number: 90, open: true, labels: ['kind:decision'] };
 const CLOSED_DECISION: Blocker = { number: 91, open: false, labels: ['kind:decision'] };

@@ -11,7 +11,7 @@
       "cache": false,
       "dependsOn": ["^build"],
       "options": {
-        "command": "node ze-factory/support/pick/src/main.ts",
+        "command": "node ze-factory/support/pick/src/main.ts --models ai-sdlc/repository/config/models.md",
         "cwd": "{workspaceRoot}"
       }
     },
