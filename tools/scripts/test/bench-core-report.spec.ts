@@ -53,13 +53,13 @@ describe('bench-core report files', () => {
     expect(
       await main(['--out', destination()], {
         measure: cleanFake().measure,
-        // @ts-expect-error null is an intentionally invalid runtime input for AC 20
+        // @ts-expect-error -- AC 20 checks runtime validation of a non-object files value
         files: null,
       }),
     ).toBe(2);
     const wrongRename: ReportFiles = {
       ...failingFiles({}),
-      // @ts-expect-error the runtime validation must reject a non-function
+      // @ts-expect-error -- AC 20 checks runtime validation of a non-function rename
       rename: 'x',
     };
     expect(

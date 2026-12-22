@@ -160,9 +160,9 @@ describe('bench-core measurements', () => {
       expect(await subject('loop')).toMatchObject({ kind: 'failure' });
     }
 
-    // @ts-expect-error null is intentionally invalid runtime input for AC 19
+    // @ts-expect-error -- AC 19 checks runtime validation of a null core
     expect(await measureCore({ core: null })('loop')).toMatchObject({ kind: 'failure' });
-    // @ts-expect-error the runtime guard is expected to reject a non-function
+    // @ts-expect-error -- AC 19 checks runtime validation of a non-function op
     expect(await measureCore({ core: { op: 'x', run } })('loop')).toMatchObject({
       kind: 'failure',
     });

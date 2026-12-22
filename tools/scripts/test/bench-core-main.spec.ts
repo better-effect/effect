@@ -115,7 +115,7 @@ describe('bench-core command', () => {
     }
 
     for (const measure of ['x', undefined]) {
-      // @ts-expect-error invalid runtime values are intentionally exercised by AC 18
+      // @ts-expect-error -- AC 18 checks the runtime response to invalid measure values
       expect(await main([], { measure })).toBe(2);
     }
 
