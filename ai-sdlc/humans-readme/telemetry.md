@@ -1,6 +1,6 @@
 # Telemetry of the agent harnesses
 
-Each machine that runs agent slots has one local OpenTelemetry Collector. Claude Code, Codex, OpenCode and Grok send their events to it. The runner writes the facts of each run into its run folder, and the worker report reads them as the source `director`. The watch reads these events to see what happens inside a run.
+Each machine that runs agent slots has one local OpenTelemetry Collector. Claude Code, Codex and Grok send their events to it. OpenCode is not usable yet: the runner leaves it out. The runner writes the facts of each run into its run folder, and the worker report reads them as the source `director`. The watch reads these events to see what happens inside a run.
 
 ## What is collected
 
@@ -10,6 +10,8 @@ Each machine that runs agent slots has one local OpenTelemetry Collector. Claude
 - Grok: logs and metrics of its external OTLP export. Grok redacts content by default.
 
 Prompt text is in the events. This is necessary to find the slot of a session from the first line of its prompt.
+
+The setup turns on prompt and tool logging in the global config of each harness. So every session of the owner is logged, not only the sessions of the runner. To turn it off, run `pnpm setup-otel --uninstall`.
 
 ## The price of a run
 

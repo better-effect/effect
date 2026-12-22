@@ -49,9 +49,24 @@ The runner `pnpm contribute` starts each session in herdr-core, a program that k
 
 1. **Install herdr-core** (the `hc` command). `hc server status --json` must show that the server runs. If it does not run, start it before the runner. If you used the old Herdr terminal program, remove its hooks: `herdr integration uninstall <harness>` for each harness.
 2. **Check it.** `pnpm contribute --check-core` lists each method or field of herdr-core that the runner needs and that is missing. It prints `herdr-core contract: every method and field is there` when none is missing, and ends with 0. It ends with 1 otherwise. The runner opens the API with the command `hc connect`. `--hc "<command>"` or the variable `AGENT_DIRECTOR_HC` names another command.
-3. **Log in each harness** with a subscription: Claude Code, Codex, OpenCode or Grok. The runner leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
+3. **Log in each harness** with a subscription: Claude Code, Codex or Grok. OpenCode is not usable yet, and the runner leaves it out. The runner also leaves out a harness that logs in with an API key. It refuses to start while a key variable is set, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`: unset it.
 4. **Install the telemetry collector** (`ai-sdlc/humans-readme/telemetry.md`). Without it the runner starts and warns that it has no usage numbers.
 5. **Start the runner.** `ai-sdlc/humans-readme/teammates.md` says how: `pnpm contribute`, the questions, the summary, `go`.
+
+## One-time steps for Claude Code
+
+The runner never answers a trust prompt, an accept prompt or a permission prompt of a harness. Do these two steps once, by hand, before the first run on a machine.
+
+1. **Trust.** Run `mkdir -p <main clone>/.worktrees`. Then run `cd <main clone>/.worktrees` and `claude`. Claude Code asks "Do you trust the files in this folder?". Choose yes. Type `/exit`. Every place of the runner is a folder under `.worktrees`.
+2. **Bypass mode.** In the same folder run `claude --permission-mode bypassPermissions`. Claude Code shows "Bypass Permissions mode". Choose "Yes, I accept". Type `/exit`.
+
+When a step is missing, the first Claude start stops on the prompt. The slot shows "needs you". The run ends with `start-needs-person`. The screen is in `start-screen.txt` in the run folder, and the reason names the step. Do the step. Then give the slot its go, as `ze-factory/docs/runner/sessions.md` says for a slot in `needs-person`.
+
+Claude Code may ask again for a new child folder of `.worktrees`. Until this is checked, a Claude worker may need a person at each new worktree.
+
+Another harness that shows such a prompt stops the same way. Answer it once by hand in `<main clone>/.worktrees`.
+
+A place whose project settings (`.claude/settings.json` or `.claude/settings.local.json`) set an API key or an `apiKeyHelper` stops the Claude start too. Remove the key from that file.
 
 ## Still to do (each is its own issue)
 
