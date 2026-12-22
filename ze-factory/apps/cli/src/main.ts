@@ -7,7 +7,7 @@ import { causeOf, DEFAULT_CLOCK, op, panic, runMain, settleSync } from '@better-
 import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
-import { gitPort, mainCloneOf } from '@better-effect/zf-git';
+import { gitPort } from '@better-effect/zf-git';
 import {
   attemptLedger,
   endLiveExecGroups,
@@ -41,6 +41,7 @@ import {
   boardInputOf,
   ContributeExit,
   gitInputOf,
+  mainCloneIn,
   hostInputOf,
   NO_SCRATCH,
   phaseOne,
@@ -84,7 +85,7 @@ function entryOf(): Op<number, ContributeExit> {
     const home = homeOf(base, homedir());
     const nothing = op('nothing')(async () => Promise.resolve(undefined));
     const mainClone = await ctx.use(
-      orElse(mainCloneOf({ cwd: cwd(), exec }), () =>
+      orElse(mainCloneIn({ exec, env: base })(cwd()), () =>
         op('in-cwd')(async () => Promise.resolve(cwd())),
       ),
     );
@@ -109,7 +110,7 @@ function entryOf(): Op<number, ContributeExit> {
       exec,
       prompter: terminalPrompter({ input: stdin, output: stdout }),
       files,
-      mainCloneOf: (from) => mainCloneOf({ cwd: from, exec }),
+      mainCloneOf: mainCloneIn({ exec, env: base }),
       userHome: homedir(),
       harnesses: HARNESSES,
       git,

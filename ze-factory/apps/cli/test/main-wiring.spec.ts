@@ -11,7 +11,7 @@ import {
   UsageError,
 } from '@better-effect/zf-model';
 import type { DeniedVariables } from '@better-effect/zf-model';
-import type { Exec } from '@better-effect/zf-ports';
+import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { HARNESSES, probeHost } from '@better-effect/zf-registry';
 import { fakeClock, ok, run } from '@better-effect/kernel';
 import { makeLog } from '@better-effect/zf-state';
@@ -22,6 +22,7 @@ import {
   gitInputOf,
   hostInputOf,
   lineOf,
+  mainCloneIn,
   NO_SCRATCH,
   phaseOne,
   reportOf,
@@ -225,6 +226,23 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       env: base,
       network: { kind: 'repository', repository: 'octo/repo' },
     });
+  });
+
+  it('[ZFC-12b] the main clone is found with the hardened base environment: the path and the home stay, a token and a repository variable go (valid, invalid)', async () => {
+    const seen: ExecInput[] = [];
+    const recording: Exec = (input) => async () => {
+      seen.push(input);
+      return Promise.resolve(ok({ code: 0, stdout: '/work/effect/.git\n', stderr: '' }));
+    };
+    const base = { PATH: '/bin', HOME: '/home/octo', GH_TOKEN: 'secret', GIT_DIR: '/evil' };
+    const found = await run(mainCloneIn({ exec: recording, env: base })('/work/effect/sub'));
+    expect(found).toStrictEqual(ok('/work/effect'));
+    const env = seen[0]?.env ?? {};
+    expect(env['PATH']).toBe('/bin');
+    expect(env['HOME']).toBe('/home/octo');
+    expect(env['GH_TOKEN']).toBeUndefined();
+    expect(env['GIT_DIR']).toBeUndefined();
+    expect(env['LC_ALL']).toBe('C');
   });
 
   it('[ZFC-13] the host input carries the instance of the home, the same for a relative and an absolute spelling (valid, exceptional)', () => {

@@ -1,12 +1,13 @@
 import path from 'node:path';
 import { err, NamedError, ok } from '@better-effect/kernel';
-import type { Result, SyncResult } from '@better-effect/kernel';
+import type { Op, Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
-import type { DeniedVariables, Environment, HarnessID } from '@better-effect/zf-model';
+import type { DeniedVariables, Environment, GitError, HarnessID } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
 import { withOwnLogin } from '@better-effect/tools-pick';
+import { mainCloneOf } from '@better-effect/zf-git';
 import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, TrackerInput } from '@better-effect/zf-tracker-github';
@@ -122,6 +123,13 @@ export function gitInputOf(
     env: parts.env,
     network: { kind: 'repository', repository },
   };
+}
+
+export function mainCloneIn(parts: {
+  readonly exec: Exec;
+  readonly env: Environment;
+}): (cwd: string) => Op<string, GitError> {
+  return (cwd) => mainCloneOf({ cwd, exec: parts.exec, env: parts.env });
 }
 
 export function hostInputOf(

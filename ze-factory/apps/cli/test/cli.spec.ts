@@ -11,7 +11,7 @@ import { contribute, parseFlags, USAGE } from '../src/cli.ts';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import { mainCloneOf } from '@better-effect/zf-git';
 import { execOf } from '@better-effect/zf-host-node';
-import { TEST_PRICES } from './support/prices.ts';
+import { pricesChecked, TEST_PRICES } from './support/prices.ts';
 import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
 import { decodeConfig } from '../src/cli-config.ts';
@@ -1244,5 +1244,13 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(end.kind === 'go' ? end.plan.pricesChecked : '').toBe('2026-12-21');
     expect(end.kind === 'go' ? end.plan.flags.allowUnpriced : false).toBe(true);
     expect(allowed.prompter.said.some((line) => line.startsWith('WARN prices:'))).toBe(true);
+  });
+
+  it('[AD-CLI-52] a start with a price table that is older than the limit says its age, and a table of the day says nothing (invalid, valid)', async () => {
+    const old = pricesChecked('2024-01-01');
+    const stale = await started(STUB_RUN, [...REPLIES, 'go'], { prices: old });
+    expect(stale.prompter.said.some((line) => line.startsWith('WARN prices age:'))).toBe(true);
+    const fresh = await started(STUB_RUN, [...REPLIES, 'go'], { prices: TEST_PRICES });
+    expect(fresh.prompter.said.some((line) => line.startsWith('WARN prices age:'))).toBe(false);
   });
 });

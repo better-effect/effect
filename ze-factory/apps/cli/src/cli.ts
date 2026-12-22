@@ -74,6 +74,7 @@ function priceStep(
     file: deps.prices.file,
     allowUnpriced: input.flags.allowUnpriced,
     plugins: input.harnesses,
+    now: deps.now(),
   });
   for (const line of priced.lines) deps.prompter.say(checkLine(line));
   return priced;
