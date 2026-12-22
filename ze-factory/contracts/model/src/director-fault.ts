@@ -71,7 +71,7 @@ export const GATE_FAULT_PREFIX = 'gate-tool-fault';
 export const GATE_FAULT_LIMIT = 2;
 
 export function isGateFaultCause(cause: string | undefined): boolean {
-  return cause !== undefined && cause.startsWith(GATE_FAULT_PREFIX);
+  return cause?.startsWith(GATE_FAULT_PREFIX) === true;
 }
 
 export function isDirectorSideCause(cause: string | undefined): boolean {
