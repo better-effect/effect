@@ -749,7 +749,7 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(run?.timing?.steps).toStrictEqual([{ step: 'claim-an-item', at: isoOf(SAMPLE_TIME) }]);
   });
 
-  it('[ADCL-52] the own claim marker that reads back as untrusted abandons the claim, gives the ref back and writes own-marker-untrusted once (exceptional)', async () => {
+  it('[ADCL-52] the own claim marker that reads back as untrusted abandons the claim, deletes the own comment, gives the ref back and writes own-marker-untrusted once for the claim (exceptional)', async () => {
     const r = rig();
     const tracker = {
       ...r.ports.tracker,
@@ -761,11 +761,11 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     };
     const result = await claimItem({ ...r.ports, tracker }, input())({});
     expect(result.kind === 'ok' ? result.value : undefined).toStrictEqual({
-      kind: 'rejected',
-      code: 'unknown',
+      kind: 'own-untrusted',
       why: 'the login of this runner reads as untrusted: add it to trustedLogins',
     });
     expect(r.tracker.refs()).toStrictEqual([]);
+    expect(r.tracker.commentsOf(ISSUE)).toStrictEqual([]);
     expect(r.cell.get().slots[0]?.run).toBeNull();
     expect(r.log.events.filter((each) => each.event === 'own-marker-untrusted')).toHaveLength(1);
   });

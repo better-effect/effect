@@ -190,10 +190,14 @@ function finishClaim(
         event: 'own-marker-untrusted',
         detail: { issue: input.issue },
       });
-      return ctx.use(abandoned(ports, input, started, skipOf('unknown', UNTRUSTED_WHY)));
+      await ctx.use(tried(ports, () => ports.tracker.deleteComment(posted.id)));
+      const back = await ctx.use(
+        abandoned(ports, input, started, skipOf('unknown', UNTRUSTED_WHY)),
+      );
+      return back.kind === 'rejected' ? { kind: 'own-untrusted', why: UNTRUSTED_WHY } : back;
     }
-    const back = await ctx.use(readBack(ports, input, started, sha));
-    if (back === 'lost') {
+    const read = await ctx.use(readBack(ports, input, started, sha));
+    if (read === 'lost') {
       return {
         kind: 'lost',
         runId: started.runId,

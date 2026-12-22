@@ -107,6 +107,12 @@ function afterClaim(
         return skipped(ports, slot, line, result);
       case 'pending':
         return { kind: 'stop' };
+      case 'own-untrusted':
+        ports.memory.own.untrusted = true;
+        ports.log.warn(
+          `contribute: ${result.why}. No slot claims again until the runner starts again.`,
+        );
+        return { kind: 'stop' };
       case 'lost':
         await ctx.use(
           markFinishing(ports, slot.slot, { outcome: 'ownership-lost', cause: result.why }),
@@ -291,7 +297,7 @@ function tryLine(
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-try-line')(async (ctx) => {
     const { slot, line } = input;
-    if (shared.keepGoing?.() === false) return { kind: 'stop' };
+    if (shared.keepGoing?.() === false || ports.memory.own.untrusted) return { kind: 'stop' };
     shared.reserved.add(line.number);
     const read = await ctx.use(readSnapshot(ports, { issue: line.number, pull: line.pull }));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
@@ -309,6 +315,7 @@ function tryLine(
         blocking,
         now: shared.now,
         leaseMs: ports.leaseMs,
+        repository: ports.state.get().repository,
         escalation: limitsOf(ports, slot),
       }),
     );

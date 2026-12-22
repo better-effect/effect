@@ -166,4 +166,5 @@ export type ClaimResult =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
   | ({ readonly kind: 'rejected' } & Skip)
   | { readonly kind: 'pending'; readonly why: string }
+  | { readonly kind: 'own-untrusted'; readonly why: string }
   | { readonly kind: 'lost'; readonly runId: string; readonly why: string };
