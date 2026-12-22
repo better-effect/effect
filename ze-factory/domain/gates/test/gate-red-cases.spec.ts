@@ -21,7 +21,7 @@ import {
 import type { Failure } from './support/gate-logs.ts';
 
 const FAILED_AFFECTED = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
-const RED_DIFF = `${RED_REPO}\ntools/scripts/bench-core.ts\n`;
+const RED_DIFF = `${RED_REPO}\ntools/src/bench-core.ts\n`;
 const MAIN_SPEC_KEY = `origin/main:${RED_REPO}`;
 
 function redRun(
@@ -111,8 +111,8 @@ describe('the RED cases of the group affected: unit tests generated from this BD
   });
 
   it('[GRK-08] a failing spec that the change did not touch passes only with a stub error from a file of the change (invalid, valid)', async () => {
-    const touched = `${RED_REPO}\ntools/scripts/not-yet.ts\n`;
-    const frame = 'tools/scripts/not-yet.ts';
+    const touched = `${RED_REPO}\ntools/src/not-yet.ts\n`;
+    const frame = 'tools/src/not-yet.ts';
     const accepted = await gate(
       redRun([stub(RED_SPEC), stubError(OUTSIDE_SPEC, '[X-01] old', frame)], { diff: touched }),
     );
