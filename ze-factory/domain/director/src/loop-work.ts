@@ -6,9 +6,11 @@ import {
   messageOf,
   MAX_WORKERS,
   RETRY_START_EVERY_MS,
+  runnerHeld,
 } from '@better-effect/zf-model';
 import type { StateError, SlotRecord } from '@better-effect/zf-model';
 import { recoveredClaimed } from '@better-effect/zf-claims';
+import { holdsOf } from '@better-effect/zf-state';
 import type { ClaimTick } from '@better-effect/zf-claims';
 import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
@@ -105,7 +107,9 @@ function claimFailed(
 
 export function launchClaim(context: LoopContext, memory: LoopMemory): void {
   if (memory.claimTask !== undefined) return;
-  if (memory.signal.kind !== 'none' || context.cell.get().hold !== null) return;
+  const state = context.cell.get();
+  if (memory.signal.kind !== 'none' || state.hold !== null) return;
+  if (runnerHeld(holdsOf(state))) return;
   const startedAt = context.deps.clock.now();
   memory.claimTask = memory.spawn(
     op('loop-claim')(async (task) => {

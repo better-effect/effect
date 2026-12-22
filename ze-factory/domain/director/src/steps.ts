@@ -19,6 +19,7 @@ import type {
   EndReason,
   Hold,
   HoldBy,
+  HoldRecord,
   Outcome,
   StopKind,
 } from '@better-effect/zf-model';
@@ -58,6 +59,10 @@ export interface StopKindInput {
   readonly onceDone: boolean;
   readonly previous: StopSignal;
 }
+export type ProbeResult =
+  | { readonly kind: 'passed' }
+  | { readonly kind: 'failed'; readonly evidence: string }
+  | { readonly kind: 'later'; readonly notBefore: number };
 export interface Abortable {
   readonly abort: (reason?: unknown) => void;
 }
@@ -184,4 +189,5 @@ export interface Steps {
   finishRun: (input: FinishRequest) => Op<FinishResult, StateError>;
   tickJobs: (input: { readonly retiring: readonly string[] }) => Op<void, StateError>;
   selfUpdateDue: (input: { readonly now: number }) => Op<StopSignal | undefined>;
+  probeHold: (input: { readonly record: HoldRecord; readonly now: number }) => Op<ProbeResult>;
 }

@@ -1,5 +1,14 @@
 import { STATE_VERSION, failureExpired, isoOf, startIDOf } from '@better-effect/zf-model';
-import type { Caps, Cooldown, DirectorState, Flags, StartPlan } from '@better-effect/zf-model';
+import type {
+  Caps,
+  Cooldown,
+  Counters,
+  DirectorState,
+  Flags,
+  HoldRecord,
+  SlotRecord,
+  StartPlan,
+} from '@better-effect/zf-model';
 
 export interface StartInput {
   readonly plan: StartPlan;
@@ -49,9 +58,67 @@ function keptCooldown(
   };
 }
 
+const DROPPED_AT_START: readonly string[] = Object.freeze(['self-update', 'base-move']);
+
+function keptHolds(
+  previous: readonly HoldRecord[] | undefined,
+  now: number,
+): readonly HoldRecord[] {
+  return (previous ?? [])
+    .filter((record) => record.scope !== 'runner' || !DROPPED_AT_START.includes(record.cause))
+    .map((record) => ({
+      ...record,
+      probing: false,
+      nextProbeAt: record.scope === 'runner' ? isoOf(now) : record.nextProbeAt,
+    }));
+}
+
+function keptCounters(previous: Counters | undefined): Counters {
+  const base: Counters = { runs: 0, prsOpened: 0, failedAt: previous?.failedAt ?? [] };
+  return {
+    ...base,
+    ...(previous?.gateFaultsInRow === undefined
+      ? {}
+      : { gateFaultsInRow: previous.gateFaultsInRow }),
+    ...(previous?.gateFaultIssue === undefined ? {} : { gateFaultIssue: previous.gateFaultIssue }),
+    ...(previous?.environmentEnds === undefined
+      ? {}
+      : { environmentEnds: previous.environmentEnds }),
+  };
+}
+
+function keptSlots(slots: readonly SlotRecord[] | undefined): readonly SlotRecord[] {
+  return (slots ?? []).map((slot) => ({
+    ...slot,
+    failedInRow: 0,
+    stuckInRow: 0,
+    runsDone: slot.run === null ? 0 : 1,
+  }));
+}
+
+type Carried = Pick<DirectorState, 'counters' | 'cooldowns' | 'hold' | 'sweepLog' | 'slots'> &
+  Pick<Partial<DirectorState>, 'holds'>;
+
+function keptCooldowns(kept: DirectorState | undefined, input: StartInput): readonly Cooldown[] {
+  return (kept?.cooldowns ?? []).map((cooldown) =>
+    keptCooldown(cooldown, { now: input.now, ms: input.failureWindowMs }),
+  );
+}
+
+function carriedOf(kept: DirectorState | undefined, input: StartInput): Carried {
+  const holds = keptHolds(kept?.holds, input.now);
+  return {
+    counters: keptCounters(kept?.counters),
+    cooldowns: keptCooldowns(kept, input),
+    hold: kept?.hold ?? null,
+    sweepLog: { issue: kept?.sweepLog.issue ?? 0, startCommentId: null, endCommentId: null },
+    slots: keptSlots(kept?.slots),
+    ...(holds.length === 0 ? {} : { holds }),
+  };
+}
+
 export function startStateOf(input: StartInput): DirectorState {
   const { plan, now, startSha, machine, prefix } = input;
-  const kept = sameStart(plan, input.previous);
   return {
     version: STATE_VERSION,
     repository: plan.repository,
@@ -65,17 +132,6 @@ export function startStateOf(input: StartInput): DirectorState {
     startSha,
     coreId: null,
     caps: capsOf(plan.flags),
-    counters: { runs: 0, prsOpened: 0, failedAt: [] },
-    cooldowns: (kept?.cooldowns ?? []).map((cooldown) =>
-      keptCooldown(cooldown, { now, ms: input.failureWindowMs }),
-    ),
-    hold: kept?.hold ?? null,
-    sweepLog: { issue: kept?.sweepLog.issue ?? 0, startCommentId: null, endCommentId: null },
-    slots: (kept?.slots ?? []).map((slot) => ({
-      ...slot,
-      failedInRow: 0,
-      stuckInRow: 0,
-      runsDone: slot.run === null ? 0 : 1,
-    })),
+    ...carriedOf(sameStart(plan, input.previous), input),
   };
 }

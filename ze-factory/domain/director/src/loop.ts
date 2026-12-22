@@ -28,6 +28,7 @@ import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
+import { launchHoldProbes } from './holds.ts';
 import {
   launchClaim,
   healthStep,
@@ -202,6 +203,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
     launchClaim(context, memory);
+    launchHoldProbes(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);
     launchHousekeeping(context, memory);

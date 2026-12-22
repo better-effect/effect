@@ -6,6 +6,7 @@ import {
   isRunnerFaultCause,
   RUN_FILES,
   RUNNER_FAULT_CLASS,
+  runEndClassOf,
 } from '@better-effect/zf-model';
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun } from './finish-common.ts';
@@ -17,6 +18,7 @@ import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { postTrace } from './finish-post.ts';
+import { settleEnd } from './holds.ts';
 import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
 import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
@@ -182,6 +184,17 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
           d.failureWindowMs,
           d.windows,
         ),
+      ),
+    );
+    await ctx.use(
+      settleEnd(
+        { state: d.state, log: d.log, breakers: d.breakers },
+        {
+          slot: c.slot,
+          vendor: held.slot.vendor,
+          class: runEndClassOf(ending.outcome, ending.cause),
+        },
+        now,
       ),
     );
     d.log.line(

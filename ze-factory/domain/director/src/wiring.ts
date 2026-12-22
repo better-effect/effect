@@ -174,5 +174,6 @@ export function stepsOf(c: WiringContext): Steps {
     finishRun: (input) => finishRun(finish, input),
     tickJobs: tickJobsOf(jobPorts),
     selfUpdateDue: () => valueOp(undefined),
+    probeHold: () => valueOp({ kind: 'later', notBefore: c.deps.clock.now() + 60_000 }),
   };
 }
