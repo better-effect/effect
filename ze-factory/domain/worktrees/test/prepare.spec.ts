@@ -16,6 +16,7 @@ const ALL = {
   mainClone: '/main',
   nxCacheFolder: '.nx/cache',
   runDir: RUN_DIR,
+  times: { stepMs: {}, attempts: 2 },
 };
 const HOOKED = { [`${WORKTREE}/${HOOK_FILE}`]: 'hook' };
 const FIVE = [
@@ -459,6 +460,73 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
       await run(
         prepareWorktree(scriptedExec(), memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
       ),
+    );
+    expect(out.kind).toBe('ready');
+  });
+
+  it('[ADPR-25] with no times in the input a step gets the three attempts of limits.md, and the third passes (valid)', async () => {
+    const exec = scriptedExec({ [INSTALL]: [1, 1, 0] });
+    const files = memoryFolder(HOOKED);
+    const out = valueOf(
+      await run(
+        prepareWorktree(exec, files, { ...ALL, times: undefined, signal: stopper().signal }),
+      ),
+    );
+    expect(exec.calls).toHaveLength(7);
+    expect(files.texts.get(`${RUN_DIR}/logs/prepare-1.log`) ?? '').toContain(
+      '=== install attempt 3 exit 0',
+    );
+    expect(out.kind).toBe('ready');
+  });
+
+  it('[ADPR-26] the step times and the attempts of the input reach the exec, and a step that the table does not name keeps its default time (valid)', async () => {
+    const exec = scriptedExec({ [INSTALL]: [1, 1] });
+    const out = valueOf(
+      await run(
+        prepareWorktree(exec, memoryFolder(HOOKED), {
+          ...ALL,
+          times: { stepMs: { install: 60_000, hooks: 120_000 }, attempts: 1 },
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(exec.calls).toHaveLength(1);
+    expect(exec.calls[0]?.timeout).toBe(60_000);
+    expect(out.kind === 'failed' ? out.cause : out.kind).toBe(
+      'prepare-failed: pnpm install --frozen-lockfile --prefer-offline',
+    );
+    const all = scriptedExec();
+    await run(
+      prepareWorktree(all, memoryFolder(HOOKED), {
+        ...ALL,
+        times: { stepMs: { install: 60_000, hooks: 120_000 }, attempts: 1 },
+        signal: stopper().signal,
+      }),
+    );
+    expect(all.calls.map((call) => call.timeout)).toStrictEqual([
+      60_000, 1_800_000, 1_800_000, 600_000, 120_000,
+    ]);
+  });
+
+  it('[ADPR-27] with four attempts a graph error gets the fifth attempt, and the log names it (exceptional)', async () => {
+    const lint = FIVE[1] ?? '';
+    const exec = scriptedExec(
+      { [lint]: [1, 1, 1, 1, 0] },
+      { stdout: { [lint]: ' NX   Failed to process the project graph' } },
+    );
+    const files = memoryFolder(HOOKED);
+    const out = valueOf(
+      await run(
+        prepareWorktree(exec, files, {
+          ...ALL,
+          times: { stepMs: {}, attempts: 4 },
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(exec.calls.filter((call) => call.args.includes('lint'))).toHaveLength(5);
+    expect(files.texts.get(`${RUN_DIR}/logs/prepare-2.log`) ?? '').toContain(
+      '=== build-lint attempt 5 (nx graph) exit 0',
     );
     expect(out.kind).toBe('ready');
   });

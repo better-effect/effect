@@ -13,7 +13,7 @@ import {
   STALE_HINT,
 } from './model.ts';
 import { vendorOf } from './vendors.ts';
-import type { Board, Candidate, Comment, Details, Pick, Worker } from './model.ts';
+import type { Board, Candidate, Comment, Details, HeldLimits, Pick, Worker } from './model.ts';
 import { lateRound, verdictsOfStage } from './verdicts.ts';
 
 const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
@@ -291,9 +291,10 @@ export function choose(
   worker: Worker,
   details: Details,
   limit: number = DEFAULT_LIMIT,
+  wip: HeldLimits = {},
 ): Op<readonly Pick[]> {
   return op('choose')(async (ctx) => {
-    const listed = await ctx.use(conflictFirst(candidates(board, worker), details));
+    const listed = await ctx.use(conflictFirst(candidates(board, worker, wip), details));
     const found = new Map<number, Pick | undefined>();
     const pickFor = async (candidate: Candidate): Promise<Pick | undefined> => {
       if (!found.has(candidate.issue.number)) {

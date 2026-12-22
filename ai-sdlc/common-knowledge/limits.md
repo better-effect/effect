@@ -18,7 +18,7 @@
 - `heal`: The heal pass runs every 60 minutes.
 - `polish`: The polish pass runs every 360 minutes.
 - `active-run`: An active run is stuck when it is older than 120 minutes and its slot holds no claim with a beat younger than the silence limit.
-- `hung-tool`: A run is hung in a tool when a tool call has no result for 20 minutes. The report tool applies it.
+- `hung-tool`: A run is hung in a tool when a tool call has no result for 40 minutes. The report tool applies it.
 - `hung-model`: A run is hung at the model when no event follows a prompt or a tool result for 10 minutes. The report tool applies it.
 - `silent-run`: The fallback when the report gives `no-data`: a run is stuck when its session shows no new activity for 30 minutes.
 - `stale-pr`: A PR is stale after 2 hours without activity.
@@ -30,11 +30,12 @@
 - `input-rounds`: 5. At most this many rounds of `needs-input` in one run.
 - `gate-rounds`: 3. At most this many follow-ups for a failed gate, a refused effect or a wrong result file in one run.
 - `paused-rounds`: 3. A slot continues one item in at most this many paused runs in a row.
-- `pick-wait`: A free slot that found no line picks again every 5 minutes.
+- `pick-wait`: A free slot that found no line picks again every 2 minutes.
 - `item-cooldown`: After a run of an item that ended as failed, that the cap bound cut, with no model work or with the stage label of the item unchanged, the runner of that machine claims the item again at most every 30 minutes. A run that a person stopped sets no cooldown. An item with 2 failed runs within the time of `item-failure-window` is not claimed again until that time has passed or its stage label moves. A new start does not reset the count.
 - `item-failure-window`: The failed runs of an item count over 24 hours. The time runs from the newest failed run of the model. A move of the stage label of the item resets the count.
 - `cap-drain`: The drain after a cap waits at most 60 minutes for the runs that still work. After that time the runner stops them now, as a second signal does. Each run that it cuts counts as one failed try in the `item-failure-window` of its item. Another drain has no such time.
 - `failed-runs`: 3 failed runs in a row stop a slot. 6 failed runs in 30 minutes, over all slots of a runner, stop the runner.
+- `failed-passes`: 3. A job slot rests after this many failed passes in a row, and its runner tries it again after 60 minutes, then later.
 - `breaker`: An outage breaker cools down for 5 minutes, or for the time that the response names when it is longer.
 - `quorum-passes`: 3. A decision issue whose vendor diversity is short in this many sweep passes goes to a person.
 - `item-escalation`: 3 failed or expired runs of an item in one stage within 7 days, over all machines, send the item to a person. The runner adds <fact>tracker.labels:waiting-on-a-person</fact>, posts one <fact>tracker.markers:needs-a-person</fact> comment with the first line `NEEDS-HUMAN escalation` that names the causes, and claims the item no more until a person removes the label. A run that ended by a transient cause or by a cause of the runner does not count. After a person removes the label, the count starts again from the time of the newest escalation of that stage.

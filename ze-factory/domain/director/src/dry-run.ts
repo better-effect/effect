@@ -44,7 +44,10 @@ function pickFor(
 ): Op<readonly string[]> {
   return op('dry-run-pick')(async (ctx) => {
     const picks = await ctx.use(
-      choose(read.board, workerOfPlan(slot, plan), read.details, PICK_LIMIT),
+      choose(read.board, workerOfPlan(slot, plan), read.details, PICK_LIMIT, {
+        plan: knowledge.limits.wipPlan,
+        code: knowledge.limits.wipCode,
+      }),
     );
     const wip = wipOf(knowledge.limitsText);
     const lines = orderLines(picks, plan.flags.first).filter(

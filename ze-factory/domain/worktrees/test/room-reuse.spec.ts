@@ -291,7 +291,7 @@ describe('room reuse: unit tests generated from this BDD description: Given a sl
   it('[ADRU-14] a failed prepare is reported with its cause and log and writes no marker (invalid)', async () => {
     const git = gitWith();
     const files = memoryFolder();
-    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1, 1] });
+    const exec = scriptedExec({ 'pnpm install --frozen-lockfile --prefer-offline': [1, 1, 1] });
     const got = valueOf(await run(acquireRoom(git, serialLock(), askOf(files, exec))));
     expect(got).toStrictEqual({
       kind: 'prepare-failed',

@@ -28,6 +28,7 @@ import type { SlotView } from './watch-slot.ts';
 import { memoryOf, runViewOf } from './watch.ts';
 import type { Steps } from './steps.ts';
 import { jobPortsOf, reportMissingLimits, tickJobsOf } from './wiring-jobs.ts';
+import { reportMissingKeys } from './wiring-tuning.ts';
 import {
   candidatePortsOf,
   launchDepsOf,
@@ -111,6 +112,7 @@ export function stepsOf(c: WiringContext): Steps {
         now: input.now,
       }),
     );
+  reportMissingKeys(c);
   const watch = watchStepOf(c);
   const jobPorts = jobPortsOf(c, { session, launch, watch, stand });
   if (c.plan.flags.jobs.length > 0) reportMissingLimits(c, jobPorts);

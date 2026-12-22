@@ -27,6 +27,7 @@ import { BOARD_MAX_AGE } from '../src/cache.ts';
 import { PickError } from '../src/gh-support.ts';
 import type {
   Blocker,
+  HeldLimits,
   Board,
   Cache,
   Comment,
@@ -109,8 +110,9 @@ async function chosen(
   worker: Worker,
   from: Details,
   limit?: number,
+  wip?: HeldLimits,
 ): Promise<readonly Pick[]> {
-  return valueOf(await runOp(choose(found, worker, from, limit)));
+  return valueOf(await runOp(choose(found, worker, from, limit, wip)));
 }
 
 async function outcomeOf(args: readonly string[], sources?: Sources): Promise<Outcome> {
@@ -1263,5 +1265,56 @@ describe('author-trust: unit tests generated from this BDD description: Given th
       isTrustedAuthor({ login: '', association: 'NONE' }, { trustedLogins: Object.freeze(['']) }),
     ).toBe(false);
     expect(NO_TRUSTED_LOGINS.trustedLogins).toEqual([]);
+  });
+
+  it('[PK-102] a plan-review limit of 3 holds new plans behind the other lines when 3 reviews wait (valid)', async () => {
+    const reviews = Array.from({ length: 3 }, (_unused, index) =>
+      issue(100 + index, ['stage:plan-review', 'priority:P3']),
+    );
+    const full = [
+      issue(1, ['stage:plan', 'priority:P1'], '2026-11-01'),
+      issue(2, ['stage:plan-review', 'priority:P3'], '2026-11-02'),
+      ...reviews,
+    ];
+    const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
+    const held = numbers(await chosen(board(full), planner, details(), EVERY_LINE, { plan: 3 }));
+    expect(held.at(-1)).toBe(1);
+    const free = numbers(await chosen(board(full), planner, details(), EVERY_LINE));
+    expect(free[0]).toBe(1);
+  });
+
+  it('[PK-103] a code limit of 2 holds new red work behind the queue, and a limit left out keeps 10 (valid)', async () => {
+    const queue = Array.from({ length: 2 }, (_unused, index) =>
+      issue(200 + index, ['stage:green', 'priority:P3']),
+    );
+    const coder: Worker = { ...LUNA, states: ['red', 'green'] };
+    const code = [issue(4, ['stage:red', 'priority:P1'], '2026-11-01'), ...queue];
+    expect(
+      numbers(await chosen(board(code), coder, details(), EVERY_LINE, { code: 2 })).at(-1),
+    ).toBe(4);
+    expect(numbers(await chosen(board(code), coder, details(), EVERY_LINE, { plan: 1 }))[0]).toBe(
+      4,
+    );
+  });
+
+  it('[PK-104] an undefined limit takes the constant, a P0 line is never held, and a limit of 100 holds nothing (exceptional)', async () => {
+    const reviews = Array.from({ length: PLAN_REVIEW_LIMIT }, (_unused, index) =>
+      issue(100 + index, ['stage:plan-review', 'priority:P3']),
+    );
+    const planner: Worker = { ...LUNA, states: ['plan', 'plan-review'] };
+    const issues = [
+      issue(1, ['stage:plan', 'priority:P1'], '2026-11-01'),
+      issue(2, ['stage:plan', 'priority:P0'], '2026-11-02'),
+      ...reviews,
+    ];
+    const same = numbers(
+      await chosen(board(issues), planner, details(), EVERY_LINE, { plan: undefined }),
+    );
+    expect(same.at(-1)).toBe(1);
+    expect(same[0]).toBe(2);
+    const loose = numbers(
+      await chosen(board(issues), planner, details(), EVERY_LINE, { plan: 100 }),
+    );
+    expect(loose.at(-1)).not.toBe(1);
   });
 });

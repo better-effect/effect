@@ -35,6 +35,7 @@ export type ScratchContext = Pick<
   | 'builtFiles'
   | 'signal'
   | 'measureMs'
+  | 'prepare'
 > & { readonly log?: Log };
 export interface ScratchTarget {
   readonly slot?: string;
@@ -207,6 +208,7 @@ export function scratchOf(
               nxCacheFolder: context.nxCacheFolder,
               runDir: target.runDir,
               signal: context.signal,
+              times: context.prepare,
             }),
           );
     if (prepared?.kind === 'stopped') return { info: undefined, failed: [], stopped: true };

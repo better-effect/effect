@@ -18,7 +18,7 @@ import {
   stopPortsOf,
 } from '../src/wiring-deps.ts';
 import { finishDepsOf } from '../src/wiring-finish.ts';
-import { tuningOf } from '../src/wiring-tuning.ts';
+import { reportMissingKeys, tuningOf } from '../src/wiring-tuning.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 import type { TestOverrides } from './support/context.ts';
 
@@ -40,6 +40,27 @@ function contextOf(over: TestOverrides = {}, knowledge = sampleKnowledge()): Wir
     memory: newMemory(),
     commonDir: '/clone/.git',
   };
+}
+
+function loggedOf(missing: readonly string[]): {
+  readonly c: WiringContext;
+  readonly base: ReturnType<typeof testDeps>;
+} {
+  const base = testDeps();
+  const c: WiringContext = {
+    plan: base.plan,
+    deps: base.deps,
+    core: base.core,
+    tracker: base.tracker,
+    git: base.git,
+    cell: base.cell,
+    knowledge: sampleKnowledge({ missing }),
+    lock: serialLock(),
+    heavy: testHeavy(base),
+    memory: newMemory(),
+    commonDir: '/clone/.git',
+  };
+  return { c, base };
 }
 
 const FAILURE = new TrackerError({
@@ -119,5 +140,41 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
     expect(c.memory.startCheckFailedAt).toBe(1234);
     startFinding.set(undefined);
     expect(startFinding.at()).toBeUndefined();
+  });
+
+  it('[ADWF-04] the rounds and the prepare times of the limits reach the tuning, the order contexts and the finish deps (valid)', () => {
+    const limits = sampleLimits({
+      inputRounds: 7,
+      gateRounds: 4,
+      prepareStepMs: { install: 60_000 },
+      prepareAttempts: 4,
+    });
+    const c = contextOf({}, sampleKnowledge({ limits }));
+    expect(tuningOf(c).rounds).toStrictEqual({ inputRounds: 7, gateRounds: 4 });
+    expect(tuningOf(c).prepare).toStrictEqual({ stepMs: { install: 60_000 }, attempts: 4 });
+    const prepared = prepareContextOf(c, {
+      claimed: sampleClaimed({ slot: SAMPLE_SLOT, issue: SAMPLE_ISSUE }),
+      base: { mainSha: 'abc', dirty: [], newerSelf: false },
+      signal: { aborted: false },
+    });
+    expect(prepared.limits).toStrictEqual({ inputRounds: 7, gateRounds: 4 });
+    expect(prepared.prepare).toStrictEqual({ stepMs: { install: 60_000 }, attempts: 4 });
+    const session = sessionDepsOf(c, new Set());
+    expect(finishDepsOf(c, { commonDir: '/clone/.git', session }).rounds).toStrictEqual({
+      inputRounds: 7,
+      gateRounds: 4,
+    });
+  });
+
+  it('[ADWF-05] one limit-missing event for each key that limits.md lacks, and none when no key is missing (valid)', () => {
+    const lacking = loggedOf(['failed-runs', 'prepare-step']);
+    reportMissingKeys(lacking.c);
+    expect(lacking.base.log.events).toStrictEqual([
+      { event: 'limit-missing', detail: { key: 'failed-runs' } },
+      { event: 'limit-missing', detail: { key: 'prepare-step' } },
+    ]);
+    const complete = loggedOf([]);
+    reportMissingKeys(complete.c);
+    expect(complete.base.log.events).toStrictEqual([]);
   });
 });

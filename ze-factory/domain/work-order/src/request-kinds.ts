@@ -15,7 +15,7 @@ import type {
 } from '@better-effect/zf-ports';
 import type { MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
-import type { StopSignal } from '@better-effect/zf-worktrees';
+import type { PrepareTimes, StopSignal } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
 import type { FollowUpCause } from './follow-up-text.ts';
 import type { Op } from '@better-effect/kernel';
@@ -34,6 +34,8 @@ export interface RequestContext {
   readonly builtFiles: readonly string[];
   readonly questionQueue: number;
   readonly measureMs?: number;
+  readonly limits?: WorkOrder['limits'];
+  readonly prepare?: PrepareTimes;
   readonly markerTexts: readonly MarkerText[];
   readonly rows: readonly TransitionRowView[];
   readonly signal: StopSignal;

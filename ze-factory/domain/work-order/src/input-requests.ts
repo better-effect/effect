@@ -235,6 +235,10 @@ function gatherFor(
   }
 }
 
+function inputLimitOf(context: RequestContext): number {
+  return context.limits?.inputRounds ?? MAX_INPUT_ROUNDS;
+}
+
 export function answerRequests(
   context: RequestContext,
   run: RequestRun,
@@ -242,11 +246,12 @@ export function answerRequests(
 ): Op<Answered, StateError> {
   return op<{ errors: StateError }>('answer-requests')(async (ctx) => {
     const round = run.rounds + 1;
-    if (round > MAX_INPUT_ROUNDS) {
+    const limit = inputLimitOf(context);
+    if (round > limit) {
       return {
         kind: 'failed',
         cause: 'too-many-input-rounds',
-        detail: `the sixth round of inputs asked in ${run.order.runId}`,
+        detail: `round ${String(round)} of inputs asked in ${run.order.runId}, the limit is ${String(limit)}`,
       };
     }
     await ctx.use(context.record({ rounds: round }));

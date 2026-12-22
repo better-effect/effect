@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { isArray, isRecord, isString } from '@better-effect/kernel/guards';
 import type { UnknownRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import { attempt, MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
+import { attempt } from '@better-effect/zf-model';
 import type { EffectKind, ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
 import { decodeResult } from '@better-effect/zf-work-order';
 import { runnerFileOf } from './finish-common.ts';
@@ -51,7 +51,7 @@ export function madeOrderOf(d: FinishDeps, held: Held, made: MadeResult): WorkOr
     },
     inputs: [],
     allowedEffects: kindsOf(made),
-    limits: { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
+    limits: d.rounds,
     rules: [],
   };
 }

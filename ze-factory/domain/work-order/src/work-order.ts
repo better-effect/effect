@@ -212,6 +212,7 @@ function treeOf(
         nxCacheFolder: context.nxCacheFolder,
         runDir: claimed.runDir,
         signal: context.signal,
+        times: context.prepare,
       }),
     );
     if (prepared.kind === 'stopped') {

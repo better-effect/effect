@@ -27,6 +27,11 @@ export interface PrepareInput {
   readonly runDir: string;
   readonly signal: StopSignal;
   readonly git?: Pick<GitPort, 'status'>;
+  readonly times?: PrepareTimes | undefined;
+}
+export interface PrepareTimes {
+  readonly stepMs: Readonly<Record<string, number>>;
+  readonly attempts: number;
 }
 
 const MINUTE_MS = 60_000;
@@ -62,17 +67,13 @@ function prepareSteps(): readonly PrepareStep[] {
 }
 
 export const PREPARE_STEPS: readonly PrepareStep[] = Object.freeze(prepareSteps());
-export const PREPARE_ATTEMPTS = 2;
-const ATTEMPT_NUMBERS: readonly number[] = Object.freeze(
-  Array.from({ length: PREPARE_ATTEMPTS }, (_, at) => at + 1),
-);
+export const PREPARE_ATTEMPTS = 3;
 export const NX_GRAPH_ERRORS: readonly string[] = Object.freeze([
   'Failed to process the project graph',
   'Unable to create nodes',
 ]);
 export const NX_LINE_ERRORS: readonly string[] = Object.freeze(["Cannot find project '"]);
 const NX_LINE_MARK = 'NX ';
-const GRAPH_ATTEMPT = PREPARE_ATTEMPTS + 1;
 const GRAPH_NOTE = ' (nx graph)';
 export const HOOK_FILE = '.husky/_/pre-push';
 export const PREPARE_COMMAND = 'pnpm';
@@ -93,6 +94,14 @@ function logText(step: PrepareStep, attempt: number, note: string, ran: Ran): st
   return ran.kind === 'error'
     ? `${head} not run: ${ran.text}\n`
     : `${head} exit ${String(ran.output.code)}\n${ran.output.stdout}${ran.output.stderr}\n`;
+}
+
+function stepsOf(times: PrepareTimes | undefined): readonly PrepareStep[] {
+  if (times === undefined) return PREPARE_STEPS;
+  return PREPARE_STEPS.map((step) => ({
+    ...step,
+    limitMs: times.stepMs[step.key] ?? step.limitMs,
+  }));
 }
 
 function tryExec(exec: Exec, input: PrepareInput, step: PrepareStep): Op<Ran> {
@@ -151,6 +160,7 @@ interface StepRun {
   readonly input: PrepareInput;
   readonly step: PrepareStep;
   readonly log: string;
+  readonly attempts: number;
 }
 
 function attemptOf(work: StepRun, attempt: number, note: string): Op<Ran | undefined> {
@@ -167,7 +177,7 @@ type StepEnd = 'passed' | 'failed' | 'stopped' | 'timed-out';
 
 function graphAttempt(work: StepRun): Op<StepEnd> {
   return op('prepare-graph-attempt')(async (ctx) => {
-    const extra = await ctx.use(attemptOf(work, GRAPH_ATTEMPT, GRAPH_NOTE));
+    const extra = await ctx.use(attemptOf(work, work.attempts + 1, GRAPH_NOTE));
     if (extra === undefined) return 'stopped';
     if (passedRan(extra)) return 'passed';
     if (timedOut(extra)) return 'timed-out';
@@ -181,7 +191,7 @@ function graphAttempt(work: StepRun): Op<StepEnd> {
 function stepOutcome(work: StepRun): Op<StepEnd> {
   return op('prepare-step')(async (ctx) => {
     let last: Ran | undefined;
-    for (const attempt of ATTEMPT_NUMBERS) {
+    for (let attempt = 1; attempt <= work.attempts; attempt += 1) {
       last = await ctx.use(attemptOf(work, attempt, ''));
       if (last === undefined) return 'stopped';
       if (passedRan(last)) return 'passed';
@@ -222,10 +232,11 @@ type StepsEnd = PrepareOutcome | { readonly kind: 'done'; readonly logs: readonl
 function runSteps(exec: Exec, files: RunFiles, input: PrepareInput): Op<StepsEnd> {
   return op('prepare-steps')(async (ctx) => {
     const logs: string[] = [];
-    for (const [at, step] of PREPARE_STEPS.entries()) {
+    const attempts = input.times?.attempts ?? PREPARE_ATTEMPTS;
+    for (const [at, step] of stepsOf(input.times).entries()) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
       logs.push(log);
-      const end = await ctx.use(stepOutcome({ exec, files, input, step, log }));
+      const end = await ctx.use(stepOutcome({ exec, files, input, step, log, attempts }));
       if (end === 'stopped') return { kind: 'stopped' };
       if (end === 'failed' || end === 'timed-out') {
         const limit =

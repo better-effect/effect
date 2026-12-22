@@ -284,11 +284,11 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     );
   });
 
-  it('[ADPM-15] the install fails twice: nothing is measured, each file says why, and the order is still made', async () => {
+  it('[ADPM-15] the install fails three times: nothing is measured, each file says why, and the order is still made', async () => {
     const { b, out } = await prepare({
-      codes: { 'pnpm install --frozen-lockfile --prefer-offline': [1, 1] },
+      codes: { 'pnpm install --frozen-lockfile --prefer-offline': [1, 1, 1] },
     });
-    expect(keys(b)).toHaveLength(2);
+    expect(keys(b)).toHaveLength(3);
     expect(text(b, 'plan-base-check.txt')).toBe(
       `$ NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${ISSUE_FILE}"\nexit code: none\nnot run: no scratch worktree: prepare-failed: pnpm install --frozen-lockfile --prefer-offline; see ${SAMPLE_RUN_DIR}/logs/prepare-1.log\n`,
     );

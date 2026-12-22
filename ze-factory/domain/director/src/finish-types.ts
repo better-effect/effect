@@ -110,6 +110,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly cooldownMs: number;
   readonly failureWindowMs: number;
   readonly pausedRounds: number;
+  readonly rounds: WorkOrder['limits'];
   readonly stopped: (slot: string) => boolean;
   readonly capCut: () => boolean;
   readonly commands: GateCommands;

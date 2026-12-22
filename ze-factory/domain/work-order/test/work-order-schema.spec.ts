@@ -39,10 +39,13 @@ describe('work-order-schema: unit tests generated from this BDD description: Giv
     );
   });
 
-  it('[ADWS-06] a limit that is not 5 or 3 is named', () => {
+  it('[ADWS-06] a limit that is no whole number is named, and a whole number other than 5 or 3 passes', () => {
     expect(
-      orderProblems({ ...sampleOrder(), limits: { inputRounds: 4, gateRounds: 3 } }),
-    ).toStrictEqual(['#/limits/inputRounds: expected 5']);
+      orderProblems({ ...sampleOrder(), limits: { inputRounds: 4, gateRounds: 7 } }),
+    ).toStrictEqual([]);
+    expect(
+      orderProblems({ ...sampleOrder(), limits: { inputRounds: 4.5, gateRounds: 3 } }),
+    ).toStrictEqual(['#/limits/inputRounds: expected type integer']);
   });
 
   it('[ADWS-07] a text that is no JSON, null or an array gives undefined and no throw', () => {

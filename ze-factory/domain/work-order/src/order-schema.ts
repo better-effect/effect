@@ -76,7 +76,7 @@ export const WORK_ORDER_SCHEMA = Object.freeze(
       facts: FACTS,
       inputs: listOf(record({ name: text(), path: text(), what: text() })),
       allowedEffects: listOf(text()),
-      limits: record({ inputRounds: only(5), gateRounds: only(3) }),
+      limits: record({ inputRounds: whole(), gateRounds: whole() }),
       rules: listOf(text()),
     }),
   ),
