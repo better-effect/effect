@@ -94,3 +94,7 @@ Only the plugin of a host names that host. The domain packages and the command l
 5. Run `pnpm nx run-many -t typecheck,lint,test -p zf-session-host-contract zf-registry` and the package of the new host. Each case `SH-<id>-NN` of `hostContractCases` must pass.
 
 The kit is `hostContractCases` in `ze-factory/contracts/session-host/src/testkit/cases.ts`. It has thirteen cases. They open, reuse, label, place, send, read and probe a terminal. They also check an unknown terminal, a terminal that the runner does not own, a taken name, a broken transport, a malformed reply and a missing host. The in-memory fake is `fakeSessionHost` in `ze-factory/support/testkit/src/fake-session-host.ts`. The fake lives in the testkit package, so the contract package depends on no support package. The registry runs the kit for each registered host.
+
+## The action that stops a run
+
+- `stop-run`: `hc interrupt <slot>` Only the runner and a person use it.

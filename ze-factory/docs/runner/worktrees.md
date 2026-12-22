@@ -244,3 +244,9 @@ How to apply a saved change again:
 2. Run `git apply --index staged.patch` in the clone where you want the staged change.
 3. Run `git apply working.patch` for the changes that were not staged.
 4. Copy the files from `untracked/` back where you want them.
+
+## Version control actions of the runner for a worktree
+
+- `fast-forward`: `git merge --ff-only origin/<branch>` Run it in the worktree.
+- `merge-main-no-commit`: `git merge --no-commit --no-ff origin/main` Run it in a scratch worktree. It merges main into the tree and the index and makes no commit. With a conflict it stops with the conflict markers in the files.
+- `add-worktree-at-commit`: `git worktree add --detach .worktrees/<name> <commit>`

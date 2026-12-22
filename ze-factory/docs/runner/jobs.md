@@ -2,6 +2,10 @@
 
 Package: `ze-factory/domain/jobs`. It does the job lease, the team state and the sweep log.
 
+## The start of a job
+
+- The flag `--jobs <name,name>` of `pnpm contribute` starts the single-job slots: `sweep`, `watch`, `polish` and `heal` (`ze-factory/apps/cli/src/cli-usage.ts`). A job order comes only from the runner, so a pass that a person starts by hand in a session has no `inputs/team-state.json`. The task files of the four jobs tell that person to start the job with the flag, and stop.
+
 ## The team state of a job order
 
 The runner reads the team state before it writes a job order, and it writes it to `inputs/team-state.json` of the run folder. The file holds the state file of the machine, the last events, the output of `worker-report` and `otel-report` for 120 minutes, and the start, end and lease lines of the sweep log of the last 24 hours. A job session reads that file and runs no report and no read of the sweep log.
