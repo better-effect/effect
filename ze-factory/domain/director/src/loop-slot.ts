@@ -1,5 +1,5 @@
 import { map } from '@better-effect/core';
-import { op } from '@better-effect/kernel';
+import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { BLOCKED_DIALOG_RUNNING, RUN_FILES, isoOf } from '@better-effect/zf-model';
 import type { StateError, RunRecord, SlotRecord } from '@better-effect/zf-model';
@@ -10,6 +10,7 @@ import {
   recordOf,
   sendFirst,
   sendFollow,
+  startBeatOf,
 } from './loop-finish.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { recoveredClaimed } from '@better-effect/zf-claims';
@@ -167,10 +168,31 @@ function endedEarly(
       cause: `defect: ${defect}`,
     });
   }
-  if (current.run !== null && memory.ended.get(slot)?.kind === 'ownership-lost') {
+  const end = memory.ended.get(slot);
+  if (current.run !== null && end?.kind === 'ownership-lost') {
     return finishSlot(context, memory, slot, { from: 'release', outcome: 'ownership-lost' });
   }
+  if (current.run !== null && end?.kind === 'ownership-unknown') {
+    return finishSlot(context, memory, slot, {
+      from: 'release',
+      outcome: 'failed',
+      cause: end.why,
+    });
+  }
   return undefined;
+}
+
+const BEAT_PHASES: readonly string[] = Object.freeze(['claimed', 'ordered', 'launched', 'running']);
+
+function ensureBeat(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step {
+  return op<{ errors: StateError }>('slot-ensure-beat')(async (task) => {
+    const run = current.run;
+    if (run === null || run.claimCommentId === null || !BEAT_PHASES.includes(current.phase)) return;
+    if (memory.beats.has(current.slot)) return;
+    startBeatOf(context, memory, recoveredClaimed(current, run));
+    const beat = memory.beats.get(current.slot);
+    if (beat !== undefined) await task.use(settle(beat.beatNow()));
+  });
 }
 
 function freeStep(context: LoopContext, memory: LoopMemory, current: SlotRecord): Step {
@@ -203,6 +225,7 @@ function stepOf(context: LoopContext, memory: LoopMemory, current: SlotRecord): 
 export function slotTask(record: SlotRecord, memory: LoopMemory, context: LoopContext): Step {
   return op<{ errors: StateError }>('slot-task')(async (task) => {
     const current = recordOf(context, record.slot) ?? record;
+    await task.use(ensureBeat(context, memory, current));
     const step = endedEarly(context, memory, current) ?? stepOf(context, memory, current);
     if (step !== undefined) await task.use(step);
   });

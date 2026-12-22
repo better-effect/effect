@@ -86,7 +86,7 @@ export function claimOnce(...claims: readonly Claimed[]): Steps['claimForFreeSlo
   return () => {
     const claimed = given ? [] : claims;
     given = true;
-    return done({ claimed, idle: [], boardFailure: undefined, fatal: undefined });
+    return done({ claimed, idle: [], resumed: [], boardFailure: undefined, fatal: undefined });
   };
 }
 
