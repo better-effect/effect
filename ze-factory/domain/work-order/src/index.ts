@@ -14,6 +14,8 @@ export {
   resolvedPathOf,
 } from './result-files.ts';
 export type { FileFact } from './result-files.ts';
+export { listedScratches } from './scratch-request.ts';
+export type { ListedScratch } from './scratch-request.ts';
 export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
 export type { NoModelRoute } from './route.ts';
 export { parseWorkOrder } from './work-order-schema.ts';

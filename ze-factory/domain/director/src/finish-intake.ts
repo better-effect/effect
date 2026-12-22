@@ -23,7 +23,10 @@ export type Intake =
   | { readonly kind: 'result'; readonly result: ResultFile }
   | Exclude<Step, { readonly kind: 'go' }>;
 
-export function orderOf(d: FinishDeps, runDir: string): Op<WorkOrder | undefined, StateError> {
+export function orderOf(
+  d: Pick<FinishDeps, 'files'>,
+  runDir: string,
+): Op<WorkOrder | undefined, StateError> {
   return op<{ errors: StateError }>('read-order')(async (ctx) => {
     const text = await ctx.use(runnerFileOf(d, runDir, RUN_FILES.order));
     if (text === undefined) return undefined;

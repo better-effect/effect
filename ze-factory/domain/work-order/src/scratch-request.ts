@@ -109,7 +109,7 @@ function listedOf(line: string): ListedScratch | undefined {
   return { path, base, conflicts: conflicts.filter(isString), prepared };
 }
 
-function listedScratches(
+export function listedScratches(
   files: RunFiles,
   runDir: string,
 ): Op<readonly ListedScratch[], StateError> {

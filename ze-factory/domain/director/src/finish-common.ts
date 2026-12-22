@@ -119,7 +119,7 @@ export function roundOrFail(
 }
 
 export function runnerFileOf(
-  d: FinishDeps,
+  d: Pick<FinishDeps, 'files'>,
   runDir: string,
   name: string,
 ): Op<string | undefined, StateError> {

@@ -1,4 +1,5 @@
 export { runDryRun } from './dry-run.ts';
+export { orderOf as storedOrderOf } from './finish-intake.ts';
 export type { MadeResult } from './finish-types.ts';
 export type { DirectorEnd, LoopDeps } from './loop-context.ts';
 export { rowFor } from './loop-telemetry.ts';
