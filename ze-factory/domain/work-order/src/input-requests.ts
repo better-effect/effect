@@ -158,20 +158,20 @@ function gatherOther(
   });
 }
 
-type Own = Gathered | { readonly refused: string };
+const DECIDE_BEFORE_PICK =
+  'refused: the comments of the decision come after your pick; post your pick first, as "How you answer" says';
 
-function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<Own> {
+function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<Gathered> {
   const { order, claimed } = run;
   const name = `issue-${String(order.issue.number)}-r${String(round)}.md`;
   const failedTo = (text: string): Gathered => ({
     files: [input(name, 'The error of a request that failed.', `request failed: ${text}\n`)],
     failed: [{ asked: `issue ${String(order.issue.number)}`, file: name }],
   });
-  const raw: Op<Own, SnapshotUnreadable | StateError> = op<{
+  const raw: Op<Gathered, SnapshotUnreadable | StateError> = op<{
     errors: SnapshotUnreadable | StateError;
-  }>('gather-own')(async (ctx): Promise<Own> => {
-    if (order.state === 'decide' && !run.pickPosted)
-      return { refused: 'decide: the comments before the pick' };
+  }>('gather-own')(async (ctx): Promise<Gathered> => {
+    if (order.state === 'decide' && !run.pickPosted) return failedTo(DECIDE_BEFORE_PICK);
     const view = await ctx.use(
       readSnapshot(context.tracker, {
         issue: order.issue.number,
@@ -201,9 +201,9 @@ function gatherOwn(context: RequestContext, run: RequestRun, round: number): Op<
     return { files, failed: [] };
   });
   return recover(raw, {
-    SnapshotUnreadable: (error: SnapshotUnreadable): Own =>
+    SnapshotUnreadable: (error: SnapshotUnreadable): Gathered =>
       failedTo(`${error.failure}: ${error.message}`),
-    StateError: (error: StateError): Own => failedTo(`state: ${error.message}`),
+    StateError: (error: StateError): Gathered => failedTo(`state: ${error.message}`),
   });
 }
 
@@ -217,7 +217,7 @@ function gatherFor(
   request: Exclude<InputRequest, ScratchRequest>,
   names: readonly string[],
   round: number,
-): Op<Own> {
+): Op<Gathered> {
   switch (request.kind) {
     case 'issue':
       return request.number === run.order.issue.number
@@ -266,8 +266,6 @@ export function answerRequests(
       searches += request.kind === 'search' ? 1 : 0;
       const names = requestFilesOf(request, round, searches);
       const gathered = await ctx.use(gatherFor(context, run, request, names, round));
-      if ('refused' in gathered)
-        return { kind: 'failed', cause: 'result-invalid', detail: gathered.refused };
       list.push(...gathered.files);
       failed.push(...gathered.failed);
     }

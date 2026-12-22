@@ -250,7 +250,8 @@ function readLog(tracker: PullRequestPort, run: number): Op<string> {
 function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
   return op('read-diff')(async (ctx) => {
     const remote = await ctx.use(attemptGit(git.remoteHead(input.branch)));
-    if (!remote.ok || remote.value === undefined) return undefined;
+    if (!remote.ok) return { kind: 'unreadable', text: remote.detail };
+    if (remote.value === undefined) return undefined;
     const range = `origin/main...origin/${input.branch}`;
     const patch = await ctx.use(attemptGit(git.diff(input.mainClone, range, false)));
     const names = await ctx.use(attemptGit(git.diff(input.mainClone, range, true)));

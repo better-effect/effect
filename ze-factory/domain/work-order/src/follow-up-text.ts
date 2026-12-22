@@ -1,4 +1,5 @@
 import type { GateFinding, OrderInput, WorkOrder } from '@better-effect/zf-model';
+import { DATA_RULE } from './order-rules.ts';
 
 export const SCRATCH_END_TEXT =
   'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.';
@@ -45,12 +46,12 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
     const stopped =
       conflicts.length === 0
         ? ''
-        : ` The merge of main stopped with conflicts in: ${conflicts.join(', ')}. Take the side of main in each of them, install, and run the generators again.`;
+        : ` The merge of main stopped with conflicts in: ${conflicts.join(', ')}. The scratch worktree does not measure the branch until each conflict is resolved with the side of the branch.`;
     lines.push(
       `- Your scratch worktree is \`${path}\`, detached at \`${base}\`, ${state}.${stopped} ${SCRATCH_END_TEXT}`,
     );
   }
-  return lines;
+  return [...lines, DATA_RULE];
 }
 
 function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readonly string[] {

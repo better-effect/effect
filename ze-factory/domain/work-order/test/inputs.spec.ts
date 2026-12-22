@@ -399,4 +399,57 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       '{\n  "newest": null,\n  "next": null,\n  "error": "outage: bad gateway"\n}\n',
     );
   });
+
+  it('[ADIN-16] a remote head read that fails writes files-changed.txt with not readable, and a branch with no remote head writes no diff (exceptional)', async () => {
+    const failing = gitWith({
+      remoteHead: () =>
+        settled(err(new GitError({ message: 'bad', args: [], stderr: 'fatal: no remote' }))),
+    });
+    const input = {
+      state: 'code-review',
+      snapshot: CODE_ITEM,
+      queue: undefined,
+      markers: [],
+      rows: [],
+      markerTexts: MARKER_TEXTS,
+      mainClone: '/main',
+      branch: 'issue-12',
+      questionQueue: 730,
+    } as const;
+    const tracker = trackerWith(() => settled(ok('')));
+    const broken = valueOf(await run(collectInputs(tracker, failing, input)));
+    expect(broken.some((item) => item.name === 'diff.patch')).toBe(false);
+    expect(broken.find((item) => item.name === 'files-changed.txt')?.text).toBe(
+      'not readable: fatal: no remote\n',
+    );
+    const absent = valueOf(
+      await run(
+        collectInputs(tracker, gitWith({ remoteHead: () => settled(ok(undefined)) }), input),
+      ),
+    );
+    expect(absent.some((item) => item.name === 'files-changed.txt')).toBe(false);
+    expect(absent.some((item) => item.name === 'diff.patch')).toBe(false);
+  });
+
+  it('[ADIN-17] a code review order lists pr-threads.json when the item has a PR, and none when it has no PR (valid)', async () => {
+    const base = {
+      state: 'code-review',
+      queue: undefined,
+      markers: [],
+      rows: [],
+      markerTexts: MARKER_TEXTS,
+      mainClone: '/main',
+      branch: 'issue-12',
+      questionQueue: 730,
+    } as const;
+    const tracker = trackerWith(() => settled(ok('')));
+    const withPull = valueOf(
+      await run(collectInputs(tracker, gitWith(), { ...base, snapshot: CODE_ITEM })),
+    );
+    expect(withPull.map((item) => item.name)).toContain('pr-threads.json');
+    const noPull = valueOf(
+      await run(collectInputs(tracker, gitWith(), { ...base, snapshot: itemOf() })),
+    );
+    expect(noPull.map((item) => item.name)).not.toContain('pr-threads.json');
+  });
 });

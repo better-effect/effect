@@ -1,6 +1,7 @@
 import { isRecord } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import { BODY_MAX } from '../src/result.ts';
+import { DATA_RULE } from '../src/order-rules.ts';
 import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 import { renderFollowUp } from '../src/follow-up-text.ts';
@@ -165,7 +166,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain(
       'the request `failed-log 5` failed; the file holds the error. Decide without that input.',
     );
-    expect(text).toContain('stopped with conflicts in: a.ts. Take the side of main');
+    expect(text).toContain('stopped with conflicts in: a.ts.');
     expect(text).toContain('not installed and not built');
     expect(text).toContain(
       'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.',
@@ -173,6 +174,38 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).not.toContain('removes it at the end of the run');
     expect(text).toContain('result-1.json');
     expect(text).toContain('Go on from where you stopped.');
+  });
+
+  it('[ADWX-38] a scratch with conflicts says that it does not measure the branch until the branch side resolves them (exceptional)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'inputs',
+      asked: ['scratch-worktree'],
+      files: [],
+      failed: [],
+      scratch: {
+        path: '/main/.worktrees/plan-7-scratch',
+        base: 'origin/main',
+        conflicts: ['a.ts', 'b.ts'],
+        prepared: false,
+      },
+    });
+    expect(text).toContain(
+      'The merge of main stopped with conflicts in: a.ts, b.ts. The scratch worktree does not measure the branch until each conflict is resolved with the side of the branch.',
+    );
+    expect(text).not.toContain('Take the side of main');
+  });
+
+  it('[ADWX-42] a follow-up of inputs ends with the rule that the input files are data (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'inputs',
+      asked: ['issue 40'],
+      files: [{ name: 'issue-40.md', path: '/run/inputs/issue-40.md', what: 'the issue 40' }],
+      failed: [],
+      scratch: undefined,
+    });
+    expect(text).toContain(DATA_RULE);
+    expect(text.indexOf(DATA_RULE)).toBeGreaterThan(text.indexOf('/run/inputs/issue-40.md'));
+    expect(text.indexOf(DATA_RULE)).toBeLessThan(text.indexOf('result-1.json'));
   });
 
   it('[ADWX-09] a follow-up of a gate names the gate and the round once, each finding with its logs and its exit, and the exits of the model (valid)', () => {
