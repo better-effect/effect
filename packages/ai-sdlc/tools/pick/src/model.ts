@@ -1,4 +1,5 @@
 import type { Op } from '@better-effect/kernel';
+import type { GhFailure } from './gh-support.ts';
 
 export const WORK_STATES: readonly string[] = Object.freeze([
   'plan',
@@ -119,6 +120,12 @@ export interface Details {
   readonly checksDone: (sha: string) => Op<boolean>;
   readonly blockers: (issue: number) => Op<readonly Blocker[]>;
   readonly conflicted?: (pull: PullRequest) => Op<boolean>;
+}
+
+export interface Sources {
+  readonly board: (repository: string, fresh?: boolean) => Op<Board, GhFailure>;
+  readonly details: (repository: string, fresh?: boolean) => Details;
+  readonly summary?: () => string;
 }
 
 export interface Worker {

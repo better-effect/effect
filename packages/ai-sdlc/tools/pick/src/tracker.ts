@@ -14,8 +14,7 @@ import type { GhFailure } from './gh-support.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
 import { isConflicted } from './model.ts';
-import type { Blocker, Board, Comment, Details, Issue, PullRequest } from './model.ts';
-import type { Sources } from './pick.ts';
+import type { Blocker, Board, Comment, Details, Issue, PullRequest, Sources } from './model.ts';
 
 export const DEFAULT_REPOSITORY = 'better-effect/effect';
 export const PAGE = 'per_page=100';
