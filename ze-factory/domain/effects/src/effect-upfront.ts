@@ -172,6 +172,16 @@ function oneUpfront(
   });
 }
 
+export function snapshotUnreadable(index: number): EffectEnd {
+  return {
+    kind: 'failed-no-write',
+    index,
+    cause: 'snapshot-unreadable',
+    retry: undefined,
+    stop: undefined,
+  };
+}
+
 export function upfront(
   d: EffectDeps,
   i: EffectInput,
@@ -182,7 +192,7 @@ export function upfront(
   return op<{ errors: StateError }>('effect-upfront')(async (ctx) => {
     const start = currentRun(d, i).effectsDone;
     const ledger = await ctx.use(readLedger(d.files, i.run.runDir));
-    if (g === undefined) return undefined;
+    if (g === undefined) return snapshotUnreadable(start);
     const p: Plan = { d, i, ledger, start, g, effects, threads };
     const first = { guarded: false };
     for (let index = start; index < effects.length; index += 1) {

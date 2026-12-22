@@ -8,7 +8,7 @@ import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
 import { threadsOnce } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
-import { upfront } from './effect-upfront.ts';
+import { snapshotUnreadable, upfront } from './effect-upfront.ts';
 import { currentRun, gathered, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
@@ -130,11 +130,12 @@ function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
     const lost = await ctx.use(gateBefore(d, currentRun(d, given), start));
     if (lost !== undefined) return stop(lost);
     const g = await ctx.use(gathered(d, given));
+    if (g === undefined) return stop(snapshotUnreadable(start));
     const resolved = await ctx.use(resolveEffects(d, given, start, g));
     logResolved(d, given.slot, resolved);
     const i: EffectInput = { ...given, plan: resolved.plan };
     const threads = await ctx.use(
-      threadsOnce(d, resolved.effects, i.run.pull ?? g?.snapshot.pull?.number),
+      threadsOnce(d, resolved.effects, i.run.pull ?? g.snapshot.pull?.number),
     );
     const refused = await ctx.use(upfront(d, i, resolved.effects, g, threads));
     return { end: refused, i, effects: resolved.effects, start, threads };
