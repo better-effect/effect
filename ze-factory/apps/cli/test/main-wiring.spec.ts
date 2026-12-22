@@ -26,6 +26,7 @@ import {
   phaseOne,
   reportOf,
   toExit,
+  withLogin,
   trackerInputOf,
 } from '../src/main-wiring.ts';
 
@@ -282,5 +283,21 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
     await run(rig.log.flush());
     expect(rig.written).toStrictEqual([]);
     expect(rig.printed).toStrictEqual([]);
+  });
+
+  it('[ZFC-16] a factory of the run gets the logins of the config and the login of the runner, in that order, and an empty login adds nothing (valid, invalid)', () => {
+    const seen: (readonly [string, readonly string[]])[] = [];
+    const make = (repository: string, logins: readonly string[]): string => {
+      seen.push([repository, logins]);
+      return repository;
+    };
+    expect(withLogin(make, 'Runner')('o/r', ['bot'])).toBe('o/r');
+    withLogin(make, '')('o/r', ['bot']);
+    withLogin(make, 'Runner')('o/r', []);
+    expect(seen).toStrictEqual([
+      ['o/r', ['bot', 'Runner']],
+      ['o/r', ['bot']],
+      ['o/r', ['Runner']],
+    ]);
   });
 });

@@ -46,6 +46,7 @@ import {
   phaseOne,
   reportOf,
   toExit,
+  withLogin,
   trackerInputOf,
 } from './main-wiring.ts';
 
@@ -177,10 +178,13 @@ function entryOf(): Op<number, ContributeExit> {
               telemetry: (scope) =>
                 telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
               core,
-              tracker,
+              tracker: withLogin(tracker, end.plan.login),
               git,
-              board: (repository, trustedLogins) =>
-                pickBoardSource(boardInputOf(base, repository, trustedLogins)),
+              board: withLogin(
+                (repository, trustedLogins) =>
+                  pickBoardSource(boardInputOf(base, repository, trustedLogins)),
+                end.plan.login,
+              ),
               token: ghAuthToken(base),
               ghCalls: counter.calls,
             }),
