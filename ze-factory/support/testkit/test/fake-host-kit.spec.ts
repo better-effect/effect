@@ -34,10 +34,10 @@ describe('session host contract kit: unit tests generated from this BDD descript
     expect(await problemsOf(fakeHostKit())).toStrictEqual([]);
   });
 
-  it('[ADSHK-02] the kit has thirteen cases with unique ids and a kind at the end of each name (valid, invalid, exceptional)', () => {
+  it('[ADSHK-02] the kit has fourteen cases with unique ids and a kind at the end of each name (valid, invalid, exceptional)', () => {
     const cases = hostContractCases(fakeHostKit());
-    expect(cases).toHaveLength(13);
-    expect(new Set(cases.map((item) => item.id)).size).toBe(13);
+    expect(cases).toHaveLength(14);
+    expect(new Set(cases.map((item) => item.id)).size).toBe(14);
     expect(cases[0]?.id).toBe('SH-fake-01');
     for (const item of cases) expect(item.name).toMatch(/\((?:valid|invalid|exceptional)\)$/u);
   });
@@ -47,6 +47,11 @@ describe('session host contract kit: unit tests generated from this BDD descript
     expect(found).toContain('SH-fake-09: send to kit-foreign succeeded');
     const labelled = await problemsOf(mutant({ label: accepted }));
     expect(labelled).toContain('SH-fake-09: label to kit-foreign succeeded');
+  });
+
+  it('[ADSHK-14] a host that accepts a write to a terminal of another instance fails the instance case (invalid)', async () => {
+    const found = await problemsOf(mutant({ send: accepted }));
+    expect(found).toContain('SH-fake-14: send to a terminal of another instance succeeded');
   });
 
   it('[ADSHK-04] a host that answers an unknown terminal with a wrong code fails the unknown case (invalid)', async () => {

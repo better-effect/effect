@@ -88,7 +88,14 @@ describe('herdr-core contract: unit tests generated from this BDD description: G
     );
     const gaps = valueOf(
       await runOp(
-        checkCore(corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS })),
+        checkCore(
+          corePort({
+            command: ['hc'],
+            exec: scripted.exec,
+            harnessOf: KNOWN_PROGRAMS,
+            instance: 'test-instance',
+          }),
+        ),
       ),
     );
     expect(gaps).toStrictEqual({ methods: [], fields: [], generation: undefined });

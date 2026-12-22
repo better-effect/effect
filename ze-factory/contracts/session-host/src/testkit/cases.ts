@@ -35,6 +35,9 @@ const OPEN: HostOpen = Object.freeze({
 const UNKNOWN = 'kit-unknown';
 const FOREIGN = 'kit-foreign';
 const STRANGER = 'kit-stranger';
+const OTHER_INSTANCE = 'kit-other-instance-terminal';
+const OTHER_INSTANCE_ID = 'kit-other-instance';
+export const KIT_INSTANCE = 'kit-instance';
 const ENV_LINE = "printf 'ad-env-%s-%s\\n' ok kitnonce1";
 const ENV_MARK = 'ad-env-ok-kitnonce1';
 const TRANSPORT_CODES: readonly string[] = Object.freeze([
@@ -213,11 +216,34 @@ const unknownCase: Check = async (kit) => {
   return agent.value === undefined ? undefined : 'an unknown terminal reports an agent';
 };
 
-const foreignCase: Check = async (kit) => {
+async function openedWorld(
+  kit: HostKit,
+): Promise<{ readonly world: HostWorld; readonly problem: string | undefined }> {
   const world = kit.world();
+  const opened = await settled(world.host.open(OPEN));
+  return { world, problem: opened.ok ? undefined : said(opened, 'open') };
+}
+
+async function writesRefused(
+  host: SessionHost,
+  name: string,
+  target: string,
+): Promise<string | undefined> {
+  const tries: readonly [string, Settled<unknown>][] = [
+    ['send', await settled(host.send(name, 'x'))],
+    ['keys', await settled(host.keys(name, ['ctrl+c', 'ctrl+c']))],
+    ['label', await settled(host.label(name, { 'ad-summary': 'taken' }))],
+    ['place', await settled(host.place(name, 'p'))],
+  ];
+  return tries
+    .map(([what, found]) => refused(found, [CORE_CODES.notOurs], `${what} to ${target}`))
+    .find((item) => item !== undefined);
+}
+
+const foreignCase: Check = async (kit) => {
+  const { world, problem: notOpened } = await openedWorld(kit);
+  if (notOpened !== undefined) return notOpened;
   const { host } = world;
-  const opened = await settled(host.open(OPEN));
-  if (!opened.ok) return said(opened, 'open');
   world.addForeign(FOREIGN);
   world.addForeign(STRANGER, { ad: 'someone-else' });
   const before = [world.snapshotOf(FOREIGN), world.snapshotOf(STRANGER)];
@@ -225,21 +251,31 @@ const foreignCase: Check = async (kit) => {
     const row = await rowOf(host, name);
     if (row === undefined) return `the terminal ${name} is not listed`;
     if (row.ours) return `the terminal ${name} is listed as ours`;
-    const tries: readonly [string, Settled<unknown>][] = [
-      ['send', await settled(host.send(name, 'x'))],
-      ['keys', await settled(host.keys(name, ['ctrl+c', 'ctrl+c']))],
-      ['label', await settled(host.label(name, { 'ad-summary': 'taken' }))],
-      ['place', await settled(host.place(name, 'p'))],
-    ];
-    const problem = tries
-      .map(([what, found]) => refused(found, [CORE_CODES.notOurs], `${what} to ${name}`))
-      .find((item) => item !== undefined);
+    const problem = await writesRefused(host, name, name);
     if (problem !== undefined) return problem;
   }
   const after = [world.snapshotOf(FOREIGN), world.snapshotOf(STRANGER)];
   if (JSON.stringify(before) !== JSON.stringify(after))
     return 'a terminal that is not ours changed';
   return (await rowOf(host, OPEN.name))?.ours === true ? undefined : 'our terminal lost its mark';
+};
+
+const otherInstanceCase: Check = async (kit) => {
+  const { world, problem: notOpened } = await openedWorld(kit);
+  if (notOpened !== undefined) return notOpened;
+  const { host } = world;
+  world.addForeign(OTHER_INSTANCE, {
+    ad: 'agent-director',
+    'ad-slot': OTHER_INSTANCE,
+    'ad-instance': OTHER_INSTANCE_ID,
+  });
+  const before = world.snapshotOf(OTHER_INSTANCE);
+  const problem = await writesRefused(host, OTHER_INSTANCE, 'a terminal of another instance');
+  if (problem !== undefined) return problem;
+  if (before !== world.snapshotOf(OTHER_INSTANCE)) {
+    return 'a terminal of another instance changed';
+  }
+  return said(await settled(host.send(OPEN.name, 'x')), 'send to a terminal of this instance');
 };
 
 const takenCase: Check = async (kit) => {
@@ -319,6 +355,10 @@ function casesOf(): readonly (readonly [string, Check])[] {
     ['a broken transport fails each call with a code of no answer (exceptional)', transportCase],
     ['a malformed reply fails each call with bad-json (exceptional)', malformedCase],
     ['a host that is not installed fails each call with not-installed (exceptional)', missingCase],
+    [
+      'a write to a terminal of another instance fails with not_ours and changes nothing (invalid)',
+      otherInstanceCase,
+    ],
   ];
 }
 

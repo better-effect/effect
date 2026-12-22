@@ -93,7 +93,12 @@ describe('unwritten sends: unit tests generated from this BDD description: Given
   ): { readonly port: SessionHost; readonly sent: Sent[] } => {
     const scripted = scriptedCore(script);
     return {
-      port: corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS }),
+      port: corePort({
+        command: ['hc'],
+        exec: scripted.exec,
+        harnessOf: KNOWN_PROGRAMS,
+        instance: 'test-instance',
+      }),
       sent: scripted.sent,
     };
   };

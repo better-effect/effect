@@ -65,7 +65,12 @@ describe('herdr-core as a session host: unit tests generated from this BDD descr
     expect(scripted.sent).toHaveLength(0);
     expect(Object.keys(port).toSorted()).toStrictEqual(
       Object.keys(
-        corePort({ command: ['hc'], exec: scripted.exec, harnessOf: KNOWN_PROGRAMS }),
+        corePort({
+          command: ['hc'],
+          exec: scripted.exec,
+          harnessOf: KNOWN_PROGRAMS,
+          instance: 'test-instance',
+        }),
       ).toSorted(),
     );
   });
