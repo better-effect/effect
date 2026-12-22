@@ -21,6 +21,9 @@ The files:
 - `ze-factory/docs/runner/sessions-scenarios.md`: each scenario of the start of a session, its dialogs, the usable rule and the telemetry self-check, with the test that proves it.
 - `ze-factory/docs/runner/effects-and-writes.md`: the result file, the effects, the write of each effect, the ownership check before a write and the retry of a failed call. Package: `ze-factory/domain/effects`. The finish of a run is in `ze-factory/domain/director`.
 - `ze-factory/docs/runner/gates.md`: the checks that run before a push. Package: `ze-factory/domain/gates`.
+- `ze-factory/docs/runner/gates-scenarios.md`: each scenario of the gates, the code that handles it and the test that proves it.
+- `ze-factory/docs/runner/work-order-scenarios.md`: each scenario of the work order, the code that handles it and the test that proves it.
+- `ze-factory/docs/runner/process-routes-scenarios.md`: the steps of the process routes, the scenarios of each step and how each route ends.
 - `ze-factory/docs/runner/telemetry-and-usage.md`: the trace note, the usage of a run and the telemetry self-check. Package: `ze-factory/domain/director`. The usage reader is in `ze-factory/adapters/telemetry`. The OTel setup is in `ze-factory/adapters/otel-setup`. `ze-factory/support/pricing` holds the price table and the cost function.
 - `ze-factory/docs/runner/work-order.md`: the input files of a work order, the measurements that run before an order and the checks of a result file. Package: `ze-factory/domain/work-order`.
 - `ze-factory/docs/runner/jobs.md`: the job lease, the team state and the sweep log. Package: `ze-factory/domain/jobs`.

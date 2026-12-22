@@ -21,7 +21,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 ## The start checks and go
 
 1. The flags are parsed. A wrong flag is exit 2.
-2. The config file and the harnesses are read, and the machine is checked: the gh login, the harness versions and logins, the prices, the telemetry, herdr-core. A failed check prints a line `FAIL` with its fix and ends with exit 1.
+2. The config file and the harnesses are read, and the machine is checked: the gh login, the config of the main clone, the gate commands (`4c`), the harness versions and logins, the prices, the telemetry, herdr-core. A failed check prints a line `FAIL` with its fix and ends with exit 1.
 3. The main clone is found from the folder where the command runs. A linked worktree of the clone works: the runner uses the main clone that git names.
 4. The lock of the home folder is taken. A live holder gives exit 5 and the line that names the home folder, the pid and the lock file to remove when no runner runs. The stop file of an earlier runner is removed when the lock is taken.
 5. The state file is read. An invalid file ends the start with exit 4 and a fix line. A state file of another main clone is refused only when it holds a run or a used session. An idle one is replaced, and the runner writes the event `state-replaced` with the repository and the clone that it replaced.
@@ -63,7 +63,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 ## Caps and breakers
 
 - A cap ends the runner by a drain: `--max-items`, `--max-items-per-slot`, `--max-minutes`.
-- The breaker stops the runner at 6 failed runs in 30 minutes (`FAILED_LIMIT`, `FAILED_WINDOW_MS`). It stops the same way for a fatal class of a failure: `credentials-lost` and `permission-denied`. The exit code is 4.
+- The breaker stops the runner at 6 failed runs in 30 minutes (`FAILED_LIMIT`, `FAILED_WINDOW_MS`). It stops the same way for a fatal class of a failure: `credentials-lost`, `permission-denied` and `runner-fault` (a push that fails with a refused config key of the main clone or a refused remote url, or a claim that a gate command cannot start for). It also stops when 2 runs in a row, over all slots, end with a cause that starts with `gate-tool-fault` (`GATE_FAULT_LIMIT`): the reason names the count. A run with another ending sets that count back to 0. The exit code is 4.
 - A slot that fails 3 runs in a row (`SLOT_FAILED_LIMIT`) stops working. Another slot goes on. A new start resets the count.
 - A first signal during a drain that a cap, a breaker or the team started prints one line that says the runner already drains. A second signal is a stop now.
 
