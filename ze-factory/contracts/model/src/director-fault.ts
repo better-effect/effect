@@ -167,3 +167,40 @@ export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | u
     ? `failed ${String(total)} times: the model ${String(counts.model)}, the agent-director ${String(counts.director)}`
     : undefined;
 }
+
+export interface ClampTimes {
+  readonly cooldownMs: number;
+  readonly failureWindowMs: number;
+}
+
+function cappedAt(text: string, ceiling: number): string {
+  const at = Date.parse(text);
+  return Number.isNaN(at) || at <= ceiling ? text : isoOf(ceiling);
+}
+
+function clampedOf(cooldown: Cooldown, now: number, times: ClampTimes): Cooldown {
+  const { director, failedAt } = cooldown;
+  const until = cappedAt(cooldown.until, now + times.cooldownMs);
+  const base: Cooldown = { ...cooldown, until };
+  const stamped = failedAt === undefined ? base : { ...base, failedAt: cappedAt(failedAt, now) };
+  const at = director?.at;
+  return director === undefined || at === undefined
+    ? stamped
+    : { ...stamped, director: { ...director, at: cappedAt(at, now) } };
+}
+
+export function clampCooldowns(
+  cooldowns: readonly Cooldown[],
+  now: number,
+  times: ClampTimes,
+): readonly Cooldown[] {
+  const window = { now, ms: times.failureWindowMs };
+  return cooldowns
+    .map((cooldown) => clampedOf(cooldown, now, times))
+    .filter((cooldown) => {
+      const live = Date.parse(cooldown.until) > now;
+      const model = cooldown.failures > 0 && !failureExpired(cooldown, window);
+      const director = (cooldown.director?.count ?? 0) > 0 && !directorExpired(cooldown, window);
+      return live || model || director;
+    });
+}

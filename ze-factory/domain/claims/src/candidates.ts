@@ -9,7 +9,13 @@ import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
 import { noteOnce, walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
-import { isoOf, runIDOf } from '@better-effect/zf-model';
+import {
+  ITEM_COOLDOWN_MS,
+  ITEM_FAILURE_WINDOW_MS,
+  clampCooldowns,
+  isoOf,
+  runIDOf,
+} from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
 import { rebuildStageViews, STAGE_BUSY_CAP, STAGE_BUSY_LIMIT_MS } from './stage-rebuild.ts';
@@ -78,6 +84,16 @@ function earliestDeferral(ports: CandidatePorts, picks: readonly Pick[], now: nu
     return found !== undefined && found.until > now ? [found.until] : [];
   });
   return Math.min(Number.POSITIVE_INFINITY, ...times);
+}
+
+function clampTick(ports: CandidatePorts, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('candidate-clamp-cooldowns')(async (ctx) => {
+    const times = { cooldownMs: ITEM_COOLDOWN_MS, failureWindowMs: ITEM_FAILURE_WINDOW_MS };
+    const before = ports.state.get().cooldowns;
+    const after = clampCooldowns(before, now, times);
+    if (JSON.stringify(after) === JSON.stringify(before)) return;
+    await ctx.use(ports.state.update((state) => ({ ...state, cooldowns: after })));
+  });
 }
 
 function room(state: DirectorState): boolean {
@@ -200,6 +216,7 @@ export function claimForFreeSlots(
         await ctx.use(resolvePending(ports, slot));
       }
     }
+    await ctx.use(clampTick(ports, input.now));
     if (ports.state.get().hold !== null) return EMPTY;
     const free = await ctx.use(freeSlots(ports, input));
     if (free.length === 0) return EMPTY;

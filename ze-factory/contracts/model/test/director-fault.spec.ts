@@ -7,6 +7,7 @@ import {
   failureExpired,
   FAILURE_CLASSES,
   countsOf,
+  clampCooldowns,
   directorExpired,
   directorFailuresAfter,
   isDirectorSideCause,
@@ -411,5 +412,48 @@ describe('director record time: unit tests generated from this BDD description: 
     }
     const fresh = cooldown({ director: { count: 2, cause: 'x', at: FRESH } });
     expect(directorExpired(fresh, WINDOW)).toBe(false);
+  });
+});
+
+describe('clamp of the cooldowns: unit tests generated from this BDD description: Given cooldown records with times in the future, or with every cooldown and count ended, When the runner clamps the list at a time, Then a future time is set to the time now or to now plus the cooldown, and a record with nothing left is dropped', () => {
+  const TIMES = { cooldownMs: 1_800_000, failureWindowMs: ITEM_FAILURE_WINDOW_MS };
+
+  it('[ADDF-32] clampCooldowns sets a future failedAt and director.at to now and caps until at now plus the cooldown (exceptional)', () => {
+    const future = new Date(NOW + 10 * HOUR).toISOString();
+    const clamped = clampCooldowns(
+      [
+        cooldown({
+          until: future,
+          failures: 1,
+          failedAt: future,
+          director: { count: 1, cause: 'x', at: future },
+        }),
+      ],
+      NOW,
+      TIMES,
+    );
+    expect(clamped).toStrictEqual([
+      cooldown({
+        until: new Date(NOW + 1_800_000).toISOString(),
+        failures: 1,
+        failedAt: new Date(NOW).toISOString(),
+        director: { count: 1, cause: 'x', at: new Date(NOW).toISOString() },
+      }),
+    ]);
+  });
+
+  it('[ADDF-33] clampCooldowns drops a record whose cooldown, model count and director count all ended, and keeps one that has any left (valid)', () => {
+    const ended = cooldown({ until: new Date(NOW - HOUR).toISOString() });
+    const model = cooldown({ issue: 8, failures: 1, failedAt: FRESH });
+    const director = cooldown({
+      issue: 9,
+      director: { count: 1, cause: 'x', at: FRESH },
+    });
+    const running = cooldown({ issue: 10, until: new Date(NOW + 60_000).toISOString() });
+    expect(clampCooldowns([ended, model, director, running], NOW, TIMES)).toStrictEqual([
+      model,
+      director,
+      running,
+    ]);
   });
 });
