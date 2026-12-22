@@ -24,7 +24,7 @@ Counts and tokens:
 - The report counts one row for each run, also when the event `run-ended` is written twice after a crash.
 - The tokens of a run are the tokens of the late usage fill (`trace-usage-filled`) when it exists, else the tokens of the `run-ended` event.
 - A `run-ended` event with no run id counts in `unreadable`.
-- The line `traces not posted: n` counts the runs whose trace note the tracker refused (`trace-unposted`). It is absent when the count is 0.
+- The line `traces not posted: n` counts the runs whose trace note the tracker refused (`trace-unposted`). A run counts once, also when it was refused twice. A run whose later finish posted the note (the event `trace-posted`) does not count. The line is absent when the count is 0.
 
 ## Scenarios
 
