@@ -3,7 +3,7 @@
 ## What a staffing change is
 
 - A staffing change changes the workers of the team. These are staffing changes: add, remove or replace a slot. Change the agent id, the harness, the model or the vendor of a slot. Start or stop a runner. Start a worker session outside the slots of a runner. A person makes each of them by a new choice in the runner of the machine.
-- These are no staffing change: the runner stops a stuck run of its own slot and starts the next run of the same slot, the clear of a session after each item, a takeover of the lease of a job, a claim, a release, a pick. The slot stays the same.
+- These are no staffing change: the runner stops a stuck run of its own slot and starts the next run of the same slot, the new harness of each order, a takeover of the lease of a job, a claim, a release, a pick. The slot stays the same.
 
 ## Who makes it
 

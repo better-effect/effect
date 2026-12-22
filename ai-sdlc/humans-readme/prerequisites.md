@@ -12,6 +12,9 @@ Everything here is done once, not per run. `ai-sdlc/humans-readme/about.md` desc
 - **S-9**
   - Item: Gate input `ai-plans/rows` tracked in git
   - State: merged
+- **S-2**
+  - Item: CI workflow (`.github/workflows/ci.yml`) on `pull_request` and `merge_group`, run as parallel jobs plus a final job named `CI`: `nx affected` over the gate targets with `--base=origin/main`, a step that fetches the clean-room reference at its pinned commit
+  - State: running
 - **S-3**
   - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check`. The merge lock `claim/merge-0` is retired
   - State: enabled
@@ -54,9 +57,6 @@ The runner `pnpm contribute` starts each session in herdr-core, a program that k
 
 Order matters. A required check that never reports blocks every merge, so the workflow comes before the rule that requires it. Do not require a new check in the ruleset before its workflow has run green once.
 
-- **S-2**
-  - Item: CI workflow on `pull_request`, run as parallel jobs plus a final job named `CI`: `nx affected` over the gate targets with `--base=origin/main`, a step that fetches the clean-room reference at its pinned commit
-  - Fallback until then: the code reviewer runs the preflight itself before its verdict
 - **S-4**
   - Item: Branch protection or a ruleset on `main`: PR required, required checks (CI, `review/verdict`), no force push
   - Fallback until then: the rules in `ai-sdlc/` and the checks of the runner alone

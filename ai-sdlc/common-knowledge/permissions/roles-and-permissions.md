@@ -27,15 +27,14 @@ The runner may do these operations, in the name of the agent id of the slot of a
 - Pick, claim, beat, release and take over a claim, and post the `claim`, `released` and `trace` markers of the run.
 - Make, prepare, mark and remove the worktree of the run, run the gates and push the work branch.
 - Do each effect of the result file of the run that the work order allows and that a row of the transition table allows.
-- Start, clear and stop the sessions of the slots of its own machine.
+- Start and end the harness of each order in the slots of its own machine.
 
 A worker session of the runner writes nothing to the tracker and pushes nothing. A single-job session may write to the tracker as the steps of its task say.
 
 An author may do these operations, only on the item that its run claims, and only in its own state:
 
 - Write the artifact of its state, within the scope of that state: the plan sections of the issue body, the RED scope, or the GREEN scope.
-- Commit with the hooks and push to the work branch of the item.
-- Post the ready marker of its state, and move the stage label in the same step.
+- Commit with the hooks. Ask for the push, the ready marker and the label swap as effects.
 - An author never posts a verdict and never posts a review grant.
 
 A reviewer may do these operations, only on the item that its run claims, and only in its own stage:

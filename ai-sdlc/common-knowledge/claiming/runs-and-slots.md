@@ -11,7 +11,7 @@
 
 ## One item for each run
 
-- A run works one item. When the item reaches its outcome, the run ends. The next run of the slot takes the next item, after the runner cleared the session.
+- A run works one item. When the item reaches its outcome, the run ends. The next run of the slot takes the next item, after the harness of the order ended.
 - A rejected candidate is no item. It does not use up a run: the runner takes the next line of the pick list. A rejected candidate is a pick line that a check before the claim skips, a refused claim create, and a claim that the stage check after the create gives back.
 
 <setup>
