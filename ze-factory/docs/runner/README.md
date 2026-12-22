@@ -20,6 +20,8 @@ The files:
 - `ze-factory/docs/runner/work-order.md`: the input files of a work order, the measurements that run before an order and the checks of a result file. Package: `ze-factory/domain/work-order`.
 - `ze-factory/docs/runner/jobs.md`: the job lease, the team state and the sweep log. Package: `ze-factory/domain/jobs`.
 - `ze-factory/docs/runner/report.md`: the report of the runs (`pnpm contribute --report`). Package: `ze-factory/domain/run-report`.
+- `ze-factory/docs/runner/start-and-stop.md`: the flags and modes, the start checks, the tick, the owner and the deadline of each phase, the caps, the stop paths, the faults of a slot, the process groups, the sweep log lines, the exit codes and the scenarios. Packages: `ze-factory/apps/cli`, `ze-factory/domain/director`, `ze-factory/adapters/host-node`.
+- `ze-factory/docs/runner/state.md`: the home folder, the lock, the state file, another main clone and the event log. Package: `ze-factory/adapters/host-node`.
 
 The ports of the tracker:
 
