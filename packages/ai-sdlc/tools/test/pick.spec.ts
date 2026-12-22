@@ -885,7 +885,7 @@ describe('pick eligibility', () => {
     ).toStrictEqual([1, 2, 3, 4]);
   });
 
-  it('[PK-39] lists an eligible plan-review line within the limit when five lines the worker may not take sort before it', async () => {
+  it('[PK-39] [regression] lists an eligible plan-review line within the limit when five lines the worker may not take sort before it', async () => {
     const issues = [
       eligibleIssue(1, ['stage:plan', 'priority:P0'], '', 1),
       eligibleIssue(2, ['stage:green', 'priority:P1'], '', 1),
