@@ -5,3 +5,4 @@ export { rowFor } from './loop-telemetry.ts';
 export { runDirector } from './loop.ts';
 export { capsReached } from './stop-policy.ts';
 export { stepsOf } from './wiring.ts';
+export { instanceHomeOf } from './wiring-leftovers.ts';

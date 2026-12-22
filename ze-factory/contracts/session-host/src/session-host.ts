@@ -74,6 +74,7 @@ export interface HostConnectInput {
   readonly command: Command;
   readonly exec: Exec;
   readonly harnessOf: ProgramLookup;
+  readonly instance: string;
   readonly timeout?: number;
 }
 export interface SessionHostPlugin extends SessionHostProfile {

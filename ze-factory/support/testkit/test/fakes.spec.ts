@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { fakeClock, panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import type { CoreError } from '@better-effect/zf-model';
-import { TrackerError } from '@better-effect/zf-model';
+import { CORE_CODES, CORE_LABELS, TrackerError } from '@better-effect/zf-model';
 import {
   FAKE_SHA,
   FAKE_TREE,
@@ -15,6 +15,7 @@ import {
   fakePrompter,
   fakeExec,
   fakeLog,
+  fakeSessionHost,
   fakeSignals,
   fakeTracker,
   sampleState,
@@ -239,6 +240,32 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(await arrived).toStrictEqual({ sigint: 1, sigterm: 0 });
     signals.send('SIGTERM');
     expect(signals.counts()).toStrictEqual({ sigint: 1, sigterm: 1 });
+  });
+
+  it('[ADFK-30] a fake host with an instance labels a terminal that it opens with that instance (valid)', async () => {
+    const host = fakeSessionHost({ instance: 'inst-a' });
+    await value(host.open({ name: 'work', cwd: '/w', shell: 'zsh', where: 'here' }));
+    expect(host.labelsOf('work')?.[CORE_LABELS.instance]).toBe('inst-a');
+  });
+
+  it('[ADFK-31] a fake host refuses a terminal of another instance with notOurs and keeps it unchanged (invalid)', async () => {
+    const host = fakeSessionHost({
+      instance: 'inst-a',
+      terminals: [{ name: 'other', instance: 'inst-b' }],
+    });
+    expect(await failure(host.send('other', 'hi'))).toBe(CORE_CODES.notOurs);
+    expect(await failure(host.label('other', { x: 'y' }))).toBe(CORE_CODES.notOurs);
+    expect(host.labelsOf('other')?.[CORE_LABELS.instance]).toBe('inst-b');
+  });
+
+  it('[ADFK-32] a fake host accepts a terminal without an instance label once and labels it, and a host without an instance checks nothing (exceptional)', async () => {
+    const host = fakeSessionHost({ instance: 'inst-a', terminals: [{ name: 'old' }] });
+    expect(host.labelsOf('old')?.[CORE_LABELS.instance]).toBeUndefined();
+    await value(host.send('old', 'hi'));
+    expect(host.labelsOf('old')?.[CORE_LABELS.instance]).toBe('inst-a');
+    const free = fakeSessionHost({ terminals: [{ name: 'any', instance: 'inst-z' }] });
+    await value(free.send('any', 'hi'));
+    expect(free.labelsOf('any')?.[CORE_LABELS.instance]).toBe('inst-z');
   });
 
   it('[ADFK-43] the fake git records a sha push and moves the remote head of the branch (valid)', async () => {

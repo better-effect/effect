@@ -42,6 +42,7 @@ describe('session hosts of the registry: unit tests generated from this BDD desc
         command: plugin.defaultCommand,
         exec: scripted.exec,
         harnessOf: KNOWN_PROGRAMS,
+        instance: 'test-instance',
       });
       expect(port.name).toBe(plugin.displayName);
       expect(port.workerRules.length).toBeGreaterThan(0);

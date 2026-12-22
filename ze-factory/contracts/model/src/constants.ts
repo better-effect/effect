@@ -73,6 +73,7 @@ export const CORE_LABELS = Object.freeze({
   owner: 'ad',
   slot: 'ad-slot',
   harness: 'ad-harness',
+  instance: 'ad-instance',
   summary: 'ad-summary',
   where: 'where',
 } as const);
