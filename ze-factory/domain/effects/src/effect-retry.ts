@@ -4,12 +4,14 @@ import { attempt, TrackerError } from '@better-effect/zf-model';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteFailure, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
+import { ownershipGate } from './effect-own.ts';
 import { writeEffect } from './effect-write.ts';
 
-import type { StateError, FailureClass } from '@better-effect/zf-model';
+import type { StateError, FailureClass, WorkState } from '@better-effect/zf-model';
 
 export type Written =
   | { readonly kind: 'ok'; readonly receipt: Receipt }
+  | { readonly kind: 'lost'; readonly holderState: WorkState | undefined }
   | { readonly kind: 'used-up'; readonly cls: FailureClass; readonly attempts: number };
 
 export function retryLine(
@@ -44,6 +46,11 @@ export function writeRetrying(job: WriteJob, action: string): Op<Written, StateE
         const back = await ctx.use(attempt(readBack(job)));
         if (back.kind === 'ok' && back.value !== undefined)
           return { kind: 'ok', receipt: back.value };
+        const gate = await ctx.use(ownershipGate(job.d, job.i.run));
+        if (gate.kind === 'lost') return { kind: 'lost', holderState: gate.holderState };
+        if (gate.kind === 'unknown-used-up') {
+          return { kind: 'used-up', cls: gate.cls, attempts: count };
+        }
       }
       if (count >= job.d.budgets[cls]) return { kind: 'used-up', cls, attempts: count };
       await ctx.sleep(job.d.wait(trackerOf(tried.error), count));

@@ -246,6 +246,9 @@ function writeStep(
       }),
     );
     const done = await ctx.use(writeRetrying(job, `${effect.kind}-${String(index)}`));
+    if (done.kind === 'lost') {
+      return { kind: 'ownership-lost', index, holderState: done.holderState };
+    }
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done.cls, done.attempts));
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {
