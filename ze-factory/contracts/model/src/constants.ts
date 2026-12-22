@@ -83,6 +83,7 @@ export const CORE_OWNER = 'agent-director';
 export const HOME_FILES = Object.freeze({
   answer: 'answer.json',
   state: 'state.json',
+  stateBackup: 'state.json.bak',
   lock: 'director.lock',
   events: 'events.jsonl',
   stop: 'stop',

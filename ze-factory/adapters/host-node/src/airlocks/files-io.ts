@@ -3,6 +3,7 @@ import {
   chmodSync,
   closeSync,
   constants,
+  fsyncSync,
   linkSync,
   lstatSync,
   mkdirSync,
@@ -49,6 +50,7 @@ export function writeTempFile(
   text: string,
   pid: number,
   names: () => string = () => randomBytes(RANDOM_BYTES).toString('hex'),
+  sync = false,
 ): Op<string, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(file, thrown),
@@ -63,6 +65,7 @@ export function writeTempFile(
       }
       const written = settleSync(() => {
         writeFileSync(opened.value, text);
+        if (sync) fsyncSync(opened.value);
       });
       closeSync(opened.value);
       if (written.kind === 'ok') return temp;
@@ -96,6 +99,45 @@ export function writeAtomicFile(
   return op<{ errors: StateError }>('write-atomic')(async (ctx) => {
     const temp = await ctx.use(writeTempFile(file, text, pid, names));
     await ctx.use(moveOver(temp, file));
+  });
+}
+
+function moveOverKeeping(temp: string, file: string, backup: string): Op<void, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => {
+    const kept = settleSync(() => {
+      renameSync(file, backup);
+    });
+    if (kept.kind !== 'ok' && errorCode(kept.defect) !== MISSING) {
+      rmSync(temp, { force: true });
+      panic(kept.defect);
+    }
+    const moved = settleSync(() => {
+      renameSync(temp, file);
+    });
+    if (moved.kind === 'ok') return;
+    rmSync(temp, { force: true });
+    if (kept.kind === 'ok') {
+      settleSync(() => {
+        renameSync(backup, file);
+      });
+    }
+    panic(moved.defect);
+  });
+}
+
+export function writeSyncedFile(
+  file: string,
+  backup: string,
+  text: string,
+  pid: number,
+  names?: () => string,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('write-synced')(async (ctx) => {
+    const temp = await ctx.use(writeTempFile(file, text, pid, names, true));
+    await ctx.use(moveOverKeeping(temp, file, backup));
   });
 }
 
