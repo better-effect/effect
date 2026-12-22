@@ -12,11 +12,12 @@ import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effect
 import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects';
 import { endingOf, heldOf, patchRun, roundOrFail, timed } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
+import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { releaseClaim } from './finish-release.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
 import { runGates, sessionPushCheck } from '@better-effect/zf-gates';
-import type { GateDeps, GateInput, GateResult } from '@better-effect/zf-gates';
+import type { GateDeps, GateResult } from '@better-effect/zf-gates';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -101,44 +102,6 @@ const sessionPush: Stage = (a, held) =>
     };
   });
 
-function pullOf(a: ActInput, held: Held): Op<GateInput['pull']> {
-  return op('gate-pull')(async (ctx) => {
-    if (held.run.pull === null) return undefined;
-    const pull = await ctx.use(attempt(a.d.tracker.pull(held.run.pull)));
-    return pull.kind === 'ok'
-      ? { number: pull.value.number, branch: pull.value.branch, body: pull.value.body }
-      : undefined;
-  });
-}
-
-function gateStateOf(state: WorkOrder['state']): 'red' | 'green' | undefined {
-  return state === 'red' || state === 'green' ? state : undefined;
-}
-
-function gateInputOf(
-  a: ActInput,
-  held: Held,
-  state: 'red' | 'green',
-  pull: GateInput['pull'],
-): GateInput {
-  return {
-    state,
-    slot: held.slot.slot,
-    issue: held.run.issue,
-    runID: held.run.runId,
-    worktree: held.run.worktree?.path ?? '',
-    mainClone: a.d.mainClone,
-    runDir: held.run.runDir,
-    round: held.run.gateRounds + 1,
-    expectedRedFailures: a.result.expectedRedFailures === true,
-    repository: a.d.repository,
-    pull,
-    commands: a.d.commands,
-    token: a.d.token,
-    stopped: () => a.d.stopped(held.slot.slot),
-  };
-}
-
 function gateFollow(
   a: ActInput,
   held: Held,
@@ -222,12 +185,15 @@ const gates: Stage = (a, held) =>
     const state = gateStateOf(a.order.state);
     const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
     if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
-    const pull = await ctx.use(pullOf(a, held));
+    const pull = await ctx.use(pullOf(a.d, held));
     const runner = await ctx.use(a.d.gating.runner());
     const tally: Tally = { waitedMs: 0 };
     const startedAt = a.d.clock.now();
     const outcome = await ctx.use(
-      runGates(gateDepsOf(a, held, { runner, tally }), gateInputOf(a, held, state, pull)),
+      runGates(
+        gateDepsOf(a, held, { runner, tally }),
+        gateInputOf(a.d, a.result, held, state, pull),
+      ),
     );
     await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));
     if (outcome.kind === 'pass') return { kind: 'go', extra: outcome.notes };
