@@ -31,6 +31,7 @@ export type Frozen =
   | { readonly kind: 'none' }
   | { readonly kind: 'frozen'; readonly sha: string; readonly verdictUrl: string }
   | { readonly kind: 'no-authority'; readonly sha: string };
+export type PullEnd = 'closed-unmerged' | 'merged-open';
 export type DecisionMarker = 'QUESTION' | 'ANSWER' | 'MODELS DISAGREE' | 'DECIDED BY MODELS';
 
 export const SKIPPED_KEYS: readonly string[] = Object.freeze(['claim', 'released', 'trace']);
@@ -287,4 +288,36 @@ export function newestDecisionOf(comments: readonly TrackerComment[]): DecisionM
     word === 'DECIDED BY MODELS'
     ? word
     : undefined;
+}
+
+export const PULL_STATES: readonly WorkState[] = Object.freeze([
+  'red',
+  'red-review',
+  'green',
+  'code-review',
+  'merge',
+]);
+
+function mergedOpenOf(
+  snapshot: ItemSnapshot,
+  now: number,
+  graceMs: number | undefined,
+): PullEnd | undefined {
+  const mergedAt = snapshot.pull?.mergedAt;
+  if (snapshot.pull?.state !== 'merged' || snapshot.issue.state !== 'open') return undefined;
+  if (graceMs === undefined || mergedAt === undefined) return undefined;
+  const merged = Date.parse(mergedAt);
+  return Number.isNaN(merged) || now - merged < graceMs ? undefined : 'merged-open';
+}
+
+export function pullEndOf(
+  snapshot: ItemSnapshot,
+  state: WorkState,
+  now: number,
+  graceMs: number | undefined,
+): PullEnd | undefined {
+  if (snapshot.pull === undefined || !PULL_STATES.includes(state)) return undefined;
+  return snapshot.pull.state === 'closed'
+    ? 'closed-unmerged'
+    : mergedOpenOf(snapshot, now, graceMs);
 }

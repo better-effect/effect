@@ -54,6 +54,7 @@ export interface PullSnapshot {
   readonly reviews: readonly TrackerReview[];
   readonly reviewComments: readonly TrackerComment[];
   readonly workModel?: string;
+  readonly mergedAt?: string;
 }
 export interface QueueEvent {
   readonly kind: 'added' | 'removed';

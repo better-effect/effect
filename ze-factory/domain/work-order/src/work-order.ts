@@ -407,7 +407,14 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     if (read.kind === 'unreadable') return failed('snapshot-unreadable', read.detail, undefined);
     const { snapshot, queue } = read;
     const markers = markersOf(context.markerTexts, snapshot);
-    const route = routeOf({ snapshot, queue, markers, vendor: context.slot.vendor });
+    const route = routeOf({
+      snapshot,
+      queue,
+      markers,
+      vendor: context.slot.vendor,
+      now: context.now(),
+      mergedOpenGraceMs: context.mergedOpenGraceMs,
+    });
     if (route.kind === 'no-model') {
       const unknown = unknownCheckWords(snapshot.pull);
       const summary =

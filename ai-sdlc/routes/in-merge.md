@@ -6,6 +6,7 @@ The runner takes this route from data. A session reads it only when its order na
 
 <switch>
 
+- When the PR is merged and the issue is still open: no model turn. The runner adds the label <fact>tracker.labels:waiting-on-a-person</fact> and a person closes the issue or reopens the work. Then go back to your task.
 - When the head is not the approved commit: read `ai-sdlc/responsibilities/merge/withdraw-a-merge-after-a-new-commit.md`.
 - When the PR is not merge-ready any more: read `ai-sdlc/responsibilities/merge/withdraw-a-merge-that-is-not-ready.md`.
 - When the queue ejected the PR: read `ai-sdlc/routes/in-merge-after-an-ejection.md`.

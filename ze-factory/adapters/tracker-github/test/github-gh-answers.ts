@@ -260,6 +260,13 @@ function issueAnswer(world: World, args: readonly string[]): ExecOutput {
   return ok('');
 }
 
+function listAnswer(world: World, args: readonly string[]): ExecOutput {
+  const branch = valueAfter(args, '--head');
+  const found = world.pulls.filter((row) => row.branch === branch).map((row) => row.number);
+  const wanted = valueAfter(args, '--state') === 'all' ? Math.max(...found) : found[0];
+  return ok(found.length === 0 || wanted === undefined ? 'null\n' : `${String(wanted)}\n`);
+}
+
 function pullAnswer(world: World, args: readonly string[]): ExecOutput {
   if (args[1] === 'create') {
     const number = nextNumber(world);
@@ -274,10 +281,7 @@ function pullAnswer(world: World, args: readonly string[]): ExecOutput {
     });
     return ok(`${HOST_URL}/pull/${String(number)}\n`);
   }
-  if (args[1] === 'list') {
-    const found = world.pulls.find((row) => row.branch === valueAfter(args, '--head'));
-    return ok(found === undefined ? 'null\n' : `${String(found.number)}\n`);
-  }
+  if (args[1] === 'list') return listAnswer(world, args);
   const pull = world.pulls.find((row) => row.number === numberOf(args[2]));
   if (pull === undefined) return notFound();
   if (args[1] === 'ready') pull.draft = false;

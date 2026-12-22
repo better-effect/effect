@@ -69,6 +69,11 @@ export interface FakeTracker extends TrackerPort {
 
 export const FIRST_COMMENT_ID = 1000;
 
+function newestNumberOf(list: readonly PullSnapshot[]): number | undefined {
+  const numbers = list.map((p) => p.number);
+  return numbers.length === 0 ? undefined : Math.max(...numbers);
+}
+
 export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const b = bench<keyof TrackerPort, TrackerError>();
   const issues = new Map<number, IssueSnapshot>((seed.issues ?? []).map((i) => [i.number, i]));
@@ -172,6 +177,10 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     openPullOf: (branch) =>
       inv('openPullOf', [branch], () =>
         ok([...pulls.values()].find((p) => p.branch === branch && p.state === 'open')?.number),
+      ),
+    newestPullOf: (branch) =>
+      inv('newestPullOf', [branch], () =>
+        ok(newestNumberOf([...pulls.values()].filter((p) => p.branch === branch))),
       ),
     queueState: (pr) =>
       inv('queueState', [pr], () =>

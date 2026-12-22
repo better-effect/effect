@@ -126,4 +126,15 @@ describe('author-decode: unit tests generated from this BDD description: Given t
       expect.objectContaining({ headRepository: '', trusted: false }),
     );
   });
+
+  it('[ADTG-34] toPull carries mergedAt of a merged pull, and leaves it out for an open pull and for a null time (valid, exceptional)', () => {
+    const merged = toPull(
+      pullRow({ merged: true, state: 'closed', merged_at: '2026-12-22T10:00:00Z' }),
+      NOBODY,
+    );
+    expect(merged?.state).toBe('merged');
+    expect(merged?.mergedAt).toBe('2026-12-22T10:00:00Z');
+    expect(toPull(pullRow({}), NOBODY)).not.toHaveProperty('mergedAt');
+    expect(toPull(pullRow({ merged_at: null }), NOBODY)).not.toHaveProperty('mergedAt');
+  });
 });

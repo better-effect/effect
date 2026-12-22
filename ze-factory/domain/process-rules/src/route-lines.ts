@@ -24,6 +24,7 @@ type LineName =
   | 'decide'
   | 'asked'
   | 'missing'
+  | 'pullClosed'
   | 'plan'
   | 'planReview'
   | 'red'
@@ -42,6 +43,7 @@ type LineName =
   | 'running'
   | 'approved'
   | 'review'
+  | 'mergedOpen'
   | 'withdraw'
   | 'notReady'
   | 'ejected'
@@ -79,6 +81,11 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
       'When an input of the state is missing, the issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit (ai-sdlc/common-knowledge/tracker/inputs-before-execution.md)',
       'mechanical',
       `${P}/any-stage/stop-an-inconsistent-item.md`,
+    ),
+    pullClosed: routeLine(
+      'by-state',
+      'When the item has a PR of its branch, and the PR is closed and not merged',
+      'mechanical',
     ),
     plan: routeLine('by-state', 'When the issue is in plan', 'model', `${R}/in-plan.md`),
     planReview: routeLine(
@@ -147,6 +154,11 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
       'Otherwise',
       'mechanical',
       `${P}/code-review/review-code.md`,
+    ),
+    mergedOpen: routeLine(
+      'in-merge',
+      'When the PR is merged and the issue is still open',
+      'mechanical',
     ),
     withdraw: routeLine(
       'in-merge',

@@ -41,6 +41,7 @@ export const PULL_REQUEST_METHODS: Readonly<Record<keyof PullRequestPort, true>>
   pull: true,
   pullComments: true,
   openPullOf: true,
+  newestPullOf: true,
   unresolvedThreads: true,
   reviewDecision: true,
   failedLog: true,

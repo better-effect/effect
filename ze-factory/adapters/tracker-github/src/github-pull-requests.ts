@@ -115,6 +115,30 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
       );
       return listed === '' || listed === 'null' ? undefined : Number(listed);
     });
+  const newestPullOf: PullRequestPort['newestPullOf'] = (branch) =>
+    op<{ errors: TrackerError }>('newest-pull-of')(async (ctx) => {
+      const listed = trimmed(
+        await ctx.use(
+          read([
+            'pr',
+            'list',
+            '-R',
+            repository,
+            '--head',
+            branch,
+            '--state',
+            'all',
+            '--limit',
+            '100',
+            '--json',
+            'number',
+            '--jq',
+            'map(.number)|max',
+          ]),
+        ),
+      );
+      return listed === '' || listed === 'null' ? undefined : Number(listed);
+    });
   const unresolvedThreads: PullRequestPort['unresolvedThreads'] = (pr) =>
     op<{ errors: TrackerError }>('unresolved-threads')(async (ctx) => {
       const found = await ctx.use(
@@ -234,6 +258,7 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
     pullLabels,
     labelPull,
     openPullOf,
+    newestPullOf,
     unresolvedThreads,
     reviewDecision,
     failedLog,

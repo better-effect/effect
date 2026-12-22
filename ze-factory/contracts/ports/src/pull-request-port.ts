@@ -18,6 +18,7 @@ export interface PullRequestPort extends ReviewThreadPort {
   pull: (n: number) => Op<PullSnapshot, TrackerError>;
   pullComments: (pr: number) => Op<readonly TrackerComment[], TrackerError>;
   openPullOf: (branch: string) => Op<number | undefined, TrackerError>;
+  newestPullOf: (branch: string) => Op<number | undefined, TrackerError>;
   unresolvedThreads: (pr: number) => Op<number, TrackerError>;
   reviewDecision: (pr: number) => Op<string, TrackerError>;
   failedLog: (runId: number) => Op<string, TrackerError>;

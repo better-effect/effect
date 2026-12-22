@@ -195,7 +195,13 @@ export function toPull(row: unknown, trust: AuthorTrust): PullBase | undefined {
     headSha,
     headRepository: headRepositoryOf(head),
     trusted: trustedOf(row, trust),
+    ...mergedAtOf(row),
   };
+}
+
+function mergedAtOf(row: Row): { readonly mergedAt?: string } {
+  const at = textField(row, 'merged_at');
+  return at === undefined ? {} : { mergedAt: at };
 }
 
 function toCheck(row: unknown): PullCheck | undefined {

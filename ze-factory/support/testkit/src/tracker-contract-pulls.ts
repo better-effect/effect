@@ -55,6 +55,20 @@ export function pullContract(): readonly ContractCase<PullRequestPort>[] {
         same((await valueOfOp(port.openPullOf(known.freeBranch))) ?? null, null),
     },
     {
+      id: 'ADTK-46',
+      title:
+        'newestPullOf answers the newest pull of a branch and nothing for a branch without a pull',
+      kind: 'valid',
+      run: async ({ port, known }) => {
+        const none = (await valueOfOp(port.newestPullOf(known.freeBranch))) ?? null;
+        const number = await valueOfOp(
+          port.openPull({ branch: known.freeBranch, title: 'contract', body: 'text', draft: true }),
+        );
+        const found = (await valueOfOp(port.newestPullOf(known.freeBranch))) ?? null;
+        return same([none, found], [null, number]);
+      },
+    },
+    {
       id: 'ADTK-34',
       title: 'reading a pull that does not exist fails with a TrackerError',
       kind: 'invalid',

@@ -19,7 +19,7 @@ import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { markerPrefixesOf } from '@better-effect/zf-process-rules';
+import { limitOf, markerPrefixesOf } from '@better-effect/zf-process-rules';
 import type { ProcessLayout } from '@better-effect/zf-process-rules';
 import { runFilesOf, patchSlot } from '@better-effect/zf-state';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -293,8 +293,14 @@ export function prepareContextOf(
     log: c.deps.log,
     signal: input.signal,
     now: () => c.deps.clock.now(),
+    ...graceOf(c),
     record: patchOf(c, input.claimed.slot),
   };
+}
+
+function graceOf(c: WiringContext): { readonly mergedOpenGraceMs?: number } {
+  const read = limitOf(c.knowledge.limitsText, 'merged-open-grace');
+  return read.kind === 'valid' ? { mergedOpenGraceMs: read.value } : {};
 }
 
 export function requestContextOf(

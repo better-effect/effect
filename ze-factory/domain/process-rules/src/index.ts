@@ -76,11 +76,13 @@ export {
   markersOf,
   newestDecisionOf,
   newestMarkerOf,
+  PULL_STATES,
+  pullEndOf,
   roundOf,
   verdictFieldsOf,
   verdictStageOf,
 } from './route-facts.ts';
-export type { Marker, MarkerText, ProcessLayout } from './route-facts.ts';
+export type { Marker, MarkerText, ProcessLayout, PullEnd } from './route-facts.ts';
 export { L, PICK, REQUIRED_INPUTS, ROUTE_LINES, conditionOf } from './route-lines.ts';
 export type { RequiredInput, RouteFile, RouteLine } from './route-lines.ts';
 export { NO_EVIDENCE, evidenceOf, listsNoRedFiles, swapEvidenceProblem } from './swap-evidence.ts';

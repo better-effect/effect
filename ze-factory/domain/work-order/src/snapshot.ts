@@ -13,6 +13,7 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import type { IssueTrackerPort, MergeQueuePort, PullRequestPort } from '@better-effect/zf-ports';
+import { PULL_STATES } from '@better-effect/zf-process-rules';
 
 export { checkStateOf };
 export type { CheckState };
@@ -72,19 +73,30 @@ function pullOf(tracker: PullRequestPort, number: number | undefined) {
     : all([viaRead('pull', tracker.pull(number)), viaRead('pull', tracker.pullComments(number))]);
 }
 
+function pullNumberOf(
+  tracker: PullRequestPort,
+  input: SnapshotInput,
+): Op<number | undefined, SnapshotUnreadable> {
+  if (input.pull !== undefined || !PULL_STATES.includes(input.state)) {
+    return op('snapshot-pull-number')(async () => Promise.resolve(input.pull));
+  }
+  return viaRead('pull', tracker.newestPullOf(`issue-${String(input.issue)}`));
+}
+
 export function readSnapshot(
   tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
   input: SnapshotInput,
 ): Op<ItemView, SnapshotUnreadable> {
   return op<{ errors: SnapshotUnreadable }>('read-snapshot')(async (ctx) => {
+    const pullNumber = await ctx.use(pullNumberOf(tracker, input));
     const [issue, comments, blockers, pulled, queue] = await ctx.use(
       all([
         viaRead('issue', tracker.issue(input.issue)),
         viaRead('issue', tracker.comments(input.issue)),
         viaRead('dependencies', tracker.dependencies(input.issue)),
-        pullOf(tracker, input.pull),
-        input.state === 'merge' && input.pull !== undefined
-          ? viaRead('queue-state', tracker.queueState(input.pull))
+        pullOf(tracker, pullNumber),
+        input.state === 'merge' && pullNumber !== undefined
+          ? viaRead('queue-state', tracker.queueState(pullNumber))
           : none<QueueState>(),
       ]),
     );

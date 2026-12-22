@@ -85,6 +85,27 @@ describe('snapshot: unit tests generated from this BDD description: Given a fake
     expect(CALLS(tracker)).not.toContain('pullComments');
   });
 
+  it('[ADSN-09] with no known pull, a state from red to merge reads the newest pull of the branch in any state, and an earlier state reads none (valid)', async () => {
+    const closed = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [sampleIssue({ number: 12 })],
+        pulls: [pullOf({ number: 40, state: 'closed' }), pullOf({ number: 41, state: 'closed' })],
+        comments: { 12: [] },
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
+    );
+    const view = valueOf(await run(readSnapshot(closed, { ...INPUT, pull: undefined })));
+    expect(view.snapshot.pull?.number).toBe(41);
+    expect(view.snapshot.pull?.state).toBe('closed');
+    const early = valueOf(
+      await run(readSnapshot(closed, { ...INPUT, pull: undefined, state: 'plan' })),
+    );
+    expect(early.snapshot.pull).toBeUndefined();
+    expect(CALLS(closed).filter((method) => method === 'newestPullOf')).toHaveLength(1);
+  });
+
   it('[ADSN-04] checkStateOf maps each check conclusion and status to one of four states', () => {
     const state = (status: string) => checkStateOf({ status });
     for (const word of [
