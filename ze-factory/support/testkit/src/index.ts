@@ -30,7 +30,6 @@ export {
   SAMPLE_SWEEP_LOG,
   SAMPLE_TIME,
   sampleAnswer,
-  sampleConfig,
   sampleFlags,
   sampleIssue,
   sampleKnowledge,
@@ -45,6 +44,7 @@ export {
   sampleState,
   sampleVendorPolicy,
 } from './fixtures.ts';
+export { sampleConfig } from './fixtures-config.ts';
 export { FULL_DOC, hcDocFile } from './hc-doc.ts';
 export { samplePull } from './sample-pull.ts';
 export {

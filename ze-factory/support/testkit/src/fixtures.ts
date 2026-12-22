@@ -4,7 +4,6 @@ import type {
   ResultFile,
   WorkOrder,
   Answer,
-  DirectorConfig,
   DirectorState,
   Flags,
   Knowledge,
@@ -20,9 +19,6 @@ import {
   BEAT_EVERY_MS,
   CAP_DRAIN_MS,
   DEFAULT_BASE_REF,
-  DEFAULT_HEAL_MAIN_CLONE,
-  DEFAULT_SANDBOX_WORK_ORDERS,
-  DEFAULT_HEAVY_QUEUE,
   ITEM_COOLDOWN_MS,
   ITEM_FAILURE_WINDOW_MS,
   LEASE_MS,
@@ -31,6 +27,7 @@ import {
   POLISH_EVERY_MS,
   reportedUsage,
 } from '@better-effect/zf-model';
+import { sampleConfig } from './fixtures-config.ts';
 
 const KNOWN_IDS: readonly string[] = Object.freeze(['claude', 'codex', 'opencode', 'grok']);
 
@@ -49,46 +46,6 @@ export const SAMPLE_ISSUE = 3562;
 export const SAMPLE_MODEL = 'claude-sonnet-5-5';
 export const SAMPLE_SWEEP_LOG = 900;
 export const SAMPLE_PRICE_DATE = '2026-12-21';
-
-export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfig {
-  return {
-    modelsFile: 'process/models.md',
-    repositoryFile: 'process/repository.md',
-    workOrderTask: 'process/tasks/work-a-work-order.md',
-    telemetryCheck: ['bash', 'telemetry.sh', '--check'],
-    telemetrySetup: ['bash', 'telemetry.sh'],
-    telemetryDoc: 'process/telemetry.md',
-    processFolder: 'process',
-    processEntry: 'ENTRY.md',
-    worktreesFolder: '.worktrees',
-    scratchFolder: 'scratch',
-    nxCacheFolder: '.nx/cache',
-    builtFiles: ['dist/index.js'],
-    limitsFile: 'process/limits.md',
-    markersFile: 'process/markers.md',
-    transitionFiles: ['process/transitions.md', 'process/transitions-merge.md'],
-    routeFiles: ['process/routes/by-state.md'],
-    inputsBeforeExecutionFile: 'process/inputs.md',
-    roundNumberFile: 'process/round.md',
-    otelReport: ['node', 'otel.ts'],
-    workerReport: ['node', 'worker.ts'],
-    redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
-    cleanRoom: ['node', 'clean-room.ts'],
-    attemptsFolder: 'attempts',
-    questionQueue: 730,
-    jobTasks: {
-      sweep: 'process/tasks/sweep.md',
-      watch: 'process/tasks/watch.md',
-      polish: 'process/tasks/polish.md',
-      heal: 'process/tasks/heal.md',
-    },
-    selfPaths: ['agent-director', 'pick'],
-    heavyQueue: DEFAULT_HEAVY_QUEUE,
-    healMainClone: DEFAULT_HEAL_MAIN_CLONE,
-    sandboxWorkOrders: DEFAULT_SANDBOX_WORK_ORDERS,
-    ...patch,
-  };
-}
 
 export function sampleUsage(tokens: number, cost: number): Usage {
   return reportedUsage(

@@ -1,4 +1,4 @@
-import { err, ok } from '@better-effect/kernel';
+import { err, ok, settleSync } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import {
   isArray,
@@ -11,8 +11,11 @@ import {
 import { parseJson } from '@better-effect/tools-io';
 import {
   DEFAULT_HEAL_MAIN_CLONE,
+  DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
+  DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
+  DEFAULT_TRUSTED_LOGINS,
   HEAVY_WIDTH_MAX,
   UsageError,
   isHarnessID,
@@ -40,6 +43,23 @@ function namesIn(
     names.push(item);
   }
   return names;
+}
+
+function isPattern(source: string): boolean {
+  return settleSync(() => new RegExp(source, 'u')).kind === 'ok';
+}
+
+function namesOf(
+  root: unknown,
+  key: string,
+  fallback: readonly string[],
+  problems: string[],
+  accept: (names: readonly string[]) => boolean,
+): readonly string[] {
+  const found = namesIn(root, key, fallback);
+  if (found !== undefined && accept(found)) return found;
+  problems.push(key);
+  return fallback;
 }
 
 function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
@@ -159,6 +179,15 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     heavyQueue: heavyQueueOf(root, problems),
     healMainClone: healOf(root, problems),
     sandboxWorkOrders: sandboxOf(root, problems),
+    trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
+    preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
+    frozenPaths: namesOf(
+      root,
+      'frozenPaths',
+      DEFAULT_FROZEN_PATHS,
+      problems,
+      (names) => names.length > 0 && names.every(isPattern),
+    ),
   };
   const harnesses = slugs(root, 'harnesses');
   return problems.length === 0
