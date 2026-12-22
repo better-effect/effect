@@ -1,8 +1,9 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model';
-import type { Exec, ExecInput } from '@better-effect/zf-ports';
+import type { Op } from '@better-effect/kernel';
+import { ExecError, GitError } from '@better-effect/zf-model';
+import type { Exec, ExecInput, GitPort } from '@better-effect/zf-ports';
 import { HOOK_FILE, PREPARE_STEPS, prepareEnv, prepareWorktree } from '../src/prepare.ts';
 import { valueOf } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder } from '@better-effect/zf-state/testkit';
@@ -25,6 +26,24 @@ const FIVE = [
   'pnpm run prepare',
 ];
 const INSTALL = FIVE[0] ?? '';
+
+function statusReads(
+  answers: readonly (readonly string[] | string)[],
+): Pick<GitPort, 'status'> & { readonly reads: string[] } {
+  const reads: string[] = [];
+  const queue = [...answers];
+  const status = (cwd: string): Op<readonly string[], GitError> =>
+    op<{ errors: GitError }>('status-reads')(async (ctx) => {
+      reads.push(cwd);
+      const next = queue.shift() ?? [];
+      return Promise.resolve(
+        typeof next === 'string'
+          ? ctx.fail(new GitError({ message: next, args: [], stderr: '' }))
+          : next,
+      );
+    });
+  return { status, reads };
+}
 
 function timingOutExec(command: string): Exec & { readonly calls: ExecInput[] } {
   const calls: ExecInput[] = [];
@@ -371,5 +390,76 @@ describe('prepare: unit tests generated from this BDD description: Given a new w
     expect(out.kind === 'failed' ? out.cause : out.kind).toBe(
       'prepare-failed: pnpm run prepare (time limit 5 min)',
     );
+  });
+
+  it('[ADPR-21] a step that changes a tracked file fails the prepare and names the files, untracked files are no change (invalid)', async () => {
+    const git = statusReads([[], [' M a.txt', '?? new.txt', 'M  b.txt']]);
+    const out = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), {
+          ...ALL,
+          git,
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(out).toStrictEqual({
+      kind: 'failed',
+      cause: 'prepare-failed: prepare changed tracked files (a.txt, b.txt)',
+      log: `${RUN_DIR}/logs/prepare-5.log`,
+    });
+    expect(git.reads).toStrictEqual([WORKTREE, WORKTREE]);
+  });
+
+  it('[ADPR-22] a resumed worktree that a model changed before prepare passes when prepare changes nothing more (valid)', async () => {
+    const git = statusReads([[' M model.txt'], [' M model.txt']]);
+    const out = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), {
+          ...ALL,
+          git,
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(out.kind).toBe('ready');
+  });
+
+  it('[ADPR-23] a status read that fails before or after the steps fails the prepare with the read text (exceptional)', async () => {
+    const after = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), {
+          ...ALL,
+          git: statusReads([[], 'status: no git folder']),
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(after.kind === 'failed' ? after.cause : after.kind).toBe(
+      'prepare-failed: the status after prepare cannot be read: status: no git folder',
+    );
+    const exec = scriptedExec();
+    const before = valueOf(
+      await run(
+        prepareWorktree(exec, memoryFolder(HOOKED), {
+          ...ALL,
+          git: statusReads(['status: no git folder']),
+          signal: stopper().signal,
+        }),
+      ),
+    );
+    expect(before.kind === 'failed' ? before.cause : before.kind).toBe(
+      'prepare-failed: the status before prepare cannot be read: status: no git folder',
+    );
+    expect(exec.calls).toHaveLength(0);
+  });
+
+  it('[ADPR-24] a prepare with no git keeps today behaviour and reads no status (valid)', async () => {
+    const out = valueOf(
+      await run(
+        prepareWorktree(scriptedExec(), memoryFolder(HOOKED), { ...ALL, signal: stopper().signal }),
+      ),
+    );
+    expect(out.kind).toBe('ready');
   });
 });

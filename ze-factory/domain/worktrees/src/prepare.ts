@@ -2,8 +2,8 @@ import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { ranOf } from '@better-effect/zf-ports';
-import type { Ran, Exec } from '@better-effect/zf-ports';
-import { GH_EMPTY_FOLDER, guardVariables } from '@better-effect/zf-model';
+import type { Ran, Exec, GitPort } from '@better-effect/zf-ports';
+import { GH_EMPTY_FOLDER, attemptGit, guardVariables } from '@better-effect/zf-model';
 import type { Environment } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
 
@@ -26,9 +26,12 @@ export interface PrepareInput {
   readonly nxCacheFolder: string;
   readonly runDir: string;
   readonly signal: StopSignal;
+  readonly git?: Pick<GitPort, 'status'>;
 }
 
 const MINUTE_MS = 60_000;
+const UNTRACKED_MARK = '??';
+const PATHS_NAMED = 5;
 const TIMEOUT_TEXT: Readonly<RegExp> = Object.freeze(/: no end after \d+ ms$/u);
 
 function prepareSteps(): readonly PrepareStep[] {
@@ -189,12 +192,35 @@ function stepOutcome(work: StepRun): Op<StepEnd> {
   });
 }
 
-export function prepareWorktree(
-  exec: Exec,
-  files: RunFiles,
-  input: PrepareInput,
-): Op<PrepareOutcome> {
-  return op('prepare-worktree')(async (ctx) => {
+type Tracked =
+  | { readonly ok: true; readonly paths: readonly string[] }
+  | { readonly ok: false; readonly detail: string };
+
+function trackedOf(git: Pick<GitPort, 'status'>, worktree: string): Op<Tracked> {
+  return op('prepare-tracked-paths')(async (ctx) => {
+    const read = await ctx.use(attemptGit(git.status(worktree)));
+    if (!read.ok) return { ok: false, detail: read.detail };
+    const paths = read.value
+      .filter((line) => !line.startsWith(UNTRACKED_MARK))
+      .map((line) => line.slice(3));
+    return { ok: true, paths };
+  });
+}
+
+function dirtyCause(
+  before: readonly string[],
+  after: Tracked,
+): `prepare-failed: ${string}` | undefined {
+  if (!after.ok) return `prepare-failed: the status after prepare cannot be read: ${after.detail}`;
+  const changed = after.paths.filter((path) => !before.includes(path));
+  if (changed.length === 0) return undefined;
+  return `prepare-failed: prepare changed tracked files (${changed.slice(0, PATHS_NAMED).join(', ')})`;
+}
+
+type StepsEnd = PrepareOutcome | { readonly kind: 'done'; readonly logs: readonly string[] };
+
+function runSteps(exec: Exec, files: RunFiles, input: PrepareInput): Op<StepsEnd> {
+  return op('prepare-steps')(async (ctx) => {
     const logs: string[] = [];
     for (const [at, step] of PREPARE_STEPS.entries()) {
       const log = `${input.runDir}/logs/prepare-${String(at + 1)}.log`;
@@ -211,12 +237,49 @@ export function prepareWorktree(
         };
       }
     }
+    return { kind: 'done', logs };
+  });
+}
+
+function afterSteps(
+  files: RunFiles,
+  input: PrepareInput,
+  done: { readonly before: Tracked | undefined; readonly logs: readonly string[] },
+): Op<PrepareOutcome> {
+  const { before, logs } = done;
+  return op('prepare-after-steps')(async (ctx) => {
+    const last = logs.at(-1) ?? '';
     const hook = await ctx.use(hookThere(files, `${input.worktree}/${HOOK_FILE}`));
-    if (hook) return { kind: 'ready', logs };
-    return {
-      kind: 'failed',
-      cause: `prepare-failed: ${PREPARE_COMMAND} run prepare (no ${HOOK_FILE})`,
-      log: logs.at(-1) ?? '',
-    };
+    if (!hook) {
+      return {
+        kind: 'failed',
+        cause: `prepare-failed: ${PREPARE_COMMAND} run prepare (no ${HOOK_FILE})`,
+        log: last,
+      };
+    }
+    if (input.git === undefined || before?.ok !== true) return { kind: 'ready', logs };
+    const cause = dirtyCause(before.paths, await ctx.use(trackedOf(input.git, input.worktree)));
+    return cause === undefined ? { kind: 'ready', logs } : { kind: 'failed', cause, log: last };
+  });
+}
+
+export function prepareWorktree(
+  exec: Exec,
+  files: RunFiles,
+  input: PrepareInput,
+): Op<PrepareOutcome> {
+  return op('prepare-worktree')(async (ctx) => {
+    const before =
+      input.git === undefined ? undefined : await ctx.use(trackedOf(input.git, input.worktree));
+    if (before?.ok === false) {
+      return {
+        kind: 'failed',
+        cause: `prepare-failed: the status before prepare cannot be read: ${before.detail}`,
+        log: '',
+      };
+    }
+    const steps = await ctx.use(runSteps(exec, files, input));
+    if (steps.kind !== 'done') return steps;
+    return ctx.use(afterSteps(files, input, { before, logs: steps.logs }));
   });
 }
