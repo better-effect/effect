@@ -13,6 +13,7 @@ import {
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_FROZEN_PATHS,
   DEFAULT_HEAVY_QUEUE,
+  DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_TRUSTED_LOGINS,
@@ -181,6 +182,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
     sandboxWorkOrders: sandboxOf(root, problems),
     trustedLogins: namesOf(root, 'trustedLogins', DEFAULT_TRUSTED_LOGINS, problems, () => true),
     preflight: namesOf(root, 'preflight', DEFAULT_PREFLIGHT, problems, (names) => names.length > 0),
+    planBase: namesOf(root, 'planBase', DEFAULT_PLAN_BASE, problems, (names) => names.length > 0),
     frozenPaths: namesOf(
       root,
       'frozenPaths',

@@ -1,6 +1,11 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, run } from '@better-effect/kernel';
-import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT, TrackerError } from '@better-effect/zf-model';
+import {
+  DEFAULT_FROZEN_PATHS,
+  DEFAULT_PLAN_BASE,
+  DEFAULT_PREFLIGHT,
+  TrackerError,
+} from '@better-effect/zf-model';
 import { RED_SCOPE_UNREAD_EXIT } from '../src/gate-findings.ts';
 import { runGates, sessionPushCheck } from '../src/gates.ts';
 import {
@@ -69,6 +74,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
           cleanRoom: ['node', 'clean-room', '{mainClone}', '{present}tools', '{present}ze-factory'],
           cacheFolder: '.nx/cache',
           preflight: DEFAULT_PREFLIGHT,
+          planBase: DEFAULT_PLAN_BASE,
           frozenPaths: DEFAULT_FROZEN_PATHS,
         },
       },
@@ -540,6 +546,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
           cleanRoom: ['node', 'clean-room', '{mainClone}'],
           cacheFolder: '.nx/cache',
           preflight: DEFAULT_PREFLIGHT,
+          planBase: DEFAULT_PLAN_BASE,
           frozenPaths: DEFAULT_FROZEN_PATHS,
         },
       },

@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_PLAN_BASE } from '@better-effect/zf-model';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { GATE_HANG_MS } from '../src/gate-run.ts';
 import { CLEAN_ROOM, GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
@@ -15,6 +16,7 @@ const COMMANDS = {
   cleanRoom: ['node', '{mainClone}/packages/tools/clean-room/src/main.ts', 'packages'],
   cacheFolder: '.nx/cache',
   preflight: ['pnpm', 'preflight'],
+  planBase: DEFAULT_PLAN_BASE,
   frozenPaths: [],
 };
 

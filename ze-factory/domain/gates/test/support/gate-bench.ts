@@ -1,6 +1,10 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
+import {
+  DEFAULT_FROZEN_PATHS,
+  DEFAULT_PLAN_BASE,
+  DEFAULT_PREFLIGHT,
+} from '@better-effect/zf-model';
 import type { DeniedVariables, ExecError, StateError } from '@better-effect/zf-model';
 import type { Exec, ExecOutput, GitPort } from '@better-effect/zf-ports';
 import {
@@ -154,6 +158,7 @@ export function setup(s: Setup = {}): Made {
       cleanRoom: ['node', 'clean-room', '{mainClone}'],
       cacheFolder: '.nx/cache',
       preflight: DEFAULT_PREFLIGHT,
+      planBase: DEFAULT_PLAN_BASE,
       frozenPaths: DEFAULT_FROZEN_PATHS,
     },
     token: () => async () => Promise.resolve(ok('tok')),

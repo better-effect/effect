@@ -1,5 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
+import {
+  DEFAULT_FROZEN_PATHS,
+  DEFAULT_PLAN_BASE,
+  DEFAULT_PREFLIGHT,
+} from '@better-effect/zf-model';
 import { ok, run } from '@better-effect/kernel';
 import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { CLEAN_ROOM, WORKTREE, gate } from './support/gate-bench.ts';
@@ -17,6 +21,7 @@ const MAIN_COMMANDS = {
   ],
   cacheFolder: '.nx/cache',
   preflight: DEFAULT_PREFLIGHT,
+  planBase: DEFAULT_PLAN_BASE,
   frozenPaths: DEFAULT_FROZEN_PATHS,
 } as const;
 const REFUSAL_CAUSE =

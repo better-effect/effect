@@ -1,6 +1,10 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
+import {
+  DEFAULT_FROZEN_PATHS,
+  DEFAULT_PLAN_BASE,
+  DEFAULT_PREFLIGHT,
+} from '@better-effect/zf-model';
 import type {
   FollowUp,
   RoundGate,
@@ -264,6 +268,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       cleanRoom: ['node', 'clean-room', '{mainClone}'],
       cacheFolder: '.nx/cache',
       preflight: DEFAULT_PREFLIGHT,
+      planBase: DEFAULT_PLAN_BASE,
       frozenPaths: DEFAULT_FROZEN_PATHS,
     },
     selfCheckCommand: ['node', 'worker-report.ts'],

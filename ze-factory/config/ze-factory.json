@@ -73,6 +73,16 @@
     "--config",
     "{mainClone}/tools/config/preflight/preflight.json"
   ],
+  "planBase": [
+    "node",
+    "--conditions=@better-effect/source",
+    "{mainClone}/packages/tools/plan-base-check/src/main.ts",
+    "--guide",
+    "{mainClone}/ai-sdlc/common-knowledge/planning/plan-sections.md",
+    "--cwd",
+    "{mainClone}",
+    "--file"
+  ],
   "frozenPaths": [
     "(^|/)(fixtures|fixture|__snapshots__)/",
     "(^|/)(?<!^packages/)test/",

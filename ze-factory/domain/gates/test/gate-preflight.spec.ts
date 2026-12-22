@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_PLAN_BASE } from '@better-effect/zf-model';
 import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import { GOOD_PREFLIGHT, WORKTREE, gate, whyOf } from './support/gate-bench.ts';
 
@@ -16,6 +17,7 @@ const COMMANDS = {
   cleanRoom: ['node', 'clean-room', '{mainClone}'],
   cacheFolder: '.nx/cache',
   preflight: PINNED,
+  planBase: DEFAULT_PLAN_BASE,
   frozenPaths: [],
 };
 const PINNED_RULE = {

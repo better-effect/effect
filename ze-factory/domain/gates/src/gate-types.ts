@@ -16,6 +16,7 @@ export interface GateCommands {
   readonly cleanRoom: Command;
   readonly cacheFolder: string;
   readonly preflight: Command;
+  readonly planBase: Command;
   readonly frozenPaths: readonly string[];
 }
 export interface GateDeps {

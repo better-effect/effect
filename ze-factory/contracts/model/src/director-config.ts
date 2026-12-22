@@ -17,6 +17,16 @@ export const DEFAULT_HEAL_MAIN_CLONE = false;
 export const DEFAULT_SANDBOX_WORK_ORDERS = false;
 export const DEFAULT_TRUSTED_LOGINS: readonly string[] = Object.freeze([]);
 export const DEFAULT_PREFLIGHT: Command = Object.freeze(['pnpm', 'preflight']);
+export const DEFAULT_PLAN_BASE: Command = Object.freeze([
+  'node',
+  '--conditions=@better-effect/source',
+  '{mainClone}/packages/tools/plan-base-check/src/main.ts',
+  '--guide',
+  '{mainClone}/ai-sdlc/common-knowledge/planning/plan-sections.md',
+  '--cwd',
+  '{mainClone}',
+  '--file',
+]);
 export const DEFAULT_FROZEN_PATHS: readonly string[] = Object.freeze([
   '(^|/)(fixtures|fixture|__snapshots__)/',
   '(^|/)test/',
@@ -55,5 +65,6 @@ export interface DirectorConfig {
   readonly sandboxWorkOrders: boolean;
   readonly trustedLogins: readonly string[];
   readonly preflight: Command;
+  readonly planBase: Command;
   readonly frozenPaths: readonly string[];
 }

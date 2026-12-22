@@ -118,6 +118,7 @@ export function finishDepsOf(
       cleanRoom: c.plan.config.cleanRoom,
       cacheFolder: c.plan.config.nxCacheFolder,
       preflight: c.plan.config.preflight,
+      planBase: c.plan.config.planBase,
       frozenPaths: c.plan.config.frozenPaths,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
