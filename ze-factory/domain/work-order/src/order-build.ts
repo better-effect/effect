@@ -34,7 +34,7 @@ import type { RunFiles } from '@better-effect/zf-state';
 import { checksOfState } from './snapshot.ts';
 import type { StopSignal, BaseStand, StandingOf } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
-import { orderRulesOf } from './work-order-text.ts';
+import { orderRulesOf } from './order-rules.ts';
 import type { Op } from '@better-effect/kernel';
 
 export interface PrepareContext {

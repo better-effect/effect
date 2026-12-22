@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
 import type { EffectKind, WorkState } from '@better-effect/zf-model';
 import { allowedEffectsOf } from '@better-effect/zf-process-rules';
-import { DATA_RULE, renderOrder } from '../src/work-order-text.ts';
+import { DATA_RULE } from '../src/order-rules.ts';
+import { renderOrder } from '../src/work-order-text.ts';
 import { sampleOrder } from '@better-effect/zf-testkit';
 
 const THREAD_LINE =

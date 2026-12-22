@@ -39,8 +39,9 @@ import { readSnapshot, unknownCheckWords } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
-import { renderFollowUp, renderOrder } from './work-order-text.ts';
-import type { FollowUpCause } from './work-order-text.ts';
+import { renderFollowUp } from './follow-up-text.ts';
+import type { FollowUpCause } from './follow-up-text.ts';
+import { renderOrder } from './work-order-text.ts';
 import type { PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
 
 export { orderOf } from './order-build.ts';

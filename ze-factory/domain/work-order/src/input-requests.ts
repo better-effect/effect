@@ -34,7 +34,7 @@ import type { ScratchRequest } from './scratch-request.ts';
 import { checkStateOf, readSnapshot } from './snapshot.ts';
 import type { SnapshotUnreadable } from './snapshot.ts';
 import { writeFollowUp } from './work-order.ts';
-import type { FollowUpCause } from './work-order-text.ts';
+import type { FollowUpCause } from './follow-up-text.ts';
 
 export { askedOf, MAX_INPUT_ROUNDS, requestFilesOf, SCRATCH_NOTE, SEARCH_LIMIT };
 export type { Answered, InputRequest, RequestContext, RequestRun };

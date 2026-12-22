@@ -3,16 +3,15 @@ import { describe, expect, it } from '@rstest/core';
 import { BODY_MAX } from '../src/result.ts';
 import { rowRules } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
+import { renderFollowUp } from '../src/follow-up-text.ts';
 import {
   GATES_RULE,
   mainCloneRuleOf,
   orderRulesOf,
   READ_ONLY_FIRST_RULE,
-  renderFollowUp,
-  renderOrder,
-  swapExampleOf,
   WRITE_FIRST_RULE,
-} from '../src/work-order-text.ts';
+} from '../src/order-rules.ts';
+import { renderOrder, swapExampleOf } from '../src/work-order-text.ts';
 import { SAMPLE_MAIN_CLONE, sampleOrder } from '@better-effect/zf-testkit';
 
 const HEADINGS = [

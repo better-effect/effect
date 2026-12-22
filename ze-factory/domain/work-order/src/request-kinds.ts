@@ -17,7 +17,7 @@ import type { MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import type { StopSignal } from '@better-effect/zf-worktrees';
 import type { Claimed } from '@better-effect/zf-claims';
-import type { FollowUpCause } from './work-order-text.ts';
+import type { FollowUpCause } from './follow-up-text.ts';
 import type { Op } from '@better-effect/kernel';
 
 export type InputRequest = ResultRequest;

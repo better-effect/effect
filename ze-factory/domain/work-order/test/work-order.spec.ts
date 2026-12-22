@@ -15,7 +15,7 @@ import {
 import type { Claimed } from '@better-effect/zf-claims';
 import { nextFollowUpIndex, prepareOrder, writeFollowUp } from '../src/work-order.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
-import { orderRulesOf, WRITE_FIRST_RULE, READ_ONLY_FIRST_RULE } from '../src/work-order-text.ts';
+import { orderRulesOf, WRITE_FIRST_RULE, READ_ONLY_FIRST_RULE } from '../src/order-rules.ts';
 import { parseWorkOrder } from '../src/work-order-schema.ts';
 import {
   realTables,
