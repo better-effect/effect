@@ -68,6 +68,14 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 - A run that does a row again reads each postcondition first and skips each one that holds, as the section "Finish once" of `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. When all hold, it reports the row complete and writes nothing.
 
+## The thread effects and the draft conversion
+
+- The effects `reply-thread`, `resolve-thread`, `reopen-thread` and `convert-pr-to-draft` are in `ze-factory/domain/effects/src/effect-thread.ts` and `ze-factory/domain/effects/src/effect-write.ts`. The allowed states are in `allowedEffectsOf` of `ze-factory/domain/process-rules/src/transition-rows.ts`: `reply-thread` and `convert-pr-to-draft` in red and green, `resolve-thread` in red, green and code review, `reopen-thread` in code review.
+- A thread effect has the fields `pr` and `thread` (the node id), and `bodyFile` for a reply. The check before the first write refuses an effect whose `pr` is not the PR of the run, and a thread that is not in the list of the threads of that PR. It also refuses a reply with an empty body. A failed read of the threads refuses the effect with the reason.
+- The write reads the threads first. A thread that is already resolved (for `resolve-thread`) or already open (for `reopen-thread`) is `done` with no write. A reply whose body, trimmed, equals the newest comment of the runner login on the thread is `done` with no write. The read-back after a lost answer asks the same question.
+- `convert-pr-to-draft` reads the PR first. A PR that is already a draft is `done` with no write. A PR that is not open is refused. The tracker call is the GraphQL mutation `convertPullRequestToDraft`.
+- The ledger lines of these effects have an empty receipt. A GitHub error follows the failure class of the call: the budget of the class, the retry line, then `blocked`, as for each other write.
+
 ## The push of a result
 
 - The runner runs the gates, then `vcs:push-branch`, when the result asks for a `push` effect. Another session can push to `issue-<n>` during the claim, for example a merge of main. Before the push, the runner fetches the branch. When it holds commits that the worktree does not have, the runner stops the push and gives the work order back with the gate failure.

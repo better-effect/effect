@@ -3,6 +3,7 @@ import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result.ts';
 import { allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { RESUMED_FILE } from '@better-effect/zf-worktrees';
+import { threadLines } from './thread-lines.ts';
 
 export type FollowUpCause =
   | {
@@ -249,6 +250,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     `- \`effects\`: in order, at most 30, of these kinds only: ${order.allowedEffects.join(', ')}. Never \`claim\`, \`released\` or \`trace\`.`,
     ...commentLines(order),
     ...swapLines(order),
+    ...threadLines(order),
     ...directorLines(order),
     ...bodyLines(),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\`; \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
