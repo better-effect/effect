@@ -1,10 +1,7 @@
 import { panic } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
-import type {
-  SessionTelemetry,
-  SlowTool,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
+import type { SessionTelemetry, SlowTool } from '@better-effect/tools-otel-report';
 import {
   aliveByLink,
   aliveOf,
@@ -24,15 +21,8 @@ import {
   slotRunsOfRows,
   slotVerdicts,
   wrongPlace,
-} from '../../../ze-factory/apps/worker-report/src/index.ts';
-import type {
-  Claim,
-  Facts,
-  SessionLink,
-  SlotRun,
-  SlotRuns,
-  Worktree,
-} from '../../../ze-factory/apps/worker-report/src/index.ts';
+} from '../src/index.ts';
+import type { Claim, Facts, SessionLink, SlotRun, SlotRuns, Worktree } from '../src/index.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;

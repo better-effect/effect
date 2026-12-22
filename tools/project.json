@@ -197,7 +197,6 @@
         "{projectRoot}/scripts/test/push-checks-red*",
         "{workspaceRoot}/packages/tools/hooks/src/**/*",
         "{projectRoot}/scripts/test/otel-report*",
-        "{projectRoot}/scripts/test/worker-report*",
         "{projectRoot}/scripts/test/dependencies-migration*",
         "{projectRoot}/scripts/test/plan-base-check*",
         "{workspaceRoot}/ze-factory/support/process-docs/src/**/*.ts",
@@ -209,7 +208,7 @@
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/worker-report scripts/test/dependencies-migration scripts/test/plan-base-check",
+        "command": "rstest run scripts/test/pr-size scripts/test/push-checks-red scripts/test/otel-report scripts/test/dependencies-migration scripts/test/plan-base-check",
         "cwd": "tools"
       }
     },

@@ -2,21 +2,15 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from '@rstest/core';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 import { op, run as runOp } from '@better-effect/kernel';
-import type { SessionTelemetry } from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { PickError } from '../../../ze-factory/support/pick/src/index.ts';
-import type { GhFailure } from '../../../ze-factory/support/pick/src/index.ts';
-import {
-  claims,
-  pullsByIssue,
-} from '../../../ze-factory/apps/worker-report/src/airlocks/tracker.ts';
-import type { GhRead } from '../../../ze-factory/apps/worker-report/src/airlocks/tracker.ts';
-import {
-  readTracker,
-  workerReport,
-} from '../../../ze-factory/apps/worker-report/src/worker-report.ts';
-import { messageOf, valueOf } from '@better-effect/tools-test-support/api-map-results';
+import type { SessionTelemetry } from '@better-effect/tools-otel-report';
+import { PickError } from '@better-effect/tools-pick';
+import type { GhFailure } from '@better-effect/tools-pick';
+import { claims, pullsByIssue } from '../src/airlocks/tracker.ts';
+import type { GhRead } from '../src/airlocks/tracker.ts';
+import { readTracker, workerReport } from '../src/worker-report.ts';
+import { messageOf, valueOf } from './support/results.ts';
 import {
   claimOf,
   detailOfRow,
@@ -42,13 +36,8 @@ import {
   textOfRows,
   USAGE,
   DEFAULT_DIAGNOSIS_LIMITS,
-} from '../../../ze-factory/apps/worker-report/src/index.ts';
-import type {
-  Claim,
-  Environment,
-  Facts,
-  Worktree,
-} from '../../../ze-factory/apps/worker-report/src/index.ts';
+} from '../src/index.ts';
+import type { Claim, Environment, Facts, Worktree } from '../src/index.ts';
 
 const NOW = Date.parse('2026-12-14T10:00:00Z');
 const MINUTE = 60_000;
