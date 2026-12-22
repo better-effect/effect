@@ -1,0 +1,87 @@
+import path from 'node:path';
+import { op } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { tried, UsageError } from '@better-effect/zf-model';
+import type { DirectorConfig, Flags, StateError } from '@better-effect/zf-model';
+import { decodeConfig } from './cli-config.ts';
+import { DONE } from './cli-types.ts';
+import type { ContributeDeps, ContributeEnd } from './cli-types.ts';
+import { reportLines, sinceOf } from './report-run.ts';
+import { statusLines } from './summary.ts';
+
+export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
+export const NO_DIRECTOR = 'contribute: no agent-director runs on this machine. Nothing to stop.';
+
+export function readConfig(
+  flags: Flags,
+  deps: ContributeDeps,
+): Op<DirectorConfig, UsageError | StateError> {
+  return op<{ errors: UsageError | StateError }>('read-config')(async (ctx) => {
+    if (flags.config === undefined) return ctx.fail(new UsageError({ message: CONFIG_MISSING }));
+    const file = path.resolve(deps.cwd, flags.config);
+    const text = await ctx.use(deps.files.readText(file));
+    if (text === undefined) {
+      return ctx.fail(new UsageError({ message: `the config file ${file} does not exist` }));
+    }
+    const config = decodeConfig(text);
+    return config.kind === 'ok' ? config.value : ctx.fail(config.error);
+  });
+}
+
+function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateError> {
+  return op<{ errors: StateError }>('stop-run')(async (ctx) => {
+    const word = flags.stop === 'now' ? 'now' : 'drain';
+    const pid = await ctx.use(deps.files.state.holder());
+    if (pid === undefined) {
+      deps.prompter.say(NO_DIRECTOR);
+      return DONE;
+    }
+    await ctx.use(deps.files.stop.write(`${word} flag\n`));
+    const asked = word === 'now' ? 'stop now' : 'drain';
+    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${asked}.`);
+    return DONE;
+  });
+}
+
+function scratchRoot(flags: Flags, deps: ContributeDeps): Op<string | undefined> {
+  return op('report-root')(async (ctx) => {
+    const config = await ctx.use(tried(readConfig(flags, deps)));
+    if (!config.ok) return undefined;
+    const clone = await ctx.use(tried(deps.mainCloneOf(deps.cwd)));
+    return clone.ok ? path.join(clone.value, '.git', config.value.scratchFolder) : undefined;
+  });
+}
+
+function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
+  return op('report-run')(async (ctx) => {
+    const root = await ctx.use(scratchRoot(flags, deps));
+    const lines = await ctx.use(
+      reportLines(deps, {
+        from: sinceOf(flags.sinceHours, deps.now()),
+        root,
+        short: false,
+      }),
+    );
+    for (const line of lines) deps.prompter.say(line);
+    return DONE;
+  });
+}
+
+export function earlyRun(
+  flags: Flags,
+  deps: ContributeDeps,
+): Op<ContributeEnd | undefined, StateError> {
+  return op<{ errors: StateError }>('early-run')(async (ctx) => {
+    if (flags.report) return ctx.use(reportRun(flags, deps));
+    if (flags.stop !== undefined) return ctx.use(stopRun(flags, deps));
+    return flags.status ? ctx.use(statusRun(deps)) : undefined;
+  });
+}
+
+function statusRun(deps: ContributeDeps): Op<ContributeEnd, StateError> {
+  return op<{ errors: StateError }>('status-run')(async (ctx) => {
+    const state = await ctx.use(deps.files.state.read());
+    for (const line of statusLines(state)) deps.prompter.say(line);
+    return DONE;
+  });
+}
