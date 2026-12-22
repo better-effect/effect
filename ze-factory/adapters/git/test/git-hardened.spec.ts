@@ -380,7 +380,7 @@ describe('hardened git words: unit tests generated from this BDD description: Gi
 
   it('[ZGH-14] every hardened key is a variable that the installed git documents (valid)', () => {
     const listed = spawnSync('git', ['help', '--config'], { encoding: 'utf8' }).stdout.split('\n');
-    expect(KEYS).toHaveLength(7);
+    expect(KEYS).toHaveLength(8);
     for (const key of KEYS) expect(listed).toContain(key);
     const help = spawnSync('git', ['--no-replace-objects', 'version'], { encoding: 'utf8' });
     expect(help.status).toBe(0);

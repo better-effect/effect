@@ -35,6 +35,7 @@ export interface ConfigFinding {
 export interface ShaPush {
   readonly sha: string;
   readonly branch: string;
+  readonly adopted?: string;
 }
 export type MergeCheck =
   | { readonly kind: 'clean'; readonly tree: string }

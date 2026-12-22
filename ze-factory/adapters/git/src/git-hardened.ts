@@ -18,6 +18,8 @@ export const HARDENED_WORDS: readonly string[] = Object.freeze([
   'log.showSignature=false',
   '-c',
   'merge.verifySignatures=false',
+  '-c',
+  'push.gpgSign=false',
 ]);
 
 export const DIFF_SAFE_WORDS: readonly string[] = Object.freeze(['--no-ext-diff', '--no-textconv']);
@@ -63,7 +65,6 @@ const NETWORK_NAMES: readonly string[] = Object.freeze([
   'all_proxy',
   'no_proxy',
 ]);
-const TOKEN_NAMES: readonly string[] = Object.freeze(['GH_TOKEN', 'GITHUB_TOKEN']);
 const FIXED_WORDS: Readonly<Record<string, string>> = Object.freeze({
   LC_ALL: 'C',
   GIT_TERMINAL_PROMPT: '0',
@@ -84,11 +85,7 @@ export function hardenedEnvironment(base: Environment, network?: NetworkWords): 
   const cleared = Object.fromEntries(
     [...REPOSITORY_LOCAL_VARIABLES, ...Object.keys(base)].map((name) => [name, undefined]),
   );
-  const names = [
-    ...KEPT_NAMES,
-    ...(network === undefined ? [] : NETWORK_NAMES),
-    ...(network?.protocol === 'https' ? TOKEN_NAMES : []),
-  ];
+  const names = [...KEPT_NAMES, ...(network === undefined ? [] : NETWORK_NAMES)];
   const fixed: Record<string, string> = { ...FIXED_WORDS };
   if (network !== undefined) fixed['GIT_ALLOW_PROTOCOL'] = network.protocol;
   if (network?.sshCommand !== undefined) fixed['GIT_SSH_COMMAND'] = network.sshCommand;
@@ -113,8 +110,20 @@ export const CONFIG_REFUSALS: readonly RegExp[] = Object.freeze([
   /^http\.(.+\.)?(proxy|proxyauthmethod|extraheader|sslverify|sslcainfo|sslcapath|sslcert|sslkey|cookiefile|curloptresolve)$/iu,
   /^include\.path$/iu,
   /^includeif\..+\.path$/iu,
-  /^core\.(askpass|gitproxy)$/iu,
+  /^core\.(askpass|gitproxy|alternaterefscommand)$/iu,
+  /^lfs\.standalonetransferagent$/iu,
+  /^lfs\.customtransfer\..+\.path$/iu,
+  /^lfs\.extension\..+\.(clean|smudge)$/iu,
 ]);
+
+export const MAIN_CLONE_REFUSED = 'git-config-refused: main-clone:';
+export const WORKTREE_REFUSED = 'git-config-refused: worktree';
+
+export function refusalMessage(finding: ConfigFinding, where: string): string {
+  return finding.scope === 'worktree'
+    ? `${WORKTREE_REFUSED} ${finding.key} in ${where}`
+    : `${MAIN_CLONE_REFUSED} ${finding.key}`;
+}
 
 const OWN_SCOPES: readonly string[] = Object.freeze(['local', 'worktree']);
 

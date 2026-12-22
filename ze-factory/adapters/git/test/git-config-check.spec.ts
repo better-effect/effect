@@ -104,7 +104,7 @@ describe('git config check: unit tests generated from this BDD description: Give
         const named = key
           .replace(/^([^.]+)\./u, (head) => head.toLowerCase())
           .replace(/\.([^.]+)$/u, (tail) => tail.toLowerCase());
-        expect(text).toBe(`git-config-refused: local ${named} in ${world.wt}`);
+        expect(text).toBe(`git-config-refused: main-clone: ${named}`);
         expect(text).not.toContain(marker);
         expect(markersOf(lab)).toStrictEqual([]);
       },
@@ -122,6 +122,12 @@ describe('git config check: unit tests generated from this BDD description: Give
       expect(found.kind === 'ok' ? found.value : found.kind).toStrictEqual([
         { scope: 'worktree', key: 'filter.x.clean' },
       ]);
+      const status = await run(world.git.status(world.wt));
+      expect(status.kind === 'failure' ? status.error.message : status.kind).toBe(
+        `git-config-refused: worktree filter.x.clean in ${world.wt}`,
+      );
+      const other = await run(world.git.status(world.main));
+      expect(other.kind).toBe('ok');
     },
     LAB_TEST_MS,
   );
@@ -153,7 +159,7 @@ describe('git config check: unit tests generated from this BDD description: Give
       ]);
       const status = await run(world.git.status(world.wt));
       const text = status.kind === 'failure' ? status.error.message : status.kind;
-      expect(text).toBe(`git-config-refused: local filter.a b.clean in ${world.wt}`);
+      expect(text).toBe('git-config-refused: main-clone: filter.a b.clean');
       expect(text).not.toContain('secret');
     },
     LAB_TEST_MS,
@@ -194,7 +200,7 @@ describe('git config check: unit tests generated from this BDD description: Give
       sh(lab, world.main, 'config', 'filter.x.clean', marker);
       const refused = await run(world.git.diffWorking(world.wt));
       expect(refused.kind === 'failure' ? refused.error.message : refused.kind).toBe(
-        `git-config-refused: local filter.x.clean in ${world.wt}`,
+        'git-config-refused: main-clone: filter.x.clean',
       );
       expect(markersOf(lab)).toStrictEqual([]);
     },

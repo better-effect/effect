@@ -58,7 +58,7 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     const { report } = await checkedWorld();
     expect(firstStop(report)).toBeUndefined();
     expect(idsOf(report)).toStrictEqual(
-      ['1b', '1c', '1', '2', '2b', '3', '4', '5', '6', '7', '7b', '7c'].concat([
+      ['1b', '1c', '1', '2', '2b', '3', '4', '4b', '5', '6', '7', '7b', '7c'].concat([
         '8',
         '8',
         '8',
@@ -442,5 +442,35 @@ describe('checks: unit tests generated from this BDD description: Given core, gh
     expect(line.level).toBe('FAIL');
     expect(line.detail).toContain('the command did not answer in time');
     expect(firstStop(report)?.id).toBe('13');
+  });
+
+  it('[AD-CHK-44] a key that can run code in the main clone config: FAIL names each key and the fix of each, stops the start (invalid)', async () => {
+    const { w, report } = await checkedWorld({
+      mainConfig: [
+        { scope: 'local', key: 'filter.x.clean' },
+        { scope: 'worktree', key: 'core.fsmonitor' },
+      ],
+    });
+    const line = lineOf(report, '4b');
+    expect(line.level).toBe('FAIL');
+    expect(line.stops).toBe(true);
+    expect(line.detail).toBe('local filter.x.clean; worktree core.fsmonitor');
+    expect(line.fix).toBe(
+      "git -C <main clone> config --unset-all 'filter.x.clean'; git -C <main clone> config --worktree --unset-all 'core.fsmonitor'",
+    );
+    expect(firstStop(report)?.id).toBe('4b');
+    expect(w.git.calls.map((call) => call.method)).toContain('configFindings');
+  });
+
+  it('[AD-CHK-45] a main clone config with no such key passes and names no key (valid)', async () => {
+    const { report } = await checkedWorld({ mainConfig: [] });
+    expect(lineOf(report, '4b')).toStrictEqual({
+      id: '4b',
+      name: 'main clone config',
+      level: 'OK',
+      detail: 'no key that can run code',
+      fix: undefined,
+      stops: false,
+    });
   });
 });

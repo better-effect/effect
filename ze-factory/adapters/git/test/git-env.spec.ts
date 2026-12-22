@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { gitPort } from '../src/index.ts';
 import { hardenedEnvironment } from '../src/git-hardened.ts';
+import type { ExecInput } from '@better-effect/zf-ports';
 import { LAB_TEST_MS, commit, dropLab, makeLab, realExec, repo, sh } from './support/real-git.ts';
 import type { Lab } from './support/real-git.ts';
 
@@ -20,7 +21,7 @@ const BASE = Object.freeze({
   HTTPS_PROXY: 'http://proxy',
 });
 
-describe('git environment: unit tests generated from this BDD description: Given a runner environment that holds repository variables, tokens and node options, When a git call builds its environment, Then only the named variables are kept and the fixed words are set (ZGE-01), a call with a foreign GIT_DIR and GIT_INDEX_FILE still reads the right worktree (ZGE-02), a status of the runner leaves the index of the worktree untouched (ZGE-03), and a network call keeps the ssh agent and sets the one allowed protocol and the pinned ssh command (ZGE-04)', () => {
+describe('git environment: unit tests generated from this BDD description: Given a runner environment that holds repository variables, tokens and node options, When a git call builds its environment, Then only the named variables are kept and the fixed words are set (ZGE-01), a call with a foreign GIT_DIR and GIT_INDEX_FILE still reads the right worktree (ZGE-02), a status of the runner leaves the index of the worktree untouched (ZGE-03), and a network call keeps the ssh agent and sets the one allowed protocol and the pinned ssh command (ZGE-04), and a caller env can add only the named variables and never changes a hardened one (ZGE-05)', () => {
   let lab: Lab;
   beforeEach(() => {
     lab = makeLab();
@@ -98,7 +99,7 @@ describe('git environment: unit tests generated from this BDD description: Given
     LAB_TEST_MS,
   );
 
-  it('[ZGE-04] a network call keeps the ssh agent and the proxies, sets the allowed protocol and the ssh command, and for https keeps the tokens (valid)', () => {
+  it('[ZGE-04] a network call keeps the ssh agent and the proxies, sets the allowed protocol and the ssh command, and keeps no token for any protocol (valid)', () => {
     const ssh = hardenedEnvironment(BASE, { protocol: 'ssh', sshCommand: 'ssh -i /k' });
     expect(ssh['SSH_AUTH_SOCK']).toBe('/tmp/agent');
     expect(ssh['HTTPS_PROXY']).toBe('http://proxy');
@@ -106,11 +107,57 @@ describe('git environment: unit tests generated from this BDD description: Given
     expect(ssh['GIT_SSH_COMMAND']).toBe('ssh -i /k');
     expect(ssh['GH_TOKEN']).toBeUndefined();
     const https = hardenedEnvironment(BASE, { protocol: 'https' });
-    expect(https['GH_TOKEN']).toBe('secret');
+    expect(https['GH_TOKEN']).toBeUndefined();
+    expect(https['GITHUB_TOKEN']).toBeUndefined();
     expect(https['GIT_ALLOW_PROTOCOL']).toBe('https');
     expect(https['GIT_SSH_COMMAND']).toBeUndefined();
     const file = hardenedEnvironment(BASE, { protocol: 'file' });
     expect(file['GIT_ALLOW_PROTOCOL']).toBe('file');
     expect(file['SSH_AUTH_SOCK']).toBe('/tmp/agent');
   });
+
+  it(
+    '[ZGE-05] a caller env adds only GIT_INDEX_FILE, GIT_ATTR_NOSYSTEM and NX_CACHE_DIRECTORY and never changes a hardened variable, a token or a ssh command (invalid)',
+    async () => {
+      const seen: ExecInput[] = [];
+      const lab = makeLab();
+      try {
+        const main = repo(lab, 'main');
+        commit(lab, main, 'f.txt', 'one\n', 'first');
+        const git = gitPort({
+          mainClone: main,
+          exec: realExec(lab.env, seen),
+          env: { ...lab.env, GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret' },
+          network: { kind: 'url', url: path.join(lab.root, 'nowhere.git') },
+        });
+        const refspec = 'HEAD:refs/heads/issue-1';
+        const url = path.join(lab.root, 'nowhere.git');
+        sh(lab, main, 'remote', 'add', 'origin', url);
+        await run(
+          git.push(main, refspec, {
+            LC_ALL: 'de',
+            GIT_TERMINAL_PROMPT: '1',
+            GIT_SSH_COMMAND: '/bin/evil',
+            GIT_ALLOW_PROTOCOL: 'ext',
+            GH_TOKEN: 'secret',
+            NX_CACHE_DIRECTORY: '/cache',
+            GIT_INDEX_FILE: '/idx',
+          }),
+        );
+        const call = seen.find((input) => input.args.includes('push'));
+        const env = call?.env ?? {};
+        expect(env['LC_ALL']).toBe('C');
+        expect(env['GIT_TERMINAL_PROMPT']).toBe('0');
+        expect(env['GIT_SSH_COMMAND']).not.toBe('/bin/evil');
+        expect(env['GIT_ALLOW_PROTOCOL']).not.toBe('ext');
+        expect(env['GH_TOKEN']).toBeUndefined();
+        expect(env['GITHUB_TOKEN']).toBeUndefined();
+        expect(env['NX_CACHE_DIRECTORY']).toBe('/cache');
+        expect(env['GIT_INDEX_FILE']).toBe('/idx');
+      } finally {
+        dropLab(lab);
+      }
+    },
+    LAB_TEST_MS,
+  );
 });

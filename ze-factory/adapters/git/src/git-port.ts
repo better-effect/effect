@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { map } from '@better-effect/core';
-import { ok, op } from '@better-effect/kernel';
+import { ok, op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { pathExists, readText, writeFile } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
@@ -10,6 +10,7 @@ import {
   CONFIG_LIST_LIMIT,
   DIFF_SAFE_WORDS,
   configFindingsOf,
+  refusalMessage,
 } from './git-hardened.ts';
 import { checkedOf, gitFailure, hardenedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
 import type { GitCall, GitRaw } from './git-call.ts';
@@ -34,6 +35,7 @@ import {
   OPERATION_MARKS,
   RESTORE_ARGS,
   STATUS_ARGS,
+  SUBMODULE_WORD,
   diffArgsOf,
   worktreeArgs,
 } from './git-args.ts';
@@ -50,6 +52,7 @@ export interface GitInput {
   readonly mainClone: string;
   readonly exec: Exec;
   readonly network?: GitNetwork;
+  readonly defaultBranch?: string;
   readonly env?: Environment;
   readonly command?: Command;
   readonly lsof?: Command;
@@ -106,12 +109,17 @@ export function gitPort(input: GitInput): GitPort {
       }
       return configFindingsOf(listing);
     });
-  const refuseWith = (cwd: string, pin: readonly string[]): Op<void, GitError> =>
+  const refuseWith = (cwd: string, pin: readonly string[], where = cwd): Op<void, GitError> =>
     op<{ errors: GitError }>('git-config-guard')(async (ctx) => {
       const first = (await ctx.use(findingsWith(cwd, pin)))[0];
       if (first === undefined) return;
-      const message = `git-config-refused: ${first.scope} ${first.key} in ${cwd}`;
-      return ctx.fail(new GitError({ message, args: ['config-check', cwd], stderr: '' }));
+      return ctx.fail(
+        new GitError({
+          message: refusalMessage(first, where),
+          args: ['config-check', where],
+          stderr: '',
+        }),
+      );
     });
   const configFindings: GitPort['configFindings'] = (cwd) =>
     withPin(cwd, (pin) => findingsWith(cwd, pin));
@@ -273,15 +281,27 @@ export function gitPort(input: GitInput): GitPort {
     });
   const push: GitPort['push'] = (cwd, refspec, env) =>
     op<{ errors: GitError }>('git-push')(async (ctx) => {
+      await ctx.use(guard(cwd));
+      const target = await ctx.use(network.remote());
       await ctx.use(
         out({
-          args: ['push', 'origin', refspec],
+          args: ['push', '--no-recurse-submodules', target.url, refspec],
           cwd,
           env,
           timeout: GIT_PUSH_LIMIT_MS,
+          network: target.words,
         }),
       );
-      return trimmed(await ctx.use(out({ args: ['rev-parse', sourceOf(refspec)], cwd })));
+      const sha = trimmed(await ctx.use(out({ args: ['rev-parse', sourceOf(refspec)], cwd })));
+      const branch = /:refs\/heads\/(?<name>[^:]+)$/u.exec(refspec)?.groups?.['name'];
+      if (branch !== undefined) {
+        await ctx.use(
+          settle(
+            out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
+          ),
+        );
+      }
+      return sha;
     });
 
   return {
@@ -304,7 +324,8 @@ export function gitPort(input: GitInput): GitPort {
       ),
     status: (cwd) => map(checked(cwd, [...STATUS_ARGS]), linesOf),
     ignored: (cwd) => map(checked(cwd, [...STATUS_ARGS, '--ignored']), ignoredOf),
-    strayStatus: (cwd) => checked(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all']),
+    strayStatus: (cwd) =>
+      checked(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all', SUBMODULE_WORD]),
     diffCached: (cwd, paths = []) => checked(cwd, diffArgsOf(true, paths)),
     diffWorking: (cwd, paths = []) => checked(cwd, diffArgsOf(false, paths)),
     operationIn,
@@ -317,7 +338,14 @@ export function gitPort(input: GitInput): GitPort {
       diffWords: diffArgsOf(true, []),
     }),
     configFindings,
-    pushSha: pushShaOf({ mainClone, raw, out, guard, remote: network.remote }),
+    pushSha: pushShaOf({
+      mainClone,
+      raw,
+      out,
+      guard,
+      remote: network.remote,
+      ...(input.defaultBranch === undefined ? {} : { defaultBranch: input.defaultBranch }),
+    }),
     mergeCheck: mergeCheckOf({ mainClone, raw, guard }),
     listCommits: listCommitsOf(out),
     readGitFile,
@@ -338,14 +366,21 @@ export function gitPort(input: GitInput): GitPort {
         linesOf,
       ),
     diff: (cwd, range, namesOnly) =>
-      checked(cwd, ['diff', ...DIFF_SAFE_WORDS, ...(namesOnly ? ['--name-only'] : []), range]),
+      checked(cwd, [
+        'diff',
+        ...DIFF_SAFE_WORDS,
+        SUBMODULE_WORD,
+        ...(namesOnly ? ['--name-only'] : []),
+        range,
+      ]),
     remoteHead,
     addWorktree: (added) => map(checkedInMain(worktreeArgs(added)), () => undefined),
     removeWorktree: (folder, force) =>
-      map(
-        checkedInMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]),
-        () => undefined,
-      ),
+      op<{ errors: GitError }>('git-remove-worktree')(async (ctx) => {
+        const own = await ctx.use(settle(tools.pinOf(folder)));
+        if (own.kind === 'ok') await ctx.use(refuseWith(mainClone, own.value, folder));
+        await ctx.use(checkedInMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]));
+      }),
     abortMerge: (cwd) => map(out({ args: ['merge', '--abort'], cwd }), () => undefined),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),

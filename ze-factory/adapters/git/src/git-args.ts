@@ -1,9 +1,11 @@
 import type { WorktreeAdd } from '@better-effect/zf-ports';
 
+export const SUBMODULE_WORD = '--ignore-submodules=dirty';
 export const STATUS_ARGS: readonly string[] = Object.freeze([
   'status',
   '--porcelain',
   '--untracked-files=normal',
+  SUBMODULE_WORD,
 ]);
 export const RESTORE_ARGS: readonly string[] = Object.freeze([
   '--literal-pathspecs',
@@ -32,6 +34,7 @@ export const DIFF_ARGS: readonly string[] = Object.freeze([
   'diff',
 ]);
 export const DIFF_WORDS: readonly string[] = Object.freeze([
+  SUBMODULE_WORD,
   '--binary',
   '--no-ext-diff',
   '--no-textconv',

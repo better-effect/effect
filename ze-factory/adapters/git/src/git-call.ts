@@ -55,12 +55,27 @@ export function rawOf(exec: Exec, command: Command): GitRaw {
     });
 }
 
+export const CALLER_NAMES: readonly string[] = Object.freeze([
+  'GIT_INDEX_FILE',
+  'GIT_ATTR_NOSYSTEM',
+  'NX_CACHE_DIRECTORY',
+]);
+
+function callerEnvironment(env: Environment | undefined): Environment {
+  return Object.fromEntries(
+    CALLER_NAMES.flatMap((name) => {
+      const value = env?.[name];
+      return value === undefined ? [] : [[name, value]];
+    }),
+  );
+}
+
 export function hardenedRaw(raw: GitRaw, base: Environment): GitRaw {
   return (call) =>
     raw({
       ...call,
       args: withHardenedWords(call.args),
-      env: { ...hardenedEnvironment(base, call.network), ...call.env },
+      env: { ...hardenedEnvironment(base, call.network), ...callerEnvironment(call.env) },
     });
 }
 

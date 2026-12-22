@@ -101,7 +101,7 @@ describe('git merge check and commit list: unit tests generated from this BDD de
       const b = commit(lab, main, 'f.txt', 'from b\n', 'b');
       sh(lab, main, 'config', 'merge.x.driver', `${driver} %A %B`);
       expect(messageOf(await run(port.mergeCheck(a, b)))).toBe(
-        `git-config-refused: local merge.x.driver in ${main}`,
+        'git-config-refused: main-clone: merge.x.driver',
       );
       expect(markersOf(lab)).toStrictEqual([]);
     },

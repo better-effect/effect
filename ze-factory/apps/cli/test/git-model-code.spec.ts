@@ -19,6 +19,7 @@ const ENVIRONMENT = Object.freeze({
   GIT_COMMITTER_EMAIL: 'test@example.test',
 });
 const DIFF_FIXED = [
+  '--ignore-submodules=dirty',
   '--binary',
   '--no-ext-diff',
   '--no-textconv',
@@ -64,7 +65,14 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
     await git.commonDir(lab.wt)({});
     await git.revParse('HEAD', lab.wt)({});
     expect(lab.verbsOf(exec).map((call) => [...call.args])).toStrictEqual([
-      [...wtWords, 'status', '--porcelain=v1', '-z', '--untracked-files=all'],
+      [
+        ...wtWords,
+        'status',
+        '--porcelain=v1',
+        '-z',
+        '--untracked-files=all',
+        '--ignore-submodules=dirty',
+      ],
       [
         ...wtWords,
         '-c',
@@ -77,7 +85,15 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
         'a b.txt',
       ],
       [...wtWords, '-c', 'core.quotePath=false', '--literal-pathspecs', 'diff', ...DIFF_FIXED],
-      [...wtWords, 'diff', '--no-ext-diff', '--no-textconv', '--name-only', 'a..b'],
+      [
+        ...wtWords,
+        'diff',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--ignore-submodules=dirty',
+        '--name-only',
+        'a..b',
+      ],
       [...wtWords, 'rev-list', '--count', 'origin/main..HEAD'],
       [...wtWords, 'log', '--oneline', '--no-decorate', 'origin/main..HEAD'],
       [...wtWords, 'rev-list', '--reverse', '--no-merges', 'origin/main..HEAD'],
@@ -102,11 +118,30 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
   it('[AGM-02] the push of the runner and the read of the pushed sha carry both words (valid)', async () => {
     const wtWords = [...lab.pinOf(lab.wt), ...HARDENED_WORDS];
     const exec = lab.scripted();
-    const git = gitPort({ mainClone: lab.main, exec });
+    const git = gitPort({
+      mainClone: lab.main,
+      exec,
+      network: { kind: 'url', url: '/remote.git' },
+    });
     await git.push(lab.wt, 'HEAD:refs/heads/issue-1', {})({});
     expect(lab.verbsOf(exec).map((call) => [call.cwd, ...call.args])).toStrictEqual([
-      [lab.wt, ...wtWords, 'push', 'origin', 'HEAD:refs/heads/issue-1'],
+      [
+        lab.wt,
+        ...wtWords,
+        'push',
+        '--no-recurse-submodules',
+        '/remote.git',
+        'HEAD:refs/heads/issue-1',
+      ],
       [lab.wt, ...wtWords, 'rev-parse', 'HEAD'],
+      [
+        lab.main,
+        ...lab.pinOf(lab.main),
+        ...HARDENED_WORDS,
+        'update-ref',
+        'refs/remotes/origin/issue-1',
+        '',
+      ],
     ]);
   });
 
@@ -181,8 +216,23 @@ describe('git calls in a real linked worktree: unit tests generated from this BD
         call.args[0]?.startsWith('--git-dir=') === true && !call.args.includes('--show-scope'),
     );
     expect(verbs.map((call) => [...call.args])).toStrictEqual([
-      [...pin, ...HARDENED_WORDS, 'status', '--porcelain', '--untracked-files=normal'],
-      [...pin, ...HARDENED_WORDS, 'status', '--porcelain', '--untracked-files=normal', '--ignored'],
+      [
+        ...pin,
+        ...HARDENED_WORDS,
+        'status',
+        '--porcelain',
+        '--untracked-files=normal',
+        '--ignore-submodules=dirty',
+      ],
+      [
+        ...pin,
+        ...HARDENED_WORDS,
+        'status',
+        '--porcelain',
+        '--untracked-files=normal',
+        '--ignore-submodules=dirty',
+        '--ignored',
+      ],
       [...pin, ...HARDENED_WORDS, 'rev-parse', 'HEAD'],
       [...pin, ...HARDENED_WORDS, 'config', '--get', 'core.fsmonitor'],
     ]);

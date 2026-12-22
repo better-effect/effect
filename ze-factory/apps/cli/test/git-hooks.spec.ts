@@ -76,7 +76,7 @@ describe('git hooks: unit tests generated from this BDD description: Given a git
     await git.removeWorktree(lab.wt, false)({});
     const main = [...lab.pinOf(lab.main), ...HARDENED_WORDS];
     expect(commandsOf(lab.verbsOf(exec))).toStrictEqual([
-      [...main, 'status', '--porcelain', '--untracked-files=normal'],
+      [...main, 'status', '--porcelain', '--untracked-files=normal', '--ignore-submodules=dirty'],
       [...main, 'rev-parse', 'HEAD'],
       [
         ...lab.pinOf(lab.wt),

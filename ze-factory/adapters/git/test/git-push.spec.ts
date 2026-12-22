@@ -1,4 +1,4 @@
-import { chmodSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { ok, op, run } from '@better-effect/kernel';
@@ -182,9 +182,72 @@ describe('git push by sha: unit tests generated from this BDD description: Given
       const failure = errorOf(
         await run(world.port().pushSha({ sha: world.first, branch: 'issue-7' })),
       );
-      expect(failure.message).toBe(`git-config-refused: local credential.helper in ${world.main}`);
+      expect(failure.message).toBe('git-config-refused: main-clone: credential.helper');
       expect(markersOf(lab)).toStrictEqual([]);
       expect(world.seen.filter((call) => call.args.includes('push'))).toStrictEqual([]);
+    },
+    LAB_TEST_MS,
+  );
+  it(
+    '[ZGP-07] main, master, the default branch of the tracker and a branch that is no issue branch are refused whatever origin/HEAD says, and the adopted branch is accepted (invalid)',
+    async () => {
+      const world = build(lab);
+      sh(lab, world.main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/other');
+      const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      const open = gitPort({
+        mainClone: world.main,
+        exec: realExec(lab.env),
+        env: lab.env,
+        network: { kind: 'url', url: world.remote },
+        defaultBranch: 'trunk',
+      });
+      for (const branch of ['main', 'master', 'trunk', 'feature/x', 'issue-7x', 'other']) {
+        const failure = errorOf(await run(open.pushSha({ sha, branch })));
+        expect(failure.message).toBe('push-input-invalid');
+      }
+      const adopted = await run(open.pushSha({ sha, branch: 'feature/x', adopted: 'feature/x' }));
+      expect(adopted.kind).toBe('ok');
+      const refused = errorOf(await run(open.pushSha({ sha, branch: 'main', adopted: 'main' })));
+      expect(refused.message).toBe('push-input-invalid');
+      const issue = await run(open.pushSha({ sha, branch: 'issue-12' }));
+      expect(issue.kind).toBe('ok');
+      expect(sh(lab, world.remote, 'rev-parse', 'refs/heads/main')).toBe(world.first);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGP-08] a tracking ref that cannot be written after a push that landed gives the fixed word push-tracking-failed and the remote holds the sha (exceptional)',
+    async () => {
+      const world = build(lab);
+      const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      mkdirSync(path.join(world.main, '.git', 'refs', 'remotes', 'origin'), { recursive: true });
+      writeFileSync(path.join(world.main, '.git', 'refs', 'remotes', 'origin', 'issue-9.lock'), '');
+      const failure = errorOf(await run(world.port().pushSha({ sha, branch: 'issue-9' })));
+      expect(failure.message).toBe('push-tracking-failed');
+      expect(sh(lab, world.remote, 'rev-parse', 'refs/heads/issue-9')).toBe(sha);
+    },
+    LAB_TEST_MS,
+  );
+
+  it(
+    '[ZGP-10] the legacy push checks the config, pushes by the pinned url, writes the tracking ref and runs no core.sshCommand of the model (invalid, valid)',
+    async () => {
+      const world = build(lab);
+      const marker = script(lab, 'localssh', 'exit 1');
+      sh(lab, world.main, 'remote', 'set-url', 'origin', 'ssh://git@example.invalid/x.git');
+      sh(lab, world.main, 'config', 'core.sshCommand', marker);
+      const sha = commit(lab, world.main, 'g.txt', 'two\n', 'second');
+      const pushed = await run(world.port().push(world.main, 'HEAD:refs/heads/issue-1', {}));
+      expect(pushed).toStrictEqual({ kind: 'ok', value: sha });
+      expect(markersOf(lab)).toStrictEqual([]);
+      expect(sh(lab, world.remote, 'rev-parse', 'refs/heads/issue-1')).toBe(sha);
+      expect(sh(lab, world.main, 'rev-parse', 'refs/remotes/origin/issue-1')).toBe(sha);
+      sh(lab, world.main, 'config', 'credential.helper', 'x');
+      const refused = errorOf(
+        await run(world.port().push(world.main, 'HEAD:refs/heads/issue-2', {})),
+      );
+      expect(refused.message).toContain('git-config-refused');
     },
     LAB_TEST_MS,
   );

@@ -2,15 +2,16 @@ import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
-import { trimmed } from './git-call.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
 import type { Remote } from './git-network.ts';
 
 export const GIT_PUSH_LIMIT_MS = 1_800_000;
 export const PUSH_STDERR_LIMIT = 4096;
+export const TRACKING_WORD = 'push-tracking-failed';
 const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
 const BRANCH_FORM = Object.freeze(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u);
-const FALLBACK_BRANCH = 'main';
+const PROTECTED_BRANCHES: readonly string[] = Object.freeze(['main', 'master']);
+const ISSUE_BRANCH = Object.freeze(/^issue-[0-9]+$/u);
 const AUTH_TEXTS: readonly string[] = Object.freeze([
   'Permission denied',
   'Authentication failed',
@@ -24,6 +25,7 @@ export interface PushInput {
   readonly out: GitOut;
   readonly guard: (cwd: string) => Op<void, GitError>;
   readonly remote: () => Op<Remote, GitError>;
+  readonly defaultBranch?: string;
 }
 
 function pushFailure(message: string, detail: string): GitError {
@@ -43,16 +45,8 @@ export function pushWord(text: string): string {
 
 export function pushShaOf(input: PushInput): GitPort['pushSha'] {
   const { mainClone, raw, out } = input;
-  const defaultBranch = (): Op<string, GitError> =>
-    op<{ errors: GitError }>('git-default-branch')(async (ctx) => {
-      const read = await ctx.use(
-        raw({ args: ['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD'], cwd: mainClone }),
-      );
-      const name = trimmed(read.stdout).replace('refs/remotes/origin/', '');
-      return read.code === 0 && name !== '' ? name : FALLBACK_BRANCH;
-    });
   const invalid = (detail: string): GitError => pushFailure('push-input-invalid', detail);
-  const checkInput = (sha: string, branch: string): Op<void, GitError> =>
+  const checkInput = (sha: string, branch: string, adopted?: string): Op<void, GitError> =>
     op<{ errors: GitError }>('git-push-input')(async (ctx) => {
       if (!SHA_FORM.test(sha)) return ctx.fail(invalid('sha is not 40 lowercase hex'));
       if (!BRANCH_FORM.test(branch) || branch.startsWith('refs/')) {
@@ -62,17 +56,20 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         raw({ args: ['check-ref-format', '--branch', branch], cwd: mainClone }),
       );
       if (format.code !== 0) return ctx.fail(invalid('branch is not a valid ref name'));
-      if (branch === (await ctx.use(defaultBranch()))) {
+      if (PROTECTED_BRANCHES.includes(branch) || branch === input.defaultBranch) {
         return ctx.fail(invalid('branch is the default branch'));
+      }
+      if (!ISSUE_BRANCH.test(branch) && branch !== adopted) {
+        return ctx.fail(invalid('branch is neither an issue branch nor the adopted branch'));
       }
       const known = await ctx.use(
         raw({ args: ['cat-file', '-e', `${sha}^{commit}`], cwd: mainClone }),
       );
       if (known.code !== 0) return ctx.fail(invalid('sha is not a commit of the main clone'));
     });
-  return ({ sha, branch }) =>
+  return ({ sha, branch, adopted }) =>
     op<{ errors: GitError }>('git-push-sha')(async (ctx) => {
-      await ctx.use(checkInput(sha, branch));
+      await ctx.use(checkInput(sha, branch, adopted));
       await ctx.use(input.guard(mainClone));
       const target = await ctx.use(input.remote());
       const args = [
@@ -94,8 +91,14 @@ export function pushShaOf(input: PushInput): GitPort['pushSha'] {
         const text = `${pushed.value.stdout}\n${pushed.value.stderr}`;
         return ctx.fail(pushFailure(pushWord(text), pushed.value.stderr));
       }
-      await ctx.use(
-        out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
+      const tracked = await ctx.use(
+        asResult(
+          out({ args: ['update-ref', `refs/remotes/origin/${branch}`, sha], cwd: mainClone }),
+        ),
       );
+      if (tracked.kind === 'failure') {
+        return ctx.fail(pushFailure(TRACKING_WORD, tracked.error.message));
+      }
+      if (tracked.kind !== 'ok') return panic(causeOf(tracked));
     });
 }

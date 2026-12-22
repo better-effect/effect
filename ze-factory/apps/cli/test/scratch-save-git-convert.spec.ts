@@ -175,7 +175,7 @@ describe('scratch save on real git, round three: unit tests generated from this 
     const rot = worktree('scratch-rot');
     writeFileSync(path.join(rot, 'f.dat'), 'plain line\n');
     expect(await keptWhole(rot, 'f.dat', 'plain line\n')).toContain(
-      'git-config-refused: local filter.x.clean',
+      'git-config-refused: main-clone: filter.x.clean',
     );
     sh(main, 'config', '--unset-all', 'filter.x.clean');
     sh(main, 'config', '--unset-all', 'filter.x.smudge');

@@ -26,6 +26,15 @@ const USERINFO = Object.freeze(/^([a-z][a-z0-9+.-]*:\/\/)[^/@]*@/iu);
 const OWN_SSH_SCOPES: readonly string[] = Object.freeze(['global', 'system']);
 const DEFAULT_SSH = 'ssh';
 
+export function pinnedSshCommand(fromEnv: string | undefined, listing: string): string {
+  if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
+  const own = listing
+    .split('\n')
+    .map((line) => line.split('\t'))
+    .filter(([scope = '', value = '']) => OWN_SSH_SCOPES.includes(scope) && value !== '');
+  return own.at(-1)?.[1] ?? DEFAULT_SSH;
+}
+
 export function withoutUserinfo(url: string): string {
   return url.replace(USERINFO, '$1');
 }
@@ -88,11 +97,7 @@ export function remoteTools(input: NetworkInput): { readonly remote: () => Op<Re
           cwd: input.mainClone,
         }),
       );
-      const own = read.stdout
-        .split('\n')
-        .map((line) => line.split('\t'))
-        .filter(([scope = '', value = '']) => OWN_SSH_SCOPES.includes(scope) && value !== '');
-      return own.at(-1)?.[1] ?? DEFAULT_SSH;
+      return pinnedSshCommand(undefined, read.stdout);
     });
   const remote = (): Op<Remote, GitError> =>
     op<{ errors: GitError }>('git-remote')(async (ctx) => {

@@ -527,6 +527,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     valueOf(await recorded.diffCached(main, ['a b.txt'])({}));
     valueOf(await recorded.diffWorking(main)({}));
     const fixed = [
+      '--ignore-submodules=dirty',
       '--binary',
       '--no-ext-diff',
       '--no-textconv',
