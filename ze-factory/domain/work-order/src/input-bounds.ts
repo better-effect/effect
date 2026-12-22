@@ -82,11 +82,15 @@ export function boundThreads(threads: readonly ReviewThread[]): BoundedThreads {
   };
 }
 
+function nestedCost(item: unknown): number {
+  return sizeOf({ edits: [item] }) - sizeOf({ edits: [] }) + 1;
+}
+
 function keepNewest(edits: readonly BodyEdit[], room: number): readonly BodyEdit[] {
   const kept: BodyEdit[] = [];
   let used = 0;
   for (const edit of edits.toReversed()) {
-    const size = sizeOf(edit);
+    const size = nestedCost(edit);
     if (used + size > room) break;
     kept.unshift(edit);
     used += size;
@@ -98,7 +102,8 @@ export function boundHistory(totalCount: number, edits: readonly BodyEdit[]): Bo
   const [created, ...later] = edits;
   if (created === undefined) return { totalCount, truncated: totalCount > 0, edits: [] };
   const first = { ...created, text: cutText(created.text, INPUT_FILE_LIMIT / 2) };
-  const room = INPUT_FILE_LIMIT - sizeOf(first);
+  const room =
+    INPUT_FILE_LIMIT - sizeOf({ totalCount, truncated: true, edits: [] }) - nestedCost(first);
   const kept = keepNewest(later, room);
   const all = [first, ...kept];
   return {

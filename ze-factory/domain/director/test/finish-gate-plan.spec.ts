@@ -66,7 +66,7 @@ function lastBody(bench: FinishBench): string {
   return bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
 }
 
-describe('the plan-base gate in the finish: unit tests generated from this BDD description: Given a plan run whose result hands the plan off, When the finish reaches the gate stage, Then the check runs on a copy of the new body file in the run folder, or on the saved issue body when the result edits none (GPD-01, GPD-02), runs nothing for a result with no hand-off swap or a state other than plan (GPD-03, GPD-04), turns a listed change into a plan-base follow-up before any effect is done (GPD-05), turns an oversize body file into a follow-up (GPD-06), ends a broken tool as a gate-tool-fault (GPD-07), and wants the check only for an unfinished hand-off swap (GPD-08)', () => {
+describe('the plan-base gate in the finish: unit tests generated from this BDD description: Given a plan run whose result hands the plan off, When the finish reaches the gate stage, Then the check runs on a copy of the new body file in the run folder, or on the saved issue body when the result edits none (GPD-01, GPD-02), runs nothing for a result with no hand-off swap or a state other than plan (GPD-03, GPD-04), turns a listed change into a plan-base follow-up before any effect is done (GPD-05), carries the number of effects of earlier rounds that are done into that follow-up (GPD-05B), turns an oversize body file into a follow-up and reads a saved body of 65536 characters of 4 bytes with its header (GPD-06, GPD-06B), ends a broken tool as a gate-tool-fault (GPD-07), and wants the check only for an unfinished hand-off swap (GPD-08)', () => {
   it('[GPD-01] a hand-off that edits the body runs the check on a copy of that body file (valid)', async () => {
     const bench = await started(seedOf([editBody, readyComment, handoffSwap]), {
       [BODY]: READY,
@@ -121,14 +121,42 @@ describe('the plan-base gate in the finish: unit tests generated from this BDD d
     expect(bench.tracker.commentsOf(SAMPLE_ISSUE).map((c) => c.body)).not.toContain(READY);
   });
 
+  it('[GPD-05B] a plan gate follow-up after effects of an earlier round carries the number of effects done (exceptional)', async () => {
+    const bench = await started(
+      seedOf([editBody, readyComment, handoffSwap], {
+        rules: [ruleOf(1, CHANGED)],
+        run: { effectsDone: 1 },
+      }),
+      { [BODY]: READY, [NEW_BODY]: PLAN_TEXT },
+    );
+    await runFinish(bench);
+    expect(bench.followUps[0]?.kind).toBe('gate');
+    expect(bench.followUps[0]?.effectsDone).toBe(1);
+  });
+
+  it('[GPD-06B] a saved issue body of 65536 characters of 4 bytes with the header is read, not refused (exceptional)', async () => {
+    const seed = seedOf([readyComment, handoffSwap]);
+    const bench = await started(seed, { [BODY]: READY });
+    await run(
+      bench.files.runs.write(
+        `${SAMPLE_RUN_DIR}/inputs`,
+        'issue.md',
+        `# header\n${'x'.repeat(262_144)}`,
+      ),
+    );
+    await runFinish(bench);
+    expect(bench.followUps).toStrictEqual([]);
+    expect(toolCalls(bench)).toHaveLength(1);
+  });
+
   it('[GPD-06] a saved issue body larger than 65536 bytes is a plan-base follow-up with no tool run (invalid)', async () => {
     const seed = seedOf([readyComment, handoffSwap]);
     const bench = await started(seed, { [BODY]: READY });
-    await run(bench.files.runs.write(`${SAMPLE_RUN_DIR}/inputs`, 'issue.md', 'x'.repeat(70_000)));
+    await run(bench.files.runs.write(`${SAMPLE_RUN_DIR}/inputs`, 'issue.md', 'x'.repeat(270_000)));
     await runFinish(bench);
     expect(bench.followUps).toHaveLength(1);
     expect(bench.followUps[0]?.lines.join('\n')).toContain(
-      `The body file inputs/issue.md is not a regular file in the run folder of at most 65536 bytes.`,
+      `The body file inputs/issue.md is not a regular file in the run folder of at most 266240 bytes.`,
     );
     expect(toolCalls(bench)).toStrictEqual([]);
   });

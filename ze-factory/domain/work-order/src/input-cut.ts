@@ -56,13 +56,18 @@ function listOf(
   return { value: { totalCount, truncated, [key]: items }, truncated };
 }
 
+function nestedCost(key: string, item: unknown): number {
+  return sizeOf({ [key]: [item] }) - sizeOf({ [key]: [] }) + 1;
+}
+
 function newestThatFit(items: readonly unknown[], key: string, room: number): readonly unknown[] {
   const [first, ...later] = items;
   if (first === undefined) return [];
   const kept: unknown[] = [];
-  let used = sizeOf(first) + sizeOf({ totalCount: items.length, truncated: true, [key]: [] });
+  let used =
+    sizeOf({ totalCount: items.length, truncated: true, [key]: [] }) + nestedCost(key, first);
   for (const item of later.toReversed()) {
-    const size = sizeOf(item);
+    const size = nestedCost(key, item);
     if (used + size > room) break;
     kept.unshift(item);
     used += size;

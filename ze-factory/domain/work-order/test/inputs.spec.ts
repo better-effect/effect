@@ -83,7 +83,7 @@ const CODE_ITEM = itemOf({
   pull: pullOf({ checks: [check('lint', 'failure', 123), check('CI', 'failure', 9)] }),
 });
 
-describe('inputs: unit tests generated from this BDD description: Given a snapshot, its markers and the rows of the transition table, When the input files are made and written, Then every file of the table is there in order and listed, a decide run gets no comment, marker or claim file, and a failed read puts its error into the file and the run goes on', () => {
+describe('inputs: unit tests generated from this BDD description: Given a snapshot, its markers and the rows of the transition table, When the input files are made and written, Then every file of the table is there in order and listed, a decide run gets no comment, marker or claim file, a failed read puts its error into the file and the run goes on, and a JSON list file is never cut by bytes, so a list of 300 comments is one valid JSON file with truncated and totalCount (ADIN-27, ADIN-28)', () => {
   it('[ADIN-01] a code review item: every name in table order, the failed log is the last 400 of 1000 lines', async () => {
     const tracker = trackerWith(() => settled(ok(LOG)));
     const list = valueOf(
@@ -722,5 +722,37 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     });
     expect(calls).toStrictEqual([]);
     expect(isRecord(out.queueFile) ? 'groupChecks' in out.queueFile : true).toBe(false);
+  });
+
+  it('[ADIN-27] 300 comments of 1500 bytes are written as one valid JSON file that keeps the first and the newest comments, says truncated and totalCount, and is never cut by bytes (exceptional)', async () => {
+    const many = Array.from({ length: 300 }, (_unused, at) =>
+      comment(at + 1, 'c'.repeat(1500), at),
+    );
+    const files = decideCommentFiles(itemOf({ issueComments: many }), []);
+    const folder = memoryFolder();
+    await run(writeInputs(folder, '/run', files));
+    const written = folder.texts.get('/run/inputs/issue-comments.json') ?? '';
+    const parsed: unknown = JSON.parse(written);
+    const record = isRecord(parsed) ? parsed : {};
+    const kept = isArray(record['comments']) ? record['comments'] : [];
+    expect(record['totalCount']).toBe(300);
+    expect(record['truncated']).toBe(true);
+    expect(kept.length).toBeLessThan(300);
+    expect(kept.length).toBeGreaterThan(50);
+    expect(written).not.toContain('[cut:');
+    expect(new TextEncoder().encode(written).length).toBeLessThanOrEqual(INPUT_FILE_LIMIT);
+  });
+
+  it('[ADIN-28] a JSON list file is written whole and a text file of the same size is cut by bytes (valid)', async () => {
+    const folder = memoryFolder();
+    const text = JSON.stringify({ rows: 'r'.repeat(250_000) });
+    await run(
+      writeInputs(folder, '/run', [
+        { name: 'rows.json', path: 'inputs/rows.json', what: 'r', text },
+        { name: 'rows.txt', path: 'inputs/rows.txt', what: 'r', text },
+      ]),
+    );
+    expect(folder.texts.get('/run/inputs/rows.json')).toBe(text);
+    expect(folder.texts.get('/run/inputs/rows.txt')).toContain('[cut: ');
   });
 });

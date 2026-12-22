@@ -20,7 +20,7 @@ function items(count: number, length: number): readonly Item[] {
   return Array.from({ length: count }, (_unused, id) => ({ id, body: 'x'.repeat(length) }));
 }
 
-describe('input cut: unit tests generated from this BDD description: Given the text of an input file or a list of items of the tracker, When the text or list is cut to the limit of an input file, Then a list under the limit is kept whole with truncated false, a list over the limit has its bodies cut first and then keeps the first item and the newest items that fit with totalCount and truncated true, a text over the limit ends with a cut line that counts the bytes left out, a log keeps its last 400 lines and cuts a line at 2000 characters, and an empty list is a valid list', () => {
+describe('input cut: unit tests generated from this BDD description: Given the text of an input file or a list of items of the tracker, When the text or list is cut to the limit of an input file, Then a list under the limit is kept whole with truncated false, a list over the limit has its bodies cut first and then keeps the first item and the newest items that fit with totalCount and truncated true, a text over the limit ends with a cut line that counts the bytes left out, a log keeps its last 400 lines and cuts a line at 2000 characters, an empty list is a valid list, and a list of 300 comments of 1500 bytes is measured as the real nested file so that it stays under the limit (WOIC-06)', () => {
   it('[WOIC-01] a list under the limit keeps all items and truncated false (valid)', () => {
     const list = items(3, 10);
     expect(cutJSONList('comments', list, shortened)).toStrictEqual({
@@ -92,5 +92,21 @@ describe('input cut: unit tests generated from this BDD description: Given the t
       value: { totalCount: 0, truncated: false, reviews: [] },
       truncated: false,
     });
+  });
+
+  it('[WOIC-06] the real serialized list stays under the limit for 300 items of 1500 bytes and for 150 items of 2000 bytes (exceptional)', () => {
+    for (const [count, length] of [
+      [300, 1500],
+      [150, 2000],
+    ] as const) {
+      const cut = cutJSONList('comments', items(count, length), shortened);
+      const kept = cut.value['comments'];
+      expect(cut.truncated).toBe(true);
+      expect(cut.value['totalCount']).toBe(count);
+      expect(Array.isArray(kept) ? kept.length : count).toBeLessThan(count);
+      expect(byteLength(JSON.stringify(cut.value, undefined, 2))).toBeLessThanOrEqual(
+        INPUT_FILE_LIMIT,
+      );
+    }
   });
 });

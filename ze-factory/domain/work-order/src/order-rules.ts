@@ -8,7 +8,7 @@ export const REVIEW_TEST_RULE =
   'Run the tests that a step names, in the worktree. Run no gate: no preflight and no `pnpm check`.';
 export const READ_TEST_RULE = 'Run a test, a build or a measurement only in a scratch worktree.';
 export const REVIEW_FIRST_RULE =
-  'Work only in the worktree. It is detached, and nothing in it is pushed: leave it as you found it, with no commit and no changed file. Write other files only in the run folder.';
+  'Work only in the worktree. It is detached: leave it as you found it, with no commit and no changed file. Push is not an effect of this state. Write other files only in the run folder.';
 
 export const WRITE_FIRST_RULE =
   'Work only in the worktree. Write other files only in the run folder.';
@@ -19,11 +19,20 @@ export const READ_ONLY_FIRST_RULE = `Change no file of the repository. Use a scr
 const COMMIT_RULE =
   'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.';
 
+const GH_RULE_WRITE =
+  'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.';
+const GH_RULE_OTHER =
+  'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not claim, beat, release or post. The agent-director does it from your result file. Push is not an effect of this state.';
+const STEP_RULE_WRITE =
+  'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.';
+const STEP_RULE_OTHER =
+  'A step that tells you to post, to change a label or to open a PR: write the effect into the result file in place of it.';
+
 const RULES_BEFORE_HOST: readonly string[] = Object.freeze([
-  'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check. Do not push. Do not claim, beat, release or post. The agent-director does it from your result file.',
+  GH_RULE_WRITE,
   'Read each process file from the main clone, not from the worktree. The copy in the worktree can be older: it can name a step that the agent-director does now.',
   COMMIT_RULE,
-  'A step that tells you to post, to change a label, to open a PR or to push: write the effect into the result file in place of it.',
+  STEP_RULE_WRITE,
   'When you need a read of the tracker that the inputs do not hold: answer with the outcome `needs-input`.',
   'Never make a clone, a copy of the repository or a worktree, and never remove a worktree. The agent-director owns the worktrees.',
   'Give a token to no command. A worker session has no token.',
@@ -55,13 +64,20 @@ export function mainCloneRuleOf(worktreePath: string): string {
   return `The main clone is read only for you. Run every git command and every file edit inside your worktree \`${worktreePath}\`: write \`git -C ${worktreePath} ...\`. Never stage, check out, restore or apply anything in the main clone.`;
 }
 
+function beforeRulesOf(kind: OrderKind): readonly string[] {
+  if (kind === 'write') return RULES_BEFORE_HOST;
+  return RULES_BEFORE_HOST.filter((rule) => rule !== COMMIT_RULE).map((rule) => {
+    if (rule === GH_RULE_WRITE) return GH_RULE_OTHER;
+    return rule === STEP_RULE_WRITE ? STEP_RULE_OTHER : rule;
+  });
+}
+
 export function orderRulesOf(
   worktreePath: string | null,
   hostRules: readonly string[],
   kind: OrderKind = worktreePath === null ? 'read' : 'write',
 ): readonly string[] {
-  const before =
-    kind === 'write' ? RULES_BEFORE_HOST : RULES_BEFORE_HOST.filter((rule) => rule !== COMMIT_RULE);
+  const before = beforeRulesOf(kind);
   return Object.freeze([
     FIRST_RULE[kind],
     ...before,

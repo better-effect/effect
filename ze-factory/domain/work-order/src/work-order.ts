@@ -17,7 +17,6 @@ import { UPFRONT_STATES, upfrontInputs } from './upfront-scratch.ts';
 import { measureInputs } from './plan-measures.ts';
 import type { Measured } from './plan-measures.ts';
 import type { ScratchTarget } from './scratch-request.ts';
-import { RUN_FILES } from '@better-effect/zf-model';
 import { orderOf } from './order-build.ts';
 import type { PrepareContext } from './order-build.ts';
 import {
@@ -29,22 +28,19 @@ import {
   RESUMED_WHAT,
   worktreePlan,
 } from '@better-effect/zf-worktrees';
-import { RESULT_SCHEMA } from './result-schema.ts';
 import { routeOf } from './route.ts';
 import type { NoModelRoute, RouteResult } from './route.ts';
 import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
-import type { RunFiles } from '@better-effect/zf-state';
-import { readSnapshot, unknownCheckWords } from './snapshot.ts';
-import type { SnapshotUnreadable } from './snapshot.ts';
+import { unknownCheckWords } from './snapshot.ts';
 import type { Claimed } from '@better-effect/zf-claims';
 import { orderProblems } from './work-order-schema.ts';
-import { renderFollowUp } from './follow-up-text.ts';
-import type { FollowUpCause } from './follow-up-text.ts';
-import { renderOrder } from './work-order-text.ts';
+import { snapshotOf } from './order-snapshot.ts';
+import { writeOrder } from './order-write.ts';
 import type { PullHead, WorktreeFacts } from '@better-effect/zf-worktrees';
 
 export { orderOf } from './order-build.ts';
+export { followUpOf, nextFollowUpIndex, writeFollowUp, writeOrder } from './order-write.ts';
 export type { OrderParts, PrepareContext } from './order-build.ts';
 
 export type Prepared =
@@ -68,90 +64,13 @@ export type Prepared =
       readonly worktree: WorktreeRecord | undefined;
     }
   | { readonly kind: 'stopped'; readonly worktree: WorktreeRecord | undefined };
-const JSON_INDENT = 2;
 const WRITE_STATES: readonly string[] = Object.freeze(['red', 'green']);
-export function writeOrder(files: RunFiles, order: WorkOrder): Op<void, StateError> {
-  const dir = order.runDir;
-  return op<{ errors: StateError }>('write-order')(async (ctx) => {
-    await ctx.use(files.remove(`${dir}/${RUN_FILES.result}`));
-    await ctx.use(files.remove(`${dir}/${RUN_FILES.resultTemp}`));
-    await ctx.use(
-      files.writeText(
-        `${dir}/${RUN_FILES.order}`,
-        `${JSON.stringify(order, undefined, JSON_INDENT)}\n`,
-      ),
-    );
-    await ctx.use(files.writeText(`${dir}/${RUN_FILES.orderText}`, renderOrder(order)));
-    await ctx.use(
-      files.writeText(
-        order.resultSchema,
-        `${JSON.stringify(RESULT_SCHEMA, undefined, JSON_INDENT)}\n`,
-      ),
-    );
-  });
-}
-
-export function nextFollowUpIndex(names: readonly string[]): number {
-  const found = names
-    .map((name) => /^work-order-(\d+)\.md$/u.exec(name)?.[1])
-    .filter((digits): digits is string => digits !== undefined)
-    .map(Number);
-  return Math.max(1, ...found) + 1;
-}
-
-export function writeFollowUp(
-  files: RunFiles,
-  order: WorkOrder,
-  cause: FollowUpCause,
-): Op<{ readonly k: number; readonly path: string }, StateError> {
-  const dir = order.runDir;
-  return op<{ errors: StateError }>('write-follow-up')(async (ctx) => {
-    const k = nextFollowUpIndex(await ctx.use(files.list(dir)));
-    if (await ctx.use(files.exists(`${dir}/${RUN_FILES.result}`))) {
-      await ctx.use(
-        files.rename(`${dir}/${RUN_FILES.result}`, `${dir}/result-${String(k - 1)}.json`),
-      );
-    }
-    await ctx.use(files.remove(`${dir}/${RUN_FILES.resultTemp}`));
-    const path = `${dir}/work-order-${String(k)}.md`;
-    await ctx.use(files.writeText(path, renderFollowUp(order, k, cause)));
-    return { k, path };
-  });
-}
-
-export const followUpOf = writeFollowUp;
-
-type Snapshotted =
-  | {
-      readonly kind: 'read';
-      readonly snapshot: ItemSnapshot;
-      readonly queue: QueueState | undefined;
-    }
-  | { readonly kind: 'unreadable'; readonly detail: string };
-
-function snapshotOf(context: PrepareContext, claimed: Claimed): Op<Snapshotted> {
-  return recover(
-    map(
-      readSnapshot(context.tracker, {
-        issue: claimed.issue,
-        pull: claimed.pull,
-        state: claimed.state,
-        claimRefs: claimed.snapshot.claimRefs,
-        now: context.now(),
-      }),
-      (view): Snapshotted => ({ kind: 'read', snapshot: view.snapshot, queue: view.queue }),
-    ),
-    {
-      SnapshotUnreadable: (error: SnapshotUnreadable): Snapshotted => ({
-        kind: 'unreadable',
-        detail: `${error.read}: ${error.failure}`,
-      }),
-    },
-  );
-}
 
 function inForkOf(context: PrepareContext, snapshot: ItemSnapshot): boolean {
-  return snapshot.pull !== undefined && snapshot.pull.headRepository !== context.repository;
+  return (
+    snapshot.pull !== undefined &&
+    snapshot.pull.headRepository.toLowerCase() !== context.repository.toLowerCase()
+  );
 }
 
 function forkEnd(
@@ -163,6 +82,12 @@ function forkEnd(
   if (pull === undefined || !inForkOf(context, snapshot) || !WRITE_STATES.includes(claimed.state)) {
     return undefined;
   }
+  context.log?.event({
+    slot: claimed.slot,
+    runId: claimed.runId,
+    event: 'pull-head-in-fork',
+    detail: { head: pull.headRepository, repository: context.repository },
+  });
   return failed(
     'pull-head-in-fork',
     `the head of PR #${String(pull.number)} is in ${pull.headRepository}, not in ${context.repository}: a write order cannot push to it`,

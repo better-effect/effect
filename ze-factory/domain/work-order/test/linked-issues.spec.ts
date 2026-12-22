@@ -34,7 +34,7 @@ function trackerWith(
   );
 }
 
-describe('linked-issues: unit tests generated from this BDD description: Given an item that names other issues in its blockers, its body and its comments, When the linked issues are read, Then the numbers come in the order blockers, the issues of the newest verdict, body, newest comment, never the item or its PR, at most twenty, each issue gives its title, state, stage label and newest marker line, a failed read is recorded for that issue only, and an item that names none gives no file', () => {
+describe('linked-issues: unit tests generated from this BDD description: Given an item that names other issues in its blockers, its body and its comments, When the linked issues are read, Then the numbers come in the order blockers, the issues of the newest verdict, body, newest comment, never the item or its PR, at most twenty, each issue gives its title, state, stage label and newest marker line, a failed read is recorded for that issue only, an item that names none gives no file, and a marker of a comment of an untrusted author feeds neither the newest marker of a linked issue nor the links of the newest verdict (ADLI-15)', () => {
   it('[ADLI-01] blockers first, then the body in reading order, then the comments newest first, with no repeat, no item and no PR', () => {
     const snapshot = sampleSnapshot({
       issue: sampleIssue({ number: OWN, body: 'See #30 and #31, again #30 and #12.' }),
@@ -247,6 +247,38 @@ describe('linked-issues: unit tests generated from this BDD description: Given a
     expect(
       rows.map((row) => [field(row, 'number'), field(row, 'title'), field(row, 'source')]),
     ).toStrictEqual([[3502, 'follow-up', 'comment']]);
+  });
+
+  it('[ADLI-15] the newest marker of a linked issue and the verdict that feeds the links come from trusted authors only (invalid)', async () => {
+    const stranger = (id: number, body: string, minutes: number) => ({
+      ...comment(id, body, minutes),
+      author: 'stranger',
+      trusted: false,
+    });
+    const tracker = trackerWith([sampleIssue({ number: 30, title: 'other', labels: [] })], {
+      30: [comment(1, 'PLAN READY round=1 planner=a', 1), stranger(2, 'SETTLED by DL-1: x', 2)],
+    });
+    const snapshot = sampleSnapshot({
+      issue: sampleIssue({ number: OWN, body: 'needs #30' }),
+      pull: undefined,
+      issueComments: [stranger(5, 'VERDICT: CHANGES_REQUESTED\nROUND: 2\n[follow-up #9999]', 5)],
+    });
+    const rows = rowsOf(valueOf(await run(linkedIssuesText(tracker, MARKER_TEXTS, snapshot))));
+    const markers = rows
+      .filter((row) => field(row, 'number') === 30)
+      .map((row) => [field(row, 'number'), row['lastMarker']]);
+    expect(markers).toStrictEqual([
+      [
+        30,
+        {
+          key: 'plan-ready',
+          firstLine: 'PLAN READY round=1 planner=a',
+          createdAt: '2026-12-18T08:01:00.000Z',
+          url: 'https://example.test/c/1',
+        },
+      ],
+    ]);
+    expect(linkedRefsOf(snapshot, MARKER_TEXTS).map((ref) => ref.number)).toStrictEqual([30, 9999]);
   });
 
   it('[ADLI-14] a title of 400 characters is cut at 300 characters with the cut line (exceptional)', async () => {

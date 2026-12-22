@@ -40,7 +40,7 @@ function orderWith(patch: Parameters<typeof sampleOrder>[0] = {}): string {
   );
 }
 
-describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, and a follow-up names what was asked, each file or failure, and where to go on', () => {
+describe('work-order-text: unit tests generated from this BDD description: Given a work order, When it is rendered, Then six parts stand in order, the worktree, the entry in the main clone, each input, the rules and the answer are named, a read-only run says so and gets a first rule that changes no file of the repository, the size cap of a body file and a swap example with bare stage names are named, no null or undefined is printed, an order with no push effect has no push sentence in its answer part (ADWX-26B), and a follow-up names what was asked, each file or failure, and where to go on', () => {
   it('[ADWX-01] the six headings stand in the order of the template', () => {
     const text = orderWith();
     const at = HEADINGS.map((heading) => text.indexOf(heading));
@@ -241,6 +241,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       kind: 'gate',
       gate: 'plan-base',
       round: 1,
+      effectsDone: 0,
       findings: [
         { what: 'plan-base-check: 1 listed file changed', logs: ['/run/l.log'], exit: undefined },
       ],
@@ -258,6 +259,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       kind: 'gate',
       gate: 'preflight',
       round: 1,
+      effectsDone: 0,
       findings: [
         {
           what: 'the group build-lint failed',
@@ -280,6 +282,19 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
     );
     expect(text).toContain('result-2.json');
+    expect(text).toContain(`\`${sampleOrder().runDir}/work-order.md\``);
+  });
+
+  it('[ADWX-29B] a follow-up of a gate after effects of an earlier round says which effects are done and must come first again (exceptional)', () => {
+    const text = renderFollowUp(sampleOrder(), 3, {
+      kind: 'gate',
+      gate: 'preflight',
+      round: 2,
+      effectsDone: 2,
+      findings: [{ what: 'the group build-lint failed', logs: [], exit: undefined }],
+    });
+    expect(text).toContain('The first 2 effects are done: put them first again, unchanged');
+    expect(text).not.toContain('No effect of your result is done');
   });
 
   it('[ADWX-29] a follow-up of a gate with 25 findings lists 20 and says how many more (exceptional)', () => {
@@ -292,6 +307,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       kind: 'gate',
       gate: 'preflight',
       round: 1,
+      effectsDone: 0,
       findings,
     });
     expect(text).toContain('- finding 19.');
@@ -304,6 +320,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       kind: 'gate',
       gate: 'clean-room',
       round: 2,
+      effectsDone: 0,
       findings: [],
     });
     expect(text).toContain(
@@ -451,9 +468,14 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
     expect(orderRulesOf(null, [HOST_RULE])).toStrictEqual(READ_ONLY_RULES);
     expect(orderRulesOf(WORKTREE, [HOST_RULE])).toStrictEqual(ORDER_RULES);
-    expect(READ_ONLY_RULES.slice(1, -2)).toStrictEqual(
+    const pushFree = (rule: string): boolean =>
+      !rule.startsWith('Do not call `gh`') && !rule.startsWith('A step that tells you');
+    expect(READ_ONLY_RULES.slice(1, -2).filter(pushFree)).toStrictEqual(
       ORDER_RULES.slice(1, -2).filter(
-        (rule) => rule !== mainCloneRuleOf(WORKTREE) && !rule.startsWith('Commit in the worktree'),
+        (rule) =>
+          pushFree(rule) &&
+          rule !== mainCloneRuleOf(WORKTREE) &&
+          !rule.startsWith('Commit in the worktree'),
       ),
     );
     const readOnly = orderWith({ worktree: null }).split('\n');
@@ -497,6 +519,14 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
       );
     }
+  });
+
+  it('[ADWX-26B] an order with no push effect says nothing of a push, a sha of RED READY or commits that are not pushed (invalid)', () => {
+    const text = orderWith({ allowedEffects: ['comment'] });
+    const part = text.slice(text.indexOf('## How you answer'));
+    expect(part).not.toContain('`push`');
+    expect(part).not.toContain('not pushed');
+    expect(part).toContain('You may write any value there. It also writes a comment');
   });
 
   it('[ADWX-27] the issue number in the answer part is the issue of the order, and the lines are not in the part of the rules (exceptional)', () => {

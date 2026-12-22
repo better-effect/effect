@@ -21,6 +21,7 @@ export type FollowUpCause =
     }
   | {
       readonly kind: 'gate';
+      readonly effectsDone: number;
       readonly gate: string;
       readonly round: number;
       readonly findings: readonly GateFinding[];
@@ -54,12 +55,20 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
   return [...lines, DATA_RULE];
 }
 
+function effectsText(effectsDone: number): string {
+  return effectsDone === 0
+    ? 'No effect is done.'
+    : `The first ${String(effectsDone)} effects are done: put them first again, unchanged and in the same order. The agent-director does not do them twice. Change only the refused effect and the effects after it.`;
+}
+
+function gateEffectsText(effectsDone: number): string {
+  return effectsDone === 0
+    ? 'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.'
+    : `The gates run before the next effect. ${effectsText(effectsDone)}`;
+}
+
 function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readonly string[] {
-  const done =
-    cause.effectsDone === 0
-      ? 'No effect is done.'
-      : `The first ${String(cause.effectsDone)} effects are done: put them first again, unchanged and in the same order. The agent-director does not do them twice. Change only the refused effect and the effects after it.`;
-  return [`Your result was refused: ${cause.lines.join(' ')}`, done];
+  return [`Your result was refused: ${cause.lines.join(' ')}`, effectsText(cause.effectsDone)];
 }
 
 export const MAX_FINDINGS = 20;
@@ -91,7 +100,7 @@ function gatePart(
     ...shown.flatMap(findingPart),
     ...(more > 0 ? [`and ${String(more)} more findings: read the logs`] : []),
     gateExitsText(cause.gate),
-    'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
+    gateEffectsText(cause.effectsDone),
   ];
 }
 
@@ -115,6 +124,6 @@ export function renderFollowUp(order: WorkOrder, k: number, cause: FollowUpCause
     '',
     ...part,
     '',
-    `Your earlier result is \`${order.runDir}/result-${String(k - 1)}.json\`. Go on from where you stopped. Write \`result.json\` again, as "How you answer" of \`work-order.md\` says.`,
+    `Your earlier result is \`${order.runDir}/result-${String(k - 1)}.json\`. Go on from where you stopped. Write \`result.json\` again, as "How you answer" of \`${order.runDir}/work-order.md\` says.`,
   ].join('\n')}\n`;
 }

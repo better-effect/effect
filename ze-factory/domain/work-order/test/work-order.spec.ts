@@ -384,7 +384,13 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     b.files.texts.set(`${SAMPLE_RUN_DIR}/result.json`, '{"runId":"r"}');
     const written = valueOf(
       await run(
-        writeFollowUp(b.files, out.order, { kind: 'gate', gate: 'lint', round: 1, findings: [] }),
+        writeFollowUp(b.files, out.order, {
+          kind: 'gate',
+          gate: 'lint',
+          round: 1,
+          findings: [],
+          effectsDone: 0,
+        }),
       ),
     );
     expect(written).toStrictEqual({ k: 3, path: `${SAMPLE_RUN_DIR}/work-order-3.md` });
@@ -749,7 +755,7 @@ describe('work-order stage time: unit tests generated from this BDD description:
   });
 });
 
-describe('work-order PR in a fork: unit tests generated from this BDD description: Given a PR whose head is in another repository, When prepareOrder runs, Then a write order ends before the worktree with pull-head-in-fork (ADWO-90), and a read order does not take the branch of the fork as its branch (ADWO-91)', () => {
+describe('work-order PR in a fork: unit tests generated from this BDD description: Given a PR whose head is in another repository, When prepareOrder runs, Then a write order ends before the worktree with pull-head-in-fork (ADWO-90), a head repository that differs only in case is not a fork (ADWO-90B), and a read order does not take the branch of the fork as its branch (ADWO-91)', () => {
   it('[ADWO-90] a green order on a fork PR ends as pull-head-in-fork with no worktree made (invalid)', async () => {
     for (const state of ['green'] as const) {
       const { b, out } = await prepare({
@@ -758,7 +764,28 @@ describe('work-order PR in a fork: unit tests generated from this BDD descriptio
       });
       expect(out.kind === 'failed' ? out.cause : out.kind).toBe('pull-head-in-fork');
       expect(METHODS(b)).not.toContain('addWorktree');
+      expect(b.log.events).toStrictEqual([
+        {
+          slot: b.claimed.slot,
+          runId: b.claimed.runId,
+          event: 'pull-head-in-fork',
+          detail: { head: 'other/repo', repository: SAMPLE_REPOSITORY },
+        },
+      ]);
     }
+  });
+
+  it('[ADWO-90B] a head repository that differs from the configured one only in case is not a fork (exceptional)', async () => {
+    const { b, out } = await prepare({
+      state: 'green',
+      pull: pullOf({
+        number: PULL,
+        branch: 'pr-branch',
+        headRepository: SAMPLE_REPOSITORY.toUpperCase(),
+      }),
+    });
+    expect(out.kind).toBe('ordered');
+    expect(b.log.events).toStrictEqual([]);
   });
 
   it('[ADWO-91] a code review order on a fork PR is ordered and its branch is issue-<n>, not the branch of the fork (valid)', async () => {

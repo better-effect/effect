@@ -17,7 +17,7 @@ const planGap: ResultEffect = {
   bodyFile: 'bodies/0.md',
 };
 
-describe('the gate stage: unit tests generated from this BDD description: Given a result with a push and a plan-gap hand-off, or a write run whose record holds no target branch, When the finish reaches the gate stage, Then the run ends as a defect, no gate runs and nothing is pushed (GST-01, GST-02), and a write run with a branch goes through the gates (GST-03)', () => {
+describe('the gate stage: unit tests generated from this BDD description: Given a result with a push and a plan-gap hand-off, or a write run whose record holds no target branch, When the finish reaches the gate stage, Then the run ends as a defect, no gate runs and nothing is pushed (GST-01, GST-02), a write run with a branch goes through the gates (GST-03, GST-04), and a gate-tool-fault keeps the worktree and the commits, pushes nothing and gives the model no round (GST-05)', () => {
   it('[GST-01] a plan-gap hand-off that reaches the gates ends the run as a defect with no gate run (invalid)', async () => {
     const seed: FinishSeed = {
       state: 'red',

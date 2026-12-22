@@ -406,7 +406,9 @@ export function writeInputs(
     const refs: OrderInput[] = [];
     for (const item of list) {
       const path = `${runDir}/${item.path}`;
-      const cut = cutTail(item.text, INPUT_FILE_LIMIT, whereOf(item.name));
+      const cut = item.name.endsWith('.json')
+        ? { text: item.text, truncated: false, left: 0 }
+        : cutTail(item.text, INPUT_FILE_LIMIT, whereOf(item.name));
       await ctx.use(files.writeText(path, cut.text));
       refs.push({
         name: item.name,

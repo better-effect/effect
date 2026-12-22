@@ -8,6 +8,9 @@ import type { ActInput } from './finish-stage.ts';
 
 export const PLAN_BODY_LIMIT = 65_536;
 export const SAVED_BODY = 'inputs/issue.md';
+const BYTES_PER_CHARACTER = 4;
+const SAVED_HEADER_ROOM = 4096;
+export const SAVED_BODY_LIMIT = PLAN_BODY_LIMIT * BYTES_PER_CHARACTER + SAVED_HEADER_ROOM;
 const HANDOFF_ROW = 'plan-handoff';
 
 export interface PlanGate {
@@ -35,12 +38,13 @@ function followUp(what: string): GateStep {
 
 function unreadable(
   name: string,
+  limit: number,
   why: 'missing' | 'link' | 'not-regular' | 'too-large' | 'outside',
 ) {
   return why === 'missing'
     ? followUp(`The body file ${name} is missing in the run folder.`)
     : followUp(
-        `The body file ${name} is not a regular file in the run folder of at most ${String(PLAN_BODY_LIMIT)} bytes.`,
+        `The body file ${name} is not a regular file in the run folder of at most ${String(limit)} bytes.`,
       );
 }
 
@@ -53,9 +57,10 @@ export function planBaseStep(
   return op<{ errors: StateError }>('finish-plan-base')(async (ctx) => {
     const { runDir } = held.run;
     const name = wanted.bodyName ?? SAVED_BODY;
-    const read = await ctx.use(a.d.files.readSafe(runDir, name, PLAN_BODY_LIMIT));
-    if (read.kind === 'missing') return unreadable(name, 'missing');
-    if (read.kind === 'refused') return unreadable(name, read.why);
+    const limit = wanted.bodyName === undefined ? SAVED_BODY_LIMIT : PLAN_BODY_LIMIT;
+    const read = await ctx.use(a.d.files.readSafe(runDir, name, limit));
+    if (read.kind === 'missing') return unreadable(name, limit, 'missing');
+    if (read.kind === 'refused') return unreadable(name, limit, read.why);
     const round = held.run.gateRounds + 1;
     const copy = `plan-base-${String(round)}.md`;
     await ctx.use(a.d.files.write(`${runDir}/logs`, copy, read.text));

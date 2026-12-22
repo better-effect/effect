@@ -27,7 +27,13 @@ function causeOf(run: RunRecord, input: RoundFollowUp): FollowUpCause {
   const findings = input.gate?.findings ?? [
     { what: input.lines.join(' '), logs: input.files.map((file) => file.path), exit: undefined },
   ];
-  return { kind: 'gate', gate: input.gate?.name ?? 'gate', round: run.gateRounds, findings };
+  return {
+    kind: 'gate',
+    gate: input.gate?.name ?? 'gate',
+    round: run.gateRounds,
+    findings,
+    effectsDone: input.effectsDone,
+  };
 }
 
 export function writeRoundFollowUp(
