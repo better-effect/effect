@@ -421,7 +421,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(status).toBe('running');
   });
 
-  it('[ADST-27] drain leaves a launched, running or finishing slot alone and says empty when no run is left', async () => {
+  it('[ADST-27] the drain step itself leaves a launched, running or finishing slot to the loop and says empty when no run is left', async () => {
     const r = stopRig({
       slots: [
         runningSlot('mbp-worker-1', 7, { phase: 'launched' }),

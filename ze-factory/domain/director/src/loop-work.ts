@@ -36,8 +36,8 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
       return freeNeeds(record, memory, now);
     case 'claimed':
     case 'ordered':
-    case 'launched':
       return memory.signal.kind === 'none';
+    case 'launched':
     case 'running':
     case 'finishing':
       return true;
