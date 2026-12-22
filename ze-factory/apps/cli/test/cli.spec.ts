@@ -547,30 +547,48 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(text).not.toContain('claude');
   });
 
-  it('[AD-CLI-28] decodeConfig keeps the heavy queue section of the file, and gives width 1 and 10 minutes when a key or the section is missing (valid)', () => {
+  it('[AD-CLI-28] decodeConfig keeps the heavy queue section of the file, and gives width 1, short width 1, the long gates preflight and 10 minutes when a key or the section is missing (valid)', () => {
     const without = Object.fromEntries(
       Object.entries(sampleConfig()).filter(([key]) => key !== 'heavyQueue'),
     );
     const none = decodeConfig(JSON.stringify(without));
     expect(none.kind === 'ok' ? none.value.heavyQueue : undefined).toStrictEqual({
       width: 1,
+      shortWidth: 1,
+      longGates: ['preflight'],
       slowWaitMinutes: 10,
     });
     const wide = decodeConfig(
-      JSON.stringify({ ...sampleConfig(), heavyQueue: { width: 8, slowWaitMinutes: 3 } }),
+      JSON.stringify({
+        ...sampleConfig(),
+        heavyQueue: {
+          width: 8,
+          shortWidth: 4,
+          longGates: ['preflight', 'clean-room'],
+          slowWaitMinutes: 3,
+        },
+      }),
     );
     expect(wide.kind === 'ok' ? wide.value.heavyQueue : undefined).toStrictEqual({
       width: 8,
+      shortWidth: 4,
+      longGates: ['preflight', 'clean-room'],
       slowWaitMinutes: 3,
     });
     const half = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue: { width: 2 } }));
     expect(half.kind === 'ok' ? half.value.heavyQueue : undefined).toStrictEqual({
       width: 2,
+      shortWidth: 1,
+      longGates: ['preflight'],
       slowWaitMinutes: 10,
     });
+    const none2 = decodeConfig(
+      JSON.stringify({ ...sampleConfig(), heavyQueue: { longGates: [] } }),
+    );
+    expect(none2.kind === 'ok' ? none2.value.heavyQueue.longGates : undefined).toStrictEqual([]);
   });
 
-  it('[AD-CLI-29] decodeConfig refuses a heavy queue width that is no whole number from 1 to 8, a slow wait that is no positive whole number, and a section that is no object (invalid)', () => {
+  it('[AD-CLI-29] decodeConfig refuses a heavy queue width and short width that is no whole number from 1 to 8, a long gates list that is no list of non-empty names, a slow wait that is no positive whole number, and a section that is no object (invalid)', () => {
     const message = (heavyQueue: unknown): string => {
       const found = decodeConfig(JSON.stringify({ ...sampleConfig(), heavyQueue }));
       return found.kind === 'failure' ? found.error.message : 'ok';
@@ -578,6 +596,17 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     for (const bad of [0, 9, 1.5, -1, '2', null, true]) {
       expect(message({ width: bad })).toBe('the config file has no valid heavyQueue.width');
     }
+    for (const bad of [0, 9, 1.5, -1, '2', null, true]) {
+      expect(message({ shortWidth: bad })).toBe(
+        'the config file has no valid heavyQueue.shortWidth',
+      );
+    }
+    for (const bad of [[''], [1], 'preflight', null, {}, ['preflight', null]]) {
+      expect(message({ longGates: bad })).toBe('the config file has no valid heavyQueue.longGates');
+    }
+    expect(message({ width: 0, shortWidth: 0, longGates: 'x' })).toBe(
+      'the config file has no valid heavyQueue.width, heavyQueue.shortWidth, heavyQueue.longGates',
+    );
     for (const bad of [0, 2.5, '10', null]) {
       expect(message({ slowWaitMinutes: bad })).toBe(
         'the config file has no valid heavyQueue.slowWaitMinutes',
