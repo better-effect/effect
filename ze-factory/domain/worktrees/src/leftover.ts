@@ -217,6 +217,7 @@ function removeIfStillEmpty(
   found: Candidate,
 ): Op<boolean, GitError> {
   return op<{ errors: GitError }>('remove-if-still-empty')(async (ctx) => {
+    if ((await ctx.use(operationReason(git, found.entry.path))) !== undefined) return false;
     const again = await ctx.use(
       candidateOf(git, scope, {
         entry: found.entry,
