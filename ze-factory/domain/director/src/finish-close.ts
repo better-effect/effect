@@ -129,27 +129,6 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
         d.files.write(held.run.runDir, RUN_FILES.ended, endedText(held.run.runId, isoOf(now))),
       ),
     );
-    await ctx.use(
-      d.state.update((state) =>
-        afterRun(
-          state,
-          c.slot,
-          {
-            outcome: ending.outcome,
-            released: ending.releaseReason,
-            made: ending.made,
-            cause: ending.cause,
-            kept: ending.kept,
-            moved: ending.moved,
-            stage: held.run.state,
-          },
-          now,
-          d.cooldownMs,
-          d.breakerMs,
-          d.failureWindowMs,
-        ),
-      ),
-    );
     d.log.event({
       slot: c.slot,
       runId: held.run.runId,
@@ -172,6 +151,27 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
         usage: usage.usage,
       },
     });
+    await ctx.use(
+      d.state.update((state) =>
+        afterRun(
+          state,
+          c.slot,
+          {
+            outcome: ending.outcome,
+            released: ending.releaseReason,
+            made: ending.made,
+            cause: ending.cause,
+            kept: ending.kept,
+            moved: ending.moved,
+            stage: held.run.state,
+          },
+          now,
+          d.cooldownMs,
+          d.breakerMs,
+          d.failureWindowMs,
+        ),
+      ),
+    );
     d.log.line(
       c.slot,
       `#${String(held.run.issue)} ${held.run.state}  ${ending.outcome}  ${String(minutes)}m  ${String(usage.tokens)} tokens`,
