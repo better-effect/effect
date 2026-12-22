@@ -6,11 +6,13 @@ import { endLiveGroups } from './exec-force.ts';
 import { KILL_GRACE_MS } from '@better-effect/zf-model';
 import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-model';
 import { timeoutFailure } from './exec-run.ts';
+import type { ExecHost } from './exec-run.ts';
 import type { Exec, ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 export interface ExecOptions {
   readonly killGrace?: number;
   readonly denied?: DeniedVariables;
+  readonly pipeGrace?: number;
 }
 
 function timedOut(input: ExecInput): Op<ExecOutput, ExecError> {
@@ -23,6 +25,10 @@ function cleanEnd(output: ExecOutput): Op<ExecOutput, ExecError> {
   return op<{ errors: ExecError }>('exec-clean-end')(async () => Promise.resolve(output));
 }
 
+function hostOf(options: ExecOptions): ExecHost {
+  return options.pipeGrace === undefined ? HOST : { ...HOST, pipeGrace: options.pipeGrace };
+}
+
 export function execOf(base: Environment, options: ExecOptions = {}): Exec {
   const grace = options.killGrace ?? KILL_GRACE_MS;
   return (input) =>
@@ -30,7 +36,7 @@ export function execOf(base: Environment, options: ExecOptions = {}): Exec {
       const clean: { output: ExecOutput | undefined } = { output: undefined };
       return ctx.use(
         timeout(
-          execCall(base, grace, input, options.denied, undefined, (output) => {
+          execCall(base, grace, input, options.denied, hostOf(options), (output) => {
             clean.output = output;
           }),
           input.timeout,

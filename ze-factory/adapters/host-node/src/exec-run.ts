@@ -25,6 +25,7 @@ export interface ExecHost {
   readonly ownPid: number;
   readonly groups: LiveGroups;
   readonly pause: (ms: number) => void;
+  readonly pipeGrace?: number;
 }
 
 export interface LiveGroups {
@@ -197,7 +198,8 @@ async function exiting(child: ChildProcess): Promise<number | null> {
 }
 
 async function pipesDone(running: Running): Promise<void> {
-  for (let waited = 0; waited < PIPE_GRACE_MS && !running.pipesClosed; waited += PIPE_POLL_MS) {
+  const limit = running.host.pipeGrace ?? PIPE_GRACE_MS;
+  for (let waited = 0; waited < limit && !running.pipesClosed; waited += PIPE_POLL_MS) {
     await DEFAULT_CLOCK.sleep(PIPE_POLL_MS);
   }
   if (running.pipesClosed) return;

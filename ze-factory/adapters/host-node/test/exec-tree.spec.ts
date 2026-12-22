@@ -127,15 +127,15 @@ describe('exec tree: unit tests generated from this BDD description: Given a com
     const result = await runOp(
       execOf(
         {},
-        { killGrace: GRACE },
+        { killGrace: GRACE, pipeGrace: 3000 },
       )({
         command: '/bin/sh',
-        args: ['-c', `sleep 4 & echo $! > ${helper}; sleep 0.3; echo hi`],
-        timeout: 700,
+        args: ['-c', `sleep 30 & echo $! > ${helper}; sleep 0.3; echo hi`],
+        timeout: 1500,
       }),
     );
     expect(valueOf(result)).toStrictEqual({ code: 0, stdout: 'hi\n', stderr: '' });
-    expect(Date.now() - started).toBeLessThan(2500);
+    expect(Date.now() - started).toBeLessThan(4500);
     const pid = pidOf('helper');
     expect(isAlive(pid)).toBe(true);
     execFileSync('kill', ['-9', String(pid)]);
