@@ -2,6 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type {
   Blocker,
   BodyHistory,
+  CreatedIssue,
   IssueRef,
   IssueSnapshot,
   TrackerComment,
@@ -45,4 +46,5 @@ export interface IssueTrackerPort {
   ) => Op<void, TrackerError>;
   sweepLog: () => Op<{ readonly number: number } | undefined, TrackerError>;
   search: (query: string) => Op<readonly IssueRef[], TrackerError>;
+  issuesCreatedBy: (login: string, since: string) => Op<readonly CreatedIssue[], TrackerError>;
 }

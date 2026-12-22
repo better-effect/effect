@@ -93,10 +93,19 @@ export interface BenchSeed {
   readonly decisions?: Readonly<Record<number, string>>;
   readonly push?: PushPlan | 'none';
   readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
+  readonly otherIssues?: readonly IssueSnapshot[];
+  readonly authors?: Readonly<Record<number, string>>;
 }
 
 function filesSeedOf(state: DirectorState, seed: BenchSeed): FilesSeed {
   return seed.special === undefined ? { state } : { state, special: seed.special };
+}
+
+function issuesOf(seed: BenchSeed, state: WorkState): readonly IssueSnapshot[] {
+  return [
+    sampleIssue({ labels: seed.labels ?? [`stage:${state}`], ...seed.issue }),
+    ...(seed.otherIssues ?? []),
+  ];
 }
 
 function pushPlanOf(seed: BenchSeed): { readonly push?: PushPlan } {
@@ -217,7 +226,8 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     {
       repository: SAMPLE_REPOSITORY,
       login: LOGIN,
-      issues: [sampleIssue({ labels: seed.labels ?? [`stage:${state}`], ...seed.issue })],
+      issues: issuesOf(seed, state),
+      authors: seed.authors,
       pulls: seed.pulls ?? [],
       pullLabels: seed.pullLabels,
       refs: seed.refs ?? [runRecord.claimRef],

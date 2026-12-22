@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import { isRecord, isString } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { isoOf } from '@better-effect/zf-model';
 import type { TrackerError, TrackerReview } from '@better-effect/zf-model';
 import type { WriteJob } from './effect-types.ts';
 import {
@@ -31,11 +32,19 @@ function signedAs(job: WriteJob, body: string): boolean {
 const RUN_STAMP = Object.freeze(/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u);
 
 function claimTimeOf(job: WriteJob): number {
-  if (job.claimAt !== undefined) return Date.parse(job.claimAt);
-  const m = RUN_STAMP.exec(job.i.run.runId);
+  return claimMsOf(job.i.run.runId, job.claimAt);
+}
+
+export function claimMsOf(runID: string, claimAt: string | undefined): number {
+  if (claimAt !== undefined) return Date.parse(claimAt);
+  const m = RUN_STAMP.exec(runID);
   if (m === null) return 0;
   const [year = 0, month = 1, day = 0, hour = 0, minute = 0, second = 0] = m.slice(1).map(Number);
   return Date.UTC(year, month - 1, day, hour, minute, second);
+}
+
+export function claimIsoOf(runID: string, claimAt: string | undefined): string {
+  return isoOf(claimMsOf(runID, claimAt));
 }
 
 interface ReviewFile {
@@ -145,8 +154,9 @@ function backIssueB(job: WriteJob, e: IssueB): Back {
       return backIssue(job, targetOf(e.issue, job), (_labels, _body, state) => state === 'closed');
     case 'file-issue':
       return op<{ errors: TrackerError }>('back-file-issue')(async (ctx) => {
-        const open = await ctx.use(tracker.search(`"${e.title}" in:title is:open`));
-        const found = open.find((issue) => issue.title === e.title);
+        const since = claimIsoOf(job.i.run.runId, job.claimAt);
+        const made = await ctx.use(tracker.issuesCreatedBy(job.d.login, since));
+        const found = made.find((issue) => issue.title === e.title);
         return found === undefined ? undefined : { issue: found.number, key: e.id };
       });
     case 'add-dependency':

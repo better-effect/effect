@@ -74,6 +74,12 @@ export interface IssueRef {
   readonly state: string;
   readonly labels: readonly string[];
 }
+export interface CreatedIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly state: 'open' | 'closed';
+  readonly createdAt: string;
+}
 export interface ItemSnapshot {
   readonly issue: IssueSnapshot;
   readonly issueComments: readonly TrackerComment[];

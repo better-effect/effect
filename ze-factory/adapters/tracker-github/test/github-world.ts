@@ -7,6 +7,7 @@ export interface IssueRow {
   title: string;
   body: string;
   labels: string[];
+  readonly createdBy?: string;
 }
 
 export interface CommentRow {

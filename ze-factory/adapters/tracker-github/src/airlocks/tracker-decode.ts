@@ -5,6 +5,7 @@ export {
   statusOf,
   toBlocker,
   toChecks,
+  toCreatedIssue,
   toIssue,
   toIssueRef,
   toPull,

@@ -113,6 +113,20 @@ const ROUTES: readonly Route[] = [
     },
   },
   {
+    method: 'GET',
+    pattern: /^repos\/octo\/repo\/issues\?creator=([^&]+)&/u,
+    handle: (world, _args, found) =>
+      ok(
+        world.issues
+          .filter((row) => row.createdBy === decodeURIComponent(found[1] ?? ''))
+          .map(
+            (row) =>
+              `${JSON.stringify({ number: row.number, title: row.title, state: 'open', created_at: '2026-12-18T10:00:00Z' })}\n`,
+          )
+          .join(''),
+      ),
+  },
+  {
     method: 'POST',
     pattern: /^repos\/octo\/repo\/issues\/(\d+)\/labels$/u,
     handle: (world, args, found) => {
@@ -248,6 +262,7 @@ function issueAnswer(world: World, args: readonly string[]): ExecOutput {
       title: valueAfter(args, '--title') ?? '',
       body: bodyOf(args),
       labels,
+      createdBy: 'octo',
     });
     return ok(`${HOST_URL}/issues/${String(number)}\n`);
   }

@@ -40,6 +40,7 @@ export interface TrackerSeed extends ReviewSeed {
   readonly threads?: Readonly<Record<number, number>> | undefined;
   readonly decisions?: Readonly<Record<number, string>> | undefined;
   readonly newestQuestion?: number | undefined;
+  readonly authors?: Readonly<Record<number, string>> | undefined;
 }
 
 export interface VerdictStatus {
@@ -78,6 +79,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const b = bench<keyof TrackerPort, TrackerError>();
   const issues = new Map<number, IssueSnapshot>((seed.issues ?? []).map((i) => [i.number, i]));
   const pulls = new Map<number, PullSnapshot>((seed.pulls ?? []).map((p) => [p.number, p]));
+  const authors = new Map<number, string>(
+    Object.entries(seed.authors ?? {}).map(([n, who]) => [Number(n), who]),
+  );
   const comments = new Map<number, TrackerComment[]>();
   for (const [n, list] of Object.entries(seed.comments ?? {})) comments.set(Number(n), [...list]);
   const blockers = new Map<number, Blocker[]>();
@@ -319,6 +323,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     fileIssue: (input) =>
       inv('fileIssue', [{ title: input.title, body: input.body, labels: input.labels }], () => {
         numberCount += 1;
+        authors.set(numberCount, seed.login);
         issues.set(numberCount, {
           number: numberCount,
           restId: 100_000 + numberCount,
@@ -396,6 +401,22 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           [...issues.values()]
             .filter((i) => i.title.includes(query))
             .map((i) => ({ number: i.number, title: i.title, state: i.state, labels: i.labels })),
+        ),
+      ),
+    issuesCreatedBy: (login, since) =>
+      inv('issuesCreatedBy', [login, since], () =>
+        ok(
+          [...issues.values()]
+            .filter(
+              (i) =>
+                authors.get(i.number) === login && Date.parse(i.createdAt) >= Date.parse(since),
+            )
+            .map((i) => ({
+              number: i.number,
+              title: i.title,
+              state: i.state === 'closed' ? ('closed' as const) : ('open' as const),
+              createdAt: i.createdAt,
+            })),
         ),
       ),
     failedLog: (runID) => inv('failedLog', [runID], () => ok('')),

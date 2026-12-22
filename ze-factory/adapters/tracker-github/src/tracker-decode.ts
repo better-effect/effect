@@ -4,6 +4,7 @@ import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
   BodyHistory,
+  CreatedIssue,
   IssueRef,
   IssueSnapshot,
   PullCheck,
@@ -335,6 +336,19 @@ export function toBlocker(row: unknown): Blocker | undefined {
     number,
     open: row['state'] === 'open',
     labels: namesOf(row, 'labels', 'name'),
+  };
+}
+
+export function toCreatedIssue(row: unknown): CreatedIssue | undefined {
+  if (!isRecord(row)) return undefined;
+  const number = numberField(row, 'number');
+  const createdAt = textField(row, 'created_at');
+  if (number === undefined || createdAt === undefined) return undefined;
+  return {
+    number,
+    title: textOrEmpty(row, 'title'),
+    state: row['state'] === 'closed' ? 'closed' : 'open',
+    createdAt,
   };
 }
 

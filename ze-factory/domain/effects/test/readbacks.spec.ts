@@ -7,7 +7,7 @@ import { readBack } from '../src/effect-back.ts';
 import type { WriteJob } from '../src/effect-types.ts';
 import { writeEffect } from '../src/effect-write.ts';
 import { rig } from '@better-effect/zf-claims/testkit';
-import { LOGIN, seedBench } from '../src/testkit/effects-bench.ts';
+import { LOGIN, runBench, seedBench } from '../src/testkit/effects-bench.ts';
 import type { BenchSeed } from '../src/testkit/effects-bench.ts';
 import { SAMPLE_ISSUE, SAMPLE_RUN, SAMPLE_SHA, sampleIssue } from '@better-effect/zf-testkit';
 
@@ -252,5 +252,81 @@ describe('read-backs: unit tests generated from this BDD description: Given a wr
       { body: 'the same text' },
     );
     expect(await back(job)).toMatchObject({ comment: 950, url: only.url });
+  });
+});
+
+const FILE_ISSUE: ResultEffect = {
+  kind: 'file-issue',
+  id: 'f1',
+  title: 'A follow-up',
+  bodyFile: 'b.md',
+  labels: [],
+  parent: SAMPLE_ISSUE,
+};
+const MADE_NUMBER = 77;
+const MADE_ISSUE = sampleIssue({
+  number: MADE_NUMBER,
+  title: 'A follow-up',
+  createdAt: '2026-12-18T10:00:00Z',
+});
+
+describe('file-issue read-back: unit tests generated from this BDD description: Given a file-issue whose answer was lost, When the runner reads back, Then the issue that the login created since the claim and that has the exact title is the read-back, even when the search does not list it yet (FIR-01), an issue with the same title by another login is not (FIR-02), and a write that landed with a lost answer is never filed twice (FIR-03)', () => {
+  it('[FIR-01] an issue of the login with the exact title, created after the claim, is found with no search hit (exceptional)', async () => {
+    const job = jobOf(
+      { state: 'plan', otherIssues: [MADE_ISSUE], authors: { [MADE_NUMBER]: LOGIN } },
+      FILE_ISSUE,
+      { claimAt: '2026-12-18T09:59:00Z' },
+    );
+    expect(await back(job)).toStrictEqual({ issue: MADE_NUMBER, key: 'f1' });
+  });
+
+  it('[FIR-02] an issue with the same title by another login, one made before the claim and one with another title are not the read-back (invalid)', async () => {
+    const other = (patch: Parameters<typeof sampleIssue>[0], author: string) =>
+      jobOf(
+        {
+          state: 'plan',
+          otherIssues: [
+            sampleIssue({
+              number: MADE_NUMBER,
+              title: 'A follow-up',
+              createdAt: '2026-12-18T10:00:00Z',
+              ...patch,
+            }),
+          ],
+          authors: { [MADE_NUMBER]: author },
+        },
+        FILE_ISSUE,
+        {
+          claimAt: '2026-12-18T09:59:00Z',
+        },
+      );
+    expect(await back(other({}, 'someone-else'))).toBeUndefined();
+    expect(await back(other({ createdAt: '2026-12-18T09:00:00Z' }, LOGIN))).toBeUndefined();
+    expect(await back(other({ title: 'Another title' }, LOGIN))).toBeUndefined();
+  });
+
+  it('[FIR-03] a file-issue that landed with a lost answer is filed once and the effect is done (exceptional)', async () => {
+    const bench = seedBench({ state: 'plan', labels: ['stage:plan'], effects: [FILE_ISSUE] });
+    bench.tracker.failNext('fileIssue', 'ambiguous-write', { applied: true });
+    const end = await runBench(bench, { 'b.md': 'The follow-up body.' });
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(1);
+  });
+
+  it('[FIR-04] a file-issue whose title an issue of the login made since the claim already holds is refused before the write (invalid)', async () => {
+    const bench = seedBench({
+      state: 'plan',
+      labels: ['stage:plan'],
+      effects: [FILE_ISSUE],
+      otherIssues: [MADE_ISSUE],
+      authors: { [MADE_NUMBER]: LOGIN },
+    });
+    const end = await runBench(bench, { 'b.md': 'The follow-up body.' });
+    expect(end).toStrictEqual({
+      kind: 'refused',
+      index: 0,
+      why: 'an open issue has the title A follow-up',
+    });
+    expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(0);
   });
 });
