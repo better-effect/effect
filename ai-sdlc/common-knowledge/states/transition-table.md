@@ -91,7 +91,7 @@ The route lines that move no stage:
 - Each write of a row follows the recovery of its failure class, `ai-sdlc/common-knowledge/failures/failure-classes.md`.
 - After a lost response, read the authority of the postcondition that the write sets, before a second attempt. When the read shows the write, the write is done: go on to the next write of the row. When it does not, verify your ownership and attempt again within the budget.
 - When the read shows a fact that changes a guard of the row, for example a new head, do not attempt again. Start the route of the state again at its first line.
-- The runner recovers a lost response of the queue request.
+- The runner reads the queue state back after a lost response of the queue request. The recovery is in the row `merge-queue`.
 - A missed move of each stage is repaired one way, and a second pass writes nothing: `ai-sdlc/common-knowledge/states/reconciliation-of-a-missed-move.md`.
 
 ## Known differences with the stage record

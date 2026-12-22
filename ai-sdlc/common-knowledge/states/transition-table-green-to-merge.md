@@ -134,6 +134,7 @@ The rows of merge are in the order of the route. A new head wins over every othe
   - Event: <fact>tracker.markers:queued</fact>, with the approved head.
   - To: merge.
   - After: the queue entry is set for the approved head. The release reason is `waiting`.
+  - Recovery: after a lost response of the queue request, the runner reads the queue state back before any second request (`inputs/queue-state.json` shows it in the next order). The entry is set and the head is the approved commit: the queue step is done. Post the queued marker when it is missing, and go on. No entry, the head is the approved commit, and no add to the queue after the attempt start: request again within the budget. The head is another commit: do not queue again. Start the merge route again at its first line, so that `merge-new-head` decides.
 - `merge-done`: merge to closed.
   - From: merge.
   - Entry: the merge queue. No route line: the line "the PR is merged, or it is in the merge queue" only releases.

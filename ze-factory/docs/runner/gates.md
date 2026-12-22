@@ -22,7 +22,7 @@ Package: `ze-factory/domain/gates`. It does the checks that run before a push.
 
 All worktrees of one clone share one build cache, `<main repo>/.nx/cache`. The build tool keys an entry on the input files, so a hit in a second worktree means the same inputs already passed. One agent tool sets the cache directory by itself. In any other tool, set it by hand before the first command of the build tool, `build:build-lint-plugin` included:
 
-- `build:set-cache-directory`
+- `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"`
 
 Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. Codex, Gemini and a plain shell do not. The runner sets it for each session, each gate and each prepare step.
 
@@ -81,7 +81,3 @@ Claude Code sets it through the `SessionStart` hook in `.claude/settings.json`. 
 - The passes live only in the memory of the director process. One store is made when the director starts, and all slots share it. At most 300 entries stay, and an entry older than 14 days is dropped when a pass is saved.
 - No file holds a pass, and the director reads no file for a pass. Why: a pass holds no secret. A worker whose harness has no sandbox can write any file of the runner home, so a copied entry with the head of the worker would skip the preflight. Memory of the director is out of the reach of a worker.
 - A restart of the director starts with an empty cache. The first gates after a restart run in full.
-
-## The action that sets the cache folder
-
-- `set-cache-directory`: `export NX_CACHE_DIRECTORY="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.nx/cache"` The runner sets it for each session, each gate and each prepare step.

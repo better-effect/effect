@@ -97,4 +97,4 @@ The kit is `hostContractCases` in `ze-factory/contracts/session-host/src/testkit
 
 ## The action that stops a run
 
-- `stop-run`: `hc interrupt <slot>` Only the runner and a person use it.
+- `stop-run`: `hc interrupt <slot>` A form for a person. The runner never interrupts a harness: it ends it by its exit keys.

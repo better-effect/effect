@@ -2,7 +2,7 @@
 
 <steps>
 
-1. When your prompt names no job order, a person started this pass by hand and the team state file is missing: tell the person to start the job with the runner and its flag `--jobs sweep`, and stop.
+1. When your prompt names no job order, a person started this pass by hand and the team state file is missing: tell the person to start the runner with its flag `--jobs sweep`: the runner then runs the sweep slot beside its worker slots and gives it a job order. Then stop.
 2. `ai-sdlc/responsibilities/sessions/collect-the-state.md`
 3. `ai-sdlc/responsibilities/open-pr/give-an-issue-to-a-pr.md`
 4. `ai-sdlc/responsibilities/merge/withdraw-a-merge-after-a-new-commit.md`

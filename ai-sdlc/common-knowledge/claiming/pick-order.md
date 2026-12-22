@@ -29,7 +29,7 @@ Compare the other lines key by key, in this order. The first key in which they d
 - Among the issues without an open PR, the higher effective priority comes first, unless the line is held.
 - At equal effective priority, a review comes before a new plan, and a code review or a GREEN comes before a new RED.
 - Work that is skipped again and again keeps its place. The order has no aging. A person raises its label when it must move.
-- An emergency never stops a step in progress. It is the first line at the next pick of a slot that holds no claim.
+- An emergency never stops a step in progress. It is the first line among the issues with no open PR at the next pick of a slot that holds no claim.
 
 ## Ties
 
