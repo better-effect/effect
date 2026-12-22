@@ -17,10 +17,13 @@ export {
   FAILURES_IN_TOTAL,
   SELF_CHECK_CAUSE,
   STOP_CAUSE,
+  TRANSIENT_CAUSES,
+  TRANSIENT_PREFIXES,
   CAP_DRAIN_CAUSE,
   countsOf,
   directorFailuresAfter,
   isDirectorSideCause,
+  isTransientCause,
   skipWhyOf,
   failureExpired,
 } from './director-fault.ts';

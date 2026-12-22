@@ -161,4 +161,13 @@ describe('trace class: unit tests generated from this BDD description: Given the
     expect(traceClassOf('paused', 'text', 'model')).toBe('needs-person');
     expect(TRACE_CLASSES).toContain('model-reported');
   });
+
+  it('[ADTC-20] provider-wait gives the trace class outage (valid)', () => {
+    expect(traceClassOf('failed', 'provider-wait')).toBe('outage');
+  });
+
+  it('[ADTC-21] gate-tool-fault: preflight: crashed gives runner-fault and continue-refused: no run gives runner-fault (valid)', () => {
+    expect(traceClassOf('failed', 'gate-tool-fault: preflight: crashed')).toBe('runner-fault');
+    expect(traceClassOf('failed', 'continue-refused: no run')).toBe('runner-fault');
+  });
 });

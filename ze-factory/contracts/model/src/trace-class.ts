@@ -62,6 +62,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   resume: 'lease-expired',
   'already-closed': 'stale',
   'stand-on-main': 'runner-fault',
+  'provider-wait': 'outage',
 });
 
 interface PrefixRow {
