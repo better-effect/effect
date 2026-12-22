@@ -19,6 +19,7 @@ import {
   DEFAULT_TRUSTED_LOGINS,
   DEFAULT_TUNING,
   HEAVY_WIDTH_MAX,
+  MAX_WORKERS_CEILING,
   UsageError,
   isHarnessID,
 } from '@better-effect/zf-model';
@@ -91,6 +92,12 @@ function heavyQueueOf(root: unknown, problems: string[]): HeavyQueueConfig {
   };
 }
 
+function maxWorkersOf(root: unknown, problems: string[]): number {
+  const found = wholeIn(root, 'maxWorkers', DEFAULT_TUNING.maxWorkers, MAX_WORKERS_CEILING);
+  if (found === undefined) problems.push('maxWorkers');
+  return found ?? DEFAULT_TUNING.maxWorkers;
+}
+
 function healOf(root: unknown, problems: string[]): boolean {
   if (!isRecord(root) || !Object.hasOwn(root, 'healMainClone')) return DEFAULT_HEAL_MAIN_CLONE;
   const found = propertyOf(root, 'healMainClone', isBoolean);
@@ -144,6 +151,7 @@ export function decodeConfig(text: string): OpResult<DirectorConfig, UsageError>
   const jobs = root['jobTasks'];
   const config: DirectorConfig = {
     ...DEFAULT_TUNING,
+    maxWorkers: maxWorkersOf(root, problems),
     modelsFile: text1(root, 'modelsFile', 'modelsFile'),
     repositoryFile: text1(root, 'repositoryFile', 'repositoryFile'),
     workOrderTask: text1(root, 'workOrderTask', 'workOrderTask'),

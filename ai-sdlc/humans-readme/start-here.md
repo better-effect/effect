@@ -10,7 +10,7 @@ Instruction files per tool: Codex and Antigravity read `AGENTS.md`. Claude Code 
 
 ## 2. Start the team
 
-- Run `pnpm contribute` in the main clone. The clone must have no changed file: the runner moves it to the newest `origin/main`. It checks the machine and prints each failed check with its fix. Then it asks for your machine name and your prefix, and for each harness the count of workers and the model. At most 5 workers run on one machine. Read the summary, then type `go`. The next start reuses your answers: `pnpm contribute --setup` asks again.
+- Run `pnpm contribute` in the main clone. The clone must have no changed file: the runner moves it to the newest `origin/main`. It checks the machine and prints each failed check with its fix. Then it asks for your machine name and your prefix, and for each harness the count of workers and the model. At most 10 workers run on one machine (`maxWorkers` in `ze-factory/config/ze-factory.json`). Read the summary, then type `go`. The next start reuses your answers: `pnpm contribute --setup` asks again.
 - The runner makes one lasting herdr-core terminal for each slot. It picks, claims, writes the work order, and does each write to GitHub from the result file of the session.
 - Add the single-job slots on one machine: `pnpm contribute --jobs sweep,watch,polish,heal`. The watch runs on a model of another vendor than the sweep.
 - The start line of each runner is on the sweep log. It names the machine and its slots.

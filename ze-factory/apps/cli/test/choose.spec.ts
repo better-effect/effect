@@ -48,13 +48,24 @@ interface Asked {
 
 async function asked(
   replies: readonly string[],
-  over: { readonly saved?: string; readonly setup?: boolean; readonly host?: string } = {},
+  over: {
+    readonly saved?: string;
+    readonly setup?: boolean;
+    readonly host?: string;
+    readonly maxWorkers?: number;
+  } = {},
 ): Promise<Asked> {
   const prompter = fakePrompter(replies);
   const files = fakeFiles(over.saved === undefined ? {} : { answer: over.saved });
   const result = await run(
     readOrAsk(
-      { setup: over.setup ?? false, login: 'octo', usable: USABLE, host: over.host ?? 'mbp.local' },
+      {
+        setup: over.setup ?? false,
+        login: 'octo',
+        usable: USABLE,
+        host: over.host ?? 'mbp.local',
+        ...(over.maxWorkers === undefined ? {} : { maxWorkers: over.maxWorkers }),
+      },
       { prompter, answers: files.answers, now: () => SAMPLE_TIME },
     ),
   );
@@ -174,10 +185,10 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     expect(found.prompter.asked).toStrictEqual([
       'Machine name ([a-z][a-z0-9-]{0,15}) [mbp-local]:',
       PREFIX_QUESTION,
-      'How many workers on claude? (0 to 5):',
+      'How many workers on claude? (0 to 10):',
       'Which model? (number):',
       'One more line for claude? (y/n):',
-      'How many workers on codex? (0 to 3):',
+      'How many workers on codex? (0 to 8):',
       'Which model? (number):',
     ]);
     expect(found.prompter.said).toStrictEqual([
@@ -229,19 +240,19 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     );
   });
 
-  it('[AD-CHO-07] a saved answer with a total of 6 workers is refused, and 6 is out of range in the questions (invalid)', async () => {
-    const six = saved({
+  it('[AD-CHO-07] a saved answer with a total of 11 workers is refused, and 11 is out of range in the questions (invalid)', async () => {
+    const eleven = saved({
       lines: [
-        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 3 },
-        { harness: 'codex', model: 'gpt-6-luna', workers: 3 },
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 6 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 5 },
       ],
     });
-    const decoded = decodeAnswer(six);
+    const decoded = decodeAnswer(eleven);
     if (decoded.kind !== 'ok') return unreachable('expected a decoded answer');
-    expect(answerProblem(decoded.value, 'octo', USABLE)).toBe('6 workers is out of range');
-    const found = await asked(['', 'mbp', '6', '2', '1', 'no', '0'], { saved: six });
+    expect(answerProblem(decoded.value, 'octo', USABLE)).toBe('11 workers is out of range');
+    const found = await asked(['', 'mbp', '11', '2', '1', 'no', '0'], { saved: eleven });
     expect(found.prompter.said).toContain(
-      'contribute: "6" is not valid. Expected a whole number from 0 to 5.',
+      'contribute: "11" is not valid. Expected a whole number from 0 to 10.',
     );
     expect(answerOf(found).lines).toStrictEqual([
       { harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 },
@@ -292,6 +303,71 @@ describe('choose: unit tests generated from this BDD description: Given a saved 
     const found = await asked(TWO_LINES, { saved: saved({ jobs }), setup: true });
     expect(found.prompter.asked).toHaveLength(7);
     expect(answerOf(found).jobs).toStrictEqual(jobs);
+  });
+
+  it('[AD-CHO-25] a saved answer of 9 workers on 3 harnesses is used with no question (valid)', async () => {
+    const nine = saved({
+      lines: [
+        { harness: 'claude', model: 'claude-sonnet-5-5', workers: 5 },
+        { harness: 'codex', model: 'gpt-6-luna', workers: 3 },
+        { harness: 'claude', model: 'claude-opus-5-5', workers: 1 },
+      ],
+    });
+    const decoded = decodeAnswer(nine);
+    if (decoded.kind !== 'ok') return unreachable('expected a decoded answer');
+    expect(answerProblem(decoded.value, 'octo', USABLE)).toBeUndefined();
+    const found = await asked([], { saved: nine });
+    expect(found.prompter.asked).toStrictEqual([]);
+    expect(answerOf(found).lines.reduce((sum, line) => sum + line.workers, 0)).toBe(9);
+    return undefined;
+  });
+
+  it('[AD-CHO-26] 9 workers typed on one harness are accepted, and 11 are refused with the range of 10 (valid)', async () => {
+    const nine = await asked(['', 'mbp', '9', '1', 'n', '1', '1']);
+    expect(answerOf(nine).lines).toStrictEqual([
+      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 9 },
+      { harness: 'codex', model: 'gpt-6-luna', workers: 1 },
+    ]);
+    expect(nine.prompter.asked).toContain('How many workers on codex? (0 to 1):');
+    const eleven = await asked(['', 'mbp', '11', '10', '1', '0']);
+    expect(eleven.prompter.said).toContain(
+      'contribute: "11" is not valid. Expected a whole number from 0 to 10.',
+    );
+    expect(answerOf(eleven).lines[0]?.workers).toBe(10);
+  });
+
+  it('[AD-CHO-27] a saved answer of 11 workers is refused and 10 workers are in range (invalid)', () => {
+    const eleven = sampleAnswer({
+      machine: 'mbp',
+      prefix: 'mbp',
+      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 11 }],
+    });
+    expect(answerProblem(eleven, 'octo', USABLE)).toBe('11 workers is out of range');
+    const ten = sampleAnswer({
+      machine: 'mbp',
+      prefix: 'mbp',
+      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 10 }],
+    });
+    expect(answerProblem(ten, 'octo', USABLE)).toBeUndefined();
+  });
+
+  it('[AD-CHO-28] maxWorkers 1 asks the first harness once and nothing for the second (exceptional)', async () => {
+    const found = await asked(['', 'mbp', '1', '1'], { maxWorkers: 1 });
+    expect(found.prompter.asked).toStrictEqual([
+      'Machine name ([a-z][a-z0-9-]{0,15}) [mbp-local]:',
+      PREFIX_QUESTION,
+      'How many workers on claude? (0 to 1):',
+      'Which model? (number):',
+    ]);
+    expect(answerOf(found).lines).toStrictEqual([
+      { harness: 'claude', model: 'claude-sonnet-5-5', workers: 1 },
+    ]);
+    const two = sampleAnswer({
+      machine: 'mbp',
+      prefix: 'mbp',
+      lines: [{ harness: 'claude', model: 'claude-sonnet-5-5', workers: 2 }],
+    });
+    expect(answerProblem(two, 'octo', USABLE, 1)).toBe('2 workers is out of range');
   });
 
   it('[AD-CHO-13] defaultMachine("Valorkins-MacBook-Pro.local") keeps the start and adds a hash; "1.2.3" gives "machine" (valid)', () => {

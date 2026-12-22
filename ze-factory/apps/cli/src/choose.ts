@@ -10,7 +10,7 @@ import type { CheckFailed, StateError, Answer, AnswerLine, JobLine } from '@bett
 import {
   isoOf,
   MACHINE_PATTERN,
-  MAX_WORKERS,
+  DEFAULT_MAX_WORKERS,
   PREFIX_PATTERN,
   answerProblems,
   isAnswer,
@@ -41,6 +41,7 @@ export interface AskInput {
   readonly login: string;
   readonly usable: readonly UsableHarness[];
   readonly host: string;
+  readonly maxWorkers?: number;
 }
 const WHOLE_NUMBER: Readonly<RegExp> = Object.freeze(/^\d+$/u);
 const YES: readonly string[] = Object.freeze(['y', 'yes']);
@@ -76,13 +77,17 @@ export function defaultMachine(host: string): string {
   return `${head}-${hashOf(whole)}`;
 }
 
-function lineProblem(line: AnswerLine, usable: readonly UsableHarness[]): string | undefined {
+function lineProblem(
+  line: AnswerLine,
+  usable: readonly UsableHarness[],
+  maxWorkers: number,
+): string | undefined {
   const found = usable.find((item) => item.harness.id === line.harness);
   if (found === undefined) return `${line.harness} is not usable on this machine`;
   if (!found.offer.kept.some((item) => item.model === line.model)) {
     return `${line.harness} no longer offers ${line.model}`;
   }
-  return Number.isInteger(line.workers) && line.workers >= 1 && line.workers <= MAX_WORKERS
+  return Number.isInteger(line.workers) && line.workers >= 1 && line.workers <= maxWorkers
     ? undefined
     : `${String(line.workers)} workers is out of range`;
 }
@@ -91,6 +96,7 @@ export function answerProblem(
   answer: Answer,
   login: string,
   usable: readonly UsableHarness[],
+  maxWorkers: number = DEFAULT_MAX_WORKERS,
 ): string | undefined {
   if (answer.login !== login) return `the saved answer is for ${answer.login}, not ${login}`;
   if (!MACHINE_PATTERN.test(answer.machine)) return 'the machine name is not valid';
@@ -98,8 +104,10 @@ export function answerProblem(
   const keys = answer.lines.map((line) => `${line.harness} ${line.model}`);
   if (new Set(keys).size !== keys.length) return 'a harness and model appear twice';
   const total = answer.lines.reduce((sum, line) => sum + line.workers, 0);
-  if (total < 1 || total > MAX_WORKERS) return `${String(total)} workers is out of range`;
-  return answer.lines.map((line) => lineProblem(line, usable)).find((text) => text !== undefined);
+  if (total < 1 || total > maxWorkers) return `${String(total)} workers is out of range`;
+  return answer.lines
+    .map((line) => lineProblem(line, usable, maxWorkers))
+    .find((text) => text !== undefined);
 }
 
 function patternParser(pattern: Readonly<RegExp>): (text: string) => string | undefined {
@@ -121,13 +129,13 @@ function yesParser(text: string): boolean | undefined {
 
 function harnessLines(
   item: UsableHarness,
-  total: number,
+  room: number,
   prompter: Prompter,
 ): Op<readonly AnswerLine[], CheckFailed> {
   const kind = item.harness.id;
   return op<{ errors: CheckFailed }>('ask-harness')(async (ctx) => {
     const lines: AnswerLine[] = [];
-    let left = MAX_WORKERS - total;
+    let left = room;
     let models = item.offer.kept;
     while (left > 0 && models.length > 0) {
       if (lines.length > 0) {
@@ -184,11 +192,12 @@ function questions(
     const prefix = await ctx.use(
       ask(deps.prompter, PREFIX_QUESTION, patternParser(PREFIX_PATTERN), '[a-z][a-z0-9]{0,15}'),
     );
+    const maxWorkers = input.maxWorkers ?? DEFAULT_MAX_WORKERS;
     const lines: AnswerLine[] = [];
     for (const item of input.usable) {
       const total = lines.reduce((sum, line) => sum + line.workers, 0);
-      if (total >= MAX_WORKERS) break;
-      lines.push(...(await ctx.use(harnessLines(item, total, deps.prompter))));
+      if (total >= maxWorkers) break;
+      lines.push(...(await ctx.use(harnessLines(item, maxWorkers - total, deps.prompter))));
     }
     if (lines.length === 0) {
       return ctx.fail(answerFailure('nothing chosen', 'choose at least one worker'));
@@ -221,7 +230,7 @@ export function readOrAsk(input: AskInput, deps: AskDeps): Op<Answer, CheckFaile
     if (
       !input.setup &&
       saved !== undefined &&
-      answerProblem(saved, input.login, input.usable) === undefined
+      answerProblem(saved, input.login, input.usable, input.maxWorkers) === undefined
     ) {
       return saved;
     }
