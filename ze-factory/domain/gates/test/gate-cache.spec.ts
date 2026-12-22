@@ -8,7 +8,6 @@ import { CACHED_GATES } from '../src/gate-pass.ts';
 import { memoryPassStore } from '../src/gate-pass-memory.ts';
 import {
   GOOD_PREFLIGHT,
-  LINT_LOG,
   MAIN_SHA,
   NOW,
   RUNNER,
@@ -196,11 +195,15 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
       ...made,
       deps: {
         ...made.deps,
-        readText: (file: string) => async () => {
-          await Promise.resolve();
-          if (file.endsWith('repository.log')) return ok(LINT_LOG);
-          return err(new StateError({ message: 'unreadable', file, problems: ['unreadable'] }));
-        },
+        readText: (file: string) =>
+          file.endsWith('.modules.yaml')
+            ? async () => {
+                await Promise.resolve();
+                return err(
+                  new StateError({ message: 'unreadable', file, problems: ['unreadable'] }),
+                );
+              }
+            : made.deps.readText(file),
       },
     };
     expect((await again(broken)).kind).toBe('pass');

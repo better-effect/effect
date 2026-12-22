@@ -3,6 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { Command, Environment } from '@better-effect/zf-model';
+import { toolFault } from './gate-fault.ts';
 import { GATE_LIMIT_MS } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import type { GateDeps, GateInput, Step } from './gate-types.ts';
@@ -33,15 +34,17 @@ const USAGE_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>>>
   ),
   'red-scope': Object.freeze(/^usage: node .*$/mu),
 });
+const VERDICT_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>>> = Object.freeze({
+  'clean-room': Object.freeze(/^clean-room: \d+ shared lines$/mu),
+  'red-scope': Object.freeze(/^(?:RED scope \(Q42, Q43\): files outside|red-scope: )/mu),
+});
 
 export function refusedStep(gate: 'clean-room' | 'red-scope', ran: Ran): Step | undefined {
-  if (ran.code === 0) return undefined;
-  const line = USAGE_LINE[gate].exec(ran.stderr)?.[0];
+  if (ran.code === 0 || VERDICT_LINE[gate].test(ran.stdout)) return undefined;
+  const line = USAGE_LINE[gate].exec(ran.stdout)?.[0];
   return line === undefined
     ? undefined
-    : failed(
-        `gate-output: ${gate} refused the command line of the agent-director (${line.trim()})`,
-      );
+    : toolFault(gate, `refused the command line of the agent-director (${line.trim()})`);
 }
 
 export function failed(cause: string): Step {
@@ -77,7 +80,9 @@ export function runOf(g: Gate, name: string, command: Command, how: RunHow): Op<
     if (result.kind !== 'ok') return { code: -1, stdout: '', stderr: result.error.message, log };
     const read = await ctx.use(attempt(g.d.readText(log)));
     const stdout =
-      read.kind === 'ok' && read.value !== undefined ? read.value : result.value.stdout;
+      read.kind === 'ok' && read.value !== undefined
+        ? read.value
+        : [result.value.stdout, result.value.stderr].filter((part) => part !== '').join('\n');
     return { ...result.value, stdout, log };
   });
 }

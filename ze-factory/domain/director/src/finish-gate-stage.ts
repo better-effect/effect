@@ -7,7 +7,7 @@ import type { Held, Step } from './finish-common.ts';
 import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
-import { runGates } from '@better-effect/zf-gates';
+import { GATE_TOOL_FAULT, runGates } from '@better-effect/zf-gates';
 import type { GateDeps, GateResult } from '@better-effect/zf-gates';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 
@@ -114,7 +114,10 @@ export const gates: Stage = (a, held) =>
       ending: endingOf({
         outcome: stopped ? 'stopped' : 'failed',
         releaseReason: 'stopped',
-        cause: stopped ? outcome.cause : `gate-failed: ${outcome.cause}`,
+        cause:
+          stopped || outcome.cause.startsWith(GATE_TOOL_FAULT)
+            ? outcome.cause
+            : `gate-failed: ${outcome.cause}`,
         keepWorktree: true,
       }),
     };

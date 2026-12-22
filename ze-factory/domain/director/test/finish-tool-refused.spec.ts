@@ -5,7 +5,7 @@ import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-benc
 import type { FinishSeed } from '../src/testkit/finish-bench.ts';
 
 const CAUSE =
-  'gate-failed: gate-output: clean-room refused the command line of the agent-director (unknown option: --size)';
+  'gate-tool-fault: clean-room: refused the command line of the agent-director (unknown option: --size)';
 
 function seedOf(stderr: string): FinishSeed {
   return {

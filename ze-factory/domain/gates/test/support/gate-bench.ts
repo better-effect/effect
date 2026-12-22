@@ -1,8 +1,8 @@
-import { ok, run } from '@better-effect/kernel';
+import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
-import type { DeniedVariables, StateError } from '@better-effect/zf-model';
-import type { GitPort } from '@better-effect/zf-ports';
+import type { DeniedVariables, ExecError, StateError } from '@better-effect/zf-model';
+import type { Exec, ExecOutput, GitPort } from '@better-effect/zf-ports';
 import {
   fakeExec,
   fakeGit,
@@ -58,6 +58,22 @@ export function rulesOf(patch: readonly ExecRule[] = []): readonly ExecRule[] {
   ];
 }
 
+export function logKeeping(
+  inner: ReturnType<typeof fakeExec>,
+  files: Map<string, string>,
+): ReturnType<typeof fakeExec> {
+  const keeping: Exec = (input) =>
+    op<{ errors: ExecError }>('log-keeping-exec')(async (ctx) => {
+      const output = await ctx.use(inner(input));
+      if (input.logFile === undefined) return output;
+      const parts = [output.stdout, output.stderr].filter((part) => part !== '');
+      files.set(input.logFile, parts.join('\n'));
+      const kept: ExecOutput = { code: output.code, stdout: '', stderr: '' };
+      return kept;
+    });
+  return Object.assign(keeping, { calls: inner.calls });
+}
+
 export interface Setup {
   readonly rules?: readonly ExecRule[];
   readonly git?: GitSeed;
@@ -82,22 +98,23 @@ export interface Made {
 }
 
 export function setup(s: Setup = {}): Made {
-  const exec = fakeExec(rulesOf(s.rules));
+  const files = new Map<string, string>();
+  const exec = logKeeping(fakeExec(rulesOf(s.rules)), files);
   const git = fakeGit({ commits: 1, remote: { 'origin/main': MAIN_SHA }, ...s.git });
   const log = fakeLog();
   const passes = s.passes ?? memoryPassStore();
   const modules = s.modules === undefined ? MODULES_TEXT : s.modules;
-  const files: Readonly<Record<string, string>> = Object.fromEntries(
-    Object.entries({
-      [LINT_FILE]: LINT_LOG,
-      ...(modules === null ? {} : { [MODULES_FILE]: modules }),
-      ...s.files,
-    }).filter(([file]) => !(s.missing ?? []).includes(file)),
-  );
+  for (const [file, content] of Object.entries({
+    [LINT_FILE]: LINT_LOG,
+    ...(modules === null ? {} : { [MODULES_FILE]: modules }),
+    ...s.files,
+  })) {
+    if (!(s.missing ?? []).includes(file)) files.set(file, content);
+  }
   const deps: GateDeps = {
     exec,
     git: s.tweak === undefined ? git : s.tweak(git),
-    readText: (file) => text(files[file])(),
+    readText: (file) => text(files.get(file))(),
     exists: (file) => async () => Promise.resolve(ok((s.present ?? []).includes(file))),
     env: { PATH: '/bin', GH_TOKEN: 'secret', GITHUB_TOKEN: 'secret2', ...s.env },
     denied: DENIED,

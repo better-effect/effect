@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
-import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
+import { ok, run } from '@better-effect/kernel';
+import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { CLEAN_ROOM, WORKTREE, gate } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 
@@ -19,7 +20,7 @@ const MAIN_COMMANDS = {
   frozenPaths: DEFAULT_FROZEN_PATHS,
 } as const;
 const REFUSAL_CAUSE =
-  'gate-output: clean-room refused the command line of the agent-director (unknown option: --size)';
+  'gate-tool-fault: clean-room: refused the command line of the agent-director (unknown option: --size)';
 
 function cleanRoomSays(output: {
   readonly code?: number;
@@ -32,7 +33,7 @@ function cleanRoomSays(output: {
   };
 }
 
-describe('the gate tools that the runner calls with its own options: unit tests generated from this BDD description: Given the clean-room gate and the red-scope gate, When the runner builds their command line, Then the tool code is the code of the main clone and the checked tree is the worktree (GTR-01), a usage error that the tool prints as its own stderr line ends the run with a cause of the agent-director and gives the model no round (GTR-02, GTR-03), and the same words in stdout, in the middle of a line, in another gate or with exit code 0 are no refusal (GTR-04, GTR-05)', () => {
+describe('the gate tools that the runner calls with its own options: unit tests generated from this BDD description: Given the clean-room gate and the red-scope gate, When the runner builds their command line, Then the tool code is the code of the main clone and the checked tree is the worktree (GTR-01), a usage error that the tool prints as its own line ends the run with a cause of the agent-director and gives the model no round, read from the gate log because the real exec keeps the text only there (GTR-02, GTR-03, GTR-06), and the same words in the middle of a line, beside the verdict line of the tool, in another gate or with exit code 0 are no refusal (GTR-04, GTR-05)', () => {
   it('[GTR-01] the clean room runs the script of the main clone in the folder of the worktree, so the old tool of a branch never reads the new command line (valid)', async () => {
     const made = await gate(cleanRoomSays({ stdout: CLEAN_ROOM }));
     expect(made.result.kind).toBe('pass');
@@ -61,7 +62,7 @@ describe('the gate tools that the runner calls with its own options: unit tests 
       const { result } = await gate(cleanRoomSays({ code: 2, stderr: line }));
       expect(result).toStrictEqual({
         kind: 'failed',
-        cause: `gate-output: clean-room refused the command line of the agent-director (${line})`,
+        cause: `gate-tool-fault: clean-room: refused the command line of the agent-director (${line})`,
       });
     }
     const scope = await gate({
@@ -80,15 +81,15 @@ describe('the gate tools that the runner calls with its own options: unit tests 
     expect(scope.result).toStrictEqual({
       kind: 'failed',
       cause:
-        'gate-output: red-scope refused the command line of the agent-director (usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>])',
+        'gate-tool-fault: red-scope: refused the command line of the agent-director (usage: node --conditions=@better-effect/source tools/scripts/check-red-scope.ts [<red-sha>])',
     });
   });
 
-  it('[GTR-04] the same words in stdout, in the middle of a stderr line or in an indented line of nested output are no refusal, and the gate gives its follow-up (invalid)', async () => {
+  it('[GTR-04] the same words in the middle of a line, in an indented line of nested output or beside the verdict line of the tool are no refusal, and the gate gives its follow-up (invalid)', async () => {
     const outputs = [
-      { code: 2, stdout: 'unknown option: --size' },
       { code: 2, stderr: 'error in task: unknown option: --size' },
       { code: 2, stderr: '  unknown option: --size' },
+      { code: 2, stdout: 'clean-room: 3 shared lines', stderr: 'unknown option: --size' },
     ];
     for (const output of outputs) {
       const { result } = await gate(cleanRoomSays(output));
@@ -108,5 +109,13 @@ describe('the gate tools that the runner calls with its own options: unit tests 
       ],
     });
     expect(other.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
+  });
+
+  it('[GTR-06] the bench, like the real exec, returns an empty stderr and keeps the text only in the log file (valid)', async () => {
+    const made = await gate(cleanRoomSays({ code: 2, stderr: 'unknown option: --size' }));
+    const call = made.s.exec.calls.find((entry) => entry.args.includes(SCRIPT));
+    expect(call?.logFile).toBe(`${SAMPLE_RUN_DIR}/logs/gate-1-clean-room.log`);
+    const logged = await run(made.s.deps.readText(call?.logFile ?? ''));
+    expect(logged).toStrictEqual(ok('unknown option: --size'));
   });
 });
