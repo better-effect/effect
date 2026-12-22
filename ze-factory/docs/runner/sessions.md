@@ -74,7 +74,7 @@ These members of the port are generic. Each host must have them.
 
 Each host must keep these rules. The contract kit proves them.
 
-- A write goes only to a terminal that carries the label `ad=agent-director`. A write to any other terminal fails with `not_ours` and changes nothing. The write members are `send`, `keys`, `label` and `place`.
+- A write goes only to a terminal that carries the label `ad=agent-director`. A write to any other terminal fails with `not_ours` and changes nothing. The write members are `send`, `keys`, `label` and `place`. A terminal also carries the label `ad-instance=<instance id>` of the runner that opened it. A write to a terminal whose `ad-instance` label names another runner instance fails with `not_ours` and changes nothing, so two runners on one machine never write to each other's terminals. A terminal of the director with no `ad-instance` label (made before the label) is accepted once and gets the label of the runner that writes first.
 - The runner never kills, removes, keeps or restarts a terminal or the core. The contract has no member for it.
 - An unknown terminal fails with `not_found`. A transport fault gives a code of no answer. A reply that the plugin cannot read gives `bad-json`.
 
@@ -94,7 +94,7 @@ Only the plugin of a host names that host. The domain packages and the command l
 4. Add the kit to the table `KITS` in `ze-factory/apps/registry/test/session-hosts.spec.ts`. The table has one key for each registered host, so a host without a kit fails the type check.
 5. Run `pnpm nx run-many -t typecheck,lint,test -p zf-session-host-contract zf-registry` and the package of the new host. Each case `SH-<id>-NN` of `hostContractCases` must pass.
 
-The kit is `hostContractCases` in `ze-factory/contracts/session-host/src/testkit/cases.ts`. It has thirteen cases. They open, reuse, label, place, send, read and probe a terminal. They also check an unknown terminal, a terminal that the runner does not own, a taken name, a broken transport, a malformed reply and a missing host. The in-memory fake is `fakeSessionHost` in `ze-factory/support/testkit/src/fake-session-host.ts`. The fake lives in the testkit package, so the contract package depends on no support package. The registry runs the kit for each registered host.
+The kit is `hostContractCases` in `ze-factory/contracts/session-host/src/testkit/cases.ts`. It has fourteen cases. They open, reuse, label, place, send, read and probe a terminal. They also check an unknown terminal, a terminal that the runner does not own, a taken name, a broken transport, a malformed reply, a missing host and a terminal of another runner instance. The in-memory fake is `fakeSessionHost` in `ze-factory/support/testkit/src/fake-session-host.ts`. The fake lives in the testkit package, so the contract package depends on no support package. The registry runs the kit for each registered host.
 
 ## The action that stops a run
 
