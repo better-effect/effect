@@ -16,6 +16,7 @@ export interface RedRead {
 
 const TEST_ID: Readonly<RegExp> = Object.freeze(/\[([A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)\]/u);
 const STUB_ERROR = 'NotImplemented';
+const STUB_HELPER = 'not-implemented.ts';
 const SEPARATOR = ' > ';
 
 export function caseKeyOf(title: string): string {
@@ -49,16 +50,16 @@ interface Place {
   readonly touched: ReadonlySet<string>;
 }
 
-export function stubFromTouched(spec: SpecFailure, place: Place): boolean {
-  return (
-    spec.cases.length > 0 &&
-    spec.cases.every(
-      (failed) =>
-        failed.types.length > 0 &&
-        failed.types.every((type) => type === STUB_ERROR) &&
-        failed.files.some((file) => touchedFile(file, spec, place)),
-    )
+function stubCase(failed: FailedCase, spec: SpecFailure, place: Place): boolean {
+  if (failed.types.length === 0 || !failed.types.every((type) => type === STUB_ERROR)) return false;
+  const frames = failed.files.filter(
+    (file) => file !== spec.path && path.basename(file) !== STUB_HELPER,
   );
+  return frames.length === 0 || frames.some((file) => touchedFile(file, spec, place));
+}
+
+export function stubFromTouched(spec: SpecFailure, place: Place): boolean {
+  return spec.cases.length > 0 && spec.cases.every((failed) => stubCase(failed, spec, place));
 }
 
 export function mainTextOf(g: Gate, spec: SpecFailure): Op<string | undefined> {

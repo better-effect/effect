@@ -131,6 +131,30 @@ describe('the RED cases of the group affected: unit tests generated from this BD
     expect(wrongType.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
   });
 
+  it('[GRK-10] a failing case of an unchanged spec with the error type NotImplemented and only the stub helper as its frame is accepted, and any other type there still refuses (valid, invalid)', async () => {
+    const touched = `${RED_REPO}\ntools/src/not-yet.ts\n`;
+    const helper =
+      '/Users/valorkin/work/better-effect/effect/packages/kernel/src/not-implemented.ts';
+    const accepted = await gate(
+      redRun([stub(RED_SPEC), stubError(OUTSIDE_SPEC, '[X-01] old', helper)], { diff: touched }),
+    );
+    expect(accepted.result).toMatchObject({ kind: 'pass' });
+    const typeError = await gate(
+      redRun([stub(RED_SPEC), stubError(OUTSIDE_SPEC, '[X-01] old', helper, 'TypeError')], {
+        diff: touched,
+      }),
+    );
+    expect(problemOf(typeError.result)).toBe(
+      `the group affected failed in specs that the RED commits did not change: ${OUTSIDE_REPO}`,
+    );
+    const foreign = await gate(
+      redRun([stub(RED_SPEC), stubError(OUTSIDE_SPEC, '[X-01] old', 'tools/src/other-file.ts')], {
+        diff: touched,
+      }),
+    );
+    expect(foreign.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+  });
+
   it('[GRK-09] the key of a case is its test id or the last part of its title (valid)', () => {
     expect(caseKeyOf('suite > [ABC-12] does a thing (valid)')).toBe('[ABC-12]');
     expect(caseKeyOf('suite > inner > does a thing')).toBe('does a thing');
