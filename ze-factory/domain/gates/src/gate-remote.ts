@@ -24,6 +24,8 @@ function short(sha: string): string {
   return sha.slice(0, SHORT);
 }
 
+const COMMITS_UNREAD = 'git: the commits of the branch cannot be read';
+
 export function hasCommits(g: Gate): Op<Step> {
   return op('gate-has-commits')(async (ctx) => {
     const { git } = g.d;
@@ -32,13 +34,12 @@ export function hasCommits(g: Gate): Op<Step> {
     if (remote.kind === 'failed' && remote.transient) {
       return unreachable('has-commits', `git ls-remote: ${remote.error.message}`);
     }
-    if (head.kind === 'failed' || remote.kind === 'failed') {
-      return failed('git: the commits of the branch cannot be read');
-    }
+    if (head.kind === 'failed') return failed(`${COMMITS_UNREAD}: ${head.error.message}`);
+    if (remote.kind === 'failed') return failed(`${COMMITS_UNREAD}: ${remote.error.message}`);
     const count = await ctx.use(
       attempt(git.countCommits(g.i.mainClone, `origin/main..${head.value}`)),
     );
-    if (count.kind === 'failed') return failed('git: the commits of the branch cannot be read');
+    if (count.kind === 'failed') return failed(`${COMMITS_UNREAD}: ${count.error.message}`);
     const behind = remote.value !== undefined && remote.value !== head.value;
     return count.value > 0 || behind ? { kind: 'ok' } : { kind: 'nothing-to-push' };
   });

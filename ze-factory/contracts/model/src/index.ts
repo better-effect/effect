@@ -34,6 +34,7 @@ export {
   isRunnerFaultMessage,
   isTransientCause,
   RUNNER_FAULT_CLASS,
+  RUNNER_FAULT_WORDS,
   skipWhyOf,
   failureExpired,
 } from './director-fault.ts';

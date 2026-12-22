@@ -157,6 +157,26 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
     expect(bench.followUps).toStrictEqual([]);
   });
 
+  it('[GST-05C] a refused config of the main clone in a gate git call ends the run as a defect of the runner, with the worktree kept, nothing pushed and the runner drained (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      effects: [...GREEN_HANDOFF],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed, GREEN_READY_BODIES);
+    const refused = 'git-config-refused: main-clone: credential.helper';
+    for (let at = 0; at < 2; at += 1) bench.git.failNext('remoteHead', refused, refused);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    const body = bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
+    expect(body).toContain(`cause: defect: ${refused}`);
+    expect(body).not.toContain('gate-failed: defect');
+    const methods = bench.git.calls.map((call) => call.method);
+    expect(methods).not.toContain('removeWorktree');
+    expect(methods).not.toContain('pushSha');
+  });
+
   it('[GST-06] a blocked result after a gate follow-up, with a question, wait:owner and no push, ends blocked and runs no gate (valid)', async () => {
     const seed: FinishSeed = {
       state: 'green',

@@ -85,11 +85,14 @@ function gatesTimed(
   return patchRun(a.d, held.slot.slot, (run) => timed(run, withGates(run.timing, ms, refused)));
 }
 
+const DEFECT_PREFIX = 'defect: ';
+
 function ownCause(cause: string): boolean {
   return (
     cause === STOP_CAUSE ||
     cause.startsWith(GATE_TOOL_FAULT) ||
-    cause.startsWith(GATE_REMOTE_UNREACHABLE)
+    cause.startsWith(GATE_REMOTE_UNREACHABLE) ||
+    cause.startsWith(DEFECT_PREFIX)
   );
 }
 

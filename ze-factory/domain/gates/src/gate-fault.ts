@@ -1,3 +1,4 @@
+import { RUNNER_FAULT_WORDS } from '@better-effect/zf-model';
 import { CLEAN_ROOM_VERDICT, RED_SCOPE_VERDICT, uncolored } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import type { Ran } from './gate-run.ts';
@@ -19,6 +20,11 @@ const VERDICT_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>
 });
 const PREFLIGHT_USAGE: Readonly<RegExp> = Object.freeze(/^preflight: usage: .*$/mu);
 const NX_TASK_LINE: Readonly<RegExp> = Object.freeze(/^(?:Failed tasks:|\s*✖\s+nx run )/mu);
+
+export function runnerFaultCause(cause: string): string {
+  const at = RUNNER_FAULT_WORDS.map((word) => cause.indexOf(word)).find((index) => index >= 0);
+  return at === undefined ? cause : `defect: ${cause.slice(at)}`;
+}
 
 export function toolFault(gate: GateName, why: string): Step {
   return { kind: 'failed', cause: `${GATE_TOOL_FAULT}: ${gate}: ${why.slice(0, WHY_LIMIT)}` };

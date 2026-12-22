@@ -11,6 +11,7 @@ import {
   nxHeadlineOf,
   toolFault,
   verdictLess,
+  runnerFaultCause,
 } from './gate-fault.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
@@ -226,6 +227,9 @@ function settled(
   found: { readonly step: Step; readonly note: string | undefined },
   notes: string[],
 ): GateResult | undefined {
+  if (found.step.kind === 'failed') {
+    return { kind: 'failed', cause: runnerFaultCause(found.step.cause) };
+  }
   if (found.step.kind !== 'ok') return found.step;
   if (found.note !== undefined) notes.push(found.note);
   if (found.step.notes !== undefined) notes.push(...found.step.notes);
@@ -239,7 +243,8 @@ export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> 
     const progress: Progress = { started: undefined, last: undefined, first: true };
     for (const name of gatesOf(i.state)) {
       const head = await ctx.use(attempt(d.git.head(i.worktree)));
-      if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
+      if (head.kind === 'failed')
+        return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
       const moved = movedAt(progress, head.value);
       if (moved !== undefined) return moved;
       progress.started ??= head.value;
@@ -251,7 +256,8 @@ export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> 
       if (ended !== undefined) return ended;
     }
     const head = await ctx.use(attempt(d.git.head(i.worktree)));
-    if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
+    if (head.kind === 'failed')
+      return { kind: 'failed', cause: runnerFaultCause(`git: ${head.error.message}`) };
     return movedAt(progress, head.value) ?? { kind: 'pass', head: head.value, notes };
   });
 }
