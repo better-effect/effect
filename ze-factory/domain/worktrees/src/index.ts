@@ -40,6 +40,4 @@ export type { ScratchPruneEnd, ScratchPruneInput } from './scratch-prune.ts';
 export { saveThenRemoveScratch } from './scratch-save.ts';
 export type { PatchSink, ScratchSaveInput, ScratchSaved } from './scratch-save.ts';
 export { operationReason } from './operation.ts';
-export { nestedGitReason } from './scratch-keep.ts';
-export { endRunnerMerge, recordMerge, scratchMergeOf } from './scratch-merge.ts';
-export type { MergeEnd, MergeEndInput, ScratchMerge } from './scratch-merge.ts';
+export { hiddenReason, nestedGitReason } from './scratch-keep.ts';

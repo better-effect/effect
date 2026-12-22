@@ -1,5 +1,4 @@
 import { unreachable } from '@better-effect/core';
-import { isRecord } from '@better-effect/kernel/guards';
 import { fakeClock, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { WorkOrder, WorkState, WorktreeRecord } from '@better-effect/zf-model';
@@ -293,51 +292,6 @@ describe('input-requests: unit tests generated from this BDD description: Given 
       prepared: false,
     });
     expect(b.exec.calls).toHaveLength(0);
-  });
-
-  describe('the merge record of a scratch worktree merged with main', () => {
-    const SCRATCH_PATH = `${SCRATCH}/plan-12-scratch`;
-    const MERGE_HEAD = 'c'.repeat(40);
-    const MERGED = {
-      remote: { 'issue-12': 'b'.repeat(40) },
-      merge: 'conflict' as const,
-      status: ['UU a.ts'],
-      heads: { [SCRATCH_PATH]: 'b'.repeat(40) },
-      operations: { [SCRATCH_PATH]: 'MERGE_HEAD' },
-      gitFiles: { [`${SCRATCH_PATH}::MERGE_HEAD`]: `${MERGE_HEAD}\n` },
-    };
-
-    function listed(b: Bed): Record<string, unknown> {
-      const parsed: unknown = JSON.parse(
-        b.files.texts.get(`${SAMPLE_RUN_DIR}/scratch-worktrees.jsonl`) ?? '{}',
-      );
-      return isRecord(parsed) ? parsed : {};
-    }
-
-    it('[ADIR-30] a merge that the runner started and that is still in progress is recorded with the head, the merge head and a fingerprint of the files (valid)', async () => {
-      const b = bed({ git: MERGED });
-      await answer(b, [{ kind: 'scratch-worktree', base: 'issue-branch-merged-with-main' }]);
-      const merge = listed(b)['merge'];
-      expect(merge).toMatchObject({ head: 'b'.repeat(40), mergeHead: MERGE_HEAD });
-      expect(isRecord(merge) ? merge['fingerprint'] : '').toMatch(/^[0-9a-f]{64}$/u);
-    });
-
-    it('[ADIR-31] a scratch on another base, and a merge that is not in progress, have no merge record (invalid)', async () => {
-      const other = bed({ git: MERGED });
-      await answer(other, [{ kind: 'scratch-worktree', base: 'issue-branch' }]);
-      expect(listed(other)).not.toHaveProperty('merge');
-      const settled = bed({ git: { ...MERGED, operations: {} } });
-      await answer(settled, [{ kind: 'scratch-worktree', base: 'issue-branch-merged-with-main' }]);
-      expect(listed(settled)).not.toHaveProperty('merge');
-    });
-
-    it('[ADIR-32] a merge command that git refuses leaves no merge record, as the runner did not start a merge (exceptional)', async () => {
-      const b = bed({ git: MERGED });
-      b.git.failNext('merge', 'fatal: refusing to merge');
-      await answer(b, [{ kind: 'scratch-worktree', base: 'issue-branch-merged-with-main' }]);
-      expect(listed(b)).not.toHaveProperty('merge');
-      expect(b.git.calls.filter((call) => call.method === 'stageCopy')).toStrictEqual([]);
-    });
   });
 
   it('[ADIR-13] a review run that has a worktree gets a scratch worktree of its own in the scratch folder of the worktrees folder, and its run worktree stays as it is', async () => {

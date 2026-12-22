@@ -9,18 +9,16 @@ import type { FinishDeps } from './finish-types.ts';
 import { patchSinkOf } from './scratch-patch-sink.ts';
 import {
   ROOM_FOLDER,
-  endRunnerMerge,
+  hiddenReason,
   inspectWork,
   isBuildDaemon,
   nestedGitReason,
   operationReason,
   saveThenRemoveScratch,
-  scratchMergeOf,
   scratchRootOf,
   stopBuildDaemons,
   workIgnored,
 } from '@better-effect/zf-worktrees';
-import type { ScratchMerge } from '@better-effect/zf-worktrees';
 import type { WorktreeMode } from './finish-state.ts';
 
 export type WorktreeEnd =
@@ -115,14 +113,16 @@ function keptReason(
   run: RunRecord,
   path: string,
   mode: Exclude<WorktreeMode, 'keep'>,
+  process: string | undefined,
 ): Op<string | undefined> {
   return op('worktree-kept-reason')(async (ctx) => {
-    const process = await ctx.use(processReason(d, path));
     if (process !== undefined) return process;
     const operation = await ctx.use(operationReason(d.git, path));
     if (operation !== undefined) return operation;
     const status = await ctx.use(statusReason(d, path));
     if (status !== undefined) return status;
+    const hidden = await ctx.use(hiddenReason(d.git, path));
+    if (hidden !== undefined) return hidden;
     const ignored = await ctx.use(ignoredReason(d, path));
     if (ignored !== undefined) return ignored;
     const nested = await ctx.use(nestedGitReason(d.git, path));
@@ -140,30 +140,16 @@ function markReason(d: FinishDeps, run: RunRecord, path: string): Op<string | un
   });
 }
 
-interface Listed {
-  readonly path: string;
-  readonly merge: ScratchMerge | undefined;
-}
-
-function listedEntries(d: FinishDeps, run: RunRecord): Op<readonly Listed[]> {
-  return op('worktree-listed-entries')(async (ctx) => {
+function listedScratches(d: FinishDeps, run: RunRecord): Op<readonly string[]> {
+  return op('worktree-listed-scratches')(async (ctx) => {
     const text = await ctx.use(attempt(d.readText(`${run.runDir}/${RUN_FILES.scratchList}`)));
     const lines = text.kind === 'ok' ? (text.value ?? '').split('\n') : [];
-    return lines.flatMap((line): readonly Listed[] => {
+    return lines.flatMap((line) => {
       const parsed = parseJson(line);
-      if (parsed.kind !== 'ok' || !isRecord(parsed.value)) return [];
-      const listed = parsed.value['path'];
-      return isString(listed) && listed !== ''
-        ? [{ path: listed, merge: scratchMergeOf(parsed.value['merge']) }]
-        : [];
+      const listed = parsed.kind === 'ok' && isRecord(parsed.value) ? parsed.value['path'] : '';
+      return isString(listed) && listed !== '' ? [listed] : [];
     });
   });
-}
-
-function listedScratches(d: FinishDeps, run: RunRecord): Op<readonly string[]> {
-  return op('worktree-listed-scratches')(async (ctx) =>
-    (await ctx.use(listedEntries(d, run))).map((entry) => entry.path),
-  );
 }
 
 function scratchEligible(d: FinishDeps, run: RunRecord, path: string): Op<boolean> {
@@ -178,40 +164,24 @@ function scratchEligible(d: FinishDeps, run: RunRecord, path: string): Op<boolea
   });
 }
 
-function scratchOnlyDirty(d: FinishDeps, run: RunRecord, path: string): Op<boolean> {
+function scratchOnlyDirty(d: FinishDeps, run: RunRecord, path: string, busy: boolean): Op<boolean> {
   return op('worktree-scratch-only-dirty')(async (ctx) => {
-    if (!(await ctx.use(scratchEligible(d, run, path)))) return false;
-    for (const reason of [
-      processReason(d, path),
-      ignoredReason(d, path),
-      unpushedReason(d, run, path),
-    ]) {
+    if (busy || !(await ctx.use(scratchEligible(d, run, path)))) return false;
+    for (const reason of [ignoredReason(d, path), unpushedReason(d, run, path)]) {
       if ((await ctx.use(reason)) !== undefined) return false;
     }
     return (await ctx.use(statusReason(d, path))) !== undefined;
   });
 }
 
-function runnerMergeEnded(d: FinishDeps, run: RunRecord, path: string): Op<void> {
-  return op('worktree-runner-merge-ended')(async (ctx) => {
-    const merge = (await ctx.use(listedEntries(d, run))).find(
-      (entry) => entry.path === path,
-    )?.merge;
-    if (merge === undefined || !(await ctx.use(scratchEligible(d, run, path)))) return;
-    if ((await ctx.use(processReason(d, path))) !== undefined) return;
-    const ended = await ctx.use(endRunnerMerge(d.git, { path, merge, lock: d.gitLock }));
-    if (ended.kind === 'aborted') {
-      d.log.event({ event: 'scratch-merge-aborted', detail: { path, mergeHead: ended.mergeHead } });
-    }
-    if (ended.kind === 'kept') {
-      d.log.event({ event: 'scratch-merge-kept', detail: { path, reason: ended.reason } });
-    }
-  });
-}
-
-function savedScratch(d: FinishDeps, run: RunRecord, path: string): Op<WorktreeEnd | undefined> {
+function savedScratch(
+  d: FinishDeps,
+  run: RunRecord,
+  path: string,
+  busy: boolean,
+): Op<WorktreeEnd | undefined> {
   return op('worktree-saved-scratch')(async (ctx) => {
-    if (!(await ctx.use(scratchOnlyDirty(d, run, path)))) return undefined;
+    if (!(await ctx.use(scratchOnlyDirty(d, run, path, busy)))) return undefined;
     const name = path.slice(path.lastIndexOf('/') + 1);
     const saved = await ctx.use(
       saveThenRemoveScratch(d.git, {
@@ -245,10 +215,10 @@ function endOfOne(
     }
     const marked = await ctx.use(markReason(d, run, path));
     if (marked !== undefined) return { path, kind: 'kept', why: marked };
-    await ctx.use(runnerMergeEnded(d, run, path));
-    const why = await ctx.use(keptReason(d, run, path, mode));
+    const process = await ctx.use(processReason(d, path));
+    const why = await ctx.use(keptReason(d, run, path, mode, process));
     if (why !== undefined) {
-      const saved = await ctx.use(savedScratch(d, run, path));
+      const saved = await ctx.use(savedScratch(d, run, path, process !== undefined));
       return saved ?? { path, kind: 'kept', why };
     }
     const removed = await ctx.use(attempt(d.git.removeWorktree(path, false)));
