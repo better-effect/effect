@@ -2,6 +2,7 @@ import { OWN_HINT, URGENT_PRIORITIES } from '@better-effect/tools-pick';
 import type { Board, Pick } from '@better-effect/tools-pick';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import { skipOf, skipWhyOf } from '@better-effect/zf-model';
+import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
 import type { DirectorState, Skip, SlotRecord } from '@better-effect/zf-model';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 
@@ -79,11 +80,17 @@ export function missingFirst(picks: readonly Pick[], first: readonly number[]): 
   return first.filter((number) => !picks.some((pick) => pick.number === number));
 }
 
-function cooldownSkip(line: Pick, state: DirectorState, now: number): Skip | undefined {
+function movedLabel(cooldown: Cooldown, line: Pick): boolean {
+  return cooldown.stage !== undefined && cooldown.stage !== line.state;
+}
+
+function cooldownSkip(line: Pick, state: DirectorState, window: FailureWindow): Skip | undefined {
   const cooldown = state.cooldowns.find((each) => each.issue === line.number);
   if (cooldown === undefined) return undefined;
   const why =
-    Date.parse(cooldown.until) > now ? `cooldown until ${cooldown.until}` : skipWhyOf(cooldown);
+    Date.parse(cooldown.until) > window.now
+      ? `cooldown until ${cooldown.until}`
+      : skipWhyOf(movedLabel(cooldown, line) ? { ...cooldown, failures: 0 } : cooldown, window);
   return why === undefined ? undefined : skipOf('cooldown', why);
 }
 
@@ -110,12 +117,12 @@ export function cheapSkip(
   slot: SlotRecord,
   state: DirectorState,
   reserved: ReadonlySet<number>,
-  now: number,
+  window: FailureWindow,
 ): Skip | undefined {
   if (reserved.has(line.number)) {
     return skipOf('live-claim', 'checked by another slot in this tick');
   }
-  return listSkip(line, slot, state) ?? cooldownSkip(line, state, now) ?? prsSkip(line, state);
+  return listSkip(line, slot, state) ?? cooldownSkip(line, state, window) ?? prsSkip(line, state);
 }
 
 export function slotReady(slot: SlotRecord): boolean {

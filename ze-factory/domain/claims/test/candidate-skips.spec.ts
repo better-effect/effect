@@ -158,7 +158,13 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     const failed = candidateRig({
       state: sampleState({
         cooldowns: [
-          { issue: 7, until: isoOf(SAMPLE_TIME - 1000), why: 'result-invalid', failures: 2 },
+          {
+            issue: 7,
+            until: isoOf(SAMPLE_TIME - 1000),
+            why: 'result-invalid',
+            failures: 2,
+            failedAt: isoOf(SAMPLE_TIME - 3_600_000),
+          },
         ],
         slots: [sampleSlot()],
       }),
@@ -187,7 +193,11 @@ describe('candidate skips: unit tests generated from this BDD description: Given
       { issue: 7, why: `cooldown until ${until}`, code: 'cooldown' },
     ]);
     expect(skipEvents(failed)).toStrictEqual([
-      { issue: 7, why: 'failed 2 times', code: 'cooldown' },
+      {
+        issue: 7,
+        why: `failed 2 runs in 24 hours, pickable again at ${isoOf(SAMPLE_TIME + 82_800_000)}`,
+        code: 'cooldown',
+      },
     ]);
     expect(skipEvents(only)).toStrictEqual([
       { issue: 7, why: 'not on --only', code: 'not-pickable' },

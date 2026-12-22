@@ -1,8 +1,10 @@
 import {
   BEAT_EVERY_MS,
+  CAP_DRAIN_MS,
   FAILURE_CLASSES,
   HEAL_EVERY_MS,
   ITEM_COOLDOWN_MS,
+  ITEM_FAILURE_WINDOW_MS,
   LEASE_MS,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
@@ -27,6 +29,8 @@ export type TimeField =
   | 'heal'
   | 'polish'
   | 'itemCooldown'
+  | 'itemFailureWindow'
+  | 'capDrain'
   | 'pickWait';
 
 export interface TimeKey {
@@ -66,6 +70,8 @@ export const DEFAULT_TIMES: Readonly<Record<TimeField, number>> = Object.freeze(
   heal: HEAL_EVERY_MS,
   polish: POLISH_EVERY_MS,
   itemCooldown: ITEM_COOLDOWN_MS,
+  itemFailureWindow: ITEM_FAILURE_WINDOW_MS,
+  capDrain: CAP_DRAIN_MS,
   pickWait: PICK_WAIT_MS,
 });
 
@@ -83,6 +89,8 @@ const KEY_FIELDS: Readonly<Record<string, TimeField>> = Object.freeze({
   heal: 'heal',
   polish: 'polish',
   'item-cooldown': 'itemCooldown',
+  'item-failure-window': 'itemFailureWindow',
+  'cap-drain': 'capDrain',
   'pick-wait': 'pickWait',
 });
 

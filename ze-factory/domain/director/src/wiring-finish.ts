@@ -110,7 +110,9 @@ export function finishDepsOf(
     mainClone: c.plan.mainClone,
     worktreesFolder: c.plan.config.worktreesFolder,
     cooldownMs: limits.itemCooldown,
+    failureWindowMs: limits.itemFailureWindow,
     stopped: () => c.memory.signal.kind === 'now',
+    capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {
       redScope: c.plan.config.redScope,
       cleanRoom: c.plan.config.cleanRoom,
