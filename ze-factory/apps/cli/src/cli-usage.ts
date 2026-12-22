@@ -22,9 +22,9 @@ export const USAGE: string = Object.freeze(
     '  --max-items <n>              stop after n items',
     '  --max-items-per-slot <n>     stop a slot after n items',
     '  --max-minutes <n>            stop after n minutes',
-    '  --max-prs <n>                stop after n pull requests (0 or more)',
+    '  --max-prs <n>                open no new pull request after n (0 or more)',
     '  --help, -h                   print this text',
     '',
-    'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault, 5 already running, 130 a further signal while it stops now.',
+    'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault (also an invalid state file before go), 5 already running, 130 a third signal while it stops now.',
   ].join('\n'),
 );

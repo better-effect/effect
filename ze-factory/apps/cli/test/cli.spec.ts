@@ -938,6 +938,16 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(USAGE).not.toContain('after one finished run');
   });
 
+  it('[AD-CLI-51] the usage says that --max-prs opens no new pull request after n, and its exit line names the invalid state file and the third signal (valid)', () => {
+    expect(USAGE).toContain(
+      '--max-prs <n>                open no new pull request after n (0 or more)',
+    );
+    expect(USAGE).not.toContain('stop after n pull requests');
+    expect(USAGE).toContain(
+      'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault (also an invalid state file before go), 5 already running, 130 a third signal while it stops now.',
+    );
+  });
+
   it('[AD-CLI-19] the plan marks the herdr-core double only when the command was given and herdr-core answers as the stub (valid, invalid)', async () => {
     const real = await started([...WITH_CONFIG, '--hc', 'node core.js'], [...REPLIES, 'go'], {
       world: { coreVersion: '1.4.0' },
