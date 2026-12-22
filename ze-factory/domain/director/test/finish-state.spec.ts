@@ -5,6 +5,7 @@ import {
   isTransientCause,
   isoOf,
   skipWhyOf,
+  traceClassOf,
 } from '@better-effect/zf-model';
 import type { Cooldown, DirectorState } from '@better-effect/zf-model';
 import { SAMPLE_ISSUE, sampleRun, sampleSlot, sampleState } from '@better-effect/zf-testkit';
@@ -134,5 +135,18 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(state.slots.map((slot) => slot.failedInRow)).toStrictEqual([0]);
     const counted = after(after(state, { cause: 'no-result' }, NOW), { cause: 'no-result' }, NOW);
     expect(counted.slots.map((slot) => slot.failedInRow)).toStrictEqual([2]);
+  });
+
+  it('[FST-08] a provider-wait failure sets the cooldown with no count and the trace class outage, and a pull-head-in-fork failure counts as one failure of the item with the trace class needs-person (valid, invalid)', () => {
+    expect(only(after(start(), { cause: 'provider-wait' }, NOW))).toStrictEqual({
+      issue: SAMPLE_ISSUE,
+      until: isoOf(NOW + 1_800_000),
+      why: 'provider-wait',
+      failures: 0,
+    });
+    expect(traceClassOf('failed', 'provider-wait')).toBe('outage');
+    const fork = after(start(), { cause: 'pull-head-in-fork: octo-fork/repo' }, NOW);
+    expect(only(fork)).toMatchObject({ issue: SAMPLE_ISSUE, failures: 1 });
+    expect(traceClassOf('failed', 'pull-head-in-fork: octo-fork/repo')).toBe('needs-person');
   });
 });
