@@ -4,6 +4,7 @@ import { attempt, isoOf, MAX_PAUSED_ROUNDS, RUN_FILES } from '@better-effect/zf-
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
+import { ENDING_FILE, endingText } from './finish-close-ending.ts';
 import { selfCheck, selfCheckText } from './finish-release.ts';
 import { releaseStep } from './finish-release-step.ts';
 import { afterRun, WORKTREE_OF } from './finish-state.ts';
@@ -250,6 +251,9 @@ function prepare(c: CloseInput): Op<Prepared, StateError> {
         cause: ending.cause ?? null,
         releaseReason: ending.releaseReason ?? null,
       })),
+    );
+    await ctx.use(
+      attempt(d.files.write(held.run.runDir, ENDING_FILE, endingText(held.run.runId, ending))),
     );
     const check =
       held.run.worktree === null

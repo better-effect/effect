@@ -1,9 +1,10 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES, STOP_CAUSE } from '@better-effect/zf-model';
+import { RUN_FILES, STOP_CAUSE, attempt } from '@better-effect/zf-model';
 import type { ResultEffect, ResultFile, WorkOrder, StateError } from '@better-effect/zf-model';
 import { endingOf, roundOrFail } from './finish-common.ts';
+import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
 import type { FinishDeps, FinishRequest } from './finish-types.ts';
@@ -51,16 +52,22 @@ function madeResult(r: FinishRequest, run: Held['run']): ResultFile | undefined 
       };
 }
 
-function storedEnding(held: Held): Intake {
-  return {
-    kind: 'ending',
-    ending: endingOf({
-      outcome: held.run.outcome ?? 'failed',
-      releaseReason: held.run.releaseReason ?? undefined,
-      cause: held.run.cause ?? undefined,
-      keepWorktree: held.run.outcome === 'failed' || held.run.outcome === 'stopped',
-    }),
-  };
+function storedEnding(d: FinishDeps, held: Held): Op<Intake, StateError> {
+  return op<{ errors: StateError }>('stored-ending')(async (ctx) => {
+    const text = await ctx.use(attempt(d.files.read(held.run.runDir, ENDING_FILE)));
+    const kept = storedEndingOf(text.kind === 'ok' ? text.value : undefined, held.run);
+    return {
+      kind: 'ending',
+      ending:
+        kept ??
+        endingOf({
+          outcome: held.run.outcome ?? 'failed',
+          releaseReason: held.run.releaseReason ?? undefined,
+          cause: held.run.cause ?? undefined,
+          keepWorktree: held.run.outcome === 'failed' || held.run.outcome === 'stopped',
+        }),
+    };
+  });
 }
 
 function directEnding(r: FinishRequest): Intake {
@@ -143,7 +150,7 @@ export function intakeOf(
   order: WorkOrder | undefined,
 ): Op<Intake, StateError> {
   return op<{ errors: StateError }>('finish-intake')(async (ctx) => {
-    if (held.run.outcome !== null) return storedEnding(held);
+    if (held.run.outcome !== null) return ctx.use(storedEnding(d, held));
     if (r.from === 'release') return directEnding(r);
     if (order === undefined) {
       return {
