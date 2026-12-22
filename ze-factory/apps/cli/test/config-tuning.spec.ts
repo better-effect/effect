@@ -25,4 +25,17 @@ describe('config tuning keys: unit tests generated from this BDD description: Gi
     expect(tuning).toStrictEqual(DEFAULT_TUNING);
     expect(found.value).toStrictEqual(sampleConfig());
   });
+
+  it('[AD-CFT-02] maxWorkers 9 is read, 0 and 17 are refused by name, and a fraction too (valid)', () => {
+    const base = sampleConfig();
+    const read = (value: unknown) => decodeConfig(JSON.stringify({ ...base, maxWorkers: value }));
+    const nine = read(9);
+    expect(nine.kind === 'ok' ? nine.value.maxWorkers : undefined).toBe(9);
+    for (const bad of [0, 17, 1.5, -1, '9']) {
+      const found = read(bad);
+      expect(found.kind === 'failure' ? found.error.message : undefined).toBe(
+        'the config file has no valid maxWorkers',
+      );
+    }
+  });
 });

@@ -19,7 +19,7 @@ export type { SessionDeps, SessionPaths } from './session-kit.ts';
 export { endSession } from './session-end.ts';
 export { prepareSession, retryStart, startSession } from './session-start.ts';
 
-export const WORKER_LIMIT = 5;
+export const WORKER_LIMIT = 10;
 
 function reportOf(plan: SlotPlan, start: SlotReport['start'], why: string | undefined): SlotReport {
   return { slot: plan.slot, harness: plan.harness, model: plan.model, start, why };

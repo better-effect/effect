@@ -220,7 +220,16 @@ function startPlan(
     }
     const ask = { prompter: deps.prompter, answers: deps.files.answers, now: deps.now };
     const read = await ctx.use(
-      readOrAsk({ setup: flags.setup, login, usable: report.usable, host: deps.host }, ask),
+      readOrAsk(
+        {
+          setup: flags.setup,
+          login,
+          usable: report.usable,
+          host: deps.host,
+          maxWorkers: config.maxWorkers,
+        },
+        ask,
+      ),
     );
     const { answer, summary } = await ctx.use(
       readJobs(

@@ -4,7 +4,6 @@ import {
   CORE_LABELS,
   TELEMETRY_EVERY_MS,
   messageOf,
-  MAX_WORKERS,
   RETRY_START_EVERY_MS,
 } from '@better-effect/zf-model';
 import type { StateError, SlotRecord } from '@better-effect/zf-model';
@@ -57,8 +56,9 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
 
 export function launchWork(context: LoopContext, memory: LoopMemory): void {
   const now = context.deps.clock.now();
+  const { maxWorkers } = context.plan.config;
   for (const record of context.cell.get().slots) {
-    if (memory.tasks.size >= MAX_WORKERS) return;
+    if (memory.tasks.size >= maxWorkers) return;
     if (!needsTask(record, memory, now)) continue;
     if (record.phase === 'free' && record.session.state === 'not-started') {
       memory.lastTry.set(record.slot, now);

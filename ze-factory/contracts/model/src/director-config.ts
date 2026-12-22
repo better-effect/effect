@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_WORKERS } from './constants.ts';
 import type { HoldCause, HoldPolicy, HoldScope } from './hold-record.ts';
 import type { Command, HarnessID, JobName } from './model.ts';
 
@@ -96,7 +97,7 @@ export interface RunnerTuning {
 export const MAX_WORKERS_CEILING = 16;
 export const DEFAULT_GATE_TIMES: GateTimes = Object.freeze({ limitMinutes: 120, hangMinutes: 5 });
 export const DEFAULT_TUNING: RunnerTuning = Object.freeze({
-  maxWorkers: 10,
+  maxWorkers: DEFAULT_MAX_WORKERS,
   breakers: Object.freeze({
     environmentFailures: Object.freeze({ count: 6, windowMinutes: 30 }),
     gateFaultsInRow: 2,
