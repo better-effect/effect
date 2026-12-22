@@ -4,7 +4,14 @@ import type { Op } from '@better-effect/kernel';
 import { CLAIM_WAIT_MS, eligibilityView } from '@better-effect/zf-claims';
 import type { WorkOrder, Usage } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
-import { gapUsage, noSessionUsage, StateError, RUN_FILES } from '@better-effect/zf-model';
+import {
+  gapUsage,
+  MAX_PAUSED_ROUNDS,
+  noSessionUsage,
+  StateError,
+  RUN_FILES,
+} from '@better-effect/zf-model';
+import { limitCountOf } from '@better-effect/zf-process-rules';
 import type { AttemptLedger } from '@better-effect/zf-ports';
 import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
@@ -16,6 +23,11 @@ import { gatingOf } from './wiring-gating.ts';
 import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
 import { endSession } from '@better-effect/zf-sessions';
 import type { SessionDeps } from '@better-effect/zf-sessions';
+
+function pausedRoundsOf(c: WiringContext): number {
+  const read = limitCountOf(c.knowledge.limitsText, 'paused-rounds');
+  return read.kind === 'valid' ? read.value : MAX_PAUSED_ROUNDS;
+}
 
 export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
   return c.deps.attempts({
@@ -111,6 +123,7 @@ export function finishDepsOf(
     worktreesFolder: c.plan.config.worktreesFolder,
     cooldownMs: limits.itemCooldown,
     failureWindowMs: limits.itemFailureWindow,
+    pausedRounds: pausedRoundsOf(c),
     stopped: () => c.memory.signal.kind === 'now',
     capCut: () => c.memory.signal.kind === 'now' && c.memory.signal.reason === 'cap',
     commands: {

@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, MAX_PAUSED_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
+import { attempt, isoOf, RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
@@ -214,7 +214,7 @@ function continued(c: CloseInput, held: Held): Op<FinishResult, StateError> {
 function pausedStep(c: CloseInput, held: Held): Op<CloseInput | undefined, StateError> {
   return op<{ errors: StateError }>('finish-paused')(async (ctx) => {
     const rounds = held.run.pausedRounds + 1;
-    if (rounds > MAX_PAUSED_ROUNDS) {
+    if (rounds > c.d.pausedRounds) {
       return {
         ...c,
         ending: endingOf({

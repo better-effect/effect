@@ -1,6 +1,10 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
+import {
+  DEFAULT_FROZEN_PATHS,
+  DEFAULT_PREFLIGHT,
+  MAX_PAUSED_ROUNDS,
+} from '@better-effect/zf-model';
 import type {
   FollowUp,
   ResultEffect,
@@ -67,6 +71,7 @@ export interface FinishSeed extends BenchSeed {
   readonly runner?: string;
   readonly texts?: Readonly<Record<string, string>>;
   readonly patchText?: string;
+  readonly pausedRounds?: number;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -253,6 +258,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     worktreesFolder: '.worktrees',
     cooldownMs: 1_800_000,
     failureWindowMs: 86_400_000,
+    pausedRounds: seed.pausedRounds ?? MAX_PAUSED_ROUNDS,
     stopped: () => flags.stopped,
     capCut: () => flags.capCut,
     commands: {
