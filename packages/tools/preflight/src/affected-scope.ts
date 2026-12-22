@@ -51,9 +51,8 @@ export function scopedArgs(group: PreflightGroup, source: ScopeSource): Scoped {
   if (rule === undefined || position < 0) return wide(group.args);
   const mergeBase = source.mergeBase(rule.base);
   const files = mergeBase === undefined ? undefined : source.changedSince(mergeBase);
-  if (mergeBase === undefined || files === undefined || !files.includes(rule.lockfile)) {
-    return wide(group.args);
-  }
+  if (mergeBase === undefined || files === undefined) return wide(group.args);
+  if (!files.includes(rule.lockfile)) return wide(group.args);
   const problem = lockProblem(rule, source, mergeBase);
   return problem === undefined
     ? narrowed(group, rule, position, files)
