@@ -23,9 +23,16 @@ export function retryLine(
   return `retry in handle-a-refused-write: ${cls} ${action} attempt ${String(attemptNumber)} of ${String(budget)}`;
 }
 
+const GIT_CLASS: Readonly<Record<string, FailureClass>> = Object.freeze({
+  'remote-moved': 'stale',
+  'remote-refused': 'permission-denied',
+  'push-auth': 'permission-denied',
+  'push-timeout': 'ambiguous-write',
+});
+
 export function classOf(error: WriteFailure): FailureClass {
   if (error instanceof TrackerError) return error.class;
-  return error.message === 'remote-moved' ? 'stale' : 'outage';
+  return GIT_CLASS[error.message] ?? 'outage';
 }
 
 function trackerOf(error: WriteFailure): TrackerError {

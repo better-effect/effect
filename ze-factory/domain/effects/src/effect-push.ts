@@ -5,8 +5,8 @@ import type { Out } from './effect-kinds.ts';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteJob } from './effect-types.ts';
 
-const NX_FOREIGN_KEY = 'FOREIGN KEY constraint failed';
-const NOT_FAST_FORWARD = Object.freeze(['non-fast-forward', 'rejected', 'fetch first']);
+const MOVED = Object.freeze(/^! \[rejected\].*\((non-fast-forward|fetch first)\)/mu);
+const REFUSED = Object.freeze(/^! \[remote rejected\]/mu);
 
 function remoteIs(job: WriteJob, wt: string): Op<boolean> {
   return op('push-remote-is')(async (ctx) => {
@@ -18,12 +18,9 @@ function remoteIs(job: WriteJob, wt: string): Op<boolean> {
   });
 }
 
-function pushOnce(job: WriteJob, wt: string, cache: boolean): Op<string, GitError> {
+function pushOnce(job: WriteJob, wt: string): Op<string, GitError> {
   const refspec = `HEAD:refs/heads/issue-${String(job.i.order.issue.number)}`;
-  const env = cache
-    ? { ...job.d.env, NX_CACHE_DIRECTORY: `${job.i.run.runDir}/nx-cache` }
-    : job.d.env;
-  return job.d.git.push(wt, refspec, env);
+  return job.d.git.push(wt, refspec, job.d.env);
 }
 
 type Pushed = { readonly kind: 'ok' } | { readonly kind: 'failed'; readonly error: GitError };
@@ -34,26 +31,26 @@ function worktreeOf(job: WriteJob): string {
 
 function firstPush(job: WriteJob, wt: string): Op<Pushed> {
   return op('push-first')(async (ctx) => {
-    let tried = await ctx.use(attempt(pushOnce(job, wt, false)));
-    if (tried.kind === 'failed' && tried.error.stderr.includes(NX_FOREIGN_KEY)) {
-      tried = await ctx.use(attempt(pushOnce(job, wt, true)));
-    }
+    const tried = await ctx.use(attempt(pushOnce(job, wt)));
     return tried.kind === 'ok' ? { kind: 'ok' } : { kind: 'failed', error: tried.error };
   });
 }
 
-function movedRemote(error: GitError): GitError | undefined {
-  return NOT_FAST_FORWARD.some((text) => error.stderr.includes(text))
-    ? new GitError({ message: 'remote-moved', args: error.args, stderr: error.stderr })
+function namedFailure(error: GitError): GitError | undefined {
+  if (MOVED.test(error.stderr)) {
+    return new GitError({ message: 'remote-moved', args: error.args, stderr: error.stderr });
+  }
+  return REFUSED.test(error.stderr)
+    ? new GitError({ message: 'remote-refused', args: error.args, stderr: error.stderr })
     : undefined;
 }
 
 function afterFailure(job: WriteJob, wt: string, error: GitError): Op<Pushed> {
   return op('push-after-failure')(async (ctx) => {
     if (await ctx.use(remoteIs(job, wt))) return { kind: 'ok' };
-    const moved = movedRemote(error);
-    if (moved !== undefined) return { kind: 'failed', error: moved };
-    const again = await ctx.use(attempt(pushOnce(job, wt, false)));
+    const named = namedFailure(error);
+    if (named !== undefined) return { kind: 'failed', error: named };
+    const again = await ctx.use(attempt(pushOnce(job, wt)));
     return again.kind === 'ok' ? { kind: 'ok' } : { kind: 'failed', error: again.error };
   });
 }
@@ -61,7 +58,7 @@ function afterFailure(job: WriteJob, wt: string, error: GitError): Op<Pushed> {
 function confirmed(job: WriteJob, wt: string): Op<Pushed> {
   return op('push-confirmed')(async (ctx) => {
     if (await ctx.use(remoteIs(job, wt))) return { kind: 'ok' };
-    const again = await ctx.use(attempt(pushOnce(job, wt, false)));
+    const again = await ctx.use(attempt(pushOnce(job, wt)));
     if (again.kind === 'failed') return { kind: 'failed', error: again.error };
     return (await ctx.use(remoteIs(job, wt)))
       ? { kind: 'ok' }

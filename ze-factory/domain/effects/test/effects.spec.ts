@@ -144,15 +144,6 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(bench.git.pushes).toHaveLength(0);
   });
 
-  it('[EFX-06] pushes again with the run folder Nx cache after a FOREIGN KEY error', async () => {
-    const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
-    bench.git.failNext('push', 'FOREIGN KEY constraint failed');
-    const end = await runBench(bench);
-    expect(end).toMatchObject({ kind: 'done' });
-    expect(bench.git.pushes).toHaveLength(1);
-    expect(bench.git.pushes[0]?.env['NX_CACHE_DIRECTORY']).toBe(`${bench.runDir}/nx-cache`);
-  });
-
   it('[EFX-07] counts a push as done when the hook failed but the remote has HEAD', async () => {
     const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
     bench.git.failNext('push', 'stream closed (141)');
