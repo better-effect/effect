@@ -5,7 +5,9 @@ import type {
   IssueSnapshot,
   PullCheck,
   PullSnapshot,
+  BodyEdit,
   QueueState,
+  ReviewThread,
   TrackerComment,
   TrackerError,
   FailureClass,
@@ -14,6 +16,7 @@ import { isoOf } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
 import type { Call, Hook } from './fake-bench.ts';
+import { fakeReviewMethods } from './fake-review-methods.ts';
 import { READS, fault, pullLabelBook } from './fake-tracker-parts.ts';
 
 export interface TrackerSeed {
@@ -32,6 +35,8 @@ export interface TrackerSeed {
   readonly threads?: Readonly<Record<number, number>> | undefined;
   readonly decisions?: Readonly<Record<number, string>> | undefined;
   readonly newestQuestion?: number | undefined;
+  readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>> | undefined;
+  readonly bodyEdits?: Readonly<Record<number, readonly BodyEdit[]>> | undefined;
 }
 
 export interface VerdictStatus {
@@ -122,6 +127,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   const done = ok(undefined);
   const inv = b.invoke;
   return {
+    ...fakeReviewMethods(seed, b, issues, pulls),
     calls: b.calls,
     before: (method, fn) => {
       b.before(method, fn);

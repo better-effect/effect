@@ -1,0 +1,15 @@
+export interface ThreadComment {
+  readonly author: string;
+  readonly body: string;
+}
+export interface ReviewThread {
+  readonly id: string;
+  readonly isResolved: boolean;
+  readonly path: string;
+  readonly first: ThreadComment;
+  readonly recent: readonly ThreadComment[];
+}
+export interface BodyEdit {
+  readonly editedAt: string;
+  readonly text: string;
+}

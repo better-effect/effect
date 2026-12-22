@@ -1,6 +1,7 @@
 import type { Op } from '@better-effect/kernel';
 import type {
   Blocker,
+  BodyEdit,
   IssueRef,
   IssueSnapshot,
   TrackerComment,
@@ -19,6 +20,7 @@ export interface IssueTrackerPort {
   comments: (n: number, since?: string) => Op<readonly TrackerComment[], TrackerError>;
   newestQuestion: (queue: number) => Op<number, TrackerError>;
   dependencies: (n: number) => Op<readonly Blocker[], TrackerError>;
+  bodyHistory: (n: number) => Op<readonly BodyEdit[], TrackerError>;
   postComment: (
     n: number,
     body: string,

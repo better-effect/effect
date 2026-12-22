@@ -1,0 +1,238 @@
+import { describe, expect, it } from '@rstest/core';
+import { err, ok } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { TrackerError } from '@better-effect/zf-model';
+import { githubIssues, githubPullRequests } from '../src/index.ts';
+import type { GhRun } from '../src/index.ts';
+
+const REPOSITORY = 'octo/repo';
+const API = `repos/${REPOSITORY}`;
+const THREAD = 'PRRT_kwDOabc123';
+
+interface Seen {
+  readonly args: readonly string[];
+  readonly write: boolean;
+  readonly body?: string | undefined;
+}
+
+function scripted(answers: readonly (readonly [string, string])[]): {
+  readonly run: GhRun;
+  readonly seen: Seen[];
+} {
+  const seen: Seen[] = [];
+  const run: GhRun = (args, options) => {
+    seen.push({
+      args,
+      write: options.write,
+      ...(options.body === undefined ? {} : { body: options.body }),
+    });
+    const line = args.join(' ');
+    const found = answers.find(([key]) => line.includes(key));
+    return async () => Promise.resolve(ok(found === undefined ? '' : found[1]));
+  };
+  return { run, seen };
+}
+
+function failing(message: string, status: number | undefined, write: boolean): GhRun {
+  return () => async () =>
+    Promise.resolve(err(new TrackerError({ message, class: 'unrecognized', status, write })));
+}
+
+async function settled<A>(operation: Op<A, TrackerError>): Promise<string> {
+  const result = await operation({});
+  if (result.kind === 'ok') return `ok:${JSON.stringify(result.value)}`;
+  return result.kind === 'failure'
+    ? `failure:${result.error.class}:${result.error.message}`
+    : result.kind;
+}
+
+const context = (run: GhRun) => ({ run, repository: REPOSITORY });
+
+const THREADS_QUERY =
+  'query($endCursor:String){repository(owner:"octo",name:"repo"){pullRequest(number:9){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body}} recent:comments(last:20){nodes{author{login} body}}} pageInfo{hasNextPage endCursor}}}}}';
+const THREADS_FILTER =
+  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // "")}]}';
+const HISTORY_QUERY =
+  'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){userContentEdits(last:100){nodes{editedAt diff}}}}}';
+const HISTORY_FILTER =
+  '(.data.repository.issue.userContentEdits.nodes // []) | sort_by(.editedAt) | .[] | {editedAt, text: (.diff // "")}';
+
+const ROW = {
+  id: THREAD,
+  isResolved: false,
+  path: 'src/a.ts',
+  first: { author: 'bot', body: 'please rename' },
+  recent: [
+    { author: 'bot', body: 'please rename' },
+    { author: 'octo', body: 'done in abc' },
+  ],
+};
+
+describe('github review thread calls: unit tests generated from this BDD description: Given the pull request module and the issue module on a scripted gh runner, When a thread is listed, replied to, resolved or reopened, a PR is converted to draft or the body history is read, Then the exact gh argument list is sent, no token or shell string is used, and a failure reaches the caller with its class', () => {
+  it('[ADTH-01] reviewThreads pages the GraphQL query of the PR and decodes the threads with the first and the recent comments (valid)', async () => {
+    const { run, seen } = scripted([['graphql', `${JSON.stringify(ROW)}\n`]]);
+    expect(await settled(githubPullRequests(context(run)).reviewThreads(9))).toBe(
+      `ok:[${JSON.stringify(ROW)}]`,
+    );
+    expect(seen).toStrictEqual([
+      {
+        args: [
+          'api',
+          'graphql',
+          '--paginate',
+          '-f',
+          `query=${THREADS_QUERY}`,
+          '--jq',
+          THREADS_FILTER,
+        ],
+        write: false,
+      },
+    ]);
+  });
+
+  it('[ADTH-02] replyThread sends the thread node id and the body file, never the body in an argument (valid)', async () => {
+    const { run, seen } = scripted([]);
+    expect(
+      await settled(githubPullRequests(context(run)).replyThread(THREAD, 'Fixed in abc1234')),
+    ).toBe('ok:undefined');
+    expect(seen).toStrictEqual([
+      {
+        args: [
+          'api',
+          'graphql',
+          '-f',
+          'query=mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}',
+          '-f',
+          `id=${THREAD}`,
+          '-F',
+          'body=@{body-file}',
+        ],
+        write: true,
+        body: 'Fixed in abc1234',
+      },
+    ]);
+  });
+
+  it('[ADTH-03] resolveThread and unresolveThread send their own mutation with the thread node id (valid)', async () => {
+    const { run, seen } = scripted([]);
+    const port = githubPullRequests(context(run));
+    expect(await settled(port.resolveThread(THREAD))).toBe('ok:undefined');
+    expect(await settled(port.unresolveThread(THREAD))).toBe('ok:undefined');
+    expect(seen).toStrictEqual([
+      {
+        args: [
+          'api',
+          'graphql',
+          '-f',
+          'query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}',
+          '-f',
+          `id=${THREAD}`,
+        ],
+        write: true,
+      },
+      {
+        args: [
+          'api',
+          'graphql',
+          '-f',
+          'query=mutation($id:ID!){unresolveReviewThread(input:{threadId:$id}){thread{id isResolved}}}',
+          '-f',
+          `id=${THREAD}`,
+        ],
+        write: true,
+      },
+    ]);
+  });
+
+  it('[ADTH-04] convertToDraft reads the node id of the PR, then sends the convertPullRequestToDraft mutation (valid)', async () => {
+    const { run, seen } = scripted([[`${API}/pulls/9`, 'PR_kwDOnode9\n']]);
+    expect(await settled(githubPullRequests(context(run)).convertToDraft(9))).toBe('ok:undefined');
+    expect(seen).toStrictEqual([
+      { args: ['api', `${API}/pulls/9`, '--jq', '.node_id'], write: false },
+      {
+        args: [
+          'api',
+          'graphql',
+          '-f',
+          'query=mutation($id:ID!){convertPullRequestToDraft(input:{pullRequestId:$id}){pullRequest{isDraft}}}',
+          '-f',
+          'id=PR_kwDOnode9',
+        ],
+        write: true,
+      },
+    ]);
+  });
+
+  it('[ADTH-05] bodyHistory sends the userContentEdits query of the issue and decodes the edits, oldest first (valid)', async () => {
+    const edits = [
+      { editedAt: '2026-12-01T10:00:00Z', text: 'first body' },
+      { editedAt: '2026-12-02T10:00:00Z', text: 'second body' },
+    ];
+    const { run, seen } = scripted([
+      ['graphql', `${edits.map((edit) => JSON.stringify(edit)).join('\n')}\n`],
+    ]);
+    expect(await settled(githubIssues(context(run)).bodyHistory(7))).toBe(
+      `ok:${JSON.stringify(edits)}`,
+    );
+    expect(seen).toStrictEqual([
+      {
+        args: [
+          'api',
+          'graphql',
+          '-f',
+          `query=${HISTORY_QUERY}`,
+          '-f',
+          'o=octo',
+          '-f',
+          'r=repo',
+          '-F',
+          'n=7',
+          '--jq',
+          HISTORY_FILTER,
+        ],
+        write: false,
+      },
+    ]);
+  });
+
+  it('[ADTH-06] an issue body with no edit gives an empty history, and a PR with no thread gives an empty list (valid)', async () => {
+    const { run } = scripted([]);
+    expect(await settled(githubIssues(context(run)).bodyHistory(7))).toBe('ok:[]');
+    expect(await settled(githubPullRequests(context(run)).reviewThreads(9))).toBe('ok:[]');
+  });
+
+  it('[ADTH-07] a thread row with no id, and an edit row with no date, fail as unrecognized (invalid)', async () => {
+    const badThread = scripted([['graphql', `${JSON.stringify({ isResolved: false })}\n`]]);
+    expect(await settled(githubPullRequests(context(badThread.run)).reviewThreads(9))).toBe(
+      'failure:unrecognized:unreadable gh output: review threads',
+    );
+    const badEdit = scripted([['graphql', `${JSON.stringify({ text: 'x' })}\n`]]);
+    expect(await settled(githubIssues(context(badEdit.run)).bodyHistory(7))).toBe(
+      'failure:unrecognized:unreadable gh output: body history',
+    );
+    const plainText = scripted([['graphql', 'not json\n']]);
+    expect(await settled(githubPullRequests(context(plainText.run)).reviewThreads(9))).toBe(
+      'failure:unrecognized:unreadable gh output: review threads',
+    );
+  });
+
+  it('[ADTH-08] an empty node id answer of the PR fails the draft conversion before any write (invalid)', async () => {
+    const { run, seen } = scripted([]);
+    expect(await settled(githubPullRequests(context(run)).convertToDraft(9))).toBe(
+      'failure:unrecognized:unreadable gh output: pull request node id',
+    );
+    expect(seen.filter((call) => call.write)).toStrictEqual([]);
+  });
+
+  it('[ADTH-09] a gh error of a thread write, a draft conversion and a thread list reaches the caller with its class and message (exceptional)', async () => {
+    const run = failing('gh: Could not resolve to a node (HTTP 404)', 404, true);
+    const port = githubPullRequests(context(run));
+    const lost = 'failure:unrecognized:gh: Could not resolve to a node (HTTP 404)';
+    expect(await settled(port.resolveThread(THREAD))).toBe(lost);
+    expect(await settled(port.unresolveThread(THREAD))).toBe(lost);
+    expect(await settled(port.replyThread(THREAD, 'x'))).toBe(lost);
+    expect(await settled(port.reviewThreads(9))).toBe(lost);
+    expect(await settled(port.convertToDraft(9))).toBe(lost);
+    expect(await settled(githubIssues(context(run)).bodyHistory(7))).toBe(lost);
+  });
+});

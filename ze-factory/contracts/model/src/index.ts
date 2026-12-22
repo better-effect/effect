@@ -113,6 +113,7 @@ export {
   withWait,
 } from './run-timing.ts';
 export type { RunTiming, StepMark, StepSpan } from './run-timing.ts';
+export type { BodyEdit, ReviewThread, ThreadComment } from './review-thread.ts';
 export { TRACE_CLASSES, traceClassOf } from './trace-class.ts';
 export type { TraceClass } from './trace-class.ts';
 export { costText, gapUsage, noSessionUsage, reportedUsage } from './usage.ts';
