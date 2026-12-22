@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err } from '@better-effect/kernel';
 import { CheckFailed, StateError } from '@better-effect/zf-model';
+import { limitsOf } from '../src/limits.ts';
 import { knowledgeOf, KNOWLEDGE_FIX } from '../src/knowledge.ts';
 import type { TransitionsRead } from '../src/knowledge.ts';
 import { fakeFiles, sampleConfig, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
@@ -100,5 +101,24 @@ describe('knowledge: unit tests generated from this BDD description: Given the p
     if (result.kind !== 'failure') return;
     expect(result.error.check).toBe('knowledge');
     expect(result.error.message).toBe('process/limits.md cannot be read: EACCES');
+  });
+
+  it('[ADK-05] the knowledge keeps the list of the limit keys that the file lacks, with the constant as the value (valid, exceptional)', async () => {
+    const result = await knowledgeOf({
+      files: fakeFiles({ texts: TEXTS }),
+      mainClone: SAMPLE_MAIN_CLONE,
+      config: CONFIG,
+      parse: parseOk,
+    })({});
+    expect(result.kind).toBe('ok');
+    if (result.kind !== 'ok') return;
+    expect(result.value.missing).toContain('provider-wait');
+    expect(result.value.missing).not.toContain('lease');
+    expect(result.value.missing).toStrictEqual(limitsOf(LIMITS).missing);
+    expect(result.value.limits.failedRuns).toStrictEqual({
+      slotInRow: 3,
+      runnerCount: 6,
+      runnerWindowMs: 1_800_000,
+    });
   });
 });

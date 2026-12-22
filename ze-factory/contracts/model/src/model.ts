@@ -382,6 +382,16 @@ export interface Limits {
   readonly wipPlan: number | undefined;
   readonly wipCode: number | undefined;
   readonly retry: RetryBudget;
+  readonly failedRuns: {
+    readonly slotInRow: number;
+    readonly runnerCount: number;
+    readonly runnerWindowMs: number;
+  };
+  readonly failedPasses: number;
+  readonly inputRounds: number;
+  readonly gateRounds: number;
+  readonly prepareStepMs: Readonly<Record<string, number>>;
+  readonly prepareAttempts: number;
 }
 export interface TransitionRow {
   readonly key: string;
@@ -395,4 +405,5 @@ export interface Knowledge {
   readonly limitsText: string;
   readonly transitions: readonly TransitionRow[];
   readonly markerTexts: ReadonlyMap<string, string>;
+  readonly missing: readonly string[];
 }

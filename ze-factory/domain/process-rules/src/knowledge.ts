@@ -54,8 +54,10 @@ export function knowledgeOf(input: KnowledgeInput): Op<Knowledge, CheckFailed> {
     if (read.problems.length > 0) {
       return ctx.fail(failure(`the transition tables have problems: ${read.problems.join('; ')}`));
     }
+    const { limits, missing } = limitsOf(limitsText);
     return {
-      limits: limitsOf(limitsText).limits,
+      limits,
+      missing,
       limitsText,
       transitions: read.rows,
       markerTexts: markerTextsOf(markersText),

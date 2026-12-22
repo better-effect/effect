@@ -155,4 +155,32 @@ describe('limits of the fix program: unit tests generated from this BDD descript
     expect(/(\d+) failed/u.exec(line)?.[1]).toBe('3');
     expect(/(\d+) days/u.exec(line)?.[1]).toBe('7');
   });
+
+  it('[ADLI-25] the limits carry the failed-runs, failed-passes, input-rounds, gate-rounds and prepare-step values of today, whatever the text says (valid, exceptional)', () => {
+    const expected = {
+      failedRuns: { slotInRow: 3, runnerCount: 6, runnerWindowMs: 1_800_000 },
+      failedPasses: 3,
+      inputRounds: 5,
+      gateRounds: 3,
+      prepareStepMs: {
+        install: 1_200_000,
+        'build-lint': 1_800_000,
+        'build-core': 1_800_000,
+        'sync-website': 600_000,
+        hooks: 300_000,
+      },
+      prepareAttempts: 2,
+    };
+    for (const text of [REAL_FILE, '', '- `failed-runs`: nonsense']) {
+      const { limits } = limitsOf(text);
+      expect({
+        failedRuns: limits.failedRuns,
+        failedPasses: limits.failedPasses,
+        inputRounds: limits.inputRounds,
+        gateRounds: limits.gateRounds,
+        prepareStepMs: limits.prepareStepMs,
+        prepareAttempts: limits.prepareAttempts,
+      }).toStrictEqual(expected);
+    }
+  });
 });
