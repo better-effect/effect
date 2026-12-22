@@ -71,11 +71,11 @@ The route lines that move no stage:
 ## Events
 
 - Each row names its event: the marker that it posts on success. It posts the event once.
-- The fields of the event come from the reads of the row. For example, the `sha=` field of <fact>tracker.markers:tests-ready</fact> is the remote head that <action>vcs:read-remote-head</action> printed.
+- The fields of the event come from the reads of the row. For example, the `sha=` field of <fact>tracker.markers:tests-ready</fact> is the head that the `push` effect of the runner read.
 - The event names a marker by its key, as `ai-sdlc/common-knowledge/tracker/markers.md` does. A tool can write the key in camel case: `tests-ready` is TestsReady.
 - A rejected row posts no event. It can post the comment of a stop hand-off, but that comment is the event of another row.
 - A repair row posts no event. The event of the missed transition is on the item already.
-- Sample: a RED hand-off reads the remote head `abc123` and posts one tests-ready marker with `sha=abc123`. A second attempt after a timeout reads the issue, finds that marker, and posts none. A RED run whose remote head lacks its last commit posts no tests-ready marker.
+- Sample: a RED result holds a `push` effect and a `comment` effect with the marker `tests-ready`. The runner pushes, reads the remote head `abc123` and posts one tests-ready marker with `sha=abc123`. A second attempt after a timeout reads the issue, finds that marker, and posts none. A RED run whose remote head lacks its last commit posts no tests-ready marker.
 
 ## Postconditions
 
@@ -91,7 +91,7 @@ The route lines that move no stage:
 - Each write of a row follows the recovery of its failure class, `ai-sdlc/common-knowledge/failures/failure-classes.md`.
 - After a lost response, read the authority of the postcondition that the write sets, before a second attempt. When the read shows the write, the write is done: go on to the next write of the row. When it does not, verify your ownership and attempt again within the budget.
 - When the read shows a fact that changes a guard of the row, for example a new head, do not attempt again. Start the route of the state again at its first line.
-- The recovery of the queue is in the row `merge-queue`.
+- The runner reads the queue state back after a lost response of the queue request. The recovery is in the row `merge-queue`.
 - A missed move of each stage is repaired one way, and a second pass writes nothing: `ai-sdlc/common-knowledge/states/reconciliation-of-a-missed-move.md`.
 
 ## Known differences with the stage record
@@ -270,7 +270,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Entry: `in-red` "a verdict that requests changes", both lines of "a plan verdict that approves" that write or prove tests, the second `SETTLED` line, "conflict" and "Otherwise". `in-red-by-kind-of-plan` "a test repair", "a cleanup repair" and "Otherwise".
   - Inputs: the plan verdict that approves, the approved plan, and the remote head.
   - Guards: the tests compile and fail for the right reason. Each criterion has a case. The commits hold only the test files and the stubs of the plan. The draft PR is open. The claim is still yours before the push. The remote head holds your last commit.
-  - Event: <fact>tracker.markers:tests-ready</fact>. Its `sha=` is the remote head that <action>vcs:read-remote-head</action> printed. On an issue with <fact>tracker.labels:system-change</fact>, it adds `no-verify=<gate>`.
+  - Event: <fact>tracker.markers:tests-ready</fact>. Its `sha=` is the head that the `push` effect of the runner read. On an issue with <fact>tracker.labels:system-change</fact>, it adds `no-verify=<gate>`.
   - To: red review.
   - After: the release comes before the swap, with the reason `handoff`. The work branch stays. The tests-frozen line is unchanged.
   - Recovery: a push that fails on conflicts in files that only GREEN changes ends the row with no event. Release with the reason `blocked`.

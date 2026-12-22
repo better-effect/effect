@@ -61,7 +61,7 @@
 - `close-issue`: a step closes the issue. The fields are `reason` (`completed` or `not planned`), `comment`, and `issue` for the issue of the run or a new issue. The comment is `Verified: {{url:<place>}}` for `completed` or `Not needed: {{url:<place>}}` for `not planned`, where `<place>` is the place of the approving verdict `comment` earlier in the list.
 - A body file can name an issue that a `file-issue` effect earlier in the list makes: write `{{issue:<id>}}`, with the `id` of that effect. The runner writes `#<n>` in its place. `{{url:<index>}}` stands for the address of the comment that the `comment` effect at that place of the list posted. The first effect of the list has the place 0.
 - `queue-pr`, `enqueue-pr`, `update-branch`, `rerun-verdict`, `rerun-failed-jobs` (with `run`) and `dismiss-review` (with `review` and `message`): a step does the action of the same name.
-- No effect: a step says "beat", "read the newest claim marker", "check your ownership", "release the claim", "remove your worktree", "write the trace note", "report usage" or "clear your session". The runner does it. A release is the outcome and the release reason of the result.
+- No effect: a step says "beat", "read the newest claim marker", "check your ownership", "remove your worktree", "write the trace note" or "clear your session". The runner does it. A release is the outcome and the release reason of the result.
 - No effect: a step reads the issue, the PR, the checks, the dependencies or a failed log. Read the input file. When none holds the read, the outcome is `needs-input`.
 
 ## The requests

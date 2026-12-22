@@ -521,4 +521,22 @@ describe('process-doc: unit tests generated from this BDD description: Given a t
       })['repository-values'],
     ).toStrictEqual([`${TRACKER}:5 holds acme`]);
   });
+
+  it('[PD-34] the kind run-stop is no change kind and no output kind, and the kind close still is (valid, invalid)', () => {
+    expect(
+      contractProblems(
+        'w.md',
+        '<contract>\n\n- changes: close: the issue.\n- retry: read-back: the issue state.\n\n</contract>\n',
+      ),
+    ).toStrictEqual([]);
+    expect(
+      contractProblems(
+        'w.md',
+        '<contract>\n\n- changes: run-stop: the run of a slot.\n- retry: read-back: the run.\n- outputs: run-stop: the run.\n\n</contract>\n',
+      ),
+    ).toStrictEqual([
+      'w.md: unknown changes kind: run-stop',
+      'w.md: unknown outputs kind: run-stop',
+    ]);
+  });
 });

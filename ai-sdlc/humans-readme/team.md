@@ -24,7 +24,7 @@ Not assigned yet: no role is responsible for a failed check or a conflict on a d
 
 ## Staffing
 
-The runner `pnpm contribute` keeps each slot busy: it picks an item, gives the session one work order, and clears the session after the item. A worker slot works every role that its model may work. The single-job slots (sweep, watch, polish, heal) run on the intervals of `ai-sdlc/common-knowledge/limits.md`.
+The runner `pnpm contribute` keeps each slot busy: it picks an item, gives a new harness session one work order, and ends the harness after the item. A worker slot works every role that its model may work. The single-job slots (sweep, watch, polish, heal) run on the intervals of `ai-sdlc/common-knowledge/limits.md`.
 
 - **Other vendor:** A reviewer runs on a model from another vendor than the author of the work it reviews. When none is available, `ai-sdlc/common-knowledge/claiming/what-you-may-work.md` sets the order of the allowed levels.
 - **GPT models:** the review model and its effort (`ai-sdlc/repository/config/models.md`) are the only GPT model for any role, subagents included. Never start or wake another GPT model.

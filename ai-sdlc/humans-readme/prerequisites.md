@@ -12,8 +12,11 @@ Everything here is done once, not per run. `ai-sdlc/humans-readme/about.md` desc
 - **S-9**
   - Item: Gate input `ai-plans/rows` tracked in git
   - State: merged
+- **S-2**
+  - Item: CI workflow (`.github/workflows/ci.yml`) on `pull_request` and `merge_group`, run as parallel jobs plus a final job named `CI`: `nx affected` over the gate targets with `--base=origin/main`, and in the setup action of its jobs (`.github/actions/setup/action.yml`) a step that fetches the clean-room reference at its pinned commit
+  - State: running
 - **S-3**
-  - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check`. The merge lock `claim/merge-0` is retired
+  - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check`.
   - State: enabled
 
 Repository settings: only squash merging is allowed, auto-merge is allowed, head branches are deleted after merge. The process is written for that: a merge squashes the PR into one commit on `main`, and the RED and GREEN commits stay visible in the PR.
@@ -29,7 +32,7 @@ Repository settings: only squash merging is allowed, auto-merge is allowed, head
    git -C ai-plans/upstream/effect-src checkout 713030eef4e7151d84fde7cdd122917988b2bae9
    ```
 
-   This pin (Effect `713030e`, 2026) is the clean-room gate's input, the same commit CI checks out (`.github/workflows/ci.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
+   This pin (Effect `713030e`, 2026) is the clean-room gate's input, the same commit CI checks out (`.github/actions/setup/action.yml`). It changes only together with CI. A clone that sits at an older commit needs a fetch, and then the same `checkout` command again.
 
    A second copy feeds only the export-drift report (`tools/scripts/export-drift-report.ts`, its `EFFECT_PIN`). It is not a gate. You need it only to run that report. The pin is Effect 4.2.0, commit `713030e` (`main` of 2026). The `effect@4.2.0` release tag itself is the earlier `b16fde22`. The full SHA of the pinned commit is `713030eef4e7151d84fde7cdd122917988b2bae9`:
 
@@ -54,9 +57,6 @@ The runner `pnpm contribute` starts each session in herdr-core, a program that k
 
 Order matters. A required check that never reports blocks every merge, so the workflow comes before the rule that requires it. Do not require a new check in the ruleset before its workflow has run green once.
 
-- **S-2**
-  - Item: CI workflow on `pull_request`, run as parallel jobs plus a final job named `CI`: `nx affected` over the gate targets with `--base=origin/main`, a step that fetches the clean-room reference at its pinned commit
-  - Fallback until then: the code reviewer runs the preflight itself before its verdict
 - **S-4**
   - Item: Branch protection or a ruleset on `main`: PR required, required checks (CI, `review/verdict`), no force push
   - Fallback until then: the rules in `ai-sdlc/` and the checks of the runner alone

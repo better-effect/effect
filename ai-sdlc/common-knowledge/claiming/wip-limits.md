@@ -37,11 +37,10 @@
 
 ## Samples
 
-- The line of <fact>limits:wip-code</fact> reads -1. The limit is invalid. Every new RED below P0 is held. A worker that finds no other free line still takes one. Each run that meets the line names it in its trace note. A RED with the priority P0 is never held.
+- The line of <fact>limits:wip-code</fact> reads -1. The limit is invalid. Every new RED below P0 is held. A worker that finds no other free line still takes one. The runner names the line in the trace note of each run that meets it. A RED with the priority P0 is never held.
 
 <setup>
 
 - `ai-sdlc/setup/tracker.md`
-- `ai-sdlc/repository/setup/pick.md`
 
 </setup>
