@@ -1,9 +1,14 @@
+import path from 'node:path';
 import { err, NamedError, ok } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
-import { exitCodeOf, failLine } from '@better-effect/zf-model';
+import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment, HarnessID } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
+import { instanceHomeOf } from '@better-effect/zf-director';
+import type { GitInput } from '@better-effect/zf-git';
+import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
+import type { BoardInput, TrackerInput } from '@better-effect/zf-tracker-github';
 import { deniedOfFactories } from './cli-harnesses.ts';
 import type { ContributeError } from './cli.ts';
 
@@ -60,4 +65,47 @@ export function phaseOne(input: PhaseOneInput): SyncResult<PhaseOne, ContributeE
     ids: probed.ids,
     plugins: probed.plugins,
   });
+}
+
+export function trackerInputOf(
+  parts: { readonly home: string; readonly mainClone: string; readonly exec: Exec },
+  repository: string,
+  trustedLogins: readonly string[],
+): TrackerInput {
+  return {
+    repository,
+    trustedLogins,
+    command: ['gh'],
+    git: ['git'],
+    mainClone: parts.mainClone,
+    bodyFolder: path.join(parts.home, HOME_FILES.bodies),
+    exec: parts.exec,
+  };
+}
+
+export function boardInputOf(
+  env: BoardInput['env'],
+  repository: string,
+  trustedLogins: readonly string[],
+): BoardInput {
+  return { repository, env, trustedLogins };
+}
+
+export function gitInputOf(
+  parts: { readonly mainClone: string; readonly exec: Exec; readonly env: Environment },
+  repository: string,
+): GitInput {
+  return {
+    mainClone: parts.mainClone,
+    exec: parts.exec,
+    env: parts.env,
+    network: { kind: 'repository', repository },
+  };
+}
+
+export function hostInputOf(
+  parts: Omit<HostConnectInput, 'instance'>,
+  home: string,
+): HostConnectInput {
+  return { ...parts, instance: instanceIDOf(instanceHomeOf(home)) };
 }

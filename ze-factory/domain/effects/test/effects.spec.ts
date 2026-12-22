@@ -550,6 +550,32 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(end).toMatchObject({ kind: 'done', effectsDone: 0 });
     expect(CLAIM_ID).toBe(900);
   });
+
+  it('[EFX-90] a gated push plan in the input changes nothing yet: the push effect pushes HEAD as before (valid)', async () => {
+    const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
+    const planned = {
+      ...bench,
+      input: { ...bench.input, push: { kind: 'gated' as const, sha: SAMPLE_SHA } },
+    };
+    const end = await runBench(planned);
+    expect(end).toMatchObject({ kind: 'done' });
+    expect(planned.git.pushes.map((push) => push.refspec)).toStrictEqual([
+      `HEAD:refs/heads/issue-${String(ISSUE)}`,
+    ]);
+  });
+
+  it('[EFX-91] a nothing-to-push plan in the input changes nothing yet, and the same bench without a plan gives the same end (invalid, exceptional)', async () => {
+    const plain = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
+    const planned = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
+    const withPlan = {
+      ...planned,
+      input: { ...planned.input, push: { kind: 'nothing-to-push' as const } },
+    };
+    expect(await runBench(withPlan)).toStrictEqual(await runBench(plain));
+    expect(withPlan.git.pushes.map((push) => push.refspec)).toStrictEqual(
+      plain.git.pushes.map((push) => push.refspec),
+    );
+  });
 });
 
 function openPull(number: number) {
@@ -564,6 +590,8 @@ function openPull(number: number) {
     mergeState: 'clean',
     branch: `issue-${String(ISSUE)}`,
     headSha: SAMPLE_SHA,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

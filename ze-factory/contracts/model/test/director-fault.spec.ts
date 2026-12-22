@@ -10,6 +10,9 @@ import {
   directorFailuresAfter,
   isDirectorSideCause,
   isDirectorState,
+  isTransientCause,
+  TRANSIENT_CAUSES,
+  TRANSIENT_PREFIXES,
   skipWhyOf,
 } from '../src/index.ts';
 import type { Cooldown } from '../src/index.ts';
@@ -315,5 +318,38 @@ describe('director-fault: unit tests generated from this BDD description: Given 
       false,
       false,
     ]);
+  });
+});
+
+describe('transient causes: unit tests generated from this BDD description: Given the cause of a failed run, When the runner asks whether the cause is transient, Then the causes of an outage, a lost session or a provider wait and the prefixes ownership-unknown and continue-refused are transient, a tool fault of a gate and a model cause are not, and the new causes are director-side', () => {
+  it('[ADDF-30] isTransientCause names outage, rate-limited, died, session-lost, stale and provider-wait, and the prefixes ownership-unknown and continue-refused (valid)', () => {
+    expect(TRANSIENT_CAUSES).toEqual([
+      'outage',
+      'rate-limited',
+      'died',
+      'session-lost',
+      'stale',
+      'provider-wait',
+    ]);
+    expect(TRANSIENT_PREFIXES).toEqual(['ownership-unknown', 'continue-refused']);
+    for (const cause of TRANSIENT_CAUSES) expect(isTransientCause(cause)).toBe(true);
+    expect(isTransientCause('ownership-unknown: outage')).toBe(true);
+    expect(isTransientCause('continue-refused: no run')).toBe(true);
+  });
+
+  it('[ADDF-34] isTransientCause is false for gate-tool-fault, a model cause, an empty text and undefined (invalid)', () => {
+    expect(isTransientCause('gate-tool-fault: preflight: crashed')).toBe(false);
+    expect(isTransientCause('result-invalid')).toBe(false);
+    expect(isTransientCause('')).toBe(false);
+    expect(isTransientCause(undefined)).toBe(false);
+  });
+
+  it('[ADDF-35] isDirectorSideCause is true for continue-refused: x, gate-tool-fault: preflight: x and provider-wait, and false for a cause that only contains those words later (exceptional)', () => {
+    expect(isDirectorSideCause('continue-refused: x')).toBe(true);
+    expect(isDirectorSideCause('gate-tool-fault: preflight: x')).toBe(true);
+    expect(isDirectorSideCause('provider-wait')).toBe(true);
+    expect(isDirectorSideCause('the model said provider-wait')).toBe(false);
+    expect(isDirectorSideCause('see gate-tool-fault: x')).toBe(false);
+    expect(isDirectorSideCause('see continue-refused: x')).toBe(false);
   });
 });

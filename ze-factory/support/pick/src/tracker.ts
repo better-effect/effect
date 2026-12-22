@@ -13,6 +13,8 @@ import { PickError } from './gh-support.ts';
 import type { GhFailure } from './gh-support.ts';
 import { BOARD_MAX_AGE, openCache, statsLine } from './cache.ts';
 import type { Cache } from './cache.ts';
+import { isTrustedAuthor, NO_TRUSTED_LOGINS } from './author-trust.ts';
+import type { AuthorTrust } from './author-trust.ts';
 import { isConflicted } from './model.ts';
 import type { Blocker, Board, Comment, Details, Issue, PullRequest } from './model.ts';
 import type { Sources } from './pick.ts';
@@ -22,8 +24,9 @@ export const PAGE = 'per_page=100';
 export const ISSUE_FIELDS =
   '.[] | select(.pull_request == null) | {number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), updated_at}';
 export const PULL_FIELDS =
-  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at}';
-export const COMMENT_FIELDS = '.[] | {created_at, body: (.body // "")}';
+  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association}';
+export const COMMENT_FIELDS =
+  '.[] | {created_at, updated_at, body: (.body // ""), login: .user.login, author_association}';
 export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
 export const OPEN_STATE = 'open';
 export const CLAIM_FIELDS = '.[].ref';
@@ -117,7 +120,14 @@ function toIssue(row: Row): Issue {
   };
 }
 
-export function toPull(row: Row): PullRequest {
+function trustedOf(row: Row, trust: AuthorTrust): boolean {
+  return isTrustedAuthor(
+    { login: text(row, 'login'), association: text(row, 'author_association') },
+    trust,
+  );
+}
+
+export function toPull(row: Row, trust: AuthorTrust): PullRequest {
   return {
     number: number(row, 'number'),
     draft: row['draft'] === true,
@@ -126,11 +136,18 @@ export function toPull(row: Row): PullRequest {
     body: text(row, 'body'),
     labels: labels(row),
     updatedAt: text(row, 'updated_at'),
+    trusted: trustedOf(row, trust),
   };
 }
 
-function toComment(row: Row): Comment {
-  return { createdAt: text(row, 'created_at'), body: text(row, 'body') };
+function toComment(row: Row, trust: AuthorTrust): Comment {
+  const updatedAt = text(row, 'updated_at');
+  return {
+    createdAt: text(row, 'created_at'),
+    body: text(row, 'body'),
+    trusted: trustedOf(row, trust),
+    ...(updatedAt === '' ? {} : { updatedAt }),
+  };
 }
 
 function toBlocker(row: Row): Blocker {
@@ -146,6 +163,7 @@ export function loadBoard(
   now: number,
   cache: Cache,
   token: string,
+  trust: AuthorTrust,
 ): Op<Board, GhFailure> {
   return op<{ errors: GhFailure }>('load-board')(async (ctx) => {
     const issues = await ctx.use(
@@ -164,7 +182,7 @@ export function loadBoard(
       rowsOf(
         read(
           cache,
-          `${repository}/board-pulls`,
+          `${repository}/board-pulls-v2`,
           BOARD_MAX_AGE,
           `repos/${repository}/pulls?state=open&${PAGE}`,
           PULL_FIELDS,
@@ -188,7 +206,12 @@ export function loadBoard(
         .filter((line) => line.startsWith(CLAIM_PREFIX))
         .map((line) => line.slice(REF_PREFIX.length)),
     );
-    return { issues: issues.map(toIssue), pulls: pulls.map(toPull), claimRefs, now };
+    return {
+      issues: issues.map(toIssue),
+      pulls: pulls.map((row) => toPull(row, trust)),
+      claimRefs,
+      now,
+    };
   });
 }
 
@@ -212,6 +235,7 @@ export function trackerDetails(
   cache: Cache,
   token: string,
   board: Board,
+  trust: AuthorTrust,
 ): Details {
   const updated = updatedTimes(board);
   const blockedBy = new Map(board.issues.map((issue) => [issue.number, issue.blockedBy]));
@@ -222,7 +246,7 @@ export function trackerDetails(
         rowsOf(
           read(
             cache,
-            `${repository}/comments-${String(item)}-${stamp(item)}`,
+            `${repository}/comments-v2-${String(item)}-${stamp(item)}`,
             undefined,
             `repos/${repository}/issues/${String(item)}/comments?${PAGE}`,
             COMMENT_FIELDS,
@@ -230,7 +254,7 @@ export function trackerDetails(
             fresh,
           ),
         ),
-        (found) => found.map(toComment),
+        (found) => found.map((row) => toComment(row, trust)),
       ),
     {
       key: (item, fresh) => `${String(item)}:${stamp(item)}:${String(fresh)}`,
@@ -326,7 +350,9 @@ export function trackerSources(): Sources {
       op<{ errors: GhFailure }>('board')(async (ctx) => {
         token ??= await ctx.use(tokenOf(env, readAuthToken));
         cache ??= openCache(fileStore(cacheFolder()), fresh);
-        const loaded = await ctx.use(loadBoard(repository, ctx.now(), cache, token));
+        const loaded = await ctx.use(
+          loadBoard(repository, ctx.now(), cache, token, NO_TRUSTED_LOGINS),
+        );
         board = loaded;
         return loaded;
       }),
@@ -336,6 +362,7 @@ export function trackerSources(): Sources {
         cache ?? uncached(),
         token ?? '',
         board ?? { issues: [], pulls: [], claimRefs: new Set(), now: 0 },
+        NO_TRUSTED_LOGINS,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
   };

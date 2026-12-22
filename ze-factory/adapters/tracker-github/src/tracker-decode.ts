@@ -1,6 +1,6 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
-import type { Blocker } from '@better-effect/tools-pick';
+import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
   BodyHistory,
@@ -12,14 +12,17 @@ import type {
   QueueState,
   ReviewThread,
   ThreadComment,
-  TrackerComment,
-  TrackerReview,
   FailureClass,
 } from '@better-effect/zf-model';
 import { ExecError, TrackerError } from '@better-effect/zf-model';
 import type { ExecOutput, PullLabels } from '@better-effect/zf-ports';
+import { trustedOf } from './author-decode.ts';
+import { numberField, recordField, textField, textOrEmpty } from './row-fields.ts';
+import type { Row } from './row-fields.ts';
 
-export type Row = Readonly<Record<string, unknown>>;
+export { numberField, textField };
+export type { Row };
+
 export type PullBase = Omit<PullSnapshot, 'checks' | 'reviews' | 'reviewComments'>;
 
 const STATUS_TEXT: Readonly<RegExp> = Object.freeze(/HTTP (\d{3})/u);
@@ -98,25 +101,6 @@ export function classOf(failure: ExecOutput | ExecError, write: boolean): Failur
   return known === 'unrecognized' ? byText(text, write) : known;
 }
 
-export function textField(row: Row, key: string): string | undefined {
-  const value = row[key];
-  return typeof value === 'string' ? value : undefined;
-}
-
-export function numberField(row: Row, key: string): number | undefined {
-  const value = row[key];
-  return typeof value === 'number' ? value : undefined;
-}
-
-function recordField(row: Row, key: string): Row | undefined {
-  const value = row[key];
-  return isRecord(value) ? value : undefined;
-}
-
-function textOrEmpty(row: Row, key: string): string {
-  return textField(row, key) ?? '';
-}
-
 function namesOf(row: Row, key: string, field: string): readonly string[] {
   const value = row[key];
   if (!isArray(value)) return [];
@@ -151,22 +135,6 @@ export function decodeAll<A>(
   return decoded;
 }
 
-export function toComment(row: unknown): TrackerComment | undefined {
-  if (!isRecord(row)) return undefined;
-  const id = numberField(row, 'id');
-  const created = textField(row, 'created_at');
-  if (id === undefined || created === undefined) return undefined;
-  const user = recordField(row, 'user');
-  return {
-    id,
-    url: textOrEmpty(row, 'html_url'),
-    author: user === undefined ? '' : textOrEmpty(user, 'login'),
-    createdAt: created,
-    updatedAt: textField(row, 'updated_at') ?? created,
-    body: textOrEmpty(row, 'body'),
-  };
-}
-
 export function toPullLabels(row: unknown): PullLabels | undefined {
   if (!isRecord(row) || !('pull_request' in row)) return undefined;
   const number = numberField(row, 'number');
@@ -197,12 +165,17 @@ export function toIssue(row: unknown): IssueSnapshot | undefined {
   };
 }
 
+function headRepositoryOf(head: Row | undefined): string {
+  const repo = head === undefined ? undefined : recordField(head, 'repo');
+  return repo === undefined ? '' : textOrEmpty(repo, 'full_name');
+}
+
 function pullState(row: Row): PullBase['state'] {
   if (row['merged'] === true) return 'merged';
   return row['state'] === 'closed' ? 'closed' : 'open';
 }
 
-export function toPull(row: unknown): PullBase | undefined {
+export function toPull(row: unknown, trust: AuthorTrust): PullBase | undefined {
   if (!isRecord(row)) return undefined;
   const number = numberField(row, 'number');
   const head = recordField(row, 'head');
@@ -220,6 +193,8 @@ export function toPull(row: unknown): PullBase | undefined {
     mergeState: textOrEmpty(row, 'mergeable_state'),
     branch,
     headSha,
+    headRepository: headRepositoryOf(head),
+    trusted: trustedOf(row, trust),
   };
 }
 
@@ -313,22 +288,6 @@ export function toBodyHistory(value: unknown): BodyHistory | undefined {
   return edits === undefined
     ? undefined
     : { totalCount: numberField(value, 'totalCount') ?? edits.length, edits };
-}
-
-export function toReview(row: unknown): TrackerReview | undefined {
-  if (!isRecord(row)) return undefined;
-  const id = numberField(row, 'id');
-  if (id === undefined) return undefined;
-  const user = recordField(row, 'user');
-  return {
-    id,
-    author: user === undefined ? '' : textOrEmpty(user, 'login'),
-    state: textOrEmpty(row, 'state'),
-    commitId: textOrEmpty(row, 'commit_id'),
-    body: textOrEmpty(row, 'body'),
-    submittedAt: textOrEmpty(row, 'submitted_at'),
-    url: textOrEmpty(row, 'html_url'),
-  };
 }
 
 function toQueueEvent(row: unknown): QueueEvent | undefined {

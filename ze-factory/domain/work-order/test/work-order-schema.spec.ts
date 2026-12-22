@@ -55,4 +55,18 @@ describe('work-order-schema: unit tests generated from this BDD description: Giv
       orderProblems({ ...sampleOrder(), issue: { number: 'x', title: 't', url: 'u' } }).join(' '),
     ).toContain('#/issue/number');
   });
+
+  it('[ADWS-20] a work order with independence waived passes the schema (valid)', () => {
+    const base = sampleOrder({ state: 'plan-review' });
+    const order = { ...base, facts: { ...base.facts, independence: 'waived' } };
+    expect(orderProblems(order)).toStrictEqual([]);
+    expect(parseWorkOrder(JSON.stringify(order, undefined, 2))).toStrictEqual(order);
+  });
+
+  it('[ADWS-21] a work order with independence none fails the schema with the field named (invalid)', () => {
+    const base = sampleOrder({ state: 'plan-review' });
+    const problems = orderProblems({ ...base, facts: { ...base.facts, independence: 'none' } });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('#/facts/independence: "none" is not one of');
+  });
 });

@@ -43,6 +43,7 @@ function comment(id: number, body: string, at = id): TrackerComment {
     createdAt: `2026-12-18T10:00:0${String(at)}Z`,
     updatedAt: `2026-12-18T10:00:0${String(at)}Z`,
     body,
+    trusted: true,
   };
 }
 

@@ -64,5 +64,13 @@
   "selfPaths": ["ze-factory"],
   "heavyQueue": { "width": 1, "shortWidth": 1, "longGates": ["preflight"], "slowWaitMinutes": 10 },
   "healMainClone": false,
-  "sandboxWorkOrders": false
+  "sandboxWorkOrders": false,
+  "trustedLogins": [],
+  "preflight": ["pnpm", "preflight"],
+  "frozenPaths": [
+    "(^|/)(fixtures|fixture|__snapshots__)/",
+    "(^|/)(?<!^packages/)test/",
+    "\\.spec\\.ts$",
+    "^tools/lint-fixtures/"
+  ]
 }

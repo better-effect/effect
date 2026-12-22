@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
 import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
 import { CLEAN_ROOM, WORKTREE, gate } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
@@ -14,6 +15,8 @@ const MAIN_COMMANDS = {
     'packages',
   ],
   cacheFolder: '.nx/cache',
+  preflight: DEFAULT_PREFLIGHT,
+  frozenPaths: DEFAULT_FROZEN_PATHS,
 } as const;
 const REFUSAL_CAUSE =
   'gate-output: clean-room refused the command line of the agent-director (unknown option: --size)';

@@ -93,6 +93,7 @@ export function claimComment(id = CLAIM_ID, owner = SAMPLE_RUN, stage = 'plan'):
     createdAt: '2026-12-18T09:59:00Z',
     updatedAt: '2026-12-18T09:59:00Z',
     body: `CLAIM stage=${stage} worker=${SAMPLE_AGENT} model=${SAMPLE_MODEL} lease-until=2026-12-18T10:30:00Z step=x head=none run=${owner}`,
+    trusted: true,
   };
 }
 

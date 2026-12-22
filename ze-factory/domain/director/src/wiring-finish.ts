@@ -117,6 +117,8 @@ export function finishDepsOf(
       redScope: c.plan.config.redScope,
       cleanRoom: c.plan.config.cleanRoom,
       cacheFolder: c.plan.config.nxCacheFolder,
+      preflight: c.plan.config.preflight,
+      frozenPaths: c.plan.config.frozenPaths,
     },
     selfCheckCommand: ['node', c.deps.tools.worker],
     processFolder: c.plan.config.processFolder,

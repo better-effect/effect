@@ -24,6 +24,7 @@ export interface Claimed {
 export interface ClaimTick {
   readonly claimed: readonly Claimed[];
   readonly idle: readonly string[];
+  readonly resumed: readonly string[];
   readonly boardFailure: FailureClass | 'pick' | undefined;
   readonly fatal: 'credentials-lost' | 'permission-denied' | undefined;
 }

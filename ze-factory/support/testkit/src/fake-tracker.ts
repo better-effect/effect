@@ -16,7 +16,14 @@ import { bench } from './fake-bench.ts';
 import type { Call, Hook } from './fake-bench.ts';
 import { fakeReviewMethods } from './fake-review-methods.ts';
 import type { ReviewSeed } from './fake-review-methods.ts';
-import { READS, fault, notFound, pullLabelBook } from './fake-tracker-parts.ts';
+import {
+  READS,
+  fault,
+  notFound,
+  ownComment,
+  ownReview,
+  pullLabelBook,
+} from './fake-tracker-parts.ts';
 
 export interface TrackerSeed extends ReviewSeed {
   readonly repository: string;
@@ -109,7 +116,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
     commentCount += 1;
     const url = `https://github.com/${seed.repository}/issues/${String(n)}#issuecomment-${String(id)}`;
     const at = now();
-    addComment(n, { id, url, author: seed.login, createdAt: at, updatedAt: at, body });
+    addComment(n, ownComment({ id, url, author: seed.login, at, body }));
     return { id, url };
   };
   const findComment = (id: number): { n: number; comment: TrackerComment } | undefined => {
@@ -260,6 +267,8 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
             mergeable: 'MERGEABLE',
             mergeState: 'clean',
             branch: input.branch,
+            headRepository: seed.repository,
+            trusted: true,
             headSha: 'f'.repeat(40),
             checks: [],
             reviews: [],
@@ -288,15 +297,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           patchPull(pr, {
             reviews: [
               ...pull.reviews,
-              {
-                id,
-                author: seed.login,
-                state: 'COMMENTED',
-                commitId: pull.headSha,
-                body: reviewJSON,
-                submittedAt: now(),
-                url: `${pull.url}#pullrequestreview-${String(id)}`,
-              },
+              ownReview({ id, author: seed.login, pull, body: reviewJSON, at: now() }),
             ],
           });
         }),

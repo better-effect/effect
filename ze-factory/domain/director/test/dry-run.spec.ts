@@ -134,4 +134,25 @@ describe('dry-run: unit tests generated from this BDD description: Given a board
   it('[ADDR-09] the plan stays a plan: samplePlan has no dry-run flag by default', () => {
     expect(samplePlan().flags.dryRun).toBe(false);
   });
+
+  it('[ADLP-91] the dry run reads the board with the trusted logins of the plan config (valid)', async () => {
+    const rig = candidateRig({ issues: [redIssue(7)] });
+    const parts = testDeps({ steps: quietSteps(), texts: TEXTS });
+    const seen: (readonly string[])[] = [];
+    const deps: LoopDeps = {
+      ...parts.deps,
+      board: (_repository, trustedLogins) => {
+        seen.push(trustedLogins);
+        return rig.ports.source;
+      },
+    };
+    const plan = {
+      ...parts.plan,
+      flags: sampleFlags({ dryRun: true }),
+      config: sampleConfig({ trustedLogins: ['octo-bot'] }),
+    };
+    const result = await run(runDryRun(plan, deps), {}, { clock: parts.clock });
+    expect(result.kind).toBe('ok');
+    expect(seen).toStrictEqual([['octo-bot']]);
+  });
 });

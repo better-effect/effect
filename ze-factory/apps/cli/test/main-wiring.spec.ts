@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
@@ -5,6 +6,7 @@ import {
   CheckFailed,
   Declined,
   DirectorRunning,
+  instanceIDOf,
   StateError,
   UsageError,
 } from '@better-effect/zf-model';
@@ -12,7 +14,17 @@ import type { DeniedVariables } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import { HARNESSES, probeHost } from '@better-effect/zf-registry';
 import { pluginsOf, selectFactories } from '../src/cli-harnesses.ts';
-import { ContributeExit, lineOf, NO_SCRATCH, phaseOne, toExit } from '../src/main-wiring.ts';
+import {
+  boardInputOf,
+  ContributeExit,
+  gitInputOf,
+  hostInputOf,
+  lineOf,
+  NO_SCRATCH,
+  phaseOne,
+  toExit,
+  trackerInputOf,
+} from '../src/main-wiring.ts';
 
 const PI_DENIED: DeniedVariables = { names: ['PI_SESSION'], prefixes: ['PI_'] };
 const OWL_DENIED: DeniedVariables = { names: ['OWL_HOME'], prefixes: ['OWL_'] };
@@ -166,5 +178,61 @@ describe('main wiring: unit tests generated from this BDD description: Given the
     ).toMatchObject({ code: 5, line: 'contribute: an agent-director already runs' });
     expect(lineOf(new Declined({ message: 'x' }))).toBe('');
     expect(NO_SCRATCH).toBe('scratch');
+  });
+});
+
+describe('main wiring of the trusted logins: unit tests generated from this BDD description: Given the home, the main clone, the exec and the trusted logins of the config, When the start builds the input of the tracker and of the pick board, Then both inputs carry the trusted logins unchanged and the rest of the input keeps its present values', () => {
+  it('[ZFC-10] trackerInputOf puts the trusted logins of the config into the tracker input (valid)', () => {
+    const input = trackerInputOf(
+      { home: '/home/octo/.better-effect', mainClone: '/work/effect', exec: REAL_EXEC },
+      'octo/repo',
+      ['octo-bot', 'dev2'],
+    );
+    expect(input).toStrictEqual({
+      repository: 'octo/repo',
+      trustedLogins: ['octo-bot', 'dev2'],
+      command: ['gh'],
+      git: ['git'],
+      mainClone: '/work/effect',
+      bodyFolder: '/home/octo/.better-effect/bodies',
+      exec: REAL_EXEC,
+    });
+    expect(
+      trackerInputOf({ home: '/h', mainClone: '/m', exec: REAL_EXEC }, 'a/b', []).trustedLogins,
+    ).toStrictEqual([]);
+  });
+
+  it('[ZFC-11] boardInputOf puts the trusted logins into the board input (valid)', () => {
+    expect(boardInputOf({ GH_TOKEN: 'abc' }, 'octo/repo', ['octo-bot'])).toStrictEqual({
+      repository: 'octo/repo',
+      env: { GH_TOKEN: 'abc' },
+      trustedLogins: ['octo-bot'],
+    });
+    expect(boardInputOf({}, 'octo/repo', []).trustedLogins).toStrictEqual([]);
+  });
+
+  it('[ZFC-12] the git input of a start names the repository network and the base environment (valid)', () => {
+    const base = { PATH: '/bin', GH_TOKEN: undefined };
+    expect(
+      gitInputOf({ mainClone: '/work/effect', exec: REAL_EXEC, env: base }, 'octo/repo'),
+    ).toStrictEqual({
+      mainClone: '/work/effect',
+      exec: REAL_EXEC,
+      env: base,
+      network: { kind: 'repository', repository: 'octo/repo' },
+    });
+  });
+
+  it('[ZFC-13] the host input carries the instance of the home, the same for a relative and an absolute spelling (valid, exceptional)', () => {
+    const parts = { command: ['hc'], exec: REAL_EXEC, harnessOf: () => undefined };
+    const absolute = hostInputOf(parts, '/home/octo/.agent-director');
+    expect(absolute).toStrictEqual({
+      ...parts,
+      instance: instanceIDOf('/home/octo/.agent-director'),
+    });
+    expect(hostInputOf(parts, 'state/home').instance).toBe(
+      instanceIDOf(path.resolve('state/home')),
+    );
+    expect(hostInputOf(parts, '/data/other').instance).not.toBe(absolute.instance);
   });
 });

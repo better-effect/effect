@@ -97,11 +97,14 @@ export interface PullRequest {
   readonly body: string;
   readonly labels?: readonly string[];
   readonly updatedAt?: string;
+  readonly trusted: boolean;
 }
 
 export interface Comment {
   readonly createdAt: string;
   readonly body: string;
+  readonly trusted: boolean;
+  readonly updatedAt?: string;
 }
 
 export interface Board {

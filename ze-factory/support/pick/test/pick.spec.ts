@@ -20,7 +20,8 @@ import {
   vendorOf,
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
-import { PULL_FIELDS, toPull, trackerDetails } from '../src/tracker.ts';
+import { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
+import { COMMENT_FIELDS, loadBoard, PULL_FIELDS, toPull, trackerDetails } from '../src/tracker.ts';
 import { BOARD_MAX_AGE } from '../src/cache.ts';
 import { PickError } from '../src/gh-support.ts';
 import type {
@@ -75,6 +76,7 @@ function pull(number: number, issueNumber: number, draft = false): PullRequest {
     branch: `issue-${String(issueNumber)}`,
     headSha: `sha-${String(number)}`,
     body: `Closes #${String(issueNumber)}`,
+    trusted: true,
   };
 }
 
@@ -122,7 +124,7 @@ function details(
 }
 
 function said(createdAt: string, body: string): Comment {
-  return { createdAt, body };
+  return { createdAt, body, trusted: true };
 }
 
 const numbers = (picked: readonly { number: number }[]): readonly number[] =>
@@ -466,7 +468,7 @@ describe('pick', () => {
     const cachedKey = 'better-effect/effect/merge-state-20-sha-20';
     const empty = board([]);
     const conflictedOf = (cache: Cache): Details['conflicted'] =>
-      trackerDetails('better-effect/effect', cache, 'token', empty).conflicted;
+      trackerDetails('better-effect/effect', cache, 'token', empty, NO_TRUSTED_LOGINS).conflicted;
     const readConflict = async (cache: Cache): Promise<boolean | undefined> => {
       const read = conflictedOf(cache);
       return read === undefined ? undefined : valueOf(await runOp(read(pullOfIssue)));
@@ -734,16 +736,30 @@ describe('pick', () => {
       return { cache, keys };
     }
     const same = recording([resolved(rowLine)]);
-    const fetched = trackerDetails('better-effect/effect', same.cache, 'token', found);
+    const fetched = trackerDetails(
+      'better-effect/effect',
+      same.cache,
+      'token',
+      found,
+      NO_TRUSTED_LOGINS,
+    );
     const first = valueOf(await runOp(fetched.comments(1, undefined)));
-    expect(first).toStrictEqual([{ createdAt: '2026-12-12T19:00:00Z', body: 'hello' }]);
+    expect(first).toStrictEqual([
+      { createdAt: '2026-12-12T19:00:00Z', body: 'hello', trusted: false },
+    ]);
     expect(valueOf(await runOp(fetched.comments(1, undefined)))).toStrictEqual(first);
     expect(same.keys).toHaveLength(1);
     valueOf(await runOp(fetched.comments(1, undefined, true)));
     expect(same.keys).toHaveLength(2);
 
     const flaky = recording([failing('gh api: HTTP 502'), resolved(rowLine)]);
-    const again = trackerDetails('better-effect/effect', flaky.cache, 'token', found);
+    const again = trackerDetails(
+      'better-effect/effect',
+      flaky.cache,
+      'token',
+      found,
+      NO_TRUSTED_LOGINS,
+    );
     expect(valueOf(await runOp(again.comments(1, undefined)))).toStrictEqual([]);
     expect(valueOf(await runOp(again.comments(1, undefined)))).toHaveLength(1);
     expect(flaky.keys).toHaveLength(2);
@@ -754,6 +770,7 @@ describe('pick', () => {
       merge.cache,
       'token',
       found,
+      NO_TRUSTED_LOGINS,
     ).conflicted;
     expect(conflicts).toBeTypeOf('function');
     if (conflicts === undefined) return;
@@ -859,6 +876,7 @@ function eligiblePull(number: number, issueNumber: number): PullRequest {
     branch: `issue-${String(issueNumber)}`,
     headSha: `sha-${String(number)}`,
     body: `Closes #${String(issueNumber)}`,
+    trusted: true,
   };
 }
 
@@ -919,12 +937,30 @@ describe('pick eligibility', () => {
       [
         1,
         [
-          { createdAt: '2026-12-15T17:49:34Z', body: OLD_CLAIM },
-          { createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE },
+          { createdAt: '2026-12-15T17:49:34Z', body: OLD_CLAIM, trusted: true },
+          { createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE, trusted: true },
         ],
       ],
-      [2, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE.replace('plan', 'red') }]],
-      [3, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE.replace('plan', 'green') }]],
+      [
+        2,
+        [
+          {
+            createdAt: '2026-12-15T17:55:07Z',
+            body: BLOCKED_RELEASE.replace('plan', 'red'),
+            trusted: true,
+          },
+        ],
+      ],
+      [
+        3,
+        [
+          {
+            createdAt: '2026-12-15T17:55:07Z',
+            body: BLOCKED_RELEASE.replace('plan', 'green'),
+            trusted: true,
+          },
+        ],
+      ],
     ]);
     const blockers = new Map<number, readonly Blocker[]>([
       [1, [CLOSED_DECISION, OPEN_DECISION]],
@@ -943,17 +979,18 @@ describe('pick eligibility', () => {
       eligibleIssue(3, ['stage:plan'], '', 1),
       eligibleIssue(4, ['stage:plan'], '', 1),
     ];
-    const release = { createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE };
+    const release = { createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE, trusted: true };
     const comments = new Map<number, readonly Comment[]>([
       [1, [release]],
       [2, [release]],
-      [3, [release, { createdAt: '2026-12-15T18:00:00Z', body: OLD_CLAIM }]],
+      [3, [release, { createdAt: '2026-12-15T18:00:00Z', body: OLD_CLAIM, trusted: true }]],
       [
         4,
         [
           {
             createdAt: '2026-12-15T17:55:07Z',
             body: BLOCKED_RELEASE.replace('blocked', 'stopped'),
+            trusted: true,
           },
         ],
       ],
@@ -978,8 +1015,17 @@ describe('pick eligibility', () => {
       eligibleIssue(6, ['stage:plan-review', 'priority:P2'], '', 0, '2026-12-10'),
     ];
     const comments = new Map<number, readonly Comment[]>([
-      [1, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE }]],
-      [2, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE.replace('plan', 'green') }]],
+      [1, [{ createdAt: '2026-12-15T17:55:07Z', body: BLOCKED_RELEASE, trusted: true }]],
+      [
+        2,
+        [
+          {
+            createdAt: '2026-12-15T17:55:07Z',
+            body: BLOCKED_RELEASE.replace('plan', 'green'),
+            trusted: true,
+          },
+        ],
+      ],
     ]);
     const blockers = new Map<number, readonly Blocker[]>([
       [1, [OPEN_DECISION]],
@@ -1056,10 +1102,146 @@ describe('pick eligibility', () => {
       body: 'Closes #7',
       updated_at: 'x',
     };
-    expect(toPull({ ...row, labels: ['stage:red', 'scope:tools'] }).labels).toStrictEqual([
-      'stage:red',
-      'scope:tools',
+    expect(
+      toPull({ ...row, labels: ['stage:red', 'scope:tools'] }, NO_TRUSTED_LOGINS).labels,
+    ).toStrictEqual(['stage:red', 'scope:tools']);
+    expect(toPull(row, NO_TRUSTED_LOGINS).labels).toStrictEqual([]);
+  });
+});
+
+function answering(answers: Readonly<Record<string, string>>): {
+  readonly cache: Cache;
+  readonly keys: string[];
+} {
+  const keys: string[] = [];
+  const cache: Cache = {
+    remember: (key) => {
+      keys.push(key);
+      return resolved(answers[key] ?? '');
+    },
+    stats: () => ({ hits: 0, calls: keys.length }),
+  };
+  return { cache, keys };
+}
+
+const BOT_PULL = JSON.stringify({
+  number: 9,
+  draft: false,
+  branch: 'issue-7',
+  sha: 'a',
+  body: 'Closes #7',
+  updated_at: '2026-12-12T19:00:00Z',
+  login: 'octo-bot',
+  author_association: 'NONE',
+});
+const BOT_COMMENT = JSON.stringify({
+  created_at: '2026-12-12T19:00:00Z',
+  updated_at: '2026-12-12T19:30:00Z',
+  body: 'VERDICT: APPROVED',
+  login: 'octo-bot',
+  author_association: 'NONE',
+});
+
+describe('trusted authors in the pick: unit tests generated from this BDD description: Given the pull and comment rows of GitHub with the login and the author association, When the pick loads the board and the details, Then each pull and comment says whether its author is trusted, a comment keeps its update time, the cache keys are of version 2, and a row of the old shape or with no association reads as untrusted', () => {
+  it('[PKG-10] loadBoard and the comment details decode author_association, login and updated_at, and read the v2 cache keys (valid)', async () => {
+    const repository = 'better-effect/effect';
+    const member = JSON.stringify({ ...JSON.parse(BOT_PULL), author_association: 'MEMBER' });
+    const stub = answering({
+      [`${repository}/board-pulls-v2`]: member,
+      [`${repository}/comments-v2-9-2026-12-12T19:00:00Z`]: BOT_COMMENT,
+    });
+    const loaded = valueOf(await runOp(loadBoard(repository, 5, stub.cache, 'token', TRUST)));
+    expect(loaded.pulls).toStrictEqual([
+      {
+        number: 9,
+        draft: false,
+        branch: 'issue-7',
+        headSha: 'a',
+        body: 'Closes #7',
+        labels: [],
+        updatedAt: '2026-12-12T19:00:00Z',
+        trusted: true,
+      },
     ]);
-    expect(toPull(row).labels).toStrictEqual([]);
+    expect(stub.keys).toStrictEqual([
+      `${repository}/board-issues`,
+      `${repository}/board-pulls-v2`,
+      `${repository}/board-claims`,
+    ]);
+    const read = trackerDetails(repository, stub.cache, 'token', loaded, TRUST);
+    expect(valueOf(await runOp(read.comments(9, undefined)))).toStrictEqual([
+      {
+        createdAt: '2026-12-12T19:00:00Z',
+        updatedAt: '2026-12-12T19:30:00Z',
+        body: 'VERDICT: APPROVED',
+        trusted: true,
+      },
+    ]);
+    expect(stub.keys.at(-1)).toBe(`${repository}/comments-v2-9-2026-12-12T19:00:00Z`);
+    expect(PULL_FIELDS).toContain('login: .user.login, author_association');
+    expect(COMMENT_FIELDS).toContain('updated_at');
+    expect(COMMENT_FIELDS).toContain('login: .user.login, author_association');
+  });
+
+  it('[PKG-11] a cache row under the old key is not read, and a v2 row with no association reads as untrusted (exceptional)', async () => {
+    const repository = 'better-effect/effect';
+    const oldRow = JSON.stringify({ ...JSON.parse(BOT_PULL), login: 'alice' });
+    const bare = JSON.stringify({ number: 9, draft: false, branch: 'b', sha: 's', body: '' });
+    const stub = answering({
+      [`${repository}/board-pulls`]: oldRow,
+      [`${repository}/board-pulls-v2`]: bare,
+    });
+    const loaded = valueOf(await runOp(loadBoard(repository, 5, stub.cache, 'token', TRUST)));
+    expect(stub.keys).not.toContain(`${repository}/board-pulls`);
+    expect(loaded.pulls.map((each) => each.trusted)).toStrictEqual([false]);
+    const board9 = board([], [pull(9, 7)]);
+    const noTrusted = answering({
+      [`${repository}/comments-v2-9-`]: JSON.stringify({ created_at: 'x', body: 'b' }),
+    });
+    const read = trackerDetails(repository, noTrusted.cache, 'token', board9, TRUST);
+    expect(valueOf(await runOp(read.comments(9, undefined)))).toStrictEqual([
+      { createdAt: 'x', body: 'b', trusted: false },
+    ]);
+  });
+
+  it('[PKG-13] the pick CLI sources list no trusted login, so a NONE author of a login that a config lists stays untrusted there (invalid)', async () => {
+    const repository = 'better-effect/effect';
+    const stub = answering({ [`${repository}/board-pulls-v2`]: BOT_PULL });
+    const plain = valueOf(
+      await runOp(loadBoard(repository, 5, stub.cache, 'token', NO_TRUSTED_LOGINS)),
+    );
+    expect(plain.pulls.map((each) => each.trusted)).toStrictEqual([false]);
+    const listed = valueOf(await runOp(loadBoard(repository, 5, stub.cache, 'token', TRUST)));
+    expect(listed.pulls.map((each) => each.trusted)).toStrictEqual([true]);
+  });
+});
+
+const TRUST = Object.freeze({ trustedLogins: Object.freeze(['Octo-Bot', 'dev2']) });
+
+describe('author-trust: unit tests generated from this BDD description: Given the login and the author association of a comment, a review or a pull request and the trusted logins of the config, When the runner asks whether the author is trusted, Then the associations OWNER, MEMBER and COLLABORATOR and every listed login in any case are trusted, every other author is not, and an empty login is never trusted', () => {
+  it('[PK-60] the associations of the team and a login of the config in another case are trusted (valid)', () => {
+    expect(TRUSTED_ASSOCIATIONS).toEqual(['OWNER', 'MEMBER', 'COLLABORATOR']);
+    for (const association of TRUSTED_ASSOCIATIONS)
+      expect(isTrustedAuthor({ login: 'someone', association }, NO_TRUSTED_LOGINS)).toBe(true);
+    expect(isTrustedAuthor({ login: 'member', association: 'member' }, NO_TRUSTED_LOGINS)).toBe(
+      true,
+    );
+    expect(isTrustedAuthor({ login: 'octo-bot', association: 'NONE' }, TRUST)).toBe(true);
+    expect(isTrustedAuthor({ login: 'DEV2', association: 'NONE' }, TRUST)).toBe(true);
+  });
+
+  it('[PK-61] an outsider, a contributor, an unknown association and an unlisted login are not trusted (invalid)', () => {
+    for (const association of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'MANNEQUIN', ''])
+      expect(isTrustedAuthor({ login: 'someone', association }, TRUST)).toBe(false);
+    expect(isTrustedAuthor({ login: 'octo', association: 'NONE' }, TRUST)).toBe(false);
+    expect(isTrustedAuthor({ login: 'octo-bot-2', association: 'NONE' }, TRUST)).toBe(false);
+  });
+
+  it('[PK-62] an empty login is never trusted, even with the association of a member or a blank entry in the list (exceptional)', () => {
+    expect(isTrustedAuthor({ login: '', association: 'OWNER' }, NO_TRUSTED_LOGINS)).toBe(false);
+    expect(
+      isTrustedAuthor({ login: '', association: 'NONE' }, { trustedLogins: Object.freeze(['']) }),
+    ).toBe(false);
+    expect(NO_TRUSTED_LOGINS.trustedLogins).toEqual([]);
   });
 });

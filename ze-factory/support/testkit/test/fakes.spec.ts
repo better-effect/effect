@@ -6,14 +6,16 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { fakeClock, panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
 import type { CoreError } from '@better-effect/zf-model';
-import { TrackerError } from '@better-effect/zf-model';
+import { CORE_CODES, CORE_LABELS, TrackerError } from '@better-effect/zf-model';
 import {
   FAKE_SHA,
+  FAKE_TREE,
   fakeFiles,
   fakeGit,
   fakePrompter,
   fakeExec,
   fakeLog,
+  fakeSessionHost,
   fakeSignals,
   fakeTracker,
   sampleState,
@@ -239,6 +241,82 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     signals.send('SIGTERM');
     expect(signals.counts()).toStrictEqual({ sigint: 1, sigterm: 1 });
   });
+
+  it('[ADFK-30] a fake host with an instance labels a terminal that it opens with that instance (valid)', async () => {
+    const host = fakeSessionHost({ instance: 'inst-a' });
+    await value(host.open({ name: 'work', cwd: '/w', shell: 'zsh', where: 'here' }));
+    expect(host.labelsOf('work')?.[CORE_LABELS.instance]).toBe('inst-a');
+  });
+
+  it('[ADFK-31] a fake host refuses a terminal of another instance with notOurs and keeps it unchanged (invalid)', async () => {
+    const host = fakeSessionHost({
+      instance: 'inst-a',
+      terminals: [{ name: 'other', instance: 'inst-b' }],
+    });
+    expect(await failure(host.send('other', 'hi'))).toBe(CORE_CODES.notOurs);
+    expect(await failure(host.label('other', { x: 'y' }))).toBe(CORE_CODES.notOurs);
+    expect(host.labelsOf('other')?.[CORE_LABELS.instance]).toBe('inst-b');
+  });
+
+  it('[ADFK-32] a fake host accepts a terminal without an instance label once and labels it, and a host without an instance checks nothing (exceptional)', async () => {
+    const host = fakeSessionHost({ instance: 'inst-a', terminals: [{ name: 'old' }] });
+    expect(host.labelsOf('old')?.[CORE_LABELS.instance]).toBeUndefined();
+    await value(host.send('old', 'hi'));
+    expect(host.labelsOf('old')?.[CORE_LABELS.instance]).toBe('inst-a');
+    const free = fakeSessionHost({ terminals: [{ name: 'any', instance: 'inst-z' }] });
+    await value(free.send('any', 'hi'));
+    expect(free.labelsOf('any')?.[CORE_LABELS.instance]).toBe('inst-z');
+  });
+
+  it('[ADFK-43] the fake git records a sha push and moves the remote head of the branch (valid)', async () => {
+    const git = fakeGit({ remote: { 'issue-7': 'c'.repeat(40) } });
+    const sha = 'd'.repeat(40);
+    await value(git.pushSha({ sha, branch: 'issue-7' }));
+    expect(git.shaPushes).toStrictEqual([{ sha, branch: 'issue-7' }]);
+    expect(await value(git.remoteHead('issue-7'))).toBe(sha);
+    expect(await value(git.revParse('issue-7'))).toBe(sha);
+    expect(await value(git.remoteHead('issue-8'))).toBeUndefined();
+  });
+
+  it('[ADFK-44] the fake git answers a seeded merge check, a seeded commit list and seeded config findings, and the defaults clean, [] and [] (valid)', async () => {
+    const conflict = { kind: 'conflict', tree: 'e'.repeat(40), files: ['a.ts'] } as const;
+    const git = fakeGit({
+      mergeChecks: { 'HEAD|origin/issue-7': conflict },
+      commitLists: { '/main|origin/issue-7|HEAD,origin/main|true': ['f'.repeat(40)] },
+      configFindings: { '/w/a': [{ scope: 'local', key: 'core.fsmonitor' }] },
+    });
+    expect(await value(git.mergeCheck('HEAD', 'origin/issue-7'))).toStrictEqual(conflict);
+    expect(await value(git.mergeCheck('HEAD', 'origin/other'))).toStrictEqual({
+      kind: 'clean',
+      tree: FAKE_TREE,
+    });
+    const range = { include: 'origin/issue-7', exclude: ['HEAD', 'origin/main'], noMerges: true };
+    expect(await value(git.listCommits('/main', range))).toStrictEqual(['f'.repeat(40)]);
+    expect(await value(git.listCommits('/main', { ...range, noMerges: false }))).toStrictEqual([]);
+    expect(await value(git.configFindings('/w/a'))).toStrictEqual([
+      { scope: 'local', key: 'core.fsmonitor' },
+    ]);
+    expect(await value(git.configFindings('/w/b'))).toStrictEqual([]);
+  });
+
+  it('[ADFK-45] failNext of pushSha with a message gives that message and the stderr (invalid)', async () => {
+    const git = fakeGit();
+    git.failNext('pushSha', 'remote: denied', 'push refused');
+    const result = await go(git.pushSha({ sha: 'a'.repeat(40), branch: 'issue-7' }));
+    expect(result.kind === 'failure' ? result.error.message : result.kind).toBe('push refused');
+    expect(result.kind === 'failure' ? result.error.stderr : '').toBe('remote: denied');
+    expect(git.shaPushes).toStrictEqual([]);
+  });
+
+  it('[ADFK-46] failNext with no message keeps the text fake <method> failed (exceptional)', async () => {
+    const git = fakeGit();
+    git.failNext('fetch', 'cannot lock ref');
+    const result = await go(git.fetch());
+    expect(result.kind === 'failure' ? result.error.message : result.kind).toBe(
+      'fake fetch failed',
+    );
+    expect(result.kind === 'failure' ? result.error.stderr : '').toBe('cannot lock ref');
+  });
 });
 
 describe('stub command: unit tests generated from this BDD description: Given a stub executable with rules, When it is called, Then it prints by the first matching prefix, records the calls and answers 127 with no rule', () => {
@@ -277,5 +355,54 @@ describe('stub command: unit tests generated from this BDD description: Given a 
     const answer = call(stub.command, ['unknown', 'x']);
     expect(answer.status).toBe(127);
     expect(answer.stderr).toContain('unknown');
+  });
+
+  it('[ADFK-40] the fake run folder reads a seeded file as text with its size (valid)', async () => {
+    const files = fakeFiles();
+    await value(files.runs.write('/run/a', 'result.json', 'héllo'));
+    expect(await value(files.runs.readSafe('/run/a', 'result.json', 1024))).toStrictEqual({
+      kind: 'text',
+      text: 'héllo',
+      size: 6,
+    });
+  });
+
+  it('[ADFK-41] the fake run folder refuses a seeded link, a seeded fifo, a file over the cap and a name with .. (invalid)', async () => {
+    const files = fakeFiles({
+      special: { '/run/a/link.json': 'link', '/run/a/pipe.json': 'fifo' },
+    });
+    for (const name of ['link.json', 'pipe.json', 'big.json']) {
+      await value(files.runs.write('/run/a', name, '0123456789'));
+    }
+    expect(await value(files.runs.readSafe('/run/a', 'link.json', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'link',
+    });
+    expect(await value(files.runs.readSafe('/run/a', 'pipe.json', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'not-regular',
+    });
+    expect(await value(files.runs.readSafe('/run/a', 'big.json', 9))).toStrictEqual({
+      kind: 'refused',
+      why: 'too-large',
+    });
+    expect(await value(files.runs.readSafe('/run/a', '../secret.json', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'outside',
+    });
+    expect(await value(files.runs.readSafe('/run/a', '/etc/passwd', 1024))).toStrictEqual({
+      kind: 'refused',
+      why: 'outside',
+    });
+  });
+
+  it('[ADFK-42] the fake run folder gives missing for an absent file, and the fake exec records a hang input (exceptional)', async () => {
+    const files = fakeFiles();
+    expect(await value(files.runs.readSafe('/run/a', 'nothing.json', 1024))).toStrictEqual({
+      kind: 'missing',
+    });
+    const exec = fakeExec([{ match: ['sleep'], output: { stdout: '' } }]);
+    await value(exec({ command: 'sleep', args: ['1'], timeout: 5000, hang: { checkMs: 300 } }));
+    expect(exec.calls[0]?.hang).toStrictEqual({ checkMs: 300 });
   });
 });

@@ -94,6 +94,7 @@ function seededComment(): TrackerComment {
     createdAt: '2026-12-21T09:00:00Z',
     updatedAt: '2026-12-21T09:00:00Z',
     body: 'CONTRIBUTE START 2026-12-21T09:00:00Z start=octo/mbp@20261221T090000Z login=octo machine=mbp prefix=mbp slots=mbp-worker-1:claude:claude-sonnet-5-5',
+    trusted: true,
   };
 }
 

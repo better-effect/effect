@@ -103,7 +103,7 @@ function claimOnce(...claims: readonly Claimed[]): Steps['claimForFreeSlots'] {
   return () => {
     const claimed = given ? [] : claims;
     given = true;
-    return done({ claimed, idle: [], boardFailure: undefined, fatal: undefined });
+    return done({ claimed, idle: [], resumed: [], boardFailure: undefined, fatal: undefined });
   };
 }
 
@@ -587,7 +587,13 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
         }),
       claimForFreeSlots: (input) => {
         excluded.push(input.exclude);
-        return done({ claimed: [], idle: [], boardFailure: undefined, fatal: undefined });
+        return done({
+          claimed: [],
+          idle: [],
+          resumed: [],
+          boardFailure: undefined,
+          fatal: undefined,
+        });
       },
     });
     const driven = drive(parts);
@@ -1045,5 +1051,27 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(order).toHaveLength(afterEnd);
     expect(order.at(-1)).toBe('end');
     expect(order.filter((word) => word === 'end')).toHaveLength(1);
+  });
+
+  it('[ADLP-90] the loop builds its tracker with the trusted logins of the plan config (valid)', async () => {
+    const parts = testDeps({
+      steps: quietSteps(),
+      texts: TEXTS,
+      plan: { config: sampleConfig({ trustedLogins: ['octo-bot', 'dev2'] }) },
+    });
+    const seen: (readonly string[])[] = [];
+    const deps = {
+      ...parts.deps,
+      tracker: (_repository: string, trustedLogins: readonly string[]) => {
+        seen.push(trustedLogins);
+        return parts.tracker;
+      },
+    };
+    const driven = drive({ ...parts, deps });
+    expect(await driven.until(() => seen.length > 0)).toBe(true);
+    expect(seen[0]).toStrictEqual(['octo-bot', 'dev2']);
+    parts.signals.send('SIGINT');
+    expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
+    await driven.settled;
   });
 });

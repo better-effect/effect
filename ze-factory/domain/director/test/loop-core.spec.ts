@@ -61,6 +61,7 @@ function claimWhen(open: () => boolean, claimed: Claimed): Steps['claimForFreeSl
     return done({
       claimed: now ? [claimed] : [],
       idle: [],
+      resumed: [],
       boardFailure: undefined,
       fatal: undefined,
     });

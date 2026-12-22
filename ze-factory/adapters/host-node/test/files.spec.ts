@@ -292,4 +292,14 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     }
     expect(existsSync(copy)).toBe(false);
   });
+
+  it('[ADF-91] readSafe of the host run folder fails with not-built: readSafe and names the file (exceptional)', async () => {
+    const files = filesOf();
+    const dir = path.join(folder, 'run');
+    const error = errorOf(await runOp(files.runs.readSafe(dir, 'result.json', 1024)));
+    expect(error).toBeInstanceOf(StateError);
+    expect(error.message).toBe('not-built: readSafe');
+    expect(error.file).toBe(path.join(dir, 'result.json'));
+    expect(error.problems).toStrictEqual(['not-built']);
+  });
 });

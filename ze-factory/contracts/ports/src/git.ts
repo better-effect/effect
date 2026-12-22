@@ -28,6 +28,22 @@ export type WorktreeAdd =
   | { readonly kind: 'branch'; readonly path: string; readonly branch: string }
   | { readonly kind: 'detached'; readonly path: string; readonly commitish: string };
 export type MergeMode = 'ff-only' | 'no-edit' | 'no-commit-no-ff';
+export interface ConfigFinding {
+  readonly scope: 'local' | 'worktree';
+  readonly key: string;
+}
+export interface ShaPush {
+  readonly sha: string;
+  readonly branch: string;
+}
+export type MergeCheck =
+  | { readonly kind: 'clean'; readonly tree: string }
+  | { readonly kind: 'conflict'; readonly tree: string; readonly files: readonly string[] };
+export interface CommitRange {
+  readonly include: string;
+  readonly exclude: readonly string[];
+  readonly noMerges: boolean;
+}
 export interface GitPort {
   commonDir: (cwd: string) => Op<string, GitError>;
   fetch: (refspec?: string) => Op<void, GitError>;
@@ -79,4 +95,8 @@ export interface GitPort {
   ownCommits: (cwd: string, base: string) => Op<readonly string[], GitError>;
   log: (cwd: string, range: string) => Op<readonly string[], GitError>;
   push: (cwd: string, refspec: string, env: Environment) => Op<string, GitError>;
+  configFindings: (cwd: string) => Op<readonly ConfigFinding[], GitError>;
+  pushSha: (push: ShaPush) => Op<void, GitError>;
+  mergeCheck: (ours: string, theirs: string) => Op<MergeCheck, GitError>;
+  listCommits: (cwd: string, range: CommitRange) => Op<readonly string[], GitError>;
 }

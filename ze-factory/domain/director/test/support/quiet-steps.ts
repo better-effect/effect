@@ -52,7 +52,7 @@ export function quietSteps(): Steps {
     answerDialog: () => done({ kind: 'released' }),
     recoverAll: () => done([]),
     claimForFreeSlots: () =>
-      done({ claimed: [], idle: [], boardFailure: undefined, fatal: undefined }),
+      done({ claimed: [], idle: [], resumed: [], boardFailure: undefined, fatal: undefined }),
     startBeat: () => ({
       beatNow: () => done({ kind: 'stopped' }),
       ownership: () => 'verified',

@@ -165,7 +165,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
   return {
     ...claimPortsOf(c),
     core: c.core,
-    source: c.deps.board(c.plan.repository),
+    source: c.deps.board(c.plan.repository, c.plan.config.trustedLogins),
     policy: c.plan.vendorPolicy,
     limits: c.knowledge.limits,
     limitsText: c.knowledge.limitsText,

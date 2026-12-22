@@ -1,0 +1,96 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from '@rstest/core';
+import { sampleConfig } from '@better-effect/zf-testkit';
+import { decodeConfig } from '../src/cli-config.ts';
+
+const DEFAULT_FROZEN: readonly string[] = [
+  '(^|/)(fixtures|fixture|__snapshots__)/',
+  '(^|/)test/',
+  '\\.spec\\.ts$',
+];
+const REPOSITORY_FROZEN: readonly string[] = [
+  '(^|/)(fixtures|fixture|__snapshots__)/',
+  '(^|/)(?<!^packages/)test/',
+  '\\.spec\\.ts$',
+  '^tools/lint-fixtures/',
+];
+const KEYS = ['trustedLogins', 'preflight', 'frozenPaths'];
+
+function withoutKeys(keys: readonly string[]): string {
+  return JSON.stringify(
+    Object.fromEntries(Object.entries(sampleConfig()).filter(([key]) => !keys.includes(key))),
+  );
+}
+
+function messageOf(patch: Readonly<Record<string, unknown>>): string {
+  const found = decodeConfig(JSON.stringify({ ...sampleConfig(), ...patch }));
+  return found.kind === 'failure' ? found.error.message : 'ok';
+}
+
+describe('config keys trustedLogins, preflight and frozenPaths: unit tests generated from this BDD description: Given the text of the config file with or without the keys trustedLogins, preflight and frozenPaths, When the start decodes the config, Then an absent key gets its default, the file of the repository holds today values, a key with a wrong value is refused and named, and all wrong keys are named in one line', () => {
+  it('[AD-CLI-90] a config with no trustedLogins, preflight or frozenPaths gets the empty list, pnpm preflight and the three generic frozen patterns (valid)', () => {
+    const found = decodeConfig(withoutKeys(KEYS));
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect(found.value.trustedLogins).toStrictEqual([]);
+    expect(found.value.preflight).toStrictEqual(['pnpm', 'preflight']);
+    expect(found.value.frozenPaths).toStrictEqual(DEFAULT_FROZEN);
+    expect(found.value).toStrictEqual({
+      ...sampleConfig(),
+      trustedLogins: [],
+      preflight: ['pnpm', 'preflight'],
+      frozenPaths: DEFAULT_FROZEN,
+    });
+  });
+
+  it('[AD-CLI-91] the repository config gives trustedLogins [], preflight pnpm preflight and the four frozen patterns (valid)', () => {
+    const file = path.resolve(import.meta.dirname, '../../../config/ze-factory.json');
+    const found = decodeConfig(readFileSync(file, 'utf8'));
+    expect(found.kind).toBe('ok');
+    if (found.kind !== 'ok') return;
+    expect(found.value.trustedLogins).toStrictEqual([]);
+    expect(found.value.preflight).toStrictEqual(['pnpm', 'preflight']);
+    expect(found.value.frozenPaths).toStrictEqual(REPOSITORY_FROZEN);
+    const own = decodeConfig(
+      JSON.stringify({
+        ...sampleConfig(),
+        trustedLogins: ['octo-bot'],
+        preflight: ['pnpm', 'run', 'preflight'],
+        frozenPaths: ['\\.snap$'],
+      }),
+    );
+    expect(own.kind === 'ok' ? own.value.trustedLogins : undefined).toStrictEqual(['octo-bot']);
+    expect(own.kind === 'ok' ? own.value.preflight : undefined).toStrictEqual([
+      'pnpm',
+      'run',
+      'preflight',
+    ]);
+    expect(own.kind === 'ok' ? own.value.frozenPaths : undefined).toStrictEqual(['\\.snap$']);
+  });
+
+  it('[AD-CLI-92] trustedLogins with an empty login or a number is refused and named (invalid)', () => {
+    for (const bad of [[''], [1], ['octo', null], 'octo', null, {}]) {
+      expect(messageOf({ trustedLogins: bad })).toBe('the config file has no valid trustedLogins');
+    }
+  });
+
+  it('[AD-CLI-93] preflight as an empty list or a text is refused and named (invalid)', () => {
+    for (const bad of [[], 'pnpm preflight', [''], ['pnpm', 2], null, {}]) {
+      expect(messageOf({ preflight: bad })).toBe('the config file has no valid preflight');
+    }
+  });
+
+  it('[AD-CLI-94] a frozenPaths item that does not compile as a u pattern, or an empty list, is refused and named (invalid)', () => {
+    for (const bad of [[], ['('], ['\\.spec\\.ts$', '['], [''], [1], '\\.snap$', null]) {
+      expect(messageOf({ frozenPaths: bad })).toBe('the config file has no valid frozenPaths');
+    }
+    expect(messageOf({ frozenPaths: ['\\p{L}+'] })).toBe('ok');
+  });
+
+  it('[AD-CLI-95] a config with all three keys wrong names the three problems in one line (exceptional)', () => {
+    expect(messageOf({ trustedLogins: [1], preflight: [], frozenPaths: ['('] })).toBe(
+      'the config file has no valid trustedLogins, preflight, frozenPaths',
+    );
+  });
+});

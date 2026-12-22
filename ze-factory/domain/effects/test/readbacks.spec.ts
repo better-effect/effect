@@ -26,6 +26,8 @@ function pullOf(checks: readonly { name: string; status: string }[], headSha = H
     mergeState: 'clean',
     branch: `issue-${String(SAMPLE_ISSUE)}`,
     headSha,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: checks.map((check) => ({ ...check, link: '', runId: null })),
     reviews: [],
     reviewComments: [],
@@ -66,6 +68,7 @@ function pickComment(id: number, body: string, author = LOGIN): TrackerComment {
     createdAt: '2026-12-18T10:00:00Z',
     updatedAt: '2026-12-18T10:00:00Z',
     body,
+    trusted: true,
   };
 }
 

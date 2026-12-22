@@ -27,6 +27,8 @@ function mergeSeed(effects: readonly ResultEffect[], patch: BenchSeed = {}): Ben
         mergeState: 'clean',
         branch: `issue-${String(SAMPLE_ISSUE)}`,
         headSha: SAMPLE_SHA,
+        headRepository: 'octo/repo',
+        trusted: true,
         checks: [],
         reviews: [],
         reviewComments: [],

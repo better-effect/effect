@@ -86,9 +86,11 @@ export function sourceOf(
             comments: (n) =>
               op('test-comments')(async () =>
                 Promise.resolve(
-                  r.tracker
-                    .commentsOf(n)
-                    .map((each) => ({ createdAt: each.createdAt, body: each.body })),
+                  r.tracker.commentsOf(n).map((each) => ({
+                    createdAt: each.createdAt,
+                    body: each.body,
+                    trusted: each.trusted,
+                  })),
                 ),
               ),
             checksDone: () => op('test-checks')(async () => Promise.resolve(true)),

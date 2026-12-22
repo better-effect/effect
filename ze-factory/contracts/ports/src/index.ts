@@ -8,6 +8,8 @@ export type {
   AnswerFile,
   DirectorFiles,
   RunFolderPort,
+  SafeRead,
+  SafeRefusal,
   StrayFilesPort,
   StateStore,
   StopFilePort,
@@ -15,10 +17,14 @@ export type {
 export type { HeavyLanes, LaneHolder, LaneGroup, LaneTaken } from './heavy-lanes.ts';
 export { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from './git.ts';
 export type {
+  CommitRange,
+  ConfigFinding,
   GitPort,
   LocalBranch,
+  MergeCheck,
   MergeMode,
   ProcessEntry,
+  ShaPush,
   WorktreeAdd,
   WorktreeEntry,
 } from './git.ts';

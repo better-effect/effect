@@ -4,7 +4,7 @@ export { bench } from './fake-bench.ts';
 export type { Bench, Call, Hook } from './fake-bench.ts';
 export { FAKE_PID, FAKE_RUN_ROOT, fakeFiles } from './fake-files.ts';
 export type { FakeFiles, FilesSeed } from './fake-files.ts';
-export { FAKE_SHA, RAW_NEW_SHA, RAW_OLD_SHA, fakeGit, rawLine } from './fake-git.ts';
+export { FAKE_SHA, FAKE_TREE, RAW_NEW_SHA, RAW_OLD_SHA, fakeGit, rawLine } from './fake-git.ts';
 export type { FakeGit, GitSeed, PushRecord } from './fake-git.ts';
 export { PROMPT_END, fakePrompter } from './fake-prompter.ts';
 export type { FakePrompter } from './fake-prompter.ts';
@@ -30,7 +30,6 @@ export {
   SAMPLE_SWEEP_LOG,
   SAMPLE_TIME,
   sampleAnswer,
-  sampleConfig,
   sampleFlags,
   sampleIssue,
   sampleKnowledge,
@@ -45,6 +44,7 @@ export {
   sampleState,
   sampleVendorPolicy,
 } from './fixtures.ts';
+export { sampleConfig } from './fixtures-config.ts';
 export { FULL_DOC, hcDocFile } from './hc-doc.ts';
 export { samplePull } from './sample-pull.ts';
 export {

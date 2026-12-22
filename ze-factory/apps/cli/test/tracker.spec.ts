@@ -60,6 +60,7 @@ describe('tracker airlock: unit tests generated from this BDD description: Given
   ): TrackerPort =>
     trackerPort({
       repository: REPOSITORY,
+      trustedLogins: [],
       command: gh,
       git: options.git ?? ['git'],
       mainClone: '/main',

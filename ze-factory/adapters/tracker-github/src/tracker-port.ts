@@ -1,3 +1,4 @@
+import type { AuthorTrust } from '@better-effect/tools-pick';
 import type { Command } from '@better-effect/zf-model';
 import type { Exec, TrackerPort } from '@better-effect/zf-ports';
 import { githubClaimRefs } from './github-claim-refs.ts';
@@ -15,6 +16,7 @@ export interface TrackerInput {
   readonly mainClone: string;
   readonly bodyFolder: string;
   readonly exec: Exec;
+  readonly trustedLogins: readonly string[];
   readonly timeout?: number;
 }
 
@@ -24,7 +26,8 @@ export function trackerPort(input: TrackerInput): TrackerPort {
   const common = { bodyFolder: input.bodyFolder, exec: input.exec, timeout };
   const run = runnerOf({ command: input.command, ...common });
   const git = runnerOf({ command: input.git, ...common });
-  const context = { run, repository };
+  const trust: AuthorTrust = { trustedLogins: input.trustedLogins };
+  const context = { run, repository, trust };
   return {
     ...githubIssues(context),
     ...githubClaimRefs({ ...context, git, mainClone: input.mainClone }),

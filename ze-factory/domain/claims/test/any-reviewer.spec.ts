@@ -60,6 +60,8 @@ function pullOf(): PullSnapshot {
     mergeState: 'clean',
     branch: 'issue-7',
     headSha: HEAD,
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

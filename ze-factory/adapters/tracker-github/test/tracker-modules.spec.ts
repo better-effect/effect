@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
 import { TrackerError } from '@better-effect/zf-model';
 import { TRACKER_CONCERNS, TRACKER_METHODS } from '@better-effect/zf-ports';
 import type { PullRequestPort, TrackerPort } from '@better-effect/zf-ports';
@@ -55,12 +56,13 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<string> {
   return result.kind === 'failure' ? `failure:${result.error.class}` : result.kind;
 }
 
-const context = (run: GhRun) => ({ run, repository: REPOSITORY });
+const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
 describe('github tracker modules: unit tests generated from this BDD description: Given the four github modules and the factory that composes them, When each module is built with a scripted gh runner, Then it holds only the methods of its concern, sends the gh arguments of its methods, and a second host can replace one module', () => {
   it('[ADTG-01] the composed trackerPort holds exactly the methods of TrackerPort (valid)', () => {
     const port = trackerPort({
       repository: REPOSITORY,
+      trustedLogins: [],
       command: ['gh'],
       git: ['git'],
       mainClone: '/main',
@@ -244,5 +246,61 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(
       await settled(githubPullRequests(context(refusing(500, 'outage'))).labelPull(9, change)),
     ).toBe('failure:outage');
+  });
+
+  it('[ADTG-34] the tracker port decodes trusted on the comments, the reviews and the review comments of a pull from the canned gh answers (valid)', async () => {
+    const line = (rows: readonly unknown[]) => rows.map((row) => JSON.stringify(row)).join('\n');
+    const { run } = scripted([
+      [
+        `${API}/pulls/9/reviews`,
+        line([
+          { id: 1, user: { login: 'alice' }, author_association: 'MEMBER', state: 'APPROVED' },
+          { id: 2, user: { login: 'eve' }, author_association: 'NONE', state: 'APPROVED' },
+        ]),
+      ],
+      [
+        `${API}/pulls/9/comments`,
+        line([
+          {
+            id: 3,
+            user: { login: 'bot' },
+            author_association: 'NONE',
+            created_at: '2026-12-18T10:00:00Z',
+          },
+          {
+            id: 4,
+            user: { login: 'eve' },
+            author_association: 'CONTRIBUTOR',
+            created_at: '2026-12-18T10:00:00Z',
+          },
+        ]),
+      ],
+      [`${API}/pulls/9/commits`, ''],
+      [
+        `api ${API}/pulls/9`,
+        JSON.stringify({
+          number: 9,
+          user: { login: 'alice' },
+          author_association: 'OWNER',
+          head: { ref: 'issue-7', sha: 'a'.repeat(40), repo: { full_name: 'octo/repo' } },
+        }),
+      ],
+    ]);
+    const base = { ...context(run), trust: { trustedLogins: ['bot'] } };
+    const result = await githubPullRequests(base).pull(9)({});
+    expect(result.kind).toBe('ok');
+    if (result.kind !== 'ok') return;
+    expect(result.value.trusted).toBe(true);
+    expect(result.value.headRepository).toBe('octo/repo');
+    expect(result.value.reviews.map((review) => [review.author, review.trusted])).toStrictEqual([
+      ['alice', true],
+      ['eve', false],
+    ]);
+    expect(
+      result.value.reviewComments.map((comment) => [comment.author, comment.trusted]),
+    ).toStrictEqual([
+      ['bot', true],
+      ['eve', false],
+    ]);
   });
 });

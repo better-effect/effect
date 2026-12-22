@@ -73,7 +73,7 @@ export function runDryRun(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, Stat
       const why = known.kind === 'failure' ? known.error.message : known.kind;
       return failed(`dry run: the process knowledge cannot be read: ${why}`);
     }
-    const source = deps.board(plan.repository);
+    const source = deps.board(plan.repository, plan.config.trustedLogins);
     const board = await task.use(settle(source.board(deps.clock.now())));
     if (board.kind !== 'ok') return failed('dry run: the board cannot be read');
     const reserved = new Set<number>();

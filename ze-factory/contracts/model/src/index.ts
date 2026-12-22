@@ -9,6 +9,7 @@ export type {
   Details,
 } from './board.ts';
 export { modelOfMessage } from './commit-model.ts';
+export { INDEPENDENCE_LEVELS, isIndependence } from './independence.ts';
 export {
   BLOCKED_DIALOG_RUNNING,
   DIRECTOR_SIDE_CAUSES,
@@ -17,10 +18,13 @@ export {
   FAILURES_IN_TOTAL,
   SELF_CHECK_CAUSE,
   STOP_CAUSE,
+  TRANSIENT_CAUSES,
+  TRANSIENT_PREFIXES,
   CAP_DRAIN_CAUSE,
   countsOf,
   directorFailuresAfter,
   isDirectorSideCause,
+  isTransientCause,
   skipWhyOf,
   failureExpired,
 } from './director-fault.ts';
@@ -31,6 +35,9 @@ export {
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
+  DEFAULT_FROZEN_PATHS,
+  DEFAULT_PREFLIGHT,
+  DEFAULT_TRUSTED_LOGINS,
   HEAVY_WIDTH_MAX,
 } from './director-config.ts';
 export {
@@ -58,6 +65,7 @@ export {
   MAX_PAUSED_ROUNDS,
   MAX_WORKERS,
   NO_PUSH_URL,
+  NOT_BUILT,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
   PREFIX_PATTERN,
@@ -78,6 +86,8 @@ export type {
   Continuation,
   EffectKind,
   FollowUp,
+  GateFinding,
+  RoundGate,
   IssueRef,
   IssueSnapshot,
   IssueTarget,

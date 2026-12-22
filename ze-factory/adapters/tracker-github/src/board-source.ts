@@ -9,7 +9,7 @@ import {
   tokenOf,
   trackerDetails,
 } from '@better-effect/tools-pick';
-import type { Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
+import type { AuthorTrust, Board, Cache, Details, GhFailure } from '@better-effect/tools-pick';
 import type { BoardSource } from '@better-effect/zf-ports';
 
 export interface BoardClient {
@@ -20,8 +20,15 @@ export interface BoardClient {
     now: number,
     cache: Cache,
     token: string,
+    trust: AuthorTrust,
   ) => Op<Board, GhFailure>;
-  readonly details: (repository: string, cache: Cache, token: string, board: Board) => Details;
+  readonly details: (
+    repository: string,
+    cache: Cache,
+    token: string,
+    board: Board,
+    trust: AuthorTrust,
+  ) => Details;
 }
 
 export const GH_BOARD_CLIENT: BoardClient = Object.freeze({
@@ -31,13 +38,17 @@ export const GH_BOARD_CLIENT: BoardClient = Object.freeze({
   details: trackerDetails,
 });
 
+export interface BoardInput {
+  readonly repository: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly trustedLogins: readonly string[];
+}
+
 export function pickBoardSource(
-  input: {
-    readonly repository: string;
-    readonly env: Readonly<Record<string, string | undefined>>;
-  },
+  input: BoardInput,
   client: BoardClient = GH_BOARD_CLIENT,
 ): BoardSource {
+  const trust: AuthorTrust = { trustedLogins: input.trustedLogins };
   let token: string | undefined;
   let cache: Cache | undefined;
   return {
@@ -46,10 +57,10 @@ export function pickBoardSource(
         token ??= await ctx.use(tokenOf(input.env, client.readAuth));
         cache ??= client.openCache();
         const open = cache;
-        const board = await ctx.use(client.loadBoard(input.repository, now, open, token));
+        const board = await ctx.use(client.loadBoard(input.repository, now, open, token, trust));
         return {
           board,
-          details: client.details(input.repository, open, token, board),
+          details: client.details(input.repository, open, token, board, trust),
           loads: () => open.stats(),
         };
       }),

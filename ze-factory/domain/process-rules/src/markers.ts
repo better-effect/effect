@@ -236,6 +236,18 @@ export function stopOrderIn(body: string, prefix: string): string | undefined {
   return undefined;
 }
 
+export function stopOrderOf(
+  comments: readonly { readonly body: string; readonly trusted: boolean }[],
+  prefix: string,
+): string | undefined {
+  for (const comment of comments) {
+    if (!comment.trusted) continue;
+    const order = stopOrderIn(comment.body, prefix);
+    if (order !== undefined) return order;
+  }
+  return undefined;
+}
+
 export function markerTextsOf(markdown: string): ReadonlyMap<string, string> {
   const texts = new Map<string, string>();
   for (const match of markdown.matchAll(/^- `([a-z0-9-]+)`: (.+)$/gmu)) {

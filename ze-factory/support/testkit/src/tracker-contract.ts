@@ -71,6 +71,8 @@ function knownPull(): PullSnapshot {
     mergeState: 'clean',
     branch: `issue-${String(KNOWN_ISSUE)}`,
     headSha: 'c'.repeat(40),
+    headRepository: 'octo/repo',
+    trusted: true,
     checks: [],
     reviews: [],
     reviewComments: [],

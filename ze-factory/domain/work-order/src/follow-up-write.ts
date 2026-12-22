@@ -3,6 +3,7 @@ import { map } from '@better-effect/core';
 import type {
   FollowUp,
   OrderInput,
+  RoundGate,
   WorkOrder,
   StateError,
   RunRecord,
@@ -15,6 +16,7 @@ export interface RoundFollowUp {
   readonly lines: readonly string[];
   readonly files: readonly OrderInput[];
   readonly effectsDone: number;
+  readonly gate?: RoundGate;
 }
 
 export function writeRoundFollowUp(

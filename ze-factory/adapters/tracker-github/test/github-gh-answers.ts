@@ -58,7 +58,9 @@ function pullJSON(pull: PullRow): string {
     merged: false,
     mergeable: true,
     mergeable_state: 'clean',
-    head: { ref: pull.branch, sha: pull.sha },
+    user: { login: 'octo' },
+    author_association: 'MEMBER',
+    head: { ref: pull.branch, sha: pull.sha, repo: { full_name: 'octo/repo' } },
   });
 }
 
@@ -85,6 +87,7 @@ function commentJSON(id: number, body: string): string {
     id,
     html_url: `${HOST_URL}/c/${String(id)}`,
     user: { login: 'octo' },
+    author_association: 'MEMBER',
     created_at: '2026-12-18T10:00:00Z',
     updated_at: '2026-12-18T10:00:00Z',
     body,

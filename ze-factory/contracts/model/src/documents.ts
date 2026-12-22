@@ -8,6 +8,7 @@ export interface TrackerComment {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly body: string;
+  readonly trusted: boolean;
 }
 export interface TrackerReview {
   readonly id: number;
@@ -17,6 +18,7 @@ export interface TrackerReview {
   readonly body: string;
   readonly submittedAt: string;
   readonly url: string;
+  readonly trusted: boolean;
 }
 export interface IssueSnapshot {
   readonly number: number;
@@ -46,6 +48,8 @@ export interface PullSnapshot {
   readonly mergeState: string;
   readonly branch: string;
   readonly headSha: string;
+  readonly headRepository: string;
+  readonly trusted: boolean;
   readonly checks: readonly PullCheck[];
   readonly reviews: readonly TrackerReview[];
   readonly reviewComments: readonly TrackerComment[];
@@ -111,9 +115,18 @@ export interface OrderInput {
   readonly path: string;
   readonly what: string;
 }
+export interface GateFinding {
+  readonly what: string;
+  readonly logs: readonly string[];
+  readonly exit: string | undefined;
+}
+export interface RoundGate {
+  readonly name: string;
+  readonly findings: readonly GateFinding[];
+}
 export type FollowUp =
   | {
-      readonly kind: 'inputs' | 'gate';
+      readonly kind: 'inputs' | 'gate' | 'refused';
       readonly runId: string;
       readonly round: number;
       readonly file: string;

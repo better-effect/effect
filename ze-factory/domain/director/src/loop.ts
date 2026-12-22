@@ -59,7 +59,7 @@ function begin(
   memory: LoopMemory,
 ): Op<{ readonly context: LoopContext; readonly previous: DirectorState | undefined }, StateError> {
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
-    const git = deps.git(plan.mainClone);
+    const git = deps.git(plan.mainClone, plan.repository);
     const previous = await task.use(deps.files.state.read());
     const head = await task.use(settle(git.head(plan.mainClone)));
     const common = await task.use(settle(git.commonDir(plan.mainClone)));
@@ -77,7 +77,7 @@ function begin(
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
     const core = deps.core(plan.core);
-    const tracker = deps.tracker(plan.repository);
+    const tracker = deps.tracker(plan.repository, plan.config.trustedLogins);
     const wiring: WiringContext = {
       plan,
       deps,

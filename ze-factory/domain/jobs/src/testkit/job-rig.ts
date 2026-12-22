@@ -127,6 +127,7 @@ export function leaseComment(input: {
       leaseUntil: input.leaseUntil,
       run: input.run,
     }),
+    trusted: true,
   };
 }
 

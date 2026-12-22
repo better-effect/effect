@@ -87,11 +87,11 @@ export interface LoopDeps {
   readonly harnesses: readonly HarnessPlugin[];
   readonly steps: (context: WiringContext) => Steps;
   readonly core: (command: Command) => SessionHost;
-  readonly tracker: (repository: string) => TrackerPort;
-  readonly git: (mainClone: string) => GitPort;
+  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly git: (mainClone: string, repository: string) => GitPort;
   readonly tools: ToolEntries;
   readonly cell?: StateCell;
-  readonly board: (repository: string) => BoardSource;
+  readonly board: (repository: string, trustedLogins: readonly string[]) => BoardSource;
   readonly attempts: AttemptLedgerOf;
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
   readonly telemetry: TelemetryReaderOf;

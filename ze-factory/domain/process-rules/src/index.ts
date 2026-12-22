@@ -15,7 +15,7 @@ export type {
   StageRepair,
 } from './stage-copy.ts';
 export { knowledgeOfPlan } from './knowledge.ts';
-export { DEFAULT_RETRY, limitOf, limitsOf } from './limits.ts';
+export { DEFAULT_RETRY, limitCountOf, limitOf, limitsOf } from './limits.ts';
 export type { LimitRead } from './limits.ts';
 export {
   ALWAYS_MARKERS,
@@ -55,6 +55,7 @@ export {
   releasedLine,
   sortRef,
   stopOrderIn,
+  stopOrderOf,
   traceText,
 } from './markers.ts';
 export type { ClaimMarker, ParsedMarker } from './markers.ts';

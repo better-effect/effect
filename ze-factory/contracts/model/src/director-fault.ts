@@ -35,12 +35,15 @@ export const DIRECTOR_SIDE_CAUSES: readonly string[] = Object.freeze([
   'permission-denied',
   'stale',
   'unrecognized',
+  'provider-wait',
 ]);
 
 export const DIRECTOR_SIDE_PREFIXES: readonly string[] = Object.freeze([
   'prepare-failed',
   'base-unavailable',
   'ownership-unknown',
+  'continue-refused',
+  'gate-tool-fault',
   'defect:',
   'gate-failed: git',
   'gate-failed: gate-token:',
@@ -52,6 +55,28 @@ export function isDirectorSideCause(cause: string | undefined): boolean {
   return (
     DIRECTOR_SIDE_CAUSES.includes(cause) ||
     DIRECTOR_SIDE_PREFIXES.some((prefix) => cause.startsWith(prefix))
+  );
+}
+
+export const TRANSIENT_CAUSES: readonly string[] = Object.freeze([
+  'outage',
+  'rate-limited',
+  'died',
+  'session-lost',
+  'stale',
+  'provider-wait',
+]);
+
+export const TRANSIENT_PREFIXES: readonly string[] = Object.freeze([
+  'ownership-unknown',
+  'continue-refused',
+]);
+
+export function isTransientCause(cause: string | undefined): boolean {
+  if (cause === undefined) return false;
+  return (
+    TRANSIENT_CAUSES.includes(cause) ||
+    TRANSIENT_PREFIXES.some((prefix) => cause.startsWith(prefix))
   );
 }
 

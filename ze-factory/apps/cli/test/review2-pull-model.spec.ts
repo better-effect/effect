@@ -51,6 +51,7 @@ describe('pull snapshot work model: unit tests generated from this BDD descripti
     ]);
     const port = trackerPort({
       repository: 'octo/repo',
+      trustedLogins: [],
       command: gh.command,
       git: ['git'],
       mainClone: '/main',

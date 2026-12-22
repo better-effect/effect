@@ -31,7 +31,8 @@ export type TimeField =
   | 'itemCooldown'
   | 'itemFailureWindow'
   | 'capDrain'
-  | 'pickWait';
+  | 'pickWait'
+  | 'providerWait';
 
 export interface TimeKey {
   readonly key: string;
@@ -73,6 +74,7 @@ export const DEFAULT_TIMES: Readonly<Record<TimeField, number>> = Object.freeze(
   itemFailureWindow: ITEM_FAILURE_WINDOW_MS,
   capDrain: CAP_DRAIN_MS,
   pickWait: PICK_WAIT_MS,
+  providerWait: 120 * MINUTE_MS,
 });
 
 const KEY_FIELDS: Readonly<Record<string, TimeField>> = Object.freeze({
@@ -92,6 +94,7 @@ const KEY_FIELDS: Readonly<Record<string, TimeField>> = Object.freeze({
   'item-failure-window': 'itemFailureWindow',
   'cap-drain': 'capDrain',
   'pick-wait': 'pickWait',
+  'provider-wait': 'providerWait',
 });
 
 export const TIME_KEYS: readonly TimeKey[] = Object.freeze(
@@ -121,6 +124,11 @@ function durationOf(line: string): LimitRead {
   if (found?.[1] === undefined || found[2] === undefined) return { kind: 'invalid', line };
   const unit = found[2].startsWith('hour') ? HOUR_MS : MINUTE_MS;
   return { kind: 'valid', value: Number(found[1]) * unit };
+}
+
+export function limitCountOf(text: string, key: string): LimitRead {
+  const line = lineOfKey(text, key);
+  return line === undefined ? { kind: 'invalid', line: undefined } : countOf(line);
 }
 
 export function limitOf(text: string, key: string): LimitRead {
