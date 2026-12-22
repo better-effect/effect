@@ -35,6 +35,7 @@ export interface WatchInput {
   readonly telemetry: TelemetryRow | 'no-data';
   readonly head: string | undefined;
   readonly runFolderChangedAt: number | undefined;
+  readonly mono?: number;
 }
 export interface RunView {
   readonly runId: string;
@@ -56,6 +57,7 @@ export interface WatchMemory {
   readonly providerSaid: string | undefined;
   readonly providerSince: number | undefined;
   readonly tickAt: number | undefined;
+  readonly monoAt?: number | undefined;
   readonly missedTicks: number;
   readonly transcriptLines: number | undefined;
 }
@@ -278,19 +280,30 @@ const CLEARS_PROVIDER_WAIT: readonly string[] = Object.freeze([
   'turn-ended',
 ]);
 
-function shiftOf(memory: WatchMemory, now: number): number | undefined {
+function shiftOf(memory: WatchMemory, input: WatchInput): number | undefined {
+  const { now } = input;
   if (memory.tickAt === undefined) return undefined;
+  if (input.mono !== undefined && memory.monoAt !== undefined) {
+    const drift = now - memory.tickAt - (input.mono - memory.monoAt);
+    return Math.abs(drift) > CLOCK_JUMP_TICKS * TICK_MS ? drift : undefined;
+  }
   if (now < memory.tickAt) return now - memory.tickAt;
   const gap = now - memory.tickAt;
   return gap > CLOCK_JUMP_TICKS * TICK_MS ? gap - TICK_MS : undefined;
 }
 
-function shifted(memory: WatchMemory, by: number): WatchMemory {
-  return {
+function shifted(memory: WatchMemory, by: number, measured: boolean): WatchMemory {
+  const moved: WatchMemory = {
     ...memory,
     screenChangedAt: memory.screenChangedAt + by,
     progressAt: memory.progressAt + by,
     providerSince: memory.providerSince === undefined ? undefined : memory.providerSince + by,
+  };
+  if (!measured) return moved;
+  return {
+    ...moved,
+    statusSince: memory.statusSince + by,
+    nudgedAt: memory.nudgedAt === undefined ? undefined : memory.nudgedAt + by,
   };
 }
 
@@ -327,12 +340,13 @@ export function observe(
   limits: Limits,
   memory: WatchMemory,
 ): Observed {
-  const by = shiftOf(memory, input.now);
-  const base = by === undefined ? memory : shifted(memory, by);
+  const by = shiftOf(memory, input);
+  const measured = input.mono !== undefined && memory.monoAt !== undefined;
+  const base = by === undefined ? memory : shifted(memory, by, measured);
   const seen = withProviderWait(observeAt(run, input, limits, base), input.now, limits);
   return {
     ...seen,
-    memory: { ...seen.memory, tickAt: input.now },
+    memory: { ...seen.memory, tickAt: input.now, monoAt: input.mono },
     ...(by === undefined ? {} : { clockJump: by }),
   };
 }

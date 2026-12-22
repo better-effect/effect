@@ -524,4 +524,15 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     expect(events).toHaveLength(1);
     expect(events[0]?.detail).toMatchObject({ shiftMs: 3 * 60 * MINUTE - 30_000 });
   });
+
+  it('[ADSL-26] readWatchFacts carries the monotonic reading when the context has one, and none when it has not (valid)', async () => {
+    const parts = build();
+    const without = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));
+    expect(without.mono).toBeUndefined();
+    const withMono = await driven(
+      parts.clock,
+      readWatchFacts({ ...parts.context, mono: () => 4242 }, slotOf(), START),
+    );
+    expect(withMono.mono).toBe(4242);
+  });
 });

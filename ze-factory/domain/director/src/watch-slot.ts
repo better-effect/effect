@@ -46,6 +46,7 @@ export interface WatchContext {
   readonly limits: Limits;
   readonly vendor: string;
   readonly log: Log;
+  readonly mono?: () => number;
 }
 export interface SlotView {
   readonly agentName: string;
@@ -118,6 +119,7 @@ export function readWatchFacts(
       telemetry: slot.telemetry,
       head,
       runFolderChangedAt: changed,
+      ...(context.mono === undefined ? {} : { mono: context.mono() }),
     };
   });
 }

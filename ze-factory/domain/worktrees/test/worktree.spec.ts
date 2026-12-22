@@ -798,7 +798,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
     expect(git.calls.map((call) => call.method)).not.toContain('countCommits');
   });
 
-  it('[ADWT-48] a catch-up call that fails counts as refused, and a count that fails gives distance 0 (exceptional)', async () => {
+  it('[ADWT-48] a catch-up call that fails counts as refused, and a count that fails gives no distance (exceptional)', async () => {
     const git = fakeGit();
     git.failNext('merge', 'fatal: unable to read tree');
     git.failNext('countCommits', 'fatal: bad revision');
@@ -814,7 +814,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       ),
     );
     expect(made.kind === 'made' ? [made.behindMain, made.catchUpRefused] : made.kind).toStrictEqual(
-      [0, 'origin/main'],
+      [undefined, 'origin/main'],
     );
   });
 });

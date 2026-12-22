@@ -45,6 +45,7 @@ export interface WorktreeFacts {
   readonly continued: Continued | undefined;
   readonly resumed?: Resumed | undefined;
   readonly pruned?: readonly Pruned[] | undefined;
+  readonly kept?: readonly Pruned[] | undefined;
 }
 export type WorktreePlan =
   | { readonly kind: 'none' }
@@ -79,7 +80,7 @@ export type WorktreeMade =
       readonly baseSha: string;
       readonly note: string | undefined;
       readonly resumed?: string;
-      readonly behindMain: number;
+      readonly behindMain: number | undefined;
       readonly catchUpRefused: string | undefined;
     }
   | {

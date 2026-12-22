@@ -699,10 +699,14 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
       ],
       { operations: { [PATH]: 'rebase-merge' } },
     );
+    const kept: { path: string; name: string; why: string }[] = [];
     const pruned = valueOf(
-      await run(pruneLeftovers(busy, scopeOf(), { root: ROOT, keep: new Set() })),
+      await run(pruneLeftovers(busy, scopeOf(), { root: ROOT, keep: new Set(), kept })),
     );
     expect(pruned.map((each) => each.name)).toStrictEqual(['red-13']);
+    expect(kept).toStrictEqual([
+      { path: PATH, name: 'red-12', why: `a git operation is in progress: ${OLD_RUN}` },
+    ]);
     expect(
       busy.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
     ).toStrictEqual([[`${ROOT}/red-13`, false]]);
@@ -716,9 +720,33 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(methods(git)).not.toContain('removeWorktree');
     expect(facts.pruned).toBeUndefined();
     expect(facts.resumed).toBeUndefined();
+    expect(facts.kept).toStrictEqual([
+      { path: PATH, name: 'red-12', why: `a git operation is in progress: ${OLD_RUN}` },
+    ]);
     expect(facts.taken.has('red-12')).toBe(true);
     const plan = worktreePlan(facts);
     expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-2');
+  });
+
+  it('[ADWT-102] a leftover whose worktree config holds a key that can run code is kept with that reason, never read or removed, and the next suffix is used, so the item is not parked (invalid)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    const reason = `git-config-refused: worktree filter.x.clean in ${PATH}`;
+    git.failNext('status', reason);
+    const facts = await inputOf(git).read();
+    expect(methods(git)).not.toContain('removeWorktree');
+    expect(facts.resumed).toBeUndefined();
+    expect(facts.kept).toStrictEqual([{ path: PATH, name: 'red-12', why: reason }]);
+    expect(facts.taken.has('red-12')).toBe(true);
+    const plan = worktreePlan(facts);
+    expect(plan.kind === 'add' ? plan.name : '').toBe('red-12-2');
+  });
+
+  it('[ADWT-103] a leftover that a plain git failure hides is not reported as kept for its config (exceptional)', async () => {
+    const git = worldOf([{ path: PATH, mark: OLD_RUN, commits: 0 }]);
+    git.failNext('status', 'fatal: broken');
+    const facts = await inputOf(git).read();
+    expect(facts.kept).toBeUndefined();
+    expect(facts.taken.has('red-12')).toBe(true);
   });
 
   it('[ADWT-101] a leftover whose operation state cannot be read is kept during a claim (exceptional)', async () => {

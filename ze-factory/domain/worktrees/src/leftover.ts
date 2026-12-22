@@ -31,11 +31,14 @@ export interface LeftoverTarget {
 export interface PruneInput {
   readonly root: string;
   readonly keep: ReadonlySet<string>;
+  readonly kept?: Pruned[];
 }
 export interface LeftoverRead {
   readonly resumed: Resumed | undefined;
   readonly pruned: readonly Pruned[];
+  readonly kept?: readonly Pruned[];
 }
+export const WORKTREE_CONFIG_WORD = 'git-config-refused: worktree';
 export type WorkRead =
   | { readonly kind: 'unknown'; readonly detail: string }
   | {
@@ -58,6 +61,7 @@ export interface Candidate {
 }
 
 const NO_WORK = 'it holds no commit and no change of its own';
+const OPERATION_KEPT = 'a git operation is in progress: ';
 
 export function ownerOf(runID: string): string {
   const agent = runID.split('@')[0] ?? '';
@@ -182,12 +186,18 @@ export function inspectedCandidate(
     readonly branch: string;
     readonly remote: boolean;
     readonly mark: string;
+    readonly kept?: Pruned[];
   },
 ): Op<Candidate | undefined> {
   return op('leftover-inspected-candidate')(async (ctx) => {
     const { entry, mark } = input;
     const work = await ctx.use(inspectWork(git, { path: entry.path, ...input }));
-    if (work.kind === 'unknown') return undefined;
+    if (work.kind === 'unknown') {
+      if (work.detail.startsWith(WORKTREE_CONFIG_WORD)) {
+        input.kept?.push({ path: entry.path, name: nameOf(entry.path), why: work.detail });
+      }
+      return undefined;
+    }
     return {
       entry,
       branch: input.branch,
@@ -202,7 +212,12 @@ export function inspectedCandidate(
 function candidateOf(
   git: GitPort,
   scope: LeftoverScope,
-  input: { readonly entry: WorktreeEntry; readonly branch: string; readonly remote: boolean },
+  input: {
+    readonly entry: WorktreeEntry;
+    readonly branch: string;
+    readonly remote: boolean;
+    readonly kept?: Pruned[];
+  },
 ): Op<Candidate | undefined> {
   return op('leftover-candidate')(async (ctx) => {
     const mark = await ctx.use(ownedIdle(git, scope, input.entry));
@@ -215,9 +230,11 @@ function removeIfStillEmpty(
   git: GitPort,
   scope: LeftoverScope,
   found: Candidate,
-): Op<boolean, GitError> {
+): Op<true | string | undefined, GitError> {
   return op<{ errors: GitError }>('remove-if-still-empty')(async (ctx) => {
-    if ((await ctx.use(operationReason(git, found.entry.path))) !== undefined) return false;
+    if ((await ctx.use(operationReason(git, found.entry.path))) !== undefined) {
+      return `${OPERATION_KEPT}${found.mark}`;
+    }
     const again = await ctx.use(
       candidateOf(git, scope, {
         entry: found.entry,
@@ -225,9 +242,11 @@ function removeIfStillEmpty(
         remote: found.remote,
       }),
     );
-    if (again === undefined || holdsWork(again.work)) return false;
-    if ((await ctx.use(nestedGitReason(git, found.entry.path))) !== undefined) return false;
-    if ((await ctx.use(hiddenReason(git, found.entry.path))) !== undefined) return false;
+    if (again === undefined || holdsWork(again.work)) return undefined;
+    const nested = await ctx.use(nestedGitReason(git, found.entry.path));
+    if (nested !== undefined) return nested;
+    const hidden = await ctx.use(hiddenReason(git, found.entry.path));
+    if (hidden !== undefined) return hidden;
     await ctx.use(git.removeWorktree(found.entry.path, false));
     return true;
   });
@@ -237,13 +256,17 @@ export function removeEmpty(
   git: GitPort,
   scope: LeftoverScope,
   found: Candidate,
+  kept?: Pruned[],
 ): Op<Pruned | undefined> {
   return op('remove-empty-leftover')(async (ctx) => {
     const { path } = found.entry;
     const removed = await ctx.use(
       attemptGit(scope.lock.run(removeIfStillEmpty(git, scope, found))),
     );
-    return removed.ok && removed.value ? { path, name: found.name, why: NO_WORK } : undefined;
+    if (!removed.ok || removed.value === undefined) return undefined;
+    if (removed.value === true) return { path, name: found.name, why: NO_WORK };
+    kept?.push({ path, name: found.name, why: removed.value });
+    return undefined;
   });
 }
 
@@ -287,6 +310,7 @@ function foundOf(
   git: GitPort,
   scope: LeftoverScope,
   target: LeftoverTarget,
+  kept: Pruned[],
 ): Op<readonly Candidate[]> {
   return op('found-leftovers')(async (ctx) => {
     const trees = await ctx.use(attemptGit(git.worktrees()));
@@ -300,6 +324,7 @@ function foundOf(
           entry,
           branch: target.branch,
           remote: target.remoteSha !== undefined,
+          kept,
         }),
       );
       if (candidate !== undefined) found.push(candidate);
@@ -315,16 +340,21 @@ export function readLeftovers(
 ): Op<LeftoverRead> {
   return op('read-leftovers')(async (ctx) => {
     if (NO_WORKTREE_STATES.includes(target.state)) return { resumed: undefined, pruned: [] };
-    const found = await ctx.use(foundOf(git, scope, target));
+    const kept: Pruned[] = [];
+    const found = await ctx.use(foundOf(git, scope, target, kept));
     const pruned: Pruned[] = [];
     for (const empty of found.filter((each) => !holdsWork(each.work))) {
-      const gone = await ctx.use(removeEmpty(git, scope, empty));
+      const gone = await ctx.use(removeEmpty(git, scope, empty, kept));
       if (gone !== undefined) pruned.push(gone);
     }
     const holding = DETACHED_STATES.includes(target.state)
       ? undefined
       : newestOf(found.filter((each) => holdsWork(each.work)));
-    return { resumed: holding === undefined ? undefined : resumedOf(target, holding), pruned };
+    return {
+      resumed: holding === undefined ? undefined : resumedOf(target, holding),
+      pruned,
+      kept,
+    };
   });
 }
 
@@ -332,19 +362,29 @@ function pruneOne(
   git: GitPort,
   scope: LeftoverScope,
   entry: WorktreeEntry,
+  kept?: Pruned[],
 ): Op<Pruned | undefined> {
   return op('prune-one-leftover')(async (ctx) => {
     const mark = await ctx.use(ownedIdle(git, scope, entry));
     if (mark === undefined) return undefined;
-    if ((await ctx.use(operationReason(git, entry.path))) !== undefined) return undefined;
+    if ((await ctx.use(operationReason(git, entry.path))) !== undefined) {
+      kept?.push({ path: entry.path, name: nameOf(entry.path), why: `${OPERATION_KEPT}${mark}` });
+      return undefined;
+    }
     const branch = `issue-${issueOfName(nameOf(entry.path)) ?? ''}`;
     const remote = await ctx.use(attemptGit(git.remoteHead(branch)));
     if (!remote.ok) return undefined;
     const candidate = await ctx.use(
-      inspectedCandidate(git, { entry, branch, remote: remote.value !== undefined, mark }),
+      inspectedCandidate(git, {
+        entry,
+        branch,
+        remote: remote.value !== undefined,
+        mark,
+        ...(kept === undefined ? {} : { kept }),
+      }),
     );
     if (candidate === undefined || holdsWork(candidate.work)) return undefined;
-    return ctx.use(removeEmpty(git, scope, candidate));
+    return ctx.use(removeEmpty(git, scope, candidate, kept));
   });
 }
 
@@ -360,7 +400,7 @@ export function pruneLeftovers(
       const name = nameOf(entry.path);
       if (issueOfName(name) === undefined || entry.path !== `${input.root}/${name}`) continue;
       if (input.keep.has(entry.path)) continue;
-      const gone = await ctx.use(pruneOne(git, scope, entry));
+      const gone = await ctx.use(pruneOne(git, scope, entry, input.kept));
       if (gone !== undefined) pruned.push(gone);
     }
     return pruned;

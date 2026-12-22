@@ -104,6 +104,7 @@ export function readWorktreeFacts(
       continued,
       ...(left.resumed === undefined ? {} : { resumed: left.resumed }),
       ...(left.pruned.length === 0 ? {} : { pruned: left.pruned }),
+      ...(left.kept === undefined || left.kept.length === 0 ? {} : { kept: left.kept }),
     };
   });
 }
@@ -134,7 +135,7 @@ function failed(
 }
 
 interface CaughtUp {
-  readonly behindMain: number;
+  readonly behindMain: number | undefined;
   readonly catchUpRefused: string | undefined;
 }
 
@@ -146,7 +147,7 @@ function catchUpOf(git: GitPort, path: string, base: string | undefined): Op<Cau
     const merged = await ctx.use(attemptGit(git.merge(path, base, 'ff-only')));
     if (merged.ok && merged.value === 'merged') return CAUGHT_UP;
     const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..${base}`)));
-    return { behindMain: behind.ok ? behind.value : 0, catchUpRefused: base };
+    return { behindMain: behind.ok ? behind.value : undefined, catchUpRefused: base };
   });
 }
 
