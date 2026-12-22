@@ -38,7 +38,19 @@ export {
 } from './director-fault.ts';
 export type { ClampTimes, DirectorMoment, FailureCounts, FailureWindow } from './director-fault.ts';
 export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
-export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
+export type {
+  BaseFollowConfig,
+  BreakerConfig,
+  DirectorConfig,
+  DiskConfig,
+  GateTimes,
+  GitTimes,
+  HeavyQueueConfig,
+  RetentionConfig,
+  RunnerTuning,
+  SessionTimes,
+  TrackerTimes,
+} from './director-config.ts';
 export {
   EVIDENCE_MAX,
   HALF_OPEN_CAUSES,
@@ -83,7 +95,12 @@ export {
   DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
   DEFAULT_TRUSTED_LOGINS,
+  DEFAULT_GATE_TIMES,
+  DEFAULT_TUNING,
   HEAVY_WIDTH_MAX,
+  MAX_WORKERS_CEILING,
+  gateTimesOf,
+  holdPolicyOf,
 } from './director-config.ts';
 export {
   BEAT_EVERY_MS,
