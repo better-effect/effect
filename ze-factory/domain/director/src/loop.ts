@@ -77,7 +77,7 @@ function begin(
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
     const core = deps.core(plan.core);
-    const tracker = deps.tracker(plan.repository);
+    const tracker = deps.tracker(plan.repository, plan.config.trustedLogins);
     const wiring: WiringContext = {
       plan,
       deps,

@@ -38,12 +38,14 @@ export const GH_BOARD_CLIENT: BoardClient = Object.freeze({
   details: trackerDetails,
 });
 
+export interface BoardInput {
+  readonly repository: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly trustedLogins: readonly string[];
+}
+
 export function pickBoardSource(
-  input: {
-    readonly repository: string;
-    readonly env: Readonly<Record<string, string | undefined>>;
-    readonly trustedLogins: readonly string[];
-  },
+  input: BoardInput,
   client: BoardClient = GH_BOARD_CLIENT,
 ): BoardSource {
   const trust: AuthorTrust = { trustedLogins: input.trustedLogins };

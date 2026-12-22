@@ -64,7 +64,7 @@ export interface ContributeDeps {
   readonly git: (mainClone: string) => GitPort;
   readonly sessionHost: SessionHostProfile;
   readonly core: (command: Command) => SessionHost;
-  readonly tracker: (repository: string) => TrackerPort;
+  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
   readonly prices: PriceSource;
   readonly slotsOf: (
     answer: Answer,
@@ -266,7 +266,7 @@ function startPlan(
     const { flags, config, mainClone, command } = start;
     const repository = await ctx.use(repositoryOfClone(mainClone, config, deps.files));
     const core = deps.core(command);
-    const tracker = deps.tracker(repository);
+    const tracker = deps.tracker(repository, config.trustedLogins);
     const report = await ctx.use(
       runChecks(
         {

@@ -16,7 +16,7 @@ import {
   listenSignals,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
-import { HEAVY_LANES_FOLDER, HOME_FILES, homeOf } from '@better-effect/zf-model';
+import { HEAVY_LANES_FOLDER, homeOf } from '@better-effect/zf-model';
 import { DEFAULT_SESSION_HOST, HARNESSES } from '@better-effect/zf-registry';
 import { slotsOf } from '@better-effect/zf-sessions';
 import { DEFAULT_PRICES, readPrices } from '@better-effect/zf-pricing';
@@ -32,7 +32,14 @@ import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
 import { reportLines } from './report-run.ts';
-import { ContributeExit, NO_SCRATCH, phaseOne, toExit } from './main-wiring.ts';
+import {
+  boardInputOf,
+  ContributeExit,
+  NO_SCRATCH,
+  phaseOne,
+  toExit,
+  trackerInputOf,
+} from './main-wiring.ts';
 
 const WORKER_PACKAGE = '@better-effect/tools-worker-report';
 
@@ -85,16 +92,10 @@ function entryOf(): Op<number, ContributeExit> {
         harnessOf: programLookup(plugins),
       });
     const git: ContributeDeps['git'] = (clone) => gitPort({ mainClone: clone, exec });
-    const tracker: ContributeDeps['tracker'] = (repository) =>
-      trackerPort({
-        repository,
-        trustedLogins: [],
-        command: ['gh'],
-        git: ['git'],
-        mainClone,
-        bodyFolder: path.join(home, HOME_FILES.bodies),
-        exec: counter.wrap(exec),
-      });
+    const tracker: ContributeDeps['tracker'] = (repository, trustedLogins) =>
+      trackerPort(
+        trackerInputOf({ home, mainClone, exec: counter.wrap(exec) }, repository, trustedLogins),
+      );
     const deps: ContributeDeps = {
       env: base,
       cwd: cwd(),
@@ -165,7 +166,8 @@ function entryOf(): Op<number, ContributeExit> {
               core,
               tracker,
               git,
-              board: (repository) => pickBoardSource({ repository, env: base, trustedLogins: [] }),
+              board: (repository, trustedLogins) =>
+                pickBoardSource(boardInputOf(base, repository, trustedLogins)),
               token: ghAuthToken(base),
               ghCalls: counter.calls,
             }),
