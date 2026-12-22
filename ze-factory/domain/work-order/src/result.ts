@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { RUN_FILES } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   EffectKind,
   IssueTarget,
@@ -54,7 +54,6 @@ export const RELEASE_PAIRS: Readonly<
   blocked: Object.freeze<ReleaseReason[]>(['blocked']),
   failed: Object.freeze<ReleaseReason[]>(['stopped']),
 });
-export const MAX_RESULT_ROUNDS = 3;
 
 const NO_EFFECT_OUTCOMES: readonly ResultOutcome[] = Object.freeze([
   'paused',
@@ -345,7 +344,7 @@ export function readResult(
 
 export function problemsText(problems: readonly ResultProblem[], round: number): string {
   return [
-    `Your result file has ${String(problems.length)} problems (round ${String(round)} of ${String(MAX_RESULT_ROUNDS)}). Fix each one and write result.json again:`,
+    `Your result file has ${String(problems.length)} problems (result round ${String(round)} of ${String(MAX_GATE_ROUNDS)}). Fix each one and write result.json again:`,
     ...problems.map((problem) => `- ${problem.path}: ${problem.message}`),
   ].join('\n');
 }

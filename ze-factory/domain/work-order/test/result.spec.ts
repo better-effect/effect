@@ -430,7 +430,7 @@ describe('result: unit tests generated from this BDD description: Given the resu
         2,
       ),
     ).toBe(
-      'Your result file has 2 problems (round 2 of 3). Fix each one and write result.json again:\n- /runId: must be a\n- /effects/1/bodyFile: b does not exist',
+      'Your result file has 2 problems (result round 2 of 3). Fix each one and write result.json again:\n- /runId: must be a\n- /effects/1/bodyFile: b does not exist',
     );
   });
 });

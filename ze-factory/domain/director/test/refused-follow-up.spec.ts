@@ -184,7 +184,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     expect(ended?.['cause']).toBe('result-invalid');
     expect(ended?.['reason']).toBe(
       [
-        'Your result file has 5 problems (round 4 of 3). Fix each one and write result.json again:',
+        'Your result file has 5 problems (result round 4 of 3). Fix each one and write result.json again:',
         '- : missing required property outcome',
         '- : missing required property step',
         '- : missing required property summary',

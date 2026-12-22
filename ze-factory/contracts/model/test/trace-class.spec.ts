@@ -70,6 +70,7 @@ const BY_PREFIX: readonly (readonly [string, string])[] = [
   ['gate-failed: gate-token: x', 'runner-fault'],
   ['gate-failed: gate-output: x', 'runner-fault'],
   ['ownership-unknown: outage', 'lease-expired'],
+  ['pull-head-in-fork: octo-fork/repo', 'needs-person'],
   ['prepare-failed: a', 'runner-fault'],
   ['base-unavailable: a', 'runner-fault'],
   ['defect: boom', 'runner-fault'],

@@ -77,6 +77,7 @@ const BY_PREFIX: readonly PrefixRow[] = Object.freeze([
   Object.freeze({ prefix: 'gate-failed: stopped-by-a-person', class: 'stopped-by-person' }),
   Object.freeze({ prefix: 'gate-failed: foreign-commits:', class: 'stale' }),
   Object.freeze({ prefix: 'ownership-unknown: ', class: 'lease-expired' }),
+  Object.freeze({ prefix: 'pull-head-in-fork:', class: 'needs-person' }),
 ]);
 
 function isTraceClass(text: string): text is TraceClass {
