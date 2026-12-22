@@ -144,6 +144,7 @@ export function finishAll(
       runs: controlsOf(memory),
       usageUnknown: memory.usageUnknown.size,
       ...(hurry ? { hurry } : {}),
+      ...(reason === 'cap' && memory.signal.cap ? { cap: memory.signal.cap } : {}),
     });
     if (!hurry) return task.use(ending);
     const cut = await task.use(

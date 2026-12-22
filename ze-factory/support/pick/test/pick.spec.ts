@@ -3,6 +3,9 @@ import { ok, op, run as runOp } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   choose,
+  pickReport,
+  PICK_LIMIT,
+  candidates,
   CODE_QUEUE_LIMIT,
   DEFAULT_LIMIT,
   EXIT_FAILURE,
@@ -22,7 +25,14 @@ import {
 } from '../src/index.ts';
 import { isConflicted } from '../src/model.ts';
 import { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from '../src/author-trust.ts';
-import { COMMENT_FIELDS, loadBoard, PULL_FIELDS, toPull, trackerDetails } from '../src/tracker.ts';
+import {
+  COMMENT_FIELDS,
+  loadBoard,
+  PULL_FIELDS,
+  toPull,
+  trackerDetails,
+  withSignals,
+} from '../src/tracker.ts';
 import { BOARD_MAX_AGE } from '../src/cache.ts';
 import { PickError } from '../src/gh-support.ts';
 import type {
@@ -1263,5 +1273,160 @@ describe('author-trust: unit tests generated from this BDD description: Given th
       isTrustedAuthor({ login: '', association: 'NONE' }, { trustedLogins: Object.freeze(['']) }),
     ).toBe(false);
     expect(NO_TRUSTED_LOGINS.trustedLogins).toEqual([]);
+  });
+});
+
+describe('picker decision trace', () => {
+  it('reports the actual first exclusion and keeps the original order and read limit', async () => {
+    const found = board(
+      [
+        issue(1, ['priority:hotfix']),
+        issue(2, ['stage:merge', 'priority:P1']),
+        issue(3, ['stage:green', 'priority:P2']),
+        issue(4, ['stage:plan', 'priority:P1']),
+        issue(5, ['stage:plan', 'wait:owner']),
+      ],
+      [pull(22, 2, true), pull(33, 3)],
+    );
+    const skipped = new Map<number, string>();
+    const picks = valueOf(
+      await runOp(
+        choose(found, LUNA, details(), 1, {
+          skip: (id, why) => {
+            skipped.set(id, why);
+          },
+          conflict: () => undefined,
+        }),
+      ),
+    );
+    expect(picks).toStrictEqual(await chosen(found, LUNA, details(), 1));
+    expect(numbers(picks)).toEqual([3]);
+    expect([...skipped]).toEqual([
+      [1, 'No stage label'],
+      [5, 'Waiting for owner'],
+      [2, 'PR is a draft'],
+    ]);
+  });
+});
+
+describe('shared candidate order', () => {
+  it('ignores vendor history without bypassing shared routing gates', () => {
+    const found = board([
+      issue(1, ['stage:plan', 'picked-by:openai']),
+      issue(2, ['stage:green', 'wait:owner']),
+      issue(3, ['priority:hotfix']),
+      issue(4, ['stage:plan', 'priority:P1']),
+    ]);
+    expect(candidates(found, undefined).map((c) => c.issue.number)).toEqual([4, 1]);
+    expect(candidates(found, LUNA).map((c) => c.issue.number)).toEqual([4]);
+  });
+});
+
+describe('current-head CI order', () => {
+  const failure = { name: 'Build', status: 'COMPLETED', conclusion: 'FAILURE' };
+  const verdict = {
+    context: 'review/verdict',
+    description: 'APPROVED by reviewer',
+    state: 'SUCCESS',
+  };
+  const checked = (id: number, checks: readonly unknown[], draft = false) =>
+    withSignals(pull(id, id, draft), {
+      number: id,
+      sha: `sha-${String(id)}`,
+      checks,
+      mergeable: 'MERGEABLE',
+    });
+  it('uses the same CI tiers for the shared picker and the worker before conflict, priority and stage', async () => {
+    const found = board(
+      [
+        issue(1, ['stage:green', 'priority:hotfix']),
+        issue(2, ['stage:code-review', 'priority:P2']),
+        issue(3, ['stage:merge', 'priority:P3']),
+        issue(4, ['stage:code-review', 'priority:P1']),
+        issue(5, ['stage:red', 'priority:P0']),
+      ],
+      [
+        pull(1, 1),
+        checked(2, [failure]),
+        checked(3, [failure]),
+        checked(4, [failure, verdict]),
+        checked(5, [failure], true),
+      ],
+    );
+    const from = { ...details(), conflicted: (pr: PullRequest) => resolved(pr.number === 1) };
+    const expected = [4, 3, 2, 1, 5];
+    expect(numbers(await chosen(found, LUNA, from))).toEqual(expected);
+    expect(numbers(valueOf(await runOp(choose(found, undefined, from))))).toEqual(expected);
+  });
+  it('ignores stale CI, verdict-only failures and drafts, and still waits on unfinished checks', async () => {
+    const stale = withSignals(pull(1, 1), { number: 1, sha: 'old', checks: [failure] });
+    expect(stale.signals).toBeUndefined();
+    const failedVerdict = checked(2, [{ ...verdict, state: 'FAILURE', description: 'CHANGES' }]);
+    expect(failedVerdict.signals?.failed).toBe(false);
+    const found = board(
+      [
+        issue(1, ['stage:plan', 'priority:P0']),
+        issue(2, ['stage:merge']),
+        issue(3, ['stage:code-review']),
+        issue(4, ['stage:merge']),
+      ],
+      [
+        stale,
+        failedVerdict,
+        checked(3, [failure, { status: 'IN_PROGRESS' }]),
+        checked(4, [failure], true),
+      ],
+    );
+    expect(numbers(await chosen(found, LUNA, details()))).toEqual([1, 2]);
+  });
+});
+
+describe('idle worker eligibility', () => {
+  it('the shared next item matches a single idle worker and expands for a second eligible vendor', async () => {
+    const found = board(
+      [issue(1, ['stage:code-review', 'priority:P1']), issue(2, ['stage:plan'])],
+      [pull(80, 1)],
+    );
+    const from = details(
+      new Map([[1, [said(PAST, 'GREEN READY worker=author model=gpt-6-luna')]]]),
+    );
+    const other = { ...LUNA, id: 'second', vendor: 'Anthropic', model: 'claude-sonnet-5-5' };
+    const matches = new Map<number, readonly string[]>();
+    const shared = async (workers: readonly Worker[]) =>
+      valueOf(
+        await runOp(
+          choose(found, undefined, from, 10, undefined, {
+            workers,
+            matched: (id, ids) => {
+              matches.set(id, ids);
+            },
+          }),
+        ),
+      );
+    expect(await shared([LUNA])).toEqual(await chosen(found, LUNA, from));
+    expect(numbers(await shared([LUNA, other]))).toEqual([1, 2]);
+    expect(matches.get(1)).toEqual(['second']);
+  });
+});
+
+describe('picker report', () => {
+  it('returns the chooser shortlist, skip reasons and an unverified tail', async () => {
+    const snapshot = board([
+      issue(1, ['priority:hotfix']),
+      issue(2, ['stage:merge']),
+      ...Array.from({ length: PICK_LIMIT + 2 }, (_, i) => issue(i + 10, ['stage:plan'])),
+    ]);
+    const report = valueOf(await runOp(pickReport(snapshot, { details: details(), workers: [] })));
+    const picked = valueOf(await runOp(choose(snapshot, undefined, details(), PICK_LIMIT)));
+    expect(
+      report
+        .filter((r) => r.checked)
+        .toSorted((a, b) => (a.baseRank ?? 0) - (b.baseRank ?? 0))
+        .map((r) => r.number),
+    ).toEqual(picked.map((p) => p.number));
+    expect(report[0]?.skip).toBe('No stage label');
+    expect(report[1]?.skip).toBe('Review requires an open PR');
+    expect(report.at(-1)?.checked).toBe(false);
+    expect(report.at(-1)?.skip).toBeUndefined();
   });
 });

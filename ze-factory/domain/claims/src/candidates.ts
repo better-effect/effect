@@ -1,3 +1,4 @@
+import { restoreMissingStages } from './restore-stage.ts';
 import { timeout } from '@better-effect/core';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
@@ -274,7 +275,7 @@ function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateE
     if (outcome.kind === 'failed') return outcome.tick;
     const shared: Shared = {
       now: input.now,
-      board: outcome.read.board,
+      board: await ctx.use(restoreMissingStages(ports, outcome.read.board)),
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),

@@ -35,11 +35,12 @@ function profileOf(place: HarnessPlace): string {
     writes.length + safeReads.length === 0
       ? ''
       : `, filesystem=${codexRulesTable(writes, safeReads)}`;
-  return `permissions.${CODEX_PROFILE}={${BASE_PROFILE}${filesystem}}`;
+  return `permissions.${CODEX_PROFILE}={${place.textReply === true ? 'extends=":workspace", network={enabled=false}' : BASE_PROFILE}${filesystem}}`;
 }
 
 export function codexSandboxWords(place: HarnessPlace): readonly string[] {
-  if (!place.confine) return [...rootWordsOf(place, '-C'), CODEX_NO_SANDBOX];
+  if (!(place.textReply ?? false) && !place.confine)
+    return [...rootWordsOf(place, '-C'), CODEX_NO_SANDBOX];
   return [
     ...rootWordsOf(place, '-C'),
     '-c',

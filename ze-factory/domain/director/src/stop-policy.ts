@@ -91,8 +91,13 @@ export function onceDone(
   );
 }
 
-function capSignal(why: string): StopSignal {
-  return { kind: 'drain', by: 'cap', reason: 'cap', why };
+function capSignal(
+  flag: NonNullable<StopSignal['cap']>['flag'],
+  current: number,
+  configured: number,
+): StopSignal {
+  const why = `--${flag} reached · ${String(current)} / ${String(configured)}`;
+  return { kind: 'drain', by: 'cap', reason: 'cap', why, cap: { flag, current, configured } };
 }
 
 function breakerSignal(why: string): StopSignal {
@@ -107,12 +112,12 @@ function itemCap(state: DirectorState): StopSignal | undefined {
     return undefined;
   }
   if (caps.maxItems !== null && counters.runs >= caps.maxItems) {
-    return capSignal(`--max-items ${String(caps.maxItems)} reached`);
+    return capSignal('max-items', counters.runs, caps.maxItems);
   }
   const workers = state.slots.filter((slot) => slot.role === 'worker');
   const per = caps.maxItemsPerSlot;
   if (per !== null && workers.length > 0 && workers.every((slot) => slot.runsDone >= per)) {
-    return capSignal(`--max-items-per-slot ${String(per)} reached`);
+    return capSignal('max-items-per-slot', Math.min(...workers.map((w) => w.runsDone)), per);
   }
   return undefined;
 }
@@ -125,7 +130,11 @@ export function capsReached(input: {
   const { state, now, fatal } = input;
   const minutes = state.caps.maxMinutes;
   if (minutes !== null && now - Date.parse(state.startedAt) >= minutes * MINUTE_MS) {
-    return capSignal(`--max-minutes ${String(minutes)} reached`);
+    return capSignal(
+      'max-minutes',
+      Math.floor((now - Date.parse(state.startedAt)) / MINUTE_MS),
+      minutes,
+    );
   }
   const failed = state.counters.failedAt.filter((at) => now - Date.parse(at) <= FAILED_WINDOW_MS);
   if (failed.length >= FAILED_LIMIT) {

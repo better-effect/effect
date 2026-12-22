@@ -43,7 +43,7 @@ export {
   startComment,
   startLine,
 } from './marker-lines.ts';
-export type { StartLineFields, StartSlot } from './marker-lines.ts';
+export type { CapReading, StartLineFields, StartSlot } from './marker-lines.ts';
 export { SLOT_STATES, SLOT_WORD, parseSlotLines, skipsText, slotLine } from './start-slots.ts';
 export type { ParsedSlotLine, SlotLine, SlotState } from './start-slots.ts';
 export {
@@ -92,7 +92,7 @@ export {
   verdictStageOf,
 } from './route-facts.ts';
 export type { Marker, MarkerText, ProcessLayout, PullEnd } from './route-facts.ts';
-export { L, PICK, REQUIRED_INPUTS, ROUTE_LINES, conditionOf } from './route-lines.ts';
+export { L, PICK, REQUIRED_INPUTS, ROUTE_LINES, routeSteps, conditionOf } from './route-lines.ts';
 export type { RequiredInput, RouteFile, RouteLine } from './route-lines.ts';
 export { NO_EVIDENCE, evidenceOf, listsNoRedFiles, swapEvidenceProblem } from './swap-evidence.ts';
 export type { EvidenceFacts } from './swap-evidence.ts';

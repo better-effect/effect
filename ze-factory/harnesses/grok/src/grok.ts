@@ -69,7 +69,9 @@ export const grokHarness: HarnessFactory = (host) =>
     startArgs: ({ model, place }) => [
       '-m',
       model,
-      '--always-approve',
+      ...(place.textReply === true
+        ? ['--tools', 'Read,Glob,Grep,Write,Edit', '--permission-mode', 'acceptEdits']
+        : ['--always-approve']),
       ...rootWordsOf(place, '--cwd'),
     ],
     startEnv: noEnv,

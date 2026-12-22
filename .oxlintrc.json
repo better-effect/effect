@@ -241,6 +241,7 @@
         "ze-factory/adapters/telemetry/src/**/*.ts",
         "ze-factory/adapters/tracker-github/src/**/*.ts",
         "ze-factory/apps/cli/src/**/*.ts",
+        "ze-factory/apps/factory-board/src/**/*.ts",
         "ze-factory/apps/registry/src/**/*.ts",
         "ze-factory/apps/worker-report/src/**/*.ts",
         "ze-factory/contracts/harness/src/**/*.ts",

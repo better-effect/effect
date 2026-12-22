@@ -192,11 +192,11 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     );
   });
 
-  it('[ADPM-06] the order text gives the exact base check command on the saved body, never --issue, and the sentence about the files', async () => {
+  it('[ADPM-06] the order text keeps measurement commands with the director, never --issue, and the sentence about the files', async () => {
     const { b } = await prepare();
     const order = b.files.texts.get(`${SAMPLE_RUN_DIR}/work-order.md`) ?? '';
     expect(order).toContain(
-      `The agent-director ran the measurements above before it wrote this order. Read these files first. Run a measurement again only after you change the plan text.\nTo run the plan-base check again, run it on the saved body of the issue, from the root of the scratch worktree: \`NX_DAEMON=false pnpm nx run tools-plan-base-check:run --output-style=static --args="--file ${ISSUE_FILE}"\`. Never use \`--issue\`: it calls \`gh\`.`,
+      'The director ran these measurements. Read the supplied reports. Ask for missing inputs instead of running checks.',
     );
     expect(order).toContain(
       'Do not call `gh`, also not through a command that calls it, such as `--issue` of the plan-base check.',

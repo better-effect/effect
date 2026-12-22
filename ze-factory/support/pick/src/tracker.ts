@@ -160,6 +160,90 @@ function toBlocker(row: Row): Blocker {
   };
 }
 
+const HEAD_QUERY = `query($owner:String!,$name:String!,$endCursor:String){
+ repository(owner:$owner,name:$name){
+ pullRequests(first:25,after:$endCursor,states:OPEN){
+ pageInfo{hasNextPage endCursor}
+ nodes{number headRefOid mergeable commits(last:1){nodes{commit{statusCheckRollup{
+ contexts(first:100){nodes{... on CheckRun{name status conclusion} ... on StatusContext{context state description}}}
+ }}}}}}
+ }
+}`;
+const HEAD_FIELDS =
+  '.data.repository.pullRequests.nodes[] | {number,sha:.headRefOid,mergeable,checks:(.commits.nodes[0].commit.statusCheckRollup.contexts.nodes // [])}';
+function running(check: Row): boolean {
+  const state = text(check, 'state');
+  if (state !== '') return state === 'PENDING' || state === 'EXPECTED';
+  return text(check, 'status') !== 'COMPLETED';
+}
+function failed(check: Row): boolean {
+  if (running(check)) return false;
+  const state = text(check, 'state');
+  if (state !== '') return state === 'ERROR' || state === 'FAILURE';
+  return !['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(text(check, 'conclusion'));
+}
+function conflictOf(value: unknown): boolean | undefined {
+  if (value === 'CONFLICTING') return true;
+  return value === 'MERGEABLE' ? false : undefined;
+}
+export function withSignals(pull: PullRequest, head: Row | undefined): PullRequest {
+  if (
+    !head ||
+    head['sha'] !== pull.headSha ||
+    head['number'] !== pull.number ||
+    !isArray(head['checks'])
+  )
+    return pull;
+  const checks = head['checks'].filter(isRecord);
+  const ci = checks.filter(
+    (check) => check['context'] !== 'review/verdict' && check['name'] !== 'review/verdict',
+  );
+  const approved = checks.some(
+    (check) =>
+      check['context'] === 'review/verdict' && text(check, 'description').startsWith('APPROVED'),
+  );
+  return {
+    ...pull,
+    signals: {
+      approved,
+      failed: ci.some(failed),
+      running: ci.some(running),
+      conflict: conflictOf(head['mergeable']),
+    },
+  };
+}
+
+function withHeads(
+  repository: string,
+  pulls: readonly PullRequest[],
+  cache: Cache,
+  token: string,
+): Op<readonly PullRequest[]> {
+  return op('pick-head-signals')(async (ctx) => {
+    if (pulls.length === 0) return pulls;
+    const [owner, name] = repository.split('/');
+    const args = [
+      'api',
+      'graphql',
+      '--paginate',
+      '-f',
+      `query=${HEAD_QUERY}`,
+      '-f',
+      `owner=${owner ?? ''}`,
+      '-f',
+      `name=${name ?? ''}`,
+      '--jq',
+      HEAD_FIELDS,
+    ];
+    const query = cache.remember(`${repository}/board-heads`, BOARD_MAX_AGE, () =>
+      ghCallWithRetry(args, { token }),
+    );
+    const heads = await ctx.use(orValue(rowsOf(query), []));
+    const byNumber = new Map(heads.map((h) => [number(h, 'number'), h]));
+    return pulls.map((p) => withSignals(p, byNumber.get(p.number)));
+  });
+}
+
 export function loadBoard(
   repository: string,
   now: number,
@@ -210,7 +294,14 @@ export function loadBoard(
     );
     return {
       issues: issues.map(toIssue),
-      pulls: pulls.map((row) => toPull(row, trust, repository)),
+      pulls: await ctx.use(
+        withHeads(
+          repository,
+          pulls.map((row) => toPull(row, trust, repository)),
+          cache,
+          token,
+        ),
+      ),
       claimRefs,
       now,
     };

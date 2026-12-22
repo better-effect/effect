@@ -13,7 +13,7 @@ import type { FollowUpCause } from './follow-up-text.ts';
 import { writeFollowUp } from './work-order.ts';
 
 export interface RoundFollowUp {
-  readonly kind: 'gate' | 'refused';
+  readonly kind: 'gate' | 'refused' | 'verified';
   readonly lines: readonly string[];
   readonly files: readonly OrderInput[];
   readonly effectsDone: number;
@@ -21,6 +21,7 @@ export interface RoundFollowUp {
 }
 
 function causeOf(run: RunRecord, input: RoundFollowUp): FollowUpCause {
+  if (input.kind === 'verified') return { kind: 'verified', lines: input.lines };
   if (input.kind === 'refused') {
     return { kind: 'refused', lines: input.lines, effectsDone: input.effectsDone };
   }
@@ -44,7 +45,7 @@ export function writeRoundFollowUp(
 ): Op<FollowUp, StateError> {
   const cause = causeOf(run, input);
   return map(writeFollowUp(files, order, cause), (made): FollowUp => ({
-    kind: input.kind,
+    kind: input.kind === 'verified' ? 'inputs' : input.kind,
     runId: run.runId,
     round: made.k,
     file: made.path,

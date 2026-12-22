@@ -96,6 +96,7 @@ function envOf(
   const role = recordOf(deps, input.slot)?.role ?? 'worker';
   if (role === 'worker') {
     const env = sessionEnv({
+      textReply: input.place.textReply === true,
       home: deps.paths.home,
       nxCache: deps.paths.nxCache,
       slot: input.slot,

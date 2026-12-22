@@ -17,7 +17,14 @@ export interface BoardIssue {
   readonly updatedAt?: string;
 }
 
+interface BoardPullSignals {
+  readonly failed: boolean;
+  readonly running: boolean;
+  readonly approved: boolean;
+  readonly conflict: boolean | undefined;
+}
 export interface BoardPull {
+  readonly signals?: BoardPullSignals;
   readonly number: number;
   readonly trusted: boolean;
   readonly sameRepository: boolean;

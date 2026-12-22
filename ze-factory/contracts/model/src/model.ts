@@ -210,6 +210,13 @@ export interface FinishFlags {
   readonly cleared: boolean;
 }
 export interface RunRecord {
+  readonly orderDigest?: string;
+  readonly proposal?: {
+    readonly head: string;
+    readonly base: string;
+    readonly digest: string;
+    readonly verified: boolean;
+  };
   readonly runId: string;
   readonly issue: number;
   readonly state: RunState;

@@ -1,3 +1,4 @@
+import { orderDigest } from './proposal.ts';
 import { causeOf, op, panic, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { withOrder } from '@better-effect/zf-model';
@@ -266,6 +267,7 @@ function ordered(
             : {
                 ...ordering(record.run, result.stageSince, result.order.round),
                 entry: result.order.entry.path,
+                ...(result.order.workflow ? { orderDigest: orderDigest(result.order) } : {}),
                 step: result.step,
                 targetBranch: result.targetBranch,
               },

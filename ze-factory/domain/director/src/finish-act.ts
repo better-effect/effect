@@ -1,3 +1,4 @@
+import { proposal } from './proposal.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE } from '@better-effect/zf-model';
@@ -245,6 +246,7 @@ const STAGES: readonly Stage[] = Object.freeze([
   ownership,
   sessionPush,
   prCap,
+  proposal,
   cleanBefore,
   disputePatch,
   gates,

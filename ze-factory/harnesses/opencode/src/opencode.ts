@@ -122,7 +122,20 @@ export const opencodeHarness: HarnessFactory = (host) =>
     modelList: () => models(host.exec),
     normalize: stripVendor,
     startArgs: ({ place }) => ['--auto', '--standalone', ...rootWordsOf(place)],
-    startEnv: (model) => ({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) }),
+    startEnv: (model, textReply) => ({
+      OPENCODE_CONFIG_CONTENT: JSON.stringify(
+        textReply === true
+          ? {
+              model,
+              permissions: ['shell', 'subagent', 'webfetch', 'websearch'].map((action) => ({
+                action,
+                resource: '*',
+                effect: 'deny',
+              })),
+            }
+          : { model },
+      ),
+    }),
     exitKeys: EXIT_ONCE,
     sandbox: 'none',
     telemetry: opencodeTarget,

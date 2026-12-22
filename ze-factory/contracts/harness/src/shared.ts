@@ -60,7 +60,7 @@ export interface PluginSeed {
   readonly normalize?: (model: string) => string;
   readonly proof?: ModelProof;
   readonly startArgs: (input: HarnessStartInput) => readonly string[];
-  readonly startEnv: (model: string) => Readonly<Record<string, string>>;
+  readonly startEnv: (model: string, textReply?: boolean) => Readonly<Record<string, string>>;
   readonly dialogs?: readonly Dialog[];
   readonly exitKeys: readonly (readonly string[])[];
   readonly reportsStatus?: boolean;

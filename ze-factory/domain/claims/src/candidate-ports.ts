@@ -14,6 +14,7 @@ export interface CandidateMemory {
   readonly idleSeen: Set<string>;
   readonly tally: Map<string, Map<SkipCode, number>>;
   readonly passes: Map<string, SlotPass>;
+  readonly issueStageChecks: Map<number, { readonly key: string; readonly at: number }>;
   readonly stageSeen: Set<string>;
   readonly stageFailed: Map<string, number>;
   readonly rebuild: { at: number };
@@ -39,6 +40,7 @@ export function createCandidateMemory(): CandidateMemory {
     idleSeen: new Set(),
     tally: new Map(),
     passes: new Map(),
+    issueStageChecks: new Map(),
     stageSeen: new Set(),
     stageFailed: new Map(),
     rebuild: { at: 0 },

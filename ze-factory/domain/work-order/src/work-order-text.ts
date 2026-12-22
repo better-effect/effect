@@ -1,7 +1,8 @@
+import { workflowCheck, isWorkflow, STAGES } from '@better-effect/tools-pick';
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
-import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
+import { MEASURE_INDEX } from './measure-kit.ts';
 import { BODY_MAX } from './result-files.ts';
-import { allowedMarkersOf } from '@better-effect/zf-process-rules';
+import { routeSteps, allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { DATA_RULE } from './order-rules.ts';
 import { threadLines } from './thread-lines.ts';
@@ -103,11 +104,11 @@ function whereLines(order: WorkOrder): readonly string[] {
   const index = measured(order);
   if (worktree === null && index !== undefined) {
     lines.push(
-      `No worktree of your own: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. The agent-director made a scratch worktree and ran the measurements of this stage in it: \`${index.path}\` names the worktree. To run a command that builds, tests, installs or writes a file, use that scratch worktree. When it is missing, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
+      `No worktree of your own: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. The agent-director made a scratch worktree and ran the measurements of this stage in it: \`${index.path}\` names the worktree. Read the supplied measurements only. If absent, request a scratch-worktree from the director.`,
     );
   } else if (worktree === null) {
     lines.push(
-      `No worktree: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. To run a command that builds, tests, installs or writes a file, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
+      `No worktree: this run is read only. Read the code in the main clone \`${order.mainClone}\` at \`${order.mainSha}\`. For a missing snapshot, answer with the outcome \`needs-input\` and the request \`scratch-worktree\`.`,
     );
   } else {
     const target = pull?.branch ?? `issue-${String(order.issue.number)}`;
@@ -222,8 +223,7 @@ function measureLines(order: WorkOrder): readonly string[] {
   if (measured(order) === undefined) return [];
   return [
     '',
-    `The agent-director ran the measurements above before it wrote this order. Read these files first. Run a measurement again only after you change the plan text.`,
-    `To run the plan-base check again, run it on the saved body of the issue, from the root of the scratch worktree: \`${baseCheckLine(`${order.runDir}/inputs/${ISSUE_FILE}`)}\`. Never use \`--issue\`: it calls \`gh\`.`,
+    'The director ran these measurements. Read the supplied reports. Ask for missing inputs instead of running checks.',
   ];
 }
 
@@ -273,6 +273,20 @@ export function renderOrder(order: WorkOrder): string {
     [
       '',
       '## What you do',
+      ...(order.workflow && isWorkflow(order.workflow.name)
+        ? [
+            `Possible steps in this stage (follow the matching instruction) — ${routeSteps(
+              order.state,
+            ).join(', ')}`,
+            workflowCheck(order.workflow.name, order.state, order.workflow.expedited),
+            'For a handoff, push, close or merge include verification, a short description of the evidence you checked. Never invent passing tests.',
+            ...(STAGES[order.state]?.code === true
+              ? [
+                  'For code changes return outcome needs-input with effects [] and a change object instead of requests. Set change.base to the current 40-character commit, change.message to the commit subject and change.patch to a git unified diff as a JSON string (diff --git a/path b/path, ordinary text files, final newline, maximum 256 KiB). Wait for the director to apply, commit and check it. Only then return the normal push and review effects using the confirmed commit.',
+                ]
+              : []),
+          ]
+        : []),
       '',
       `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
       `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}. Start at the entry file.`,

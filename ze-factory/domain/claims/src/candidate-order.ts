@@ -6,7 +6,7 @@ import type { Cooldown, FailureWindow } from '@better-effect/zf-model';
 import type { DirectorState, Skip, SlotRecord } from '@better-effect/zf-model';
 import type { LimitRead } from '@better-effect/zf-process-rules';
 
-export const PICK_LIMIT = 20;
+export { PICK_LIMIT } from '@better-effect/tools-pick';
 export const NOT_COUNTED: readonly string[] = Object.freeze([
   'wait:owner',
   'epic',

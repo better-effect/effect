@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { patchSlot } from '@better-effect/zf-state';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
@@ -28,7 +29,11 @@ function gateFollow(
   const whats = gate.findings.map((found) => found.what).join('; ');
   return roundOrFail(a.d, held.slot.slot, held.run, {
     cause: `gate-failed: ${gate.gate}`,
-    lines: [`The gate ${gate.gate} failed: ${whats}`],
+    lines: [
+      `The gate ${gate.gate} failed: ${whats}${
+        held.run.proposal ? ` Send a corrected diff against ${held.run.proposal.head}` : ''
+      }`,
+    ],
     files,
     gate: { name: gate.gate, findings: gate.findings },
   });
@@ -144,12 +149,64 @@ function defectOf(a: ActInput, held: Held): Step | undefined {
 
 const GATED_OUTCOMES: readonly string[] = Object.freeze(['handed-off', 'completed']);
 
+function localVerdict(
+  a: ActInput,
+  held: Held,
+  outcome: GateResult,
+): Op<Step | undefined, StateError> {
+  return op<{ errors: StateError }>('gate-receipt')(async (inner) => {
+    if (outcome.kind !== 'pass' && outcome.kind !== 'nothing-to-push') return undefined;
+    if (outcome.kind === 'pass' && held.run.proposal) {
+      const receipt = held.run.proposal;
+      const slot = held.slot.slot;
+      await inner.use(
+        patchRun(a.d, slot, (r) => ({ ...r, proposal: { ...receipt, verified: true } })),
+      );
+      await inner.use(patchSlot(a.d.state, slot, (r) => ({ ...r, phase: 'running' })));
+      const followUp = await inner.use(
+        a.d.followUp({
+          slot,
+          kind: 'verified',
+          effectsDone: 0,
+          files: [],
+          lines: [
+            `The director applied your diff and the required checks passed at ${
+              receipt.head
+            }. Nothing was pushed. Use this exact commit for the review handoff. Return verification and the push and handoff effects without another change.`,
+            ...outcome.notes,
+          ],
+        }),
+      );
+      return { kind: 'out', value: { kind: 'follow-up', followUp } };
+    }
+    return {
+      kind: 'ending',
+      ending: endingOf({
+        outcome: 'failed',
+        releaseReason: 'stopped',
+        cause: 'unconfirmed-patch',
+        keepWorktree: true,
+      }),
+    };
+  });
+}
+
+function gatesSkipped(a: ActInput, held: Held): boolean {
+  const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
+  const local = a.result.change !== undefined;
+  return (
+    a.r.from === 'made' ||
+    gateStateOf(a.order.state) === undefined ||
+    (!local && at < held.run.effectsDone) ||
+    !GATED_OUTCOMES.includes(a.result.outcome)
+  );
+}
+
 const codeGates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
-    const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
-    if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
-    if (!GATED_OUTCOMES.includes(a.result.outcome)) return GO;
+    const local = a.result.change !== undefined;
+    if (state === undefined || gatesSkipped(a, held)) return GO;
     const refused = defectOf(a, held);
     if (refused !== undefined) return refused;
     const pull = await ctx.use(pullOf(a.d, held));
@@ -163,6 +220,10 @@ const codeGates: Stage = (a, held) =>
       ),
     );
     await ctx.use(gatesTimed(a, held, { startedAt, tally, outcome }));
+    if (local) {
+      const verified = await ctx.use(localVerdict(a, held, outcome));
+      if (verified !== undefined) return verified;
+    }
     if (outcome.kind === 'pass') {
       return { kind: 'go', extra: outcome.notes, push: { kind: 'gated', sha: outcome.head } };
     }

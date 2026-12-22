@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import type { TrackerComment, StateError, DirectorState, EndReason } from '@better-effect/zf-model';
 import { TrackerError, tried } from '@better-effect/zf-model';
 import { endLine, parseEndLine, parseStartLine, startLine } from '@better-effect/zf-process-rules';
-import type { StartLineFields } from '@better-effect/zf-process-rules';
+import type { CapReading, StartLineFields } from '@better-effect/zf-process-rules';
 import type { SlotReport } from '@better-effect/zf-sessions';
 import { isoStamp, NAME_WINDOW_MS, openStarts, startFieldsOf } from './sweep-log.ts';
 import type { SweepDeps } from './sweep-log.ts';
@@ -11,6 +11,7 @@ import type { SweepDeps } from './sweep-log.ts';
 export const END_NOT_POSTED = 'end-line-not-posted';
 
 export interface EndLineInput {
+  readonly cap?: CapReading;
   readonly reason: EndReason;
   readonly outcomes: ReadonlyMap<string, number>;
   readonly liveClaims: readonly number[] | 'unknown';
@@ -183,6 +184,7 @@ export function postEndLine(deps: SweepDeps, input: EndLineInput): Op<EndLineRes
       outcomes: input.outcomes,
       liveClaims: input.liveClaims,
       usageUnknown: input.usageUnknown,
+      ...(input.cap ? { cap: input.cap } : {}),
     });
     if (sweepLog.startCommentId === null) return printed(deps, line);
     const record = async (id: number): Promise<EndLineResult> => {

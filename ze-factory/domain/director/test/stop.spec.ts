@@ -205,7 +205,12 @@ describe('stop: unit tests generated from this BDD description: Given the signal
         fatal: undefined,
       });
     expect(at(1)).toBeUndefined();
-    expect(at(2)).toMatchObject({ kind: 'drain', by: 'cap', reason: 'cap' });
+    expect(at(3)).toMatchObject({
+      kind: 'drain',
+      by: 'cap',
+      reason: 'cap',
+      cap: { flag: 'max-items', current: 3, configured: 2 },
+    });
   });
 
   it('[ADST-10] --max-items-per-slot stops only when every worker did its runs', () => {
@@ -222,7 +227,10 @@ describe('stop: unit tests generated from this BDD description: Given the signal
         fatal: undefined,
       });
     expect(at([1, 0])).toBeUndefined();
-    expect(at([1, 1])).toMatchObject({ reason: 'cap' });
+    expect(at([1, 3])).toMatchObject({
+      reason: 'cap',
+      cap: { flag: 'max-items-per-slot', current: 1, configured: 1 },
+    });
   });
 
   it('[ADST-11] --max-minutes stops at minute 30 and not at minute 29', () => {
@@ -237,6 +245,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     const started = Date.parse(state.startedAt);
     expect(capsReached({ state, now: started + 29 * 60_000, fatal: undefined })).toBeUndefined();
     expect(capsReached({ state, now: started + 30 * 60_000, fatal: undefined })).toMatchObject({
+      cap: { flag: 'max-minutes', current: 30, configured: 30 },
       reason: 'cap',
     });
   });

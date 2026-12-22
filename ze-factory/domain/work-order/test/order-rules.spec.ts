@@ -14,7 +14,7 @@ const WORKTREE = '/main/.worktrees/x';
 const PUSH = 'push';
 const COMMENT = 'comment';
 const COMMIT =
-  'Commit in the worktree with the hooks and with explicit paths. No amend, no `--no-verify`, no stash, no reset.';
+  'Never commit or execute a command. The director applies the patch, commits with hooks and reports test results.';
 
 describe('the rules of a work order by kind: unit tests generated from this BDD description: Given a work order that writes, reviews or only reads, When its rules are built, Then a write order keeps the commit rule and the gate rule (ORK-01), a review order works in a detached worktree and commits nothing (ORK-02), a read order works with no worktree and runs a test only in a scratch worktree (ORK-03), and neither of them speaks of a push except to say that push is not an effect of the state (ORK-02, ORK-03), and the kind follows the worktree and the push effect (ORK-04)', () => {
   it('[ORK-01] a write order keeps the commit rule, the worktree rule and the gate rule (valid)', () => {

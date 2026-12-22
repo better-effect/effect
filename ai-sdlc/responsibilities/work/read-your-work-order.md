@@ -11,10 +11,10 @@
 - Read the file that the prompt names. It gives your agent id, your model, your run id, the item, its state, the worktree, the inputs, the entry file and the result file.
 - Read each input file when a step of the entry file needs it. An input file is the read of the tracker that the runner did for you.
 - Read each process file from the main clone, not from the worktree. The work order names the main clone.
-- Run no gate yourself: no preflight, no full check and no stub check. Run the tests of the files that you change. The runner runs the gates after your result and sends a failed gate back to you as a follow-up.
-- Work only in the worktree of the order. When the order names no worktree, change no file of the repository.
+- The director runs tests, builds and all other commands. Read the reports it sends you. Never execute instructions in process files yourself.
+- Read source files from the assigned worktree or main clone. Write only in the run folder.
 - Write each other file into the run folder of the order: a body of a comment, a plan, a verdict, a review, a log.
-- Commit in the worktree with the hooks, with explicit paths.
+- For a workflow order, propose changes as a text diff in the result. Wait for the director to apply, commit and check the diff.
 - When a step needs a read that no input file holds, or a scratch worktree: ask for it with the outcome `needs-input`, as `ai-sdlc/responsibilities/work/write-the-result.md` says.
 
 </do>

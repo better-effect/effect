@@ -1,10 +1,13 @@
+import { orderDigest } from './proposal.ts';
+import { endingOf } from './finish-common.ts';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CAP_DRAIN_CAUSE } from '@better-effect/zf-model';
-import type { StateError } from '@better-effect/zf-model';
+import type { StateError, WorkOrder } from '@better-effect/zf-model';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
 import { closeRound, heldOf } from './finish-common.ts';
+import type { Held } from './finish-common.ts';
 import { madeOrderOf, madeRequest } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
@@ -29,6 +32,32 @@ function capCutOf(d: FinishDeps, ending: Ending): Ending {
     : ending;
 }
 
+function orderChanged(r: FinishRequest, held: Held, stored: WorkOrder | undefined): boolean {
+  return (
+    r.from === 'result' &&
+    held.run.orderDigest !== undefined &&
+    (!stored || orderDigest(stored) !== held.run.orderDigest)
+  );
+}
+
+function closeChanged(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
+  return close({
+    d,
+    r,
+    slot: r.slot,
+    ending: endingOf({
+      outcome: 'failed',
+      releaseReason: 'stopped',
+      cause: 'work-order-changed',
+      keepWorktree: true,
+    }),
+  });
+}
+
+function assigned(d: FinishDeps, held: Held, r: FinishRequest): WorkOrder | undefined {
+  return r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined;
+}
+
 function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-run-inner')(async (ctx) => {
     const held = heldOf(d, first.slot);
@@ -36,9 +65,8 @@ function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError
     await ctx.use(patchSlot(d.state, first.slot, (record) => ({ ...record, phase: 'finishing' })));
     const stored = await ctx.use(orderOf(d, held.run.runDir));
     const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));
-    const order =
-      stored ??
-      (r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined);
+    if (orderChanged(r, held, stored)) return ctx.use(closeChanged(d, r));
+    const order = stored ?? assigned(d, held, r);
     const intake = await ctx.use(intakeOf(d, r, held, order));
     if (intake.kind === 'out') return intake.value;
     if (intake.kind === 'ending')

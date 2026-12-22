@@ -8,9 +8,12 @@ This is the one order of the pick list. Every other file that sorts candidates l
 - A PR has the effective priority of the issue that it closes.
 - Nothing else changes the effective priority. Time does not raise it. A skip does not raise it. The priority of an issue that it blocks does not raise it: a P2 blocker of a P0 issue sorts as P2. To move it up, raise its label.
 
-## A conflict first
+## Finish work on open PRs
 
-- A ready PR (not a draft) that conflicts with the main branch comes before every other line. It blocks its own merge and often the merges after it. Among such lines, the keys below decide. A line of a claim of the same slot still comes first (the slot continues it).
+- Continue the slot’s existing claim before taking new work.
+- Among new claims, first take a non-draft PR with failed CI on its current head and an approval for that head or a merge-stage issue. Then take a non-draft PR with failed CI in code review. The review verdict itself does not count as a CI failure. Earlier stages and drafts receive no boost for failing checks.
+- Within each of those groups and within the remaining work, a non-draft PR that conflicts with the main branch comes first. The keys below settle ties.
+- The same eligibility checks still apply. In particular a code review or merge waits for running checks to finish. Use the issue’s current stage to route the work.
 
 ## The keys
 

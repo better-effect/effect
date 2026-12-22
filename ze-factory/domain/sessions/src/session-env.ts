@@ -27,6 +27,7 @@ export const ENV_PRINT = 'ad-env-%s-%s';
 export const PUSH_GUARD = 'GIT_CONFIG_VALUE_0';
 
 export interface SessionEnvInput {
+  readonly textReply?: boolean;
   readonly home: string;
   readonly nxCache: string;
   readonly slot: string;
@@ -55,7 +56,7 @@ export function sessionEnv(input: SessionEnvInput): Readonly<Record<string, stri
     NX_DAEMON: 'false',
     NX_NO_CLOUD: 'true',
     [SLOT_VARIABLE]: input.slot,
-    ...input.harness.session.startEnv(input.model),
+    ...input.harness.session.startEnv(input.model, input.textReply),
   });
 }
 

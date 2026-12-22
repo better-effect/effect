@@ -823,3 +823,32 @@ describe('harness: unit tests generated from this BDD description: Given the com
     ]);
   });
 });
+
+it('restricts workflow sessions while preserving separate job launches', () => {
+  const [claude, codex, opencode, grok] = harnessRegistry(probeHost({ exec: fakeExec([]) }));
+  if (!claude || !codex || !opencode || !grok) return unreachable('expected four harnesses');
+  const input = {
+    model: 'm',
+    slot: 's',
+    place: {
+      root: '/reply',
+      writable: ['/reply'],
+      readOnly: ['/repo'],
+      confine: true,
+      textReply: true,
+    },
+  };
+  for (const h of [claude, grok]) {
+    const argv = h.session.startCommand(input);
+    expect(argv).toContain('Read,Glob,Grep,Write,Edit');
+    expect(argv).not.toContain('bypassPermissions');
+    expect(argv).not.toContain('--always-approve');
+  }
+  const words = codex.session.startCommand(input).join(' ');
+  expect(words).toContain('network={enabled=false}');
+  expect(words).toContain('"/repo"="read"');
+  expect(words).not.toContain('bypass');
+  expect(opencode.session.startEnv('m', true)['OPENCODE_CONFIG_CONTENT']).toContain(
+    '"action":"shell","resource":"*","effect":"deny"',
+  );
+});

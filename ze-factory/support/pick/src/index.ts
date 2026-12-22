@@ -1,4 +1,28 @@
 export {
+  DELIVERY,
+  FLOWS,
+  KINDS,
+  STAGES,
+  WORKFLOWS,
+  TRACKING_LABELS,
+  workflow,
+  workflowOf,
+  workflowCheck,
+  stepOf,
+  allowedTarget,
+  kindMatch,
+  mentionsDebt,
+  isWorkflow,
+} from './workflows.ts';
+export type {
+  Flow,
+  WorkKind,
+  WorkflowName,
+  WorkflowInput,
+  StageDefinition,
+  Blueprint,
+} from './workflows.ts';
+export {
   GH_LIMIT_MS,
   GH_OUTPUT_LIMIT,
   ghCall,
@@ -22,6 +46,11 @@ export type { Cache, CacheStats, Store, StoredValue } from './cache.ts';
 export {
   AUTHOR_STATES,
   byPickOrder,
+  comparePicks,
+  PICK_LIMIT,
+  priorityOf,
+  stateOf,
+  repairRank,
   candidates,
   claimRef,
   closesLineOf,
@@ -78,3 +107,6 @@ export {
   trackerDetails,
   trackerSources,
 } from './tracker.ts';
+
+export { pickReport } from './report.ts';
+export type { PickReportRow } from './report.ts';

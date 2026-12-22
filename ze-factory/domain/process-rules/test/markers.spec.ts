@@ -227,6 +227,13 @@ describe('markers: unit tests generated from this BDD description: Given marker 
       'CONTRIBUTE END 2026-12-18T09:50:00Z start=octo/mbp@20261218T094000Z login=octo machine=mbp reason=drain runs=3 outcomes=completed:3 live-claims=12 usage-unknown=2',
     );
     expect(parseEndLine(endLine(end))).toStrictEqual(end);
+    const capped = {
+      ...end,
+      reason: 'cap',
+      cap: { flag: 'max-minutes', current: 61, configured: 60 },
+    } as const;
+    expect(parseEndLine(endLine(capped))).toStrictEqual(capped);
+    expect(parseEndLine(endLine(capped).replace('current=61', 'current=bad'))?.cap).toBeUndefined();
     expect(parseEndLine(endLine({ ...end, usageUnknown: 0 }))?.usageUnknown).toBe(0);
   });
 

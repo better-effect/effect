@@ -115,6 +115,13 @@ const RUN = Object.freeze(
       nudges: whole(),
       gateRounds: whole(),
       intakeRounds: whole(),
+      orderDigest: text(),
+      proposal: record({
+        head: text(),
+        base: text(),
+        digest: text(),
+        verified: { type: 'boolean' },
+      }),
       pausedRounds: whole(),
       dialogAnswers: whole(),
       lastActivityAt: orNull('string'),
@@ -131,7 +138,7 @@ const RUN = Object.freeze(
       timing: TIMING,
       targetBranch: text(),
     },
-    ['timing', 'targetBranch', 'intakeRounds'],
+    ['timing', 'targetBranch', 'intakeRounds', 'proposal', 'orderDigest'],
     true,
   ),
 );
