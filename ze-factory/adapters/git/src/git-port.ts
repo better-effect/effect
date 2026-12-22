@@ -5,6 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { pathExists, readText, writeFile } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
+import { DIFF_SAFE_WORDS } from './git-hardened.ts';
 import { checkedOf, gitFailure, hardenedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
 import type { GitRaw } from './git-call.ts';
 import { plannedMembers } from './git-planned.ts';
@@ -123,8 +124,9 @@ export function mainCloneOf(input: {
   readonly cwd: string;
   readonly exec: Exec;
   readonly command?: Command;
+  readonly env?: Environment;
 }): Op<string, GitError> {
-  const out = checkedOf(hardenedRaw(rawOf(input.exec, input.command ?? ['git'])));
+  const out = checkedOf(hardenedRaw(rawOf(input.exec, input.command ?? ['git']), input.env ?? {}));
   return map(
     out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd: input.cwd }),
     (common) => path.dirname(trimmed(common)),
@@ -133,7 +135,7 @@ export function mainCloneOf(input: {
 
 export function gitPort(input: GitInput): GitPort {
   const { mainClone } = input;
-  const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git']));
+  const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git']), input.env ?? {});
   const bareOut = checkedOf(bare);
   const tools = adminTools({ mainClone, raw: bare, out: bareOut });
   const raw: GitRaw = (call) =>
@@ -333,11 +335,21 @@ export function gitPort(input: GitInput): GitPort {
     head: (cwd) => map(pinned(cwd, ['rev-parse', 'HEAD']), trimmed),
     changedFiles: (from, to, paths) =>
       map(
-        inMain(['diff', '--name-only', from, to, ...(paths.length === 0 ? [] : ['--', ...paths])]),
+        inMain([
+          'diff',
+          ...DIFF_SAFE_WORDS,
+          '--name-only',
+          from,
+          to,
+          ...(paths.length === 0 ? [] : ['--', ...paths]),
+        ]),
         linesOf,
       ),
     diff: (cwd, range, namesOnly) =>
-      out({ args: ['diff', ...(namesOnly ? ['--name-only'] : []), range], cwd }),
+      out({
+        args: ['diff', ...DIFF_SAFE_WORDS, ...(namesOnly ? ['--name-only'] : []), range],
+        cwd,
+      }),
     remoteHead: (branch) =>
       map(inMain(['ls-remote', 'origin', `refs/heads/${branch}`]), firstColumn),
     addWorktree: (added) => map(inMain(worktreeArgs(added)), () => undefined),

@@ -77,7 +77,7 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
         'a b.txt',
       ],
       [...wtWords, '-c', 'core.quotePath=false', '--literal-pathspecs', 'diff', ...DIFF_FIXED],
-      [...wtWords, 'diff', '--name-only', 'a..b'],
+      [...wtWords, 'diff', '--no-ext-diff', '--no-textconv', '--name-only', 'a..b'],
       [...wtWords, 'rev-list', '--count', 'origin/main..HEAD'],
       [...wtWords, 'log', '--oneline', '--no-decorate', 'origin/main..HEAD'],
       [...wtWords, 'rev-list', '--reverse', '--no-merges', 'origin/main..HEAD'],

@@ -353,6 +353,31 @@ describe('hardened git words: unit tests generated from this BDD description: Gi
     LAB_TEST_MS,
   );
 
+  it(
+    '[ZGH-13] a local external diff and a textconv driver run on no diff, changedFiles, diffCached and diffWorking (invalid)',
+    async () => {
+      const world = build(lab);
+      const external = script(lab, 'external');
+      const textconv = script(lab, 'textconv', 'cat "$1"');
+      writeFileSync(path.join(world.main, '.gitattributes'), '*.txt diff=conv\n');
+      sh(lab, world.main, 'add', '.gitattributes');
+      sh(lab, world.main, 'commit', '-q', '-m', 'attributes');
+      const second = commit(lab, world.main, 'f.txt', 'two\n', 'second');
+      sh(lab, world.main, 'config', 'diff.external', external);
+      sh(lab, world.main, 'config', 'diff.conv.textconv', textconv);
+      sh(lab, world.main, 'diff', `${world.first}..${second}`);
+      expect(markersOf(lab).length).toBeGreaterThan(0);
+      writeFileSync(lab.markers, '');
+      writeFileSync(path.join(world.wt, 'f.txt'), 'three\n');
+      await run(world.git.diff(world.main, `${world.first}..${second}`, false));
+      await run(world.git.changedFiles(world.first, second, []));
+      await run(world.git.diffWorking(world.wt));
+      await run(world.git.diffCached(world.wt));
+      expect(markersOf(lab)).toStrictEqual([]);
+    },
+    LAB_TEST_MS,
+  );
+
   it('[ZGH-14] every hardened key is a variable that the installed git documents (valid)', () => {
     const listed = spawnSync('git', ['help', '--config'], { encoding: 'utf8' }).stdout.split('\n');
     expect(KEYS).toHaveLength(7);

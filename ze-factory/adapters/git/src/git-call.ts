@@ -5,7 +5,8 @@ import { REPOSITORY_LOCAL_VARIABLES } from '@better-effect/tools-io';
 import { GitError } from '@better-effect/zf-model';
 import type { Command, Environment } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
-import { withHardenedWords } from './git-hardened.ts';
+import { hardenedEnvironment, withHardenedWords } from './git-hardened.ts';
+import type { NetworkWords } from './git-hardened.ts';
 
 export const GIT_LIMIT_MS = 60_000;
 
@@ -15,6 +16,7 @@ export interface GitCall {
   readonly env?: Environment;
   readonly timeout?: number;
   readonly stdin?: string;
+  readonly network?: NetworkWords;
 }
 
 export type GitRaw = (call: GitCall) => Op<ExecOutput, GitError>;
@@ -53,8 +55,13 @@ export function rawOf(exec: Exec, command: Command): GitRaw {
     });
 }
 
-export function hardenedRaw(raw: GitRaw): GitRaw {
-  return (call) => raw({ ...call, args: withHardenedWords(call.args) });
+export function hardenedRaw(raw: GitRaw, base: Environment): GitRaw {
+  return (call) =>
+    raw({
+      ...call,
+      args: withHardenedWords(call.args),
+      env: { ...hardenedEnvironment(base, call.network), ...call.env },
+    });
 }
 
 export function checkedOf(raw: GitRaw): GitOut {

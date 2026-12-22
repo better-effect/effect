@@ -43,7 +43,7 @@ describe('git adapter members that are not built yet: unit tests generated from 
     expect(calls).toStrictEqual([]);
   });
 
-  it('[ZGNB-02] a git port with a network and an env answers the present members as before (valid)', async () => {
+  it('[ZGNB-02] a git port with a network and an env answers the present members with the same words as before and passes the kept variables (valid)', async () => {
     const plain = recording();
     const full = recording();
     const before = gitPort({ mainClone: '/main', exec: plain.exec });
@@ -55,7 +55,10 @@ describe('git adapter members that are not built yet: unit tests generated from 
     });
     expect(await run(before.revParse('HEAD'))).toStrictEqual(await run(after.revParse('HEAD')));
     expect(await run(before.head('/main'))).toStrictEqual(await run(after.head('/main')));
-    expect(full.calls).toStrictEqual(plain.calls);
+    const words = (calls: readonly ExecInput[]): unknown[] =>
+      calls.map((call) => [call.command, call.args, call.cwd]);
+    expect(words(full.calls)).toStrictEqual(words(plain.calls));
+    expect(full.calls[0]?.env?.['PATH']).toBe('/bin');
     expect(full.calls.length).toBeGreaterThan(0);
   });
 });
