@@ -55,6 +55,7 @@ export {
   releasedLine,
   sortRef,
   stopOrderIn,
+  stopOrderOf,
   traceText,
 } from './markers.ts';
 export type { ClaimMarker, ParsedMarker } from './markers.ts';
