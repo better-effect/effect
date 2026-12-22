@@ -1,4 +1,4 @@
-import { RUN_FILES } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   ItemSnapshot,
   NewestMarker,
@@ -159,7 +159,7 @@ export function orderOf(parts: OrderParts): WorkOrder {
     facts: factsOf(parts),
     inputs: parts.inputs,
     allowedEffects: allowedEffectsOf(claimed.state),
-    limits: { inputRounds: 5, gateRounds: 3 },
+    limits: { inputRounds: MAX_INPUT_ROUNDS, gateRounds: MAX_GATE_ROUNDS },
     rules: orderRulesOf(
       worktree?.record.path ?? null,
       context.hostRules,
