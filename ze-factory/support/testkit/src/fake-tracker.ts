@@ -126,8 +126,9 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   };
   const done = ok(undefined);
   const inv = b.invoke;
+  const review = fakeReviewMethods(seed, b, issues, pulls, now);
   return {
-    ...fakeReviewMethods(seed, b, issues, pulls),
+    ...review.methods,
     calls: b.calls,
     before: (method, fn) => {
       b.before(method, fn);
@@ -353,7 +354,8 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           patchIssue(n, { state: 'closed' });
         }),
       ),
-    unresolvedThreads: (pr) => inv('unresolvedThreads', [pr], () => ok(seed.threads?.[pr] ?? 0)),
+    unresolvedThreads: (pr) =>
+      inv('unresolvedThreads', [pr], () => ok(review.unresolved(pr) ?? seed.threads?.[pr] ?? 0)),
     reviewDecision: (pr) => inv('reviewDecision', [pr], () => ok(seed.decisions?.[pr] ?? '')),
     newestQuestion: (queue) => inv('newestQuestion', [queue], () => ok(seed.newestQuestion ?? 0)),
     queuePull: (pr) => inv('queuePull', [pr], () => done),

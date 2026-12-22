@@ -51,6 +51,7 @@ export interface PlannedVerdict {
 }
 export interface CheckEnv {
   readonly index: number;
+  readonly pull?: number | undefined;
   readonly state: Gathered['facts']['state'];
   readonly g: Gathered;
   readonly body: string;
@@ -199,7 +200,9 @@ function checkDismiss(e: EffectOf<'dismiss-review'>, env: CheckEnv): Verdict {
 
 function checkThread(e: ResultEffect, env: CheckEnv): Verdict {
   return isThread(e)
-    ? refuse(threadProblem(e, env.g.snapshot.pull?.number, env.extras.threads, env.body))
+    ? refuse(
+        threadProblem(e, env.pull ?? env.g.snapshot.pull?.number, env.extras.threads, env.body),
+      )
     : undefined;
 }
 

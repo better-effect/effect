@@ -11,6 +11,7 @@ import type { ReviewStage } from './effect-checks.ts';
 import type { Gathered } from './effect-gather.ts';
 import { guardOf } from './effect-guard.ts';
 import { labelsAfter } from './effect-labels.ts';
+import type { ThreadRead } from './effect-thread.ts';
 import { prepare } from './effect-prepare.ts';
 import { checkStep, currentRun, failedEnd, isGuarded } from './effect-step.ts';
 import type { Early, Step } from './effect-step.ts';
@@ -45,6 +46,7 @@ interface Plan {
   readonly start: number;
   readonly g: Gathered;
   readonly effects: readonly ResultEffect[];
+  readonly threads: ThreadRead | undefined;
 }
 
 function isPending(p: Pick<Plan, 'ledger' | 'start'>, index: number): boolean {
@@ -146,7 +148,15 @@ function oneUpfront(
   return op<{ errors: StateError }>('effect-upfront-one')(async (ctx) => {
     const effect = p.effects[index];
     if (effect === undefined) return undefined;
-    const s: Step = { d: p.d, i: p.i, index, effect, ledger: p.ledger, run: currentRun(p.d, p.i) };
+    const s: Step = {
+      d: p.d,
+      i: p.i,
+      index,
+      effect,
+      ledger: p.ledger,
+      run: currentRun(p.d, p.i),
+      threads: p.threads,
+    };
     const body = await ctx.use(bodyOf(p.d, p.i, effect, refsOf(p.ledger)));
     const ended = bodyEnd(p, index, body);
     if (typeof ended === 'object') return ended;
@@ -167,12 +177,13 @@ export function upfront(
   i: EffectInput,
   effects: readonly ResultEffect[],
   g: Gathered | undefined,
+  threads: ThreadRead | undefined,
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-upfront')(async (ctx) => {
     const start = currentRun(d, i).effectsDone;
     const ledger = await ctx.use(readLedger(d.files, i.run.runDir));
     if (g === undefined) return undefined;
-    const p: Plan = { d, i, ledger, start, g, effects };
+    const p: Plan = { d, i, ledger, start, g, effects, threads };
     const first = { guarded: false };
     for (let index = start; index < effects.length; index += 1) {
       if (!isPending(p, index)) continue;

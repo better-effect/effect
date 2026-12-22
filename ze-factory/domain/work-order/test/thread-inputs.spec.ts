@@ -24,10 +24,10 @@ const THREAD: ReviewThread = {
   id: 'PRRT_open',
   isResolved: false,
   path: 'src/a.ts',
-  first: { author: 'bot', body: 'rename it' },
+  first: { author: 'bot', body: 'rename it', createdAt: '2026-12-18T10:00:00Z' },
   recent: [
-    { author: 'bot', body: 'rename it' },
-    { author: 'octo', body: 'done in abc' },
+    { author: 'bot', body: 'rename it', createdAt: '2026-12-18T10:00:00Z' },
+    { author: 'octo', body: 'done in abc', createdAt: '2026-12-18T10:05:00Z' },
   ],
 };
 const EDITS = [

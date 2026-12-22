@@ -9,6 +9,7 @@ import type { LedgerRefs } from './effect-placeholders.ts';
 import { gather } from './effect-gather.ts';
 import { reviewFor } from './effect-review.ts';
 import { threadsFor } from './effect-thread.ts';
+import type { ThreadRead } from './effect-thread.ts';
 import type { Gathered } from './effect-gather.ts';
 import { appendLedger, entryFor, patchSlot } from '@better-effect/zf-state';
 import type { LedgerEntry, Receipt } from '@better-effect/zf-state';
@@ -83,6 +84,7 @@ export function extrasOf(
   effect: ResultEffect,
   hadIntent: boolean,
   pullNumber: number | undefined,
+  known: ThreadRead | undefined,
 ): Op<CheckExtras> {
   const branch = `issue-${String(i.order.issue.number)}`;
   return op('effect-extras')(async (ctx) => {
@@ -96,7 +98,7 @@ export function extrasOf(
     const remote =
       effect.kind === 'open-pr' ? await ctx.use(attempt(d.git.remoteHead(branch))) : undefined;
     const review = await ctx.use(reviewFor(d.tracker, effect, pullNumber));
-    const threads = await ctx.use(threadsFor(d.tracker, effect, pullNumber));
+    const threads = await ctx.use(threadsFor(d, effect, pullNumber, known));
     return {
       openTitles: titles?.kind === 'ok' ? titles.value.map((issue) => issue.title) : [],
       remoteHasBranch: remote?.kind === 'ok' ? remote.value !== undefined : false,
@@ -154,6 +156,7 @@ export interface Step {
   readonly effect: ResultEffect;
   readonly ledger: readonly LedgerEntry[];
   readonly run: RunRecord;
+  readonly threads?: ThreadRead | undefined;
 }
 
 export function failedEnd(index: number, cause: string, retry?: string): EffectEnd {
@@ -173,11 +176,11 @@ export function checkStep(
   early?: Early,
 ): Op<EffectEnd | undefined> {
   return op('effect-check')(async (ctx) => {
-    const extras = await ctx.use(
-      extrasOf(s.d, s.i, s.effect, hadIntent, s.run.pull ?? g.snapshot.pull?.number),
-    );
+    const pull = s.run.pull ?? g.snapshot.pull?.number;
+    const extras = await ctx.use(extrasOf(s.d, s.i, s.effect, hadIntent, pull, s.threads));
     const env: CheckEnv = {
       index: s.index,
+      pull,
       state: s.i.order.state,
       g,
       body,
@@ -228,16 +231,7 @@ function writeStep(
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-write-step')(async (ctx) => {
     const { d, i, index, effect } = s;
-    const job: WriteJob = {
-      d,
-      i,
-      index,
-      effect,
-      body,
-      refs,
-      pull: s.run.pull ?? g.snapshot.pull?.number,
-      prHead: g.snapshot.pull?.headSha,
-    };
+    const job = jobOf(s, g, body, refs);
     const at = isoOf(d.clock.now());
     const sig = await ctx.use(signatureOf(d, i, givenOf(s)));
     await ctx.use(
@@ -275,7 +269,7 @@ function jobOf(
   g: Gathered,
   body: string,
   refs: LedgerRefs,
-  signed: readonly string[],
+  signed?: readonly string[],
 ): WriteJob {
   return {
     d: s.d,
@@ -286,6 +280,8 @@ function jobOf(
     refs,
     pull: s.run.pull ?? g.snapshot.pull?.number,
     prHead: g.snapshot.pull?.headSha,
+    claimAt: g.snapshot.issueComments.find((comment) => comment.id === s.run.claimCommentId)
+      ?.createdAt,
     signed,
   };
 }

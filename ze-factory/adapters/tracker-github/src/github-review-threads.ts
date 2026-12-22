@@ -11,7 +11,7 @@ export type ReviewThreadMethods = Pick<
 >;
 
 const THREADS_FILTER =
-  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // "")}]}';
+  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}]}';
 const REPLY_MUTATION =
   'mutation($id:ID!,$body:String!){addPullRequestReviewThreadReply(input:{pullRequestReviewThreadId:$id,body:$body}){comment{id}}}';
 const RESOLVE_MUTATION =
@@ -22,7 +22,7 @@ const DRAFT_MUTATION =
   'mutation($id:ID!){convertPullRequestToDraft(input:{pullRequestId:$id}){pullRequest{isDraft}}}';
 
 function threadsQuery(owner: string, name: string, pr: number): string {
-  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body}} recent:comments(last:20){nodes{author{login} body}}} pageInfo{hasNextPage endCursor}}}}}`;
+  return `query($endCursor:String){repository(owner:"${owner}",name:"${name}"){pullRequest(number:${String(pr)}){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body createdAt}} recent:comments(last:20){nodes{author{login} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}`;
 }
 
 export function githubReviewThreads(context: GhContext): ReviewThreadMethods {

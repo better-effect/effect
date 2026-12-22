@@ -1,6 +1,7 @@
 export interface ThreadComment {
   readonly author: string;
   readonly body: string;
+  readonly createdAt: string;
 }
 export interface ReviewThread {
   readonly id: string;

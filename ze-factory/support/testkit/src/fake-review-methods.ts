@@ -27,6 +27,13 @@ export type ReviewMethods = Pick<
   | 'bodyHistory'
 >;
 
+const RECENT_LIMIT = 20;
+
+export interface ReviewFake {
+  readonly methods: ReviewMethods;
+  readonly unresolved: (pr: number) => number | undefined;
+}
+
 function missing(what: string, write: boolean): TrackerError {
   return fault(`${what} not found`, 'unrecognized', 404, write);
 }
@@ -36,7 +43,8 @@ export function fakeReviewMethods(
   b: Bench<keyof TrackerPort, TrackerError>,
   issues: ReadonlyMap<number, IssueSnapshot>,
   pulls: Map<number, PullSnapshot>,
-): ReviewMethods {
+  now: () => string,
+): ReviewFake {
   const threads = new Map<number, ReviewThread[]>();
   for (const [pr, list] of Object.entries(seed.reviewThreads ?? {})) {
     threads.set(Number(pr), [...list]);
@@ -56,16 +64,23 @@ export function fakeReviewMethods(
     }
     return err(missing(`thread ${id}`, true));
   };
-  return {
+  const methods: ReviewMethods = {
     reviewThreads: (pr) =>
       b.invoke('reviewThreads', [pr], () =>
-        pulls.has(pr) ? ok(threads.get(pr) ?? []) : err(missing(`pull ${String(pr)}`, false)),
+        pulls.has(pr)
+          ? ok(
+              (threads.get(pr) ?? []).map((thread) => ({
+                ...thread,
+                recent: thread.recent.slice(-RECENT_LIMIT),
+              })),
+            )
+          : err(missing(`pull ${String(pr)}`, false)),
       ),
     replyThread: (thread, body) =>
       b.invoke('replyThread', [thread, body], () =>
         change(thread, (found) => ({
           ...found,
-          recent: [...found.recent, { author: seed.login, body }],
+          recent: [...found.recent, { author: seed.login, body, createdAt: now() }],
         })),
       ),
     resolveThread: (thread) =>
@@ -80,6 +95,9 @@ export function fakeReviewMethods(
       b.invoke('convertToDraft', [pr], () => {
         const found = pulls.get(pr);
         if (found === undefined) return err(missing(`pull ${String(pr)}`, true));
+        if (found.state !== 'open') {
+          return err(fault(`pull ${String(pr)} is not open`, 'invalid-transition', 422, true));
+        }
         pulls.set(pr, { ...found, draft: true });
         return ok(undefined);
       }),
@@ -87,5 +105,9 @@ export function fakeReviewMethods(
       b.invoke('bodyHistory', [n], () =>
         issues.has(n) ? ok(seed.bodyEdits?.[n] ?? []) : err(missing(`issue ${String(n)}`, false)),
       ),
+  };
+  return {
+    methods,
+    unresolved: (pr) => threads.get(pr)?.filter((thread) => !thread.isResolved).length,
   };
 }

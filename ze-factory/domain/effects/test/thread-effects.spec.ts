@@ -14,13 +14,21 @@ const ELSEWHERE = 'PRRT_elsewhere';
 const BODY = 'bodies/reply.md';
 const REPLY = 'Fixed in abc1234. Thanks.';
 
-function thread(id: string, isResolved: boolean, own: readonly string[] = []): ReviewThread {
+const BEFORE_CLAIM = '2026-12-18T09:00:00Z';
+
+function thread(
+  id: string,
+  isResolved: boolean,
+  own: readonly string[] = [],
+  createdAt = BEFORE_CLAIM,
+): ReviewThread {
+  const first = { author: 'bot', body: 'rename it', createdAt: BEFORE_CLAIM };
   return {
     id,
     isResolved,
     path: 'src/a.ts',
-    first: { author: 'bot', body: 'rename it' },
-    recent: [{ author: 'bot', body: 'rename it' }, ...own.map((body) => ({ author: LOGIN, body }))],
+    first,
+    recent: [first, ...own.map((body) => ({ author: LOGIN, body, createdAt }))],
   };
 }
 
@@ -68,13 +76,13 @@ describe('thread effects: unit tests generated from this BDD description: Given 
       OPEN,
       REPLY,
     ]);
-    expect((await threadOf(bench, OPEN))?.recent.at(-1)).toStrictEqual({
+    expect((await threadOf(bench, OPEN))?.recent.at(-1)).toMatchObject({
       author: LOGIN,
       body: REPLY,
     });
   });
 
-  it('[EFTH-02] a reply whose exact body is already the newest reply of the runner is done with no write (valid)', async () => {
+  it('[EFTH-02] a reply that an older reply of the runner already has as text is still posted, as the older reply is from before the claim (valid)', async () => {
     const bench = seedBench(
       seedOf({
         effects: [reply()],
@@ -83,7 +91,7 @@ describe('thread effects: unit tests generated from this BDD description: Given 
     );
     const end = await runBench(bench, { [BODY]: `${REPLY}\n` });
     expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
-    expect(writes(bench, 'replyThread')).toBe(0);
+    expect(writes(bench, 'replyThread')).toBe(1);
   });
 
   it('[EFTH-03] a reply is posted again when its body is an older reply of the runner and not the newest (valid)', async () => {
@@ -191,9 +199,9 @@ describe('thread effects: unit tests generated from this BDD description: Given 
     expect(writes(blank, 'replyThread') + writes(missing, 'replyThread')).toBe(0);
   });
 
-  it('[EFTH-12] a failed read of the threads refuses the effect with the reason and writes nothing (exceptional)', async () => {
+  it('[EFTH-12] a read of the threads that fails on every try of the budget refuses the effect with the reason and writes nothing (exceptional)', async () => {
     const bench = seedBench(seedOf({ effects: [resolve()] }));
-    bench.tracker.failNext('reviewThreads', 'outage');
+    for (let n = 0; n < 3; n += 1) bench.tracker.failNext('reviewThreads', 'outage');
     const end = await runBench(bench);
     expect(end).toStrictEqual({
       kind: 'refused',

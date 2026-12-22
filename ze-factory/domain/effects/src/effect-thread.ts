@@ -1,11 +1,11 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, TrackerError } from '@better-effect/zf-model';
+import { attempt, TrackerError, withBudget } from '@better-effect/zf-model';
 import type { ResultEffect, ReviewThread } from '@better-effect/zf-model';
-import type { PullRequestPort } from '@better-effect/zf-ports';
+import { checkMarkerLine } from './effect-checks.ts';
 import { isThread } from './effect-kinds.ts';
 import type { Back, Out, ThreadEffect } from './effect-kinds.ts';
-import type { WriteJob } from './effect-types.ts';
+import type { EffectDeps, WriteJob } from './effect-types.ts';
 
 export type ThreadRead =
   | { readonly kind: 'read'; readonly threads: readonly ReviewThread[] }
@@ -27,17 +27,34 @@ function wrongPull(e: ThreadEffect, pull: number): string {
 }
 
 export function threadsFor(
-  tracker: PullRequestPort,
+  d: Pick<EffectDeps, 'tracker' | 'budgets' | 'wait'>,
   effect: ResultEffect,
   pull: number | undefined,
+  known?: ThreadRead,
 ): Op<ThreadRead | undefined> {
   return op('effect-threads-read')(async (ctx) => {
-    if (pull === undefined || !isThread(effect)) return undefined;
-    const read = await ctx.use(attempt(tracker.reviewThreads(pull)));
+    if (!isThread(effect) || known !== undefined) return isThread(effect) ? known : undefined;
+    if (pull === undefined) return undefined;
+    const read = await ctx.use(
+      attempt(
+        withBudget(() => d.tracker.reviewThreads(pull), { budgets: d.budgets, wait: d.wait }),
+      ),
+    );
     return read.kind === 'ok'
       ? { kind: 'read', threads: read.value }
       : { kind: 'unread', why: read.error.message };
   });
+}
+
+export function threadsOnce(
+  d: Pick<EffectDeps, 'tracker' | 'budgets' | 'wait'>,
+  effects: readonly ResultEffect[],
+  pull: number | undefined,
+): Op<ThreadRead | undefined> {
+  const first = effects.find(isThread);
+  return first === undefined
+    ? op('effect-threads-none')(async () => Promise.resolve(undefined))
+    : threadsFor(d, first, pull);
 }
 
 export function threadProblem(
@@ -45,6 +62,16 @@ export function threadProblem(
   pull: number | undefined,
   read: ThreadRead | undefined,
   body: string,
+): string | undefined {
+  const found = threadReadProblem(e, pull, read);
+  if (found !== undefined || e.kind !== 'reply-thread') return found;
+  return body.trim() === '' ? 'the reply is empty' : checkMarkerLine('none', body);
+}
+
+function threadReadProblem(
+  e: ThreadEffect,
+  pull: number | undefined,
+  read: ThreadRead | undefined,
 ): string | undefined {
   if (pull === undefined) return NO_PULL;
   if (e.pr !== pull) return wrongPull(e, pull);
@@ -54,15 +81,30 @@ export function threadProblem(
   if (!read.threads.some((thread) => thread.id === e.thread)) {
     return `thread ${e.thread} is no review thread of PR #${String(pull)}`;
   }
-  return e.kind === 'reply-thread' && body.trim() === '' ? 'the reply is empty' : undefined;
+  return undefined;
+}
+
+function textOf(body: string): string {
+  return body.replaceAll('\r\n', '\n').trim();
+}
+
+function postedAfter(claimAt: string | undefined, createdAt: string): boolean {
+  return claimAt !== undefined && Date.parse(createdAt) > Date.parse(claimAt);
+}
+
+function repliedOnce(job: WriteJob, thread: ReviewThread): boolean {
+  const own = thread.recent.findLast((comment) => comment.author === job.d.login);
+  return (
+    own !== undefined &&
+    textOf(own.body) === textOf(job.body) &&
+    postedAfter(job.claimAt, own.createdAt)
+  );
 }
 
 function standsAs(job: WriteJob, e: ThreadEffect, thread: ReviewThread): boolean {
   switch (e.kind) {
-    case 'reply-thread': {
-      const own = thread.recent.findLast((comment) => comment.author === job.d.login);
-      return own?.body.trim() === job.body.trim();
-    }
+    case 'reply-thread':
+      return repliedOnce(job, thread);
     case 'resolve-thread':
       return thread.isResolved;
     case 'reopen-thread':
@@ -102,7 +144,7 @@ function act(job: WriteJob, e: ThreadEffect): Op<void, TrackerError> {
 export function threadWrite(job: WriteJob, e: ThreadEffect): Out {
   return op<{ errors: TrackerError }>('write-thread')(async (ctx) => {
     const thread = await ctx.use(seenThread(job, e));
-    if (!standsAs(job, e, thread)) await ctx.use(act(job, e));
+    if (e.kind === 'reply-thread' || !standsAs(job, e, thread)) await ctx.use(act(job, e));
     return {};
   });
 }

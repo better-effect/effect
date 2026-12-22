@@ -12,8 +12,8 @@ function threadOf(id: string, isResolved: boolean): ReviewThread {
     id,
     isResolved,
     path: 'src/a.ts',
-    first: { author: 'bot', body: 'rename it' },
-    recent: [{ author: 'bot', body: 'rename it' }],
+    first: { author: 'bot', body: 'rename it', createdAt: '2026-12-18T09:00:00Z' },
+    recent: [{ author: 'bot', body: 'rename it', createdAt: '2026-12-18T09:00:00Z' }],
   };
 }
 
@@ -64,9 +64,9 @@ describe('fake review methods: unit tests generated from this BDD description: G
     await value(fake.replyThread(THREAD, 'Fixed in abc'));
     await value(fake.resolveThread(THREAD));
     const resolved = (await value(fake.reviewThreads(9))).find((thread) => thread.id === THREAD);
-    expect([resolved?.isResolved, resolved?.recent.at(-1)]).toStrictEqual([
+    expect([resolved?.isResolved, resolved?.recent.at(-1)]).toMatchObject([
       true,
-      { author: 'octo', body: 'Fixed in abc' },
+      { author: 'octo', body: 'Fixed in abc', createdAt: '2026-12-18T10:00:00.000Z' },
     ]);
     await value(fake.unresolveThread(THREAD));
     const reopened = (await value(fake.reviewThreads(9))).find((thread) => thread.id === THREAD);
@@ -98,5 +98,36 @@ describe('fake review methods: unit tests generated from this BDD description: G
       'resolveThread',
       'reviewThreads',
     ]);
+  });
+
+  it('[TKTH-05] reviewThreads returns only the newest 20 comments of a thread like the GitHub query does (valid)', async () => {
+    const fake = tracker();
+    for (let n = 0; n < 25; n += 1) await value(fake.replyThread(THREAD, `reply ${String(n)}`));
+    const found = (await value(fake.reviewThreads(9))).find((thread) => thread.id === THREAD);
+    expect(found?.recent).toHaveLength(20);
+    expect(found?.recent.at(-1)?.body).toBe('reply 24');
+    expect(found?.recent.at(0)?.body).toBe('reply 5');
+  });
+
+  it('[TKTH-06] resolve and unresolve change the count of unresolved threads that queue reads (valid)', async () => {
+    const fake = tracker();
+    expect(await value(fake.unresolvedThreads(9))).toBe(1);
+    await value(fake.resolveThread(THREAD));
+    expect(await value(fake.unresolvedThreads(9))).toBe(0);
+    await value(fake.unresolveThread('PRRT_done'));
+    expect(await value(fake.unresolvedThreads(9))).toBe(1);
+  });
+
+  it('[TKTH-07] convertToDraft of a PR that is not open fails with a 422 and leaves the PR as it was (invalid)', async () => {
+    const fake = fakeTracker(
+      {
+        repository: 'octo/repo',
+        login: 'octo',
+        pulls: [samplePull(9, { state: 'closed' })],
+      },
+      fakeClock({ now: START }),
+    );
+    expect(await failureOf(fake.convertToDraft(9))).toBe('invalid-transition:422');
+    expect(fake.pullOf(9)?.draft).toBe(false);
   });
 });

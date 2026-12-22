@@ -49,9 +49,9 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<string> {
 const context = (run: GhRun) => ({ run, repository: REPOSITORY });
 
 const THREADS_QUERY =
-  'query($endCursor:String){repository(owner:"octo",name:"repo"){pullRequest(number:9){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body}} recent:comments(last:20){nodes{author{login} body}}} pageInfo{hasNextPage endCursor}}}}}';
+  'query($endCursor:String){repository(owner:"octo",name:"repo"){pullRequest(number:9){reviewThreads(first:100,after:$endCursor){nodes{id isResolved path first:comments(first:1){nodes{author{login} body createdAt}} recent:comments(last:20){nodes{author{login} body createdAt}}} pageInfo{hasNextPage endCursor}}}}}';
 const THREADS_FILTER =
-  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // "")}]}';
+  '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}]}';
 const HISTORY_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){userContentEdits(last:100){nodes{editedAt diff}}}}}';
 const HISTORY_FILTER =
@@ -61,10 +61,10 @@ const ROW = {
   id: THREAD,
   isResolved: false,
   path: 'src/a.ts',
-  first: { author: 'bot', body: 'please rename' },
+  first: { author: 'bot', body: 'please rename', createdAt: '2026-12-18T10:00:00Z' },
   recent: [
-    { author: 'bot', body: 'please rename' },
-    { author: 'octo', body: 'done in abc' },
+    { author: 'bot', body: 'please rename', createdAt: '2026-12-18T10:00:00Z' },
+    { author: 'octo', body: 'done in abc', createdAt: '2026-12-18T10:05:00Z' },
   ],
 };
 

@@ -266,7 +266,11 @@ export function toThreadID(row: unknown): string | undefined {
 
 function toThreadComment(row: unknown): ThreadComment | undefined {
   return isRecord(row)
-    ? { author: textOrEmpty(row, 'author'), body: textOrEmpty(row, 'body') }
+    ? {
+        author: textOrEmpty(row, 'author'),
+        body: textOrEmpty(row, 'body'),
+        createdAt: textOrEmpty(row, 'createdAt'),
+      }
     : undefined;
 }
 

@@ -6,6 +6,8 @@ import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
 import { resolveEffects } from './effect-resolve.ts';
 import type { Resolved } from './effect-resolve.ts';
+import { threadsOnce } from './effect-thread.ts';
+import type { ThreadRead } from './effect-thread.ts';
 import { upfront } from './effect-upfront.ts';
 import { currentRun, gathered, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
@@ -114,6 +116,7 @@ interface Begun {
   readonly i: EffectInput;
   readonly effects: readonly ResultEffect[];
   readonly start: number;
+  readonly threads?: ThreadRead | undefined;
 }
 
 function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
@@ -130,8 +133,11 @@ function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
     const resolved = await ctx.use(resolveEffects(d, given, start, g));
     logResolved(d, given.slot, resolved);
     const i: EffectInput = { ...given, plan: resolved.plan };
-    const refused = await ctx.use(upfront(d, i, resolved.effects, g));
-    return { end: refused, i, effects: resolved.effects, start };
+    const threads = await ctx.use(
+      threadsOnce(d, resolved.effects, i.run.pull ?? g?.snapshot.pull?.number),
+    );
+    const refused = await ctx.use(upfront(d, i, resolved.effects, g, threads));
+    return { end: refused, i, effects: resolved.effects, start, threads };
   });
 }
 
@@ -139,7 +145,7 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
     const begun = await ctx.use(begin(d, given));
     if (begun.end !== undefined) return begun.end;
-    const { i, effects, start } = begun;
+    const { i, effects, start, threads } = begun;
     const first = { guarded: false };
     let released = i.run.finish.released;
     for (let index = start; index < effects.length; index += 1) {
@@ -147,7 +153,7 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       if (effect === undefined) break;
       const run = currentRun(d, i);
       const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
-      const step: Step = { d, i, index, effect, ledger, run };
+      const step: Step = { d, i, index, effect, ledger, run, threads };
       const before = await ctx.use(beforeEffect(step, released));
       if (before.end !== undefined) return before.end;
       released = before.released;
