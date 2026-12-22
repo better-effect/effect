@@ -702,4 +702,15 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(result.kind).not.toBe('claimed');
     expect(r.cell.get().slots[0]?.run).toBeNull();
   });
+
+  it('[ADCL-37] a claim whose run id carries the start of the tick stamps the run record and the first step at the clock of the claim (valid)', async () => {
+    const tick = SAMPLE_TIME - 47_000;
+    const r = rig();
+    const result = await claim(r, { runId: runIDOf(SAMPLE_AGENT, tick) });
+    expect(result.kind).toBe('claimed');
+    const run = r.cell.get().slots[0]?.run;
+    expect(run?.runId).toBe(runIDOf(SAMPLE_AGENT, tick));
+    expect(run?.phaseAt).toBe(isoOf(SAMPLE_TIME));
+    expect(run?.timing?.steps).toStrictEqual([{ step: 'claim-an-item', at: isoOf(SAMPLE_TIME) }]);
+  });
 });

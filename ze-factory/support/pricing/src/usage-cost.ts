@@ -9,6 +9,18 @@ export interface TokenCounts {
   readonly tokensCacheWrite?: number | undefined;
   readonly tokensCached: number;
   readonly tokensOut: number;
+  readonly requests?: number | undefined;
+}
+
+const MIN_SUMMED_REQUESTS = 2;
+
+function promptOf(counts: TokenCounts): number {
+  const prompt = counts.tokensIn + counts.tokensCached;
+  const { requests } = counts;
+  if (requests === undefined || !Number.isFinite(requests) || requests < MIN_SUMMED_REQUESTS) {
+    return prompt;
+  }
+  return prompt / requests;
 }
 
 function ratesFor(price: PriceRow, prompt: number): PriceRates {
@@ -20,7 +32,7 @@ export function usageCost(table: PriceTable, counts: TokenCounts): number | unde
   if (counts.tokensIn + counts.tokensCached + counts.tokensOut === 0) return 0;
   const price = priceOf(table, counts.model);
   if (price === undefined) return undefined;
-  const rates = ratesFor(price, counts.tokensIn + counts.tokensCached);
+  const rates = ratesFor(price, promptOf(counts));
   const written = Math.min(Math.max(counts.tokensCacheWrite ?? 0, 0), counts.tokensIn);
   return (
     ((counts.tokensIn - written) * rates.input +
