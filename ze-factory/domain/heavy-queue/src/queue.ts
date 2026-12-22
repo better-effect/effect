@@ -11,6 +11,7 @@ import {
   end,
   endedDetail,
   enqueue,
+  hasWaiting,
   drop,
   mayStart,
   queuedDetail,
@@ -203,7 +204,7 @@ export function heavyQueue(deps: HeavyQueueDeps, options: HeavyQueueOptions): He
       endedDetail(startedAt - job.queuedAt, now - startedAt, result, job.kind),
     );
     await run(taken.release());
-    yieldUntil[job.group] = clock.now() + poll;
+    yieldUntil[job.group] = hasWaiting(state, job.group) ? clock.now() + poll : 0;
   };
 
   return {

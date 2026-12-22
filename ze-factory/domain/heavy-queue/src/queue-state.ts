@@ -72,6 +72,10 @@ export function mayStart(state: QueueState, id: number, width: number): boolean 
   return rank >= 0 && rank < width - runningIn(state, job.group);
 }
 
+export function hasWaiting(state: QueueState, group: HeavyGroup): boolean {
+  return state.waiting.some((job) => sameGroup(job, group));
+}
+
 export function start(state: QueueState, id: number): QueueState {
   const job = state.waiting.find((candidate) => candidate.id === id);
   if (job === undefined) return state;

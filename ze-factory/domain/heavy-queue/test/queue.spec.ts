@@ -656,4 +656,42 @@ describe('heavy queue: unit tests generated from this BDD description: Given a h
     await rig.clock.advance(1);
     expect((await Promise.all(jobs)).map((done) => done.kind)).toStrictEqual(Array(4).fill('ok'));
   });
+
+  it('[HVQ-46] a job queued after the lane was freed, when no other job waits in its group, starts at once with no poll, and a job of the other group that waits does not hold it back (valid)', async () => {
+    const rig = rigOf(1);
+    const first = run(rig.queue.run(prepareRequest('one', 'one-1'), NEVER, rig.sleeping(10, 'a')));
+    await rig.clock.advance(0);
+    await rig.clock.advance(10);
+    expect((await first).kind).toBe('ok');
+    const second = run(rig.queue.run(prepareRequest('one', 'one-2'), NEVER, rig.sleeping(10, 'b')));
+    await rig.clock.advance(0);
+    expect(
+      rig.log.events.filter((event) => event.event === 'heavy-started').map((event) => event.slot),
+    ).toStrictEqual(['one', 'one']);
+    await rig.clock.advance(10);
+    expect(await second).toStrictEqual({
+      kind: 'ok',
+      value: { kind: 'ran', value: 'b', waitMs: 0, runMs: 10 },
+    });
+  });
+
+  it('[HVQ-47] a preflight that waits for a foreign long lane does not hold back the next prepare job of the short group (valid, invalid)', async () => {
+    const rig = rigOf(1, fakeLanes(1, [0]));
+    const waiting = run(rig.queue.run(request('three'), NEVER, rig.sleeping(1, 'l')));
+    const first = run(rig.queue.run(prepareRequest('one', 'one-1'), NEVER, rig.sleeping(10, 'a')));
+    await rig.clock.advance(0);
+    await rig.clock.advance(10);
+    expect((await first).kind).toBe('ok');
+    const again = run(rig.queue.run(prepareRequest('one', 'one-2'), NEVER, rig.sleeping(1, 'b')));
+    await rig.clock.advance(0);
+    expect(
+      rig.log.events.filter((event) => event.event === 'heavy-started').map((event) => event.slot),
+    ).toStrictEqual(['one', 'one']);
+    await rig.clock.advance(1);
+    expect((await again).kind).toBe('ok');
+    rig.lanes.held.clear();
+    await rig.clock.advance(POLL);
+    await rig.clock.advance(1);
+    expect((await waiting).kind).toBe('ok');
+  });
 });
