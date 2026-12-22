@@ -5,7 +5,7 @@ import type { StateError } from '@better-effect/zf-model';
 import { act } from './finish-act.ts';
 import { close } from './finish-close.ts';
 import { closeRound, heldOf } from './finish-common.ts';
-import { madeOrderOf } from './finish-made.ts';
+import { madeOrderOf, madeRequest } from './finish-made.ts';
 import { intakeOf, orderOf } from './finish-intake.ts';
 import type { Ending, FinishDeps, FinishRequest, FinishResult } from './finish-types.ts';
 import { patchSlot } from '@better-effect/zf-state';
@@ -29,12 +29,13 @@ function capCutOf(d: FinishDeps, ending: Ending): Ending {
     : ending;
 }
 
-function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
+function inner(d: FinishDeps, first: FinishRequest): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-run-inner')(async (ctx) => {
-    const held = heldOf(d, r.slot);
+    const held = heldOf(d, first.slot);
     if (held === undefined) return { kind: 'no-run' };
-    await ctx.use(patchSlot(d.state, r.slot, (record) => ({ ...record, phase: 'finishing' })));
+    await ctx.use(patchSlot(d.state, first.slot, (record) => ({ ...record, phase: 'finishing' })));
     const stored = await ctx.use(orderOf(d, held.run.runDir));
+    const r = await ctx.use(madeRequest(d, first, held, stored !== undefined));
     const order =
       stored ??
       (r.from === 'made' && r.made !== undefined ? madeOrderOf(d, held, r.made) : undefined);
