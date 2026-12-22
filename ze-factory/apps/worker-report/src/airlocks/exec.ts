@@ -9,6 +9,7 @@ export async function execAnswer(
   command: string,
   args: readonly string[],
   directory?: string,
+  environment?: Readonly<Record<string, string | undefined>>,
 ): Promise<Result<GitAnswer, never>> {
   return new Promise((resolve) => {
     const child = execFile(
@@ -18,6 +19,7 @@ export async function execAnswer(
         encoding: 'utf8',
         maxBuffer: EXEC_OUTPUT_LIMIT,
         ...(directory === undefined ? {} : { cwd: directory }),
+        ...(environment === undefined ? {} : { env: { ...environment } }),
       },
       (error, stdout) => {
         resolve(ok({ failed: error !== null, stdout }));

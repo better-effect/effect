@@ -1,7 +1,7 @@
 import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { gitRun } from './airlocks/git.ts';
+import { gitRun } from './airlocks/git-run.ts';
 import {
   inspectMain,
   inspectOne,

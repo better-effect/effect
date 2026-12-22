@@ -17,9 +17,11 @@ export function inspectOne(
   listed: ListedWorktree,
   run: GitRun,
   trackedOnly = false,
+  admin?: string,
 ): Op<Worktree | undefined> {
   return op('inspect-one')(async () => {
-    const gitDirectory = gitDirectoryOf(listed.path);
+    const gitDirectory =
+      admin === undefined ? gitDirectoryOf(listed.path) : { kind: 'ok' as const, value: admin };
     if (gitDirectory.kind !== 'ok' || gitDirectory.value === undefined) return undefined;
     const [status, count] = await Promise.all([
       run(listed.path, ['status', '--porcelain', ...(trackedOnly ? ['--untracked-files=no'] : [])]),
