@@ -222,6 +222,29 @@ The runner reads the same facts through its ports and gives them to the worker a
 - The check before the first write (`checkQueue` in `ze-factory/domain/effects/src/effect-check.ts`) refuses `queue-pr` when the head of the PR is not the `sha` of the newest approving code verdict. The write passes the head that it reads right before the call (`--match-head-commit` for `queue-pr`, `expectedHeadOid` for `enqueue-pr`), so GitHub refuses a request when the head moves in between.
 - The runner posts no `queued` marker by itself. The marker is a `comment` effect of the result. A refused request comes back to the worker as a follow-up, and a new head starts the merge route again at its first line in the next order.
 
+## Safe reads of the files of a run
+
+- The runner reads `result.json`, each body file and each file of the run folder that it trusts with `readSafe`. A link, a FIFO or any file that is not a regular file is refused, and the read never waits on it. A refused read of `result.json` is an invalid result with a follow-up that names the file and the reason. A refused body is a refused round and nothing is posted.
+- The caps: a body is at most 65536 bytes, `result.json` at most 1 MiB, and a file that the runner wrote itself (`order`, `accepted`, `ending`) at most 4 MiB. A file over its cap is refused.
+- The runner reads a body file again right before the write and checks it again. So a body that is swapped for a link after the intake is refused too.
+- A refused file of the runner (`order.json`, `result-accepted.json`, `ending.json`) counts as absent.
+- Code: `ze-factory/domain/work-order/src/result-files.ts` and `ze-factory/domain/effects/src/effect-body.ts`.
+
+## The read-back of `file-issue`
+
+- After a lost answer, the read-back lists the issues of the login of the run that were created since the claim (`tracker.issuesCreatedBy(login, since)`, any state). It finds the issue by its exact title. When it finds one, the effect is done, and no second issue is filed. The check against a duplicate title uses the same list for the open titles.
+
+## The limit of paused rounds
+
+- A run that the person paused is continued up to `limits:paused-rounds` times. The runner reads the count from the limits file. Without the line it uses the built-in count.
+
+## The owner merge row and the end of a PR
+
+- The row `merge-owner` of the transition table moves `merge` to `merge` with the event `ready-for-owner-merge`. It sets the label `wait:owner`, and the run releases with the reason `waiting`. The table is `ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md`.
+- A PR that is closed unmerged in a state from red to merge gives the route `pullClosed`: the order has no model, the item is `blocked` and waits for the owner. The runner finds the PR of the item by `tracker.newestPullOf('issue-<n>')` when no pull is known.
+- A PR that is merged while its issue stays open for longer than `limits:merged-open-grace` gives the route `mergedOpen` in the state `merge`: the order has no model, the item is `blocked` and waits for the owner. The runner closes no issue by itself. Under the grace time the item waits as before.
+- Code: `pullEndOf` in `ze-factory/domain/process-rules/src/route-facts.ts` and `ze-factory/domain/work-order/src/route.ts`.
+
 ## The finish: steps and scenarios
 
 Kinds: V is a valid case, I an invalid one, X an exceptional one. The code is in `ze-factory/domain/director/src` (the finish) and `ze-factory/domain/effects/src` (the effects).
