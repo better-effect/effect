@@ -106,6 +106,22 @@ function reasonsOf(deps: StartDeps, input: StartInput, entry: Entry): Op<readonl
   });
 }
 
+export function programFoundOf(
+  path: string | undefined,
+  exists: (file: string) => Op<boolean>,
+): (program: string) => Op<boolean> {
+  const folders = (path ?? '').split(':').filter((folder) => folder !== '');
+  return (program) =>
+    op('gate-start-program')(async (ctx) => {
+      if (program === '') return false;
+      if (program.includes('/')) return ctx.use(exists(program));
+      for (const folder of folders) {
+        if (await ctx.use(exists(`${folder}/${program}`))) return true;
+      }
+      return false;
+    });
+}
+
 export function gateStartFindings(deps: StartDeps, input: StartInput): Op<readonly StartFinding[]> {
   return op('gate-start-findings')(async (ctx) => {
     const found: StartFinding[] = [];

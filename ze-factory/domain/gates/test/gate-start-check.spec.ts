@@ -2,7 +2,7 @@ import { ok, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { DEFAULT_PLAN_BASE, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
 import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { gateStartFindings } from '../src/gate-start-check.ts';
+import { gateStartFindings, programFoundOf } from '../src/gate-start-check.ts';
 import type { StartFinding } from '../src/gate-start-check.ts';
 import type { GateCommands } from '../src/gate-types.ts';
 
@@ -112,5 +112,23 @@ describe('the start check of the gate commands: unit tests generated from this B
   it('[GSC-07] the check reads files and looks for programs only: it runs no command (valid)', async () => {
     const found = await check();
     expect(found).toHaveLength(0);
+  });
+
+  it('[GSC-08] a program is found when one folder of PATH holds it, or when its path exists, and not found when no folder holds it (valid, invalid)', async () => {
+    const present = new Set(['/usr/bin/pnpm', '/opt/tool/node']);
+    const exists = (file: string) => async () => Promise.resolve(ok(present.has(file)));
+    const found = programFoundOf('/opt/tool:/usr/bin', exists);
+    expect(await run(found('pnpm'))).toStrictEqual(ok(true));
+    expect(await run(found('node'))).toStrictEqual(ok(true));
+    expect(await run(found('/usr/bin/pnpm'))).toStrictEqual(ok(true));
+    expect(await run(found('git'))).toStrictEqual(ok(false));
+    expect(await run(found('/nowhere/git'))).toStrictEqual(ok(false));
+  });
+
+  it('[GSC-09] an empty or missing PATH finds no program that has no path, and an empty program is never found (exceptional)', async () => {
+    const exists = () => async () => Promise.resolve(ok(true));
+    expect(await run(programFoundOf(undefined, exists)('pnpm'))).toStrictEqual(ok(false));
+    expect(await run(programFoundOf('', exists)('pnpm'))).toStrictEqual(ok(false));
+    expect(await run(programFoundOf('/usr/bin', exists)(''))).toStrictEqual(ok(false));
   });
 });

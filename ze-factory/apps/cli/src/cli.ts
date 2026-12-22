@@ -2,6 +2,7 @@ import path from 'node:path';
 import { map, mapError, orElse } from '@better-effect/core';
 import { causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import type { StartDeps } from '@better-effect/zf-gates';
 import { priceCheck } from './price-check.ts';
 import type { PriceCheck } from './price-check.ts';
 import { firstStop, isCoreDouble, runChecks } from './checks.ts';
@@ -164,6 +165,19 @@ function summaryOf(input: {
   });
 }
 
+function gateStartOf(deps: ContributeDeps): { readonly gateStart?: StartDeps } {
+  const { gatePrograms } = deps;
+  return gatePrograms === undefined
+    ? {}
+    : {
+        gateStart: {
+          exists: (file) => deps.files.exists(file),
+          readText: (file) => deps.files.readText(file),
+          programFound: gatePrograms,
+        },
+      };
+}
+
 function startPlan(
   start: Start,
   deps: ContributeDeps,
@@ -191,6 +205,7 @@ function startPlan(
           git: deps.git(mainClone, repository),
           exec: deps.exec,
           harnesses: (listedIDs) => pluginsOf(sourceOf(deps), listedIDs, start.factories),
+          ...gateStartOf(deps),
         },
       ),
     );

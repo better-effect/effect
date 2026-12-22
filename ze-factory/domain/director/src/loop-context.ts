@@ -96,6 +96,7 @@ export interface LoopDeps {
   readonly lanes: (width: number, group: LaneGroup) => HeavyLanes;
   readonly telemetry: TelemetryReaderOf;
   readonly token: () => Op<string, TrackerError>;
+  readonly programFound?: (program: string) => Op<boolean>;
   readonly ghCalls?: () => number;
 }
 

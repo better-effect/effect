@@ -18,6 +18,8 @@ import type {
 } from '@better-effect/zf-session-host-contract';
 import { DEFAULT_SHELL, shellKindOf } from '@better-effect/zf-sessions';
 import { telemetryStep } from './telemetry-check.ts';
+import { gateStartLine } from './gate-start-line.ts';
+import type { StartDeps } from '@better-effect/zf-gates';
 
 export type { CheckID, CheckLevel, CheckLine } from './check-line.ts';
 export type { UsableHarness } from './harness-checks.ts';
@@ -50,6 +52,7 @@ export interface CheckDeps {
   readonly git: GitPort;
   readonly exec: Exec;
   readonly harnesses: (listedIDs: readonly string[]) => readonly HarnessPlugin[];
+  readonly gateStart?: StartDeps;
 }
 export interface MachineReport {
   readonly lines: readonly CheckLine[];
@@ -317,6 +320,9 @@ export function runChecks(input: CheckInput, deps: CheckDeps): Op<MachineReport>
     const login = loginLine.level === 'OK' ? loginLine.detail : undefined;
     if (login !== undefined) add(await ctx.use(ghWrite(deps.tracker, login, input.repository)));
     add(await ctx.use(cloneConfig(deps.git, input.mainClone)));
+    if (deps.gateStart !== undefined) {
+      add(await ctx.use(gateStartLine(input, deps.gateStart)));
+    }
     add(await ctx.use(fetched(deps.git)));
     const clean = add(await ctx.use(cleanClone(deps.git, input.mainClone))).level === 'OK';
     const baseLine = add(await ctx.use(headAt(input, deps.git, clean)));

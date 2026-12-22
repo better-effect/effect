@@ -1,4 +1,5 @@
 import type { Op } from '@better-effect/kernel';
+import type { RUNNER_FAULT_CLASS } from '@better-effect/zf-model';
 import type {
   Continuation,
   ItemSnapshot,
@@ -26,7 +27,7 @@ export interface ClaimTick {
   readonly idle: readonly string[];
   readonly resumed: readonly string[];
   readonly boardFailure: FailureClass | 'pick' | undefined;
-  readonly fatal: 'credentials-lost' | 'permission-denied' | undefined;
+  readonly fatal: 'credentials-lost' | 'permission-denied' | typeof RUNNER_FAULT_CLASS | undefined;
 }
 export type BeatResult =
   | { readonly kind: 'beaten'; readonly leaseUntil: string }

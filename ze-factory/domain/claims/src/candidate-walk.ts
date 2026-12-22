@@ -28,7 +28,8 @@ import { limitOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
-import type { Claimed } from './claim-types.ts';
+import type { Claimed, ClaimTick } from './claim-types.ts';
+import { startRefusedOf } from './candidate-gate-start.ts';
 import { op } from '@better-effect/kernel';
 
 export const PICK_STATES: readonly string[] = Object.freeze([...WORK_STATES, 'decide']);
@@ -47,7 +48,7 @@ export type SlotWalk =
   | { readonly kind: 'none' }
   | { readonly kind: 'stop' }
   | { readonly kind: 'cut' }
-  | { readonly kind: 'fatal'; readonly fatal: 'credentials-lost' | 'permission-denied' }
+  | { readonly kind: 'fatal'; readonly fatal: NonNullable<ClaimTick['fatal']> }
   | { readonly kind: 'outage'; readonly failure: 'outage' | 'rate-limited' };
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
@@ -140,6 +141,8 @@ function passed(
     const seen = check.claimId;
     const claimInput = claimInputOf(slot, line, check, { ...input, seenClaimId: seen });
     if (claimInput === undefined) return skipped(ports, slot, line, unknownState());
+    const refused = await ctx.use(startRefusedOf(ports, { slot, line, state: claimInput.state }));
+    if (refused !== undefined) return refused;
     if (check.ref === 'expired' && check.expired !== undefined) {
       const taken = await ctx.use(
         takeOverExpired(ports, { ...claimInput, expired: check.expired }),

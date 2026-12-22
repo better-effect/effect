@@ -40,6 +40,7 @@ export interface ContributeDeps {
   readonly core: (command: Command) => SessionHost;
   readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
   readonly prices: PriceSource;
+  readonly gatePrograms?: (program: string) => Op<boolean>;
   readonly slotsOf: (
     answer: Answer,
     vendorOf: (line: AnswerLine) => string | undefined,

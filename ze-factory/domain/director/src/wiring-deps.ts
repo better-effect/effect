@@ -19,6 +19,7 @@ import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
 import { graceOf } from './wiring-grace.ts';
+import { startRefusalOf } from './wiring-gate-start.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { markerPrefixesOf } from '@better-effect/zf-process-rules';
 import type { ProcessLayout } from '@better-effect/zf-process-rules';
@@ -164,6 +165,7 @@ export function recoverPortsOf(c: WiringContext, session: SessionDeps): RecoverP
 
 export function candidatePortsOf(c: WiringContext): CandidatePorts {
   const candidates = c.memory.candidates;
+  const startRefusal = startRefusalOf(c);
   return {
     ...claimPortsOf(c),
     core: c.core,
@@ -175,6 +177,7 @@ export function candidatePortsOf(c: WiringContext): CandidatePorts {
     once: c.plan.flags.once,
     ...(c.plan.flags.states === undefined ? {} : { states: c.plan.flags.states }),
     memory: candidates,
+    ...(startRefusal === undefined ? {} : { startRefusal }),
   };
 }
 

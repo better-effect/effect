@@ -107,6 +107,12 @@ function mainCloneFor(over: {
   return over.mainCloneOf ?? (() => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)));
 }
 
+function gateOf(over: {
+  readonly gatePrograms?: ContributeDeps['gatePrograms'];
+}): Pick<ContributeDeps, 'gatePrograms'> | Record<string, never> {
+  return over.gatePrograms === undefined ? {} : { gatePrograms: over.gatePrograms };
+}
+
 async function started(
   args: readonly string[],
   replies: readonly string[],
@@ -117,6 +123,7 @@ async function started(
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
     readonly prices?: PriceSource;
+    readonly gatePrograms?: ContributeDeps['gatePrograms'];
     readonly cwd?: string;
     readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
   } = {},
@@ -153,6 +160,7 @@ async function started(
       return w.tracker;
     },
     prices: over.prices ?? TEST_PRICES,
+    ...gateOf(over),
     slotsOf: (answer) =>
       ok(
         answer.lines.flatMap((line, at) =>
@@ -1252,5 +1260,15 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(stale.prompter.said.some((line) => line.startsWith('WARN prices age:'))).toBe(true);
     const fresh = await started(STUB_RUN, [...REPLIES, 'go'], { prices: TEST_PRICES });
     expect(fresh.prompter.said.some((line) => line.startsWith('WARN prices age:'))).toBe(false);
+  });
+
+  it('[AD-CLI-53] a start where a gate command cannot start in the main clone ends with the refusal before any move and names the gate (invalid)', async () => {
+    const none: ContributeDeps['gatePrograms'] = () => async () => Promise.resolve(ok(false));
+    const refused = await started(STUB_RUN, [...REPLIES, 'go'], { gatePrograms: none });
+    const error = errorOf(refused);
+    expect(error).toMatchObject({ check: 'gate commands' });
+    expect(error instanceof CheckFailed ? error.message : '').toContain('preflight: the program');
+    expect(refused.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    expect(refused.prompter.said.some((line) => line.startsWith('FAIL gate commands:'))).toBe(true);
   });
 });

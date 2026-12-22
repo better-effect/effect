@@ -7,6 +7,7 @@ import { causeOf, DEFAULT_CLOCK, op, panic, runMain, settleSync } from '@better-
 import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
+import { programFoundOf } from '@better-effect/zf-gates';
 import { gitPort } from '@better-effect/zf-git';
 import {
   attemptLedger,
@@ -117,6 +118,7 @@ function entryOf(): Op<number, ContributeExit> {
       sessionHost: DEFAULT_SESSION_HOST,
       core,
       tracker,
+      gatePrograms: programFoundOf(base['PATH'], (file) => files.exists(file)),
       prices: { file: DEFAULT_PRICES, read: () => readPrices(DEFAULT_PRICES) },
       slotsOf,
     };
@@ -187,6 +189,7 @@ function entryOf(): Op<number, ContributeExit> {
                 end.plan.login,
               ),
               token: ghAuthToken(base),
+              programFound: programFoundOf(base['PATH'], (file) => loopFiles.exists(file)),
               ghCalls: counter.calls,
             }),
             toExit,

@@ -1,3 +1,4 @@
+import type { Op } from '@better-effect/kernel';
 import type { BoardSource } from '@better-effect/zf-ports';
 import type { Deferral } from './candidate-check.ts';
 import type { VendorPolicy } from '@better-effect/zf-eligibility';
@@ -27,6 +28,7 @@ export interface CandidatePorts extends PendingPorts {
   readonly first: readonly number[];
   readonly once: boolean;
   readonly states?: readonly string[];
+  readonly startRefusal?: (state: string) => Op<string | undefined>;
   readonly memory: CandidateMemory;
 }
 

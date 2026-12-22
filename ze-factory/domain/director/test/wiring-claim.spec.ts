@@ -1,15 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
-import { run } from '@better-effect/kernel';
+import { ok, run } from '@better-effect/kernel';
 import { serialLock } from '@better-effect/zf-model';
 import { sampleKnowledge, samplePlan } from '@better-effect/zf-testkit';
 import { candidateRig, redIssue, WIP_TEXT } from '@better-effect/zf-claims/testkit';
 import { newMemory } from '../src/loop-context.ts';
-import type { WiringContext } from '../src/loop-context.ts';
+import type { LoopDeps, WiringContext } from '../src/loop-context.ts';
 import { stepsOf } from '../src/wiring.ts';
 import type { Steps } from '../src/steps.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
-function stepsOfRig(over: { readonly own?: boolean } = {}): {
+function stepsOfRig(
+  over: { readonly own?: boolean; readonly programFound?: LoopDeps['programFound'] } = {},
+): {
   readonly steps: Steps;
   readonly refs: () => readonly string[];
   readonly now: number;
@@ -21,7 +23,12 @@ function stepsOfRig(over: { readonly own?: boolean } = {}): {
   memory.candidates.own.untrusted = over.own ?? false;
   const context: WiringContext = {
     plan: samplePlan({ login: r.cell.get().login, repository: r.cell.get().repository }),
-    deps: { ...base.deps, clock: r.clock, board: () => r.ports.source },
+    deps: {
+      ...base.deps,
+      clock: r.clock,
+      board: () => r.ports.source,
+      ...(over.programFound === undefined ? {} : { programFound: over.programFound }),
+    },
     core: r.core,
     tracker: r.tracker,
     git: r.git,
@@ -64,5 +71,14 @@ describe('wiring claim: unit tests generated from this BDD description: Given th
     expect(result.kind === 'ok' ? result.value.claimed : undefined).toStrictEqual([]);
     expect(rig.refs()).toStrictEqual([]);
     expect(rig.untrusted()).toBe(true);
+  });
+
+  it('[ADLP-98] with a program lookup that finds nothing, a red claim is refused: no ref, an event names the gate, and the tick is fatal with the runner fault (invalid)', async () => {
+    const none: LoopDeps['programFound'] = () => async () => Promise.resolve(ok(false));
+    const rig = stepsOfRig({ programFound: none });
+    const result = await run(rig.steps.claimForFreeSlots({ now: rig.now, exclude: [] }));
+    expect(result.kind === 'ok' ? result.value.fatal : undefined).toBe('runner-fault');
+    expect(result.kind === 'ok' ? result.value.claimed : undefined).toStrictEqual([]);
+    expect(rig.refs()).toStrictEqual([]);
   });
 });
