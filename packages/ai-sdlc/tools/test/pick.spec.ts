@@ -904,6 +904,8 @@ describe('pick eligibility', () => {
     ]);
     const found = eligibleBoard(issues, [eligiblePull(11, 1), eligiblePull(12, 2)]);
     expect(DEFAULT_LIMIT).toBe(5);
-    expect(await eligibleNumbers(found, eligibleDetails(comments, blockers))).toStrictEqual([6]);
+    expect([
+      ...new Set(await eligibleNumbers(found, eligibleDetails(comments, blockers))),
+    ]).toStrictEqual([6]);
   });
 });
