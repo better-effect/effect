@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
+import { followUpLine } from '../src/launch-lines.ts';
 import { envLine, launchLine } from '../src/session-env.ts';
 
 const AWKWARD = "dir with space and 'quote' and $HOME";
@@ -67,5 +68,22 @@ describe('launch line: unit tests generated from this BDD description: Given a h
   it('[ADLN-05] a root that does not exist makes the launcher fail and run nothing (invalid)', () => {
     const missing = path.join(awkwardRoot(), 'nowhere');
     expect(() => runInSh(launchLine(['/usr/bin/printf', 'ran'], missing, 'posix'))).toThrow();
+  });
+});
+
+describe('refused follow-up line: unit tests generated from this BDD description: Given a follow-up of the kind refused, When the follow-up line is made, Then the line names the work order, the round and the file, asks for a repair, and passes the line check of the launch', () => {
+  it('[ADLN-20] the follow-up line of a refused result names the run, the round and the file and asks for a repair (valid)', () => {
+    expect(
+      followUpLine({ kind: 'refused', runId: 'run-7', round: 2, file: '/runs/run-7/round-2.md' }),
+    ).toStrictEqual({
+      line: 'Work order run-7, round 2: your result was refused. Read the file /runs/run-7/round-2.md, repair it and write the result file again.',
+      proof: 'Work order run-7, round 2',
+    });
+  });
+
+  it('[ADLN-21] a refused follow-up line with a quote in the file name is not sent and names the quote as unsafe (exceptional, invalid)', () => {
+    expect(
+      followUpLine({ kind: 'refused', runId: 'run-7', round: 2, file: "/runs/it's.md" }),
+    ).toStrictEqual({ unsafe: ["'"] });
   });
 });

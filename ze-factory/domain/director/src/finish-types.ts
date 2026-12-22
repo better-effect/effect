@@ -3,6 +3,7 @@ import type {
   FollowUp,
   OffPath,
   OrderInput,
+  RoundGate,
   ResultEffect,
   ResultRequest,
   Usage,
@@ -87,6 +88,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
     readonly lines: readonly string[];
     readonly files: readonly OrderInput[];
     readonly effectsDone: number;
+    readonly gate?: RoundGate;
   }) => Op<FollowUp, StateError>;
   readonly usageOf: (input: UsageInput) => Op<Usage>;
   readonly later: (key: string, work: Op<void, StateError>) => void;

@@ -50,6 +50,8 @@ function followText(input: FollowUp): string {
       return `Work order ${input.runId}, round ${String(input.round)}: the inputs that you asked for are ready. Read the file ${input.file} and go on.`;
     case 'gate':
       return `Work order ${input.runId}, round ${String(input.round)}: a gate failed. Read the file ${input.file}, repair it and write the result file again.`;
+    case 'refused':
+      return `Work order ${input.runId}, round ${String(input.round)}: your result was refused. Read the file ${input.file}, repair it and write the result file again.`;
     case 'nudge':
       return `Work order ${input.runId}, nudge ${String(input.nudge)}: you ended the turn and the result file is missing. Write ${input.resultFile} as the work order says, then end the turn.`;
     default:

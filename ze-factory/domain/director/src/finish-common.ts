@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { MAX_GATE_ROUNDS, roundClosed } from '@better-effect/zf-model';
 import type {
   OrderInput,
+  RoundGate,
   StateError,
   RunRecord,
   RunTiming,
@@ -81,6 +82,7 @@ export function roundOrFail(
     readonly lines: readonly string[];
     readonly files: readonly OrderInput[];
     readonly effectsDone?: number;
+    readonly gate?: RoundGate;
   },
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-round')(async (ctx) => {
@@ -106,6 +108,7 @@ export function roundOrFail(
         lines: input.lines,
         files: input.files,
         effectsDone: input.effectsDone ?? 0,
+        ...(input.gate === undefined ? {} : { gate: input.gate }),
       }),
     );
     return { kind: 'out', value: { kind: 'follow-up', followUp } };
