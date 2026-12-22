@@ -19,6 +19,7 @@ export { CLAIM_WAIT_MS, refIsIn, repairDependencyGap } from './claim-io.ts';
 export type { ClaimPorts } from './claim-io.ts';
 export { blankRun } from './claim-start.ts';
 export type { BeatEnd, BeatHandle, ClaimTick, Claimed, RecoverAction } from './claim-types.ts';
-export { continueRun, refusal } from './continue-run.ts';
+export { continueOutcome, continueRun, refusal } from './continue-run.ts';
+export type { ContinueResult } from './continue-run.ts';
 export { recoverAll, recoveredClaimed, resolvePending } from './recover.ts';
 export type { PendingPorts, RecoverPorts } from './recover.ts';
