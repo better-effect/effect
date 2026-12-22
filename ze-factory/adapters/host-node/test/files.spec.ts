@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -293,13 +294,82 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(existsSync(copy)).toBe(false);
   });
 
-  it('[ADF-91] readSafe of the host run folder fails with not-built: readSafe and names the file (exceptional)', async () => {
+  const runDir = () => path.join(folder, 'run');
+
+  const seedRun = (name: string, text: string): void => {
+    mkdirSync(path.dirname(path.join(runDir(), name)), { recursive: true });
+    writeFileSync(path.join(runDir(), name), text);
+  };
+
+  it('[ADF-91] readSafe reads a regular file inside the run folder as text with its size (valid)', async () => {
+    seedRun('result.json', '{"ok":true}');
+    const read = valueOf(await runOp(filesOf().runs.readSafe(runDir(), 'result.json', 1024)));
+    expect(read).toStrictEqual({ kind: 'text', text: '{"ok":true}', size: 11 });
+  });
+
+  it('[ADF-92] readSafe of an absent file, and of a file under an absent folder, gives missing (exceptional)', async () => {
+    mkdirSync(runDir(), { recursive: true });
     const files = filesOf();
-    const dir = path.join(folder, 'run');
-    const error = errorOf(await runOp(files.runs.readSafe(dir, 'result.json', 1024)));
-    expect(error).toBeInstanceOf(StateError);
-    expect(error.message).toBe('not-built: readSafe');
-    expect(error.file).toBe(path.join(dir, 'result.json'));
-    expect(error.problems).toStrictEqual(['not-built']);
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'missing',
+    });
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'a/b.json', 1024)))).toStrictEqual({
+      kind: 'missing',
+    });
+  });
+
+  it('[ADF-93] readSafe refuses a link as the file and a link as a folder of the name (invalid)', async () => {
+    seedRun('real.json', '{}');
+    symlinkSync(path.join(runDir(), 'real.json'), path.join(runDir(), 'result.json'));
+    mkdirSync(path.join(folder, 'elsewhere'));
+    writeFileSync(path.join(folder, 'elsewhere', 'x.json'), '{}');
+    symlinkSync(path.join(folder, 'elsewhere'), path.join(runDir(), 'dir'));
+    const files = filesOf();
+    const refused = { kind: 'refused', why: 'link' };
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual(
+      refused,
+    );
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'dir/x.json', 1024)))).toStrictEqual(
+      refused,
+    );
+  });
+
+  it('[ADF-94] readSafe refuses a FIFO without blocking, and a folder (invalid)', async () => {
+    mkdirSync(path.join(runDir(), 'folder'), { recursive: true });
+    execFileSync('mkfifo', [path.join(runDir(), 'result.json')]);
+    const files = filesOf();
+    const refused = { kind: 'refused', why: 'not-regular' };
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual(
+      refused,
+    );
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'folder', 1024)))).toStrictEqual(
+      refused,
+    );
+  });
+
+  it('[ADF-95] readSafe refuses a file above the cap and reads a file of exactly the cap (invalid)', async () => {
+    seedRun('big.json', 'x'.repeat(11));
+    seedRun('edge.json', 'x'.repeat(10));
+    const files = filesOf();
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'big.json', 10)))).toStrictEqual({
+      kind: 'refused',
+      why: 'too-large',
+    });
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'edge.json', 10)))).toStrictEqual({
+      kind: 'text',
+      text: 'x'.repeat(10),
+      size: 10,
+    });
+  });
+
+  it('[ADF-96] readSafe refuses an absolute name, a name with .., and an empty name (exceptional)', async () => {
+    seedRun('result.json', '{}');
+    const files = filesOf();
+    const refused = { kind: 'refused', why: 'outside' };
+    for (const name of [path.join(runDir(), 'result.json'), '../run/result.json', 'a/../b', '']) {
+      expect(valueOf(await runOp(files.runs.readSafe(runDir(), name, 1024)))).toStrictEqual(
+        refused,
+      );
+    }
   });
 });
