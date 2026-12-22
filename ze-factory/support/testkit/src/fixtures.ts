@@ -18,11 +18,13 @@ import type {
 } from '@better-effect/zf-model';
 import {
   BEAT_EVERY_MS,
+  CAP_DRAIN_MS,
   DEFAULT_BASE_REF,
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,
   ITEM_COOLDOWN_MS,
+  ITEM_FAILURE_WINDOW_MS,
   LEASE_MS,
   PICK_WAIT_MS,
   HEAL_EVERY_MS,
@@ -192,6 +194,8 @@ export function sampleLimits(patch: Partial<Limits> = {}): Limits {
     heal: HEAL_EVERY_MS,
     polish: POLISH_EVERY_MS,
     itemCooldown: ITEM_COOLDOWN_MS,
+    itemFailureWindow: ITEM_FAILURE_WINDOW_MS,
+    capDrain: CAP_DRAIN_MS,
     pickWait: PICK_WAIT_MS,
     wipPlan: 15,
     wipCode: 10,

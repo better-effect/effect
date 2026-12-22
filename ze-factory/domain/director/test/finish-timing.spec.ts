@@ -181,4 +181,42 @@ describe('finish timing: unit tests generated from this BDD description: Given a
     await runFinish(stopped, { from: 'release', outcome: 'stopped' });
     expect(firstLine(stopped)).toContain(' class=stopped-by-person gate=none');
   });
+
+  it('[FIN-93B] a run that the cap bound cut ends stopped with the cause cap-drain-timeout and the class cap-stop, sets the cooldown and counts one try, and a person stop sets none (valid, invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      run: { timing: timingOf() },
+    };
+    const cut = await started({ ...seed, capCutFlag: true });
+    await runFinish(cut, {
+      from: 'release',
+      outcome: 'stopped',
+      cause: 'stopped-by-a-person',
+      stopping: 'now',
+    });
+    expect(firstLine(cut)).toContain(' class=cap-stop gate=none');
+    expect(cut.cell.get().cooldowns).toStrictEqual([
+      {
+        issue: SAMPLE_ISSUE,
+        until: isoOf(SAMPLE_TIME + 1_800_000),
+        why: 'cap-drain-timeout',
+        failures: 1,
+        failedAt: isoOf(SAMPLE_TIME),
+        stage: 'plan',
+      },
+    ]);
+    expect(cut.cell.get().slots[0]?.failedInRow).toBe(0);
+    expect(cut.cell.get().counters.failedAt).toStrictEqual([]);
+    const person = await started(seed);
+    await runFinish(person, {
+      from: 'release',
+      outcome: 'stopped',
+      cause: 'stopped-by-a-person',
+      stopping: 'now',
+    });
+    expect(firstLine(person)).toContain(' class=stopped-by-person gate=none');
+    expect(person.cell.get().cooldowns).toStrictEqual([]);
+  });
 });

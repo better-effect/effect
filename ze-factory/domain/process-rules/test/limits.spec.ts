@@ -1,7 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
 import {
+  CAP_DRAIN_MS,
   HEAL_EVERY_MS,
   ITEM_COOLDOWN_MS,
+  ITEM_FAILURE_WINDOW_MS,
   PICK_WAIT_MS,
   POLISH_EVERY_MS,
 } from '@better-effect/zf-model';
@@ -64,6 +66,32 @@ describe('limits: unit tests generated from this BDD description: Given the text
     expect(limits.pickWait).toBe(PICK_WAIT_MS);
     expect(missing).toContain('heal');
     expect(missing).not.toContain('lease');
+  });
+
+  it('[ADLI-05B] a limits text without item-failure-window and cap-drain gives their defaults and names both as missing, like heal (invalid)', () => {
+    const { limits, missing } = limitsOf(REAL_TEXT);
+    expect(limits.itemFailureWindow).toBe(ITEM_FAILURE_WINDOW_MS);
+    expect(limits.capDrain).toBe(CAP_DRAIN_MS);
+    expect(ITEM_FAILURE_WINDOW_MS).toBe(86_400_000);
+    expect(CAP_DRAIN_MS).toBe(3_600_000);
+    expect(missing).toContain('item-failure-window');
+    expect(missing).toContain('cap-drain');
+  });
+
+  it('[ADLI-05C] item-failure-window and cap-drain read the first duration of their line, and a line with no duration is named as missing with its default (valid, exceptional)', () => {
+    const text = [
+      REAL_TEXT,
+      '- `item-failure-window`: An item with 2 failed runs within 12 hours is not claimed again.',
+      '- `cap-drain`: The drain after a cap waits at most 45 minutes.',
+    ].join('\n');
+    const read = limitsOf(text);
+    expect(read.limits.itemFailureWindow).toBe(43_200_000);
+    expect(read.limits.capDrain).toBe(2_700_000);
+    expect(read.missing).not.toContain('item-failure-window');
+    expect(read.missing).not.toContain('cap-drain');
+    const bad = limitsOf(`${REAL_TEXT}\n- \`cap-drain\`: no time here.`);
+    expect(bad.limits.capDrain).toBe(CAP_DRAIN_MS);
+    expect(bad.missing).toContain('cap-drain');
   });
 
   it('[ADLI-06] empty text gives every default and names every time key', () => {

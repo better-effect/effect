@@ -120,4 +120,13 @@ describe('trace class: unit tests generated from this BDD description: Given the
     expect(traceClassOf('blocked', '')).toBe('needs-person');
     expect(new Set(TRACE_CLASSES).size).toBe(TRACE_CLASSES.length);
   });
+
+  it('[ADTC-06] a run that the cap bound cut has the class cap-stop, as a stopped run and as a failed one, and a stop by a person keeps its class (valid, invalid)', () => {
+    expect(TRACE_CLASSES).toContain('cap-stop');
+    expect(traceClassOf('stopped', 'cap-drain-timeout')).toBe('cap-stop');
+    expect(traceClassOf('failed', 'cap-drain-timeout')).toBe('cap-stop');
+    expect(traceClassOf('stopped', 'stopped-by-a-person')).toBe('stopped-by-person');
+    expect(traceClassOf('stopped', undefined)).toBe('stopped-by-person');
+    expect(traceClassOf('failed', 'gate-failed: cap-drain-timeout')).toBe('gate-refused');
+  });
 });
