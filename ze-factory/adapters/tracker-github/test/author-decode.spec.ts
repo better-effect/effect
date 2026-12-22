@@ -145,15 +145,23 @@ describe('author-decode: unit tests generated from this BDD description: Given t
     expect(toPull(pullRow({ merged_at: null }), NOBODY)).not.toHaveProperty('mergedAt');
   });
 
-  it('[ADTG-35] toCreatedIssue keeps the number, title, state and creation time, and a row with no time or number is no issue (valid, invalid)', () => {
-    const row = { number: 5, title: 'T', state: 'closed', created_at: '2026-12-18T10:00:00Z' };
+  it('[ADTG-35] toCreatedIssue keeps the number, title, state, body and creation time, and a row with no time or number is no issue (valid, invalid)', () => {
+    const row = {
+      number: 5,
+      title: 'T',
+      state: 'closed',
+      body: 'The body.',
+      created_at: '2026-12-18T10:00:00Z',
+    };
     expect(toCreatedIssue(row)).toStrictEqual({
       number: 5,
       title: 'T',
       state: 'closed',
+      body: 'The body.',
       createdAt: '2026-12-18T10:00:00Z',
     });
     expect(toCreatedIssue({ ...row, state: 'open' })?.state).toBe('open');
+    expect(toCreatedIssue({ ...row, body: null })?.body).toBe('');
     expect(toCreatedIssue({ number: 5, title: 'T' })).toBeUndefined();
     expect(toCreatedIssue({ title: 'T', created_at: row.created_at })).toBeUndefined();
     expect(toCreatedIssue('text')).toBeUndefined();

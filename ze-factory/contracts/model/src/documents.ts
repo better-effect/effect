@@ -87,6 +87,7 @@ export interface CreatedIssue {
   readonly number: number;
   readonly title: string;
   readonly state: 'open' | 'closed';
+  readonly body: string;
   readonly createdAt: string;
 }
 export interface ItemSnapshot {

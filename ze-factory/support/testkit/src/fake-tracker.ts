@@ -433,6 +433,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
               number: i.number,
               title: i.title,
               state: i.state === 'closed' ? ('closed' as const) : ('open' as const),
+              body: i.body,
               createdAt: i.createdAt,
             })),
         ),

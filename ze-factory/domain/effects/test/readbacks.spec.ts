@@ -4,6 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import type { ResultEffect, TrackerComment, TrackerReview } from '@better-effect/zf-model';
 import { repairDependencyGap } from '@better-effect/zf-claims';
 import { readBack } from '../src/effect-back.ts';
+import { bodySigOf } from '../src/effect-normalize.ts';
 import type { WriteJob } from '../src/effect-types.ts';
 import { writeEffect } from '../src/effect-write.ts';
 import { rig } from '@better-effect/zf-claims/testkit';
@@ -270,12 +271,12 @@ const MADE_ISSUE = sampleIssue({
   createdAt: '2026-12-18T10:00:00Z',
 });
 
-describe('file-issue read-back: unit tests generated from this BDD description: Given a file-issue whose answer was lost, When the runner reads back, Then the issue that the login created since the claim and that has the exact title is the read-back, even when the search does not list it yet (FIR-01), an issue with the same title by another login is not (FIR-02), and a write that landed with a lost answer is never filed twice (FIR-03)', () => {
+describe('file-issue read-back: unit tests generated from this BDD description: Given a file-issue whose answer was lost, When the runner reads back, Then the issue that the login created since the claim and that has the exact title and the written or signed body is the read-back (FIR-05), even when the search does not list it yet (FIR-01), an issue with the same title by another login is not (FIR-02), and a write that landed with a lost answer is never filed twice (FIR-03)', () => {
   it('[FIR-01] an issue of the login with the exact title, created after the claim, is found with no search hit (exceptional)', async () => {
     const job = jobOf(
       { state: 'plan', otherIssues: [MADE_ISSUE], authors: { [MADE_NUMBER]: LOGIN } },
       FILE_ISSUE,
-      { claimAt: '2026-12-18T09:59:00Z' },
+      { claimAt: '2026-12-18T09:59:00Z', body: MADE_ISSUE.body },
     );
     expect(await back(job)).toStrictEqual({ issue: MADE_NUMBER, key: 'f1' });
   });
@@ -328,5 +329,31 @@ describe('file-issue read-back: unit tests generated from this BDD description: 
       why: 'an open issue has the title A follow-up',
     });
     expect(bench.tracker.calls.filter((call) => call.method === 'fileIssue')).toHaveLength(0);
+  });
+
+  it('[FIR-05] an issue of the login with the exact title and another body is not the read-back, and the same body or a signed body is (invalid)', async () => {
+    const issueWith = (body: string, signed?: readonly string[]) =>
+      jobOf(
+        {
+          state: 'plan',
+          otherIssues: [sampleIssue({ ...MADE_ISSUE, body })],
+          authors: { [MADE_NUMBER]: LOGIN },
+        },
+        FILE_ISSUE,
+        {
+          claimAt: '2026-12-18T09:59:00Z',
+          body: 'The follow-up body.',
+          ...(signed === undefined ? {} : { signed }),
+        },
+      );
+    expect(await back(issueWith('A body of another slot.'))).toBeUndefined();
+    expect(await back(issueWith('The follow-up body.'))).toStrictEqual({
+      issue: MADE_NUMBER,
+      key: 'f1',
+    });
+    expect(await back(issueWith('The model body.', [bodySigOf('The model body.')]))).toStrictEqual({
+      issue: MADE_NUMBER,
+      key: 'f1',
+    });
   });
 });

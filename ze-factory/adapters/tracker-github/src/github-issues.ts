@@ -27,7 +27,8 @@ const HISTORY_QUERY =
   'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){newest:userContentEdits(first:30){totalCount nodes{id editedAt diff}} oldest:userContentEdits(last:1){nodes{id editedAt diff}}}}}';
 const HISTORY_FILTER =
   '.data.repository.issue | {totalCount: (.newest.totalCount // 0), edits: (((.newest.nodes // []) + (.oldest.nodes // [])) | unique_by(.id) | sort_by(.editedAt) | map({editedAt, text: (.diff // "")}))}';
-const CREATED_FILTER = '.[] | select(.pull_request == null) | {number, title, state, created_at}';
+const CREATED_FILTER =
+  '.[] | select(.pull_request == null) | {number, title, state, body, created_at}';
 const ALREADY_TAKEN = 'already been taken';
 const CYCLE_TEXT: Readonly<RegExp> = Object.freeze(/circular|cycle/iu);
 

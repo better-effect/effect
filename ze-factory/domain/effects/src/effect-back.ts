@@ -156,7 +156,10 @@ function backIssueB(job: WriteJob, e: IssueB): Back {
       return op<{ errors: TrackerError }>('back-file-issue')(async (ctx) => {
         const since = claimIsoOf(job.i.run.runId, job.claimAt);
         const made = await ctx.use(tracker.issuesCreatedBy(job.d.login, since));
-        const found = made.find((issue) => issue.title === e.title);
+        const found = made.find(
+          (issue) =>
+            issue.title === e.title && (issue.body === job.body || signedAs(job, issue.body)),
+        );
         return found === undefined ? undefined : { issue: found.number, key: e.id };
       });
     case 'add-dependency':

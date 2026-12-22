@@ -381,6 +381,7 @@ export function toCreatedIssue(row: unknown): CreatedIssue | undefined {
     number,
     title: textOrEmpty(row, 'title'),
     state: row['state'] === 'closed' ? 'closed' : 'open',
+    body: textOrEmpty(row, 'body'),
     createdAt,
   };
 }
