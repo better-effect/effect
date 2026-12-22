@@ -114,7 +114,7 @@ describe('agent-director docs: unit tests generated from this BDD description: G
     ]);
     const renamed = text.replace('When the queue ejected the PR', 'When the queue dropped the PR');
     expect(problemsOf('in-merge', renamed)).toStrictEqual([
-      'in-merge: line 3 is "When the queue dropped the PR", the inventory has "When the queue ejected the PR"',
+      'in-merge: line 4 is "When the queue dropped the PR", the inventory has "When the queue ejected the PR"',
     ]);
     const cut = text
       .split('\n')
