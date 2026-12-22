@@ -21,7 +21,10 @@ import {
   writeStrayFile,
 } from './airlocks/files-io.ts';
 import { readSafeFile } from './airlocks/safe-read.ts';
+import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
 import { takeStale } from './stale-take.ts';
+
+export { EVENTS_ROTATE_BYTES, EVENTS_ROTATED_FILE } from './home-tidy.ts';
 import {
   StateError,
   HOME_FILES,
@@ -50,6 +53,7 @@ export interface DirectorFilesInput {
   readonly scratchFolder: string;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
+  readonly rotateBytes?: number;
 }
 
 function through<Args extends readonly unknown[], A>(
@@ -113,6 +117,18 @@ function stateStore(input: DirectorFilesInput): StateStore {
       const pid = pidOf(await ctx.use(readTextFile(lockFile)));
       return pid !== undefined && input.isAlive(pid) ? pid : undefined;
     });
+  const attempt = (): Op<'locked' | { readonly pid: number }, StateError> =>
+    op<{ errors: StateError }>('state-lock-attempt')(async (ctx) => {
+      await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
+      if (await ctx.use(claim())) return 'locked';
+      const text = await ctx.use(readTextFile(lockFile));
+      const holder = pidOf(text);
+      if (holder !== undefined && input.isAlive(holder)) return { pid: holder };
+      const taken =
+        text === undefined ? 'free' : await ctx.use(takeStale(lockFile, text, input.pid));
+      if (taken === 'free' && (await ctx.use(claim()))) return 'locked';
+      return { pid: pidOf(await ctx.use(readTextFile(lockFile))) ?? 0 };
+    });
   return {
     read: () =>
       op<{ errors: StateError }>('state-read')(async (ctx) => {
@@ -132,15 +148,17 @@ function stateStore(input: DirectorFilesInput): StateStore {
     write: (state) => homeWrite(input, stateFile, `${JSON.stringify(state, null, JSON_INDENT)}\n`),
     lock: () =>
       op<{ errors: StateError }>('state-lock')(async (ctx) => {
-        await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
-        if (await ctx.use(claim())) return 'locked';
-        const text = await ctx.use(readTextFile(lockFile));
-        const holder = pidOf(text);
-        if (holder !== undefined && input.isAlive(holder)) return { pid: holder };
-        const taken =
-          text === undefined ? 'free' : await ctx.use(takeStale(lockFile, text, input.pid));
-        if (taken === 'free' && (await ctx.use(claim()))) return 'locked';
-        return { pid: pidOf(await ctx.use(readTextFile(lockFile))) ?? 0 };
+        const locked = await ctx.use(attempt());
+        if (locked === 'locked') {
+          await ctx.use(
+            tidyHome({
+              home: input.home,
+              isAlive: input.isAlive,
+              rotateBytes: input.rotateBytes ?? EVENTS_ROTATE_BYTES,
+            }),
+          );
+        }
+        return locked;
       }),
     holder: holderOf,
     unlock: () =>

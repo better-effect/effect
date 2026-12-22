@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { directorFiles } from '../src/airlocks/files.ts';
+import { directorFiles, EVENTS_ROTATED_FILE } from '../src/airlocks/files.ts';
 import { StateError, HOME_FILES } from '@better-effect/zf-model';
 import { sampleAnswer, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 
@@ -48,13 +48,18 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const filesOf = (pid = OWN_PID, alive: readonly number[] = [OWN_PID, OTHER_PID]) =>
+  const filesOf = (
+    pid = OWN_PID,
+    alive: readonly number[] = [OWN_PID, OTHER_PID],
+    rotateBytes?: number,
+  ) =>
     directorFiles({
       home,
       commonDir: path.join(folder, 'common'),
       scratchFolder: 'scratch',
       pid,
       isAlive: (candidate) => alive.includes(candidate),
+      ...(rotateBytes === undefined ? {} : { rotateBytes }),
     });
 
   it('[ADF-01] a state written is read back equal and no temp file stays', async () => {
@@ -180,6 +185,39 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(valueOf(await runOp(files.state.lock()))).toBe('locked');
     const other = filesOf(OTHER_PID);
     expect(valueOf(await runOp(other.state.lock()))).toStrictEqual({ pid: OWN_PID });
+  });
+
+  it('[ADF-19] the lock removes the temp files of dead pids and keeps the temp files of live pids and other files (exceptional)', async () => {
+    mkdirSync(home, { recursive: true });
+    const dead = [
+      `${HOME_FILES.state}.tmp-${String(DEAD_PID)}-ab12cd`,
+      `${HOME_FILES.answer}.tmp-${String(DEAD_PID)}-ab12cd`,
+      `${HOME_FILES.stop}.tmp-${String(DEAD_PID)}-ab12cd`,
+    ];
+    const kept = [
+      `${HOME_FILES.state}.tmp-${String(OTHER_PID)}-ab12cd`,
+      `${HOME_FILES.state}.tmp-notapid-ab12cd`,
+      'notes.txt',
+    ];
+    for (const name of [...dead, ...kept]) writeFileSync(path.join(home, name), 'x');
+    expect(valueOf(await runOp(filesOf().state.lock()))).toBe('locked');
+    for (const name of dead) expect(existsSync(path.join(home, name))).toBe(false);
+    for (const name of kept) expect(existsSync(path.join(home, name))).toBe(true);
+  });
+
+  it('[ADF-20] the lock rotates an event log over the limit to events.1.jsonl and replaces an older rotated log, and a small log stays (valid)', async () => {
+    mkdirSync(home, { recursive: true });
+    const events = path.join(home, HOME_FILES.events);
+    const rotated = path.join(home, EVENTS_ROTATED_FILE);
+    writeFileSync(events, 'x'.repeat(100));
+    writeFileSync(rotated, 'old');
+    expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 1000).state.lock()))).toBe('locked');
+    expect(readFileSync(events, 'utf8')).toBe('x'.repeat(100));
+    expect(readFileSync(rotated, 'utf8')).toBe('old');
+    valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 1000).state.unlock()));
+    expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 50).state.lock()))).toBe('locked');
+    expect(existsSync(events)).toBe(false);
+    expect(readFileSync(rotated, 'utf8')).toBe('x'.repeat(100));
   });
 
   it('[ADF-05] a lock of a dead pid is taken over', async () => {

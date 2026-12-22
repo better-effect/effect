@@ -1080,6 +1080,32 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(await finished(files.state.holder())).toBeUndefined();
   });
 
+  it('[AD-CLI-46] --report reads the rotated event log first and the current one after it, so a rotation loses no run of the window (valid)', async () => {
+    const home = `${USER_HOME}/.better-effect/agent-director`;
+    const endedAt = (runName: string, at: string): string =>
+      JSON.stringify({
+        at,
+        slot: 'w1',
+        runId: runName,
+        event: 'run-ended',
+        detail: {
+          outcome: 'handed-off',
+          cause: null,
+          state: 'red',
+          tokens: 500,
+          harness: 'grok',
+          model: 'm',
+        },
+      });
+    const files = filesOf({
+      [`${home}/events.1.jsonl`]: `${endedAt('octo/mbp/w1@20261218T090000Z', '2026-12-18T09:30:00.000Z')}\n`,
+      [`${home}/events.jsonl`]: `${endedAt('octo/mbp/w1@20261218T093000Z', '2026-12-18T09:55:00.000Z')}\n`,
+    });
+    const found = await started([...WITH_CONFIG, '--report'], [], { files });
+    expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
+    expect(found.prompter.said.join('\n')).toMatch(/^red +2 +0 +0 +0 +0 +0 +2$/mu);
+  });
+
   it('[AD-CLI-37] --report with no event log and no config still prints an empty report and says that there is no log (exceptional)', async () => {
     const found = await started(['--report', '--since', '3'], []);
     expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });

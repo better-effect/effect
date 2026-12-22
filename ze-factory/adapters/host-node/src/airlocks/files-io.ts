@@ -222,6 +222,17 @@ export function newestChangeOf(
   });
 }
 
+export function sizeOf(file: string): Op<number | undefined, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(file, thrown),
+    retryOnError: false,
+  })(() => {
+    const seen = settleSync(() => statSync(file).size);
+    if (seen.kind === 'ok') return seen.value;
+    return errorCode(seen.defect) === MISSING ? undefined : panic(seen.defect);
+  });
+}
+
 export function modifiedAtOf(file: string): Op<number | undefined, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(file, thrown),
