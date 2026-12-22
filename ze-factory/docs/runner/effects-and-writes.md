@@ -16,7 +16,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The clean check comes before the first effect, never after a label moved. Before the effects start, the runner runs the self-check for each result whose release needs `clean` and whose run has a worktree. This holds for each row, whether the row releases before the swap or after it. When the tree is not clean, the runner refuses the result with the follow-up, writes no effect, leaves the label as it is and holds the claim. The code is `cleanBefore` in `ze-factory/domain/director/src/finish-clean.ts`. The check at the release stays as a second guard.
 - A push effect that still waits pushes the local commits, so `commits not pushed` does not refuse the result before that push. Files that are not committed, and a git operation in progress, refuse it.
 - A review worktree is detached: it has no branch, so nothing can be pushed from it. For a run in `red-review` or `code-review`, the self-check runs with `--tracked-only`. Only changed tracked files and commits that are not pushed make the tree not clean. An untracked scratch note does not block a verdict. The follow-up for a detached worktree does not say commit and push. It says that nothing can be pushed from the review worktree, and it names the changed paths to remove.
-- One exception: a result that swaps the stage label back to `plan` and carries a comment with the marker `plan-gap` reports a plan gap, with a row such as `red-to-plan` or `green-plan-gap`. The unfinished files of such a run are real, so the runner releases the claim without the clean check. It then keeps the worktree: it removes the worktree only when the worktree is clean and its commits are pushed. The trace note names the worktree and the count of files that are not committed in the line `worktree kept: <path> (<n> files are not committed)`, or `commits are not pushed`. A move back to `plan` with no `plan-gap` marker, which the row `red-to-plan` allows, has no such exception: it needs a clean tree like any other `done` or `handoff` result. The code is `dirtyHandoff` in `ze-factory/domain/director/src/finish-clean.ts` and `releaseClaim` in `ze-factory/domain/director/src/finish-release.ts`.
+- One exception: a result that swaps the stage label back to `plan` and carries a comment with the marker `plan-gap` reports a plan gap, with a row such as `red-to-plan` or `green-plan-gap`. The unfinished files of such a run are real, so the runner releases the claim without the clean check. It then keeps the worktree: it removes the worktree only when the worktree is clean and its commits are pushed. A plan gap carries no `push` effect: a result that swaps back to `plan` with the marker `plan-gap` and a `push` effect is refused with a follow-up, and the gates do not run for it. The trace note names the worktree and the count of files that are not committed in the line `worktree kept: <path> (<n> files are not committed)`, or `commits are not pushed`. A move back to `plan` with no `plan-gap` marker, which the row `red-to-plan` allows, has no such exception: it needs a clean tree like any other `done` or `handoff` result. The code is `dirtyHandoff` in `ze-factory/domain/director/src/finish-clean.ts` and `releaseClaim` in `ze-factory/domain/director/src/finish-release.ts`.
 - The self-check prints its report on stderr when it fails. The runner reads stdout and stderr, and it takes only the lines of the report with these shapes: `worker-report: <note>` for a fault such as an unreadable worktree, `  git: <fault>`, `  commits not pushed: <n>`, `  files not committed: <n>` and, directly below that line, `    <path>`. A node warning, a stack line or any other text is no reason. The trace line `self-check: not clean:` holds these reasons. A failed check that prints no such line gives the line `the self-check exited <code> and printed nothing`, and that result blocks the release.
 - A crash between step 3 and step 4 leaves the worktree removed and no trace note. The second finish skips the release, skips the removal because the path is not listed or holds another run id, and posts the trace note once.
 
@@ -33,7 +33,8 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - When the marker is the claim of the run, the runner also reads the claim refs (`tracker.claimRefs()`). When the ref of the claim is missing, it creates the ref again at the head of main. A failed ref read or a refused create changes nothing: the ref never decides the ownership.
 - Your ownership is unknown when the read of the comments fails. The runner retries the read within the budget of its class. Until the read succeeds, it writes nothing on the item: no push, no marker, no beat, no label and no delete of a ref. A local commit in the own worktree is no write on the item.
   - A later read that succeeds decides. It shows the claim of the run: the runner goes on with the suspended effect, as a new attempt. It shows another owner: the outcome is `ownership-lost`, for good.
-- The budget of the read is used up and ownership is still unknown: the outcome is `failed` with no write on the item (`failed-no-write`). The worktree stays with its local commits. Post the trace note only when the tracker takes it. The lease ends, and a later run takes the claim over as an expired claim.
+- The runner cannot close one window: the owner read and the write that follows it are two calls, and the tracker has no lock. Another run could take the claim over in between, after the lease ends. The window is one read. The lease and the claim marker make it rare, and the section "A result applied again" makes a second write of the same effect visible. It is a residual race, not a fault of a step.
+- The budget of the read is used up and ownership is still unknown: the outcome is `failed` with no write on the item (`failed-no-write`). The worktree stays with its local commits. The runner tries the trace note once, because the tracker may not take it. When the tracker refuses the note, the runner keeps its text in the run folder as `trace-unposted.md`, logs the event `trace-unposted`, and a later finish of the run posts it. The lease ends, and a later run takes the claim over as an expired claim.
 
 ## Failed reads: a sample
 
@@ -55,7 +56,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 ## Failure classes: samples of a beat, a push and a count
 
 - A beat of the claim comment fails with a 403 and the text "Resource not accessible by integration". The run edited the same comment 6 minutes before. The class is `credentials-lost`. The run exports the token and edits once more. Only when that edit fails too, the class is `permission-denied`.
-- A push is refused because the remote branch moved. The class is `stale`. The run fetches, reads the newest claim marker and the branch again, and decides the step again.
+- A push is refused because the remote branch moved. The class is `stale`. The outcome is `failed` and the runner releases with the reason `stopped`. The next run of the item reads the claim marker and the branch again and decides the step again. A push that a hook or a branch protection refuses is `permission-denied`: the outcome is `blocked` with a `QUESTION` for the owner.
 - A run on issue 42 has an outage on a push, with a budget of 4. It attempts 3 times and pauses with the line `retry in handle-a-refused-write: outage vcs:push-branch attempt 3 of 4`. The next run of the slot resumes. It reads the count 3 and has one attempt left. That attempt fails too. The budget is used up, and the run releases with the reason `blocked`.
 
 ## Transition rows: an event posts once
@@ -83,11 +84,14 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 
 ## The push of a result
 
-- The runner runs the gates, then `vcs:push-branch`, when the result asks for a `push` effect. Another session can push to `issue-<n>` during the claim, for example a merge of main. Before the push, the runner fetches the branch. When it holds commits that the worktree does not have, the runner stops the push and gives the work order back with the gate failure.
+- The runner runs the gates, then the push, when the result asks for a `push` effect. The gates return the head that they checked. The push sends that sha from the main clone (`pushSha`), never the branch name from the worktree, so a commit that a session adds after the gates is never pushed. A push with no gated sha ends the run as `failed` with the cause `defect: push-not-gated`. A head that moved after the gates refuses the round and the gates run again. Code: `ze-factory/domain/effects/src/effect-push.ts` and `ze-factory/domain/effects/src/effect-push-plan.ts`.
+- When the run has no commit to push and an earlier effect of the list waits, the runner writes the earlier effects and marks the push done.
+- Another session can push to `issue-<n>` during the claim, for example a merge of main. Before the push, the runner fetches the branch. When it holds commits that the worktree does not have, the runner stops the push. The outcome is `failed` with the class `stale`, and the next run decides again. The work order is not given back with a gate failure.
 
-## The push action: the cache folder after a refused hook
+## The push action: no hook retry
 
-- `push-branch` note: When the pre-push hook fails with the Nx error "FOREIGN KEY constraint failed", another worktree writes the shared cache at the same time. Push again once, with `NX_CACHE_DIRECTORY` set to the folder `.nx/cache` of your own worktree, as an absolute path. The shared cache of the main clone fails again. The hook can run for more than 10 minutes. GitHub can then close the connection (exit code 141), and the push is lost with no error line. After each push, run `read-remote-head`. When it does not print your commit, push again; the second hook run uses the cache. Run a push as a background task of your session and wait for its exit. Do not start it with `&` inside one shell call, and do not pipe it: the push ends with that call (exit code 141).
+- The runner pushes with the hook switched off, after its gates, so the pre-push hook never runs in the push of the runner and there is no retry for it. After each push the runner reads the remote head. When it is not the gated sha, the effect is not done.
+- A person who pushes by hand runs the hook of the repository. The hook can run for more than 10 minutes, and GitHub can then close the connection (exit code 141). Run that push as a background task and wait for its exit. Do not pipe it.
 
 ## The push without the hook
 
@@ -108,6 +112,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 ## Checks before the first write
 
 - The runner checks all effects of a result before it writes the first one. One failing check refuses the result with the refusal text of that effect. Nothing is written then.
+- The first read of the item and of the PR is the snapshot of the checks. When it cannot be read, the run ends before the first write as `failed` with no write (`failed-no-write`) and the cause `snapshot-unreadable`. The worktree stays.
 - The checks before the first write read the tracker and the git remote, and they write nothing. They are the body files, the references of placeholders, the shape of each effect, the label rules, the marker lines, the swap rows, the verdict status, and the guard of the first guarded effect.
 - The effects that are done are not checked again. An effect with an intent line in the ledger is checked only when it is written: its write may have landed.
 - A check that needs the state after an earlier effect of the same result waits for that effect. For example a marker that names the new head, or a swap that needs the verdict marker that the same result posts. The runner checks it right before its write, as it did before.
@@ -168,7 +173,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The reason of the result is the reason of the row of the swap, when the row names one. When the row releases before the swap, the swap is the last effect of the list. A marker that carries a commit (`tests-ready`, `implementation-ready`, `dispute-accepted`) comes after the `push` effect.
 - Before a verdict or a ready marker goes out, the runner reads the item again. A new head, a new author marker or a new contributor ends the run as `failed`, with no verdict.
 - A refused effect, a failed gate or a wrong result file comes back to you as a follow-up, at most `limits:gate-rounds` times in one run.
-- A push by the session itself ends the run as `failed`.
+- A push by the session itself ends the run as `failed` with the cause `session-pushed`. The slot is `needs-person` and the item gets the label "needs you". The commits stay on the branch. A person removes them or keeps them. The next run sees them as foreign commits, as the section "The push of a result" says.
 - The runner reads a plan as one with no RED files when the `red-files` block of the plan-ready comment names no path and either the plan or that comment states "RED files: none", or the plan names no test file. A `red-files` block that names a path always means RED files.
 
 ## Tracker writes of the runner for an effect
@@ -216,3 +221,72 @@ The runner reads the same facts through its ports and gives them to the worker a
 - After a lost response of `queue-pr` or `enqueue-pr`, the read-back (`ze-factory/domain/effects/src/effect-back.ts`) reads the queue state of the PR (`tracker.queueState`). An `entry` that is set means the write is there: the effect is done, and the runner does not request again. An `entry` of `null` means the write is not there, and the runner writes again within the budget.
 - The check before the first write (`checkQueue` in `ze-factory/domain/effects/src/effect-check.ts`) refuses `queue-pr` when the head of the PR is not the `sha` of the newest approving code verdict. The write passes the head that it reads right before the call (`--match-head-commit` for `queue-pr`, `expectedHeadOid` for `enqueue-pr`), so GitHub refuses a request when the head moves in between.
 - The runner posts no `queued` marker by itself. The marker is a `comment` effect of the result. A refused request comes back to the worker as a follow-up, and a new head starts the merge route again at its first line in the next order.
+
+## The finish: steps and scenarios
+
+Kinds: V is a valid case, I an invalid one, X an exceptional one. The code is in `ze-factory/domain/director/src` (the finish) and `ze-factory/domain/effects/src` (the effects).
+
+| Step                   | Input                                        | Action                                                                     | Output                                     | Who              |
+| ---------------------- | -------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------ | ---------------- |
+| E1 intake              | `result.json`, the bodies, `work-order.json` | read through `readSafe`, check the schema, the files and the outcome rules | `result-accepted.json`, or a follow-up     | runner           |
+| E2 ownership           | the comments of the item                     | `ownershipGate`                                                            | go, `ownership-lost` or no write           | runner           |
+| E3 session push        | the base sha and the remote head             | `sessionPush`                                                              | go or `failed` `session-pushed`            | runner           |
+| E4 clean check         | the worktree                                 | `cleanBefore` with the self-check                                          | go or a follow-up                          | runner           |
+| E5 gates and push plan | the gated head                               | gates, then `push: gated`                                                  | the sha to push                            | gates and runner |
+| E6 effects             | the list of effects                          | check all, then write each with its ledger line                            | receipts in `effects.jsonl`                | runner           |
+| E7 closing             | the outcome                                  | swap and release in the order of the row                                   | the label and the `released` marker        | runner           |
+| E8 release             | the worktree and the claim                   | `releaseStep`                                                              | released, or failed with no write          | runner           |
+| E9 session end         | the harness                                  | exit keys, worktree removal                                                | hand-over to the worktree rules            | sessions         |
+| E10 trace              | the ending, the usage                        | `postTrace`                                                                | the `trace` marker, or `trace-unposted.md` | runner           |
+| E11 after the end      | the ending                                   | event `run-ended`, free the slot                                           | one event for the run                      | runner           |
+| E12 report             | the events and the run folders               | `runEndsOf`                                                                | one row for each run                       | `zf-run-report`  |
+
+Scenarios of the finish:
+
+| Step | Scenario                                               | Kind | End state                                                       |
+| ---- | ------------------------------------------------------ | ---- | --------------------------------------------------------------- |
+| E1   | valid result                                           | V    | `result-accepted.json`, the stages run                          |
+| E1   | result missing                                         | X    | failed `result-missing`, worktree kept                          |
+| E1   | result invalid by schema, files or prefix              | I    | follow-up, at most 3 rounds, then failed                        |
+| E1   | invalid result after effects were done                 | I    | follow-up that keeps the done prefix                            |
+| E1   | `result.json` or a body is a link or a FIFO            | I    | follow-up "is a link" or "not a regular file"                   |
+| E1   | body over 65536 bytes, result over 1 MiB               | I    | follow-up                                                       |
+| E1   | body swapped for a link after intake                   | I    | refused round, nothing posted                                   |
+| E1   | outcome contradicts the effects                        | I    | follow-up                                                       |
+| E1   | event marker that moves the stage with no swap         | I    | follow-up                                                       |
+| E1   | a hand-off outcome with no hand-off effect             | I    | follow-up                                                       |
+| E1   | plan-gap hand-off with a push                          | I    | follow-up, no gate run                                          |
+| E1   | blocked with no record                                 | I    | follow-up, at most 3                                            |
+| E1   | comment with no `on`                                   | V    | `on: issue`                                                     |
+| E1   | crash during a made result                             | X    | effects resume from `made.json` and the ledger                  |
+| E1   | stored outcome after a crash                           | X    | the same class, from `ending.json`                              |
+| E2   | the newest marker is the own claim                     | V    | go                                                              |
+| E2   | another run holds the item                             | X    | `ownership-lost`                                                |
+| E2   | the comments cannot be read                            | X    | failed with no write, trace tried once                          |
+| E2   | owner lost during an ambiguous retry                   | X    | `ownership-lost`, no resend                                     |
+| E3   | session pushed itself                                  | I    | failed `session-pushed`, slot needs a person                    |
+| E4   | dirty files                                            | I    | follow-up                                                       |
+| E4   | self-check crashes with no report                      | X    | failed `self-check-failed`, no round                            |
+| E5   | HEAD moved after the gates                             | I    | refused round, gates again                                      |
+| E5   | push with no gated sha                                 | X    | failed `defect: push-not-gated`                                 |
+| E5   | PR cap reached before the gates                        | V    | stopped `pr-cap`, class `cap-stop`, no gate run                 |
+| E6   | first snapshot unreadable                              | X    | failed with no write, `snapshot-unreadable`                     |
+| E6   | two identical comments                                 | I    | the second is posted, the receipt url is not a match            |
+| E6   | lost answer of a review                                | X    | found by read-back, no second review                            |
+| E6   | lost answer of `file-issue`                            | X    | found by `issuesCreatedBy` and the exact title, no second issue |
+| E6   | `rerun-failed-jobs` of a foreign run                   | I    | refused round                                                   |
+| E6   | push refused by a hook or protection                   | I    | blocked `permission-denied` with a `QUESTION`                   |
+| E6   | push is not a fast-forward                             | X    | failed `stale`                                                  |
+| E6   | an effect fails after a done swap                      | X    | failed, with `moved: true` in the trace                         |
+| E6   | `remove-label` of `wait:owner` after a settled comment | V    | the label is removed                                            |
+| E6   | `remove-label` of any other label                      | I    | refused round                                                   |
+| E6   | `remove-dependency`                                    | I    | refused round with the job text                                 |
+| E6   | owner merge                                            | V    | row `merge-owner`: `wait:owner`, release `waiting`              |
+| E7   | each worker row                                        | V    | accepted by `checkSwap` and `checkClose`                        |
+| E8   | not clean at the release, new commit after a push      | X    | failed `release-not-clean-after-push`, no round                 |
+| E8   | not clean at the release, only files                   | I    | follow-up                                                       |
+| E8   | release unknown                                        | X    | failed with no write, trace tried once                          |
+| E11  | crash after the event, before the slot is free         | X    | one row in the report                                           |
+| E12  | `run-ended` with no run id                             | I    | counted in `unreadable`                                         |
+
+The effect `remove-label` is allowed only for `wait:owner`. The issue must hold the label, and a settled comment of the same result must come before the effect. A stage label is never removed this way.

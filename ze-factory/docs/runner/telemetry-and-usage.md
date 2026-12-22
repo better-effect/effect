@@ -1,6 +1,6 @@
 # Runner: telemetry, trace note and usage
 
-Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. `ze-factory/adapters/telemetry` holds only the usage reader.
+Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. The telemetry package holds the OTel report and the usage reader of the runner; the setup lives in `zf-otel-setup`.
 
 ## The trace note: one note for each run
 
@@ -26,6 +26,7 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - A model of a run with no row adds its tokens to the line `unpriced:` of the trace and no cost. The run holds `cost=unpriced` only when the model of its own slot has no row. A start allows that only with `--allow-unpriced`.
 - When the telemetry has no data yet, the runner posts the trace with `unknown`, frees the slot, and reads again every 30 seconds for 3 minutes. When the data comes, it edits the first line of the trace.
 - The late fill stops when the runner stops. A restart loses it. The trace then keeps `unknown`.
+- A reported usage is read once more after the late window (`TELEMETRY_STALE_MS`), because the telemetry can grow after the first read. The runner logs `trace-usage-reread` with the field `grew`. When the token counts grew, it edits the first line of the trace.
 - The end line counts the traces that still hold `unknown` in `usage-unknown`.
 - Package: `ze-factory/support/pricing` holds the price table and the cost function.
 
@@ -44,3 +45,24 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - Then one line `steps:` with each step of the claim and its seconds, in order.
 - Then one line for each entry of `trace.offPath`: the kind (`guess`, `search` or `stop`), the file, and what was missing.
 - A `retry` line records the attempts of one operation, as the failure classes say (`ai-sdlc/common-knowledge/failures/failure-classes.md`). It is no place off the path.
+
+## The trace note: the ending lines
+
+- A line `summary: <text>` follows the first line when the ending has a summary, for example the hand-off text of the model. The runner folds the white space of the text and cuts it at 500 characters with the mark `[cut]`.
+- A runner ending after a valid result keeps the line `read:` and the places off the path.
+- When the tracker refuses the trace note, the runner keeps the text in the run folder as `trace-unposted.md` and logs the event `trace-unposted`. A later finish of the run posts it. The report counts these runs.
+- A no-write ending (the tracker cannot be read) tries the trace note once.
+- The self-check can fail in three ways: it cannot spawn, it exits with a code and prints no line of its report, or it prints a report. Only a report counts as `not clean`. The other two end the run as `failed` with the cause `self-check-failed`, with no follow-up round.
+- The class of a failure that the model wrote on a paused run is `needs-person`. A PR cap stop has the class `cap-stop`. A pull head in a fork has the class `needs-person`.
+
+## The trace note: scenarios
+
+| Step | Scenario                             | Kind | End state                                               |
+| ---- | ------------------------------------ | ---- | ------------------------------------------------------- |
+| E10  | the trace post fails                 | X    | `trace-unposted.md`, the event, a later finish posts it |
+| E10  | the presence read fails              | X    | no post, the text is kept                               |
+| E10  | a no-write ending                    | X    | one try                                                 |
+| E10  | a runner ending after a valid result | V    | `read:` and the places off the path are kept            |
+| E10  | a hand-off in the summary            | V    | the line `summary:`                                     |
+| E10  | restart of a stored ending           | X    | the same class, from `ending.json`                      |
+| E10  | job trace edit fails                 | X    | a new comment, the later passes keep it                 |
