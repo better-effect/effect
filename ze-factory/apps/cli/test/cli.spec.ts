@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
@@ -5,6 +9,8 @@ import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { contribute, parseFlags, USAGE } from '../src/cli.ts';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
+import { mainCloneOf } from '@better-effect/zf-git';
+import { execOf } from '@better-effect/zf-host-node';
 import { TEST_PRICES } from './support/prices.ts';
 import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
@@ -28,6 +34,7 @@ import {
   FAKE_PID,
   fakePrompter,
   fakeExec,
+  PROMPT_END,
   sampleConfig,
   sampleFlags,
   sampleRun,
@@ -90,6 +97,16 @@ function filesOf(extra: Readonly<Record<string, string>> = {}): FakeFiles {
   return fakeFiles({ texts: textsOf(extra) });
 }
 
+function cwdOf(over: { readonly cwd?: string }): string {
+  return over.cwd ?? SAMPLE_MAIN_CLONE;
+}
+
+function mainCloneFor(over: {
+  readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
+}): ContributeDeps['mainCloneOf'] {
+  return over.mainCloneOf ?? (() => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)));
+}
+
 async function started(
   args: readonly string[],
   replies: readonly string[],
@@ -100,6 +117,8 @@ async function started(
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
     readonly prices?: PriceSource;
+    readonly cwd?: string;
+    readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -114,13 +133,13 @@ async function started(
   const repositories: string[] = [];
   const deps: ContributeDeps = {
     env: over.env ?? {},
-    cwd: SAMPLE_MAIN_CLONE,
+    cwd: cwdOf(over),
     host: 'mbp.local',
     now: () => w.clock.now(),
     exec: fakeExec([...HARNESS_RULES]),
     prompter,
     files,
-    mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
+    mainCloneOf: mainCloneFor(over),
     userHome: USER_HOME,
     harnesses: HARNESSES,
     git: () => over.git?.(w.git) ?? w.git,
@@ -1117,6 +1136,66 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(live.prompter.said.join('\n')).not.toContain('no agent-director runs');
     const none = await started(['--status'], []);
     expect(none.prompter.said.join('\n')).not.toContain('no agent-director runs');
+  });
+
+  it('[AD-CLI-48] a start from a linked worktree plans on the main clone that real git names (valid)', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-cli-wt-')));
+    try {
+      const gitEnv = {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_SYSTEM: '/dev/null',
+        GIT_AUTHOR_NAME: 'Test',
+        GIT_AUTHOR_EMAIL: 'test@example.test',
+        GIT_COMMITTER_NAME: 'Test',
+        GIT_COMMITTER_EMAIL: 'test@example.test',
+      };
+      const git = (cwd: string, ...args: string[]): void => {
+        execFileSync('git', args, { cwd, env: gitEnv, stdio: 'ignore' });
+      };
+      const main = path.join(temp, 'main');
+      const linked = path.join(temp, 'linked');
+      mkdirSync(main);
+      git(main, 'init', '-q', '-b', 'main');
+      writeFileSync(path.join(main, 'a.txt'), 'a');
+      git(main, 'add', 'a.txt');
+      git(main, 'commit', '-q', '-m', 'first');
+      git(main, 'worktree', 'add', '-q', '--detach', linked);
+      const found = await started([...STUB_RUN, '--dry-run'], REPLIES, {
+        cwd: linked,
+        mainCloneOf: (cwd) => mainCloneOf({ cwd, exec: execOf(gitEnv) }),
+        files: filesOf({
+          [`${main}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+        }),
+      });
+      const end = endOf(found);
+      expect(end.kind === 'go' ? end.plan.mainClone : '').toBe(main);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('[AD-CLI-49] input that ends before go declines the start with no move and no further question (exceptional)', async () => {
+    const files = filesOf();
+    const behind = { head: 'c'.repeat(40) };
+    const ended = await started(STUB_RUN, [...REPLIES, PROMPT_END], { files, world: behind });
+    expect(errorOf(ended)).toBeInstanceOf(Declined);
+    expect(ended.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    expect(ended.prompter.asked.at(-1)).toBe(GO_PROMPT);
+  });
+
+  it('[AD-CLI-50] a dry run while a runner runs fails with DirectorRunning and its pid, and the lock of the runner stays (exceptional)', async () => {
+    const files = fakeFiles({
+      lockPid: 777,
+      texts: { [CONFIG_FILE]: JSON.stringify(sampleConfig()) },
+    });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    const error = errorOf(found);
+    expect(error).toBeInstanceOf(DirectorRunning);
+    if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
+    expect(found.prompter.asked).toStrictEqual([]);
+    const again = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    expect(errorOf(again)).toBeInstanceOf(DirectorRunning);
   });
 
   it('[AD-CLI-37] --report with no event log and no config still prints an empty report and says that there is no log (exceptional)', async () => {

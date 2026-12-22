@@ -46,4 +46,20 @@ describe('terminal: unit tests generated from this BDD description: Given input 
     expect(result.error.message).toBe('input ended');
     return undefined;
   });
+
+  it('[ADTM-04] piped lines answer the questions in order, and the question after the last line fails with a PromptError (valid, exceptional)', async () => {
+    const io = streams();
+    io.input.write('one\ntwo\n');
+    io.input.end();
+    const prompter = terminalPrompter(io);
+    const first = await runOp(prompter.ask('A?'));
+    const second = await runOp(prompter.ask('B?'));
+    const third = await runOp(prompter.ask('C?'));
+    expect(first).toStrictEqual({ kind: 'ok', value: 'one' });
+    expect(second).toStrictEqual({ kind: 'ok', value: 'two' });
+    if (third.kind !== 'failure') return unreachable(`expected a failure, got ${third.kind}`);
+    expect(third.error.message).toBe('input ended');
+    expect(io.text()).toBe('A? B? C? ');
+    return undefined;
+  });
 });

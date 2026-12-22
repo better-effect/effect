@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { ITEM_FAILURE_WINDOW_MS } from '@better-effect/zf-model';
+import { err } from '@better-effect/kernel';
+import { ITEM_FAILURE_WINDOW_MS, TrackerError } from '@better-effect/zf-model';
 import {
   sampleFlags,
   samplePlan,
@@ -108,5 +109,32 @@ describe('loop runs: unit tests generated from this BDD description: Given the s
       previous,
     });
     expect(other.sweepLog).toStrictEqual({ issue: 0, startCommentId: null, endCommentId: null });
+  });
+
+  it('[ADLP-43] a START line that fails for a tracker reason ends the run with exit 4 and the failure line, before any recovery (exceptional)', async () => {
+    let recovered = 0;
+    const parts = build({
+      postStartLine: () => async () =>
+        Promise.resolve(
+          err(
+            new TrackerError({
+              message: 'no GitHub token: nothing',
+              class: 'credentials-lost',
+              status: undefined,
+              write: true,
+            }),
+          ),
+        ),
+      recoverAll: () => {
+        recovered += 1;
+        return done([]);
+      },
+    });
+    const driven = drive(parts);
+    expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
+    expect(driven.end()?.exit).toBe(4);
+    expect(driven.end()?.reason).toBe('error');
+    expect(driven.end()?.lines.join('\n')).toContain('no GitHub token: nothing');
+    expect(recovered).toBe(0);
   });
 });
