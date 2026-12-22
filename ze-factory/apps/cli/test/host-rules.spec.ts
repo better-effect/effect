@@ -54,15 +54,23 @@ describe('worker rules of the session host: unit tests generated from this BDD d
     expect(rules[7]).toBe('Give a token to no command. A worker session has no token.');
   });
 
-  it('[ADHR-02] a read-only order differs from the write order only in rule 1, the main clone rule, the commit rule and the test rule (valid)', () => {
+  it('[ADHR-02] a read-only order differs from the write order only in rule 1, the main clone rule, the commit rule, the test rule and the two sentences about a push (valid)', () => {
     const write = orderRulesOf(WORKTREE, rulesOfHost());
     const readOnly = orderRulesOf(null, rulesOfHost());
     expect(readOnly).toHaveLength(10);
-    expect(readOnly.slice(1, -2)).toStrictEqual(
+    const pushFree = (rule: string): boolean =>
+      !rule.startsWith('Do not call `gh`') && !rule.startsWith('A step that tells you');
+    expect(readOnly.slice(1, -2).filter(pushFree)).toStrictEqual(
       write
         .slice(1, -2)
-        .filter((rule) => rule !== MAIN_CLONE_RULE && !rule.startsWith('Commit in the worktree')),
+        .filter(
+          (rule) =>
+            pushFree(rule) &&
+            rule !== MAIN_CLONE_RULE &&
+            !rule.startsWith('Commit in the worktree'),
+        ),
     );
+    expect(readOnly.join('\n')).toContain('Push is not an effect of this state.');
     expect(readOnly.at(-2)).toBe(
       'Run a test, a build or a measurement only in a scratch worktree.',
     );

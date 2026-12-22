@@ -11,9 +11,9 @@ const COMMANDS: GateCommands = {
   redScope: [
     'node',
     '--conditions=@better-effect/source',
-    '{mainClone}/tools/scripts/check-red-scope.ts',
+    '{mainClone}/tools/bin/check-red-scope.ts',
   ],
-  cleanRoom: ['node', '{mainClone}/tools/scripts/clean-room.ts', '--root', '{mainClone}'],
+  cleanRoom: ['node', '{mainClone}/tools/bin/clean-room.ts', '--root', '{mainClone}'],
   cacheFolder: '.nx/cache',
   preflight: DEFAULT_PREFLIGHT,
   planBase: DEFAULT_PLAN_BASE,
@@ -29,8 +29,8 @@ interface World {
 }
 
 const EVERYTHING = [
-  `${MAIN}/tools/scripts/check-red-scope.ts`,
-  `${MAIN}/tools/scripts/clean-room.ts`,
+  `${MAIN}/tools/bin/check-red-scope.ts`,
+  `${MAIN}/tools/bin/clean-room.ts`,
   `${MAIN}/packages/tools/plan-base-check/src/main.ts`,
   `${MAIN}/ai-sdlc/common-knowledge/planning/plan-sections.md`,
   `${MAIN}/node_modules/@rstest/core/bin/rstest.js`,
@@ -76,7 +76,7 @@ describe('the start check of the gate commands: unit tests generated from this B
       files: EVERYTHING.filter((file) => !file.endsWith('clean-room.ts')),
     });
     expect(found).toStrictEqual([
-      { gate: 'clean-room', why: `the main clone has no ${MAIN}/tools/scripts/clean-room.ts` },
+      { gate: 'clean-room', why: `the main clone has no ${MAIN}/tools/bin/clean-room.ts` },
     ]);
   });
 
