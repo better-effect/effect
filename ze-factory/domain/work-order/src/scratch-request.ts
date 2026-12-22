@@ -210,9 +210,9 @@ export function scratchOf(
 function readyScratch(
   context: ScratchContext,
   target: ScratchTarget,
-  input: { readonly path: string; readonly base: ScratchBase },
+  made: { readonly path: string; readonly base: ScratchBase },
 ): Op<Scratched, StateError> {
-  const { path, base } = input;
+  const { path, base } = made;
   return op<{ errors: StateError }>('scratch-ready')(async (ctx) => {
     const { conflicts, started } = await ctx.use(conflictsAfterMerge(context, path, base));
     const prepared =
