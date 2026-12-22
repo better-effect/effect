@@ -47,7 +47,9 @@ function inner(d: FinishDeps, r: FinishRequest): Op<FinishResult, StateError> {
     const step = await ctx.use(act({ d, r, order, result: intake.result }));
     if (step.kind === 'out') return step.value;
     if (step.kind === 'ending') {
-      return ctx.use(close({ d, r, slot: r.slot, ending: capCutOf(d, step.ending) }));
+      return ctx.use(
+        close({ d, r, slot: r.slot, ending: capCutOf(d, step.ending), result: intake.result }),
+      );
     }
     return { kind: 'no-run' };
   });

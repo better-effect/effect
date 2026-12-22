@@ -1,22 +1,15 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import {
-  attempt,
-  isoOf,
-  MAX_PAUSED_ROUNDS,
-  RUN_FILES,
-  SELF_CHECK_CAUSE,
-} from '@better-effect/zf-model';
+import { attempt, isoOf, MAX_PAUSED_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
-import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
+import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
-import { notCleanLines } from './finish-clean.ts';
-import { releaseClaim, selfCheck, selfCheckText } from './finish-release.ts';
-import type { SelfCheck } from './finish-release.ts';
-import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
+import { selfCheck, selfCheckText } from './finish-release.ts';
+import { releaseStep } from './finish-release-step.ts';
+import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { postTrace } from './finish-post.ts';
-import type { CloseInput, Ending, FinishDeps, FinishResult } from './finish-types.ts';
+import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
 import { endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
@@ -122,76 +115,6 @@ function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly Worktree
   return op<{ errors: StateError }>('finish-kept-whole')(async (ctx) => {
     const path = held.run.worktree?.path ?? (await ctx.use(roomPathOfHeld(c, held)));
     return [{ path, kind: 'kept', why }, ...(await ctx.use(endScratches(c.d, held.run, why)))];
-  });
-}
-
-type Released =
-  | { readonly kind: 'ok' }
-  | { readonly kind: 'again'; readonly ending: Ending }
-  | { readonly kind: 'out'; readonly value: FinishResult };
-
-function releaseStep(c: CloseInput, held: Held, check: SelfCheck): Op<Released, StateError> {
-  return op<{ errors: StateError }>('finish-release')(async (ctx) => {
-    const { d, ending } = c;
-    const reason = ending.releaseReason;
-    if (
-      RELEASE_OF[ending.outcome] === 'none' ||
-      reason === undefined ||
-      ending.noWrite ||
-      held.run.finish.released
-    ) {
-      return { kind: 'ok' };
-    }
-    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason, ending.toPlan));
-    if (outcome === 'released' || outcome === 'already') return { kind: 'ok' };
-    if (outcome === 'lost')
-      return { kind: 'again', ending: endingOf({ outcome: 'ownership-lost' }) };
-    if (outcome === 'unknown') {
-      return {
-        kind: 'again',
-        ending: endingOf({
-          outcome: 'failed',
-          cause: 'release-unknown',
-          noWrite: true,
-          keepWorktree: true,
-        }),
-      };
-    }
-    return ctx.use(notClean(c, held, check));
-  });
-}
-
-function notClean(c: CloseInput, held: Held, check: SelfCheck): Op<Released, StateError> {
-  return op<{ errors: StateError }>('finish-not-clean')(async (ctx) => {
-    if (check.kind === 'could-not-run') {
-      return {
-        kind: 'again',
-        ending: endingOf({
-          outcome: 'failed',
-          releaseReason: 'stopped',
-          cause: SELF_CHECK_CAUSE,
-          keepWorktree: true,
-        }),
-      };
-    }
-    const step = await ctx.use(
-      roundOrFail(c.d, c.slot, held.run, {
-        cause: 'release-not-clean',
-        lines: notCleanLines(check, held.run.worktree?.detached === true),
-        files: [],
-        effectsDone: held.run.effectsDone,
-      }),
-    );
-    if (step.kind === 'out') return { kind: 'out', value: step.value };
-    return {
-      kind: 'again',
-      ending: endingOf({
-        outcome: 'failed',
-        releaseReason: 'stopped',
-        cause: 'release-not-clean',
-        keepWorktree: true,
-      }),
-    };
   });
 }
 

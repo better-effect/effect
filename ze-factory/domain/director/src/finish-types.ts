@@ -5,6 +5,7 @@ import type {
   OrderInput,
   RoundGate,
   ResultEffect,
+  ResultFile,
   ResultRequest,
   Usage,
   WorkOrder,
@@ -141,4 +142,5 @@ export interface CloseInput {
   readonly r: FinishRequest;
   readonly slot: string;
   readonly ending: Ending;
+  readonly result?: ResultFile;
 }
