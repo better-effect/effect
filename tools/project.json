@@ -9,6 +9,8 @@
       "{projectRoot}/**/*",
       "!{projectRoot}/scripts/**/*",
       "sharedGlobals",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/package.json",
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/tsconfig.json",

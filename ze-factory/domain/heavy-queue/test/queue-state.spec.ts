@@ -6,6 +6,7 @@ import {
   end,
   endedDetail,
   enqueue,
+  hasWaiting,
   mayStart,
   queuedDetail,
   slowLine,
@@ -194,5 +195,15 @@ describe('queue state: unit tests generated from this BDD description: Given a p
     expect(slowLine(gated.state, gated.id, 11 * MINUTE, 10 * MINUTE)).toBe(
       'four: lint waits 11 min for the heavy queue; running: another runner',
     );
+  });
+
+  it('[HVQ-48] a group has waiting jobs only while a job of that group is in line, and a running job or a job of the other group is no waiting job (valid, invalid, exceptional)', () => {
+    expect(hasWaiting(emptyQueue(), 'long')).toBe(false);
+    const a = added(emptyQueue(), 'one', 'first', 'short');
+    expect(hasWaiting(a.state, 'short')).toBe(true);
+    expect(hasWaiting(a.state, 'long')).toBe(false);
+    const running = start(a.state, a.id);
+    expect(hasWaiting(running, 'short')).toBe(false);
+    expect(hasWaiting(drop(a.state, a.id), 'short')).toBe(false);
   });
 });

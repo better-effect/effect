@@ -1,18 +1,22 @@
 import { NamedError, op, runMain, settleSync } from '@better-effect/kernel';
 import { takeOption } from '@better-effect/tools-io/options';
+import { scopedArgs } from './affected-scope.ts';
+import { gitScopeSource } from './scope-git.ts';
 import { preflightSettingsOf } from './settings.ts';
 import { execFileSync, spawn } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import process, { argv, cwd, env } from 'node:process';
 import {
+  argsOf,
   cacheDirOf,
   exitCodeOf,
   logFileOf,
   preflightEnv,
   resultLine,
-  runInOrder,
+  runUntilFailure,
   secondsOf,
+  skippedNote,
   tailOf,
 } from './preflight-model.ts';
 import type { GroupResult, PreflightGroup, PreflightSettings } from './preflight-model.ts';
@@ -40,8 +44,13 @@ async function runGroup(
 ): Promise<GroupResult> {
   const started = Date.now();
   const log = openSync(logFileOf(context.logDir, group.name), 'w');
+  const scoped = scopedArgs(
+    { ...group, args: argsOf(group, context.env) },
+    gitScopeSource(context.root),
+  );
+  if (scoped.note !== undefined) writeSync(log, `preflight: ${scoped.note}\n`);
   const code = await new Promise<number>((resolve) => {
-    const child = spawn(group.command, [...group.args], {
+    const child = spawn(group.command, [...scoped.args], {
       cwd: context.root,
       env: { ...context.env, ...group.env },
       stdio: ['ignore', log, log],
@@ -61,10 +70,12 @@ export async function main(root: string, settings: PreflightSettings): Promise<n
   const logDir = path.join(root, settings.logDir);
   mkdirSync(logDir, { recursive: true });
   const groupEnv = preflightEnv(env, { root, cacheDir: cacheDirOf(commonDirOf(root), settings) });
-  const results = await runInOrder(settings.groups, async (group) =>
+  const results = await runUntilFailure(settings.groups, async (group) =>
     runGroup(group, { root, logDir, env: groupEnv }),
   );
   for (const result of results) process.stdout.write(`${resultLine(result)}\n`);
+  const note = skippedNote(results);
+  if (note !== undefined) process.stdout.write(`${note}\n`);
   for (const result of results.filter((entry) => entry.code !== 0)) {
     const file = logFileOf(logDir, result.name);
     const tail = tailOf(readFileSync(file, 'utf8'));

@@ -17,7 +17,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import type { Result } from '@better-effect/kernel';
 import { execOf } from '@better-effect/zf-host-node';
@@ -77,17 +77,31 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
       ...options,
     });
 
+  let template = '';
+
+  beforeAll(() => {
+    template = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-template-')));
+    const templateOrigin = path.join(template, 'origin.git');
+    const templateMain = path.join(template, 'main');
+    sh(template, 'init', '--bare', '-b', 'main', templateOrigin);
+    sh(template, 'init', '-b', 'main', templateMain);
+    writeFileSync(path.join(templateMain, 'file.txt'), 'one\n');
+    sh(templateMain, 'add', 'file.txt');
+    sh(templateMain, 'commit', '-m', 'first');
+    sh(templateMain, 'remote', 'add', 'origin', templateOrigin);
+    sh(templateMain, 'push', '-u', 'origin', 'main');
+  });
+
+  afterAll(() => {
+    rmSync(template, { recursive: true, force: true });
+  });
+
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-')));
     origin = path.join(root, 'origin.git');
     main = path.join(root, 'main');
-    sh(root, 'init', '--bare', '-b', 'main', origin);
-    sh(root, 'init', '-b', 'main', main);
-    writeFileSync(path.join(main, 'file.txt'), 'one\n');
-    sh(main, 'add', 'file.txt');
-    sh(main, 'commit', '-m', 'first');
-    sh(main, 'remote', 'add', 'origin', origin);
-    sh(main, 'push', '-u', 'origin', 'main');
+    cpSync(template, root, { recursive: true });
+    sh(main, 'remote', 'set-url', 'origin', origin);
     git = portOn();
   });
 
@@ -1118,5 +1132,19 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
       `${HARDENED_WORDS.join(' ')} --attr-source=${EMPTY_TREE} -c core.attributesFile=/dev/null -c core.autocrlf=false -c core.eol=lf -c core.safecrlf=false apply --whitespace=nowarn --reverse --cached ${stagePatch}`,
     );
     valueOf(await port.dropStage(index)({}));
+  });
+
+  it('[ADG-60] a test repository copied from the template has its own origin, tracks origin/main, and a push reaches only its own origin (valid, invalid, exceptional)', () => {
+    expect(sh(main, 'remote', 'get-url', 'origin')).toBe(origin);
+    expect(sh(main, 'rev-parse', '--abbrev-ref', '@{upstream}')).toBe('origin/main');
+    expect(sh(main, 'rev-parse', 'origin/main')).toBe(sh(main, 'rev-parse', 'HEAD'));
+    writeFileSync(path.join(main, 'file.txt'), 'two\n');
+    sh(main, 'commit', '-am', 'second');
+    sh(main, 'push', 'origin', 'main');
+    expect(sh(origin, 'rev-parse', 'main')).toBe(sh(main, 'rev-parse', 'HEAD'));
+    expect(sh(path.join(template, 'origin.git'), 'rev-parse', 'main')).not.toBe(
+      sh(origin, 'rev-parse', 'main'),
+    );
+    expect(existsSync(path.join(template, 'main', 'dirty.txt'))).toBe(false);
   });
 });

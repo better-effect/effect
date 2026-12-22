@@ -14,6 +14,7 @@ export { readSafeFile } from './airlocks/safe-read.ts';
 export { FORCE_END_MS, endLiveExecGroups, execOf } from './exec-of.ts';
 export { LANE_FOLDER_MODE, LANE_FILE_NAMES, LANE_STALE_MS, fileLanes } from './heavy-lanes.ts';
 export type { FileLanesInput } from './heavy-lanes.ts';
+export { LOAD_FACTOR, LOAD_MAX_WAIT_MS, loadGate } from './load-gate.ts';
 export { environmentOf } from './exec-run.ts';
 export { EVENTS_ROTATED_FILE } from './home-tidy.ts';
 export { guardedConsole } from './console-guard.ts';
