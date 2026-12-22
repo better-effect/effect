@@ -14,7 +14,11 @@ export function traceRecordOf(held: Held, ending: Ending, now: number): RunRecor
     run: held.run,
     stage: held.run.state,
     harness: held.slot.harness,
-    failureClass: traceClassOf(runOutcomeOf(ending.outcome), ending.cause),
+    failureClass: traceClassOf(
+      runOutcomeOf(ending.outcome),
+      ending.cause,
+      ending.modelCause ? 'model' : 'runner',
+    ),
     now,
   });
 }

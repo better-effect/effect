@@ -387,6 +387,7 @@ function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
         outcome: result.outcome,
         releaseReason: result.releaseReason ?? RELEASE_REASON_OF[result.outcome],
         cause: result.cause,
+        modelCause: result.cause !== undefined,
         routeLine: a.r.made?.routeLine,
         made: a.r.from === 'made',
         moved: result.effects.some((effect) => MOVING.includes(effect.kind)),

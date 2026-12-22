@@ -7,7 +7,7 @@ import type { Ending } from '../src/finish-types.ts';
 
 const NOW = Date.UTC(2026, 11, 18, 10, 30, 0);
 
-function ending(outcome: Outcome, cause?: string): Ending {
+function ending(outcome: Outcome, cause?: string, modelCause = false): Ending {
   return {
     outcome,
     releaseReason: undefined,
@@ -18,6 +18,7 @@ function ending(outcome: Outcome, cause?: string): Ending {
     kept: false,
     moved: false,
     toPlan: false,
+    modelCause,
     retry: undefined,
     stop: undefined,
     reason: undefined,
@@ -141,5 +142,14 @@ describe('finish record: unit tests generated from this BDD description: Given a
     expect(classOf('stopped', 'stopped-by-a-person')).toBe('stopped-by-person');
     expect(classOf('failed', 'something new')).toBe('unrecognized');
     expect(classOf('needs-input')).toBe('unrecognized');
+  });
+
+  it('[FIN-89] a cause that the model wrote in its result is model-reported, and the same text from the runner is unrecognized (valid)', () => {
+    const classOf = (outcome: Outcome, cause: string, modelCause: boolean): string =>
+      traceRecordOf(heldOf(timing()), ending(outcome, cause, modelCause), NOW).record.failureClass;
+    expect(classOf('failed', 'the hook gave no detail', true)).toBe('model-reported');
+    expect(classOf('blocked', 'the hook gave no detail', true)).toBe('model-reported');
+    expect(classOf('failed', 'the hook gave no detail', false)).toBe('unrecognized');
+    expect(classOf('failed', 'gate-failed: preflight', false)).toBe('gate-refused');
   });
 });

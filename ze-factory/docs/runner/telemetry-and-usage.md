@@ -7,6 +7,9 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - Before the runner posts a trace note, it looks for a `trace` marker with the run id on the item. When it exists, the runner posts none.
 - The slot record of a run in the state file holds `timing`. An older runner refuses a state file that holds `timing`. A downgrade of the runner needs a state file from before the change.
 - The first line also holds the times of the run and the class of a failure. `ai-sdlc/common-knowledge/tracker/markers.md` names the fields.
+- The class of a failure comes from the cause (`traceClassOf` in `ze-factory/contracts/model/src/trace-class.ts`). A cause that a word of the runner names gets the class of that word. A cause that the model wrote in its own result, on a run with the outcome `failed` or `blocked`, gets the class `model-reported`. The runner marks such a cause when it reads the result (`modelCause` of the ending in `ze-factory/domain/director/src/finish-act.ts`). A model cause that names a failure class of `ai-sdlc/common-knowledge/failures/failure-classes.md` on a `failed` run keeps that class. The model text never matches a word or a prefix of the runner.
+- The class `unrecognized` is kept for what `ai-sdlc/common-knowledge/failures/failure-classes.md` defines: a failed read that no class names. A failed run whose cause the runner did not write and that has no cause text also gets `unrecognized`.
+- The closed list of classes: the failure classes of `ai-sdlc/common-knowledge/failures/failure-classes.md`, then `ownership-lost`, `setup-named`, `gate-refused`, `model-result-invalid`, `harness-exited`, `session-stuck`, `runner-fault`, `lease-expired`, `model-reported`, `stopped-by-person`, `needs-person` and `none`.
 
 ## The self-check
 

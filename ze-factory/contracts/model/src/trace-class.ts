@@ -12,6 +12,7 @@ export const TRACE_CLASSES = Object.freeze([
   'session-stuck',
   'runner-fault',
   'lease-expired',
+  'model-reported',
   'stopped-by-person',
   'needs-person',
   'none',
@@ -91,12 +92,35 @@ function namedClassOf(cause: string | undefined): TraceClass | undefined {
   return FAILURE_CLASSES.find((each) => words.includes(each));
 }
 
-export function traceClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass {
+export type CauseSource = 'runner' | 'model';
+
+function modelClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass | undefined {
+  if (cause === undefined || cause.trim() === '') return undefined;
+  if (outcome === 'blocked') return 'model-reported';
+  return outcome === 'failed' ? (namedClassOf(cause) ?? 'model-reported') : undefined;
+}
+
+function fixedClassOf(outcome: RunOutcome): TraceClass | undefined {
   if (outcome === 'completed' || outcome === 'handed-off') return 'none';
   if (outcome === 'ownership-lost') return 'ownership-lost';
-  if (outcome === 'stopped') return 'stopped-by-person';
+  return outcome === 'stopped' ? 'stopped-by-person' : undefined;
+}
+
+function freeClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass {
   const known = cause === undefined ? undefined : causeClassOf(cause);
   if (known !== undefined) return known;
   if (outcome === 'blocked' || outcome === 'paused') return 'needs-person';
   return namedClassOf(cause) ?? 'unrecognized';
+}
+
+export function traceClassOf(
+  outcome: RunOutcome,
+  cause: string | undefined,
+  source: CauseSource = 'runner',
+): TraceClass {
+  return (
+    fixedClassOf(outcome) ??
+    (source === 'model' ? modelClassOf(outcome, cause) : undefined) ??
+    freeClassOf(outcome, cause)
+  );
 }

@@ -76,7 +76,7 @@ const BY_PREFIX: readonly (readonly [string, string])[] = [
   ['runEffects boom', 'runner-fault'],
 ];
 
-describe('trace class: unit tests generated from this BDD description: Given the outcome and the cause of a run, When its class is read, Then each cause word of the runner maps to one class of the closed list, only a completed or handed-off run has none, and a free cause names a failure class or falls to unrecognized', () => {
+describe('trace class: unit tests generated from this BDD description: Given the outcome and the cause of a run, When its class is read, Then each cause word of the runner maps to one class of the closed list, only a completed or handed-off run has none, and a free cause of the runner names a failure class or falls to unrecognized, and a cause that the model wrote on a failed or blocked run is model-reported', () => {
   it('[ADTC-01] every cause word of the runner maps to its class (valid)', () => {
     for (const [cause, expected] of BY_CAUSE) {
       expect(traceClassOf('failed', cause), cause).toBe(expected);
@@ -119,5 +119,34 @@ describe('trace class: unit tests generated from this BDD description: Given the
     expect(traceClassOf('failed', '')).toBe('unrecognized');
     expect(traceClassOf('blocked', '')).toBe('needs-person');
     expect(new Set(TRACE_CLASSES).size).toBe(TRACE_CLASSES.length);
+  });
+
+  it('[ADTC-06] a failed or blocked run with a cause that the model wrote is model-reported, and a failure class that the text names still wins on a failed run (valid)', () => {
+    const text = 'The required pre-commit hook exited 1 and gave no further failure detail.';
+    expect(traceClassOf('failed', text, 'model')).toBe('model-reported');
+    expect(traceClassOf('blocked', text, 'model')).toBe('model-reported');
+    expect(traceClassOf('failed', 'the tracker had an outage again', 'model')).toBe('outage');
+    expect(traceClassOf('failed', 'stuck', 'model')).toBe('model-reported');
+    expect(traceClassOf('failed', 'gate-failed: preflight', 'model')).toBe('model-reported');
+  });
+
+  it('[ADTC-07] a cause of the runner keeps the class of the runner and an unknown runner cause stays unrecognized, as the source is runner when none is given (invalid)', () => {
+    expect(traceClassOf('failed', 'something new', 'runner')).toBe('unrecognized');
+    expect(traceClassOf('failed', 'something new')).toBe('unrecognized');
+    expect(traceClassOf('failed', 'gate-failed: preflight', 'runner')).toBe('gate-refused');
+    expect(traceClassOf('blocked', 'something new', 'runner')).toBe('needs-person');
+  });
+
+  it('[ADTC-08] a model cause that is empty or blank, and an outcome that is not failed or blocked, never give model-reported (exceptional)', () => {
+    expect(traceClassOf('failed', undefined, 'model')).toBe('unrecognized');
+    expect(traceClassOf('failed', '', 'model')).toBe('unrecognized');
+    expect(traceClassOf('failed', '   ', 'model')).toBe('unrecognized');
+    expect(traceClassOf('blocked', undefined, 'model')).toBe('needs-person');
+    expect(traceClassOf('completed', 'text', 'model')).toBe('none');
+    expect(traceClassOf('handed-off', 'text', 'model')).toBe('none');
+    expect(traceClassOf('stopped', 'text', 'model')).toBe('stopped-by-person');
+    expect(traceClassOf('ownership-lost', 'text', 'model')).toBe('ownership-lost');
+    expect(traceClassOf('paused', 'text', 'model')).toBe('needs-person');
+    expect(TRACE_CLASSES).toContain('model-reported');
   });
 });
