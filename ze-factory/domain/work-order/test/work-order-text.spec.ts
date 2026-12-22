@@ -600,6 +600,19 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     );
   });
 
+  it('[ADWX-50] the answer part gives the check command with the main clone and the run folder of the order, and says what it does not check (valid)', () => {
+    const order = sampleOrder();
+    const text = orderWith({});
+    const part = text.slice(text.indexOf('## How you answer'));
+    expect(part).toContain(
+      `Check the file before the rename: \`pnpm --dir ${order.mainClone} check-result ${order.runDir}/result.json.tmp\`. It prints each schema problem and each effect rule problem, with no network and no write, and ends with code 0 when the file is good.`,
+    );
+    expect(part).toContain(
+      'It does not check marker fields, targets, the push or the gates: the agent-director does.',
+    );
+    expect(part.indexOf('check-result')).toBeLessThan(part.indexOf('- `version` 1'));
+  });
+
   it('[ADWX-26B] an order with no push effect says nothing of a push, a sha of RED READY or commits that are not pushed (invalid)', () => {
     const text = orderWith({ allowedEffects: ['comment'] });
     const part = text.slice(text.indexOf('## How you answer'));

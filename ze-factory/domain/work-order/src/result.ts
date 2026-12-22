@@ -40,6 +40,7 @@ export interface ResultContext {
   readonly done: readonly ResultEffect[];
   readonly pickPosted: boolean;
   readonly prefixes?: readonly string[];
+  readonly name?: string;
   readonly facts: ReadonlyMap<string, FileFact>;
 }
 export type ReadResult =
@@ -340,18 +341,22 @@ export function decodeResult(value: unknown): ResultFile | undefined {
   return isResultFile(value) ? value : undefined;
 }
 
+function nameOf(ctx: { readonly name?: string }): string {
+  return ctx.name ?? RUN_FILES.result;
+}
+
 export function readResult(
-  files: RunFolderPort,
+  files: Pick<RunFolderPort, 'readSafe'>,
   ctx: Omit<ResultContext, 'facts'>,
   reader: FactReader = factsViaFolder(files),
 ): Op<ReadResult, StateError> {
   return op<{ errors: StateError }>('read-result')(async (task) => {
-    const read = await task.use(files.readSafe(ctx.runDir, RUN_FILES.result, RESULT_FILE_MAX));
+    const read = await task.use(files.readSafe(ctx.runDir, nameOf(ctx), RESULT_FILE_MAX));
     if (read.kind === 'missing') return { kind: 'missing' };
     if (read.kind === 'refused') {
       return {
         kind: 'invalid',
-        problems: [{ path: '', message: refusalText(RUN_FILES.result, read.why, RESULT_FILE_MAX) }],
+        problems: [{ path: '', message: refusalText(nameOf(ctx), read.why, RESULT_FILE_MAX) }],
       };
     }
     const parsed = parseJson(read.text);

@@ -79,7 +79,7 @@ export function filesProblems(result: ResultFile, ctx: FactContext): readonly Fi
   return problems;
 }
 
-export function factsViaFolder(files: RunFolderPort): FactReader {
+export function factsViaFolder(files: Pick<RunFolderPort, 'readSafe'>): FactReader {
   return (dir, relative) =>
     op<{ errors: StateError }>('result-fact')(async (ctx) => {
       const read = await ctx.use(files.readSafe(dir, relative, BODY_MAX));

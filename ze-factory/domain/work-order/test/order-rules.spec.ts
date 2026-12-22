@@ -37,6 +37,16 @@ describe('the rules of a work order by kind: unit tests generated from this BDD 
     expect(rules.join('\n')).toContain('Push is not an effect of this state.');
   });
 
+  it('[ORK-05] the last rule of every kind says to check result.json.tmp with check-result before the rename, and the rename comes after the check (valid)', () => {
+    for (const kind of ['write', 'review', 'read'] as const) {
+      const rules = orderRulesOf(kind === 'read' ? null : WORKTREE, [], kind);
+      const last = rules.at(-1) ?? '';
+      expect(last).toContain('`pnpm check-result <path of result.json.tmp>`');
+      expect(last.indexOf('check-result')).toBeLessThan(last.indexOf('rename it to `result.json`'));
+      expect(last).toContain('no network');
+    }
+  });
+
   it('[ORK-03] a read order changes no file, has no commit rule and runs a test only in a scratch worktree (valid)', () => {
     const rules = orderRulesOf(null, [], 'read');
     expect(rules[0]).toBe(READ_ONLY_FIRST_RULE);

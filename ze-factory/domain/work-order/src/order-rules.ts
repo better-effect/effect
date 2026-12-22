@@ -38,7 +38,8 @@ const RULES_BEFORE_HOST: readonly string[] = Object.freeze([
   'Give a token to no command. A worker session has no token.',
 ]);
 
-const RESULT_RULE = 'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.';
+const RESULT_RULE =
+  'Write `result.json.tmp`. Run `pnpm check-result <path of result.json.tmp>`: it runs the schema and effect rules of the intake with no network and writes nothing. Fix each problem it names. Then rename it to `result.json`. Then end the turn.';
 
 const FIRST_RULE: Readonly<Record<OrderKind, string>> = Object.freeze({
   write: WRITE_FIRST_RULE,

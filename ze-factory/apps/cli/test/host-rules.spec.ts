@@ -53,7 +53,7 @@ describe('worker rules of the session host: unit tests generated from this BDD d
     expect(rules[9]).toBe(HC_RULE);
     expect(rules[10]).toBe(GATES_RULE);
     expect(rules[11]).toBe(
-      'Write `result.json.tmp`, then rename it to `result.json`. Then end the turn.',
+      'Write `result.json.tmp`. Run `pnpm check-result <path of result.json.tmp>`: it runs the schema and effect rules of the intake with no network and writes nothing. Fix each problem it names. Then rename it to `result.json`. Then end the turn.',
     );
     expect(rules[7]).toBe('Give a token to no command. A worker session has no token.');
   });
