@@ -147,7 +147,7 @@ export function queueContract(): readonly ContractCase<MergeQueuePort>[] {
       },
     },
     {
-      id: 'ADTK-46',
+      id: 'ADTK-47',
       title: 'groupRuns of a known pull answers a list of runs',
       kind: 'valid',
       run: async ({ port, known }) =>

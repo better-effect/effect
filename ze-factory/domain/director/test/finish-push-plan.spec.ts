@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect } from '@better-effect/zf-model';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { SAMPLE_ISSUE, SAMPLE_SHA } from '@better-effect/zf-testkit';
+import { SAMPLE_ISSUE, SAMPLE_MAIN_CLONE, SAMPLE_SHA } from '@better-effect/zf-testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
@@ -45,7 +45,7 @@ function seedOf(patch: FinishSeed): FinishSeed {
     rules: GATE_RULES,
     git: {
       remote: { 'origin/main': MAIN, 'issue-3562': SAMPLE_SHA },
-      ranges: { [`${WORKTREE} HEAD..origin/issue-3562`]: 0 },
+      ranges: { [`${SAMPLE_MAIN_CLONE} ${SAMPLE_SHA}..origin/issue-3562`]: 0 },
     },
     ...patch,
   };
@@ -65,7 +65,10 @@ describe('finish push plan: unit tests generated from this BDD description: Give
         state: 'red',
         effects: [{ kind: 'push' }, backToPlan],
         result: { outcome: 'handed-off', releaseReason: 'handoff' },
-        git: { remote: { 'origin/main': MAIN }, ranges: { [`${WORKTREE} origin/main..HEAD`]: 0 } },
+        git: {
+          remote: { 'origin/main': MAIN },
+          ranges: { [`${SAMPLE_MAIN_CLONE} origin/main..${SAMPLE_SHA}`]: 0 },
+        },
       }),
     );
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
@@ -85,7 +88,7 @@ describe('finish push plan: unit tests generated from this BDD description: Give
       effects: [note, { kind: 'push' }],
       git: {
         remote: { 'origin/main': MAIN, 'issue-3562': SAMPLE_SHA },
-        ranges: { [`${WORKTREE} HEAD..origin/issue-3562`]: 0 },
+        ranges: { [`${SAMPLE_MAIN_CLONE} ${SAMPLE_SHA}..origin/issue-3562`]: 0 },
         heads,
       },
     });
