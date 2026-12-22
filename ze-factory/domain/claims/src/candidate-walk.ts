@@ -259,6 +259,20 @@ function decided(
   });
 }
 
+function forgetAfterCheck(
+  ports: CandidatePorts,
+  shared: Shared,
+  seen: { readonly line: Pick; readonly deferral: Deferral | undefined; readonly check: LineCheck },
+): void {
+  const { line, deferral, check } = seen;
+  if (deferral !== undefined && deferral.until <= shared.now) {
+    ports.memory.deferrals.delete(line.number);
+  }
+  if ((check.kind === 'skip' || check.kind === 'unknown') && check.scope === 'worker') {
+    shared.reserved.delete(line.number);
+  }
+}
+
 function tryLine(
   ports: CandidatePorts,
   shared: Shared,
@@ -277,6 +291,7 @@ function tryLine(
     }
     const blocking =
       shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
+    const deferral = ports.memory.deferrals.get(line.number);
     const check = await ctx.use(
       checkLine(ports, {
         line,
@@ -284,12 +299,13 @@ function tryLine(
         worker: slotWorkerOf(slot),
         slotRunID: slot.run?.runId,
         policy: ports.policy,
-        deferral: ports.memory.deferrals.get(line.number),
+        deferral,
         blocking,
         now: shared.now,
         leaseMs: ports.leaseMs,
       }),
     );
+    forgetAfterCheck(ports, shared, { line, deferral, check });
     return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));
   });
 }

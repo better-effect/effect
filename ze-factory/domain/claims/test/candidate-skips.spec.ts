@@ -227,6 +227,7 @@ describe('candidate skips: unit tests generated from this BDD description: Given
     });
     expect(policy).toStrictEqual({
       kind: 'skip',
+      scope: 'worker',
       code: 'vendor-rule',
       why: 'plan of claude goes to gpt',
     });

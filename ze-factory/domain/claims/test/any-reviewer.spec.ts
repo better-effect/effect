@@ -106,6 +106,7 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
     it(`[ADCA-${String(number)}] ${stage.state}: the author of round 1 is refused when another worker of the same vendor wrote round 2 (invalid)`, async () => {
       expect(await checked(stage, FIRST, true)).toStrictEqual({
         kind: 'skip',
+        scope: 'worker',
         code: 'not-pickable',
         why: 'contributor',
       });
@@ -114,6 +115,7 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
     it(`[ADCA-${String(number + 1)}] ${stage.state}: the author of round 2 is refused as the author of its own work (invalid)`, async () => {
       expect(await checked(stage, SECOND, true)).toStrictEqual({
         kind: 'skip',
+        scope: 'worker',
         code: 'not-pickable',
         why: 'not pickable on fresh data',
       });
@@ -127,7 +129,12 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
   it('[ADCA-59] without the waiver a worker of the vendor of the author is skipped in each review state (invalid)', async () => {
     const kinds = await Promise.all(STAGES.map(async (stage) => checked(stage, THIRD, false)));
     expect(kinds).toStrictEqual(
-      STAGES.map(() => ({ kind: 'skip', code: 'not-pickable', why: 'not pickable on fresh data' })),
+      STAGES.map(() => ({
+        kind: 'skip',
+        scope: 'worker',
+        code: 'not-pickable',
+        why: 'not pickable on fresh data',
+      })),
     );
   });
 });

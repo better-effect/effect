@@ -39,9 +39,9 @@ export type LineCheck =
       readonly claimId: number | undefined;
       readonly expired: ClaimMarker | undefined;
     }
-  | ({ readonly kind: 'skip' } & Skip)
+  | ({ readonly kind: 'skip'; readonly scope?: 'worker' } & Skip)
   | { readonly kind: 'defer'; readonly deferral: Deferral }
-  | { readonly kind: 'unknown'; readonly why: string }
+  | { readonly kind: 'unknown'; readonly why: string; readonly scope?: 'worker' }
   | { readonly kind: 'own-live'; readonly other: ClaimMarker }
   | { readonly kind: 'continue-paused'; readonly old: ClaimMarker };
 
@@ -195,8 +195,8 @@ function refCheck(
 
 type Fresh =
   | { readonly kind: 'go'; readonly independence: Independence | null }
-  | ({ readonly kind: 'skip' } & Skip)
-  | { readonly kind: 'unknown'; readonly why: string };
+  | ({ readonly kind: 'skip'; readonly scope: 'worker' } & Skip)
+  | { readonly kind: 'unknown'; readonly why: string; readonly scope: 'worker' };
 
 function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
   return op('candidate-fresh-check')(async (ctx) => {
@@ -213,12 +213,17 @@ function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
     };
     const picks = await ctx.use(choose(board, worker, snapshotDetails(input.snapshot), 1));
     if (picks.length === 0) {
-      return { kind: 'skip', code: 'not-pickable', why: 'not pickable on fresh data' };
+      return {
+        kind: 'skip',
+        scope: 'worker',
+        code: 'not-pickable',
+        why: 'not pickable on fresh data',
+      };
     }
     const may = mayWork(eligibilityView(input.snapshot), input.worker, state, input.policy);
     if (may.kind === 'yes') return { kind: 'go', independence: may.independence };
-    if (may.kind === 'no') return { kind: 'skip', code: may.code, why: may.why };
-    return { kind: 'unknown', why: may.why };
+    if (may.kind === 'no') return { kind: 'skip', scope: 'worker', code: may.code, why: may.why };
+    return { kind: 'unknown', scope: 'worker', why: may.why };
   });
 }
 
