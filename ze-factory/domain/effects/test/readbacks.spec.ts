@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
+import type { ResultEffect, TrackerComment, TrackerReview } from '@better-effect/zf-model';
 import { repairDependencyGap } from '@better-effect/zf-claims';
 import { readBack } from '../src/effect-back.ts';
 import type { WriteJob } from '../src/effect-types.ts';
@@ -72,11 +72,36 @@ function pickComment(id: number, body: string, author = LOGIN): TrackerComment {
   };
 }
 
+const REVIEW_BODY = 'APPROVED round 1';
+const REVIEW_FILE = JSON.stringify({ event: 'COMMENT', body: REVIEW_BODY, commit_id: HEAD });
+
+function ownReview(patch: Partial<TrackerReview> = {}): TrackerReview {
+  return {
+    id: 5,
+    author: LOGIN,
+    state: 'COMMENTED',
+    commitId: HEAD,
+    body: REVIEW_BODY,
+    submittedAt: '2026-12-18T10:05:00Z',
+    url: 'https://example.test/r/5',
+    trusted: true,
+    ...patch,
+  };
+}
+
+function reviewJob(reviews: readonly TrackerReview[], file = REVIEW_FILE): WriteJob {
+  return jobOf(
+    { state: 'code-review', pulls: [{ ...pullOf([]), reviews }] },
+    { kind: 'review', file: 'review.json' },
+    { body: file, claimAt: '2026-12-18T10:00:00Z' },
+  );
+}
+
 const cycleOp: Op<'cycle'> = async () => Promise.resolve(ok('cycle' as const));
 
 const PICK: ResultEffect = { kind: 'comment', on: 'issue', marker: 'pick', bodyFile: 'b.md' };
 
-describe('read-backs: unit tests generated from this BDD description: Given a write whose answer was lost, When the effect reads the tracker back, Then a verdict status is found by its state on the head, an own pick comment is found by its run even when the body was changed, and a dependency write tells added, exists or cycle', () => {
+describe('read-backs: unit tests generated from this BDD description: Given a write whose answer was lost, When the effect reads the tracker back, Then a verdict status is found by its state on the head, an own pick comment is found by its run even when the body was changed, and a dependency write tells added, exists or cycle; a review is found by the login, the body, the commit and the time after the claim, and a comment that an earlier effect of the run wrote is never taken as the read-back of a later equal comment', () => {
   it('[ADBK-01] a verdict status of the same state on the same head is found (valid)', async () => {
     const job = jobOf(
       { state: 'code-review', pulls: [pullOf([{ name: 'review/verdict', status: 'success' }])] },
@@ -182,5 +207,50 @@ describe('read-backs: unit tests generated from this BDD description: Given a wr
     };
     const answer = await run(repairDependencyGap(cyclic, 7, 'Depends on #9', []));
     expect(answer).toStrictEqual({ kind: 'ok', value: 'unknown' });
+  });
+
+  it('[RBK-01] a review of the login with the same body and commit after the claim is found, so a lost answer posts no second review (valid)', async () => {
+    const job = reviewJob([ownReview()]);
+    expect(await back(job)).toStrictEqual({ pull: 7 });
+  });
+
+  it('[RBK-02] a review of another login, of another commit, with another body or from before the claim is not found (invalid)', async () => {
+    expect(await back(reviewJob([ownReview({ author: 'mallory' })]))).toBeUndefined();
+    expect(await back(reviewJob([ownReview({ commitId: SAMPLE_SHA })]))).toBeUndefined();
+    expect(await back(reviewJob([ownReview({ body: 'other' })]))).toBeUndefined();
+    expect(
+      await back(reviewJob([ownReview({ submittedAt: '2026-12-18T09:00:00Z' })])),
+    ).toBeUndefined();
+  });
+
+  it('[RBK-03] a review file that is not JSON, or has no body, is not found (exceptional)', async () => {
+    expect(await back(reviewJob([ownReview()], '{broken'))).toBeUndefined();
+    expect(
+      await back(reviewJob([ownReview()], JSON.stringify({ event: 'COMMENT' }))),
+    ).toBeUndefined();
+  });
+
+  it('[DUP-01] two equal comments in one list and a lost answer on the second: the read-back does not take the comment that an earlier effect wrote (exceptional)', async () => {
+    const first = pickComment(950, 'the same text');
+    const job = jobOf(
+      { state: 'plan', labels: ['stage:plan'], comments: [first] },
+      { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'b.md' },
+      {
+        body: 'the same text',
+        index: 1,
+        refs: { issues: new Map(), urls: new Map([[0, first.url]]) },
+      },
+    );
+    expect(await back(job)).toBeUndefined();
+  });
+
+  it('[DUP-02] one comment with a lost answer is found once (valid)', async () => {
+    const only = pickComment(950, 'the same text');
+    const job = jobOf(
+      { state: 'plan', labels: ['stage:plan'], comments: [only] },
+      { kind: 'comment', on: 'issue', marker: 'none', bodyFile: 'b.md' },
+      { body: 'the same text' },
+    );
+    expect(await back(job)).toMatchObject({ comment: 950, url: only.url });
   });
 });
