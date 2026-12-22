@@ -38,6 +38,7 @@ import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
 import { reportLines } from './report-run.ts';
+import { restartOf } from './restart-kit.ts';
 import { supervisorEntry } from './supervisor-entry.ts';
 import { roleOf } from './supervisor.ts';
 import {
@@ -110,6 +111,7 @@ function entryOf(): Op<number, ContributeExit> {
       cwd: cwd(),
       host: hostname(),
       now: () => DEFAULT_CLOCK.now(),
+      restart: restartOf(base),
       exec,
       prompter: terminalPrompter({ input: stdin, output: stdout }),
       files,

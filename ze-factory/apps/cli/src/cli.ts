@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { map, mapError, orElse } from '@better-effect/core';
+import { map, mapError, orElse, recover } from '@better-effect/core';
+import { withOwnLogin } from '@better-effect/tools-pick';
 import { causeOf, op, panic } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StartDeps } from '@better-effect/zf-gates';
@@ -8,10 +9,11 @@ import type { PriceCheck } from './price-check.ts';
 import { firstStop, isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
+import type { AskDeps } from './choose.ts';
 import { earlyRun, readConfig } from './cli-modes.ts';
 import { DONE } from './cli-types.ts';
 import type { ContributeDeps, ContributeEnd, ContributeError } from './cli-types.ts';
-import type { DirectorFiles } from '@better-effect/zf-ports';
+import type { DirectorFiles, TrackerPort } from '@better-effect/zf-ports';
 import { readJobs } from './cli-jobs.ts';
 import { USAGE } from './cli-usage.ts';
 import { CheckFailed, DirectorRunning, homeOf } from '@better-effect/zf-model';
@@ -28,6 +30,8 @@ import type {
 import { parseFlags } from './flags.ts';
 import { runningLine, savedStateOf } from './start-state.ts';
 import { confirmAndMove } from './go-move.ts';
+import { readForRestart } from './restart-answer.ts';
+import { maxMinutesWarning, silentPrompter } from './restart-kit.ts';
 import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
 import type { HarnessSource } from './cli-harnesses.ts';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
@@ -178,6 +182,67 @@ function gateStartOf(deps: ContributeDeps): { readonly gateStart?: StartDeps } {
       };
 }
 
+function checkedOf(
+  report: MachineReport,
+): CheckFailed | { readonly login: string; readonly policy: NonNullable<MachineReport['policy']> } {
+  const failure = stopped(report);
+  if (failure !== undefined) return failure;
+  const { login, policy } = report;
+  return login === undefined || policy === undefined
+    ? new CheckFailed({ check: 'checks', message: 'the checks gave no login', fix: '' })
+    : { login, policy };
+}
+
+function leaseTrackerOf(
+  deps: ContributeDeps,
+  input: {
+    readonly flags: Flags;
+    readonly config: DirectorConfig;
+    readonly repository: string;
+    readonly login: string;
+    readonly read: Answer;
+  },
+  checkTracker: TrackerPort,
+): TrackerPort {
+  const { flags, config, repository, login, read } = input;
+  const wantsLeases = flags.dryRun && (flags.jobs.length > 0 || read.jobs.length > 0);
+  return wantsLeases
+    ? deps.tracker(repository, withOwnLogin(config, login).trustedLogins)
+    : checkTracker;
+}
+
+function askDepsOf(deps: ContributeDeps): AskDeps {
+  return {
+    prompter: deps.restart > 0 ? silentPrompter(deps.prompter) : deps.prompter,
+    answers: deps.files.answers,
+    now: deps.now,
+  };
+}
+
+function answerOf(
+  input: {
+    readonly flags: Flags;
+    readonly login: string;
+    readonly usable: MachineReport['usable'];
+  },
+  deps: ContributeDeps,
+  ask: AskDeps,
+): Op<Answer, CheckFailed | StateError> {
+  const { flags, login, usable } = input;
+  if (deps.restart <= 0) {
+    return readOrAsk({ setup: flags.setup, login, usable, host: deps.host }, ask);
+  }
+  return readForRestart(
+    { login, usable },
+    {
+      answers: deps.files.answers,
+      now: deps.now,
+      prompter: deps.prompter,
+      event: (line) => recover(deps.files.appendEvent(line), { StateError: () => undefined }),
+    },
+  );
+}
+
 function startPlan(
   start: Start,
   deps: ContributeDeps,
@@ -186,7 +251,7 @@ function startPlan(
     const { flags, config, mainClone, command } = start;
     const repository = await ctx.use(repositoryOfClone(mainClone, config, deps.files));
     const core = deps.core(command);
-    const tracker = deps.tracker(repository, config.trustedLogins);
+    const checkTracker = deps.tracker(repository, config.trustedLogins);
     const report = await ctx.use(
       runChecks(
         {
@@ -201,7 +266,7 @@ function startPlan(
         {
           core,
           host: deps.sessionHost,
-          tracker,
+          tracker: checkTracker,
           git: deps.git(mainClone, repository),
           exec: deps.exec,
           harnesses: (listedIDs) => pluginsOf(sourceOf(deps), listedIDs, start.factories),
@@ -210,18 +275,12 @@ function startPlan(
       ),
     );
     for (const line of report.lines) deps.prompter.say(checkLine(line));
-    const failure = stopped(report);
-    const { login, policy } = report;
-    if (failure !== undefined) return ctx.fail(failure);
-    if (login === undefined || policy === undefined) {
-      return ctx.fail(
-        new CheckFailed({ check: 'checks', message: 'the checks gave no login', fix: '' }),
-      );
-    }
-    const ask = { prompter: deps.prompter, answers: deps.files.answers, now: deps.now };
-    const read = await ctx.use(
-      readOrAsk({ setup: flags.setup, login, usable: report.usable, host: deps.host }, ask),
-    );
+    const checked = checkedOf(report);
+    if (checked instanceof CheckFailed) return ctx.fail(checked);
+    const { login, policy } = checked;
+    const ask = askDepsOf(deps);
+    const read = await ctx.use(answerOf({ flags, login, usable: report.usable }, deps, ask));
+    const tracker = leaseTrackerOf(deps, { flags, config, repository, login, read }, checkTracker);
     const { answer, summary } = await ctx.use(
       readJobs(
         { flags, config, mainClone, answer: read, report, repository },
@@ -240,6 +299,7 @@ function startPlan(
       runnerPlacement({ flags, env: deps.env, core, host: deps.sessionHost }),
     );
     const slotNames = slots.value.map((item) => item.slot);
+    for (const line of maxMinutesWarning(flags)) deps.prompter.say(line);
     for (const line of summaryOf({
       host: deps.sessionHost,
       report,
@@ -261,6 +321,7 @@ function startPlan(
         git: deps.git(mainClone, repository),
         mainClone,
         baseRef: flags.baseRef,
+        restart: deps.restart > 0,
       }),
     );
     return {

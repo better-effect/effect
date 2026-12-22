@@ -112,6 +112,7 @@ async function dryMain(
     cwd: SAMPLE_MAIN_CLONE,
     host: 'mbp.local',
     now: () => w.clock.now(),
+    restart: 0,
     exec,
     prompter,
     files,

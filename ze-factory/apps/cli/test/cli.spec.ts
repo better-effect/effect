@@ -6,7 +6,6 @@ import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { Result } from '@better-effect/kernel';
 import { contribute, parseFlags, USAGE } from '../src/cli.ts';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
 import { mainCloneOf } from '@better-effect/zf-git';
@@ -25,10 +24,20 @@ import {
   valueOp,
 } from '@better-effect/zf-model';
 import { GO_PROMPT } from '../src/summary.ts';
-import type { Command } from '@better-effect/zf-model';
-import type { GitPort } from '@better-effect/zf-ports';
+import {
+  CONFIG_FILE,
+  filesOf,
+  HARNESS_RULES,
+  HC_VARIABLE,
+  REPLIES,
+  started,
+  STUB_RUN,
+  textsOf,
+  USER_HOME,
+  WITH_CONFIG,
+} from './support/start-rig.ts';
+import type { Started } from './support/start-rig.ts';
 import { world } from './support/check-world.ts';
-import type { World, WorldOverrides } from './support/check-world.ts';
 import {
   fakeFiles,
   FAKE_PID,
@@ -43,136 +52,6 @@ import {
   SAMPLE_MAIN_CLONE,
   SAMPLE_REPOSITORY,
 } from '@better-effect/zf-testkit';
-import type { FakeFiles, FakePrompter, ExecRule } from '@better-effect/zf-testkit';
-
-const HC_VARIABLE = herdrHost.variables.command;
-const CONFIG_FILE = '/cfg/agent-director.json';
-const CODEX_MODELS = JSON.stringify({
-  models: [
-    { slug: 'gpt-6-luna', visibility: 'list' },
-    { slug: 'gpt-6-sol', visibility: 'list' },
-  ],
-});
-const HARNESS_RULES: readonly ExecRule[] = [
-  { match: ['claude', '--version'], output: { stdout: '2.1.352 (Claude Code)\n' } },
-  {
-    match: ['claude', 'auth', 'status', '--json'],
-    output: {
-      stdout: JSON.stringify({
-        loggedIn: true,
-        authMethod: 'claude.ai',
-        apiProvider: 'firstParty',
-      }),
-    },
-  },
-  { match: ['codex', '--version'], output: { stdout: 'codex-cli 0.178.0\n' } },
-  { match: ['codex', 'login', 'status'], output: { stderr: 'Logged in using ChatGPT\n' } },
-  { match: ['codex', 'debug', 'models'], output: { stdout: CODEX_MODELS } },
-  { match: ['bash', 'telemetry.sh', '--check'], output: { stdout: 'OK   logs\n' } },
-];
-const REPLIES = ['', 'mbp', '1', '1', 'n', '1', '1'];
-const WITH_CONFIG = ['--config', CONFIG_FILE];
-const STUB_RUN = [...WITH_CONFIG, '--hc', 'node stub.ts'];
-
-interface Started {
-  readonly result: Result<ContributeEnd, unknown>;
-  readonly prompter: FakePrompter;
-  readonly files: FakeFiles;
-  readonly w: World;
-  readonly commands: readonly Command[];
-  readonly repositories: readonly string[];
-}
-
-const USER_HOME = '/home/octo';
-
-function textsOf(extra: Readonly<Record<string, string>> = {}): Readonly<Record<string, string>> {
-  return {
-    [CONFIG_FILE]: JSON.stringify(sampleConfig()),
-    [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
-    ...extra,
-  };
-}
-
-function filesOf(extra: Readonly<Record<string, string>> = {}): FakeFiles {
-  return fakeFiles({ texts: textsOf(extra) });
-}
-
-function cwdOf(over: { readonly cwd?: string }): string {
-  return over.cwd ?? SAMPLE_MAIN_CLONE;
-}
-
-function mainCloneFor(over: {
-  readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
-}): ContributeDeps['mainCloneOf'] {
-  return over.mainCloneOf ?? (() => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)));
-}
-
-function gateOf(over: {
-  readonly gatePrograms?: ContributeDeps['gatePrograms'];
-}): Pick<ContributeDeps, 'gatePrograms'> | Record<string, never> {
-  return over.gatePrograms === undefined ? {} : { gatePrograms: over.gatePrograms };
-}
-
-async function started(
-  args: readonly string[],
-  replies: readonly string[],
-  over: {
-    readonly world?: WorldOverrides;
-    readonly files?: FakeFiles;
-    readonly env?: Readonly<Record<string, string | undefined>>;
-    readonly settings?: string;
-    readonly git?: (base: World['git']) => GitPort;
-    readonly prices?: PriceSource;
-    readonly gatePrograms?: ContributeDeps['gatePrograms'];
-    readonly cwd?: string;
-    readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
-  } = {},
-): Promise<Started> {
-  const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
-  const w = world({ ...(asked ? { coreDouble: true } : {}), ...over.world });
-  const prompter = fakePrompter(replies);
-  const files =
-    over.files ??
-    filesOf(
-      over.settings === undefined ? {} : { [`${USER_HOME}/.claude/settings.json`]: over.settings },
-    );
-  const commands: Command[] = [];
-  const repositories: string[] = [];
-  const deps: ContributeDeps = {
-    env: over.env ?? {},
-    cwd: cwdOf(over),
-    host: 'mbp.local',
-    now: () => w.clock.now(),
-    exec: fakeExec([...HARNESS_RULES]),
-    prompter,
-    files,
-    mainCloneOf: mainCloneFor(over),
-    userHome: USER_HOME,
-    harnesses: HARNESSES,
-    git: () => over.git?.(w.git) ?? w.git,
-    sessionHost: herdrHost,
-    core: (command) => {
-      commands.push(command);
-      return w.core;
-    },
-    tracker: (repository) => {
-      repositories.push(repository);
-      return w.tracker;
-    },
-    prices: over.prices ?? TEST_PRICES,
-    ...gateOf(over),
-    slotsOf: (answer) =>
-      ok(
-        answer.lines.flatMap((line, at) =>
-          Array.from({ length: line.workers }, (_unused, n) => ({
-            slot: `${answer.prefix}-${line.harness}-${String(at)}${String(n)}`,
-          })),
-        ),
-      ),
-  };
-  const result = await run(contribute(args, deps), {}, { clock: w.clock });
-  return { result, prompter, files, w, commands, repositories };
-}
 
 async function finished<A>(operation: Op<A, unknown>): Promise<A> {
   const result = await run(operation);
@@ -545,6 +424,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         cwd: SAMPLE_MAIN_CLONE,
         host: 'mbp',
         now: () => 0,
+        restart: 0,
         exec: fakeExec([...HARNESS_RULES]),
         prompter,
         files,
@@ -844,6 +724,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         cwd: '/tmp',
         host: 'mbp',
         now: () => 0,
+        restart: 0,
         exec: fakeExec([]),
         prompter,
         files: filesOf(),
@@ -1017,6 +898,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         cwd: SAMPLE_MAIN_CLONE,
         host: 'mbp',
         now: () => 0,
+        restart: 0,
         exec: fakeExec([...HARNESS_RULES]),
         prompter,
         files,

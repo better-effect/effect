@@ -29,6 +29,7 @@ export interface ContributeDeps {
   readonly cwd: string;
   readonly host: string;
   readonly now: () => number;
+  readonly restart: number;
   readonly exec: Exec;
   readonly prompter: Prompter;
   readonly files: DirectorFiles;
