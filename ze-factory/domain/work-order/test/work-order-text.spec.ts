@@ -302,7 +302,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
       '- the group build-lint failed. Logs: `/run/logs/gate-1.log`, `/a.log`.\n- the task tools:pr-size failed. Logs: `/b.log`.\n  Hand the item back to plan.',
     );
     expect(text).toContain(
-      'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
+      'No effect of your result is done, because the gates run before the first effect. For the first exit, keep each effect in the result that you write again. The blocked exit drops the effect `push`, the ready marker and the swap.',
     );
     expect(text).toContain('result-2.json');
     expect(text).toContain(`\`${sampleOrder().runDir}/work-order.md\``);

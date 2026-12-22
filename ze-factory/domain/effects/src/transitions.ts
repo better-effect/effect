@@ -272,12 +272,13 @@ export function checkSequence(
   t: TransitionTable,
   r: Outcome,
   state: WorkState,
+  done = 0,
 ): readonly ResultProblem[] {
   const plan = releasePlan(effects, t, r);
   const problems = [
     ...countProblems(effects),
     ...orderProblems(effects, plan),
-    ...outcomeProblems(effects, t, r, state),
+    ...outcomeProblems(effects, t, r, state, done),
   ];
   if (
     plan.row?.reason !== undefined &&

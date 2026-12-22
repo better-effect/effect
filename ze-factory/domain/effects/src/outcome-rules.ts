@@ -70,6 +70,28 @@ function kindProblems(effects: readonly ResultEffect[], r: Outcome): readonly Re
   return found;
 }
 
+const NO_PUSH_OUTCOMES: readonly ResultFile['outcome'][] = Object.freeze([
+  'blocked',
+  'paused',
+  'failed',
+]);
+
+function holdProblems(
+  effects: readonly ResultEffect[],
+  r: Outcome,
+  done: number,
+): readonly ResultProblem[] {
+  const push = effects.findIndex((effect, index) => effect.kind === 'push' && index >= done);
+  return push >= 0 && NO_PUSH_OUTCOMES.includes(r.outcome)
+    ? [
+        problem(
+          `/effects/${String(push)}`,
+          `a ${r.outcome} result has no push: remove it; the worktree is kept`,
+        ),
+      ]
+    : [];
+}
+
 function gapProblems(effects: readonly ResultEffect[]): readonly ResultProblem[] {
   const push = effects.findIndex((effect) => effect.kind === 'push');
   return planGapHandoff(effects) && push >= 0
@@ -163,9 +185,11 @@ export function outcomeProblems(
   t: TransitionTable,
   r: Outcome,
   state: WorkState,
+  done = 0,
 ): readonly ResultProblem[] {
   return [
     ...kindProblems(effects, r),
+    ...holdProblems(effects, r, done),
     ...gapProblems(effects),
     ...movesOf(effects, state, t),
     ...handsOnProblems(effects, r, state, t),

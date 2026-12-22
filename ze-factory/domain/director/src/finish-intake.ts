@@ -101,7 +101,7 @@ function checked(
   state: WorkState,
 ): Op<Intake, StateError> {
   return op<{ errors: StateError }>('intake-checked')(async (ctx) => {
-    const problems = checkSequence(result.effects, d.table, result, state);
+    const problems = checkSequence(result.effects, d.table, result, state, held.run.effectsDone);
     if (problems.length > 0) {
       const step = await ctx.use(
         roundOrFail(d, held.slot.slot, held.run, {

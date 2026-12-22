@@ -130,11 +130,14 @@ function defectOf(a: ActInput, held: Held): Step | undefined {
   return dirtyHandoff(a.result.effects) ? planGapEnding() : undefined;
 }
 
+const GATED_OUTCOMES: readonly string[] = Object.freeze(['handed-off', 'completed']);
+
 const codeGates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
     const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
     if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
+    if (!GATED_OUTCOMES.includes(a.result.outcome)) return GO;
     const refused = defectOf(a, held);
     if (refused !== undefined) return refused;
     const pull = await ctx.use(pullOf(a.d, held));

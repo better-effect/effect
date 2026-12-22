@@ -30,6 +30,14 @@ const planGap: ResultEffect = {
   bodyFile: 'bodies/0.md',
 };
 
+const BLOCKED_EFFECTS: readonly ResultEffect[] = [
+  { kind: 'comment', on: 'issue', marker: 'question', bodyFile: 'bodies/question.md' },
+  { kind: 'add-label', label: 'wait:owner' },
+];
+const QUESTION_BODY = {
+  'bodies/question.md': 'QUESTION: the gate preflight fails on a file that I did not change.',
+};
+
 describe('the gate stage: unit tests generated from this BDD description: Given a result with a push and a plan-gap hand-off, or a write run whose record holds no target branch, When the finish reaches the gate stage, Then the run ends as a defect, no gate runs and nothing is pushed (GST-01, GST-02), a write run with a branch goes through the gates (GST-03, GST-04), and a gate-tool-fault keeps the worktree and the commits, pushes nothing and gives the model no round (GST-05)', () => {
   it('[GST-01] a plan-gap hand-off with a push is refused as a result problem before the gates: a round, no gate run and no push (invalid)', async () => {
     const seed: FinishSeed = {
@@ -125,5 +133,39 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
     expect(methods).not.toContain('pushSha');
     expect(methods).not.toContain('push');
     expect(bench.followUps).toStrictEqual([]);
+  });
+
+  it('[GST-06] a blocked result after a gate follow-up, with a question, wait:owner and no push, ends blocked and runs no gate (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      run: { gateRounds: 1 },
+      effects: [...BLOCKED_EFFECTS],
+      result: { outcome: 'blocked', releaseReason: 'blocked', cause: 'gate not mine: preflight' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed, QUESTION_BODY);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'blocked' } });
+    expect(bench.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
+    expect(bench.followUps).toStrictEqual([]);
+    expect(bench.git.calls.map((call) => call.method)).not.toContain('pushSha');
+  });
+
+  it('[GST-07] the same blocked result with the kept push is refused at the intake with one clear follow-up, and no gate starts (invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      run: { gateRounds: 1 },
+      effects: [{ kind: 'push' }, ...BLOCKED_EFFECTS],
+      result: { outcome: 'blocked', releaseReason: 'blocked', cause: 'gate not mine: preflight' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed, QUESTION_BODY);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(bench.followUps[0]?.lines.join('\n')).toContain(
+      'a blocked result has no push: remove it; the worktree is kept',
+    );
+    expect(bench.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
+    expect(bench.git.calls.map((call) => call.method)).not.toContain('pushSha');
   });
 });

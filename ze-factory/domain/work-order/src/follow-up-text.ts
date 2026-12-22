@@ -63,7 +63,7 @@ function effectsText(effectsDone: number): string {
 
 function gateEffectsText(effectsDone: number): string {
   return effectsDone === 0
-    ? 'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.'
+    ? 'No effect of your result is done, because the gates run before the first effect. For the first exit, keep each effect in the result that you write again. The blocked exit drops the effect `push`, the ready marker and the swap.'
     : `The gates run before the next effect. ${effectsText(effectsDone)}`;
 }
 
