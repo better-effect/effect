@@ -87,7 +87,8 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 ## Faults of a slot
 
 - A slot task is contained. A failure or a throw of one task never stops the other slots. The run of that slot ends with the cause `defect: <text>`.
-- The runner writes the state once more after each fault. When it cannot write the state, it stops with exit 4. This is the one fault that ends the runner.
+- The runner writes the state once more after each fault. When it cannot write the state, it keeps the new state in memory and starts the runner hold `state-unwritable`. The hold stops the claims. Each probe writes the state again, and the hold lifts when the write works. No fault of the state file ends the runner.
+- A step of a tick that fails is named in the event `tick-step-failed`. The loop goes on with the next tick. After three failures in a row it waits four ticks. A stop (`--stop`, a signal, a cap) still ends the runner.
 - A second fault of the same run abandons the run: the slot is freed, the claim is named in the log and no write goes to the tracker. No start recovers it, because the slot keeps no record of the run. The claim lapses at its lease end (`leaseUntil`), and a person sees the slot as free with that claim named in the log.
 - A refused continue of a paused run (`continue-refused: <why>`) ends that run alone. The runner goes on.
 - The end of the runner waits at most 30 seconds (`SETTLE_LIMIT_MS`) for the slot tasks, then names the tasks that are left (event `tasks-left`).

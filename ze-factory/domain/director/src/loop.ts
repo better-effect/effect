@@ -27,8 +27,8 @@ import { cleanAtStartOf } from './loop-heal.ts';
 import { launchHousekeeping } from './loop-housekeeping.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
 import { sameStart, startStateOf } from './loop-start.ts';
-import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
-import { coreDownStep, coreIsHeld, launchHoldProbes } from './holds.ts';
+import { countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
+import { coreDownStep, coreIsHeld, faultStep, launchHoldProbes } from './holds.ts';
 import {
   launchClaim,
   healthStep,
@@ -88,7 +88,7 @@ function begin(
       machine: plan.answer.machine,
       prefix: plan.answer.prefix,
     });
-    const cell = deps.cell ?? stateCell(deps.files.state, first);
+    const cell = deps.cell ?? stateCell(deps.files.state, first, { keepOnFailure: true });
     if (deps.cell === undefined) await task.use(deps.files.state.write(first));
     else await task.use(cell.update(() => first));
     const core = deps.core(plan.core);
@@ -215,22 +215,14 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
   });
 }
 
-function faultEnd(context: LoopContext, memory: LoopMemory, why: string): Op<DirectorEnd> {
-  return op('loop-fault')(async (task) => {
-    context.deps.log.warn(failLine(`stopping after a fault: ${why}`, ''));
-    memory.signalsAtStart = countOf(context.deps);
-    const stopped = await task.use(
-      guard(() =>
-        context.steps.stopNow({
-          runs: controlsOf(memory),
-          signalsAtStart: memory.signalsAtStart,
-        }),
-      ),
-    );
-    abortTasks(memory, 'fault');
-    const live = stopped.kind === 'ok' ? stopped.value.live : [];
-    const end = await task.use(settle(finishAll(context, memory, 'error', live)));
-    return endOf(4, 'error', end.kind === 'ok' ? end.value.lines : [why]);
+const FAILURES_BEFORE_REST = 3;
+const REST_TICKS = 4;
+const STEP_LIMIT = 300;
+
+function noteTickFailure(context: LoopContext, step: string, inRow: number): void {
+  context.deps.log.event({
+    event: 'tick-step-failed',
+    detail: { step: step.slice(0, STEP_LIMIT), inRow },
   });
 }
 
@@ -242,15 +234,24 @@ function ticks(
   return op<{ errors: StateError }>('loop-ticks')(async (task) => {
     memory.start = spawnerOf(tasks, memory, context);
     let end: DirectorEnd | undefined;
+    let inRow = 0;
     while (end === undefined) {
       memory.tick += 1;
       const outcome = await task.use(settle(tick(context, memory)));
-      if (outcome.kind === 'ok') end = outcome.value;
-      else end = await task.use(faultEnd(context, memory, messageOf(outcome)));
-      if (end === undefined && memory.fault !== undefined) {
-        end = await task.use(faultEnd(context, memory, memory.fault));
+      if (outcome.kind === 'ok') {
+        end = outcome.value;
+        inRow = 0;
+      } else {
+        inRow += 1;
+        noteTickFailure(context, messageOf(outcome), inRow);
       }
-      if (end === undefined) await task.use(nextTick(tasks, context.deps));
+      if (end !== undefined) continue;
+      await task.use(faultStep(context, memory));
+      const naps = inRow >= FAILURES_BEFORE_REST ? REST_TICKS : 1;
+      const seen = countOf(context.deps);
+      for (let nap = 0; nap < naps && countOf(context.deps) === seen; nap += 1) {
+        await task.use(nextTick(tasks, context.deps));
+      }
     }
     for (const beat of memory.beats.values()) beat.stop();
     return end;

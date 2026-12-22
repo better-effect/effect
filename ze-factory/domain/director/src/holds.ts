@@ -137,6 +137,17 @@ function applyResult(
   });
 }
 
+function ownProbe(
+  context: LoopContext,
+  memory: LoopMemory,
+  record: HoldRecord,
+  now: number,
+): Op<ProbeResult, unknown> {
+  if (record.cause === 'core-down') return coreProbe(context, memory);
+  if (record.cause === 'state-unwritable') return stateProbe(context);
+  return context.steps.probeHold({ record, now });
+}
+
 function probeOne(
   context: LoopContext,
   memory: LoopMemory,
@@ -149,10 +160,7 @@ function probeOne(
       holdEvent(context.deps.log, 'hold-probe', record, { kind: 'half-open' });
       return;
     }
-    const work =
-      record.cause === 'core-down'
-        ? coreProbe(context, memory)
-        : context.steps.probeHold({ record, now });
+    const work = ownProbe(context, memory, record, now);
     const probed = await task.use(settle(work));
     if (probed.kind === 'aborted') return;
     const result: ProbeResult =
@@ -384,5 +392,44 @@ function coreProbe(context: LoopContext, memory: LoopMemory): Op<ProbeResult, St
     }
     for (const warning of ensured.value.warnings) context.deps.log.warn(warning);
     return { kind: 'passed' };
+  });
+}
+
+function stateProbe(context: LoopContext): Op<ProbeResult> {
+  return op('holds-state-probe')(async (task) => {
+    await task.use(settle(context.cell.update((state) => ({ ...state }))));
+    const health = context.cell.health();
+    return health.kind === 'ok' ? { kind: 'passed' } : { kind: 'failed', evidence: health.error };
+  });
+}
+
+function startedState(context: LoopContext, now: number): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-state-unwritable')(async (task) => {
+    const health = context.cell.health();
+    if (health.kind === 'ok') return;
+    const held = holdsOf(context.cell.get()).some(
+      (record) => record.scope === 'runner' && record.cause === 'state-unwritable',
+    );
+    if (held) return;
+    const evidence = health.error;
+    await task.use(
+      startHolds(context, [{ scope: 'runner', cause: 'state-unwritable', evidence }], now),
+    );
+  });
+}
+
+export function faultStep(context: LoopContext, memory: LoopMemory): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-fault')(async (task) => {
+    const now = context.deps.clock.now();
+    await task.use(startedState(context, now));
+    const { fault } = memory;
+    if (fault === undefined) return;
+    memory.fault = undefined;
+    if (context.cell.health().kind === 'ok') {
+      context.deps.log.event({
+        event: 'tick-step-failed',
+        detail: { step: fault.slice(0, 300), inRow: 0 },
+      });
+    }
   });
 }

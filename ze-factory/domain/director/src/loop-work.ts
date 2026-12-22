@@ -96,17 +96,15 @@ function claimFailed(
   context: LoopContext,
   memory: LoopMemory,
   result: Result<ClaimTick, StateError>,
-): Op<void> {
-  return op('loop-claim-failed')(async (task) => {
-    const problem = problemOf(result);
-    if (problem === undefined) return;
-    if (await task.use(stateBroken(context))) {
-      memory.fault = `claim: ${problem}`;
-      return;
-    }
-    context.deps.log.warn(`contribute: the claim step failed: ${problem}`);
-    context.deps.log.event({ event: 'claim-tick-failed', detail: { problem } });
-  });
+): void {
+  const problem = problemOf(result);
+  if (problem === undefined) return;
+  if (stateBroken(context)) {
+    memory.fault = `claim: ${problem}`;
+    return;
+  }
+  context.deps.log.warn(`contribute: the claim step failed: ${problem}`);
+  context.deps.log.event({ event: 'claim-tick-failed', detail: { problem } });
 }
 
 export function launchClaim(context: LoopContext, memory: LoopMemory): void {
@@ -131,7 +129,7 @@ export function launchClaim(context: LoopContext, memory: LoopMemory): void {
         ),
       );
       if (result.kind === 'ok') claimedStep(context, memory, result.value);
-      else await task.use(claimFailed(context, memory, result));
+      else claimFailed(context, memory, result);
       memory.claimTask = undefined;
     }),
   );

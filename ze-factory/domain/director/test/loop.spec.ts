@@ -166,6 +166,13 @@ function capDrainSteps(
   };
 }
 
+function stepOf(
+  event: { readonly detail?: Readonly<Record<string, unknown>> } | undefined,
+): string {
+  const step = event?.detail?.['step'];
+  return typeof step === 'string' ? step : '';
+}
+
 describe('loop: unit tests generated from this BDD description: Given slots and fake hooks, When ticks run, Then the hooks are called in the order of §A14, slots never wait for each other, every state change goes through the cell, and every stop ends with endAll', () => {
   it('[ADLP-01] a free slot is claimed, gets a beat, a work order and its order is sent', async () => {
     const parts = build({ claimForFreeSlots: claimOnce(sampleClaimed()) });
@@ -403,7 +410,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
   });
 
-  it('[ADLP-11] a defect in a hook of the tick stops the runs, ends with endAll(error) and exit 4', async () => {
+  it('[ADLP-11] a defect in a hook of the tick is named in tick-step-failed, the runs go on, and a stop still ends the runner with endAll and no error (exceptional)', async () => {
     const reasons: string[] = [];
     const parts = build(
       {
@@ -416,10 +423,15 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       sampleState({ slots: [running()] }),
     );
     const driven = drive(parts);
+    await driven.until(() => false, 4);
+    const failures = parts.log.events.filter((event) => event.event === 'tick-step-failed');
+    expect(failures.length).toBeGreaterThan(0);
+    expect(driven.end()).toBeUndefined();
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
-    expect(driven.end()?.exit).toBe(4);
-    expect(driven.end()?.reason).toBe('error');
-    expect(reasons).toStrictEqual(['error']);
+    expect(driven.end()?.reason).not.toBe('error');
+    expect(reasons).toHaveLength(1);
     expect(parts.steps.calls).toContain('stopNow');
   });
 
@@ -542,7 +554,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(idle.log.events.map((event) => event.event)).not.toContain('cap-drain-timeout');
   });
 
-  it('[ADLP-12G] a clock that fails during the cap drain ends the runs with the reason error and the fault line, and a stopNow that fails at the bound is carried the same way (exceptional)', async () => {
+  it('[ADLP-12G] a clock that fails during the cap drain is named in tick-step-failed and the loop goes on, and a stopNow that fails at the bound is tried again at the next tick until it works (exceptional)', async () => {
     const broken = build(capDrainSteps([]), sampleState({ slots: [running()] }));
     let fail = false;
     const clock = {
@@ -557,26 +569,47 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     const driven = drive({ ...broken, deps });
     await driven.until(() => false, 8);
     fail = true;
-    expect(await driven.until(() => driven.end() !== undefined, 8)).toBe(true);
-    expect(driven.end()?.reason).toBe('error');
-    expect(driven.end()?.exit).toBe(4);
-    expect(broken.log.warnings.join('\n')).toContain('the clock broke');
+    await driven.until(() => false, 4);
+    expect(driven.end()).toBeUndefined();
+    const failures = broken.log.events.filter((event) => event.event === 'tick-step-failed');
+    expect(failures.length).toBeGreaterThan(0);
+    expect(stepOf(failures[0])).toContain('the clock broke');
+    fail = false;
+    broken.signals.send('SIGINT');
+    broken.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined, 8);
 
+    let refuse = true;
     const failing = build(
       {
         ...capDrainSteps([]),
-        stopNow: () => async () =>
-          Promise.resolve(
-            err(new StateError({ message: 'no state', file: 'state.json', problems: ['denied'] })),
-          ),
+        stopNow: () =>
+          refuse
+            ? async () =>
+                Promise.resolve(
+                  err(
+                    new StateError({
+                      message: 'no state',
+                      file: 'state.json',
+                      problems: ['denied'],
+                    }),
+                  ),
+                )
+            : done({ live: [], exit: undefined }),
       },
       sampleState({ slots: [running()] }),
     );
     const second = drive(failing);
-    expect(await second.until(() => second.end() !== undefined, CAP_DRAIN_TICKS + 8)).toBe(true);
-    expect(second.end()?.reason).toBe('error');
-    expect(failing.log.warnings.join('\n')).toContain('no state');
-    expect(failing.log.events.map((event) => event.event)).toContain('cap-drain-timeout');
+    await second.until(
+      () => failing.log.events.some((event) => event.event === 'cap-drain-timeout'),
+      CAP_DRAIN_TICKS + 8,
+    );
+    await second.until(() => false, 4);
+    expect(second.end()).toBeUndefined();
+    expect(failing.log.events.map((event) => event.event)).toContain('tick-step-failed');
+    refuse = false;
+    expect(await second.until(() => second.end() !== undefined, 12)).toBe(true);
+    expect(second.end()?.reason).not.toBe('error');
   });
 
   it('[ADLP-13] a retiring slot is named in the exclude list of the claim', async () => {

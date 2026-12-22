@@ -47,11 +47,8 @@ function abandonRun(context: LoopContext, memory: LoopMemory, key: string): Op<v
   });
 }
 
-export function stateBroken(context: LoopContext): Op<boolean> {
-  return op('slot-probe-state')(async (task) => {
-    const probe = await task.use(settle(context.cell.update((state) => ({ ...state }))));
-    return probe.kind !== 'ok';
-  });
+export function stateBroken(context: LoopContext): boolean {
+  return context.cell.health().kind !== 'ok';
 }
 
 function isRepeat(memory: LoopMemory, key: string, runID: string, problem: string): boolean {
@@ -84,7 +81,7 @@ export function contain(
     const runID = run?.runId ?? key;
     const detail = { defect: problem };
     context.deps.log.event({ slot: key, runId: runID, event: 'slot-defect', detail });
-    if (await task.use(stateBroken(context))) {
+    if (stateBroken(context)) {
       memory.fault = `${key}: ${problem}`;
       return;
     }

@@ -100,7 +100,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
   const signals = fakeSignals();
   const exec = fakeExec([]);
   const steps = fakeSteps(over.steps ?? {});
-  const cell = stateCell(files.state, state);
+  const cell = stateCell(files.state, state, { keepOnFailure: true });
   const attempts = memoryAttempts();
   const deps: LoopDeps = {
     clock,
