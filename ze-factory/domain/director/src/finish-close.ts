@@ -10,6 +10,7 @@ import {
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
+import { notCleanLines } from './finish-clean.ts';
 import { releaseClaim, selfCheck, selfCheckText } from './finish-release.ts';
 import type { SelfCheck } from './finish-release.ts';
 import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
@@ -176,7 +177,7 @@ function notClean(c: CloseInput, held: Held, check: SelfCheck): Op<Released, Sta
     const step = await ctx.use(
       roundOrFail(c.d, c.slot, held.run, {
         cause: 'release-not-clean',
-        lines: ['The worktree is not clean: commit and push first, then write the result again.'],
+        lines: notCleanLines(check, held.run.worktree?.detached === true),
         files: [],
         effectsDone: held.run.effectsDone,
       }),

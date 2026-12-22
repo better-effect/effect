@@ -86,7 +86,7 @@ function traceOf(bench: FinishBench): string {
   return bodies(bench).find((body) => body.startsWith('TRACE')) ?? '';
 }
 
-describe('finish self-check: unit tests generated from this BDD description: Given a run whose worktree is not clean and a self-check that prints its report on stderr, When the finish reads the check, Then the trace names the real reasons and never an empty list (FSC-01, FSC-02, FSC-03); Given a result that moves the item back to plan for a plan gap, When the worktree is not clean, Then the claim is released, the worktree stays and the trace names the count of files (FSC-10, FSC-11); Given a hand-off forward or a done result with a tree that is not clean, When the claim is released, Then the release is refused and the model gets a follow-up (FSC-12, FSC-13, FSC-14)', () => {
+describe('finish self-check: unit tests generated from this BDD description: Given a run whose worktree is not clean and a self-check that prints its report on stderr, When the finish reads the check, Then the trace names the real reasons and never an empty list (FSC-01, FSC-02, FSC-03), and only the lines of the report with its known shapes count, so a node warning or a stack line is no reason (FSC-04, FSC-05); Given a result that moves the item back to plan for a plan gap, When the worktree is not clean, Then the claim is released, the worktree stays and the trace names the count of files (FSC-10, FSC-11); Given a hand-off forward or a done result with a tree that is not clean, When the claim is released, Then the release is refused and the model gets a follow-up (FSC-12, FSC-13, FSC-14)', () => {
   it('[FSC-01] the report that the self-check prints on stderr gives the reasons of the trace line (valid)', async () => {
     const seed: FinishSeed = {
       state: 'plan',
@@ -131,6 +131,51 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
     expect(traceOf(bench)).toContain(
       'self-check: not clean: the self-check exited 3 and printed nothing',
     );
+  });
+
+  it('[FSC-04] a node warning, a stack line and other text around the report never become a reason, and a path counts only below the files line (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      run: { gateRounds: 3 },
+      rules: [
+        selfRule({
+          code: 1,
+          stdout: 'compiling the report\n    at somewhere (file.js:1:1)',
+          stderr: [
+            '(node:123) ExperimentalWarning: type stripping is an experimental feature',
+            '    at emitWarning (node:internal/process/warning:1:1)',
+            'worker-report: not clean (/work/wt)',
+            '  git: a rebase is in progress',
+            '  commits not pushed: 1',
+            '  files not committed: 1',
+            '    a.ts',
+            '(Use `node --trace-warnings ...` to show where the warning was created)',
+          ].join('\n'),
+        }),
+      ],
+    };
+    const { bench } = await finished(seed, '');
+    expect(traceOf(bench)).toContain(
+      'self-check: not clean: git: a rebase is in progress; commits not pushed: 1; files not committed: 1; a.ts',
+    );
+    expect(traceOf(bench)).not.toContain('ExperimentalWarning');
+    expect(traceOf(bench)).not.toContain('somewhere');
+  });
+
+  it('[FSC-05] a failed self-check whose output has no line of the report names its exit code, and the follow-up for it still asks to commit and push (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      rules: [selfRule({ code: 1, stderr: '(node:1) Warning: something odd' })],
+    };
+    const { bench, end } = await finished(seed, '');
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(bench.followUps[0]?.lines).toStrictEqual([
+      'The worktree is not clean: commit and push first, then write the result again.',
+    ]);
   });
 
   it('[FSC-10] a plan gap that moves the item back to plan releases the claim with a tree that is not clean, keeps the worktree and names the count of files (valid)', async () => {

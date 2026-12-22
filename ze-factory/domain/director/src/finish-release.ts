@@ -8,21 +8,86 @@ import type { FinishDeps } from './finish-types.ts';
 import { parseMarker, releasedLine } from '@better-effect/zf-process-rules';
 import { patchSlot } from '@better-effect/zf-state';
 
+export interface Unclean {
+  readonly files: number;
+  readonly unpushed: number;
+  readonly broken: boolean;
+  readonly paths: readonly string[];
+}
+
 export type SelfCheck =
   | { readonly kind: 'clean' }
   | { readonly kind: 'no-worktree' }
-  | { readonly kind: 'not-clean'; readonly lines: readonly string[] }
+  | {
+      readonly kind: 'not-clean';
+      readonly lines: readonly string[];
+      readonly unclean: Unclean | undefined;
+    }
   | { readonly kind: 'could-not-run'; readonly lines: readonly string[] };
 
 const SELF_ARG = '--self';
+const TRACKED_ARG = '--tracked-only';
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
-const NOT_CLEAN = 'worker-report: not clean';
 const NOT_READY: readonly string[] = Object.freeze(['not-clean', 'could-not-run']);
 const CLEAN_REASONS: readonly ReleaseReason[] = Object.freeze(['done', 'handoff']);
+const REVIEW_STAGES: readonly string[] = Object.freeze(['red-review', 'code-review']);
+const NOTE = Object.freeze(/^worker-report: (?!not clean\b|clean\b)\S/u);
+const BROKEN = Object.freeze(/^ {2}git: \S/u);
+const UNPUSHED = Object.freeze(/^ {2}commits not pushed: (\d+)$/u);
+const FILES = Object.freeze(/^ {2}files not committed: (\d+)$/u);
+const PATH = Object.freeze(/^ {4}\S/u);
 
-function selfCommand(d: FinishDeps): readonly string[] {
+export function needsClean(reason: ReleaseReason | undefined): boolean {
+  return reason !== undefined && CLEAN_REASONS.includes(reason);
+}
+
+export function isReviewStage(state: string): boolean {
+  return REVIEW_STAGES.includes(state);
+}
+
+function selfCommand(d: FinishDeps, run: RunRecord): readonly string[] {
   const [program = 'node', ...rest] = d.selfCheckCommand;
-  return [program, SOURCE_CONDITION, ...rest, SELF_ARG];
+  const tracked = isReviewStage(run.state) ? [TRACKED_ARG] : [];
+  return [program, SOURCE_CONDITION, ...rest, SELF_ARG, ...tracked];
+}
+
+function countOf(pattern: RegExp, lines: readonly string[]): number | undefined {
+  const found = lines.map((line) => pattern.exec(line)?.[1]).find((text) => text !== undefined);
+  return found === undefined ? undefined : Number(found);
+}
+
+function reportLines(text: string): readonly string[] {
+  const kept: string[] = [];
+  let listing = false;
+  for (const line of text.split(/\r?\n/u)) {
+    const known = NOTE.test(line) || BROKEN.test(line) || UNPUSHED.test(line) || FILES.test(line);
+    if (known || (listing && PATH.test(line))) kept.push(line);
+    listing = FILES.test(line) || (listing && PATH.test(line));
+  }
+  return kept;
+}
+
+function uncleanOf(raw: readonly string[]): Unclean | undefined {
+  const files = countOf(FILES, raw);
+  const unpushed = countOf(UNPUSHED, raw);
+  const broken = raw.some((line) => BROKEN.test(line));
+  if (files === undefined && unpushed === undefined && !broken) return undefined;
+  return {
+    files: files ?? 0,
+    unpushed: unpushed ?? 0,
+    broken,
+    paths: raw.filter((line) => PATH.test(line)).map((line) => line.trim()),
+  };
+}
+
+function notCleanOf(code: number, stdout: string, stderr: string): SelfCheck {
+  const raw = reportLines(`${stdout}\n${stderr}`);
+  const lines = raw.map((line) => line.trim());
+  return {
+    kind: 'not-clean',
+    lines: lines.length > 0 ? lines : [`the self-check exited ${String(code)} and printed nothing`],
+    unclean: uncleanOf(raw),
+  };
 }
 
 export function selfCheck(d: FinishDeps, run: RunRecord): Op<SelfCheck> {
@@ -33,23 +98,13 @@ export function selfCheck(d: FinishDeps, run: RunRecord): Op<SelfCheck> {
     if (listed.kind === 'ok' && !listed.value.some((entry) => entry.path === path)) {
       return { kind: 'no-worktree' };
     }
-    const [command = 'node', ...args] = selfCommand(d);
+    const [command = 'node', ...args] = selfCommand(d, run);
     const ran = await ctx.use(attempt(d.exec({ command, args, cwd: path, timeout: 120_000 })));
     if (ran.kind === 'failed') {
       return { kind: 'could-not-run', lines: [`self-check could not run: ${ran.error.message}`] };
     }
     if (ran.value.code === 0) return { kind: 'clean' };
-    const lines = `${ran.value.stdout}\n${ran.value.stderr}`
-      .split(/\r?\n/u)
-      .filter((line) => line.trim() !== '' && !line.startsWith(NOT_CLEAN))
-      .map((line) => line.trim());
-    return {
-      kind: 'not-clean',
-      lines:
-        lines.length > 0
-          ? lines
-          : [`the self-check exited ${String(ran.value.code)} and printed nothing`],
-    };
+    return notCleanOf(ran.value.code, ran.value.stdout, ran.value.stderr);
   });
 }
 
@@ -142,7 +197,7 @@ export function releaseClaim(
   allowUnclean = false,
 ): Op<ReleaseOutcome, StateError> {
   return op<{ errors: StateError }>('release-claim')(async (ctx) => {
-    if (!allowUnclean && CLEAN_REASONS.includes(reason)) {
+    if (!allowUnclean && needsClean(reason)) {
       const check = await ctx.use(selfCheck(d, run));
       if (NOT_READY.includes(check.kind)) return 'not-clean';
     }
