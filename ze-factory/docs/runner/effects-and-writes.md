@@ -178,3 +178,22 @@ The runner writes each effect with these calls. A worker session never runs them
 
 - `push-branch`: `git push origin issue-<n>` The runner pushes with the hook switched off, after its gates, and then reads the remote head.
 - `clear-item-attempts`: `D="$(git rev-parse --path-format=absolute --git-common-dir)/ai-sdlc-failures" && rm -f "$D/attempts/<n>."*` It clears the count of each operation of issue <n>.
+
+## The outcome of a run after a failure class
+
+`ai-sdlc/common-knowledge/failures/failure-classes.md` gives each class its retry budget and the recovery of a call. These lines are the part that sets the outcome of a run. A single-job pass holds no claim, so it skips the ownership and release parts.
+
+- `ownership-lost`: the outcome is `ownership-lost` at once, and for good. The runner pushes nothing and writes nothing more to the item. The run never takes the item back, also when a later read shows no other owner. The remote that refuses a claim create because the ref exists gives the same class.
+- `rate-limited`, used up: the runner keeps the claim and its worktree, writes the `retry` line in the trace note, and ends the run. The lease or the next run of the slot continues the item. A rate limit never makes the outcome `blocked`, never asks a person and never stops the slot.
+- `permission-denied`: no retry. The outcome is `blocked`. The runner releases as it does for a call that only a person makes: it posts the owner question with the denied action and its response, and adds the label `tracker.labels:waiting-on-a-person`. When the denied call is the release itself, the run ends with no write, as `outage` used up says.
+- `invalid-transition`: no retry. The runner verifies the ownership with a read. Ownership lost: as `ownership-lost`. Otherwise the outcome is `failed`: it releases with the reason `stopped` and writes a `stop` line that names the write and its response.
+- `stale`, used up: the outcome is `failed`, and the runner releases with the reason `stopped`.
+- `outage`: before a write, the runner verifies the ownership first. Used up: when the tracker takes writes and the ownership is verified, the outcome is `blocked`: it releases with the reason `blocked`, and names the scope and the class in the marker. Otherwise the outcome is `failed` with no write: it posts nothing on the item, keeps the worktree, and lets the lease end.
+- `ambiguous-write`: before a new attempt of a write that is not there, the runner verifies the ownership.
+- A write that waited for the outage breaker is never sent again by itself. Before it, the runner verifies the ownership of the item, as the section "Ownership before each write" says. A run that waited for the breaker and finds that its ownership is lost does not write. Its outcome is `ownership-lost`. Sample: a run that holds an unsent `GREEN READY` post reads its claim marker first, then checks the comments for its marker, and only then posts it.
+
+## The recovery of a lost queue request
+
+- After a lost response of the queue request, the runner reads `tracker.queueState` before any second request. The entry is set and the head is the approved commit: the queue step is done. It posts the queued marker when it is missing, and goes on.
+- No entry, the head is the approved commit, and no add to the queue after the attempt start: the runner requests again within the budget.
+- The head is another commit: the runner does not queue again. It starts the merge route again at its first line, so that `merge-new-head` decides.
