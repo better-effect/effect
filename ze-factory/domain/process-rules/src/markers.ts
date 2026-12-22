@@ -276,7 +276,7 @@ export function releasedLine(fields: ReleasedFields): string {
   return `RELEASED stage=${fields.stage} worker=${fields.worker} lease-until=${fields.leaseUntil} reason=${fields.reason} run=${fields.run ?? NONE}`;
 }
 
-export function stopOrderIn(body: string, prefix: string): string | undefined {
+function stopOrderIn(body: string, prefix: string): string | undefined {
   for (const match of body.matchAll(/^STOP CONTRIBUTE(?:[ \t]+(\S+))?[ \t]*\r?$/gmu)) {
     if (match[1] === undefined || match[1] === prefix) return match[0].trim();
   }

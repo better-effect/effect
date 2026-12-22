@@ -22,7 +22,6 @@ import {
   releasedLine,
   sortRef,
   startLine,
-  stopOrderIn,
   stopOrderOf,
   traceText,
 } from '../src/markers.ts';
@@ -243,10 +242,12 @@ describe('markers: unit tests generated from this BDD description: Given marker 
   });
 
   it('[ADMK-09] STOP CONTRIBUTE mbp matches the prefix mbp and not the prefix mb', () => {
-    expect(stopOrderIn('note\nSTOP CONTRIBUTE mbp\n', 'mbp')).toBe('STOP CONTRIBUTE mbp');
-    expect(stopOrderIn('STOP CONTRIBUTE mbp', 'mb')).toBeUndefined();
-    expect(stopOrderIn('STOP CONTRIBUTE', 'mb')).toBe('STOP CONTRIBUTE');
-    expect(stopOrderIn('please STOP CONTRIBUTE', 'mb')).toBeUndefined();
+    const order = (body: string, prefix: string): string | undefined =>
+      stopOrderOf([{ body, trusted: true }], prefix);
+    expect(order('note\nSTOP CONTRIBUTE mbp\n', 'mbp')).toBe('STOP CONTRIBUTE mbp');
+    expect(order('STOP CONTRIBUTE mbp', 'mb')).toBeUndefined();
+    expect(order('STOP CONTRIBUTE', 'mb')).toBe('STOP CONTRIBUTE');
+    expect(order('please STOP CONTRIBUTE', 'mb')).toBeUndefined();
   });
 
   it('[ADMK-50] stopOrderOf gives the first stop order of the trusted comments, oldest first, for the prefix or for all (valid)', () => {

@@ -57,7 +57,6 @@ export {
   pausedRoundsOf,
   releasedLine,
   sortRef,
-  stopOrderIn,
   stopOrderOf,
   traceText,
 } from './markers.ts';
