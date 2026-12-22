@@ -27,6 +27,12 @@ const UNREACHABLE_TEXT: Readonly<RegExp> = Object.freeze(/ENOTFOUND|ECONNREFUSED
 const LOST_ANSWER_TEXT: Readonly<RegExp> = Object.freeze(
   /timed out|connection reset|TLS handshake|ETIMEDOUT|ECONNRESET/iu,
 );
+const GRAPHQL_REFUSED_TEXT: Readonly<RegExp> = Object.freeze(
+  /"type"\s*:\s*"(?:NOT_FOUND|UNPROCESSABLE)"|Could not resolve to an? /u,
+);
+const GRAPHQL_FORBIDDEN_TEXT: Readonly<RegExp> = Object.freeze(
+  /"type"\s*:\s*"FORBIDDEN"|Resource not accessible by integration/u,
+);
 const RUN_LINK: Readonly<RegExp> = Object.freeze(/\/runs\/(\d+)/u);
 const SERVER_ERROR_FIRST = 500;
 const SERVER_ERROR_LAST = 599;
@@ -77,6 +83,8 @@ function byText(text: string, write: boolean): FailureClass {
   if (RATE_LIMIT_TEXT.test(text)) return 'rate-limited';
   if (UNREACHABLE_TEXT.test(text)) return 'outage';
   if (LOST_ANSWER_TEXT.test(text)) return lostAnswer(write);
+  if (GRAPHQL_FORBIDDEN_TEXT.test(text)) return 'permission-denied';
+  if (write && GRAPHQL_REFUSED_TEXT.test(text)) return 'invalid-transition';
   return write ? 'ambiguous-write' : 'unrecognized';
 }
 

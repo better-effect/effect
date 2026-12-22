@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { TrackerError } from '@better-effect/zf-model';
-import { githubIssues, githubPullRequests } from '../src/index.ts';
+import { classOf, githubIssues, githubPullRequests } from '../src/index.ts';
 import type { GhRun } from '../src/index.ts';
 
 const REPOSITORY = 'octo/repo';
@@ -234,5 +234,46 @@ describe('github review thread calls: unit tests generated from this BDD descrip
     expect(await settled(port.reviewThreads(9))).toBe(lost);
     expect(await settled(port.convertToDraft(9))).toBe(lost);
     expect(await settled(githubIssues(context(run)).bodyHistory(7))).toBe(lost);
+  });
+
+  it('[ADTH-10] a GraphQL answer with no HTTP status is classed by its error type: a NOT_FOUND or UNPROCESSABLE write is an invalid transition and a FORBIDDEN is a permission denied (valid)', () => {
+    const answer = (type: string, message: string) => ({
+      code: 1,
+      stdout: `{"data":{"resolveReviewThread":null},"errors":[{"type":"${type}","message":"${message}"}]}`,
+      stderr: `gh: ${message}`,
+    });
+    expect(classOf(answer('NOT_FOUND', 'Could not resolve to a node'), true)).toBe(
+      'invalid-transition',
+    );
+    expect(classOf(answer('UNPROCESSABLE', 'Pull request is in draft state'), true)).toBe(
+      'invalid-transition',
+    );
+    expect(classOf(answer('FORBIDDEN', 'Resource not accessible by integration'), true)).toBe(
+      'permission-denied',
+    );
+    expect(classOf(answer('FORBIDDEN', 'Resource not accessible by integration'), false)).toBe(
+      'permission-denied',
+    );
+  });
+
+  it('[ADTH-11] the message of the error alone decides when the answer has no type, and a read of a missing node stays unrecognized (invalid)', () => {
+    const text = (stderr: string) => ({ code: 1, stdout: '', stderr });
+    expect(
+      classOf(text('gh: Could not resolve to a PullRequest with the number of 9.'), true),
+    ).toBe('invalid-transition');
+    expect(
+      classOf(text('gh: Could not resolve to a PullRequest with the number of 9.'), false),
+    ).toBe('unrecognized');
+  });
+
+  it('[ADTH-12] an error type that is not known keeps the old classes, ambiguous for a write and unrecognized for a read, and a rate limit stays a rate limit (exceptional)', () => {
+    const answer = (type: string, message: string) => ({
+      code: 1,
+      stdout: `{"errors":[{"type":"${type}","message":"${message}"}]}`,
+      stderr: `gh: ${message}`,
+    });
+    expect(classOf(answer('INTERNAL', 'Something went wrong'), true)).toBe('ambiguous-write');
+    expect(classOf(answer('INTERNAL', 'Something went wrong'), false)).toBe('unrecognized');
+    expect(classOf(answer('RATE_LIMITED', 'API rate limit exceeded'), true)).toBe('rate-limited');
   });
 });
