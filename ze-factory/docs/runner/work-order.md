@@ -23,6 +23,7 @@ The runner reads the tracker before it writes the order, and it saves each read 
 
 - The runner lists the failed checks of the PR and reads the log of each failed job, except the checks `Verdict`, `CI` and `review/verdict`. Each log goes to `failed-logs/<run>.log`, cut to its last lines.
 - It reads the blockers of the issue into `dependencies.json`.
+- Every run but decide gets `pull.json` and `branch.md`. `pull.json` holds `found` true with the number, state, draft flag, branch and head of the PR of the issue branch, or `found` false with `searchedAt` (the time of the snapshot) and the `endedPull` when a PR ended. `branch.md` holds the pushed head of the remote branch, the commits ahead of and behind `origin/main` (`countCommits`), the commits (at most 50, then a count of the rest) and the changed files, or says that no remote branch exists, or why a git read failed. The code is `ze-factory/domain/work-order/src/branch-inputs.ts`. A failed git read never stops the order.
 - It reads the newest question number into `next-question.json` (`newest`, `next`). When the read fails, the file holds `error` and the run goes on.
 - It reads all comments of the issue, and all comments and reviews of the PR, on all pages. The files `issue-comments.json`, `pr-comments.json`, `pr-reviews.json` and `pr-review-comments.json` hold them.
 - It reads the merge state of the PR into `pr.json` (`mergeState`).

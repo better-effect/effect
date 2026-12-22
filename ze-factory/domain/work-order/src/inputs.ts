@@ -20,6 +20,15 @@ import { cutJSONList, cutNote, cutTail, LIST_NOTE, shortened } from './input-cut
 import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import { HISTORY_FILE, HISTORY_WHAT, THREADS_FILE, THREADS_WHAT } from './thread-inputs.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT } from './next-question.ts';
+import {
+  BRANCH_FILE,
+  BRANCH_WHAT,
+  PULL_FILE,
+  PULL_WHAT,
+  branchText,
+  pullText,
+} from './branch-inputs.ts';
+import type { BranchFacts } from './branch-inputs.ts';
 
 export interface TransitionRowView extends TransitionRow {
   readonly text?: string;
@@ -46,6 +55,7 @@ export interface InputFacts {
   readonly nextQuestion?: string | undefined;
   readonly threads?: string | undefined;
   readonly history?: string | undefined;
+  readonly branch?: BranchFacts | undefined;
 }
 export const INPUTS_FOLDER = 'inputs';
 const JSON_INDENT = 2;
@@ -208,6 +218,13 @@ function transitionsFile(state: WorkState, rows: readonly TransitionRowView[]): 
   );
 }
 
+function branchFiles(facts: InputFacts): readonly InputFile[] {
+  const branch = facts.branch;
+  const own = facts.snapshot.pull?.branch ?? '';
+  const pull = file(PULL_FILE, PULL_WHAT, pullText(facts.snapshot, branch?.branch ?? own));
+  return branch === undefined ? [pull] : [pull, file(BRANCH_FILE, BRANCH_WHAT, branchText(branch))];
+}
+
 export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   const { state, snapshot } = facts;
   const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
@@ -231,6 +248,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     deps,
     ...linked,
     ...history,
+    ...branchFiles(facts),
     ...pullFiles(snapshot),
     ...threads,
     ...logs,

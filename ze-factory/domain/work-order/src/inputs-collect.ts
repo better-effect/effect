@@ -15,6 +15,7 @@ import { failedRuns, inputFilesOf } from './inputs.ts';
 import type { DiffRead, InputFile, TransitionRowView } from './inputs.ts';
 import { linkedIssuesText } from './linked-issues.ts';
 import { nextQuestionText } from './next-question.ts';
+import { readBranch } from './branch-inputs.ts';
 import { groupFacts, removedAtOf } from './queue-group.ts';
 import type { GroupFacts } from './queue-group.ts';
 import { historyText, threadsText, wantsHistory, wantsThreads } from './thread-inputs.ts';
@@ -114,6 +115,9 @@ export function collectInputs(
   return op('collect-inputs')(async (ctx) => {
     const { failedLogs, group } = await ctx.use(readLogs(tracker, input));
     const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
+    const files = diff?.kind === 'diff' ? diff.files : [];
+    const branch =
+      input.state === 'decide' ? undefined : await ctx.use(readBranch(git, input, files));
     const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
     const nextQuestion = await ctx.use(nextQuestionText(tracker, input.questionQueue));
     const pull = input.snapshot.pull?.number;
@@ -127,6 +131,7 @@ export function collectInputs(
       ...input,
       failedLogs,
       diff,
+      branch,
       group,
       linked,
       nextQuestion,

@@ -40,6 +40,8 @@ const NAMES_CODE = [
   'claim-markers.txt',
   'dependencies.json',
   'body-history.json',
+  'pull.json',
+  'branch.md',
   'pr.json',
   'pr-comments.json',
   'pr-reviews.json',
@@ -135,6 +137,8 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       'claim-markers.txt',
       'dependencies.json',
       'body-history.json',
+      'pull.json',
+      'branch.md',
       'next-question.json',
       'transitions.md',
     ]);
