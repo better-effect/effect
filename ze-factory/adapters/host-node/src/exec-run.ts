@@ -10,11 +10,14 @@ export const EXEC_OUTPUT_LIMIT = 268_435_456;
 export const EXEC_COLOR_OFF = 'FORCE_COLOR';
 export const EXEC_COLOR_CLASH = 'NO_COLOR';
 export const STOP_POLL_MS = 100;
+export const PIPE_GRACE_MS = 500;
+const PIPE_POLL_MS = 10;
 const MISSING_PROGRAM = 'ENOENT';
 
 export interface ExecHost {
   readonly spawn: (input: ExecInput, env: NodeJS.ProcessEnv) => ChildProcess;
   readonly append: (file: string, text: string) => void;
+  readonly signalGroup: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
 }
 
 interface Running {
@@ -24,6 +27,8 @@ interface Running {
   readonly grace: number;
   failure: ExecError | undefined;
   closed: boolean;
+  exited: boolean;
+  pipesClosed: boolean;
   killer: Promise<void> | undefined;
   bytes: number;
   stdout: string;
@@ -82,14 +87,25 @@ function stoppedFailure(input: ExecInput): ExecError {
   });
 }
 
+function groupGone(running: Running): boolean {
+  const pid = running.child.pid;
+  return pid === undefined || running.host.signalGroup(pid, 0) === 'gone';
+}
+
 async function killLater(running: Running): Promise<void> {
-  await DEFAULT_CLOCK.sleep(running.grace);
-  running.child.kill('SIGKILL');
+  for (let waited = 0; waited < running.grace; waited += STOP_POLL_MS) {
+    if (groupGone(running)) return;
+    await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
+  }
+  const pid = running.child.pid;
+  if (pid !== undefined && !groupGone(running)) running.host.signalGroup(pid, 'SIGKILL');
 }
 
 function stop(running: Running, failure: ExecError | undefined): void {
   running.failure ??= failure;
-  running.child.kill('SIGTERM');
+  if (running.killer !== undefined) return;
+  const pid = running.child.pid;
+  if (pid !== undefined && !running.exited) running.host.signalGroup(pid, 'SIGTERM');
   running.killer = killLater(running);
 }
 
@@ -111,11 +127,27 @@ function watch(running: Running, stream: Readable | null, which: 'stdout' | 'std
   });
 }
 
-async function closing(child: ChildProcess): Promise<number | null> {
+async function exiting(child: ChildProcess): Promise<number | null> {
   return new Promise<number | null>((resolve, reject) => {
     child.once('error', reject);
-    child.once('close', resolve);
+    child.once('exit', resolve);
   });
+}
+
+async function pipesDone(running: Running): Promise<void> {
+  for (let waited = 0; waited < PIPE_GRACE_MS && !running.pipesClosed; waited += PIPE_POLL_MS) {
+    await DEFAULT_CLOCK.sleep(PIPE_POLL_MS);
+  }
+  if (running.pipesClosed) return;
+  running.child.stdout?.destroy();
+  running.child.stderr?.destroy();
+}
+
+async function ending(running: Running): Promise<number | null> {
+  const code = await exiting(running.child);
+  running.exited = true;
+  await pipesDone(running);
+  return code;
 }
 
 function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: number): Running {
@@ -127,6 +159,8 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
     grace,
     failure: undefined,
     closed: false,
+    exited: false,
+    pipesClosed: false,
     killer: undefined,
     bytes: 0,
     stdout: '',
@@ -134,6 +168,12 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
   };
   watch(running, child.stdout, 'stdout');
   watch(running, child.stderr, 'stderr');
+  child.once('exit', () => {
+    running.exited = true;
+  });
+  child.once('close', () => {
+    running.pipesClosed = true;
+  });
   child.stdin?.on('error', () => undefined);
   child.stdin?.end(input.stdin ?? '');
   return running;
@@ -168,7 +208,8 @@ export async function runChild(
   signal.addEventListener('abort', onAbort, { once: true });
   const polling = input.abort === undefined ? undefined : pollStop(running, input.abort);
   try {
-    const code = await closing(running.child);
+    const code = await ending(running);
+    await running.killer;
     if (running.failure !== undefined) return await Promise.reject(running.failure);
     return { code: code ?? 1, stdout: running.stdout, stderr: running.stderr };
   } finally {
