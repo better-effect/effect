@@ -13,7 +13,8 @@ import {
   allowedEffectsOf as transitionEffectsOf,
 } from '@better-effect/zf-process-rules';
 import type { Claimed } from '@better-effect/zf-claims';
-import { nextFollowUpIndex, prepareOrder, writeFollowUp } from '../src/work-order.ts';
+import { prepareOrder } from '../src/work-order.ts';
+import { nextFollowUpIndex, writeFollowUp } from '../src/order-write.ts';
 import type { PrepareContext, Prepared } from '../src/work-order.ts';
 import { orderRulesOf, WRITE_FIRST_RULE, READ_ONLY_FIRST_RULE } from '../src/work-order-text.ts';
 import { parseWorkOrder } from '../src/work-order-schema.ts';

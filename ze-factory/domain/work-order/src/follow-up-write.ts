@@ -9,7 +9,7 @@ import type {
   RunRecord,
 } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
-import { writeFollowUp } from './work-order.ts';
+import { writeFollowUp } from './order-write.ts';
 
 export interface RoundFollowUp {
   readonly kind: 'gate' | 'refused';

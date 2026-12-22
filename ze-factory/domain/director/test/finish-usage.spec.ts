@@ -194,7 +194,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     expect(lines[3]).toBe('unpriced: codex-auto-review:40');
   });
 
-  it('[FIN-98] a reported usage is read once more after the late window and the trace is edited when the counts grew (exceptional)', async () => {
+  it('[FIN-101] a reported usage is read once more after the late window and the trace is edited when the counts grew (exceptional)', async () => {
     const grown = reportedUsage({ tokensIn: 200, tokensCached: 800, tokensOut: 50 }, 0.02, PRICE);
     const bench = await started(completedSeed({ usages: [REPORTED, grown] }));
     await runFinish(bench);
@@ -209,7 +209,7 @@ describe('finish usage: unit tests generated from this BDD description: Given a 
     expect(traces(bench)).toHaveLength(1);
   });
 
-  it('[FIN-99] a re-read with the same counts or a smaller report edits nothing, and a stop before the wait reads nothing (invalid)', async () => {
+  it('[FIN-102] a re-read with the same counts or a smaller report edits nothing, and a stop before the wait reads nothing (invalid)', async () => {
     const same = await started(completedSeed({ usages: [REPORTED, REPORTED] }));
     await runFinish(same);
     await rereadRun(same);

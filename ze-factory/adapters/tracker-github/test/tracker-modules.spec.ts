@@ -248,7 +248,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     ).toBe('failure:outage');
   });
 
-  it('[ADTG-34] the tracker port decodes trusted on the comments, the reviews and the review comments of a pull from the canned gh answers (valid)', async () => {
+  it('[ADTG-38] the tracker port decodes trusted on the comments, the reviews and the review comments of a pull from the canned gh answers (valid)', async () => {
     const line = (rows: readonly unknown[]) => rows.map((row) => JSON.stringify(row)).join('\n');
     const { run } = scripted([
       [
