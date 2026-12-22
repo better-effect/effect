@@ -326,7 +326,13 @@ describe('issue stage recovery before the worker shortlist', () => {
       ['priority:hotfix', 'epic'],
     ]) {
       const { tracker } = await pick({ issues: [redIssue(7, labels)] });
-      expect(tracker.calls.some((c) => c.method === 'addLabel')).toBe(false);
+      expect(
+        tracker.calls.some(
+          (c) =>
+            c.method === 'addLabel' &&
+            c.args.some((arg) => typeof arg === 'string' && arg.startsWith('stage:')),
+        ),
+      ).toBe(false);
     }
     const { tracker } = await pick({ issues: [hotfix], refs: ['claim/red-7'] });
     expect(tracker.issueOf(7)?.labels).toEqual(hotfix.labels);

@@ -29,24 +29,12 @@ import { mentionsDebt } from '../model/workflow.ts';
 import type { Catalog, Queue, ReadWorkspace, LocalTimer, Profile } from '../model/workflow.ts';
 
 const stages = Object.freeze(['decide', ...STAGE_ORDER]);
-function readVendorRules(): Op<readonly VendorRule[], BoardError> {
-  return airlock({
-    classify: (err) => new BoardError({ message: errorMessage(err) }),
-    retryOnError: false,
-  })(async (signal) => {
-    const config: unknown = JSON.parse(
-      await readFile(new URL('../../../../config/ze-factory.json', import.meta.url), {
-        encoding: 'utf8',
-        signal,
-      }),
-    );
-    const file = isRecord(config) ? config['modelsFile'] : undefined;
-    return typeof file === 'string'
-      ? vendorRulesFromFile(fileURLToPath(new URL(`../../../../../${file}`, import.meta.url)))
-      : [];
-  });
+interface Setup {
+  readonly routes: Catalog['routes'];
+  readonly vendors: readonly VendorRule[];
 }
-function readRules(): Op<Catalog['routes'], BoardError> {
+
+function readSetup(): Op<Setup, BoardError> {
   return airlock({
     classify: (err) => new BoardError({ message: errorMessage(err) }),
     retryOnError: false,
@@ -57,8 +45,16 @@ function readRules(): Op<Catalog['routes'], BoardError> {
         signal,
       }),
     );
-    if (!isRecord(config) || typeof config['processFolder'] !== 'string') return {};
+    if (!isRecord(config) || typeof config['processFolder'] !== 'string')
+      return { routes: {}, vendors: [] };
     const folder = config['processFolder'];
+    const modelsFile = config['modelsFile'];
+    const vendors =
+      typeof modelsFile === 'string'
+        ? vendorRulesFromFile(
+            fileURLToPath(new URL(`../../../../../${modelsFile}`, import.meta.url)),
+          )
+        : [];
     const entries = await Promise.all(
       [
         ...STAGE_ORDER,
@@ -86,7 +82,7 @@ function readRules(): Op<Catalog['routes'], BoardError> {
         return [name, rules] as const;
       }),
     );
-    return Object.fromEntries(entries);
+    return { routes: Object.fromEntries(entries), vendors };
   });
 }
 
@@ -110,15 +106,14 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
     classify: (err) => new BoardError({ message: errorMessage(err) }),
     retryOnError: false,
   })(async () => {
-    const rules = await run(readRules());
-    const routes = rules.kind === 'ok' ? rules.value : {};
+    const setup = await run(readSetup());
+    const routes = setup.kind === 'ok' ? setup.value.routes : {};
+    const vendors = setup.kind === 'ok' ? setup.value.vendors : [];
     const load = async () => {
       const ports = trackerSources();
       const result = await run(ports.board(BOARD_CONFIG.repo));
       if (result.kind !== 'ok') return undefined;
       const board = result.value;
-      const vendorRead = await run(readVendorRules());
-      const vendors = vendorRead.kind === 'ok' ? vendorRead.value : [];
       const details = ports.details(BOARD_CONFIG.repo);
       const project = async (profiles?: readonly Profile[]): Promise<Catalog | undefined> => {
         const workers = profiles?.map(({ id, model }) => ({
@@ -189,8 +184,6 @@ export function workspaceReader(): Op<ReadWorkspace, BoardError> {
     ): Promise<Queue | undefined> => {
       const data = await snapshot();
       if (!data) return undefined;
-      const vendorRead = await run(readVendorRules());
-      const vendors = vendorRead.kind === 'ok' ? vendorRead.value : [];
       const profile = {
         id: worker,
         model,

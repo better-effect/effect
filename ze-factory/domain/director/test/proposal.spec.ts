@@ -91,6 +91,10 @@ describe('Director verification of proposed code', () => {
         ...b.deps.git,
         head: () => async () =>
           Promise.resolve(ok(b.exec.calls.some((c) => c.args[0] === 'commit') ? after : base)),
+        countCommits: (cwd: string, range: string) =>
+          range.includes('..origin/issue-')
+            ? async () => Promise.resolve(ok(0))
+            : b.deps.git.countCommits(cwd, range),
       },
     };
     expect(await runFinish({ ...b, deps })).toMatchObject({ kind: 'follow-up' });
@@ -108,6 +112,10 @@ describe('Director verification of proposed code', () => {
         ...b.deps.git,
         head: () => async () =>
           Promise.resolve(ok(b.exec.calls.some((c) => c.args[0] === 'commit') ? after : base)),
+        countCommits: (cwd: string, range: string) =>
+          range.includes('..origin/issue-')
+            ? async () => Promise.resolve(ok(0))
+            : b.deps.git.countCommits(cwd, range),
       },
     };
     const end = await runFinish({ ...b, deps });

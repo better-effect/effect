@@ -52,12 +52,15 @@ function comment(id: number, issueNumber: number, body: string, createdAt: strin
 }
 
 function claim(id: number, issueNumber: number, leaseUntil: string): BoardComment {
-  return comment(
-    id,
-    issueNumber,
-    `CLAIM stage=green worker=valorkin/mac/hd-worker-1 model=gpt-6-luna lease-until=${leaseUntil} step=in-green head=none run=valorkin/mac/hd-worker-1@20261221T173253Z`,
-    '2026-12-21T17:32:53Z',
-  );
+  return {
+    ...comment(
+      id,
+      issueNumber,
+      `CLAIM stage=green worker=valorkin/mac/hd-worker-1 model=gpt-6-luna lease-until=${leaseUntil} step=in-green head=none run=valorkin/mac/hd-worker-1@20261221T173253Z`,
+      '2026-12-21T17:32:53Z',
+    ),
+    updatedAt: '2026-12-21T18:40:00Z',
+  };
 }
 
 function checksOf(state: CheckState, count: number): PullFacts['checks'] {
