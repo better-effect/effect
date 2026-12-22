@@ -154,6 +154,10 @@ export function rowRules(): readonly RowRule[] {
       { reason: 'handoff' },
     ),
     rowOf('merge-queue', ['merge'], ['same'], all('queued'), { reason: 'waiting' }),
+    rowOf('merge-owner', ['merge'], ['same'], all('ready-for-owner-merge'), {
+      reason: 'waiting',
+      labels: ['wait:owner'],
+    }),
     rowOf(
       'stop-frozen-line-missing',
       ['green', 'code-review', 'merge'],
