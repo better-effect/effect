@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE } from '@better-effect/zf-model';
-import type { EffectKind, StateError } from '@better-effect/zf-model';
+import type { EffectKind, ResultEffect, StateError } from '@better-effect/zf-model';
 import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
@@ -163,6 +163,10 @@ function refusedStep(
   });
 }
 
+function movedBefore(effects: readonly ResultEffect[], index: number): boolean {
+  return effects.slice(0, index).some((effect) => MOVING.includes(effect.kind));
+}
+
 function endOf(
   a: ActInput,
   held: Held,
@@ -183,12 +187,19 @@ function endOf(
             releaseReason: 'blocked',
             cause: end.cause,
             retry: end.retry,
+            moved: movedBefore(a.result.effects, end.index),
           }),
         };
       case 'kept':
         return {
           kind: 'ending',
-          ending: endingOf({ outcome: 'paused', cause: end.cause, retry: end.retry, kept: true }),
+          ending: endingOf({
+            outcome: 'paused',
+            cause: end.cause,
+            retry: end.retry,
+            kept: true,
+            moved: movedBefore(a.result.effects, end.index),
+          }),
         };
       case 'failed':
       case 'failed-no-write':
@@ -196,6 +207,7 @@ function endOf(
         return {
           kind: 'ending',
           ending: endingOf({
+            moved: movedBefore(a.result.effects, end.index),
             outcome: 'failed',
             releaseReason: 'stopped',
             cause: end.cause,
