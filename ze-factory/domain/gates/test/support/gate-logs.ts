@@ -52,6 +52,10 @@ export function stubError(
   return { spec, title, message: STUB_MESSAGE, type, frame };
 }
 
+export function stubAtLoad(spec: string, frame: string): Failure {
+  return { spec, title: '', message: STUB_MESSAGE, type: 'NotImplemented', frame };
+}
+
 export function loadError(spec: string): Failure {
   return { spec, title: '', message: 'Cannot find module ./missing.ts' };
 }
@@ -61,7 +65,7 @@ export function timeout(spec = OUTSIDE_SPEC, title = '[RSG-01] the case (valid)'
 }
 
 export function assertion(spec: string, title = '[X-01] the case'): Failure {
-  return { spec, title, message: 'expected 1 to be 2' };
+  return { spec, title, message: 'expected 1 to be 2', type: 'AssertionError' };
 }
 
 function idOf(at: number): string {

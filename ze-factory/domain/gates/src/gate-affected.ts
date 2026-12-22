@@ -215,6 +215,16 @@ function judgementOf(g: Gate, report: FailureReport, expectedRed: boolean): Op<J
       ...(read.oldCases.length === 0
         ? []
         : [`existing cases that fail on a stub at RED: ${read.oldCases.join(', ')}`]),
+      ...(read.oldValues.length === 0
+        ? []
+        : [
+            `existing cases that fail at RED on a value, accepted because expectedRedFailures is true: ${read.oldValues.join(', ')}`,
+          ]),
+      ...(read.loadStubs.length === 0
+        ? []
+        : [
+            `RED specs that hit a stub of the change while they load: ${read.loadStubs.join(', ')}`,
+          ]),
       ...(accepted.length === 0
         ? []
         : [

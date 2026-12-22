@@ -5,7 +5,7 @@ import type { GateFinding } from '@better-effect/zf-model';
 import { changedFilesOf, projectRootsOf } from './gate-affected.ts';
 import { toolFault } from './gate-fault.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
-import { caseKeyOf, mainTextOf, oldCaseFault, redCaseOf, stubCase } from './gate-red-cases.ts';
+import { caseVerdictOf, mainTextOf } from './gate-red-cases.ts';
 import type { Place as CasePlace } from './gate-red-cases.ts';
 import type { ReportFailure, ReportRead } from './gate-rstest-report.ts';
 import { E2E_CONFIG, rstestRun } from './gate-rstest-run.ts';
@@ -116,12 +116,7 @@ interface Judged {
   readonly fault: string | undefined;
 }
 
-function loadFinding(failure: ReportFailure, repoPath: string): GateFinding {
-  const [line = 'no message'] = (failure.messages[0] ?? '').split('\n');
-  return findingOf(
-    `The RED spec ${repoPath} does not load: ${line.slice(0, 200)}. A compile error or a broken import is no RED failure.`,
-  );
-}
+const RED_KINDS: readonly string[] = Object.freeze(['red', 'load-stub', 'old-stub']);
 
 function judge(g: Gate, failures: readonly Failed[], place: CasePlace): Op<Judged> {
   return op('gate-red-proof-judge')(async (ctx) => {
@@ -135,12 +130,11 @@ function judge(g: Gate, failures: readonly Failed[], place: CasePlace): Op<Judge
         return { red, findings, fault };
       }
       const [first] = spec.cases;
-      const kind = first === undefined ? 'old-case' : redCaseOf(first, main);
-      if (kind === 'red') red += 1;
-      if (kind === 'load-error') findings.push(loadFinding(failure, repoPath));
-      if (kind === 'old-case' && first !== undefined) {
-        if (stubCase(first, spec, place)) red += 1;
-        else findings.push(findingOf(oldCaseFault(caseKeyOf(first.title ?? ''), repoPath)));
+      if (first === undefined) continue;
+      const verdict = caseVerdictOf(first, main, spec, place);
+      if (RED_KINDS.includes(verdict.kind)) red += 1;
+      if (verdict.kind === 'load-error' || verdict.kind === 'old-fault') {
+        findings.push(findingOf(verdict.text));
       }
     }
     return { red, findings, fault: undefined };

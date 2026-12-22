@@ -5,6 +5,7 @@ import {
   GRAPH,
   GRAPH_FILE,
   RSTEST_BIN,
+  assertion,
   reportOf,
   rerunRule,
   stubError,
@@ -26,7 +27,7 @@ function redRun(rule: NonNullable<Setup['rules']>, more: Partial<Setup> = {}): S
   };
 }
 
-describe('the RED proof: unit tests generated from this BDD description: Given a RED hand-off that expects failures and whose preflight shows none, When the gate runs the changed specs in their packages, Then one RED failure passes it (GRP-01), specs that pass on the stubs fail it (GRP-02), no changed spec fails it (GRP-03), a run with no report is a fault of the runner (GRP-04), a spec that no config runs fails it, also next to a spec that ran (GRP-05, GRP-08), a spec that passes next to a failing spec or is run alone is no finding (GRP-09, GRP-10), a spec that only the e2e config runs is retried with it (GRP-11), a plain reporter output is a fault of the runner (GRP-12) only old cases that fail with an assertion give no RED failure (GRP-06), and one old case that fails on a stub is the expected failure of a RED that changes existing cases only (GRP-13)', () => {
+describe('the RED proof: unit tests generated from this BDD description: Given a RED hand-off that expects failures and whose preflight shows none, When the gate runs the changed specs in their packages, Then one RED failure passes it (GRP-01), specs that pass on the stubs fail it (GRP-02), no changed spec fails it (GRP-03), a run with no report is a fault of the runner (GRP-04), a spec that no config runs fails it, also next to a spec that ran (GRP-05, GRP-08), a spec that passes next to a failing spec or is run alone is no finding (GRP-09, GRP-10), a spec that only the e2e config runs is retried with it (GRP-11), a plain reporter output is a fault of the runner (GRP-12), an old case that fails with another error than a stub or an assertion is a finding (GRP-06), an old case that fails with an assertion is accepted but gives no RED failure (GRP-14), and one old case that fails on a stub is the expected failure of a RED that changes existing cases only (GRP-13)', () => {
   it('[GRP-01] changed specs are run in their package and one stub failure passes the gate (valid)', async () => {
     const made = await gate(redRun([rerunRule([INSIDE], 'fail')]));
     expect(made.result.kind).toBe('pass');
@@ -176,17 +177,23 @@ describe('the RED proof: unit tests generated from this BDD description: Given a
     expect(result.kind === 'failed' ? result.cause : '').toContain('gate-tool-fault: preflight:');
   });
 
-  it('[GRP-06] changed specs whose only failures are old cases that fail with an assertion are a follow-up that names the old case (invalid)', async () => {
+  it('[GRP-06] a changed spec whose failing old case fails with another error than a stub or an assertion is a follow-up that names the old case and the exit (invalid)', async () => {
+    const broken = {
+      code: 1,
+      stdout: reportOf([stubError(INSIDE, '[X-01] old', 'tools/src/a.ts', 'TypeError')]),
+    };
     const { result } = await gate(
-      redRun([rerunRule([INSIDE], 'fail')], {
+      redRun([{ match: BASE, output: broken }], {
         git: {
-          diff: `${SPEC}\n`,
+          diff: `${SPEC}\ntools/src/a.ts\n`,
           files: { [`origin/main:${SPEC}`]: "it('[X-01] old', () => {});" },
         },
       }),
     );
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
-    expect(whyOf(result)).toContain('[X-01]');
+    expect(whyOf(result)).toBe(
+      `The existing case [X-01] of ${SPEC} fails with TypeError, which is no stub and no assertion. An old case may fail at RED on a stub of the plan, or on a value that a stub gives, and only then. Fix the change that breaks it.`,
+    );
   });
 
   it('[GRP-13] a RED that changes only existing cases and makes one fail on a stub passes: that case is the expected failure (valid)', async () => {
@@ -203,6 +210,21 @@ describe('the RED proof: unit tests generated from this BDD description: Given a
       }),
     );
     expect(result.kind).toBe('pass');
+  });
+
+  it('[GRP-14] an old case that fails with an assertion is accepted, but it is no RED failure: with no failing new case the gate still asks for one (invalid)', async () => {
+    const valued = { code: 1, stdout: reportOf([assertion(INSIDE, '[OLD-01] an old case')]) };
+    const { result } = await gate(
+      redRun([{ match: BASE, output: valued }], {
+        git: {
+          diff: `${SPEC}\n`,
+          files: { [`origin/main:${SPEC}`]: "it('[OLD-01] an old case', () => {});" },
+        },
+      }),
+    );
+    expect(whyOf(result)).toBe(
+      `The RED specs pass on the stubs or fail only in old cases: ${SPEC}. A RED case must fail on a stub of the plan.`,
+    );
   });
 
   it('[GRP-07] a RED run that does not expect failures does not run the proof (valid)', async () => {
