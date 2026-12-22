@@ -12,6 +12,7 @@ import type {
 import type { PushPlan } from '@better-effect/zf-effects';
 import type { Ending, FinishDeps, FinishResult } from './finish-types.ts';
 import { patchSlot } from '@better-effect/zf-state';
+import { RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 
 export interface Held {
   readonly slot: SlotRecord;
@@ -114,5 +115,16 @@ export function roundOrFail(
       }),
     );
     return { kind: 'out', value: { kind: 'follow-up', followUp } };
+  });
+}
+
+export function runnerFileOf(
+  d: FinishDeps,
+  runDir: string,
+  name: string,
+): Op<string | undefined, StateError> {
+  return op<{ errors: StateError }>('runner-file')(async (ctx) => {
+    const read = await ctx.use(d.files.readSafe(runDir, name, RUNNER_FILE_MAX));
+    return read.kind === 'text' ? read.text : undefined;
   });
 }

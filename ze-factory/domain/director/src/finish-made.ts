@@ -6,6 +6,7 @@ import { parseJson } from '@better-effect/tools-io';
 import { attempt } from '@better-effect/zf-model';
 import type { EffectKind, ResultFile, StateError, WorkOrder } from '@better-effect/zf-model';
 import { decodeResult } from '@better-effect/zf-work-order';
+import { runnerFileOf } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
 import type { FinishDeps, FinishRequest, MadeResult } from './finish-types.ts';
 
@@ -118,7 +119,7 @@ export function madeRequest(
       return r;
     }
     if (r.from !== 'result' || hasOrder) return r;
-    const text = await ctx.use(d.files.read(held.run.runDir, MADE_FILE));
+    const text = await ctx.use(runnerFileOf(d, held.run.runDir, MADE_FILE));
     const made = text === undefined ? undefined : madeOf(text, held.run.runId);
     return made === undefined ? r : { ...r, from: 'made', made };
   });

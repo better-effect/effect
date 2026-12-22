@@ -46,7 +46,14 @@ import {
   sampleSlot,
   sampleState,
 } from '@better-effect/zf-testkit';
-import type { FakeFiles, FakeGit, FakeLog, GitSeed, FakeTracker } from '@better-effect/zf-testkit';
+import type {
+  FakeFiles,
+  FakeGit,
+  FakeLog,
+  FilesSeed,
+  GitSeed,
+  FakeTracker,
+} from '@better-effect/zf-testkit';
 
 export const CLAIM_ID = 900;
 export const LOGIN = 'octo';
@@ -85,6 +92,11 @@ export interface BenchSeed {
   readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>>;
   readonly decisions?: Readonly<Record<number, string>>;
   readonly push?: PushPlan | 'none';
+  readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
+}
+
+function filesSeedOf(state: DirectorState, seed: BenchSeed): FilesSeed {
+  return seed.special === undefined ? { state } : { state, special: seed.special };
 }
 
 function pushPlanOf(seed: BenchSeed): { readonly push?: PushPlan } {
@@ -199,7 +211,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     ...base,
     slots: [sampleSlot({ phase: 'finishing', run: runRecord })],
   };
-  const files = fakeFiles({ state: initial });
+  const files = fakeFiles(filesSeedOf(initial, seed));
   const cell = stateCell(files.state, initial);
   const tracker = fakeTracker(
     {

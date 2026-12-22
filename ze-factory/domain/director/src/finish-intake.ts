@@ -9,7 +9,7 @@ import type {
   WorkState,
   StateError,
 } from '@better-effect/zf-model';
-import { endingOf, roundOrFail } from './finish-common.ts';
+import { endingOf, roundOrFail, runnerFileOf } from './finish-common.ts';
 import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
@@ -25,7 +25,7 @@ export type Intake =
 
 export function orderOf(d: FinishDeps, runDir: string): Op<WorkOrder | undefined, StateError> {
   return op<{ errors: StateError }>('read-order')(async (ctx) => {
-    const text = await ctx.use(d.files.read(runDir, RUN_FILES.order));
+    const text = await ctx.use(runnerFileOf(d, runDir, RUN_FILES.order));
     if (text === undefined) return undefined;
     const parsed = parseJson(text);
     return parsed.kind === 'ok' && isWorkOrder(parsed.value) ? parsed.value : undefined;
@@ -34,7 +34,7 @@ export function orderOf(d: FinishDeps, runDir: string): Op<WorkOrder | undefined
 
 function acceptedPrefix(d: FinishDeps, run: Held['run']): Op<readonly ResultEffect[], StateError> {
   return op<{ errors: StateError }>('accepted-prefix')(async (ctx) => {
-    const text = await ctx.use(d.files.read(run.runDir, ACCEPTED_FILE));
+    const text = await ctx.use(runnerFileOf(d, run.runDir, ACCEPTED_FILE));
     if (text === undefined) return [];
     const parsed = parseJson(text);
     const result = parsed.kind === 'ok' ? decodeResult(parsed.value) : undefined;
@@ -60,7 +60,7 @@ function madeResult(r: FinishRequest, run: Held['run']): ResultFile | undefined 
 
 function storedEnding(d: FinishDeps, held: Held): Op<Intake, StateError> {
   return op<{ errors: StateError }>('stored-ending')(async (ctx) => {
-    const text = await ctx.use(attempt(d.files.read(held.run.runDir, ENDING_FILE)));
+    const text = await ctx.use(attempt(runnerFileOf(d, held.run.runDir, ENDING_FILE)));
     const kept = storedEndingOf(text.kind === 'ok' ? text.value : undefined, held.run);
     return {
       kind: 'ending',

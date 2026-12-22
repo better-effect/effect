@@ -1,6 +1,6 @@
 import type { OrderInput, WorkOrder, WorkState } from '@better-effect/zf-model';
 import { baseCheckLine, ISSUE_FILE, MEASURE_INDEX } from './measure-kit.ts';
-import { BODY_MAX } from './result.ts';
+import { BODY_MAX } from './result-files.ts';
 import { allowedMarkersOf } from '@better-effect/zf-process-rules';
 import { RESUMED_FILE } from '@better-effect/zf-worktrees';
 import { threadLines } from './thread-lines.ts';

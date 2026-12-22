@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { panic, run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_ISSUE, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
@@ -31,7 +32,7 @@ async function started(seed: FinishSeed): Promise<FinishBench> {
   return bench;
 }
 
-describe('finish made resume: unit tests generated from this BDD description: Given a run that a person or the runner finishes with a result that no model wrote, When the finish crashes after the first effect and starts again from the result, Then the made result comes back from made.json, the done effect is skipped and one TRACE is posted (MAD-01); When the finish does not crash, Then it writes made.json and ends as before (MAD-02); Given a made.json of another run, Then it is ignored and the run ends work-order-missing (MAD-03)', () => {
+describe('finish made resume: unit tests generated from this BDD description: Given a run that a person or the runner finishes with a result that no model wrote, When the finish crashes after the first effect and starts again from the result, Then the made result comes back from made.json, the done effect is skipped and one TRACE is posted (MAD-01); When the finish does not crash, Then it writes made.json and ends as before (MAD-02); Given a made.json of another run, Then it is ignored and the run ends work-order-missing (MAD-03); Given a made.json or a work-order.json that is a link or a FIFO, Then the runner reads it as absent and the run ends work-order-missing (MAD-04, MAD-05)', () => {
   it('[MAD-01] a crash after effect 0 of a made result resumes from made.json at effect 1 and posts one TRACE (exceptional)', async () => {
     const bench = await started(SEED);
     let crashed = false;
@@ -80,5 +81,35 @@ describe('finish made resume: unit tests generated from this BDD description: Gi
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
     expect(traces(bench)[0]).toContain('cause: work-order-missing');
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toStrictEqual(['stage:decide']);
+  });
+
+  it('[MAD-04] a made.json that is a link is read as absent and the run ends work-order-missing (invalid)', async () => {
+    const seed: FinishSeed = {
+      ...SEED,
+      special: { [path.join(SAMPLE_RUN_DIR, MADE_FILE)]: 'link' },
+    };
+    const bench = await started(seed);
+    await run(
+      bench.files.runs.write(
+        SAMPLE_RUN_DIR,
+        MADE_FILE,
+        JSON.stringify({ version: 1, runId: SAMPLE_RUN, made: MADE }),
+      ),
+    );
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(traces(bench)[0]).toContain('cause: work-order-missing');
+  });
+
+  it('[MAD-05] a work-order.json that is a FIFO is read as absent and the run ends work-order-missing (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'decide',
+      labels: ['stage:decide'],
+      special: { [path.join(SAMPLE_RUN_DIR, 'work-order.json')]: 'fifo' },
+    };
+    const bench = await started(seed);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(traces(bench)[0]).toContain('cause: work-order-missing');
   });
 });

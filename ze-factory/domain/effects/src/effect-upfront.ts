@@ -128,7 +128,7 @@ function waits(p: Plan, index: number, placeholder: string): boolean {
 
 function bodyEnd(p: Plan, index: number, body: BodyRead): EffectEnd | 'later' | undefined {
   if (typeof body === 'string') return undefined;
-  if ('missing' in body) return unresolvedEnd(index, body);
+  if ('missing' in body || 'unsafe' in body) return unresolvedEnd(index, body);
   const stuck = body.unresolved.filter((placeholder) => !waits(p, index, placeholder));
   return stuck.length === 0 ? 'later' : unresolvedEnd(index, { unresolved: stuck });
 }

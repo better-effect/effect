@@ -4,8 +4,16 @@ export type { PrepareContext } from './order-build.ts';
 export { isWorkOrder, jobResultProblems } from './order-schema.ts';
 export { askedOf, requestFilesOf } from './request-kinds.ts';
 export type { Answered, InputRequest, RequestContext, RequestRun } from './request-kinds.ts';
-export { checkResult, decodeResult, problemsText, readResult, resolvedPathOf } from './result.ts';
-export type { FileFact, ResultContext, ResultProblem } from './result.ts';
+export { checkResult, decodeResult, problemsText, readResult } from './result.ts';
+export type { ResultContext, ResultProblem } from './result.ts';
+export {
+  BODY_MAX,
+  RESULT_FILE_MAX,
+  RUNNER_FILE_MAX,
+  refusalText,
+  resolvedPathOf,
+} from './result-files.ts';
+export type { FileFact } from './result-files.ts';
 export { REQUIRED_INPUTS, ROUTE_LINES, VERDICT_CHECK } from './route.ts';
 export type { NoModelRoute } from './route.ts';
 export { parseWorkOrder } from './work-order-schema.ts';

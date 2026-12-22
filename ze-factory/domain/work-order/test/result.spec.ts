@@ -4,22 +4,24 @@ import { isRecord } from '@better-effect/kernel/guards';
 import type { ResultEffect, ResultFile, ReleaseReason } from '@better-effect/zf-model';
 import { StateError, SCHEMA_KEYWORDS } from '@better-effect/zf-model';
 import type { RunFolderPort } from '@better-effect/zf-ports';
-import { BODY_MAX, checkResult, problemsText, readResult, RELEASE_PAIRS } from '../src/result.ts';
-import type { FileFact, ResultContext } from '../src/result.ts';
+import { checkResult, problemsText, readResult, RELEASE_PAIRS } from '../src/result.ts';
+import type { ResultContext } from '../src/result.ts';
+import { BODY_MAX } from '../src/result-files.ts';
+import type { FileFact } from '../src/result-files.ts';
 import { RESULT_SCHEMA } from '../src/result-schema.ts';
 import { fakeFiles, SAMPLE_RUN, SAMPLE_RUN_DIR, sampleResult } from '@better-effect/zf-testkit';
 
 const DIR = SAMPLE_RUN_DIR;
 const GREEN_KINDS = ['push', 'comment', 'swap-state-label', 'add-label', 'file-issue'] as const;
 
-function okFact(size = 100, real?: string): (file: string) => FileFact {
-  return (file) => ({ kind: 'ok', size, real: real ?? file });
+function okFact(size = 100): FileFact {
+  return { kind: 'ok', size };
 }
 
 function contextOf(patch: Partial<ResultContext> = {}, size = 100): ResultContext {
   const facts = new Map<string, FileFact>();
   for (const name of ['bodies/0.md', 'bodies/1.md', 'bodies/2.md']) {
-    facts.set(`${DIR}/${name}`, okFact(size)(`${DIR}/${name}`));
+    facts.set(`${DIR}/${name}`, okFact(size));
   }
   return {
     runId: SAMPLE_RUN,
@@ -210,12 +212,14 @@ describe('result: unit tests generated from this BDD description: Given the resu
     expect(problems[0]?.message).toBe('../x.md is outside the run folder');
   });
 
-  it('[RES-10] a body file that is a symlink out of bodies/ is refused', () => {
+  it('[RES-10] a body file that is a link is refused (invalid)', () => {
     const facts = new Map<string, FileFact>([
-      [`${DIR}/bodies/0.md`, okFact(10, '/etc/passwd')(`${DIR}/bodies/0.md`)],
+      [`${DIR}/bodies/0.md`, { kind: 'refused', why: 'link' }],
     ]);
     const problems = checkResult(resultOf(), contextOf({ facts }));
-    expect(problems[0]?.message).toBe('bodies/0.md leaves the run folder by a link');
+    expect(problems[0]?.message).toBe(
+      'bodies/0.md is a link: write a regular file in the run folder',
+    );
   });
 
   it('[RES-11] an empty body is refused', () => {
@@ -365,7 +369,7 @@ describe('result: unit tests generated from this BDD description: Given the resu
   it('[RES-25] a read that fails is a StateError', async () => {
     const broken: RunFolderPort = {
       ...fakeFiles().runs,
-      read: () => async () =>
+      readSafe: () => async () =>
         Promise.resolve(
           err(new StateError({ message: 'disk', file: 'result.json', problems: [] })),
         ),

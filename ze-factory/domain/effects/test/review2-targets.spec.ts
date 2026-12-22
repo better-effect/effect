@@ -22,7 +22,7 @@ const KINDS = [
 function contextOf(): ResultContext {
   const facts = new Map<string, FileFact>();
   for (const name of ['bodies/0.md', 'bodies/1.md']) {
-    facts.set(`${DIR}/${name}`, { kind: 'ok', size: 10, real: `${DIR}/${name}` });
+    facts.set(`${DIR}/${name}`, { kind: 'ok', size: 10 });
   }
   return {
     runId: SAMPLE_RUN,
