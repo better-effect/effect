@@ -15,6 +15,7 @@ import type { Exec, ExecInput } from '@better-effect/zf-ports';
 import { HARNESSES, probeHost } from '@better-effect/zf-registry';
 import { fakeClock, ok, run } from '@better-effect/kernel';
 import { makeLog } from '@better-effect/zf-state';
+import type { TrackerInput } from '@better-effect/zf-tracker-github';
 import { pluginsOf, selectFactories } from '../src/cli-harnesses.ts';
 import {
   boardInputOf,
@@ -188,8 +189,9 @@ describe('main wiring: unit tests generated from this BDD description: Given the
 
 describe('main wiring of the trusted logins: unit tests generated from this BDD description: Given the home, the main clone, the exec and the trusted logins of the config, When the start builds the input of the tracker and of the pick board, Then both inputs carry the trusted logins unchanged and the rest of the input keeps its present values', () => {
   it('[ZFC-10] trackerInputOf puts the trusted logins of the config into the tracker input (valid)', () => {
+    const remoteRefs: TrackerInput['remoteRefs'] = () => async () => Promise.resolve(ok([]));
     const input = trackerInputOf(
-      { home: '/home/octo/.better-effect', mainClone: '/work/effect', exec: REAL_EXEC },
+      { home: '/home/octo/.better-effect', remoteRefs, exec: REAL_EXEC },
       'octo/repo',
       ['octo-bot', 'dev2'],
     );
@@ -197,13 +199,12 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       repository: 'octo/repo',
       trustedLogins: ['octo-bot', 'dev2'],
       command: ['gh'],
-      git: ['git'],
-      mainClone: '/work/effect',
+      remoteRefs,
       bodyFolder: '/home/octo/.better-effect/bodies',
       exec: REAL_EXEC,
     });
     expect(
-      trackerInputOf({ home: '/h', mainClone: '/m', exec: REAL_EXEC }, 'a/b', []).trustedLogins,
+      trackerInputOf({ home: '/h', remoteRefs, exec: REAL_EXEC }, 'a/b', []).trustedLogins,
     ).toStrictEqual([]);
   });
 

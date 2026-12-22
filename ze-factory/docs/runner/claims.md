@@ -234,7 +234,7 @@ Each run ends with exactly one outcome. The outcome sets the release, the worktr
 
 ## Version control action of the runner for a claim ref
 
-- `list-remote-claims`: `git ls-remote origin 'refs/heads/claim/*'` It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
+- `list-remote-claims`: `git ls-remote <pinned url> 'refs/heads/claim/*'`, made by `remoteRefs` of the git port as `git-calls.md` says. It lists the claim refs through git, not through the tracker API, so it works while the tracker refuses reads.
 
 ## Tracker action of the runner for a comment
 

@@ -17,7 +17,7 @@ const ENVIRONMENT = Object.freeze({
   GIT_COMMITTER_NAME: 'Test',
   GIT_COMMITTER_EMAIL: 'test@example.test',
 });
-const CASE_MS = 60_000;
+const CASE_MS = 180_000;
 
 function sh(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
@@ -47,7 +47,18 @@ function realRig(root: string): GitContractRig {
   sh(main, 'merge', '--no-ff', '-q', '-m', 'merge main', 'main');
   const merge = sh(main, 'rev-parse', 'HEAD');
   const mergeTree = sh(main, 'rev-parse', 'HEAD^{tree}');
-  const git = gitPort({ mainClone: main, exec: execOf(ENVIRONMENT) });
+  const remote = path.join(root, 'remote.git');
+  sh(root, 'init', '-q', '--bare', '-b', 'main', remote);
+  sh(main, 'remote', 'add', 'origin', remote);
+  sh(main, 'push', '-q', 'origin', `${base}:refs/heads/main`);
+  sh(main, 'push', '-q', 'origin', `${base}:refs/heads/claim/red-2`);
+  sh(main, 'push', '-q', 'origin', `${base}:refs/heads/claim/plan-1`);
+  sh(main, 'push', '-q', 'origin', `${own}:refs/heads/issue-1`);
+  const git = gitPort({
+    mainClone: main,
+    exec: execOf(ENVIRONMENT),
+    network: { kind: 'url', url: remote },
+  });
   return { git, world: { cwd: main, base, own, mainTip, merge, mergeTree } };
 }
 

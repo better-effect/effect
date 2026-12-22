@@ -153,7 +153,7 @@ export function gitPort(input: GitInput): GitPort {
     raw: bare,
     guard,
   });
-  const { fetch, remoteHead } = fetchMethods({
+  const { fetch, remoteHead, remoteRefs } = fetchMethods({
     mainClone,
     raw,
     out,
@@ -341,6 +341,7 @@ export function gitPort(input: GitInput): GitPort {
         range,
       ]),
     remoteHead,
+    remoteRefs,
     addWorktree: (added) => map(checkedInMain(worktreeArgs(added)), () => undefined),
     removeWorktree: (folder, force) =>
       op<{ errors: GitError }>('git-remove-worktree')(async (ctx) => {

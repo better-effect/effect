@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
+import { ok } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { execOf } from '@better-effect/zf-host-node';
 import { trackerPort } from '@better-effect/zf-tracker-github';
@@ -51,8 +52,7 @@ describe('tracker review reads: unit tests generated from this BDD description: 
       repository: REPOSITORY,
       trustedLogins: [],
       command: gh,
-      git: ['git'],
-      mainClone: '/main',
+      remoteRefs: () => async () => Promise.resolve(ok([])),
       bodyFolder: path.join(folder, 'bodies'),
       exec: execOf(process.env),
     });

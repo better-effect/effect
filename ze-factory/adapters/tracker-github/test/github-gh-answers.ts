@@ -330,18 +330,7 @@ function pullAnswer(world: World, args: readonly string[]): ExecOutput {
   return ok('');
 }
 
-function gitAnswer(world: World, args: readonly string[]): ExecOutput {
-  if (!args.includes('ls-remote')) return refused(`git: unsupported call ${args.join(' ')}`);
-  return ok(
-    world.refs
-      .filter((ref) => ref.startsWith('refs/heads/claim/'))
-      .map((ref) => `${SEED_SHA}\t${ref}\n`)
-      .join(''),
-  );
-}
-
-export function answerOf(world: World, program: string, args: readonly string[]): ExecOutput {
-  if (program === 'git') return gitAnswer(world, args);
+export function answerOf(world: World, args: readonly string[]): ExecOutput {
   if (args[0] === 'api') return apiAnswer(world, args);
   if (args[0] === 'issue') return issueAnswer(world, args);
   if (args[0] === 'pr') return pullAnswer(world, args);

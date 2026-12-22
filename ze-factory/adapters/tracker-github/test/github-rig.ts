@@ -2,11 +2,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
-import { ExecError } from '@better-effect/zf-model';
+import { ExecError, GitError } from '@better-effect/zf-model';
 import type { Exec, ExecInput, TrackerPort } from '@better-effect/zf-ports';
 import { contractKnown } from '@better-effect/zf-testkit';
 import type { ContractRig } from '@better-effect/zf-testkit';
 import { trackerPort } from '../src/index.ts';
+import type { RemoteRefs } from '../src/index.ts';
 import { answerOf } from './github-gh-answers.ts';
 import { REPOSITORY, newWorld } from './github-world.ts';
 
@@ -62,14 +63,27 @@ export function githubContractRig(): GithubRig {
       }
       if (fault === 'malformed')
         return Promise.resolve({ code: 0, stdout: 'not json', stderr: '' });
-      return Promise.resolve(answerOf(world, input.command, input.args));
+      return Promise.resolve(answerOf(world, input.args));
+    });
+  const remoteRefs: RemoteRefs = (pattern) =>
+    op<{ errors: GitError }>('github-rig-remote-refs')(async (ctx) => {
+      const fault = armed?.hits(`git ls-remote ${pattern}`) === true ? armed.kind : undefined;
+      if (fault !== undefined) armed = undefined;
+      if (fault === 'transport') {
+        const message = 'git ls-remote: fatal: unable to access: Connection timed out';
+        return ctx.fail(new GitError({ message, args: [], stderr: message }));
+      }
+      return Promise.resolve(
+        fault === 'malformed'
+          ? []
+          : world.refs.filter((ref) => ref.startsWith('refs/heads/claim/')),
+      );
     });
   const port = trackerPort({
     repository: REPOSITORY,
     trustedLogins: [],
     command: ['gh'],
-    git: ['git'],
-    mainClone: '/main',
+    remoteRefs,
     bodyFolder: path.join(folder, 'bodies'),
     exec,
   });

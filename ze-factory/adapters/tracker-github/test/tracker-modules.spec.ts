@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { NO_TRUSTED_LOGINS } from '@better-effect/tools-pick';
-import { TrackerError } from '@better-effect/zf-model';
+import { GitError, TrackerError } from '@better-effect/zf-model';
 import { TRACKER_CONCERNS, TRACKER_METHODS } from '@better-effect/zf-ports';
 import type { PullRequestPort, TrackerPort } from '@better-effect/zf-ports';
 import {
@@ -12,7 +12,7 @@ import {
   githubPullRequests,
   trackerPort,
 } from '../src/index.ts';
-import type { GhRun } from '../src/index.ts';
+import type { GhRun, RemoteRefs } from '../src/index.ts';
 
 const REPOSITORY = 'octo/repo';
 const API = `repos/${REPOSITORY}`;
@@ -56,6 +56,20 @@ async function settled<A>(operation: Op<A, TrackerError>): Promise<string> {
   return result.kind === 'failure' ? `failure:${result.error.class}` : result.kind;
 }
 
+function refsOf(refs: readonly string[]): { readonly read: RemoteRefs; readonly seen: string[] } {
+  const seen: string[] = [];
+  const read: RemoteRefs = (pattern) => {
+    seen.push(pattern);
+    return async () => Promise.resolve(ok(refs));
+  };
+  return { read, seen };
+}
+
+function refsFailing(message: string): RemoteRefs {
+  return () => async () =>
+    Promise.resolve(err(new GitError({ message, args: [], stderr: message })));
+}
+
 const context = (run: GhRun) => ({ run, repository: REPOSITORY, trust: NO_TRUSTED_LOGINS });
 
 describe('github tracker modules: unit tests generated from this BDD description: Given the four github modules and the factory that composes them, When each module is built with a scripted gh runner, Then it holds only the methods of its concern, sends the gh arguments of its methods, and a second host can replace one module', () => {
@@ -64,8 +78,7 @@ describe('github tracker modules: unit tests generated from this BDD description
       repository: REPOSITORY,
       trustedLogins: [],
       command: ['gh'],
-      git: ['git'],
-      mainClone: '/main',
+      remoteRefs: () => async () => Promise.resolve(ok([])),
       bodyFolder: '/bodies',
       exec: () => async () => Promise.resolve(ok({ code: 0, stdout: '', stderr: '' })),
     });
@@ -79,7 +92,7 @@ describe('github tracker modules: unit tests generated from this BDD description
       [...TRACKER_CONCERNS.issues].toSorted(),
     );
     expect(
-      Object.keys(githubClaimRefs({ ...base, git: run, mainClone: '/main' })).toSorted(),
+      Object.keys(githubClaimRefs({ ...base, remoteRefs: refsOf([]).read })).toSorted(),
     ).toStrictEqual([...TRACKER_CONCERNS.claimRefs].toSorted());
     expect(Object.keys(githubPullRequests(base)).toSorted()).toStrictEqual(
       [...TRACKER_CONCERNS.pullRequests].toSorted(),
@@ -110,15 +123,28 @@ describe('github tracker modules: unit tests generated from this BDD description
     ]);
   });
 
-  it('[ADTG-04] the claim refs module lists the claims with git in the main clone, not with gh (valid)', async () => {
+  it('[ADTG-04] the claim refs module lists the claims through the git port, not with gh and not with a plain git (valid)', async () => {
     const gh = scripted([]);
-    const git = scripted([['ls-remote', `abc\trefs/heads/claim/plan-1\n`]]);
-    const port = githubClaimRefs({ ...context(gh.run), git: git.run, mainClone: '/main' });
+    const git = refsOf(['refs/heads/claim/plan-1']);
+    const port = githubClaimRefs({ ...context(gh.run), remoteRefs: git.read });
     expect(await settled(port.claimRefs())).toBe('ok:["refs/heads/claim/plan-1"]');
     expect(gh.seen).toStrictEqual([]);
-    expect(git.seen).toStrictEqual([
-      { args: ['-C', '/main', 'ls-remote', 'origin', 'refs/heads/claim/*'], write: false },
-    ]);
+    expect(git.seen).toStrictEqual(['refs/heads/claim/*']);
+  });
+
+  it('[ADTG-07] a failed git read of the claims reaches the caller as a TrackerError of the class that its text names, and nothing is listed (invalid, exceptional)', async () => {
+    const lost = githubClaimRefs({
+      ...context(scripted([]).run),
+      remoteRefs: refsFailing(
+        'git ls-remote https://x/y.git refs/heads/claim/*: fatal: unable to access: Connection timed out',
+      ),
+    });
+    expect(await settled(lost.claimRefs())).toBe('failure:outage');
+    const refused = githubClaimRefs({
+      ...context(scripted([]).run),
+      remoteRefs: refsFailing('git-config-refused: main-clone: core.sshcommand'),
+    });
+    expect(await settled(refused.claimRefs())).toMatch(/^failure:/u);
   });
 
   it('[ADTG-05] the issue module reads an issue number as an issue row and refuses an unreadable row (invalid)', async () => {
@@ -135,7 +161,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     expect(await settled(githubMergeQueue(context(run)).queueState(5))).toBe('failure:outage');
     expect(
       await settled(
-        githubClaimRefs({ ...context(run), git: run, mainClone: '/main' }).createRef('a', 'b'),
+        githubClaimRefs({ ...context(run), remoteRefs: refsOf([]).read }).createRef('a', 'b'),
       ),
     ).toBe('failure:outage');
   });
@@ -148,7 +174,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     };
     const joined: TrackerPort = {
       ...githubIssues(context(run)),
-      ...githubClaimRefs({ ...context(run), git: run, mainClone: '/main' }),
+      ...githubClaimRefs({ ...context(run), remoteRefs: refsOf([]).read }),
       ...other,
       ...githubMergeQueue(context(run)),
     };

@@ -232,6 +232,39 @@ function readCases(): readonly GitContractCase[] {
   ];
 }
 
+function remoteCases(): readonly GitContractCase[] {
+  return [
+    {
+      id: 'GCT-15',
+      title:
+        'remoteRefs lists the refs of a pattern in sorted order, and nothing for a pattern that no ref matches',
+      kind: 'valid',
+      run: async ({ git }) =>
+        outcome(
+          [
+            await settled(git.remoteRefs('refs/heads/claim/*')),
+            await settled(git.remoteRefs('refs/heads/no-such/*')),
+          ],
+          [{ ok: ['refs/heads/claim/plan-1', 'refs/heads/claim/red-2'] }, { ok: [] }],
+        ),
+    },
+    {
+      id: 'GCT-16',
+      title: 'remoteRefs refuses a pattern that is no ref pattern, before any git runs',
+      kind: 'invalid',
+      run: async ({ git }) =>
+        outcome(
+          [
+            await settled(git.remoteRefs('--upload-pack=x')),
+            await settled(git.remoteRefs('')),
+            await settled(git.remoteRefs('main')),
+          ],
+          [FAILED, FAILED, FAILED],
+        ),
+    },
+  ];
+}
+
 export function gitContractCases(): readonly GitContractCase[] {
   return [
     ...revCases(),
@@ -240,5 +273,6 @@ export function gitContractCases(): readonly GitContractCase[] {
     ...mergeCases(),
     ...listCases(),
     ...readCases(),
+    ...remoteCases(),
   ];
 }

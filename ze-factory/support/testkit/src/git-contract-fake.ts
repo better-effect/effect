@@ -40,6 +40,7 @@ export function fakeGitContractRig(): GitContractRig {
     },
     ranges: { [`${cwd} ${base}..${merge}`]: 3 },
     files: { [`${merge}:own.txt`]: 'own\n' },
+    remote: { main: base, 'claim/red-2': base, 'claim/plan-1': base, 'issue-1': own },
   });
   return { git, world };
 }

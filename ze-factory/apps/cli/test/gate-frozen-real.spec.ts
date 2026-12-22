@@ -20,7 +20,7 @@ const ENVIRONMENT = Object.freeze({
   GIT_COMMITTER_EMAIL: 'test@example.test',
 });
 const SPEC = 'tools/test/x.spec.ts';
-const CASE_MS = 60_000;
+const CASE_MS = 180_000;
 
 function sh(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {

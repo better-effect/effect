@@ -92,6 +92,7 @@ export interface FakeGit extends GitPort {
 }
 
 const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
+const REF_PATTERN = Object.freeze(/^refs\/[\w./*-]+$/u);
 const PARENT_REF = Object.freeze(/^(.+)\^([1-9])$/u);
 
 function listKey(cwd: string, range: CommitRange): string {
@@ -253,6 +254,19 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     diff: (cwd, range, namesOnly) =>
       inv('diff', [cwd, range, namesOnly], () => ok(seed.diff ?? '')),
     remoteHead: (branch) => inv('remoteHead', [branch], () => ok(remote.get(branch))),
+    remoteRefs: (pattern) =>
+      inv('remoteRefs', [pattern], () => {
+        if (!REF_PATTERN.test(pattern)) {
+          return refused(`remote-refs-pattern-refused: ${pattern}`, []);
+        }
+        const wanted = new RegExp(`^${pattern.replaceAll('.', '\\.').replaceAll('*', '.*')}$`, 'u');
+        return ok(
+          [...remote.keys()]
+            .map((branch) => `refs/heads/${branch}`)
+            .filter((ref) => wanted.test(ref))
+            .toSorted(),
+        );
+      }),
     localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
     worktrees: () => inv('worktrees', [], () => ok(trees)),
     addWorktree: (input) =>
