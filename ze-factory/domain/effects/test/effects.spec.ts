@@ -240,7 +240,7 @@ describe('effects: unit tests generated from this BDD description: Given the eff
     expect(end).toMatchObject({ kind: 'refused', index: 0 });
   });
 
-  it('[EFX-14] fails with pr-cap when --max-prs is reached', async () => {
+  it('[EFX-14] the effect end names pr-cap for the director when --max-prs is reached (invalid)', async () => {
     const bench = seedBench({
       state: 'red',
       effects: [{ kind: 'open-pr', draft: true, bodyFile: BODY }],

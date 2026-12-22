@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, CORE_LABELS } from '@better-effect/zf-model';
+import { attempt, CORE_LABELS, PR_CAP_CAUSE } from '@better-effect/zf-model';
 import type { EffectKind, StateError } from '@better-effect/zf-model';
 import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
 import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects';
@@ -88,6 +88,27 @@ const sessionPush: Stage = (a, held) =>
     };
   });
 
+function capEnding(): Step {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'stopped',
+      releaseReason: 'stopped',
+      cause: PR_CAP_CAUSE,
+      keepWorktree: true,
+    }),
+  };
+}
+
+const prCap: Stage = (a, held) =>
+  op<{ errors: StateError }>('finish-pr-cap')(async () => {
+    const { caps, counters } = a.d.state.get();
+    const opensAt = a.result.effects.findIndex((effect) => effect.kind === 'open-pr');
+    const waiting = opensAt >= 0 && opensAt >= held.run.effectsDone;
+    const reached = caps.maxPrs !== null && counters.prsOpened >= caps.maxPrs;
+    return Promise.resolve(waiting && reached ? capEnding() : GO);
+  });
+
 function effectDeps(a: ActInput, held: Held): EffectDeps {
   const { d } = a;
   return {
@@ -171,6 +192,7 @@ function endOf(
         };
       case 'failed':
       case 'failed-no-write':
+        if (end.cause === PR_CAP_CAUSE) return capEnding();
         return {
           kind: 'ending',
           ending: endingOf({
@@ -207,6 +229,7 @@ const effects: Stage = (a, held) =>
 const STAGES: readonly Stage[] = Object.freeze([
   ownership,
   sessionPush,
+  prCap,
   cleanBefore,
   gates,
   effects,
