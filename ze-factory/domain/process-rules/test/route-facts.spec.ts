@@ -258,7 +258,7 @@ function endOf(snapshot: ReturnType<typeof itemOf>, state: EndState) {
   return endWith(snapshot, state, GRACE);
 }
 
-describe('pull end facts: unit tests generated from this BDD description: Given an item whose branch has an ended PR, When the runner reads how the PR ended, Then a PR of this repository that closed after the stage began is closed-unmerged in red to merge (PEN-01), a merge older than the grace with an open issue is merged-open (PEN-02), a merge inside the grace gives nothing (PEN-03), a merged PR with no or a bad mergedAt or no grace gives nothing (PEN-04), a state before red gives nothing (PEN-05), a close from before the stage began gives nothing (PEN-06), a close after the stage began counts (PEN-07), a close that a blocked release followed gives nothing (PEN-08), a PR of a fork or of an untrusted author gives nothing (PEN-09), and an old merge gives nothing (PEN-10)', () => {
+describe('pull end facts: unit tests generated from this BDD description: Given an item whose branch has an ended PR, When the runner reads how the PR ended, Then a PR of this repository that closed after the stage began is closed-unmerged in red to merge (PEN-01), a merge older than the grace with an open issue is merged-open (PEN-02), a merge inside the grace gives nothing (PEN-03), a merged PR with no or a bad mergedAt or no grace gives nothing (PEN-04), a state before red gives nothing (PEN-05), a close from before the stage began gives nothing (PEN-06), a close after the stage began counts (PEN-07), a close that a blocked release followed gives nothing (PEN-08), a PR of a fork or of an untrusted author gives nothing (PEN-09), an old merge gives nothing (PEN-10), and with no stage marker the newest claim is the start (PEN-11)', () => {
   it('[PEN-01] an ended PR closed after the stage began is closed-unmerged, in each state from red to merge (valid)', () => {
     const snapshot = itemOf({ issueComments: [STAGE_MARKER], endedPull: endedOf() });
     for (const state of IN_RED) {
@@ -354,5 +354,20 @@ describe('pull end facts: unit tests generated from this BDD description: Given 
     const queued = comment(40, 'QUEUED sha=abc', 3000);
     const merged = endedOf({ state: 'merged', mergedAt: stampOf(2000) });
     expect(endOf(itemOf({ issueComments: [queued], endedPull: merged }), 'merge')).toBeUndefined();
+  });
+
+  it('[PEN-11] with no stage marker the claim of the run is the start: a PR that closed before the newest claim gives nothing, a later close counts, and with no claim either it counts (invalid, valid, exceptional)', () => {
+    const claim = comment(40, 'CLAIM run=r worker=a stage=red', 20);
+    const before = endedOf({ closedAt: stampOf(5) });
+    expect(endOf(itemOf({ issueComments: [claim], endedPull: before }), 'red')).toBeUndefined();
+    const after = endedOf({ closedAt: stampOf(25) });
+    expect(endOf(itemOf({ issueComments: [claim], endedPull: after }), 'red')).toBe(
+      'closed-unmerged',
+    );
+    expect(endOf(itemOf({ endedPull: before }), 'red')).toBe('closed-unmerged');
+    const later = comment(41, 'CLAIM run=s worker=b stage=red', 30);
+    expect(
+      endOf(itemOf({ issueComments: [claim, later], endedPull: after }), 'red'),
+    ).toBeUndefined();
   });
 });

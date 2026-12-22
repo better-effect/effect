@@ -44,10 +44,17 @@ function entersStage(marker: Marker): boolean {
   return marker.key === 'released' && BLOCKED_RELEASE.test(marker.firstLine);
 }
 
-export function endedSinceOf(markers: readonly Marker[]): number {
+function newestTime(markers: readonly Marker[], wanted: (marker: Marker) => boolean): number {
   let newest = Number.NEGATIVE_INFINITY;
   for (const marker of markers) {
-    if (entersStage(marker)) newest = Math.max(newest, timeOf(marker));
+    if (wanted(marker)) newest = Math.max(newest, timeOf(marker));
   }
   return newest;
+}
+
+export function endedSinceOf(markers: readonly Marker[]): number {
+  const stage = newestTime(markers, entersStage);
+  return stage === Number.NEGATIVE_INFINITY
+    ? newestTime(markers, (marker) => marker.key === 'claim')
+    : stage;
 }

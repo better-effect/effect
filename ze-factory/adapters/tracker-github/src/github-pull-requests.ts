@@ -21,12 +21,15 @@ import {
 
 export const FAILED_LOG_LINES = 400;
 const ENDED_FILTER =
-  '.[] | select(.isCrossRepository == false) | {number, state, closedAt, mergedAt, headRepository: .headRepository.nameWithOwner}';
+  '.[] | select(.isCrossRepository == false) | {number, state, closedAt, mergedAt, headRepository: .headRepository.nameWithOwner, author: .author.login, association: .authorAssociation}';
 
 function endedOf(listed: readonly ListedPull[], repository: string): EndedPull | undefined {
   const own = listed.filter((row) => row.headRepository.toLowerCase() === repository.toLowerCase());
   if (own.some((row) => row.state === 'open')) return undefined;
-  const newest = own.toSorted((a, b) => b.number - a.number).at(0);
+  const newest = own
+    .filter((row) => row.trusted)
+    .toSorted((a, b) => b.number - a.number)
+    .at(0);
   if (newest === undefined || newest.state === 'open') return undefined;
   return {
     number: newest.number,
@@ -151,11 +154,11 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
             '--limit',
             '100',
             '--json',
-            'number,state,closedAt,mergedAt,isCrossRepository,headRepository',
+            'number,state,closedAt,mergedAt,isCrossRepository,headRepository,author,authorAssociation',
             '--jq',
             ENDED_FILTER,
           ],
-          (lines) => decodeAll(lines, toListedPull),
+          (lines) => decodeAll(lines, (row) => toListedPull(row, trust)),
         ),
       );
       return endedOf(listed, repository);

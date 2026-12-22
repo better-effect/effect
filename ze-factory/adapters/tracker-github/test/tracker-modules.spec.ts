@@ -338,6 +338,8 @@ describe('github tracker modules: unit tests generated from this BDD description
         closedAt: closed,
         mergedAt: state === 'MERGED' ? closed : null,
         headRepository: repo,
+        author: 'octo',
+        association: 'OWNER',
       });
     const rows = [
       row(40, 'CLOSED', REPOSITORY, '2026-12-01T10:00:00Z'),
@@ -360,11 +362,59 @@ describe('github tracker modules: unit tests generated from this BDD description
     const args = seen[0]?.args.join(' ') ?? '';
     expect(args).toContain('--head issue-7 --state all');
     expect(args).toContain('isCrossRepository');
+    expect(args).toContain('author,authorAssociation');
+    expect(args).toContain('author: .author.login');
     expect(args).toContain('select(.isCrossRepository == false)');
     expect(seen[0]?.write).toBe(false);
     const withOpen = scripted([['pr list', `${rows}\n${row(44, 'OPEN', REPOSITORY, null)}`]]);
     const blocked = await githubPullRequests(context(withOpen.run)).endedPullOf('issue-7')({});
     expect(blocked).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[ADTG-36B] endedPullOf keeps only the pulls of a trusted author: a newer closed pull of a stranger is skipped, a trusted login of the config counts, and a stranger alone gives nothing (invalid, valid)', async () => {
+    const row = (number: number, author: string, association: string) =>
+      JSON.stringify({
+        number,
+        state: 'CLOSED',
+        closedAt: `2026-12-0${String(number - 40)}T10:00:00Z`,
+        mergedAt: null,
+        headRepository: REPOSITORY,
+        author,
+        association,
+      });
+    const mixed = scripted([['pr list', `${row(41, 'octo', 'OWNER')}\n${row(42, 'eve', 'NONE')}`]]);
+    const kept = await githubPullRequests(context(mixed.run)).endedPullOf('issue-7')({});
+    expect(kept.kind === 'ok' ? kept.value?.number : kept.kind).toBe(41);
+    const stranger = scripted([['pr list', row(42, 'eve', 'NONE')]]);
+    expect(
+      await githubPullRequests(context(stranger.run)).endedPullOf('issue-7')({}),
+    ).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
+    const listed = githubPullRequests({
+      ...context(stranger.run),
+      trust: { trustedLogins: ['Eve'] },
+    });
+    const bot = await listed.endedPullOf('issue-7')({});
+    expect(bot.kind === 'ok' ? bot.value?.number : bot.kind).toBe(42);
+    const noAuthor = scripted([
+      [
+        'pr list',
+        JSON.stringify({
+          number: 43,
+          state: 'CLOSED',
+          closedAt: '2026-12-03T10:00:00Z',
+          headRepository: REPOSITORY,
+        }),
+      ],
+    ]);
+    expect(
+      await githubPullRequests(context(noAuthor.run)).endedPullOf('issue-7')({}),
+    ).toStrictEqual({
+      kind: 'ok',
+      value: undefined,
+    });
   });
 
   it('[ADTG-37] endedPullOf drops a pull whose head repository is another repository or unnamed, answers nothing for an empty list, and fails on a row it cannot read (exceptional)', async () => {
