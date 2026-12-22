@@ -42,7 +42,7 @@ describe('run report events: unit tests generated from this BDD description: Giv
   });
 
   it('[ADRR-04] a run end carries the outcome, the cause and the new fields, and an old end has none of them (valid)', () => {
-    const newer = ENDED.replace(
+    const newer = ENDED.replace('090000Z', '091000Z').replace(
       '"cause":null',
       '"cause":"effect-refused","state":"red","harness":"grok","model":"grok-4.7","tokens":1200',
     );
@@ -65,13 +65,16 @@ describe('run report events: unit tests generated from this BDD description: Giv
   });
 
   it('[ADRR-05] a stop is told from a failure by the reason or the cause, and an unknown outcome is other (valid)', () => {
-    const line = (detail: string): string =>
-      ENDED.replace(/"detail":\{.*\}\}$/u, `"detail":{${detail}}}`);
+    const line = (detail: string, minute: number): string =>
+      ENDED.replace('090000Z', `09${String(minute).padStart(2, '0')}00Z`).replace(
+        /"detail":\{.*\}\}$/u,
+        `"detail":{${detail}}}`,
+      );
     const text = [
-      line('"outcome":"failed","cause":"stopped-by-a-person"'),
-      line('"outcome":"failed","cause":"x","reason":"stopped"'),
-      line('"outcome":"ownership-lost","cause":null'),
-      line('"outcome":"blocked","cause":"y"'),
+      line('"outcome":"failed","cause":"stopped-by-a-person"', 10),
+      line('"outcome":"failed","cause":"x","reason":"stopped"', 11),
+      line('"outcome":"ownership-lost","cause":null', 12),
+      line('"outcome":"blocked","cause":"y"', 13),
     ].join('\n');
     expect(runEndsOf(parseEvents(text).events).map((end) => end.outcome)).toStrictEqual([
       'stopped',

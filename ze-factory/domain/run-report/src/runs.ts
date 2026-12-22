@@ -31,13 +31,33 @@ export function outcomeOf(
   return OUTCOME_COLUMNS.includes(end.outcome) ? end.outcome : 'other';
 }
 
+function filledTokens(events: readonly ReportEvent[]): ReadonlyMap<string, number> {
+  const filled = new Map<string, number>();
+  for (const event of events) {
+    const tokens = detailNumber(event, 'tokens');
+    if (event.event === 'trace-usage-filled' && event.runID !== undefined && tokens !== undefined) {
+      filled.set(event.runID, tokens);
+    }
+  }
+  return filled;
+}
+
+export function noRunIDCount(events: readonly ReportEvent[]): number {
+  return events.filter((event) => event.event === 'run-ended' && event.runID === undefined).length;
+}
+
+export function unpostedCount(events: readonly ReportEvent[]): number {
+  return events.filter((event) => event.event === 'trace-unposted').length;
+}
+
 export function runEndsOf(events: readonly ReportEvent[]): readonly RunEnd[] {
-  const ends: RunEnd[] = [];
+  const filled = filledTokens(events);
+  const ends = new Map<string, RunEnd>();
   for (const event of events) {
     if (event.event !== 'run-ended' || event.runID === undefined) continue;
     const outcome = detailText(event, 'outcome') ?? 'other';
     const cause = detailText(event, 'cause');
-    ends.push({
+    const end: RunEnd = {
       runID: event.runID,
       slot: event.slot ?? slotOfRun(event.runID),
       at: event.at,
@@ -46,10 +66,12 @@ export function runEndsOf(events: readonly ReportEvent[]): readonly RunEnd[] {
       state: detailText(event, 'state'),
       harness: detailText(event, 'harness'),
       model: detailText(event, 'model'),
-      tokens: detailNumber(event, 'tokens'),
-    });
+      tokens: filled.get(event.runID) ?? detailNumber(event, 'tokens'),
+    };
+    const earlier = ends.get(event.runID);
+    if (earlier === undefined || earlier.at <= end.at) ends.set(event.runID, end);
   }
-  return ends;
+  return [...ends.values()];
 }
 
 export function slotOfRun(runID: string): string {

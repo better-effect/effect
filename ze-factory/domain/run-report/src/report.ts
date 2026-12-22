@@ -1,5 +1,5 @@
 import { inWindow } from './events.ts';
-import { runEndsOf } from './runs.ts';
+import { noRunIDCount, runEndsOf, unpostedCount } from './runs.ts';
 import type { RunReport, ReportInput } from './report-types.ts';
 import { causesOf, heavyOf, ordersOf, roundsOf, skipsOf, timesOf, tokensOf } from './sections.ts';
 
@@ -21,6 +21,10 @@ export function buildReport(input: ReportInput): RunReport {
     tokens: tokensOf(ends, input.folders),
     heavy: heavyOf(events),
     skips: skipsOf(events),
-    unreadable: input.unreadable + folders.reduce((total, folder) => total + folder.unreadable, 0),
+    unreadable:
+      input.unreadable +
+      noRunIDCount(events) +
+      folders.reduce((total, folder) => total + folder.unreadable, 0),
+    unposted: unpostedCount(events),
   };
 }
