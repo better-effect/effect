@@ -21,7 +21,7 @@ import {
 import type { GateName } from './gate-parse.ts';
 import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
-import { RED_SCOPE_UNREAD_EXIT } from './gate-findings.ts';
+import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
@@ -154,25 +154,55 @@ function roundOf(r: Round): Op<{ readonly step: Step; readonly note: string | un
   });
 }
 
+function movedFollowUp(gate: GateName, from: string, to: string): GateResult {
+  const what = `The worktree head moved while the gate ran: ${from.slice(0, 7)} to ${to.slice(0, 7)}. Stop every process that still commits, commit your work, then write the result again.`;
+  return { kind: 'follow-up', gate, findings: [findingOf(what)] };
+}
+
+interface Progress {
+  started: string | undefined;
+  last: GateName | undefined;
+  first: boolean;
+}
+
+function movedAt(progress: Progress, head: string): GateResult | undefined {
+  const { started, last } = progress;
+  return started !== undefined && last !== undefined && head !== started
+    ? movedFollowUp(last, started, head)
+    : undefined;
+}
+
+function settled(
+  found: { readonly step: Step; readonly note: string | undefined },
+  notes: string[],
+): GateResult | undefined {
+  if (found.step.kind !== 'ok') return found.step;
+  if (found.note !== undefined) notes.push(found.note);
+  if (found.step.notes !== undefined) notes.push(...found.step.notes);
+  return undefined;
+}
+
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('run-gates')(async (ctx) => {
     const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
     const notes: string[] = [];
-    let first = true;
+    const progress: Progress = { started: undefined, last: undefined, first: true };
     for (const name of gatesOf(i.state)) {
       const head = await ctx.use(attempt(d.git.head(i.worktree)));
       if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
-      const found = await ctx.use(roundOf({ g, name, head: head.value, first }));
-      first &&= name === 'clean-tree';
+      const moved = movedAt(progress, head.value);
+      if (moved !== undefined) return moved;
+      progress.started ??= head.value;
+      const found = await ctx.use(roundOf({ g, name, head: head.value, first: progress.first }));
+      progress.first &&= name === 'clean-tree';
+      progress.last = name;
       if (i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
-      if (found.step.kind !== 'ok') return found.step;
-      if (found.note !== undefined) notes.push(found.note);
-      if (found.step.notes !== undefined) notes.push(...found.step.notes);
+      const ended = settled(found, notes);
+      if (ended !== undefined) return ended;
     }
     const head = await ctx.use(attempt(d.git.head(i.worktree)));
-    return head.kind === 'ok'
-      ? { kind: 'pass', head: head.value, notes }
-      : { kind: 'failed', cause: `git: ${head.error.message}` };
+    if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
+    return movedAt(progress, head.value) ?? { kind: 'pass', head: head.value, notes };
   });
 }
 

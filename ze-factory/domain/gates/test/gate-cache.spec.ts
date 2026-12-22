@@ -108,7 +108,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     }
   });
 
-  it('[GPS-05] a head that moved during the gate stores no pass for that gate (exceptional)', async () => {
+  it('[GPS-05] a head that moved during the gate stores no pass for that gate and is a follow-up of that gate (exceptional)', async () => {
     const made = setup({
       runner: RUNNER,
       tweak: (git): GitPort => ({
@@ -123,7 +123,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
           ),
       }),
     });
-    expect((await again(made)).kind).toBe('pass');
+    expect(await again(made)).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
     expect(await storedGatesOf(made)).not.toContain('vocabulary');
   });
 
