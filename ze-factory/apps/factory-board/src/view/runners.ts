@@ -47,7 +47,10 @@ function itemHTML(row: SlotRow): string {
     return note === 'no live job' ? escapeHTML(note) : `job ${escapeHTML(note)}`;
   }
   if (issue === undefined) return text(note);
-  if (outcome !== undefined) return `last ${issueLink(issue)} ${escapeHTML(outcome)}`;
+  if (outcome !== undefined) {
+    const at = row.lastAt === undefined ? '' : ` ${hhmm(row.lastAt)}`;
+    return `last ${issueLink(issue)} ${escapeHTML(outcome)}${at}`;
+  }
   const named = title === undefined ? issueLink(issue) : `${issueLink(issue)} ${clip(title)}`;
   return note === undefined ? named : `${named} · ${escapeHTML(note)}`;
 }

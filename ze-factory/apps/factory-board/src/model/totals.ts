@@ -1,8 +1,7 @@
-import { notImplemented } from '@better-effect/kernel';
 import { parseEndLine } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import { DAY_MS } from '../config.ts';
-import { countsOf, firstDiff, groupOf, textOrder, timeOf } from './order.ts';
+import { countsOf, firstDiff, groupOf, mergedCounts, textOrder, timeOf, totalOf } from './order.ts';
 import type { BoardComment, DayTotals, MarkedComment, RunnerStops, TotalsRow } from './types.ts';
 
 type TraceMarker = Extract<ParsedMarker, { readonly kind: 'trace' }>;
@@ -25,8 +24,35 @@ function runnerOf(entry: TraceEntry): readonly [string, string] {
   return entry.trace.worker.includes('/') ? [login, machine] : [entry.author, 'unknown'];
 }
 
-const rowOf: (login: string, machine: string, entries: readonly TraceEntry[]) => TotalsRow =
-  notImplemented;
+function rowOf(login: string, machine: string, entries: readonly TraceEntry[]): TotalsRow {
+  const traces = entries.map((entry) => entry.trace);
+  const count = (name: TraceMarker['outcome']): number =>
+    traces.filter((trace) => trace.outcome === name).length;
+  const known = traces.flatMap((trace) =>
+    trace.tokens === 'unknown' || trace.cost === 'unknown'
+      ? []
+      : [{ tokens: trace.tokens, cost: trace.cost }],
+  );
+  return {
+    login,
+    machine,
+    runs: traces.length,
+    outcomes: {
+      completed: count('completed'),
+      'handed-off': count('handed-off'),
+      blocked: count('blocked'),
+      paused: count('paused'),
+      failed: count('failed'),
+      'ownership-lost': count('ownership-lost'),
+      stopped: count('stopped'),
+    },
+    offPath: totalOf(traces.map((trace) => trace.offPath)),
+    tokens: totalOf(known.map((item) => item.tokens)),
+    cost: totalOf(known.map((item) => item.cost)),
+    unknown: traces.length - known.length,
+    models: countsOf(traces.map((trace) => trace.model)),
+  };
+}
 
 function stopsOf(sweepComments: readonly BoardComment[], now: number): readonly RunnerStops[] {
   const ends = sweepComments.flatMap((comment) => {
@@ -52,7 +78,7 @@ export function dayTotals(
     rows: rows.toSorted((a, b) =>
       firstDiff(textOrder(a.login, b.login), textOrder(a.machine, b.machine)),
     ),
-    byModel: countsOf(entries.map((entry) => entry.trace.model)),
+    byModel: mergedCounts(rows.flatMap((row) => row.models)),
     stops: stopsOf(sweepComments, now),
   };
 }

@@ -1,11 +1,23 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { BoardEvent, DayTotals, JobRow, PullRow, TotalsRow } from '../model/types.ts';
-import { digits, escapeHTML, hhmm, hhmmss, link, table } from './html.ts';
-import type { PullView } from './pull-view.ts';
-import { issueLink, text, untilSpan } from './runners.ts';
+import { clip, digits, escapeHTML, hhmm, hhmmss, link, table } from './html.ts';
+import { PULL_SORT_KEYS, viewPulls } from './pull-view.ts';
+import type { PullSortKey, PullView } from './pull-view.ts';
+import { issueLink, sinceSpan, text, untilSpan } from './runners.ts';
 
 const NONE = '-';
 const JOB_HEADERS = Object.freeze(['job', 'holder', 'model', 'vendor', 'lease left', 'run']);
+const PULL_LABELS: Readonly<Record<PullSortKey, string>> = Object.freeze({
+  pr: 'PR',
+  title: 'title',
+  author: 'author',
+  issue: 'issue',
+  stage: 'stage',
+  label: 'PR label',
+  checks: 'checks',
+  verdict: 'verdict',
+  held: 'held by',
+  updated: 'updated',
+});
 const OUTCOME_ORDER = Object.freeze([
   'handed-off',
   'completed',
@@ -26,15 +38,21 @@ const TOTAL_HEADERS = Object.freeze([
 ]);
 const EVENT_HEADERS = Object.freeze(['time', 'author', 'worker', 'kind', 'issue', 'fields']);
 
+function runCell(job: JobRow): string {
+  const last = job.lastLease === undefined ? undefined : `last lease ${hhmm(job.lastLease)}`;
+  const shown = job.run ?? last;
+  if (shown === undefined) return NONE;
+  return job.url === undefined ? escapeHTML(shown) : link(job.url, shown);
+}
+
 function jobCells(job: JobRow, now: number): readonly string[] {
-  const last = job.lastLease === undefined ? NONE : `last lease ${hhmm(job.lastLease)}`;
   return [
     escapeHTML(job.job),
     text(job.holder ?? 'nobody'),
     text(job.model),
     text(job.vendor),
     job.leaseUntil === undefined ? NONE : untilSpan(job.leaseUntil, now),
-    job.run === undefined ? last : escapeHTML(job.run),
+    runCell(job),
   ];
 }
 
@@ -43,8 +61,37 @@ export function renderJobs(jobs: readonly JobRow[], now: number): string {
   return `<h2>JOBS</h2>${table(JOB_HEADERS, rows)}`;
 }
 
-export const renderPulls: (pulls: readonly PullRow[], now: number, view: PullView) => string =
-  notImplemented;
+function pullCells(pull: PullRow, now: number): readonly string[] {
+  const draft = pull.draft ? ' <span class="draft">draft</span>' : '';
+  return [
+    link(pull.url, `#${String(pull.number)}`),
+    `${clip(pull.title)}${draft}`,
+    escapeHTML(pull.author),
+    pull.issue === undefined ? 'no issue' : issueLink(pull.issue),
+    escapeHTML([pull.stage, ...pull.extra].join(' ')),
+    escapeHTML(pull.prLabel),
+    escapeHTML(pull.checks),
+    escapeHTML(pull.verdict),
+    text(pull.heldBy ?? 'nobody'),
+    sinceSpan(pull.updatedAt, now),
+  ];
+}
+
+function markOf(key: PullSortKey, view: PullView): string {
+  if (view.sort !== key) return '';
+  return view.descending ? ' ▼' : ' ▲';
+}
+
+function sortHead(key: PullSortKey, view: PullView): string {
+  return `<button type="button" id="sort-${key}" class="sort">${PULL_LABELS[key]}${markOf(key, view)}</button>`;
+}
+
+export function renderPulls(pulls: readonly PullRow[], now: number, view: PullView): string {
+  const shown = viewPulls(pulls, view);
+  const heads = PULL_SORT_KEYS.map((key) => sortHead(key, view));
+  const rows = shown.map((pull) => pullCells(pull, now));
+  return `<h2>OPEN PRS (${String(shown.length)})</h2>${table(heads, rows)}`;
+}
 
 function totalCells(row: TotalsRow): readonly string[] {
   const known = row.unknown < row.runs;

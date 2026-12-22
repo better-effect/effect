@@ -27,13 +27,15 @@ function rowOf(job: JobName, leases: readonly LeaseEntry[], now: number): JobRow
     leases.filter((entry) => entry.lease.job === job),
     (entry) => entry.comment,
   );
-  const holder = liveLeases(own, now).at(0)?.lease;
+  const holder = liveLeases(own, now).at(0);
   if (holder !== undefined) {
-    const { run, ...rest } = holder;
-    return { ...rest, ...given('run', run), job };
+    const { run, ...rest } = holder.lease;
+    return { ...rest, ...given('run', run), url: holder.comment.url, job };
   }
-  const last = own.at(0)?.lease.leaseUntil;
-  return last === undefined ? { job } : { job, lastLease: last };
+  const last = own.at(0);
+  return last === undefined
+    ? { job }
+    : { job, lastLease: last.lease.leaseUntil, url: last.comment.url };
 }
 
 export function jobRows(sweepComments: readonly BoardComment[], now: number): readonly JobRow[] {

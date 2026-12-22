@@ -81,6 +81,7 @@ export function markerRow(
     status: 'IDLE',
     ...itemOf(item, ctx.issues),
     ...given('outcome', outcomeOf(item.marker)),
+    lastAt: item.comment.createdAt,
   };
 }
 

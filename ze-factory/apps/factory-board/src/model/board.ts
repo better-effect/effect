@@ -4,7 +4,7 @@ import { markedComments, skippedComments } from './marked.ts';
 import { pullRows } from './pulls.ts';
 import { runnerCards } from './runners.ts';
 import { dayTotals } from './totals.ts';
-import { textOrder } from './order.ts';
+import { mergedCounts, textOrder } from './order.ts';
 import type { BoardHead, BoardInput, FactoryBoardState, RunnerCard } from './types.ts';
 
 function headOf(
@@ -56,11 +56,16 @@ export function filterByContributor(
   login: string | undefined,
 ): FactoryBoardState {
   if (login === undefined || login === '') return state;
+  const rows = state.totals.rows.filter((row) => row.login === login);
   return {
     ...state,
     runners: state.runners.filter((card) => card.login === login),
     pulls: state.pulls.filter((row) => row.author === login),
-    totals: { ...state.totals, rows: state.totals.rows.filter((row) => row.login === login) },
+    totals: {
+      rows,
+      byModel: mergedCounts(rows.flatMap((row) => row.models)),
+      stops: state.totals.stops.filter((stop) => stop.runner.split('/')[0] === login),
+    },
     events: state.events.filter((event) => event.author === login),
   };
 }

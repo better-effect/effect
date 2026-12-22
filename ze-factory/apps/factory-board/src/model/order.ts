@@ -1,4 +1,3 @@
-import { notImplemented } from '@better-effect/kernel';
 import type { BoardComment } from './types.ts';
 
 export function firstDiff(...diffs: readonly number[]): number {
@@ -52,6 +51,10 @@ export function totalOf(values: readonly number[]): number {
   return sum;
 }
 
-export const mergedCounts: (
+export function mergedCounts(
   pairs: readonly (readonly [string, number])[],
-) => readonly (readonly [string, number])[] = notImplemented;
+): readonly (readonly [string, number])[] {
+  const sums = new Map<string, number>();
+  for (const [name, count] of pairs) sums.set(name, (sums.get(name) ?? 0) + count);
+  return [...sums].toSorted(([a, x], [b, y]) => firstDiff(y - x, textOrder(a, b)));
+}

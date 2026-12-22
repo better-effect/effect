@@ -68,7 +68,7 @@ function rowOf(
   };
 }
 
-function rankOf(row: PullRow): number {
+export function stageRank(row: PullRow): number {
   const rank = STAGE_RANK.indexOf(row.stage);
   return rank < 0 ? STAGE_RANK.length : rank;
 }
@@ -83,7 +83,7 @@ export function pullRows(
     .map((pull) => rowOf(pull, issues, marked, now))
     .toSorted((a, b) =>
       firstDiff(
-        rankOf(a) - rankOf(b),
+        stageRank(a) - stageRank(b),
         timeOf(a.updatedAt) - timeOf(b.updatedAt),
         a.number - b.number,
       ),
