@@ -7,6 +7,7 @@ import { run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { EXIT_FAILURE, workerReport } from '../src/index.ts';
 
+const REAL_GIT_MS = 60_000;
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const folders: string[] = [];
 
@@ -59,47 +60,63 @@ function environmentOf(folder: string) {
 }
 
 describe('worker-report --self --tracked-only: unit tests generated from this BDD description. Given a git worktree with real git, When the self check runs with --tracked-only, Then an untracked file does not make the worktree not clean (WRT-01), a changed tracked file does and the report names it (WRT-02), and without the flag an untracked file still makes it not clean (WRT-03), and a commit that is not pushed does (WRT-04)', () => {
-  it('[WRT-01] an untracked scratch note does not make the worktree not clean with --tracked-only (valid)', async () => {
-    const { folder } = repositoryOf();
-    writeFileSync(path.join(folder, 'note.md'), 'a scratch note\n');
-    const outcome = await valueOf(
-      workerReport(['--self', '--tracked-only'], environmentOf(folder)),
-    );
-    expect(outcome?.code).toBe(0);
-    expect(outcome?.text).toBe(`worker-report: clean (${folder})`);
-  });
+  it(
+    '[WRT-01] an untracked scratch note does not make the worktree not clean with --tracked-only (valid)',
+    async () => {
+      const { folder } = repositoryOf();
+      writeFileSync(path.join(folder, 'note.md'), 'a scratch note\n');
+      const outcome = await valueOf(
+        workerReport(['--self', '--tracked-only'], environmentOf(folder)),
+      );
+      expect(outcome?.code).toBe(0);
+      expect(outcome?.text).toBe(`worker-report: clean (${folder})`);
+    },
+    REAL_GIT_MS,
+  );
 
-  it('[WRT-02] a changed tracked file makes the worktree not clean with --tracked-only and the report names it (invalid)', async () => {
-    const { folder } = repositoryOf();
-    writeFileSync(path.join(folder, 'file.txt'), 'two\n');
-    writeFileSync(path.join(folder, 'note.md'), 'a scratch note\n');
-    const outcome = await valueOf(
-      workerReport(['--self', '--tracked-only'], environmentOf(folder)),
-    );
-    expect(outcome?.code).toBe(EXIT_FAILURE);
-    expect(outcome?.text).toBe(
-      [`worker-report: not clean (${folder})`, '  files not committed: 1', '    file.txt'].join(
-        '\n',
-      ),
-    );
-  });
+  it(
+    '[WRT-02] a changed tracked file makes the worktree not clean with --tracked-only and the report names it (invalid)',
+    async () => {
+      const { folder } = repositoryOf();
+      writeFileSync(path.join(folder, 'file.txt'), 'two\n');
+      writeFileSync(path.join(folder, 'note.md'), 'a scratch note\n');
+      const outcome = await valueOf(
+        workerReport(['--self', '--tracked-only'], environmentOf(folder)),
+      );
+      expect(outcome?.code).toBe(EXIT_FAILURE);
+      expect(outcome?.text).toBe(
+        [`worker-report: not clean (${folder})`, '  files not committed: 1', '    file.txt'].join(
+          '\n',
+        ),
+      );
+    },
+    REAL_GIT_MS,
+  );
 
-  it('[WRT-03] without the flag an untracked file still makes the worktree not clean (invalid)', async () => {
-    const { folder } = repositoryOf();
-    writeFileSync(path.join(folder, 'note.md'), 'a scratch note\n');
-    const outcome = await valueOf(workerReport(['--self'], environmentOf(folder)));
-    expect(outcome?.code).toBe(EXIT_FAILURE);
-    expect(outcome?.text).toContain('files not committed: 1');
-  });
+  it(
+    '[WRT-03] without the flag an untracked file still makes the worktree not clean (invalid)',
+    async () => {
+      const { folder } = repositoryOf();
+      writeFileSync(path.join(folder, 'note.md'), 'a scratch note\n');
+      const outcome = await valueOf(workerReport(['--self'], environmentOf(folder)));
+      expect(outcome?.code).toBe(EXIT_FAILURE);
+      expect(outcome?.text).toContain('files not committed: 1');
+    },
+    REAL_GIT_MS,
+  );
 
-  it('[WRT-04] a commit that origin does not hold makes the worktree not clean with --tracked-only (invalid)', async () => {
-    const { folder, git } = repositoryOf();
-    writeFileSync(path.join(folder, 'file.txt'), 'two\n');
-    git('commit', '--quiet', '-am', 'second');
-    const outcome = await valueOf(
-      workerReport(['--self', '--tracked-only'], environmentOf(folder)),
-    );
-    expect(outcome?.code).toBe(EXIT_FAILURE);
-    expect(outcome?.text).toContain('commits not pushed: 1');
-  });
+  it(
+    '[WRT-04] a commit that origin does not hold makes the worktree not clean with --tracked-only (invalid)',
+    async () => {
+      const { folder, git } = repositoryOf();
+      writeFileSync(path.join(folder, 'file.txt'), 'two\n');
+      git('commit', '--quiet', '-am', 'second');
+      const outcome = await valueOf(
+        workerReport(['--self', '--tracked-only'], environmentOf(folder)),
+      );
+      expect(outcome?.code).toBe(EXIT_FAILURE);
+      expect(outcome?.text).toContain('commits not pushed: 1');
+    },
+    REAL_GIT_MS,
+  );
 });

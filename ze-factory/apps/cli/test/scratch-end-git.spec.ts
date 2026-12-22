@@ -147,13 +147,23 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('[ADSE-01] a scratch with a merge in progress is kept untouched: MERGE_HEAD stays, all bytes are equal, an ignored file at a deleted path survives, and no merge abort runs (invalid)', async () => {
+  it('[ADSE-01] a scratch with a merge in progress is kept untouched: MERGE_HEAD stays, all bytes are equal, an ignored file at a deleted path survives, no hook of the model runs and no merge abort runs (invalid)', async () => {
     const scratch = scratchOf('scratch-merge');
     const merged = await run(real.merge(scratch, 'origin/main', 'no-commit-no-ff'));
     expect(merged).toStrictEqual({ kind: 'ok', value: 'conflict' });
     expect(existsSync(path.join(scratch, 'gone.txt'))).toBe(false);
     writeFileSync(path.join(scratch, 'gone.txt'), 'the model keeps this ignored file\n');
     writeFileSync(path.join(scratch, 'secret.env'), 'TOKEN=1\n');
+    const hooks = path.join(root, 'hooks');
+    mkdirSync(hooks);
+    for (const name of ['reference-transaction', 'post-checkout', 'post-merge', 'post-rewrite']) {
+      writeFileSync(
+        path.join(hooks, name),
+        `#!/bin/sh\necho ${name} >> '${path.join(root, 'HOOKRAN')}'\n`,
+        { mode: 0o755 },
+      );
+    }
+    sh(main, 'config', 'core.hooksPath', hooks);
     const head = sh(scratch, 'rev-parse', 'HEAD');
     const mergeHead = sh(scratch, 'rev-parse', 'MERGE_HEAD');
     const before = snapshotOf(scratch);
@@ -168,6 +178,7 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
     expect(sh(scratch, 'rev-parse', 'HEAD')).toBe(head);
     expect(sh(scratch, 'rev-parse', 'MERGE_HEAD')).toBe(mergeHead);
     expect(calls).not.toContain('abortMerge');
+    expect(existsSync(path.join(root, 'HOOKRAN'))).toBe(false);
   });
 
   it('[ADSE-02] a scratch that looks clean but holds an edit behind an assume-unchanged or skip-worktree flag is kept with the edit and the hidden path in the reason (invalid)', async () => {
