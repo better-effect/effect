@@ -100,9 +100,9 @@ describe('cli/effect-bridge-generate', () => {
       if (result.kind === 'defect') {
         expect(result.defect).toBeInstanceOf(BridgeMajorError);
         if (result.defect instanceof BridgeMajorError) {
-          expect(result.defect.message).toContain('3');
-          expect(result.defect.message).toContain('4');
-          expect(result.defect.message).toMatch(/supported/i);
+          expect(result.defect.message).toBe(
+            'Unsupported bridge major. Supported majors are 3 and 4.',
+          );
         }
       }
       await expect(lstat(join(dir, DEFAULT_BRIDGE_FILE))).rejects.toThrow();
