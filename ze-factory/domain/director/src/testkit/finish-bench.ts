@@ -340,6 +340,11 @@ export async function prepareFiles(
   );
   for (const [name, text] of Object.entries(bodies))
     await run(bench.files.runs.write(SAMPLE_RUN_DIR, name, text));
+  const inRun = `${SAMPLE_RUN_DIR}/`;
+  for (const [file, text] of Object.entries(seed.texts ?? {})) {
+    if (file.startsWith(inRun))
+      await run(bench.files.runs.write(SAMPLE_RUN_DIR, file.slice(inRun.length), text));
+  }
 }
 
 export async function runFinish(

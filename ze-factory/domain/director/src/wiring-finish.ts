@@ -17,7 +17,7 @@ import type { FinishDeps, UsageInput } from './finish-types.ts';
 import { deniedOf } from '@better-effect/zf-harness-contract';
 import type { WiringContext } from './loop-context.ts';
 import { tableOf } from '@better-effect/zf-effects';
-import { writeRoundFollowUp, parseWorkOrder } from '@better-effect/zf-work-order';
+import { writeRoundFollowUp, parseWorkOrder, RUNNER_FILE_MAX } from '@better-effect/zf-work-order';
 import { continueOf } from './wiring-continue.ts';
 import { gatingOf } from './wiring-gating.ts';
 import { recordOf, runFilesFor, telemetryOf } from './wiring-deps.ts';
@@ -36,10 +36,15 @@ export function attemptsOf(c: WiringContext, commonDir: string): AttemptLedger {
   });
 }
 
-function orderOfRun(c: WiringContext, runDir: string): Op<WorkOrder | undefined, StateError> {
+export function orderOfRun(
+  c: WiringContext,
+  runDir: string,
+): Op<WorkOrder | undefined, StateError> {
   return op<{ errors: StateError }>('wiring-read-order')(async (ctx) => {
-    const text = await ctx.use(runFilesFor(c).readText(`${runDir}/${RUN_FILES.order}`));
-    return text === undefined ? undefined : parseWorkOrder(text);
+    const read = await ctx.use(
+      runFilesFor(c).readSafe(`${runDir}/${RUN_FILES.order}`, RUNNER_FILE_MAX),
+    );
+    return read.kind === 'text' ? parseWorkOrder(read.text) : undefined;
   });
 }
 

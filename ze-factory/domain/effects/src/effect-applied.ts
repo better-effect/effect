@@ -3,7 +3,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { isRecord } from '@better-effect/kernel/guards';
 import type { ResultEffect, StateError } from '@better-effect/zf-model';
-import { readLedger } from '@better-effect/zf-state';
+import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { rawBodyOf } from './effect-body.ts';
 import type { RawBody } from './effect-body.ts';

@@ -16,6 +16,7 @@ import { input, SCRATCH_NOTE, askedOf } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, Scratched } from './request-kinds.ts';
 import type { Log } from '@better-effect/zf-ports';
 import type { RunFiles } from '@better-effect/zf-state';
+import { RUNNER_FILE_MAX } from './result-files.ts';
 import type { ScratchBase } from '@better-effect/zf-worktrees';
 
 const CONFLICT_CODES: readonly string[] = Object.freeze(['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']);
@@ -113,8 +114,10 @@ function listedScratches(
   runDir: string,
 ): Op<readonly ListedScratch[], StateError> {
   return op<{ errors: StateError }>('listed-scratches')(async (ctx) => {
-    const text = await ctx.use(files.readText(`${runDir}/${RUN_FILES.scratchList}`));
-    return (text ?? '')
+    const read = await ctx.use(
+      files.readSafe(`${runDir}/${RUN_FILES.scratchList}`, RUNNER_FILE_MAX),
+    );
+    return (read.kind === 'text' ? read.text : '')
       .split('\n')
       .filter((line) => line !== '')
       .flatMap((line) => listedOf(line) ?? []);

@@ -1,7 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { EffectKind, ResultEffect, StateError } from '@better-effect/zf-model';
-import { entryFor, readLedger } from '@better-effect/zf-state';
+import { entryFor } from '@better-effect/zf-state';
+import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { bodyOf, refsOf, unresolvedEnd } from './effect-body.ts';
 import type { BodyRead } from './effect-body.ts';

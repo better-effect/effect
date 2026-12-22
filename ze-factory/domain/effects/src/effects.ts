@@ -1,6 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { entryFor, readLedger } from '@better-effect/zf-state';
+import { entryFor } from '@better-effect/zf-state';
+import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import { changedApplied } from './effect-applied.ts';
 import { ownershipGate } from './effect-own.ts';
@@ -16,7 +17,7 @@ import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
 
 export { readBack } from './effect-back.ts';
-export { readLedger } from '@better-effect/zf-state';
+export { readLedger } from './ledger-safe.ts';
 export { ownershipGate } from './effect-own.ts';
 export { retryLine } from './effect-retry.ts';
 export { isGuarded } from './effect-step.ts';

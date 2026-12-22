@@ -1,7 +1,8 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { ResultEffect, StateError, WorkState } from '@better-effect/zf-model';
-import { entryFor, readLedger } from '@better-effect/zf-state';
+import { entryFor } from '@better-effect/zf-state';
+import { readLedger } from './ledger-safe.ts';
 import type { LedgerEntry } from '@better-effect/zf-state';
 import type { MarkerKey } from './effect-checks.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';

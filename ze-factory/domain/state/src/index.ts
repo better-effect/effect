@@ -1,4 +1,4 @@
-export { appendLedger, entryFor, ledgerOf, readLedger } from './effect-ledger.ts';
+export { appendLedger, entryFor, LEDGER_FILE, ledgerOf, readLedger } from './effect-ledger.ts';
 export type { LedgerEntry, Receipt } from './effect-ledger.ts';
 export { makeLog } from './log.ts';
 export { runFilesOf } from './run-files.ts';

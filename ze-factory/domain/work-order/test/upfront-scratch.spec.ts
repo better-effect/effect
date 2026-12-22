@@ -84,7 +84,7 @@ function bed(
 const adds = (b: Bed): unknown[] =>
   b.git.calls.filter((call) => call.method === 'addWorktree').map((call) => call.args);
 
-describe('upfront scratch worktree: unit tests generated from this BDD description: Given a review order whose issue branch may be on the remote, a fake git, exec and run folder, When the order is prepared, Then a branch on the remote gives a prepared scratch worktree of the issue branch under the scratch root of the run, listed in the scratch list of the run and named in an input file of the order, a missing branch, a failed prepare or a stop gives no input file, only the red review state asks for it, and a later request for the same base answers with the same folder with no new add and no new prepare while the folder holds no change (ADUS-07)', () => {
+describe('upfront scratch worktree: unit tests generated from this BDD description: Given a review order whose issue branch may be on the remote, a fake git, exec and run folder, When the order is prepared, Then a branch on the remote gives a prepared scratch worktree of the issue branch under the scratch root of the run, listed in the scratch list of the run and named in an input file of the order, a missing branch, a failed prepare or a stop gives no input file, only the red review state asks for it, and a later request for the same base answers with the same folder with no new add and no new prepare while the folder holds no change (ADUS-07) Given a scratch list above the cap of the files of the runner, Then the list is not read and a new scratch worktree is made (ADUS-08).', () => {
   it('[ADUS-01] a branch on the remote: a detached scratch worktree at the remote branch is added, prepared with the five commands, listed, and named in the input file (valid)', async () => {
     const b = bed();
     const out = valueOf(await run(upfrontInputs(b.context, TARGET)));
@@ -141,6 +141,16 @@ describe('upfront scratch worktree: unit tests generated from this BDD descripti
   it('[ADUS-06] a later request after the folder was changed makes a new scratch worktree with the next suffix (exceptional)', async () => {
     const b = bed({ statuses: { [FIRST]: [' M packages/a/src/x.ts'] } });
     valueOf(await run(upfrontInputs(b.context, TARGET)));
+    const later = valueOf(await run(scratchOf(b.context, TARGET, UPFRONT_BASE)));
+    expect(later.info?.path).toBe(SECOND);
+    expect(adds(b)).toHaveLength(2);
+  });
+
+  it('[ADUS-08] a scratch list above the cap of the files of the runner is not read: the request makes a new scratch worktree instead of reusing a listed one (exceptional)', async () => {
+    const b = bed();
+    valueOf(await run(upfrontInputs(b.context, TARGET)));
+    const text = b.files.texts.get(LIST) ?? '';
+    b.files.texts.set(LIST, `${text}${'x'.repeat(4_194_305)}`);
     const later = valueOf(await run(scratchOf(b.context, TARGET, UPFRONT_BASE)));
     expect(later.info?.path).toBe(SECOND);
     expect(adds(b)).toHaveLength(2);

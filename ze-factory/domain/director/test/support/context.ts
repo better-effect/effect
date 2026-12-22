@@ -42,6 +42,7 @@ export interface TestOverrides {
   readonly now?: number;
   readonly state?: DirectorState;
   readonly texts?: Readonly<Record<string, string>>;
+  readonly special?: Readonly<Record<string, 'link' | 'fifo'>>;
   readonly git?: GitSeed;
   readonly plan?: Partial<StartPlan>;
 }
@@ -93,6 +94,7 @@ export function testDeps(over: TestOverrides = {}): TestDeps {
     state,
     pid: FAKE_PID,
     ...(over.texts === undefined ? {} : { texts: over.texts }),
+    ...(over.special === undefined ? {} : { special: over.special }),
   });
   const log = fakeLog();
   const signals = fakeSignals();

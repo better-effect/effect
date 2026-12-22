@@ -65,7 +65,7 @@ async function patchOf(bench: FinishBench): Promise<string | undefined> {
   return read.kind === 'ok' ? read.value : undefined;
 }
 
-describe('finish scratch worktrees: unit tests generated from this BDD description. Given a scratch worktree that the run made, listed, left detached and without a process, which holds changes. When the order ends. Then the changes are saved as a patch in the run folder, read back, and only then the worktree is removed with force, and an event names the patch. Given any doubt, such as no listing, a branch, a process, an ignored work file, unpushed commits, another run, a failed save or a failed git step. Then the worktree is kept with its reason, nothing is forced and no patch is trusted.', () => {
+describe('finish scratch worktrees: unit tests generated from this BDD description. Given a scratch worktree that the run made, listed, left detached and without a process, which holds changes. When the order ends. Then the changes are saved as a patch in the run folder, read back, and only then the worktree is removed with force, and an event names the patch. Given a scratch list that is a link or a FIFO (FSW-02), then no scratch is listed. Given any doubt, such as no listing, a branch, a process, an ignored work file, unpushed commits, another run, a failed save or a failed git step. Then the worktree is kept with its reason, nothing is forced and no patch is trusted.', () => {
   it('[FIN-70] a listed detached scratch with changes is saved as a patch in the run folder, read back and then removed with force (valid)', async () => {
     const bench = await finished(dirtySeed());
     expect(await patchOf(bench)).toBe(PATCH);
@@ -351,5 +351,14 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
       [SCRATCH, true],
     ]);
     expect(await patchOf(bench)).toBe(PATCH);
+  });
+
+  it('[FSW-02] a scratch list that a model replaced with a link or a FIFO lists nothing: the scratch with changes is kept and never forced, and the finish does not hang (exceptional)', async () => {
+    for (const kind of ['link', 'fifo'] as const) {
+      const bench = await finished(dirtySeed({}, { special: { [LIST_FILE]: kind } }));
+      expect(forced(bench)).toStrictEqual([]);
+      expect(removals(bench)).toStrictEqual([[WORKTREE, false]]);
+      expect(await patchOf(bench)).toBeUndefined();
+    }
   });
 });

@@ -6,6 +6,7 @@ import { parseJson } from '@better-effect/tools-io';
 import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
 import { runFilesOf } from '@better-effect/zf-state';
 import type { FinishDeps } from './finish-types.ts';
+import { runnerFileOf } from './finish-common.ts';
 import { patchSinkOf } from './scratch-patch-sink.ts';
 import {
   ROOM_FOLDER,
@@ -142,7 +143,7 @@ function markReason(d: FinishDeps, run: RunRecord, path: string): Op<string | un
 
 function listedScratches(d: FinishDeps, run: RunRecord): Op<readonly string[]> {
   return op('worktree-listed-scratches')(async (ctx) => {
-    const text = await ctx.use(attempt(d.readText(`${run.runDir}/${RUN_FILES.scratchList}`)));
+    const text = await ctx.use(attempt(runnerFileOf(d, run.runDir, RUN_FILES.scratchList)));
     const lines = text.kind === 'ok' ? (text.value ?? '').split('\n') : [];
     return lines.flatMap((line) => {
       const parsed = parseJson(line);
