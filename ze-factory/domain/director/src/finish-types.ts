@@ -119,6 +119,8 @@ export interface Ending {
   readonly noWrite: boolean;
   readonly kept: boolean;
   readonly moved: boolean;
+  readonly toPlan: boolean;
+  readonly modelCause: boolean;
   readonly retry: string | undefined;
   readonly stop: string | undefined;
   readonly reason: string | undefined;

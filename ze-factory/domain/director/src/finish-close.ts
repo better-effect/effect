@@ -10,6 +10,7 @@ import {
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun, roundOrFail } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
+import { notCleanLines } from './finish-clean.ts';
 import { releaseClaim, selfCheck, selfCheckText } from './finish-release.ts';
 import type { SelfCheck } from './finish-release.ts';
 import { afterRun, RELEASE_OF, WORKTREE_OF } from './finish-state.ts';
@@ -17,7 +18,7 @@ import type { WorktreeMode } from './finish-state.ts';
 import { postTrace } from './finish-post.ts';
 import type { CloseInput, Ending, FinishDeps, FinishResult } from './finish-types.ts';
 import { endedText, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
-import { removeWorktree } from './finish-worktree.ts';
+import { endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 
 const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
@@ -55,7 +56,8 @@ function modeOf(c: CloseInput): WorktreeMode {
   if (ending.keepWorktree && (c.r.stopping !== 'none' || ending.outcome !== 'failed')) {
     return 'keep';
   }
-  return WORKTREE_OF[ending.outcome];
+  const mode = WORKTREE_OF[ending.outcome];
+  return ending.toPlan && mode === 'remove' ? 'remove-when-clean' : mode;
 }
 
 function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateError> {
@@ -63,7 +65,9 @@ function removal(c: CloseInput, held: Held): Op<readonly WorktreeEnd[], StateErr
     const mode = modeOf(c);
     if (mode === 'keep') {
       const path = held.run.worktree?.path;
-      return path === undefined ? [] : [{ path, kind: 'kept', why: 'the outcome keeps it' }];
+      const own: readonly WorktreeEnd[] =
+        path === undefined ? [] : [{ path, kind: 'kept', why: 'the outcome keeps it' }];
+      return continues(c) ? own : [...own, ...(await ctx.use(endScratches(c.d, held.run)))];
     }
     if (held.run.finish.worktreeRemoved) return [];
     const ends = await ctx.use(removeWorktree(c.d, held.run, mode));
@@ -114,10 +118,10 @@ function roomPathOfHeld(c: CloseInput, held: Held): Op<string> {
   });
 }
 
-function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly WorktreeEnd[]> {
-  return op('finish-kept-whole')(async (ctx) => {
+function keptWhole(c: CloseInput, held: Held, why: string): Op<readonly WorktreeEnd[], StateError> {
+  return op<{ errors: StateError }>('finish-kept-whole')(async (ctx) => {
     const path = held.run.worktree?.path ?? (await ctx.use(roomPathOfHeld(c, held)));
-    return [{ path, kind: 'kept', why }];
+    return [{ path, kind: 'kept', why }, ...(await ctx.use(endScratches(c.d, held.run, why)))];
   });
 }
 
@@ -138,7 +142,7 @@ function releaseStep(c: CloseInput, held: Held, check: SelfCheck): Op<Released, 
     ) {
       return { kind: 'ok' };
     }
-    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason, ending.moved));
+    const outcome = await ctx.use(releaseClaim(d, c.slot, held.run, reason, ending.toPlan));
     if (outcome === 'released' || outcome === 'already') return { kind: 'ok' };
     if (outcome === 'lost')
       return { kind: 'again', ending: endingOf({ outcome: 'ownership-lost' }) };
@@ -173,7 +177,7 @@ function notClean(c: CloseInput, held: Held, check: SelfCheck): Op<Released, Sta
     const step = await ctx.use(
       roundOrFail(c.d, c.slot, held.run, {
         cause: 'release-not-clean',
-        lines: ['The worktree is not clean: commit and push first, then write the result again.'],
+        lines: notCleanLines(check, held.run.worktree?.detached === true),
         files: [],
         effectsDone: held.run.effectsDone,
       }),

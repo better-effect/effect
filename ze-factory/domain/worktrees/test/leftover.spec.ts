@@ -353,7 +353,7 @@ describe('leftover: unit tests generated from this BDD description: Given worktr
   });
 });
 
-describe('leftover ownership and start prune: unit tests generated from this BDD description: Given worktrees with marks of other people, busy worktrees, git that fails and a start of the runner, When the runner reads leftovers or prunes at its start, Then only worktrees that carry the mark of this runner and hold nothing are removed, a worktree of another person or of a live run or one that cannot be read stays, and the prune names each removal (ADWT-59)', () => {
+describe('leftover ownership and start prune: unit tests generated from this BDD description: Given worktrees with marks of other people, busy worktrees, git that fails and a start of the runner, When the runner reads leftovers or prunes at its start, Then only worktrees that carry the mark of this runner and hold nothing are removed, a worktree of another person or of a live run or one that cannot be read or one that hides an edit behind an index flag stays, and the prune names each removal (ADWT-59, ADWT-69)', () => {
   it('[ADWT-59] the same look-alikes are left alone by the start prune (invalid)', async () => {
     const git = worldOf([
       { path: PATH, mark: undefined, commits: 0 },
@@ -706,6 +706,21 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(
       busy.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
     ).toStrictEqual([[`${ROOT}/red-13`, false]]);
+  });
+
+  it('[ADWT-69] the start prune keeps an owned empty leftover that hides an edit behind an index flag, and still removes the others (invalid)', async () => {
+    const hiding = worldOf(
+      [
+        { path: PATH, mark: OLD_RUN, commits: 0 },
+        { path: `${ROOT}/red-13`, mark: OLD_RUN, commits: 0 },
+      ],
+      { tags: 'h src/model.ts\0' },
+    );
+    const pruned = valueOf(
+      await run(pruneLeftovers(hiding, scopeOf(), { root: ROOT, keep: new Set() })),
+    );
+    expect(pruned).toStrictEqual([]);
+    expect(hiding.calls.filter((call) => call.method === 'removeWorktree')).toStrictEqual([]);
   });
 
   it('[ADWT-67] ownerOf takes the login and machine of a run id, and a mark is owned only with that prefix and a run id stamp (valid, invalid)', () => {

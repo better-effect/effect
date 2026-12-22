@@ -604,7 +604,7 @@ describe('finish: invalid input and refusals', () => {
     expect(count(bench, 'RELEASED')).toBe(0);
   });
 
-  it('[FIN-13b] a result that moved the item releases although the worktree holds unpushed work, and keeps the worktree (exceptional)', async () => {
+  it('[FIN-13b] a hand-off forward with a worktree that is not clean is refused with a follow-up, as the move of the stage does not excuse it (invalid)', async () => {
     const rules = [
       {
         match: ['node', '--conditions=@better-effect/source'],
@@ -616,8 +616,8 @@ describe('finish: invalid input and refusals', () => {
     ];
     const bench = await started(handoffSeed({ rules }), { [BODY]: PLAN_READY });
     const end = await runFinish(bench);
-    expect(end).toMatchObject({ kind: 'finished' });
-    expect(count(bench, 'RELEASED')).toBe(1);
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(count(bench, 'RELEASED')).toBe(0);
   });
 
   it('[FIN-13c] a self-check that cannot run ends the run as self-check-failed with no follow-up for the model, a director failure, and the claim released as stopped (exceptional)', async () => {

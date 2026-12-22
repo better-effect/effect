@@ -5,7 +5,7 @@ import type { Op } from '@better-effect/kernel';
 import { pathExists, readText, writeFile } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
-import { checkedOf, gitFailure, optionalOf, rawOf, trimmed } from './git-call.ts';
+import { checkedOf, gitFailure, guardedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
 import { stageMethods } from './git-stage.ts';
 import {
   firstColumn,
@@ -130,7 +130,7 @@ export function mainCloneOf(input: {
 
 export function gitPort(input: GitInput): GitPort {
   const { mainClone } = input;
-  const raw = rawOf(input.exec, input.command ?? ['git']);
+  const raw = guardedRaw(rawOf(input.exec, input.command ?? ['git']), mainClone);
   const out = checkedOf(raw);
   const noop: Op<void, GitError> = async () => Promise.resolve(ok(undefined));
   const optional = optionalOf(raw, (output) => output.code === 1);
@@ -329,7 +329,17 @@ export function gitPort(input: GitInput): GitPort {
       map(inMain(['ls-remote', 'origin', `refs/heads/${branch}`]), firstColumn),
     addWorktree: (added) => map(inMain(worktreeArgs(added)), () => undefined),
     removeWorktree: (folder, force) =>
-      map(inMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]), () => undefined),
+      map(
+        inMain([
+          ...NO_FSMONITOR,
+          ...NO_HOOKS,
+          'worktree',
+          'remove',
+          ...(force ? ['--force'] : []),
+          folder,
+        ]),
+        () => undefined,
+      ),
     abortMerge: (cwd) => map(out({ args: ['merge', '--abort'], cwd }), () => undefined),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),

@@ -13,12 +13,16 @@ function changedOf(answer: GitAnswer): readonly string[] {
   return linesOf(answer).map((line) => line.slice(3));
 }
 
-export function inspectOne(listed: ListedWorktree, run: GitRun): Op<Worktree | undefined> {
+export function inspectOne(
+  listed: ListedWorktree,
+  run: GitRun,
+  trackedOnly = false,
+): Op<Worktree | undefined> {
   return op('inspect-one')(async () => {
     const gitDirectory = gitDirectoryOf(listed.path);
     if (gitDirectory.kind !== 'ok' || gitDirectory.value === undefined) return undefined;
     const [status, count] = await Promise.all([
-      run(listed.path, ['status', '--porcelain']),
+      run(listed.path, ['status', '--porcelain', ...(trackedOnly ? ['--untracked-files=no'] : [])]),
       run(listed.path, ['rev-list', '--count', 'HEAD', '--not', '--remotes']),
     ]);
     if (status.failed || count.failed) return undefined;

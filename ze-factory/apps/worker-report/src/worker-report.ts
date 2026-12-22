@@ -48,10 +48,11 @@ export const DEFAULT_COST_WINDOW = 1440;
 export const MILLIS_IN_MINUTE = 60_000;
 export const T3_DATA_VARIABLE = 'T3_STATE_FILE';
 export const USAGE =
-  'usage: worker-report [--self] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json] [--cost] [--prices <file>]';
+  'usage: worker-report [--self [--tracked-only]] [--window <minutes>] [--slot <id>] [--issue <n>] [--runs <file>] [--dir <folder>] [--repo <owner/name>] [--no-tracker] [--all] [--json] [--cost] [--prices <file>]';
 
 export interface Options {
   readonly self: boolean;
+  readonly trackedOnly: boolean;
   readonly window: number;
   readonly slot: string | undefined;
   readonly issue: number | undefined;
@@ -81,6 +82,7 @@ export interface Outcome {
 
 const FLAGS: FlagKinds = Object.freeze({
   self: 'boolean',
+  'tracked-only': 'boolean',
   window: 'string',
   slot: 'string',
   issue: 'string',
@@ -107,6 +109,7 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   if (issue !== undefined && !Number.isInteger(issue)) return undefined;
   return {
     self: values['self'] === true,
+    trackedOnly: values['tracked-only'] === true,
     window: window * MILLIS_IN_MINUTE,
     slot: textFlag(values, 'slot'),
     issue,
@@ -121,13 +124,15 @@ export function parseOptions(args: readonly string[]): Options | undefined {
   };
 }
 
-const selfCheck = (environment: Environment): Op<Outcome> =>
+const selfCheck = (environment: Environment, trackedOnly: boolean): Op<Outcome> =>
   op('selfCheck')(async (ctx) => {
     const root = await topLevelOf(environment.cwd, gitRun);
     if (root === undefined) {
       return { code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` };
     }
-    const worktree = await ctx.use(inspectOne({ path: root, branch: undefined }, gitRun));
+    const worktree = await ctx.use(
+      inspectOne({ path: root, branch: undefined }, gitRun, trackedOnly),
+    );
     if (worktree === undefined) {
       return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
     }
@@ -362,7 +367,7 @@ export const run = (args: readonly string[], environment: Environment): Op<Outco
   op('run')(async (ctx) => {
     const options = parseOptions(args);
     if (options === undefined) return { code: EXIT_USAGE, text: USAGE };
-    if (options.self) return ctx.use(selfCheck(environment));
+    if (options.self) return ctx.use(selfCheck(environment, options.trackedOnly));
     if (options.cost) return ctx.use(costOf(options, environment));
     const facts = await ctx.use(gatherFacts(options, environment));
     if (noSourceRead(facts))
