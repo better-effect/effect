@@ -1,6 +1,6 @@
 import { NO_STOP } from './loop-context.ts';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
-import { isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
+import { GATE_FAULT_LIMIT, isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
   EndReason,
@@ -132,6 +132,10 @@ export function capsReached(input: {
     return breakerSignal(`${String(failed.length)} failed runs in 30 minutes`);
   }
   if (fatal !== undefined && FATAL_CLASSES.includes(fatal)) return breakerSignal(fatal);
+  const faults = state.counters.gateFaultsInRow ?? 0;
+  if (faults >= GATE_FAULT_LIMIT) {
+    return breakerSignal(`${String(faults)} runs in a row ended as gate-tool-fault`);
+  }
   return itemCap(state);
 }
 

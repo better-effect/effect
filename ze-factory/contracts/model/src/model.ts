@@ -183,6 +183,7 @@ export interface Counters {
   readonly runs: number;
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
+  readonly gateFaultsInRow?: number;
 }
 export interface TerminalPlace {
   readonly name: string;

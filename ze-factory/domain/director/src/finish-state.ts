@@ -1,10 +1,17 @@
-import type { Cooldown, DirectorState, Outcome, ReleaseReason } from '@better-effect/zf-model';
+import type {
+  Cooldown,
+  Counters,
+  DirectorState,
+  Outcome,
+  ReleaseReason,
+} from '@better-effect/zf-model';
 import {
   CAP_DRAIN_CAUSE,
   STOP_CAUSE,
   directorFailuresAfter,
   failureExpired,
   isDirectorSideCause,
+  isGateFaultCause,
   isTransientCause,
   isoOf,
 } from '@better-effect/zf-model';
@@ -172,6 +179,17 @@ function slotFailureOf(end: AfterEnd, before: number): number {
   return end.cause === STOP_CAUSE || isTransientCause(end.cause) ? before : before + 1;
 }
 
+function countersAfter(counters: Counters, end: AfterEnd, now: number): Counters {
+  const failed =
+    end.outcome === 'failed'
+      ? { ...counters, failedAt: [...counters.failedAt, isoOf(now)] }
+      : counters;
+  if (isGateFaultCause(end.cause)) {
+    return { ...failed, gateFaultsInRow: (counters.gateFaultsInRow ?? 0) + 1 };
+  }
+  return counters.gateFaultsInRow === undefined ? failed : { ...failed, gateFaultsInRow: 0 };
+}
+
 export function afterRun(
   state: DirectorState,
   slot: string,
@@ -184,12 +202,9 @@ export function afterRun(
   const record = state.slots.find((item) => item.slot === slot);
   const issue = record?.run?.issue;
   if (record === undefined || issue === undefined) return state;
-  const failed = end.outcome === 'failed';
   return {
     ...state,
-    counters: failed
-      ? { ...state.counters, failedAt: [...state.counters.failedAt, isoOf(now)] }
-      : state.counters,
+    counters: countersAfter(state.counters, end, now),
     cooldowns: cooldownsOf(state, issue, end, { now, cooldownMs, failureWindowMs }),
     slots: state.slots.map((item) =>
       item.slot === slot

@@ -67,6 +67,13 @@ export function isRunnerFaultCause(cause: string | undefined): boolean {
   );
 }
 
+export const GATE_FAULT_PREFIX = 'gate-tool-fault';
+export const GATE_FAULT_LIMIT = 2;
+
+export function isGateFaultCause(cause: string | undefined): boolean {
+  return cause !== undefined && cause.startsWith(GATE_FAULT_PREFIX);
+}
+
 export function isDirectorSideCause(cause: string | undefined): boolean {
   if (cause === undefined) return false;
   return (

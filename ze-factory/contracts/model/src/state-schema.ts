@@ -206,7 +206,10 @@ export const STATE_SCHEMA = Object.freeze(
       startSha: text(),
       coreId: orNull('string'),
       caps: CAPS,
-      counters: record({ runs: whole(), prsOpened: whole(), failedAt: listOf(text()) }),
+      counters: record(
+        { runs: whole(), prsOpened: whole(), failedAt: listOf(text()), gateFaultsInRow: whole() },
+        ['gateFaultsInRow'],
+      ),
       cooldowns: listOf(COOLDOWN),
       hold: orNullRecord({ at: text(), by: choice(HOLD_BYS) }),
       sweepLog: record({

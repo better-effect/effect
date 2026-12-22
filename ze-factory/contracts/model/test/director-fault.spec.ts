@@ -470,4 +470,33 @@ describe('clamp of the cooldowns: unit tests generated from this BDD description
     expect(isRunnerFaultCause('defect: push-input-invalid')).toBe(false);
     expect(isRunnerFaultCause(undefined)).toBe(false);
   });
+
+  it('[ADDF-43] the state schema accepts a counter of gate faults in a row that is a whole number and refuses one that is not (valid, invalid)', () => {
+    const base = {
+      version: 3,
+      repository: 'o/r',
+      mainClone: '/m',
+      baseRef: 'main',
+      login: 'l',
+      machine: 'mac',
+      prefix: 'p',
+      startId: 's',
+      startedAt: '2026-12-21T10:00:00Z',
+      startSha: 'a',
+      coreId: null,
+      caps: { only: null, maxItems: null, maxItemsPerSlot: null, maxMinutes: null, maxPrs: null },
+      cooldowns: [],
+      hold: null,
+      sweepLog: { issue: 0, startCommentId: null, endCommentId: null },
+      slots: [],
+    };
+    const withCount = (gateFaultsInRow: unknown) => ({
+      ...base,
+      counters: { runs: 0, prsOpened: 0, failedAt: [], gateFaultsInRow },
+    });
+    expect([withCount(2), withCount('2')].map((state) => isDirectorState(state))).toStrictEqual([
+      true,
+      false,
+    ]);
+  });
 });

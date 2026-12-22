@@ -149,4 +149,19 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(only(fork)).toMatchObject({ issue: SAMPLE_ISSUE, failures: 1 });
     expect(traceClassOf('failed', 'pull-head-in-fork: octo-fork/repo')).toBe('needs-person');
   });
+
+  it('[FST-09] two runs in a row that end as gate-tool-fault count two over all slots, and a run with another ending sets the count back to 0 (valid, exceptional)', () => {
+    const fault = { cause: 'gate-tool-fault: preflight: the program pnpm is not found' };
+    const first = after(start(), fault, NOW);
+    expect(first.counters.gateFaultsInRow).toBe(1);
+    const second = after(first, fault, NOW + 1);
+    expect(second.counters.gateFaultsInRow).toBe(2);
+    const other = after(second, { cause: 'stale' }, NOW + 2);
+    expect(other.counters.gateFaultsInRow).toBe(0);
+  });
+
+  it('[FST-10] a state that never saw a gate-tool-fault gets no new counter field (valid)', () => {
+    const plain = after(start(), { cause: 'stale' }, NOW);
+    expect(Object.keys(plain.counters)).toStrictEqual(['runs', 'prsOpened', 'failedAt']);
+  });
 });

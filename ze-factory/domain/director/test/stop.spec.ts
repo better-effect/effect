@@ -869,4 +869,29 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     );
     expect(r.log.events.some((entry) => entry.event === 'lease-left-live')).toBe(true);
   });
+
+  it('[ADST-50] two runs in a row that ended as gate-tool-fault trip the breaker with a clear reason, and one does not (invalid, valid)', () => {
+    const counters = (gateFaultsInRow: number) => ({
+      ...sampleState().counters,
+      gateFaultsInRow,
+    });
+    const tripped = capsReached({
+      state: { ...sampleState(), counters: counters(2) },
+      now: SAMPLE_TIME,
+      fatal: undefined,
+    });
+    expect(tripped).toMatchObject({
+      kind: 'drain',
+      by: 'breaker',
+      reason: 'breaker',
+      why: '2 runs in a row ended as gate-tool-fault',
+    });
+    expect(
+      capsReached({
+        state: { ...sampleState(), counters: counters(1) },
+        now: SAMPLE_TIME,
+        fatal: undefined,
+      }),
+    ).toBeUndefined();
+  });
 });
