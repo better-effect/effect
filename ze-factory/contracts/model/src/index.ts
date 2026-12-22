@@ -129,7 +129,7 @@ export {
 } from './run-timing.ts';
 export type { RunTiming, StepMark, StepSpan } from './run-timing.ts';
 export type { BodyEdit, BodyHistory, ReviewThread, ThreadComment } from './review-thread.ts';
-export { TRACE_CLASSES, traceClassOf } from './trace-class.ts';
+export { PR_CAP_CAUSE, TRACE_CLASSES, traceClassOf } from './trace-class.ts';
 export type { CauseSource, TraceClass } from './trace-class.ts';
 export { costText, gapUsage, noSessionUsage, reportedUsage } from './usage.ts';
 export type { TokenKinds } from './usage.ts';

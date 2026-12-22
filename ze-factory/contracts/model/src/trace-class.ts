@@ -2,6 +2,8 @@ import { FAILURE_CLASSES } from './constants.ts';
 import { CAP_DRAIN_CAUSE, isDirectorSideCause } from './director-fault.ts';
 import type { RunOutcome } from './model.ts';
 
+export const PR_CAP_CAUSE = 'pr-cap';
+
 export const TRACE_CLASSES = Object.freeze([
   ...FAILURE_CLASSES,
   'ownership-lost',
@@ -55,6 +57,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'effect-refused-after-release': 'model-result-invalid',
   'session-pushed': 'model-result-invalid',
   'release-not-clean': 'model-result-invalid',
+  'release-not-clean-after-push': 'model-result-invalid',
   'lease-unknown': 'lease-expired',
   'release-unknown': 'ambiguous-write',
   'not-eligible': 'stale',
@@ -99,13 +102,14 @@ export type CauseSource = 'runner' | 'model';
 
 function modelClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass | undefined {
   if (cause === undefined || cause.trim() === '') return undefined;
+  if (outcome === 'paused') return 'needs-person';
   return outcome === 'failed' || outcome === 'blocked'
     ? (namedClassOf(cause) ?? 'model-reported')
     : undefined;
 }
 
 function stoppedClassOf(cause: string | undefined): TraceClass {
-  return cause === CAP_DRAIN_CAUSE ? 'cap-stop' : 'stopped-by-person';
+  return cause === CAP_DRAIN_CAUSE || cause === PR_CAP_CAUSE ? 'cap-stop' : 'stopped-by-person';
 }
 
 function fixedClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass | undefined {
