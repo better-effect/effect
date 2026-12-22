@@ -12,8 +12,12 @@
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/tsconfig.json",
-      { "env": "FORCE_COLOR" },
-      { "env": "NO_COLOR" }
+      {
+        "env": "FORCE_COLOR"
+      },
+      {
+        "env": "NO_COLOR"
+      }
     ],
     "toolsShared": ["{projectRoot}/scripts/airlocks/**/*"],
     "toolsRepoConfig": [
@@ -35,7 +39,12 @@
   },
   "targets": {
     "test-api-map": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -53,7 +62,12 @@
       }
     },
     "test-api-report": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -67,16 +81,22 @@
         "{projectRoot}/scripts/test/api-changeset*",
         "{projectRoot}/scripts/test/api-parameter-names*",
         "{projectRoot}/scripts/test/support/api-report-fixtures.ts",
-        "{projectRoot}/scripts/test/support/lint-api*.ts"
+        "{projectRoot}/scripts/test/support/lint-api*.ts",
+        "{projectRoot}/scripts/test/api-names*"
       ],
       "executor": "nx:run-commands",
       "options": {
-        "command": "rstest run scripts/test/api-report scripts/test/api-changeset scripts/test/api-parameter-names",
+        "command": "rstest run scripts/test/api-report scripts/test/api-changeset scripts/test/api-parameter-names scripts/test/api-names",
         "cwd": "tools"
       }
     },
     "test-exports": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -103,7 +123,12 @@
       }
     },
     "test-lint-api": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -124,7 +149,12 @@
       }
     },
     "test-changed-lint": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -147,7 +177,12 @@
       }
     },
     "test-frozen-gates": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -180,7 +215,12 @@
       }
     },
     "test-pr-process": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -210,7 +250,12 @@
       }
     },
     "test-vocabulary": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -229,7 +274,12 @@
       }
     },
     "test-quality-gates": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -256,7 +306,12 @@
       }
     },
     "test-release": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -294,7 +349,12 @@
       }
     },
     "test-repo-scans": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/**/*"],
       "executor": "nx:run-commands",
       "options": {
@@ -303,7 +363,12 @@
       }
     },
     "test-lint-rules": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -333,7 +398,12 @@
       }
     },
     "test-lint-fixtures": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": ["toolsBase", "toolsShared", "toolsRepo", "{projectRoot}/scripts/lint-host-run.ts"],
       "executor": "nx:run-commands",
       "options": {
@@ -342,7 +412,12 @@
       }
     },
     "test-docs": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "inputs": [
         "toolsBase",
         "toolsShared",
@@ -402,7 +477,13 @@
       }
     },
     "lint": {
-      "dependsOn": ["^typecheck", { "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        "^typecheck",
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "executor": "nx:run-commands",
       "inputs": ["default", "lintConfig", "^production", "{workspaceRoot}/packages/**/*.ts"],
       "options": {
@@ -415,7 +496,12 @@
     },
     "behaviour-coverage": {
       "executor": "nx:run-commands",
-      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["kernel"],
+          "target": "build"
+        }
+      ],
       "options": {
         "command": "nx run tools-behaviour-coverage:run",
         "args": "--excludeTaskDependencies --output-style=static"
@@ -429,7 +515,12 @@
     },
     "boundaries": {
       "executor": "nx:run-commands",
-      "dependsOn": [{ "projects": ["kernel"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["kernel"],
+          "target": "build"
+        }
+      ],
       "options": {
         "command": "nx run tools-check-boundaries:run",
         "args": "--excludeTaskDependencies --output-style=static"
@@ -582,7 +673,12 @@
       }
     },
     "doc-pages": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
@@ -590,7 +686,12 @@
       }
     },
     "vocabulary": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
@@ -598,7 +699,12 @@
       }
     },
     "lint-api": {
-      "dependsOn": [{ "projects": ["core"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["core"],
+          "target": "build"
+        }
+      ],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
@@ -613,7 +719,12 @@
       }
     },
     "doc-samples": {
-      "dependsOn": [{ "projects": ["packages/*"], "target": "build" }],
+      "dependsOn": [
+        {
+          "projects": ["packages/*"],
+          "target": "build"
+        }
+      ],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {
@@ -628,7 +739,12 @@
       }
     },
     "changed-lint": {
-      "dependsOn": [{ "projects": ["website"], "target": "sync" }],
+      "dependsOn": [
+        {
+          "projects": ["website"],
+          "target": "sync"
+        }
+      ],
       "cache": false,
       "executor": "nx:run-commands",
       "options": {

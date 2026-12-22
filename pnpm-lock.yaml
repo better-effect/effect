@@ -547,6 +547,18 @@ importers:
         specifier: workspace:*
         version: link:../core
 
+  packages/tools/api-names:
+    dependencies:
+      '@better-effect/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@better-effect/lint':
+        specifier: workspace:*
+        version: link:../../lint
+      '@better-effect/tools-io':
+        specifier: workspace:*
+        version: link:../io
+
   packages/tools/banned-words:
     dependencies:
       '@better-effect/kernel':

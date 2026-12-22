@@ -31,6 +31,7 @@ const BLOCK: readonly string[] = [API_MAP, REPORT, LOCK, PRESETS];
 const REAL_PATTERNS: readonly string[] = [
   API_MAP,
   'docs/migration/exports/**',
+  'docs/naming/api-names.json',
   LOCK,
   '**/__snapshots__/**',
   KIT_SOURCE,
@@ -45,6 +46,7 @@ const REAL_PATTERNS: readonly string[] = [
 const SAMPLE_PATHS: readonly string[] = [
   'docs/api-map/core.md',
   'docs/migration/exports/core.md',
+  'docs/naming/api-names.json',
   'pnpm-lock.yaml',
   'packages/core/test/__snapshots__/a.snap',
   'packages/kit/src/core.ts',

@@ -4,11 +4,20 @@
     "rootDir": ".",
     "outDir": "out-tsc/lib",
     "tsBuildInfoFile": "out-tsc/lib/tsconfig.lib.tsbuildinfo",
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "isolatedDeclarations": false
   },
-  "include": ["config/**/*.ts", "scripts/**/*.ts", "lint-local/**/*.ts"],
-  "exclude": ["scripts/test/**", "out-tsc/**"],
+  "include": [
+    "config/**/*.ts",
+    "scripts/**/*.ts",
+    "lint-local/**/*.ts"
+  ],
+  "exclude": [
+    "scripts/test/**",
+    "out-tsc/**"
+  ],
   "references": [
     {
       "path": "../packages/tools/release-version/tsconfig.lib.json"
@@ -78,6 +87,9 @@
     },
     {
       "path": "../packages/lint/tsconfig.lib.json"
+    },
+    {
+      "path": "../packages/tools/api-names/tsconfig.lib.json"
     }
   ]
 }

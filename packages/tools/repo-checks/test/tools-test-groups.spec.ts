@@ -188,6 +188,17 @@ describe('[tools-test-groups] every tools spec file runs in exactly one cached g
     const odd = { targets: { test: {}, 'test-a': { options: { command: 1 } } } };
     expect(groupsOf(odd)).toStrictEqual(new Map([['test-a', []]]));
   });
+  it('[TG-13] the API names package and both specs belong to the API report group', () => {
+    expect(
+      readJSON(path.join(TOOLS_ROOT, '../packages/tools/api-names/project.json')),
+    ).toMatchObject({
+      name: 'tools-api-names',
+    });
+    expect(ownersOf('scripts/test/api-names.spec.ts', groups)).toStrictEqual(['test-api-report']);
+    expect(ownersOf('scripts/test/api-names-gate.spec.ts', groups)).toStrictEqual([
+      'test-api-report',
+    ]);
+  });
 });
 
 interface SuiteConfig {

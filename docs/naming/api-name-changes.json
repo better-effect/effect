@@ -1,0 +1,302 @@
+[
+  {
+    "package": "@better-effect/cache",
+    "from": "DEFAULT_SHARE_IN_FLIGHT",
+    "to": "DEFAULT_MEMO_IN_FLIGHT",
+    "decision": "V-16"
+  },
+  {
+    "package": "@better-effect/cli",
+    "from": "BenchOptions",
+    "to": null,
+    "decision": "DL-326"
+  },
+  {
+    "package": "@better-effect/cli",
+    "from": "ParsedBenchArgs",
+    "to": null,
+    "decision": "DL-326"
+  },
+  {
+    "package": "@better-effect/cli",
+    "from": "parseBenchArgs",
+    "to": null,
+    "decision": "DL-326"
+  },
+  {
+    "package": "@better-effect/cli",
+    "from": "runBenchCommand",
+    "to": null,
+    "decision": "DL-326"
+  },
+  {
+    "package": "@better-effect/cli",
+    "from": "Clock",
+    "to": null,
+    "decision": "DL-289"
+  },
+  {
+    "package": "@better-effect/cli",
+    "from": "nodeClock",
+    "to": null,
+    "decision": "DL-289"
+  },
+  {
+    "package": "@better-effect/cli",
+    "from": "UPSTREAM_LATENCY_MS",
+    "to": "UPSTREAM_LATENCY",
+    "decision": "DL-168"
+  },
+  {
+    "package": "@better-effect/core",
+    "from": "TagOf",
+    "to": "NameOf",
+    "decision": "DL-335"
+  },
+  {
+    "package": "@better-effect/core",
+    "from": "UseArg",
+    "to": null,
+    "decision": "#1967"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "TagOf",
+    "to": "NameOf",
+    "decision": "DL-335"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "UseArg",
+    "to": null,
+    "decision": "#1967"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "CombinedEnding",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "DEFAULT_DETACH_GRACE_MS",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "ENDING_SINK",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "EndingContext",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "EndingKind",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "EndingRecord",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "EndingSink",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "FailSignal",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "HOST_TIMER_LIMIT",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "JOIN_LIST",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "NEVER_ABORTED_SIGNAL",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "NO_ENDINGS_MESSAGE",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "ObservedEnding",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "REAL_CLOCK",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "ResolvedContext",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "checkMs",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "combineEndings",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "detachedSignalOf",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "endWith",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "isAborted",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "isFailSignal",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "joinable",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "linkAbort",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "monotonicNow",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "reportEnding",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "resolveContext",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "restOfWait",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "rethrowDefect",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "runReturned",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "sinkOf",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/kernel",
+    "from": "withSink",
+    "to": null,
+    "decision": "DL-292"
+  },
+  {
+    "package": "@better-effect/lint",
+    "from": "repoConfigs",
+    "to": null,
+    "decision": "DL-304"
+  },
+  {
+    "package": "@better-effect/lint",
+    "from": "Borrowed",
+    "to": null,
+    "decision": "DL-265"
+  },
+  {
+    "package": "@better-effect/lint",
+    "from": "CheckDefaults",
+    "to": null,
+    "decision": "DL-265"
+  },
+  {
+    "package": "@better-effect/lint",
+    "from": "Presets",
+    "to": null,
+    "decision": "DL-265"
+  },
+  {
+    "package": "@better-effect/lint",
+    "from": "plugin",
+    "to": "default",
+    "decision": "DL-265"
+  },
+  {
+    "package": "@better-effect/lint",
+    "from": "RuleLevel",
+    "to": "Severity",
+    "decision": "DL-157"
+  },
+  {
+    "package": "@better-effect/wire",
+    "from": "Wired",
+    "to": "Wiring",
+    "decision": "DL-221"
+  }
+]
