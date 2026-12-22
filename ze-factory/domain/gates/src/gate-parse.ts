@@ -130,10 +130,6 @@ export const GATE_COMMANDS: Readonly<Partial<Record<GateName, readonly string[]>
 
 export const GATE_LIMIT_MS = 7_200_000;
 
-export function sameSpec(spec: string, changed: string): boolean {
-  return spec === changed || changed.endsWith(`/${spec}`) || spec.endsWith(`/${changed}`);
-}
-
 const NOTHING_TO_LINT: Readonly<RegExp> = Object.freeze(/^changed-lint: 0 files$/mu);
 
 function lintCountsOf(log: string): readonly number[] {
@@ -180,6 +176,7 @@ export function sessionPushed(input: {
 }
 
 const ESCAPE_CODE = 27;
+const BELL_CODE = 7;
 const CHANGED_LINT_TASK = 'tools:changed-lint';
 const FAILED_MARK: Readonly<RegExp> = Object.freeze(/^\s*✖\s+nx run (\S+)\s*$/u);
 const FULL_LOG: Readonly<RegExp> = Object.freeze(/^\s*full log:\s*(\S.*?)\s*$/u);
@@ -195,7 +192,9 @@ export interface FailedTask {
 
 export function uncolored(text: string): string {
   const escape = String.fromCodePoint(ESCAPE_CODE);
-  return text.replaceAll(new RegExp(`${escape}\\[[0-9;?]*[A-Za-z]`, 'gu'), '');
+  const bell = String.fromCodePoint(BELL_CODE);
+  const link = new RegExp(`${escape}\\][^${bell}${escape}]*(?:${bell}|${escape}\\\\)`, 'gu');
+  return text.replaceAll(link, '').replaceAll(new RegExp(`${escape}\\[[0-9;?]*[A-Za-z]`, 'gu'), '');
 }
 
 function markedTasksOf(lines: readonly string[]): Map<string, string | undefined> {

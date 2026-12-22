@@ -1,92 +1,182 @@
+import type { LogPlace } from '../../src/gate-spec-parse.ts';
+
+export const ROOT = '/work/wt';
 export const RED_SPEC = 'scripts/test/bench-core-judge.spec.ts';
+export const RED_REPO = 'tools/scripts/test/bench-core-judge.spec.ts';
 export const OUTSIDE_SPEC = 'scripts/test/check-red-scope-plan.spec.ts';
-export const WORKER_SPEC = 'test/report-speed.spec.ts';
+export const OUTSIDE_REPO = 'tools/scripts/test/check-red-scope-plan.spec.ts';
 export const E2E_SPEC = 'test/check-fix-agent-publish-isolated-checkout.e2e.spec.ts';
+export const GRAPH_FILE = `${ROOT}/.nx/workspace-data/project-graph.json`;
+export const GRAPH = JSON.stringify({
+  nodes: {
+    tools: { data: { root: 'tools' } },
+    cli: { data: { root: 'packages/cli' } },
+    cache: { data: { root: 'packages/cache' } },
+    kernel: { data: { root: 'packages/kernel' } },
+  },
+});
+
+export const PLACE: LogPlace = {
+  root: ROOT,
+  projectRoots: new Map([
+    ['tools', 'tools'],
+    ['cli', 'packages/cli'],
+    ['cache', 'packages/cache'],
+    ['kernel', 'packages/kernel'],
+  ]),
+  fullLogs: new Map(),
+};
 
 const STUB_MESSAGE = 'not implemented (RED placeholder)';
 const TIMEOUT_MESSAGE = 'test timed out in 60000ms (no expect assertions completed)';
+const FENCE = '```';
 
-export function reportBlock(spec: string, title: string, message: string, at = 1): string {
+export interface Failure {
+  readonly spec: string;
+  readonly title: string;
+  readonly message: string;
+}
+
+export function stub(spec = RED_SPEC, title = '[BB-01] passes a ratio'): Failure {
+  return { spec, title, message: STUB_MESSAGE };
+}
+
+export function timeout(spec = OUTSIDE_SPEC, title = '[RSG-01] the case (valid)'): Failure {
+  return { spec, title, message: TIMEOUT_MESSAGE };
+}
+
+export function assertion(spec: string, title = '[X-01] the case'): Failure {
+  return { spec, title, message: 'expected 1 to be 2' };
+}
+
+function idOf(at: number): string {
+  return `F${String(at).padStart(2, '0')}`;
+}
+
+function detail(failure: Failure, at: number): string {
   return [
-    `### [F${String(at).padStart(2, '0')}] ${spec} :: ${title}`,
+    `### [${idOf(at)}] ${failure.spec} :: ${failure.title}`,
     '',
     'repro:',
     '',
-    '```bash',
-    `pnpm exec rstest '${spec}' --testNamePattern '${title}'`,
-    '```',
+    `${FENCE}bash`,
+    `pnpm exec rstest '${failure.spec}'`,
+    FENCE,
     '',
     'details:',
     '',
-    '```json',
+    `${FENCE}json`,
     '{',
-    `  "testPath": "${spec}",`,
+    `  "testPath": "${failure.spec}",`,
     '  "project": "rstest",',
-    `  "fullName": "${title}",`,
+    `  "fullName": "${failure.title}",`,
     '  "status": "fail",',
     '  "errors": [',
     '    {',
     '      "type": "Error",',
-    `      "message": "${message}",`,
+    `      "message": "${failure.message}",`,
     '      "stackFrames": []',
     '    }',
     '  ],',
     '  "candidateFiles": [',
     '    {',
-    `      "path": "${spec}",`,
+    `      "path": "${failure.spec}",`,
     '      "line": 77',
     '    }',
     '  ]',
     '}',
-    '```',
+    FENCE,
     '',
   ].join('\n');
 }
 
-export function reportOf(blocks: readonly string[]): string {
+function listed(failure: Failure, at: number): string {
+  return [
+    `- [${idOf(at)}] ${failure.spec} :: ${failure.title}`,
+    '  - type: Error',
+    `  - message: ${failure.message}`,
+    `  - repro: pnpm exec rstest '${failure.spec}'`,
+  ].join('\n');
+}
+
+export interface ReportOptions {
+  readonly cwd?: string;
+  readonly failedTests?: number;
+  readonly failedFiles?: number;
+  readonly details?: number;
+  readonly unhandled?: boolean;
+}
+
+export function reportOf(failures: readonly Failure[], options: ReportOptions = {}): string {
+  const { cwd = `${ROOT}/tools`, failedFiles = 1, unhandled = false } = options;
+  const failedTests = options.failedTests ?? failures.length;
+  const details = options.details ?? failures.length;
+  const truncated = details < failures.length;
   return [
     '---',
     'tool: "@rstest/core@0.12.6"',
+    `runtime: {"node":"v26.4.0","platform":"darwin","cwd":"${cwd}"}`,
     '---',
     '',
     '# Rstest Test Execution Report',
     '',
     '## Summary',
     '',
-    '```json',
-    '{ "status": "fail" }',
-    '```',
+    `${FENCE}json`,
+    JSON.stringify({ status: 'fail', counts: { failedFiles, failedTests } }, null, 2),
+    FENCE,
     '',
     '## Failures',
     '',
-    ...blocks,
+    ...(truncated
+      ? [
+          `Truncated failures: showing full details for first ${String(details)} of ${String(failures.length)} failures.`,
+          '',
+          '### Failure List',
+          '',
+          ...failures.map((failure, at) => listed(failure, at + 1)),
+          '',
+          `### Failure Details (first ${String(details)})`,
+          '',
+        ]
+      : []),
+    ...failures.slice(0, details).map((failure, at) => detail(failure, at + 1)),
+    ...(unhandled
+      ? [
+          '## Unhandled Errors',
+          '',
+          '### Unhandled Error 1',
+          '',
+          `${FENCE}json`,
+          '{ "name": "Error", "message": "boom" }',
+          FENCE,
+        ]
+      : []),
     'Warning: command "rstest run" exited with non-zero status code',
   ].join('\n');
-}
-
-export function stubFailure(spec = RED_SPEC, at = 1): string {
-  return reportBlock(spec, '[BB-01] passes a ratio at or below its limit', STUB_MESSAGE, at);
-}
-
-export function timeoutFailure(spec = OUTSIDE_SPEC, at = 1): string {
-  return reportBlock(
-    spec,
-    '[RSG-01] the #2170 case: a listed JSON file passes (valid)',
-    TIMEOUT_MESSAGE,
-    at,
-  );
 }
 
 export function taskLog(task: string, output: string): string {
   return [`> nx run ${task}`, '', '> rstest run', '', output, ''].join('\n');
 }
 
-export function failedTasksFooter(tasks: readonly string[]): string {
+export function failedTasksFooter(
+  tasks: readonly string[],
+  notRun: readonly string[] = [],
+): string {
   return [
     '',
     '',
     ' NX   Running targets lint, typecheck, test, e2e, build for 36 projects failed',
     '',
+    ...(notRun.length === 0
+      ? []
+      : [
+          'Tasks not run because their dependencies failed, --nx-bail=true, or their batch ended before reaching them:',
+          '',
+          ...notRun.map((task) => `- ${task}`),
+          '',
+        ]),
     'Failed tasks:',
     '',
     ...tasks.map((task) => `- ${task}`),
@@ -110,24 +200,8 @@ export const CUT_OFF_TAIL = [
   '}',
   '```',
   '',
-  'codeFrame (error 1):',
-  '',
-  '```text',
-  "18 |   it('[CO-01] two runs with the same clock time make checkouts in different folders', async () => {",
-  '   |     ^',
-  '```',
-  '',
   'Warning: command "rstest run --config rstest.e2e.config.ts" exited with non-zero status code',
-  '',
-  '',
-  ' NX   Running targets lint, typecheck, test, e2e, build, dist-scan, api-report for 4 projects and 27 tasks they depend on failed',
-  '',
-  'Failed tasks:',
-  '',
-  '- cli:test',
-  '- cli:e2e',
-  '',
-  'Output of 40 successful tasks were not shown. Run with --verbose or --output-style=static to see it.',
+  failedTasksFooter(['cli:test', 'cli:e2e']),
 ].join('\n');
 
 export const DEFAULT_REPORTER_FAILURE = [
@@ -136,7 +210,8 @@ export const DEFAULT_REPORTER_FAILURE = [
   ' FAIL  test/pick-categories.spec.ts > pick categories > [PKC-01] prints the four plan review categories of an item',
 ].join('\n');
 
-export const WORKER_TIMEOUT_TAIL = [
-  `Worker did not start within 30s ${WORKER_SPEC}`,
-  failedTasksFooter(['tools-worker-report:test']),
-].join('\n');
+export const AFFECTED_FILE = `${ROOT}/.nx/preflight-logs/affected.log`;
+
+export function slowLog(spec = 'test/slow.spec.ts'): string {
+  return taskLog('tools:test', reportOf([timeout(spec)])) + failedTasksFooter(['tools:test']);
+}
