@@ -109,7 +109,7 @@ describe('claude otel: unit tests generated from this BDD description: Given the
     expect(bed.files.get(SETTINGS)).toBe(SEED);
   });
 
-  it('[CLO-08] with CLAUDE_CONFIG_DIR the setup writes the settings file of that folder and not the one of the home (valid)', async () => {
+  it('[CLO-10] with CLAUDE_CONFIG_DIR the setup writes the settings file of that folder and not the one of the home (valid)', async () => {
     const named = `${MEMORY_HOME}/cfg/settings.json`;
     const bed = memorySetup(
       { [named]: SEED, [SETTINGS]: SEED },

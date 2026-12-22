@@ -178,7 +178,7 @@ describe('fake kit: unit tests generated from this BDD description: Given the co
     });
   });
 
-  it('[HCK-27] a fixture that names the wrong unusable reasons fails case 27 with both lists (invalid)', async () => {
+  it('[HCK-28] a fixture that names the wrong unusable reasons fails case 27 with both lists (invalid)', async () => {
     const wrong: KitFixtures = { ...FAKE_FIXTURES, unusable: ['no-token-report'] };
     expect(await reasonsOf(harnessContractCases(() => fakeHarness('pi'), wrong))).toStrictEqual({
       'HC-pi-27': 'the unusable reasons are [no-model-proof], not [no-token-report]',
