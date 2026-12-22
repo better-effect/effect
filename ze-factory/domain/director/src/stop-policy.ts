@@ -1,6 +1,6 @@
 import { NO_STOP } from './loop-context.ts';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
-import { GATE_FAULT_LIMIT, isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
+import { isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
   EndReason,
@@ -21,8 +21,6 @@ export const RELEASE_BUDGET_MS = 120_000;
 export const RELEASE_REPEAT_MS = 10_000;
 export const SIGNAL_POLL_MS = 250;
 export const HURRY_STEP_MS = 5_000;
-export const FAILED_WINDOW_MS = 1_800_000;
-export const FAILED_LIMIT = 6;
 export const SLOT_FAILED_LIMIT = 3;
 export const FATAL_CLASSES: readonly string[] = Object.freeze([
   'credentials-lost',
@@ -95,10 +93,6 @@ function capSignal(why: string): StopSignal {
   return { kind: 'drain', by: 'cap', reason: 'cap', why };
 }
 
-function breakerSignal(why: string): StopSignal {
-  return { kind: 'drain', by: 'breaker', reason: 'breaker', why };
-}
-
 const PREPARING: readonly SlotPhase[] = Object.freeze(['claimed', 'ordered', 'launched']);
 
 function itemCap(state: DirectorState): StopSignal | undefined {
@@ -120,21 +114,11 @@ function itemCap(state: DirectorState): StopSignal | undefined {
 export function capsReached(input: {
   readonly state: DirectorState;
   readonly now: number;
-  readonly fatal: string | undefined;
 }): StopSignal | undefined {
-  const { state, now, fatal } = input;
+  const { state, now } = input;
   const minutes = state.caps.maxMinutes;
   if (minutes !== null && now - Date.parse(state.startedAt) >= minutes * MINUTE_MS) {
     return capSignal(`--max-minutes ${String(minutes)} reached`);
-  }
-  const failed = state.counters.failedAt.filter((at) => now - Date.parse(at) <= FAILED_WINDOW_MS);
-  if (failed.length >= FAILED_LIMIT) {
-    return breakerSignal(`${String(failed.length)} failed runs in 30 minutes`);
-  }
-  if (fatal !== undefined && FATAL_CLASSES.includes(fatal)) return breakerSignal(fatal);
-  const faults = state.counters.gateFaultsInRow ?? 0;
-  if (faults >= GATE_FAULT_LIMIT) {
-    return breakerSignal(`${String(faults)} runs in a row ended as gate-tool-fault`);
   }
   return itemCap(state);
 }
@@ -209,14 +193,18 @@ export function endLineInputOf(
   ledger: readonly RunSummary[],
   live: readonly LiveClaim[],
   usageUnknown: number,
+  counts?: ReadonlyMap<string, number>,
 ): EndLineInput {
-  const outcomes = new Map<string, number>();
-  for (const run of ledger) outcomes.set(run.outcome, (outcomes.get(run.outcome) ?? 0) + 1);
+  const made = new Map<string, number>();
+  for (const run of ledger) made.set(run.outcome, (made.get(run.outcome) ?? 0) + 1);
+  const outcomes = counts ?? made;
   return { reason, outcomes, liveClaims: live.map((claim) => claim.issue), usageUnknown };
 }
 
+export const RUN_TABLE_LINES = 50;
+
 export function runTable(ledger: readonly RunSummary[]): readonly string[] {
-  return ledger.map((run) => {
+  return ledger.slice(-RUN_TABLE_LINES).map((run) => {
     const tokens = run.tokens === undefined ? 'unknown' : String(run.tokens);
     return `${run.slot}  #${String(run.issue)}  ${run.state}  ${run.outcome}  ${String(run.minutes)} min  ${tokens} tokens`;
   });

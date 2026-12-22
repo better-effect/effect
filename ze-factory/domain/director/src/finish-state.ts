@@ -230,11 +230,19 @@ function environmentEndsAfter(
   return added.filter((each) => withinWindow(each.at, now, ms)).slice(-ENVIRONMENT_ENDS_MAX);
 }
 
-function gateFaultsAfter(counters: Counters, end: AfterEnd): Counters {
+function gateFaultsAfter(counters: Counters, end: AfterEnd, issue: number): Counters {
   if (isGateFaultCause(end.cause)) {
-    return { ...counters, gateFaultsInRow: (counters.gateFaultsInRow ?? 0) + 1 };
+    if (counters.gateFaultIssue === issue) return counters;
+    return {
+      ...counters,
+      gateFaultsInRow: (counters.gateFaultsInRow ?? 0) + 1,
+      gateFaultIssue: issue,
+    };
   }
-  return counters.gateFaultsInRow === undefined ? counters : { ...counters, gateFaultsInRow: 0 };
+  if (endClassOf(end) !== 'none') return counters;
+  const { gateFaultIssue: dropped, ...rest } = counters;
+  if (dropped === undefined && counters.gateFaultsInRow === undefined) return counters;
+  return counters.gateFaultsInRow === undefined ? rest : { ...rest, gateFaultsInRow: 0 };
 }
 
 function countersAfter(
@@ -242,6 +250,7 @@ function countersAfter(
   end: AfterEnd,
   now: number,
   windows: EndWindows,
+  issue: number,
 ): Counters {
   const environmentEnds = environmentEndsAfter(counters, end, now, windows.environmentWindowMs);
   const failedAt = failedAtAfter(counters, endClassOf(end), now, windows.runnerWindowMs);
@@ -250,7 +259,7 @@ function countersAfter(
     failedAt,
     ...(environmentEnds === undefined ? {} : { environmentEnds }),
   };
-  return gateFaultsAfter(base, end);
+  return gateFaultsAfter(base, end, issue);
 }
 
 export function afterRun(
@@ -268,7 +277,7 @@ export function afterRun(
   if (record === undefined || issue === undefined) return state;
   return {
     ...state,
-    counters: countersAfter(state.counters, end, now, windows),
+    counters: countersAfter(state.counters, end, now, windows, issue),
     cooldowns: cooldownsOf(state, issue, end, { now, cooldownMs, failureWindowMs }),
     slots: state.slots.map((item) =>
       item.slot === slot

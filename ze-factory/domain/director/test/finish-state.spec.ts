@@ -12,14 +12,19 @@ const HOUR = 3_600_000;
 const END_WINDOWS = Object.freeze({ runnerWindowMs: 1_800_000, environmentWindowMs: 1_800_000 });
 const NOW = Date.parse('2026-12-21T12:00:00Z');
 
-function ran(state: DirectorState): DirectorState {
+function ran(state: DirectorState, issue: number): DirectorState {
   return {
     ...state,
-    slots: state.slots.map((slot) => ({ ...slot, run: sampleRun({ issue: SAMPLE_ISSUE }) })),
+    slots: state.slots.map((slot) => ({ ...slot, run: sampleRun({ issue }) })),
   };
 }
 
-function after(state: DirectorState, patch: Partial<AfterEnd>, now: number): DirectorState {
+function after(
+  state: DirectorState,
+  patch: Partial<AfterEnd>,
+  now: number,
+  issue: number = SAMPLE_ISSUE,
+): DirectorState {
   const end: AfterEnd = {
     outcome: 'failed',
     released: 'stopped',
@@ -30,7 +35,16 @@ function after(state: DirectorState, patch: Partial<AfterEnd>, now: number): Dir
     stage: 'red',
     ...patch,
   };
-  return afterRun(ran(state), SLOT, end, now, 1_800_000, 1, ITEM_FAILURE_WINDOW_MS, END_WINDOWS);
+  return afterRun(
+    ran(state, issue),
+    SLOT,
+    end,
+    now,
+    1_800_000,
+    1,
+    ITEM_FAILURE_WINDOW_MS,
+    END_WINDOWS,
+  );
 }
 
 function only(state: DirectorState): Cooldown {
@@ -147,18 +161,23 @@ describe('finish state of the cooldown: unit tests generated from this BDD descr
     expect(traceClassOf('failed', 'pull-head-in-fork: octo-fork/repo')).toBe('needs-person');
   });
 
-  it('[FST-09] two runs in a row that end as gate-tool-fault count two over all slots, and a good end sets the count back to 0 (valid, exceptional)', () => {
+  it('[FST-09] gate-tool-faults of two different items in a row count two over all slots, two of one item count one, and a good end sets the count back to 0 (valid, invalid, exceptional)', () => {
     const fault = { cause: 'gate-tool-fault: preflight: the program pnpm is not found' };
-    const first = after(start(), fault, NOW);
-    expect(first.counters.gateFaultsInRow).toBe(1);
-    const second = after(first, fault, NOW + 1);
-    expect(second.counters.gateFaultsInRow).toBe(2);
+    const first = after(start(), fault, NOW, 7);
+    expect(first.counters).toMatchObject({ gateFaultsInRow: 1, gateFaultIssue: 7 });
+    const same = after(first, fault, NOW + 1, 7);
+    expect(same.counters.gateFaultsInRow).toBe(1);
+    const second = after(first, fault, NOW + 1, 9);
+    expect(second.counters).toMatchObject({ gateFaultsInRow: 2, gateFaultIssue: 9 });
+    const other = after(second, { cause: 'stale' }, NOW + 2, 9);
+    expect(other.counters.gateFaultsInRow).toBe(2);
     const good = after(
       second,
       { outcome: 'completed', released: 'done', made: true, cause: undefined },
-      NOW + 2,
+      NOW + 3,
     );
     expect(good.counters.gateFaultsInRow).toBe(0);
+    expect(good.counters.gateFaultIssue).toBeUndefined();
   });
 
   it('[FST-10] a state that never saw a gate-tool-fault or an environment end gets no new counter field (valid)', () => {

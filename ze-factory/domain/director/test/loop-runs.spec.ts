@@ -52,7 +52,7 @@ describe('loop runs: unit tests generated from this BDD description: Given the s
 
   it('[ADST-46] --max-items-per-slot of a new start counts the runs of this start only, so the first tick reaches no cap (valid)', () => {
     const kept = startFrom(previousState(), sampleFlags({ maxItemsPerSlot: 1 }));
-    expect(capsReached({ state: kept, now: NOW, fatal: undefined })).toBeUndefined();
+    expect(capsReached({ state: kept, now: NOW })).toBeUndefined();
   });
 
   it('[ADLP-40] --once on a second start of the same clone claims and prepares one item for the free slot before the end (valid)', async () => {

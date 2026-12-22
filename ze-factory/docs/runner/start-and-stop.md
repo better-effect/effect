@@ -63,7 +63,12 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 ## Caps and breakers
 
 - A cap ends the runner by a drain: `--max-items`, `--max-items-per-slot`, `--max-minutes`.
-- The breaker stops the runner at 6 failed runs in 30 minutes (`FAILED_LIMIT`, `FAILED_WINDOW_MS`). It stops the same way for a fatal class of a failure: `credentials-lost`, `permission-denied` and `runner-fault` (a push that fails with a refused config key of the main clone or a refused remote url, or a claim that a gate command cannot start for). It also stops when 2 runs in a row, over all slots, end with a cause that starts with `gate-tool-fault` (`GATE_FAULT_LIMIT`): the reason names the count. A run with another ending sets that count back to 0. The exit code is 4.
+- A breaker never ends the runner. It starts a hold: a record in the state (`holds`) with a scope, a cause, the evidence, and the time of the next probe. The runner waits, probes, and lifts the hold by itself. Only a person ends the runner: a signal, `--stop`, the stop file, a cap or `--once`.
+- Each run end has a class. Only a failure of the model (class `model`) counts for the slot, for the item skip and for the window of the runner. An end that the runner or its machine caused (class `environment`: an outage, a lost session, a gate tool fault) counts only for the environment window and gives its item a short cooldown. A stop by a person counts nowhere.
+- 6 model failures in 30 minutes, over all slots, start the runner hold `failed-runs`.
+- 6 environment ends in 30 minutes (`breakers.environmentFailures`) start the runner hold of their most frequent cause: `tracker-down`, `git-remote-down`, `gate-tools` or `environment`.
+- 2 runs in a row of two different items that end with a cause that starts with `gate-tool-fault` (`breakers.gateFaultsInRow`) start the runner hold `gate-tools`. A good end sets the count back to 0.
+- The hold counters start again from 0 after a hold starts, so a lifted hold does not start again at once.
 - A slot that fails 3 runs in a row (`SLOT_FAILED_LIMIT`) stops working. Another slot goes on. A new start resets the count.
 - A first signal during a drain that a cap, a breaker or the team started prints one line that says the runner already drains. A second signal is a stop now.
 

@@ -129,10 +129,17 @@ function postEnd(
     readonly ledger: readonly RunSummary[];
     readonly live: readonly LiveClaim[];
     readonly usageUnknown: number;
+    readonly counts?: ReadonlyMap<string, number>;
   },
 ): Op<boolean> {
   return op('stop-post-end')(async (ctx) => {
-    const line = endLineInputOf(input.reason, input.ledger, input.live, input.usageUnknown);
+    const line = endLineInputOf(
+      input.reason,
+      input.ledger,
+      input.live,
+      input.usageUnknown,
+      input.counts,
+    );
     const posted = await ctx.use(settle(ports.endLine(line)));
     if (posted.kind === 'ok' && posted.value.kind === 'posted') return true;
     if (posted.kind === 'ok' && posted.value.kind === 'refused') ports.log.say(posted.value.line);
@@ -232,6 +239,7 @@ export function endAll(
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
     readonly usageUnknown: number;
+    readonly counts?: ReadonlyMap<string, number>;
     readonly hurry?: boolean;
   },
 ): Op<EndReport> {

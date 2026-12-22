@@ -143,6 +143,7 @@ export function finishAll(
       live,
       runs: controlsOf(memory),
       usageUnknown: memory.usageUnknown.size,
+      ...(memory.ledgerCounts.size === 0 ? {} : { counts: memory.ledgerCounts }),
       ...(hurry ? { hurry } : {}),
     });
     if (!hurry) return task.use(ending);

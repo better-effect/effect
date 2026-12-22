@@ -152,7 +152,6 @@ export interface Steps {
   capsReached: (input: {
     readonly state: DirectorState;
     readonly now: number;
-    readonly fatal: string | undefined;
   }) => StopSignal | undefined;
   applyStop: (input: { readonly signal: StopSignal }) => Op<void, StateError>;
   checkBreakers: (input: { readonly now: number }) => Op<readonly string[], StateError>;
@@ -171,6 +170,7 @@ export interface Steps {
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
     readonly usageUnknown: number;
+    readonly counts?: ReadonlyMap<string, number>;
     readonly hurry?: boolean;
   }) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
