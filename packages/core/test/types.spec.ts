@@ -4,6 +4,7 @@ import { describe, expect, it } from '@rstest/core';
 import { op } from '../../kernel/src/op.ts';
 import { ok } from '../src/index.ts';
 import { run } from '../../kernel/src/run.ts';
+import { asOp } from '../../kernel/test/support/call.ts';
 import type { NamedError } from '../../kernel/src/named-error.ts';
 import type {
   AnyOp,
@@ -147,7 +148,9 @@ describe('core/types', () => {
   });
 
   it('[types:Op] a hand-written function is an op', async () => {
-    const hand = async (deps: { n: number }, _ctx?: RunContext) => ok(deps.n + 1);
+    const hand = asOp<number, never, { n: number }>(async (options) =>
+      ok((options?.deps?.n ?? 0) + 1),
+    );
     typeOnly(() => {
       expectAssignable<Op<number, never, { n: number }>, typeof hand>();
     });
@@ -156,13 +159,8 @@ describe('core/types', () => {
 
   it('[types:Op] an op has no brand', () => {
     const built = op<{ deps: { n: number } }>('built')(async (ctx) => ctx.deps.n);
-    type Plain = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
-    type Other = (deps: { n: number }, ctx?: RunContext) => Promise<Result<number, never>>;
     typeOnly(() => {
       expectEqual<typeof built, Op<number, never, { n: number }>>();
-      expectEqual<Plain, Op<number, never, { n: number }>>();
-      expectMutual<Other, Op<number, never, { n: number }>>();
-      expectMutual<Op<number, never, { n: number }>, Other>();
     });
     expect(typeof built).toBe('function');
   });

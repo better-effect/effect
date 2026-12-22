@@ -16,6 +16,7 @@ import { manualClock } from '../../kernel/test/support/manual-clock.ts';
 import { failing, flush, settledPlain, throwing } from '../../kernel/test/support/ops.ts';
 import { watch } from './support/started.ts';
 import { drawing, one, recorder } from './support/run-hook.ts';
+import { callWith } from '../../kernel/test/support/call.ts';
 
 class NotFound extends NamedError('NotFound') {}
 
@@ -29,15 +30,15 @@ describe('core/run-hook', () => {
       return next(deps);
     };
     const deps = {};
-    const ctx: RunContext = { runHook };
+    const options = { deps, runHook };
 
-    const result = await one('loadUser')(deps, ctx);
+    const result = await callWith(one('loadUser'), options);
 
     expect(result).toStrictEqual(ok(1));
     expect(got).toHaveLength(1);
     expect(got[0]?.[0]).toBe('loadUser');
     expect(got[0]?.[1]).toBe(deps);
-    expect(got[0]?.[2]).toBe(ctx);
+    expect(got[0]?.[2]).toBe(options);
     expect(got[0]?.[3]).toBe('function');
   });
 
@@ -46,7 +47,7 @@ describe('core/run-hook', () => {
     const hook = recorder({ parent: { random } });
     const parent = op('parent')(async (ctx) => ctx.use(drawing('child')));
 
-    const result = await parent({}, { runHook: hook.runHook });
+    const result = await callWith(parent, { runHook: hook.runHook });
 
     expect(result).toStrictEqual(ok(0.75));
     expect(hook.events).toStrictEqual(['+parent', '+child', '-child', '-parent']);
@@ -104,7 +105,7 @@ describe('core/run-hook', () => {
     const parent = op<Spec>('parent')(async (ctx) => [ctx.deps.id, await ctx.use(child)]);
     const deps = { id: 'original' };
 
-    const result = await parent(deps, { runHook });
+    const result = await callWith(parent, { deps, runHook });
 
     expect(result).toStrictEqual(ok(['replaced', 'replaced']));
     expect(deps).toStrictEqual({ id: 'original' });
@@ -129,7 +130,7 @@ describe('core/run-hook', () => {
     const seenWith = async (fields?: HookFields) => {
       const runHook: RunHook = async (_name, deps, _ctx, next) =>
         fields === undefined ? next(deps) : next(deps, fields);
-      return probe({}, { ...caller, runHook });
+      return callWith(probe, { ...caller, runHook });
     };
     const kept = { signal: controller.signal, now: 500, random: 0.1, attempt: 3 };
 
@@ -154,12 +155,12 @@ describe('core/run-hook', () => {
     const reason = new Error('stopped');
     const aborted: RunContext = { signal: AbortSignal.abort(reason), runHook };
 
-    await expect(loadUser({}, aborted)).rejects.toBe(reason);
+    await expect(callWith(loadUser, aborted)).rejects.toBe(reason);
     expect(await run(loadUser, {}, aborted)).toStrictEqual({ kind: 'aborted', reason });
     expect([calls, ran]).toStrictEqual([2, false]);
 
     const invalid: RunContext = { attempt: 0, runHook };
-    await expect(loadUser({}, invalid)).rejects.toThrow(RangeError);
+    await expect(callWith(loadUser, invalid)).rejects.toThrow(RangeError);
     expect((await run(loadUser, {}, invalid)).kind).toBe('defect');
     expect(calls).toBe(2);
   });
@@ -173,8 +174,8 @@ describe('core/run-hook', () => {
     const failure = new NotFound();
     const boom = new Error('boom');
 
-    expect(await failing(failure)({}, { runHook })).toStrictEqual(err(failure));
-    await expect(throwing(boom)({}, { runHook })).rejects.toBe(boom);
+    expect(await callWith(failing(failure), { runHook })).toStrictEqual(err(failure));
+    await expect(callWith(throwing(boom), { runHook })).rejects.toBe(boom);
     expect(await run(throwing(boom), {}, { runHook })).toStrictEqual({
       kind: 'defect',
       defect: boom,

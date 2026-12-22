@@ -31,7 +31,7 @@ const view = op('clock-view')(async (ctx) =>
 );
 
 async function clockSeenBy(context: RunContext): Promise<SeenClock> {
-  const seen = await view({}, context);
+  const seen = await view(context);
   return seen.kind === 'ok' ? seen.value : throwNow(new Error(`clock-view settled ${seen.kind}`));
 }
 

@@ -1,12 +1,13 @@
 import { all, idempotent, op, race, timeout } from '../../src/index.ts';
-import type { Op, Result, RunContext, TimeoutLimitError } from '../../src/index.ts';
+import type { Op, TimeoutLimitError } from '../../src/index.ts';
 import { expectType, typeOnly } from '../../../kernel/test/support/expect-type.ts';
+import { asOp } from '../../../kernel/test/support/call.ts';
 
-declare const byHand: (deps: object, ctx?: RunContext) => Promise<Result<number, never>>;
+const byHand = asOp<number>(async () => Promise.resolve({ kind: 'ok', value: 1 }));
 
 typeOnly(() => {
-  const asOp: Op<number> = byHand;
-  expectType<Op<number>>()(asOp);
+  const assigned: Op<number> = byHand;
+  expectType<Op<number>>()(assigned);
   const joined: Op<number[]> = all([byHand, byHand]);
   expectType<Op<number[]>>()(joined);
   const raced: Op<number> = race([byHand, byHand]);

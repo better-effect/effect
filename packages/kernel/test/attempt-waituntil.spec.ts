@@ -8,6 +8,7 @@ import { deferred } from './support/deferred.ts';
 import { manualClock } from './support/manual-clock.ts';
 import { early, flushAll, onAbort, throwNow } from './support/ops.ts';
 import { collectUnhandled, settledProbe } from './support/unhandled.ts';
+import { callWith } from './support/call.ts';
 
 const readAttempt = op('readAttempt')(async ({ attempt }) => Promise.resolve(attempt));
 
@@ -18,7 +19,7 @@ describe('core/attempt-waituntil', () => {
 
   it('[DL-108] the run context can carry the attempt', async () => {
     const ctx: Ctx = { attempt: 3 };
-    expect(await readAttempt({}, ctx)).toEqual({ kind: 'ok', value: 3 });
+    expect(await callWith(readAttempt, { attempt: 3 })).toEqual({ kind: 'ok', value: 3 });
     expect(await run(readAttempt, {}, ctx)).toEqual({ kind: 'ok', value: 3 });
   });
 
@@ -32,7 +33,7 @@ describe('core/attempt-waituntil', () => {
       return [before, ctx.attempt];
     });
     const ctx: Ctx = { attempt: 2, clock };
-    expect(await twice({}, ctx)).toEqual({ kind: 'ok', value: [2, 2] });
+    expect(await callWith(twice, ctx)).toEqual({ kind: 'ok', value: [2, 2] });
   });
 
   it('[DL-108] an attempt that is not an integer of 1 or more is refused', async () => {
@@ -43,7 +44,7 @@ describe('core/attempt-waituntil', () => {
     });
     for (const attempt of [0, 1.5, Number.NaN]) {
       const ctx: Ctx = { attempt };
-      const refused = early(probe({}, ctx));
+      const refused = early(callWith(probe, ctx));
       await expect(refused).rejects.toBeInstanceOf(RangeError);
       await expect(refused).rejects.toThrow('attempt');
     }
@@ -56,7 +57,7 @@ describe('core/attempt-waituntil', () => {
       return [child, ctx.attempt];
     });
     const ctx: Ctx = { attempt: 3 };
-    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: [3, 3] });
+    expect(await callWith(parent, ctx)).toEqual({ kind: 'ok', value: [3, 3] });
   });
 
   it('[DL-210] [regression] a child of a call without a run context reads attempt 1', async () => {
@@ -64,7 +65,7 @@ describe('core/attempt-waituntil', () => {
     expect(await parent({})).toEqual({ kind: 'ok', value: 1 });
   });
 
-  it('[DL-210] [regression] a parent that has aborted cannot start a child with use', async () => {
+  it('[DL-210] a parent that has aborted cannot start a child with use', async () => {
     const controller = abortController();
     const reason = { why: 'stop' };
     let started = 0;
@@ -76,7 +77,7 @@ describe('core/attempt-waituntil', () => {
       controller.abort(reason);
       return await ctx.use(child);
     });
-    await expect(parent({}, { signal: controller.signal })).rejects.toBe(reason);
+    await expect(callWith(parent, { signal: controller.signal })).rejects.toBe(reason);
     expect(started).toBe(0);
   });
 
@@ -97,7 +98,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(7);
     });
     const ctx: Ctx = { waitUntil: sink };
-    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: 7 });
+    expect(await callWith(parent, ctx)).toEqual({ kind: 'ok', value: 7 });
     expect(seenDuringCall).toBe(1);
     expect(seen[0]).toBeInstanceOf(Promise);
     expect(startedDuringCall).toBe(true);
@@ -119,7 +120,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(null);
     });
     const ctx: Ctx = { waitUntil: sink, clock, random };
-    await parent({ tag: 'd' }, ctx);
+    await callWith(parent, { ...ctx, deps: { tag: 'd' } });
     expect(await seen[0]).toEqual({ kind: 'ok', value: ['d', 500, 0.25] });
   });
 
@@ -130,7 +131,7 @@ describe('core/attempt-waituntil', () => {
       ctx.waitUntil(detached);
       return Promise.resolve(null);
     });
-    await parent({}, { waitUntil: sink });
+    await callWith(parent, { waitUntil: sink });
     expect(await seen[0]).toEqual({ kind: 'ok', value: 5 });
   });
 
@@ -143,7 +144,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await parent({}, { waitUntil: sink })).toEqual({
+      expect(await callWith(parent, { waitUntil: sink })).toEqual({
         kind: 'ok',
         value: 'done',
       });
@@ -161,7 +162,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve('done');
     });
     const unhandled = await collectUnhandled(async () => {
-      expect(await parent({}, { waitUntil: sink })).toEqual({
+      expect(await callWith(parent, { waitUntil: sink })).toEqual({
         kind: 'ok',
         value: 'done',
       });
@@ -218,7 +219,7 @@ describe('core/attempt-waituntil', () => {
       ctx.waitUntil(outer);
       return Promise.resolve(null);
     });
-    await parent({}, { waitUntil: sink });
+    await callWith(parent, { waitUntil: sink });
     await flushAll();
     expect(seen).toHaveLength(2);
     expect(await seen[0]).toEqual({ kind: 'ok', value: 'out' });
@@ -259,13 +260,10 @@ describe('core/attempt-waituntil', () => {
       return 1;
     });
     const controller = abortController();
-    const running = parent(
-      {},
-      {
-        signal: controller.signal,
-        waitUntil: sink,
-      },
-    );
+    const running = callWith(parent, {
+      signal: controller.signal,
+      waitUntil: sink,
+    });
     controller.abort('stop');
     await expect(running).rejects.toBe('stop');
     expect(seen).toHaveLength(0);
@@ -329,7 +327,7 @@ describe('core/attempt-waituntil', () => {
       return Promise.resolve(ctx.attempt);
     });
     const ctx: Ctx = { attempt: 3, waitUntil: sink };
-    expect(await parent({}, ctx)).toEqual({ kind: 'ok', value: 3 });
+    expect(await callWith(parent, ctx)).toEqual({ kind: 'ok', value: 3 });
     expect(await seen[0]).toEqual({ kind: 'ok', value: 3 });
   });
 });

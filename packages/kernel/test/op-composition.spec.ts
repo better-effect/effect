@@ -8,6 +8,7 @@ import { run } from '../src/run.ts';
 import { unreachable } from '../src/unreachable.ts';
 import { settledPlain, throwNow } from './support/ops.ts';
 import { NONE } from './support/op-fixtures.ts';
+import { callWith } from './support/call.ts';
 
 class ConfigError extends NamedError('ConfigError')<{
   path: string;
@@ -128,7 +129,7 @@ describe('core/op', () => {
       const output: string[] = [];
       for (const [index, line] of lines.entries()) {
         const edit = script[index];
-        if (edit === undefined || edit.context !== line) {
+        if (edit?.context !== line) {
           return Promise.resolve(ctx.fail(new PatchRejected({ file })));
         }
         output.push(edit.replacement ?? line);
@@ -216,12 +217,12 @@ describe('core/op', () => {
     );
 
   it('[B-Context-coreother02-03] an optional dep given as undefined is absent', async () => {
-    expect(await readLog()({ log: undefined })).toEqual(ok('fallback'));
-    expect(await readLog()({})).toEqual(ok('fallback'));
+    expect(await callWith(readLog(), { deps: { log: undefined } })).toEqual(ok('fallback'));
+    expect(await callWith(readLog(), { deps: {} })).toEqual(ok('fallback'));
   });
 
   it('[B-Context-coreother02-03] an optional dep that is present is used', async () => {
-    expect(await readLog()({ log: { name: 'custom' } })).toEqual(ok('custom'));
+    expect(await callWith(readLog(), { deps: { log: { name: 'custom' } } })).toEqual(ok('custom'));
   });
 
   it('[B-Context-coreother02-03] a required dep that is undefined at run time is a defect where it is first used', async () => {
@@ -246,7 +247,7 @@ describe('core/op', () => {
   it('[B-Effect-coreconc02-01] deps are passed by reference, never copied or frozen', async () => {
     const deps = { n: 1 };
     const main = op<{ deps: { n: number } }>('main')(async (ctx) => Promise.resolve(ctx.deps));
-    const result = await main(deps);
+    const result = await callWith(main, { deps });
     expect(result.kind === 'ok' && result.value).toBe(deps);
     expect(Object.isFrozen(deps)).toBe(false);
   });
