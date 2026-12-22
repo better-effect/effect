@@ -2,8 +2,10 @@ import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import {
   DEFAULT_FROZEN_PATHS,
+  DEFAULT_GATE_TIMES,
   DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
+  DEFAULT_TUNING,
   MAX_PAUSED_ROUNDS,
 } from '@better-effect/zf-model';
 import type {
@@ -301,6 +303,9 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     selfCheckCommand: ['node', 'worker-report.ts'],
     processFolder: 'ai-sdlc',
     token: () => async () => Promise.resolve(ok('tok')),
+    times: () => DEFAULT_GATE_TIMES,
+    breakers: DEFAULT_TUNING.breakers,
+    windows: { runnerWindowMs: 1_800_000, environmentWindowMs: 1_800_000 },
   };
   return {
     ...b,

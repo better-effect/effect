@@ -16,6 +16,7 @@ import type { WatchOutcome } from './watch-slot.ts';
 import { afterPosted } from './finish-usage.ts';
 import type { LateDeps } from './finish-usage.ts';
 import { usageOfRun } from './wiring-finish.ts';
+import { tuningOf } from './wiring-tuning.ts';
 
 export interface JobKit {
   readonly session: SessionDeps;
@@ -118,6 +119,8 @@ export function jobPortsOf(c: WiringContext, kit: JobKit): JobPorts {
     },
     core: c.core,
     intervals,
+    parkPolicy: tuningOf(c).jobPark,
+    failedPasses: tuningOf(c).failedPasses,
     send: (input) =>
       sendOrder(kit.launch, {
         slot: input.slot,

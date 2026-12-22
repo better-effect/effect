@@ -285,7 +285,13 @@ export type {
   WorkState,
   WorktreeRecord,
 } from './model.ts';
-export { DEFAULT_WAIT, withBudget, withReadBack } from './retry-budget.ts';
+export {
+  DEFAULT_WAIT,
+  TRACKER_WAIT_MS,
+  trackerWaitMs,
+  withBudget,
+  withReadBack,
+} from './retry-budget.ts';
 export {
   choice,
   flag,

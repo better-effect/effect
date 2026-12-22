@@ -323,4 +323,17 @@ describe('plan-measures: unit tests generated from this BDD description: Given a
     expect(again.info?.path).toBe(SCRATCH);
     expect(added(b)).toBe(1);
   });
+
+  it('[ADPM-19] the base check and changed-lint run with the measure time of the context, and with 10 minutes when the context has none (valid, exceptional)', async () => {
+    const fast = bed();
+    const claimed = sampleClaimed({ state: 'plan', issue: ISSUE });
+    valueOf(await run(prepareOrder({ ...fast.context, measureMs: 5000 }, claimed)));
+    const measured = (b: Bed): (number | undefined)[] =>
+      b.exec.calls
+        .filter((call) => [BASE_KEY, LINT_KEY].includes([call.command, ...call.args].join(' ')))
+        .map((call) => call.timeout);
+    expect(measured(fast)).toStrictEqual([5000, 5000]);
+    const normal = await prepare();
+    expect(measured(normal.b)).toStrictEqual([600_000, 600_000]);
+  });
 });

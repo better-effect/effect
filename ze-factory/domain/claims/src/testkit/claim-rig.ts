@@ -100,7 +100,7 @@ export function rig(seed: RigSeed = {}): Rig {
     state: cell,
     retry: DEFAULT_RETRY,
     leaseMs: 1_800_000,
-    waitMs: 0,
+    waitOf: () => 0,
   };
   return { clock, tracker, git, files, core, log, cell, ports };
 }

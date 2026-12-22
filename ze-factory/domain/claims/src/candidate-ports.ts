@@ -30,6 +30,10 @@ export interface CandidatePorts extends PendingPorts {
   readonly states?: readonly string[];
   readonly startRefusal?: (state: string) => Op<string | undefined>;
   readonly memory: CandidateMemory;
+  readonly startFinding: {
+    readonly at: () => number | undefined;
+    readonly set: (at: number | undefined) => void;
+  };
 }
 
 export function createCandidateMemory(): CandidateMemory {

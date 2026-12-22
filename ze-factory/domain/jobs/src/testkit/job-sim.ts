@@ -1,6 +1,13 @@
 import { err, ok, op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { GitError, isoOf, reportedUsage, valueOp } from '@better-effect/zf-model';
+import {
+  DEFAULT_TUNING,
+  GitError,
+  holdPolicyOf,
+  isoOf,
+  reportedUsage,
+  valueOp,
+} from '@better-effect/zf-model';
 import type { StateError } from '@better-effect/zf-model';
 import { jobMemory } from '../jobs.ts';
 import type { JobMemory, JobPorts, PassView } from '../jobs.ts';
@@ -149,6 +156,8 @@ export function simRig(node: JobNode, over: { readonly passMs?: number } = {}): 
     config: JOB_CONFIG,
     core,
     intervals: { minutes: { sweep: 5, watch: 15, polish: 360, heal: 60 }, missing: [] },
+    parkPolicy: holdPolicyOf(DEFAULT_TUNING.breakers, 'slot:sim', 'job-passes'),
+    failedPasses: 3,
     send,
     nudge,
     observe,

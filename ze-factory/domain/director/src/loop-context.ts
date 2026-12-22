@@ -165,6 +165,7 @@ export interface LoopMemory {
   coreDownSince: number | undefined;
   silentSaid: boolean;
   releaseSaid: Set<string>;
+  startCheckFailedAt: number | undefined;
 }
 
 export interface LoopContext {
@@ -236,6 +237,7 @@ export function newMemory(): LoopMemory {
     coreDownSince: undefined,
     silentSaid: false,
     releaseSaid: new Set(),
+    startCheckFailedAt: undefined,
   };
 }
 

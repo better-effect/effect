@@ -32,7 +32,7 @@ export function gitFailure(args: readonly string[], stderr: string, fallback: st
   return new GitError({ message, args, stderr });
 }
 
-export function rawOf(exec: Exec, command: Command): GitRaw {
+export function rawOf(exec: Exec, command: Command, callMs: number = GIT_LIMIT_MS): GitRaw {
   const [program = '', ...fixed] = command;
   return (call) =>
     op<{ errors: GitError }>('git-call')(async (ctx) => {
@@ -45,7 +45,7 @@ export function rawOf(exec: Exec, command: Command): GitRaw {
             ...(call.cwd === undefined ? {} : { cwd: call.cwd }),
             ...(call.stdin === undefined ? {} : { stdin: call.stdin }),
             env: { ...LOCAL_ENVIRONMENT, ...call.env },
-            timeout: call.timeout ?? GIT_LIMIT_MS,
+            timeout: call.timeout ?? callMs,
           }),
         ),
       );

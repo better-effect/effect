@@ -38,7 +38,7 @@ export interface ClaimPorts {
   readonly state: StateCell;
   readonly retry: RetryBudget;
   readonly leaseMs: number;
-  readonly waitMs: number;
+  readonly waitOf: (failure: TrackerError, attempt: number) => number;
 }
 
 export type Got<A> =
@@ -60,7 +60,7 @@ function gotOf<A>(result: Result<A, TrackerError>): Got<A> {
   }
 }
 
-export type BudgetPorts = Pick<ClaimPorts, 'retry' | 'waitMs'>;
+export type BudgetPorts = Pick<ClaimPorts, 'retry' | 'waitOf'>;
 
 export function tried<A>(
   ports: BudgetPorts,
@@ -71,7 +71,7 @@ export function tried<A>(
     ? ports.retry
     : { ...ports.retry, 'ambiguous-write': 1 };
   return op('claim-tried')(async (ctx) => {
-    const result = await ctx.use(settle(withBudget(make, { budgets, wait: () => ports.waitMs })));
+    const result = await ctx.use(settle(withBudget(make, { budgets, wait: ports.waitOf })));
     return gotOf<A>(result);
   });
 }

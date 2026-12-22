@@ -71,6 +71,7 @@ function gateDepsOf(
     runner,
     now: () => d.clock.now(),
     log: d.log,
+    times: d.times,
   };
 }
 

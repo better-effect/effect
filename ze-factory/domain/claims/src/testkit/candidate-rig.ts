@@ -131,6 +131,7 @@ export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
   });
   const memory = createCandidateMemory();
   const reads = { count: 0 };
+  const finding: { at: number | undefined } = { at: undefined };
   const numbers = seed.numbers ?? [7];
   const text = seed.limitsText ?? WIP_TEXT;
   const ports: CandidatePorts = {
@@ -143,6 +144,12 @@ export function candidateRig(seed: CandidateSeed = {}): CandidateRig {
     first: seed.first ?? [],
     once: seed.once ?? false,
     memory,
+    startFinding: {
+      at: () => finding.at,
+      set: (at) => {
+        finding.at = at;
+      },
+    },
   };
   return { ...base, core, memory, reads, ports };
 }

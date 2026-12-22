@@ -2,6 +2,7 @@ import type { Op } from '@better-effect/kernel';
 import type {
   Usage,
   GitError,
+  HoldPolicy,
   RunRecord,
   StateError,
   JobName,
@@ -44,6 +45,8 @@ export interface JobIntervals {
 export interface JobPorts extends LeasePorts, Omit<JobOrderPorts, 'tracker'> {
   readonly core: SessionHost;
   readonly intervals: JobIntervals;
+  readonly parkPolicy: HoldPolicy;
+  readonly failedPasses: number;
   readonly send: (input: {
     readonly slot: string;
     readonly line: Extract<Line, { readonly line: string }>;

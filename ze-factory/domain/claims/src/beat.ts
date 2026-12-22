@@ -35,7 +35,7 @@ const SINGLE_TRY: RetryBudget = Object.freeze({
   'invalid-transition': 1,
   unrecognized: 1,
 });
-const ONE = Object.freeze({ retry: SINGLE_TRY, waitMs: 0 });
+const ONE = Object.freeze({ retry: SINGLE_TRY, waitOf: () => 0 });
 const SLOW_CLASSES: readonly FailureClass[] = Object.freeze(['outage', 'rate-limited']);
 
 export type OwnershipRead =

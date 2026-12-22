@@ -206,7 +206,7 @@ export function escalateItem(
         () =>
           withReadBack(() => ports.tracker.postComment(issue, body), landed, {
             budgets: ports.retry,
-            wait: () => ports.waitMs,
+            wait: ports.waitOf,
           }),
         false,
       ),

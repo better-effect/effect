@@ -138,7 +138,7 @@ function begin(deps: LaunchDeps, facts: Facts): Op<SendOutcome | undefined, Stat
     const { record, input } = facts;
     if (record.terminal === null) return softOf(deps, facts, 'no terminal for the slot');
     const tries = deps.memory.starts.get(facts.target.key) ?? 0;
-    if (tries >= MAX_START_TRIES) return softOf(deps, facts, 'session start tries used');
+    if (tries >= deps.times.startTries) return softOf(deps, facts, 'session start tries used');
     deps.memory.starts.set(facts.target.key, tries + 1);
     const place = await ctx.use(deps.placeOf(input.slot));
     if (place === undefined) return softOf(deps, facts, 'no folder for the run');

@@ -4,6 +4,7 @@ import {
   DEFAULT_FROZEN_PATHS,
   DEFAULT_PLAN_BASE,
   DEFAULT_PREFLIGHT,
+  DEFAULT_GATE_TIMES,
 } from '@better-effect/zf-model';
 import type { DeniedVariables, ExecError, StateError } from '@better-effect/zf-model';
 import type { Exec, ExecOutput, GitPort } from '@better-effect/zf-ports';
@@ -138,6 +139,7 @@ export function setup(s: Setup = {}): Made {
     runner: s.runner,
     now: () => NOW,
     log,
+    times: () => DEFAULT_GATE_TIMES,
   };
   const input: GateInput = {
     state: 'green',

@@ -4,7 +4,7 @@ import { CORE_LABELS, isoOf } from '@better-effect/zf-model';
 import type { Usage, StateError, JSONValue, SlotRecord } from '@better-effect/zf-model';
 import { isUncountedCause } from '@better-effect/zf-claims';
 import { releaseLease } from './job-beat.ts';
-import { JOB_FAILED_LIMIT, MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
+import { MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
 import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
 import { leaseSelfOf } from './job-lease.ts';
 import { postJobTrace } from './job-trace.ts';
@@ -55,7 +55,7 @@ function trip(ports: JobPorts, input: EndInput, record: SlotRecord): Op<void, St
         session: { ...held.session, state: 'needs-person' },
       })),
     );
-    const failed = `${String(JOB_FAILED_LIMIT)} failed passes of ${record.role} in a row.`;
+    const failed = `${String(ports.failedPasses)} failed passes of ${record.role} in a row.`;
     ports.log.warn(`agent-director: ${input.slot}: ${failed} A person looks at it.`);
     await ctx.use(settle(ports.core.label(input.slot, { [CORE_LABELS.summary]: 'needs you' })));
     const self = leaseSelfOf(record);
@@ -119,7 +119,7 @@ export function endPass(ports: JobPorts, input: EndInput): Op<void, StateError> 
     }
     await ctx.use(closeRecord(ports, input, now));
     const after = recordOf(ports, input.slot);
-    if (after !== undefined && after.failedInRow >= JOB_FAILED_LIMIT) {
+    if (after !== undefined && after.failedInRow >= ports.failedPasses) {
       await ctx.use(trip(ports, input, after));
       return;
     }

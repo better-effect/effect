@@ -1,5 +1,5 @@
 import type { Op } from '@better-effect/kernel';
-import type { StateError } from '@better-effect/zf-model';
+import type { BreakerConfig, StateError } from '@better-effect/zf-model';
 import type { PendingPorts } from '@better-effect/zf-claims';
 import type { SignalPort, StateStore, StopFilePort } from '@better-effect/zf-ports';
 import type { EndInput, EndOutcome } from '@better-effect/zf-sessions';
@@ -22,6 +22,8 @@ export interface StopPorts extends PendingPorts {
   readonly end: (input: EndInput) => Op<EndOutcome, StateError>;
   readonly endLine: (input: EndLineInput) => Op<EndLineResult, StateError>;
   readonly memory: StopMemory;
+  readonly breakers: BreakerConfig;
+  readonly slotInRow: number;
 }
 
 export function createStopMemory(): StopMemory {

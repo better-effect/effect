@@ -5,7 +5,9 @@ import {
   MAX_WORKERS_CEILING,
   gateTimesOf,
   holdPolicyOf,
+  trackerWaitMs,
 } from '../src/index.ts';
+import { TrackerError } from '../src/errors.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -92,5 +94,17 @@ describe('director tuning: unit tests generated from this BDD description: Given
     expect(gateTimesOf(tuning, 'lint')).toStrictEqual(DEFAULT_GATE_TIMES);
     expect(gateTimesOf(tuning, '')).toStrictEqual(DEFAULT_GATE_TIMES);
     expect(gateTimesOf(tuning, 'toString')).toStrictEqual(DEFAULT_GATE_TIMES);
+  });
+
+  it('[ADHO-16] the tracker wait is 2000 ms for every failure and attempt, and a ceiling under it cuts it (valid, exceptional)', () => {
+    const failure = new TrackerError({
+      message: 'x',
+      class: 'rate-limited',
+      status: 429,
+      write: false,
+    });
+    expect(trackerWaitMs(failure, 1, 300_000)).toBe(2000);
+    expect(trackerWaitMs(failure, 9, 300_000)).toBe(2000);
+    expect(trackerWaitMs(failure, 0, 1000)).toBe(1000);
   });
 });

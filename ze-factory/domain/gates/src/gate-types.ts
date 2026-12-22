@@ -4,6 +4,7 @@ import type {
   DeniedVariables,
   Environment,
   GateFinding,
+  GateTimes,
   StateError,
   TrackerError,
 } from '@better-effect/zf-model';
@@ -31,6 +32,7 @@ export interface GateDeps {
   readonly runner: string | undefined;
   readonly now: () => number;
   readonly log: Log;
+  readonly times: (gate: string) => GateTimes;
 }
 export interface GateInput {
   readonly state: 'red' | 'green';
