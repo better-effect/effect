@@ -51,8 +51,8 @@ describe('the retry of a gate that reads the remote: unit tests generated from t
   });
 
   it('[GRT-04] the list of the remote branch in the remote-moved gate and in has-commits is tried again, and 4 failures end as gate-remote-unreachable (valid, invalid)', async () => {
-    const ok = await gate({ git: movedBy(0), tweak: failing('remoteHead', 2) });
-    expect(ok.result.kind).not.toBe('failed');
+    const passing = await gate({ git: movedBy(0), tweak: failing('remoteHead', 2) });
+    expect(passing.result.kind).not.toBe('failed');
     const bad = await gate({ git: movedBy(0), tweak: failing('remoteHead', 4) });
     expect(bad.result.kind).toBe('failed');
     expect(bad.result.kind === 'failed' ? bad.result.cause : '').toMatch(
