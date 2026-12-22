@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
+import { attempt, withBudget } from '@better-effect/zf-model';
 import type { StateError, Usage } from '@better-effect/zf-model';
 import { parseMarker } from '@better-effect/zf-process-rules';
 import { patchRun } from './finish-common.ts';
@@ -11,6 +11,8 @@ import type { CloseInput, FinishDeps } from './finish-types.ts';
 import { afterPosted, usageOfEnding } from './finish-usage.ts';
 import type { LateTrace, PostedTrace } from './finish-usage.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
+
+export const TRACE_UNPOSTED_FILE = 'trace-unposted.md';
 
 function traceText(
   c: CloseInput,
@@ -48,13 +50,31 @@ function traceText(
     });
 }
 
-function hasTrace(d: FinishDeps, held: Held): Op<boolean> {
+type Presence = 'present' | 'absent' | 'unreadable';
+
+function presenceOf(d: FinishDeps, held: Held, budgeted: boolean): Op<Presence> {
   return op('finish-has-trace')(async (ctx) => {
-    const comments = await ctx.use(attempt(d.tracker.comments(held.run.issue)));
-    if (comments.kind === 'failed') return false;
-    return comments.value.some((comment) => {
+    const read = () => d.tracker.comments(held.run.issue);
+    const comments = await ctx.use(
+      attempt(budgeted ? withBudget(read, { budgets: d.budgets, wait: d.wait }) : read()),
+    );
+    if (comments.kind === 'failed') return 'unreadable';
+    const found = comments.value.some((comment) => {
       const marker = parseMarker(comment);
       return marker?.kind === 'trace' && marker.run === held.run.runId;
+    });
+    return found ? 'present' : 'absent';
+  });
+}
+
+function keepUnposted(c: CloseInput, held: Held, why: string, text: string): Op<void> {
+  return op('finish-trace-unposted')(async (ctx) => {
+    await ctx.use(attempt(c.d.files.write(held.run.runDir, TRACE_UNPOSTED_FILE, text)));
+    c.d.log.event({
+      slot: c.slot,
+      runId: held.run.runId,
+      event: 'trace-unposted',
+      detail: { runId: held.run.runId, why },
     });
   });
 }
@@ -89,11 +109,19 @@ export function postTrace(
     const { d } = c;
     const endedAt = d.clock.now();
     const usage = await ctx.use(usageOfEnding(d, held, { made: c.ending.made, endedAt }));
-    if (held.run.finish.tracePosted || c.ending.noWrite) return usage;
-    if (!(await ctx.use(hasTrace(d, held)))) {
+    if (held.run.finish.tracePosted) return usage;
+    const presence = await ctx.use(presenceOf(d, held, !c.ending.noWrite));
+    if (presence !== 'present') {
       const body = traceText(c, held, { ...input, endedAt });
+      if (presence === 'unreadable') {
+        await ctx.use(keepUnposted(c, held, 'presence-unreadable', body(usage)));
+        return usage;
+      }
       const posted = await ctx.use(attempt(d.tracker.postComment(held.run.issue, body(usage))));
-      if (posted.kind === 'failed') return usage;
+      if (posted.kind === 'failed') {
+        await ctx.use(keepUnposted(c, held, posted.error.class, body(usage)));
+        return usage;
+      }
       await ctx.use(
         afterPosted(d, postedOf(c, held, { commentId: posted.value.id, endedAt, body, usage })),
       );

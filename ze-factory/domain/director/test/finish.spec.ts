@@ -740,12 +740,13 @@ describe('finish: invalid input and refusals', () => {
     expect(bench.beatLog).toContain('stop');
   });
 
-  it('[FIN-19] ownership unknown for the whole budget: no write, the slot is freed', async () => {
+  it('[FIN-19] ownership unknown for the whole budget: no write but the one TRACE that is tried, the slot is freed', async () => {
     const bench = await started(completedSeed());
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('comments', 'outage');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
-    expect(mutating(bench)).toStrictEqual([]);
+    expect(mutating(bench)).toStrictEqual(['postComment']);
+    expect(firstWords(bench)).toStrictEqual(['CLAIM', 'TRACE']);
     expect(slotOf(bench)?.run).toBeNull();
   });
 
@@ -1055,13 +1056,13 @@ describe('finish: invalid input and refusals', () => {
     expect(bench.beatLog.indexOf('stop')).toBeLessThan(bench.beatLog.indexOf('deleteRef'));
   });
 
-  it('[FIN-29] a tracker that refuses every write posts nothing and still frees the slot', async () => {
+  it('[FIN-29] a tracker that refuses every release write posts no release, tries the TRACE once and still frees the slot', async () => {
     const bench = await started(completedSeed());
     for (let n = 0; n < 3; n += 1) bench.tracker.failNext('deleteRef', 'outage');
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
     expect(count(bench, 'RELEASED')).toBe(0);
-    expect(count(bench, 'TRACE')).toBe(0);
+    expect(count(bench, 'TRACE')).toBe(1);
     expect(slotOf(bench)?.run).toBeNull();
   });
 
