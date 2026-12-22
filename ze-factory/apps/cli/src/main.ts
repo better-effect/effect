@@ -38,6 +38,8 @@ import { contribute } from './cli.ts';
 import type { ContributeDeps, ContributeEnd } from './cli.ts';
 import { runPlan } from './contribute-run.ts';
 import { reportLines } from './report-run.ts';
+import { supervisorEntry } from './supervisor-entry.ts';
+import { roleOf } from './supervisor.ts';
 import {
   boardInputOf,
   ContributeExit,
@@ -235,8 +237,32 @@ const REPORT_LOG = Object.freeze(
   }),
 );
 
-runMain(entryOf(), {
-  exitCode: (failure) => failure.code,
-  report: reportOf(REPORT_LOG.warn),
-  signals: [],
-});
+function mainOptions(): {
+  readonly exitCode: (failure: ContributeExit) => number;
+  readonly report: ReturnType<typeof reportOf>;
+  readonly signals: readonly [];
+} {
+  return {
+    exitCode: (failure) => failure.code,
+    report: reportOf(REPORT_LOG.warn),
+    signals: [],
+  };
+}
+
+if (roleOf(env, argv.slice(2)) === 'supervisor') {
+  runMain(
+    supervisorEntry({
+      args: argv.slice(2),
+      env,
+      target: process,
+      clock: DEFAULT_CLOCK,
+      event: (event, detail) => {
+        REPORT_LOG.event({ event, detail });
+      },
+      say: REPORT_LOG.warn,
+    }),
+    mainOptions(),
+  );
+} else {
+  runMain(entryOf(), mainOptions());
+}

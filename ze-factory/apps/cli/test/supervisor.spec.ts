@@ -1,0 +1,314 @@
+import { EventEmitter } from 'node:events';
+import { describe, expect, it } from '@rstest/core';
+import { op, run } from '@better-effect/kernel';
+import type { Clock } from '@better-effect/kernel';
+import type { ChildEnd, SpawnedSelf, SpawnSelfInput } from '@better-effect/zf-host-node';
+import type { JSONValue } from '@better-effect/zf-model';
+import { childEnvOf, supervisorEntry } from '../src/supervisor-entry.ts';
+import { childArgs, nextStep, roleOf, supervise } from '../src/supervisor.ts';
+import type { SupervisorPorts } from '../src/supervisor.ts';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const SECOND = 1000;
+
+function endOf(code: number | null, livedMs = SECOND, signal: string | null = null): ChildEnd {
+  return { code, signal, livedMs };
+}
+
+interface Rig {
+  readonly ports: SupervisorPorts;
+  readonly waits: number[];
+  readonly events: {
+    readonly name: string;
+    readonly detail: Readonly<Record<string, JSONValue>>;
+  }[];
+  readonly starts: number[];
+  readonly clock: { now: number };
+  readonly flags: { stop: boolean };
+}
+
+function rig(next: (restart: number, now: number) => ChildEnd, onWait?: (ms: number) => void): Rig {
+  const waits: number[] = [];
+  const events: Rig['events'] = [];
+  const starts: number[] = [];
+  const clock = { now: 0 };
+  const flags = { stop: false };
+  const ports: SupervisorPorts = {
+    start: (restart) =>
+      op('fake-start')(async () => {
+        starts.push(restart);
+        const end = next(restart, clock.now);
+        clock.now += end.livedMs;
+        return Promise.resolve(end);
+      }),
+    sleep: (ms) =>
+      op('fake-sleep')(async () => {
+        waits.push(ms);
+        clock.now += ms;
+        onWait?.(ms);
+        return Promise.resolve();
+      }),
+    personStopped: () => flags.stop,
+    event: (name, detail) => {
+      events.push({ name, detail });
+    },
+  };
+  return { ports, waits, events, starts, clock, flags };
+}
+
+async function codeOf(target: Rig): Promise<number | undefined> {
+  const result = await run(supervise(target.ports));
+  return result.kind === 'ok' ? result.value : undefined;
+}
+
+describe('supervisor: unit tests generated from this BDD description: Given a supervisor that starts the runner as a child, When the child ends with a code, a signal or a person stops the runner, Then the supervisor starts it again with a growing wait, or ends with the right code', () => {
+  it('[AD-SUP-01] exit 75 restarts after 2 s and the backoff goes back to 5 s (valid)', () => {
+    expect(
+      nextStep(endOf(75), { restart: 0, personStopped: false, backoffMs: 40_000 }),
+    ).toStrictEqual({
+      kind: 'restart',
+      waitMs: 2000,
+      backoffMs: 5000,
+    });
+  });
+
+  it('[AD-SUP-02] exit 4 restarts after 5 s, then after 10 s, then after 20 s (valid)', async () => {
+    const target = rig((restart) => (restart < 3 ? endOf(4) : endOf(0)));
+    expect(await codeOf(target)).toBe(0);
+    expect(target.waits).toStrictEqual([5000, 10_000, 20_000]);
+    expect(target.starts).toStrictEqual([0, 1, 2, 3]);
+  });
+
+  it('[AD-SUP-03] a crash by SIGSEGV restarts, and the start event names the code and the signal (valid)', async () => {
+    const target = rig((restart) => (restart === 0 ? endOf(null, SECOND, 'SIGSEGV') : endOf(0)));
+    expect(await codeOf(target)).toBe(0);
+    expect(target.events.map((event) => event.name)).toStrictEqual([
+      'supervisor-start',
+      'supervisor-restart',
+      'supervisor-end',
+    ]);
+    expect(target.events[1]?.detail).toStrictEqual({
+      restart: 1,
+      code: null,
+      signal: 'SIGSEGV',
+      waitMs: 5000,
+    });
+  });
+
+  it('[AD-SUP-04] exit 0, 5 and 130 end with that code at any restart (invalid)', () => {
+    for (const code of [0, 5, 130]) {
+      for (const restart of [0, 4]) {
+        expect(
+          nextStep(endOf(code), { restart, personStopped: false, backoffMs: 5000 }),
+        ).toStrictEqual({
+          kind: 'end',
+          code,
+        });
+      }
+    }
+  });
+
+  it('[AD-SUP-05] code 1, 2 and 3 of the first child end, and the same codes of a later child restart (invalid)', () => {
+    for (const code of [1, 2, 3]) {
+      expect(
+        nextStep(endOf(code), { restart: 0, personStopped: false, backoffMs: 5000 }),
+      ).toStrictEqual({
+        kind: 'end',
+        code,
+      });
+      expect(
+        nextStep(endOf(code), { restart: 1, personStopped: false, backoffMs: 5000 }),
+      ).toStrictEqual({
+        kind: 'restart',
+        waitMs: 5000,
+        backoffMs: 10_000,
+      });
+    }
+  });
+
+  it('[AD-SUP-06] a person stop ends the supervisor with the code of the child, or 130 when a signal ended it (exceptional)', () => {
+    expect(nextStep(endOf(4), { restart: 2, personStopped: true, backoffMs: 5000 })).toStrictEqual({
+      kind: 'end',
+      code: 4,
+    });
+    expect(
+      nextStep(endOf(null, SECOND, 'SIGTERM'), {
+        restart: 2,
+        personStopped: true,
+        backoffMs: 5000,
+      }),
+    ).toStrictEqual({ kind: 'end', code: 130 });
+  });
+
+  it('[AD-SUP-07] a person signal during the wait ends the wait at once with 130 and starts no child (exceptional)', async () => {
+    const target = rig(
+      () => endOf(4),
+      () => {
+        target.flags.stop = true;
+      },
+    );
+    expect(await codeOf(target)).toBe(130);
+    expect(target.starts).toStrictEqual([0]);
+    expect(target.events.at(-1)).toStrictEqual({
+      name: 'supervisor-end',
+      detail: { code: 130, signal: null, restart: 0 },
+    });
+  });
+
+  it('[AD-SUP-08] in 90 days of a crash every hour, exit 4 every 6 hours, exit 75 every day and one exit 1 on a restart, the supervisor never ends and the wait goes back to 5 s after a child that lived 30 minutes (valid)', async () => {
+    const target = rig((restart, now) => {
+      if (now >= 90 * DAY) return endOf(0, HOUR);
+      const hour = Math.floor(now / HOUR) + 1;
+      if (restart === 3) return endOf(1, HOUR);
+      if (hour % 24 === 0) return endOf(75, HOUR);
+      if (hour % 6 === 0) return endOf(4, HOUR);
+      return endOf(null, HOUR, 'SIGSEGV');
+    });
+    expect(await codeOf(target)).toBe(0);
+    expect(target.starts.length).toBeGreaterThan(2000);
+    const longWaits = target.waits.filter((ms) => ms !== 2000);
+    expect(new Set(longWaits)).toStrictEqual(new Set([5000]));
+    expect(target.waits.filter((ms) => ms === 2000).length).toBeGreaterThan(80);
+    expect(Math.max(...target.waits)).toBeLessThanOrEqual(600_000);
+  });
+
+  it('[AD-SUP-09] children that die at once for 90 days wait 5 s, 10 s and so on up to 10 minutes and never more (valid)', async () => {
+    const target = rig((_restart, now) => (now >= 90 * DAY ? endOf(0) : endOf(4, SECOND)));
+    expect(await codeOf(target)).toBe(0);
+    expect(target.waits.slice(0, 9)).toStrictEqual([
+      5000, 10_000, 20_000, 40_000, 80_000, 160_000, 320_000, 600_000, 600_000,
+    ]);
+    expect(Math.max(...target.waits)).toBe(600_000);
+    expect(target.events.filter((event) => event.name === 'supervisor-end')).toHaveLength(1);
+  });
+
+  it('[AD-SUP-10] after 90 days exit 5 ends with 5, a person signal in a late wait ends with 130, and a first child with a bad flag ends with 2 (invalid, exceptional)', async () => {
+    const locked = rig((_restart, now) =>
+      now >= 90 * DAY ? endOf(5) : endOf(null, HOUR, 'SIGKILL'),
+    );
+    expect(await codeOf(locked)).toBe(5);
+    const signalled = rig(
+      (_restart, now) => endOf(null, HOUR, now > 10 * DAY ? 'SIGKILL' : 'SIGSEGV'),
+      () => {
+        if (signalled.clock.now > 80 * DAY) signalled.flags.stop = true;
+      },
+    );
+    expect(await codeOf(signalled)).toBe(130);
+    const usage = rig(() => endOf(2));
+    expect(await codeOf(usage)).toBe(2);
+    expect(usage.waits).toStrictEqual([]);
+  });
+
+  it('[AD-SUP-11] the role is direct for the read-only flags, child when the variable is 1, else supervisor (valid)', () => {
+    expect(roleOf({}, ['--stop'])).toBe('direct');
+    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--status'])).toBe('direct');
+    for (const flag of ['--help', '-h', '--report', '--check-core', '--dry-run']) {
+      expect(roleOf({}, [flag])).toBe('direct');
+    }
+    expect(roleOf({ AGENT_DIRECTOR_CHILD: '1' }, ['--once'])).toBe('child');
+    expect(roleOf({}, [])).toBe('supervisor');
+    expect(roleOf({ AGENT_DIRECTOR_CHILD: '0' }, ['--setup'])).toBe('supervisor');
+  });
+
+  it('[AD-SUP-12] --setup is dropped from the first restart on, and no other word is (valid)', () => {
+    const args = ['--setup', '--once', '--base-ref', 'origin/x'];
+    expect(childArgs(args, 0)).toStrictEqual(args);
+    expect(childArgs(args, 1)).toStrictEqual(['--once', '--base-ref', 'origin/x']);
+  });
+
+  it('[AD-SUP-13] the child env keeps the variables, adds the child and restart variables, and drops undefined values (valid, invalid)', () => {
+    expect(childEnvOf({ PATH: '/bin', GONE: undefined }, 3)).toStrictEqual({
+      PATH: '/bin',
+      AGENT_DIRECTOR_CHILD: '1',
+      AGENT_DIRECTOR_RESTART: '3',
+    });
+  });
+});
+
+interface FakeChild {
+  readonly input: SpawnSelfInput;
+  ended: (end: ChildEnd) => void;
+  termed: number;
+}
+
+describe('supervisor entry: unit tests generated from this BDD description: Given the supervisor wired to a fake spawner and a fake signal target, When the child ends or a signal comes, Then SIGTERM is forwarded once, SIGINT never, and a person stop ends the supervisor after the child', () => {
+  function entryRig(): {
+    readonly target: EventEmitter;
+    readonly children: FakeChild[];
+    readonly lines: string[];
+    readonly entry: () => ReturnType<typeof supervisorEntry>;
+  } {
+    const target = new EventEmitter();
+    const children: FakeChild[] = [];
+    const lines: string[] = [];
+    const clock: Clock = {
+      now: () => 0,
+      sleep: async () => Promise.resolve(),
+    };
+    const spawn = (input: SpawnSelfInput): SpawnedSelf => {
+      const child: FakeChild = { input, ended: () => undefined, termed: 0 };
+      const done = new Promise<ChildEnd>((resolve) => {
+        child.ended = resolve;
+      });
+      children.push(child);
+      return {
+        done,
+        term: () => {
+          child.termed += 1;
+        },
+      };
+    };
+    return {
+      target,
+      children,
+      lines,
+      entry: () =>
+        supervisorEntry({
+          args: ['--setup'],
+          env: { PATH: '/bin' },
+          target,
+          clock,
+          event: () => undefined,
+          say: (line) => {
+            lines.push(line);
+          },
+          spawn,
+        }),
+    };
+  }
+
+  it('[AD-SUP-14] SIGTERM is forwarded to the child once, SIGINT never, and the supervisor ends with the code of the child (exceptional)', async () => {
+    const rigged = entryRig();
+    const running = run(rigged.entry());
+    await Promise.resolve();
+    rigged.target.emit('SIGINT');
+    rigged.target.emit('SIGTERM');
+    rigged.target.emit('SIGTERM');
+    expect(rigged.children[0]?.termed).toBe(1);
+    rigged.children[0]?.ended(endOf(0));
+    const result = await running;
+    expect(result.kind).toBe('ok');
+    expect(rigged.children).toHaveLength(1);
+    expect(rigged.target.listenerCount('SIGTERM')).toBe(0);
+  });
+
+  it('[AD-SUP-15] a restart passes no --setup and the restart number, and SIGHUP changes nothing (valid)', async () => {
+    const rigged = entryRig();
+    const running = run(rigged.entry());
+    await Promise.resolve();
+    rigged.target.emit('SIGHUP');
+    rigged.children[0]?.ended(endOf(75, SECOND));
+    for (let turn = 0; turn < 20 && rigged.children.length < 2; turn += 1) {
+      await Promise.resolve();
+    }
+    expect(rigged.children[0]?.input.args).toStrictEqual(['--setup']);
+    expect(rigged.children[1]?.input.args).toStrictEqual([]);
+    expect(rigged.children[1]?.input.env['AGENT_DIRECTOR_RESTART']).toBe('1');
+    expect(rigged.lines[0]).toBe(
+      'contribute: the runner ended (code 75, signal none); it starts again in 2 s',
+    );
+    rigged.children[1]?.ended(endOf(0));
+    expect((await running).kind).toBe('ok');
+  });
+});

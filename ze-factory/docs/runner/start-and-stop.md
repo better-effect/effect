@@ -107,6 +107,17 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - Crash END: at the next start, a state with a START comment and no END comment gets an END line that says the earlier start crashed.
 - GitHub failing at the START line: the start ends with exit 4 before any recovery runs.
 
+## Supervisor and restart
+
+- `pnpm contribute` is a supervisor. It starts the runner as a child process of the same program and starts it again when the child ends with no person's stop. It installs nothing outside the repository and the home folder of the runner: no launchd job and no system service.
+- The child runs the code that is on disk in the main clone. A restart therefore runs the newest code.
+- The supervisor ends with these child codes: 0 (a stop, a cap, `--once`), 5 (another runner runs) and 130 (a hurry end). The first child also ends the supervisor with 1, 2 or 3, because a person sits at the console and reads the line.
+- Exit 75 (a newer runner) starts the child again after 2 seconds. Any other end, a code 4 or a crash by a signal, starts it again after 5 seconds. Each further end with no 30 minutes of life in between doubles the wait, up to 10 minutes. A child that lived 30 minutes resets the wait to 5 seconds.
+- A person's stop ends the supervisor too. SIGINT and SIGTERM to the supervisor, and `--stop`, end it after the child ended. A signal during the wait ends the wait at once with exit 130. The supervisor forwards SIGTERM to the child once and never forwards SIGINT: the terminal sends it to both. SIGHUP is ignored by both.
+- A restart asks nothing. It reuses `answer.json` and shows no `go` prompt. `--setup` is dropped from the first restart on.
+- The supervisor writes the events `supervisor-start`, `supervisor-restart` (`restart`, `code`, `signal`, `waitMs`) and `supervisor-end` to the event log, and one line to the console at each restart.
+- A mode flag (`--stop`, `--status`, `--report`, `--check-core`, `--dry-run`, `--help`) runs once with no supervisor.
+
 ## Exit codes
 
 | Code | Meaning                                                                                                                       |
@@ -117,6 +128,7 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 | 3    | No "go": the answer was no, or the input ended.                                                                               |
 | 4    | A fault after "go", an invalid state file before go, a breaker, or GitHub failing at the START line.                          |
 | 5    | Another runner runs with this home folder.                                                                                    |
+| 75   | A newer runner or newer process files on main: the runner drained. The supervisor starts it again.                            |
 | 130  | A third signal during the stop now.                                                                                           |
 | 137  | The shell status of a fourth signal (SIGKILL).                                                                                |
 
