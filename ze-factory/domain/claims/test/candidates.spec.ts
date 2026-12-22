@@ -19,6 +19,7 @@ import type { Cooldown } from '@better-effect/zf-model';
 import type { ClaimTick } from '../src/claim-types.ts';
 import {
   EXPIRED_LEASE,
+  BEAT_AT,
   LIVE_LEASE,
   OTHER_AGENT,
   OTHER_RUN,
@@ -689,6 +690,8 @@ describe('candidates: unit tests generated from this BDD description: Given the 
               leaseUntil: LIVE_LEASE,
               worker: SAMPLE_AGENT,
             }),
+            'octo',
+            BEAT_AT,
           ),
         ],
       },
@@ -1048,6 +1051,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       deferral: undefined,
       blocking: 0,
       now: SAMPLE_TIME,
+      leaseMs: 1_800_000,
     };
     const moved = await checkLine(r.ports, base)({});
     expect(moved).toStrictEqual({

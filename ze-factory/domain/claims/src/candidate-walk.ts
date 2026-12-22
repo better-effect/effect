@@ -287,6 +287,7 @@ function tryLine(
         deferral: ports.memory.deferrals.get(line.number),
         blocking,
         now: shared.now,
+        leaseMs: ports.leaseMs,
       }),
     );
     return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));

@@ -90,6 +90,7 @@ function inputOf(stage: Stage, workerID: string, anyReviewer: boolean): CheckInp
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
+    leaseMs: 1_800_000,
   };
 }
 

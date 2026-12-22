@@ -33,6 +33,7 @@ export interface ClaimMarker {
   readonly run?: string;
   readonly id: number;
   readonly createdAt: string;
+  readonly editedAt: string;
 }
 
 export interface ReleasedMarker {
@@ -70,8 +71,12 @@ export interface ReleasedFields {
 export interface MarkerComment {
   readonly id: number;
   readonly createdAt: string;
+  readonly updatedAt?: string;
   readonly body: string;
+  readonly trusted: boolean;
 }
+
+export const LEASE_CAP_FACTOR = 2;
 
 interface Chain {
   readonly claim: ClaimMarker | undefined;
@@ -97,10 +102,13 @@ function optionalOf(text: string | undefined): string | undefined {
   return text === undefined || text === NONE ? undefined : text;
 }
 
-function claimOf(
-  fields: ReadonlyMap<string, string>,
-  meta: { readonly id: number; readonly createdAt: string },
-): ClaimMarker | undefined {
+interface Meta {
+  readonly id: number;
+  readonly createdAt: string;
+  readonly editedAt: string;
+}
+
+function claimOf(fields: ReadonlyMap<string, string>, meta: Meta): ClaimMarker | undefined {
   const stage = fields.get('stage');
   const worker = fields.get('worker');
   const leaseUntil = fields.get('lease-until');
@@ -144,13 +152,19 @@ function releasedOf(
   };
 }
 
+function editedAtOf(comment: MarkerComment): string {
+  const edited = comment.updatedAt;
+  return edited === undefined || Number.isNaN(Date.parse(edited)) ? comment.createdAt : edited;
+}
+
 export function parseMarker(comment: MarkerComment): ParsedMarker | undefined {
+  if (!comment.trusted) return undefined;
   const words = wordsOf(firstLineOf(comment.body));
   const fields = fieldsOf(words);
   const meta = { id: comment.id, createdAt: comment.createdAt };
   switch (words[0]) {
     case 'CLAIM':
-      return claimOf(fields, meta);
+      return claimOf(fields, { ...meta, editedAt: editedAtOf(comment) });
     case 'RELEASED':
       return releasedOf(fields, meta);
     case 'TRACE':
@@ -193,13 +207,24 @@ function chainOf(markers: readonly ParsedMarker[]): Chain {
   return chain;
 }
 
-function isLive(claim: ClaimMarker, now: number): boolean {
-  return Date.parse(claim.leaseUntil) > now;
+export function liveUntilOf(claim: ClaimMarker, leaseMs: number): number {
+  return Math.min(
+    Date.parse(claim.leaseUntil),
+    Date.parse(claim.editedAt) + LEASE_CAP_FACTOR * leaseMs,
+  );
 }
 
-export function holderOf(markers: readonly ParsedMarker[], now: number): ClaimMarker | undefined {
+function isLive(claim: ClaimMarker, now: number, leaseMs: number): boolean {
+  return liveUntilOf(claim, leaseMs) > now;
+}
+
+export function holderOf(
+  markers: readonly ParsedMarker[],
+  now: number,
+  leaseMs: number,
+): ClaimMarker | undefined {
   const { claim, closed } = chainOf(markers);
-  return claim !== undefined && !closed && isLive(claim, now) ? claim : undefined;
+  return claim !== undefined && !closed && isLive(claim, now, leaseMs) ? claim : undefined;
 }
 
 export function newestOf(
@@ -212,13 +237,18 @@ function ofStage(markers: readonly ParsedMarker[], stage: string): readonly Pars
   return markers.filter((marker) => marker.kind !== 'trace' && marker.stage === stage);
 }
 
-export function sortRef(state: string, markers: readonly ParsedMarker[], now: number): RefSort {
+export function sortRef(
+  state: string,
+  markers: readonly ParsedMarker[],
+  now: number,
+  leaseMs: number,
+): RefSort {
   const { claim, closed } = chainOf(ofStage(markers, state));
   if (claim === undefined) return 'ambiguous';
   if (closed) return 'released';
-  const holder = holderOf(markers, now);
+  const holder = holderOf(markers, now, leaseMs);
   if (holder?.id === claim.id) return 'owned';
-  return holder === undefined && !isLive(claim, now) ? 'expired' : 'ambiguous';
+  return holder === undefined && !isLive(claim, now, leaseMs) ? 'expired' : 'ambiguous';
 }
 
 export function claimLine(fields: ClaimFields): string {

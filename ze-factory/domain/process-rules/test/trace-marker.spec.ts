@@ -48,7 +48,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
   });
 
   it('[ADMK-32] parses a trace of today with the new fields absent (valid, regression)', () => {
-    const parsed = parseMarker({ id: 3, createdAt: AT, body: OLD_LINE });
+    const parsed = parseMarker({ id: 3, createdAt: AT, trusted: true, body: OLD_LINE });
     expect(parsed).toStrictEqual({
       kind: 'trace',
       worker: AGENT,
@@ -66,7 +66,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
   });
 
   it('[ADMK-33] parses the printed line back, cost=unpriced and tokens=unknown with the reason (valid)', () => {
-    expect(parseMarker({ id: 3, createdAt: AT, body: bodyOf() })).toStrictEqual({
+    expect(parseMarker({ id: 3, createdAt: AT, trusted: true, body: bodyOf() })).toStrictEqual({
       kind: 'trace',
       worker: AGENT,
       model: 'claude-sonnet-5-5',
@@ -100,13 +100,15 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
       'unpriced',
       '2026-12-21',
     );
-    expect(parseMarker({ id: 4, createdAt: AT, body: bodyOf(unpriced) })).toMatchObject({
+    expect(
+      parseMarker({ id: 4, createdAt: AT, trusted: true, body: bodyOf(unpriced) }),
+    ).toMatchObject({
       tokens: 6,
       cost: 'unpriced',
       usage: 'reported',
     });
     const gap = gapUsage('no-telemetry', '2026-12-21');
-    expect(parseMarker({ id: 5, createdAt: AT, body: bodyOf(gap) })).toMatchObject({
+    expect(parseMarker({ id: 5, createdAt: AT, trusted: true, body: bodyOf(gap) })).toMatchObject({
       tokens: 'unknown',
       tokensIn: 'unknown',
       cost: 'unknown',
@@ -118,6 +120,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     const parsed = parseMarker({
       id: 3,
       createdAt: AT,
+      trusted: true,
       body: `${OLD_LINE} tokens-in=abc usage=bogus tokens-out=7`,
     });
     expect(parsed).toMatchObject({ kind: 'trace', tokens: 5, tokensOut: 7 });
@@ -126,15 +129,27 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
   });
 
   it('[ADMK-35] skips a field that it does not know and still refuses an empty cost (exceptional)', () => {
-    expect(parseMarker({ id: 3, createdAt: AT, body: `${OLD_LINE} foo=1` })).toMatchObject({
+    expect(
+      parseMarker({ id: 3, createdAt: AT, trusted: true, body: `${OLD_LINE} foo=1` }),
+    ).toMatchObject({
       kind: 'trace',
       cost: 0,
     });
     expect(
-      parseMarker({ id: 3, createdAt: AT, body: OLD_LINE.replace('cost=0', 'cost=') }),
+      parseMarker({
+        id: 3,
+        createdAt: AT,
+        trusted: true,
+        body: OLD_LINE.replace('cost=0', 'cost='),
+      }),
     ).toBeUndefined();
     expect(
-      parseMarker({ id: 3, createdAt: AT, body: OLD_LINE.replace('cost=0', 'cost=nope') }),
+      parseMarker({
+        id: 3,
+        createdAt: AT,
+        trusted: true,
+        body: OLD_LINE.replace('cost=0', 'cost=nope'),
+      }),
     ).toBeUndefined();
   });
 
@@ -219,7 +234,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
   });
 
   it('[ADMK-38] parses every new field of a printed line, and a line of the first part has the new fields absent (valid, regression)', () => {
-    const parsed = parseMarker({ id: 3, createdAt: AT, body: bodyOf() });
+    const parsed = parseMarker({ id: 3, createdAt: AT, trusted: true, body: bodyOf() });
     expect(parsed).toMatchObject({
       issue: 3611,
       stage: 'green',
@@ -247,7 +262,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
         steps: [],
       }),
     );
-    expect(parseMarker({ id: 4, createdAt: AT, body: unknown })).toMatchObject({
+    expect(parseMarker({ id: 4, createdAt: AT, trusted: true, body: unknown })).toMatchObject({
       round: 'unknown',
       stageSince: 'unknown',
       agentS: 'unknown',
@@ -256,7 +271,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
     });
     const first =
       'TRACE worker=octo/mbp/mbp-worker-1 model=m run=octo/mbp/mbp-worker-1@20261221T181502Z outcome=completed off-path=0 tokens=6 tokens-in=1 tokens-cached=2 tokens-out=3 cost=0.5000 price=2026-12-21 usage=reported';
-    const old = parseMarker({ id: 5, createdAt: AT, body: first });
+    const old = parseMarker({ id: 5, createdAt: AT, trusted: true, body: first });
     expect(old).toMatchObject({ kind: 'trace', tokens: 6, usage: 'reported' });
     for (const key of [
       'issue',
@@ -283,7 +298,7 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
       .replace('agent-s=1210', 'agent-s=-3')
       .replace('claimed=2026-12-21T18:15:02Z', 'claimed=yesterday')
       .replace('issue=3611', 'issue=abc');
-    const parsed = parseMarker({ id: 3, createdAt: AT, body: bad });
+    const parsed = parseMarker({ id: 3, createdAt: AT, trusted: true, body: bad });
     expect(parsed).toMatchObject({ kind: 'trace', tokens: 1_843_210, gatesS: 244, stage: 'green' });
     for (const key of ['failureClass', 'round', 'agentS', 'claimed', 'issue']) {
       expect(parsed !== undefined && key in parsed, key).toBe(false);
@@ -349,15 +364,15 @@ describe('trace marker: unit tests generated from this BDD description: Given tr
       'passes: 0 tokens=0 cost=0.0000 extra',
     ]) {
       expect([bad, tracePassesOf(`${bodyOf()}\n${bad}`)]).toStrictEqual([bad, undefined]);
-      expect(parseMarker({ id: 3, createdAt: AT, body: `${bodyOf()}\n${bad}` })).toStrictEqual(
-        parseMarker({ id: 3, createdAt: AT, body: bodyOf() }),
-      );
+      expect(
+        parseMarker({ id: 3, createdAt: AT, trusted: true, body: `${bodyOf()}\n${bad}` }),
+      ).toStrictEqual(parseMarker({ id: 3, createdAt: AT, trusted: true, body: bodyOf() }));
     }
     const printed = traceText(
       sampleTraceFields({ passes: { count: 4, tokens: 900, cost: 0.0123 } }),
     );
-    expect(parseMarker({ id: 3, createdAt: AT, body: printed })).toStrictEqual(
-      parseMarker({ id: 3, createdAt: AT, body: traceText(sampleTraceFields()) }),
+    expect(parseMarker({ id: 3, createdAt: AT, trusted: true, body: printed })).toStrictEqual(
+      parseMarker({ id: 3, createdAt: AT, trusted: true, body: traceText(sampleTraceFields()) }),
     );
   });
 });

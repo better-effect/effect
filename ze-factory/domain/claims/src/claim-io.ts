@@ -81,7 +81,9 @@ export function markersOf(comments: readonly TrackerComment[]): readonly ParsedM
     const marker = parseMarker({
       id: comment.id,
       createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
       body: comment.body,
+      trusted: comment.trusted,
     });
     return marker === undefined ? [] : [marker];
   });

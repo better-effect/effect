@@ -14,7 +14,7 @@ import type {
 } from '@better-effect/zf-model';
 import { mayWork } from '@better-effect/zf-eligibility';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
-import { holderOf, newestOf, sortRef } from '@better-effect/zf-process-rules';
+import { holderOf, liveUntilOf, newestOf, sortRef } from '@better-effect/zf-process-rules';
 import type { ClaimMarker, ParsedMarker } from '@better-effect/zf-process-rules';
 import { WORK_STATE_NAMES } from '@better-effect/zf-model';
 
@@ -54,6 +54,7 @@ export interface CheckInput {
   readonly deferral: Deferral | undefined;
   readonly blocking: number;
   readonly now: number;
+  readonly leaseMs: number;
 }
 
 type Early = LineCheck | undefined;
@@ -97,11 +98,13 @@ function ownRules(input: CheckInput, markers: readonly ParsedMarker[]): Early {
 }
 
 function liveCheck(input: CheckInput, claim: ClaimMarker): Early {
-  return Date.parse(claim.leaseUntil) > input.now ? { kind: 'own-live', other: claim } : undefined;
+  return liveUntilOf(claim, input.leaseMs) > input.now
+    ? { kind: 'own-live', other: claim }
+    : undefined;
 }
 
 function holderCheck(input: CheckInput, markers: readonly ParsedMarker[]): Early {
-  const holder = holderOf(markers, input.now);
+  const holder = holderOf(markers, input.now, input.leaseMs);
   if (holder !== undefined && holder.worker !== input.worker.agentId) {
     return {
       kind: 'skip',
@@ -166,7 +169,7 @@ function refCheck(
     claimID: number | undefined,
     expired: ClaimMarker | undefined,
   ): LineCheck => ({ kind: 'pass', independence, ref: kind, claimId: claimID, expired });
-  const sort = sortRef(state, markers, input.now);
+  const sort = sortRef(state, markers, input.now, input.leaseMs);
   const newestClaim = markers
     .filter((marker): marker is ClaimMarker => marker.kind === 'claim' && marker.stage === state)
     .at(-1);

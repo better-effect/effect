@@ -29,7 +29,7 @@ export function verdictOf(
     const newest = newestClaimOf(markers, input.state);
     if (newest !== undefined && newest.id !== input.seenClaimId) return 'stay';
   }
-  const holder = holderOf(markers, ports.clock.now());
+  const holder = holderOf(markers, ports.clock.now(), ports.leaseMs);
   if (!labelled(input, fresh)) return 'moved';
   return holder === undefined || holder.run === runID ? 'go' : 'held';
 }
@@ -40,6 +40,6 @@ export function pausedVerdictOf(
   fresh: Fresh,
 ): Verdict {
   if (!labelled(input, fresh)) return 'stay-moved';
-  const holder = holderOf(markersOf(fresh.comments), ports.clock.now());
+  const holder = holderOf(markersOf(fresh.comments), ports.clock.now(), ports.leaseMs);
   return holder === undefined || holder.id === input.old.id ? 'go' : 'stay';
 }

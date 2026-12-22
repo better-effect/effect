@@ -328,7 +328,7 @@ export function takeOverExpired(
     const markers = markersOf(read.value);
     const newest = newestOf(markers);
     const now = ports.clock.now();
-    if (newest?.id !== input.expired.id || holderOf(markers, now) !== undefined)
+    if (newest?.id !== input.expired.id || holderOf(markers, now, ports.leaseMs) !== undefined)
       return 'other-took';
     const line = releasedLine({
       stage: input.state,

@@ -9,6 +9,7 @@ import { claimForFreeSlots } from '../src/candidates.ts';
 import type { ClaimTick } from '../src/claim-types.ts';
 import type { SlotPass } from '../src/slot-pass.ts';
 import {
+  BEAT_AT,
   LIVE_LEASE,
   OTHER_AGENT,
   OTHER_RUN,
@@ -59,6 +60,7 @@ function inputOf(patch: Partial<CheckInput> = {}): CheckInput {
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
+    leaseMs: 1_800_000,
     ...patch,
   };
 }
@@ -82,6 +84,8 @@ describe('candidate skips: unit tests generated from this BDD description: Given
       500,
       PAST_AT,
       claimBody({ stage: 'red', run: OTHER_RUN, leaseUntil: LIVE_LEASE }),
+      'octo',
+      BEAT_AT,
     );
     const parked = comment(
       501,

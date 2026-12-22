@@ -12,6 +12,7 @@ export {
 } from './candidate-rig.ts';
 export type { CandidateRig, CandidateSeed } from './candidate-rig.ts';
 export {
+  BEAT_AT,
   EXPIRED_LEASE,
   LIVE_LEASE,
   OTHER_AGENT,

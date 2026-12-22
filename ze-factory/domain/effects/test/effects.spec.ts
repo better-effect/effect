@@ -497,7 +497,7 @@ describe('effects: unit tests generated from this BDD description: Given the eff
 
   it('[EFX-35] sorts the owner of the newest claim marker', () => {
     const marker = (id: number, body: string, at: string) => {
-      const found = parseMarker({ id, createdAt: at, body });
+      const found = parseMarker({ id, createdAt: at, body, trusted: true });
       return found === undefined ? [] : [found];
     };
     const claim = marker(1, claimComment().body, '2026-12-18T09:00:00Z');
