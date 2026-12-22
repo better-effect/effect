@@ -304,6 +304,18 @@ describe('watch-slot: unit tests generated from this BDD description: Given a sl
     expect(dialog.kind).toBe('blocked');
   });
 
+  it('[ADSL-40] the watch reads result.json through readSafe: a file of this run is this-run, an oversize file is unreadable and nothing reads it as plain text (valid, invalid)', async () => {
+    const parts = build();
+    parts.files.texts.set(RESULT, JSON.stringify({ runId: RUN.runId }));
+    const valid = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));
+    expect(valid.result).toBe('this-run');
+    parts.files.texts.set(RESULT, JSON.stringify({ runId: RUN.runId, pad: 'x'.repeat(1_048_577) }));
+    const big = await driven(parts.clock, readWatchFacts(parts.context, slotOf(), START));
+    expect(big.result).toBe('unreadable');
+    expect(parts.files.calls.filter((call) => call === `readText ${RESULT}`)).toStrictEqual([]);
+    expect(parts.files.calls.filter((call) => call === `readSafe ${RESULT}`)).toHaveLength(2);
+  });
+
   it('[ADSL-14] readWatchFacts gives the head, the newest change of the run folder and the screen', async () => {
     const parts = build();
     parts.core.setScreen(NAME, 'on screen');

@@ -11,7 +11,8 @@ import {
   newLinesOf,
 } from '@better-effect/zf-sessions';
 import type { CoreError, StateError, Limits } from '@better-effect/zf-model';
-import type { GitPort, Log, TelemetryCell } from '@better-effect/zf-ports';
+import type { GitPort, Log, SafeRead, TelemetryCell } from '@better-effect/zf-ports';
+import { RESULT_FILE_MAX } from '@better-effect/zf-work-order';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { RunFiles } from '@better-effect/zf-state';
 import { observe } from './watch.ts';
@@ -42,7 +43,7 @@ const DIRECTOR_OWN_FILES: readonly string[] = Object.freeze([
 export interface WatchContext {
   readonly core: Pick<SessionHost, 'agent' | 'read' | 'keys' | 'label'>;
   readonly git: Pick<GitPort, 'head'>;
-  readonly files: Pick<RunFiles, 'readText' | 'newestChange' | 'appendText'>;
+  readonly files: Pick<RunFiles, 'readText' | 'readSafe' | 'newestChange' | 'appendText'>;
   readonly limits: Limits;
   readonly vendor: string;
   readonly log: Log;
@@ -72,6 +73,10 @@ export function resultStateOf(text: string | undefined, runID: string): ResultSt
   const found = parsed.value['runId'];
   if (!isString(found)) return 'unreadable';
   return found === runID ? 'this-run' : 'other-run';
+}
+
+function textOf(read: SafeRead): string | undefined {
+  return read.kind === 'text' ? read.text : undefined;
 }
 
 function agentViewOf(context: WatchContext, name: string): Op<AgentView> {
@@ -107,14 +112,16 @@ export function readWatchFacts(
   return op<{ errors: StateError }>('read-watch-facts')(async (ctx) => {
     const agent = await ctx.use(agentViewOf(context, slot.agentName));
     const screen = await ctx.use(screenOf(context, slot.agentName));
-    const text = await ctx.use(context.files.readText(path.join(slot.runDir, RUN_FILES.result)));
+    const read = await ctx.use(
+      context.files.readSafe(path.join(slot.runDir, RUN_FILES.result), RESULT_FILE_MAX),
+    );
     const head = await ctx.use(headOf(context, slot.worktree));
     const changed = await ctx.use(context.files.newestChange(slot.runDir, DIRECTOR_OWN_FILES));
     return {
       now,
       agent,
       screen,
-      result: resultStateOf(text, slot.run.runId),
+      result: read.kind === 'refused' ? 'unreadable' : resultStateOf(textOf(read), slot.run.runId),
       telemetry: slot.telemetry,
       head,
       runFolderChangedAt: changed,
