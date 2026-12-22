@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { CheckFailed } from '@better-effect/zf-model';
 import type { StateError, TransitionRow } from '@better-effect/zf-model';
 import { notWorkerRows, rowRules, tableOf } from './transition-rows.ts';
-import type { RowRule, TransitionTable } from './transition-rows.ts';
+import type { RowRule, Target, TransitionTable } from './transition-rows.ts';
 
 export interface DocRow {
   readonly key: string;
@@ -15,7 +15,7 @@ export interface DocRow {
 }
 export interface MirrorProblem {
   readonly key: string;
-  readonly field: 'unknown-row' | 'missing-row' | 'from' | 'events' | 'release';
+  readonly field: 'unknown-row' | 'missing-row' | 'from' | 'to' | 'events' | 'release';
   readonly doc: string;
   readonly code: string;
 }
@@ -84,8 +84,33 @@ function codeEventKeys(rule: RowRule): readonly string[] {
   return rule.events.kind === 'none' ? [] : rule.events.markers.filter((key) => key !== 'none');
 }
 
+const OPEN_TARGETS: readonly Target[] = Object.freeze(['before-frozen-line', 'earlier-review']);
+
+function targetNamed(
+  target: Target,
+  doc: DocRow,
+  rule: RowRule,
+  named: readonly string[],
+): boolean {
+  if (OPEN_TARGETS.includes(target)) return true;
+  if (target === 'same') {
+    return /\bsame\b/iu.test(doc.to) || rule.from.some((stage) => named.includes(stage));
+  }
+  if (target === 'closed-completed' || target === 'closed-not-planned') {
+    return /\bclosed?\b/iu.test(doc.to);
+  }
+  return named.includes(target);
+}
+
+function toProblems(doc: DocRow, rule: RowRule): readonly MirrorProblem[] {
+  const named = stagesOf(doc.to);
+  return rule.to.every((target) => targetNamed(target, doc, rule, named))
+    ? []
+    : [{ key: doc.key, field: 'to', doc: named.join(', '), code: rule.to.join(', ') }];
+}
+
 function mirrorOf(doc: DocRow, rule: RowRule): readonly MirrorProblem[] {
-  const problems: MirrorProblem[] = [];
+  const problems: MirrorProblem[] = [...toProblems(doc, rule)];
   const docFrom = stagesOf(doc.from);
   if (!sameSet(docFrom, rule.from)) {
     problems.push({
