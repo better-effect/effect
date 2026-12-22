@@ -54,8 +54,8 @@ const EXIT_KEYS = ['ctrl+c', 'ctrl+c'] as const;
 const WELCOME_DIALOG: Dialog = {
   name: 'welcome-notice',
   patterns: [/Welcome notice/u],
-  keys: ['enter'],
   when: 'run',
+  step: 'Press enter once by hand when the welcome notice shows.',
 };
 const INPUTS: FollowUp = { kind: 'inputs', runId: SAMPLE_RUN, round: 2, file: ROUND_FILE };
 const NUDGE: FollowUp = {
@@ -356,7 +356,7 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(slotOf(held)?.phase).toBe('running');
   });
 
-  it('[ADLA-05] a known dialog before the send gets its keys, and the next call sends the line', async () => {
+  it('[ADLA-05] a known run dialog before the send gets no key, the person is told once and the send waits (invalid)', async () => {
     const held = bed({
       agent: { status: 'blocked' },
       dialogs: [WELCOME_DIALOG],
@@ -364,16 +364,14 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     });
     held.rig.core.setScreen(SAMPLE_SLOT, WELCOME);
     const first = await order(held);
-    expect(valueOf(first)).toStrictEqual({
-      kind: 'blocked',
-      dialog: { kind: 'answered', dialog: 'welcome-notice' },
-    });
+    expect(valueOf(first)).toMatchObject({ kind: 'blocked', dialog: { kind: 'waiting-person' } });
     expect(orderPrompts(held.rig.core)).toHaveLength(0);
-    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([[SAMPLE_SLOT, ['enter']]]);
-    expect(runOf(held)?.dialogAnswers).toBe(1);
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
+    expect(needsYou(held.rig.core)).toHaveLength(1);
+    expect(runOf(held)?.dialogAnswers).toBe(0);
     const second = await order(held);
-    expect(valueOf(second)).toStrictEqual({ kind: 'started', beat: true });
-    expect(orderPrompts(held.rig.core)).toHaveLength(1);
+    expect(valueOf(second)).toMatchObject({ kind: 'blocked', dialog: { kind: 'waiting-person' } });
+    expect(needsYou(held.rig.core)).toHaveLength(1);
   });
 
   it('[ADLA-06] an agent that is gone is started in the place of the run and the same call sends the line (valid)', async () => {
@@ -647,20 +645,22 @@ describe('launch: unit tests generated from this BDD description: Given a slot w
     expect(orderPrompts(held.rig.core)).toHaveLength(1);
   });
 
-  it('[ADLA-20] a known dialog that comes back four times gets keys three times and then waits for the person', async () => {
+  it('[ADLA-20] a known run dialog that comes back four times gets no key and ends blocked-dialog after the silence (exceptional)', async () => {
     const held = bed({ agent: { status: 'blocked' }, dialogs: [WELCOME_DIALOG] });
     held.rig.core.setScreen(SAMPLE_SLOT, WELCOME);
     const outcomes = [];
     for (let at = 0; at < 4; at += 1) outcomes.push(valueOf(await dialog(held))?.kind);
     expect(outcomes).toStrictEqual([
-      'still-blocked',
-      'still-blocked',
-      'still-blocked',
+      'waiting-person',
+      'waiting-person',
+      'waiting-person',
       'waiting-person',
     ]);
-    expect(callsOf(held.rig.core, 'keys')).toHaveLength(3);
+    await held.rig.clock.advance(900_000);
+    expect(valueOf(await dialog(held))).toStrictEqual({ kind: 'failed', cause: 'blocked-dialog' });
+    expect(callsOf(held.rig.core, 'keys')).toStrictEqual([]);
     expect(needsYou(held.rig.core)).toHaveLength(1);
-    expect(runOf(held)?.dialogAnswers).toBe(3);
+    expect(runOf(held)?.dialogAnswers).toBe(0);
   });
 
   it('[ADLA-21] a busy answer during the read of the proof reads the agent again and sends no second prompt', async () => {

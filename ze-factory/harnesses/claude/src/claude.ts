@@ -39,18 +39,18 @@ export const CLAUDE_DENIED: DeniedVariables = Object.freeze({
   ]),
   prefixes: Object.freeze(['CLAUDE_CODE_']),
 });
-export const CLAUDE_DIALOGS: readonly Dialog[] = Object.freeze([
+export const CLAUDE_START_SCREENS: readonly Dialog[] = Object.freeze([
   Object.freeze({
     name: 'trust-folder',
     patterns: Object.freeze([/Do you trust the files in this folder/u]),
-    keys: Object.freeze(['enter']),
     when: 'start',
+    step: 'Claude Code asks to trust this folder. Do the one-time trust step in ai-sdlc/humans-readme/prerequisites.md.',
   } satisfies Dialog),
   Object.freeze({
     name: 'bypass-warning',
     patterns: Object.freeze([/Bypass Permissions mode/u, /Yes, I accept/u]),
-    keys: Object.freeze(['down', 'enter']),
     when: 'start',
+    step: 'Claude Code asks to accept the bypass mode. Do the one-time bypass step in ai-sdlc/humans-readme/prerequisites.md.',
   } satisfies Dialog),
 ]);
 
@@ -122,7 +122,7 @@ export const claudeHarness: HarnessFactory = (host) =>
       ...addDirsOf(place),
     ],
     startEnv: noEnv,
-    dialogs: CLAUDE_DIALOGS,
+    dialogs: CLAUDE_START_SCREENS,
     exitKeys: EXIT_TWICE,
     reportsStatus: true,
     sandbox: 'none',

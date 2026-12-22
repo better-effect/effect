@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { ExecError, isHarnessID } from '@better-effect/zf-model';
 import type { StateError, LoginKind } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
-import { isSafeDialog, keyVariablesSet } from '../contract.ts';
+import { keyVariablesSet } from '../contract.ts';
 import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts';
 import { otelCases } from './otel-cases.ts';
 import type { KitOtel } from './otel-cases.ts';
@@ -136,9 +136,15 @@ function startCase(plugin: HarnessPlugin): string | undefined {
     : `the start command holds the shell character ${JSON.stringify(found)}`;
 }
 
-function dialogsCase(plugin: HarnessPlugin): string | undefined {
-  const unsafe = plugin.session.dialogs.find((dialog) => !isSafeDialog(dialog));
-  return unsafe === undefined ? undefined : `the dialog ${unsafe.name} would answer a permission`;
+const SCREEN_KEYS: readonly string[] = Object.freeze(['name', 'patterns', 'when', 'step']);
+
+export function dialogsCase(plugin: HarnessPlugin): string | undefined {
+  for (const dialog of plugin.session.dialogs) {
+    const extra = Object.keys(dialog).find((key) => !SCREEN_KEYS.includes(key));
+    if (extra !== undefined) return `the start screen ${dialog.name} holds the key ${extra}`;
+    if (dialog.step.trim() === '') return `the start screen ${dialog.name} names no person step`;
+  }
+  return undefined;
 }
 
 function exitCase(plugin: HarnessPlugin): string | undefined {
@@ -221,7 +227,7 @@ export function harnessContractCases(
       'the start command starts with the program, holds the model and holds no shell character',
       startCase,
     ),
-    plain(8, 'no dialog answers a permission', dialogsCase),
+    plain(8, 'a start screen holds no keys and names a person step', dialogsCase),
     plain(9, 'the exit keys are not empty', exitCase),
     {
       id: label(10),

@@ -16,8 +16,8 @@ export type DialogPhase = 'start' | 'run';
 export interface Dialog {
   readonly name: string;
   readonly patterns: readonly RegExp[];
-  readonly keys: readonly string[];
   readonly when: DialogWhen;
+  readonly step: string;
 }
 export interface ModelProof {
   readonly line: Readonly<RegExp>;
@@ -81,19 +81,8 @@ export interface KeyVariableHit {
   readonly harnesses: readonly HarnessID[];
 }
 
-export const FORBIDDEN_WORDS: readonly RegExp[] = Object.freeze([
-  /\ballow\b/iu,
-  /\bapprove\b/iu,
-  /run this command/iu,
-]);
-
 export function freshOf(pattern: RegExp): RegExp {
   return new RegExp(pattern.source, pattern.flags.replaceAll(/[gy]/gu, ''));
-}
-
-export function isSafeDialog(dialog: Dialog): boolean {
-  const sources = [dialog.name, ...dialog.patterns.map((pattern) => pattern.source)];
-  return !sources.some((text) => FORBIDDEN_WORDS.some((word) => freshOf(word).test(text)));
 }
 
 export function keyVariablesSet(

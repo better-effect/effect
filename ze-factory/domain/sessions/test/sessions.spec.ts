@@ -241,13 +241,17 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     expect(rig.core.labelsOf(FIRST)?.['ad-harness']).toBe('claude');
   });
 
-  it('[ADSE-04] the trust dialog of Claude Code at the start gets enter once and the slot is ready', async () => {
+  it('[ADSE-04] the trust screen of Claude Code at the start gets no key and the start needs a person with the step (invalid)', async () => {
     const rig = dialogRig({ wrap: blockedAtStart(TRUST) });
     const result = await ensureStarted(rig, answerOf(1));
-    expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
-    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['enter']]]);
-    expect(rig.log.events.map((event) => event.event)).toContain('dialog-answered');
-    expect(startsOf(rig)).toStrictEqual(['cleared']);
+    expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['needs-person']);
+    expect(valueOf(result)?.reports.map((each) => each.why)).toStrictEqual([
+      'trust-folder: Claude Code asks to trust this folder. Do the one-time trust step in ai-sdlc/humans-readme/prerequisites.md.',
+    ]);
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+    const names = rig.log.events.map((event) => event.event);
+    expect(names).toContain('start-screen-known');
+    expect(names).not.toContain('dialog-answered');
   });
 
   it('[ADSE-05] a changed model with no run ends the harness in the same terminal and starts none (valid)', async () => {

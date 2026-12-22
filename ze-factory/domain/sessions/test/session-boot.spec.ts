@@ -10,6 +10,8 @@ import { dialogRig } from './support/dialog-rig.ts';
 const FIRST = 'mbp-worker-1';
 const SONNET = 'claude-sonnet-5-5';
 const TRUST = 'Do you trust the files in this folder?\n1. Yes\n2. No';
+const TRUST_WHY =
+  'trust-folder: Claude Code asks to trust this folder. Do the one-time trust step in ai-sdlc/humans-readme/prerequisites.md.';
 const UNKNOWN = 'Choose a theme\n 1. Dark\n 2. Light';
 function typedHarness(text: string): boolean {
   return text.startsWith('/bin/sh -c ') && text.includes("'claude'");
@@ -39,27 +41,7 @@ function afterHarnessLine(act: (base: Parameters<WrapCore>[0], name: string) => 
   });
 }
 
-function keysAnswerIdle(): WrapCore {
-  return (base) => ({
-    ...base,
-    keys: (name, keys) => async () => {
-      const sent = await base.keys(name, keys)({});
-      base.setStatus(name, 'idle');
-      base.setScreen(name, `claude model ${SONNET}`);
-      return sent;
-    },
-  });
-}
-
-function both(...list: readonly WrapCore[]): WrapCore {
-  return (base) => {
-    let port = base;
-    for (const wrap of list) port = Object.assign({}, port, wrap(port));
-    return port;
-  };
-}
-
-describe('session boot: unit tests generated from this BDD description: Given a terminal that holds a login shell, When the environment line is proven and the harness line is typed, Then each word of the harness line is quoted, the shell must print the mark of the nonce, a status that stays unknown is read from the screen, a known start dialog gets its keys, an unknown dialog needs a person, and a harness that does not appear or does not settle gives a reason and no false start', () => {
+describe('session boot: unit tests generated from this BDD description: Given a terminal that holds a login shell, When the environment line is proven and the harness line is typed, Then each word of the harness line is quoted, the shell must print the mark of the nonce, a status that stays unknown is read from the screen, a known start screen gets no key and needs a person with its step, an unknown screen needs a person, and a harness that does not appear or does not settle gives a reason and no false start', () => {
   it('[AD-HRC-50] the harness line is the launcher with the root of the place, the command and each start argument, each word in single quotes (valid)', () => {
     const rig = shellRig();
     expect(harnessLine(rig.deps, INPUT)).toBe(
@@ -120,19 +102,24 @@ describe('session boot: unit tests generated from this BDD description: Given a 
     });
   });
 
-  it('[AD-HRC-54] a status that stays unknown for ten seconds with a known start dialog on the screen gets the keys of the dialog (valid)', async () => {
+  it('[AD-HRC-54] a status that stays unknown for ten seconds with a known start screen gets no key and the start needs a person with the step of the screen (invalid)', async () => {
     const rig = shellRig({
-      wrap: both(
-        afterHarnessLine((base, name) => {
-          base.setStatus(name, 'unknown');
-          base.setScreen(name, TRUST);
-        }),
-        keysAnswerIdle(),
-      ),
+      wrap: afterHarnessLine((base, name) => {
+        base.setStatus(name, 'unknown');
+        base.setScreen(name, TRUST);
+      }),
     });
     const result = await drive(booted(rig.deps, INPUT)({}), rig.clock);
-    expect(result).toStrictEqual({ kind: 'ok', value: { go: true } });
-    expect(callsOf(rig.core, 'keys')).toStrictEqual([[FIRST, ['enter']]]);
+    expect(result).toStrictEqual({
+      kind: 'ok',
+      value: { go: false, result: { start: 'needs-person', why: TRUST_WHY, screen: TRUST } },
+    });
+    expect(callsOf(rig.core, 'keys')).toStrictEqual([]);
+    expect(rig.log.events.filter((event) => event.event === 'start-screen-known')).toStrictEqual([
+      { slot: FIRST, event: 'start-screen-known', detail: { screen: 'trust-folder' } },
+    ]);
+    expect(rig.log.events.map((event) => event.event)).not.toContain('dialog-answered');
+    expect(callsOf(rig.core, 'label')).toContainEqual([FIRST, { 'ad-summary': 'needs you' }]);
   });
 
   it('[AD-HRC-55] a harness that stays working for the whole start time is read for a dialog at the end: an unknown screen needs a person with one warning (invalid)', async () => {
@@ -159,62 +146,38 @@ describe('session boot: unit tests generated from this BDD description: Given a 
     expect(callsOf(rig.core, 'keys')).toHaveLength(0);
   });
 
-  it('[AD-HRC-56] a dialog answer after which the harness is gone, or a refused key, or a status that never settles each stop the start with a reason (invalid, exceptional)', async () => {
-    const gone = shellRig({
-      wrap: both(
-        afterHarnessLine((base, name) => {
-          base.setStatus(name, 'blocked');
-          base.setScreen(name, TRUST);
-        }),
-        (base) => ({
-          ...base,
-          keys: (name, keys) => async () => {
-            const sent = await base.keys(name, keys)({});
-            base.exitHarness(name);
-            return sent;
-          },
-        }),
-      ),
+  it('[AD-HRC-56] a blocked harness on a known start screen, a direct read of the start screen and a harness that stays working all end with no key sent (invalid, exceptional)', async () => {
+    const blocked = shellRig({
+      wrap: afterHarnessLine((base, name) => {
+        base.setStatus(name, 'blocked');
+        base.setScreen(name, TRUST);
+      }),
     });
-    const exited = await drive(booted(gone.deps, INPUT)({}), gone.clock);
-    expect(exited).toStrictEqual({
+    const stopped = await drive(booted(blocked.deps, INPUT)({}), blocked.clock);
+    expect(stopped).toStrictEqual({
       kind: 'ok',
-      value: {
-        go: false,
-        result: { start: 'not-started', why: 'the harness exited after trust-folder' },
-      },
+      value: { go: false, result: { start: 'needs-person', why: TRUST_WHY, screen: TRUST } },
     });
-    const refused = shellRig({
-      wrap: both(
-        afterHarnessLine((base, name) => {
-          base.setStatus(name, 'blocked');
-          base.setScreen(name, TRUST);
-        }),
-        (base) => ({ ...base, keys: () => failing('failed') }),
-      ),
+    expect(callsOf(blocked.core, 'keys')).toStrictEqual([]);
+    const direct = shellRig();
+    direct.core.setScreen(FIRST, TRUST);
+    const stuck = await drive(startDialogs(direct.deps, INPUT)({}), direct.clock);
+    expect(stuck).toStrictEqual({
+      kind: 'ok',
+      value: { go: false, result: { start: 'needs-person', why: TRUST_WHY, screen: TRUST } },
     });
-    const stuck = await drive(startDialogs(refused.deps, INPUT)({}), refused.clock);
-    expect(stuck.kind).toBe('ok');
+    expect(callsOf(direct.core, 'keys')).toStrictEqual([]);
     const never = shellRig({
-      wrap: both(
-        afterHarnessLine((base, name) => {
-          base.setStatus(name, 'blocked');
-          base.setScreen(name, TRUST);
-        }),
-        (base) => ({
-          ...base,
-          keys: (name, keys) => async () => {
-            const sent = await base.keys(name, keys)({});
-            base.setStatus(name, 'working');
-            return sent;
-          },
-        }),
-      ),
+      wrap: afterHarnessLine((base, name) => {
+        base.setStatus(name, 'working');
+        base.setScreen(name, 'a plain screen');
+      }),
     });
     const settled = await drive(booted(never.deps, INPUT)({}), never.clock);
     expect(settled).toMatchObject({
       kind: 'ok',
-      value: { go: false, result: { start: 'not-started' } },
+      value: { go: false, result: { start: 'needs-person' } },
     });
+    expect(callsOf(never.core, 'keys')).toStrictEqual([]);
   });
 });

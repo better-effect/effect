@@ -22,7 +22,6 @@ export const ENTER_WINDOW_MS = 15_000;
 export const NOT_READY_MS = 300_000;
 export const MAX_ORDER_SENDS = 2;
 export const MAX_FOLLOW_SENDS = 2;
-export const MAX_DIALOG_ANSWERS = 3;
 export const READ_LINES = 60;
 
 export interface LaunchMemory {

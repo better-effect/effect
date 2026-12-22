@@ -1,4 +1,4 @@
-export { NO_DENIED, deniedOf, freshOf, isSafeDialog, keyVariablesSet } from './contract.ts';
+export { NO_DENIED, deniedOf, freshOf, keyVariablesSet } from './contract.ts';
 export type {
   DeniedVariables,
   Dialog,
