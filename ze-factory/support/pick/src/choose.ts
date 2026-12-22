@@ -8,12 +8,12 @@ import {
   DECISION_LABEL,
   DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
-  LATE_ROUND,
   OWN_HINT,
   STALE_HINT,
   vendorOf,
 } from './model.ts';
 import type { Board, Candidate, Comment, Details, Pick, Worker } from './model.ts';
+import { lateRound, verdictsOfStage } from './verdicts.ts';
 
 const ROUND_PATTERN: Readonly<RegExp> = Object.freeze(/^ROUND: (\d+)/mu);
 const WORD_PATTERN: Readonly<RegExp> = Object.freeze(
@@ -62,9 +62,9 @@ function wordOf(firstLine: string): string {
     : (WORD_PATTERN.exec(firstLine)?.[1] ?? '');
 }
 
-function fieldsOfLine(firstLine: string): ReadonlyMap<string, string> {
+function fieldsOfLine(text: string): ReadonlyMap<string, string> {
   const fields = new Map<string, string>();
-  for (const found of firstLine.matchAll(/(\w[\w-]*)=(\S+)/gu)) {
+  for (const found of text.matchAll(/(\w[\w-]*)=(\S+)/gu)) {
     fields.set(found[1] ?? '', found[2] ?? '');
   }
   return fields;
@@ -75,10 +75,12 @@ function markerOf(comment: Comment): Marker {
   if (!comment.trusted) return { ...base, word: '', fields: new Map(), round: undefined };
   const firstLine = comment.body.split('\n', 1)[0] ?? '';
   const round = ROUND_PATTERN.exec(comment.body)?.[1];
+  const word = wordOf(firstLine);
+  const head = word === 'VERDICT' ? comment.body.split('\n', 3).join('\n') : firstLine;
   return {
     ...base,
-    word: wordOf(firstLine),
-    fields: fieldsOfLine(firstLine),
+    word,
+    fields: fieldsOfLine(head),
     round: round === undefined ? undefined : Number(round),
   };
 }
@@ -122,15 +124,9 @@ function claimState(
 }
 
 function reviewedBefore(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
-  const round = Math.max(0, ...markers.map((marker) => marker.round ?? 0)) + 1;
+  const verdicts = verdictsOfStage(markers, candidate.state);
   return (
-    round >= LATE_ROUND &&
-    markers.some(
-      (marker) =>
-        marker.word === 'CLAIM' &&
-        marker.fields.get('stage') === candidate.state &&
-        sameWorker(marker.fields.get('worker'), worker),
-    )
+    lateRound(verdicts.length) && verdicts.some((verdict) => sameWorker(verdict.reviewer, worker))
   );
 }
 
@@ -153,12 +149,15 @@ function reviewRefused(candidate: Candidate, markers: readonly Marker[], worker:
   );
 }
 
-function reviewDone(candidate: Candidate, markers: readonly Marker[]): boolean {
+function reviewDone(candidate: Candidate, markers: readonly Marker[], worker: Worker): boolean {
   if (!VERDICT_STATES.includes(candidate.state)) return false;
   const author = AUTHOR_MARKERS.get(candidate.state);
   const ready = author === undefined ? undefined : newest(markers, author[0]);
   const verdict = newest(markers, 'VERDICT');
   if (ready === undefined || verdict === undefined || verdict.createdAt <= ready.createdAt) {
+    return false;
+  }
+  if (verdict.fields.get('independence') === 'waived' && worker.sameVendorAllowed !== true) {
     return false;
   }
   const withdrawn = newest(markers, 'MERGE WITHDRAWN');
@@ -272,7 +271,7 @@ function pickOf(
     if (
       reviewRefused(candidate, markers, worker) ||
       testsRefused(candidate, markers, worker) ||
-      reviewDone(candidate, markers)
+      reviewDone(candidate, markers, worker)
     ) {
       return undefined;
     }
