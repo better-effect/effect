@@ -94,6 +94,45 @@ function login(exec: Exec, settings: Op<string | undefined, StateError>): Op<Log
   });
 }
 
+export interface RemoteStart {
+  readonly model: string;
+  readonly mcpConfig: string;
+  readonly settings: string;
+  readonly prompt?: string;
+}
+
+export type RemoteMissing = 'model' | 'mcp-config' | 'settings';
+
+export type RemoteCommand =
+  | { readonly kind: 'ok'; readonly command: readonly string[] }
+  | { readonly kind: 'failure'; readonly missing: RemoteMissing };
+
+export function claudeRemoteCommand(input: RemoteStart): RemoteCommand {
+  if (!CLAUDE_MODEL_ID.test(input.model)) return { kind: 'failure', missing: 'model' };
+  if (input.mcpConfig.trim() === '') return { kind: 'failure', missing: 'mcp-config' };
+  if (input.settings.trim() === '') return { kind: 'failure', missing: 'settings' };
+  const prompt = (input.prompt ?? '').trim();
+  return {
+    kind: 'ok',
+    command: [
+      CLAUDE_BINARY,
+      '--model',
+      input.model,
+      '--restricted',
+      '--tools',
+      '',
+      '--strict-mcp-config',
+      '--mcp-config',
+      input.mcpConfig,
+      '--settings',
+      input.settings,
+      '--permission-mode',
+      'dontAsk',
+      ...(prompt === '' ? [] : [prompt]),
+    ],
+  };
+}
+
 export const claudeHarness: HarnessFactory = (host) =>
   pluginOf({
     id: 'claude',

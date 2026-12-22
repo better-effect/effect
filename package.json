@@ -13,6 +13,7 @@
     "red-scope": "node --conditions=@better-effect/source tools/scripts/check-red-scope.ts",
     "contribute": "node --conditions=@better-effect/source ze-factory/apps/cli/src/main.ts --config ze-factory/config/ze-factory.json",
     "factory-board": "nx run zf-factory-board:serve",
+    "chat-bridge": "node --conditions=@better-effect/source ze-factory/apps/tap-bridge/src/main.ts",
     "check": "nx sync:check && nx run-many -t format-check,lint,typecheck,test,e2e,build,size,dist-scan,api-report,boundaries,clean-room,jscpd,behaviour-coverage,banned-words,changed-lint,api-changeset,vocabulary,lint-api,docs-samples,doc-samples,pr-size,generated-paths,built-globals,lint-rule-rows,no-stubs,red-scope --output-style=static",
     "build": "nx run-many -t build",
     "test": "nx run-many -t test",

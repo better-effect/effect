@@ -1,0 +1,203 @@
+import { describe, expect, it } from '@rstest/core';
+import { passOnce, runBridge } from '../src/bridge.ts';
+import type { BridgeDeps } from '../src/bridge.ts';
+import { FAILURE_WAIT_MS, POLL_MS, POST_MAX } from '../src/config.ts';
+import { done, failed } from '../src/model/types.ts';
+import type { BridgeState, ChatEntry, ChatPage, Outcome, Reply } from '../src/model/types.ts';
+
+const OWNER = 'user-owner';
+
+interface World {
+  readonly deps: BridgeDeps;
+  readonly sent: string[];
+  readonly posted: { text: string; key: string }[];
+  readonly removed: string[];
+  readonly saved: BridgeState[];
+  readonly lines: string[];
+  readonly waits: number[];
+}
+
+interface Setup {
+  readonly pages?: readonly Outcome<ChatPage>[];
+  readonly replies?: Outcome<readonly Reply[]>;
+  readonly failSendOf?: string;
+  readonly failPost?: boolean;
+  readonly askedAgent?: boolean;
+  readonly failSave?: boolean;
+  readonly passes?: number;
+}
+
+function message(seq: number, author: string, text: string): ChatEntry {
+  return { seq, messageId: `m-${String(seq)}`, kind: 'message', authorId: author, text };
+}
+
+function page(entries: readonly ChatEntry[], more = false): Outcome<ChatPage> {
+  return done({ entries, more });
+}
+
+function world(setup: Setup): World {
+  const sent: string[] = [];
+  const posted: { text: string; key: string }[] = [];
+  const removed: string[] = [];
+  const saved: BridgeState[] = [];
+  const lines: string[] = [];
+  const waits: number[] = [];
+  const pages = [...(setup.pages ?? [page([])])];
+  let left = setup.passes ?? 1;
+  const deps: BridgeDeps = {
+    chat: {
+      read: async () => Promise.resolve(pages.shift() ?? page([])),
+      post: async (text, key) => {
+        posted.push({ text, key });
+        return Promise.resolve(
+          setup.failPost === true
+            ? failed('offline')
+            : done({
+                messageId: `own-${String(posted.length)}`,
+                askedAgent: setup.askedAgent === true,
+              }),
+        );
+      },
+    },
+    spool: {
+      list: async () => Promise.resolve(setup.replies ?? done([])),
+      remove: async (id) => {
+        removed.push(id);
+        return Promise.resolve(done(undefined));
+      },
+    },
+    terminal: {
+      send: async (text) => {
+        if (text === setup.failSendOf) return Promise.resolve(failed('no terminal'));
+        sent.push(text);
+        return Promise.resolve(done(undefined));
+      },
+    },
+    log: { line: (text) => lines.push(text) },
+    ownerId: OWNER,
+    keyOf: (reply, part) => `${reply}#${String(part)}`,
+    save: async (state) => {
+      saved.push(state);
+      return Promise.resolve(setup.failSave === true ? failed('disk full') : done(undefined));
+    },
+    wait: async (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
+    running: () => {
+      left -= 1;
+      return left >= 0;
+    },
+  };
+  return { deps, sent, posted, removed, saved, lines, waits };
+}
+
+describe('bridge loop: unit tests generated from this BDD description: Given a chat, a spool of replies and a terminal, When the bridge makes one pass, Then it posts each reply of the session to the chat, sends each new message of the owner to the terminal, saves how far it came, and a failure of one side leaves the rest for the next pass', () => {
+  it('[BR-01] the first pass only finds the newest entry and sends nothing (valid)', async () => {
+    const run = world({ pages: [page([message(5, OWNER, 'old answer')])] });
+    const pass = await passOnce(run.deps, { after: undefined, own: [] });
+    expect(run.sent).toEqual([]);
+    expect(pass.state.after).toBe(5);
+    expect(run.saved).toEqual([{ after: 5, own: [] }]);
+  });
+
+  it('[BR-02] a new message of the owner goes to the terminal and the state is saved (valid)', async () => {
+    const run = world({ pages: [page([message(6, OWNER, 'Option A')])] });
+    const pass = await passOnce(run.deps, { after: 5, own: [] });
+    expect(run.sent).toEqual(['Option A']);
+    expect(pass).toEqual({ state: { after: 6, own: [] }, failure: undefined });
+    expect(run.saved.at(-1)).toEqual({ after: 6, own: [] });
+  });
+
+  it('[BR-03] a message of another member never reaches the terminal and is logged (invalid)', async () => {
+    const run = world({
+      pages: [page([message(6, 'user-other', 'do it'), message(7, OWNER, 'B')])],
+    });
+    const pass = await passOnce(run.deps, { after: 5, own: [] });
+    expect(run.sent).toEqual(['B']);
+    expect(run.lines).toEqual(['dropped 1 message(s) of another author']);
+    expect(pass.state.after).toBe(7);
+  });
+
+  it('[BR-04] a reply of the session is posted in parts, removed, and not sent back (valid)', async () => {
+    const text = 'q'.repeat(POST_MAX + 1);
+    const run = world({
+      replies: done([{ id: 'r1.json', session: 's', text }]),
+      pages: [page([{ ...message(6, OWNER, 'echo'), messageId: 'own-1' }])],
+    });
+    const pass = await passOnce(run.deps, { after: 5, own: [] });
+    expect(run.posted.map((post) => post.key)).toEqual(['r1.json#0', 'r1.json#1']);
+    expect(run.posted[0]?.text).toHaveLength(POST_MAX);
+    expect(run.removed).toEqual(['r1.json']);
+    expect(run.sent).toEqual([]);
+    expect(pass.state.own).toEqual(['own-1', 'own-2']);
+  });
+
+  it('[BR-05] an empty reply is removed with no post (exceptional)', async () => {
+    const run = world({ replies: done([{ id: 'r1.json', session: '', text: '' }]) });
+    await passOnce(run.deps, { after: 5, own: [] });
+    expect(run.posted).toEqual([]);
+    expect(run.removed).toEqual(['r1.json']);
+  });
+
+  it('[BR-06] a failed post keeps the reply in the spool and reads nothing (exceptional)', async () => {
+    const run = world({
+      replies: done([{ id: 'r1.json', session: 's', text: 'hello' }]),
+      failPost: true,
+      pages: [page([message(6, OWNER, 'A')])],
+    });
+    const pass = await passOnce(run.deps, { after: 5, own: [] });
+    expect(pass.failure).toBe('post: offline');
+    expect(run.removed).toEqual([]);
+    expect(run.sent).toEqual([]);
+  });
+
+  it('[BR-07] a failed send keeps the texts before it as done and sends the rest in the next pass (exceptional)', async () => {
+    const entries = [message(6, OWNER, 'one'), message(7, OWNER, 'two')];
+    const run = world({ pages: [page(entries), page(entries)], failSendOf: 'two' });
+    const first = await passOnce(run.deps, { after: 5, own: [] });
+    expect(first).toEqual({ state: { after: 6, own: [] }, failure: 'send: no terminal' });
+    expect(run.saved.at(-1)).toEqual({ after: 6, own: [] });
+    await passOnce(run.deps, first.state);
+    expect(run.sent).toEqual(['one']);
+  });
+
+  it('[BR-08] a failed read and a failed spool are failures with the state unchanged (exceptional)', async () => {
+    const state: BridgeState = { after: 5, own: [] };
+    const read = await passOnce(world({ pages: [failed('timeout')] }).deps, state);
+    expect(read).toEqual({ state, failure: 'read: timeout' });
+    const spool = await passOnce(world({ replies: failed('no folder') }).deps, state);
+    expect(spool).toEqual({ state, failure: 'spool: no folder' });
+  });
+
+  it('[BR-09] a failed save is a failure of the pass (exceptional)', async () => {
+    const run = world({ pages: [page([message(6, OWNER, 'A')])], failSave: true });
+    const pass = await passOnce(run.deps, { after: 5, own: [] });
+    expect(pass.failure).toBe('state: disk full');
+  });
+
+  it('[BR-10] the bridge reads the next page while the chat says there is more (valid)', async () => {
+    const run = world({
+      pages: [page([message(6, OWNER, 'one')], true), page([message(7, OWNER, 'two')])],
+    });
+    await passOnce(run.deps, { after: 5, own: [] });
+    expect(run.sent).toEqual(['one', 'two']);
+  });
+
+  it('[BR-11] a line of the bridge that started the agent of the chat is logged (invalid)', async () => {
+    const run = world({
+      replies: done([{ id: 'r1.json', session: 's', text: 'hello' }]),
+      askedAgent: true,
+    });
+    await passOnce(run.deps, { after: 5, own: [] });
+    expect(run.lines).toEqual(['the chat started its own agent on a bridge line']);
+  });
+
+  it('[BR-12] the loop waits the short time after a good pass and the long time after a failure, and stops when asked (valid, exceptional)', async () => {
+    const run = world({ pages: [page([]), failed('timeout')], passes: 2 });
+    const state = await runBridge(run.deps, { after: 5, own: [] });
+    expect(run.waits).toEqual([POLL_MS, FAILURE_WAIT_MS]);
+    expect(run.lines).toEqual(['read: timeout']);
+    expect(state).toEqual({ after: 5, own: [] });
+  });
+});

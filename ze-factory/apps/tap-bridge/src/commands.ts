@@ -1,0 +1,215 @@
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { execPath, pid } from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { isArray, isNumber, isString, propertyOf } from '@better-effect/kernel/guards';
+import { claudeRemoteCommand } from '@better-effect/zf-harness-claude';
+import { makeDirectory, parseJson } from '@better-effect/tools-io';
+import { execOf, readTextFile, writeAtomicFile } from '@better-effect/zf-host-node';
+import type { Environment } from '@better-effect/zf-model';
+import { DEFAULT_SESSION_HOST } from '@better-effect/zf-registry';
+import { launchLine, shellKindOf } from '@better-effect/zf-sessions';
+import { runBridge } from './bridge.ts';
+import { chatClient } from './chat-client.ts';
+import {
+  FILES,
+  TERMINAL_NAME,
+  TRUST_PATTERN,
+  TRUST_TRIES,
+  TRUST_WAIT_MS,
+  WHERE_LABEL,
+} from './config.ts';
+import { channelPlan } from './model/channels.ts';
+import { isOwner, localConfigOf } from './model/local-config.ts';
+import type { LocalConfig } from './model/local-config.ts';
+import { firstPromptOf, hookSettingsOf, isToken, mcpConfigOf } from './model/session-files.ts';
+import { done, EMPTY_STATE, failed } from './model/types.ts';
+import type { BridgeState, Outcome } from './model/types.ts';
+import { signIn } from './sign-in.ts';
+import { spoolPort } from './spool.ts';
+import { saveToken, tokenSource } from './token-source.ts';
+
+export interface CommandInput {
+  readonly home: string;
+  readonly env: Environment;
+  readonly print: (line: string) => void;
+  readonly log: (line: string) => void;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly running: () => boolean;
+}
+
+type SessionHost = ReturnType<typeof DEFAULT_SESSION_HOST.connect>;
+
+const GH_TIMEOUT_MS = 10_000;
+const DEFAULT_SHELL = '/bin/sh';
+const KEY_CUTS: readonly number[] = Object.freeze([0, 8, 12, 16, 20, 32]);
+
+export function keyOf(reply: string, part: number): string {
+  const hex = createHash('sha256')
+    .update(`${reply}#${String(part)}`)
+    .digest('hex');
+  return KEY_CUTS.slice(1)
+    .map((to, index) => hex.slice(KEY_CUTS[index], to))
+    .join('-');
+}
+
+export function stateOf(value: unknown): BridgeState {
+  const own = propertyOf(value, 'own', isArray) ?? [];
+  return { after: propertyOf(value, 'after', isNumber), own: own.filter(isString) };
+}
+
+async function configOf(home: string): Promise<Outcome<LocalConfig>> {
+  const file = path.join(home, FILES.config);
+  const text = await readTextFile(file)({});
+  if (text.kind !== 'ok') return text;
+  if (text.value === undefined) return failed(`no config at ${file}`);
+  const parsed = parseJson(text.value);
+  return parsed.kind === 'ok' ? localConfigOf(parsed.value) : parsed;
+}
+
+async function savedState(file: string): Promise<BridgeState> {
+  const text = await readTextFile(file)({});
+  if (text.kind !== 'ok' || text.value === undefined) return EMPTY_STATE;
+  const parsed = parseJson(text.value);
+  return parsed.kind === 'ok' ? stateOf(parsed.value) : EMPTY_STATE;
+}
+
+async function startCommand(
+  home: string,
+  config: LocalConfig,
+): Promise<Outcome<readonly string[]>> {
+  const tokenFile = path.join(home, FILES.githubToken);
+  const token = await readTextFile(tokenFile)({});
+  if (token.kind !== 'ok') return token;
+  const secret = (token.value ?? '').trim();
+  if (!isToken(secret)) return failed(`no GitHub token at ${tokenFile}`);
+  const hook = fileURLToPath(new URL('hook-main.ts', import.meta.url));
+  const hookLine = launchLine(
+    [execPath, '--conditions=@better-effect/source', hook, path.join(home, FILES.spool)],
+    path.dirname(hook),
+    'posix',
+  );
+  const mcp = path.join(home, FILES.mcpConfig);
+  const settings = path.join(home, FILES.hookSettings);
+  const folders = [FILES.desk, FILES.spool].map((name) => makeDirectory(path.join(home, name)));
+  const failedFolder = folders.find((made) => made.kind !== 'ok');
+  if (failedFolder !== undefined) return failedFolder;
+  const wroteServers = await writeAtomicFile(mcp, mcpConfigOf(config.githubMcp, secret), pid)({});
+  if (wroteServers.kind !== 'ok') return wroteServers;
+  const wroteHook = await writeAtomicFile(settings, hookSettingsOf(hookLine), pid)({});
+  if (wroteHook.kind !== 'ok') return wroteHook;
+  const prompt = firstPromptOf(config.repository);
+  const start = claudeRemoteCommand({ model: config.model, mcpConfig: mcp, settings, prompt });
+  return start.kind === 'ok'
+    ? done(start.command)
+    : failed(`the start profile has no ${start.missing}`);
+}
+
+async function acceptTrust(host: SessionHost, input: CommandInput): Promise<void> {
+  for (let tries = 0; tries < TRUST_TRIES; tries += 1) {
+    await input.sleep(TRUST_WAIT_MS);
+    const screen = await host.read(TERMINAL_NAME)({});
+    if (screen.kind === 'ok' && TRUST_PATTERN.test(screen.value)) {
+      await host.keys(TERMINAL_NAME, ['enter'])({});
+      return;
+    }
+  }
+}
+
+async function ensureSession(
+  host: SessionHost,
+  input: CommandInput,
+  command: readonly string[],
+): Promise<Outcome<void>> {
+  const terminals = await host.terminals()({});
+  if (terminals.kind !== 'ok') return terminals;
+  if (terminals.value.some((terminal) => terminal.name === TERMINAL_NAME)) return done(undefined);
+  const shell = input.env['SHELL'] ?? DEFAULT_SHELL;
+  const desk = path.join(input.home, FILES.desk);
+  const opened = await host.open({ name: TERMINAL_NAME, cwd: desk, shell, where: WHERE_LABEL })({});
+  if (opened.kind !== 'ok') return opened;
+  const line = launchLine(command, desk, shellKindOf(shell) ?? 'posix');
+  const started = await host.send(TERMINAL_NAME, line)({});
+  if (started.kind !== 'ok') return started;
+  await acceptTrust(host, input);
+  return done(undefined);
+}
+
+async function ownerRuns(input: CommandInput, config: LocalConfig): Promise<Outcome<void>> {
+  const exec = execOf(input.env);
+  const who = await exec({
+    command: 'gh',
+    args: ['api', 'user', '--jq', '.login'],
+    timeout: GH_TIMEOUT_MS,
+  })({});
+  if (who.kind !== 'ok') return who;
+  return who.value.code === 0 && isOwner(who.value.stdout, config)
+    ? done(undefined)
+    : failed('only the owner of the repository runs the chat bridge');
+}
+
+export async function runCommand(input: CommandInput): Promise<Outcome<void>> {
+  const config = await configOf(input.home);
+  if (config.kind !== 'ok') return config;
+  const owner = await ownerRuns(input, config.value);
+  if (owner.kind !== 'ok') return owner;
+  const command = await startCommand(input.home, config.value);
+  if (command.kind !== 'ok') return command;
+  const host = DEFAULT_SESSION_HOST.connect({
+    command: DEFAULT_SESSION_HOST.defaultCommand,
+    exec: execOf(input.env),
+    harnessOf: () => undefined,
+  });
+  const session = await ensureSession(host, input, command.value);
+  if (session.kind !== 'ok') return session;
+  const stateFile = path.join(input.home, FILES.state);
+  await runBridge(
+    {
+      chat: chatClient({
+        endpoint: config.value.endpoint,
+        roomId: config.value.roomId,
+        timelineId: config.value.timelineId,
+        token: tokenSource(path.join(input.home, FILES.chatToken)),
+      }),
+      spool: spoolPort(path.join(input.home, FILES.spool)),
+      terminal: { send: async (text) => host.send(TERMINAL_NAME, text)({}) },
+      log: { line: input.log },
+      ownerId: config.value.ownerId,
+      keyOf,
+      save: async (state) => writeAtomicFile(stateFile, `${JSON.stringify(state)}\n`, pid)({}),
+      wait: input.sleep,
+      running: input.running,
+    },
+    await savedState(stateFile),
+  );
+  return done(undefined);
+}
+
+export async function signInCommand(input: CommandInput): Promise<Outcome<void>> {
+  const config = await configOf(input.home);
+  if (config.kind !== 'ok') return config;
+  const token = await signIn(config.value.endpoint, input.print)({});
+  if (token.kind !== 'ok') return token;
+  return saveToken(path.join(input.home, FILES.chatToken), token.value);
+}
+
+export async function channelsCommand(input: CommandInput): Promise<Outcome<void>> {
+  const config = await configOf(input.home);
+  if (config.kind !== 'ok') return config;
+  const file = path.join(input.home, FILES.blueprint);
+  const text = await readTextFile(file)({});
+  if (text.kind !== 'ok') return text;
+  const blueprint = text.value === undefined ? undefined : parseJson(text.value);
+  if (blueprint === undefined)
+    input.log(`no blueprint at ${file}: the plan has the subscriptions only`);
+  if (blueprint !== undefined && blueprint.kind !== 'ok') return blueprint;
+  input.print(channelPlan(config.value.repository, blueprint?.value).trimEnd());
+  return done(undefined);
+}
+
+export const COMMANDS: Readonly<Record<string, (input: CommandInput) => Promise<Outcome<void>>>> =
+  Object.freeze({
+    run: runCommand,
+    'sign-in': signInCommand,
+    channels: channelsCommand,
+  });

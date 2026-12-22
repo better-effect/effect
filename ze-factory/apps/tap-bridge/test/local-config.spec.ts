@@ -1,0 +1,84 @@
+import { describe, expect, it } from '@rstest/core';
+import { DEFAULT_GITHUB_MCP, DEFAULT_MODEL } from '../src/config.ts';
+import { isOwner, localConfigOf } from '../src/model/local-config.ts';
+import { firstPromptOf, hookSettingsOf, isToken, mcpConfigOf } from '../src/model/session-files.ts';
+import { messageOf } from '../src/model/types.ts';
+
+const GOOD = {
+  endpoint: 'https://chat.example/mcp',
+  roomId: 'room-1',
+  ownerId: 'user-owner',
+  ownerLogin: 'owner',
+  repository: 'better-effect/effect',
+};
+
+describe('local config and session files: unit tests generated from this BDD description: Given the untracked config of the bridge and the values of a session, When the bridge decodes the config and writes the files of the session, Then a complete config gives the defaults, a wrong or missing value is refused, and the files hold exactly what Claude Code needs', () => {
+  it('[LC-01] a complete config gets the default model and the default GitHub address (valid)', () => {
+    const config = localConfigOf(GOOD);
+    expect(config.kind).toBe('ok');
+    if (config.kind !== 'ok') return;
+    expect(config.value.model).toBe(DEFAULT_MODEL);
+    expect(config.value.githubMcp).toBe(DEFAULT_GITHUB_MCP);
+    expect(config.value.timelineId).toBeUndefined();
+  });
+
+  it('[LC-02] a config names each missing key (invalid)', () => {
+    const config = localConfigOf({ endpoint: 'https://chat.example/mcp', roomId: ' ' });
+    expect(config.kind).toBe('failure');
+    if (config.kind === 'ok') return;
+    expect(messageOf(config)).toContain('roomId, ownerId, ownerLogin, repository');
+  });
+
+  it('[LC-03] an http endpoint, a wrong repository and a model of another vendor are refused (invalid)', () => {
+    expect(localConfigOf({ ...GOOD, endpoint: 'http://chat.example/mcp' }).kind).toBe('failure');
+    expect(localConfigOf({ ...GOOD, githubMcp: 'file:///etc' }).kind).toBe('failure');
+    expect(localConfigOf({ ...GOOD, repository: 'effect' }).kind).toBe('failure');
+    expect(localConfigOf({ ...GOOD, model: 'gpt-6-luna' }).kind).toBe('failure');
+  });
+
+  it('[LC-04] a value that is no object is refused (exceptional)', () => {
+    expect(localConfigOf(undefined).kind).toBe('failure');
+    expect(localConfigOf('text').kind).toBe('failure');
+  });
+
+  it('[LC-05] only the exact owner login passes the owner gate (valid, invalid, exceptional)', () => {
+    expect(isOwner('owner\n', GOOD)).toBe(true);
+    expect(isOwner('Owner', GOOD)).toBe(false);
+    expect(isOwner('other', GOOD)).toBe(false);
+    expect(isOwner('', { ownerLogin: '' })).toBe(false);
+  });
+
+  it('[SF-01] the MCP file holds one server with the token in its header (valid)', () => {
+    const parsed: unknown = JSON.parse(mcpConfigOf('https://gh.example/mcp/', 'tok'));
+    expect(parsed).toEqual({
+      mcpServers: {
+        github: {
+          type: 'http',
+          url: 'https://gh.example/mcp/',
+          headers: { Authorization: 'Bearer tok' },
+        },
+      },
+    });
+  });
+
+  it('[SF-02] the settings file holds one Stop hook with the command (valid)', () => {
+    const parsed: unknown = JSON.parse(hookSettingsOf('node hook.ts /spool'));
+    expect(parsed).toEqual({
+      hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node hook.ts /spool' }] }] },
+    });
+  });
+
+  it('[SF-03] the first prompt names the repository and the rules of the session (valid)', () => {
+    const prompt = firstPromptOf('better-effect/effect');
+    expect(prompt).toContain('AGENTS.md of better-effect/effect');
+    expect(prompt).toContain('DL row pending');
+    expect(prompt).not.toContain('{repository}');
+  });
+
+  it('[SF-04] a token with a space, a quote or too few characters is no token (invalid, exceptional)', () => {
+    expect(isToken('github_pat_11ABCDEFG0123456789_abcdef')).toBe(true);
+    expect(isToken('short')).toBe(false);
+    expect(isToken('github_pat_11ABCDEFG0123456789" x')).toBe(false);
+    expect(isToken('')).toBe(false);
+  });
+});
