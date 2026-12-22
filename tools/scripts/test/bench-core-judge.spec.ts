@@ -12,7 +12,14 @@ describe('bench-core pair judging', () => {
   it('[BB-01] passes a ratio at or below its limit', () => {
     expect(judge('io', sample(1.05, 0.01), sample(1, 0.01), 1.1)).toMatchObject({
       kind: 'ok',
-      value: { pair: 'io', ratio: 1.05, limit: 1.1, verdict: 'pass' },
+      value: {
+        pair: 'io',
+        ratio: 1.05,
+        limit: 1.1,
+        verdict: 'pass',
+        ours: sample(1.05, 0.01),
+        baseline: sample(1, 0.01),
+      },
     });
     expect(judge('io', sample(1.1, 0.01), sample(1, 0.01), 1.1)).toMatchObject({
       kind: 'ok',
@@ -46,21 +53,39 @@ describe('bench-core pair judging', () => {
     });
   });
 
+  const medianRows = (['ours', 'baseline'] as const).flatMap((side) =>
+    [0, -1, Number.NaN, Number.POSITIVE_INFINITY].map((value) => {
+      const bad = sample(value, 0.01);
+      return [
+        `${side} median ${String(value)}`,
+        side === 'ours' ? bad : sample(1, 0.01),
+        side === 'baseline' ? bad : sample(1, 0.01),
+        `io ${side}: median must be a finite number above 0, got ${String(value)}; measure again`,
+      ] as const;
+    }),
+  );
+  const spreadRows = (['ours', 'baseline'] as const).flatMap((side) =>
+    [-0.01, Number.NaN, Number.POSITIVE_INFINITY].map((value) => {
+      const bad = sample(1, value);
+      return [
+        `${side} spread ${String(value)}`,
+        side === 'ours' ? bad : sample(1, 0.01),
+        side === 'baseline' ? bad : sample(1, 0.01),
+        `io ${side}: spread must be a finite number of 0 or more, got ${String(value)}; measure again`,
+      ] as const;
+    }),
+  );
   it.each([
-    ['ours median zero', sample(0, 0.01), sample(1, 0.01)],
-    ['ours median negative', sample(-1, 0.01), sample(1, 0.01)],
-    ['ours median NaN', sample(Number.NaN, 0.01), sample(1, 0.01)],
-    ['ours median infinity', sample(Number.POSITIVE_INFINITY, 0.01), sample(1, 0.01)],
-    ['baseline median zero', sample(1, 0.01), sample(0, 0.01)],
-    ['baseline median negative', sample(1, 0.01), sample(-1, 0.01)],
-    ['ours spread negative', sample(1, -0.01), sample(1, 0.01)],
-    ['ours spread NaN', sample(1, Number.NaN), sample(1, 0.01)],
-    ['baseline spread infinity', sample(1, 0.01), sample(1, Number.POSITIVE_INFINITY)],
-    ['infinite ratio', sample(Number.MAX_VALUE, 0.01), sample(Number.MIN_VALUE, 0.01)],
-  ])('[BB-04] rejects invalid sample values: %s', (_name, ours, baseline) => {
-    const result = judge('io', ours, baseline, 1.1);
-    expect(result.kind).toBe('failure');
-    if (result.kind === 'failure') expect(result.error).toBeInstanceOf(BenchError);
+    ...medianRows,
+    ...spreadRows,
+    [
+      'infinite ratio',
+      sample(Number.MAX_VALUE, 0.01),
+      sample(Number.MIN_VALUE, 0.01),
+      'io: ratio must be finite, got Infinity; measure again',
+    ] as const,
+  ])('[BB-04] rejects invalid sample values: %s', (_name, ours, baseline, message) => {
+    expect(judge('io', ours, baseline, 1.1)).toEqual(err(new BenchError({ message })));
   });
 
   it('[BB-05] reads median and spread from a completed task', () => {
@@ -73,7 +98,9 @@ describe('bench-core pair judging', () => {
     expect(sampleOf('ours', { state: 'errored', error: new Error('boom') })).toEqual(
       err(new BenchError({ message: 'benchmark task ours failed: boom' })),
     );
-    expect(sampleOf('ours', { state: 'aborted' })).toMatchObject({ kind: 'failure' });
+    expect(sampleOf('ours', { state: 'aborted' })).toEqual(
+      err(new BenchError({ message: 'benchmark task ours did not complete (state aborted)' })),
+    );
   });
 
   it('[BB-07] reruns a noisy pair and keeps the clean measurement', async () => {
@@ -108,7 +135,14 @@ describe('bench-core pair judging', () => {
       io: [{ ours: sample(1, Number.POSITIVE_INFINITY), baseline: sample(1, 0.01) }],
       loop: [],
     });
-    expect(await measurePair('io', invalid.measure, 1.1, 2)).toMatchObject({ kind: 'failure' });
+    expect(await measurePair('io', invalid.measure, 1.1, 2)).toEqual(
+      err(
+        new BenchError({
+          message:
+            'io ours: spread must be a finite number of 0 or more, got Infinity; measure again',
+        }),
+      ),
+    );
     expect(invalid.calls).toHaveLength(1);
   });
 });

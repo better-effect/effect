@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { op, run } from '@better-effect/core';
 import { err, ok, panic } from '@better-effect/kernel';
+import { rs } from '@rstest/core';
 import { BenchError } from '../../../../packages/tools/bench-core/src/index.ts';
 import type {
   CoreRuntime,
@@ -44,6 +45,12 @@ export function fake(script: Readonly<Record<PairName, readonly PairSamples[]>>)
 export const cleanFake = (): ReturnType<typeof fake> =>
   fake({ io: [samples(1.05)], loop: [samples(1.5)] });
 
+const fakeOp: CoreRuntime['op'] = new Proxy(op, {
+  apply() {
+    return (body: unknown) => body;
+  },
+});
+
 export function faulty(
   good: number,
   others: readonly {
@@ -62,11 +69,21 @@ export function faulty(
     },
   });
   const core: CoreRuntime = {
-    op,
+    op: fakeOp,
     run: fakeRun,
   };
   return { core, calls: () => count };
 }
+
+export const defectCore = (): CoreRuntime => ({
+  op: fakeOp,
+  run: new Proxy(run, {
+    async apply() {
+      const result = await Promise.resolve({ kind: 'defect' });
+      return result;
+    },
+  }),
+});
 
 export async function tempDirectory(): Promise<string> {
   return mkdtemp(path.join(tmpdir(), 'bench-core-'));
@@ -116,6 +133,8 @@ export function changing<T extends object, K extends keyof T>(
   });
 }
 
+export const PARTIAL_REPORT = '{"vers';
+
 const realFiles: ReportFiles = {
   mkdtemp: async (prefix) => await mkdtemp(prefix),
   writeFile: async (file, data) => {
@@ -140,7 +159,10 @@ export function failingFiles(failures: Partial<Record<keyof ReportFiles, Error>>
       return await realFiles.mkdtemp(prefix);
     },
     writeFile: async (file, data) => {
-      if (failures.writeFile !== undefined) await Promise.reject(failures.writeFile);
+      if (failures.writeFile !== undefined) {
+        await realFiles.writeFile(file, PARTIAL_REPORT);
+        await Promise.reject(failures.writeFile);
+      }
       await realFiles.writeFile(file, data);
     },
     rename: async (from, to) => {
@@ -154,10 +176,10 @@ export function failingFiles(failures: Partial<Record<keyof ReportFiles, Error>>
   };
 }
 
-export function gated(step: keyof ReportFiles): {
-  readonly files: ReportFiles;
+function makeGate(): {
   readonly reached: Promise<void>;
   readonly open: () => void;
+  readonly wait: () => Promise<void>;
 } {
   let resume = (): void => undefined;
   let arrive = (): void => undefined;
@@ -171,25 +193,51 @@ export function gated(step: keyof ReportFiles): {
     arrive();
     await opened;
   };
+  return { reached, open: resume, wait };
+}
+
+export function gated(step: keyof ReportFiles): {
+  readonly files: ReportFiles;
+  readonly reached: Promise<void>;
+  readonly open: () => void;
+} {
+  const gate = makeGate();
   const files: ReportFiles = {
     mkdtemp: async (prefix) => {
-      if (step === 'mkdtemp') await wait();
+      if (step === 'mkdtemp') await gate.wait();
       return realFiles.mkdtemp(prefix);
     },
     writeFile: async (file, data) => {
-      if (step === 'writeFile') await wait();
+      if (step === 'writeFile') await gate.wait();
       return realFiles.writeFile(file, data);
     },
     rename: async (from, to) => {
-      if (step === 'rename') await wait();
+      if (step === 'rename') await gate.wait();
       return realFiles.rename(from, to);
     },
     rm: async (file, options) => {
-      if (step === 'rm') await wait();
+      if (step === 'rm') await gate.wait();
       return realFiles.rm(file, options);
     },
   };
-  return { files, reached, open: resume };
+  return { files, reached: gate.reached, open: gate.open };
+}
+
+export function pausedFailingWrite(failure: Error): {
+  readonly files: ReportFiles;
+  readonly reached: Promise<void>;
+  readonly open: () => void;
+} {
+  const gate = makeGate();
+  const files: ReportFiles = {
+    ...realFiles,
+    writeFile: async (file) => {
+      await realFiles.writeFile(file, PARTIAL_REPORT);
+      await gate.wait();
+      await Promise.reject(failure);
+    },
+  };
+  return { files, reached: gate.reached, open: gate.open };
 }
 
 export async function fileNames(directory: string): Promise<string[]> {
@@ -204,3 +252,53 @@ export const goodCore: CoreRuntime = {
   op,
   run,
 };
+
+export const messageOf = (result: {
+  readonly kind: string;
+  readonly error?: { readonly message: string };
+}): string | undefined => (result.kind === 'failure' ? result.error?.message : undefined);
+
+export const cleanReport = {
+  version: 1,
+  node: process.version,
+  results: [
+    {
+      pair: 'io',
+      ours: { median: 1.05, spread: 0.01 },
+      baseline: { median: 1, spread: 0.01 },
+      ratio: 1.05,
+      limit: 1.1,
+      verdict: 'pass',
+      runs: 1,
+    },
+    {
+      pair: 'loop',
+      ours: { median: 1.5, spread: 0.01 },
+      baseline: { median: 1, spread: 0.01 },
+      ratio: 1.5,
+      limit: 2,
+      verdict: 'pass',
+      runs: 1,
+    },
+  ],
+};
+
+export function captureConsole(): { readonly stdout: string[]; readonly stderr: string[] } {
+  const output: { readonly stdout: string[]; readonly stderr: string[] } = {
+    stdout: [],
+    stderr: [],
+  };
+  rs.spyOn(console, 'log').mockImplementation((...values: readonly unknown[]) => {
+    output.stdout.push(values.map(String).join(' '));
+  });
+  rs.spyOn(console, 'error').mockImplementation((...values: readonly unknown[]) => {
+    output.stderr.push(values.map(String).join(' '));
+  });
+  return output;
+}
+
+export const reportLines = (stdout: readonly string[]): string[] =>
+  stdout
+    .join('\n')
+    .split('\n')
+    .filter((line) => line !== '');

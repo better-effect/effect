@@ -43,9 +43,7 @@ describe('bench-core repository wiring', () => {
     expect(/^\s+tinybench:\s*(\S+)$/m.exec(workspace)?.[1]).toBe('6.2.5');
     expect(field(field(rootPackage, 'devDependencies'), 'tinybench')).toBeUndefined();
     expect(field(field(rootPackage, 'scripts'), 'check')).not.toContain('bench-core:bench');
-    expect(field(rootTsconfig, 'references')).toContainEqual({
-      path: './packages/tools/bench-core',
-    });
+    expect(field(rootTsconfig, 'references')).toEqual([]);
     expect(field(toolsTsconfig, 'references')).toContainEqual({
       path: '../packages/tools/bench-core/tsconfig.lib.json',
     });
