@@ -131,6 +131,7 @@ export interface Ending {
   readonly keepWorktree: boolean;
   readonly read: readonly string[];
   readonly offPath: readonly OffPath[];
+  readonly summary: string | undefined;
 }
 export interface Work {
   readonly d: FinishDeps;

@@ -2,6 +2,14 @@ import type { OffPath, Usage, RunOutcome, StepSpan } from '@better-effect/zf-mod
 import { traceText } from '@better-effect/zf-process-rules';
 import type { TraceRecord } from '@better-effect/zf-process-rules';
 
+export const SUMMARY_MAX = 500;
+const CUT_MARK = '[cut]';
+
+function summaryLine(summary: string): string {
+  const one = summary.replaceAll(/\s+/gu, ' ').trim();
+  return `summary: ${one.length > SUMMARY_MAX ? `${one.slice(0, SUMMARY_MAX - CUT_MARK.length)}${CUT_MARK}` : one}`;
+}
+
 export interface TraceInput {
   readonly agentId: string;
   readonly model: string;
@@ -14,6 +22,7 @@ export interface TraceInput {
   readonly read: readonly string[];
   readonly selfCheck: string;
   readonly cause: string | undefined;
+  readonly summary: string | undefined;
   readonly kept: readonly string[];
   readonly route: string | undefined;
   readonly retry: string | undefined;
@@ -39,6 +48,7 @@ export function traceBody(i: TraceInput): string {
       ...i.offPath.map((entry) => `${entry.kind} in ${entry.file}: ${entry.missing}`),
       `self-check: ${i.selfCheck}`,
       ...(i.cause === undefined ? [] : [`cause: ${i.cause}`]),
+      ...(i.summary === undefined || i.summary.trim() === '' ? [] : [summaryLine(i.summary)]),
       ...i.kept,
       ...(i.route === undefined ? [] : [`route: ${i.route}`]),
       ...(i.retry === undefined ? [] : [i.retry]),

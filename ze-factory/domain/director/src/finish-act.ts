@@ -12,7 +12,7 @@ import { releaseClaim } from './finish-release.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { RELEASE_REASON_OF } from './finish-state.ts';
-import type { FinishDeps } from './finish-types.ts';
+import type { Ending, FinishDeps } from './finish-types.ts';
 import { sessionPushCheck } from '@better-effect/zf-gates';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -240,9 +240,20 @@ function closing(a: ActInput, notes: readonly string[]): Op<Step, StateError> {
         extra: [...(a.r.traceExtra ?? []), ...notes],
         read: result.trace.read,
         offPath: result.trace.offPath,
+        summary: a.r.from === 'made' ? undefined : result.summary,
       }),
     };
   });
+}
+
+function withResultTrace(a: ActInput, ending: Ending): Ending {
+  const { result } = a;
+  return {
+    ...ending,
+    read: ending.read.length > 0 ? ending.read : result.trace.read,
+    offPath: ending.offPath.length > 0 ? ending.offPath : result.trace.offPath,
+    summary: ending.summary ?? (a.r.from === 'made' ? undefined : result.summary),
+  };
 }
 
 export function act(a: ActInput): Op<Step, StateError> {
@@ -252,6 +263,8 @@ export function act(a: ActInput): Op<Step, StateError> {
       const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
       const step = await ctx.use(stage(a, held));
+      if (step.kind === 'ending')
+        return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;
       notes.push(...(step.extra ?? []));
     }

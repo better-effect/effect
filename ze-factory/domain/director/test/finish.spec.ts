@@ -1397,6 +1397,7 @@ describe('finish: pure parts', () => {
       read: ['ai-sdlc/a.md', 'other/b.md'],
       selfCheck: 'clean',
       cause: 'boom',
+      summary: undefined,
       kept: ['worktree kept: /w (why)'],
       route: undefined,
       retry: 'retry in handle-a-refused-write: outage add-label attempt 3 of 3',

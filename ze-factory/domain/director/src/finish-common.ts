@@ -65,6 +65,7 @@ export function endingOf(patch: Partial<Ending> & Pick<Ending, 'outcome'>): Endi
     keepWorktree: false,
     read: [],
     offPath: [],
+    summary: undefined,
     ...patch,
   };
 }

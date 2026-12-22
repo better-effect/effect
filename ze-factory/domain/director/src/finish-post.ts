@@ -39,6 +39,7 @@ function traceText(
       read: ending.read,
       selfCheck: input.check,
       cause: ending.cause,
+      summary: ending.summary,
       kept: [...kept, ...ending.extra],
       route: ending.routeLine,
       retry: ending.retry,
