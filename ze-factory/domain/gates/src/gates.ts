@@ -19,6 +19,7 @@ import {
   sessionPushed,
 } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
+import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
 import { RED_SCOPE_UNREAD_EXIT } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
@@ -132,14 +133,37 @@ function gateStep(g: Gate, name: GateName, head: string): Op<Step> {
   return STEPS[name](g, head);
 }
 
+interface Round {
+  readonly g: Gate;
+  readonly name: GateName;
+  readonly head: string;
+  readonly first: boolean;
+}
+
+function roundOf(r: Round): Op<{ readonly step: Step; readonly note: string | undefined }> {
+  return op('gate-round')(async (ctx) => {
+    if (r.name !== 'clean-tree' && r.first) {
+      const repeated = await ctx.use(repeatedFailure(r.g, r.head));
+      if (repeated !== undefined) return { step: repeated, note: undefined };
+    }
+    const found = await ctx.use(cachedStep(r.g, r.name, r.head, gateStep(r.g, r.name, r.head)));
+    if (found.step.kind === 'follow-up' && r.name !== 'clean-tree') {
+      await ctx.use(rememberFailure(r.g, r.head, found.step));
+    }
+    return found;
+  });
+}
+
 export function runGates(d: GateDeps, i: GateInput): Op<GateResult, StateError> {
   return op<{ errors: StateError }>('run-gates')(async (ctx) => {
     const g: Gate = { d, i, env: gateEnv(d.env, i.mainClone, i.commands.cacheFolder, d.denied) };
     const notes: string[] = [];
+    let first = true;
     for (const name of gatesOf(i.state)) {
       const head = await ctx.use(attempt(d.git.head(i.worktree)));
       if (head.kind === 'failed') return { kind: 'failed', cause: `git: ${head.error.message}` };
-      const found = await ctx.use(cachedStep(g, name, head.value, gateStep(g, name, head.value)));
+      const found = await ctx.use(roundOf({ g, name, head: head.value, first }));
+      first &&= name === 'clean-tree';
       if (i.stopped()) return { kind: 'failed', cause: 'stopped-by-a-person' };
       if (found.step.kind !== 'ok') return found.step;
       if (found.note !== undefined) notes.push(found.note);

@@ -87,7 +87,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     }
   });
 
-  it('[GPS-03] a failed gate stores no pass, and the next run runs it again (invalid)', async () => {
+  it('[GPS-03] a failed gate stores no pass, and the same head gets the failure back at once with no gate run (invalid)', async () => {
     const made = setup({
       runner: RUNNER,
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout: PREFLIGHT_FAIL } }],
@@ -96,7 +96,7 @@ describe('gate pass cache: unit tests generated from this BDD description: Given
     expect(await storedGatesOf(made)).toStrictEqual(['vocabulary']);
     const heavy = heavyCalls(made).length;
     expect((await again(made)).kind).toBe('follow-up');
-    expect(heavyCalls(made).slice(heavy)).toStrictEqual(['preflight']);
+    expect(heavyCalls(made).slice(heavy)).toStrictEqual([]);
   });
 
   it('[GPS-04] a worktree that is dirty after a gate stores no pass, and a worktree that is dirty before the gate neither reads nor stores one (invalid)', async () => {
