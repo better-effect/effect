@@ -59,7 +59,7 @@ function snapshotOf(folder: string, base = folder): Readonly<Record<string, stri
   return Object.fromEntries(entries.toSorted(([left], [right]) => left.localeCompare(right)));
 }
 
-describe('scratch pass at the end of an order on real git: unit tests generated from this BDD description. Given a main clone, an issue branch on the remote and detached scratch worktrees that the run listed, made with real git, When the order ends in a way that keeps its own worktree, Then a scratch with a merge in progress is kept as it is: MERGE_HEAD stays, every file of the work tree is equal byte for byte, an ignored file at a path that the merge deleted is not overwritten, the runner never runs git merge --abort, and the log names the reason (ADSE-01). Given a scratch that looks clean but holds an edit behind an assume-unchanged or skip-worktree flag, Then it is kept with the edit and the hidden path in the reason (ADSE-02). Given a clean scratch, Then the plain remove takes it and no scratch-kept event is written (ADSE-03).', () => {
+describe('scratch pass at the end of an order on real git: unit tests generated from this BDD description. Given a main clone, an issue branch on the remote and detached scratch worktrees that the run listed, made with real git, When the order ends in a way that keeps its own worktree, Then a scratch with a merge in progress is kept as it is: MERGE_HEAD stays, every file of the work tree is equal byte for byte, an ignored file at a path that the merge deleted is not overwritten, the runner never runs git merge --abort, and the log names the reason (ADSE-01). Given a scratch that looks clean but holds an edit behind an assume-unchanged or skip-worktree flag, Then it is kept with the edit and the hidden path in the reason (ADSE-02). Given a clean scratch, Then the plain remove takes it and no scratch-kept event is written (ADSE-03). Given scratches in a repository whose config sets core.fsmonitor to a script and core.hooksPath to hooks that write a marker file, Then the pass over a clean and a dirty scratch writes no marker file (ADSE-04).', () => {
   let root = '';
   let main = '';
   let real: GitPort;
@@ -208,5 +208,26 @@ describe('scratch pass at the end of an order on real git: unit tests generated 
     expect(kept).toStrictEqual([]);
     expect(existsSync(scratch)).toBe(false);
     expect(sh(main, 'worktree', 'list', '--porcelain')).not.toContain('scratch-clean');
+  });
+
+  it('[ADSE-04] the status, diff, stage and remove calls of the pass run no fsmonitor command and no hook that the model configured in the scratch (invalid)', async () => {
+    const clean = scratchOf('scratch-clean-code', 'origin/main');
+    const dirty = scratchOf('scratch-dirty-code', 'origin/main');
+    writeFileSync(path.join(dirty, 'new.txt'), 'work\n');
+    const marker = path.join(root, 'MODELCODE');
+    const hooks = path.join(root, 'model-hooks');
+    mkdirSync(hooks);
+    for (const name of ['reference-transaction', 'post-checkout', 'post-merge', 'pre-push']) {
+      writeFileSync(path.join(hooks, name), `#!/bin/sh\necho ${name} >> '${marker}'\n`, {
+        mode: 0o755,
+      });
+    }
+    const monitor = path.join(root, 'monitor.sh');
+    writeFileSync(monitor, `#!/bin/sh\necho fsmonitor >> '${marker}'\nexit 1\n`, { mode: 0o755 });
+    sh(main, 'config', 'core.hooksPath', hooks);
+    sh(main, 'config', 'core.fsmonitor', monitor);
+    await ended([clean, dirty]);
+    expect(existsSync(marker)).toBe(false);
+    expect(existsSync(clean)).toBe(false);
   });
 });

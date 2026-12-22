@@ -1066,7 +1066,7 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     expect(valueOf(await git.ignored(main)({}))).toContain('notes/');
   });
 
-  it('[ADG-35] status, ignored and the diff calls turn the file system monitor off, and the staged calls pin the git folder and keep the same word (exceptional)', async () => {
+  it('[ADG-35] status, ignored and the diff calls turn the file system monitor and the hooks off, and the staged calls pin the git folder and carry both words (exceptional)', async () => {
     const scratch = await stagedScratch('scratch-words-2');
     writeFileSync(path.join(scratch, 'n.txt'), 'x\n');
     const spy = recorded();
@@ -1086,18 +1086,16 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
           (word) => !word.startsWith('--git-dir=') && !word.startsWith('--work-tree='),
         ),
       )
-      .map((args) => (args[0]?.startsWith('--attr-source=') === true ? args.slice(9) : args))
-      .filter((args) => args[0] !== 'rev-parse');
+      .filter((args) => args[0] !== 'rev-parse' && !args.includes('rev-parse'));
     expect(words.length).toBeGreaterThanOrEqual(7);
     expect(
       words.every(
         (args) =>
-          args.slice(0, 2).join(' ') === '-c core.fsmonitor=false' ||
-          args.slice(0, 2).join(' ') === '-c core.hooksPath=/dev/null',
+          args.includes('core.fsmonitor=false') && args.includes('core.hooksPath=/dev/null'),
       ),
     ).toBe(true);
     expect(words.map((args) => args.join(' '))).toContain(
-      `-c core.fsmonitor=false apply --whitespace=nowarn --reverse --cached ${stagePatch}`,
+      `-c core.hooksPath=/dev/null --attr-source=${EMPTY_TREE} -c core.attributesFile=/dev/null -c core.autocrlf=false -c core.eol=lf -c core.safecrlf=false -c core.fsmonitor=false apply --whitespace=nowarn --reverse --cached ${stagePatch}`,
     );
     valueOf(await port.dropStage(index)({}));
   });
