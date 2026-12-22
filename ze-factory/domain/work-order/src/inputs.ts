@@ -19,6 +19,16 @@ import type { Marker, MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { attemptGit } from '@better-effect/zf-model';
 import { checkStateOf } from './snapshot.ts';
+import {
+  HISTORY_FILE,
+  HISTORY_WHAT,
+  THREADS_FILE,
+  THREADS_WHAT,
+  historyText,
+  threadsText,
+  wantsHistory,
+  wantsThreads,
+} from './thread-inputs.ts';
 import { NEXT_QUESTION_FILE, NEXT_QUESTION_WHAT, nextQuestionText } from './next-question.ts';
 
 export interface TransitionRowView extends TransitionRow {
@@ -43,6 +53,8 @@ export interface InputFacts {
   readonly diff: DiffRead | undefined;
   readonly linked?: string | undefined;
   readonly nextQuestion?: string | undefined;
+  readonly threads?: string | undefined;
+  readonly history?: string | undefined;
 }
 export interface CollectInput {
   readonly state: WorkState;
@@ -195,6 +207,10 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
   const deps = file('dependencies.json', 'The blockers of the issue.', json(snapshot.blockers));
   const transitions = transitionsFile(state, facts.rows);
   const linked = facts.linked === undefined ? [] : [file(LINKED_FILE, LINKED_WHAT, facts.linked)];
+  const history =
+    facts.history === undefined ? [] : [file(HISTORY_FILE, HISTORY_WHAT, facts.history)];
+  const threads =
+    facts.threads === undefined ? [] : [file(THREADS_FILE, THREADS_WHAT, facts.threads)];
   const question =
     facts.nextQuestion === undefined
       ? []
@@ -208,7 +224,9 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     ...decideCommentFiles(snapshot, facts.markers),
     deps,
     ...linked,
+    ...history,
     ...pullFiles(snapshot),
+    ...threads,
     ...logs,
     ...diffFiles(facts.diff),
     ...(facts.queue === undefined
@@ -261,7 +279,14 @@ export function collectInputs(
     const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
     const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
     const nextQuestion = await ctx.use(nextQuestionText(tracker, input.questionQueue));
-    return inputFilesOf({ ...input, failedLogs, diff, linked, nextQuestion });
+    const pull = input.snapshot.pull?.number;
+    const threads = wantsThreads(input.state, pull)
+      ? await ctx.use(threadsText(tracker, pull))
+      : undefined;
+    const history = wantsHistory(input.state)
+      ? await ctx.use(historyText(tracker, input.snapshot.issue.number))
+      : undefined;
+    return inputFilesOf({ ...input, failedLogs, diff, linked, nextQuestion, threads, history });
   });
 }
 

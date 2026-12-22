@@ -2,12 +2,16 @@ import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
 import type { Blocker } from '@better-effect/tools-pick';
 import type {
+  BodyEdit,
+  BodyHistory,
   IssueRef,
   IssueSnapshot,
   PullCheck,
   PullSnapshot,
   QueueEvent,
   QueueState,
+  ReviewThread,
+  ThreadComment,
   TrackerComment,
   TrackerReview,
   FailureClass,
@@ -23,6 +27,12 @@ const RATE_LIMIT_TEXT: Readonly<RegExp> = Object.freeze(/rate limit/iu);
 const UNREACHABLE_TEXT: Readonly<RegExp> = Object.freeze(/ENOTFOUND|ECONNREFUSED/u);
 const LOST_ANSWER_TEXT: Readonly<RegExp> = Object.freeze(
   /timed out|connection reset|TLS handshake|ETIMEDOUT|ECONNRESET/iu,
+);
+const GRAPHQL_REFUSED_TEXT: Readonly<RegExp> = Object.freeze(
+  /"type"\s*:\s*"(?:NOT_FOUND|UNPROCESSABLE)"|Could not resolve to an? /u,
+);
+const GRAPHQL_FORBIDDEN_TEXT: Readonly<RegExp> = Object.freeze(
+  /"type"\s*:\s*"FORBIDDEN"|Resource not accessible by integration/u,
 );
 const RUN_LINK: Readonly<RegExp> = Object.freeze(/\/runs\/(\d+)/u);
 const SERVER_ERROR_FIRST = 500;
@@ -74,6 +84,8 @@ function byText(text: string, write: boolean): FailureClass {
   if (RATE_LIMIT_TEXT.test(text)) return 'rate-limited';
   if (UNREACHABLE_TEXT.test(text)) return 'outage';
   if (LOST_ANSWER_TEXT.test(text)) return lostAnswer(write);
+  if (GRAPHQL_FORBIDDEN_TEXT.test(text)) return 'permission-denied';
+  if (write && GRAPHQL_REFUSED_TEXT.test(text)) return 'invalid-transition';
   return write ? 'ambiguous-write' : 'unrecognized';
 }
 
@@ -259,6 +271,48 @@ export function toCommit(row: unknown): WorkCommit | undefined {
 
 export function toThreadID(row: unknown): string | undefined {
   return isRecord(row) ? textField(row, 'id') : undefined;
+}
+
+function toThreadComment(row: unknown): ThreadComment | undefined {
+  return isRecord(row)
+    ? {
+        author: textOrEmpty(row, 'author'),
+        body: textOrEmpty(row, 'body'),
+        createdAt: textOrEmpty(row, 'createdAt'),
+      }
+    : undefined;
+}
+
+export function toThread(row: unknown): ReviewThread | undefined {
+  if (!isRecord(row)) return undefined;
+  const id = textField(row, 'id');
+  const recent = row['recent'];
+  const first = toThreadComment(row['first']);
+  if (id === undefined || first === undefined || !isArray(recent)) return undefined;
+  const comments = decodeAll(recent, toThreadComment);
+  if (comments === undefined) return undefined;
+  return {
+    id,
+    isResolved: row['isResolved'] === true,
+    path: textOrEmpty(row, 'path'),
+    first,
+    recent: comments,
+  };
+}
+
+export function toBodyEdit(row: unknown): BodyEdit | undefined {
+  if (!isRecord(row)) return undefined;
+  const editedAt = textField(row, 'editedAt');
+  return editedAt === undefined ? undefined : { editedAt, text: textOrEmpty(row, 'text') };
+}
+
+export function toBodyHistory(value: unknown): BodyHistory | undefined {
+  if (!isRecord(value)) return undefined;
+  const list = value['edits'];
+  const edits = isArray(list) ? decodeAll(list, toBodyEdit) : undefined;
+  return edits === undefined
+    ? undefined
+    : { totalCount: numberField(value, 'totalCount') ?? edits.length, edits };
 }
 
 export function toReview(row: unknown): TrackerReview | undefined {

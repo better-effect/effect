@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { DEFAULT_CLOCK, err, op, run } from '@better-effect/kernel';
+import { DEFAULT_CLOCK, err, fakeClock, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DROPPED_TEXT, heavyQueue, memoryLanes } from '@better-effect/zf-heavy-queue';
 import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
@@ -335,17 +335,27 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       ...base.plan.config,
       heavyQueue: { ...base.plan.config.heavyQueue, shortWidth: 2 },
     };
+    const clock = fakeClock({ now: 1_000, sleep: 'virtual' });
     const queue = heavyQueueOf(config, {
       ...base.deps,
-      clock: DEFAULT_CLOCK,
+      clock,
       lanes: memoryLanes,
       env: {},
     });
     const order: string[] = [];
-    const work = (name: string, ms: number): Op<string> =>
-      op(name)(async (ctx) => {
+    const release = Promise.withResolvers<null>();
+    const started = Promise.withResolvers<null>();
+    const held = op('gate')(async () => {
+      order.push('gate-start');
+      started.resolve(null);
+      await release.promise;
+      order.push('gate-end');
+      return 'gate';
+    });
+    const quick = (name: string): Op<string> =>
+      op(name)(async () => {
         order.push(`${name}-start`);
-        await ctx.sleep(ms);
+        await Promise.resolve();
         order.push(`${name}-end`);
         return name;
       });
@@ -353,23 +363,23 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       queue.run(
         { kind: 'gate', slot: 'one', issue: 5, label: 'g', gate: 'preflight' },
         () => false,
-        work('gate', 80),
+        held,
       ),
     );
-    await DEFAULT_CLOCK.sleep(10);
+    await started.promise;
     const [prepare, short] = await Promise.all([
       run(
         queue.run(
           { kind: 'prepare', slot: 'two', issue: 6, label: 'p1' },
           () => false,
-          work('p1', 5),
+          quick('p1'),
         ),
       ),
       run(
         queue.run(
           { kind: 'gate', slot: 'three', issue: 7, label: 'v', gate: 'vocabulary' },
           () => false,
-          work('v', 5),
+          quick('v'),
         ),
       ),
     ]);
@@ -377,7 +387,14 @@ describe('wiring-heavy: unit tests generated from this BDD description: Given a 
       done.kind === 'ok' && done.value.kind === 'ran' ? done.value.waitMs : -1,
     );
     expect(waits).toStrictEqual([0, 0]);
-    expect(order).not.toContain('gate-end');
+    expect(order.toSorted()).toStrictEqual([
+      'gate-start',
+      'p1-end',
+      'p1-start',
+      'v-end',
+      'v-start',
+    ]);
+    release.resolve(null);
     expect((await gate).kind).toBe('ok');
     expect(order.at(-1)).toBe('gate-end');
   });

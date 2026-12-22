@@ -14,6 +14,8 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'openPullOf',
     'queueState',
     'unresolvedThreads',
+    'reviewThreads',
+    'bodyHistory',
     'reviewDecision',
     'newestQuestion',
     'dependencies',
@@ -31,6 +33,10 @@ export function fault(
   write: boolean,
 ): TrackerError {
   return new TrackerError({ message, class: failureClass, status, write });
+}
+
+export function notFound(what: string, write: boolean): TrackerError {
+  return fault(`${what} not found`, 'unrecognized', 404, write);
 }
 
 export interface PullLabelBook {

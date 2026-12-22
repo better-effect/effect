@@ -35,7 +35,7 @@
   "redScope": ["node", "tools/scripts/check-red-scope.ts"],
   "cleanRoom": [
     "node",
-    "packages/tools/clean-room/src/main.ts",
+    "{mainClone}/packages/tools/clean-room/src/main.ts",
     "--upstream",
     "{mainClone}/ai-plans/upstream/effect-src",
     "--size",

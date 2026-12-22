@@ -52,6 +52,15 @@ const EFFECTS: Readonly<Record<EffectKind, ResultEffect>> = Object.freeze({
   'close-issue': { kind: 'close-issue', reason: 'not planned', comment: 'no' },
   'rerun-failed-jobs': { kind: 'rerun-failed-jobs', run: 99 },
   'dismiss-review': { kind: 'dismiss-review', review: 5, message: 'stale' },
+  'convert-pr-to-draft': { kind: 'convert-pr-to-draft' },
+  'reply-thread': {
+    kind: 'reply-thread',
+    pr: 12,
+    thread: 'PRRT_kwDOabc',
+    bodyFile: 'bodies/reply-1.md',
+  },
+  'resolve-thread': { kind: 'resolve-thread', pr: 12, thread: 'PRRT_kwDOabc' },
+  'reopen-thread': { kind: 'reopen-thread', pr: 12, thread: 'PRRT_kwDOabc' },
 });
 
 const REQUESTS: Readonly<Record<ResultRequest['kind'], ResultRequest>> = Object.freeze({

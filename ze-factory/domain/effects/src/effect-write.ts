@@ -6,6 +6,7 @@ import {
   isIssueB,
   isPullA,
   isPullB,
+  isThread,
   nothingOut,
   STAGE,
   targetOf,
@@ -13,6 +14,7 @@ import {
 } from './effect-kinds.ts';
 import type { IssueA, IssueB, Out, PullA, PullB } from './effect-kinds.ts';
 import { pushWrite } from './effect-push.ts';
+import { threadWrite } from './effect-thread.ts';
 import { TrackerError } from '@better-effect/zf-model';
 
 function noPull(): TrackerError {
@@ -149,6 +151,15 @@ function openPr(job: WriteJob, e: EffectOf<'open-pr'>): Out {
   });
 }
 
+function draftWrite(job: WriteJob, pr: number): Out {
+  return op<{ errors: TrackerError }>('write-convert-to-draft')(async (ctx) => {
+    const { tracker } = job.d;
+    const pull = await ctx.use(tracker.pull(pr));
+    if (!pull.draft) await ctx.use(tracker.convertToDraft(pr));
+    return {};
+  });
+}
+
 function pullA(job: WriteJob, e: PullA): Out {
   const { tracker } = job.d;
   switch (e.kind) {
@@ -156,6 +167,8 @@ function pullA(job: WriteJob, e: PullA): Out {
       return openPr(job, e);
     case 'mark-pr-ready':
       return withPull(job, (pr) => unit(tracker.markReady(pr)));
+    case 'convert-pr-to-draft':
+      return withPull(job, (pr) => draftWrite(job, pr));
     case 'edit-pr-body':
       return withPull(job, (pr) => unit(tracker.editPullBody(pr, job.body)));
     case 'review':
@@ -193,5 +206,6 @@ export function writeEffect(job: WriteJob): Out {
   if (isIssueA(effect)) return issueA(job, effect);
   if (isIssueB(effect)) return issueB(job, effect);
   if (isPullA(effect)) return pullA(job, effect);
+  if (isThread(effect)) return threadWrite(job, effect);
   return isPullB(effect) ? pullB(job, effect) : unknownEffect(effect.kind);
 }

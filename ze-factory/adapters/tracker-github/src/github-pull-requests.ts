@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { TrackerError } from '@better-effect/zf-model';
 import { modelOfMessage } from '@better-effect/zf-model';
 import type { PullRequestPort } from '@better-effect/zf-ports';
+import { githubReviewThreads } from './github-review-threads.ts';
 import { BODY_FILE, ghTools, numberAtEnd, recovering, restIDOf, trimmed } from './gh-tools.ts';
 import type { GhContext } from './gh-tools.ts';
 import {
@@ -227,6 +228,7 @@ export function githubPullRequests(context: GhContext): PullRequestPort {
     });
 
   return {
+    ...githubReviewThreads(context),
     pull,
     pullLabels,
     labelPull,
