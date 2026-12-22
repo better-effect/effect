@@ -179,23 +179,18 @@ describe('banned-words exported names', () => {
   it('[BX-06] an exception for one package or one word does not pass the same name elsewhere', () => {
     const exceptions = valueOf(
       parseExceptions(
-        '[{"package":"core","name":"exitCodeOf","word":"Exit","reason":"Process exit code"}]',
+        '[{"package":"core","name":"exitCodeOf","word":"Exit","reason":"Process exit code"},{"package":"core","name":"ExitLayer","word":"Exit","reason":"Process exit code"}]',
       ),
     );
-    const found = pairs(
-      exportNameHits(
-        [
-          apiReport('core', ['export function exitCodeOf(): number;']),
-          apiReport('cli', ['export function exitCodeOf(): number;']),
-          apiReport('core', ['export function ExitLayer(): number;']),
-        ],
-        exceptions,
-      ),
-    );
-    expect(found).toStrictEqual([
-      ['exitCodeOf', 'Exit'],
-      ['ExitLayer', 'Exit'],
-    ]);
+    const found = exportNameHits(
+      [
+        apiReport('core', ['export function exitCodeOf(): number;']),
+        apiReport('cli', ['export function exitCodeOf(): number;']),
+        apiReport('core', ['export function ExitLayer(): number;']),
+      ],
+      exceptions,
+    ).map((hit) => `${hit.package}:${hit.name}:${hit.word}`);
+    expect(found).toStrictEqual(['cli:exitCodeOf:Exit', 'core:ExitLayer:Layer']);
   });
 
   it('[BX-07] an exception without a reason fails the check with exit code 2 and names the entry', () => {
@@ -359,22 +354,19 @@ describe('banned-words exported names', () => {
     expect(valueOf(parseExceptions('[]'))).toStrictEqual([]);
     const file = path.join(REPO_ROOT, 'tools/scripts/banned-words-exceptions.json');
     const exceptions = valueOf(parseExceptions(readFileSync(file, 'utf8')));
-    const reports = exceptions.map((entry) => {
-      const reportFile = `packages/${entry.package}/etc/${entry.package}.api.md`;
+    const packages = [...new Set(exceptions.map((entry) => entry.package))];
+    const reports = packages.map((packageName) => {
+      const reportFile = `packages/${packageName}/etc/${packageName}.api.md`;
       return {
-        package: entry.package,
+        package: packageName,
         file: reportFile,
         text: readFileSync(path.join(REPO_ROOT, reportFile), 'utf8'),
       };
     });
     expect(exceptions.every((entry) => entry.reason.trim().length > 0)).toBe(true);
-    const sortPairs = (items: readonly (readonly [string, string])[]) =>
-      items.toSorted(([leftName, leftWord], [rightName, rightWord]) =>
-        `${leftName}:${leftWord}`.localeCompare(`${rightName}:${rightWord}`),
-      );
-    expect(sortPairs(exceptions.map((entry) => [entry.name, entry.word] as const))).toStrictEqual(
-      sortPairs(pairs(exportNameHits(reports, []))),
-    );
+    const keys = (items: readonly { package: string; name: string; word: string }[]) =>
+      [...new Set(items.map((item) => `${item.package}:${item.name}:${item.word}`))].toSorted();
+    expect(keys(exceptions)).toStrictEqual(keys(exportNameHits(reports, [])));
     expect(exportNameHits(reports, exceptions)).toStrictEqual([]);
   });
 
