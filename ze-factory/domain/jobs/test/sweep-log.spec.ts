@@ -251,6 +251,28 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     expect(all[1]?.startsWith('CONTRIBUTE START')).toBe(true);
   });
 
+  it('[ADSW-29] a start that crashed before its START line posted none has no crash END, and a start with a START line and no END gets exactly one (exceptional)', async () => {
+    const posted = sampleState({
+      startId: ANN_START,
+      sweepLog: { issue: SAMPLE_SWEEP_LOG, startCommentId: 777, endCommentId: null },
+    });
+    const before = sampleState({
+      startId: ANN_START,
+      sweepLog: { issue: SAMPLE_SWEEP_LOG, startCommentId: null, endCommentId: null },
+    });
+    const cleared = (): DirectorState =>
+      sampleState({
+        sweepLog: { issue: SAMPLE_SWEEP_LOG, startCommentId: null, endCommentId: null },
+      });
+    const crashed = rigOf(cleared());
+    await postStartLine(crashed.deps, { reports: [], previous: before, liftHold: false })({});
+    expect(bodies(crashed)).toHaveLength(1);
+    expect(bodies(crashed)[0]?.startsWith('CONTRIBUTE START')).toBe(true);
+    const ended = rigOf(cleared());
+    await postStartLine(ended.deps, { reports: [], previous: posted, liftHold: false })({});
+    expect(bodies(ended).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(1);
+  });
+
   it('[ADSW-11] a refused start line fails with the tracker error and writes no comment id', async () => {
     const rig = rigOf(sampleState());
     rig.tracker.failNext('postComment', 'permission-denied');

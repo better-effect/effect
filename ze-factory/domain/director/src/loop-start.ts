@@ -70,7 +70,7 @@ export function startStateOf(input: StartInput): DirectorState {
       keptCooldown(cooldown, { now, ms: input.failureWindowMs }),
     ),
     hold: kept?.hold ?? null,
-    sweepLog: kept?.sweepLog ?? { issue: 0, startCommentId: null, endCommentId: null },
+    sweepLog: { issue: kept?.sweepLog.issue ?? 0, startCommentId: null, endCommentId: null },
     slots: (kept?.slots ?? []).map((slot) => ({
       ...slot,
       failedInRow: 0,

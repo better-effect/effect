@@ -91,4 +91,22 @@ describe('loop runs: unit tests generated from this BDD description: Given the s
     parts.signals.send('SIGINT');
     await driven.until(() => driven.end() !== undefined);
   });
+
+  it('[ADLP-14K] a new start clears the comment ids of the sweep log and keeps its issue, so a crash before the START line closes no wrong start (exceptional)', () => {
+    const previous = sampleState({
+      sweepLog: { issue: 4242, startCommentId: 11, endCommentId: 12 },
+    });
+    const kept = startFrom(previous);
+    expect(kept.sweepLog).toStrictEqual({ issue: 4242, startCommentId: null, endCommentId: null });
+    const other = startStateOf({
+      plan: samplePlan({ repository: 'other/repo' }),
+      now: NOW,
+      startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(other.sweepLog).toStrictEqual({ issue: 0, startCommentId: null, endCommentId: null });
+  });
 });
