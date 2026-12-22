@@ -68,6 +68,7 @@ export type Prepared =
     }
   | { readonly kind: 'stopped'; readonly worktree: WorktreeRecord | undefined };
 const JSON_INDENT = 2;
+const WRITE_STATES: readonly string[] = Object.freeze(['red', 'green']);
 export function writeOrder(files: RunFiles, order: WorkOrder): Op<void, StateError> {
   const dir = order.runDir;
   return op<{ errors: StateError }>('write-order')(async (ctx) => {
@@ -146,6 +147,31 @@ function snapshotOf(context: PrepareContext, claimed: Claimed): Op<Snapshotted> 
       }),
     },
   );
+}
+
+function inForkOf(context: PrepareContext, snapshot: ItemSnapshot): boolean {
+  return snapshot.pull !== undefined && snapshot.pull.headRepository !== context.repository;
+}
+
+function forkEnd(
+  context: PrepareContext,
+  claimed: Claimed,
+  snapshot: ItemSnapshot,
+): Prepared | undefined {
+  const { pull } = snapshot;
+  if (pull === undefined || !inForkOf(context, snapshot) || !WRITE_STATES.includes(claimed.state)) {
+    return undefined;
+  }
+  return failed(
+    'pull-head-in-fork',
+    `the head of PR #${String(pull.number)} is in ${pull.headRepository}, not in ${context.repository}: a write order cannot push to it`,
+    undefined,
+  );
+}
+
+function branchOf(context: PrepareContext, claimed: Claimed, snapshot: ItemSnapshot): string {
+  const own = inForkOf(context, snapshot) ? undefined : snapshot.pull?.branch;
+  return own ?? `issue-${String(claimed.issue)}`;
 }
 
 function failed(cause: string, detail: string, worktree: WorktreeRecord | undefined): Prepared {
@@ -422,7 +448,9 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
       };
     }
     if (aborted()) return { kind: 'stopped', worktree: undefined };
-    const branch = snapshot.pull?.branch ?? `issue-${String(claimed.issue)}`;
+    const forked = forkEnd(context, claimed, snapshot);
+    if (forked !== undefined) return forked;
+    const branch = branchOf(context, claimed, snapshot);
     const tree = await ctx.use(treeOf(context, claimed, snapshot, branch));
     if (tree.kind === 'end') return tree.end;
     return ctx.use(

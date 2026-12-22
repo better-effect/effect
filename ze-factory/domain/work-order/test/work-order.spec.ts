@@ -43,7 +43,7 @@ import {
   comment,
   HEAD,
   MARKER_TEXTS,
-  pullOf,
+  pullOf as processPullOf,
   stampOf,
   valueOf,
 } from '@better-effect/zf-process-rules/testkit';
@@ -101,6 +101,10 @@ const REVIEW_COMMENTS: Readonly<Record<string, readonly TrackerComment[]>> = {
   merge: [READY('GREEN READY round=1 worker=a sha=cccc')],
   decide: [],
 };
+
+function pullOf(patch: Parameters<typeof processPullOf>[0]): ReturnType<typeof processPullOf> {
+  return { ...processPullOf(patch), headRepository: SAMPLE_REPOSITORY, ...patch };
+}
 
 const NO_PULL_STATES: readonly WorkState[] = Object.freeze([
   'plan',
@@ -742,5 +746,29 @@ describe('work-order stage time: unit tests generated from this BDD description:
     const out = valueOf(await run(prepareOrder(b.context, b.claimed)));
     expect(out.kind).toBe('failed');
     expect(out).not.toHaveProperty('stageSince');
+  });
+});
+
+describe('work-order PR in a fork: unit tests generated from this BDD description: Given a PR whose head is in another repository, When prepareOrder runs, Then a write order ends before the worktree with pull-head-in-fork (ADWO-90), and a read order does not take the branch of the fork as its branch (ADWO-91)', () => {
+  it('[ADWO-90] a green order on a fork PR ends as pull-head-in-fork with no worktree made (invalid)', async () => {
+    for (const state of ['green'] as const) {
+      const { b, out } = await prepare({
+        state,
+        pull: pullOf({ number: PULL, branch: 'fork-branch', headRepository: 'other/repo' }),
+      });
+      expect(out.kind === 'failed' ? out.cause : out.kind).toBe('pull-head-in-fork');
+      expect(METHODS(b)).not.toContain('addWorktree');
+    }
+  });
+
+  it('[ADWO-91] a code review order on a fork PR is ordered and its branch is issue-<n>, not the branch of the fork (valid)', async () => {
+    const { out } = await prepare({
+      state: 'code-review',
+      pull: pullOf({ number: PULL, branch: 'fork-branch', headRepository: 'other/repo' }),
+    });
+    expect(out.kind).toBe('ordered');
+    expect(JSON.stringify(out.kind === 'ordered' ? out.order.worktree : null)).not.toContain(
+      'fork-branch',
+    );
   });
 });
