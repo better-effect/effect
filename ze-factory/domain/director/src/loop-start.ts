@@ -21,7 +21,7 @@ export function capsOf(flags: Flags): Caps {
   };
 }
 
-function sameStart(
+export function sameStart(
   plan: StartPlan,
   previous: DirectorState | undefined,
 ): DirectorState | undefined {

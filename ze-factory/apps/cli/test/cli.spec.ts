@@ -30,6 +30,9 @@ import {
   fakeExec,
   sampleConfig,
   sampleFlags,
+  sampleRun,
+  sampleSlot,
+  sampleState,
   SAMPLE_MAIN_CLONE,
   SAMPLE_REPOSITORY,
 } from '@better-effect/zf-testkit';
@@ -75,14 +78,16 @@ interface Started {
 
 const USER_HOME = '/home/octo';
 
+function textsOf(extra: Readonly<Record<string, string>> = {}): Readonly<Record<string, string>> {
+  return {
+    [CONFIG_FILE]: JSON.stringify(sampleConfig()),
+    [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+    ...extra,
+  };
+}
+
 function filesOf(extra: Readonly<Record<string, string>> = {}): FakeFiles {
-  return fakeFiles({
-    texts: {
-      [CONFIG_FILE]: JSON.stringify(sampleConfig()),
-      [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
-      ...extra,
-    },
-  });
+  return fakeFiles({ texts: textsOf(extra) });
 }
 
 async function started(
@@ -383,6 +388,58 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const found = await started(WITH_CONFIG, [], { files });
     expect(errorOf(found)).toBeInstanceOf(DirectorRunning);
     expect(await run(files.stop.read())).toStrictEqual({ kind: 'ok', value: 'drain flag\n' });
+  });
+
+  it('[AD-CLI-40] a state file of another main clone that holds a run refuses the start, and the message names the clone, the file and the fix (invalid)', async () => {
+    const other = sampleState({
+      repository: SAMPLE_REPOSITORY,
+      mainClone: '/work/other',
+      slots: [sampleSlot({ run: sampleRun(), phase: 'running' })],
+    });
+    const files = fakeFiles({ state: other, texts: textsOf() });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    const error = errorOf(found);
+    expect(error).toBeInstanceOf(CheckFailed);
+    expect(error).toMatchObject({
+      check: 'state',
+      message: `the state file ${USER_HOME}/.better-effect/agent-director/state.json belongs to the main clone /work/other of ${SAMPLE_REPOSITORY}`,
+      fix: 'start in that clone, remove the file once no runner of that clone runs, or set AGENT_DIRECTOR_HOME to another folder',
+    });
+  });
+
+  it('[AD-CLI-41] a state file of the same clone, one of another clone with no run and no used session, or no state file, lets the start go (valid)', async () => {
+    const empty = sampleState({
+      mainClone: '/work/other',
+      slots: [sampleSlot({ run: null, phase: 'free' })],
+    });
+    const same = sampleState({
+      mainClone: SAMPLE_MAIN_CLONE,
+      slots: [sampleSlot({ run: sampleRun() })],
+    });
+    for (const state of [empty, same, undefined]) {
+      const files = fakeFiles({
+        ...(state === undefined ? {} : { state }),
+        texts: textsOf(),
+      });
+      const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+      expect(endOf(found).kind).toBe('go');
+    }
+  });
+
+  it('[AD-CLI-41B] a state file of another clone with a used session refuses the start too (invalid)', async () => {
+    const used = sampleState({
+      mainClone: '/work/other',
+      slots: [
+        sampleSlot({
+          run: null,
+          phase: 'free',
+          session: { state: 'used', clearedAt: null, startedIn: null, lastTryAt: null },
+        }),
+      ],
+    });
+    const files = fakeFiles({ state: used, texts: textsOf() });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    expect(errorOf(found)).toBeInstanceOf(CheckFailed);
   });
 
   it('[AD-CLI-10] hc missing: CheckFailed with the install fix, and the fake herdr-core and tracker recorded no write (invalid)', async () => {

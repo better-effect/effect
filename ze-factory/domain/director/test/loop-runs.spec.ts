@@ -9,7 +9,7 @@ import {
 } from '@better-effect/zf-testkit';
 import { startStateOf } from '../src/loop-start.ts';
 import { capsReached, stopKind } from '../src/stop.ts';
-import { claimOnce, drive, TEXTS } from './support/drive.ts';
+import { build, claimOnce, drive, TEXTS } from './support/drive.ts';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
 import { testDeps } from './support/context.ts';
 import { done, quietSteps } from './support/quiet-steps.ts';
@@ -76,5 +76,19 @@ describe('loop runs: unit tests generated from this BDD description: Given the s
     parts.signals.send('SIGINT');
     parts.signals.send('SIGINT');
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
+  });
+
+  it('[ADLP-46] a start that replaces the state file of another main clone logs state-replaced with that clone (valid)', async () => {
+    const other = sampleState({ mainClone: '/work/other', slots: [sampleSlot({ run: null })] });
+    const parts = build({}, other);
+    const driven = drive(parts);
+    await driven.tick();
+    expect(parts.log.events.find((event) => event.event === 'state-replaced')).toMatchObject({
+      event: 'state-replaced',
+      detail: { repository: other.repository, mainClone: '/work/other' },
+    });
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
   });
 });

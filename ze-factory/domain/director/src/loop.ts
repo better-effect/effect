@@ -24,7 +24,7 @@ import type {
 import { refreshCore } from './loop-core.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
-import { startStateOf } from './loop-start.ts';
+import { sameStart, startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
   launchClaim,
@@ -52,6 +52,14 @@ function guard<A, E>(make: () => Op<A, E>): Op<Result<A, E>> {
   );
 }
 
+function noteReplaced(plan: StartPlan, deps: LoopDeps, previous: DirectorState | undefined): void {
+  if (previous === undefined || sameStart(plan, previous) !== undefined) return;
+  deps.log.event({
+    event: 'state-replaced',
+    detail: { repository: previous.repository, mainClone: previous.mainClone },
+  });
+}
+
 function begin(
   plan: StartPlan,
   deps: LoopDeps,
@@ -61,6 +69,7 @@ function begin(
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
     const git = deps.git(plan.mainClone, plan.repository);
     const previous = await task.use(deps.files.state.read());
+    noteReplaced(plan, deps, previous);
     const head = await task.use(settle(git.head(plan.mainClone)));
     const common = await task.use(settle(git.commonDir(plan.mainClone)));
     memory.cleanAtStart = await task.use(cleanAtStartOf(git, plan.mainClone));

@@ -25,6 +25,7 @@ import type {
   Flags,
 } from '@better-effect/zf-model';
 import { parseFlags } from './flags.ts';
+import { savedStateOf } from './start-state.ts';
 import { confirmAndMove } from './go-move.ts';
 import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
 import type { HarnessSource } from './cli-harnesses.ts';
@@ -218,7 +219,7 @@ function startPlan(
     if (slots.kind !== 'ok') return panic(causeOf(slots));
     const priced = priceStep(deps, { flags, answer, harnesses });
     if (priced.refusal !== undefined) return ctx.fail(priced.refusal);
-    const saved = await ctx.use(deps.files.state.read());
+    const saved = await ctx.use(savedStateOf(deps, { repository, mainClone }));
     const placement = await ctx.use(
       runnerPlacement({ flags, env: deps.env, core, host: deps.sessionHost }),
     );
