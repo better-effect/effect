@@ -102,6 +102,54 @@ function strangerLinks(file: string, state: string, text: string): readonly stri
       );
 }
 
+const SWAP_LINE = /add the effect `swap-state-label`/iu;
+const BLOCKED_LINE = /\boutcome (?:is )?`blocked`/u;
+const BLOCKED_RECORD =
+  /`add-dependency`|`add-label`|markers:question|ask-a-question\.md|Blocked by|file-issue/u;
+
+function processFiles(): readonly string[] {
+  return ['responsibilities', 'routes', 'tasks'].flatMap((folder) =>
+    readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
+      .map(String)
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => `ai-sdlc/${folder}/${name}`),
+  );
+}
+
+function doSectionOf(text: string): string {
+  const start = text.indexOf('<do>');
+  const end = text.indexOf('</do>');
+  return start < 0 || end < start ? text : text.slice(start, end);
+}
+
+function swapProblems(
+  file: string,
+  text: string,
+  rows: ReadonlyMap<string, readonly string[]>,
+): readonly string[] {
+  const lines = text.split('\n').filter((line) => SWAP_LINE.test(line));
+  const line = lines.flatMap((entry) => {
+    const keys = rowKeysIn(entry);
+    if (keys.length === 0) return [`${file}: a swap line names no row: ${entry.slice(0, 60)}`];
+    return keys
+      .filter((key) => !rows.has(key))
+      .map((key) => `${file}: the row ${key} is in no table`);
+  });
+  const outcome =
+    lines.length > 0 && !text.includes('outcome') ? [`${file}: a swap and no outcome`] : [];
+  return [...line, ...outcome];
+}
+
+function blockedProblems(file: string, text: string): readonly string[] {
+  const units = text.includes('<do>') ? [doSectionOf(text)] : text.split('\n');
+  return units.flatMap((unit) => {
+    const line = unit.split('\n').find((entry) => BLOCKED_LINE.test(entry));
+    return line === undefined || BLOCKED_RECORD.test(unit)
+      ? []
+      : [`${file}: a blocked end names no record: ${line.slice(0, 60)}`];
+  });
+}
+
 function realRows(): ReadonlyMap<string, readonly string[]> {
   const parsed = parseTransitions(TABLES.map((file) => ({ file, text: read(file) }))).rows;
   return new Map(parsed.map((row) => [row.key, row.from]));
@@ -270,5 +318,53 @@ describe('agent-director docs: unit tests generated from this BDD description: G
       ),
     ).toStrictEqual(['red/x.md: the row no-such-row is in no table']);
     expect(rowStateProblems('red/x.md', 'red', 'No row here.', rows)).toStrictEqual([]);
+  });
+
+  it('[ADDOC-11] each line of a responsibility, a route or a task that adds the effect swap-state-label names a row of the tables, and its file names an outcome: the real files pass, a line with no row is named, a row that no table holds is named, and a swap with no outcome is named', () => {
+    const rows = realRows();
+    const found = processFiles().flatMap((file) => swapProblems(file, read(file), rows));
+    expect(found).toStrictEqual([]);
+    expect(
+      swapProblems(
+        'x.md',
+        '- Add the effect `swap-state-label` of its row. The outcome is `handed-off`.',
+        rows,
+      ),
+    ).toStrictEqual([
+      'x.md: a swap line names no row: - Add the effect `swap-state-label` of its row. The outcome ',
+    ]);
+    expect(
+      swapProblems(
+        'x.md',
+        '- Add the effect `swap-state-label` with the row `no-such-row`. The outcome is `handed-off`.',
+        rows,
+      ),
+    ).toStrictEqual(['x.md: the row no-such-row is in no table']);
+    expect(
+      swapProblems('x.md', '- Add the effect `swap-state-label` with the row `red-to-plan`.', rows),
+    ).toStrictEqual(['x.md: a swap and no outcome']);
+    expect(swapProblems('x.md', 'No swap here.', rows)).toStrictEqual([]);
+  });
+
+  it('[ADDOC-14] each line of a responsibility, a route or a task that ends with the outcome blocked names its record: a dependency, a wait label, a question, the ask-a-question file or a blocked case of the work order: the real files pass, a line with no record is named, and a blocked word outside the steps is skipped', () => {
+    const found = processFiles().flatMap((file) => blockedProblems(file, read(file)));
+    expect(found).toStrictEqual([]);
+    expect(
+      blockedProblems('x.md', '<do>\n\n- Stop. The outcome is `blocked` with a cause.\n\n</do>'),
+    ).toStrictEqual([
+      'x.md: a blocked end names no record: - Stop. The outcome is `blocked` with a cause.',
+    ]);
+    expect(
+      blockedProblems(
+        'x.md',
+        '<do>\n\n- Add the effect `add-dependency`. The outcome is `blocked`.\n\n</do>',
+      ),
+    ).toStrictEqual([]);
+    expect(
+      blockedProblems(
+        'x.md',
+        '<do>\n\n- Work.\n\n</do>\n\n<do-not>\n\n- The outcome is `blocked`.\n\n</do-not>',
+      ),
+    ).toStrictEqual([]);
   });
 });
