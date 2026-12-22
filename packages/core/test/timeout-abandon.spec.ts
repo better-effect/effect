@@ -137,7 +137,7 @@ describe('core/timeout-abandon', () => {
   );
 
   it(
-    '[TAB-05] [regression] an op that honours its signal: the same TimeoutLimitError, and the scope ends after its abort cleanup',
+    '[TAB-05] an op that honours its signal: the same TimeoutLimitError at the deadline, and the scope ends after its abort cleanup',
     async () => {
       await withGate(async (gate) => {
         const clock = manualClock();
@@ -150,10 +150,10 @@ describe('core/timeout-abandon', () => {
         const { pending, probe } = await started(outer, { clock });
         await clock.advance(DEADLINE_MS);
         await flushAll(TEN_TURNS);
+        expect(seen).toMatchObject(timedOut(DEADLINE_MS));
         expect(probe.isDone()).toBe(false);
         gate.resolve(undefined);
         expect(await pending).toStrictEqual({ kind: 'ok', value: BODY });
-        expect(seen).toMatchObject(timedOut(DEADLINE_MS));
       });
     },
     SPEC_TIMEOUT_MS,
