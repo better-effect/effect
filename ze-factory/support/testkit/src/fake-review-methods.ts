@@ -10,7 +10,7 @@ import type {
 } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
 import type { Bench } from './fake-bench.ts';
-import { fault } from './fake-tracker-parts.ts';
+import { fault, notFound } from './fake-tracker-parts.ts';
 
 export interface ReviewSeed {
   readonly login: string;
@@ -41,10 +41,6 @@ export interface ReviewFake {
   readonly unresolved: (pr: number) => number | undefined;
 }
 
-function missing(what: string, write: boolean): TrackerError {
-  return fault(`${what} not found`, 'unrecognized', 404, write);
-}
-
 export function fakeReviewMethods(
   seed: ReviewSeed,
   b: Bench<keyof TrackerPort, TrackerError>,
@@ -69,7 +65,7 @@ export function fakeReviewMethods(
         return ok(undefined);
       }
     }
-    return err(missing(`thread ${id}`, true));
+    return err(notFound(`thread ${id}`, true));
   };
   const methods: ReviewMethods = {
     reviewThreads: (pr) =>
@@ -81,7 +77,7 @@ export function fakeReviewMethods(
                 recent: thread.recent.slice(-RECENT_LIMIT),
               })),
             )
-          : err(missing(`pull ${String(pr)}`, false)),
+          : err(notFound(`pull ${String(pr)}`, false)),
       ),
     replyThread: (thread, body) =>
       b.invoke('replyThread', [thread, body], () =>
@@ -101,7 +97,7 @@ export function fakeReviewMethods(
     convertToDraft: (pr) =>
       b.invoke('convertToDraft', [pr], () => {
         const found = pulls.get(pr);
-        if (found === undefined) return err(missing(`pull ${String(pr)}`, true));
+        if (found === undefined) return err(notFound(`pull ${String(pr)}`, true));
         if (found.state !== 'open') {
           return err(fault(`pull ${String(pr)} is not open`, 'invalid-transition', 422, true));
         }
@@ -110,7 +106,7 @@ export function fakeReviewMethods(
       }),
     bodyHistory: (n) =>
       b.invoke('bodyHistory', [n], () =>
-        issues.has(n) ? ok(historyOf(seed, n)) : err(missing(`issue ${String(n)}`, false)),
+        issues.has(n) ? ok(historyOf(seed, n)) : err(notFound(`issue ${String(n)}`, false)),
       ),
   };
   return {

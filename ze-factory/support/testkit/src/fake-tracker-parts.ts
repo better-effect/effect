@@ -35,6 +35,10 @@ export function fault(
   return new TrackerError({ message, class: failureClass, status, write });
 }
 
+export function notFound(what: string, write: boolean): TrackerError {
+  return fault(`${what} not found`, 'unrecognized', 404, write);
+}
+
 export interface PullLabelBook {
   readonly of: (pr: number) => readonly string[];
   readonly change: (pr: number, change: LabelChange) => void;

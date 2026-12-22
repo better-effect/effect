@@ -5,9 +5,7 @@ import type {
   IssueSnapshot,
   PullCheck,
   PullSnapshot,
-  BodyEdit,
   QueueState,
-  ReviewThread,
   TrackerComment,
   TrackerError,
   FailureClass,
@@ -17,11 +15,11 @@ import type { TrackerPort } from '@better-effect/zf-ports';
 import { bench } from './fake-bench.ts';
 import type { Call, Hook } from './fake-bench.ts';
 import { fakeReviewMethods } from './fake-review-methods.ts';
-import { READS, fault, pullLabelBook } from './fake-tracker-parts.ts';
+import type { ReviewSeed } from './fake-review-methods.ts';
+import { READS, fault, notFound, pullLabelBook } from './fake-tracker-parts.ts';
 
-export interface TrackerSeed {
+export interface TrackerSeed extends ReviewSeed {
   readonly repository: string;
-  readonly login: string;
   readonly canWrite?: boolean;
   readonly issues?: readonly IssueSnapshot[];
   readonly pulls?: readonly PullSnapshot[];
@@ -35,9 +33,6 @@ export interface TrackerSeed {
   readonly threads?: Readonly<Record<number, number>> | undefined;
   readonly decisions?: Readonly<Record<number, string>> | undefined;
   readonly newestQuestion?: number | undefined;
-  readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>> | undefined;
-  readonly bodyEdits?: Readonly<Record<number, readonly BodyEdit[]>> | undefined;
-  readonly bodyTotals?: Readonly<Record<number, number>> | undefined;
 }
 
 export interface VerdictStatus {
@@ -81,8 +76,7 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
   let commentCount = 0;
   let numberCount = Math.max(0, ...issues.keys(), ...pulls.keys());
   const now = (): string => isoOf(clock.now());
-  const missing = (what: string, write: boolean): TrackerError =>
-    fault(`${what} not found`, 'unrecognized', 404, write);
+  const missing = notFound;
   const withIssue = <A>(
     n: number,
     write: boolean,
