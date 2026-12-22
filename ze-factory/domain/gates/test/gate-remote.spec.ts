@@ -1,12 +1,10 @@
 import { describe, expect, it } from '@rstest/core';
 import { FAKE_SHA, FAKE_TREE, SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
-import { WORKTREE, gate, movedBy, setup, whyOf } from './support/gate-bench.ts';
+import { WORKTREE, gate, movedBy, whyOf } from './support/gate-bench.ts';
 
-const FROZEN = 'f'.repeat(40);
-const base = setup();
 const CONFIG_REFUSED = 'git config refuses the merge driver merge.custom.driver';
 
-describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), a GREEN change of a frozen path since the RED commit is a follow-up and a path that only a merge of main changed is not (GFP-01 to GFP-05), an adopted PR is compared with its own branch (GRM-02), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
+describe('the remote-moved gate: unit tests generated from this BDD description: Given a branch whose remote head differs from the worktree head, When the gate checks it, Then the counts and the merge check run in the main clone with the head sha (GRM-01), a GREEN head is checked for a merge with main and a RED head is not (GMM-01 to GMM-04), an adopted PR is compared with its own branch (GRM-02), an error of the merge check ends the gates with gate-tool-fault and gives the model no round (GRM-03, GRM-04), and the runner never merges, commits or aborts in the worktree', () => {
   it('[GRM-01] the counts and the merge check run in the main clone with the head sha (valid)', async () => {
     const { s } = await gate({ git: movedBy(1) });
     const calls = s.git.calls.filter((call) =>
@@ -152,73 +150,22 @@ describe('the remote-moved gate: unit tests generated from this BDD description:
     expect(ended.s.git.calls.map((call) => call.method)).not.toContain('mergeCheck');
   });
 
-  it('[GFP-01] a GREEN change of a spec since the RED commit is a follow-up that names the spec (invalid)', async () => {
-    const { result } = await gate({
-      input: { frozenSha: FROZEN },
+  it('[GRM-06] a tracking ref that differs from the live remote head after the fetch, or is missing, is a runner fault and runs no merge check (exceptional)', async () => {
+    const stale = await gate({
       git: {
-        changed: ['tools/test/x.spec.ts', 'src/a.ts'],
-        diff: 'tools/test/x.spec.ts\nsrc/a.ts\n',
+        ...movedBy(1),
+        remote: { 'issue-3570': 'c'.repeat(40), 'origin/issue-3570': 'd'.repeat(40) },
       },
     });
-    expect(result).toStrictEqual({
-      kind: 'follow-up',
-      gate: 'frozen-paths',
-      findings: [
-        {
-          what: 'GREEN changed frozen paths since the RED commit fffffff: tools/test/x.spec.ts. Undo each change. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.',
-          logs: [],
-          exit: undefined,
-        },
-      ],
-    });
-  });
-
-  it('[GFP-02] a spec that a merge of main changed is no violation: the files of the branch against its merge base decide (valid)', async () => {
-    const { result } = await gate({
-      input: { frozenSha: FROZEN },
-      git: { changed: ['tools/test/x.spec.ts'], diff: 'src/a.ts\n' },
-    });
-    expect(result.kind).toBe('pass');
-  });
-
-  it('[GFP-03] no frozen sha means no check and no git read (exceptional)', async () => {
-    const { result, s } = await gate({ git: { changed: ['tools/test/x.spec.ts'] } });
-    expect(result.kind).toBe('pass');
-    expect(s.git.calls.map((call) => call.method)).not.toContain('changedFiles');
-  });
-
-  it('[GFP-04] the frozen patterns come from the config: a source file is no violation, and a pattern of the config is one (valid)', async () => {
-    const source = await gate({
-      input: { frozenSha: FROZEN },
-      git: { changed: ['src/a.ts'], diff: 'src/a.ts\n' },
-    });
-    expect(source.result.kind).toBe('pass');
-    const config = await gate({
-      input: { frozenSha: FROZEN, commands: { ...base.input.commands, frozenPaths: ['^src/'] } },
-      git: { changed: ['src/a.ts'], diff: 'src/a.ts\n' },
-    });
-    expect(config.result).toMatchObject({ kind: 'follow-up', gate: 'frozen-paths' });
-  });
-
-  it('[GFP-05] a pattern that is no regular expression, and a failed git read, are runner faults (exceptional)', async () => {
-    const pattern = await gate({
-      input: { frozenSha: FROZEN, commands: { ...base.input.commands, frozenPaths: ['('] } },
-    });
-    expect(pattern.result).toStrictEqual({
+    expect(stale.result).toStrictEqual({
       kind: 'failed',
-      cause: 'gate-tool-fault: frozen-paths: a frozen path pattern is no regular expression',
+      cause: `gate-tool-fault: remote-moved: the tracking ref origin/issue-3570 is ${'d'.repeat(7)} after the fetch, the remote head is ${'c'.repeat(7)}; the fetch refspec of the main clone may be narrow`,
     });
-    const read = await gate({
-      input: { frozenSha: FROZEN },
-      tweak: (git) => {
-        git.failNext('changedFiles', 'fatal: bad object', 'git diff failed');
-        return git;
-      },
+    expect(stale.s.git.calls.map((call) => call.method)).not.toContain('mergeCheck');
+    const missing = await gate({
+      git: { ...movedBy(1), remote: { 'issue-3570': 'c'.repeat(40) } },
     });
-    expect(read.result).toStrictEqual({
-      kind: 'failed',
-      cause: 'gate-tool-fault: frozen-paths: git diff failed',
-    });
+    expect(missing.result.kind).toBe('failed');
   });
 
   it('[GRM-05] the gates read the branch that the work order recorded, before the branch of the PR and the name issue-<n> (valid)', async () => {

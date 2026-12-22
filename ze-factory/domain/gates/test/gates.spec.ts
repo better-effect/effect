@@ -6,7 +6,6 @@ import {
   DEFAULT_PREFLIGHT,
   TrackerError,
 } from '@better-effect/zf-model';
-import { RED_SCOPE_UNREAD_EXIT } from '../src/gate-findings.ts';
 import { runGates, sessionPushCheck } from '../src/gates.ts';
 import {
   FAKE_SHA,
@@ -109,7 +108,10 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
 
   it('[GAT-04] goes on when the branch has no new commits but the remote head differs', async () => {
     const { result } = await gate({
-      git: { commits: 0, remote: { 'issue-3570': 'c'.repeat(40) } },
+      git: {
+        commits: 0,
+        remote: { 'issue-3570': 'c'.repeat(40), 'origin/issue-3570': 'c'.repeat(40) },
+      },
     });
     expect(result.kind).toBe('pass');
   });
@@ -626,13 +628,16 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result.kind === 'failed' ? result.cause : '').toContain('gate-token');
   });
 
-  it('[GAT-20] returns a follow-up when the red scope list was not read', async () => {
+  it('[GAT-20] returns a follow-up when the red scope list was not read because the plan has no approved verdict', async () => {
     const { result } = await gate({
       input: { state: 'red' },
       rules: [
         {
           match: ['node', '--conditions=@better-effect/source'],
-          output: { stdout: 'the approved red-files list was not read' },
+          output: {
+            stdout:
+              'the approved red-files list was not read: no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+          },
         },
       ],
     });
@@ -701,7 +706,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(s.exec.calls.some((entry) => entry.args.includes('red-scope.ts'))).toBe(false);
   });
 
-  it('[GAT-20D] the follow-up names the reason that the red scope check printed for the unread plan (exceptional)', async () => {
+  it('[GAT-20D] a request failure while the red scope check reads the plan is a fault of the runner and no follow-up (exceptional)', async () => {
     const reason = 'GitHub answered 502 for the comments of #3570';
     const { result } = await gate({
       input: { state: 'red', pull: undefined },
@@ -716,16 +721,72 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       ],
     });
     expect(result).toStrictEqual({
-      kind: 'follow-up',
-      gate: 'red-scope',
-      findings: [
+      kind: 'failed',
+      cause: `gate-tool-fault: red-scope: the approved red-files list was not read: ${reason}`,
+    });
+  });
+
+  it('[GAT-20E] a missing token, an unreadable repository and each plan fact that the model can fix: only the plan facts are a follow-up with the reason (invalid, exceptional)', async () => {
+    const facts = [
+      'no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+      'no PLAN READY comment from a MEMBER or OWNER before the approving verdict',
+      'the newest plan-review verdict is CHANGES_REQUESTED (comment 9); no VERDICT: APPROVED for stage=plan-review from a MEMBER or OWNER',
+      'plan comment 4 was edited at 2026-12-20T10:00:00Z, after the approving verdict at 2026-12-20T09:00:00Z',
+      'the pull request body has no "Closes #<n>" line',
+    ];
+    for (const reason of facts) {
+      const { result } = await gate({
+        input: { state: 'red', pull: undefined },
+        rules: [
+          {
+            match: ['node', '--conditions=@better-effect/source'],
+            output: {
+              code: 1,
+              stdout: `RED scope (DL-423): the approved red-files list was not read: ${reason}`,
+            },
+          },
+        ],
+      });
+      expect(result).toMatchObject({ kind: 'follow-up', gate: 'red-scope' });
+      expect(whyOf(result)).toBe(`the approved red-files list was not read: ${reason}`);
+    }
+    for (const reason of ['GITHUB_TOKEN is missing', 'GITHUB_REPOSITORY is missing or malformed']) {
+      const { result } = await gate({
+        input: { state: 'red', pull: undefined },
+        rules: [
+          {
+            match: ['node', '--conditions=@better-effect/source'],
+            output: {
+              code: 1,
+              stdout: `RED scope (DL-423): the approved red-files list was not read: ${reason}`,
+            },
+          },
+        ],
+      });
+      expect(result.kind).toBe('failed');
+    }
+  });
+
+  it('[GAT-20F] a tool fault of the red scope read is not kept in the failure memory: the next round runs the tool again (exceptional)', async () => {
+    const made = setup({
+      input: { state: 'red', pull: undefined },
+      rules: [
         {
-          what: `the approved red-files list was not read: ${reason}`,
-          logs: [`${SAMPLE_RUN_DIR}/logs/gate-1-red-scope.log`],
-          exit: RED_SCOPE_UNREAD_EXIT,
+          match: ['node', '--conditions=@better-effect/source'],
+          output: {
+            code: 1,
+            stdout:
+              'RED scope (DL-423): the approved red-files list was not read: GitHub answered 502',
+          },
         },
       ],
     });
+    await run(runGates(made.deps, made.input));
+    await run(runGates(made.deps, made.input));
+    expect(
+      made.exec.calls.filter((entry) => entry.args.includes('--conditions=@better-effect/source'))
+        .length,
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it('[GAT-21] keeps the secrets out of the gate environment, pins the Nx cache and turns the Nx cloud off', async () => {

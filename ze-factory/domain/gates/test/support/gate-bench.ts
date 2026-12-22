@@ -202,7 +202,7 @@ export function movedBy(
   branch = 'issue-3570',
 ): { readonly remote: Record<string, string>; readonly ranges: Record<string, number> } {
   return {
-    remote: { [branch]: REMOTE_SHA },
+    remote: { [branch]: REMOTE_SHA, [`origin/${branch}`]: REMOTE_SHA },
     ranges: { [`${SAMPLE_MAIN_CLONE} ${FAKE_SHA}..origin/${branch}`]: ahead },
   };
 }

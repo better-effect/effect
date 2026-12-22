@@ -146,24 +146,39 @@ function flagsOf(seed: FinishSeed): { stopped: boolean; stopping: boolean; capCu
   };
 }
 
+function remoteOf(seed: FinishSeed): Readonly<Record<string, string>> {
+  const remote = seed.git?.remote ?? {
+    [`issue-${String(SAMPLE_ISSUE)}`]: SAMPLE_SHA,
+    main: SAMPLE_SHA,
+  };
+  const tracked = Object.entries(remote).map(([branch, sha]): [string, string] => [
+    `origin/${branch}`,
+    sha,
+  ]);
+  return { ...Object.fromEntries(tracked), ...remote };
+}
+
+function gitSeedOf(seed: FinishSeed): NonNullable<BenchSeed['git']> {
+  return {
+    worktrees:
+      seed.listed === false ? [] : [{ path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' }],
+    ...seed.git,
+    remote: remoteOf(seed),
+    ranges: {
+      [`${SAMPLE_MAIN_CLONE} ${SAMPLE_SHA}..origin/issue-${String(SAMPLE_ISSUE)}`]: 0,
+      ...seed.git?.ranges,
+    },
+    marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
+  };
+}
+
 export function finishBench(seed: FinishSeed = {}): FinishBench {
   const state: WorkState = seed.state ?? 'plan';
   const b = seedBench({
     ...seed,
     state,
     run: { targetBranch: `issue-${String(SAMPLE_ISSUE)}`, ...seed.run },
-    git: {
-      worktrees:
-        seed.listed === false
-          ? []
-          : [{ path: WORKTREE, head: 'a'.repeat(40), branch: 'issue-3562' }],
-      ...seed.git,
-      ranges: {
-        [`${SAMPLE_MAIN_CLONE} ${SAMPLE_SHA}..origin/issue-${String(SAMPLE_ISSUE)}`]: 0,
-        ...seed.git?.ranges,
-      },
-      marks: seed.git?.marks ?? { [WORKTREE]: SAMPLE_RUN },
-    },
+    git: gitSeedOf(seed),
   });
   const timeline: string[] = [];
   const ended: { readonly slot: string; readonly transcript: string }[] = [];

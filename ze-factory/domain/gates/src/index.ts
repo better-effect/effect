@@ -10,3 +10,5 @@ export type { PlanBaseInput } from './gate-plan-base.ts';
 export { runGates, sessionPushCheck } from './gates.ts';
 export type { GateCommands, GateDeps, GateInput, GateResult } from './gates.ts';
 export type { Step as GateStep } from './gate-types.ts';
+export { gateStartFindings } from './gate-start-check.ts';
+export type { StartDeps, StartFinding, StartInput } from './gate-start-check.ts';

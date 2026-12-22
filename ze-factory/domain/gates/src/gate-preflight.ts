@@ -58,13 +58,58 @@ function lintWhy(others: number, setup: boolean): string {
   return setup ? LINT_COULD_NOT_RUN : LINT_NOT_ZERO;
 }
 
-function sizeFindingsOf(size: FailedTask | undefined): readonly GateFinding[] {
-  return size === undefined
-    ? []
-    : [findingOf(`the task ${PR_SIZE_TASK} failed`, fullLogOf(size), PR_SIZE_EXIT)];
+const SIZE_VERDICT: Readonly<RegExp> = Object.freeze(
+  /pr-size: \d+ added lines is above the limit of \d+/u,
+);
+const SIZE_LINE: Readonly<RegExp> = Object.freeze(/^pr-size: .+$/mu);
+
+interface Found {
+  readonly findings: readonly GateFinding[];
+  readonly fault: string | undefined;
 }
 
-function repositoryFindings(g: Gate, ran: Ran): Op<readonly GateFinding[]> {
+function sizeOf(size: FailedTask | undefined, text: string): Found {
+  if (size === undefined) return { findings: [], fault: undefined };
+  const logs = fullLogOf(size);
+  if (SIZE_VERDICT.test(text)) {
+    return {
+      findings: [findingOf(`the task ${PR_SIZE_TASK} failed`, logs, PR_SIZE_EXIT)],
+      fault: undefined,
+    };
+  }
+  const line = SIZE_LINE.exec(text)?.[0];
+  if (line !== undefined) {
+    return { findings: [], fault: `the task ${PR_SIZE_TASK} failed: ${line.trimEnd()}` };
+  }
+  return { findings: [findingOf(`the task ${PR_SIZE_TASK} failed`, logs)], fault: undefined };
+}
+
+function sizeTextOf(g: Gate, text: string, size: FailedTask | undefined): Op<string> {
+  return op('gate-size-text')(async (ctx) => {
+    if (size?.fullLog === undefined) return text;
+    return `${(await ctx.use(readOf(g, size.fullLog))) ?? ''}\n${text}`;
+  });
+}
+
+function lintFound(
+  g: Gate,
+  input: {
+    logs: readonly string[];
+    text: string;
+    tasks: readonly FailedTask[];
+    lint: FailedTask | undefined;
+  },
+): Op<GateFinding> {
+  return op('gate-lint-found')(async (ctx) => {
+    const full = input.lint?.fullLog;
+    const fullText = full === undefined ? '' : ((await ctx.use(readOf(g, full))) ?? '');
+    const others = input.tasks.filter((task) => task !== input.lint).length;
+    const why = lintWhy(others, `${input.text}\n${fullText}`.includes(NOT_LINTED));
+    return findingOf(why, [...input.logs, ...(full === undefined ? [] : [full])]);
+  });
+}
+
+function repositoryFindings(g: Gate, ran: Ran): Op<Found> {
   return op('gate-repository-findings')(async (ctx) => {
     const file = groupLogFileOf(ran.stdout, 'repository');
     const logs = [ran.log, ...(file === undefined ? [] : [file])];
@@ -72,15 +117,11 @@ function repositoryFindings(g: Gate, ran: Ran): Op<readonly GateFinding[]> {
     const tasks = failedTasksOf(text);
     const lint = changedLintTaskOf(tasks);
     const size = tasks.find((task) => task.name === PR_SIZE_TASK);
-    const sizeFindings = sizeFindingsOf(size);
-    if (!changedLintFailedIn(text)) {
-      return [findingOf('the group repository failed', logs), ...sizeFindings];
-    }
-    const full = lint?.fullLog;
-    const fullText = full === undefined ? '' : ((await ctx.use(readOf(g, full))) ?? '');
-    const others = tasks.filter((task) => task !== lint).length;
-    const why = lintWhy(others, `${text}\n${fullText}`.includes(NOT_LINTED));
-    return [findingOf(why, [...logs, ...(full === undefined ? [] : [full])]), ...sizeFindings];
+    const sized = sizeOf(size, await ctx.use(sizeTextOf(g, text, size)));
+    const first = changedLintFailedIn(text)
+      ? await ctx.use(lintFound(g, { logs, text, tasks, lint }))
+      : findingOf('the group repository failed', logs);
+    return { findings: [first, ...sized.findings], fault: sized.fault };
   });
 }
 
@@ -95,25 +136,29 @@ function lintMissing(g: Gate): Op<boolean> {
   });
 }
 
-function groupFindings(g: Gate, ran: Ran, group: string): Op<readonly GateFinding[]> {
+function groupFindings(g: Gate, ran: Ran, group: string): Op<Found> {
   return op('gate-group-findings')(async (ctx) => {
     if (group === 'repository') return ctx.use(repositoryFindings(g, ran));
     const file = groupLogFileOf(ran.stdout, group);
-    return [
-      findingOf(`the group ${group} failed`, [ran.log, ...(file === undefined ? [] : [file])]),
-    ];
+    return {
+      findings: [
+        findingOf(`the group ${group} failed`, [ran.log, ...(file === undefined ? [] : [file])]),
+      ],
+      fault: undefined,
+    };
   });
 }
 
-function failingFindings(
-  g: Gate,
-  ran: Ran,
-  failing: readonly string[],
-): Op<readonly GateFinding[]> {
+function failingFindings(g: Gate, ran: Ran, failing: readonly string[]): Op<Found> {
   return op('gate-failing-findings')(async (ctx) => {
     const found: GateFinding[] = [];
-    for (const group of failing) found.push(...(await ctx.use(groupFindings(g, ran, group))));
-    return found;
+    let fault: string | undefined;
+    for (const group of failing) {
+      const one = await ctx.use(groupFindings(g, ran, group));
+      found.push(...one.findings);
+      fault ??= one.fault;
+    }
+    return { findings: found, fault };
   });
 }
 
@@ -193,7 +238,8 @@ export function preflight(g: Gate): Op<Step> {
     if (affected.fault !== undefined) return affected.fault;
     const { failing } = preflightVerdict(g.i.state, withAffectedOk(parsed));
     const found = await ctx.use(failingFindings(g, ran, failing));
-    const all = [...found, ...affected.findings];
+    if (found.fault !== undefined) return toolFault('preflight', found.fault);
+    const all = [...found.findings, ...affected.findings];
     if (all.length > 0) return findingsFollowUp('preflight', [...all, ...noStubsNote(g, parsed)]);
     if (await ctx.use(lintMissing(g))) return followUp('preflight', LINT_NOT_RUN, [ran.log]);
     const proof = proofWanted(g, affected);

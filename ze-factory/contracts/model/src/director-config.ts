@@ -31,6 +31,7 @@ export const DEFAULT_FROZEN_PATHS: readonly string[] = Object.freeze([
   '(^|/)(fixtures|fixture|__snapshots__)/',
   '(^|/)test/',
   '\\.spec\\.ts$',
+  '\\.feature\\.md$',
 ]);
 export interface DirectorConfig {
   readonly modelsFile: string;

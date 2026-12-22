@@ -4,8 +4,16 @@ import { attempt } from '@better-effect/zf-model';
 import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
-import { faultOf, missingToolFault, nxFailedIn, toolFault, verdictLess } from './gate-fault.ts';
-import { branchOf, frozenPaths, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
+import {
+  faultOf,
+  missingToolFault,
+  nxFailedIn,
+  nxHeadlineOf,
+  toolFault,
+  verdictLess,
+} from './gate-fault.ts';
+import { frozenPaths } from './gate-frozen.ts';
+import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
@@ -23,7 +31,7 @@ import { repeatedFailure, rememberFailure } from './gate-failure-memory.ts';
 import { preflight } from './gate-preflight.ts';
 import { RED_SCOPE_UNREAD_EXIT, findingOf } from './gate-findings.ts';
 import { failed, followUp, runOf } from './gate-run.ts';
-import type { Gate } from './gate-run.ts';
+import type { Gate, Ran } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
 
 export type { GateCommands, GateDeps, GateInput, GateResult } from './gate-types.ts';
@@ -44,9 +52,25 @@ function plain(g: Gate, name: GateName, command: Command): Op<Step> {
     const fault = faultOf(name, ran);
     if (fault !== undefined) return fault;
     if (ran.code === 0) return { kind: 'ok' };
-    return nxFailedIn(ran.stdout)
-      ? followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log])
-      : verdictLess(name, ran);
+    if (nxFailedIn(ran.stdout)) {
+      return followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
+    }
+    const own = await ctx.use(nxBranchError(g, ran.stdout));
+    return own === undefined
+      ? verdictLess(name, ran)
+      : followUp(name, `${name} exited with ${String(ran.code)}; Nx says: ${own}`, [ran.log]);
+  });
+}
+
+function nxBranchError(g: Gate, stdout: string): Op<string | undefined> {
+  return op('gate-nx-branch-error')(async (ctx) => {
+    const headline = nxHeadlineOf(stdout);
+    if (headline === undefined) return undefined;
+    const diff = await ctx.use(attempt(g.d.git.diff(g.i.worktree, 'origin/main...HEAD', true)));
+    if (diff.kind === 'failed') return undefined;
+    const files = diff.value.split(/\r?\n/u).filter((line) => line.trim() !== '');
+    const lines = headline.filter((line) => files.some((file) => line.includes(file)));
+    return lines.length === 0 ? undefined : headline.join('; ');
   });
 }
 
@@ -83,6 +107,10 @@ function unreadReason(output: string): string {
   return line.trimEnd();
 }
 
+const PLAN_FACT: Readonly<RegExp> = Object.freeze(
+  /no VERDICT: APPROVED|no PLAN READY comment|newest plan-review verdict is CHANGES_REQUESTED|was edited at .+ after the approving verdict|has no "Closes #<n>" line|closes more than one issue|does not match "Closes #|pages of comments/u,
+);
+
 function redScopeEnv(i: GateInput, branch: string, token: string): Environment {
   return {
     GITHUB_TOKEN: token,
@@ -90,6 +118,16 @@ function redScopeEnv(i: GateInput, branch: string, token: string): Environment {
     GITHUB_HEAD_REF: branch,
     PR_BODY: i.pull?.body ?? `Closes #${String(i.issue)}`,
   };
+}
+
+function redScopeStep(ran: Ran): Step {
+  const output = `${ran.stdout}\n${ran.stderr}`;
+  const unread = output.includes(RED_SCOPE_UNREAD);
+  if (ran.code === 0 && !unread) return { kind: 'ok' };
+  if (!unread && !RED_SCOPE_VERDICT.test(ran.stdout)) return verdictLess('red-scope', ran);
+  const reason = unread ? unreadReason(output) : 'the red scope check failed';
+  if (unread && !PLAN_FACT.test(reason)) return toolFault('red-scope', reason);
+  return followUp('red-scope', reason, [ran.log], unread ? RED_SCOPE_UNREAD_EXIT : undefined);
 }
 
 function redScope(g: Gate, head: string): Op<Step> {
@@ -103,16 +141,7 @@ function redScope(g: Gate, head: string): Op<Step> {
     );
     const fault = faultOf('red-scope', ran);
     if (fault !== undefined) return fault;
-    const output = `${ran.stdout}\n${ran.stderr}`;
-    const unread = output.includes(RED_SCOPE_UNREAD);
-    if (ran.code === 0 && !unread) return { kind: 'ok' };
-    if (!unread && !RED_SCOPE_VERDICT.test(ran.stdout)) return verdictLess('red-scope', ran);
-    return followUp(
-      'red-scope',
-      unread ? unreadReason(output) : 'the red scope check failed',
-      [ran.log],
-      unread ? RED_SCOPE_UNREAD_EXIT : undefined,
-    );
+    return redScopeStep(ran);
   });
 }
 

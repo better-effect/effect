@@ -92,4 +92,24 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
     );
     expect(bench.exec.calls.length).toBeGreaterThan(0);
   });
+
+  it('[GST-05] a gate-tool-fault keeps the worktree, keeps the commits, pushes nothing and ends the run as failed with the fault as its cause (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      effects: [{ kind: 'push' }],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    const body = bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
+    expect(body).toContain('cause: gate-tool-fault: clean-room: the tool is missing');
+    expect(body).toContain(`worktree kept: ${WORKTREE} (commits are not pushed)`);
+    const methods = bench.git.calls.map((call) => call.method);
+    expect(methods).not.toContain('removeWorktree');
+    expect(methods).not.toContain('pushSha');
+    expect(methods).not.toContain('push');
+    expect(bench.followUps).toStrictEqual([]);
+  });
 });

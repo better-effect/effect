@@ -107,6 +107,31 @@ describe('a failure of the gate tool is a fault of the runner: unit tests genera
     });
   });
 
+  it('[GTF-12] an Nx error with no failed task that names a file of the branch is a follow-up with the line, and one that names no file of the branch stays a runner fault (invalid, exceptional)', async () => {
+    const out = [
+      ' NX   Failed to process project graph.',
+      '',
+      'Could not read ze-factory/domain/x/project.json: Unexpected token } in JSON at position 41',
+    ].join('\n');
+    const rules = [
+      {
+        match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'],
+        output: { code: 1, stdout: out },
+      },
+    ];
+    const own = await gate({ rules, git: { diff: 'ze-factory/domain/x/project.json\n' } });
+    expect(own.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
+    const found = own.result.kind === 'follow-up' ? own.result.findings : [];
+    expect(found.map((one) => one.what)).toStrictEqual([
+      'vocabulary exited with 1; Nx says: NX   Failed to process project graph.; Could not read ze-factory/domain/x/project.json: Unexpected token } in JSON at position 41',
+    ]);
+    const foreign = await gate({ rules, git: { diff: 'ze-factory/domain/y/a.ts\n' } });
+    expect(foreign.result.kind).toBe('failed');
+    expect(foreign.result.kind === 'failed' ? foreign.result.cause : '').toContain(
+      'gate-tool-fault: vocabulary:',
+    );
+  });
+
   it('[GTF-08] a clean room that exits 3 after it printed 0 shared lines is a runner fault, and the count above 0 is a follow-up with the count (exceptional, invalid)', async () => {
     const odd = await gate({
       rules: [{ match: ['node', 'clean-room'], output: { code: 3, stdout: CLEAN_ROOM } }],

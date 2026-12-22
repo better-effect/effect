@@ -77,3 +77,19 @@ export function verdictLess(gate: GateName, ran: Ran): Step {
 export function nxFailedIn(text: string): boolean {
   return NX_TASK_LINE.test(uncolored(text));
 }
+
+const NX_HEADLINE: Readonly<RegExp> = Object.freeze(/^\s*NX\s+\S/u);
+const HEADLINE_LINES = 6;
+
+export function nxHeadlineOf(text: string): readonly string[] | undefined {
+  const lines = uncolored(text)
+    .split(/\r?\n/u)
+    .map((line) => line.trim());
+  const at = lines.findIndex((line) => NX_HEADLINE.test(line));
+  if (at === -1) return undefined;
+  return lines
+    .slice(at, at + HEADLINE_LINES)
+    .map((line) => line.replaceAll(/\s+/gu, ' '))
+    .filter((line) => line !== '')
+    .map((line, index) => (index === 0 ? line.replace(/^NX /u, 'NX   ') : line));
+}
