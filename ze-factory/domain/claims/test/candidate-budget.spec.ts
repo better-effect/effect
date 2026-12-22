@@ -1,0 +1,102 @@
+import { describe, expect, it } from '@rstest/core';
+import { panic } from '@better-effect/kernel';
+import { isoOf } from '@better-effect/zf-model';
+import {
+  SAMPLE_AGENT,
+  SAMPLE_SLOT,
+  sampleRun,
+  sampleSlot,
+  sampleState,
+} from '@better-effect/zf-testkit';
+import { claimForFreeSlots } from '../src/candidates.ts';
+import type { ClaimTick } from '../src/claim-types.ts';
+import { claimBody, comment } from '../src/testkit/claim-rig.ts';
+import { candidateRig, redIssue, twoSlots } from '../src/testkit/candidate-rig.ts';
+import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
+
+async function tick(r: CandidateRig, keepGoing?: () => boolean): Promise<ClaimTick> {
+  const result = await claimForFreeSlots(r.ports, {
+    now: r.clock.now(),
+    exclude: [],
+    ...(keepGoing === undefined ? {} : { keepGoing }),
+  })({});
+  if (result.kind !== 'ok')
+    return panic(new Error(`claimForFreeSlots did not return: ${result.kind}`));
+  return result.value;
+}
+
+function nextPicks(r: CandidateRig): readonly (string | null | undefined)[] {
+  return r.cell.get().slots.map((slot) => slot.nextPickAt);
+}
+
+describe('claim tick budget: unit tests generated from this BDD description: Given a claim tick with two free slots, an outage of the tracker, a soft budget of the loop or a pending claim of a slot, When the tick runs, Then the walk ends at the first failed read and every free slot waits for the breaker, the walk takes no new line after the budget and never stops inside a claim, and a pending claim that the tick resolves to claimed is reported in resumed', () => {
+  it('[ADCA-77] a walk under an outage ends after the first failed read and sets the pick time of every free slot to now plus the breaker (exceptional)', async () => {
+    const r = candidateRig({
+      state: twoSlots(),
+      numbers: [7, 8],
+      issues: [redIssue(7), redIssue(8)],
+    });
+    for (let index = 0; index < 60; index += 1) r.tracker.failNext('issue', 'outage');
+    const result = await tick(r);
+    const reads = r.tracker.calls.filter((call) => call.method === 'issue').length;
+    expect(result.claimed).toStrictEqual([]);
+    expect(result.boardFailure).toBe('outage');
+    expect(reads).toBeLessThan(10);
+    expect(nextPicks(r)).toStrictEqual([
+      isoOf(r.clock.now() + r.ports.limits.breaker),
+      isoOf(r.clock.now() + r.ports.limits.breaker),
+    ]);
+  });
+
+  it('[ADCA-78] a walk stops taking new lines after the tick budget and never inside a claim (exceptional)', async () => {
+    const r = candidateRig({
+      state: twoSlots(),
+      numbers: [7, 8],
+      issues: [redIssue(7), redIssue(8)],
+    });
+    let asked = 0;
+    const result = await tick(r, () => {
+      asked += 1;
+      return asked <= 2;
+    });
+    expect(result.claimed.map((claimed) => claimed.issue)).toStrictEqual([7]);
+    expect(result.idle).toStrictEqual([]);
+    expect(nextPicks(r)[1]).toBeNull();
+    expect(r.tracker.commentsOf(8)).toStrictEqual([]);
+  });
+
+  it('[ADCA-79] a pending claim that the tick resolves to claimed is reported in resumed (valid)', async () => {
+    const runID = `${SAMPLE_AGENT}@20261218T090000Z`;
+    const pending = sampleSlot({
+      phase: 'claimed',
+      run: sampleRun({
+        runId: runID,
+        issue: 7,
+        state: 'red',
+        claimRef: 'claim/red-7',
+        claimCommentId: null,
+      }),
+    });
+    const r = candidateRig({
+      state: sampleState({ slots: [pending] }),
+      comments: {
+        7: [
+          comment(
+            500,
+            '2026-12-18T09:00:00Z',
+            claimBody({
+              stage: 'red',
+              run: runID,
+              leaseUntil: '2026-12-18T10:30:00Z',
+              worker: SAMPLE_AGENT,
+            }),
+            'octo',
+            '2026-12-18T09:50:00Z',
+          ),
+        ],
+      },
+    });
+    const result = await tick(r);
+    expect(result.resumed).toStrictEqual([SAMPLE_SLOT]);
+  });
+});

@@ -6,7 +6,8 @@ import type { Pick } from '@better-effect/tools-pick';
 import { PICK_LIMIT, isFree, missingFirst, orderLines, slotReady } from './candidate-order.ts';
 import { markTerminalGone, probeFreeSlot } from './free-slot.ts';
 import type { BoardRead, CandidatePorts } from './candidate-ports.ts';
-import { noteOnce, walkLines, wipOf, workerOf } from './candidate-walk.ts';
+import { noteOnce } from './candidate-skip.ts';
+import { walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import {
@@ -211,6 +212,24 @@ function serveSlot(
   });
 }
 
+function outageTick(
+  ports: CandidatePorts,
+  input: {
+    readonly shared: Shared;
+    readonly free: readonly SlotRecord[];
+    readonly claimed: readonly Claimed[];
+    readonly idle: readonly string[];
+    readonly failure: 'outage' | 'rate-limited';
+  },
+): Op<ClaimTick, StateError> {
+  return op<{ errors: StateError }>('candidate-outage-tick')(async (ctx) => {
+    const { claimed, idle, failure } = input;
+    const waiting = input.free.filter((each) => !claimed.some((made) => made.slot === each.slot));
+    await ctx.use(setPickTime(ports, waiting, input.shared.now + ports.limits.breaker));
+    return { claimed, idle, resumed: [], boardFailure: failure, fatal: undefined };
+  });
+}
+
 function serveSlots(
   ports: CandidatePorts,
   shared: Shared,
@@ -221,7 +240,12 @@ function serveSlots(
     const idle: string[] = [];
     for (const slot of free) {
       if (!room(ports.state.get())) break;
+      if (shared.keepGoing?.() === false) break;
       const walked = await ctx.use(serveSlot(ports, shared, slot));
+      if (walked.kind === 'outage') {
+        const done = { claimed, idle, failure: walked.failure };
+        return ctx.use(outageTick(ports, { shared, free, ...done }));
+      }
       if (walked.kind === 'fatal') {
         return { claimed, idle, resumed: [], boardFailure: undefined, fatal: walked.fatal };
       }
@@ -232,20 +256,14 @@ function serveSlots(
   });
 }
 
-export function claimForFreeSlots(
-  ports: CandidatePorts,
-  input: {
-    readonly now: number;
-    readonly exclude: readonly string[];
-    readonly keepGoing?: () => boolean;
-  },
-): Op<ClaimTick, StateError> {
-  return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
-    for (const slot of ports.state.get().slots) {
-      if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
-        await ctx.use(resolvePending(ports, slot));
-      }
-    }
+interface TickInput {
+  readonly now: number;
+  readonly exclude: readonly string[];
+  readonly keepGoing?: () => boolean;
+}
+
+function walkFree(ports: CandidatePorts, input: TickInput): Op<ClaimTick, StateError> {
+  return op<{ errors: StateError }>('candidate-walk-free')(async (ctx) => {
     await ctx.use(clampTick(ports, input.now));
     if (ports.state.get().hold !== null) return EMPTY;
     const free = await ctx.use(freeSlots(ports, input));
@@ -261,9 +279,10 @@ export function claimForFreeSlots(
       details: outcome.read.details,
       wip: wipOf(ports.limitsText),
       reserved: new Set(),
+      ...(input.keepGoing === undefined ? {} : { keepGoing: input.keepGoing }),
     };
     const tick = await ctx.use(serveSlots(ports, shared, free));
-    if (tick.fatal === undefined) {
+    if (tick.fatal === undefined && tick.boardFailure === undefined) {
       ports.memory.rebuild.at = input.now;
       await ctx.use(
         tick.claimed.length === 0
@@ -272,5 +291,22 @@ export function claimForFreeSlots(
       );
     }
     return tick;
+  });
+}
+
+export function claimForFreeSlots(
+  ports: CandidatePorts,
+  input: TickInput,
+): Op<ClaimTick, StateError> {
+  return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
+    const resumed: string[] = [];
+    for (const slot of ports.state.get().slots) {
+      if (slot.role === 'worker' && slot.run !== null && slot.run.claimCommentId === null) {
+        const action = await ctx.use(resolvePending(ports, slot));
+        if (action.kind === 'continue') resumed.push(slot.slot);
+      }
+    }
+    const tick = await ctx.use(walkFree(ports, input));
+    return resumed.length === 0 ? tick : { ...tick, resumed };
   });
 }

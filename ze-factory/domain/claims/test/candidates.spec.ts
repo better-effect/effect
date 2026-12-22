@@ -134,22 +134,22 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(held.resumed).toStrictEqual([]);
   });
 
-  it('[ADCA-91] a keepGoing check that says no changes nothing yet: the tick equals the tick without it (invalid, exceptional)', async () => {
+  it('[ADCA-91] a keepGoing check that says no stops the tick before any line is taken, and one that says yes changes nothing (invalid, valid)', async () => {
     const plain = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
-    const asked = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
-    let calls = 0;
-    const withCheck = await claimForFreeSlots(asked.ports, {
-      now: asked.clock.now(),
+    const stopped = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
+    const never = await claimForFreeSlots(stopped.ports, {
+      now: stopped.clock.now(),
       exclude: [],
-      keepGoing: () => {
-        calls += 1;
-        return false;
-      },
+      keepGoing: () => false,
     })({});
-    const without = await tick(plain);
-    expect(withCheck.kind).toBe('ok');
-    expect(withCheck.kind === 'ok' ? withCheck.value : undefined).toStrictEqual(without);
-    expect(calls).toBe(0);
+    expect(never.kind === 'ok' ? never.value.claimed : undefined).toStrictEqual([]);
+    const yes = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
+    const allowed = await claimForFreeSlots(yes.ports, {
+      now: yes.clock.now(),
+      exclude: [],
+      keepGoing: () => true,
+    })({});
+    expect(allowed.kind === 'ok' ? allowed.value : undefined).toStrictEqual(await tick(plain));
   });
 
   it('[ADCA-04] the --first issues come before the order of the tool', async () => {

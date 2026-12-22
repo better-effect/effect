@@ -4,23 +4,25 @@ import type { Board, Details, Pick, Worker } from '@better-effect/tools-pick';
 import { checkLine, workStateOf } from './candidate-check.ts';
 import type { Deferral, LineCheck } from './candidate-check.ts';
 import { cheapSkip, holdOf } from './candidate-order.ts';
-import type { HoldCheck, Wip } from './candidate-order.ts';
+import type { Wip } from './candidate-order.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
-import { countSkip } from './slot-pass.ts';
 import { readSnapshot } from './candidate-snapshot.ts';
+import type { SnapshotRead } from './candidate-snapshot.ts';
 import { clearReleasedRef, claimItem, continuePaused, takeOverExpired } from './claim.ts';
 import type { ClaimInput, ClaimResult } from './claim.ts';
 import { skipOf } from '@better-effect/zf-model';
+import {
+  CLEAR_REF_CODE,
+  DEFER_CODE,
+  TAKE_OVER_CODE,
+  heldEvent,
+  noteOnce,
+  skipped,
+  unknownState,
+} from './candidate-skip.ts';
 import { escalationLimitsOf, escalationSkip } from './escalation.ts';
 import type { EscalationLimits } from './escalation.ts';
-import type {
-  Independence,
-  Skip,
-  SkipCode,
-  SlotRecord,
-  StateError,
-  VendorPolicy,
-} from '@better-effect/zf-model';
+import type { Independence, SlotRecord, StateError, VendorPolicy } from '@better-effect/zf-model';
 import type { SlotWorker } from '@better-effect/zf-eligibility';
 import { limitOf } from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
@@ -28,24 +30,6 @@ import { pausedAnswer } from './paused-eligibility.ts';
 import { markFinishing } from './recover.ts';
 import type { Claimed } from './claim-types.ts';
 import { op } from '@better-effect/kernel';
-
-function unknownState(): Skip {
-  return skipOf('unknown', 'unknown state');
-}
-
-const DEFER_CODE: Readonly<Record<Deferral['why'], SkipCode>> = Object.freeze({
-  handoff: 'cooldown',
-  'young-issue': 'cooldown',
-  'released-ref': 'claim-ref',
-});
-const TAKE_OVER_CODE: Readonly<Record<'other-took' | 'unknown', SkipCode>> = Object.freeze({
-  'other-took': 'live-claim',
-  unknown: 'unknown',
-});
-const CLEAR_REF_CODE: Readonly<Record<'newer-claim' | 'unknown', SkipCode>> = Object.freeze({
-  'newer-claim': 'live-claim',
-  unknown: 'unknown',
-});
 
 export const PICK_STATES: readonly string[] = Object.freeze([...WORK_STATES, 'decide']);
 
@@ -55,13 +39,15 @@ export interface Shared {
   readonly details: Details;
   readonly wip: Wip;
   readonly reserved: Set<number>;
+  readonly keepGoing?: () => boolean;
 }
 
 export type SlotWalk =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
   | { readonly kind: 'none' }
   | { readonly kind: 'stop' }
-  | { readonly kind: 'fatal'; readonly fatal: 'credentials-lost' | 'permission-denied' };
+  | { readonly kind: 'fatal'; readonly fatal: 'credentials-lost' | 'permission-denied' }
+  | { readonly kind: 'outage'; readonly failure: 'outage' | 'rate-limited' };
 
 type LineWalk = SlotWalk | { readonly kind: 'next' };
 
@@ -77,22 +63,6 @@ export function workerOf(slot: SlotRecord, policy?: VendorPolicy): Worker {
 
 function slotWorkerOf(slot: SlotRecord): SlotWorker {
   return { agentId: slot.agentId, model: slot.model, vendor: slot.vendor };
-}
-
-export function noteOnce(ports: CandidatePorts, key: string, say: () => void): void {
-  if (ports.memory.said.has(key)) return;
-  ports.memory.said.add(key);
-  say();
-}
-
-function skipped(ports: CandidatePorts, slot: SlotRecord, line: Pick, skip: Skip): LineWalk {
-  ports.log.event({
-    slot: slot.slot,
-    event: 'line-skipped',
-    detail: { issue: line.number, why: skip.why, code: skip.code },
-  });
-  countSkip(ports.memory, slot.slot, skip.code);
-  return { kind: 'next' };
 }
 
 function claimInputOf(
@@ -291,6 +261,28 @@ function forgetAfterCheck(
   }
 }
 
+function unreadWalk(
+  ports: CandidatePorts,
+  input: {
+    readonly slot: SlotRecord;
+    readonly line: Pick;
+    readonly read: Extract<SnapshotRead, { kind: 'failed' }>;
+  },
+): LineWalk {
+  const { read } = input;
+  const failure = read.error.class;
+  if (failure === 'credentials-lost' || failure === 'permission-denied') {
+    return { kind: 'fatal', fatal: failure };
+  }
+  if (failure === 'outage' || failure === 'rate-limited') return { kind: 'outage', failure };
+  return skipped(
+    ports,
+    input.slot,
+    input.line,
+    skipOf('unknown', `unknown: ${read.read} not read`),
+  );
+}
+
 function tryLine(
   ports: CandidatePorts,
   shared: Shared,
@@ -298,15 +290,10 @@ function tryLine(
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-try-line')(async (ctx) => {
     const { slot, line } = input;
+    if (shared.keepGoing?.() === false) return { kind: 'stop' };
     shared.reserved.add(line.number);
     const read = await ctx.use(readSnapshot(ports, { issue: line.number, pull: line.pull }));
-    if (read.kind === 'failed') {
-      const fatal = read.error.class;
-      if (fatal === 'credentials-lost' || fatal === 'permission-denied') {
-        return { kind: 'fatal', fatal };
-      }
-      return skipped(ports, slot, line, skipOf('unknown', `unknown: ${read.read} not read`));
-    }
+    if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });
     const blocking =
       shared.board.issues.find((issue) => issue.number === line.number)?.blocking ?? 0;
     const deferral = ports.memory.deferrals.get(line.number);
@@ -327,16 +314,6 @@ function tryLine(
     forgetAfterCheck(ports, shared, { line, deferral, check });
     return ctx.use(decided(ports, { ...input, check, snapshot: read.snapshot, now: shared.now }));
   });
-}
-
-function heldEvent(ports: CandidatePorts, slot: SlotRecord, line: Pick, hold: HoldCheck): void {
-  if (hold.kind === 'held-invalid') {
-    ports.log.event({
-      slot: slot.slot,
-      event: 'limit-invalid',
-      detail: { key: hold.guard, issue: line.number },
-    });
-  }
 }
 
 export function walkLines(
