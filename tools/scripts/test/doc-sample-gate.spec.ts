@@ -14,6 +14,13 @@ const RUN_MAIN_NAME_PAGES: readonly string[] = [
   'packages/core/docs/default-signals.md',
   'packages/core/docs/default-exit-timeout.md',
 ];
+const RUN_MAIN_NAME_EXPORTS: Readonly<Record<(typeof RUN_MAIN_NAME_PAGES)[number], string>> = {
+  'packages/core/docs/main-options.md': 'MainOptions',
+  'packages/core/docs/main-args.md': 'MainArgs',
+  'packages/core/docs/main-signal.md': 'MainSignal',
+  'packages/core/docs/default-signals.md': 'DEFAULT_SIGNALS',
+  'packages/core/docs/default-exit-timeout.md': 'DEFAULT_EXIT_TIMEOUT',
+};
 const EXAMPLES_HEADING = '\n## Examples\n';
 const CORE_SAMPLE = /^```ts\n[^`]*from '@better-effect\/core';\n[^`]*^```$/mu;
 
@@ -50,7 +57,14 @@ describe('doc sample gate: wiring', () => {
   it('[DX-35] each page of the five runMain names holds a ts sample that imports from @better-effect/core, below Examples', () => {
     for (const page of RUN_MAIN_NAME_PAGES) {
       const [, examples = ''] = readRepoFile(page).split(EXAMPLES_HEADING);
+      const [prose = ''] = examples.split(/^```/mu);
+      const exportName = RUN_MAIN_NAME_EXPORTS[page] ?? '';
       expect(examples, page).not.toContain('No examples yet.');
+      const definition = prose.split('\n').find((line) => {
+        const [, name] = /^`([^`]+)` is .+[.!?]$/u.exec(line) ?? [];
+        return name === exportName || name?.startsWith(`${exportName}<`) === true;
+      });
+      expect(definition, page).toBeDefined();
       expect(examples, page).toMatch(CORE_SAMPLE);
     }
   });
