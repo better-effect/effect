@@ -6,9 +6,11 @@ import { airlock, err, ok, op, run } from '@better-effect/core';
 import type { Airlock, Op, Result } from '@better-effect/core';
 import { ScriptIoError } from '@better-effect/tools-io/script-io-error';
 import { errorMessage } from '@better-effect/kernel/guards';
+import { notImplemented } from '@better-effect/kernel';
 import { settledOp } from '../settled-op.ts';
 
 export const CAPTURE_LIMIT = 67_108_864;
+export const TEE_TAIL_LIMIT = 1_048_576;
 export const STANDARD_INPUT = 0;
 export const CLOSED_INPUT_CODES: readonly string[] = Object.freeze(['EBADF', 'EAGAIN', 'EOF']);
 
@@ -107,3 +109,9 @@ export const readStandardInputOp = (): Op<string, ScriptIoError> =>
   op<{ errors: ScriptIoError }>('hook-read-standard-input')(async (ctx) =>
     settledOp(readStandardInput(), ctx.fail),
   );
+
+export const runTeedOp: (
+  command: string,
+  args: readonly string[],
+  options: HookCommandOptions,
+) => Op<Captured, ScriptIoError> = notImplemented;

@@ -1,5 +1,6 @@
 import { ok, run } from '@better-effect/core';
 import type { Result } from '@better-effect/core';
+import type { Captured } from './airlocks/hook-io.ts';
 import { runCapturedOp, runInheritedOp } from './airlocks/hook-io.ts';
 import { EXIT_CLEAN, EXIT_SETUP } from './exit-codes.ts';
 import type { HookSettings } from './settings.ts';
@@ -77,6 +78,12 @@ export interface Tools {
     cwd: string,
     env?: Environment,
   ) => Promise<Result<number, ScriptIoError>>;
+  readonly runTeed?: (
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    env?: Environment,
+  ) => Promise<Result<Captured, ScriptIoError>>;
   readonly ghToken?: () => Promise<string | undefined>;
 }
 
