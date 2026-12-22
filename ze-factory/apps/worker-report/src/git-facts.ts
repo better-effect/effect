@@ -2,8 +2,11 @@ import { join } from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { brokenIn, gitDirectoryOf } from './airlocks/git.ts';
+import { configVerdictOf, refusalText } from './config-check.ts';
 import type { GitAnswer, GitRun, ListedWorktree, Worktree } from './model.ts';
-import { BRANCH_PREFIX, parseWorktreeList } from './worktree-list.ts';
+import { parseWorktreeList } from './worktree-list.ts';
+
+export const SUBMODULE_WORD = '--ignore-submodules=dirty';
 
 function linesOf(answer: GitAnswer): readonly string[] {
   return answer.stdout.split('\n').filter((line) => line !== '');
@@ -23,8 +26,23 @@ export function inspectOne(
     const gitDirectory =
       admin === undefined ? gitDirectoryOf(listed.path) : { kind: 'ok' as const, value: admin };
     if (gitDirectory.kind !== 'ok' || gitDirectory.value === undefined) return undefined;
+    const verdict = await configVerdictOf(listed.path, run);
+    if (verdict.kind === 'unreadable') return undefined;
+    if (verdict.kind === 'refused') {
+      return {
+        ...listed,
+        changed: [],
+        unpushed: 0,
+        broken: refusalText(listed.path, verdict.scope, verdict.key),
+      };
+    }
     const [status, count] = await Promise.all([
-      run(listed.path, ['status', '--porcelain', ...(trackedOnly ? ['--untracked-files=no'] : [])]),
+      run(listed.path, [
+        'status',
+        '--porcelain',
+        SUBMODULE_WORD,
+        ...(trackedOnly ? ['--untracked-files=no'] : []),
+      ]),
       run(listed.path, ['rev-list', '--count', 'HEAD', '--not', '--remotes']),
     ]);
     if (status.failed || count.failed) return undefined;
@@ -56,23 +74,20 @@ export async function listedWorktrees(
   return answer.failed ? undefined : parseWorktreeList(answer.stdout);
 }
 
-export async function remoteBranchesOf(
-  repository: string,
-  run: GitRun,
-): Promise<ReadonlySet<string> | undefined> {
-  const answer = await run(repository, ['ls-remote', '--heads', 'origin']);
-  if (answer.failed) return undefined;
-  return new Set(
-    answer.stdout.split('\n').flatMap((line) => {
-      const ref = line.split('\t')[1];
-      return ref?.startsWith(BRANCH_PREFIX) === true ? [ref.slice(BRANCH_PREFIX.length)] : [];
-    }),
-  );
-}
-
 export async function inspectMain(clone: string, run: GitRun): Promise<Worktree | undefined> {
+  const verdict = await configVerdictOf(clone, run);
+  if (verdict.kind === 'unreadable') return undefined;
+  if (verdict.kind === 'refused') {
+    return {
+      path: clone,
+      branch: undefined,
+      changed: [],
+      unpushed: 0,
+      broken: refusalText(clone, verdict.scope, verdict.key),
+    };
+  }
   const [status, count] = await Promise.all([
-    run(clone, ['status', '--porcelain', '--untracked-files=no']),
+    run(clone, ['status', '--porcelain', SUBMODULE_WORD, '--untracked-files=no']),
     run(clone, ['rev-list', '--count', 'HEAD', '--not', '--remotes']),
   ]);
   if (status.failed || count.failed) return undefined;

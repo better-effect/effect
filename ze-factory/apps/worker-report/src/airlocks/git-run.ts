@@ -1,5 +1,6 @@
 import { causeOf, panic } from '@better-effect/kernel';
 import { HARDENED_WORDS, hardenedEnvironment } from '@better-effect/zf-git';
+import type { NetworkWords } from '@better-effect/zf-git';
 import type { GitRun } from '../model.ts';
 import { execAnswer } from './exec.ts';
 
@@ -8,9 +9,13 @@ export interface GitPin {
   readonly worktree: string;
 }
 
-export type GitRunOf = (base: Readonly<Record<string, string | undefined>>, pin?: GitPin) => GitRun;
+export type GitRunOf = (
+  base: Readonly<Record<string, string | undefined>>,
+  pin?: GitPin,
+  network?: NetworkWords,
+) => GitRun;
 
-export const gitRunOf: GitRunOf = (base, pin) => {
+export const gitRunOf: GitRunOf = (base, pin, network) => {
   const source = {
     PATH: process.env['PATH'],
     HOME: process.env['HOME'],
@@ -23,9 +28,7 @@ export const gitRunOf: GitRunOf = (base, pin) => {
       'git',
       ['-C', directory, ...HARDENED_WORDS, ...pinWords, ...args],
       undefined,
-      args[0] === 'ls-remote'
-        ? { ...hardenedEnvironment(source, { protocol: 'https' }), GIT_ALLOW_PROTOCOL: undefined }
-        : hardenedEnvironment(source),
+      hardenedEnvironment(source, network),
     );
     return answered.kind === 'ok' ? answered.value : panic(causeOf(answered));
   };

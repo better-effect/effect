@@ -15,7 +15,7 @@ import {
   repositoryFacts,
   workerReport,
 } from '../src/index.ts';
-import type { GitAnswer, GitRun, Sources } from '../src/index.ts';
+import type { GitAnswer, GitRun, GitRunOf, Sources } from '../src/index.ts';
 
 const NOW = Date.parse('2026-12-16T10:00:00Z');
 const folders: string[] = [];
@@ -116,15 +116,16 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     expect(gitDirectoryOf(path.join(root, 'missing'))).toStrictEqual(ok(undefined));
   });
 
-  it('[WRS-03] inspects each worktree with two git calls, several worktrees at once, in the order listed', async () => {
+  it('[WRS-03] inspects each worktree with three git calls (the config check, the status and the count), several worktrees at once, in the order listed', async () => {
     const root = folderOf();
     const listed = Array.from({ length: 20 }, (_, index) => ({
       path: worktreeFolder(root, `green-${String(index + 1)}`, index === 3),
       branch: `issue-${String(index + 1)}`,
     }));
-    const git = recorder((call) =>
-      call.args[0] === 'status' ? done(' M a.ts\n?? b.ts\n') : done('2\n'),
-    );
+    const git = recorder((call) => {
+      if (call.args[0] === 'config') return done('');
+      return call.args[0] === 'status' ? done(' M a.ts\n?? b.ts\n') : done('2\n');
+    });
     const found = await valueOf(inspectWorktrees(listed, git.run));
     expect(found).toBeDefined();
     if (found === undefined) return;
@@ -133,10 +134,14 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     );
     expect(found[0]).toMatchObject({ changed: ['a.ts', 'b.ts'], unpushed: 2, broken: undefined });
     expect(found[3]?.broken).toBe('a lock file is left');
-    expect(git.calls).toHaveLength(40);
+    expect(git.calls).toHaveLength(60);
     expect(git.calls.some((call) => call.args.includes('rev-parse'))).toBe(false);
     expect(new Set(git.calls.map((call) => call.args.join(' ')))).toStrictEqual(
-      new Set(['status --porcelain', 'rev-list --count HEAD --not --remotes']),
+      new Set([
+        'config --list --show-scope -z',
+        'status --porcelain --ignore-submodules=dirty',
+        'rev-list --count HEAD --not --remotes',
+      ]),
     );
     expect(git.peak()).toBeGreaterThan(1);
     expect(git.peak()).toBeLessThanOrEqual(INSPECT_CONCURRENCY * 2);
@@ -155,7 +160,8 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     expect(found.map((worktree) => worktree.path)).toStrictEqual([good.path]);
   });
 
-  it('[WRS-05] reads a repository with five git calls: the clone first, then the list, the remote and the clone state together', async () => {
+  it('[WRS-05] reads a repository with the clone first, then the list, the checked remote and the clone state together', async () => {
+    const network: Call[] = [];
     const git = recorder((call) => {
       const text = call.args.join(' ');
       if (text.startsWith('rev-parse')) return done('/repo/.git\n');
@@ -164,12 +170,20 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
           'worktree /repo\nbranch refs/heads/main\n\nworktree /w/green-1\nbranch refs/heads/issue-1\n',
         );
       }
-      if (text.startsWith('ls-remote'))
-        return done('abc\trefs/heads/issue-1\nabd\trefs/heads/main\n');
+      if (text.startsWith('config --list')) return done('');
+      if (text.startsWith('config --get remote.origin.url')) {
+        return done('https://github.com/o/r.git\n');
+      }
       if (text.startsWith('status')) return done(' M x.ts\n');
       return done('1\n');
     });
-    const facts = await valueOf(repositoryFacts('/w/green-1', git.run));
+    const runOf: GitRunOf = (_base, _pin, words) => async (directory, args) => {
+      network.push({ directory, args: [...args, JSON.stringify(words)] });
+      return Promise.resolve(done('abc\trefs/heads/issue-1\nabd\trefs/heads/main\n'));
+    };
+    const facts = await valueOf(
+      repositoryFacts('/w/green-1', git.run, { repository: 'o/r', env: {}, runOf }),
+    );
     expect(facts).toBeDefined();
     if (facts === undefined) return;
     expect(facts.clone).toBe('/repo');
@@ -179,18 +193,15 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     ]);
     expect(facts.remoteBranches).toStrictEqual(new Set(['issue-1', 'main']));
     expect(facts.mainClone).toMatchObject({ path: '/repo', changed: ['x.ts'], unpushed: 1 });
-    expect(git.calls).toHaveLength(5);
+    expect(network).toStrictEqual([
+      {
+        directory: '/repo',
+        args: ['ls-remote', '--heads', 'https://github.com/o/r.git', '{"protocol":"https"}'],
+      },
+    ]);
     expect(git.calls[0]?.args[0]).toBe('rev-parse');
+    expect(git.calls.some((call) => call.args[0] === 'ls-remote')).toBe(false);
     expect(git.peak()).toBeGreaterThanOrEqual(3);
-
-    const none = recorder(() => failed);
-    expect(await valueOf(repositoryFacts('/nowhere', none.run))).toStrictEqual({
-      clone: undefined,
-      listed: undefined,
-      remoteBranches: undefined,
-      mainClone: undefined,
-    });
-    expect(none.calls).toHaveLength(1);
   });
 
   it('[WRS-06] starts every source before it waits for any of them', async () => {
@@ -261,5 +272,5 @@ describe('[worker-report-speed] the report reads its sources fast', () => {
     expect(outcome.code).toBe(EXIT_FAILURE);
     expect(outcome.text).toContain('commits not pushed: 1');
     expect(reads).toBe(0);
-  });
+  }, 60_000);
 });

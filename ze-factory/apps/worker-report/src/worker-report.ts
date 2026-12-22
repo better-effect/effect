@@ -21,6 +21,7 @@ import { sessionDirectory } from './airlocks/session-files.ts';
 import { claims, pullsByIssue } from './airlocks/tracker.ts';
 import type { GhRead } from './airlocks/tracker.ts';
 import { costReport } from './cost-run.ts';
+import { configVerdictOf, refusalText } from './config-check.ts';
 import { inspectOne, topLevelOf } from './git-facts.ts';
 import { hardenedSelf } from './self-hardened.ts';
 import { directorFactsOf, directorHome, recordedIssues } from './director-rows.ts';
@@ -140,6 +141,16 @@ const selfCheck = (environment: Environment, options: Options): Op<Outcome> =>
     const root = await topLevelOf(environment.cwd, unpinned);
     if (root === undefined) {
       return { code: EXIT_FAILURE, text: `${LINE_PREFIX} not in a git worktree` };
+    }
+    const verdict = await configVerdictOf(root, unpinned);
+    if (verdict.kind === 'unreadable') {
+      return { code: EXIT_FAILURE, text: `${LINE_PREFIX} the worktree cannot be read` };
+    }
+    if (verdict.kind === 'refused') {
+      return {
+        code: EXIT_FAILURE,
+        text: `${LINE_PREFIX} ${refusalText(root, verdict.scope, verdict.key)}`,
+      };
     }
     const worktree = await ctx.use(
       inspectOne({ path: root, branch: undefined }, unpinned, trackedOnly),
@@ -283,7 +294,10 @@ export const gatherFacts = (options: Options, environment: Environment): Op<Fact
     const found = await ctx.use(
       readSources({
         tracker: trackerOf(environment),
-        repository: repositoryFacts(environment.cwd),
+        repository: repositoryFacts(environment.cwd, undefined, {
+          repository: options.repository,
+          env: environment.env,
+        }),
         processes: processesOf(),
         runs: runsOf(options, environment),
         sessions: sessionsOf(options, environment),

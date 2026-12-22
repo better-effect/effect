@@ -2,13 +2,9 @@ import { all } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { gitRun } from './airlocks/git-run.ts';
-import {
-  inspectMain,
-  inspectOne,
-  listedWorktrees,
-  mainCloneOf,
-  remoteBranchesOf,
-} from './git-facts.ts';
+import { inspectMain, inspectOne, listedWorktrees, mainCloneOf } from './git-facts.ts';
+import { remoteBranchesOf } from './remote-branches.ts';
+import type { RemoteInput } from './remote-branches.ts';
 import type { GitRun, ListedWorktree, RepositoryFacts, Worktree } from './model.ts';
 
 export const INSPECT_CONCURRENCY = 8;
@@ -28,7 +24,11 @@ export function inspectWorktrees(
   });
 }
 
-export function repositoryFacts(cwd: string, run: GitRun = gitRun): Op<RepositoryFacts> {
+export function repositoryFacts(
+  cwd: string,
+  run: GitRun = gitRun,
+  remote?: RemoteInput,
+): Op<RepositoryFacts> {
   return op('repository-facts')(async () => {
     const clone = await mainCloneOf(cwd, run);
     if (clone === undefined) {
@@ -36,7 +36,7 @@ export function repositoryFacts(cwd: string, run: GitRun = gitRun): Op<Repositor
     }
     const [listed, remoteBranches, mainClone] = await Promise.all([
       listedWorktrees(clone, run),
-      remoteBranchesOf(clone, run),
+      remote === undefined ? Promise.resolve(undefined) : remoteBranchesOf(clone, run, remote),
       inspectMain(clone, run),
     ]);
     return { clone, listed, remoteBranches, mainClone };
