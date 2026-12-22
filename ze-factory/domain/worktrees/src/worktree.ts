@@ -133,6 +133,23 @@ function failed(
   return { kind: 'failed', cause, detail, record };
 }
 
+interface CaughtUp {
+  readonly behindMain: number;
+  readonly catchUpRefused: string | undefined;
+}
+
+const CAUGHT_UP: CaughtUp = Object.freeze({ behindMain: 0, catchUpRefused: undefined });
+
+function catchUpOf(git: GitPort, path: string, base: string | undefined): Op<CaughtUp> {
+  return op('catch-up-to-main')(async (ctx) => {
+    if (base === undefined) return CAUGHT_UP;
+    const merged = await ctx.use(attemptGit(git.merge(path, base, 'ff-only')));
+    if (merged.ok && merged.value === 'merged') return CAUGHT_UP;
+    const behind = await ctx.use(attemptGit(git.countCommits(path, `HEAD..${base}`)));
+    return { behindMain: behind.ok ? behind.value : 0, catchUpRefused: base };
+  });
+}
+
 function reuseWorktree(
   git: GitPort,
   input: MakeInput,
@@ -155,9 +172,7 @@ function reuseWorktree(
     if (plan.resume?.fastForward !== undefined) {
       await ctx.use(attemptGit(git.merge(plan.path, plan.resume.fastForward, 'ff-only')));
     }
-    if (plan.catchUp !== undefined) {
-      await ctx.use(attemptGit(git.merge(plan.path, plan.catchUp, 'ff-only')));
-    }
+    const caught = await ctx.use(catchUpOf(git, plan.path, plan.catchUp));
     const head = await ctx.use(attemptGit(git.head(plan.path)));
     const resume =
       plan.resume === undefined ? undefined : await ctx.use(resumedAfterMerges(git, plan.resume));
@@ -167,6 +182,7 @@ function reuseWorktree(
       baseSha: head.ok ? head.value : '',
       note: resume?.note,
       ...(resume === undefined ? {} : { resumed: resume.text }),
+      ...caught,
     };
   });
 }
@@ -214,14 +230,12 @@ function addWorktree(
         return failed('worktree-add-failed', `fast-forward to ${plan.fastForward} refused`, record);
       }
     }
-    if (plan.catchUp !== undefined) {
-      await ctx.use(attemptGit(git.merge(path, plan.catchUp, 'ff-only')));
-    }
+    const caught = await ctx.use(catchUpOf(git, path, plan.catchUp));
     const head = await ctx.use(attemptGit(git.head(path)));
     if (!head.ok) return failed('worktree-add-failed', head.detail, record);
     const wrong = headProblem(plan, head.value);
     if (wrong !== undefined) return failed('worktree-add-failed', wrong, record);
-    return { kind: 'made', record, baseSha: head.value, note: plan.note };
+    return { kind: 'made', record, baseSha: head.value, note: plan.note, ...caught };
   });
 }
 

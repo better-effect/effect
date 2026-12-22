@@ -653,6 +653,7 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'addWorktree',
       'markWorktree',
       'merge',
+      'countCommits',
       'head',
     ]);
     expect(records).toStrictEqual(['red-12']);
@@ -748,5 +749,72 @@ describe('worktree: unit tests generated from this BDD description: Given the fa
       'takenNamesOf',
     ]);
     expect(new Set([...planned, ...done]).size).toBe(planned.length + done.length);
+  });
+
+  it('[ADWT-46] a catch-up to main that is refused gives the distance behind main and names the base, for a new and a reused worktree (invalid)', async () => {
+    const path = `${ROOT}/red-12`;
+    const input = {
+      plan: worktreePlan(facts({ remoteSha: SHA })),
+      runId: RUN,
+      instance: INSTANCE,
+      scratch: false,
+      record: () => recorded(),
+    };
+    const refusing = fakeGit({ merge: 'conflict', ranges: { [`${path} HEAD..origin/main`]: 2 } });
+    const made = valueOf(await run(makeWorktree(refusing, serialLock(), input)));
+    expect(made.kind === 'made' ? [made.behindMain, made.catchUpRefused] : made.kind).toStrictEqual(
+      [2, 'origin/main'],
+    );
+    expect(refusing.calls.map((call) => call.method)).toContain('countCommits');
+    const reused = valueOf(
+      await run(
+        makeWorktree(refusing, serialLock(), {
+          ...input,
+          plan: { kind: 'reuse', name: 'red-12', path, branch: null, catchUp: 'origin/main' },
+        }),
+      ),
+    );
+    expect(
+      reused.kind === 'made' ? [reused.behindMain, reused.catchUpRefused] : reused.kind,
+    ).toStrictEqual([2, 'origin/main']);
+  });
+
+  it('[ADWT-47] a catch-up that passes gives distance 0 and no refusal and counts nothing (valid)', async () => {
+    const git = fakeGit();
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts({ remoteSha: SHA })),
+          runId: RUN,
+          instance: INSTANCE,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'made' ? [made.behindMain, made.catchUpRefused] : made.kind).toStrictEqual(
+      [0, undefined],
+    );
+    expect(git.calls.map((call) => call.method)).not.toContain('countCommits');
+  });
+
+  it('[ADWT-48] a catch-up call that fails counts as refused, and a count that fails gives distance 0 (exceptional)', async () => {
+    const git = fakeGit();
+    git.failNext('merge', 'fatal: unable to read tree');
+    git.failNext('countCommits', 'fatal: bad revision');
+    const made = valueOf(
+      await run(
+        makeWorktree(git, serialLock(), {
+          plan: worktreePlan(facts({ remoteSha: SHA })),
+          runId: RUN,
+          instance: INSTANCE,
+          scratch: false,
+          record: () => recorded(),
+        }),
+      ),
+    );
+    expect(made.kind === 'made' ? [made.behindMain, made.catchUpRefused] : made.kind).toStrictEqual(
+      [0, 'origin/main'],
+    );
   });
 });

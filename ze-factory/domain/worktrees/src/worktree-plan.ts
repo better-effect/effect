@@ -79,6 +79,8 @@ export type WorktreeMade =
       readonly baseSha: string;
       readonly note: string | undefined;
       readonly resumed?: string;
+      readonly behindMain: number;
+      readonly catchUpRefused: string | undefined;
     }
   | {
       readonly kind: 'failed';
