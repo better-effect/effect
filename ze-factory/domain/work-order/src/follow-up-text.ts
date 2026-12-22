@@ -1,4 +1,4 @@
-import type { OrderInput, WorkOrder } from '@better-effect/zf-model';
+import type { GateFinding, OrderInput, WorkOrder } from '@better-effect/zf-model';
 
 export const SCRATCH_END_TEXT =
   'The agent-director removes a scratch worktree at the end of the run, and first saves any change in it as a patch in the run folder. It keeps the room of your slot for the next order.';
@@ -18,7 +18,12 @@ export type FollowUpCause =
           }
         | undefined;
     }
-  | { readonly kind: 'gate'; readonly gate: string; readonly log: string; readonly round: number }
+  | {
+      readonly kind: 'gate';
+      readonly gate: string;
+      readonly round: number;
+      readonly findings: readonly GateFinding[];
+    }
   | {
       readonly kind: 'refused';
       readonly lines: readonly string[];
@@ -56,6 +61,35 @@ function refusedPart(cause: Extract<FollowUpCause, { kind: 'refused' }>): readon
   return [`Your result was refused: ${cause.lines.join(' ')}`, done];
 }
 
+export const MAX_FINDINGS = 20;
+
+function findingPart(found: GateFinding): readonly string[] {
+  const logs =
+    found.logs.length === 0 ? '' : ` Logs: ${found.logs.map((log) => `\`${log}\``).join(', ')}.`;
+  const exit = found.exit === undefined ? [] : [`  ${found.exit}`];
+  const end = /[.!?:]$/u.test(found.what) ? '' : '.';
+  return [`- ${found.what}${end}${logs}`, ...exit];
+}
+
+export function gateExitsText(gate: string): string {
+  return `Your exits: change the tree and commit, or end with \`blocked\` and a cause that starts with \`gate not mine: ${gate}:\`, with the record of a blocked case. A result with no new commit gets the same failure back at once, with no gate run.`;
+}
+
+function gatePart(
+  order: WorkOrder,
+  cause: Extract<FollowUpCause, { kind: 'gate' }>,
+): readonly string[] {
+  const shown = cause.findings.slice(0, MAX_FINDINGS);
+  const more = cause.findings.length - shown.length;
+  return [
+    `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}).`,
+    ...shown.flatMap(findingPart),
+    ...(more > 0 ? [`and ${String(more)} more findings: read the logs`] : []),
+    gateExitsText(cause.gate),
+    'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
+  ];
+}
+
 function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
   switch (cause.kind) {
     case 'inputs':
@@ -63,10 +97,7 @@ function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
     case 'refused':
       return refusedPart(cause);
     case 'gate':
-      return [
-        `The gate \`${cause.gate}\` failed after your result (round ${String(cause.round)} of ${String(order.limits.gateRounds)}). Its log is \`${cause.log}\`. Repair the cause in your worktree.`,
-        'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
-      ];
+      return gatePart(order, cause);
     default:
       return cause satisfies never;
   }

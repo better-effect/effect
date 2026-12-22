@@ -9,6 +9,7 @@ import type {
   RunRecord,
 } from '@better-effect/zf-model';
 import type { RunFiles } from '@better-effect/zf-state';
+import type { FollowUpCause } from './follow-up-text.ts';
 import { writeFollowUp } from './work-order.ts';
 
 export interface RoundFollowUp {
@@ -19,23 +20,25 @@ export interface RoundFollowUp {
   readonly gate?: RoundGate;
 }
 
+function causeOf(run: RunRecord, input: RoundFollowUp): FollowUpCause {
+  if (input.kind === 'refused') {
+    return { kind: 'refused', lines: input.lines, effectsDone: input.effectsDone };
+  }
+  const findings = input.gate?.findings ?? [
+    { what: input.lines.join(' '), logs: input.files.map((file) => file.path), exit: undefined },
+  ];
+  return { kind: 'gate', gate: input.gate?.name ?? 'gate', round: run.gateRounds, findings };
+}
+
 export function writeRoundFollowUp(
   files: RunFiles,
   order: WorkOrder,
   run: RunRecord,
   input: RoundFollowUp,
 ): Op<FollowUp, StateError> {
-  const cause =
-    input.kind === 'refused'
-      ? ({ kind: 'refused', lines: input.lines, effectsDone: input.effectsDone } as const)
-      : ({
-          kind: 'gate',
-          gate: input.lines[0] ?? 'gate',
-          log: input.files[0]?.path ?? '',
-          round: run.gateRounds,
-        } as const);
+  const cause = causeOf(run, input);
   return map(writeFollowUp(files, order, cause), (made): FollowUp => ({
-    kind: 'gate',
+    kind: input.kind,
     runId: run.runId,
     round: made.k,
     file: made.path,

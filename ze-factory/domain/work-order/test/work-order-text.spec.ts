@@ -173,20 +173,62 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(text).toContain('Go on from where you stopped.');
   });
 
-  it('[ADWX-09] a follow-up of a gate names the gate, the log and the round', () => {
+  it('[ADWX-09] a follow-up of a gate names the gate and the round once, each finding with its logs and its exit, and the exits of the model (valid)', () => {
     const text = renderFollowUp(sampleOrder(), 3, {
       kind: 'gate',
-      gate: 'lint',
-      log: '/run/logs/gate-1.log',
+      gate: 'preflight',
       round: 1,
+      findings: [
+        {
+          what: 'the group build-lint failed',
+          logs: ['/run/logs/gate-1.log', '/a.log'],
+          exit: undefined,
+        },
+        {
+          what: 'the task tools:pr-size failed',
+          logs: ['/b.log'],
+          exit: 'Hand the item back to plan.',
+        },
+      ],
     });
+    expect(text).toContain('The gate `preflight` failed after your result (round 1 of 3).');
+    expect(text.split('The gate `preflight` failed')).toHaveLength(2);
     expect(text).toContain(
-      'The gate `lint` failed after your result (round 1 of 3). Its log is `/run/logs/gate-1.log`.',
+      '- the group build-lint failed. Logs: `/run/logs/gate-1.log`, `/a.log`.\n- the task tools:pr-size failed. Logs: `/b.log`.\n  Hand the item back to plan.',
     );
     expect(text).toContain(
       'No effect of your result is done, because the gates run before the first effect. Keep each effect in the result that you write again.',
     );
     expect(text).toContain('result-2.json');
+  });
+
+  it('[ADWX-29] a follow-up of a gate with 25 findings lists 20 and says how many more (exceptional)', () => {
+    const findings = Array.from({ length: 25 }, (_, at) => ({
+      what: `finding ${String(at)}`,
+      logs: [],
+      exit: undefined,
+    }));
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'gate',
+      gate: 'preflight',
+      round: 1,
+      findings,
+    });
+    expect(text).toContain('- finding 19.');
+    expect(text).not.toContain('- finding 20.');
+    expect(text).toContain('and 5 more findings: read the logs');
+  });
+
+  it('[ADWX-39] a follow-up of a gate names the two exits of the model: a new commit, or blocked with a cause that starts with gate not mine (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'gate',
+      gate: 'clean-room',
+      round: 2,
+      findings: [],
+    });
+    expect(text).toContain(
+      'Your exits: change the tree and commit, or end with `blocked` and a cause that starts with `gate not mine: clean-room:`, with the record of a blocked case. A result with no new commit gets the same failure back at once, with no gate run.',
+    );
   });
 
   it('[ADWX-11] a follow-up of a refusal names each reason, says which effects stay done and must come first again, and does not call it a gate', () => {

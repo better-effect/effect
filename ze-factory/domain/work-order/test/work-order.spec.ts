@@ -380,7 +380,7 @@ describe('work-order: unit tests generated from this BDD description: Given a cl
     b.files.texts.set(`${SAMPLE_RUN_DIR}/result.json`, '{"runId":"r"}');
     const written = valueOf(
       await run(
-        writeFollowUp(b.files, out.order, { kind: 'gate', gate: 'lint', log: 'l', round: 1 }),
+        writeFollowUp(b.files, out.order, { kind: 'gate', gate: 'lint', round: 1, findings: [] }),
       ),
     );
     expect(written).toStrictEqual({ k: 3, path: `${SAMPLE_RUN_DIR}/work-order-3.md` });
