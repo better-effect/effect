@@ -223,6 +223,10 @@ function routed(routes: Routes = {}): Handler {
   };
 }
 
+function marked(): Record<string, string> {
+  return { ...limits(), 'x-factory-board': 'unreachable' };
+}
+
 function depsOf(fetch: FetchLike, now: number = NOW): ReadDeps {
   return { fetch, now: () => now, apiRoot: API };
 }
@@ -287,7 +291,7 @@ function failureOf(memory: ReaderMemory): ReadFailure | undefined {
   return memory.status.failure;
 }
 
-describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, an api root, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with no Authorization header, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); a hidden tab sends no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link outside the api root is not followed and every call goes under the api root (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps all the old data (FBR-13); a 403 is a limit only with retry-after or with no remaining requests and retry-after wins over the reset, any other 403 is an http failure (FBR-15); a GraphQL answer with data and an error on an issue alias is a success with that issue unknown, and a GraphQL error of type RATE_LIMITED is a limit failure (FBR-16); the query asks the issues of every worker row and the total of open pulls (FBR-17); an issue url that does not end in a positive integer fails the read as an answer (FBR-18); every request sets redirect to error (FBR-19); the comment pages stop at the cap with no failure (FBR-20); the first read asks the issue of a Closes line of a pull with no closing issue in one more GraphQL call, asks nothing more when the issue is asked already, and fails the read when that call fails (FBR-21); with the own api root every call and every next link is under that root (FBR-22); a 502 from the own server is a network failure that keeps the data (FBR-23)', () => {
+describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, an api root, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with no Authorization header, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); a hidden tab sends no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link outside the api root is not followed and every call goes under the api root (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps all the old data (FBR-13); a 403 is a limit only with retry-after or with no remaining requests and retry-after wins over the reset, any other 403 is an http failure (FBR-15); a GraphQL answer with data and an error on an issue alias is a success with that issue unknown, and a GraphQL error of type RATE_LIMITED is a limit failure (FBR-16); the query asks the issues of every worker row and the total of open pulls (FBR-17); an issue url that does not end in a positive integer fails the read as an answer (FBR-18); every request sets redirect to error (FBR-19); the comment pages stop at the cap with no failure (FBR-20); the first read asks the issue of a Closes line of a pull with no closing issue in one more GraphQL call, asks nothing more when the issue is asked already, and fails the read when that call fails (FBR-21); with the own api root every call and every next link is under that root (FBR-22); a 502 that the own server marks is a network failure that keeps the data and a 502 with no mark is an http failure (FBR-23)', () => {
   it('[FBR-01] the first read sends the paged repository comments with since of 24 hours, the sweep log comments with since of 7 days and one GraphQL call, each with no Authorization header, and keeps all the answers in the memory (valid)', async () => {
     const link = `<${API}/repositories/1/issues/comments?page=2>; rel="next", <${API}/repositories/1/issues/comments?page=5>; rel="last"`;
     const { fetch, calls } = fakeFetch(
@@ -348,7 +352,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
       issues: [{ number: 385, title: 'title of #385', labels: ['stage:red'] }],
       sweepLog: 3050,
       questionsWaiting: 4,
-      pullsTotal: undefined,
+      pullsTotal: 1,
       etag: { url: calls.at(0)?.url, etag: 'W/"abc"' },
       lastFullAt: NOW,
       status: {
@@ -943,7 +947,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(failureOf(retried)).toStrictEqual({ kind: 'limit', status: 200, resetAt: NOW + 45_000 });
   });
 
-  it('[FBR-17] the GraphQL query asks one issue alias for the issue of the newest marker and of the newest TRACE of every worker, also for an expired claim and for an idle worker, and reads the total count of the open pulls into the memory (valid and exceptional)', async () => {
+  it('[FBR-17] the GraphQL query asks one issue alias for the issue of the newest marker and of the newest TRACE of every worker, also for an expired claim and for an idle worker, and reads the total count of the open pulls into the memory, and an answer with no total gives the number of the listed pulls, so that the total is unknown only before the first read (valid and exceptional)', async () => {
     const expired = {
       ...make(
         21,
@@ -990,7 +994,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(next.issues.map((issue) => issue.number)).toStrictEqual([500, 601]);
     expect(next.pullsTotal).toBe(130);
     const noTotal = await readOnce(depsOf(fakeFetch(routed()).fetch), EMPTY_MEMORY);
-    expect(noTotal.pullsTotal).toBeUndefined();
+    expect(noTotal.pullsTotal).toBe(noTotal.pulls.length);
   });
 
   it('[FBR-18] an issue url that is empty, ends in a slash, is zero, is negative, is no integer or has a sign or an exponent fails the read as an answer and keeps the data, while a positive integer is read (invalid and exceptional)', async () => {
@@ -1179,16 +1183,16 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(memory.comments.map((item) => item.id)).toStrictEqual([1, 3]);
   });
 
-  it('[FBR-23] a 502 from the own server is a network failure with a message, for the comments and for GraphQL, and the read keeps the data (exceptional)', async () => {
+  it('[FBR-23] a 502 that the own server marks with x-factory-board unreachable is a network failure with a message, for the comments and for GraphQL, and the read keeps the data, while a 502 with no mark or another mark, which GitHub itself can send, is an http failure 502 (exceptional)', async () => {
     const memory = held();
     const comments = await readOnce(
-      depsOf(fakeFetch(routed({ repo: () => json({}, limits(), 502) })).fetch),
+      depsOf(fakeFetch(routed({ repo: () => json({}, marked(), 502) })).fetch),
       memory,
     );
     expect(failureOf(comments)).toStrictEqual({ kind: 'network', message: 'github not reachable' });
     expect(comments.comments).toStrictEqual([C1, C2]);
     const graph = await readOnce(
-      depsOf(fakeFetch(routed({ graphql: () => json({}, limits(), 502) })).fetch),
+      depsOf(fakeFetch(routed({ graphql: () => json({}, marked(), 502) })).fetch),
       memory,
     );
     expect(failureOf(graph)).toStrictEqual({ kind: 'network', message: 'github not reachable' });
@@ -1201,5 +1205,16 @@ describe('factory board reader: unit tests generated from this BDD description: 
         ),
       ),
     ).toStrictEqual({ kind: 'http', status: 503 });
+    for (const [name, headers] of [
+      ['no mark', limits()],
+      ['another mark', { ...limits(), 'x-factory-board': 'other' }],
+    ] as const) {
+      const bad = await readOnce(
+        depsOf(fakeFetch(routed({ repo: () => json({}, headers, 502) })).fetch),
+        memory,
+      );
+      expect(failureOf(bad), name).toStrictEqual({ kind: 'http', status: 502 });
+      expect(bad.comments, name).toStrictEqual([C1, C2]);
+    }
   });
 });

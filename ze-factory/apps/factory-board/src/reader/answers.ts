@@ -185,6 +185,11 @@ export function storedComments(value: unknown): readonly BoardComment[] {
   return isArray(value) ? value.flatMap((item) => storedOf(item) ?? []) : [];
 }
 
+export function storedTime(value: unknown, key: string): number | undefined {
+  const found = isRecord(value) ? value[key] : undefined;
+  return isNumber(found) ? found : undefined;
+}
+
 export function rateLimited(value: unknown): boolean {
   const errors = at(value, ['errors'], isArray) ?? [];
   return errors.some((error) => textOf(error, 'type') === RATE_LIMITED);

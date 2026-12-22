@@ -972,6 +972,9 @@ importers:
 
   ze-factory/apps/factory-board:
     dependencies:
+      '@better-effect/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
       '@better-effect/kernel':
         specifier: workspace:*
         version: link:../../../packages/kernel

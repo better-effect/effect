@@ -8,7 +8,7 @@ import { renderRunners, statusBadge } from './runners.ts';
 import { renderEvents, renderJobs, renderPulls, renderTotals } from './tables.ts';
 
 const POLICY =
-  "default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'";
+  "default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src data:; form-action 'none'; base-uri 'none'";
 
 function causeText(failure: ReadFailure): string {
   switch (failure.kind) {
@@ -53,7 +53,8 @@ function skippedLink(head: BoardHead): string {
 
 function countLine(head: BoardHead): string {
   const questions = head.questionsWaiting === undefined ? 'unknown' : String(head.questionsWaiting);
-  return `runners ${String(head.runnersLive)} live · slots ${String(head.slotsWork)} work, ${String(head.slotsIdle)} idle, ${String(head.slotsExpired)} expired · open PRs ${String(head.openPulls)} · questions waiting ${questions}${skippedLink(head)}`;
+  const pulls = head.openPulls === undefined ? 'unknown' : String(head.openPulls);
+  return `runners ${String(head.runnersLive)} live · slots ${String(head.slotsWork)} work, ${String(head.slotsIdle)} idle, ${String(head.slotsExpired)} expired · open PRs ${pulls} · questions waiting ${questions}${skippedLink(head)}`;
 }
 
 function option(login: string, text: string): string {
@@ -98,5 +99,5 @@ export function renderFailure(message: string): string {
 }
 
 export function pageHTML(): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ze-factory board</title><link rel="stylesheet" href="board.css"></head><body><main id="board"></main><script type="module" src="board.js"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ze-factory board</title><link rel="icon" href="data:,"><link rel="stylesheet" href="board.css"></head><body><main id="board"></main><script type="module" src="board.js"></script></body></html>`;
 }

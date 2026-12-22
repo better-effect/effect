@@ -28,3 +28,6 @@ export const EVENT_LIMIT = 50;
 export const HEAD_LENGTH = 7;
 export const API_PREFIX = '/api';
 export const PROXY_BODY_MAX = 65_536;
+export const UPSTREAM_TIMEOUT_MS = 20_000;
+export const UNREACHABLE_HEADER = 'x-factory-board';
+export const UNREACHABLE_VALUE = 'unreachable';

@@ -34,6 +34,7 @@ export interface HostEvent {
 
 export interface HostRegion extends HostNode {
   innerHTML: string;
+  focus: () => void;
   querySelector: (selector: string) => unknown;
   querySelectorAll: (selector: string) => ArrayLike<HostCell>;
   addEventListener: (type: string, listener: (event: HostEvent) => void) => void;
@@ -49,6 +50,7 @@ export interface BoardHost {
     querySelector: (selector: string) => unknown;
     readonly body: HostRegion;
     readonly visibilityState: string;
+    readonly activeElement: unknown;
     addEventListener: (type: string, listener: () => void) => unknown;
   };
   readonly location: {
@@ -104,7 +106,14 @@ export function startBoard(
         const data = root.querySelector('#data');
         if (!(data instanceof host.HTMLElement)) return;
         const offsets = Array.from(data.querySelectorAll('.scroll'), (cell) => cell.scrollLeft);
+        const active = host.document.activeElement;
+        const focused =
+          active instanceof host.HTMLElement && active.id.startsWith(SORT_PREFIX)
+            ? active.id
+            : undefined;
         data.innerHTML = html;
+        const again = focused === undefined ? undefined : data.querySelector(`#${focused}`);
+        if (again instanceof host.HTMLElement) again.focus();
         for (const [index, cell] of Array.from(data.querySelectorAll('.scroll')).entries()) {
           cell.scrollLeft = offsets[index] ?? 0;
         }

@@ -1,8 +1,9 @@
 import { BOARD_CONFIG, POLL_MS } from '../config.ts';
+import { timeOf } from '../model/order.ts';
 import { mergeComments } from './answers.ts';
 import { delayAfter } from './policy.ts';
 import { readOnce } from './requests.ts';
-import type { CommentStore, PollDeps, ReaderMemory } from './types.ts';
+import type { CommentStore, PollDeps, ReaderMemory, StoredBoard } from './types.ts';
 
 export const EMPTY_MEMORY: ReaderMemory = Object.freeze({
   comments: Object.freeze([]),
@@ -21,19 +22,32 @@ export const EMPTY_MEMORY: ReaderMemory = Object.freeze({
   }),
 });
 
+export const EMPTY_STORED: StoredBoard = Object.freeze({
+  comments: Object.freeze([]),
+  lastFullAt: undefined,
+  lastOkAt: undefined,
+});
+
 export const NO_STORE: CommentStore = Object.freeze({
-  load: async () => await Promise.resolve([]),
+  load: async () => await Promise.resolve(EMPTY_STORED),
   save: async () => {
     await Promise.resolve();
   },
 });
 
+function pastTime(time: number | undefined, now: number): number | undefined {
+  return time !== undefined && time <= now ? time : undefined;
+}
+
 async function restored(deps: PollDeps): Promise<ReaderMemory> {
   const loaded = await deps.store.load();
   const now = deps.now();
-  const comments = mergeComments([], loaded, EMPTY_MEMORY.sweepLog, now);
+  const comments = mergeComments([], loaded.comments, EMPTY_MEMORY.sweepLog, now);
   if (comments.length === 0) return EMPTY_MEMORY;
-  const memory = { ...EMPTY_MEMORY, comments, lastFullAt: now };
+  const stale = timeOf(comments.at(-1)?.updatedAt ?? '') < now - BOARD_CONFIG.storeWindowMs;
+  const lastFullAt = stale ? undefined : pastTime(loaded.lastFullAt, now);
+  const status = { ...EMPTY_MEMORY.status, lastOkAt: pastTime(loaded.lastOkAt, now) };
+  const memory = { ...EMPTY_MEMORY, comments, lastFullAt, status };
   deps.publish(memory);
   return memory;
 }
@@ -46,7 +60,10 @@ export async function runPolling(deps: PollDeps): Promise<void> {
     } else {
       memory = await readOnce({ fetch: deps.fetch, now: deps.now, apiRoot: deps.apiRoot }, memory);
       deps.publish(memory);
-      if (memory.status.failure === undefined) await deps.store.save(memory.comments);
+      if (memory.status.failure === undefined) {
+        const { comments, lastFullAt, status } = memory;
+        await deps.store.save({ comments, lastFullAt, lastOkAt: status.lastOkAt });
+      }
       await deps.wait(delayAfter(memory, deps.now()));
     }
   }

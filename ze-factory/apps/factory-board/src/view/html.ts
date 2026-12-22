@@ -1,3 +1,4 @@
+export { digits } from '../model/digits.ts';
 const GITHUB_ORIGIN = 'https://github.com/';
 const SECOND_MS = 1000;
 const MINUTE_S = 60;
@@ -86,10 +87,6 @@ export function untilAt(time: number, now: number): string {
 
 export function clip(text: string): string {
   return `<span class="clip" title="${escapeHTML(text)}">${escapeHTML(text)}</span>`;
-}
-
-export function digits(count: number): string {
-  return count.toLocaleString('en-US').replaceAll(',', ' ');
 }
 
 function clock(at: string | number, end: number): string {

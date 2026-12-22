@@ -56,7 +56,16 @@ function inputOf(
   pulls: readonly PullFacts[] = [],
   questionsWaiting: number | undefined = 4,
 ): BoardInput {
-  return { comments, pulls, issues: [], sweepLog: SWEEP_LOG, questionsWaiting, now: NOW };
+  const pullsTotal = pulls.length;
+  return {
+    comments,
+    pulls,
+    issues: [],
+    sweepLog: SWEEP_LOG,
+    questionsWaiting,
+    pullsTotal,
+    now: NOW,
+  };
 }
 
 const START_THREE = comment(
@@ -362,9 +371,18 @@ describe('factory board state and filter: unit tests generated from this BDD des
     ]);
   });
 
-  it('[FBM-30] the open pulls of the head are the pullsTotal of the input when it is given and higher than the listed pulls, and the number of the listed pulls when it is not given (valid and exceptional)', () => {
+  it('[FBM-30] the open pulls of the head are the pullsTotal of the input when it is given and higher than the listed pulls, and unknown when it is not given, because no read of the pull requests has happened (valid and exceptional)', () => {
     const listed = [pull(1, 'valorkin'), pull(2, 'alice')];
     expect(factoryBoardState(inputOf([], listed)).head.openPulls).toBe(2);
+    const unread: BoardInput = {
+      comments: [],
+      pulls: listed,
+      issues: [],
+      sweepLog: SWEEP_LOG,
+      questionsWaiting: 4,
+      now: NOW,
+    };
+    expect(factoryBoardState(unread).head.openPulls).toBeUndefined();
     expect(factoryBoardState({ ...inputOf([], listed), pullsTotal: 130 }).head.openPulls).toBe(130);
     expect(factoryBoardState({ ...inputOf([], listed), pullsTotal: 2 }).head.openPulls).toBe(2);
   });

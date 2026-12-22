@@ -372,7 +372,7 @@ describe('factory board totals, jobs and events: unit tests generated from this 
         worker: 'valorkin/mac/hd-worker-4',
         kind: 'TRACE',
         issue: 3060,
-        fields: 'handed-off · off-path 0 · 8447424 tokens',
+        fields: 'handed-off · off-path 0 · 8 447 424 tokens',
         url: urlOf(102, 3060),
       },
       {

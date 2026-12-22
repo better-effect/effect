@@ -159,7 +159,7 @@ export interface BoardHead {
   readonly slotsWork: number;
   readonly slotsIdle: number;
   readonly slotsExpired: number;
-  readonly openPulls: number;
+  readonly openPulls: number | undefined;
   readonly questionsWaiting: number | undefined;
   readonly skipped: number;
   readonly firstSkippedURL: string | undefined;

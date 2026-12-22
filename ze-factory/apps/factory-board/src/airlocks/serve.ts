@@ -1,17 +1,18 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import process, { argv, env } from 'node:process';
 import { promisify } from 'node:util';
-import { airlock, airlockSync, runMain } from '@better-effect/kernel';
+import { airlock, airlockSync, causeOf, runMain } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { PROXY_BODY_MAX } from '../config.ts';
+import { PROXY_BODY_MAX, UPSTREAM_TIMEOUT_MS } from '../config.ts';
 import { STATIC_ROUTES, startProxy } from '../server/proxy.ts';
 import type { ProxyRequest } from '../server/proxy.ts';
 import { BoardError } from './board-error.ts';
+import { timedExchange } from './upstream.ts';
 
 interface ReadBody {
   readonly text: string;
@@ -31,7 +32,10 @@ function ghToken(): Op<string, BoardError> {
   });
   return reader(async (signal) => {
     const runFile = promisify(execFile);
-    const { stdout } = await runFile('gh', ['auth', 'token'], { timeout: GH_TIMEOUT_MS, signal });
+    const { stdout } = await runFile('gh', ['auth', 'token', '--hostname', 'github.com'], {
+      timeout: GH_TIMEOUT_MS,
+      signal,
+    });
     return stdout;
   });
 }
@@ -56,7 +60,11 @@ function serveBoard(folder: string, rawPort: string | undefined): Op<string, Boa
       ),
     );
     const proxy = await startProxy({
-      fetch: globalThis.fetch,
+      fetch: async (url, init) => {
+        const result = await timedExchange(globalThis.fetch, UPSTREAM_TIMEOUT_MS, url, init)({});
+        if (result.kind === 'ok') return result.value;
+        return Promise.reject(new BoardError({ message: errorMessage(causeOf(result)) }));
+      },
       token: async () => ghToken()({}),
       files,
       port: () => bound,
@@ -106,26 +114,22 @@ function serveBoard(folder: string, rawPort: string | undefined): Op<string, Boa
         tooLarge: body.tooLarge,
       };
     };
-    const pending = new Map<number, Promise<void>>();
-    let next = 0;
-    const server = createServer((request, response) => {
-      next += 1;
-      const id = next;
+    const answer = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
       const answering = serving(async () => {
         const reply = await proxy.handle(await requestOf(request));
         response.writeHead(reply.status, reply.headers);
         response.end(reply.body);
       });
-      const finished = (async (): Promise<void> => {
-        const result = await answering({}, { signal });
-        if (result.kind !== 'ok') response.destroy();
-        pending.delete(id);
-      })();
-      pending.set(id, finished);
-    });
-    server.on('error', (error) => {
-      console.error(`factory board: ${errorMessage(error)}`);
-      process.exitCode = FAILED;
+      const result = await answering({}, { signal });
+      if (result.kind !== 'ok') response.destroy();
+    };
+    const inflight = new Set<Promise<void>>();
+    const server = createServer((request, response) => {
+      const running = answer(request, response);
+      inflight.add(running);
+      response.once('close', () => {
+        inflight.delete(running);
+      });
     });
     bound = await new Promise<number>((resolve, reject) => {
       server.once('error', reject);
@@ -133,6 +137,10 @@ function serveBoard(folder: string, rawPort: string | undefined): Op<string, Boa
         const address = server.address();
         resolve(typeof address === 'object' && address !== null ? address.port : requested);
       });
+    });
+    server.on('error', (error) => {
+      console.error(`factory board: ${errorMessage(error)}`);
+      process.exitCode = FAILED;
     });
     return `${BASE}:${String(bound)}/`;
   });

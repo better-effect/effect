@@ -1,6 +1,7 @@
 import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import { DAY_MS, EVENT_LIMIT } from '../config.ts';
+import { digits } from './digits.ts';
 import { timeOf } from './order.ts';
 import type { BoardComment, BoardEvent, BoardEventKind, MarkedComment } from './types.ts';
 
@@ -22,7 +23,7 @@ function describeMarker(marker: ParsedMarker): Described {
       fields: `${marker.stage} · ${marker.reason}`,
     };
   }
-  const tokens = `${String(marker.tokens)} tokens`;
+  const tokens = `${typeof marker.tokens === 'number' ? digits(marker.tokens) : marker.tokens} tokens`;
   const fields = `${marker.outcome} · off-path ${String(marker.offPath)} · ${tokens}`;
   return { kind: 'TRACE', worker: marker.worker, fields };
 }

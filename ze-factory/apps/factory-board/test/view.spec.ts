@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
-import { pullViewOf } from '../src/index.ts';
+import { factoryBoardState, pullViewOf } from '../src/index.ts';
 import type {
+  BoardComment,
   BoardEvent,
   FactoryBoardState,
   JobRow,
@@ -360,7 +361,7 @@ function sortHead(key: string, label: string, mark = ''): string {
   return `<th><button type="button" id="sort-${key}" class="sort">${label}${mark}</button></th>`;
 }
 
-describe('factory board view: unit tests generated from this BDD description: Given a board state, the status of the last read and an input clock, When the board is rendered to HTML text, Then the head shows LIVE with the age of the read, the countdown, the limit and the counts (FBV-01); STALE and ERROR show the cause in one line (FBV-02); the runner cards show the status word and class, the links, the lease countdown and the run time (FBV-03); the jobs, PR, totals and events tables show their cells (FBV-04); the shell has the three lists and no token form and no forget button (FBV-05); text from GitHub is escaped and a link outside GitHub becomes # (FBV-06); the page has the content security policy that allows only its own address, the style sheet and the module script (FBV-07); the countdown, age, duration and number texts are exact (FBV-08); every text field of the runners, rows, pulls, totals and events is escaped one by one (FBV-09); a negative countdown with hours, a lease of a day or more, an invalid date, a next read in the past and a link outside GitHub are exact (FBV-10); a long title is clipped with the full title in an escaped attribute, and the failure page shows an escaped message (FBV-11); an IDLE row shows the time of its last run and no time when it has none (FBV-12); the run and the last lease of a job link to the lease comment, a link outside GitHub becomes # and a job with no url is plain text (FBV-13); the PR table shows the sortable heads, the active mark, only the rows of the view and an escaped value (FBV-14)', () => {
+describe('factory board view: unit tests generated from this BDD description: Given a board state, the status of the last read and an input clock, When the board is rendered to HTML text, Then the head shows LIVE with the age of the read, the countdown, the limit and the counts (FBV-01); STALE and ERROR show the cause in one line (FBV-02); the runner cards show the status word and class, the links, the lease countdown and the run time (FBV-03); the jobs, PR, totals and events tables show their cells (FBV-04); the shell has the three lists and no token form and no forget button (FBV-05); text from GitHub is escaped and a link outside GitHub becomes # (FBV-06); the page has the content security policy that allows only its own address, the style sheet and the module script (FBV-07); the countdown, age, duration and number texts are exact (FBV-08); every text field of the runners, rows, pulls, totals and events is escaped one by one (FBV-09); a negative countdown with hours, a lease of a day or more, an invalid date, a next read in the past and a link outside GitHub are exact (FBV-10); a long title is clipped with the full title in an escaped attribute, and the failure page shows an escaped message (FBV-11); an IDLE row shows the time of its last run and no time when it has none (FBV-12); the run and the last lease of a job link to the lease comment, a link outside GitHub becomes # and a job with no url is plain text (FBV-13); the PR table shows the sortable heads, the active mark, only the rows of the view and an escaped value (FBV-14); the events show the token count with the thousands separator of the page (FBV-15)', () => {
   it('[FBV-01] the LIVE head shows the status word, the age of the read, the countdown to the next read, the limit, the counts, the link to the first comment that was not read and the contributor, stage and author lists, and no cause line (valid)', () => {
     const html = board();
     expect(renderShell()).toContain('<h1>ze-factory · better-effect/effect</h1>');
@@ -389,7 +390,11 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     const one = board({ ...STATE, head: { ...STATE.head, skipped: 1 } });
     expect(one).toContain(`<a href="${urlOf(7, 384)}">1 comment not read</a>`);
     const bare = board(EMPTY_STATE, { ...LIVE, limit: undefined });
+    expect(bare).toContain('open PRs 0');
     expect(bare).toContain('questions waiting unknown');
+    const unread = board({ ...STATE, head: { ...STATE.head, openPulls: undefined } });
+    expect(unread).toContain('open PRs unknown');
+    expect(unread).not.toContain('open PRs 0');
     expect(bare).not.toContain('not read');
     expect(bare).not.toContain('/ 5 000');
   });
@@ -578,13 +583,14 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(html).not.toContain('javascript:');
   });
 
-  it('[FBV-07] the page holds the charset, the content security policy, the style sheet link, the board root and the module script with no inline style, and the style sheet has a dark scheme, a scrolling table and a class for each status (valid)', () => {
+  it('[FBV-07] the page holds the charset, the content security policy with img-src data: as its only image source, the empty icon link so that the browser asks for no favicon, the style sheet link, the board root and the module script with no inline style, and the style sheet has a dark scheme, a scrolling table and a class for each status (valid)', () => {
     const html = pageHTML();
     expect(html).toContain('<!doctype html>');
     expect(html).toContain('<meta charset="utf-8">');
     expect(html).toContain(
-      `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'">`,
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src data:; form-action 'none'; base-uri 'none'">`,
     );
+    expect(html).toContain('<link rel="icon" href="data:,">');
     expect(html).toContain('<link rel="stylesheet" href="board.css">');
     expect(html).toContain('<main id="board"></main>');
     expect(html).toContain('<script type="module" src="board.js"></script>');
@@ -894,5 +900,33 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(none).toContain('<h2>OPEN PRS (0)</h2>');
     expect(none).toContain('<tbody></tbody>');
     expect(board(STATE, LIVE, view({ author: 'valorkin' }))).toContain('<h2>OPEN PRS (1)</h2>');
+  });
+
+  it('[FBV-15] the TRACE events show the token count with the thousands separator of the page, a count under 1000 and an unknown count stay plain (valid and exceptional)', () => {
+    const trace = (id: number, tokens: string): BoardComment => ({
+      id,
+      issue: 3060,
+      author: 'valorkin',
+      createdAt: '2026-12-21T18:24:55Z',
+      updatedAt: '2026-12-21T18:24:55Z',
+      url: urlOf(id, 3060),
+      body: `TRACE worker=valorkin/mac/hd-worker-4 model=gpt-6-luna run=valorkin/mac/hd-worker-4@20261221T160133Z outcome=handed-off off-path=0 tokens=${tokens} cost=0\nread: \nself-check: clean`,
+    });
+    const html = (tokens: string): string => {
+      const input = {
+        comments: [trace(102, tokens)],
+        pulls: [],
+        issues: [],
+        sweepLog: 3050,
+        questionsWaiting: undefined,
+        now: NOW,
+      };
+      return board(factoryBoardState(input));
+    };
+    expect(html('8447424')).toContain('<td>handed-off · off-path 0 · 8 447 424 tokens</td>');
+    expect(html('8447424')).not.toContain('8447424');
+    expect(html('1000')).toContain('· 1 000 tokens</td>');
+    expect(html('999')).toContain('· 999 tokens</td>');
+    expect(html('unknown')).toContain('· unknown tokens</td>');
   });
 });

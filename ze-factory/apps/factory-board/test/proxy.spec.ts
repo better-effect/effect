@@ -147,7 +147,7 @@ async function expectRefused(rig: Rig, asked: ProxyRequest, status = 403): Promi
   expect(rig.reads(), asked.target).toBe(1);
 }
 
-describe('factory board gh proxy: unit tests generated from this BDD description: Given a fake gh that gives a token, a fake upstream fetch that records its calls, a map of the static files and the port 4180, When the proxy starts and handles requests that come from the page or from another page, Then a GET of the comments of the repository is sent on to GitHub with the token of gh, the headers of the answer on the list are given back and the others are dropped (PRX-01); the comments of one issue, an Origin of the board and a dot segment that stays inside the allowed path are accepted (PRX-02); a GraphQL query is sent on with a rebuilt body and no query string (PRX-03); the Link header is rewritten to the own address of the board and a link to another host is dropped (PRX-04); the static files are served with their type and the security headers and an unknown path is 404 (PRX-05); every other method, path and shape is 403 with no call upstream (PRX-06); every GraphQL body that is not a plain read is 403 and a body over the cap is 413 (PRX-07); a Host or an Origin or a fetch site of another origin is 403 (PRX-08); a gh that is missing, logged out or empty stops the start with the cause and gh auth login (PRX-09); a 401 reads gh again once and retries once, with no loop (PRX-10); an upstream that cannot be reached is 502 and the token is never in a reply (PRX-11); the token is read only at the start (PRX-12)', () => {
+describe('factory board gh proxy: unit tests generated from this BDD description: Given a fake gh that gives a token, a fake upstream fetch that records its calls, a map of the static files and the port 4180, When the proxy starts and handles requests that come from the page or from another page, Then a GET of the comments of the repository is sent on to GitHub with the token of gh, the headers of the answer on the list are given back and the others are dropped (PRX-01); the comments of one issue, an Origin of the board and a dot segment that stays inside the allowed path are accepted (PRX-02); a GraphQL query is sent on with a rebuilt body and no query string (PRX-03); the Link header is rewritten to the own address of the board and a link to another host is dropped (PRX-04); the static files are served with their type and the security headers and an unknown path is 404 (PRX-05); every other method, path and shape is 403 with no call upstream (PRX-06); every GraphQL body that is not a plain read is 403 and a body over the cap is 413 (PRX-07); a Host or an Origin or a fetch site of another origin is 403 (PRX-08); a gh that is missing, logged out or empty stops the start with the cause and gh auth login (PRX-09); a 401 reads gh again once and retries once, with no loop (PRX-10); an upstream that cannot be reached is 502 with the header x-factory-board unreachable and the token is never in a reply (PRX-11); the token is read only at the start (PRX-12); a timeout of the upstream fetch is a 502 with the mark of the own server (PRX-13); a 502 of GitHub itself has no mark (PRX-14)', () => {
   it('[PRX-01] a GET of the repository comments is sent to api.github.com with the token of gh, Accept, User-Agent, If-None-Match and redirect error, the status and the body come back, only the listed headers come back, a 304 comes back with its etag and the token is in no reply (valid)', async () => {
     const rig = await started();
     const asked = request(`${COMMENTS}?sort=updated&since=2026-12-21T18:52:00Z`, {
@@ -505,11 +505,13 @@ describe('factory board gh proxy: unit tests generated from this BDD description
     });
     const reply = await down.handle(request(COMMENTS));
     expect(reply.status).toBe(502);
+    expect(reply.headers['x-factory-board']).toBe('unreachable');
     expect(textOf(reply)).toBe('github not reachable');
     expect(JSON.stringify(reply)).not.toContain('gho_one');
     const cut = await started({ answer: () => ({ textFailure: new Error('socket hang up') }) });
     const cutReply = await cut.handle(graphql({ query: QUERY }));
     expect(cutReply.status).toBe(502);
+    expect(cutReply.headers['x-factory-board']).toBe('unreachable');
     expect(textOf(cutReply)).toBe('github not reachable');
     expect(JSON.stringify(cutReply)).not.toContain('socket');
   });
@@ -522,5 +524,31 @@ describe('factory board gh proxy: unit tests generated from this BDD description
     await rig.handle(request('/'));
     expect(rig.reads()).toBe(1);
     expect(rig.calls).toHaveLength(2);
+  });
+
+  it('[PRX-13] an upstream fetch that ends by the timeout answers 502 with the mark of the own server like an unreachable GitHub (exceptional)', async () => {
+    const slow = await started({
+      answer: () => ({ failure: new DOMException('the operation timed out', 'TimeoutError') }),
+    });
+    const reply = await slow.handle(request(COMMENTS));
+    expect(reply.status).toBe(502);
+    expect(reply.headers['x-factory-board']).toBe('unreachable');
+    expect(textOf(reply)).toBe('github not reachable');
+    expect(JSON.stringify(reply)).not.toContain('timed out');
+  });
+
+  it('[PRX-14] a 502 that GitHub itself sends keeps its status and body with no mark of the own server, also when GitHub sends a header of that name (exceptional)', async () => {
+    const rig = await started({
+      answer: () => ({
+        status: 502,
+        body: '{"message":"Server Error"}',
+        headers: { ...UPSTREAM_HEADERS, 'x-factory-board': 'unreachable' },
+      }),
+    });
+    const reply = await rig.handle(request(COMMENTS));
+    expect(reply.status).toBe(502);
+    expect(textOf(reply)).toBe('{"message":"Server Error"}');
+    expect(reply.headers['x-factory-board']).toBeUndefined();
+    expect(JSON.stringify(Object.keys(reply.headers))).not.toContain('factory');
   });
 });

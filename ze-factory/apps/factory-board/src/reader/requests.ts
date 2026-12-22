@@ -1,7 +1,13 @@
 import { errorMessage } from '@better-effect/kernel/guards';
 import { SWEEP_LOG_WINDOW_MS } from '@better-effect/zf-model';
 import { closedIssueOf } from '@better-effect/zf-process-rules';
-import { BOARD_CONFIG, MAX_PAGES, PAGE_SIZE } from '../config.ts';
+import {
+  BOARD_CONFIG,
+  MAX_PAGES,
+  PAGE_SIZE,
+  UNREACHABLE_HEADER,
+  UNREACHABLE_VALUE,
+} from '../config.ts';
 import { heldIssues, slotIssues } from '../model/marked.ts';
 import { given, newestFirst } from '../model/order.ts';
 import type { BoardComment, PullFacts } from '../model/types.ts';
@@ -110,7 +116,9 @@ async function replyOf(response: ResponseLike, now: number): Promise<Reply> {
   const { status, headers } = response;
   if (status === 304) return { kind: 'ok', status, headers, body: [] };
   if (status === 401) return { kind: 'token' };
-  if (status === BAD_GATEWAY) return { kind: 'network', message: UNREACHABLE };
+  if (status === BAD_GATEWAY && headers.get(UNREACHABLE_HEADER) === UNREACHABLE_VALUE) {
+    return { kind: 'network', message: UNREACHABLE };
+  }
   if ((status === 403 || status === 429) && limitedBy(status, headers)) {
     return { kind: 'limit', status, resetAt: waitUntilOf(headers, now) };
   }
@@ -341,7 +349,7 @@ export async function readOnce(deps: ReadDeps, memory: ReaderMemory): Promise<Re
           issues: got.graph.issues,
           sweepLog: got.sweepLog,
           questionsWaiting: got.graph.questionsWaiting,
-          pullsTotal: got.graph.pullsTotal,
+          pullsTotal: got.graph.pullsTotal ?? got.graph.pulls.length,
           etag: got.etag,
           lastFullAt: full ? now : memory.lastFullAt,
           status: { ...memory.status, lastOkAt: now, failure: undefined },

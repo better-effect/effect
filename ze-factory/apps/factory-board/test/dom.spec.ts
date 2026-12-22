@@ -3,7 +3,13 @@ import { describe, expect, it } from '@rstest/core';
 import { POLL_MS, STALE_MS } from '../src/config.ts';
 import { WAKE_FLOOR_MS, startBoard } from '../src/airlocks/dom.ts';
 import type { BoardHost } from '../src/airlocks/dom.ts';
-import type { BoardComment, CommentStore, FetchInit, ResponseLike } from '../src/index.ts';
+import type {
+  BoardComment,
+  CommentStore,
+  FetchInit,
+  ResponseLike,
+  StoredBoard,
+} from '../src/index.ts';
 
 const START = Date.parse('2026-12-21T18:52:00Z');
 const SECOND_MS = 1000;
@@ -89,8 +95,11 @@ class Cell {
 
 class Region {
   writes = 0;
+  focuses = 0;
   scrolls: Cell[] = [];
   spans: Cell[] = [];
+  buttons = new Map<string, Region>();
+  onFocus: ((region: Region) => void) | undefined;
   readonly id: string;
   #html = '';
   constructor(id: string) {
@@ -106,8 +115,20 @@ class Region {
     this.spans = [...html.matchAll(/<span (data-[a-z]+)="([^"]*)">([^<]*)<\/span>/g)].map(
       (found) => new Cell(found[1] ?? '', found[2] ?? '', found[3] ?? ''),
     );
+    this.buttons = new Map(
+      [...html.matchAll(/id="(sort-[a-z]+)"/g)].map((found) => {
+        const button = new Region(found[1] ?? '');
+        button.onFocus = this.onFocus;
+        return [button.id, button];
+      }),
+    );
   }
-  querySelector: (selector: string) => unknown = () => null;
+  focus(): void {
+    this.focuses += 1;
+    this.onFocus?.(this);
+  }
+  querySelector: (selector: string) => unknown = (selector) =>
+    this.buttons.get(selector.slice(1)) ?? null;
   querySelectorAll(selector: string): readonly Cell[] {
     return selector === '.scroll'
       ? this.scrolls
@@ -164,6 +185,7 @@ class Board extends Region {
   override set innerHTML(html: string) {
     super.innerHTML = html;
     this.data = html.includes('id="data"') ? new Region('data') : undefined;
+    if (this.data !== undefined) this.data.onFocus = this.onFocus;
     this.selects = new Map(
       SELECT_IDS.filter((id) => html.includes(`id="${id}"`)).map((id) => [id, new Select(id)]),
     );
@@ -288,6 +310,7 @@ const PULLS = [
 
 interface FakeStore {
   loaded: readonly BoardComment[];
+  times: Pick<StoredBoard, 'lastFullAt' | 'lastOkAt'>;
   readonly saves: (readonly BoardComment[])[];
   readonly commentStore: CommentStore;
 }
@@ -296,11 +319,12 @@ function makeStore(): FakeStore {
   const saves: (readonly BoardComment[])[] = [];
   const fake: FakeStore = {
     loaded: [],
+    times: { lastFullAt: START, lastOkAt: START - 3 * MINUTE_MS },
     saves,
     commentStore: {
-      load: async () => await Promise.resolve(fake.loaded),
-      save: async (comments) => {
-        saves.push(comments);
+      load: async () => await Promise.resolve({ comments: fake.loaded, ...fake.times }),
+      save: async (board) => {
+        saves.push(board.comments);
         await Promise.resolve();
       },
     },
@@ -315,9 +339,14 @@ interface Kit {
   readonly store: FakeStore;
   readonly calls: Call[];
   readonly net: { mode: Mode; resetAt: number; hang: Promise<void> | undefined };
-  readonly document: { visibilityState: string; listeners: (() => void)[] };
+  readonly document: {
+    visibilityState: string;
+    active: Region | undefined;
+    listeners: (() => void)[];
+  };
   readonly location: { search: string; href: string; origin: string };
   readonly click: (id: string) => void;
+  readonly focus: (id: string) => void;
   readonly choose: (id: string, value: string) => void;
   readonly toggle: () => Promise<void>;
   readonly reads: () => number;
@@ -329,7 +358,14 @@ function makeKit(): Kit {
   const store = makeStore();
   const calls: Call[] = [];
   const net: Kit['net'] = { mode: 'ok', resetAt: 0, hang: undefined };
-  const document: Kit['document'] = { visibilityState: 'visible', listeners: [] };
+  const document: Kit['document'] = {
+    visibilityState: 'visible',
+    active: undefined,
+    listeners: [],
+  };
+  board.onFocus = (region) => {
+    document.active = region;
+  };
   const location = { search: '', href: `${ORIGIN}/`, origin: ORIGIN };
   const fetch = async (url: string, init: FetchInit): Promise<ResponseLike> => {
     const conditional = init.headers['If-None-Match'] !== undefined;
@@ -370,6 +406,9 @@ function makeKit(): Kit {
       get visibilityState() {
         return document.visibilityState;
       },
+      get activeElement() {
+        return document.active ?? null;
+      },
       addEventListener: (_type, listener) => document.listeners.push(listener),
     },
     location,
@@ -398,6 +437,9 @@ function makeKit(): Kit {
     document,
     location,
     click: (id) => board.dispatch('click', new Region(id)),
+    focus: (id) => {
+      document.active = board.data?.buttons.get(id);
+    },
     choose: (id, value) => {
       const select = board.selects.get(id);
       if (select === undefined) return;
@@ -438,7 +480,7 @@ function orderOf(html: string, ...needles: readonly string[]): readonly number[]
   return needles.map((needle) => html.indexOf(needle));
 }
 
-describe('factory board page wiring: unit tests generated from this BDD description: Given a stub host with a document root, a location with an origin, timers that the test controls, a fetch of the own server of the board, a fake comment store and a visibility state, When the board starts, a column head is clicked, a list is changed, the tab is hidden and shown, and the clock runs, Then the shell shows three lists and no token form, and every read goes to the own address under /api with no Authorization header and redirect error (DOM-01); the stored comments show before any fetch ends, the first read is a delta and the store is saved after it (DOM-02); a hidden tab does not read and a wake reads (DOM-03); a click on a column head sorts the pull requests, a second click reverses, the sort stays over a re-render, and a click on another id changes nothing (DOM-04); a wake never starts a read before the limit reset or inside the floor after a read (DOM-05); the status badge follows the clock between reads (DOM-06); a publish keeps the controls, the lists and the scroll positions, and there is no forget button (DOM-07); a failing start shows its message (DOM-08); the stage list and the author list write the address next to the contributor and filter the rows, and choosing all removes the key (DOM-09); an unknown stage from the address is an escaped option with no rows (DOM-12); an unknown contributor is added as an option (DOM-10); stop ends the polling (DOM-11)', () => {
+describe('factory board page wiring: unit tests generated from this BDD description: Given a stub host with a document root, a location with an origin, timers that the test controls, a fetch of the own server of the board, a fake comment store and a visibility state, When the board starts, a column head is clicked, a list is changed, the tab is hidden and shown, and the clock runs, Then the shell shows three lists and no token form, and every read goes to the own address under /api with no Authorization header and redirect error (DOM-01); the stored comments show before any fetch ends, the first read is a delta and the store is saved after it (DOM-02); a hidden tab does not read and a wake reads (DOM-03); a click on a column head sorts the pull requests, a second click reverses, the sort stays over a re-render, and a click on another id changes nothing (DOM-04); a wake never starts a read before the limit reset or inside the floor after a read (DOM-05); the status badge follows the clock between reads (DOM-06); a publish keeps the controls, the lists and the scroll positions, and there is no forget button (DOM-07); a failing start shows its message (DOM-08); the stage list and the author list write the address next to the contributor and filter the rows, and choosing all removes the key (DOM-09); an unknown stage from the address is an escaped option with no rows (DOM-12); an unknown contributor is added as an option (DOM-10); stop ends the polling (DOM-11); a sort button that had the focus gets it back after a click and after a render of the clock, and no other element gets it (DOM-13)', () => {
   it('[DOM-01] the shell shows the contributor, stage and author lists, the UTC note and no token form, no password field and no forget button, and the board reads at once from its own address under /api with no Authorization header, redirect error, the head count from the total of the read and an escaped author (valid)', async () => {
     const kit = makeKit();
     await started(kit);
@@ -474,6 +516,12 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     });
     await started(kit);
     expect(kit.board.data?.innerHTML).toContain('valorkin / mac');
+    expect(kit.board.data?.innerHTML).toContain('open PRs unknown');
+    expect(kit.board.data?.innerHTML).toContain(
+      `read <span data-since="${String(START - 3 * MINUTE_MS)}">3 min</span> ago`,
+    );
+    expect(kit.board.data?.innerHTML).not.toContain('no read yet');
+    expect(kit.board.data?.innerHTML).not.toContain('ERROR');
     expect(kit.store.saves).toHaveLength(0);
     expect(kit.calls.length).toBeGreaterThan(0);
     release();
@@ -678,5 +726,38 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(kit.calls).toEqual([]);
     expect(kit.clock.pendingTimeouts()).toEqual([]);
     expect(kit.clock.timers.size).toBe(0);
+  });
+
+  it('[DOM-13] after a click on a column head and after the render of the clock the focus returns to the same sort button when it had the focus before, and nothing gets the focus when another element or none had it (valid and exceptional)', async () => {
+    const kit = makeKit();
+    await started(kit);
+    kit.click('sort-updated');
+    expect(kit.document.active).toBeUndefined();
+    kit.focus('sort-updated');
+    const before = kit.document.active;
+    expect(before?.id).toBe('sort-updated');
+    kit.click('sort-updated');
+    const after = kit.document.active;
+    expect(after?.id).toBe('sort-updated');
+    expect(after).not.toBe(before);
+    expect(after?.focuses).toBe(1);
+    expect(kit.board.data?.buttons.get('sort-updated')).toBe(after);
+    await kit.clock.advance(POLL_MS);
+    const later = kit.document.active;
+    expect(later?.id).toBe('sort-updated');
+    expect(later).not.toBe(after);
+    expect(kit.board.data?.buttons.get('sort-updated')).toBe(later);
+    kit.focus('sort-author');
+    kit.click('sort-author');
+    expect(kit.document.active?.id).toBe('sort-author');
+    kit.document.active = undefined;
+    await kit.clock.advance(POLL_MS);
+    kit.click('sort-pr');
+    expect(kit.document.active).toBeUndefined();
+    const other = new Region('contributor');
+    kit.document.active = other;
+    await kit.clock.advance(POLL_MS);
+    expect(kit.document.active).toBe(other);
+    expect(other.focuses).toBe(0);
   });
 });

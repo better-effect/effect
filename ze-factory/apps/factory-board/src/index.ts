@@ -39,6 +39,7 @@ export type {
   ReadStatus,
   ReaderMemory,
   ResponseLike,
+  StoredBoard,
 } from './reader/types.ts';
 export { PULL_SORT_KEYS, pullViewOf, searchWith, sortSearch, viewPulls } from './view/pull-view.ts';
 export type { PullSortKey, PullView } from './view/pull-view.ts';

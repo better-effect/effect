@@ -1,10 +1,19 @@
 import { describe, expect, it } from '@rstest/core';
 import { NO_STORE, runPolling, storedComments } from '../src/index.ts';
-import type { BoardComment, CommentStore, FetchInit, FetchLike, PollDeps } from '../src/index.ts';
+import type {
+  BoardComment,
+  CommentStore,
+  FetchInit,
+  FetchLike,
+  PollDeps,
+  ReaderMemory,
+  StoredBoard,
+} from '../src/index.ts';
 import { BOARD_CONFIG, DAY_MS, FULL_READ_MS, POLL_MS } from '../src/config.ts';
 
 const NOW = Date.parse('2026-12-21T18:52:00Z');
 const SECOND_MS = 1000;
+const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 const RESET_MS = NOW + 3_000_000;
 const API = 'http://127.0.0.1:4180/api';
@@ -127,23 +136,31 @@ function rigOf(route: Route = {}): Rig {
 interface FakeStore {
   readonly commentStore: CommentStore;
   readonly saves: (readonly BoardComment[])[];
+  readonly stored: StoredBoard[];
   readonly loads: () => number;
 }
 
-function storeOf(loaded: readonly BoardComment[], log: string[] = []): FakeStore {
+function storeOf(
+  loaded: readonly BoardComment[],
+  log: string[] = [],
+  times: Pick<StoredBoard, 'lastFullAt' | 'lastOkAt'> = { lastFullAt: NOW, lastOkAt: NOW },
+): FakeStore {
   const saves: (readonly BoardComment[])[] = [];
+  const stored: StoredBoard[] = [];
   let loads = 0;
   return {
     saves,
+    stored,
     loads: () => loads,
     commentStore: {
       load: async () => {
         loads += 1;
-        return await Promise.resolve(loaded);
+        return await Promise.resolve({ comments: loaded, ...times });
       },
-      save: async (comments) => {
+      save: async (board) => {
         log.push('save');
-        saves.push(comments);
+        saves.push(board.comments);
+        stored.push(board);
         await Promise.resolve();
       },
     },
@@ -155,6 +172,7 @@ interface Run {
   readonly rig: Rig;
   readonly store: CommentStore;
   readonly step?: number;
+  readonly published?: ReaderMemory[];
 }
 
 async function polled(run: Run): Promise<void> {
@@ -175,6 +193,7 @@ async function polled(run: Run): Promise<void> {
       return true;
     },
     publish: (memory) => {
+      run.published?.push(memory);
       run.rig.log.push(`publish ${memory.comments.map((item) => item.id).join(',')}`);
     },
     apiRoot: API,
@@ -187,7 +206,7 @@ function sinceOf(call: Call | undefined): string | null {
   return new URL(call?.url ?? 'http://none').searchParams.get('since');
 }
 
-describe('factory board comment store: unit tests generated from this BDD description: Given a fake comment store that holds comments, a fake fetch of the own server of the board and an input clock, When the polling loop starts and reads, Then the stored comments are published before any fetch, the first read is a delta from the newest stored update with no sweep log read, and the store is saved after the read with the merged comments (FBS-01); ten minutes after the load a full read runs and a comment that is missing from the full answer is gone from the memory and from the next save (FBS-02); the window drops a stored repository comment older than one day and keeps a sweep log comment up to seven days, and when nothing remains there is no early publish and the first read is full (FBS-03); a read that fails with a 401, a limit or a network failure saves nothing (FBS-04); the stored records are checked one by one, a store with nothing gives a full first read, and the no-op store loads nothing (FBS-05)', () => {
+describe('factory board comment store: unit tests generated from this BDD description: Given a fake comment store that holds comments, a fake fetch of the own server of the board and an input clock, When the polling loop starts and reads, Then the stored comments are published before any fetch, the first read is a delta from the newest stored update with no sweep log read, and the store is saved after the read with the merged comments (FBS-01); ten minutes after the load a full read runs and a comment that is missing from the full answer is gone from the memory and from the next save (FBS-02); the window drops a stored repository comment older than one day and keeps a sweep log comment up to seven days, and when nothing remains there is no early publish and the first read is full (FBS-03); a read that fails with a 401, a limit or a network failure saves nothing (FBS-04); the stored records are checked one by one, a store with nothing gives a full first read, and the no-op store loads nothing (FBS-05); a reload keeps the time of the last full read and of the last good read, so a ghost comment is gone at most ten minutes after the last real full read and the restored head shows the time of the last good read (FBS-06); a missing, future or invalid time, and a store whose newest comment is older than the window, give a full first read (FBS-07)', () => {
   it('[FBS-01] stored comments are published before any fetch, the first read is a delta with since of the newest stored update and no sweep log read, and the save after it holds the stored and the fresh comments in order after the publish (valid)', async () => {
     const rig = rigOf({ repo: () => json([restOf(C3)]) });
     const fake = storeOf([C1, C2], rig.log);
@@ -203,6 +222,11 @@ describe('factory board comment store: unit tests generated from this BDD descri
     expect(rig.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql']);
     expect(sinceOf(rig.calls.at(0))).toBe(C2.updatedAt);
     expect(fake.saves).toStrictEqual([[C1, C2, C3]]);
+    expect(fake.stored.at(0)).toStrictEqual({
+      comments: [C1, C2, C3],
+      lastFullAt: NOW,
+      lastOkAt: NOW,
+    });
     expect(fake.loads()).toBe(1);
   });
 
@@ -247,7 +271,11 @@ describe('factory board comment store: unit tests generated from this BDD descri
     const sweepOnly = rigOf();
     await polled({ iterations: 1, rig: sweepOnly, store: storeOf([OLD, START]).commentStore });
     expect(sweepOnly.log.at(0)).toBe('publish 9001');
-    expect(sweepOnly.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql']);
+    expect(sweepOnly.calls.map((call) => kindOf(call.url))).toStrictEqual([
+      'repo',
+      'graphql',
+      'sweep',
+    ]);
   });
 
   it('[FBS-04] a read that fails with a 401, a limit or a network failure saves nothing, and a failure after a good read leaves the one save of the good read (invalid)', async () => {
@@ -310,13 +338,79 @@ describe('factory board comment store: unit tests generated from this BDD descri
       expect(storedComments(value)).toStrictEqual([]);
     }
     expect(storedComments([])).toStrictEqual([]);
-    expect(await NO_STORE.load()).toStrictEqual([]);
-    await NO_STORE.save([C1]);
-    expect(await NO_STORE.load()).toStrictEqual([]);
+    const nothing = { comments: [], lastFullAt: undefined, lastOkAt: undefined };
+    expect(await NO_STORE.load()).toStrictEqual(nothing);
+    await NO_STORE.save({ comments: [C1], lastFullAt: NOW, lastOkAt: NOW });
+    expect(await NO_STORE.load()).toStrictEqual(nothing);
     expect(Object.isFrozen(NO_STORE)).toBe(true);
     const rig = rigOf();
     await polled({ iterations: 1, rig, store: NO_STORE });
     expect(rig.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql', 'sweep']);
     expect(rig.log.at(0)).toBe('fetch repo');
+  });
+
+  it('[FBS-06] a reload keeps the time of the last full read: with a full read 9 minutes old the first read is a delta and a ghost comment is gone with the full read one minute later and not before, the restored head has the time of the last good read with no failure, and the save keeps the time of the last full read after a delta (valid)', async () => {
+    const rig = rigOf({ repo: () => json([]) });
+    const published: ReaderMemory[] = [];
+    const fake = storeOf([C1, C2], rig.log, {
+      lastFullAt: NOW - FULL_READ_MS + MINUTE_MS,
+      lastOkAt: NOW - 2 * MINUTE_MS,
+    });
+    await polled({ iterations: 3, rig, store: fake.commentStore, step: 31 * SECOND_MS, published });
+    expect(rig.calls.map((call) => kindOf(call.url))).toStrictEqual([
+      'repo',
+      'graphql',
+      'repo',
+      'graphql',
+      'repo',
+      'graphql',
+      'sweep',
+    ]);
+    const [restored] = published;
+    expect(restored?.status.lastOkAt).toBe(NOW - 2 * MINUTE_MS);
+    expect(restored?.status.failure).toBeUndefined();
+    expect(restored?.lastFullAt).toBe(NOW - FULL_READ_MS + MINUTE_MS);
+    expect(restored?.pullsTotal).toBeUndefined();
+    expect(fake.stored.map((board) => board.lastFullAt)).toStrictEqual([
+      NOW - FULL_READ_MS + MINUTE_MS,
+      NOW - FULL_READ_MS + MINUTE_MS,
+      NOW + 62 * SECOND_MS,
+    ]);
+    expect(fake.stored.map((board) => board.lastOkAt)).toStrictEqual([
+      NOW,
+      NOW + 31 * SECOND_MS,
+      NOW + 62 * SECOND_MS,
+    ]);
+    expect(fake.saves.map((saved) => saved.map((item) => item.id))).toStrictEqual([
+      [1, 2],
+      [1, 2],
+      [],
+    ]);
+  });
+
+  it('[FBS-07] a stored time of the last full read that is missing, is in the future or is no number gives a full first read, and an old store whose newest comment is older than the window is published and then read in full (invalid and exceptional)', async () => {
+    const bad: readonly (readonly [string, number | undefined])[] = [
+      ['missing', undefined],
+      ['future', NOW + HOUR_MS],
+      ['not a number', Number.NaN],
+    ];
+    for (const [name, lastFullAt] of bad) {
+      const rig = rigOf();
+      const published: ReaderMemory[] = [];
+      const fake = storeOf([C1, C2], rig.log, { lastFullAt, lastOkAt: NOW });
+      await polled({ iterations: 1, rig, store: fake.commentStore, published });
+      expect(rig.log.at(0), name).toBe('publish 1,2');
+      expect(
+        rig.calls.map((call) => kindOf(call.url)),
+        name,
+      ).toStrictEqual(['repo', 'graphql', 'sweep']);
+      expect(published.at(0)?.lastFullAt, name).toBeUndefined();
+    }
+    const rig = rigOf();
+    const fake = storeOf([START], rig.log, { lastFullAt: NOW - MINUTE_MS, lastOkAt: NOW });
+    await polled({ iterations: 1, rig, store: fake.commentStore });
+    expect(rig.log.at(0)).toBe('publish 9001');
+    expect(rig.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql', 'sweep']);
+    expect(sinceOf(rig.calls.at(0))).toBe(new Date(NOW - DAY_MS).toISOString());
   });
 });

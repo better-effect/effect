@@ -1,7 +1,7 @@
 import { causeOf } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { errorMessage, isRecord, isString } from '@better-effect/kernel/guards';
-import { API_PREFIX, BOARD_CONFIG } from '../config.ts';
+import { API_PREFIX, BOARD_CONFIG, UNREACHABLE_HEADER, UNREACHABLE_VALUE } from '../config.ts';
 
 export interface ProxyRequest {
   readonly method: string;
@@ -131,6 +131,11 @@ function plain(status: number, text: string): ProxyReply {
     'x-frame-options': 'DENY',
   };
   return { status, headers, body: text };
+}
+
+function unreachable(): ProxyReply {
+  const reply = plain(BAD_GATEWAY, 'github not reachable');
+  return { ...reply, headers: { ...reply.headers, [UNREACHABLE_HEADER]: UNREACHABLE_VALUE } };
 }
 
 function forbidden(): ProxyReply {
@@ -276,7 +281,7 @@ export async function startProxy(deps: ProxyDeps): Promise<ProxyStart> {
   const forward = async (call: UpstreamCall, host: string): Promise<ProxyReply> => {
     const sent = await send(deps, call, token);
     const final = sent?.status === UNAUTHORIZED ? await retried(call, sent) : sent;
-    return final === undefined ? plain(BAD_GATEWAY, 'github not reachable') : replyOf(final, host);
+    return final === undefined ? unreachable() : replyOf(final, host);
   };
   const api = async (request: ProxyRequest, url: URL, host: string): Promise<ProxyReply> => {
     const route = routeOf(request.method, url.pathname);

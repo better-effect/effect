@@ -1,24 +1,57 @@
 import { airlock, airlockSync } from '@better-effect/kernel';
 import type { SyncResult } from '@better-effect/kernel';
 import { errorMessage } from '@better-effect/kernel/guards';
-import { storedComments } from '../reader/answers.ts';
+import { EMPTY_STORED } from '../reader/poll.ts';
+import { storedComments, storedTime } from '../reader/answers.ts';
 import type { CommentStore } from '../reader/types.ts';
 import { BoardError } from './board-error.ts';
 
-const DATABASE = 'factory-board';
-const STORE = 'comments';
-const VERSION = 1;
+interface Listening {
+  addEventListener: (type: string, listener: () => void) => void;
+}
 
-export function indexedDBStore(host: {
-  readonly indexedDB: IDBFactory;
-}): SyncResult<CommentStore, BoardError> {
+export interface IdbRequest<T> extends Listening {
+  readonly result: T;
+  readonly error: unknown;
+}
+
+export interface IdbObjectStore {
+  clear: () => unknown;
+  put: (value: unknown, key?: string) => unknown;
+  getAll: () => IdbRequest<unknown>;
+  get: (key: string) => IdbRequest<unknown>;
+}
+
+export interface IdbTransaction extends Listening {
+  readonly error: unknown;
+  objectStore: (name: string) => IdbObjectStore;
+}
+
+export interface IdbDatabase {
+  readonly objectStoreNames: { contains: (name: string) => boolean };
+  createObjectStore: (name: string, options?: { readonly keyPath: string }) => unknown;
+  transaction: (names: readonly string[], mode: 'readonly' | 'readwrite') => IdbTransaction;
+}
+
+export interface IdbHost {
+  readonly indexedDB: { open: (name: string, version: number) => IdbRequest<IdbDatabase> };
+}
+
+const DATABASE = 'factory-board';
+const COMMENTS = 'comments';
+const READS = 'reads';
+const READS_KEY = 'times';
+const VERSION = 2;
+const BOTH: readonly string[] = Object.freeze([COMMENTS, READS]);
+
+export function indexedDBStore(host: IdbHost): SyncResult<CommentStore, BoardError> {
   return airlockSync(
     () => {
       const access = airlock({
         classify: (thrown) => new BoardError({ message: errorMessage(thrown) }),
         retryOnError: false,
       });
-      const requested = async <T>(request: IDBRequest<T>): Promise<T> =>
+      const requested = async <T>(request: IdbRequest<T>): Promise<T> =>
         new Promise((resolve, reject) => {
           request.addEventListener('success', () => {
             resolve(request.result);
@@ -27,7 +60,7 @@ export function indexedDBStore(host: {
             reject(new BoardError({ message: errorMessage(request.error) }));
           });
         });
-      const completed = async (transaction: IDBTransaction): Promise<void> =>
+      const completed = async (transaction: IdbTransaction): Promise<void> =>
         new Promise((resolve, reject) => {
           transaction.addEventListener('complete', () => {
             resolve();
@@ -39,30 +72,50 @@ export function indexedDBStore(host: {
             reject(new BoardError({ message: errorMessage(transaction.error) }));
           });
         });
-      let opening: Promise<IDBDatabase> | undefined;
-      const database = async (): Promise<IDBDatabase> => {
+      const opened = async (): Promise<IdbDatabase> => {
         const request = host.indexedDB.open(DATABASE, VERSION);
         request.addEventListener('upgradeneeded', () => {
-          request.result.createObjectStore(STORE, { keyPath: 'id' });
+          const { result } = request;
+          if (!result.objectStoreNames.contains(COMMENTS)) {
+            result.createObjectStore(COMMENTS, { keyPath: 'id' });
+          }
+          if (!result.objectStoreNames.contains(READS)) result.createObjectStore(READS);
         });
-        opening ??= requested(request);
-        return opening;
+        return requested(request);
+      };
+      let opening: Promise<IdbDatabase> | undefined;
+      const database = async (): Promise<IdbDatabase> => {
+        opening ??= opened();
+        const pending = opening;
+        const [settled] = await Promise.allSettled([pending]);
+        if (settled.status === 'fulfilled') return settled.value;
+        if (opening === pending) opening = undefined;
+        return Promise.reject(new BoardError({ message: errorMessage(settled.reason) }));
       };
       return {
         load: async () => {
           const read = access(async () => {
-            const transaction = (await database()).transaction(STORE, 'readonly');
-            return storedComments(await requested(transaction.objectStore(STORE).getAll()));
+            const transaction = (await database()).transaction(BOTH, 'readonly');
+            const [rows, times] = await Promise.all([
+              requested(transaction.objectStore(COMMENTS).getAll()),
+              requested(transaction.objectStore(READS).get(READS_KEY)),
+            ]);
+            return {
+              comments: storedComments(rows),
+              lastFullAt: storedTime(times, 'lastFullAt'),
+              lastOkAt: storedTime(times, 'lastOkAt'),
+            };
           });
           const result = await read({});
-          return result.kind === 'ok' ? result.value : [];
+          return result.kind === 'ok' ? result.value : EMPTY_STORED;
         },
-        save: async (comments) => {
+        save: async ({ comments, lastFullAt, lastOkAt }) => {
           const write = access(async () => {
-            const transaction = (await database()).transaction(STORE, 'readwrite');
-            const store = transaction.objectStore(STORE);
+            const transaction = (await database()).transaction(BOTH, 'readwrite');
+            const store = transaction.objectStore(COMMENTS);
             store.clear();
             for (const comment of comments) store.put(comment);
+            transaction.objectStore(READS).put({ lastFullAt, lastOkAt }, READS_KEY);
             await completed(transaction);
           });
           await write({});

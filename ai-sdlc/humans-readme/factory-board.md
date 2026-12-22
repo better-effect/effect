@@ -14,7 +14,7 @@ The command builds the page and serves it on your machine. It prints an address 
 
 1. Install the GitHub CLI `gh`.
 2. Run `gh auth login` one time.
-3. You make no token and you type no token. The server of the board runs `gh auth token` when it starts. It keeps the token in its memory only. The token does not go to the browser, to a file or to a log.
+3. You make no token and you type no token. The server of the board runs `gh auth token --hostname github.com` when it starts. It keeps the token in its memory only. The token does not go to the browser, to a file or to a log.
 4. When `gh` is missing or not logged in, `pnpm factory-board` prints the cause and `gh auth login`, and stops with an error code.
 
 ## The server
@@ -23,11 +23,12 @@ The command builds the page and serves it on your machine. It prints an address 
 - It refuses each other request with `403`. That includes a GraphQL mutation, and a request from another host or another page.
 - A request body of more than 64 KiB gets the answer `413`.
 - When GitHub refuses the token, the server asks `gh` one more time and tries the read again one time.
-- When GitHub does not answer, the page shows the cause `network: github not reachable`.
+- A call to GitHub that does not end in 20 seconds stops. When GitHub does not answer, the server sends `502` with the header `x-factory-board: unreachable`, and the page shows the cause `network: github not reachable`. A `502` that GitHub sends itself has no such header, and the page shows the cause `http 502`.
+- When the port is in use, the server prints the cause one time and stops with an error code.
 
 ## What the board reads
 
-- A new page shows the stored comments at once. The store keeps the comments of the last 24 hours. The first read after that takes only the changes.
+- A new page shows the stored comments at once. The store keeps the comments of the last 24 hours, the time of the last good read and the time of the last full read. The head shows the age of the last good read, and `open PRs unknown` until the first read of the pull requests ends. The first read after that takes only the changes, so a reload does not restart the 10 minutes. When the newest stored comment is older than 24 hours, the first read is a full read.
 - With no stored comments, the first read takes the comments of the last 24 hours, the sweep log of the last 7 days and the open pull requests.
 - Each 30 seconds the board reads only what changed.
 - Each 10 minutes it reads everything again, so a deleted comment disappears.
@@ -66,10 +67,10 @@ The newest marker of the slot decides.
 
 - Jobs show who holds each job now, or `nobody` with the time of the last lease. The run of a job links to its lease comment.
 - An idle slot shows the time of its last run.
-- Open pull requests show the stage, the checks, the verdict and who holds the issue. Click a column head to sort by it. Click it again to turn the order.
+- Open pull requests show the stage, the checks, the verdict and who holds the issue. Click a column head to sort by it. Click it again to turn the order. The head keeps the focus after the click and after each render.
 - The lists `PR stage` and `PR author` filter the open pull requests.
 - The last 24 hours show the runs, the outcomes, the tokens and the cost of each runner. A dash means that no run of the runner reported the number.
-- Events show the newest 50 markers.
+- Events show the newest 50 markers. A token count has a space between the thousands, like the other numbers on the page.
 - The contributor list, the sort and the filters keep their choice in the address, for example `?contributor=<login>&sort=updated&order=desc&stage=green&author=<login>`.
 - `By model` and the stop lines follow the contributor list.
 - The head counts the comments that the board cannot read, with a link to the first one.

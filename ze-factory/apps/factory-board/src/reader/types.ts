@@ -59,9 +59,15 @@ export interface ReadDeps {
   readonly apiRoot: string;
 }
 
+export interface StoredBoard {
+  readonly comments: readonly BoardComment[];
+  readonly lastFullAt: number | undefined;
+  readonly lastOkAt: number | undefined;
+}
+
 export interface CommentStore {
-  readonly load: () => Promise<readonly BoardComment[]>;
-  readonly save: (comments: readonly BoardComment[]) => Promise<void>;
+  readonly load: () => Promise<StoredBoard>;
+  readonly save: (board: StoredBoard) => Promise<void>;
 }
 
 export interface PollDeps {
