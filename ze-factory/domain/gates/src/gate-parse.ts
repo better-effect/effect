@@ -28,7 +28,6 @@ export const PREFLIGHT_GROUPS: readonly string[] = Object.freeze([
 export const PREFLIGHT_LOG_DIR = '.nx/preflight-logs';
 export const SKIPPED_CLEAN_ROOM = 'clean-room check skipped';
 export const RED_SCOPE_UNREAD = 'the approved red-files list was not read';
-const TIMED_OUT: readonly string[] = Object.freeze(['Worker did not start within', 'ETIMEDOUT']);
 
 export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
   return state === 'red'
@@ -98,22 +97,6 @@ export function groupLogFileOf(stdout: string, group: string): string | undefine
     .split(/\r?\n/u)
     .find((line) => line.startsWith(`--- ${group} (`) && line.endsWith(') ---'));
   return header?.slice(`--- ${group} (`.length, -') ---'.length);
-}
-
-export function failedSpecs(log: string): readonly string[] {
-  const files = log
-    .split(/\r?\n/u)
-    .filter((line) => /\bFAIL\b|\bfailed\b|[✗×]/u.test(line))
-    .flatMap((line) => [...line.matchAll(/[\w./@-]+\.spec\.ts/gu)].map((match) => match[0]));
-  return [...new Set(files)];
-}
-
-export function timedOutSpecs(log: string): readonly string[] {
-  const files = log
-    .split(/\r?\n/u)
-    .filter((line) => TIMED_OUT.some((text) => line.includes(text)))
-    .flatMap((line) => [...line.matchAll(/[\w./-]+\.spec\.ts/gu)].map((match) => match[0]));
-  return [...new Set(files)];
 }
 
 export function cleanRoomPassed(stdout: string): boolean {

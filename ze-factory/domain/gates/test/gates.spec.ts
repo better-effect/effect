@@ -194,6 +194,8 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     const { result } = await gate({
       input: { state: 'red', expectedRedFailures: true },
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }],
+      files: { [`${WORKTREE}/.nx/preflight-logs/affected.log`]: 'FAIL x/test/x.spec.ts > [X-01]' },
+      git: { diff: 'x/test/x.spec.ts\n' },
     });
     expect(result.kind).toBe('pass');
   });
