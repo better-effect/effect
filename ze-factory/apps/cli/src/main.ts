@@ -1,5 +1,5 @@
 import { writeSync } from 'node:fs';
-import { homedir, hostname } from 'node:os';
+import { availableParallelism, homedir, hostname, loadavg } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
@@ -19,6 +19,7 @@ import {
   FORCE_AFTER,
   fileLanes,
   LANE_STALE_MS,
+  loadGate,
   listenSignals,
   terminalPrompter,
 } from '@better-effect/zf-host-node';
@@ -153,6 +154,11 @@ function entryOf(): Op<number, ContributeExit> {
         }
       };
       const startedAt = DEFAULT_CLOCK.now();
+      const machineBusy = loadGate({
+        load: () => loadavg()[0] ?? 0,
+        cores: availableParallelism(),
+        clock: DEFAULT_CLOCK,
+      });
       try {
         const ended = await ctx.use(
           mapError(
@@ -177,6 +183,7 @@ function entryOf(): Op<number, ContributeExit> {
                   isAlive,
                   clock: DEFAULT_CLOCK,
                   staleMs: LANE_STALE_MS,
+                  busy: machineBusy,
                 }),
               telemetry: (scope) =>
                 telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),

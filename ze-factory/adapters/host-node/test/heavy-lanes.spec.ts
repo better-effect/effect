@@ -284,4 +284,30 @@ describe('file lanes: unit tests generated from this BDD description: Given a la
     if (long !== undefined) valueOf(await runOp(long.release()));
     expect(readdirSync(lanesFolder)).toStrictEqual([]);
   });
+
+  it('[HLN-14] a long job takes no lane while the machine is busy and takes one when it is free, and a short job takes a lane at any load (valid, invalid)', async () => {
+    let busy = true;
+    const make = (group: 'long' | 'short') =>
+      fileLanes({
+        folder: lanesFolder,
+        width: 2,
+        group,
+        pid: OWN_PID,
+        isAlive: (candidate) => alive.includes(candidate),
+        clock: fakeClock({ now: NOW }),
+        staleMs: STALE_MS,
+        busy: () => busy,
+      });
+    expect(valueOf(await runOp(make('long').take(holder())))).toBeUndefined();
+    expect(existsSync(lanesFolder)).toBe(false);
+    const short = valueOf(await runOp(make('short').take({ ...holder('two'), kind: 'prepare' })));
+    expect(short?.lane).toBe(0);
+    busy = false;
+    expect(valueOf(await runOp(make('long').take(holder())))?.lane).toBe(0);
+  });
+
+  it('[HLN-15] a lane input with no busy check takes a lane as before (valid)', async () => {
+    const taken = await take();
+    expect(taken?.lane).toBe(0);
+  });
 });

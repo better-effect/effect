@@ -33,6 +33,7 @@ export interface FileLanesInput {
   readonly isAlive: (pid: number) => boolean;
   readonly clock: Clock;
   readonly staleMs: number;
+  readonly busy?: () => boolean;
 }
 
 interface LaneFacts {
@@ -122,6 +123,7 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   return {
     take: (holder: LaneHolder) =>
       op<{ errors: StateError }>('lanes-take')(async (ctx) => {
+        if ((input.group ?? 'long') === 'long' && input.busy?.() === true) return undefined;
         await ctx.use(makeFolder(input.folder, LANE_FOLDER_MODE));
         for (let lane = 0; lane < input.width; lane += 1) {
           const taken = await ctx.use(takeLane(lane, holder));
