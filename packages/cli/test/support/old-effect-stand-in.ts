@@ -76,24 +76,37 @@ const compound = (reasons) => ({ run: async ({ signal } = {}) => {
   }
   return { _tag: 'Failure', cause: cause(reasons) };
 } });
-const callback = (register) => ({ run: () => new Promise((resolve, reject) => {
+const callback = (register) => ({ run: ({ signal } = {}) => new Promise((resolve, reject) => {
+  const controller = new AbortController();
   let finalizer;
   let registered = false;
-  let completeCalled = false;
+  let settled = false;
+  let completed = false;
   let completion;
-  const finishCallback = async (value) => {
-    try { if (finalizer !== undefined) await finish(finalizer); resolve(value); }
+  const settle = async () => {
+    if (settled) return;
+    settled = true;
+    signal?.removeEventListener('abort', onAbort);
+    try { if (finalizer !== undefined) await finish(finalizer); resolve(completion); }
     catch (error) { reject(error); }
   };
   const complete = (value) => {
+    if (completed) return;
+    completed = true;
     completion = value;
-    completeCalled = true;
-    if (registered) void finishCallback(value);
+    if (registered) void settle();
   };
+  const onAbort = () => {
+    controller.abort(signal.reason);
+    complete(interruptCause(undefined));
+  };
+  if (signal?.aborted) controller.abort(signal.reason);
+  else signal?.addEventListener('abort', onAbort, { once: true });
   try {
-    finalizer = register(complete);
+    finalizer = register(complete, controller.signal);
     registered = true;
-    if (completeCalled) void finishCallback(completion);
+    if (signal?.aborted) complete(interruptCause(undefined));
+    if (completed) void settle();
   } catch (error) { reject(error); }
 }) });
 const Effect = {
@@ -138,7 +151,7 @@ export type Exit = Success | Failure;
 export declare const calls: string[];
 export declare function compound(reasons: readonly Reason[]): unknown;
 export declare const Effect: {
-  readonly ${names.callback}: (register: (resume: (effect: unknown) => void) => unknown) => unknown;
+  readonly ${names.callback}: (register: (resume: (effect: unknown) => void, signal: AbortSignal) => unknown) => unknown;
   readonly succeed: (value: unknown) => unknown;
   readonly fail: (error: unknown) => unknown;
   readonly die: (defect: unknown) => unknown;

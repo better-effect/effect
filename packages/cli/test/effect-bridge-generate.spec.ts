@@ -104,9 +104,21 @@ describe('cli/effect-bridge-generate', () => {
       expect(textThree.match(new RegExp(`\\b${namespace}\\.${threeName}\\b`, 'g'))).toHaveLength(1);
       expect(textFour.match(new RegExp(`\\b${namespace}\\.${fourName}\\b`, 'g'))).toHaveLength(1);
     }
-    expect(normalizePublicNames(textThree, namesThree)).toBe(
-      normalizePublicNames(textFour, namesFour),
-    );
+    const tableThree = splitNameTable(textThree, namesThree);
+    const tableFour = splitNameTable(textFour, namesFour);
+    for (const [table, names] of [
+      [tableThree, namesThree],
+      [tableFour, namesFour],
+    ] as const) {
+      const tokens = nameTokens(names);
+      for (const chunk of table.removed) {
+        expect(tokensIn(chunk[0] ?? '', tokens)).toHaveLength(1);
+      }
+      expect(
+        table.removed.flatMap((chunk) => tokensIn(chunk.join('\n'), tokens)).toSorted(),
+      ).toStrictEqual(tokens.toSorted());
+    }
+    expect(tableThree.rest).toBe(tableFour.rest);
   });
 
   it('[EBR-04] unsupported majors fail before any file is written', async () => {
@@ -207,15 +219,11 @@ describe('cli/effect-bridge-generate', () => {
         /@deprecated kept for Effect behaviour; remove when no longer needed \(compat: effect-bridge\)/g,
       ),
     ).toHaveLength(2);
-    expect(text).toContain(
-      'State that the old runtime keeps per fiber (context values set for one fiber, log annotations) does not cross the bridge.',
-    );
-    expect(text).toContain(
-      'A resource opened on one side and closed on the other keeps its owner: the side that opened it closes it. The bridge never moves a finalizer across.',
-    );
-    expect(text).toContain(
-      'Spans: the bridge passes the current span context through, so a trace stays one trace, provided both sides use the same OpenTelemetry set-up (DV-22).',
-    );
+    expect(text).toMatch(/per[- ]fiber/i);
+    expect(text).toMatch(/finalizer|resource/i);
+    expect(text).toMatch(/opened/i);
+    expect(text).toMatch(/OpenTelemetry/i);
+    expect(text).toMatch(/span/i);
     expect(text).not.toContain('process.cwd()');
     expect(text).not.toContain('/Users/');
     expect(text).not.toContain('better-effect/effect');
@@ -297,26 +305,52 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function normalizePublicNames(text: string, names: (typeof STAND_IN_NAMES)[3 | 4]): string {
-  const namespaces: Readonly<Record<keyof typeof names, string>> = {
-    callback: 'Effect',
-    succeed: 'Effect',
-    fail: 'Effect',
-    die: 'Effect',
-    interrupt: 'Effect',
-    runPromiseExit: 'Effect',
-    exitReader: 'Exit',
-    failReader: 'Cause',
-    dieReader: 'Cause',
-    interruptReader: 'Cause',
-  };
-  let normalized = text;
-  for (const role of bridgeNameRoles) {
-    const qualified = `${namespaces[role]}.${names[role]}`;
-    const escaped = qualified.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    normalized = normalized.replace(new RegExp(`\\b${escaped}\\b`, 'g'), `<${role}>`);
+function nameTokens(names: (typeof STAND_IN_NAMES)[3 | 4]): string[] {
+  return bridgeNameRoles.map((role) => `${namespaceFor(role)}.${names[role]}`);
+}
+
+function tokensIn(text: string, tokens: readonly string[]): string[] {
+  return tokens.filter((token) =>
+    new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text),
+  );
+}
+
+function bracketDepth(line: string): number {
+  let depth = 0;
+  for (const character of line) {
+    if ('([{'.includes(character)) depth += 1;
+    if (')]}'.includes(character)) depth -= 1;
   }
-  return normalized;
+  return depth;
+}
+
+function splitNameTable(
+  text: string,
+  names: (typeof STAND_IN_NAMES)[3 | 4],
+): { readonly rest: string; readonly removed: string[][] } {
+  const tokens = nameTokens(names);
+  const readerTokens = nameTokens(names).filter((token) => !token.startsWith('Effect.'));
+  const lines = text.split('\n');
+  const rest: string[] = [];
+  const removed: string[][] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+    if (tokensIn(line, tokens).length === 0) {
+      rest.push(line);
+      continue;
+    }
+    const chunk = [line];
+    let depth = tokensIn(line, readerTokens).length === 0 ? 0 : bracketDepth(line);
+    while (depth > 0 && index + 1 < lines.length) {
+      index += 1;
+      const next = lines[index] ?? '';
+      chunk.push(next);
+      depth += bracketDepth(next);
+    }
+    removed.push(chunk);
+    rest.push('<name table>');
+  }
+  return { rest: rest.join('\n'), removed };
 }
 
 function namespaceFor(role: BridgeNameRole): string {

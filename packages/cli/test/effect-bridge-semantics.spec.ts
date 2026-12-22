@@ -94,10 +94,34 @@ describe('cli/effect-bridge-semantics', () => {
     '[EBR-14] effectFromOp preserves typed failures and defects for major %s',
     async (major) => {
       const dir = await bridgeFixture(major);
+      const typedReader =
+        major === 3
+          ? 'Cause.failures(failureExit.cause)[0]'
+          : 'failureExit.cause.reasons.find((reason) => Cause.isFailReason(reason))?.error';
+      const diedReader =
+        major === 3
+          ? 'Cause.defects(defectExit.cause)[0]'
+          : 'defectExit.cause.reasons.find((reason) => Cause.isDieReason(reason))?.defect';
       expect(
         runProbe(
           dir,
-          `import assert from 'node:assert/strict';\nimport { op } from '@better-effect/core';\nimport { Cause, Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nconst failure = new Error('typed');\nconst failureExit = await Effect.runPromiseExit(effectFromOp(op('failure')(async () => ({ kind: 'failure', error: failure })), {}));\nassert.equal(failureExit._tag, 'Failure');\nconst typed = ${major === 3 ? 'Cause.failures(failureExit.cause)[0]' : 'failureExit.cause.reasons.find((reason) => Cause.isFailReason(reason))?.error'};\nassert.equal(typed, failure);\nconst defect = new Error('defect');\nconst defectExit = await Effect.runPromiseExit(effectFromOp(op('defect')(async () => ({ kind: 'defect', defect })), {}));\nassert.equal(defectExit._tag, 'Failure');\nconst died = ${major === 3 ? 'Cause.defects(defectExit.cause)[0]' : 'defectExit.cause.reasons.find((reason) => Cause.isDieReason(reason))?.defect'};\nassert.equal(died, defect);\nprocess.stdout.write('ok');`,
+          [
+            `import assert from 'node:assert/strict';`,
+            `import { op } from '@better-effect/core';`,
+            `import { Cause, Effect } from 'effect';`,
+            `import { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';`,
+            `const failure = new Error('typed');`,
+            `const failing = op('failure')(async (ctx) => ctx.fail(failure));`,
+            `const failureExit = await Effect.runPromiseExit(effectFromOp(failing, {}));`,
+            `assert.equal(failureExit._tag, 'Failure');`,
+            `assert.equal(${typedReader}, failure);`,
+            `const defect = new Error('defect');`,
+            `const dying = op('defect')(async () => { throw defect; });`,
+            `const defectExit = await Effect.runPromiseExit(effectFromOp(dying, {}));`,
+            `assert.equal(defectExit._tag, 'Failure');`,
+            `assert.equal(${diedReader}, defect);`,
+            `process.stdout.write('ok');`,
+          ].join('\n'),
         ),
       ).toBe('ok');
     },
@@ -132,10 +156,37 @@ describe('cli/effect-bridge-semantics', () => {
     '[EBR-17] an aborted operation becomes an interruption for major %s',
     async (major) => {
       const dir = await bridgeFixture(major);
+      const interrupted =
+        major === 3
+          ? 'Cause.isInterrupted(exit.cause)'
+          : 'exit.cause.reasons.some((reason) => Cause.isInterruptReason(reason))';
       expect(
         runProbe(
           dir,
-          `import assert from 'node:assert/strict';\nimport { op } from '@better-effect/core';\nimport { Cause, Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nconst controller = new AbortController();\ncontroller.abort('stop');\nconst effect = effectFromOp(op('abort')(async ({ signal }) => ({ kind: signal.aborted ? 'aborted' : 'ok' })), {});\nconst exit = await Effect.runPromiseExit(effect, { signal: controller.signal });\nconst interrupted = ${major === 3 ? 'Cause.isInterrupted(exit.cause)' : 'exit.cause.reasons.some((reason) => Cause.isInterruptReason(reason))'};\nassert.equal(interrupted, true);\nprocess.stdout.write('ok');`,
+          [
+            `import assert from 'node:assert/strict';`,
+            `import { op } from '@better-effect/core';`,
+            `import { Cause, Effect } from 'effect';`,
+            `import { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';`,
+            `const controller = new AbortController();`,
+            `let started;`,
+            `const running = new Promise((resolve) => { started = resolve; });`,
+            `let reason;`,
+            `const waiting = op('abort')(async ({ signal }) => {`,
+            `  started();`,
+            `  await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));`,
+            `  reason = signal.reason;`,
+            `  throw signal.reason;`,
+            `});`,
+            `const pending = Effect.runPromiseExit(effectFromOp(waiting, {}), { signal: controller.signal });`,
+            `await running;`,
+            `controller.abort('stop');`,
+            `const exit = await pending;`,
+            `assert.equal(exit._tag, 'Failure');`,
+            `assert.equal(reason, 'stop');`,
+            `assert.equal(${interrupted}, true);`,
+            `process.stdout.write('ok');`,
+          ].join('\n'),
         ),
       ).toBe('ok');
     },
@@ -148,7 +199,29 @@ describe('cli/effect-bridge-semantics', () => {
       expect(
         runProbe(
           dir,
-          `import assert from 'node:assert/strict';\nimport { op } from '@better-effect/core';\nimport { Effect } from 'effect';\nimport { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';\nlet done = false;\nconst effect = effectFromOp(op('wait')(async ({ signal }) => { await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true })); await new Promise((resolve) => setTimeout(resolve, 5)); done = true; return { kind: 'aborted' }; }), {});\nconst controller = new AbortController();\nconst pending = Effect.runPromiseExit(effect, { signal: controller.signal });\ncontroller.abort('stop');\nawait pending;\nassert.equal(done, true);\nprocess.stdout.write('ok');`,
+          [
+            `import assert from 'node:assert/strict';`,
+            `import { op } from '@better-effect/core';`,
+            `import { Effect } from 'effect';`,
+            `import { effectFromOp } from './${DEFAULT_BRIDGE_FILE}';`,
+            `let done = false;`,
+            `let started;`,
+            `const running = new Promise((resolve) => { started = resolve; });`,
+            `const waiting = op('wait')(async ({ signal }) => {`,
+            `  started();`,
+            `  await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));`,
+            `  await new Promise((resolve) => setTimeout(resolve, 5));`,
+            `  done = true;`,
+            `  throw signal.reason;`,
+            `});`,
+            `const controller = new AbortController();`,
+            `const pending = Effect.runPromiseExit(effectFromOp(waiting, {}), { signal: controller.signal });`,
+            `await running;`,
+            `controller.abort('stop');`,
+            `await pending;`,
+            `assert.equal(done, true);`,
+            `process.stdout.write('ok');`,
+          ].join('\n'),
         ),
       ).toBe('ok');
     },
@@ -221,9 +294,64 @@ describe('cli/effect-bridge-semantics', () => {
     '[EBR-24] the generated bridge uses the documented names for major %s',
     async (major) => {
       const dir = await bridgeFixture(major);
+      const names = STAND_IN_NAMES[major];
+      const fromOp = [names.callback, names.succeed, names.fail, names.die, names.interrupt].map(
+        (name) => `Effect.${name}`,
+      );
+      const fromEffect = [
+        `Effect.${names.runPromiseExit}`,
+        `Exit.${names.exitReader}`,
+        `Cause.${names.failReader}`,
+        `Cause.${names.dieReader}`,
+        `Cause.${names.interruptReader}`,
+      ];
       const output = runProbe(
         dir,
-        `import assert from 'node:assert/strict';\nimport { op } from '@better-effect/core';\nimport { Effect } from 'effect';\nimport { effectFromOp, opFromEffect } from './${DEFAULT_BRIDGE_FILE}';\nconst callback = ${JSON.stringify(STAND_IN_NAMES[major].callback)};\nconst succeed = ${JSON.stringify(STAND_IN_NAMES[major].succeed)};\nconst fail = ${JSON.stringify(STAND_IN_NAMES[major].fail)};\nconst die = ${JSON.stringify(STAND_IN_NAMES[major].die)};\nconst interrupt = ${JSON.stringify(STAND_IN_NAMES[major].interrupt)};\nconst runPromiseExit = ${JSON.stringify(STAND_IN_NAMES[major].runPromiseExit)};\nconst exitReader = ${JSON.stringify(STAND_IN_NAMES[major].exitReader)};\nconst failReader = ${JSON.stringify(STAND_IN_NAMES[major].failReader)};\nconst dieReader = ${JSON.stringify(STAND_IN_NAMES[major].dieReader)};\nconst interruptReader = ${JSON.stringify(STAND_IN_NAMES[major].interruptReader)};\nfor (const result of [{ kind: 'ok', value: 1 }, { kind: 'failure', error: new Error('failure') }, { kind: 'defect', defect: new Error('defect') }, { kind: 'aborted' }]) { const effect = effectFromOp(op('name-check')(async () => result), {}); await Effect[runPromiseExit](effect); }\nfor (const effect of [Effect[succeed](1), Effect[fail](new Error('listed')), Effect[die](new Error('defect')), Effect[interrupt]()]) await opFromEffect(effect, { errors: [Error] })({}, undefined);\nconst calls = new Set((await import('effect')).calls);\nassert.deepStrictEqual([...calls].sort(), [\`Effect.\${callback}\`, \`Effect.\${succeed}\`, \`Effect.\${fail}\`, \`Effect.\${die}\`, \`Effect.\${interrupt}\`, \`Effect.\${runPromiseExit}\`, \`Exit.\${exitReader}\`, \`Cause.\${failReader}\`, \`Cause.\${dieReader}\`, \`Cause.\${interruptReader}\`].sort());\nprocess.stdout.write('ok');`,
+        [
+          `import assert from 'node:assert/strict';`,
+          `import { op } from '@better-effect/core';`,
+          `import { calls, compound } from 'effect';`,
+          `import { effectFromOp, opFromEffect } from './${DEFAULT_BRIDGE_FILE}';`,
+          `const fromOp = new Set();`,
+          `const fromEffect = new Set();`,
+          `const take = (into) => { for (const name of calls) into.add(name); calls.length = 0; };`,
+          `calls.length = 0;`,
+          `const outcomes = [`,
+          `  op('ok')(async () => 1),`,
+          `  op('failure')(async (ctx) => ctx.fail(new Error('failure'))),`,
+          `  op('defect')(async () => { throw new Error('defect'); }),`,
+          `];`,
+          `for (const target of outcomes) { await effectFromOp(target, {}).run({}); }`,
+          `const aborter = new AbortController();`,
+          `let started;`,
+          `const running = new Promise((resolve) => { started = resolve; });`,
+          `const waiting = op('aborted')(async ({ signal }) => {`,
+          `  started();`,
+          `  await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));`,
+          `  throw signal.reason;`,
+          `});`,
+          `const abortedRun = effectFromOp(waiting, {}).run({ signal: aborter.signal });`,
+          `await running;`,
+          `aborter.abort('stop');`,
+          `await abortedRun;`,
+          `take(fromOp);`,
+          `const error = new Error('listed');`,
+          `const success = { run: async () => ({ _tag: 'Success', value: 1 }) };`,
+          `const causes = [[{ _tag: 'Fail', error }], [{ _tag: 'Die', defect: error }], [{ _tag: 'Fail', error }, { _tag: 'Die', defect: error }, { _tag: 'Interrupt' }]];`,
+          `for (const effect of [success, ...causes.map((reasons) => compound(reasons))]) {`,
+          `  const controller = new AbortController();`,
+          `  const pending = opFromEffect(effect, { errors: [Error] })({}, { signal: controller.signal });`,
+          `  setTimeout(() => controller.abort('stop'), 0);`,
+          `  await pending;`,
+          `}`,
+          `take(fromEffect);`,
+          `const expectedFromOp = ${JSON.stringify(fromOp)};`,
+          `const expectedFromEffect = ${JSON.stringify(fromEffect)};`,
+          `for (const name of expectedFromOp) assert.equal(fromOp.has(name), true, name);`,
+          `for (const name of expectedFromEffect) assert.equal(fromEffect.has(name), true, name);`,
+          `assert.deepStrictEqual([...new Set([...fromOp, ...fromEffect])].sort(), [...expectedFromOp, ...expectedFromEffect].sort());`,
+          `process.stdout.write('ok');`,
+        ].join('\n'),
       );
       expect(output).toBe('ok');
     },
