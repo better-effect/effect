@@ -67,6 +67,7 @@ export const BOARD_LIMIT_MS = 300_000;
 const EMPTY: ClaimTick = Object.freeze({
   claimed: Object.freeze([]),
   idle: Object.freeze([]),
+  resumed: Object.freeze([]),
   boardFailure: undefined,
   fatal: undefined,
 });
@@ -91,7 +92,7 @@ function boardFailed(
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-board-failed')(async (ctx) => {
     if (slots.length > 0) await ctx.use(setPickTime(ports, slots, at));
-    return { claimed: [], idle: [], boardFailure: failure, fatal: undefined };
+    return { claimed: [], idle: [], resumed: [], boardFailure: failure, fatal: undefined };
   });
 }
 
@@ -176,18 +177,22 @@ function serveSlots(
       if (!room(ports.state.get())) break;
       const walked = await ctx.use(serveSlot(ports, shared, slot));
       if (walked.kind === 'fatal') {
-        return { claimed, idle, boardFailure: undefined, fatal: walked.fatal };
+        return { claimed, idle, resumed: [], boardFailure: undefined, fatal: walked.fatal };
       }
       if (walked.kind === 'claimed') claimed.push(walked.claimed);
       if (walked.kind === 'none') idle.push(slot.slot);
     }
-    return { claimed, idle, boardFailure: undefined, fatal: undefined };
+    return { claimed, idle, resumed: [], boardFailure: undefined, fatal: undefined };
   });
 }
 
 export function claimForFreeSlots(
   ports: CandidatePorts,
-  input: { readonly now: number; readonly exclude: readonly string[] },
+  input: {
+    readonly now: number;
+    readonly exclude: readonly string[];
+    readonly keepGoing?: () => boolean;
+  },
 ): Op<ClaimTick, StateError> {
   return op<{ errors: StateError }>('candidate-claim-for-free-slots')(async (ctx) => {
     for (const slot of ports.state.get().slots) {

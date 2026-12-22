@@ -36,6 +36,7 @@ import {
   boardInputOf,
   ContributeExit,
   gitInputOf,
+  hostInputOf,
   NO_SCRATCH,
   phaseOne,
   toExit,
@@ -87,11 +88,9 @@ function entryOf(): Op<number, ContributeExit> {
       directorFiles({ home, commonDir, scratchFolder, pid: process.pid, isAlive });
     const files = filesFor(NO_SCRATCH, path.join(mainClone, '.git'));
     const core: ContributeDeps['core'] = (command) =>
-      DEFAULT_SESSION_HOST.connect({
-        command,
-        exec,
-        harnessOf: programLookup(plugins),
-      });
+      DEFAULT_SESSION_HOST.connect(
+        hostInputOf({ command, exec, harnessOf: programLookup(plugins) }, home),
+      );
     const git: ContributeDeps['git'] = (clone, repository) =>
       gitPort(gitInputOf({ mainClone: clone, exec, env: base }, repository));
     const tracker: ContributeDeps['tracker'] = (repository, trustedLogins) =>

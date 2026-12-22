@@ -18,6 +18,7 @@ export interface FakeTerminal {
   readonly address?: string;
   readonly ours?: boolean;
   readonly slot?: string;
+  readonly instance?: string;
   readonly placement?: string;
   readonly foreground?: readonly string[];
   readonly kind?: string;
@@ -30,6 +31,7 @@ export interface SessionHostSeed {
   readonly terminals?: readonly FakeTerminal[];
   readonly agents?: readonly Agent[];
   readonly coreId?: string;
+  readonly instance?: string;
   readonly version?: string;
   readonly gaps?: readonly HostGap[];
   readonly name?: string;
@@ -100,11 +102,16 @@ function modelOf(words: readonly string[]): string {
   return words[at + 1] ?? '';
 }
 
-function ownLabels(name: string, slot: string | undefined): Record<string, string> {
+function ownLabels(
+  name: string,
+  slot: string | undefined,
+  instance: string | undefined,
+): Record<string, string> {
   return {
     [CORE_LABELS.owner]: CORE_OWNER,
     [CORE_LABELS.slot]: slot ?? name,
     [CORE_LABELS.summary]: 'free',
+    ...(instance === undefined ? {} : { [CORE_LABELS.instance]: instance }),
   };
 }
 
@@ -136,7 +143,8 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
     entries.set(terminal.name, {
       name: terminal.name,
       address: terminal.address ?? nextAddress(),
-      labels: terminal.ours === false ? {} : ownLabels(terminal.name, terminal.slot),
+      labels:
+        terminal.ours === false ? {} : ownLabels(terminal.name, terminal.slot, terminal.instance),
       placement: terminal.placement,
       foreground: terminal.foreground ?? [terminal.kind ?? SHELL],
       agent,
@@ -176,7 +184,12 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
   const ourEntry = (name: string): Entry | CoreError => {
     const entry = find(name);
     if (entry instanceof CoreError) return entry;
-    return entry.labels[CORE_LABELS.owner] === CORE_OWNER ? entry : notOurs(name);
+    if (entry.labels[CORE_LABELS.owner] !== CORE_OWNER) return notOurs(name);
+    const held = entry.labels[CORE_LABELS.instance];
+    if (seed.instance === undefined || held === seed.instance) return entry;
+    if (held !== undefined) return notOurs(name);
+    entry.labels[CORE_LABELS.instance] = seed.instance;
+    return entry;
   };
   const withOurs = <A>(name: string, use: (entry: Entry) => A): OpResult<A, CoreError> => {
     const entry = ourEntry(name);
@@ -291,7 +304,12 @@ export function fakeSessionHost(seed: SessionHostSeed = {}): FakeSessionHost {
           if (entries.get(input.name)?.ended === undefined && entries.has(input.name)) {
             return err(new CoreError({ message: 'taken', code: CORE_CODES.nameTaken }));
           }
-          add({ name: input.name, slot: input.name, foreground: [SHELL] });
+          add({
+            name: input.name,
+            slot: input.name,
+            foreground: [SHELL],
+            ...(seed.instance === undefined ? {} : { instance: seed.instance }),
+          });
           const made = entries.get(input.name);
           if (made === undefined) return err(missing(input.name));
           made.labels[CORE_LABELS.where] = input.where;

@@ -115,9 +115,18 @@ export interface OrderInput {
   readonly path: string;
   readonly what: string;
 }
+export interface GateFinding {
+  readonly what: string;
+  readonly logs: readonly string[];
+  readonly exit: string | undefined;
+}
+export interface RoundGate {
+  readonly name: string;
+  readonly findings: readonly GateFinding[];
+}
 export type FollowUp =
   | {
-      readonly kind: 'inputs' | 'gate';
+      readonly kind: 'inputs' | 'gate' | 'refused';
       readonly runId: string;
       readonly round: number;
       readonly file: string;

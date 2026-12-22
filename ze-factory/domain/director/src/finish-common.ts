@@ -3,11 +3,13 @@ import type { Op } from '@better-effect/kernel';
 import { MAX_GATE_ROUNDS, roundClosed } from '@better-effect/zf-model';
 import type {
   OrderInput,
+  RoundGate,
   StateError,
   RunRecord,
   RunTiming,
   SlotRecord,
 } from '@better-effect/zf-model';
+import type { PushPlan } from '@better-effect/zf-effects';
 import type { Ending, FinishDeps, FinishResult } from './finish-types.ts';
 import { patchSlot } from '@better-effect/zf-state';
 
@@ -68,7 +70,7 @@ export function endingOf(patch: Partial<Ending> & Pick<Ending, 'outcome'>): Endi
 }
 
 export type Step =
-  | { readonly kind: 'go'; readonly extra?: readonly string[] }
+  | { readonly kind: 'go'; readonly extra?: readonly string[]; readonly push?: PushPlan }
   | { readonly kind: 'ending'; readonly ending: Ending }
   | { readonly kind: 'out'; readonly value: FinishResult };
 
@@ -81,6 +83,7 @@ export function roundOrFail(
     readonly lines: readonly string[];
     readonly files: readonly OrderInput[];
     readonly effectsDone?: number;
+    readonly gate?: RoundGate;
   },
 ): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-round')(async (ctx) => {
@@ -106,6 +109,7 @@ export function roundOrFail(
         lines: input.lines,
         files: input.files,
         effectsDone: input.effectsDone ?? 0,
+        ...(input.gate === undefined ? {} : { gate: input.gate }),
       }),
     );
     return { kind: 'out', value: { kind: 'follow-up', followUp } };

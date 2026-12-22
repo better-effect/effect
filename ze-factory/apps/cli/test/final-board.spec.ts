@@ -35,7 +35,7 @@ async function tick(r: CandidateRig): Promise<ClaimTick> {
   );
   return result.kind === 'ok'
     ? result.value
-    : { claimed: [], idle: [], boardFailure: undefined, fatal: undefined };
+    : { claimed: [], idle: [], resumed: [], boardFailure: undefined, fatal: undefined };
 }
 
 function nextPick(r: CandidateRig): string | null | undefined {

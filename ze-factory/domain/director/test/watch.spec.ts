@@ -8,6 +8,7 @@ import {
   nextMemory,
   observe,
   runViewOf,
+  STUCK_REASONS,
   stuckCountAfter,
   summaryOf,
 } from '../src/watch.ts';
@@ -394,6 +395,37 @@ describe('watch: unit tests generated from this BDD description: Given the facts
     expect(under.decision.kind).toBe('working');
     const over = observe(run, statusInput(15 * MINUTE + SECOND, 'unknown'), LIMITS, start);
     expect(over.decision).toStrictEqual({ kind: 'stuck', cause: 'unknown-state' });
+  });
+
+  it('[ADWA-40] STUCK_REASONS lists the six stuck reasons once each, in one frozen list (valid)', () => {
+    expect(STUCK_REASONS).toStrictEqual([
+      'hung-model',
+      'hung-tool',
+      'died',
+      'silent-run',
+      'active-run',
+      'unknown-state',
+    ]);
+    expect(Object.isFrozen(STUCK_REASONS)).toBe(true);
+    expect(new Set(STUCK_REASONS).size).toBe(STUCK_REASONS.length);
+  });
+
+  it('[ADWA-41] a stuck decision of the watch names a reason of the list, and the three words that are not stuck are not in it (invalid, exceptional)', () => {
+    const run = runOf();
+    const start = lastOf(run, [statusInput(0, 'unknown')]).memory;
+    const over = observe(run, statusInput(15 * MINUTE + SECOND, 'unknown'), LIMITS, start);
+    expect(
+      over.decision.kind === 'stuck' ? STUCK_REASONS.includes(over.decision.cause) : false,
+    ).toBe(true);
+    for (const word of [
+      'session-lost',
+      'no-result',
+      'run-folder-unreadable',
+      '',
+      'provider-wait',
+    ]) {
+      expect(STUCK_REASONS.some((reason) => reason === word)).toBe(false);
+    }
   });
 
   it('[ADWA-26] stuckCountAfter counts a cause and resets with none', () => {

@@ -4,6 +4,7 @@ import { gapUsage } from '@better-effect/zf-model';
 import type { ResultEffect } from '@better-effect/zf-model';
 import { writeRoundFollowUp } from '@better-effect/zf-work-order';
 import { runFilesOf } from '@better-effect/zf-state';
+import { roundOrFail } from '../src/finish-common.ts';
 import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {
@@ -217,5 +218,56 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     const unknown = await started(seedOf({ usage: gapUsage('no-telemetry', SAMPLE_PRICE_DATE) }));
     await runFinish(unknown, { from: 'release', outcome: 'failed', cause: 'session-not-ready' });
     expect(endedOf(unknown)?.['tokens']).toBeNull();
+  });
+
+  it('[ADRF-20] roundOrFail passes the gate findings to the follow-up writer unchanged (valid)', async () => {
+    const bench = await started(seedOf());
+    const gate = {
+      name: 'lint',
+      findings: [{ what: 'a rule broke', logs: ['/l/lint.log'], exit: '1' }],
+    };
+    const step = await run(
+      roundOrFail(bench.deps, bench.input.slot, bench.input.run, {
+        cause: 'gate-failed: lint',
+        lines: ['The gate lint failed: x'],
+        files: [],
+        gate,
+      }),
+    );
+    expect(step.kind).toBe('ok');
+    expect(bench.followUps[0]?.gate).toStrictEqual(gate);
+    const plain = await started(seedOf());
+    await run(
+      roundOrFail(plain.deps, plain.input.slot, plain.input.run, {
+        cause: 'gate-failed: lint',
+        lines: ['The gate lint failed: x'],
+        files: [],
+      }),
+    );
+    expect(plain.followUps[0]?.gate).toBeUndefined();
+  });
+
+  it('[ADRF-21] the written follow-up text with gate findings equals the text without them, until the renderer reads them (invalid: pins no behaviour change)', async () => {
+    const input = {
+      kind: 'gate' as const,
+      lines: ['The gate lint failed: x'],
+      files: [{ name: 'log-0', path: '/l.log', what: 'the log' }],
+      effectsDone: 0,
+    };
+    const written = async (gate: boolean): Promise<string> => {
+      const files = fakeFiles({});
+      const record = sampleRun({ gateRounds: 1, runDir: SAMPLE_RUN_DIR });
+      const result = await run(
+        writeRoundFollowUp(runFilesOf(files.runs), sampleOrder(), record, {
+          ...input,
+          ...(gate
+            ? { gate: { name: 'lint', findings: [{ what: 'w', logs: ['/l'], exit: '1' }] } }
+            : {}),
+        }),
+      );
+      expect(result.kind).toBe('ok');
+      return Object.values(files.runFiles()).join('\n---\n');
+    };
+    expect(await written(true)).toBe(await written(false));
   });
 });

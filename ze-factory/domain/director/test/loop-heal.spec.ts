@@ -249,7 +249,7 @@ function loopRig(
     claimForFreeSlots: () => {
       const claimed = given ? [] : [sampleClaimed()];
       given = true;
-      return done({ claimed, idle: [], boardFailure: undefined, fatal: undefined });
+      return done({ claimed, idle: [], resumed: [], boardFailure: undefined, fatal: undefined });
     },
     standOnBase: () => {
       reads += 1;

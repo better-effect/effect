@@ -1,7 +1,14 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
-import type { FollowUp, Usage, WorkOrder, StateError, WorkState } from '@better-effect/zf-model';
+import type {
+  FollowUp,
+  RoundGate,
+  Usage,
+  WorkOrder,
+  StateError,
+  WorkState,
+} from '@better-effect/zf-model';
 import type {
   FinishDeps,
   FinishRequest,
@@ -27,6 +34,7 @@ import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
+import { memoryPassStore } from '@better-effect/zf-gates';
 import type { GatePass, GatePassStore } from '@better-effect/zf-gates';
 import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
 import { attempt, NO_DENIED, valueOp } from '@better-effect/zf-model';
@@ -68,6 +76,7 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
     readonly lines: readonly string[];
     readonly kind: string;
     readonly effectsDone: number;
+    readonly gate?: RoundGate;
   }[];
   readonly beatLog: string[];
   readonly timeline: string[];
@@ -83,6 +92,7 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
 
 export function memoryPasses(): GatePassStore & { readonly all: readonly GatePass[] } {
   const all: GatePass[] = [];
+  const failures = memoryPassStore();
   return {
     all,
     read: () => valueOp([...all]),
@@ -90,6 +100,8 @@ export function memoryPasses(): GatePassStore & { readonly all: readonly GatePas
       all.push(pass);
       return valueOp(undefined);
     },
+    lastFailure: failures.lastFailure,
+    saveFailure: failures.saveFailure,
   };
 }
 
@@ -167,6 +179,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     readonly lines: readonly string[];
     readonly kind: string;
     readonly effectsDone: number;
+    readonly gate?: RoundGate;
   }[] = [];
   const beatLog: string[] = [];
   const queued: HeavyRequest[] = [];
@@ -202,6 +215,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
         lines: input.lines,
         kind: input.kind,
         effectsDone: input.effectsDone,
+        ...(input.gate === undefined ? {} : { gate: input.gate }),
       });
       const value: FollowUp = {
         kind: 'gate',

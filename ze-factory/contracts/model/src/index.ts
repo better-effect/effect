@@ -86,6 +86,8 @@ export type {
   Continuation,
   EffectKind,
   FollowUp,
+  GateFinding,
+  RoundGate,
   IssueRef,
   IssueSnapshot,
   IssueTarget,
