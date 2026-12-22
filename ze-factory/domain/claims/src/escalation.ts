@@ -1,16 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { REVIEW_STATES } from '@better-effect/tools-pick';
-import {
-  CAP_DRAIN_CAUSE,
-  DIRECTOR_SIDE_CAUSES,
-  DIRECTOR_SIDE_PREFIXES,
-  STOP_CAUSE,
-  TRANSIENT_CAUSES,
-  TRANSIENT_PREFIXES,
-  traceClassOf,
-} from '@better-effect/zf-model';
-import type { TraceClass } from '@better-effect/zf-model';
 import type {
   ItemMarker,
   ParsedMarker,
@@ -20,7 +10,7 @@ import type {
 import { limitCountOf } from '@better-effect/zf-process-rules';
 import { tried } from './claim-io.ts';
 import type { ClaimPorts } from './claim-io.ts';
-import { skipOf, withReadBack } from '@better-effect/zf-model';
+import { skipOf, uncountedClassesOf, withReadBack } from '@better-effect/zf-model';
 import type { Skip, TrackerError } from '@better-effect/zf-model';
 
 export const ESCALATION_HEAD = 'NEEDS-HUMAN escalation';
@@ -61,27 +51,6 @@ export interface EscalateCheck {
   readonly stage: string;
   readonly count: number;
   readonly lines: readonly string[];
-}
-
-function uncountedClassesOf(): readonly TraceClass[] {
-  const causes = [
-    ...DIRECTOR_SIDE_CAUSES,
-    ...TRANSIENT_CAUSES,
-    ...[...DIRECTOR_SIDE_PREFIXES, ...TRANSIENT_PREFIXES].map((prefix) => `${prefix}: x`),
-  ];
-  const classes: readonly TraceClass[] = [
-    ...causes.map((cause) => traceClassOf('failed', cause)),
-    traceClassOf('stopped', STOP_CAUSE),
-    traceClassOf('stopped', CAP_DRAIN_CAUSE),
-    traceClassOf('ownership-lost', undefined),
-  ];
-  return Object.freeze(classes.filter((each, at) => classes.indexOf(each) === at));
-}
-
-const UNCOUNTED: readonly TraceClass[] = Object.freeze(uncountedClassesOf());
-
-export function isUncountedCause(cause: string | undefined): boolean {
-  return cause !== undefined && UNCOUNTED.includes(traceClassOf('failed', cause));
 }
 
 export function escalationRuleOf(limitsText: string): EscalationRule | undefined {
@@ -125,7 +94,7 @@ interface Counted {
 
 function traceCounted(marker: TraceMarker, state: string): readonly Counted[] {
   const { failureClass } = marker;
-  const uncounted = failureClass !== undefined && UNCOUNTED.includes(failureClass);
+  const uncounted = failureClass !== undefined && uncountedClassesOf().includes(failureClass);
   if (marker.outcome !== 'failed' || marker.stage !== state || uncounted) return [];
   const text = `- ${marker.createdAt} run=${marker.run} failed class=${failureClass ?? 'none'}`;
   return [{ at: Date.parse(marker.createdAt), key: marker.run, text }];

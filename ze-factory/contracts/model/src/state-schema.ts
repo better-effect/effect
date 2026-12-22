@@ -1,10 +1,12 @@
 import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
+import { RUNNER_HOLD_CAUSES, SLOT_PARK_CAUSES, VENDOR_HOLD_CAUSES } from './hold-record.ts';
 import type { HoldBy } from './cooldown.ts';
 import type { Answer, DirectorState, Outcome, ReleaseReason } from './model.ts';
 import type { SessionState, SlotPhase } from './model.ts';
 import {
   choice,
+  flag,
   listOf,
   only,
   orNull,
@@ -57,6 +59,20 @@ const RELEASE_REASONS = Object.freeze([
   'stopped',
 ] as const satisfies readonly ReleaseReason[]);
 const SLOT_NAME = '^[a-z][a-z0-9_-]{0,31}$';
+const HOLD_SCOPE = '^(runner|vendor:[a-z0-9-]{1,40}|slot:[a-z][a-z0-9_-]{0,31})$';
+const HOLD_RECORD = Object.freeze(
+  record({
+    scope: { type: 'string', pattern: HOLD_SCOPE },
+    cause: choice([...RUNNER_HOLD_CAUSES, ...VENDOR_HOLD_CAUSES, ...SLOT_PARK_CAUSES]),
+    since: text(),
+    attempt: whole(),
+    nextProbeAt: text(),
+    probing: flag(),
+    evidence: text(),
+    escalatedAt: orNull('string'),
+  }),
+);
+const ENVIRONMENT_END = Object.freeze(record({ at: text(), cause: text() }));
 const HARNESS_ID = HARNESS_ID_PATTERN.source;
 
 const WORKTREE = Object.freeze(
@@ -194,32 +210,43 @@ const COOLDOWN = Object.freeze(
 
 export const STATE_SCHEMA = Object.freeze(
   schemaOf(
-    record({
-      version: only(STATE_VERSION),
-      repository: text(),
-      mainClone: text(),
-      baseRef: text(),
-      login: text(),
-      machine: text(),
-      prefix: text(),
-      startId: text(),
-      startedAt: text(),
-      startSha: text(),
-      coreId: orNull('string'),
-      caps: CAPS,
-      counters: record(
-        { runs: whole(), prsOpened: whole(), failedAt: listOf(text()), gateFaultsInRow: whole() },
-        ['gateFaultsInRow'],
-      ),
-      cooldowns: listOf(COOLDOWN),
-      hold: orNullRecord({ at: text(), by: choice(HOLD_BYS) }),
-      sweepLog: record({
-        issue: whole(),
-        startCommentId: orNull('integer'),
-        endCommentId: orNull('integer'),
-      }),
-      slots: listOf(SLOT),
-    }),
+    record(
+      {
+        version: only(STATE_VERSION),
+        repository: text(),
+        mainClone: text(),
+        baseRef: text(),
+        login: text(),
+        machine: text(),
+        prefix: text(),
+        startId: text(),
+        startedAt: text(),
+        startSha: text(),
+        coreId: orNull('string'),
+        caps: CAPS,
+        counters: record(
+          {
+            runs: whole(),
+            prsOpened: whole(),
+            failedAt: listOf(text()),
+            gateFaultsInRow: whole(),
+            environmentEnds: listOf(ENVIRONMENT_END),
+            gateFaultIssue: whole(),
+          },
+          ['gateFaultsInRow', 'environmentEnds', 'gateFaultIssue'],
+        ),
+        cooldowns: listOf(COOLDOWN),
+        hold: orNullRecord({ at: text(), by: choice(HOLD_BYS) }),
+        sweepLog: record({
+          issue: whole(),
+          startCommentId: orNull('integer'),
+          endCommentId: orNull('integer'),
+        }),
+        slots: listOf(SLOT),
+        holds: listOf(HOLD_RECORD),
+      },
+      ['holds'],
+    ),
   ),
 );
 

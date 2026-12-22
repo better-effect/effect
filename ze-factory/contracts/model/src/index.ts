@@ -40,6 +40,42 @@ export type { ClampTimes, DirectorMoment, FailureCounts, FailureWindow } from '.
 export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
 export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
 export {
+  EVIDENCE_MAX,
+  HALF_OPEN_CAUSES,
+  RUNNER_HOLD_CAUSES,
+  SLOT_PARK_CAUSES,
+  VENDOR_HOLD_CAUSES,
+  boundedEvidence,
+  dueHolds,
+  escalationDue,
+  holdLifted,
+  holdWaitMs,
+  probeFailed,
+  probeStarted,
+  runnerHeld,
+  sameHold,
+  slotParked,
+  startedHold,
+  vendorHeld,
+} from './hold-record.ts';
+export type {
+  HoldCause,
+  HoldKey,
+  HoldPolicy,
+  HoldRecord,
+  HoldScope,
+  RunnerHoldCause,
+  SlotParkCause,
+  VendorHoldCause,
+} from './hold-record.ts';
+export {
+  environmentHoldCauseOf,
+  isUncountedCause,
+  runEndClassOf,
+  uncountedClassesOf,
+} from './run-class.ts';
+export type { RunEndClass } from './run-class.ts';
+export {
   DEFAULT_HEAL_MAIN_CLONE,
   DEFAULT_SANDBOX_WORK_ORDERS,
   DEFAULT_HEAVY_QUEUE,

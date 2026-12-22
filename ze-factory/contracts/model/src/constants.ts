@@ -31,6 +31,7 @@ export const EXIT = Object.freeze({
   declined: 3,
   fault: 4,
   locked: 5,
+  selfUpdate: 75,
   interrupted: 130,
 } as const);
 

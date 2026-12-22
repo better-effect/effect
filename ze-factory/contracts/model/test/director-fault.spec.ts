@@ -352,7 +352,12 @@ describe('transient causes: unit tests generated from this BDD description: Give
       'stale',
       'provider-wait',
     ]);
-    expect(TRANSIENT_PREFIXES).toEqual(['ownership-unknown', 'continue-refused', 'environment:']);
+    expect(TRANSIENT_PREFIXES).toEqual([
+      'ownership-unknown',
+      'continue-refused',
+      'environment:',
+      'gate-remote-unreachable',
+    ]);
     for (const cause of TRANSIENT_CAUSES) expect(isTransientCause(cause)).toBe(true);
     expect(isTransientCause('ownership-unknown: outage')).toBe(true);
     expect(isTransientCause('continue-refused: no run')).toBe(true);

@@ -16,6 +16,7 @@ import {
   startIDOf,
 } from '../src/model.ts';
 import { INDEPENDENCE_LEVELS, isIndependence } from '../src/independence.ts';
+import { isDirectorState } from '../src/state-schema.ts';
 
 const TEN_OCLOCK = Date.UTC(2026, 11, 18, 10, 0, 0);
 
@@ -122,5 +123,58 @@ describe('model: unit tests generated from this BDD description: Given a login, 
     expect(isIndependence('Waived')).toBe(false);
     expect(isIndependence('')).toBe(false);
     expect(isIndependence(undefined)).toBe(false);
+  });
+
+  it('[ADM-22] a state file with no holds, with holds, with environment ends and with a gate fault issue validates, and a bad scope or cause does not (valid, invalid)', () => {
+    const base = {
+      version: 3,
+      repository: 'o/r',
+      mainClone: '/m',
+      baseRef: 'main',
+      login: 'l',
+      machine: 'mac',
+      prefix: 'p',
+      startId: 's',
+      startedAt: '2026-12-21T10:00:00Z',
+      startSha: 'a',
+      coreId: null,
+      caps: { only: null, maxItems: null, maxItemsPerSlot: null, maxMinutes: null, maxPrs: null },
+      counters: { runs: 0, prsOpened: 0, failedAt: [] },
+      cooldowns: [],
+      hold: null,
+      sweepLog: { issue: 0, startCommentId: null, endCommentId: null },
+      slots: [],
+    };
+    const record = {
+      scope: 'slot:mbp-worker-1',
+      cause: 'start-screen',
+      since: '2026-12-22T10:00:00.000Z',
+      attempt: 2,
+      nextProbeAt: '2026-12-22T10:30:00.000Z',
+      probing: false,
+      evidence: 'a screen',
+      escalatedAt: null,
+    };
+    const counters = {
+      ...base.counters,
+      environmentEnds: [{ at: '2026-12-22T10:00:00.000Z', cause: 'outage' }],
+      gateFaultIssue: 7,
+    };
+    const states = [
+      base,
+      { ...base, holds: [] },
+      { ...base, holds: [record, { ...record, scope: 'runner', cause: 'tracker-down' }] },
+      { ...base, holds: [{ ...record, scope: 'vendor:openai', cause: 'provider-limited' }] },
+      { ...base, counters },
+    ];
+    expect(states.map((state) => isDirectorState(state))).toStrictEqual(states.map(() => true));
+    const bad = [
+      { ...base, holds: [{ ...record, scope: 'Slot:A' }] },
+      { ...base, holds: [{ ...record, scope: 'machine' }] },
+      { ...base, holds: [{ ...record, cause: 'tired' }] },
+      { ...base, holds: [{ ...record, attempt: 'two' }] },
+      { ...base, counters: { ...counters, environmentEnds: [{ at: 1, cause: 'x' }] } },
+    ];
+    expect(bad.map((state) => isDirectorState(state))).toStrictEqual(bad.map(() => false));
   });
 });

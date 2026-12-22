@@ -23,4 +23,4 @@ export { continueOutcome, continueRun, refusal } from './continue-run.ts';
 export type { ContinueResult } from './continue-run.ts';
 export { recoverAll, recoveredClaimed, resolvePending } from './recover.ts';
 export type { PendingPorts, RecoverPorts } from './recover.ts';
-export { isUncountedCause } from './escalation.ts';
+export { isUncountedCause } from '@better-effect/zf-model';
