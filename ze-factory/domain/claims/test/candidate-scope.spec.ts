@@ -2,10 +2,11 @@ import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import { claimForFreeSlots } from '../src/candidates.ts';
 import type { ClaimTick } from '../src/claim-types.ts';
-import { comment } from '../src/testkit/claim-rig.ts';
+import { LIVE_LEASE, claimBody, comment } from '../src/testkit/claim-rig.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig } from '../src/testkit/candidate-rig.ts';
 import { sampleSlot, sampleState } from '@better-effect/zf-testkit';
+import { releasedLine } from '@better-effect/zf-process-rules';
 
 const GROK_SLOT = sampleSlot({
   slot: 'mbp-worker-1',
@@ -82,5 +83,38 @@ describe('candidate scope: unit tests generated from this BDD description: Given
     expect(result.claimed).toStrictEqual([]);
     expect(reads(r)).toBe(2);
     expect(codes(r)).toStrictEqual(['unknown', 'unknown']);
+  });
+
+  it('[ADCA-95] an ended hand-off deferral that a vendor refusal consumed does not make the next slot wait again in the same tick (valid)', async () => {
+    const handoff = releasedLine({
+      stage: 'plan-review',
+      worker: 'octo/mbp/other',
+      leaseUntil: 'none',
+      reason: 'handoff',
+      run: 'old',
+    });
+    const claim = claimBody({
+      stage: 'plan-review',
+      run: 'old',
+      leaseUntil: LIVE_LEASE,
+      worker: 'octo/mbp/other',
+    });
+    const r = candidateRig({
+      state: sampleState({ slots: [GROK_SLOT, GPT_SLOT] }),
+      issues: [redIssue(7, ['stage:plan-review'])],
+      comments: {
+        7: [
+          comment(1, '2026-12-18T08:00:00Z', PLAN_OF_CLAUDE),
+          comment(2, '2026-12-18T08:30:00Z', claim),
+          comment(3, '2026-12-18T09:55:00Z', handoff),
+        ],
+      },
+    });
+    r.memory.deferrals.set(7, { until: r.clock.now() - 1_000, why: 'handoff', claimId: undefined });
+    const result = await tick(r);
+    expect(result.claimed.map((claimed) => [claimed.slot, claimed.issue])).toStrictEqual([
+      ['mbp-worker-2', 7],
+    ]);
+    expect(codes(r)).toStrictEqual(['vendor-rule']);
   });
 });

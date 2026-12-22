@@ -10,13 +10,7 @@ import { noteOnce } from './candidate-skip.ts';
 import { walkLines, wipOf, workerOf } from './candidate-walk.ts';
 import type { Shared } from './candidate-walk.ts';
 import type { StateError, DirectorState, SlotRecord } from '@better-effect/zf-model';
-import {
-  ITEM_COOLDOWN_MS,
-  ITEM_FAILURE_WINDOW_MS,
-  clampCooldowns,
-  isoOf,
-  runIDOf,
-} from '@better-effect/zf-model';
+import { clampCooldowns, isoOf, runIDOf } from '@better-effect/zf-model';
 import { resolvePending } from './recover.ts';
 import { beginPass, countSkip, endPass } from './slot-pass.ts';
 import {
@@ -94,7 +88,10 @@ function earliestDeferral(ports: CandidatePorts, picks: readonly Pick[], now: nu
 
 function clampTick(ports: CandidatePorts, now: number): Op<void, StateError> {
   return op<{ errors: StateError }>('candidate-clamp-cooldowns')(async (ctx) => {
-    const times = { cooldownMs: ITEM_COOLDOWN_MS, failureWindowMs: ITEM_FAILURE_WINDOW_MS };
+    const times = {
+      cooldownMs: ports.limits.itemCooldown,
+      failureWindowMs: ports.limits.itemFailureWindow,
+    };
     const before = ports.state.get().cooldowns;
     const after = clampCooldowns(before, now, times);
     if (JSON.stringify(after) === JSON.stringify(before)) return;
@@ -188,6 +185,7 @@ function serveSlot(
     const chosen = await ctx.use(
       choose(shared.board, workerOf(slot, ports.policy), shared.details, PICK_LIMIT),
     );
+    if (shared.keepGoing?.() === false) return { kind: 'cut' };
     const picks = chosen.filter((pick) => ports.states?.includes(pick.state) ?? true);
     for (const number of missingFirst(picks, ports.first)) {
       noteOnce(ports, `first-${slot.slot}-${String(number)}`, () => {
@@ -249,6 +247,7 @@ function serveSlots(
       if (walked.kind === 'fatal') {
         return { claimed, idle, resumed: [], boardFailure: undefined, fatal: walked.fatal };
       }
+      if (walked.kind === 'cut') break;
       if (walked.kind === 'claimed') claimed.push(walked.claimed);
       if (walked.kind === 'none') idle.push(slot.slot);
     }

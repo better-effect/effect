@@ -46,6 +46,7 @@ export type SlotWalk =
   | { readonly kind: 'claimed'; readonly claimed: Claimed }
   | { readonly kind: 'none' }
   | { readonly kind: 'stop' }
+  | { readonly kind: 'cut' }
   | { readonly kind: 'fatal'; readonly fatal: 'credentials-lost' | 'permission-denied' }
   | { readonly kind: 'outage'; readonly failure: 'outage' | 'rate-limited' };
 
@@ -260,12 +261,11 @@ function forgetAfterCheck(
   seen: { readonly line: Pick; readonly deferral: Deferral | undefined; readonly check: LineCheck },
 ): void {
   const { line, deferral, check } = seen;
-  if (deferral !== undefined && deferral.until <= shared.now) {
+  const refused = (check.kind === 'skip' || check.kind === 'unknown') && check.scope === 'worker';
+  if (deferral !== undefined && deferral.until <= shared.now && !refused) {
     ports.memory.deferrals.delete(line.number);
   }
-  if ((check.kind === 'skip' || check.kind === 'unknown') && check.scope === 'worker') {
-    shared.reserved.delete(line.number);
-  }
+  if (refused) shared.reserved.delete(line.number);
 }
 
 function unreadWalk(
@@ -297,7 +297,8 @@ function tryLine(
 ): Op<LineWalk, StateError> {
   return op<{ errors: StateError }>('candidate-try-line')(async (ctx) => {
     const { slot, line } = input;
-    if (shared.keepGoing?.() === false || ports.memory.own.untrusted) return { kind: 'stop' };
+    if (shared.keepGoing?.() === false) return { kind: 'cut' };
+    if (ports.memory.own.untrusted) return { kind: 'stop' };
     shared.reserved.add(line.number);
     const read = await ctx.use(readSnapshot(ports, { issue: line.number, pull: line.pull }));
     if (read.kind === 'failed') return unreadWalk(ports, { slot, line, read });

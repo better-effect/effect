@@ -57,12 +57,29 @@ describe('claim tick budget: unit tests generated from this BDD description: Giv
     let asked = 0;
     const result = await tick(r, () => {
       asked += 1;
-      return asked <= 2;
+      return asked <= 3;
     });
     expect(result.claimed.map((claimed) => claimed.issue)).toStrictEqual([7]);
     expect(result.idle).toStrictEqual([]);
     expect(nextPicks(r)[1]).toBeNull();
     expect(r.tracker.commentsOf(8)).toStrictEqual([]);
+  });
+
+  it('[ADCA-98] a budget cut inside the walk of a slot leaves the pick time of that slot as it was and serves no later slot (valid)', async () => {
+    const r = candidateRig({
+      state: twoSlots(),
+      numbers: [7, 8],
+      issues: [redIssue(7), redIssue(8)],
+    });
+    let asked = 0;
+    const result = await tick(r, () => {
+      asked += 1;
+      return asked <= 2;
+    });
+    expect(result.claimed).toStrictEqual([]);
+    expect(result.idle).toStrictEqual([]);
+    expect(nextPicks(r)).toStrictEqual([null, null]);
+    expect(r.tracker.commentsOf(7)).toStrictEqual([]);
   });
 
   it('[ADCA-79] a pending claim that the tick resolves to claimed is reported in resumed (valid)', async () => {

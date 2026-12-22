@@ -476,6 +476,32 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(skipsOf(director)).toStrictEqual(['the agent-director failed 2 times: start-exited']);
   });
 
+  it('[ADCA-96] two director failures in red do not skip the line after a person moved the stage label to plan, and still skip red (valid, invalid)', () => {
+    const cooldown = {
+      issue: 7,
+      until: isoOf(SAMPLE_TIME - 3_600_000),
+      why: 'failed',
+      failures: 0,
+      director: {
+        count: 2,
+        cause: 'start-exited',
+        at: isoOf(SAMPLE_TIME - 3_600_000),
+        stage: 'red',
+      },
+    };
+    const state = sampleState({ cooldowns: [cooldown], slots: [sampleSlot()] });
+    const line = (stage: string) => ({
+      number: 7,
+      state: stage,
+      priority: 'priority:P2',
+      pull: undefined,
+      title: 'item',
+      hint: '',
+    });
+    expect(cheapSkip(line('red'), sampleSlot(), state, new Set(), WINDOW)?.code).toBe('cooldown');
+    expect(cheapSkip(line('plan'), sampleSlot(), state, new Set(), WINDOW)).toBeUndefined();
+  });
+
   it('[ADCA-15C] one model failure and one director failure are no skip, so the item is claimed, and an item with no failure record is claimed (invalid)', async () => {
     const past = isoOf(SAMPLE_TIME - 1000);
     const cooldowns: readonly Cooldown[] = [

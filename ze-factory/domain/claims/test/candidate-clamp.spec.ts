@@ -28,4 +28,17 @@ describe('claim tick clamp: unit tests generated from this BDD description: Give
     await tick(r);
     expect(r.cell.get().cooldowns).toBe(written);
   });
+
+  it('[ADCA-97] the clamp keeps an until that lies inside the cooldown of the limits file, which may be longer than the default (valid)', async () => {
+    const until = isoOf(candidateRig().clock.now() + 45 * 60_000);
+    const r = candidateRig({
+      state: sampleState({
+        cooldowns: [{ issue: 7, until, why: 'failed', failures: 1 }],
+        slots: [sampleSlot()],
+      }),
+      limitsText: '- `item-cooldown`: 60 minutes.\n',
+    });
+    await tick(r);
+    expect(r.cell.get().cooldowns.map((each) => each.until)).toStrictEqual([until]);
+  });
 });
