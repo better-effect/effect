@@ -769,4 +769,24 @@ describe('claim: unit tests generated from this BDD description: Given a free it
     expect(r.cell.get().slots[0]?.run).toBeNull();
     expect(r.log.events.filter((each) => each.event === 'own-marker-untrusted')).toHaveLength(1);
   });
+
+  it('[ADCL-53] a takeover whose ref delete fails after the released marker answers unknown, and the next pass clears the released ref (exceptional)', async () => {
+    const r = withExpired();
+    r.tracker.failNext('deleteRef', 'permission-denied');
+    const first = await takeOverExpired(r.ports, {
+      ...input({ mode: 'takeover' }),
+      expired: expiredClaim(),
+    })({});
+    expect(first).toStrictEqual({ kind: 'ok', value: 'unknown' });
+    expect(r.tracker.refs()).toStrictEqual([REF]);
+    expect(markersOf(r.tracker.commentsOf(ISSUE)).map((marker) => marker.kind)).toStrictEqual([
+      'claim',
+      'released',
+    ]);
+    const next = await clearReleasedRef(r.ports, { issue: ISSUE, state: 'red', seenClaimId: 500 })(
+      {},
+    );
+    expect(next).toStrictEqual({ kind: 'ok', value: 'go' });
+    expect(r.tracker.refs()).toStrictEqual([]);
+  });
 });
