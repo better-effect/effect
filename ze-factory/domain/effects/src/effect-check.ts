@@ -12,6 +12,7 @@ import {
 } from './effect-checks.ts';
 import { markerKeyNamed, postedKeys, swapFactsOf } from './effect-gather.ts';
 import type { Gathered } from './effect-gather.ts';
+import { draftHandOffProblem } from './effect-draft.ts';
 import { reviewProblem } from './effect-review.ts';
 import { threadProblem } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
@@ -54,6 +55,7 @@ export interface CheckEnv {
   readonly g: Gathered;
   readonly body: string;
   readonly before: readonly ResultEffect[];
+  readonly all?: readonly ResultEffect[];
   readonly table: TransitionTable;
   readonly extras: CheckExtras;
   readonly planned?: PlannedVerdict | undefined;
@@ -245,7 +247,12 @@ const CHECKS: Readonly<Partial<Record<EffectKind, Check>>> = Object.freeze({
   'mark-pr-ready': (_e, env) =>
     checkPull(env, (pull) => (pull.draft ? undefined : 'the PR is not a draft')),
   'convert-pr-to-draft': (_e, env) =>
-    checkPull(env, (pull) => (pull.state === 'open' ? undefined : 'the PR is not open')),
+    checkPull(
+      env,
+      (pull) =>
+        (pull.state === 'open' ? undefined : 'the PR is not open') ??
+        draftHandOffProblem(env.state, env.all ?? env.before, env.index),
+    ),
   'reply-thread': checkThread,
   'resolve-thread': checkThread,
   'reopen-thread': checkThread,

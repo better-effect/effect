@@ -182,6 +182,7 @@ export function checkStep(
       g,
       body,
       before: s.i.result.effects.slice(0, s.index),
+      all: s.i.result.effects,
       table: s.d.table,
       extras,
     };

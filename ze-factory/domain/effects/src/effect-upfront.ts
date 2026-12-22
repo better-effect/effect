@@ -75,10 +75,26 @@ function plannedOf(p: Plan, index: number): PlannedVerdict | undefined {
       };
 }
 
+function draftAfter(
+  pending: readonly ResultEffect[],
+  draft: boolean | undefined,
+): boolean | undefined {
+  const last = pending.findLast(
+    (effect) => effect.kind === 'convert-pr-to-draft' || effect.kind === 'mark-pr-ready',
+  );
+  return last === undefined ? draft : last.kind === 'convert-pr-to-draft';
+}
+
 function simulatedOf(p: Plan, index: number): Gathered {
   const pending = p.effects.slice(0, index).filter((_effect, n) => isPending(p, n));
   const labels = labelsAfter(p.g.facts.labels, pending);
-  return { ...p.g, facts: { ...p.g.facts, labels } };
+  const prDraft = draftAfter(pending, p.g.facts.prDraft);
+  const pull = p.g.snapshot.pull;
+  const snapshot =
+    pull === undefined || prDraft === undefined
+      ? p.g.snapshot
+      : { ...p.g.snapshot, pull: { ...pull, draft: prDraft } };
+  return { ...p.g, snapshot, facts: { ...p.g.facts, labels, prDraft } };
 }
 
 function earlyOf(p: Plan, index: number): Early {
