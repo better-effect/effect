@@ -70,6 +70,28 @@ function filled(d: LateDeps, t: LateTrace, usage: Usage): Op<void> {
   });
 }
 
+function grew(before: Usage, after: Usage): boolean {
+  if (after.usage !== 'reported' || typeof after.tokens !== 'number') return false;
+  return before.tokens === 'unknown' || after.tokens > before.tokens;
+}
+
+export function rereadLater(d: LateDeps, t: LateTrace, posted: Usage): Op<void, StateError> {
+  return op<{ errors: StateError }>('finish-usage-reread')(async (ctx) => {
+    if (d.stopping()) return;
+    await d.clock.sleep(TELEMETRY_STALE_MS, { signal: ctx.signal });
+    if (d.stopping()) return;
+    const usage = await ctx.use(t.read());
+    const changed = grew(posted, usage);
+    d.log.event({
+      slot: t.slot,
+      runId: t.runId,
+      event: 'trace-usage-reread',
+      detail: { runId: t.runId, grew: changed },
+    });
+    if (changed) await ctx.use(filled(d, t, usage));
+  });
+}
+
 function missing(d: LateDeps, t: LateTrace, reason: string): void {
   d.log.event({
     slot: t.slot,
@@ -87,7 +109,11 @@ export function fillUsageLater(d: LateDeps, t: LateTrace): Op<void, StateError> 
       await d.clock.sleep(USAGE_RETRY_MS, { signal: ctx.signal });
       if (d.stopping()) break;
       const usage = await ctx.use(t.read());
-      if (usage.usage === 'reported') return ctx.use(filled(d, t, usage));
+      if (usage.usage === 'reported') {
+        await ctx.use(filled(d, t, usage));
+        d.later(`usage-reread:${t.runId}`, rereadLater(d, t, usage));
+        return undefined;
+      }
       reason = usage.usage;
     }
     missing(d, t, reason);
@@ -103,6 +129,10 @@ export function afterPosted(d: LateDeps, t: PostedTrace): Op<void> {
   return op('finish-after-posted')(async () => {
     if (t.usage.usage !== 'reported' && t.usage.usage !== 'no-session') {
       d.usageUnknown.add(t.runId);
+    }
+    if (t.usage.usage === 'reported') {
+      d.later(`usage-reread:${t.runId}`, rereadLater(d, t, t.usage));
+      return Promise.resolve();
     }
     if (!waitsForUsage(t.usage)) return;
     d.log.event({

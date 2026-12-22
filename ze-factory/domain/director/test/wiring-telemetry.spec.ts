@@ -230,7 +230,7 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
     expect(await valueOf(usageOfRun(contextOf(found).c, input))).toBe(FOUND);
   });
 
-  it('[ADWT-08] the job port tracePosted counts a trace with no usage as unknown and starts one late task, and counts a reported trace as known and starts none (valid, invalid)', async () => {
+  it('[ADWT-08] the job port tracePosted counts a trace with no usage as unknown and starts one late task, and counts a reported trace as known and starts only the single re-read after the late window (valid, invalid)', async () => {
     const started: string[] = [];
     const reader = fakeTelemetry();
     const { c } = contextOf(reader);
@@ -259,6 +259,6 @@ describe('wiring-telemetry: unit tests generated from this BDD description: Give
     );
     await valueOf(ports.tracePosted(trace('r-known', FOUND)));
     expect([...wired.memory.usageUnknown]).toStrictEqual(['r-unknown']);
-    expect(started).toStrictEqual(['usage:r-unknown']);
+    expect(started).toStrictEqual(['usage:r-unknown', 'usage-reread:r-known']);
   });
 });
