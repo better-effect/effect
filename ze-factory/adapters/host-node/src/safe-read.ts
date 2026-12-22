@@ -1,4 +1,12 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+  realpathSync,
+} from 'node:fs';
 import type { Stats } from 'node:fs';
 import path from 'node:path';
 import { panic, settleSync } from '@better-effect/kernel';
@@ -46,6 +54,7 @@ function probeParts(dir: string, parts: readonly string[]): SafeRead | undefined
 function readHandle(fd: number, maxBytes: number): SafeRead {
   const stat = fstatSync(fd);
   if (!stat.isFile()) return refused('not-regular');
+  if (stat.nlink > 1) return refused('link');
   if (stat.size > maxBytes) return refused('too-large');
   const buffer = Buffer.alloc(Math.min(stat.size, maxBytes) + 1);
   let total = 0;
@@ -70,8 +79,24 @@ function readFile(file: string, maxBytes: number): SafeRead {
   return read.kind === 'ok' ? read.value : panic(read.defect);
 }
 
+function folderOf(dir: string): { readonly real: string } | SafeRead {
+  const stat = settleSync(() => lstatSync(dir));
+  if (stat.kind !== 'ok') {
+    const code = errorCode(stat.defect);
+    if (code === MISSING) return MISSING_FILE;
+    return code === NOT_A_FOLDER ? refused('not-regular') : panic(stat.defect);
+  }
+  if (stat.value.isSymbolicLink()) return refused('link');
+  if (!stat.value.isDirectory()) return refused('not-regular');
+  const real = settleSync(() => realpathSync(dir));
+  if (real.kind === 'ok') return { real: real.value };
+  return errorCode(real.defect) === MISSING ? MISSING_FILE : panic(real.defect);
+}
+
 export function safeReadOf(dir: string, name: string, maxBytes: number): SafeRead {
   const parts = partsOf(name);
   if (parts === undefined) return refused('outside');
-  return probeParts(dir, parts) ?? readFile(path.join(dir, ...parts), maxBytes);
+  const folder = folderOf(dir);
+  if ('kind' in folder) return folder;
+  return probeParts(folder.real, parts) ?? readFile(path.join(folder.real, ...parts), maxBytes);
 }

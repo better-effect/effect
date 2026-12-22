@@ -2,12 +2,14 @@ import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -388,6 +390,37 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'dir/x.json', 1024)))).toStrictEqual(
       refused,
     );
+  });
+
+  it('[ADF-97] readSafe refuses a file with more than one hard link, and reads it again when the other link is gone (invalid, valid)', async () => {
+    writeFileSync(path.join(folder, 'secret.txt'), 'SECRET');
+    mkdirSync(runDir(), { recursive: true });
+    linkSync(path.join(folder, 'secret.txt'), path.join(runDir(), 'result.json'));
+    const files = filesOf();
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'refused',
+      why: 'link',
+    });
+    unlinkSync(path.join(folder, 'secret.txt'));
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'text',
+      text: 'SECRET',
+      size: 6,
+    });
+  });
+
+  it('[ADF-98] readSafe refuses a run folder that is a link, and a missing run folder gives missing (invalid, exceptional)', async () => {
+    mkdirSync(path.join(folder, 'elsewhere'));
+    writeFileSync(path.join(folder, 'elsewhere', 'result.json'), '{}');
+    symlinkSync(path.join(folder, 'elsewhere'), runDir());
+    const files = filesOf();
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'refused',
+      why: 'link',
+    });
+    expect(
+      valueOf(await runOp(files.runs.readSafe(path.join(folder, 'none'), 'result.json', 1024))),
+    ).toStrictEqual({ kind: 'missing' });
   });
 
   it('[ADF-94] readSafe refuses a FIFO without blocking, and a folder (invalid)', async () => {
