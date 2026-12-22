@@ -41,6 +41,7 @@ export {
   slotTripped,
   stopKind,
   stoppingLine,
+  drainingLine,
   teamStopLine,
 } from './stop-policy.ts';
 
@@ -65,7 +66,7 @@ export function readTeamStop(
     const read = await ctx.use(settle(ports.tracker.issue(state.sweepLog.issue)));
     if (read.kind !== 'ok') return memory.teamStop;
     memory.lastTeamReadAt = input.now;
-    memory.teamStop = teamStopLine(read.value.body, state.prefix);
+    memory.teamStop = teamStopLine([{ body: read.value.body, trusted: true }], state.prefix);
     return memory.teamStop;
   });
 }
@@ -93,7 +94,7 @@ export function applyStop(
     if (ports.memory.announced) return;
     ports.memory.announced = true;
     ports.memory.lastStatusAt = now;
-    ports.log.line('contribute', stoppingLine(runningCount(ports.state.get())));
+    ports.log.line('contribute', stoppingLine(runningCount(ports.state.get()), signal.why));
   });
 }
 

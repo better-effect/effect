@@ -1,5 +1,5 @@
 import { NO_STOP } from './loop-context.ts';
-import { stopOrderIn } from '@better-effect/zf-process-rules';
+import { stopOrderOf } from '@better-effect/zf-process-rules';
 import { isoOf, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
@@ -134,8 +134,11 @@ export function capsReached(input: {
   return itemCap(state);
 }
 
-export function teamStopLine(body: string, prefix: string): string | undefined {
-  return stopOrderIn(body, prefix);
+export function teamStopLine(
+  comments: readonly { readonly body: string; readonly trusted: boolean }[],
+  prefix: string,
+): string | undefined {
+  return stopOrderOf(comments, prefix);
 }
 
 export function mayLiftHold(input: {
@@ -162,8 +165,12 @@ export function exitCodeOf(reason: EndReason): 0 | 4 {
   return reason === 'breaker' || reason === 'error' || reason === 'crash' ? 4 : 0;
 }
 
-export function stoppingLine(running: number): string {
-  return `contribute: stopping. ${String(running)} runs still work. Press Ctrl+C again to stop them now.`;
+export function stoppingLine(running: number, why: string): string {
+  return `contribute: stopping (${why}). ${String(running)} runs still work. Press Ctrl+C again to stop them now.`;
+}
+
+export function drainingLine(why: string): string {
+  return `contribute: the runner already drains (${why}). Press Ctrl+C again to stop the runs now.`;
 }
 
 export function minutesOf(run: RunRecord, now: number): number {

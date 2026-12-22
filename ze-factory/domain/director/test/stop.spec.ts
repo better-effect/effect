@@ -11,6 +11,7 @@ import {
   checkBreakers,
   drain,
   drainStatusLine,
+  drainingLine,
   endAll,
   endLineInputOf,
   exitCodeOf,
@@ -274,10 +275,14 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   });
 
   it('[ADST-14] teamStopLine matches the bare line and the line for the prefix, and nothing else', () => {
-    expect(teamStopLine('a\nSTOP CONTRIBUTE\nb', 'mbp')).toBe('STOP CONTRIBUTE');
-    expect(teamStopLine('STOP CONTRIBUTE mbp', 'mbp')).toBe('STOP CONTRIBUTE mbp');
-    expect(teamStopLine('STOP CONTRIBUTE other', 'mbp')).toBeUndefined();
-    expect(teamStopLine('please STOP CONTRIBUTE', 'mbp')).toBeUndefined();
+    const trusted = (body: string): readonly { body: string; trusted: boolean }[] => [
+      { body, trusted: true },
+    ];
+    expect(teamStopLine(trusted('a\nSTOP CONTRIBUTE\nb'), 'mbp')).toBe('STOP CONTRIBUTE');
+    expect(teamStopLine(trusted('STOP CONTRIBUTE mbp'), 'mbp')).toBe('STOP CONTRIBUTE mbp');
+    expect(teamStopLine(trusted('STOP CONTRIBUTE other'), 'mbp')).toBeUndefined();
+    expect(teamStopLine(trusted('please STOP CONTRIBUTE'), 'mbp')).toBeUndefined();
+    expect(teamStopLine([{ body: 'STOP CONTRIBUTE', trusted: false }], 'mbp')).toBeUndefined();
   });
 
   it('[ADST-15] a hold by the sweep log may not be lifted while its line is in the body; any other hold may', () => {
@@ -312,8 +317,11 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   });
 
   it('[ADST-19] the lines: stopping, status, table, live claim, the stamp of a run and the end line input', () => {
-    expect(stoppingLine(2)).toBe(
-      'contribute: stopping. 2 runs still work. Press Ctrl+C again to stop them now.',
+    expect(stoppingLine(2, '--max-minutes 60 reached')).toBe(
+      'contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to stop them now.',
+    );
+    expect(drainingLine('--max-minutes 60 reached')).toBe(
+      'contribute: the runner already drains (--max-minutes 60 reached). Press Ctrl+C again to stop the runs now.',
     );
     const run: RunRecord = sampleRun({ issue: 7, runId: 'octo/mbp/mbp-worker-1@20261218T094500Z' });
     const state = sampleState({ slots: [sampleSlot({ run })] });
@@ -377,11 +385,25 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     await value(applyStop(r.ports, { signal }));
     expect(r.cell.get().hold).toStrictEqual({ at: isoOf(r.clock.now()), by: 'stop-flag' });
     expect(await value(r.ports.stopFile.read())).toBeUndefined();
-    expect(r.log.lines.filter((text) => text.includes('stopping.'))).toHaveLength(1);
+    expect(r.log.lines.filter((text) => text.includes('stopping (x).'))).toHaveLength(1);
     expect(r.log.lines[0]).toContain('2 runs still work');
     await value(applyStop(r.ports, { signal: { ...signal, kind: 'now', by: 'sigint' } }));
-    expect(r.log.lines.filter((text) => text.includes('stopping.'))).toHaveLength(1);
+    expect(r.log.lines.filter((text) => text.includes('stopping (x).'))).toHaveLength(1);
     expect(r.cell.get().hold?.by).toBe('stop-flag');
+  });
+
+  it('[ADST-47] a drain for a cap prints the cause in its stopping line (valid)', async () => {
+    const r = stopRig({ slots: twoRunning() });
+    const signal: StopSignal = {
+      kind: 'drain',
+      by: 'cap',
+      reason: 'cap',
+      why: '--max-minutes 60 reached',
+    };
+    await value(applyStop(r.ports, { signal }));
+    expect(r.log.lines).toStrictEqual([
+      'contribute  contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to stop them now.',
+    ]);
   });
 
   it('[ADST-24] a stop with no cause, as a done --once, sets no hold', async () => {

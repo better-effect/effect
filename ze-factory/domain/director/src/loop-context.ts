@@ -147,6 +147,7 @@ export interface LoopMemory {
   retiring: readonly string[];
   coreID: string | undefined;
   signalsAtStart: number;
+  signalsSeen: number;
   ghSeen: number;
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
   dirtySaid: string;
@@ -216,6 +217,7 @@ export function newMemory(): LoopMemory {
     retiring: [],
     coreID: undefined,
     signalsAtStart: 0,
+    signalsSeen: 0,
     ghSeen: 0,
     base: undefined,
     dirtySaid: '',
