@@ -95,6 +95,20 @@ describe('docs CI recipe dependency pins', () => {
       ),
     ).toStrictEqual([]);
 
+    const staleRequiredPeerSpecifier = checkRecipePins(
+      requiredPeer,
+      lockText(`    dependencies:\n${dependencyEntry('zod', '^4.1.0', '4.1.0')}`),
+    ).join('\n');
+    expect(staleRequiredPeerSpecifier).toContain('zod');
+    expect(staleRequiredPeerSpecifier).toContain('peerDependencies');
+
+    const staleRequiredPeerVersion = checkRecipePins(
+      requiredPeer,
+      lockText(`    dependencies:\n${dependencyEntry('zod', '4.1.0', '4.1.1')}`),
+    ).join('\n');
+    expect(staleRequiredPeerVersion).toContain('zod');
+    expect(staleRequiredPeerVersion).toContain('peerDependencies');
+
     for (const [manifest, lock] of [
       [manifestText({ peerDependencies: { zod: '4.1.0' } }), lockText('    dependencies: {}\n')],
       [
