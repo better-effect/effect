@@ -21,10 +21,14 @@ export function pushBranchOf(i: Pick<EffectInput, 'run' | 'order'>): string {
   return i.run.targetBranch ?? i.order.worktree?.branch ?? '';
 }
 
+function sameRepository(head: string, repository: string): boolean {
+  return head.toLowerCase() === repository.toLowerCase();
+}
+
 function unfitProblem(d: EffectDeps, i: EffectInput, g: Gathered): Refusal | undefined {
   const branch = pushBranchOf(i);
   const pull = g.snapshot.pull;
-  if (branch === '' || (pull !== undefined && pull.headRepository !== d.repository)) {
+  if (branch === '' || (pull !== undefined && !sameRepository(pull.headRepository, d.repository))) {
     return {
       why: 'the push goes only to the branch that the work order recorded, in this repository',
       invalid: false,

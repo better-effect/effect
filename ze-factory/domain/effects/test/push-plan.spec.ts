@@ -1,6 +1,7 @@
 import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect } from '@better-effect/zf-model';
+import { SAMPLE_REPOSITORY } from '@better-effect/zf-testkit';
 import { readLedger } from '../src/effects.ts';
 import type { PushPlan } from '../src/effect-types.ts';
 import { runBench, seedBench } from '../src/testkit/effects-bench.ts';
@@ -122,6 +123,27 @@ describe('push plan: unit tests generated from this BDD description: Given a pus
       cause: 'defect: push-branch-not-recorded',
     });
     expect(bench.git.shaPushes).toStrictEqual([]);
+  });
+
+  it('[PGH-05B] a PR whose head repository differs from this one only by letter case is this repository: the push goes on, and another name still stops it (valid, invalid)', async () => {
+    const same = seedBench({
+      state: 'red',
+      labels: ['stage:red'],
+      effects: [PUSH],
+      pulls: [{ ...openPull(), headRepository: SAMPLE_REPOSITORY.toUpperCase() }],
+      run: { pull: 7 },
+    });
+    expect(await runBench(same)).toMatchObject({ kind: 'done' });
+    expect(same.git.shaPushes).toHaveLength(1);
+    const other = seedBench({
+      state: 'red',
+      labels: ['stage:red'],
+      effects: [PUSH],
+      pulls: [{ ...openPull(), headRepository: `${SAMPLE_REPOSITORY}-fork`.toUpperCase() }],
+      run: { pull: 7 },
+    });
+    expect(await runBench(other)).toMatchObject({ cause: 'defect: push-branch-not-recorded' });
+    expect(other.git.shaPushes).toStrictEqual([]);
   });
 
   it('[PGH-06] a push that the remote refuses is permission-denied and blocked, and the sha is sent once (invalid)', async () => {
