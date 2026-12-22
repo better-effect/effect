@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import { jobRef, leaseSelfOf } from '../src/job-lease.ts';
+import { endPass } from '../src/job-pass.ts';
 import { takeLease } from '../src/job-take.ts';
 import { dueJobs, jobIntervals, jobMemory, passLimitMs, tickJobs } from '../src/jobs.ts';
 import { isoOf } from '@better-effect/zf-model';
@@ -203,6 +204,37 @@ describe('jobs: unit tests generated from this BDD description: Feature: the age
     await tick(rig);
     expect(eventsOf(node, 'pass-ended')[0]?.detail?.['cause']).toBe('bad-result');
     expect(slotOf(node).failedInRow).toBe(1);
+  });
+
+  it('[JOB-30] a failed pass with a director-side, a transient or a stop cause does not count toward the three that trip a slot, and a model-side cause counts (valid, invalid)', async () => {
+    const causes = [
+      ['session-not-ready', 0],
+      ['prompt-not-delivered', 0],
+      ['session-lost', 0],
+      ['lease-lost', 0],
+      ['lease-unknown', 0],
+      ['stopped', 0],
+      ['retired', 0],
+      ['no-result', 1],
+      ['bad-result', 1],
+      ['pass-too-long', 1],
+      ['stuck', 1],
+    ] as const;
+    for (const [cause, counted] of causes) {
+      const { world, node, rig } = one('sweep', { passMs: 60 * MINUTE });
+      await runFor(world, [rig], 30_000);
+      await value(
+        endPass(rig.ports, {
+          slot: slotOf(node).slot,
+          memory: rig.memory,
+          outcome: 'failed',
+          cause,
+          summary: '',
+          note: '',
+        }),
+      );
+      expect([cause, slotOf(node).failedInRow]).toStrictEqual([cause, counted]);
+    }
   });
 
   it('[JOB-12] a hold and a free slot: no pass starts and the lease is released (invalid)', async () => {

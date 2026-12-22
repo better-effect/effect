@@ -95,9 +95,9 @@ export function launchStartBeat(context: LoopContext, memory: LoopMemory): void 
     op('loop-start-beat')(async (task) => {
       for (;;) {
         await context.deps.clock.sleep(BEAT_EVERY_MS, { signal: task.signal });
-        const beaten = await task.use(
-          settle(context.steps.beatStartLine({ now: context.deps.clock.now() })),
-        );
+        const now = context.deps.clock.now();
+        await task.use(settle(context.steps.followSweepLog({ now })));
+        const beaten = await task.use(settle(context.steps.beatStartLine({ now })));
         if (beaten.kind === 'failure' || beaten.kind === 'defect') {
           context.deps.log.warn(`contribute: the start beat failed: ${messageOf(beaten)}`);
         }

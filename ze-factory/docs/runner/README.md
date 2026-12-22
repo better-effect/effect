@@ -12,6 +12,7 @@ How to read them:
 The files:
 
 - `ze-factory/docs/runner/claims.md`: the claim, the lease, the beat, the takeover, the release, the pick list and the checks before a claim. Package: `ze-factory/domain/claims`. The release is in `ze-factory/domain/director`.
+- `ze-factory/docs/runner/pick-and-claim-scenarios.md`: the scenarios of the pick and the claim in nine steps, each with its kind, its code and its test. Step 10 is in `jobs.md`.
 - `ze-factory/docs/runner/sessions.md`: the slots, the terminals, the start of a harness in the place of an order and its end. Package: `ze-factory/domain/sessions`. The exit keys are in `ze-factory/harnesses/`.
 - `ze-factory/docs/runner/worktrees.md`: the worktree of a run, the scratch worktree, the prepare steps and the stand on the base. Package: `ze-factory/domain/worktrees`.
 - `ze-factory/docs/runner/effects-and-writes.md`: the result file, the effects, the write of each effect, the ownership check before a write and the retry of a failed call. Package: `ze-factory/domain/effects`. The finish of a run is in `ze-factory/domain/director`.
@@ -20,6 +21,8 @@ The files:
 - `ze-factory/docs/runner/work-order.md`: the input files of a work order, the measurements that run before an order and the checks of a result file. Package: `ze-factory/domain/work-order`.
 - `ze-factory/docs/runner/jobs.md`: the job lease, the team state and the sweep log. Package: `ze-factory/domain/jobs`.
 - `ze-factory/docs/runner/report.md`: the report of the runs (`pnpm contribute --report`). Package: `ze-factory/domain/run-report`.
+- `ze-factory/docs/runner/start-and-stop.md`: the flags and modes, the start checks, the tick, the owner and the deadline of each phase, the caps, the stop paths, the faults of a slot, the process groups, the sweep log lines, the exit codes and the scenarios. Packages: `ze-factory/apps/cli`, `ze-factory/domain/director`, `ze-factory/adapters/host-node`.
+- `ze-factory/docs/runner/state.md`: the home folder, the lock, the state file, another main clone and the event log. Package: `ze-factory/adapters/host-node`.
 
 The ports of the tracker:
 

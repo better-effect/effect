@@ -111,6 +111,7 @@ export function leaseComment(input: {
   readonly updatedAt?: string;
   readonly author?: string;
   readonly run?: string;
+  readonly trusted?: boolean;
 }): TrackerComment {
   const created = input.createdAt ?? isoOf(SAMPLE_TIME);
   return {
@@ -127,7 +128,7 @@ export function leaseComment(input: {
       leaseUntil: input.leaseUntil,
       run: input.run,
     }),
-    trusted: true,
+    trusted: input.trusted ?? true,
   };
 }
 

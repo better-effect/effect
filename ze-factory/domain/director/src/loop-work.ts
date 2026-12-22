@@ -1,5 +1,5 @@
 import { op, settle } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
 import {
   CORE_LABELS,
   TELEMETRY_EVERY_MS,
@@ -8,13 +8,17 @@ import {
   RETRY_START_EVERY_MS,
 } from '@better-effect/zf-model';
 import type { StateError, SlotRecord } from '@better-effect/zf-model';
+import { recoveredClaimed } from '@better-effect/zf-claims';
+import type { ClaimTick } from '@better-effect/zf-claims';
+import { problemOf, stateBroken } from './loop-contain.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
-import { prepareClaimed } from './loop-finish.ts';
-import { startBeatOf } from './loop-finish.ts';
+import { prepareClaimed, recordOf, startBeatOf } from './loop-finish.ts';
+import { countOf } from './loop-run.ts';
 import { slotTask } from './loop-slot.ts';
 import { coreHealthOf } from './watch.ts';
 
 const HEALTH_MISSED = 1;
+export const CLAIM_TICK_LIMIT_MS = 300_000;
 
 function stoppingNow(memory: LoopMemory): boolean {
   return memory.signal.kind === 'now';
@@ -27,6 +31,11 @@ function freeNeeds(record: SlotRecord, memory: LoopMemory, now: number): boolean
   return last === undefined || now - last >= RETRY_START_EVERY_MS;
 }
 
+function drivenInPeace(phase: SlotRecord['phase'], memory: LoopMemory): boolean {
+  if (memory.signal.kind !== 'none') return false;
+  return phase === 'ordered' || memory.claimTask === undefined;
+}
+
 function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean {
   if (memory.tasks.has(record.slot) || record.role !== 'worker' || stoppingNow(memory)) {
     return false;
@@ -36,8 +45,8 @@ function needsTask(record: SlotRecord, memory: LoopMemory, now: number): boolean
       return freeNeeds(record, memory, now);
     case 'claimed':
     case 'ordered':
+      return drivenInPeace(record.phase, memory);
     case 'launched':
-      return memory.signal.kind === 'none';
     case 'running':
     case 'finishing':
       return true;
@@ -58,25 +67,66 @@ export function launchWork(context: LoopContext, memory: LoopMemory): void {
   }
 }
 
-export function claimStep(context: LoopContext, memory: LoopMemory): Op<void, StateError> {
-  return op<{ errors: StateError }>('loop-claim')(async (task) => {
-    if (memory.signal.kind !== 'none' || context.cell.get().hold !== null) return;
-    const picked = await task.use(
-      context.steps.claimForFreeSlots({
-        now: context.deps.clock.now(),
-        exclude: [...memory.retiring, ...memory.tasks.keys()],
-      }),
-    );
-    memory.fatal = picked.fatal;
-    if (picked.boardFailure !== undefined) {
-      context.deps.log.warn(`contribute: the board could not be read (${picked.boardFailure})`);
-    }
-    for (const claimed of picked.claimed) {
-      if (memory.tasks.has(claimed.slot)) continue;
-      startBeatOf(context, memory, claimed);
+function claimedStep(context: LoopContext, memory: LoopMemory, picked: ClaimTick): void {
+  memory.fatal = picked.fatal;
+  if (picked.boardFailure !== undefined) {
+    context.deps.log.warn(`contribute: the board could not be read (${picked.boardFailure})`);
+  }
+  for (const claimed of picked.claimed) {
+    if (memory.tasks.has(claimed.slot)) continue;
+    startBeatOf(context, memory, claimed);
+    if (memory.signal.kind === 'none') {
       memory.start(claimed.slot, prepareClaimed(context, memory, claimed));
     }
+  }
+  for (const name of picked.resumed) {
+    const record = recordOf(context, name);
+    if (record?.run === undefined || record.run === null || memory.beats.has(name)) continue;
+    startBeatOf(context, memory, recoveredClaimed(record, record.run));
+  }
+}
+
+function claimFailed(
+  context: LoopContext,
+  memory: LoopMemory,
+  result: Result<ClaimTick, StateError>,
+): Op<void> {
+  return op('loop-claim-failed')(async (task) => {
+    const problem = problemOf(result);
+    if (problem === undefined) return;
+    if (await task.use(stateBroken(context))) {
+      memory.fault = `claim: ${problem}`;
+      return;
+    }
+    context.deps.log.warn(`contribute: the claim step failed: ${problem}`);
+    context.deps.log.event({ event: 'claim-tick-failed', detail: { problem } });
   });
+}
+
+export function launchClaim(context: LoopContext, memory: LoopMemory): void {
+  if (memory.claimTask !== undefined) return;
+  if (memory.signal.kind !== 'none' || context.cell.get().hold !== null) return;
+  const startedAt = context.deps.clock.now();
+  memory.claimTask = memory.spawn(
+    op('loop-claim')(async (task) => {
+      const keepGoing = (): boolean =>
+        memory.signal.kind === 'none' &&
+        countOf(context.deps) === 0 &&
+        context.deps.clock.now() < startedAt + CLAIM_TICK_LIMIT_MS;
+      const result = await task.use(
+        settle(
+          context.steps.claimForFreeSlots({
+            now: startedAt,
+            exclude: [...memory.retiring, ...memory.tasks.keys()],
+            keepGoing,
+          }),
+        ),
+      );
+      if (result.kind === 'ok') claimedStep(context, memory, result.value);
+      else await task.use(claimFailed(context, memory, result));
+      memory.claimTask = undefined;
+    }),
+  );
 }
 
 export function launchJobs(context: LoopContext, memory: LoopMemory): void {

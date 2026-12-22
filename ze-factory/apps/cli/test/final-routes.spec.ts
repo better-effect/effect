@@ -60,7 +60,7 @@ function decideIssue(number: number) {
     labels: ['stage:decide'],
     title: `decide ${String(number)}`,
     createdAt: '2026-12-17T10:00:00Z',
-    body: 'Asker-vendor: openai\n',
+    body: 'Asker-vendor: gpt\n',
   });
 }
 

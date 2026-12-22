@@ -2,6 +2,7 @@ import { op, settle } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { CORE_LABELS, isoOf } from '@better-effect/zf-model';
 import type { Usage, StateError, JSONValue, SlotRecord } from '@better-effect/zf-model';
+import { isUncountedCause } from '@better-effect/zf-claims';
 import { releaseLease } from './job-beat.ts';
 import { JOB_FAILED_LIMIT, MINUTE_MS, passStartOf, recordOf } from './job-kit.ts';
 import type { EndInput, JobMemory, JobPorts, PassCause } from './job-kit.ts';
@@ -11,17 +12,9 @@ import type { Log } from '@better-effect/zf-ports';
 import { patchSlot } from '@better-effect/zf-state';
 import type { StateCell } from '@better-effect/zf-state';
 
-const UNCOUNTED: readonly PassCause[] = Object.freeze([
-  'lease-lost',
-  'lease-unknown',
-  'stopped',
-  'retired',
-]);
-
 function failedInRowAfter(record: SlotRecord, input: EndInput): number {
   if (input.outcome === 'completed') return 0;
-  const free = input.cause !== undefined && UNCOUNTED.includes(input.cause);
-  return free ? record.failedInRow : record.failedInRow + 1;
+  return isUncountedCause(input.cause) ? record.failedInRow : record.failedInRow + 1;
 }
 
 function nextAfter(record: SlotRecord, now: number): string {

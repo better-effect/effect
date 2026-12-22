@@ -1,12 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import { panic } from '@better-effect/kernel';
 import { claimForFreeSlots } from '../src/candidates.ts';
-import { continueRun } from '../src/continue-run.ts';
+import { continueOutcome, continueRun } from '../src/continue-run.ts';
 import { pausedAnswer } from '../src/paused-eligibility.ts';
 import { gapUsage } from '@better-effect/zf-model';
 import { traceText } from '@better-effect/zf-process-rules';
 import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import {
+  BEAT_AT,
   LIVE_LEASE,
   OTHER_AGENT,
   OTHER_RUN,
@@ -59,6 +60,8 @@ function pausedComments(plan: string) {
         step: 'review',
         head: 'abc123',
       }),
+      'octo',
+      BEAT_AT,
     ),
     comment(501, '2026-12-18T09:00:00Z', paused),
   ];
@@ -189,5 +192,67 @@ describe('paused eligibility: unit tests generated from this BDD description: Gi
       code: 'unknown',
       why: 'no author model',
     });
+  });
+
+  const recordOf = () =>
+    sampleSlot({
+      run: sampleRun({ issue: ISSUE, state: 'plan-review', runId: OLD_RUN, claimRef: REF }),
+    });
+
+  const outcomeOf = async (r: ReturnType<typeof walkRig>) => {
+    const record = recordOf();
+    return continueOutcome(r.ports, {
+      record,
+      run: record.run ?? panic(new Error('no run')),
+      state: 'plan-review',
+      policy: sampleVendorPolicy(),
+    })({});
+  };
+
+  it('[ADPE-11] a continuation refused for a slot that may not review the plan gives refused, held paused-run, side item (exceptional)', async () => {
+    const result = await outcomeOf(walkRig(PLAN_OF_SELF));
+    expect(result).toStrictEqual({
+      kind: 'ok',
+      value: {
+        kind: 'refused',
+        why: 'not eligible: contributor',
+        held: 'paused-run',
+        side: 'item',
+      },
+    });
+  });
+
+  it('[ADPE-12] a continuation whose read fails, and one whose claim is gone, give refused with the side that fits (exceptional)', async () => {
+    const unread = walkRig(PLAN_OF_OTHER);
+    unread.tracker.failNext('issue', 'permission-denied');
+    expect(await outcomeOf(unread)).toStrictEqual({
+      kind: 'ok',
+      value: {
+        kind: 'refused',
+        why: 'the item cannot be read',
+        held: 'paused-run',
+        side: 'director',
+      },
+    });
+    const gone = candidateRig({ issues: [redIssue(ISSUE, ['stage:plan-review'])], refs: [REF] });
+    expect(await outcomeOf(gone)).toStrictEqual({
+      kind: 'ok',
+      value: {
+        kind: 'refused',
+        why: 'own claim not found',
+        held: 'paused-run',
+        side: 'item',
+      },
+    });
+  });
+
+  it('[ADPE-13] an accepted continuation gives continued with the new claim (valid)', async () => {
+    const result = await outcomeOf(walkRig(PLAN_OF_OTHER));
+    expect(result.kind === 'ok' ? result.value.kind : 'failed').toBe('continued');
+    expect(
+      result.kind === 'ok' && result.value.kind === 'continued'
+        ? result.value.claimed.independence
+        : 'none',
+    ).toBe('cross-vendor');
   });
 });

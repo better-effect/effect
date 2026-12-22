@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { isNotFound, isShellName } from '@better-effect/zf-session-host-contract';
 import type { Agent } from '@better-effect/zf-session-host-contract';
 import type { SlotRecord, StateError } from '@better-effect/zf-model';
-import { noteOnce } from './candidate-walk.ts';
+import { noteOnce } from './candidate-skip.ts';
 import type { CandidatePorts } from './candidate-ports.ts';
 
 export type FreeProbe =

@@ -7,7 +7,12 @@ export {
   tokenOf,
 } from './airlocks/gh.ts';
 export type { GhOptions } from './airlocks/gh.ts';
-export { isTrustedAuthor, NO_TRUSTED_LOGINS, TRUSTED_ASSOCIATIONS } from './author-trust.ts';
+export {
+  isTrustedAuthor,
+  NO_TRUSTED_LOGINS,
+  TRUSTED_ASSOCIATIONS,
+  withOwnLogin,
+} from './author-trust.ts';
 export type { AuthorTrust } from './author-trust.ts';
 export { COLOR_VARIABLES, GhRateLimitError, PickError } from './gh-support.ts';
 export type { GhFailure } from './gh-support.ts';
@@ -19,22 +24,28 @@ export {
   byPickOrder,
   candidates,
   claimRef,
+  closesLineOf,
   CODE_QUEUE_LIMIT,
+  DEFAULT_LEASE_MS,
   DEFAULT_LIMIT,
   DEFAULT_PRIORITY,
+  isModelDecision,
   issueOfPull,
   LATE_ROUND,
   OWN_HINT,
   STALE_HINT,
   PLAN_REVIEW_LIMIT,
   PRIORITY_ORDER,
+  pullsByIssue,
   REVIEW_STATES,
   SKIPPED_KINDS,
   STAGE_ORDER,
   URGENT_PRIORITIES,
-  vendorOf,
   WORK_STATES,
 } from './model.ts';
+export { vendorRulesFromFile } from './models-file.ts';
+export { VENDOR_LINE, vendorNamed, vendorOf, vendorRulesOf } from './vendors.ts';
+export type { VendorRule } from './vendors.ts';
 export type {
   Blocker,
   Board,

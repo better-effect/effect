@@ -1,12 +1,15 @@
+import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { run as runOp } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import { directorFiles } from '../src/airlocks/files.ts';
+import { directorFiles, EVENTS_ROTATED_FILE } from '../src/airlocks/files.ts';
 import { StateError, HOME_FILES } from '@better-effect/zf-model';
 import { sampleAnswer, sampleSlot, sampleState } from '@better-effect/zf-testkit';
 
@@ -47,13 +50,18 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const filesOf = (pid = OWN_PID, alive: readonly number[] = [OWN_PID, OTHER_PID]) =>
+  const filesOf = (
+    pid = OWN_PID,
+    alive: readonly number[] = [OWN_PID, OTHER_PID],
+    rotateBytes?: number,
+  ) =>
     directorFiles({
       home,
       commonDir: path.join(folder, 'common'),
       scratchFolder: 'scratch',
       pid,
       isAlive: (candidate) => alive.includes(candidate),
+      ...(rotateBytes === undefined ? {} : { rotateBytes }),
     });
 
   it('[ADF-01] a state written is read back equal and no temp file stays', async () => {
@@ -83,7 +91,25 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(failure).toBeInstanceOf(StateError);
     expect(failure.problems.join(' ')).toContain('slot');
     writeFileSync(path.join(home, HOME_FILES.state), 'not json');
-    expect(errorOf(await runOp(files.state.read())).problems).toStrictEqual(['not JSON']);
+    const stateFile = path.join(home, HOME_FILES.state);
+    expect(errorOf(await runOp(files.state.read())).problems).toStrictEqual([
+      'not JSON',
+      `remove ${stateFile} once no runner runs`,
+    ]);
+  });
+
+  it('[ADF-18] a state file that is empty or has an unknown field names its fix as the last problem, and the message holds the file (invalid)', async () => {
+    const files = filesOf();
+    mkdirSync(home, { recursive: true });
+    const stateFile = path.join(home, HOME_FILES.state);
+    const fix = `remove ${stateFile} once no runner runs`;
+    writeFileSync(stateFile, '');
+    expect(errorOf(await runOp(files.state.read())).problems.at(-1)).toBe(fix);
+    writeFileSync(stateFile, JSON.stringify({ ...sampleState(), extra: true }));
+    const failure = errorOf(await runOp(files.state.read()));
+    expect(failure.problems.at(-1)).toBe(fix);
+    expect(failure.problems.length).toBeGreaterThan(1);
+    expect(failure.message).toContain(fix);
   });
 
   it('[AD-HRC-90] a state of version 3 reads back with the terminal and the core id, and a state of version 1 is refused with a message that names the older runner (valid, invalid)', async () => {
@@ -161,6 +187,39 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(valueOf(await runOp(files.state.lock()))).toBe('locked');
     const other = filesOf(OTHER_PID);
     expect(valueOf(await runOp(other.state.lock()))).toStrictEqual({ pid: OWN_PID });
+  });
+
+  it('[ADF-19] the lock removes the temp files of dead pids and keeps the temp files of live pids and other files (exceptional)', async () => {
+    mkdirSync(home, { recursive: true });
+    const dead = [
+      `${HOME_FILES.state}.tmp-${String(DEAD_PID)}-ab12cd`,
+      `${HOME_FILES.answer}.tmp-${String(DEAD_PID)}-ab12cd`,
+      `${HOME_FILES.stop}.tmp-${String(DEAD_PID)}-ab12cd`,
+    ];
+    const kept = [
+      `${HOME_FILES.state}.tmp-${String(OTHER_PID)}-ab12cd`,
+      `${HOME_FILES.state}.tmp-notapid-ab12cd`,
+      'notes.txt',
+    ];
+    for (const name of [...dead, ...kept]) writeFileSync(path.join(home, name), 'x');
+    expect(valueOf(await runOp(filesOf().state.lock()))).toBe('locked');
+    for (const name of dead) expect(existsSync(path.join(home, name))).toBe(false);
+    for (const name of kept) expect(existsSync(path.join(home, name))).toBe(true);
+  });
+
+  it('[ADF-20] the lock rotates an event log over the limit to events.1.jsonl and replaces an older rotated log, and a small log stays (valid)', async () => {
+    mkdirSync(home, { recursive: true });
+    const events = path.join(home, HOME_FILES.events);
+    const rotated = path.join(home, EVENTS_ROTATED_FILE);
+    writeFileSync(events, 'x'.repeat(100));
+    writeFileSync(rotated, 'old');
+    expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 1000).state.lock()))).toBe('locked');
+    expect(readFileSync(events, 'utf8')).toBe('x'.repeat(100));
+    expect(readFileSync(rotated, 'utf8')).toBe('old');
+    valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 1000).state.unlock()));
+    expect(valueOf(await runOp(filesOf(OWN_PID, [OWN_PID], 50).state.lock()))).toBe('locked');
+    expect(existsSync(events)).toBe(false);
+    expect(readFileSync(rotated, 'utf8')).toBe('x'.repeat(100));
   });
 
   it('[ADF-05] a lock of a dead pid is taken over', async () => {
@@ -293,13 +352,113 @@ describe('files: unit tests generated from this BDD description: Given a home fo
     expect(existsSync(copy)).toBe(false);
   });
 
-  it('[ADF-91] readSafe of the host run folder fails with not-built: readSafe and names the file (exceptional)', async () => {
+  const runDir = () => path.join(folder, 'run');
+
+  const seedRun = (name: string, text: string): void => {
+    mkdirSync(path.dirname(path.join(runDir(), name)), { recursive: true });
+    writeFileSync(path.join(runDir(), name), text);
+  };
+
+  it('[ADF-91] readSafe reads a regular file inside the run folder as text with its size (valid)', async () => {
+    seedRun('result.json', '{"ok":true}');
+    const read = valueOf(await runOp(filesOf().runs.readSafe(runDir(), 'result.json', 1024)));
+    expect(read).toStrictEqual({ kind: 'text', text: '{"ok":true}', size: 11 });
+  });
+
+  it('[ADF-92] readSafe of an absent file, and of a file under an absent folder, gives missing (exceptional)', async () => {
+    mkdirSync(runDir(), { recursive: true });
     const files = filesOf();
-    const dir = path.join(folder, 'run');
-    const error = errorOf(await runOp(files.runs.readSafe(dir, 'result.json', 1024)));
-    expect(error).toBeInstanceOf(StateError);
-    expect(error.message).toBe('not-built: readSafe');
-    expect(error.file).toBe(path.join(dir, 'result.json'));
-    expect(error.problems).toStrictEqual(['not-built']);
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'missing',
+    });
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'a/b.json', 1024)))).toStrictEqual({
+      kind: 'missing',
+    });
+  });
+
+  it('[ADF-93] readSafe refuses a link as the file and a link as a folder of the name (invalid)', async () => {
+    seedRun('real.json', '{}');
+    symlinkSync(path.join(runDir(), 'real.json'), path.join(runDir(), 'result.json'));
+    mkdirSync(path.join(folder, 'elsewhere'));
+    writeFileSync(path.join(folder, 'elsewhere', 'x.json'), '{}');
+    symlinkSync(path.join(folder, 'elsewhere'), path.join(runDir(), 'dir'));
+    const files = filesOf();
+    const refused = { kind: 'refused', why: 'link' };
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual(
+      refused,
+    );
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'dir/x.json', 1024)))).toStrictEqual(
+      refused,
+    );
+  });
+
+  it('[ADF-97] readSafe refuses a file with more than one hard link, and reads it again when the other link is gone (invalid, valid)', async () => {
+    writeFileSync(path.join(folder, 'secret.txt'), 'SECRET');
+    mkdirSync(runDir(), { recursive: true });
+    linkSync(path.join(folder, 'secret.txt'), path.join(runDir(), 'result.json'));
+    const files = filesOf();
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'refused',
+      why: 'link',
+    });
+    unlinkSync(path.join(folder, 'secret.txt'));
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'text',
+      text: 'SECRET',
+      size: 6,
+    });
+  });
+
+  it('[ADF-98] readSafe refuses a run folder that is a link, and a missing run folder gives missing (invalid, exceptional)', async () => {
+    mkdirSync(path.join(folder, 'elsewhere'));
+    writeFileSync(path.join(folder, 'elsewhere', 'result.json'), '{}');
+    symlinkSync(path.join(folder, 'elsewhere'), runDir());
+    const files = filesOf();
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual({
+      kind: 'refused',
+      why: 'link',
+    });
+    expect(
+      valueOf(await runOp(files.runs.readSafe(path.join(folder, 'none'), 'result.json', 1024))),
+    ).toStrictEqual({ kind: 'missing' });
+  });
+
+  it('[ADF-94] readSafe refuses a FIFO without blocking, and a folder (invalid)', async () => {
+    mkdirSync(path.join(runDir(), 'folder'), { recursive: true });
+    execFileSync('mkfifo', [path.join(runDir(), 'result.json')]);
+    const files = filesOf();
+    const refused = { kind: 'refused', why: 'not-regular' };
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'result.json', 1024)))).toStrictEqual(
+      refused,
+    );
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'folder', 1024)))).toStrictEqual(
+      refused,
+    );
+  });
+
+  it('[ADF-95] readSafe refuses a file above the cap and reads a file of exactly the cap (invalid)', async () => {
+    seedRun('big.json', 'x'.repeat(11));
+    seedRun('edge.json', 'x'.repeat(10));
+    const files = filesOf();
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'big.json', 10)))).toStrictEqual({
+      kind: 'refused',
+      why: 'too-large',
+    });
+    expect(valueOf(await runOp(files.runs.readSafe(runDir(), 'edge.json', 10)))).toStrictEqual({
+      kind: 'text',
+      text: 'x'.repeat(10),
+      size: 10,
+    });
+  });
+
+  it('[ADF-96] readSafe refuses an absolute name, a name with .., and an empty name (exceptional)', async () => {
+    seedRun('result.json', '{}');
+    const files = filesOf();
+    const refused = { kind: 'refused', why: 'outside' };
+    for (const name of [path.join(runDir(), 'result.json'), '../run/result.json', 'a/../b', '']) {
+      expect(valueOf(await runOp(files.runs.readSafe(runDir(), name, 1024)))).toStrictEqual(
+        refused,
+      );
+    }
   });
 });

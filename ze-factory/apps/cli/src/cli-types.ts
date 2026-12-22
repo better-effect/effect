@@ -1,0 +1,57 @@
+import type { Op, Result, SyncResult } from '@better-effect/kernel';
+import type { PriceTable, PricingError } from '@better-effect/zf-pricing';
+import type {
+  CheckFailed,
+  Declined,
+  DirectorRunning,
+  StateError,
+  UsageError,
+  Answer,
+  AnswerLine,
+  Command,
+  Environment,
+  GitError,
+  StartPlan,
+} from '@better-effect/zf-model';
+import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
+import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
+import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
+
+export interface PriceSource {
+  readonly file: string;
+  readonly read: () => SyncResult<PriceTable, PricingError>;
+}
+export interface SlotName {
+  readonly slot: string;
+}
+export interface ContributeDeps {
+  readonly env: Environment;
+  readonly cwd: string;
+  readonly host: string;
+  readonly now: () => number;
+  readonly exec: Exec;
+  readonly prompter: Prompter;
+  readonly files: DirectorFiles;
+  readonly mainCloneOf: (cwd: string) => Op<string, GitError>;
+  readonly userHome: string;
+  readonly harnesses: readonly HarnessFactory[];
+  readonly git: (mainClone: string, repository: string) => GitPort;
+  readonly sessionHost: SessionHostProfile;
+  readonly core: (command: Command) => SessionHost;
+  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
+  readonly prices: PriceSource;
+  readonly slotsOf: (
+    answer: Answer,
+    vendorOf: (line: AnswerLine) => string | undefined,
+  ) => Result<readonly SlotName[], CheckFailed>;
+}
+export type ContributeEnd =
+  | { readonly kind: 'done'; readonly code: 0 | 1 }
+  | {
+      readonly kind: 'go';
+      readonly plan: StartPlan;
+      readonly harnesses: readonly HarnessPlugin[];
+    };
+export type ContributeError = UsageError | CheckFailed | Declined | DirectorRunning | StateError;
+
+export const DONE: ContributeEnd = Object.freeze({ kind: 'done', code: 0 });

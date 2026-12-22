@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
 import { ok, run } from '@better-effect/kernel';
@@ -5,6 +9,8 @@ import type { Op } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { contribute, parseFlags, USAGE } from '../src/cli.ts';
 import { herdrHost } from '@better-effect/zf-session-host-herdr';
+import { mainCloneOf } from '@better-effect/zf-git';
+import { execOf } from '@better-effect/zf-host-node';
 import { TEST_PRICES } from './support/prices.ts';
 import type { ContributeDeps, ContributeEnd, PriceSource } from '../src/cli.ts';
 import { HARNESSES } from '../src/harnesses.ts';
@@ -28,8 +34,12 @@ import {
   FAKE_PID,
   fakePrompter,
   fakeExec,
+  PROMPT_END,
   sampleConfig,
   sampleFlags,
+  sampleRun,
+  sampleSlot,
+  sampleState,
   SAMPLE_MAIN_CLONE,
   SAMPLE_REPOSITORY,
 } from '@better-effect/zf-testkit';
@@ -75,14 +85,26 @@ interface Started {
 
 const USER_HOME = '/home/octo';
 
+function textsOf(extra: Readonly<Record<string, string>> = {}): Readonly<Record<string, string>> {
+  return {
+    [CONFIG_FILE]: JSON.stringify(sampleConfig()),
+    [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+    ...extra,
+  };
+}
+
 function filesOf(extra: Readonly<Record<string, string>> = {}): FakeFiles {
-  return fakeFiles({
-    texts: {
-      [CONFIG_FILE]: JSON.stringify(sampleConfig()),
-      [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
-      ...extra,
-    },
-  });
+  return fakeFiles({ texts: textsOf(extra) });
+}
+
+function cwdOf(over: { readonly cwd?: string }): string {
+  return over.cwd ?? SAMPLE_MAIN_CLONE;
+}
+
+function mainCloneFor(over: {
+  readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
+}): ContributeDeps['mainCloneOf'] {
+  return over.mainCloneOf ?? (() => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)));
 }
 
 async function started(
@@ -95,6 +117,8 @@ async function started(
     readonly settings?: string;
     readonly git?: (base: World['git']) => GitPort;
     readonly prices?: PriceSource;
+    readonly cwd?: string;
+    readonly mainCloneOf?: ContributeDeps['mainCloneOf'];
   } = {},
 ): Promise<Started> {
   const asked = args.includes('--hc') || (over.env?.[HC_VARIABLE] ?? '') !== '';
@@ -109,13 +133,13 @@ async function started(
   const repositories: string[] = [];
   const deps: ContributeDeps = {
     env: over.env ?? {},
-    cwd: SAMPLE_MAIN_CLONE,
+    cwd: cwdOf(over),
     host: 'mbp.local',
     now: () => w.clock.now(),
     exec: fakeExec([...HARNESS_RULES]),
     prompter,
     files,
-    mainCloneOf: () => async () => Promise.resolve(ok(SAMPLE_MAIN_CLONE)),
+    mainCloneOf: mainCloneFor(over),
     userHome: USER_HOME,
     harnesses: HARNESSES,
     git: () => over.git?.(w.git) ?? w.git,
@@ -173,7 +197,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         '--first',
         '12,13',
         '--only',
-        '14',
+        '12,13,14',
         '--jobs',
         'sweep,heal',
         '--hc',
@@ -199,7 +223,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         once: true,
         anyReviewer: true,
         first: [12, 13],
-        only: [14],
+        only: [12, 13, 14],
         jobs: ['sweep', 'heal'],
         hostCommand: ['node', 'stub.ts'],
         baseRef: 'origin/issue-3562',
@@ -247,6 +271,51 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       expect(result.kind).toBe('failure');
       if (result.kind === 'failure') expect(result.error).toBeInstanceOf(UsageError);
     }
+  });
+
+  it('[AD-CLI-44] a mode flag refuses each flag of a run with a message that names both, and --config, --hc and --since with --report stay allowed (invalid, valid)', () => {
+    const refused: readonly (readonly [readonly string[], string])[] = [
+      [['--stop', '--once'], '--stop takes no run flag: --once'],
+      [['--status', '--dry-run'], '--status takes no run flag: --dry-run'],
+      [['--report', '--setup'], '--report takes no run flag: --setup'],
+      [['--check-core', '--any-reviewer'], '--check-core takes no run flag: --any-reviewer'],
+      [['--stop', '--allow-unpriced'], '--stop takes no run flag: --allow-unpriced'],
+      [['--status', '--first', '12'], '--status takes no run flag: --first'],
+      [['--status', '--only', '12'], '--status takes no run flag: --only'],
+      [['--status', '--states', 'red'], '--status takes no run flag: --states'],
+      [['--status', '--jobs', 'sweep'], '--status takes no run flag: --jobs'],
+      [['--status', '--space', 'a'], '--status takes no run flag: --space'],
+      [['--status', '--base-ref', 'dev'], '--status takes no run flag: --base-ref'],
+      [['--status', '--max-items', '2'], '--status takes no run flag: --max-items'],
+      [
+        ['--status', '--max-items-per-slot', '2'],
+        '--status takes no run flag: --max-items-per-slot',
+      ],
+      [['--status', '--max-minutes', '2'], '--status takes no run flag: --max-minutes'],
+      [['--status', '--max-prs', '0'], '--status takes no run flag: --max-prs'],
+    ];
+    for (const [args, message] of refused) {
+      const result = flagsOf(args);
+      if (result.kind !== 'failure') return unreachable(`${message}: expected a failure`);
+      expect(result.error).toBeInstanceOf(UsageError);
+      expect(result.error.message).toBe(message);
+    }
+    for (const args of [
+      ['--stop', '--config', 'a.json'],
+      ['--check-core', '--hc', 'node stub.ts'],
+      ['--report', '--since', '6'],
+      ['--status', '--base-ref', DEFAULT_BASE_REF],
+    ]) {
+      expect(flagsOf(args).kind).toBe('ok');
+    }
+  });
+
+  it('[AD-CLI-45] --first with an item that --only does not list is refused, and a listed item is valid (invalid, valid)', () => {
+    const outside = flagsOf(['--only', '12,13', '--first', '14']);
+    if (outside.kind !== 'failure') return unreachable('expected a failure');
+    expect(outside.error.message).toBe('--first 14 is not in --only');
+    expect(flagsOf(['--only', '12,13', '--first', '13']).kind).toBe('ok');
+    expect(flagsOf(['--first', '14']).kind).toBe('ok');
   });
 
   it('[AD-CLI-03] --max-items 0, --only x and --max-prs -1 are usage errors; --max-prs 0 is valid (invalid)', () => {
@@ -325,7 +394,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const none = await started(['--stop'], []);
     expect(endOf(none)).toStrictEqual({ kind: 'done', code: 0 });
     expect(none.prompter.said).toStrictEqual([
-      'contribute: no agent-director runs on this machine. Nothing to stop.',
+      `contribute: no agent-director runs with the home ${USER_HOME}/.better-effect/agent-director. Nothing to stop.`,
     ]);
     expect(await run(none.files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
     const running = fakeFiles({ lockPid: 777 });
@@ -351,6 +420,26 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(found.w.tracker.calls).toStrictEqual([]);
   });
 
+  it('[AD-CLI-42] --stop with no runner names the home folder, also a home that AGENT_DIRECTOR_HOME sets (invalid)', async () => {
+    const other = await started(['--stop'], [], { env: { AGENT_DIRECTOR_HOME: '/srv/ad-home' } });
+    expect(other.prompter.said).toStrictEqual([
+      'contribute: no agent-director runs with the home /srv/ad-home. Nothing to stop.',
+    ]);
+  });
+
+  it('[AD-CLI-43] a second runner is refused with the home folder, its pid and the lock file to remove when no runner runs (exceptional)', async () => {
+    const found = await started(WITH_CONFIG, [], {
+      files: fakeFiles({
+        lockPid: 777,
+        texts: { [CONFIG_FILE]: JSON.stringify(sampleConfig()) },
+      }),
+    });
+    expect(errorOf(found)).toMatchObject({
+      message: `an agent-director already runs with the home ${USER_HOME}/.better-effect/agent-director (pid 777). When no runner runs, remove ${USER_HOME}/.better-effect/agent-director/director.lock.`,
+      pid: 777,
+    });
+  });
+
   it('[AD-CLI-09] two starts against one fake store: the first locks, the second fails with DirectorRunning (exceptional)', async () => {
     const files = filesOf();
     const first = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
@@ -359,6 +448,82 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     const error = errorOf(second);
     expect(error).toBeInstanceOf(DirectorRunning);
     if (error instanceof DirectorRunning) expect(error.pid).toBe(FAKE_PID);
+  });
+
+  it('[AD-CLI-39] the lock removes a stop file of an earlier runner, so the new start works and is not stopped at once (exceptional)', async () => {
+    const files = fakeFiles({
+      stop: 'now flag\n',
+      texts: {
+        [CONFIG_FILE]: JSON.stringify(sampleConfig()),
+        [`${SAMPLE_MAIN_CLONE}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+      },
+    });
+    const first = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    expect(endOf(first).kind).toBe('go');
+    expect(await run(files.stop.read())).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[AD-CLI-39B] a start that finds a live runner leaves the stop file alone, because that file is for the live runner (invalid)', async () => {
+    const files = fakeFiles({
+      lockPid: 777,
+      stop: 'drain flag\n',
+      texts: { [CONFIG_FILE]: JSON.stringify(sampleConfig()) },
+    });
+    const found = await started(WITH_CONFIG, [], { files });
+    expect(errorOf(found)).toBeInstanceOf(DirectorRunning);
+    expect(await run(files.stop.read())).toStrictEqual({ kind: 'ok', value: 'drain flag\n' });
+  });
+
+  it('[AD-CLI-40] a state file of another main clone that holds a run refuses the start, and the message names the clone, the file and the fix (invalid)', async () => {
+    const other = sampleState({
+      repository: SAMPLE_REPOSITORY,
+      mainClone: '/work/other',
+      slots: [sampleSlot({ run: sampleRun(), phase: 'running' })],
+    });
+    const files = fakeFiles({ state: other, texts: textsOf() });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    const error = errorOf(found);
+    expect(error).toBeInstanceOf(CheckFailed);
+    expect(error).toMatchObject({
+      check: 'state',
+      message: `the state file ${USER_HOME}/.better-effect/agent-director/state.json belongs to the main clone /work/other of ${SAMPLE_REPOSITORY}`,
+      fix: 'start in that clone, remove the file once no runner of that clone runs, or set AGENT_DIRECTOR_HOME to another folder',
+    });
+  });
+
+  it('[AD-CLI-41] a state file of the same clone, one of another clone with no run and no used session, or no state file, lets the start go (valid)', async () => {
+    const empty = sampleState({
+      mainClone: '/work/other',
+      slots: [sampleSlot({ run: null, phase: 'free' })],
+    });
+    const same = sampleState({
+      mainClone: SAMPLE_MAIN_CLONE,
+      slots: [sampleSlot({ run: sampleRun() })],
+    });
+    for (const state of [empty, same, undefined]) {
+      const files = fakeFiles({
+        ...(state === undefined ? {} : { state }),
+        texts: textsOf(),
+      });
+      const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+      expect(endOf(found).kind).toBe('go');
+    }
+  });
+
+  it('[AD-CLI-41B] a state file of another clone with a used session refuses the start too (invalid)', async () => {
+    const used = sampleState({
+      mainClone: '/work/other',
+      slots: [
+        sampleSlot({
+          run: null,
+          phase: 'free',
+          session: { state: 'used', clearedAt: null, startedIn: null, lastTryAt: null },
+        }),
+      ],
+    });
+    const files = fakeFiles({ state: used, texts: textsOf() });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    expect(errorOf(found)).toBeInstanceOf(CheckFailed);
   });
 
   it('[AD-CLI-10] hc missing: CheckFailed with the install fix, and the fake herdr-core and tracker recorded no write (invalid)', async () => {
@@ -773,6 +938,16 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(USAGE).not.toContain('after one finished run');
   });
 
+  it('[AD-CLI-51] the usage says that --max-prs opens no new pull request after n, and its exit line names the invalid state file and the third signal (valid)', () => {
+    expect(USAGE).toContain(
+      '--max-prs <n>                open no new pull request after n (0 or more)',
+    );
+    expect(USAGE).not.toContain('stop after n pull requests');
+    expect(USAGE).toContain(
+      'Exit codes: 0 done, 1 a check failed, 2 usage, 3 not confirmed, 4 fault (also an invalid state file before go), 5 already running, 130 a third signal while it stops now.',
+    );
+  });
+
   it('[AD-CLI-19] the plan marks the herdr-core double only when the command was given and herdr-core answers as the stub (valid, invalid)', async () => {
     const real = await started([...WITH_CONFIG, '--hc', 'node core.js'], [...REPLIES, 'go'], {
       world: { coreVersion: '1.4.0' },
@@ -932,6 +1107,105 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
     expect(found.repositories).toStrictEqual([]);
     expect(found.files.written).toStrictEqual([]);
     expect(await finished(files.state.holder())).toBeUndefined();
+  });
+
+  it('[AD-CLI-46] --report reads the rotated event log first and the current one after it, so a rotation loses no run of the window (valid)', async () => {
+    const home = `${USER_HOME}/.better-effect/agent-director`;
+    const endedAt = (runName: string, at: string): string =>
+      JSON.stringify({
+        at,
+        slot: 'w1',
+        runId: runName,
+        event: 'run-ended',
+        detail: {
+          outcome: 'handed-off',
+          cause: null,
+          state: 'red',
+          tokens: 500,
+          harness: 'grok',
+          model: 'm',
+        },
+      });
+    const files = filesOf({
+      [`${home}/events.1.jsonl`]: `${endedAt('octo/mbp/w1@20261218T090000Z', '2026-12-18T09:30:00.000Z')}\n`,
+      [`${home}/events.jsonl`]: `${endedAt('octo/mbp/w1@20261218T093000Z', '2026-12-18T09:55:00.000Z')}\n`,
+    });
+    const found = await started([...WITH_CONFIG, '--report'], [], { files });
+    expect(endOf(found)).toStrictEqual({ kind: 'done', code: 0 });
+    expect(found.prompter.said.join('\n')).toMatch(/^red +2 +0 +0 +0 +0 +0 +2$/mu);
+  });
+
+  it('[AD-CLI-47] --status says that no runner runs when the state file is from an earlier start, and says nothing of it when a runner holds the lock or no state file exists (valid)', async () => {
+    const state = sampleState();
+    const dead = await started(['--status'], [], { files: fakeFiles({ state }) });
+    expect(dead.prompter.said[0]).toBe(
+      `contribute: no agent-director runs with the home ${USER_HOME}/.better-effect/agent-director. The state below is from the start at ${state.startedAt}.`,
+    );
+    expect(dead.prompter.said.length).toBeGreaterThan(1);
+    const live = await started(['--status'], [], { files: fakeFiles({ state, lockPid: 777 }) });
+    expect(live.prompter.said.join('\n')).not.toContain('no agent-director runs');
+    const none = await started(['--status'], []);
+    expect(none.prompter.said.join('\n')).not.toContain('no agent-director runs');
+  });
+
+  it('[AD-CLI-48] a start from a linked worktree plans on the main clone that real git names (valid)', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-cli-wt-')));
+    try {
+      const gitEnv = {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_SYSTEM: '/dev/null',
+        GIT_AUTHOR_NAME: 'Test',
+        GIT_AUTHOR_EMAIL: 'test@example.test',
+        GIT_COMMITTER_NAME: 'Test',
+        GIT_COMMITTER_EMAIL: 'test@example.test',
+      };
+      const git = (cwd: string, ...args: string[]): void => {
+        execFileSync('git', args, { cwd, env: gitEnv, stdio: 'ignore' });
+      };
+      const main = path.join(temp, 'main');
+      const linked = path.join(temp, 'linked');
+      mkdirSync(main);
+      git(main, 'init', '-q', '-b', 'main');
+      writeFileSync(path.join(main, 'a.txt'), 'a');
+      git(main, 'add', 'a.txt');
+      git(main, 'commit', '-q', '-m', 'first');
+      git(main, 'worktree', 'add', '-q', '--detach', linked);
+      const found = await started([...STUB_RUN, '--dry-run'], REPLIES, {
+        cwd: linked,
+        mainCloneOf: (cwd) => mainCloneOf({ cwd, exec: execOf(gitEnv) }),
+        files: filesOf({
+          [`${main}/${sampleConfig().repositoryFile}`]: `- \`R\`: \`${SAMPLE_REPOSITORY}\`.`,
+        }),
+      });
+      const end = endOf(found);
+      expect(end.kind === 'go' ? end.plan.mainClone : '').toBe(main);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  it('[AD-CLI-49] input that ends before go declines the start with no move and no further question (exceptional)', async () => {
+    const files = filesOf();
+    const behind = { head: 'c'.repeat(40) };
+    const ended = await started(STUB_RUN, [...REPLIES, PROMPT_END], { files, world: behind });
+    expect(errorOf(ended)).toBeInstanceOf(Declined);
+    expect(ended.w.git.calls.map((call) => call.method)).not.toContain('standOn');
+    expect(ended.prompter.asked.at(-1)).toBe(GO_PROMPT);
+  });
+
+  it('[AD-CLI-50] a dry run while a runner runs fails with DirectorRunning and its pid, and the lock of the runner stays (exceptional)', async () => {
+    const files = fakeFiles({
+      lockPid: 777,
+      texts: { [CONFIG_FILE]: JSON.stringify(sampleConfig()) },
+    });
+    const found = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    const error = errorOf(found);
+    expect(error).toBeInstanceOf(DirectorRunning);
+    if (error instanceof DirectorRunning) expect(error.pid).toBe(777);
+    expect(found.prompter.asked).toStrictEqual([]);
+    const again = await started([...WITH_CONFIG, '--dry-run'], REPLIES, { files });
+    expect(errorOf(again)).toBeInstanceOf(DirectorRunning);
   });
 
   it('[AD-CLI-37] --report with no event log and no config still prints an empty report and says that there is no log (exceptional)', async () => {

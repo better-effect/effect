@@ -27,7 +27,7 @@ export function endPass(
   const skips = memory.tally.get(slot) ?? new Map<SkipCode, number>();
   memory.tally.delete(slot);
   const previous = memory.passes.get(slot);
-  if (input.walked === 'fatal') return;
+  if (input.walked === 'fatal' || input.walked === 'outage' || input.walked === 'cut') return;
   const idleSince = {
     claimed: undefined,
     none: previous?.idleSince ?? input.now,

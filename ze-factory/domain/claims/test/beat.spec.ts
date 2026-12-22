@@ -333,20 +333,20 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     handle.stop();
   });
 
-  it('[ADBT-12] a used-up budget ends with ownership-unknown and no write', async () => {
+  it('[ADBT-12] a used-up budget ends with ownership-unknown, names the failure class and writes nothing', async () => {
     const r = seeded();
     const ends: BeatEnd[] = [];
     const handle = startBeat(inputOf(r, ends));
     for (let each = 0; each < 4; each += 1) r.tracker.failNext('comments', 'outage');
     for (let each = 0; each < 4; each += 1) await handle.beatNow()({});
-    expect(ends.map((end) => end.kind)).toStrictEqual(['ownership-unknown']);
+    expect(ends).toStrictEqual([{ kind: 'ownership-unknown', why: 'ownership-unknown: outage' }]);
     expect(names(r, 'editComment')).toBe(0);
     expect(names(r, 'postComment')).toBe(0);
     expect(names(r, 'deleteRef')).toBe(0);
     handle.stop();
   });
 
-  it('[ADBT-13] an unknown ownership past the lease sends esc once', async () => {
+  it('[ADBT-13] an unknown ownership past the lease sends no esc, and the beat keeps reading (invalid)', async () => {
     const r = seeded();
     const handle = startBeat(inputOf(r, []));
     await patchSlot(r.cell, SAMPLE_SLOT, (slot) => ({
@@ -357,8 +357,25 @@ describe('beat: unit tests generated from this BDD description: Given a run that
     r.tracker.failNext('comments', 'outage');
     await handle.beatNow()({});
     await handle.beatNow()({});
-    expect(r.core.calls.filter((call) => call.method === 'keys')).toHaveLength(1);
+    expect(r.core.calls.filter((call) => call.method === 'keys')).toHaveLength(0);
     expect(handle.ownership()).toBe('unknown');
+    handle.stop();
+  });
+
+  it('[ADBT-24] a lapsed lease with a verified read after the outage edits the lease and sends no esc (valid)', async () => {
+    const r = seeded();
+    const handle = startBeat(inputOf(r, []));
+    await patchSlot(r.cell, SAMPLE_SLOT, (slot) => ({
+      ...slot,
+      run: slot.run === null ? null : { ...slot.run, leaseUntil: '2026-12-18T09:00:00Z' },
+    }))({});
+    r.tracker.failNext('comments', 'outage');
+    await handle.beatNow()({});
+    expect(handle.ownership()).toBe('unknown');
+    await handle.beatNow()({});
+    expect(handle.ownership()).toBe('verified');
+    expect(names(r, 'editComment')).toBe(1);
+    expect(r.core.calls.filter((call) => call.method === 'keys')).toHaveLength(0);
     handle.stop();
   });
 

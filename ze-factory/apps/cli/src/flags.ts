@@ -167,6 +167,45 @@ function modesOf(flags: Flags): number {
   ).length;
 }
 
+function setRunFlag(flags: Flags): string | undefined {
+  const flagged: readonly (readonly [string, boolean])[] = [
+    ['--setup', flags.setup],
+    ['--dry-run', flags.dryRun],
+    ['--once', flags.once],
+    ['--any-reviewer', flags.anyReviewer],
+    ['--allow-unpriced', flags.allowUnpriced],
+    ['--first', flags.first.length > 0],
+    ['--only', flags.only !== undefined],
+    ['--states', flags.states !== undefined],
+    ['--jobs', flags.jobs.length > 0],
+    ['--space', flags.placement !== undefined],
+    ['--base-ref', flags.baseRef !== DEFAULT_BASE_REF],
+    ['--max-items', flags.maxItems !== undefined],
+    ['--max-items-per-slot', flags.maxItemsPerSlot !== undefined],
+    ['--max-minutes', flags.maxMinutes !== undefined],
+    ['--max-prs', flags.maxPrs !== undefined],
+  ];
+  return flagged.find(([, isSet]) => isSet)?.[0];
+}
+
+function modeRefusal(flags: Flags): string | undefined {
+  const mode = [
+    flags.stop !== undefined ? '--stop' : undefined,
+    flags.status ? '--status' : undefined,
+    flags.report ? '--report' : undefined,
+    flags.checkCore ? '--check-core' : undefined,
+  ].find((name) => name !== undefined);
+  if (mode === undefined) return undefined;
+  const run = setRunFlag(flags);
+  return run === undefined ? undefined : `${mode} takes no run flag: ${run}`;
+}
+
+function firstRefusal(flags: Flags): string | undefined {
+  const listed = flags.only;
+  const outside = listed === undefined ? undefined : flags.first.find((n) => !listed.includes(n));
+  return outside === undefined ? undefined : `--first ${String(outside)} is not in --only`;
+}
+
 export function parseFlags(args: readonly string[]): Parsed<Flags> {
   const parsed = settleSync(() =>
     parseArgs({
@@ -209,5 +248,7 @@ export function parseFlags(args: readonly string[]): Parsed<Flags> {
     Object.assign(merged, part.value);
   }
   const flags: Flags = { ...baseOf(values), ...merged };
-  return modesOf(flags) > 1 ? usage(EXCLUSIVE_MESSAGE) : ok(flags);
+  if (modesOf(flags) > 1) return usage(EXCLUSIVE_MESSAGE);
+  const refused = modeRefusal(flags) ?? firstRefusal(flags);
+  return refused === undefined ? ok(flags) : usage(refused);
 }

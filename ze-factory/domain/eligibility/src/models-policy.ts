@@ -1,6 +1,5 @@
 import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
-import { vendorOf } from '@better-effect/tools-pick';
 import { CheckFailed } from '@better-effect/zf-model';
 import type { VendorPolicy } from '@better-effect/zf-model';
 
@@ -148,9 +147,6 @@ export function mayChoose(
   if (vendor === reviewVendor && bare !== policy.reviewModel) {
     return { ok: false, why: `only the review model \`${policy.reviewModel}\` runs as GPT` };
   }
-  if (vendorOf(model) !== vendor) {
-    return { ok: false, why: `the pick tool does not know the vendor of \`${model}\`` };
-  }
   return { ok: true, vendor };
 }
 
@@ -177,18 +173,12 @@ export function vendorPolicyOf(policy: ModelsPolicy, anyReviewer = false): Vendo
     const slash = model.indexOf('/');
     return vendorByPrefix(policy, slash === -1 ? model : model.slice(slash + 1));
   };
-  if (anyReviewer) {
-    return {
-      vendorOf: vendorOfModel,
-      sameVendorReviewers: unique(policy.vendors.map((known) => known.vendor)),
-      planReviewerOf: () => undefined,
-      unknownAuthorsAllowed: true,
-    };
-  }
   return {
     vendorOf: vendorOfModel,
+    vendors: policy.vendors,
     sameVendorReviewers: policy.sameVendorReviewers,
     planReviewerOf: (authorVendor) =>
       policy.planReviews.find((review) => review.author === authorVendor)?.reviewer,
+    ...(anyReviewer ? { unknownAuthorsAllowed: true } : {}),
   };
 }

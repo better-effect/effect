@@ -1,16 +1,21 @@
+import { writeSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import path from 'node:path';
 import process, { argv, cwd, env, stderr, stdin, stdout } from 'node:process';
 import { mapError, orElse } from '@better-effect/core';
 import { causeOf, DEFAULT_CLOCK, op, panic, runMain, settleSync } from '@better-effect/kernel';
-import type { Op, Result } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
 import { otelEntry, telemetryReader } from '@better-effect/tools-otel-report';
 import { stepsOf } from '@better-effect/zf-director';
 import { gitPort, mainCloneOf } from '@better-effect/zf-git';
 import {
   attemptLedger,
+  endLiveExecGroups,
   execOf,
+  FORCE_END_MS,
   directorFiles,
+  guardedConsole,
+  FORCE_AFTER,
   fileLanes,
   LANE_STALE_MS,
   listenSignals,
@@ -39,7 +44,9 @@ import {
   hostInputOf,
   NO_SCRATCH,
   phaseOne,
+  reportOf,
   toExit,
+  withLogin,
   trackerInputOf,
 } from './main-wiring.ts';
 
@@ -53,21 +60,18 @@ function isAlive(pid: number): boolean {
   return settleSync(() => process.kill(pid, 0)).kind === 'ok';
 }
 
-async function write(stream: NodeJS.WriteStream, text: string): Promise<void> {
-  await new Promise<void>((resolve) => {
-    stream.write(`${text}\n`, () => {
-      resolve();
-    });
-  });
+function forceEnd(): void {
+  settleSync(() => endLiveExecGroups(FORCE_END_MS));
+  settleSync(() =>
+    writeSync(
+      2,
+      'contribute: the fourth signal ends the runner now. Claims stay live until their lease ends.\n',
+    ),
+  );
+  settleSync(() => process.kill(process.pid, 'SIGKILL'));
 }
 
-function report(result: Result<number, ContributeExit>): void {
-  if (result.kind === 'failure' && result.error.line !== '') {
-    stderr.write(`${result.error.line}\n`);
-  } else if (result.kind === 'defect') {
-    stderr.write(`contribute: fault: ${String(result.defect)}\n`);
-  }
-}
+const CONSOLE = Object.freeze(guardedConsole({ stdout, stderr }));
 
 function entryOf(): Op<number, ContributeExit> {
   return op<{ errors: ContributeExit }>('contribute-entry')(async (ctx) => {
@@ -120,7 +124,12 @@ function entryOf(): Op<number, ContributeExit> {
       if (end.kind === 'done') {
         return end.code === 0 ? 0 : ctx.fail(new ContributeExit({ code: end.code, line: '' }));
       }
-      const signals = listenSignals();
+      const signals = listenSignals(process, {
+        onQuiet: (name) => {
+          CONSOLE.quiet(name);
+        },
+        force: { after: FORCE_AFTER, run: forceEnd },
+      });
       const otel = otelEntry((specifier) => import.meta.resolve(specifier));
       const loopFiles = filesFor(
         end.plan.config.scratchFolder,
@@ -129,13 +138,17 @@ function entryOf(): Op<number, ContributeExit> {
       const log = makeLog({
         append: loopFiles.appendEvent,
         clock: DEFAULT_CLOCK,
-        out: (line) => {
-          stdout.write(`${line}\n`);
-        },
-        err: (line) => {
-          stderr.write(`${line}\n`);
-        },
+        out: CONSOLE.out,
+        err: CONSOLE.err,
+        quiet: CONSOLE.isQuiet,
       });
+      const show = (stream: 'out' | 'err', lines: readonly string[]): void => {
+        for (const text of lines) {
+          if (CONSOLE.isQuiet()) log.event({ event: 'console', detail: { stream, text } });
+          else if (stream === 'out') CONSOLE.out(text);
+          else CONSOLE.err(text);
+        }
+      };
       const startedAt = DEFAULT_CLOCK.now();
       try {
         const ended = await ctx.use(
@@ -165,10 +178,13 @@ function entryOf(): Op<number, ContributeExit> {
               telemetry: (scope) =>
                 telemetryReader({ ...scope, exec, entry: otel, clock: () => DEFAULT_CLOCK.now() }),
               core,
-              tracker,
+              tracker: withLogin(tracker, end.plan.login),
               git,
-              board: (repository, trustedLogins) =>
-                pickBoardSource(boardInputOf(base, repository, trustedLogins)),
+              board: withLogin(
+                (repository, trustedLogins) =>
+                  pickBoardSource(boardInputOf(base, repository, trustedLogins)),
+                end.plan.login,
+              ),
               token: ghAuthToken(base),
               ghCalls: counter.calls,
             }),
@@ -186,8 +202,9 @@ function entryOf(): Op<number, ContributeExit> {
             },
           ),
         );
-        for (const line of summary) await write(stdout, line);
-        for (const line of ended.lines) await write(ended.exit === 0 ? stdout : stderr, line);
+        show('out', summary);
+        show(ended.exit === 0 ? 'out' : 'err', ended.lines);
+        await ctx.use(log.flush());
         return ended.exit === 0 ? 0 : ctx.fail(new ContributeExit({ code: ended.exit, line: '' }));
       } finally {
         signals.close();
@@ -198,4 +215,24 @@ function entryOf(): Op<number, ContributeExit> {
   });
 }
 
-runMain(entryOf(), { exitCode: (failure) => failure.code, report, signals: [] });
+const REPORT_LOG = Object.freeze(
+  makeLog({
+    append: directorFiles({
+      home: homeOf(env, homedir()),
+      commonDir: path.join(cwd(), '.git'),
+      scratchFolder: NO_SCRATCH,
+      pid: process.pid,
+      isAlive,
+    }).appendEvent,
+    clock: DEFAULT_CLOCK,
+    out: CONSOLE.out,
+    err: CONSOLE.err,
+    quiet: CONSOLE.isQuiet,
+  }),
+);
+
+runMain(entryOf(), {
+  exitCode: (failure) => failure.code,
+  report: reportOf(REPORT_LOG.warn),
+  signals: [],
+});

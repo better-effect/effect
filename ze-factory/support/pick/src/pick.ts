@@ -3,7 +3,9 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { GhFailure } from './gh-support.ts';
 import { choose } from './choose.ts';
-import { DEFAULT_LIMIT, vendorOf, WORK_STATES } from './model.ts';
+import { DEFAULT_LIMIT, WORK_STATES } from './model.ts';
+import { vendorOf } from './vendors.ts';
+import type { VendorRule } from './vendors.ts';
 import type { Board, Details, Pick, Worker } from './model.ts';
 import { DEFAULT_REPOSITORY, trackerSources } from './tracker.ts';
 
@@ -12,7 +14,7 @@ export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
 export const LINE_PREFIX = 'pick:';
 export const USAGE =
-  'usage: pick --worker <agent id> --model <model id> [--states <state,state>] [--limit <n>] [--repo <owner/name>] [--no-cache]';
+  'usage: pick --worker <agent id> --model <model id> [--states <state,state>] [--limit <n>] [--repo <owner/name>] [--models <models file>] [--no-cache]';
 export const NOTHING = 'pick: no item is free for you now. End the run.';
 export const TITLE_LENGTH = 70;
 
@@ -27,6 +29,7 @@ export interface Sources {
   readonly board: (repository: string, fresh?: boolean) => Op<Board, GhFailure>;
   readonly details: (repository: string, fresh?: boolean) => Details;
   readonly summary?: () => string;
+  readonly vendorRules?: (modelsFile: string | undefined) => readonly VendorRule[];
 }
 
 export interface Outcome {
@@ -87,9 +90,7 @@ function statesOf(values: Flags): readonly string[] | undefined {
   return validStates(states) ? states : undefined;
 }
 
-export function parseOptions(args: readonly string[]): Options | undefined {
-  const values = flagsOf(args);
-  if (values === undefined) return undefined;
+function optionsOf(values: Flags, rules: readonly VendorRule[]): Options | undefined {
   const id = values.get('worker')?.[0];
   const model = values.get('model')?.[0];
   const states = statesOf(values);
@@ -98,11 +99,19 @@ export function parseOptions(args: readonly string[]): Options | undefined {
     return undefined;
   }
   return {
-    worker: { id, model, vendor: vendorOf(model), states },
+    worker: { id, model, vendor: vendorOf(model, rules), states, vendorRules: rules },
     limit,
     repository: values.get('repo')?.[0] ?? DEFAULT_REPOSITORY,
     fresh: values.has(NO_CACHE_FLAG),
   };
+}
+
+export function parseOptions(
+  args: readonly string[],
+  rules: readonly VendorRule[] = [],
+): Options | undefined {
+  const values = flagsOf(args);
+  return values === undefined ? undefined : optionsOf(values, rules);
 }
 
 export function lineOf(item: Pick): string {
@@ -123,7 +132,8 @@ function readBoard(
 
 export function pick(args: readonly string[], sources: Sources = trackerSources()): Op<Outcome> {
   return op('pick')(async (ctx) => {
-    const options = parseOptions(args);
+    const modelsFile = flagsOf(args)?.get('models')?.[0];
+    const options = parseOptions(args, sources.vendorRules?.(modelsFile) ?? []);
     if (options === undefined) return { code: EXIT_USAGE, lines: [USAGE] };
     const read = await ctx.use(readBoard(sources, options));
     if ('failure' in read) {

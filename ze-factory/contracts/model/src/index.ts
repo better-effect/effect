@@ -21,14 +21,16 @@ export {
   TRANSIENT_CAUSES,
   TRANSIENT_PREFIXES,
   CAP_DRAIN_CAUSE,
+  clampCooldowns,
   countsOf,
+  directorExpired,
   directorFailuresAfter,
   isDirectorSideCause,
   isTransientCause,
   skipWhyOf,
   failureExpired,
 } from './director-fault.ts';
-export type { FailureCounts, FailureWindow } from './director-fault.ts';
+export type { ClampTimes, DirectorMoment, FailureCounts, FailureWindow } from './director-fault.ts';
 export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
 export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
 export {

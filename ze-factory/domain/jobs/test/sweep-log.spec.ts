@@ -251,6 +251,28 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     expect(all[1]?.startsWith('CONTRIBUTE START')).toBe(true);
   });
 
+  it('[ADSW-29] a start that crashed before its START line posted none has no crash END, and a start with a START line and no END gets exactly one (exceptional)', async () => {
+    const posted = sampleState({
+      startId: ANN_START,
+      sweepLog: { issue: SAMPLE_SWEEP_LOG, startCommentId: 777, endCommentId: null },
+    });
+    const before = sampleState({
+      startId: ANN_START,
+      sweepLog: { issue: SAMPLE_SWEEP_LOG, startCommentId: null, endCommentId: null },
+    });
+    const cleared = (): DirectorState =>
+      sampleState({
+        sweepLog: { issue: SAMPLE_SWEEP_LOG, startCommentId: null, endCommentId: null },
+      });
+    const crashed = rigOf(cleared());
+    await postStartLine(crashed.deps, { reports: [], previous: before, liftHold: false })({});
+    expect(bodies(crashed)).toHaveLength(1);
+    expect(bodies(crashed)[0]?.startsWith('CONTRIBUTE START')).toBe(true);
+    const ended = rigOf(cleared());
+    await postStartLine(ended.deps, { reports: [], previous: posted, liftHold: false })({});
+    expect(bodies(ended).filter((body) => body.startsWith('CONTRIBUTE END'))).toHaveLength(1);
+  });
+
   it('[ADSW-11] a refused start line fails with the tracker error and writes no comment id', async () => {
     const rig = rigOf(sampleState());
     rig.tracker.failNext('postComment', 'permission-denied');
@@ -422,6 +444,21 @@ describe('sweep log: unit tests generated from this BDD description: Given the s
     const other = rigOf(sampleState());
     seeded(other, [twinStart('other-worker-1', 10 * MINUTE, 1)]);
     expect((await checkSlotNames(other.deps, { plans: PLANS, self: SELF })({})).kind).toBe('ok');
+  });
+
+  it('[ADSW-30] the start line of the earlier start of this machine, which the new state no longer names, is no clash when the check is given that earlier start, and another live start still is (valid, invalid)', async () => {
+    const rig = rigOf(sampleState());
+    seeded(rig, [twinStart('mbp-worker-1', 10 * MINUTE, 41)]);
+    const earlier = { startId: 'octo/mbp@20261218T093000Z', startCommentId: 41 };
+    const input = { plans: PLANS, self: SELF };
+    expect((await checkSlotNames(rig.deps, input, earlier)({})).kind).toBe('ok');
+    const byComment = { startId: 'octo/mbp@20261218T080000Z', startCommentId: 41 };
+    expect((await checkSlotNames(rig.deps, input, byComment)({})).kind).toBe('ok');
+    const other = { startId: 'octo/mbp@20261218T080000Z', startCommentId: 40 };
+    expect(failedCheck(await checkSlotNames(rig.deps, input, other)({})).check).toBe(
+      'machine-name',
+    );
+    expect(failedCheck(await checkSlotNames(rig.deps, input)({})).check).toBe('machine-name');
   });
 
   it('[ADSW-22] a crash end line is posted for an unknown open start of this machine only when it is older than the lease', async () => {

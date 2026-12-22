@@ -5,7 +5,7 @@ import type { DirectorEnd, LoopContext, LoopMemory } from './loop-context.ts';
 import { capDrainBound } from './loop-cap-drain.ts';
 import { abortTasks, controlsOf, countOf, finishAll } from './loop-run.ts';
 import type { StopSignal } from './steps.ts';
-import { onceDone } from './stop-policy.ts';
+import { drainingLine, onceDone } from './stop-policy.ts';
 
 const RANK: Readonly<Record<StopSignal['kind'], number>> = Object.freeze({
   none: 0,
@@ -33,6 +33,16 @@ function ended(
   return { exit, reason, lines };
 }
 
+function noteDrain(context: LoopContext, memory: LoopMemory, next: StopSignal): void {
+  const count = countOf(context.deps);
+  const fresh = count > memory.signalsSeen;
+  const old = memory.signal;
+  memory.signalsSeen = count;
+  if (fresh && next.kind === 'drain' && old.kind === 'drain' && old.by !== 'sigint') {
+    context.deps.log.line('contribute', drainingLine(old.why));
+  }
+}
+
 function drainStep(
   context: LoopContext,
   memory: LoopMemory,
@@ -54,7 +64,9 @@ function stopNowStep(context: LoopContext, memory: LoopMemory): Op<DirectorEnd, 
     );
     abortTasks(memory, 'stop now');
     const reason = reasonOf(memory.signal);
-    const end = await task.use(finishAll(context, memory, reason, report.live));
+    const end = await task.use(
+      finishAll(context, memory, reason, report.live, report.exit === 130),
+    );
     return ended(reason, report.exit ?? end.exit, end.lines);
   });
 }
@@ -79,6 +91,7 @@ export function controlStep(
     const now = deps.clock.now();
     const teamStop = await task.use(steps.readTeamStop({ now }));
     const stopFile = await task.use(deps.files.stop.read());
+    if (stopFile !== undefined) await task.use(deps.files.stop.remove());
     const read = steps.stopKind({
       signals: deps.signals.counts(),
       stopFile,
@@ -88,6 +101,7 @@ export function controlStep(
     });
     const capped = steps.capsReached({ state: context.cell.get(), now, fatal: memory.fatal });
     const signal = strongest(read, capped);
+    noteDrain(context, memory, signal);
     if (isNewStop(signal, memory.signal)) {
       memory.signal = signal;
       await task.use(steps.applyStop({ signal }));

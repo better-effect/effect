@@ -2,7 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import type { StateError, JobName, SlotRecord } from '@better-effect/zf-model';
 import { beatLease } from './job-beat.ts';
-import { nextPickAfter, orderFileOf, recordOf } from './job-kit.ts';
+import { nextPickAfter, orderFileOf, passLimitMs, recordOf } from './job-kit.ts';
 import type { JobMemory, JobPorts } from './job-kit.ts';
 import { LEASE_STEP, leaseSelfOf, slotOf } from './job-lease.ts';
 import { jobLine, writeJobOrder } from './job-order.ts';
@@ -111,6 +111,7 @@ export function runJob(
         runDir,
         mainClone: ports.config.mainClone,
         taskFile: ports.config.jobTasks[self.job],
+        passEndsAt: isoOf(now + passLimitMs(ports.intervals.minutes[self.job])),
         logIssue: issue,
       }),
     );

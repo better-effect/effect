@@ -131,17 +131,20 @@ export function machineClashes(
   input: {
     readonly self: SlotOwner;
     readonly own: Own;
+    readonly earlier: Own | undefined;
     readonly names: ReadonlySet<string>;
     readonly now: number;
   },
 ): readonly StartLineFields[] {
-  const { self, own, names, now } = input;
+  const { self, own, earlier, names, now } = input;
   return startsOf(comments)
     .filter(
       (entry) =>
         isSelf(entry.line, self) &&
         entry.line.startId !== own.startId &&
         entry.comment.id !== own.startCommentId &&
+        entry.line.startId !== earlier?.startId &&
+        entry.comment.id !== earlier?.startCommentId &&
         !isEnded(comments, entry) &&
         isLive(entry, now) &&
         entry.line.slots.some((slot) => names.has(slot.slot)),
@@ -171,6 +174,7 @@ function takenMessage(taken: readonly Taken[]): string {
 export function checkSlotNames(
   deps: SweepDeps,
   input: { readonly plans: readonly SlotPlan[]; readonly self: SlotOwner },
+  earlier?: Own,
 ): Op<{ readonly log: number }, CheckFailed | StateError> {
   return op<{ errors: CheckFailed | StateError }>('check-slot-names')(async (ctx) => {
     const found = await ctx.use(tried(deps.tracker.sweepLog()));
@@ -198,7 +202,7 @@ export function checkSlotNames(
     }
     const state = deps.book.get();
     const own = { startId: state.startId, startCommentId: state.sweepLog.startCommentId };
-    const twins = machineClashes(read.value, { self: input.self, own, names, now });
+    const twins = machineClashes(read.value, { self: input.self, own, earlier, names, now });
     if (twins.length > 0) {
       return ctx.fail(checkFailed(MACHINE_CHECK, clashMessage(input.self, twins), MACHINE_FIX));
     }

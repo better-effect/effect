@@ -36,7 +36,12 @@ import type {
   StartResult,
 } from '@better-effect/zf-sessions';
 import type { Signals, TelemetryCell } from '@better-effect/zf-ports';
-import type { EndLineInput, EndLineResult, StartBeatResult } from '@better-effect/zf-jobs';
+import type {
+  EndLineInput,
+  EndLineResult,
+  FollowResult,
+  StartBeatResult,
+} from '@better-effect/zf-jobs';
 import type { WatchMemory } from './watch.ts';
 import type { WatchOutcome } from './watch-slot.ts';
 
@@ -78,7 +83,7 @@ export interface StopNowReport {
   readonly live: readonly LiveClaim[];
 }
 export interface EndReport {
-  readonly exit: 0 | 4;
+  readonly exit: 0 | 4 | 130;
   readonly endPosted: boolean;
   readonly lines: readonly string[];
 }
@@ -128,6 +133,7 @@ export interface Steps {
   }) => Op<number, TrackerError | StateError>;
   postEndLine: (input: EndLineInput) => Op<EndLineResult, StateError>;
   beatStartLine: (input: { readonly now: number }) => Op<StartBeatResult>;
+  followSweepLog: (input: { readonly now: number }) => Op<FollowResult, StateError>;
   sendOrder: (input: SendInput) => Op<SendOutcome, StateError>;
   sendFollowUp: (input: SendInput & { readonly followUp: FollowUp }) => Op<SendOutcome, StateError>;
   answerDialog: (input: { readonly slot: string }) => Op<DialogOutcome, StateError>;
@@ -135,6 +141,7 @@ export interface Steps {
   claimForFreeSlots: (input: {
     readonly now: number;
     readonly exclude: readonly string[];
+    readonly keepGoing?: () => boolean;
   }) => Op<ClaimTick, StateError>;
   startBeat: (input: {
     readonly claimed: Claimed;
@@ -164,6 +171,7 @@ export interface Steps {
     readonly live: readonly LiveClaim[];
     readonly runs: RunControls;
     readonly usageUnknown: number;
+    readonly hurry?: boolean;
   }) => Op<EndReport>;
   standOnBase: (input: { readonly startSha: string }) => Op<BaseStand, GitError>;
   healMainClone: (input: { readonly now: number }) => Op<HealOutcome>;

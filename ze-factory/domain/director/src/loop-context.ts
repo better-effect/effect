@@ -147,16 +147,19 @@ export interface LoopMemory {
   retiring: readonly string[];
   coreID: string | undefined;
   signalsAtStart: number;
+  signalsSeen: number;
   ghSeen: number;
   base: { readonly tick: number; readonly stand: Promise<BaseRead> } | undefined;
   dirtySaid: string;
   cleanAtStart: boolean;
+  previousStart: { readonly startId: string; readonly startCommentId: number | null } | undefined;
   healTick: number;
   healFailedFor: string;
   newerSaid: boolean;
   telemetry: TelemetryCache | undefined;
   telemetryTask: Task<void, never> | undefined;
   jobsTask: Task<void, never> | undefined;
+  claimTask: Task<void, never> | undefined;
   missedTicks: number;
   coreDownSince: number | undefined;
   silentSaid: boolean;
@@ -215,16 +218,19 @@ export function newMemory(): LoopMemory {
     retiring: [],
     coreID: undefined,
     signalsAtStart: 0,
+    signalsSeen: 0,
     ghSeen: 0,
     base: undefined,
     dirtySaid: '',
     cleanAtStart: false,
+    previousStart: undefined,
     healTick: -1,
     healFailedFor: '',
     newerSaid: false,
     telemetry: undefined,
     telemetryTask: undefined,
     jobsTask: undefined,
+    claimTask: undefined,
     missedTicks: 0,
     coreDownSince: undefined,
     silentSaid: false,

@@ -1,86 +1,51 @@
 import path from 'node:path';
 import { map, mapError, orElse } from '@better-effect/core';
 import { causeOf, op, panic } from '@better-effect/kernel';
-import type { Op, Result, SyncResult } from '@better-effect/kernel';
-import type { PriceTable, PricingError } from '@better-effect/zf-pricing';
+import type { Op } from '@better-effect/kernel';
 import { priceCheck } from './price-check.ts';
 import type { PriceCheck } from './price-check.ts';
 import { firstStop, isCoreDouble, runChecks } from './checks.ts';
 import type { MachineReport } from './checks.ts';
 import { readOrAsk } from './choose.ts';
-import { decodeConfig } from './cli-config.ts';
+import { earlyRun, readConfig } from './cli-modes.ts';
+import { DONE } from './cli-types.ts';
+import type { ContributeDeps, ContributeEnd, ContributeError } from './cli-types.ts';
+import type { DirectorFiles } from '@better-effect/zf-ports';
 import { readJobs } from './cli-jobs.ts';
 import { USAGE } from './cli-usage.ts';
-import { CheckFailed, DirectorRunning, UsageError, tried } from '@better-effect/zf-model';
+import { CheckFailed, DirectorRunning, homeOf } from '@better-effect/zf-model';
 import type {
   Declined,
-  GitError,
   StateError,
   Answer,
-  AnswerLine,
   Command,
   DirectorConfig,
   DirectorState,
   Environment,
   Flags,
-  StartPlan,
 } from '@better-effect/zf-model';
 import { parseFlags } from './flags.ts';
+import { runningLine, savedStateOf } from './start-state.ts';
 import { confirmAndMove } from './go-move.ts';
 import { noticesOf, pluginsOf, selectFactories } from './cli-harnesses.ts';
 import type { HarnessSource } from './cli-harnesses.ts';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import { repositoryOf, vendorPolicyOf } from '@better-effect/zf-eligibility';
-import type { Exec, DirectorFiles, GitPort, Prompter, TrackerPort } from '@better-effect/zf-ports';
 import type { SessionHost, SessionHostProfile } from '@better-effect/zf-session-host-contract';
 import { runnerPlacement } from '@better-effect/zf-sessions';
-import { reportLines, sinceOf } from './report-run.ts';
-import { checkLine, statusLines, summaryLines } from './summary.ts';
+import { checkLine, summaryLines } from './summary.ts';
 import type { HarnessNotice, JobSummaryInput } from './summary.ts';
 
 export { parseFlags, USAGE };
 
-export const CONFIG_MISSING = '--config is missing: run pnpm contribute';
-export const NO_DIRECTOR = 'contribute: no agent-director runs on this machine. Nothing to stop.';
-
-export interface PriceSource {
-  readonly file: string;
-  readonly read: () => SyncResult<PriceTable, PricingError>;
-}
-export interface SlotName {
-  readonly slot: string;
-}
-export interface ContributeDeps {
-  readonly env: Environment;
-  readonly cwd: string;
-  readonly host: string;
-  readonly now: () => number;
-  readonly exec: Exec;
-  readonly prompter: Prompter;
-  readonly files: DirectorFiles;
-  readonly mainCloneOf: (cwd: string) => Op<string, GitError>;
-  readonly userHome: string;
-  readonly harnesses: readonly HarnessFactory[];
-  readonly git: (mainClone: string, repository: string) => GitPort;
-  readonly sessionHost: SessionHostProfile;
-  readonly core: (command: Command) => SessionHost;
-  readonly tracker: (repository: string, trustedLogins: readonly string[]) => TrackerPort;
-  readonly prices: PriceSource;
-  readonly slotsOf: (
-    answer: Answer,
-    vendorOf: (line: AnswerLine) => string | undefined,
-  ) => Result<readonly SlotName[], CheckFailed>;
-}
-export type ContributeEnd =
-  | { readonly kind: 'done'; readonly code: 0 | 1 }
-  | {
-      readonly kind: 'go';
-      readonly plan: StartPlan;
-      readonly harnesses: readonly HarnessPlugin[];
-    };
-export type ContributeError = UsageError | CheckFailed | Declined | DirectorRunning | StateError;
-
-const DONE: ContributeEnd = Object.freeze({ kind: 'done', code: 0 });
+export { CONFIG_MISSING, noDirectorLine } from './cli-modes.ts';
+export type {
+  ContributeDeps,
+  ContributeEnd,
+  ContributeError,
+  PriceSource,
+  SlotName,
+} from './cli-types.ts';
 
 function sourceOf(deps: ContributeDeps): HarnessSource {
   return {
@@ -124,66 +89,6 @@ function commandOf(
   return named === ''
     ? { command: host.defaultCommand, double: false }
     : { command: named.split(/\s+/u), double: true };
-}
-
-function readConfig(
-  flags: Flags,
-  deps: ContributeDeps,
-): Op<DirectorConfig, UsageError | StateError> {
-  return op<{ errors: UsageError | StateError }>('read-config')(async (ctx) => {
-    if (flags.config === undefined) return ctx.fail(new UsageError({ message: CONFIG_MISSING }));
-    const file = path.resolve(deps.cwd, flags.config);
-    const text = await ctx.use(deps.files.readText(file));
-    if (text === undefined) {
-      return ctx.fail(new UsageError({ message: `the config file ${file} does not exist` }));
-    }
-    const config = decodeConfig(text);
-    return config.kind === 'ok' ? config.value : ctx.fail(config.error);
-  });
-}
-
-function stopRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateError> {
-  return op<{ errors: StateError }>('stop-run')(async (ctx) => {
-    const word = flags.stop === 'now' ? 'now' : 'drain';
-    const pid = await ctx.use(deps.files.state.holder());
-    if (pid === undefined) {
-      deps.prompter.say(NO_DIRECTOR);
-      return DONE;
-    }
-    await ctx.use(deps.files.stop.write(`${word} flag\n`));
-    const asked = word === 'now' ? 'stop now' : 'drain';
-    deps.prompter.say(`contribute: asked agent-director ${String(pid)} to ${asked}.`);
-    return DONE;
-  });
-}
-
-function scratchRoot(flags: Flags, deps: ContributeDeps): Op<string | undefined> {
-  return op('report-root')(async (ctx) => {
-    const config = await ctx.use(tried(readConfig(flags, deps)));
-    if (!config.ok) return undefined;
-    const clone = await ctx.use(tried(deps.mainCloneOf(deps.cwd)));
-    return clone.ok ? path.join(clone.value, '.git', config.value.scratchFolder) : undefined;
-  });
-}
-
-function reportRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd> {
-  return op('report-run')(async (ctx) => {
-    const root = await ctx.use(scratchRoot(flags, deps));
-    const lines = await ctx.use(
-      reportLines(deps, {
-        from: sinceOf(flags.sinceHours, deps.now()),
-        root,
-        short: false,
-      }),
-    );
-    for (const line of lines) deps.prompter.say(line);
-    return DONE;
-  });
-}
-
-function earlyRun(flags: Flags, deps: ContributeDeps): Op<ContributeEnd, StateError> | undefined {
-  if (flags.report) return reportRun(flags, deps);
-  return flags.stop === undefined ? undefined : stopRun(flags, deps);
 }
 
 function coreGaps(
@@ -314,7 +219,7 @@ function startPlan(
     if (slots.kind !== 'ok') return panic(causeOf(slots));
     const priced = priceStep(deps, { flags, answer, harnesses });
     if (priced.refusal !== undefined) return ctx.fail(priced.refusal);
-    const saved = await ctx.use(deps.files.state.read());
+    const saved = await ctx.use(savedStateOf(deps, { repository, mainClone }));
     const placement = await ctx.use(
       runnerPlacement({ flags, env: deps.env, core, host: deps.sessionHost }),
     );
@@ -378,13 +283,8 @@ export function contribute(
       deps.prompter.say(USAGE);
       return DONE;
     }
-    const early = earlyRun(flags, deps);
-    if (early !== undefined) return ctx.use(early);
-    if (flags.status) {
-      const state = await ctx.use(deps.files.state.read());
-      for (const line of statusLines(state)) deps.prompter.say(line);
-      return DONE;
-    }
+    const early = await ctx.use(earlyRun(flags, deps));
+    if (early !== undefined) return early;
     const config = await ctx.use(readConfig(flags, deps));
     const factories = selectFactories(deps.harnesses, config.harnesses);
     if (factories.kind === 'failure') return ctx.fail(factories.error);
@@ -410,11 +310,12 @@ export function contribute(
     if (lock !== 'locked') {
       return ctx.fail(
         new DirectorRunning({
-          message: `an agent-director already runs on this machine (pid ${String(lock.pid)})`,
+          message: runningLine(homeOf(deps.env, deps.userHome), lock.pid),
           pid: lock.pid,
         }),
       );
     }
+    await ctx.use(deps.files.stop.remove());
     return ctx.use(
       startPlan({ flags, config, mainClone, command, double, factories: factories.value }, deps),
     );

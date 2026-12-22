@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { err, NamedError, ok } from '@better-effect/kernel';
-import type { SyncResult } from '@better-effect/kernel';
+import type { Result, SyncResult } from '@better-effect/kernel';
 import { exitCodeOf, failLine, HOME_FILES, instanceIDOf } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment, HarnessID } from '@better-effect/zf-model';
 import type { HarnessFactory, HarnessPlugin } from '@better-effect/zf-harness-contract';
 import type { Exec } from '@better-effect/zf-ports';
 import { instanceHomeOf } from '@better-effect/zf-director';
+import { withOwnLogin } from '@better-effect/tools-pick';
 import type { GitInput } from '@better-effect/zf-git';
 import type { HostConnectInput } from '@better-effect/zf-session-host-contract';
 import type { BoardInput, TrackerInput } from '@better-effect/zf-tracker-github';
@@ -29,6 +30,26 @@ export interface PhaseOne {
   readonly exec: Exec;
   readonly ids: readonly HarnessID[];
   readonly plugins: readonly HarnessPlugin[];
+}
+
+export function withLogin<A>(
+  make: (repository: string, trustedLogins: readonly string[]) => A,
+  login: string,
+): (repository: string, trustedLogins: readonly string[]) => A {
+  return (repository, trustedLogins) =>
+    make(repository, withOwnLogin({ trustedLogins }, login).trustedLogins);
+}
+
+export function reportOf(
+  warn: (line: string) => void,
+): (result: Result<number, ContributeExit>) => void {
+  return (result) => {
+    if (result.kind === 'failure' && result.error.line !== '') {
+      warn(result.error.line);
+    } else if (result.kind === 'defect') {
+      warn(`contribute: fault: ${String(result.defect)}`);
+    }
+  };
 }
 
 export function lineOf(error: ContributeError): string {

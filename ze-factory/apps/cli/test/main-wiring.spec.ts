@@ -13,6 +13,8 @@ import {
 import type { DeniedVariables } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import { HARNESSES, probeHost } from '@better-effect/zf-registry';
+import { fakeClock, ok, run } from '@better-effect/kernel';
+import { makeLog } from '@better-effect/zf-state';
 import { pluginsOf, selectFactories } from '../src/cli-harnesses.ts';
 import {
   boardInputOf,
@@ -22,7 +24,9 @@ import {
   lineOf,
   NO_SCRATCH,
   phaseOne,
+  reportOf,
   toExit,
+  withLogin,
   trackerInputOf,
 } from '../src/main-wiring.ts';
 
@@ -234,5 +238,66 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       instanceIDOf(path.resolve('state/home')),
     );
     expect(hostInputOf(parts, '/data/other').instance).not.toBe(absolute.instance);
+  });
+
+  const reportRig = (quiet: boolean) => {
+    const written: string[] = [];
+    const printed: string[] = [];
+    const log = makeLog({
+      append: (line) => async () => {
+        written.push(line);
+        return Promise.resolve(ok(undefined));
+      },
+      clock: fakeClock({ now: Date.parse('2026-12-22T10:00:00Z') }),
+      out: (line) => printed.push(`out ${line}`),
+      err: (line) => printed.push(`err ${line}`),
+      quiet: () => quiet,
+    });
+    return { written, printed, log, report: reportOf(log.warn) };
+  };
+
+  it('[ZFC-14] the last error line of a failed run is printed, and after SIGHUP it goes to the event log as a console event and nowhere else (valid, exceptional)', async () => {
+    const loud = reportRig(false);
+    loud.report({
+      kind: 'failure',
+      error: new ContributeExit({ code: 4, line: 'contribute: FAIL x' }),
+    });
+    await run(loud.log.flush());
+    expect(loud.printed).toStrictEqual(['err contribute: FAIL x']);
+    expect(loud.written).toStrictEqual([]);
+    const quiet = reportRig(true);
+    quiet.report({ kind: 'defect', defect: new Error('boom') });
+    await run(quiet.log.flush());
+    expect(quiet.printed).toStrictEqual([]);
+    expect(quiet.written).toHaveLength(1);
+    expect(JSON.parse(quiet.written[0] ?? '')).toMatchObject({
+      event: 'console',
+      detail: { stream: 'err', text: 'contribute: fault: Error: boom' },
+    });
+  });
+
+  it('[ZFC-15] a failure with no line and a value say nothing (invalid)', async () => {
+    const rig = reportRig(true);
+    rig.report({ kind: 'failure', error: new ContributeExit({ code: 3, line: '' }) });
+    rig.report({ kind: 'ok', value: 0 });
+    await run(rig.log.flush());
+    expect(rig.written).toStrictEqual([]);
+    expect(rig.printed).toStrictEqual([]);
+  });
+
+  it('[ZFC-16] a factory of the run gets the logins of the config and the login of the runner, in that order, and an empty login adds nothing (valid, invalid)', () => {
+    const seen: (readonly [string, readonly string[]])[] = [];
+    const make = (repository: string, logins: readonly string[]): string => {
+      seen.push([repository, logins]);
+      return repository;
+    };
+    expect(withLogin(make, 'Runner')('o/r', ['bot'])).toBe('o/r');
+    withLogin(make, '')('o/r', ['bot']);
+    withLogin(make, 'Runner')('o/r', []);
+    expect(seen).toStrictEqual([
+      ['o/r', ['bot', 'Runner']],
+      ['o/r', ['bot']],
+      ['o/r', ['Runner']],
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { vendorRulesFromFile } from './models-file.ts';
 import { memo } from '@better-effect/cache';
 import { map, orElse } from '@better-effect/core';
 import { err, ok, op } from '@better-effect/kernel';
@@ -24,7 +25,7 @@ export const PAGE = 'per_page=100';
 export const ISSUE_FIELDS =
   '.[] | select(.pull_request == null) | {number, title, created_at, body: (.body // ""), labels: [.labels[].name], blocked_by: (.issue_dependencies_summary.blocked_by // 0), blocking: (.issue_dependencies_summary.blocking // 0), updated_at}';
 export const PULL_FIELDS =
-  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association}';
+  '.[] | {number, draft, branch: .head.ref, sha: .head.sha, body: (.body // ""), labels: [.labels[].name], updated_at, login: .user.login, author_association, head_repo: .head.repo.full_name}';
 export const COMMENT_FIELDS =
   '.[] | {created_at, updated_at, body: (.body // ""), login: .user.login, author_association}';
 export const BLOCKER_FIELDS = '.[] | {number, state, labels: [.labels[].name]}';
@@ -127,7 +128,7 @@ function trustedOf(row: Row, trust: AuthorTrust): boolean {
   );
 }
 
-export function toPull(row: Row, trust: AuthorTrust): PullRequest {
+export function toPull(row: Row, trust: AuthorTrust, repository: string): PullRequest {
   return {
     number: number(row, 'number'),
     draft: row['draft'] === true,
@@ -137,6 +138,7 @@ export function toPull(row: Row, trust: AuthorTrust): PullRequest {
     labels: labels(row),
     updatedAt: text(row, 'updated_at'),
     trusted: trustedOf(row, trust),
+    sameRepository: text(row, 'head_repo').toLowerCase() === repository.toLowerCase(),
   };
 }
 
@@ -182,7 +184,7 @@ export function loadBoard(
       rowsOf(
         read(
           cache,
-          `${repository}/board-pulls-v2`,
+          `${repository}/board-pulls-v3`,
           BOARD_MAX_AGE,
           `repos/${repository}/pulls?state=open&${PAGE}`,
           PULL_FIELDS,
@@ -208,7 +210,7 @@ export function loadBoard(
     );
     return {
       issues: issues.map(toIssue),
-      pulls: pulls.map((row) => toPull(row, trust)),
+      pulls: pulls.map((row) => toPull(row, trust, repository)),
       claimRefs,
       now,
     };
@@ -365,5 +367,6 @@ export function trackerSources(): Sources {
         NO_TRUSTED_LOGINS,
       ),
     summary: () => statsLine(cache?.stats() ?? { hits: 0, calls: 0 }),
+    vendorRules: (file) => (file === undefined ? [] : vendorRulesFromFile(file)),
   };
 }

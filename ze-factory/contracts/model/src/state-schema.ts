@@ -181,7 +181,10 @@ const COOLDOWN = Object.freeze(
       failures: whole(),
       failedAt: text(),
       stage: text(),
-      director: record({ count: whole(), cause: text() }),
+      director: record({ count: whole(), cause: text(), at: text(), stage: text() }, [
+        'at',
+        'stage',
+      ]),
     },
     ['failedAt', 'stage', 'director'],
   ),

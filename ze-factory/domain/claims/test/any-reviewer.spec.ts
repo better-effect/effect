@@ -7,7 +7,7 @@ import type { ModelsPolicy } from '@better-effect/zf-eligibility';
 import type { PullSnapshot, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { comment } from '../src/testkit/claim-rig.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
-import { SAMPLE_TIME, sampleSnapshot } from '@better-effect/zf-testkit';
+import { SAMPLE_REPOSITORY, SAMPLE_TIME, sampleSnapshot } from '@better-effect/zf-testkit';
 
 const FIRST = 'octo/mbp/worker-first';
 const SECOND = 'octo/mbp/worker-second';
@@ -60,7 +60,7 @@ function pullOf(): PullSnapshot {
     mergeState: 'clean',
     branch: 'issue-7',
     headSha: HEAD,
-    headRepository: 'octo/repo',
+    headRepository: SAMPLE_REPOSITORY,
     trusted: true,
     checks: [],
     reviews: [],
@@ -90,6 +90,8 @@ function inputOf(stage: Stage, workerID: string, anyReviewer: boolean): CheckInp
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
+    repository: SAMPLE_REPOSITORY,
+    leaseMs: 1_800_000,
   };
 }
 
@@ -105,6 +107,7 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
     it(`[ADCA-${String(number)}] ${stage.state}: the author of round 1 is refused when another worker of the same vendor wrote round 2 (invalid)`, async () => {
       expect(await checked(stage, FIRST, true)).toStrictEqual({
         kind: 'skip',
+        scope: 'worker',
         code: 'not-pickable',
         why: 'contributor',
       });
@@ -113,6 +116,7 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
     it(`[ADCA-${String(number + 1)}] ${stage.state}: the author of round 2 is refused as the author of its own work (invalid)`, async () => {
       expect(await checked(stage, SECOND, true)).toStrictEqual({
         kind: 'skip',
+        scope: 'worker',
         code: 'not-pickable',
         why: 'not pickable on fresh data',
       });
@@ -126,7 +130,12 @@ describe('any-reviewer at the claims level: unit tests generated from this BDD d
   it('[ADCA-59] without the waiver a worker of the vendor of the author is skipped in each review state (invalid)', async () => {
     const kinds = await Promise.all(STAGES.map(async (stage) => checked(stage, THIRD, false)));
     expect(kinds).toStrictEqual(
-      STAGES.map(() => ({ kind: 'skip', code: 'not-pickable', why: 'not pickable on fresh data' })),
+      STAGES.map(() => ({
+        kind: 'skip',
+        scope: 'worker',
+        code: 'not-pickable',
+        why: 'not pickable on fresh data',
+      })),
     );
   });
 });

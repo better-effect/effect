@@ -129,6 +129,13 @@ async function all(s: Setup): Promise<readonly RecoverAction[]> {
   return result.kind === 'ok' ? result.value : [];
 }
 
+async function resolve(s: Setup): Promise<RecoverAction | undefined> {
+  const slot = s.r.cell.get().slots[0];
+  if (slot === undefined) return undefined;
+  const result = await resolvePending(s.ports, slot)({});
+  return result.kind === 'ok' ? result.value : undefined;
+}
+
 function count(s: Setup, method: string): number {
   return s.r.tracker.calls.filter((call) => call.method === method).length;
 }
@@ -455,5 +462,38 @@ describe('recover: unit tests generated from this BDD description: Given the sta
     const job = sampleSlot({ role: 'sweep', phase: 'running', run: sampleRun({ state: 'job' }) });
     const s = await setup({ slot: job });
     expect(await all(s)).toStrictEqual([]);
+  });
+
+  it('[ADRC-25] a pending claim whose markers stay unread past the lease is dropped with no tracker write (exceptional)', async () => {
+    const lapsed = isoOf(SAMPLE_TIME - 31 * MIN);
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: lapsed }),
+      comments: [],
+      runFiles: ['ref-created'],
+    });
+    s.r.tracker.failNext('comments', 'permission-denied');
+    const action = await resolve(s);
+    expect(action).toStrictEqual({
+      kind: 'drop',
+      slot: SAMPLE_SLOT,
+      why: 'markers unread past the lease',
+    });
+    expect(s.r.cell.get().slots[0]?.run).toBeNull();
+    expect(count(s, 'deleteRef') + count(s, 'editComment') + count(s, 'postComment')).toBe(0);
+  });
+
+  it('[ADRC-26] a pending claim with unread markers inside the lease waits (valid)', async () => {
+    const fresh = isoOf(SAMPLE_TIME - 29 * MIN);
+    const s = await setup({
+      slot: slotOf('free', { claimCommentId: null, phaseAt: fresh }),
+      comments: [],
+    });
+    s.r.tracker.failNext('comments', 'permission-denied');
+    expect(await resolve(s)).toStrictEqual({
+      kind: 'wait',
+      slot: SAMPLE_SLOT,
+      why: 'markers unread',
+    });
+    expect(s.r.cell.get().slots[0]?.run).not.toBeNull();
   });
 });

@@ -72,13 +72,15 @@ export function eligibilityView(s: ItemSnapshot): EligibilitySnapshot {
     labels: s.issue.labels,
     body: s.issue.body,
     headSha: s.pull?.headSha,
-    issueComments: s.issueComments.map(plain),
-    pullComments: s.pullComments.map(plain),
-    reviews: (s.pull?.reviews ?? []).map((review) => ({
-      id: review.id,
-      createdAt: review.submittedAt,
-      body: review.body,
-    })),
+    issueComments: s.issueComments.filter((comment) => comment.trusted).map(plain),
+    pullComments: s.pullComments.filter((comment) => comment.trusted).map(plain),
+    reviews: (s.pull?.reviews ?? [])
+      .filter((review) => review.trusted)
+      .map((review) => ({
+        id: review.id,
+        createdAt: review.submittedAt,
+        body: review.body,
+      })),
     ...(s.pull?.workModel === undefined ? {} : { workModel: s.pull.workModel }),
   };
 }
@@ -144,7 +146,11 @@ export function snapshotDetails(s: ItemSnapshot): Details {
   };
 }
 
-export function snapshotBoard(s: ItemSnapshot, blocking: number, now: number): Board {
+export function snapshotBoard(
+  s: ItemSnapshot,
+  blocking: number,
+  at: { readonly now: number; readonly repository: string },
+): Board {
   const pull = s.pull;
   return {
     issues: [
@@ -169,11 +175,12 @@ export function snapshotBoard(s: ItemSnapshot, blocking: number, now: number): B
               headSha: pull.headSha,
               body: pull.body,
               trusted: pull.trusted,
+              sameRepository: pull.headRepository.toLowerCase() === at.repository.toLowerCase(),
             },
           ],
     claimRefs: new Set(
       s.claimRefs.map((ref) => (ref.startsWith(REF_PREFIX) ? ref.slice(REF_PREFIX.length) : ref)),
     ),
-    now,
+    now: at.now,
   };
 }

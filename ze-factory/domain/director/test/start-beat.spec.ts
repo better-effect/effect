@@ -254,6 +254,30 @@ describe('start beat loop: unit tests generated from this BDD description: Given
     expect((await finished).kind).toBe('ok');
   });
 
+  it('[ADSB-11] the start beat follows the sweep log before it edits the START, in each beat (valid)', async () => {
+    const order: string[] = [];
+    const parts = build(
+      {
+        followSweepLog: () => {
+          order.push('follow');
+          return done({ kind: 'same' });
+        },
+        beatStartLine: () => {
+          order.push('beat');
+          return done({ kind: 'skipped', why: 'ended' });
+        },
+      },
+      threeSlots(),
+    );
+    const finished = run(runDirector(parts.plan, parts.deps), {}, { clock: parts.clock });
+    await elapse(parts, BEAT_EVERY_MS + 1);
+    await elapse(parts, BEAT_EVERY_MS);
+    expect(order).toStrictEqual(['follow', 'beat', 'follow', 'beat']);
+    parts.signals.send('SIGINT');
+    await elapse(parts, 2 * TICK_MS);
+    expect((await finished).kind).toBe('ok');
+  });
+
   it('[ADSB-08] a beat step that fails or throws is warned once for each beat and the next beat runs; the claims and the slots go on (exceptional)', async () => {
     const parts = build(
       {

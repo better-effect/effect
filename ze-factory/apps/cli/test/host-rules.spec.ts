@@ -37,9 +37,13 @@ const JOB = {
   runDir: SAMPLE_RUN_DIR,
   mainClone: SAMPLE_MAIN_CLONE,
   taskFile: 'process/tasks/sweep.md',
+  passEndsAt: '2026-12-18T10:30:00Z',
 } as const;
 
-describe('worker rules of the session host: unit tests generated from this BDD description: Given the herdr-core session host plugin and the work order and job order texts that take the rules of the host, When the rules of a work order and the text of a job order are built with the rules of herdr-core, Then the rules are the same rules in the same order as before the rules moved into the host plus the main clone rule, with the hc rule as rule 10 of a work order and rule 8 of a job order, and a host with no rule leaves the hc rule out so that the order names no host', () => {
+const SAFE_WRITES_RULE =
+  '9. Each tracker write of your task must be safe to repeat: read first, and skip a write that stands. A pass can be cut at its end. The next pass of the job repeats the steps, and so it finishes a cut write.';
+
+describe('worker rules of the session host: unit tests generated from this BDD description: Given the herdr-core session host plugin and the work order and job order texts that take the rules of the host, When the rules of a work order and the text of a job order are built with the rules of herdr-core, Then the rules are the same rules in the same order as before the rules moved into the host plus the main clone rule, with the hc rule as rule 10 of a work order and rule 10 of a job order, and a host with no rule leaves the hc rule out so that the order names no host', () => {
   it('[ADHR-01] the write rules of a work order for herdr-core are the rules of before and the main clone rule, with the hc rule as rule 10 (valid)', () => {
     const rules = orderRulesOf(WORKTREE, rulesOfHost());
     expect(rules).toHaveLength(12);
@@ -64,11 +68,9 @@ describe('worker rules of the session host: unit tests generated from this BDD d
     expect(readOnly[0]).not.toBe(write[0]);
   });
 
-  it('[ADHR-03] the job order for herdr-core holds the hc rule as rule 8, right before How you end (valid)', () => {
+  it('[ADHR-03] the job order for herdr-core holds the hc rule as rule 10, right before How you end (valid)', () => {
     const text = jobOrderText(JOB, rulesOfHost());
-    expect(text).toContain(
-      `7. Write files only in ${SAMPLE_RUN_DIR}, and in a worktree only when your task says so.\n8. ${HC_RULE}\n\n## How you end`,
-    );
+    expect(text).toContain(`${SAFE_WRITES_RULE}\n10. ${HC_RULE}\n\n## How you end`);
   });
 
   it('[ADHR-04] a host with no rule gives orders that name no hc command (invalid, exceptional)', () => {

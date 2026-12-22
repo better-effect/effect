@@ -21,6 +21,7 @@ export function fakeSteps(set: Partial<Steps>): FakeSteps {
     postStartLine: hook('postStartLine', set.postStartLine),
     postEndLine: hook('postEndLine', set.postEndLine),
     beatStartLine: hook('beatStartLine', set.beatStartLine),
+    followSweepLog: hook('followSweepLog', set.followSweepLog),
     sendOrder: hook('sendOrder', set.sendOrder),
     sendFollowUp: hook('sendFollowUp', set.sendFollowUp),
     answerDialog: hook('answerDialog', set.answerDialog),

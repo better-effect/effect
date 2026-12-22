@@ -20,10 +20,15 @@ import {
   writeAtomicFile,
   writeStrayFile,
 } from './airlocks/files-io.ts';
+import { readSafeFile } from './airlocks/safe-read.ts';
+import { EVENTS_ROTATE_BYTES, tidyHome } from './home-tidy.ts';
+import { pidOf } from './pid-text.ts';
+import { takeStale } from './stale-take.ts';
+
+export { EVENTS_ROTATE_BYTES, EVENTS_ROTATED_FILE } from './home-tidy.ts';
 import {
   StateError,
   HOME_FILES,
-  NOT_BUILT,
   STATE_VERSION,
   runFolderOf,
   isAnswer,
@@ -49,6 +54,7 @@ export interface DirectorFilesInput {
   readonly scratchFolder: string;
   readonly pid: number;
   readonly isAlive: (pid: number) => boolean;
+  readonly rotateBytes?: number;
 }
 
 function through<Args extends readonly unknown[], A>(
@@ -57,11 +63,6 @@ function through<Args extends readonly unknown[], A>(
   ...args: Args
 ): Op<A, StateError> {
   return op<{ errors: StateError }>(name)(async (ctx) => ctx.use(make(...args)));
-}
-
-function pidOf(text: string | undefined): number | undefined {
-  const pid = Number.parseInt(text?.trim() ?? '', 10);
-  return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined;
 }
 
 function homeWrite(input: DirectorFilesInput, file: string, text: string): Op<void, StateError> {
@@ -73,6 +74,10 @@ function homeWrite(input: DirectorFilesInput, file: string, text: string): Op<vo
 
 function invalid(file: string, problems: readonly string[]): StateError {
   return new StateError({ message: `${file}: ${problems.join('; ')}`, file, problems });
+}
+
+function removeFix(file: string): string {
+  return `remove ${file} once no runner runs`;
 }
 
 const OLDEST_READABLE_VERSION = 2;
@@ -108,31 +113,50 @@ function stateStore(input: DirectorFilesInput): StateStore {
       const pid = pidOf(await ctx.use(readTextFile(lockFile)));
       return pid !== undefined && input.isAlive(pid) ? pid : undefined;
     });
+  const attempt = (): Op<'locked' | { readonly pid: number }, StateError> =>
+    op<{ errors: StateError }>('state-lock-attempt')(async (ctx) => {
+      await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
+      if (await ctx.use(claim())) return 'locked';
+      const text = await ctx.use(readTextFile(lockFile));
+      const holder = pidOf(text);
+      if (holder !== undefined && input.isAlive(holder)) return { pid: holder };
+      const taken =
+        text === undefined
+          ? 'free'
+          : await ctx.use(takeStale(lockFile, text, input.pid, input.isAlive));
+      if (taken === 'free' && (await ctx.use(claim()))) return 'locked';
+      return { pid: pidOf(await ctx.use(readTextFile(lockFile))) ?? 0 };
+    });
   return {
     read: () =>
       op<{ errors: StateError }>('state-read')(async (ctx) => {
         const text = await ctx.use(readTextFile(stateFile));
         if (text === undefined) return undefined;
         const parsed = parseJson(text);
-        if (parsed.kind !== 'ok') return ctx.fail(invalid(stateFile, ['not JSON']));
+        if (parsed.kind !== 'ok')
+          return ctx.fail(invalid(stateFile, ['not JSON', removeFix(stateFile)]));
         const { problem, value } = versionedOf(parsed.value);
         if (problem !== undefined) return ctx.fail(invalid(stateFile, [problem]));
         const problems = stateProblems(value);
         if (problems.length > 0 || !isDirectorState(value)) {
-          return ctx.fail(invalid(stateFile, problems));
+          return ctx.fail(invalid(stateFile, [...problems, removeFix(stateFile)]));
         }
         return value;
       }),
     write: (state) => homeWrite(input, stateFile, `${JSON.stringify(state, null, JSON_INDENT)}\n`),
     lock: () =>
       op<{ errors: StateError }>('state-lock')(async (ctx) => {
-        await ctx.use(makeFolder(input.home, PRIVATE_FOLDER));
-        if (await ctx.use(claim())) return 'locked';
-        const live = await ctx.use(holderOf());
-        if (live !== undefined) return { pid: live };
-        await ctx.use(removePathOf(lockFile, false));
-        if (await ctx.use(claim())) return 'locked';
-        return { pid: pidOf(await ctx.use(readTextFile(lockFile))) ?? 0 };
+        const locked = await ctx.use(attempt());
+        if (locked === 'locked') {
+          await ctx.use(
+            tidyHome({
+              home: input.home,
+              isAlive: input.isAlive,
+              rotateBytes: input.rotateBytes ?? EVENTS_ROTATE_BYTES,
+            }),
+          );
+        }
+        return locked;
       }),
     holder: holderOf,
     unlock: () =>
@@ -167,14 +191,6 @@ function stopFile(input: DirectorFilesInput): StopFilePort {
   };
 }
 
-function notBuilt(member: string, file: string): Op<never, StateError> {
-  return op<{ errors: StateError }>(`run-folder-${member}`)(async (ctx) =>
-    Promise.resolve(
-      ctx.fail(new StateError({ message: `${NOT_BUILT}: ${member}`, file, problems: [NOT_BUILT] })),
-    ),
-  );
-}
-
 function runFolders(input: DirectorFilesInput): RunFolderPort {
   return {
     make: (runID) =>
@@ -191,7 +207,7 @@ function runFolders(input: DirectorFilesInput): RunFolderPort {
       }),
     exists: (dir, name) => through('exists', pathIsThere, path.join(dir, name)),
     read: (dir, name) => through('read-file', readTextFile, path.join(dir, name)),
-    readSafe: (dir, name) => notBuilt('readSafe', path.join(dir, name)),
+    readSafe: (dir, name, maxBytes) => through('read-safe', readSafeFile, dir, name, maxBytes),
     remove: (dir) => through('remove-folder', removePathOf, dir, true),
     append: (dir, name, text) =>
       op<{ errors: StateError }>('run-folder-append')(async (ctx) => {

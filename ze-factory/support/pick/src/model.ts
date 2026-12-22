@@ -1,4 +1,6 @@
 import type { Op } from '@better-effect/kernel';
+import { vendorNamed } from './vendors.ts';
+import type { VendorRule } from './vendors.ts';
 
 export const WORK_STATES: readonly string[] = Object.freeze([
   'plan',
@@ -42,6 +44,11 @@ const STAGES_AFTER_RED: readonly string[] = Object.freeze([
 export const STAGE_PREFIX = 'stage:';
 export const WAIT_LABEL = 'wait:owner';
 export const DECISION_LABEL = 'kind:decision';
+export const MODEL_DECISION_LABELS: readonly string[] = Object.freeze([
+  DECISION_LABEL,
+  'stage:approval',
+  'decided-by:models',
+]);
 export const PICKED_BY_PREFIX = 'picked-by:';
 export const DECIDE_STATE = 'decide';
 export const BLOCKED_REASON = 'blocked';
@@ -62,16 +69,8 @@ export const DEFAULT_LIMIT = 5;
 export const LATE_ROUND = 3;
 export const STALE_HINT = 'free claim ref: delete it, then claim';
 export const OWN_HINT = 'your claim: continue at its step';
-export const VENDOR_PREFIXES: readonly (readonly [string, string])[] = Object.freeze([
-  Object.freeze(['gpt-', 'OpenAI'] as const),
-  Object.freeze(['claude-', 'Anthropic'] as const),
-  Object.freeze(['grok-', 'xAI'] as const),
-  Object.freeze(['deepseek', 'DeepSeek'] as const),
-  Object.freeze(['opencode-go/deepseek', 'DeepSeek'] as const),
-]);
-
-const CLOSES_PATTERN: Readonly<RegExp> = Object.freeze(/^(?:closes|fixes|resolves) #(\d+)\b/imu);
-const BRANCH_PATTERN: Readonly<RegExp> = Object.freeze(/^issue-(\d+)$/u);
+const CLOSES_LINE: Readonly<RegExp> = Object.freeze(/^closes #([1-9]\d*)[ \t]*$/iu);
+export const DEFAULT_LEASE_MS = 1_800_000;
 export interface Issue {
   readonly number: number;
   readonly title: string;
@@ -89,6 +88,10 @@ export interface Blocker {
   readonly labels: readonly string[];
 }
 
+export function isModelDecision(blocker: Blocker): boolean {
+  return MODEL_DECISION_LABELS.every((label) => blocker.labels.includes(label));
+}
+
 export interface PullRequest {
   readonly number: number;
   readonly draft: boolean;
@@ -98,6 +101,7 @@ export interface PullRequest {
   readonly labels?: readonly string[];
   readonly updatedAt?: string;
   readonly trusted: boolean;
+  readonly sameRepository: boolean;
 }
 
 export interface Comment {
@@ -131,6 +135,8 @@ export interface Worker {
   readonly vendor: string;
   readonly states: readonly string[];
   readonly sameVendorAllowed?: boolean;
+  readonly vendorRules?: readonly VendorRule[];
+  readonly leaseMs?: number;
 }
 
 export interface Candidate {
@@ -155,33 +161,26 @@ export function isConflicted(mergeState: string): boolean {
   return mergeState.trim() === MERGE_CONFLICT_STATE;
 }
 
-export function vendorOf(model: string): string {
-  const found = VENDOR_PREFIXES.find(([prefix]) => model.startsWith(prefix));
-  return found === undefined ? model : found[1];
-}
-
 export function claimRef(state: string, issue: number): string {
   return `claim/${state}-${String(issue)}`;
 }
 
+export function closesLineOf(body: string): number | undefined {
+  const first = (body.split('\n', 1)[0] ?? '').replace(/\r$/u, '');
+  const found = CLOSES_LINE.exec(first);
+  return found?.[1] === undefined ? undefined : Number(found[1]);
+}
+
 export function issueOfPull(pull: PullRequest): number | undefined {
-  const closes = CLOSES_PATTERN.exec(pull.body);
-  if (closes?.[1] !== undefined) return Number(closes[1]);
-  const branch = BRANCH_PATTERN.exec(pull.branch);
-  return branch?.[1] === undefined ? undefined : Number(branch[1]);
+  const issue = closesLineOf(pull.body);
+  if (issue === undefined || !pull.sameRepository) return undefined;
+  return pull.branch === `issue-${String(issue)}` || pull.trusted ? issue : undefined;
 }
 
-function knownVendor(name: string): string | undefined {
-  const wanted = name.toLowerCase();
-  return VENDOR_PREFIXES.map(([, vendor]) => vendor).find(
-    (vendor) => vendor.toLowerCase() === wanted,
-  );
-}
-
-export function askerVendor(body: string): string | undefined {
+export function askerVendor(body: string, rules: readonly VendorRule[]): string | undefined {
   const named = new Set<string | undefined>();
   for (const found of body.matchAll(/^Asker-vendor:[ \t]*(\S.*?)[ \t]*\r?$/gmu))
-    named.add(knownVendor(found[1] ?? ''));
+    named.add(vendorNamed(found[1] ?? '', rules));
   const [only] = named;
   return named.size === 1 ? only : undefined;
 }
@@ -192,7 +191,7 @@ function represented(issue: Issue, vendor: string): boolean {
 }
 
 export function mayDecide(issue: Issue, worker: Worker): boolean {
-  const asker = askerVendor(issue.body);
+  const asker = askerVendor(issue.body, worker.vendorRules ?? []);
   return asker !== undefined && asker !== worker.vendor && !represented(issue, worker.vendor);
 }
 
@@ -205,11 +204,21 @@ function priorityOf(issue: Issue): string {
   return issue.labels.find((name) => PRIORITY_ORDER.includes(name)) ?? DEFAULT_PRIORITY;
 }
 
-function pullsByIssue(board: Board): ReadonlyMap<number, PullRequest> {
+function pullRank(pull: PullRequest, issue: number): number {
+  return pull.branch === `issue-${String(issue)}` ? 0 : 1;
+}
+
+export function pullsByIssue(pullList: readonly PullRequest[]): ReadonlyMap<number, PullRequest> {
   const pulls = new Map<number, PullRequest>();
-  for (const pull of board.pulls) {
+  for (const pull of pullList) {
     const issue = issueOfPull(pull);
-    if (issue !== undefined && !pulls.has(issue)) pulls.set(issue, pull);
+    if (issue === undefined) continue;
+    const held = pulls.get(issue);
+    const better =
+      held === undefined ||
+      pullRank(pull, issue) - pullRank(held, issue) < 0 ||
+      (pullRank(pull, issue) === pullRank(held, issue) && pull.number < held.number);
+    if (better) pulls.set(issue, pull);
   }
   return pulls;
 }
@@ -244,13 +253,12 @@ function heldStates(board: Board): readonly string[] {
 }
 
 export function candidates(board: Board, worker: Worker): readonly Candidate[] {
-  const pulls = pullsByIssue(board);
+  const pulls = pullsByIssue(board.pulls);
   const full = heldStates(board);
   const found: Candidate[] = [];
   for (const issue of board.issues) {
     const state = stateOf(issue);
     if (!takes(issue, state, worker)) continue;
-    if (issue.blockedBy > 0 && !AUTHOR_STATES.includes(state)) continue;
     const priority = priorityOf(issue);
     const pull = pulls.get(issue.number);
     found.push({

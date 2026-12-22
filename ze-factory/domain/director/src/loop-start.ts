@@ -21,7 +21,7 @@ export function capsOf(flags: Flags): Caps {
   };
 }
 
-function sameStart(
+export function sameStart(
   plan: StartPlan,
   previous: DirectorState | undefined,
 ): DirectorState | undefined {
@@ -70,7 +70,12 @@ export function startStateOf(input: StartInput): DirectorState {
       keptCooldown(cooldown, { now, ms: input.failureWindowMs }),
     ),
     hold: kept?.hold ?? null,
-    sweepLog: kept?.sweepLog ?? { issue: 0, startCommentId: null, endCommentId: null },
-    slots: (kept?.slots ?? []).map((slot) => ({ ...slot, failedInRow: 0, stuckInRow: 0 })),
+    sweepLog: { issue: kept?.sweepLog.issue ?? 0, startCommentId: null, endCommentId: null },
+    slots: (kept?.slots ?? []).map((slot) => ({
+      ...slot,
+      failedInRow: 0,
+      stuckInRow: 0,
+      runsDone: slot.run === null ? 0 : 1,
+    })),
   };
 }

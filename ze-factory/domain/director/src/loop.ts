@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { failLine, messageOf, serialLock } from '@better-effect/zf-model';
+import { KILL_GRACE_MS, failLine, messageOf, serialLock } from '@better-effect/zf-model';
 import type {
   StateError,
   CheckFailed,
@@ -24,10 +24,10 @@ import type {
 import { refreshCore } from './loop-core.ts';
 import { cleanAtStartOf } from './loop-heal.ts';
 import { heavyQueueOf } from './loop-heavy.ts';
-import { startStateOf } from './loop-start.ts';
+import { sameStart, startStateOf } from './loop-start.ts';
 import { abortTasks, controlsOf, countOf, finishAll, nextTick, spawnerOf } from './loop-run.ts';
 import {
-  claimStep,
+  launchClaim,
   healthStep,
   launchJobs,
   launchTelemetry,
@@ -52,6 +52,14 @@ function guard<A, E>(make: () => Op<A, E>): Op<Result<A, E>> {
   );
 }
 
+function noteReplaced(plan: StartPlan, deps: LoopDeps, previous: DirectorState | undefined): void {
+  if (previous === undefined || sameStart(plan, previous) !== undefined) return;
+  deps.log.event({
+    event: 'state-replaced',
+    detail: { repository: previous.repository, mainClone: previous.mainClone },
+  });
+}
+
 function begin(
   plan: StartPlan,
   deps: LoopDeps,
@@ -61,6 +69,11 @@ function begin(
   return op<{ errors: StateError }>('loop-begin')(async (task) => {
     const git = deps.git(plan.mainClone, plan.repository);
     const previous = await task.use(deps.files.state.read());
+    noteReplaced(plan, deps, previous);
+    memory.previousStart =
+      previous === undefined
+        ? undefined
+        : { startId: previous.startId, startCommentId: previous.sweepLog.startCommentId };
     const head = await task.use(settle(git.head(plan.mainClone)));
     const common = await task.use(settle(git.commonDir(plan.mainClone)));
     memory.cleanAtStart = await task.use(cleanAtStartOf(git, plan.mainClone));
@@ -185,7 +198,7 @@ function tick(context: LoopContext, memory: LoopMemory): Op<DirectorEnd | undefi
     const stopped = await task.use(controlStep(context, memory));
     if (stopped !== undefined) return stopped;
     launchWork(context, memory);
-    await task.use(claimStep(context, memory));
+    launchClaim(context, memory);
     noteGhCalls(context, memory);
     launchJobs(context, memory);
     launchTelemetry(context, memory);
@@ -259,11 +272,24 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     const started = await task.use(begin(plan, deps, known.value, memory));
     const early = await task.use(setup(started.context, memory, started.previous));
     if (early !== undefined) return early;
-    const result = await task.use(
-      scope<Result<DirectorEnd, StateError>, never, object>(async (tasks) =>
-        task.use(settle(ticks(started.context, memory, tasks))),
+    const ended: { end: DirectorEnd | undefined } = { end: undefined };
+    const scoped = await task.use(
+      settle(
+        scope<Result<DirectorEnd, StateError>, never, object>(
+          async (tasks) => {
+            const finished = await task.use(settle(ticks(started.context, memory, tasks)));
+            if (finished.kind === 'ok') ended.end = finished.value;
+            return finished;
+          },
+          { abandonAfter: KILL_GRACE_MS },
+        ),
       ),
     );
+    if (scoped.kind !== 'ok') {
+      if (ended.end !== undefined) return ended.end;
+      return panic(scoped.kind === 'aborted' ? scoped.reason : scoped);
+    }
+    const result = scoped.value;
     if (result.kind === 'ok') return result.value;
     if (result.kind === 'failure') return task.fail(result.error);
     return result.kind === 'defect' ? panic(result.defect) : panic(result.reason);

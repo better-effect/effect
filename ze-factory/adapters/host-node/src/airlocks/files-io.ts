@@ -159,6 +159,19 @@ export function createWithText(
   });
 }
 
+export function linkBack(from: string, to: string): Op<boolean, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(to, thrown),
+    retryOnError: false,
+  })(() => {
+    const made = settleSync(() => {
+      linkSync(from, to);
+    });
+    if (made.kind === 'ok') return true;
+    return errorCode(made.defect) === TAKEN ? false : panic(made.defect);
+  });
+}
+
 export function renamePath(from: string, to: string): Op<void, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(from, thrown),
@@ -209,15 +222,26 @@ export function newestChangeOf(
   });
 }
 
-export function modifiedAtOf(file: string): Op<number | undefined, StateError> {
+function statNumber(
+  file: string,
+  pick: (stats: { readonly size: number; readonly mtimeMs: number }) => number,
+): Op<number | undefined, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(file, thrown),
     retryOnError: false,
   })(() => {
-    const seen = settleSync(() => statSync(file).mtimeMs);
+    const seen = settleSync(() => pick(statSync(file)));
     if (seen.kind === 'ok') return seen.value;
     return errorCode(seen.defect) === MISSING ? undefined : panic(seen.defect);
   });
+}
+
+export function sizeOf(file: string): Op<number | undefined, StateError> {
+  return statNumber(file, (stats) => stats.size);
+}
+
+export function modifiedAtOf(file: string): Op<number | undefined, StateError> {
+  return statNumber(file, (stats) => stats.mtimeMs);
 }
 
 export function bytesOfFile(file: string): Op<Buffer, StateError> {

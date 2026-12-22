@@ -212,8 +212,12 @@ function allFields(body: string): ReadonlyMap<string, string> {
 }
 
 export function itemMarkersOf(snapshot: ItemSnapshot): readonly ItemMarker[] {
-  const issue = snapshot.issueComments.map((comment) => ({ comment, on: 'issue' as const }));
-  const pull = snapshot.pullComments.map((comment) => ({ comment, on: 'pr' as const }));
+  const issue = snapshot.issueComments
+    .filter((comment) => comment.trusted)
+    .map((comment) => ({ comment, on: 'issue' as const }));
+  const pull = snapshot.pullComments
+    .filter((comment) => comment.trusted)
+    .map((comment) => ({ comment, on: 'pr' as const }));
   return [...issue, ...pull]
     .flatMap(({ comment, on }): readonly ItemMarker[] => {
       const firstLine = firstLineOf(comment.body);

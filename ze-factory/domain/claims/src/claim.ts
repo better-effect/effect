@@ -5,7 +5,13 @@ import { CLAIM_STEP, giveBackRef, markersOf, refIsIn, tried } from './claim-io.t
 import type { ClaimPorts } from './claim-io.ts';
 import type { StateError, TrackerError, WorkState } from '@better-effect/zf-model';
 import { withReadBack, leaseUntilOf, skipOf, RUN_FILES } from '@better-effect/zf-model';
-import { claimLine, holderOf, newestOf, releasedLine } from '@better-effect/zf-process-rules';
+import {
+  claimLine,
+  holderOf,
+  newestOf,
+  pausedRoundsOf,
+  releasedLine,
+} from '@better-effect/zf-process-rules';
 import type { ClaimMarker } from '@better-effect/zf-process-rules';
 import type { StateCell } from '@better-effect/zf-state';
 import { patchSlot } from '@better-effect/zf-state';
@@ -27,6 +33,7 @@ import type { ClaimInput, ClaimResult } from './claim-io.ts';
 export type { ClaimInput, ClaimResult } from './claim-io.ts';
 
 export const POST_TRIES = 3;
+const UNTRUSTED_WHY = 'the login of this runner reads as untrusted: add it to trustedLogins';
 
 function postClaim(
   ports: ClaimPorts,
@@ -95,6 +102,14 @@ export function recordClaimPost(
         ),
       })),
     );
+  });
+}
+
+function ownMarkerIsUntrusted(ports: ClaimPorts, issue: number, commentID: number): Op<boolean> {
+  return op('claim-own-marker-trust')(async (ctx) => {
+    const read = await ctx.use(tried(ports, () => ports.tracker.comments(issue)));
+    if (!read.ok) return false;
+    return read.value.some((comment) => comment.id === commentID && !comment.trusted);
   });
 }
 
@@ -168,8 +183,21 @@ function finishClaim(
     if (!assigned.ok) {
       ports.log.event({ slot: input.slot, runId: started.runId, event: 'assign-failed' });
     }
-    const back = await ctx.use(readBack(ports, input, started, sha));
-    if (back === 'lost') {
+    if (await ctx.use(ownMarkerIsUntrusted(ports, input.issue, posted.id))) {
+      ports.log.event({
+        slot: input.slot,
+        runId: started.runId,
+        event: 'own-marker-untrusted',
+        detail: { issue: input.issue },
+      });
+      await ctx.use(tried(ports, () => ports.tracker.deleteComment(posted.id)));
+      const back = await ctx.use(
+        abandoned(ports, input, started, skipOf('unknown', UNTRUSTED_WHY)),
+      );
+      return back.kind === 'rejected' ? { kind: 'own-untrusted', why: UNTRUSTED_WHY } : back;
+    }
+    const read = await ctx.use(readBack(ports, input, started, sha));
+    if (read === 'lost') {
       return {
         kind: 'lost',
         runId: started.runId,
@@ -256,12 +284,14 @@ export function continuePaused(
   input: ClaimInput & { readonly old: ClaimMarker },
 ): Op<ClaimResult, StateError> {
   return op<{ errors: StateError }>('claim-continue-paused')(async (ctx) => {
-    const paused = ports.state.get().slots.find((slot) => slot.slot === input.slot)
+    const kept = ports.state.get().slots.find((slot) => slot.slot === input.slot)
       ?.run?.pausedRounds;
+    const paused =
+      kept ?? pausedRoundsOf(markersOf(input.snapshot.issueComments), input.worker.agentId);
     const started = await ctx.use(begin(ports, input));
     await ctx.use(
       patchSlot(ports.state, input.slot, (slot) =>
-        slot.run === null ? slot : { ...slot, run: { ...slot.run, pausedRounds: paused ?? 0 } },
+        slot.run === null ? slot : { ...slot, run: { ...slot.run, pausedRounds: paused } },
       ),
     );
     const { old } = input;
@@ -328,7 +358,7 @@ export function takeOverExpired(
     const markers = markersOf(read.value);
     const newest = newestOf(markers);
     const now = ports.clock.now();
-    if (newest?.id !== input.expired.id || holderOf(markers, now) !== undefined)
+    if (newest?.id !== input.expired.id || holderOf(markers, now, ports.leaseMs) !== undefined)
       return 'other-took';
     const line = releasedLine({
       stage: input.state,

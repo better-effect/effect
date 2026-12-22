@@ -1186,7 +1186,7 @@ describe('finish: pure parts', () => {
       until: isoOf(2),
       why: 'start-exited',
       failures: 0,
-      director: { count: 1, cause: 'start-exited' },
+      director: { count: 1, cause: 'start-exited', at: isoOf(1), stage: 'red' },
     });
     const mixed = failedWith(failedWith(ranState(), 'result-invalid'), 'start-exited').cooldowns[0];
     expect(mixed).toMatchObject({ failures: 1, failedAt: isoOf(1) });
@@ -1265,7 +1265,7 @@ describe('finish: pure parts', () => {
     expect(end(false).cooldowns[0]).toMatchObject({ failures: 2, failedAt: isoOf(1) });
   });
 
-  it('[FIN-31I] a moved run keeps the director count of the cooldown (exceptional)', () => {
+  it('[FIN-31I] a moved run clears the director count of the cooldown (exceptional)', () => {
     const state = failedWith(failedWith(ranState(), 'result-invalid'), 'start-exited');
     const moved = afterRun(
       withRun(state),
@@ -1284,9 +1284,11 @@ describe('finish: pure parts', () => {
       1,
       ITEM_FAILURE_WINDOW_MS,
     );
-    expect(moved.cooldowns[0]).toMatchObject({
+    expect(moved.cooldowns[0]).toStrictEqual({
+      issue: ISSUE,
+      until: isoOf(9_001),
+      why: 'completed',
       failures: 0,
-      director: { count: 1, cause: 'start-exited' },
     });
   });
 

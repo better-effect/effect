@@ -81,11 +81,8 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     });
   });
 
-  it('[AD-POL-06] glm-5 is refused because the pick tool does not know its vendor (invalid)', () => {
-    expect(mayChoose(STRIP, 'glm-5', policy())).toStrictEqual({
-      ok: false,
-      why: 'the pick tool does not know the vendor of `glm-5`',
-    });
+  it('[AD-POL-06] glm-5 is offered with the vendor that models.md names, as the pick tool reads the same line (valid)', () => {
+    expect(mayChoose(STRIP, 'glm-5', policy())).toStrictEqual({ ok: true, vendor: 'Z.ai' });
   });
 
   it('[AD-POL-07] opencode/flint-v1.1-free is refused as an unknown vendor (invalid)', () => {
@@ -144,18 +141,12 @@ describe('models-policy: unit tests generated from this BDD description: Given t
     expect(vendors.planReviewerOf('xAI')).toBeUndefined();
   });
 
-  it('[AD-POL-12] with any reviewer every vendor reviews the same vendor and no plan reviewer vendor is named (valid)', () => {
+  it('[AD-POL-12] with any reviewer the vendor rules stay and unknown authors are allowed, so the level waived records the waiver (valid)', () => {
     const vendors = vendorPolicyOf(policy(), true);
     expect(vendors.vendorOf('gpt-6-luna')).toBe('OpenAI');
     expect(vendors.vendorOf('mistral-large')).toBeUndefined();
-    expect(vendors.sameVendorReviewers).toStrictEqual([
-      'OpenAI',
-      'Anthropic',
-      'xAI',
-      'DeepSeek',
-      'Z.ai',
-    ]);
-    expect(vendors.planReviewerOf('OpenAI')).toBeUndefined();
+    expect(vendors.sameVendorReviewers).toStrictEqual(['Anthropic']);
+    expect(vendors.planReviewerOf('OpenAI')).toBe('Anthropic');
     expect(vendorPolicyOf(policy(), false).planReviewerOf('OpenAI')).toBe('Anthropic');
     expect(vendors.unknownAuthorsAllowed).toBe(true);
     expect(vendorPolicyOf(policy(), false).unknownAuthorsAllowed).toBeUndefined();

@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@rstest/core';
-import { panic } from '@better-effect/kernel';
-import type { Op } from '@better-effect/kernel';
+import { op, panic, run } from '@better-effect/kernel';
+import type { Op, Result } from '@better-effect/kernel';
 import { isoOf, leaseUntilOf, startedAtOf } from '@better-effect/zf-model';
-import type { RunRecord, SlotRecord } from '@better-effect/zf-model';
+import type { RunRecord, SlotRecord, StateError } from '@better-effect/zf-model';
 import {
   FATAL_CLASSES,
   NO_STOP,
@@ -11,6 +11,7 @@ import {
   checkBreakers,
   drain,
   drainStatusLine,
+  drainingLine,
   endAll,
   endLineInputOf,
   exitCodeOf,
@@ -29,8 +30,10 @@ import {
   stoppingLine,
   teamStopLine,
 } from '../src/stop.ts';
+import { HURRY_STEP_MS } from '../src/stop-policy.ts';
 import { leaseRecord } from '@better-effect/zf-jobs';
-import type { StopSignal } from '../src/steps.ts';
+import type { EndLineResult } from '@better-effect/zf-jobs';
+import type { EndReport, StopSignal } from '../src/steps.ts';
 import { jobSlot, leaseComment } from '@better-effect/zf-jobs/testkit';
 import { runningSlot, stopRig } from './support/stop-rig.ts';
 import type { StopRig } from './support/stop-rig.ts';
@@ -56,8 +59,8 @@ function kind(patch: Partial<Parameters<typeof stopKind>[0]> = {}): StopSignal {
   });
 }
 
-async function value<A, E>(op: Op<A, E>): Promise<A> {
-  const result = await op({});
+async function value<A, E>(operation: Op<A, E>): Promise<A> {
+  const result = await operation({});
   if (result.kind !== 'ok') return panic(new Error(`the op did not return: ${result.kind}`));
   return result.value;
 }
@@ -272,10 +275,14 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   });
 
   it('[ADST-14] teamStopLine matches the bare line and the line for the prefix, and nothing else', () => {
-    expect(teamStopLine('a\nSTOP CONTRIBUTE\nb', 'mbp')).toBe('STOP CONTRIBUTE');
-    expect(teamStopLine('STOP CONTRIBUTE mbp', 'mbp')).toBe('STOP CONTRIBUTE mbp');
-    expect(teamStopLine('STOP CONTRIBUTE other', 'mbp')).toBeUndefined();
-    expect(teamStopLine('please STOP CONTRIBUTE', 'mbp')).toBeUndefined();
+    const trusted = (body: string): readonly { body: string; trusted: boolean }[] => [
+      { body, trusted: true },
+    ];
+    expect(teamStopLine(trusted('a\nSTOP CONTRIBUTE\nb'), 'mbp')).toBe('STOP CONTRIBUTE');
+    expect(teamStopLine(trusted('STOP CONTRIBUTE mbp'), 'mbp')).toBe('STOP CONTRIBUTE mbp');
+    expect(teamStopLine(trusted('STOP CONTRIBUTE other'), 'mbp')).toBeUndefined();
+    expect(teamStopLine(trusted('please STOP CONTRIBUTE'), 'mbp')).toBeUndefined();
+    expect(teamStopLine([{ body: 'STOP CONTRIBUTE', trusted: false }], 'mbp')).toBeUndefined();
   });
 
   it('[ADST-15] a hold by the sweep log may not be lifted while its line is in the body; any other hold may', () => {
@@ -310,11 +317,17 @@ describe('stop: unit tests generated from this BDD description: Given the signal
   });
 
   it('[ADST-19] the lines: stopping, status, table, live claim, the stamp of a run and the end line input', () => {
-    expect(stoppingLine(2)).toBe(
-      'contribute: stopping. 2 runs still work. Press Ctrl+C again to stop them now.',
+    expect(stoppingLine(2, '--max-minutes 60 reached')).toBe(
+      'contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to stop them now.',
     );
-    const run: RunRecord = sampleRun({ issue: 7, runId: 'octo/mbp/mbp-worker-1@20261218T094500Z' });
-    const state = sampleState({ slots: [sampleSlot({ run })] });
+    expect(drainingLine('--max-minutes 60 reached')).toBe(
+      'contribute: the runner already drains (--max-minutes 60 reached). Press Ctrl+C again to stop the runs now.',
+    );
+    const held: RunRecord = sampleRun({
+      issue: 7,
+      runId: 'octo/mbp/mbp-worker-1@20261218T094500Z',
+    });
+    const state = sampleState({ slots: [sampleSlot({ run: held })] });
     expect(drainStatusLine(state, Date.parse('2026-12-18T10:00:00Z'))).toBe(
       'contribute: still working: mbp-worker-1 #7 15 min',
     );
@@ -368,6 +381,45 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(await value(readTeamStop(none.ports, { now: SAMPLE_TIME }))).toBeUndefined();
   });
 
+  const stopComment = (id: number, body: string, trusted: boolean, minute: number) => ({
+    id,
+    url: `https://example.test/${String(id)}`,
+    author: 'ann',
+    createdAt: new Date(SAMPLE_TIME + minute * 60_000).toISOString(),
+    updatedAt: new Date(SAMPLE_TIME + minute * 60_000).toISOString(),
+    body,
+    trusted,
+  });
+
+  it('[ADST-48] a trusted comment of the sweep log with STOP CONTRIBUTE is the team stop, the oldest one wins, and an untrusted one is not (valid, invalid)', async () => {
+    const trusted = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    trusted.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(2, 'STOP CONTRIBUTE mbp', true, 2));
+    trusted.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE', true, 1));
+    expect(await value(readTeamStop(trusted.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE');
+    const untrusted = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    untrusted.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE', false, 1));
+    expect(await value(readTeamStop(untrusted.ports, { now: SAMPLE_TIME }))).toBeUndefined();
+    const other = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    other.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE other', true, 1));
+    expect(await value(readTeamStop(other.ports, { now: SAMPLE_TIME }))).toBeUndefined();
+  });
+
+  it('[ADST-49] the issue body still stops, and a failed read of the comments keeps the last answer and reads again at the next tick (exceptional)', async () => {
+    const r = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    r.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE', true, 1));
+    expect(await value(readTeamStop(r.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE');
+    r.tracker.failNext('comments', 'outage');
+    const again = await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 400_000 }));
+    expect(again).toBe('STOP CONTRIBUTE');
+    const next = await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 401_000 }));
+    expect(next).toBe('STOP CONTRIBUTE');
+    expect(r.tracker.calls.filter((call) => call.method === 'comments')).toHaveLength(3);
+    const body = stopRig({
+      issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'STOP CONTRIBUTE mbp' })],
+    });
+    expect(await value(readTeamStop(body.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE mbp');
+  });
+
   it('[ADST-23] applyStop writes the hold, removes the stop file and says stopping once', async () => {
     const r = stopRig({ slots: twoRunning() });
     await value(r.ports.stopFile.write('drain flag\n'));
@@ -375,11 +427,25 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     await value(applyStop(r.ports, { signal }));
     expect(r.cell.get().hold).toStrictEqual({ at: isoOf(r.clock.now()), by: 'stop-flag' });
     expect(await value(r.ports.stopFile.read())).toBeUndefined();
-    expect(r.log.lines.filter((text) => text.includes('stopping.'))).toHaveLength(1);
+    expect(r.log.lines.filter((text) => text.includes('stopping (x).'))).toHaveLength(1);
     expect(r.log.lines[0]).toContain('2 runs still work');
     await value(applyStop(r.ports, { signal: { ...signal, kind: 'now', by: 'sigint' } }));
-    expect(r.log.lines.filter((text) => text.includes('stopping.'))).toHaveLength(1);
+    expect(r.log.lines.filter((text) => text.includes('stopping (x).'))).toHaveLength(1);
     expect(r.cell.get().hold?.by).toBe('stop-flag');
+  });
+
+  it('[ADST-47] a drain for a cap prints the cause in its stopping line (valid)', async () => {
+    const r = stopRig({ slots: twoRunning() });
+    const signal: StopSignal = {
+      kind: 'drain',
+      by: 'cap',
+      reason: 'cap',
+      why: '--max-minutes 60 reached',
+    };
+    await value(applyStop(r.ports, { signal }));
+    expect(r.log.lines).toStrictEqual([
+      'contribute  contribute: stopping (--max-minutes 60 reached). 2 runs still work. Press Ctrl+C again to stop them now.',
+    ]);
   });
 
   it('[ADST-24] a stop with no cause, as a done --once, sets no hold', async () => {
@@ -421,7 +487,7 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(status).toBe('running');
   });
 
-  it('[ADST-27] drain leaves a launched, running or finishing slot alone and says empty when no run is left', async () => {
+  it('[ADST-27] the drain step itself leaves a launched, running or finishing slot to the loop and says empty when no run is left', async () => {
     const r = stopRig({
       slots: [
         runningSlot('mbp-worker-1', 7, { phase: 'launched' }),
@@ -518,6 +584,45 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(report.exit).toBe(130);
     expect(report.live).toHaveLength(1);
     expect(r.log.lines.some((text) => text.includes('#7'))).toBe(true);
+  });
+
+  it('[ADST-45] endAll in a hurry skips the release of the left claims and gives the end line 5 seconds, then names the unreleased claim (exceptional)', async () => {
+    const r = stopRig();
+    const stuck = (): Op<EndLineResult, StateError> =>
+      op<{ errors: StateError }>('stuck-end-line')(async (task) => {
+        await new Promise<void>((resolve) => {
+          task.signal.addEventListener('abort', () => {
+            resolve();
+          });
+        });
+        return { kind: 'refused' as const, line: 'cut' };
+      });
+    let result: Result<EndReport, unknown> | undefined;
+    const pending = (async (): Promise<void> => {
+      result = await run(
+        endAll(
+          { ...r.ports, endLine: stuck },
+          { reason: 'now', ledger: [], live: [], runs: r.runs, usageUnknown: 0, hurry: true },
+        ),
+        {},
+        { clock: r.clock },
+      );
+    })();
+    const flush = async (): Promise<void> => {
+      for (let count = 0; count < 6; count += 1) await r.clock.advance(0);
+    };
+    await flush();
+    await r.clock.advance(HURRY_STEP_MS - 1);
+    await flush();
+    expect(result).toBeUndefined();
+    await r.clock.advance(1);
+    await flush();
+    await pending;
+    expect(r.finished).toStrictEqual([]);
+    expect(result?.kind).toBe('ok');
+    const lines = result?.kind === 'ok' ? result.value.lines : [];
+    expect(result?.kind === 'ok' ? result.value.endPosted : true).toBe(false);
+    expect(lines.some((text) => text.includes('the claim of #7 stays live'))).toBe(true);
   });
 
   it('[ADST-34] signals counted before the stop-now began do not end it', async () => {
