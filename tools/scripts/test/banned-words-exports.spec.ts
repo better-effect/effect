@@ -282,10 +282,9 @@ describe('banned-words exported names', () => {
     expect(pairs(found)).toStrictEqual([['flatMap', 'flatMap']]);
   });
 
-  it('[BX-11] a package with no report is skipped', () => {
+  it('[BX-11] [regression] a package with no report keeps its source scan', () => {
     const root = workspace({
-      'packages/core/etc/core.api.md': report(['export function flatMap(): void;']),
-      'packages/cli/src/index.ts': 'export const noReport = true;\n',
+      'packages/cli/src/index.ts': 'export const adapter = true;\n',
     });
     const result = scan({
       ...BANNED_LOCATIONS,
@@ -293,9 +292,9 @@ describe('banned-words exported names', () => {
       apiReports: 'packages',
       exceptionsFile: 'exceptions.json',
     });
-    expect(valueOf(result).map((finding) => [finding.name, finding.fix])).toStrictEqual([
-      ['flatMap', FP_REPLACEMENT],
-    ]);
+    expect(
+      valueOf(result).map((finding) => [finding.file, finding.line, finding.word]),
+    ).toStrictEqual([['packages/cli/src/index.ts', 1, 'adapter']]);
   });
 
   it('[BX-12] an export { name } re-export line is read like a declaration', () => {
