@@ -705,7 +705,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     );
     expect(pruned.map((each) => each.name)).toStrictEqual(['red-13']);
     expect(kept).toStrictEqual([
-      { path: PATH, name: 'red-12', why: `a git operation is in progress: ${OLD_RUN}` },
+      { path: PATH, name: 'red-12', why: 'an operation is in progress in it (rebase-merge)' },
     ]);
     expect(
       busy.calls.filter((call) => call.method === 'removeWorktree').map((call) => call.args),
@@ -721,7 +721,7 @@ describe('leftover ownership and start prune: unit tests generated from this BDD
     expect(facts.pruned).toBeUndefined();
     expect(facts.resumed).toBeUndefined();
     expect(facts.kept).toStrictEqual([
-      { path: PATH, name: 'red-12', why: `a git operation is in progress: ${OLD_RUN}` },
+      { path: PATH, name: 'red-12', why: 'an operation is in progress in it (rebase-merge)' },
     ]);
     expect(facts.taken.has('red-12')).toBe(true);
     const plan = worktreePlan(facts);

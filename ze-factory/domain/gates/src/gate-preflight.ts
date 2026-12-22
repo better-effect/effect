@@ -21,6 +21,7 @@ import {
 import type { FailedTask, GroupLine } from './gate-parse.ts';
 import {
   NO_STUBS_AT_RED_NOTE,
+  OUTSIDE_EXIT,
   PR_SIZE_EXIT,
   PR_SIZE_TASK,
   findingOf,
@@ -205,7 +206,8 @@ function affectedOutcome(g: Gate, ran: Ran, groups: readonly GroupLine[]): Op<Af
     }
     const file = groupLogFileOf(ran.stdout, AFFECTED_GROUP);
     const logs = [ran.log, ...(file === undefined ? [] : [file])];
-    return { fault: undefined, findings: [findingOf(found.why, logs)], notes: [], red: 0 };
+    const exit = found.outsideOnly ? OUTSIDE_EXIT : undefined;
+    return { fault: undefined, findings: [findingOf(found.why, logs, exit)], notes: [], red: 0 };
   });
 }
 

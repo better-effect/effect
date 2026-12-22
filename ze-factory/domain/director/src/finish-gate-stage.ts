@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
+import { GATE_REMOTE_UNREACHABLE, STOP_CAUSE, withGates, withWait } from '@better-effect/zf-model';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
 import { endingOf, patchRun, roundOrFail, timed } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -71,6 +71,7 @@ function gateDepsOf(
     runner,
     now: () => d.clock.now(),
     log: d.log,
+    ...(d.gating.remoteWaitsMs === undefined ? {} : { remoteWaitsMs: d.gating.remoteWaitsMs }),
   };
 }
 
@@ -84,6 +85,17 @@ function gatesTimed(
   return patchRun(a.d, held.slot.slot, (run) => timed(run, withGates(run.timing, ms, refused)));
 }
 
+const DEFECT_PREFIX = 'defect: ';
+
+function ownCause(cause: string): boolean {
+  return (
+    cause === STOP_CAUSE ||
+    cause.startsWith(GATE_TOOL_FAULT) ||
+    cause.startsWith(GATE_REMOTE_UNREACHABLE) ||
+    cause.startsWith(DEFECT_PREFIX)
+  );
+}
+
 function failedEnding(cause: string): Step {
   const stopped = cause === STOP_CAUSE;
   return {
@@ -91,7 +103,7 @@ function failedEnding(cause: string): Step {
     ending: endingOf({
       outcome: stopped ? 'stopped' : 'failed',
       releaseReason: 'stopped',
-      cause: stopped || cause.startsWith(GATE_TOOL_FAULT) ? cause : `gate-failed: ${cause}`,
+      cause: ownCause(cause) ? cause : `gate-failed: ${cause}`,
       keepWorktree: true,
     }),
   };

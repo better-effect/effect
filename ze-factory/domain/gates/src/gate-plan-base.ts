@@ -1,9 +1,9 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt } from '@better-effect/zf-model';
 import { faultOf, missingToolFault, toolFault, verdictLess } from './gate-fault.ts';
 import { findingOf, findingsFollowUp } from './gate-findings.ts';
 import { gateEnv } from './gate-parse.ts';
+import { retriedRemote, unreachable } from './gate-remote-retry.ts';
 import { runOf } from './gate-run.ts';
 import type { Ran, RunSite } from './gate-run.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
@@ -53,9 +53,10 @@ function verdictOf(ran: Ran): Step {
 
 export function planBaseGate(d: GateDeps, i: PlanBaseInput, copy: string): Op<Step> {
   return op('gate-plan-base')(async (ctx) => {
-    const fetched = await ctx.use(attempt(d.git.fetch()));
+    const fetched = await ctx.use(retriedRemote(d, () => d.git.fetch()));
     if (fetched.kind === 'failed') {
-      return toolFault('plan-base', `git fetch: ${fetched.error.message}`);
+      const why = `git fetch: ${fetched.error.message}`;
+      return fetched.transient ? unreachable('plan-base', why) : toolFault('plan-base', why);
     }
     const place = { mainClone: i.mainClone, worktree: i.mainClone };
     const made = await ctx.use(mainCloneCommandOf(i.commands.planBase, place, d.exists));

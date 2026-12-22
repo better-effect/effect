@@ -23,6 +23,7 @@ import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-type
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
 import { pushProblem } from './effect-push-plan.ts';
+import { CONTENT_REFUSED_WORD } from './git-words.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -197,6 +198,24 @@ function usedUp(s: Step, cls: FailureClass, k: number): Op<EffectEnd> {
   });
 }
 
+function contentBlocked(s: Step, why: string): Op<EffectEnd> {
+  return op('effect-content-blocked')(async (ctx) => {
+    const gate = await ctx.use(ownershipGate(s.d, s.run));
+    if (gate.kind === 'lost') {
+      return { kind: 'ownership-lost', index: s.index, holderState: gate.holderState };
+    }
+    const cause = why === '' ? CONTENT_REFUSED_WORD : `${CONTENT_REFUSED_WORD}: ${why}`;
+    if (gate.kind !== 'verified') {
+      return { kind: 'failed-no-write', index: s.index, cause, retry: undefined, stop: undefined };
+    }
+    const issue = s.i.order.issue.number;
+    const text = `NEEDS-HUMAN push-content-refused: the remote refused the push of run ${s.i.run.runId} by a content rule of the repository (${why === '' ? 'GH013 or GH001' : why}). The commits stay in the worktree. A person must remove the secret or the large file from the commits, or allow the push in the repository settings.`;
+    await ctx.use(attempt(s.d.tracker.postComment(issue, text)));
+    await ctx.use(attempt(s.d.tracker.addLabel(issue, 'wait:owner')));
+    return { kind: 'blocked', index: s.index, cause, retry: undefined, stop: undefined };
+  });
+}
+
 function givenOf(s: Step): ResultEffect {
   return s.i.result.effects[s.index] ?? s.effect;
 }
@@ -229,6 +248,7 @@ function writeStep(
       return { kind: 'ownership-lost', index, holderState: done.holderState };
     }
     if (done.kind === 'defect') return failedEnd(index, done.cause);
+    if (done.kind === 'content-refused') return ctx.use(contentBlocked(s, done.why));
     if (done.kind === 'used-up') return ctx.use(usedUp(s, done.cls, done.attempts));
     await ctx.use(
       appendLedger(d.files, i.run.runDir, {

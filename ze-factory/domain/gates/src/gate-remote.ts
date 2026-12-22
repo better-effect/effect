@@ -2,6 +2,7 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import { toolFault } from './gate-fault.ts';
+import { retriedRemote, unreachable } from './gate-remote-retry.ts';
 import { failed, followUp } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { Step } from './gate-types.ts';
@@ -23,18 +24,22 @@ function short(sha: string): string {
   return sha.slice(0, SHORT);
 }
 
+const COMMITS_UNREAD = 'git: the commits of the branch cannot be read';
+
 export function hasCommits(g: Gate): Op<Step> {
   return op('gate-has-commits')(async (ctx) => {
     const { git } = g.d;
     const head = await ctx.use(attempt(git.head(g.i.worktree)));
-    const remote = await ctx.use(attempt(git.remoteHead(branchOf(g))));
-    if (head.kind === 'failed' || remote.kind === 'failed') {
-      return failed('git: the commits of the branch cannot be read');
+    const remote = await ctx.use(retriedRemote(g.d, () => git.remoteHead(branchOf(g))));
+    if (remote.kind === 'failed' && remote.transient) {
+      return unreachable('has-commits', `git ls-remote: ${remote.error.message}`);
     }
+    if (head.kind === 'failed') return failed(`${COMMITS_UNREAD}: ${head.error.message}`);
+    if (remote.kind === 'failed') return failed(`${COMMITS_UNREAD}: ${remote.error.message}`);
     const count = await ctx.use(
       attempt(git.countCommits(g.i.mainClone, `origin/main..${head.value}`)),
     );
-    if (count.kind === 'failed') return failed('git: the commits of the branch cannot be read');
+    if (count.kind === 'failed') return failed(`${COMMITS_UNREAD}: ${count.error.message}`);
     const behind = remote.value !== undefined && remote.value !== head.value;
     return count.value > 0 || behind ? { kind: 'ok' } : { kind: 'nothing-to-push' };
   });
@@ -59,6 +64,8 @@ function trackingFault(g: Gate, branch: string, remote: string): Op<Step | undef
     const tracked = await ctx.use(attempt(g.d.git.revParse(theirs)));
     if (tracked.kind === 'failed') return toolFault('remote-moved', tracked.error.message);
     if (tracked.value === remote) return undefined;
+    const latest = await ctx.use(attempt(g.d.git.remoteHead(branch)));
+    if (latest.kind === 'ok' && latest.value === tracked.value) return undefined;
     const seen = tracked.value === undefined ? 'missing' : short(tracked.value);
     const why = `the tracking ref ${theirs} is ${seen} after the fetch, the remote head is ${short(remote)}; the fetch refspec of the main clone may be narrow`;
     return toolFault('remote-moved', why);
@@ -93,11 +100,19 @@ export function remoteMoved(g: Gate): Op<Step> {
   return op('gate-remote-moved')(async (ctx) => {
     const { git } = g.d;
     const branch = branchOf(g);
-    const remote = await ctx.use(attempt(git.remoteHead(branch)));
-    if (remote.kind === 'failed') return failed(`git: ${remote.error.message}`);
+    const remote = await ctx.use(retriedRemote(g.d, () => git.remoteHead(branch)));
+    if (remote.kind === 'failed') {
+      return remote.transient
+        ? unreachable('remote-moved', `git ls-remote: ${remote.error.message}`)
+        : failed(`git: ${remote.error.message}`);
+    }
     if (remote.value === undefined) return { kind: 'ok' };
-    const fetched = await ctx.use(attempt(git.fetch()));
-    if (fetched.kind === 'failed') return failed(`git fetch: ${fetched.error.message}`);
+    const fetched = await ctx.use(retriedRemote(g.d, () => git.fetch()));
+    if (fetched.kind === 'failed') {
+      return fetched.transient
+        ? unreachable('remote-moved', `git fetch: ${fetched.error.message}`)
+        : failed(`git fetch: ${fetched.error.message}`);
+    }
     const fault = await ctx.use(trackingFault(g, branch, remote.value));
     if (fault !== undefined) return fault;
     const head = await ctx.use(attempt(git.head(g.i.worktree)));
@@ -113,9 +128,10 @@ export function remoteMoved(g: Gate): Op<Step> {
 
 export function mainMerge(g: Gate): Op<Step> {
   return op('gate-main-merge')(async (ctx) => {
-    const fetched = await ctx.use(attempt(g.d.git.fetch()));
+    const fetched = await ctx.use(retriedRemote(g.d, () => g.d.git.fetch()));
     if (fetched.kind === 'failed') {
-      return toolFault('main-merge', `git fetch: ${fetched.error.message}`);
+      const why = `git fetch: ${fetched.error.message}`;
+      return fetched.transient ? unreachable('main-merge', why) : toolFault('main-merge', why);
     }
     const head = await ctx.use(attempt(g.d.git.head(g.i.worktree)));
     if (head.kind === 'failed') return failed(`git: ${head.error.message}`);

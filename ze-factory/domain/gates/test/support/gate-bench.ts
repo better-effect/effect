@@ -138,6 +138,7 @@ export function setup(s: Setup = {}): Made {
     runner: s.runner,
     now: () => NOW,
     log,
+    remoteWaitsMs: [0, 0, 0],
   };
   const input: GateInput = {
     state: 'green',

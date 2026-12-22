@@ -52,7 +52,6 @@ export interface Candidate {
 }
 
 const NO_WORK = 'it holds no commit and no change of its own';
-const OPERATION_KEPT = 'a git operation is in progress: ';
 
 export function ownerOf(runID: string): string {
   const agent = runID.split('@')[0] ?? '';
@@ -165,9 +164,8 @@ function removeIfStillEmpty(
   found: Candidate,
 ): Op<true | string | undefined, GitError> {
   return op<{ errors: GitError }>('remove-if-still-empty')(async (ctx) => {
-    if ((await ctx.use(operationReason(git, found.entry.path))) !== undefined) {
-      return `${OPERATION_KEPT}${found.mark}`;
-    }
+    const busy = await ctx.use(operationReason(git, found.entry.path));
+    if (busy !== undefined) return busy;
     const again = await ctx.use(
       candidateOf(git, scope, {
         entry: found.entry,
@@ -300,8 +298,9 @@ function pruneOne(
   return op('prune-one-leftover')(async (ctx) => {
     const mark = await ctx.use(ownedIdle(git, scope, entry));
     if (mark === undefined) return undefined;
-    if ((await ctx.use(operationReason(git, entry.path))) !== undefined) {
-      kept?.push({ path: entry.path, name: nameOf(entry.path), why: `${OPERATION_KEPT}${mark}` });
+    const busy = await ctx.use(operationReason(git, entry.path));
+    if (busy !== undefined) {
+      kept?.push({ path: entry.path, name: nameOf(entry.path), why: busy });
       return undefined;
     }
     const branch = `issue-${issueOfName(nameOf(entry.path)) ?? ''}`;

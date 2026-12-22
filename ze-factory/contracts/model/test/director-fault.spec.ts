@@ -11,6 +11,7 @@ import {
   directorExpired,
   directorFailuresAfter,
   isDirectorSideCause,
+  isGateFaultCause,
   isDirectorState,
   isRunnerFaultCause,
   isRunnerFaultMessage,
@@ -352,7 +353,12 @@ describe('transient causes: unit tests generated from this BDD description: Give
       'stale',
       'provider-wait',
     ]);
-    expect(TRANSIENT_PREFIXES).toEqual(['ownership-unknown', 'continue-refused', 'environment:']);
+    expect(TRANSIENT_PREFIXES).toEqual([
+      'ownership-unknown',
+      'continue-refused',
+      'environment:',
+      'gate-remote-unreachable',
+    ]);
     for (const cause of TRANSIENT_CAUSES) expect(isTransientCause(cause)).toBe(true);
     expect(isTransientCause('ownership-unknown: outage')).toBe(true);
     expect(isTransientCause('continue-refused: no run')).toBe(true);
@@ -363,6 +369,15 @@ describe('transient causes: unit tests generated from this BDD description: Give
     expect(isDirectorSideCause('environment: EPERM on ::1:3000')).toBe(false);
     expect(isTransientCause('environmental problem')).toBe(false);
     expect(isTransientCause('see environment: x')).toBe(false);
+  });
+
+  it('[ADDF-44] a cause that starts with gate-remote-unreachable is transient, is a cause of the agent-director and is no gate tool fault, and a cause that only contains the words is none of these (valid, invalid)', () => {
+    const cause = 'gate-remote-unreachable: main-merge: git fetch: Could not resolve host';
+    expect(isTransientCause(cause)).toBe(true);
+    expect(isDirectorSideCause(cause)).toBe(true);
+    expect(isGateFaultCause(cause)).toBe(false);
+    expect(isTransientCause('see gate-remote-unreachable: x')).toBe(false);
+    expect(isDirectorSideCause('see gate-remote-unreachable: x')).toBe(false);
   });
 
   it('[ADDF-34] isTransientCause is false for gate-tool-fault, a model cause, an empty text and undefined (invalid)', () => {

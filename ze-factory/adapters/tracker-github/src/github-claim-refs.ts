@@ -1,13 +1,19 @@
-import { op } from '@better-effect/kernel';
-import type { TrackerError } from '@better-effect/zf-model';
+import { asResult, causeOf, op, panic } from '@better-effect/kernel';
+import type { Op } from '@better-effect/kernel';
+import { TrackerError } from '@better-effect/zf-model';
+import type { GitError } from '@better-effect/zf-model';
 import type { ClaimRefsPort } from '@better-effect/zf-ports';
 import { ghTools, recovering } from './gh-tools.ts';
-import type { GhContext, GhRun } from './gh-tools.ts';
+import type { GhContext } from './gh-tools.ts';
+import { classOf } from './tracker-decode.ts';
+
+export type RemoteRefs = (pattern: string) => Op<readonly string[], GitError>;
 
 export interface ClaimRefsContext extends GhContext {
-  readonly git: GhRun;
-  readonly mainClone: string;
+  readonly remoteRefs: RemoteRefs;
 }
+
+export const CLAIM_PATTERN = 'refs/heads/claim/*';
 
 const UNPROCESSABLE = 422;
 
@@ -15,26 +21,25 @@ function refOf(ref: string): string {
   return ref.startsWith('refs/') ? ref : `refs/heads/${ref}`;
 }
 
-function claimsOf(output: string): readonly string[] {
-  return output
-    .split('\n')
-    .map((line) => line.split('\t')[1]?.trim() ?? '')
-    .filter((ref) => ref !== '');
+function lostRead(error: GitError): TrackerError {
+  const found = { code: 1, stdout: '', stderr: `${error.message}\n${error.stderr}` };
+  return new TrackerError({
+    message: error.message,
+    class: classOf(found, false),
+    status: undefined,
+    write: false,
+  });
 }
 
 export function githubClaimRefs(context: ClaimRefsContext): ClaimRefsPort {
   const { api, call } = ghTools(context);
   return {
     claimRefs: () =>
-      op<{ errors: TrackerError }>('claim-refs')(async (ctx) =>
-        claimsOf(
-          await ctx.use(
-            context.git(['-C', context.mainClone, 'ls-remote', 'origin', 'refs/heads/claim/*'], {
-              write: false,
-            }),
-          ),
-        ),
-      ),
+      op<{ errors: TrackerError }>('claim-refs')(async (ctx) => {
+        const read = await ctx.use(asResult(context.remoteRefs(CLAIM_PATTERN)));
+        if (read.kind === 'ok') return read.value;
+        return read.kind === 'failure' ? ctx.fail(lostRead(read.error)) : panic(causeOf(read));
+      }),
     createRef: (ref, sha) =>
       recovering<'created', 'exists'>(
         call(['api', `${api}/git/refs`, '-f', `ref=${refOf(ref)}`, '-f', `sha=${sha}`]),

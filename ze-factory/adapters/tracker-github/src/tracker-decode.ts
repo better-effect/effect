@@ -1,5 +1,6 @@
 import { isArray, isRecord } from '@better-effect/kernel/guards';
 import { parseJson } from '@better-effect/tools-io';
+import { isTrustedAuthor } from '@better-effect/tools-pick';
 import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
@@ -213,6 +214,7 @@ export interface ListedPull {
   readonly closedAt: string;
   readonly mergedAt?: string;
   readonly headRepository: string;
+  readonly trusted: boolean;
 }
 
 function listedState(text: string | undefined): ListedPull['state'] | undefined {
@@ -221,7 +223,7 @@ function listedState(text: string | undefined): ListedPull['state'] | undefined 
   return text === 'MERGED' ? 'merged' : undefined;
 }
 
-export function toListedPull(row: unknown): ListedPull | undefined {
+export function toListedPull(row: unknown, trust: AuthorTrust): ListedPull | undefined {
   if (!isRecord(row)) return undefined;
   const number = numberField(row, 'number');
   const state = listedState(textField(row, 'state'));
@@ -232,6 +234,10 @@ export function toListedPull(row: unknown): ListedPull | undefined {
     state,
     closedAt: textOrEmpty(row, 'closedAt'),
     headRepository: textOrEmpty(row, 'headRepository'),
+    trusted: isTrustedAuthor(
+      { login: textOrEmpty(row, 'author'), association: textOrEmpty(row, 'association') },
+      trust,
+    ),
     ...(merged === undefined ? {} : { mergedAt: merged }),
   };
 }

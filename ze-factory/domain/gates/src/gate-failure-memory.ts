@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { baseOf } from './gate-cache.ts';
-import { findingOf } from './gate-findings.ts';
+import { OUTSIDE_EXIT, findingOf } from './gate-findings.ts';
 import { gatesOf } from './gate-parse.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateResult } from './gate-types.ts';
@@ -31,7 +31,8 @@ export function repeatedFailure(g: Gate, head: string): Op<FollowUpStep | undefi
 
 export function rememberFailure(g: Gate, head: string, step: FollowUpStep): Op<void> {
   return op('gate-failure-remember')(async (ctx) => {
-    const base = await ctx.use(baseOf(g));
+    const outside = step.findings.every((found) => found.exit === OUTSIDE_EXIT);
+    const base = outside ? undefined : await ctx.use(baseOf(g));
     if (base === undefined) return;
     await ctx.use(
       g.d.passes.saveFailure({

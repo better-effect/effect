@@ -31,6 +31,7 @@ export interface GateDeps {
   readonly runner: string | undefined;
   readonly now: () => number;
   readonly log: Log;
+  readonly remoteWaitsMs?: readonly number[];
 }
 export interface GateInput {
   readonly state: 'red' | 'green';

@@ -202,4 +202,11 @@ describe('trace class: unit tests generated from this BDD description: Given the
     );
     expect(traceClassOf('blocked', undefined)).toBe('needs-person');
   });
+
+  it('[TCX-06] a failed run with the cause gate-remote-unreachable has the class environment, and a cause that only mentions it later does not (valid, invalid)', () => {
+    expect(traceClassOf('failed', 'gate-remote-unreachable: main-merge: git fetch: refused')).toBe(
+      'environment',
+    );
+    expect(traceClassOf('failed', 'it was gate-remote-unreachable: x')).not.toBe('environment');
+  });
 });

@@ -82,6 +82,7 @@ export interface GitPort {
   ) => Op<readonly string[], GitError>;
   diff: (cwd: string, range: string, namesOnly: boolean) => Op<string, GitError>;
   remoteHead: (branch: string) => Op<string | undefined, GitError>;
+  remoteRefs: (pattern: string) => Op<readonly string[], GitError>;
   localBranch: (branch: string) => Op<LocalBranch | undefined, GitError>;
   worktrees: () => Op<readonly WorktreeEntry[], GitError>;
   addWorktree: (input: WorktreeAdd) => Op<void, GitError>;
@@ -98,4 +99,5 @@ export interface GitPort {
   pushSha: (push: ShaPush) => Op<void, GitError>;
   mergeCheck: (ours: string, theirs: string) => Op<MergeCheck, GitError>;
   listCommits: (cwd: string, range: CommitRange) => Op<readonly string[], GitError>;
+  parentsOf: (cwd: string, sha: string) => Op<readonly string[], GitError>;
 }

@@ -21,6 +21,7 @@ export {
   TRANSIENT_CAUSES,
   TRANSIENT_PREFIXES,
   ENVIRONMENT_PREFIX,
+  GATE_REMOTE_UNREACHABLE,
   CAP_DRAIN_CAUSE,
   clampCooldowns,
   countsOf,
@@ -33,6 +34,7 @@ export {
   isRunnerFaultMessage,
   isTransientCause,
   RUNNER_FAULT_CLASS,
+  RUNNER_FAULT_WORDS,
   skipWhyOf,
   failureExpired,
 } from './director-fault.ts';

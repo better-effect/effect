@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { unreachable } from '@better-effect/core';
+import { ok } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
 import { execOf } from '@better-effect/zf-host-node';
 import { trackerPort, classOf } from '@better-effect/zf-tracker-github';
+import type { TrackerInput } from '@better-effect/zf-tracker-github';
 import { ExecError, TrackerError } from '@better-effect/zf-model';
 import type { Command } from '@better-effect/zf-model';
 import type { ExecOutput, TrackerPort } from '@better-effect/zf-ports';
@@ -56,14 +58,16 @@ describe('tracker airlock: unit tests generated from this BDD description: Given
 
   const portOn = (
     gh: Command,
-    options: { readonly git?: Command; readonly timeout?: number } = {},
+    options: {
+      readonly remoteRefs?: TrackerInput['remoteRefs'];
+      readonly timeout?: number;
+    } = {},
   ): TrackerPort =>
     trackerPort({
       repository: REPOSITORY,
       trustedLogins: [],
       command: gh,
-      git: options.git ?? ['git'],
-      mainClone: '/main',
+      remoteRefs: options.remoteRefs ?? (() => async () => Promise.resolve(ok([]))),
       bodyFolder: path.join(folder, 'bodies'),
       exec: execOf(process.env),
       ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
@@ -137,25 +141,18 @@ describe('tracker airlock: unit tests generated from this BDD description: Given
     expect(readdirSync(path.join(folder, 'bodies'))).toStrictEqual([]);
   });
 
-  it('[ADT-06] claimRefs come from git ls-remote of the main clone', async () => {
-    const git = stubbed(
-      [
-        {
-          match: ['-C', '/main', 'ls-remote'],
-          stdout: 'abc\trefs/heads/claim/a-1\ndef\trefs/heads/claim/b-2\n',
+  it('[ADT-06] claimRefs come from the remote refs of the git port, and no git program runs in the tracker (valid)', async () => {
+    const asked: string[] = [];
+    const refs = valueOf(
+      await portOn(['gh'], {
+        remoteRefs: (pattern) => {
+          asked.push(pattern);
+          return async () => Promise.resolve(ok(['refs/heads/claim/a-1', 'refs/heads/claim/b-2']));
         },
-      ],
-      'git',
+      }).claimRefs()({}),
     );
-    const refs = valueOf(await portOn(['gh'], { git: git.command }).claimRefs()({}));
     expect(refs).toStrictEqual(['refs/heads/claim/a-1', 'refs/heads/claim/b-2']);
-    expect(git.calls()[0]).toStrictEqual([
-      '-C',
-      '/main',
-      'ls-remote',
-      'origin',
-      'refs/heads/claim/*',
-    ]);
+    expect(asked).toStrictEqual(['refs/heads/claim/*']);
   });
 
   it('[ADT-07] addDependency reads the REST id of the blocker, then posts it with -F', async () => {

@@ -22,16 +22,12 @@ function frozenRun(git: NonNullable<Setup['git']>): Setup {
 function mergeGit(patch: NonNullable<Setup['git']>): NonNullable<Setup['git']> {
   return {
     commitLists: { [OWN]: [], [ALL]: [MERGE] },
-    remote: {
-      [`${MERGE}^1`]: FIRST_PARENT,
-      [`${MERGE}^2`]: SECOND_PARENT,
-      [`${MERGE}^{tree}`]: MERGED_TREE,
-    },
+    parents: { [MERGE]: [FIRST_PARENT, SECOND_PARENT] },
     ...patch,
   };
 }
 
-describe('the frozen-paths gate: unit tests generated from this BDD description: Given a GREEN head, the frozen RED commit and a merge of main in between, When the gate looks for a change of a frozen path, Then only the changes of the own commits of GREEN count (GFP-01), a clean merge of main that changed a frozen file which RED also changed is no violation (GFP-02), a merge that was resolved by hand outside its conflicts counts (GFP-06, GFP-07), the patterns come from the config and a feature file is frozen (GFP-04, GFP-09), no frozen sha means no git read (GFP-03), and a bad pattern or a failed git read is a fault of the runner (GFP-05, GFP-08)', () => {
+describe('the frozen-paths gate: unit tests generated from this BDD description: Given a GREEN head, the frozen RED commit and a merge of main in between, When the gate looks for a change of a frozen path, Then only the changes of the own commits of GREEN count (GFP-01), a clean merge of main that changed a frozen file which RED also changed is no violation (GFP-02), a merge that was resolved by hand outside its conflicts counts (GFP-06, GFP-07), the patterns come from the config and a feature file is frozen (GFP-04, GFP-09), no frozen sha means no git read (GFP-03), and a bad pattern or a failed git read is a fault of the runner (GFP-05, GFP-08), the parents of a merge come from the parents member and a merge of three parents is a fault (GFP-10, GFP-11)', () => {
   it('[GFP-01] a GREEN own commit that changes a spec is a follow-up that names the spec and keeps the lines of main (invalid)', async () => {
     const { result } = await gate(
       frozenRun({
@@ -44,7 +40,7 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
       gate: 'frozen-paths',
       findings: [
         {
-          what: `GREEN changed frozen paths in its own commits since the RED commit fffffff: ${SPEC}. Undo each change that your own commits made to them, and keep every line that came from main. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
+          what: `GREEN changed frozen paths in commits since the RED commit fffffff: ${SPEC} (1111111). The short shas are the commits that changed each path. Undo each change that your own commits made to them, and keep every line that came from main. A commit that another person made is not yours to undo: end with blocked and name it in the question. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
           logs: [],
           exit: undefined,
         },
@@ -57,7 +53,7 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
       frozenRun(
         mergeGit({
           changed: [SPEC],
-          diff: `${SPEC}\n`,
+          changedBy: { [`${MERGED_TREE}..${MERGE}`]: [] },
           mergeChecks: {
             [`${FIRST_PARENT}|${SECOND_PARENT}`]: { kind: 'clean', tree: MERGED_TREE },
           },
@@ -149,6 +145,46 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     expect(whyOf(foreign.result)).not.toContain(`${SPEC},`);
   });
 
+  it('[GFP-10] the gate reads the parents of a merge through the parents member and never asks for a tree by name (valid)', async () => {
+    const { result, s } = await gate(
+      frozenRun(
+        mergeGit({
+          mergeChecks: {
+            [`${FIRST_PARENT}|${SECOND_PARENT}`]: { kind: 'clean', tree: MERGED_TREE },
+          },
+          changedBy: { [`${MERGED_TREE}..${MERGE}`]: [] },
+        }),
+      ),
+    );
+    expect(result.kind).toBe('pass');
+    const calls = s.git.calls;
+    expect(
+      calls.filter((call) => call.method === 'parentsOf').map((call) => call.args[1]),
+    ).toStrictEqual([MERGE]);
+    expect(calls.filter((call) => call.method === 'revParse')).toStrictEqual([]);
+  });
+
+  it('[GFP-11] a merge whose parents cannot be read, and a merge with more than two parents, are runner faults (exceptional)', async () => {
+    const unread = await gate({
+      ...frozenRun(mergeGit({})),
+      tweak: (git) => {
+        git.failNext('parentsOf', 'fatal: bad object', 'git rev-list failed');
+        return git;
+      },
+    });
+    expect(unread.result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: frozen-paths: git rev-list failed',
+    });
+    const octopus = await gate(
+      frozenRun(mergeGit({ parents: { [MERGE]: [FIRST_PARENT, SECOND_PARENT, HAND_TREE] } })),
+    );
+    expect(octopus.result).toStrictEqual({
+      kind: 'failed',
+      cause: `gate-tool-fault: frozen-paths: the merge ${MERGE} has 3 parents; the frozen check reads merges of two parents`,
+    });
+  });
+
   it('[GFP-09] a feature file is a frozen path by the default patterns (invalid)', async () => {
     const { result } = await gate(
       frozenRun({
@@ -175,5 +211,29 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     const long = await gate(frozenRun({ commitLists: { [OWN]: many, [ALL]: many } }));
     expect(long.result.kind).toBe('failed');
     expect(long.result.kind === 'failed' ? long.result.cause : '').toContain('frozen-paths');
+  });
+
+  it('[GFP-12] the follow-up names the short sha of each commit that changed a frozen path, for own commits and for a merge resolved by hand, so a commit of another person is seen (invalid)', async () => {
+    const second = '7'.repeat(40);
+    const own = await gate(
+      frozenRun({
+        commitLists: { [OWN]: [OWN_COMMIT, second], [ALL]: [OWN_COMMIT, second] },
+        changedBy: {
+          [`${OWN_COMMIT}^..${OWN_COMMIT}`]: [SPEC],
+          [`${second}^..${second}`]: [SPEC, 'src/a.ts'],
+        },
+      }),
+    );
+    expect(whyOf(own.result)).toContain(`${SPEC} (1111111, 7777777)`);
+    const hand = await gate(
+      frozenRun(
+        mergeGit({
+          mergeChecks: { [`${FIRST_PARENT}|${SECOND_PARENT}`]: { kind: 'clean', tree: HAND_TREE } },
+          changedBy: { [`${HAND_TREE}..${MERGE}`]: [SPEC] },
+        }),
+      ),
+    );
+    expect(whyOf(hand.result)).toContain(`${SPEC} (2222222)`);
+    expect(whyOf(hand.result)).toContain('A commit that another person made is not yours to undo');
   });
 });

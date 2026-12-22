@@ -8,7 +8,8 @@ export type RstestFixture =
   | 'no-file-matched.md'
   | 'pass-and-no-match.md'
   | 'plain-reporter-pass'
-  | 'plain-reporter-fail';
+  | 'plain-reporter-fail'
+  | 'red-2170-trimmed.md';
 
 export function rstestFixture(name: RstestFixture): string {
   return readFileSync(new URL(`../fixtures/rstest/${name}.log`, import.meta.url), 'utf8');

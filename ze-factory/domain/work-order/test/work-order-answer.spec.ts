@@ -59,7 +59,7 @@ describe('the state texts of a work order: unit tests generated from this BDD de
 
   it('[WOA-05] a red order says that a RED failure is a failure inside a case that the change adds (valid)', () => {
     expect(textOf({ state: 'red' })).toContain(
-      'The gate then needs at least one failure inside a test case that your change adds. A spec that does not load is refused. An old case that fails does not count.',
+      'The gate then needs at least one failure inside a test case that your change adds. A spec that fails while it loads counts as RED when every error is `NotImplemented` from a stub of your change. Any other load error is refused. An old case may fail on a stub or on an assertion: it is accepted with this flag, and it is no RED failure by itself. Name it in the ready marker as "passed before, fails on the stub". An old case that fails with another error is refused: fix the change.',
     );
   });
 

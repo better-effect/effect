@@ -253,7 +253,7 @@ function answerLines(order: WorkOrder): readonly string[] {
   }
   if (order.state === 'red') {
     lines.push(
-      '- `expectedRedFailures`: true when your new cases fail on purpose. The gate then needs at least one failure inside a test case that your change adds. A spec that does not load is refused. An old case that fails does not count.',
+      '- `expectedRedFailures`: true when your new cases fail on purpose. The gate then needs at least one failure inside a test case that your change adds. A spec that fails while it loads counts as RED when every error is `NotImplemented` from a stub of your change. Any other load error is refused. An old case may fail on a stub or on an assertion: it is accepted with this flag, and it is no RED failure by itself. Name it in the ready marker as "passed before, fails on the stub". An old case that fails with another error is refused: fix the change.',
     );
   }
   if (order.state === 'decide') {

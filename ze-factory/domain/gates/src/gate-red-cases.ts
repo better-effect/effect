@@ -10,7 +10,9 @@ export type RedCase = 'red' | 'load-error' | 'old-case';
 export interface RedRead {
   readonly red: readonly SpecFailure[];
   readonly loadErrors: readonly string[];
+  readonly loadStubs: readonly string[];
   readonly oldCases: readonly string[];
+  readonly oldValues: readonly string[];
   readonly oldFaults: readonly string[];
   readonly fault: string | undefined;
 }
@@ -27,9 +29,29 @@ export function caseKeyOf(title: string): string {
   return (parts.at(-1) ?? title).trim();
 }
 
-export function redCaseOf(failed: FailedCase, main: string): RedCase {
-  if (failed.title === undefined) return 'load-error';
-  return main.includes(caseKeyOf(failed.title)) ? 'old-case' : 'red';
+const ASSERTION_ERROR = 'AssertionError';
+
+export function redCaseOf(
+  failed: FailedCase,
+  main: string,
+  at: { readonly spec: SpecFailure; readonly place: Place },
+): RedCase {
+  if (failed.title === undefined) {
+    return stubCase(failed, at.spec, at.place) ? 'red' : 'load-error';
+  }
+  return onMain(main, caseKeyOf(failed.title)) ? 'old-case' : 'red';
+}
+
+const QUOTES: readonly string[] = Object.freeze(["'", '"', '`']);
+
+export function onMain(main: string, key: string): boolean {
+  if (main.includes(key)) return true;
+  if (key.startsWith('[')) return false;
+  return QUOTES.some((quote) => main.includes(key.replaceAll(quote, `\\${quote}`)));
+}
+
+export function valueCase(failed: FailedCase): boolean {
+  return failed.types.length > 0 && failed.types.every((type) => type === ASSERTION_ERROR);
 }
 
 function firstLine(failed: FailedCase): string {
@@ -71,54 +93,84 @@ export function mainTextOf(g: Gate, spec: SpecFailure): Op<string | undefined> {
   });
 }
 
-export function oldCaseFault(key: string, repoPath: string): string {
-  return `The existing case ${key} of ${repoPath} fails, and not because of a stub. A case that passed before may fail at RED only on a stub of the plan: fix the change that breaks it.`;
+export function oldCaseFault(key: string, repoPath: string, failed: FailedCase): string {
+  const type = failed.types.length === 0 ? 'an error with no type' : failed.types.join(', ');
+  return `The existing case ${key} of ${repoPath} fails with ${type}, which is no stub and no assertion. An old case may fail at RED on a stub of the plan, or on a value that a stub gives, and only then. Fix the change that breaks it.`;
+}
+
+export type Verdict =
+  | { readonly kind: 'red' }
+  | { readonly kind: 'load-stub' }
+  | { readonly kind: 'load-error'; readonly text: string }
+  | { readonly kind: 'old-stub'; readonly key: string }
+  | { readonly kind: 'old-value'; readonly key: string }
+  | { readonly kind: 'old-fault'; readonly text: string };
+
+function oldVerdict(failed: FailedCase, key: string, spec: SpecFailure, place: Place): Verdict {
+  if (stubCase(failed, spec, place)) return { kind: 'old-stub', key };
+  if (valueCase(failed)) return { kind: 'old-value', key };
+  return { kind: 'old-fault', text: oldCaseFault(key, spec.repoPath ?? spec.path, failed) };
+}
+
+export function caseVerdictOf(
+  failed: FailedCase,
+  main: string,
+  spec: SpecFailure,
+  place: Place,
+): Verdict {
+  const kind = redCaseOf(failed, main, { spec, place });
+  if (kind === 'red') return failed.title === undefined ? { kind: 'load-stub' } : { kind: 'red' };
+  if (kind === 'load-error') {
+    const text = `The RED spec ${spec.repoPath ?? spec.path} does not load: ${firstLine(failed)}. A compile error or a broken import is no RED failure.`;
+    return { kind: 'load-error', text };
+  }
+  return oldVerdict(failed, caseKeyOf(failed.title ?? ''), spec, place);
 }
 
 function judged(spec: SpecFailure, main: string, place: Place): RedRead {
-  const loadErrors: string[] = [];
-  const oldCases: string[] = [];
-  const oldFaults: string[] = [];
-  let red = spec.cases.length === 0;
-  for (const failed of spec.cases) {
-    const kind = redCaseOf(failed, main);
-    if (kind === 'red') red = true;
-    if (kind === 'load-error') {
-      loadErrors.push(
-        `The RED spec ${spec.repoPath ?? spec.path} does not load: ${firstLine(failed)}. A compile error or a broken import is no RED failure.`,
-      );
-    }
-    if (kind === 'old-case' && failed.title !== undefined) {
-      const key = caseKeyOf(failed.title);
-      if (stubCase(failed, spec, place)) {
-        oldCases.push(key);
-        red = true;
-      } else {
-        oldFaults.push(oldCaseFault(key, spec.repoPath ?? spec.path));
-      }
-    }
-  }
-  return { red: red ? [spec] : [], loadErrors, oldCases, oldFaults, fault: undefined };
+  const verdicts = spec.cases.map((failed) => caseVerdictOf(failed, main, spec, place));
+  const keys = (kind: 'old-stub' | 'old-value'): string[] =>
+    verdicts.flatMap((one) => (one.kind === kind ? [one.key] : []));
+  const texts = (kind: 'load-error' | 'old-fault'): string[] =>
+    verdicts.flatMap((one) => (one.kind === kind ? [one.text] : []));
+  const red =
+    spec.cases.length === 0 ||
+    verdicts.some((one) => ['red', 'load-stub', 'old-stub'].includes(one.kind));
+  const stubbed = verdicts.some((one) => one.kind === 'load-stub');
+  return {
+    red: red ? [spec] : [],
+    loadErrors: texts('load-error'),
+    loadStubs: stubbed ? [spec.repoPath ?? spec.path] : [],
+    oldCases: keys('old-stub'),
+    oldValues: keys('old-value'),
+    oldFaults: texts('old-fault'),
+    fault: undefined,
+  };
 }
 
 export function redRead(g: Gate, specs: readonly SpecFailure[], place: Place): Op<RedRead> {
   return op('gate-red-read')(async (ctx) => {
-    const red: SpecFailure[] = [];
-    const loadErrors: string[] = [];
-    const oldCases: string[] = [];
-    const oldFaults: string[] = [];
+    const reads: RedRead[] = [];
     for (const spec of specs) {
       const main = await ctx.use(mainTextOf(g, spec));
       if (main === undefined) {
         const why = `the spec ${spec.repoPath ?? spec.path} cannot be read on origin/main`;
-        return { red, loadErrors, oldCases, oldFaults, fault: why };
+        return { ...joinReads(reads), fault: why };
       }
-      const one = judged(spec, main, place);
-      red.push(...one.red);
-      loadErrors.push(...one.loadErrors);
-      oldCases.push(...one.oldCases);
-      oldFaults.push(...one.oldFaults);
+      reads.push(judged(spec, main, place));
     }
-    return { red, loadErrors, oldCases, oldFaults, fault: undefined };
+    return joinReads(reads);
   });
+}
+
+function joinReads(reads: readonly RedRead[]): RedRead {
+  return {
+    red: reads.flatMap((one) => one.red),
+    loadErrors: reads.flatMap((one) => one.loadErrors),
+    loadStubs: reads.flatMap((one) => one.loadStubs),
+    oldCases: reads.flatMap((one) => one.oldCases),
+    oldValues: reads.flatMap((one) => one.oldValues),
+    oldFaults: reads.flatMap((one) => one.oldFaults),
+    fault: undefined,
+  };
 }

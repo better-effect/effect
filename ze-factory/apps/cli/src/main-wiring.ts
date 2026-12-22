@@ -90,7 +90,11 @@ export function phaseOne(input: PhaseOneInput): SyncResult<PhaseOne, ContributeE
 }
 
 export function trackerInputOf(
-  parts: { readonly home: string; readonly mainClone: string; readonly exec: Exec },
+  parts: {
+    readonly home: string;
+    readonly exec: Exec;
+    readonly remoteRefs: TrackerInput['remoteRefs'];
+  },
   repository: string,
   trustedLogins: readonly string[],
 ): TrackerInput {
@@ -98,8 +102,7 @@ export function trackerInputOf(
     repository,
     trustedLogins,
     command: ['gh'],
-    git: ['git'],
-    mainClone: parts.mainClone,
+    remoteRefs: parts.remoteRefs,
     bodyFolder: path.join(parts.home, HOME_FILES.bodies),
     exec: parts.exec,
   };

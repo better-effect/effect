@@ -59,6 +59,8 @@ export interface GitSeed {
   readonly gitFiles?: Readonly<Record<string, string>>;
   readonly mergeChecks?: Readonly<Record<string, MergeCheck>>;
   readonly commitLists?: Readonly<Record<string, readonly string[]>>;
+  readonly parents?: Readonly<Record<string, readonly string[]>>;
+  readonly known?: readonly string[];
   readonly configFindings?: Readonly<Record<string, readonly ConfigFinding[]>>;
 }
 
@@ -89,8 +91,22 @@ export interface FakeGit extends GitPort {
   failNext: (method: keyof GitPort, stderr: string, message?: string) => void;
 }
 
+const NOT_A_COMMIT = Object.freeze(/\^\{(?!commit\})[a-z]*\}$/u);
+const REF_PATTERN = Object.freeze(/^refs\/[\w./*-]+$/u);
+const PARENT_REF = Object.freeze(/^(.+)\^([1-9])$/u);
+
 function listKey(cwd: string, range: CommitRange): string {
   return `${cwd}|${range.include}|${range.exclude.join(',')}|${String(range.noMerges)}`;
+}
+
+const SHA_FORM = Object.freeze(/^[0-9a-f]{40}$/u);
+
+function refused(message: string, args: readonly string[]): OpResult<never, GitError> {
+  return err(new GitError({ message, args: [...args], stderr: '' }));
+}
+
+function refInvalid(ref: string): boolean {
+  return ref === '' || ref.startsWith('-');
 }
 
 export function fakeGit(seed: GitSeed = {}): FakeGit {
@@ -115,8 +131,15 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   };
   const done = ok(undefined);
   const gitFiles = new Map<string, string>(Object.entries(seed.gitFiles ?? {}));
-  const shaOf = (ref: string): string | undefined =>
+  const named = (ref: string): string | undefined =>
     remote.get(ref) ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
+  const shaOf = (ref: string): string | undefined => {
+    if (NOT_A_COMMIT.test(ref)) return undefined;
+    const parent = PARENT_REF.exec(ref);
+    if (parent === null) return named(ref);
+    const [, from = '', at = '1'] = parent;
+    return seed.parents?.[named(from) ?? from]?.[Number(at) - 1];
+  };
   const treeFor = (input: WorktreeAdd): WorktreeEntry => {
     switch (input.kind) {
       case 'new-branch':
@@ -139,6 +162,8 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return input satisfies never;
     }
   };
+  const unknownSha = (ref: string): boolean =>
+    seed.known !== undefined && SHA_FORM.test(ref) && !seed.known.includes(ref);
   const mergeOf = (): OpResult<'merged' | 'conflict', GitError> => ok(seed.merge ?? 'merged');
   return {
     calls: b.calls,
@@ -222,11 +247,26 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     showFile: (ref, path) => inv('showFile', [ref, path], () => ok(seed.files?.[`${ref}:${path}`])),
     changedFiles: (from, to, paths) =>
       inv('changedFiles', [from, to, paths], () =>
-        ok(seed.changedBy?.[`${from}..${to}`] ?? seed.changed ?? []),
+        unknownSha(from) || unknownSha(to)
+          ? refused('unknown revision', [from, to])
+          : ok(seed.changedBy?.[`${from}..${to}`] ?? seed.changed ?? []),
       ),
     diff: (cwd, range, namesOnly) =>
       inv('diff', [cwd, range, namesOnly], () => ok(seed.diff ?? '')),
     remoteHead: (branch) => inv('remoteHead', [branch], () => ok(remote.get(branch))),
+    remoteRefs: (pattern) =>
+      inv('remoteRefs', [pattern], () => {
+        if (!REF_PATTERN.test(pattern)) {
+          return refused(`remote-refs-pattern-refused: ${pattern}`, []);
+        }
+        const wanted = new RegExp(`^${pattern.replaceAll('.', '\\.').replaceAll('*', '.*')}$`, 'u');
+        return ok(
+          [...remote.keys()]
+            .map((branch) => `refs/heads/${branch}`)
+            .filter((ref) => wanted.test(ref))
+            .toSorted(),
+        );
+      }),
     localBranch: (branch) => inv('localBranch', [branch], () => ok(seed.branches?.[branch])),
     worktrees: () => inv('worktrees', [], () => ok(trees)),
     addWorktree: (input) =>
@@ -276,13 +316,22 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         remote.set(push.branch, push.sha);
         return done;
       }),
+    parentsOf: (cwd, sha) =>
+      inv('parentsOf', [cwd, sha], () => {
+        const found = refInvalid(sha) ? undefined : seed.parents?.[sha];
+        return found === undefined ? refused('unknown commit', [sha]) : ok(found);
+      }),
     mergeCheck: (ours, theirs) =>
       inv('mergeCheck', [ours, theirs], () =>
-        ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
+        [ours, theirs].some(refInvalid)
+          ? refused('ref-invalid', [ours, theirs])
+          : ok(seed.mergeChecks?.[`${ours}|${theirs}`] ?? { kind: 'clean', tree: FAKE_TREE }),
       ),
     listCommits: (cwd, range) =>
       inv('listCommits', [cwd, { ...range }], () =>
-        ok(seed.commitLists?.[listKey(cwd, range)] ?? []),
+        [range.include, ...range.exclude].some(refInvalid)
+          ? refused('ref-invalid', [range.include])
+          : ok(seed.commitLists?.[listKey(cwd, range)] ?? []),
       ),
   };
 }

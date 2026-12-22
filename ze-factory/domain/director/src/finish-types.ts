@@ -77,6 +77,7 @@ export interface GateRuntime {
   readonly queue: HeavyQueue;
   readonly passes: GatePassStore;
   readonly runner: () => Op<string | undefined>;
+  readonly remoteWaitsMs?: readonly number[];
 }
 export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly gitLock?: SerialLock;

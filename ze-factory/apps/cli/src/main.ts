@@ -101,7 +101,15 @@ function entryOf(): Op<number, ContributeExit> {
       gitPort(gitInputOf({ mainClone: clone, exec, env: base }, repository));
     const tracker: ContributeDeps['tracker'] = (repository, trustedLogins) =>
       trackerPort(
-        trackerInputOf({ home, mainClone, exec: counter.wrap(exec) }, repository, trustedLogins),
+        trackerInputOf(
+          {
+            home,
+            exec: counter.wrap(exec),
+            remoteRefs: gitPort(gitInputOf({ mainClone, exec, env: base }, repository)).remoteRefs,
+          },
+          repository,
+          trustedLogins,
+        ),
       );
     const deps: ContributeDeps = {
       env: base,

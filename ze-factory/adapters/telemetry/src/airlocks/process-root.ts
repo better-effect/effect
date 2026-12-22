@@ -16,6 +16,7 @@ export function defaultProcessRoot(): SyncResult<string, OtelReportError> {
         {
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
+          env: { PATH: process.env['PATH'], HOME: process.env['HOME'], GIT_OPTIONAL_LOCKS: '0' },
         },
       ).trim(),
     failureOf,

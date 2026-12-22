@@ -1,17 +1,18 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import type { GitError } from '@better-effect/zf-model';
+import { GitError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { gitFailure } from './git-call.ts';
 import type { GitOut, GitRaw } from './git-call.ts';
 import { refspecOf } from './git-network.ts';
 import type { Remote } from './git-network.ts';
-import { firstColumn } from './git-parse.ts';
+import { firstColumn, linesOf } from './git-parse.ts';
 
 export const GIT_FETCH_LIMIT_MS = 120_000;
 export const FETCH_RETRIES = 2;
 export const FETCH_RETRY_WAIT_MS = 200;
 export const LOCK_TEXT = 'cannot lock ref';
+const REF_PATTERN: Readonly<RegExp> = Object.freeze(/^refs\/[\w./*-]+$/u);
 
 export interface FetchInput {
   readonly mainClone: string;
@@ -21,7 +22,9 @@ export interface FetchInput {
   readonly remote: () => Op<Remote, GitError>;
 }
 
-export function fetchMethods(input: FetchInput): Pick<GitPort, 'fetch' | 'remoteHead'> {
+export function fetchMethods(
+  input: FetchInput,
+): Pick<GitPort, 'fetch' | 'remoteHead' | 'remoteRefs'> {
   const { mainClone, raw, out } = input;
   const fetch: GitPort['fetch'] = (refspec) =>
     op<{ errors: GitError }>('git-fetch')(async (ctx) => {
@@ -49,5 +52,27 @@ export function fetchMethods(input: FetchInput): Pick<GitPort, 'fetch' | 'remote
       );
       return firstColumn(output);
     });
-  return { fetch, remoteHead };
+  const remoteRefs: GitPort['remoteRefs'] = (pattern) =>
+    op<{ errors: GitError }>('git-remote-refs')(async (ctx) => {
+      if (!REF_PATTERN.test(pattern)) {
+        return ctx.fail(
+          new GitError({
+            message: `remote-refs-pattern-refused: ${pattern}`,
+            args: [],
+            stderr: '',
+          }),
+        );
+      }
+      await ctx.use(input.guard(mainClone));
+      const target = await ctx.use(input.remote());
+      const args = ['ls-remote', target.url, pattern];
+      const output = await ctx.use(
+        out({ args, cwd: mainClone, timeout: GIT_FETCH_LIMIT_MS, network: target.words }),
+      );
+      return linesOf(output).flatMap((line) => {
+        const ref = line.split(/\s+/u)[1];
+        return ref === undefined || ref === '' ? [] : [ref];
+      });
+    });
+  return { fetch, remoteHead, remoteRefs };
 }

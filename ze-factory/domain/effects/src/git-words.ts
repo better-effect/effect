@@ -11,8 +11,10 @@ export const GIT_CLASS: Readonly<Record<string, FailureClass>> = Object.freeze({
 const DEFECT_WORDS: readonly string[] = Object.freeze(['push-input-invalid']);
 export const TRACKING_WORD = 'push-tracking-failed';
 
+export const CONTENT_REFUSED_WORD = 'push-content-refused';
+
 export function isGitWord(message: string): boolean {
-  return Object.hasOwn(GIT_CLASS, message);
+  return Object.hasOwn(GIT_CLASS, message) || message === CONTENT_REFUSED_WORD;
 }
 
 export function defectOf(message: string): string | undefined {
