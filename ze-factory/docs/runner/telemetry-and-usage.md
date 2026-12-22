@@ -31,3 +31,13 @@ Package: `ze-factory/domain/director`. It does the trace note, the usage of a ru
 - The runner takes the counts of a run from the telemetry report for the window of the run. `tokens` is the sum of `tokens-in`, `tokens-cached` and `tokens-out`.
 - A single-job pass is priced the same way, with the window of its pass. A job order asks the model for no usage: the runner writes the tokens and the cost of the pass in its trace.
 - `read-usage`: `node --conditions=@better-effect/source ze-factory/adapters/telemetry/src/main.ts --process-folder ai-sdlc --process-entry AGENTS.md --window <minutes since the start of the run, rounded up> --slot <agent id> --json` The runner runs it at the end of each run. The newest session of the slot holds `counts.tokensIn`, `counts.tokensOut` and `counts.cost`. The counts cover only the events in the window. A kept session holds the earlier runs of the slot too, and a wider window adds their tokens to yours.
+
+## What the runner writes into a trace note
+
+- A run posts one trace note. A run with the outcome `idle` posts none.
+- The first line holds the agent id, the model, the run id, the outcome of the run, the number of places off the path, the tokens and the cost, then the issue, the stage, the round, the harness, the times of the run and the class of a failure. The run id is made as `ze-factory/docs/runner/claims.md` says in the section "Runs: the run id and the beat". The fields are in `ai-sdlc/common-knowledge/tracker/markers.md`.
+- The runner writes the times of the run. A model writes none of them.
+- Then one line `read:` with the paths of `trace.read`, in order.
+- Then one line `steps:` with each step of the claim and its seconds, in order.
+- Then one line for each entry of `trace.offPath`: the kind (`guess`, `search` or `stop`), the file, and what was missing.
+- A `retry` line records the attempts of one operation, as the failure classes say (`ai-sdlc/common-knowledge/failures/failure-classes.md`). It is no place off the path.

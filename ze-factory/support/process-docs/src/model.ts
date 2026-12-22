@@ -112,7 +112,6 @@ export const CHANGE_KINDS: readonly string[] = Object.freeze([
   'comment',
   'issue',
   'close',
-  'run-stop',
 ]);
 export const OUTPUT_KINDS: readonly string[] = Object.freeze([
   ...CHANGE_KINDS,

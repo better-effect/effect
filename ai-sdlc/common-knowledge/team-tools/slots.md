@@ -10,7 +10,7 @@
 - Only the runner starts a run. No agent starts, wakes or restarts a worker.
 - The runner starts at most one run of one slot at one time. There is no queue: the next run of a slot starts when the slot is free and its terminal holds an idle shell.
 - A runner that a person stopped starts no run, also when its slots have pickable work. Pickable work does not start a runner. It stays stopped until a person starts it again.
-- Only a person changes the slots of a machine, or an agent with an authorization of a person: `ai-sdlc/common-knowledge/staffing/staffing-changes.md`.
+- Only a person changes the slots of a machine: `ai-sdlc/common-knowledge/staffing/staffing-changes.md`.
 
 <setup>
 

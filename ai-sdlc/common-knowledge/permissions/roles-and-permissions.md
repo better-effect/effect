@@ -56,7 +56,7 @@ An observer may do these operations:
 No role does these operations. A person does them:
 
 - Change the settings, the rulesets or the secrets of the repository, or the meaning of a label.
-- Change the slots of a machine: their count, their harness or their model. The choice of a person at the start of the runner of that machine is this decision. An agent does it only with an authorization of a person, as the file of staffing changes says. That authorization is the approval of this permission change.
+- Change the slots of a machine: their count, their harness or their model. The choice of a person at the start of the runner of that machine is this decision. An agent never does it: the file of staffing changes says so.
 - Merge a process PR. Merge any PR outside the merge queue.
 - Approve a process change or a permission change.
 
