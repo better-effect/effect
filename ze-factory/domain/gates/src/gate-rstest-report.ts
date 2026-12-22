@@ -25,7 +25,9 @@ const DETAIL_ENTRY: Readonly<RegExp> = Object.freeze(
   new RegExp(String.raw`^### \[F(\d+)\] ${SPEC_ENTRY}$`, 'u'),
 );
 const LIST_MESSAGE: Readonly<RegExp> = Object.freeze(/^ {2}- message: (.*)$/u);
-const DETAIL_MESSAGE: Readonly<RegExp> = Object.freeze(/^\s*"message":\s*"(.*)",?$/u);
+const DETAIL_MESSAGE: Readonly<RegExp> = Object.freeze(
+  /^\s*\{?\s*"message":\s*"(.*)"\s*\}?\s*,?$/u,
+);
 const TRUNCATED: Readonly<RegExp> = Object.freeze(
   /^Truncated failures: showing full details for first \d+ of (\d+) failures\./u,
 );

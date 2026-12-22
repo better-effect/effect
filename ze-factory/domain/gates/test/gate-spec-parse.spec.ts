@@ -251,4 +251,29 @@ describe('failure report of the group affected: unit tests generated from this B
     ];
     expect(targets.map(isTestTask)).toStrictEqual([true, true, true, true, false, false, false]);
   });
+
+  it('[GSP-12] reads the message of a failure that stands on one line with its braces, and keeps a message with a quote (valid, exceptional)', () => {
+    const inline = [
+      '# Rstest Test Execution Report',
+      '## Summary',
+      '```json',
+      '{"counts":{"failedFiles":1,"failedTests":2}}',
+      '```',
+      `### [F01] ${OUTSIDE_SPEC} :: [A-01] c`,
+      '    { "message": "test timed out in 60000ms" }',
+      `### [F02] ${OUTSIDE_SPEC} :: [A-02] d`,
+      '    { "message": "expected \\"x\\" to be y" }',
+    ].join('\n');
+    expect(failureReportOf(taskLog('tools:test', inline), PLACE).specs).toMatchObject([
+      { repoPath: OUTSIDE_REPO, onlyTimeouts: false },
+    ]);
+    const only = inline
+      .split('\n')
+      .slice(0, 7)
+      .join('\n')
+      .replace('failedTests":2', 'failedTests":1');
+    expect(failureReportOf(taskLog('tools:test', only), PLACE).specs).toMatchObject([
+      { repoPath: OUTSIDE_REPO, onlyTimeouts: true },
+    ]);
+  });
 });
