@@ -4,7 +4,7 @@
   "files": [],
   "references": [
     {
-      "path": "packages/tools/api-names/tsconfig.lib.json"
+      "path": "./packages/tools/api-names/tsconfig.lib.json"
     }
   ]
 }
