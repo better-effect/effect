@@ -1,7 +1,14 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ExecRule } from '@better-effect/zf-testkit';
 import { SAMPLE_ISSUE, SAMPLE_SHA } from '@better-effect/zf-testkit';
-import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import {
+  finishBench,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
+  prepareFiles,
+  runFinish,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
 const SELF = ['node', '--conditions=@better-effect/source'];
@@ -35,7 +42,7 @@ const GATE_RULES: readonly ExecRule[] = [
 function pushSeed(later: Partial<{ code: number; stdout: string }>): FinishSeed {
   return {
     state: 'green',
-    effects: [{ kind: 'push' }],
+    effects: GREEN_HANDOFF,
     result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules: [...GATE_RULES, { match: SELF, outputs: [CLEAN, later] }],
     git: {
@@ -47,7 +54,7 @@ function pushSeed(later: Partial<{ code: number; stdout: string }>): FinishSeed 
 
 async function finished(seed: FinishSeed) {
   const bench: FinishBench = finishBench(seed);
-  await prepareFiles(bench, seed);
+  await prepareFiles(bench, seed, GREEN_READY_BODIES);
   const end = await runFinish(bench);
   return { bench, end };
 }

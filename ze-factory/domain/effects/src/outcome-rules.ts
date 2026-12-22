@@ -1,0 +1,177 @@
+import type { ReleaseReason, ResultEffect, ResultFile, WorkState } from '@better-effect/zf-model';
+import { ALWAYS_MARKERS } from '@better-effect/zf-process-rules';
+import type { RowRule, TransitionTable } from '@better-effect/zf-process-rules';
+import type { ResultProblem } from '@better-effect/zf-work-order';
+
+type Outcome = Pick<ResultFile, 'outcome' | 'releaseReason'>;
+type CommentEffect = Extract<ResultEffect, { kind: 'comment' }>;
+
+const DEFAULT_REASON: Readonly<Partial<Record<ResultFile['outcome'], ReleaseReason>>> =
+  Object.freeze({
+    completed: 'done',
+    'handed-off': 'handoff',
+    blocked: 'blocked',
+    failed: 'stopped',
+    stopped: 'stopped',
+  });
+
+function problem(path: string, message: string): ResultProblem {
+  return { path, message };
+}
+
+function reasonOf(r: Outcome): ReleaseReason | undefined {
+  return r.releaseReason ?? DEFAULT_REASON[r.outcome];
+}
+
+function isAlways(marker: string): boolean {
+  return ALWAYS_MARKERS.some((always) => always === marker);
+}
+
+function rowsOfMarker(
+  marker: string,
+  state: WorkState,
+  t: TransitionTable,
+  required: boolean,
+): readonly RowRule[] {
+  return [...t.rules.values()].filter(
+    (row) =>
+      row.from.some((stage) => stage === state) &&
+      (row.events.kind === 'all' ||
+        row.events.kind === 'one-of' ||
+        (!required && row.events.kind === 'optional')) &&
+      row.events.markers.some((key) => key === marker),
+  );
+}
+
+function comments(
+  effects: readonly ResultEffect[],
+): readonly { readonly index: number; readonly effect: CommentEffect }[] {
+  return effects.flatMap((effect, index) => (effect.kind === 'comment' ? [{ index, effect }] : []));
+}
+
+function kindProblems(effects: readonly ResultEffect[], r: Outcome): readonly ResultProblem[] {
+  const swap = effects.findIndex((effect) => effect.kind === 'swap-state-label');
+  const close = effects.findIndex((effect) => effect.kind === 'close-issue');
+  const found: ResultProblem[] = [];
+  if (swap >= 0 && r.outcome !== 'handed-off') {
+    found.push(
+      problem(`/effects/${String(swap)}`, 'a swap hands the item on: the outcome is handed-off'),
+    );
+  }
+  if (close >= 0 && (r.outcome !== 'completed' || reasonOf(r) !== 'done')) {
+    found.push(
+      problem(
+        `/effects/${String(close)}`,
+        'a close finishes the item: the outcome is completed and the release reason is done',
+      ),
+    );
+  }
+  return found;
+}
+
+function gapProblems(effects: readonly ResultEffect[]): readonly ResultProblem[] {
+  const toPlan = effects.some(
+    (effect) => effect.kind === 'swap-state-label' && effect.to === 'plan',
+  );
+  const gap = effects.some((effect) => effect.kind === 'comment' && effect.marker === 'plan-gap');
+  const push = effects.findIndex((effect) => effect.kind === 'push');
+  return toPlan && gap && push >= 0
+    ? [problem(`/effects/${String(push)}`, 'a plan gap hands unfinished work back: add no push')]
+    : [];
+}
+
+function movesOf(
+  effects: readonly ResultEffect[],
+  state: WorkState,
+  t: TransitionTable,
+): readonly ResultProblem[] {
+  const moved = effects.some(
+    (effect) => effect.kind === 'swap-state-label' || effect.kind === 'close-issue',
+  );
+  if (moved) return [];
+  return comments(effects).flatMap(({ index, effect }) => {
+    const rows = rowsOfMarker(effect.marker, state, t, true);
+    const stays = rows.some((row) => row.to.includes('same'));
+    if (isAlways(effect.marker) || rows.length === 0 || stays) return [];
+    return [
+      problem(
+        `/effects/${String(index)}`,
+        `${effect.marker} moves the item by the row ${rows.map((row) => row.key).join(', ')}: add the swap of that row`,
+      ),
+    ];
+  });
+}
+
+function handsOnProblems(
+  effects: readonly ResultEffect[],
+  r: Outcome,
+  state: WorkState,
+  t: TransitionTable,
+): readonly ResultProblem[] {
+  if (r.outcome !== 'handed-off' || reasonOf(r) !== 'handoff') return [];
+  const done = effects.some(
+    (effect) =>
+      effect.kind === 'swap-state-label' ||
+      effect.kind === 'close-issue' ||
+      (effect.kind === 'comment' &&
+        !isAlways(effect.marker) &&
+        rowsOfMarker(effect.marker, state, t, false).length > 0),
+  );
+  return done
+    ? []
+    : [
+        problem(
+          '/outcome',
+          'handed-off needs the swap, the close or the event marker that hands the item on',
+        ),
+      ];
+}
+
+function labelProblems(
+  row: RowRule,
+  index: number,
+  effects: readonly ResultEffect[],
+): readonly ResultProblem[] {
+  return row.labels
+    .filter((label) => !label.includes('<'))
+    .filter(
+      (label) => !effects.some((effect) => effect.kind === 'add-label' && effect.label === label),
+    )
+    .map((label) => problem(`/effects/${String(index)}`, `${row.key} needs add-label ${label}`));
+}
+
+function stayProblems(
+  effects: readonly ResultEffect[],
+  r: Outcome,
+  state: WorkState,
+  t: TransitionTable,
+): readonly ResultProblem[] {
+  const swapped = effects.some((effect) => effect.kind === 'swap-state-label');
+  return comments(effects).flatMap(({ index, effect }) => {
+    const rows = rowsOfMarker(effect.marker, state, t, true);
+    if (rows.length === 0 || !rows.every((row) => row.to.every((target) => target === 'same'))) {
+      return [];
+    }
+    return rows.flatMap((row) => [
+      ...labelProblems(row, index, effects),
+      ...(!swapped && row.reason !== undefined && reasonOf(r) !== row.reason
+        ? [problem('/releaseReason', `${row.key} releases with ${row.reason}`)]
+        : []),
+    ]);
+  });
+}
+
+export function outcomeProblems(
+  effects: readonly ResultEffect[],
+  t: TransitionTable,
+  r: Outcome,
+  state: WorkState,
+): readonly ResultProblem[] {
+  return [
+    ...kindProblems(effects, r),
+    ...gapProblems(effects),
+    ...movesOf(effects, state, t),
+    ...handsOnProblems(effects, r, state, t),
+    ...stayProblems(effects, r, state, t),
+  ];
+}

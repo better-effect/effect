@@ -31,10 +31,17 @@ const second: ResultEffect = {
   bodyFile: 'bodies/1.md',
 };
 
+const handoffSwap: ResultEffect = {
+  kind: 'swap-state-label',
+  from: 'plan',
+  to: 'plan-review',
+  row: 'plan-handoff',
+};
+
 function seedOf(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'plan',
-    effects: [first],
+    effects: [first, handoffSwap],
     result: { outcome: 'handed-off', releaseReason: 'handoff' },
     ...patch,
   };
@@ -68,7 +75,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
   });
 
   it('[ADRF-03] the second effect that is refused is a refused follow-up with one effect done (valid)', async () => {
-    const bench = await started(seedOf({ effects: [first, second] }), {
+    const bench = await started(seedOf({ effects: [first, second, handoffSwap] }), {
       'bodies/0.md': PLAN_READY,
       'bodies/1.md': `${PLAN_READY} {{issue:nope}}`,
     });
@@ -188,7 +195,9 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
   });
 
   it('[ADRF-08] the run-ended event of a run that ends with no refusal has a reason of null (valid)', async () => {
-    const bench = await started(seedOf({ effects: [] }));
+    const bench = await started(
+      seedOf({ effects: [], result: { outcome: 'handed-off', releaseReason: 'waiting' } }),
+    );
     expect(await runFinish(bench)).toMatchObject({
       kind: 'finished',
       summary: { outcome: 'handed-off' },

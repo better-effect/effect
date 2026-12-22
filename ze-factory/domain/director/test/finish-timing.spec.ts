@@ -34,7 +34,7 @@ function pushSeed(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'green',
     effects: [{ kind: 'push' }],
-    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    result: { outcome: 'handed-off', releaseReason: 'waiting' },
     rules: [
       { match: ['git', 'rev-list'] },
       { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },

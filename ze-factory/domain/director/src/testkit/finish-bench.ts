@@ -3,6 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
 import type {
   FollowUp,
+  ResultEffect,
   RoundGate,
   Usage,
   WorkOrder,
@@ -27,6 +28,7 @@ import {
   SAMPLE_PRICE_DATE,
   SAMPLE_RUN,
   SAMPLE_RUN_DIR,
+  SAMPLE_SHA,
   sampleOrder,
   sampleUsage,
 } from '@better-effect/zf-testkit';
@@ -289,6 +291,26 @@ function benchText(file: string): string | undefined {
   if (file.endsWith('/repository.log')) return '✔  nx run tools:changed-lint';
   return undefined;
 }
+
+export const GREEN_HANDOFF: readonly ResultEffect[] = Object.freeze([
+  Object.freeze({ kind: 'push' as const }),
+  Object.freeze({
+    kind: 'comment' as const,
+    on: 'issue' as const,
+    marker: 'verified',
+    bodyFile: 'bodies/ready.md',
+  }),
+  Object.freeze({
+    kind: 'swap-state-label' as const,
+    from: 'green',
+    to: 'plan-review',
+    row: 'plan-verify',
+  }),
+]);
+
+export const GREEN_READY_BODIES: Readonly<Record<string, string>> = Object.freeze({
+  'bodies/ready.md': `VERIFIED sha=${SAMPLE_SHA} files=1 command="pnpm test" findings=0`,
+});
 
 export async function prepareFiles(
   bench: FinishBench,

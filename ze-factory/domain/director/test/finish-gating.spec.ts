@@ -11,6 +11,8 @@ import {
   WORKTREE,
   finishBench,
   memoryPasses,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
   prepareFiles,
   runFinish,
 } from '../src/testkit/finish-bench.ts';
@@ -46,7 +48,7 @@ function rules(delay?: number): readonly ExecRule[] {
 function pushSeed(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'green',
-    effects: [{ kind: 'push' }],
+    effects: GREEN_HANDOFF,
     result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules: rules(),
     git: {
@@ -59,7 +61,7 @@ function pushSeed(patch: FinishSeed = {}): FinishSeed {
 
 async function started(seed: FinishSeed): Promise<FinishBench> {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed);
+  await prepareFiles(bench, seed, GREEN_READY_BODIES);
   return bench;
 }
 

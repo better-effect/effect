@@ -181,12 +181,6 @@ export function rowRules(): readonly RowRule[] {
       all('verdict-changes-requested'),
     ),
     rowOf(
-      'review-dispute-question',
-      ['plan-review', 'red-review', 'code-review'],
-      ['same'],
-      all('verdict-changes-requested'),
-    ),
-    rowOf(
       'decision-amends-plan',
       ['red', 'red-review', 'green', 'code-review', 'merge'],
       ['same', 'plan-review'],

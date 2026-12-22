@@ -10,7 +10,14 @@ import {
   SAMPLE_SHA,
   sampleOrder,
 } from '@better-effect/zf-testkit';
-import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import {
+  finishBench,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
+  prepareFiles,
+  runFinish,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
 const ISSUE = SAMPLE_ISSUE;
@@ -93,7 +100,7 @@ const VERDICTS: readonly TrackerComment[] = [
 function pushSeed(rule: ExecRule): FinishSeed {
   return {
     state: 'green',
-    effects: [{ kind: 'push' }],
+    effects: GREEN_HANDOFF,
     result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules: [...GATE_RULES, rule],
     git: {
@@ -117,7 +124,7 @@ function reviewerSeed(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'red-review',
     effects: [approveTests],
-    result: { outcome: 'completed', releaseReason: 'done' },
+    result: { outcome: 'handed-off', releaseReason: 'handoff' },
     rules: [DIRTY_RULE],
     comments: VERDICTS,
     run: { worktree: DETACHED_TREE },
@@ -127,7 +134,7 @@ function reviewerSeed(patch: FinishSeed = {}): FinishSeed {
 
 async function finished(seed: FinishSeed) {
   const bench = finishBench(seed);
-  await prepareFiles(bench, seed);
+  await prepareFiles(bench, seed, GREEN_READY_BODIES);
   const end = await runFinish(bench);
   return { bench, end };
 }

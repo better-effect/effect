@@ -19,7 +19,14 @@ import type {
 import type { AfterEnd } from '../src/finish-state.ts';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
-import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
+import {
+  finishBench,
+  GREEN_HANDOFF,
+  GREEN_READY_BODIES,
+  prepareFiles,
+  runFinish,
+  WORKTREE,
+} from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import {
   SAMPLE_AGENT,
@@ -214,11 +221,11 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
       'build-lint  1.0s  FAIL\naffected  1.0s  ok\nrepository  1.0s  ok\nno-stubs  1.0s  ok';
     const seed: FinishSeed = {
       state: 'green',
-      effects: [{ kind: 'push' }],
+      effects: GREEN_HANDOFF,
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }, { match: ['git', 'rev-list'] }],
     };
-    const bench = await started(seed);
+    const bench = await started(seed, GREEN_READY_BODIES);
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps).toHaveLength(1);
@@ -230,14 +237,14 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
   it('[FIN-03B] the heavy commands of the gates of a push, the clean room included, go through the heavy queue as gate jobs of the slot and the issue, and the cheap gates run before any of them (valid)', async () => {
     const seed: FinishSeed = {
       state: 'green',
-      effects: [{ kind: 'push' }],
+      effects: GREEN_HANDOFF,
       result: { outcome: 'handed-off', releaseReason: 'handoff' },
       rules: [
         { match: ['git', 'rev-list'] },
         { match: ['node', 'clean-room'], output: { stdout: 'clean-room: 0 shared lines' } },
       ],
     };
-    const bench = await started(seed);
+    const bench = await started(seed, GREEN_READY_BODIES);
     await runFinish(bench);
     expect(bench.queued).toStrictEqual([
       {

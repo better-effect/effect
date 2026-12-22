@@ -76,7 +76,7 @@ describe('finish ending trace: unit tests generated from this BDD description: G
     const { bench, end } = await finished({
       state: 'green',
       effects: [{ kind: 'push' }],
-      result: { outcome: 'handed-off', releaseReason: 'handoff', trace: TRACE },
+      result: { outcome: 'handed-off', releaseReason: 'waiting', trace: TRACE },
       run: { gateRounds: 3 },
       rules: [{ match: ['pnpm', 'preflight'], output: { stdout } }, { match: ['git', 'rev-list'] }],
     });

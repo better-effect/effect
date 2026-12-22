@@ -2,7 +2,13 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
 import { RUN_FILES, STOP_CAUSE, attempt } from '@better-effect/zf-model';
-import type { ResultEffect, ResultFile, WorkOrder, StateError } from '@better-effect/zf-model';
+import type {
+  ResultEffect,
+  ResultFile,
+  WorkOrder,
+  WorkState,
+  StateError,
+} from '@better-effect/zf-model';
 import { endingOf, roundOrFail } from './finish-common.ts';
 import { ENDING_FILE, storedEndingOf } from './finish-close-ending.ts';
 import type { Held, Step } from './finish-common.ts';
@@ -85,9 +91,14 @@ function directEnding(r: FinishRequest): Intake {
   };
 }
 
-function checked(d: FinishDeps, held: Held, result: ResultFile): Op<Intake, StateError> {
+function checked(
+  d: FinishDeps,
+  held: Held,
+  result: ResultFile,
+  state: WorkState,
+): Op<Intake, StateError> {
   return op<{ errors: StateError }>('intake-checked')(async (ctx) => {
-    const problems = checkSequence(result.effects, d.table, result);
+    const problems = checkSequence(result.effects, d.table, result, state);
     if (problems.length > 0) {
       const step = await ctx.use(
         roundOrFail(d, held.slot.slot, held.run, {
@@ -130,7 +141,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         }),
       };
     }
-    if (read.kind === 'ok') return ctx.use(checked(d, held, read.result));
+    if (read.kind === 'ok') return ctx.use(checked(d, held, read.result, order.state));
     const step = await ctx.use(
       roundOrFail(d, held.slot.slot, held.run, {
         cause: 'result-invalid',

@@ -20,7 +20,7 @@ function seedOf(patch: FinishSeed = {}): FinishSeed {
   return {
     state: 'red',
     effects: [{ kind: 'push' }, openPr],
-    result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    result: { outcome: 'handed-off', releaseReason: 'waiting' },
     caps: { maxPrs: 1 },
     counters: { prsOpened: 1 },
     rules: [
