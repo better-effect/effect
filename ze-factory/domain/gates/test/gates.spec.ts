@@ -58,7 +58,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       present: [`${WORKTREE}/tools`],
       input: {
         commands: {
-          redScope: ['node', 'red-scope.ts'],
+          redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
           cleanRoom: ['node', 'clean-room', '{mainClone}', '{present}tools', '{present}ze-factory'],
           cacheFolder: '.nx/cache',
         },
@@ -428,7 +428,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
   });
 
-  it('[GAT-18] runs the red scope with the head, the token and the condition flag', async () => {
+  it('[GAT-18] runs the red-scope command of the config with the head last, the token and the repository environment (valid)', async () => {
     const { result, s } = await gate({
       input: {
         state: 'red',
@@ -437,8 +437,11 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
     expect(result.kind).toBe('pass');
     const call = s.exec.calls.find((entry) => entry.args.includes('red-scope.ts'));
-    expect(call?.args[0]).toBe('--conditions=@better-effect/source');
-    expect(call?.args.at(-1)).toBe(FAKE_SHA);
+    expect(call?.args).toStrictEqual([
+      '--conditions=@better-effect/source',
+      'red-scope.ts',
+      FAKE_SHA,
+    ]);
     expect(call?.cwd).toBe(SAMPLE_MAIN_CLONE);
     expect(call?.env).toMatchObject({
       GITHUB_TOKEN: 'tok',
@@ -446,6 +449,27 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
       GITHUB_HEAD_REF: 'issue-3570',
       PR_BODY: 'Closes #3570',
     });
+  });
+
+  it('[GAT-18A] a red-scope command that the config names with pnpm runs as pnpm with the head last and no inserted flag (valid)', async () => {
+    const { result, s } = await gate({
+      rules: [{ match: ['pnpm', '--silent', 'red-scope'] }],
+      input: {
+        state: 'red',
+        pull: { number: 7, branch: 'issue-3570', body: 'Closes #3570' },
+        commands: {
+          redScope: ['pnpm', '--silent', 'red-scope'],
+          cleanRoom: ['node', 'clean-room', '{mainClone}'],
+          cacheFolder: '.nx/cache',
+        },
+      },
+    });
+    expect(result.kind).toBe('pass');
+    const call = s.exec.calls.find(
+      (entry) => entry.command === 'pnpm' && entry.args.includes('red-scope'),
+    );
+    expect(call?.args).toStrictEqual(['--silent', 'red-scope', FAKE_SHA]);
+    expect(call?.cwd).toBe(SAMPLE_MAIN_CLONE);
   });
 
   it('[GAT-19] fails with gate-token when the token cannot be read', async () => {

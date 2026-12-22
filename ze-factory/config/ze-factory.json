@@ -41,7 +41,7 @@
   "roundNumberFile": "ai-sdlc/common-knowledge/review/round-number.md",
   "otelReport": ["node", "ze-factory/apps/cli/src/otel-report-main.ts"],
   "workerReport": ["node", "ze-factory/apps/worker-report/src/main.ts"],
-  "redScope": ["node", "tools/scripts/check-red-scope.ts"],
+  "redScope": ["pnpm", "--silent", "red-scope"],
   "cleanRoom": [
     "node",
     "{mainClone}/packages/tools/clean-room/src/main.ts",

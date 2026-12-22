@@ -5,7 +5,7 @@ import type { Setup } from './support/gate-bench.ts';
 
 const SCRIPT = `${SAMPLE_MAIN_CLONE}/packages/tools/clean-room/src/main.ts`;
 const MAIN_COMMANDS = {
-  redScope: ['node', 'red-scope.ts'],
+  redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
   cleanRoom: [
     'node',
     '{mainClone}/packages/tools/clean-room/src/main.ts',
