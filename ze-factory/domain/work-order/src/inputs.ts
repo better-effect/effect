@@ -19,6 +19,8 @@ import type { Marker, MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
 import { attemptGit } from '@better-effect/zf-model';
 import { checkStateOf } from './snapshot.ts';
+import { cutJSONList, cutNote, cutTail, LIST_NOTE, logTail, shortened } from './input-cut.ts';
+import { INPUT_FILE_LIMIT } from './input-bounds.ts';
 import {
   HISTORY_FILE,
   HISTORY_WHAT,
@@ -68,9 +70,9 @@ export interface CollectInput {
   readonly questionQueue: number;
 }
 
-export const FAILED_LOG_LINES = 400;
 export const INPUTS_FOLDER = 'inputs';
 const JSON_INDENT = 2;
+const ISSUE_COMMENTS_WHAT = `Every comment of the issue, oldest first, with the trust of its author. ${LIST_NOTE}`;
 const CLAIM_KEYS: readonly string[] = Object.freeze(['claim', 'released']);
 
 function json(value: unknown): string {
@@ -122,6 +124,7 @@ export function decideCommentFiles(
     created: c.createdAt,
     updated: c.updatedAt,
     body: c.body,
+    trusted: c.trusted,
   }));
   const lines = markers.map((m) => `${m.createdAt} ${m.key} ${m.on} ${m.url} ${m.firstLine}`);
   const claims = markers
@@ -131,7 +134,11 @@ export function decideCommentFiles(
       return `${m.createdAt} ${String(m.id)} ${m.url} ${updated} ${m.firstLine}`;
     });
   return [
-    file('issue-comments.json', 'Every comment of the issue, oldest first.', json(comments)),
+    file(
+      'issue-comments.json',
+      ISSUE_COMMENTS_WHAT,
+      json(cutJSONList('comments', comments, shortened).value),
+    ),
     file(
       'markers.txt',
       'One line per marker of the issue and the PR, oldest first.',
@@ -166,14 +173,26 @@ function pullFiles(snapshot: ItemSnapshot): readonly InputFile[] {
       'The PR: number, title, body, draft, merge state, head branch and commit.',
       json(view),
     ),
-    file('pr-comments.json', 'Every comment of the PR.', json(snapshot.pullComments)),
-    file('pr-reviews.json', 'Every review of the PR.', json(pull.reviews)),
+    file(
+      'pr-comments.json',
+      `Every comment of the PR. ${LIST_NOTE}`,
+      json(cutJSONList('comments', snapshot.pullComments, shortened).value),
+    ),
+    file(
+      'pr-reviews.json',
+      `Every review of the PR. ${LIST_NOTE}`,
+      json(cutJSONList('reviews', pull.reviews, shortened).value),
+    ),
     file(
       'pr-review-comments.json',
-      'Every inline review comment of the PR.',
-      json(pull.reviewComments),
+      `Every inline review comment of the PR. ${LIST_NOTE}`,
+      json(cutJSONList('comments', pull.reviewComments, shortened).value),
     ),
-    file('pr-checks.json', 'Each check of the head.', json(checks)),
+    file(
+      'pr-checks.json',
+      `Each check of the head. ${LIST_NOTE}`,
+      json(cutJSONList('checks', checks, (item) => item).value),
+    ),
   ];
 }
 
@@ -239,7 +258,7 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
 
 function readLog(tracker: PullRequestPort, run: number): Op<string> {
   return recover(
-    map(tracker.failedLog(run), (text) => lastLines(text, FAILED_LOG_LINES)),
+    map(tracker.failedLog(run), (text) => logTail(text)),
     {
       TrackerError: (error: TrackerError): string =>
         `request failed: ${error.class}: ${error.message}\n`,
@@ -291,6 +310,14 @@ export function collectInputs(
   });
 }
 
+function whereOf(name: string): string {
+  if (name === 'diff.patch' || name === 'files-changed.txt') {
+    return 'read the rest in a scratch worktree with git diff';
+  }
+  if (name.startsWith('failed-logs/')) return 'open the link of the check in pr-checks.json';
+  return 'ask for a narrower input with a request';
+}
+
 export function writeInputs(
   files: RunFiles,
   runDir: string,
@@ -300,8 +327,13 @@ export function writeInputs(
     const refs: OrderInput[] = [];
     for (const item of list) {
       const path = `${runDir}/${item.path}`;
-      await ctx.use(files.writeText(path, item.text));
-      refs.push({ name: item.name, path, what: item.what });
+      const cut = cutTail(item.text, INPUT_FILE_LIMIT, whereOf(item.name));
+      await ctx.use(files.writeText(path, cut.text));
+      refs.push({
+        name: item.name,
+        path,
+        what: cut.truncated ? `${item.what}${cutNote(cut.left)}` : item.what,
+      });
     }
     return refs;
   });

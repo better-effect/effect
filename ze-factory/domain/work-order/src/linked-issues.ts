@@ -3,6 +3,8 @@ import type { Op } from '@better-effect/kernel';
 import type { ItemSnapshot } from '@better-effect/zf-model';
 import type { IssueTrackerPort } from '@better-effect/zf-ports';
 import { STAGE_PREFIX } from './route.ts';
+import { cutText } from './input-bounds.ts';
+import { LINKED_TEXT_MAX } from './input-cut.ts';
 import { commentMarkersOf, SKIPPED_KEYS } from '@better-effect/zf-process-rules';
 import type { MarkerText } from '@better-effect/zf-process-rules';
 import { errorText, readOf } from '@better-effect/zf-model';
@@ -94,13 +96,18 @@ function readOne(
     return {
       number: ref.number,
       source: ref.source,
-      title: issue.value.title,
+      title: cutText(issue.value.title, LINKED_TEXT_MAX),
       state: issue.value.state,
       stateLabel: issue.value.labels.find((label) => label.startsWith(STAGE_PREFIX)) ?? null,
       lastMarker:
         last === undefined
           ? null
-          : { key: last.key, firstLine: last.firstLine, createdAt: last.createdAt, url: last.url },
+          : {
+              key: last.key,
+              firstLine: cutText(last.firstLine, LINKED_TEXT_MAX),
+              createdAt: last.createdAt,
+              url: last.url,
+            },
       lastMarkerError: comments.ok ? null : errorText(comments.error),
     };
   });

@@ -248,4 +248,16 @@ describe('linked-issues: unit tests generated from this BDD description: Given a
       rows.map((row) => [field(row, 'number'), field(row, 'title'), field(row, 'source')]),
     ).toStrictEqual([[3502, 'follow-up', 'comment']]);
   });
+
+  it('[ADLI-14] a title of 400 characters is cut at 300 characters with the cut line (exceptional)', async () => {
+    const tracker = trackerWith([sampleIssue({ number: 31, title: 'T'.repeat(400), labels: [] })]);
+    const snapshot = sampleSnapshot({
+      issue: sampleIssue({ number: OWN, body: 'see #31' }),
+      pull: undefined,
+    });
+    const rows = rowsOf(valueOf(await run(linkedIssuesText(tracker, MARKER_TEXTS, snapshot))));
+    expect(rows.map((row) => field(row, 'title'))).toStrictEqual([
+      `${'T'.repeat(300)}\n[cut: 100 more characters]`,
+    ]);
+  });
 });

@@ -23,6 +23,7 @@ import {
   valueOf,
 } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, settled } from '@better-effect/zf-state/testkit';
+import { INPUT_FILE_LIMIT } from '../src/input-bounds.ts';
 
 const ROWS: readonly TransitionRowView[] = [
   { key: 'a', file: 'f', from: ['green'], to: 'code-review', event: 'ready', text: 'TEXT-A' },
@@ -451,5 +452,123 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       await run(collectInputs(tracker, gitWith(), { ...base, snapshot: itemOf() })),
     );
     expect(noPull.map((item) => item.name)).not.toContain('pr-threads.json');
+  });
+
+  it('[ADIN-24] issue-comments.json and pr-comments.json hold totalCount, truncated and the list, and each comment shows its trust (valid)', async () => {
+    const snapshot = itemOf({
+      labels: ['stage:code-review'],
+      issueComments: [{ ...comment(1, 'hello', 1), trusted: false }],
+      pullComments: [comment(2, 'on the PR', 2)],
+      pull: pullOf({}),
+    });
+    const list = valueOf(
+      await run(
+        collectInputs(
+          trackerWith(() => settled(ok(''))),
+          gitWith(),
+          {
+            state: 'code-review',
+            snapshot,
+            queue: undefined,
+            markers: [],
+            rows: [],
+            markerTexts: MARKER_TEXTS,
+            mainClone: '/main',
+            branch: 'issue-12',
+            questionQueue: 730,
+          },
+        ),
+      ),
+    );
+    const parsed = (name: string): unknown =>
+      JSON.parse(list.find((item) => item.name === name)?.text ?? 'null');
+    expect(parsed('issue-comments.json')).toMatchObject({
+      totalCount: 1,
+      truncated: false,
+      comments: [{ id: 1, body: 'hello', trusted: false }],
+    });
+    expect(parsed('pr-comments.json')).toMatchObject({
+      totalCount: 1,
+      truncated: false,
+      comments: [{ id: 2, trusted: true }],
+    });
+  });
+
+  it('[ADIN-25] a list of 60 comments of 30000 characters is cut to the limit and says truncated, and a file over 200000 bytes ends with the cut line and a what that says cut (invalid)', async () => {
+    const big = Array.from({ length: 60 }, (_unused, at) =>
+      comment(at + 1, 'x'.repeat(30_000), at),
+    );
+    const files = decideCommentFiles(itemOf({ issueComments: big }), []);
+    const text = files.find((item) => item.name === 'issue-comments.json')?.text ?? '';
+    expect(text).toContain('"truncated": true');
+    expect(text).toContain('"totalCount": 60');
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(INPUT_FILE_LIMIT);
+    const folder = memoryFolder();
+    const refs = valueOf(
+      await run(
+        writeInputs(folder, '/run', [
+          {
+            name: 'diff.patch',
+            path: 'inputs/diff.patch',
+            what: 'The diff.',
+            text: 'd'.repeat(250_000),
+          },
+          { name: 'small.txt', path: 'inputs/small.txt', what: 'Small.', text: 'ok' },
+        ]),
+      ),
+    );
+    const written = folder.texts.get('/run/inputs/diff.patch') ?? '';
+    expect(
+      written.endsWith('more bytes; read the rest in a scratch worktree with git diff]\n'),
+    ).toBe(true);
+    expect(written).toContain('[cut: 50000 more bytes;');
+    expect(refs.map((ref) => ref.what)).toStrictEqual([
+      'The diff. (cut: 50000 bytes left out; see the last line of the file)',
+      'Small.',
+    ]);
+    expect(folder.texts.get('/run/inputs/small.txt')).toBe('ok');
+  });
+
+  it('[ADIN-26] a failed log with a line of one megabyte and 1000 lines is read as the last 400 lines with the long line cut at 2000 characters (exceptional)', async () => {
+    const long = `${'z'.repeat(1_000_000)}\n${LOG}`;
+    const tracker = trackerWith(() => settled(ok(long)));
+    const list = valueOf(
+      await run(
+        collectInputs(tracker, gitWith(), {
+          state: 'code-review',
+          snapshot: CODE_ITEM,
+          queue: undefined,
+          markers: [],
+          rows: [],
+          markerTexts: MARKER_TEXTS,
+          mainClone: '/main',
+          branch: 'issue-12',
+          questionQueue: 730,
+        }),
+      ),
+    );
+    const log = list.find((item) => item.name === 'failed-logs/123.log');
+    expect(log?.text.split('\n')).toHaveLength(400);
+    expect(log?.text.length).toBeLessThan(10_000);
+    const wide = valueOf(
+      await run(
+        collectInputs(
+          trackerWith(() => settled(ok(`${'z'.repeat(1_000_000)}\nend`))),
+          gitWith(),
+          {
+            state: 'code-review',
+            snapshot: CODE_ITEM,
+            queue: undefined,
+            markers: [],
+            rows: [],
+            markerTexts: MARKER_TEXTS,
+            mainClone: '/main',
+            branch: 'issue-12',
+            questionQueue: 730,
+          },
+        ),
+      ),
+    ).find((item) => item.name === 'failed-logs/123.log');
+    expect(wide?.text).toBe(`${'z'.repeat(2000)} [cut]\nend`);
   });
 });
