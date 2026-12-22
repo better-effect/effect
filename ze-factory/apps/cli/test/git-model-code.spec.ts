@@ -98,7 +98,7 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
   it('[AGM-02] the push of the runner and the read of the pushed sha carry both words (valid)', async () => {
     const exec = scriptedExec();
     const git = gitPort({ mainClone: MAIN, exec });
-    await git.push(WT, 'HEAD:refs/heads/issue-1')({});
+    await git.push(WT, 'HEAD:refs/heads/issue-1', {})({});
     expect(exec.calls.map((call) => [call.cwd, ...call.args])).toStrictEqual([
       [WT, ...NO_CODE_FIRST, 'push', 'origin', 'HEAD:refs/heads/issue-1'],
       [WT, ...NO_CODE, 'rev-parse', 'HEAD'],
