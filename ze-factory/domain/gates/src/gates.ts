@@ -14,6 +14,7 @@ import {
 } from './gate-fault.ts';
 import { frozenPaths } from './gate-frozen.ts';
 import { branchOf, hasCommits, mainMerge, remoteMoved } from './gate-remote.ts';
+import { transientText, unreachable, waitsOf } from './gate-remote-retry.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
@@ -130,17 +131,37 @@ function redScopeStep(ran: Ran): Step {
   return followUp('red-scope', reason, [ran.log], unread ? RED_SCOPE_UNREAD_EXIT : undefined);
 }
 
-function redScope(g: Gate, head: string): Op<Step> {
-  return op('gate-red-scope')(async (ctx) => {
+function redScopeRun(g: Gate, head: string): Op<Ran | Step> {
+  return op('gate-red-scope-run')(async (ctx) => {
     const token = await ctx.use(attempt(g.i.token()));
     if (token.kind === 'failed') return failed(`gate-token: ${token.error.message}`);
     const extra = redScopeEnv(g.i, branchOf(g), token.value);
     const command = [...g.i.commands.redScope, head];
-    const ran = await ctx.use(
-      runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
-    );
+    const waits = waitsOf(g.d);
+    for (let at = 0; ; at += 1) {
+      const ran = await ctx.use(
+        runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
+      );
+      const wait = waits[at];
+      const output = `${ran.stdout}\n${ran.stderr}`;
+      const transient = output.includes(RED_SCOPE_UNREAD) && transientText(unreadReason(output));
+      if (!transient || wait === undefined) return ran;
+      await ctx.sleep(wait);
+    }
+  });
+}
+
+function redScope(g: Gate, head: string): Op<Step> {
+  return op('gate-red-scope')(async (ctx) => {
+    const ran = await ctx.use(redScopeRun(g, head));
+    if ('kind' in ran) return ran;
     const fault = faultOf('red-scope', ran);
     if (fault !== undefined) return fault;
+    const output = `${ran.stdout}\n${ran.stderr}`;
+    const reason = unreadReason(output);
+    if (output.includes(RED_SCOPE_UNREAD) && transientText(reason)) {
+      return unreachable('red-scope', reason);
+    }
     return redScopeStep(ran);
   });
 }

@@ -1,5 +1,10 @@
 import { FAILURE_CLASSES } from './constants.ts';
-import { CAP_DRAIN_CAUSE, ENVIRONMENT_PREFIX, isDirectorSideCause } from './director-fault.ts';
+import {
+  CAP_DRAIN_CAUSE,
+  ENVIRONMENT_PREFIX,
+  GATE_REMOTE_UNREACHABLE,
+  isDirectorSideCause,
+} from './director-fault.ts';
 import type { RunOutcome } from './model.ts';
 
 export const PR_CAP_CAUSE = 'pr-cap';
@@ -80,6 +85,7 @@ const BY_PREFIX: readonly PrefixRow[] = Object.freeze([
   Object.freeze({ prefix: 'ownership-unknown: ', class: 'lease-expired' }),
   Object.freeze({ prefix: 'pull-head-in-fork:', class: 'needs-person' }),
   Object.freeze({ prefix: ENVIRONMENT_PREFIX, class: 'environment' }),
+  Object.freeze({ prefix: GATE_REMOTE_UNREACHABLE, class: 'environment' }),
 ]);
 
 function isTraceClass(text: string): text is TraceClass {

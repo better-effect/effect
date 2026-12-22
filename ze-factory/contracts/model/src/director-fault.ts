@@ -39,6 +39,8 @@ export const DIRECTOR_SIDE_CAUSES: readonly string[] = Object.freeze([
   'provider-wait',
 ]);
 
+export const GATE_REMOTE_UNREACHABLE = 'gate-remote-unreachable';
+
 export const DIRECTOR_SIDE_PREFIXES: readonly string[] = Object.freeze([
   'prepare-failed',
   'base-unavailable',
@@ -49,6 +51,7 @@ export const DIRECTOR_SIDE_PREFIXES: readonly string[] = Object.freeze([
   'gate-failed: git',
   'gate-failed: gate-token:',
   'gate-failed: gate-output:',
+  GATE_REMOTE_UNREACHABLE,
 ]);
 
 export const RUNNER_FAULT_WORDS: readonly string[] = Object.freeze([
@@ -97,6 +100,7 @@ export const TRANSIENT_PREFIXES: readonly string[] = Object.freeze([
   'ownership-unknown',
   'continue-refused',
   ENVIRONMENT_PREFIX,
+  GATE_REMOTE_UNREACHABLE,
 ]);
 
 export function isTransientCause(cause: string | undefined): boolean {

@@ -719,7 +719,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(s.exec.calls.some((entry) => entry.args.includes('red-scope.ts'))).toBe(false);
   });
 
-  it('[GAT-20D] a request failure while the red scope check reads the plan is a fault of the runner and no follow-up (exceptional)', async () => {
+  it('[GAT-20D] a request failure while the red scope check reads the plan is tried again, and when it lasts it is an unreachable remote of the environment and no follow-up (exceptional)', async () => {
     const reason = 'GitHub answered 502 for the comments of #3570';
     const { result } = await gate({
       input: { state: 'red', pull: undefined },
@@ -735,7 +735,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     });
     expect(result).toStrictEqual({
       kind: 'failed',
-      cause: `gate-tool-fault: red-scope: the approved red-files list was not read: ${reason}`,
+      cause: `gate-remote-unreachable: red-scope: the approved red-files list was not read: ${reason}`,
     });
   });
 

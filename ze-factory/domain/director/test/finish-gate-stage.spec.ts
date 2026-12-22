@@ -135,6 +135,28 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
     expect(bench.followUps).toStrictEqual([]);
   });
 
+  it('[GST-05B] a remote that stays unreachable for the gate ends the run as gate-remote-unreachable, keeps the worktree, pushes nothing and gives the model no round (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'green',
+      effects: [...GREEN_HANDOFF],
+      result: { outcome: 'handed-off', releaseReason: 'handoff' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed, GREEN_READY_BODIES);
+    for (let at = 0; at < 5; at += 1) {
+      bench.git.failNext('remoteHead', 'fatal: unable to connect: Connection timed out');
+    }
+    const end = await runFinish(bench);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    const body = bench.tracker.commentsOf(SAMPLE_ISSUE).at(-1)?.body ?? '';
+    expect(body).toContain('cause: gate-remote-unreachable: ');
+    expect(body).not.toContain('gate-failed: gate-remote-unreachable');
+    const methods = bench.git.calls.map((call) => call.method);
+    expect(methods).not.toContain('removeWorktree');
+    expect(methods).not.toContain('pushSha');
+    expect(bench.followUps).toStrictEqual([]);
+  });
+
   it('[GST-06] a blocked result after a gate follow-up, with a question, wait:owner and no push, ends blocked and runs no gate (valid)', async () => {
     const seed: FinishSeed = {
       state: 'green',

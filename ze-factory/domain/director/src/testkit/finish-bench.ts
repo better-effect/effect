@@ -75,6 +75,7 @@ export interface FinishSeed extends BenchSeed {
   readonly queue?: HeavyQueue;
   readonly passes?: GatePassStore;
   readonly runner?: string;
+  readonly remoteWaitsMs?: readonly number[];
   readonly texts?: Readonly<Record<string, string>>;
   readonly patchText?: string;
   readonly pausedRounds?: number;
@@ -225,6 +226,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     queue: seed.queue ?? recordingQueue(queued),
     passes: seed.passes ?? memoryPasses(),
     runner: () => valueOp(seed.runner),
+    remoteWaitsMs: seed.remoteWaitsMs ?? [0, 0, 0],
   };
   const running = new Set<string>();
   const deps: FinishDeps = {
