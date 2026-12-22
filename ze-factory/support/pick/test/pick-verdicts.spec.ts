@@ -34,6 +34,7 @@ const PULL: PullRequest = {
   headSha: 'sha-30',
   body: 'Closes #1',
   trusted: true,
+  sameRepository: true,
 };
 
 function resolved<A>(value: A): Op<A> {

@@ -101,6 +101,7 @@ export interface PullRequest {
   readonly labels?: readonly string[];
   readonly updatedAt?: string;
   readonly trusted: boolean;
+  readonly sameRepository: boolean;
 }
 
 export interface Comment {
@@ -172,7 +173,7 @@ export function closesLineOf(body: string): number | undefined {
 
 export function issueOfPull(pull: PullRequest): number | undefined {
   const issue = closesLineOf(pull.body);
-  if (issue === undefined) return undefined;
+  if (issue === undefined || !pull.sameRepository) return undefined;
   return pull.branch === `issue-${String(issue)}` || pull.trusted ? issue : undefined;
 }
 

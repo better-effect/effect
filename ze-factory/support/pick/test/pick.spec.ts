@@ -82,6 +82,7 @@ function pull(number: number, issueNumber: number, draft = false): PullRequest {
     headSha: `sha-${String(number)}`,
     body: `Closes #${String(issueNumber)}`,
     trusted: true,
+    sameRepository: true,
   };
 }
 
@@ -891,6 +892,7 @@ function eligiblePull(number: number, issueNumber: number): PullRequest {
     headSha: `sha-${String(number)}`,
     body: `Closes #${String(issueNumber)}`,
     trusted: true,
+    sameRepository: true,
   };
 }
 
@@ -1117,9 +1119,9 @@ describe('pick eligibility', () => {
       updated_at: 'x',
     };
     expect(
-      toPull({ ...row, labels: ['stage:red', 'scope:tools'] }, NO_TRUSTED_LOGINS).labels,
+      toPull({ ...row, labels: ['stage:red', 'scope:tools'] }, NO_TRUSTED_LOGINS, 'o/r').labels,
     ).toStrictEqual(['stage:red', 'scope:tools']);
-    expect(toPull(row, NO_TRUSTED_LOGINS).labels).toStrictEqual([]);
+    expect(toPull(row, NO_TRUSTED_LOGINS, 'o/r').labels).toStrictEqual([]);
   });
 });
 
@@ -1147,6 +1149,7 @@ const BOT_PULL = JSON.stringify({
   updated_at: '2026-12-12T19:00:00Z',
   login: 'octo-bot',
   author_association: 'NONE',
+  head_repo: 'better-effect/effect',
 });
 const BOT_COMMENT = JSON.stringify({
   created_at: '2026-12-12T19:00:00Z',
@@ -1157,11 +1160,11 @@ const BOT_COMMENT = JSON.stringify({
 });
 
 describe('trusted authors in the pick: unit tests generated from this BDD description: Given the pull and comment rows of GitHub with the login and the author association, When the pick loads the board and the details, Then each pull and comment says whether its author is trusted, a comment keeps its update time, the cache keys are of version 2, and a row of the old shape or with no association reads as untrusted', () => {
-  it('[PKG-10] loadBoard and the comment details decode author_association, login and updated_at, and read the v2 cache keys (valid)', async () => {
+  it('[PKG-10] loadBoard and the comment details decode author_association, login and updated_at, and read the v3 pull key and the v2 comment key (valid)', async () => {
     const repository = 'better-effect/effect';
     const member = JSON.stringify({ ...JSON.parse(BOT_PULL), author_association: 'MEMBER' });
     const stub = answering({
-      [`${repository}/board-pulls-v2`]: member,
+      [`${repository}/board-pulls-v3`]: member,
       [`${repository}/comments-v2-9-2026-12-12T19:00:00Z`]: BOT_COMMENT,
     });
     const loaded = valueOf(await runOp(loadBoard(repository, 5, stub.cache, 'token', TRUST)));
@@ -1175,11 +1178,12 @@ describe('trusted authors in the pick: unit tests generated from this BDD descri
         labels: [],
         updatedAt: '2026-12-12T19:00:00Z',
         trusted: true,
+        sameRepository: true,
       },
     ]);
     expect(stub.keys).toStrictEqual([
       `${repository}/board-issues`,
-      `${repository}/board-pulls-v2`,
+      `${repository}/board-pulls-v3`,
       `${repository}/board-claims`,
     ]);
     const read = trackerDetails(repository, stub.cache, 'token', loaded, TRUST);
@@ -1192,7 +1196,9 @@ describe('trusted authors in the pick: unit tests generated from this BDD descri
       },
     ]);
     expect(stub.keys.at(-1)).toBe(`${repository}/comments-v2-9-2026-12-12T19:00:00Z`);
-    expect(PULL_FIELDS).toContain('login: .user.login, author_association');
+    expect(PULL_FIELDS).toContain(
+      'login: .user.login, author_association, head_repo: .head.repo.full_name',
+    );
     expect(COMMENT_FIELDS).toContain('updated_at');
     expect(COMMENT_FIELDS).toContain('login: .user.login, author_association');
   });
@@ -1203,7 +1209,7 @@ describe('trusted authors in the pick: unit tests generated from this BDD descri
     const bare = JSON.stringify({ number: 9, draft: false, branch: 'b', sha: 's', body: '' });
     const stub = answering({
       [`${repository}/board-pulls`]: oldRow,
-      [`${repository}/board-pulls-v2`]: bare,
+      [`${repository}/board-pulls-v3`]: bare,
     });
     const loaded = valueOf(await runOp(loadBoard(repository, 5, stub.cache, 'token', TRUST)));
     expect(stub.keys).not.toContain(`${repository}/board-pulls`);
@@ -1220,7 +1226,7 @@ describe('trusted authors in the pick: unit tests generated from this BDD descri
 
   it('[PKG-13] the pick CLI sources list no trusted login, so a NONE author of a login that a config lists stays untrusted there (invalid)', async () => {
     const repository = 'better-effect/effect';
-    const stub = answering({ [`${repository}/board-pulls-v2`]: BOT_PULL });
+    const stub = answering({ [`${repository}/board-pulls-v3`]: BOT_PULL });
     const plain = valueOf(
       await runOp(loadBoard(repository, 5, stub.cache, 'token', NO_TRUSTED_LOGINS)),
     );

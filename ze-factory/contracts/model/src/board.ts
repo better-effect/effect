@@ -26,6 +26,7 @@ export interface BoardPull {
   readonly labels?: readonly string[];
   readonly updatedAt?: string;
   readonly trusted: boolean;
+  readonly sameRepository: boolean;
 }
 
 export interface BoardComment {

@@ -7,7 +7,7 @@ import type { ModelsPolicy } from '@better-effect/zf-eligibility';
 import type { PullSnapshot, TrackerComment, WorkState } from '@better-effect/zf-model';
 import { comment } from '../src/testkit/claim-rig.ts';
 import { candidateRig, redIssue } from '../src/testkit/candidate-rig.ts';
-import { SAMPLE_TIME, sampleSnapshot } from '@better-effect/zf-testkit';
+import { SAMPLE_REPOSITORY, SAMPLE_TIME, sampleSnapshot } from '@better-effect/zf-testkit';
 
 const FIRST = 'octo/mbp/worker-first';
 const SECOND = 'octo/mbp/worker-second';
@@ -60,7 +60,7 @@ function pullOf(): PullSnapshot {
     mergeState: 'clean',
     branch: 'issue-7',
     headSha: HEAD,
-    headRepository: 'octo/repo',
+    headRepository: SAMPLE_REPOSITORY,
     trusted: true,
     checks: [],
     reviews: [],
@@ -90,6 +90,7 @@ function inputOf(stage: Stage, workerID: string, anyReviewer: boolean): CheckInp
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
+    repository: SAMPLE_REPOSITORY,
     leaseMs: 1_800_000,
   };
 }

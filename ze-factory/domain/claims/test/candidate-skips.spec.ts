@@ -28,6 +28,7 @@ import {
   sampleSnapshot,
   sampleState,
   sampleVendorPolicy,
+  SAMPLE_REPOSITORY,
 } from '@better-effect/zf-testkit';
 
 const PAST_AT = '2026-12-18T08:30:00Z';
@@ -60,6 +61,7 @@ function inputOf(patch: Partial<CheckInput> = {}): CheckInput {
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
+    repository: SAMPLE_REPOSITORY,
     leaseMs: 1_800_000,
     ...patch,
   };

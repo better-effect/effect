@@ -146,7 +146,11 @@ export function snapshotDetails(s: ItemSnapshot): Details {
   };
 }
 
-export function snapshotBoard(s: ItemSnapshot, blocking: number, now: number): Board {
+export function snapshotBoard(
+  s: ItemSnapshot,
+  blocking: number,
+  at: { readonly now: number; readonly repository: string },
+): Board {
   const pull = s.pull;
   return {
     issues: [
@@ -171,11 +175,12 @@ export function snapshotBoard(s: ItemSnapshot, blocking: number, now: number): B
               headSha: pull.headSha,
               body: pull.body,
               trusted: pull.trusted,
+              sameRepository: pull.headRepository.toLowerCase() === at.repository.toLowerCase(),
             },
           ],
     claimRefs: new Set(
       s.claimRefs.map((ref) => (ref.startsWith(REF_PREFIX) ? ref.slice(REF_PREFIX.length) : ref)),
     ),
-    now,
+    now: at.now,
   };
 }

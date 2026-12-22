@@ -31,8 +31,22 @@ function issue(number: number, labels: readonly string[]): Issue {
   };
 }
 
-function pull(number: number, body: string, branch: string, trusted: boolean): PullRequest {
-  return { number, draft: false, branch, headSha: `sha-${String(number)}`, body, trusted };
+function pull(
+  number: number,
+  body: string,
+  branch: string,
+  trusted: boolean,
+  sameRepository = true,
+): PullRequest {
+  return {
+    number,
+    draft: false,
+    branch,
+    headSha: `sha-${String(number)}`,
+    body,
+    trusted,
+    sameRepository,
+  };
 }
 
 function board(issues: readonly Issue[], pulls: readonly PullRequest[] = []): Board {
@@ -97,6 +111,23 @@ describe('pick ownership: unit tests generated from this BDD description: Given 
     expect(issueOfPull(pull(30, 'Closes #7', 'issue-7', false))).toBe(7);
     expect(issueOfPull(pull(30, 'Closes #7', 'issue-8', false))).toBeUndefined();
     expect(issueOfPull(pull(30, 'Closes #7', 'page-fix', false))).toBeUndefined();
+  });
+
+  it('[PK-86] a fork PR on the branch issue-n maps to no issue, also when its author is trusted (invalid)', () => {
+    expect(issueOfPull(pull(10, 'Closes #5', 'issue-5', false, false))).toBeUndefined();
+    expect(issueOfPull(pull(10, 'Closes #5', 'issue-5', true, false))).toBeUndefined();
+    expect(issueOfPull(pull(10, 'Closes #5', 'issue-5', true, true))).toBe(5);
+  });
+
+  it('[PK-87] a fork PR with a lower number never beats the PR of the team, on any branch name (valid)', () => {
+    const fork = pull(10, 'Closes #5', 'issue-5', false, false);
+    expect(pullsByIssue([fork, pull(12, 'Closes #5', 'issue-5-page', true)]).get(5)?.number).toBe(
+      12,
+    );
+    expect(pullsByIssue([fork, pull(12, 'Closes #5', 'issue-5', true)]).get(5)?.number).toBe(12);
+    expect(pullsByIssue([fork]).get(5)).toBeUndefined();
+    const listed = candidates(board([issue(5, ['stage:red'])], [fork]), WORKER);
+    expect(listed[0]?.pull).toBeUndefined();
   });
 
   it('[PK-84] a forged CLAIM comment does not make the line live in the pick (invalid)', async () => {

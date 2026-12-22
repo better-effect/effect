@@ -70,6 +70,7 @@ export interface CheckInput {
   readonly blocking: number;
   readonly now: number;
   readonly leaseMs: number;
+  readonly repository: string;
   readonly escalation?: EscalationLimits;
 }
 
@@ -219,7 +220,10 @@ type Fresh =
 
 function freshCheck(input: CheckInput, state: WorkState): Op<Fresh> {
   return op('candidate-fresh-check')(async (ctx) => {
-    const board = snapshotBoard(input.snapshot, input.blocking, input.now);
+    const board = snapshotBoard(input.snapshot, input.blocking, {
+      now: input.now,
+      repository: input.repository,
+    });
     const { model, vendor } = input.worker;
     const sameVendorAllowed = input.policy.unknownAuthorsAllowed === true;
     const worker = {

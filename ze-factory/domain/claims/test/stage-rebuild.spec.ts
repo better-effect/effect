@@ -270,4 +270,15 @@ describe('stage rebuild: unit tests generated from this BDD description: Given t
     );
     expect(stageKeysOf(board).map((drift) => drift.pull)).toStrictEqual([62]);
   });
+
+  it('[ADSR-35] the rebuild copies no stage label to a fork PR, also with the branch issue-n or a trusted author (invalid)', async () => {
+    const r = rebuildRig([redIssue(7)], [pullSnapshot(61, 7)], { 61: [] });
+    const fork = boardPull(61, 7, { trusted: false, sameRepository: false });
+    const board = boardOf([redIssue(7)], [fork]);
+    await rebuild(r, board);
+    expect(stageKeysOf(board)).toStrictEqual([]);
+    expect(r.tracker.calls).toStrictEqual([]);
+    const trustedFork = boardOf([redIssue(7)], [{ ...fork, trusted: true }]);
+    expect(stageKeysOf(trustedFork)).toStrictEqual([]);
+  });
 });

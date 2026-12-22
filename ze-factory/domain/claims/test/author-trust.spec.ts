@@ -14,6 +14,7 @@ import {
   sampleSnapshot,
   sampleState,
   sampleVendorPolicy,
+  SAMPLE_REPOSITORY,
 } from '@better-effect/zf-testkit';
 import type { DirectorState } from '@better-effect/zf-model';
 import { claimLine } from '@better-effect/zf-process-rules';
@@ -108,6 +109,7 @@ function lineInput(patch: Partial<CheckInput> = {}): CheckInput {
     deferral: undefined,
     blocking: 0,
     now: SAMPLE_TIME,
+    repository: SAMPLE_REPOSITORY,
     leaseMs: 1_800_000,
     ...patch,
   };

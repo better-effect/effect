@@ -4,7 +4,7 @@ import type { Op } from '@better-effect/kernel';
 import type { Cache } from '../src/cache.ts';
 import { NO_TRUSTED_LOGINS, PickError } from '../src/index.ts';
 import type { Board, Issue } from '../src/index.ts';
-import { loadBoard, trackerDetails } from '../src/tracker.ts';
+import { loadBoard, toPull, trackerDetails } from '../src/tracker.ts';
 import { valueOf } from './support/results.ts';
 
 function resolved<A>(value: A): Op<A> {
@@ -35,6 +35,7 @@ function pullRow(number: number): string {
     updated_at: 'x',
     login: 'octo',
     author_association: 'MEMBER',
+    head_repo: 'o/r',
   });
 }
 
@@ -45,7 +46,7 @@ describe('pick board and details: unit tests generated from this BDD description
   it('[PKG-12] the board read keeps the rows of all pages: 150 issues and 120 pulls (valid)', async () => {
     const answers: Readonly<Record<string, string>> = {
       'o/r/board-issues': lines(150, issueRow),
-      'o/r/board-pulls-v2': lines(120, pullRow),
+      'o/r/board-pulls-v3': lines(120, pullRow),
       'o/r/board-claims': '',
     };
     const cache: Cache = {
@@ -92,5 +93,25 @@ describe('pick board and details: unit tests generated from this BDD description
     expect(
       valueOf(await runOp(details.comments(2, undefined))).map((comment) => comment.body),
     ).toStrictEqual(['RED READY']);
+  });
+
+  it('[PK-88] a pull row marks sameRepository by the head repository, ignoring case, and a row with no head repository is not the same (valid, invalid, exceptional)', () => {
+    const base = {
+      number: 1,
+      draft: false,
+      branch: 'issue-1',
+      sha: 'a',
+      body: 'Closes #1',
+      labels: [],
+      updated_at: 'x',
+      login: 'octo',
+      author_association: 'MEMBER',
+    };
+    const same = (row: Readonly<Record<string, unknown>>): boolean =>
+      toPull(row, NO_TRUSTED_LOGINS, 'o/r').sameRepository;
+    expect(same({ ...base, head_repo: 'O/R' })).toBe(true);
+    expect(same({ ...base, head_repo: 'evil/r' })).toBe(false);
+    expect(same({ ...base, head_repo: null })).toBe(false);
+    expect(same(base)).toBe(false);
   });
 });

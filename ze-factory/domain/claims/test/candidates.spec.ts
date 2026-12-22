@@ -44,6 +44,8 @@ import {
   sampleSnapshot,
   sampleState,
   sampleVendorPolicy,
+  SAMPLE_REPOSITORY,
+  samplePull,
 } from '@better-effect/zf-testkit';
 
 const WINDOW = Object.freeze({ now: SAMPLE_TIME, ms: ITEM_FAILURE_WINDOW_MS });
@@ -1019,6 +1021,25 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(bad.kind === 'ok' && bad.value).toMatchObject({ kind: 'failed', read: 'dependencies' });
   });
 
+  it('[ADCA-94] the snapshot board marks the pull as of this repository only when its head repository is this repository (valid, invalid)', () => {
+    const same = snapshotBoard(sampleSnapshot({ pull: samplePull(9) }), 0, {
+      now: SAMPLE_TIME,
+      repository: SAMPLE_REPOSITORY.toUpperCase(),
+    });
+    expect(same.pulls.map((pull) => pull.sameRepository)).toStrictEqual([true]);
+    const fork = snapshotBoard(
+      sampleSnapshot({ pull: samplePull(9, { headRepository: 'evil/fork' }) }),
+      0,
+      { now: SAMPLE_TIME, repository: SAMPLE_REPOSITORY },
+    );
+    expect(fork.pulls.map((pull) => pull.sameRepository)).toStrictEqual([false]);
+    const none = snapshotBoard(sampleSnapshot({ pull: samplePull(9, { headRepository: '' }) }), 0, {
+      now: SAMPLE_TIME,
+      repository: SAMPLE_REPOSITORY,
+    });
+    expect(none.pulls.map((pull) => pull.sameRepository)).toStrictEqual([false]);
+  });
+
   it('[ADCA-37] the snapshot view holds the labels, body, comments and reviews; the board holds the blockers and refs; details sort the comments', async () => {
     const snapshot = sampleSnapshot({
       issueComments: [
@@ -1029,7 +1050,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       claimRefs: ['refs/heads/claim/red-3562'],
     });
     expect(eligibilityView(snapshot).issueComments).toHaveLength(2);
-    const board = snapshotBoard(snapshot, 2, SAMPLE_TIME);
+    const board = snapshotBoard(snapshot, 2, { now: SAMPLE_TIME, repository: SAMPLE_REPOSITORY });
     expect(board.issues[0]).toMatchObject({ blockedBy: 1, blocking: 2 });
     expect(board.claimRefs.has('claim/red-3562')).toBe(true);
     const found = await snapshotDetails(snapshot).comments(3562, undefined)({});
@@ -1091,6 +1112,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       blocking: 0,
       now: SAMPLE_TIME,
       leaseMs: 1_800_000,
+      repository: SAMPLE_REPOSITORY,
     };
     const moved = await checkLine(r.ports, base)({});
     expect(moved).toStrictEqual({
