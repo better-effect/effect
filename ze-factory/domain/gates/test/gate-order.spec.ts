@@ -2,6 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { gatesOf } from '../src/gate-parse.ts';
 import { GOOD_PREFLIGHT, gate, gateNamesOf } from './support/gate-bench.ts';
+import { AFFECTED_FILE, slowLog } from './support/gate-logs.ts';
 
 const RED = {
   state: 'red',
@@ -101,19 +102,13 @@ describe('gate order: unit tests generated from this BDD description: Given the 
   });
 
   it('[GAT-36] the rerun of a spec file that timed out is heavy, and no gate command leaves the flag unset (valid)', async () => {
-    const stdout = [
-      'build-lint  1.0s  ok',
-      'affected  2.0s  FAIL',
-      'repository  3.0s  ok',
-      'no-stubs  4.0s  ok',
-      '--- affected (.nx/preflight-logs/affected.log) ---',
-      'ETIMEDOUT test/slow.spec.ts',
-    ].join('\n');
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { s } = await gate({
       rules: [
         { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
+      files: { [AFFECTED_FILE]: slowLog() },
     });
     const rerun = s.exec.calls.find((call) => call.args.some((arg) => arg.includes('/@rstest/')));
     expect(rerun?.heavy).toBe(true);
@@ -134,19 +129,13 @@ describe('gate order: unit tests generated from this BDD description: Given the 
       ['preflight', 'preflight'],
       ['red-lint-types', 'red-lint-types'],
     ]);
-    const stdout = [
-      'build-lint  1.0s  ok',
-      'affected  2.0s  FAIL',
-      'repository  3.0s  ok',
-      'no-stubs  4.0s  ok',
-      '--- affected (.nx/preflight-logs/affected.log) ---',
-      'ETIMEDOUT test/slow.spec.ts',
-    ].join('\n');
+    const stdout = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
     const { s } = await gate({
       rules: [
         { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
         { match: ['pnpm', 'preflight'], output: { stdout } },
       ],
+      files: { [AFFECTED_FILE]: slowLog() },
     });
     const rerun = s.exec.calls.find((call) => call.args.some((arg) => arg.includes('/@rstest/')));
     expect(rerun?.gate).toBe('preflight');
