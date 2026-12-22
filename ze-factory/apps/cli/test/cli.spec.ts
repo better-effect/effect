@@ -178,7 +178,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         '--first',
         '12,13',
         '--only',
-        '14',
+        '12,13,14',
         '--jobs',
         'sweep,heal',
         '--hc',
@@ -204,7 +204,7 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
         once: true,
         anyReviewer: true,
         first: [12, 13],
-        only: [14],
+        only: [12, 13, 14],
         jobs: ['sweep', 'heal'],
         hostCommand: ['node', 'stub.ts'],
         baseRef: 'origin/issue-3562',
@@ -252,6 +252,51 @@ describe('cli: unit tests generated from this BDD description: Given the flags a
       expect(result.kind).toBe('failure');
       if (result.kind === 'failure') expect(result.error).toBeInstanceOf(UsageError);
     }
+  });
+
+  it('[AD-CLI-44] a mode flag refuses each flag of a run with a message that names both, and --config, --hc and --since with --report stay allowed (invalid, valid)', () => {
+    const refused: readonly (readonly [readonly string[], string])[] = [
+      [['--stop', '--once'], '--stop takes no run flag: --once'],
+      [['--status', '--dry-run'], '--status takes no run flag: --dry-run'],
+      [['--report', '--setup'], '--report takes no run flag: --setup'],
+      [['--check-core', '--any-reviewer'], '--check-core takes no run flag: --any-reviewer'],
+      [['--stop', '--allow-unpriced'], '--stop takes no run flag: --allow-unpriced'],
+      [['--status', '--first', '12'], '--status takes no run flag: --first'],
+      [['--status', '--only', '12'], '--status takes no run flag: --only'],
+      [['--status', '--states', 'red'], '--status takes no run flag: --states'],
+      [['--status', '--jobs', 'sweep'], '--status takes no run flag: --jobs'],
+      [['--status', '--space', 'a'], '--status takes no run flag: --space'],
+      [['--status', '--base-ref', 'dev'], '--status takes no run flag: --base-ref'],
+      [['--status', '--max-items', '2'], '--status takes no run flag: --max-items'],
+      [
+        ['--status', '--max-items-per-slot', '2'],
+        '--status takes no run flag: --max-items-per-slot',
+      ],
+      [['--status', '--max-minutes', '2'], '--status takes no run flag: --max-minutes'],
+      [['--status', '--max-prs', '0'], '--status takes no run flag: --max-prs'],
+    ];
+    for (const [args, message] of refused) {
+      const result = flagsOf(args);
+      if (result.kind !== 'failure') return unreachable(`${message}: expected a failure`);
+      expect(result.error).toBeInstanceOf(UsageError);
+      expect(result.error.message).toBe(message);
+    }
+    for (const args of [
+      ['--stop', '--config', 'a.json'],
+      ['--check-core', '--hc', 'node stub.ts'],
+      ['--report', '--since', '6'],
+      ['--status', '--base-ref', DEFAULT_BASE_REF],
+    ]) {
+      expect(flagsOf(args).kind).toBe('ok');
+    }
+  });
+
+  it('[AD-CLI-45] --first with an item that --only does not list is refused, and a listed item is valid (invalid, valid)', () => {
+    const outside = flagsOf(['--only', '12,13', '--first', '14']);
+    if (outside.kind !== 'failure') return unreachable('expected a failure');
+    expect(outside.error.message).toBe('--first 14 is not in --only');
+    expect(flagsOf(['--only', '12,13', '--first', '13']).kind).toBe('ok');
+    expect(flagsOf(['--first', '14']).kind).toBe('ok');
   });
 
   it('[AD-CLI-03] --max-items 0, --only x and --max-prs -1 are usage errors; --max-prs 0 is valid (invalid)', () => {
