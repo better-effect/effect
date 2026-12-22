@@ -8,7 +8,7 @@ const RED = {
   pull: { number: 7, branch: 'issue-3570', body: 'Closes #3570' },
 } as const;
 
-describe('gate order: unit tests generated from this BDD description: Given the gates of a red or a green run, When the runner runs them, Then the cheap gates run first and the preflight runs after them, a failed cheap gate stops the run before any preflight command, the changed-lint gate has its own name and log, and the follow-up of each gate keeps its shape', () => {
+describe('gate order: unit tests generated from this BDD description: Given the gates of a red or a green run, When the runner runs them, Then the cheap gates run first and the preflight runs after them, each command names its gate so that the queue can tell a long gate from a short one, a failed cheap gate stops the run before any preflight command, the changed-lint gate has its own name and log, and the follow-up of each gate keeps its shape', () => {
   it('[GAT-30] a cheap gate that fails stops the run before any preflight command starts: the red scope in a red run, the clean room and the vocabulary in a green run (valid)', async () => {
     const red = await gate({
       input: RED,
@@ -118,5 +118,37 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     const rerun = s.exec.calls.find((call) => call.args.some((arg) => arg.includes('/@rstest/')));
     expect(rerun?.heavy).toBe(true);
     expect(s.exec.calls.filter((call) => call.heavy === undefined)).toStrictEqual([]);
+  });
+  it('[GAT-37] each command of a gate carries the name of its gate, and the rerun of the specs that timed out carries the name preflight (valid)', async () => {
+    const red = await gate({
+      input: RED,
+      git: { remote: { 'issue-3570': 'c'.repeat(40) } },
+      rules: [{ match: ['git', 'rev-list'], output: { stdout: '' } }],
+    });
+    const names = red.s.exec.calls
+      .filter((call) => call.heavy === true)
+      .map((call) => [/gate-\d+-(.+)\.log$/u.exec(call.logFile ?? '')?.[1], call.gate]);
+    expect(names).toStrictEqual([
+      ['clean-room', 'clean-room'],
+      ['vocabulary', 'vocabulary'],
+      ['preflight', 'preflight'],
+      ['red-lint-types', 'red-lint-types'],
+    ]);
+    const stdout = [
+      'build-lint  1.0s  ok',
+      'affected  2.0s  FAIL',
+      'repository  3.0s  ok',
+      'no-stubs  4.0s  ok',
+      '--- affected (.nx/preflight-logs/affected.log) ---',
+      'ETIMEDOUT test/slow.spec.ts',
+    ].join('\n');
+    const { s } = await gate({
+      rules: [
+        { match: ['node', '/work/effect/node_modules/@rstest/core/bin/rstest.js'] },
+        { match: ['pnpm', 'preflight'], output: { stdout } },
+      ],
+    });
+    const rerun = s.exec.calls.find((call) => call.args.some((arg) => arg.includes('/@rstest/')));
+    expect(rerun?.gate).toBe('preflight');
   });
 });
