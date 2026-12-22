@@ -12,9 +12,9 @@ import {
   makeFolder,
   readTextFile,
   removePathOf,
-  renamePath,
   writeAtomicFile,
 } from './airlocks/files-io.ts';
+import { takeStale } from './stale-take.ts';
 
 export const LANE_FOLDER_MODE = 0o700;
 export const LANE_STALE_MS = 120_000;
@@ -103,23 +103,7 @@ export function fileLanes(input: FileLanesInput): HeavyLanes {
   });
 
   const claimStale = (file: string, seen: string): Op<boolean, StateError> =>
-    op<{ errors: StateError }>('lane-claim-stale')(async (ctx) => {
-      const aside = `${file}.${String(input.pid)}.${newToken()}.stale`;
-      const moved = await ctx.use(
-        recover(
-          map(renamePath(file, aside), (): boolean => true),
-          { StateError: (): boolean => false },
-        ),
-      );
-      if (!moved) return false;
-      const moving = await ctx.use(unreadable(readTextFile(aside)));
-      await ctx.use(removePathOf(aside, false));
-      if (moving === seen) return true;
-      if (moving !== undefined && moving !== '') {
-        await ctx.use(createWithText(file, moving, input.pid));
-      }
-      return false;
-    });
+    map(takeStale(file, seen, input.pid), (taken): boolean => taken === 'free');
 
   const takeLane = (lane: number, holder: LaneHolder): Op<LaneTaken | undefined, StateError> =>
     op<{ errors: StateError }>('lane-take')(async (ctx) => {

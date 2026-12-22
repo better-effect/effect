@@ -159,6 +159,19 @@ export function createWithText(
   });
 }
 
+export function linkBack(from: string, to: string): Op<boolean, StateError> {
+  return airlock<StateError>({
+    classify: (thrown) => stateErrorOf(to, thrown),
+    retryOnError: false,
+  })(() => {
+    const made = settleSync(() => {
+      linkSync(from, to);
+    });
+    if (made.kind === 'ok') return true;
+    return errorCode(made.defect) === TAKEN ? false : panic(made.defect);
+  });
+}
+
 export function renamePath(from: string, to: string): Op<void, StateError> {
   return airlock<StateError>({
     classify: (thrown) => stateErrorOf(from, thrown),
