@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, ResultFile } from '@better-effect/zf-model';
-import { planGapHandoff } from '../src/plan-gap-handoff.ts';
+import { disputeHandoff, planGapHandoff } from '../src/plan-gap-handoff.ts';
 import { checkSequence, tableOf } from '../src/transitions.ts';
 
 const TABLE = tableOf();
@@ -69,5 +69,11 @@ describe('plan gap hand-off: unit tests generated from this BDD description. Giv
     ).toStrictEqual([
       { path: '/effects/3', message: 'a plan gap hands unfinished work back: add no push' },
     ]);
+  });
+
+  it('[PGHO-07] a swap by the row green-dispute is a dispute hand-off, and a swap by another row or no swap is not (valid)', () => {
+    expect(disputeHandoff([comment('dispute'), swap('green-dispute', 'green', 'red')])).toBe(true);
+    expect(disputeHandoff([swap('green-handoff', 'green', 'code-review')])).toBe(false);
+    expect(disputeHandoff([comment('dispute')])).toBe(false);
   });
 });

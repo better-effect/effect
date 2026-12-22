@@ -20,3 +20,9 @@ export function planGapHandoff(effects: readonly ResultEffect[]): boolean {
   );
   return byRow || byMarker;
 }
+
+export function disputeHandoff(effects: readonly ResultEffect[]): boolean {
+  return effects.some(
+    (effect) => effect.kind === 'swap-state-label' && effect.row === 'green-dispute',
+  );
+}

@@ -7,6 +7,7 @@ import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects'
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
+import { disputePatch } from './finish-dispute-patch.ts';
 import { gates } from './finish-gate-stage.ts';
 import { releaseClaim } from './finish-release.ts';
 import { GO } from './finish-stage.ts';
@@ -245,6 +246,7 @@ const STAGES: readonly Stage[] = Object.freeze([
   sessionPush,
   prCap,
   cleanBefore,
+  disputePatch,
   gates,
   effects,
 ]);

@@ -25,7 +25,7 @@
 - `finding-follow-up`: `[follow-up #<n>]`. A tag at the start of a finding.
 - `criterion-reworded`: `AC REWORD`.
 - `tests-frozen-a-line-in-the-pr-body`: Tests frozen, a line in the PR body. `RED-SHA: <sha>`.
-- `dispute`: `DISPUTE round=<r> worker=<id> model=<model> head=<pushed sha, or the local branch and commit>`, then the body: each test that the dispute names, why it is wrong, and a 5W1H block for the change to the test.
+- `dispute`: `DISPUTE round=<r> worker=<id> model=<model> head=<pushed sha, or the head sha of the commits that are not pushed>`, then the body: each test that the dispute names, why it is wrong, and a 5W1H block for the change to the test.
 - `dispute-accepted`: `DISPUTE ACCEPTED round=<r> worker=<id> model=<model> sha=<sha of the repair commit>`. The round is the round of the `DISPUTE` marker that it answers. Then the body: each repaired test, and where the new values come from (a throwaway GREEN, the branch with its GREEN commits, or the spec output).
 - `dispute-rejected`: `DISPUTE REJECTED round=<r> worker=<id> model=<model>`, then the body: why the test is right.
 - `frozen-line-missing`: `FROZEN LINE MISSING sha=<the frozen commit> verdict=<link of the approving test verdict>`. The tests-frozen line of the PR body is missing, or it names another commit.

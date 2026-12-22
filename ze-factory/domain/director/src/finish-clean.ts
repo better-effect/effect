@@ -1,7 +1,7 @@
 import { op } from '@better-effect/kernel';
 import { SELF_CHECK_CAUSE } from '@better-effect/zf-model';
 import type { ResultEffect, StateError } from '@better-effect/zf-model';
-import { planGapHandoff } from '@better-effect/zf-effects';
+import { disputeHandoff, planGapHandoff } from '@better-effect/zf-effects';
 import { endingOf, roundOrFail } from './finish-common.ts';
 import { needsClean, selfCheck } from './finish-release.ts';
 import type { SelfCheck } from './finish-release.ts';
@@ -13,7 +13,8 @@ const COMMIT_AND_PUSH =
   'The worktree is not clean: commit and push first, then write the result again.';
 
 export function dirtyHandoff(effects: readonly ResultEffect[]): boolean {
-  return planGapHandoff(effects);
+  const pushes = effects.some((effect) => effect.kind === 'push');
+  return planGapHandoff(effects) || (disputeHandoff(effects) && !pushes);
 }
 
 export function notCleanLines(check: SelfCheck, detached: boolean): readonly string[] {
