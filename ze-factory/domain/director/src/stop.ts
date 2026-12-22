@@ -49,6 +49,14 @@ export function requestStop(files: StopFilePort, word: 'drain' | 'now'): Op<void
   return files.write(`${word} flag\n`);
 }
 
+function byAge(
+  a: { readonly createdAt: string; readonly id: number },
+  b: { readonly createdAt: string; readonly id: number },
+): number {
+  const age = a.createdAt.localeCompare(b.createdAt);
+  return age === 0 ? a.id - b.id : age;
+}
+
 export function readTeamStop(
   ports: {
     readonly tracker: IssueTrackerPort;
@@ -65,8 +73,14 @@ export function readTeamStop(
     const state = ports.state.get();
     const read = await ctx.use(settle(ports.tracker.issue(state.sweepLog.issue)));
     if (read.kind !== 'ok') return memory.teamStop;
+    const listed = await ctx.use(settle(ports.tracker.comments(state.sweepLog.issue)));
+    if (listed.kind !== 'ok') return memory.teamStop;
     memory.lastTeamReadAt = input.now;
-    memory.teamStop = teamStopLine([{ body: read.value.body, trusted: true }], state.prefix);
+    const oldestFirst = listed.value.toSorted(byAge);
+    memory.teamStop = teamStopLine(
+      [{ body: read.value.body, trusted: true }, ...oldestFirst],
+      state.prefix,
+    );
     return memory.teamStop;
   });
 }

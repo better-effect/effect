@@ -381,6 +381,45 @@ describe('stop: unit tests generated from this BDD description: Given the signal
     expect(await value(readTeamStop(none.ports, { now: SAMPLE_TIME }))).toBeUndefined();
   });
 
+  const stopComment = (id: number, body: string, trusted: boolean, minute: number) => ({
+    id,
+    url: `https://example.test/${String(id)}`,
+    author: 'ann',
+    createdAt: new Date(SAMPLE_TIME + minute * 60_000).toISOString(),
+    updatedAt: new Date(SAMPLE_TIME + minute * 60_000).toISOString(),
+    body,
+    trusted,
+  });
+
+  it('[ADST-48] a trusted comment of the sweep log with STOP CONTRIBUTE is the team stop, the oldest one wins, and an untrusted one is not (valid, invalid)', async () => {
+    const trusted = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    trusted.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(2, 'STOP CONTRIBUTE mbp', true, 2));
+    trusted.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE', true, 1));
+    expect(await value(readTeamStop(trusted.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE');
+    const untrusted = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    untrusted.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE', false, 1));
+    expect(await value(readTeamStop(untrusted.ports, { now: SAMPLE_TIME }))).toBeUndefined();
+    const other = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    other.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE other', true, 1));
+    expect(await value(readTeamStop(other.ports, { now: SAMPLE_TIME }))).toBeUndefined();
+  });
+
+  it('[ADST-49] the issue body still stops, and a failed read of the comments keeps the last answer and reads again at the next tick (exceptional)', async () => {
+    const r = stopRig({ issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'log' })] });
+    r.tracker.addComment(SAMPLE_SWEEP_LOG, stopComment(1, 'STOP CONTRIBUTE', true, 1));
+    expect(await value(readTeamStop(r.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE');
+    r.tracker.failNext('comments', 'outage');
+    const again = await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 400_000 }));
+    expect(again).toBe('STOP CONTRIBUTE');
+    const next = await value(readTeamStop(r.ports, { now: SAMPLE_TIME + 401_000 }));
+    expect(next).toBe('STOP CONTRIBUTE');
+    expect(r.tracker.calls.filter((call) => call.method === 'comments')).toHaveLength(3);
+    const body = stopRig({
+      issues: [sampleIssue({ number: SAMPLE_SWEEP_LOG, body: 'STOP CONTRIBUTE mbp' })],
+    });
+    expect(await value(readTeamStop(body.ports, { now: SAMPLE_TIME }))).toBe('STOP CONTRIBUTE mbp');
+  });
+
   it('[ADST-23] applyStop writes the hold, removes the stop file and says stopping once', async () => {
     const r = stopRig({ slots: twoRunning() });
     await value(r.ports.stopFile.write('drain flag\n'));
