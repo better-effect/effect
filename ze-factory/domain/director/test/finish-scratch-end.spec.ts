@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 import type { FinishRequest } from '../src/finish-types.ts';
-import { SAMPLE_MAIN_CLONE, SAMPLE_RUN, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
+import { SAMPLE_MAIN_CLONE, SAMPLE_RUN, SAMPLE_RUN_DIR, rawLine } from '@better-effect/zf-testkit';
 
 const SCRATCH_ROOT = `${SAMPLE_MAIN_CLONE}/.worktrees/scratch/${SAMPLE_RUN.replaceAll('/', '-')}`;
 const FIRST = `${SCRATCH_ROOT}/red-3562-scratch`;
@@ -187,5 +188,134 @@ describe('finish scratch pass at each end: unit tests generated from this BDD de
     });
     expect(removals(bench)).toStrictEqual([[SECOND, false]]);
     expect(eventsOf(bench, 'scratch-kept')).toStrictEqual([]);
+  });
+
+  describe('the merge that the runner started in its own scratch', () => {
+    const MERGE_HEAD = 'c'.repeat(40);
+    const FINGERPRINT = createHash('sha256')
+      .update(rawLine({ path: 'x.txt' }))
+      .digest('hex');
+    const KEEP_REQUEST: Partial<FinishRequest> = {
+      stopping: 'drain',
+      keepWorktree: true,
+      from: 'release',
+      outcome: 'stopped',
+      cause: 'stopped-by-a-person',
+    };
+
+    function mergeLine(patch: Record<string, string> = {}): string {
+      const merge = {
+        head: 'b'.repeat(40),
+        mergeHead: MERGE_HEAD,
+        fingerprint: FINGERPRINT,
+        ...patch,
+      };
+      return `${JSON.stringify({ path: FIRST, ref: 'issue-branch-merged-with-main', merge })}\n`;
+    }
+
+    function mergeSeed(
+      git: Partial<NonNullable<FinishSeed['git']>> = {},
+      line: string = mergeLine(),
+    ): FinishSeed {
+      return seedOf(
+        {
+          statuses: {},
+          heads: { [FIRST]: 'b'.repeat(40) },
+          operations: { [FIRST]: 'MERGE_HEAD' },
+          gitFiles: { [`${FIRST}::MERGE_HEAD`]: `${MERGE_HEAD}\n` },
+          ...git,
+        },
+        { texts: { [LIST_FILE]: line } },
+      );
+    }
+
+    function aborts(bench: FinishBench): readonly unknown[] {
+      return bench.git.calls
+        .filter((call) => call.method === 'abortMerge')
+        .map((call) => call.args);
+    }
+
+    it('[FSP-07] a merge that the runner recorded and that nobody changed is aborted in the scratch, and the clean scratch is then removed with the plain remove (valid)', async () => {
+      const { bench } = await finished(mergeSeed(), KEEP_REQUEST);
+      expect(aborts(bench)).toStrictEqual([[FIRST]]);
+      expect(eventsOf(bench, 'scratch-merge-aborted')).toStrictEqual([
+        { path: FIRST, mergeHead: MERGE_HEAD },
+      ]);
+      expect(removals(bench)).toStrictEqual([[FIRST, false]]);
+      expect(eventsOf(bench, 'scratch-kept')).toStrictEqual([]);
+    });
+
+    it('[FSP-08] a scratch with a merge and no record of the runner is never aborted, and the merge keeps it with its event (invalid)', async () => {
+      const bare = `${JSON.stringify({ path: FIRST, ref: 'issue-branch' })}\n`;
+      const { bench } = await finished(mergeSeed({}, bare), KEEP_REQUEST);
+      expect(aborts(bench)).toStrictEqual([]);
+      expect(eventsOf(bench, 'scratch-kept')).toStrictEqual([
+        { path: FIRST, reason: 'an operation is in progress in it (MERGE_HEAD)' },
+      ]);
+      expect(removals(bench)).toStrictEqual([]);
+    });
+
+    it('[FSP-09] a record whose head, merge head or file fingerprint is not what the scratch holds now is not aborted, and the reason is logged (invalid)', async () => {
+      const cases: readonly { readonly line: string; readonly reason: string }[] = [
+        {
+          line: mergeLine({ head: 'd'.repeat(40) }),
+          reason: `the head of ${FIRST} is not the head that the runner merged`,
+        },
+        {
+          line: mergeLine({ mergeHead: 'e'.repeat(40) }),
+          reason: `the merge in ${FIRST} is not the merge that the runner started`,
+        },
+        {
+          line: mergeLine({ fingerprint: 'f'.repeat(64) }),
+          reason: `a file of ${FIRST} is not as the merge of the runner left it`,
+        },
+      ];
+      for (const item of cases) {
+        const { bench } = await finished(mergeSeed({}, item.line), KEEP_REQUEST);
+        expect(aborts(bench), item.reason).toStrictEqual([]);
+        expect(eventsOf(bench, 'scratch-merge-kept'), item.reason).toStrictEqual([
+          { path: FIRST, reason: item.reason },
+        ]);
+        expect(removals(bench), item.reason).toStrictEqual([]);
+      }
+    });
+
+    it('[FSP-10] a process in the scratch, a rebase in progress and a git folder that the main clone does not list stop the abort (invalid)', async () => {
+      const cases: Partial<NonNullable<FinishSeed['git']>>[] = [
+        { processes: { [FIRST]: [{ pid: 9, command: 'node watch.js' }] } },
+        { operations: { [FIRST]: 'rebase-merge' } },
+        { admins: { [FIRST]: null } },
+      ];
+      for (const git of cases) {
+        const { bench } = await finished(mergeSeed(git), KEEP_REQUEST);
+        expect(aborts(bench), JSON.stringify(git)).toStrictEqual([]);
+        expect(
+          removals(bench).some((args) => args[0] === FIRST),
+          JSON.stringify(git),
+        ).toBe(false);
+      }
+    });
+
+    it('[FSP-11] a merge --abort that git refuses keeps the scratch with both events (exceptional)', async () => {
+      const seed = mergeSeed();
+      const bench = finishBench(seed);
+      await prepareFiles(bench, seed);
+      bench.git.failNext('abortMerge', 'index.lock exists');
+      await runFinish(bench, KEEP_REQUEST);
+      expect(eventsOf(bench, 'scratch-merge-kept')).toStrictEqual([
+        { path: FIRST, reason: `the merge in ${FIRST} was not aborted: index.lock exists` },
+      ]);
+      expect(eventsOf(bench, 'scratch-kept')).toStrictEqual([
+        { path: FIRST, reason: 'an operation is in progress in it (MERGE_HEAD)' },
+      ]);
+      expect(removals(bench)).toStrictEqual([]);
+    });
+
+    it('[FSP-12] a record that is broken text gives no abort (exceptional)', async () => {
+      const broken = `${JSON.stringify({ path: FIRST, merge: { head: 1 } })}\n`;
+      const { bench } = await finished(mergeSeed({}, broken), KEEP_REQUEST);
+      expect(aborts(bench)).toStrictEqual([]);
+      expect(eventsOf(bench, 'scratch-merge-aborted')).toStrictEqual([]);
+    });
   });
 });

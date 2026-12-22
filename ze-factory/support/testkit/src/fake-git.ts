@@ -108,6 +108,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
   };
   const done = ok(undefined);
   const gitFiles = new Map<string, string>(Object.entries(seed.gitFiles ?? {}));
+  const operations = new Map<string, string>(Object.entries(seed.operations ?? {}));
   const shaOf = (ref: string): string | undefined =>
     seed.remote?.[ref] ?? seed.branches?.[ref]?.sha ?? (ref === 'HEAD' ? head : undefined);
   const treeFor = (input: WorktreeAdd): WorktreeEntry => {
@@ -154,7 +155,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
     diffWorking: (cwd, paths = []) =>
       inv('diffWorking', [cwd, paths], () => ok(diffText(seed.diffWorking, 'working'))),
     operationIn: (cwd) =>
-      inv('operationIn', [cwd], () => ok(seed.operations?.[cwd] ?? seed.operation)),
+      inv('operationIn', [cwd], () => ok(operations.get(cwd) ?? seed.operation)),
     adminDir: (folder) =>
       inv('adminDir', [folder], () => {
         const seeded = seed.admins?.[folder];
@@ -250,7 +251,11 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
         return done;
       }),
     merge: (cwd, ref, mode: MergeMode) => inv('merge', [cwd, ref, mode], mergeOf),
-    abortMerge: (cwd) => inv('abortMerge', [cwd], () => done),
+    abortMerge: (cwd) =>
+      inv('abortMerge', [cwd], () => {
+        if (operations.get(cwd) === 'MERGE_HEAD') operations.delete(cwd);
+        return done;
+      }),
     countCommits: (cwd, range) =>
       inv('countCommits', [cwd, range], () =>
         ok(seed.ranges?.[`${cwd} ${range}`] ?? seed.commits ?? 0),

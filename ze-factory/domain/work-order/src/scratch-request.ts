@@ -9,9 +9,12 @@ import {
   prepareWorktree,
   makeWorktree,
   takenNamesOf,
+  recordMerge,
+  scratchMergeOf,
   scratchPlan,
   scratchRootOf,
 } from '@better-effect/zf-worktrees';
+import type { ScratchMerge } from '@better-effect/zf-worktrees';
 import { input, SCRATCH_NOTE, askedOf } from './request-kinds.ts';
 import type { Gathered, InputRequest, RequestContext, Scratched } from './request-kinds.ts';
 import type { Log } from '@better-effect/zf-ports';
@@ -75,19 +78,21 @@ function preflight(
   });
 }
 
-function conflictsAfterMerge(
-  context: ScratchContext,
-  path: string,
-  base: ScratchBase,
-): Op<readonly string[]> {
+interface Merged {
+  readonly conflicts: readonly string[];
+  readonly started: boolean;
+}
+
+function conflictsAfterMerge(context: ScratchContext, path: string, base: ScratchBase): Op<Merged> {
   return op('scratch-merge')(async (ctx) => {
-    if (base !== 'issue-branch-merged-with-main') return [];
+    if (base !== 'issue-branch-merged-with-main') return { conflicts: [], started: false };
     const merged = await ctx.use(
       attemptGit(context.git.merge(path, 'origin/main', 'no-commit-no-ff')),
     );
-    if (!merged.ok || merged.value !== 'conflict') return [];
+    if (!merged.ok) return { conflicts: [], started: false };
+    if (merged.value !== 'conflict') return { conflicts: [], started: true };
     const status = await ctx.use(attemptGit(context.git.status(path)));
-    return status.ok ? conflictsOf(status.value) : [];
+    return { conflicts: status.ok ? conflictsOf(status.value) : [], started: true };
   });
 }
 
@@ -96,6 +101,7 @@ export interface ListedScratch {
   readonly base: string;
   readonly conflicts: readonly string[];
   readonly prepared: boolean;
+  readonly merge?: ScratchMerge;
 }
 
 function listedOf(line: string): ListedScratch | undefined {
@@ -105,7 +111,14 @@ function listedOf(line: string): ListedScratch | undefined {
   if (!isString(path) || !isString(base) || !isArray(conflicts) || typeof prepared !== 'boolean') {
     return undefined;
   }
-  return { path, base, conflicts: conflicts.filter(isString), prepared };
+  const merge = scratchMergeOf(parsed.value['merge']);
+  return {
+    path,
+    base,
+    conflicts: conflicts.filter(isString),
+    prepared,
+    ...(merge === undefined ? {} : { merge }),
+  };
 }
 
 function listedScratches(
@@ -190,8 +203,18 @@ export function scratchOf(
     );
     if (made.kind !== 'made')
       return scratchFailure(made.kind === 'failed' ? made.detail : 'no scratch worktree');
-    const { path } = made.record;
-    const conflicts = await ctx.use(conflictsAfterMerge(context, path, base));
+    return ctx.use(readyScratch(context, target, { path: made.record.path, base }));
+  });
+}
+
+function readyScratch(
+  context: ScratchContext,
+  target: ScratchTarget,
+  input: { readonly path: string; readonly base: ScratchBase },
+): Op<Scratched, StateError> {
+  const { path, base } = input;
+  return op<{ errors: StateError }>('scratch-ready')(async (ctx) => {
+    const { conflicts, started } = await ctx.use(conflictsAfterMerge(context, path, base));
     const prepared =
       conflicts.length > 0
         ? undefined
@@ -212,7 +235,14 @@ export function scratchOf(
         stopped: false,
       };
     }
-    const info: ListedScratch = { path, base, conflicts, prepared: prepared !== undefined };
+    const merge = started ? await ctx.use(recordMerge(context.git, path)) : undefined;
+    const info: ListedScratch = {
+      path,
+      base,
+      conflicts,
+      prepared: prepared !== undefined,
+      ...(merge === undefined ? {} : { merge }),
+    };
     await ctx.use(listScratch(context.files, target.runDir, info));
     return { info, failed: [], stopped: false };
   });
