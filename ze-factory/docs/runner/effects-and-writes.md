@@ -132,7 +132,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The runner logs `stage-copied` with the label and the labels that it added and removed. It logs `stage-copy-skipped` with the reason when the PR is closed or does not close the issue.
 - In a claim pass that reads the board, the runner rebuilds the stage label of open PRs. The code is `ze-factory/domain/claims/src/stage-rebuild.ts`. A PR whose board labels differ from its issue is read again and repaired. The rebuild reads the PR first and the issue last, so the issue label is the newest fact before the write.
 - The rebuild repairs at most 5 PRs in one pass.
-- The rebuild runs only in a pass that has a free slot, no hold and no new claim.
+- The rebuild runs in a pass that has a free slot and no hold. A pass that made a new claim repairs at most 1 PR, with a limit of 5 seconds (`STAGE_BUSY_CAP` and `STAGE_BUSY_LIMIT_MS`). A runner with enough work claims in nearly every pass. A rule that skipped each pass with a claim let a PR keep a wrong or missing stage label for days: a live run showed 21 of 43 open PRs with no stage label. A pass with no claim repairs up to 5. A pass with no free slot reads no board, so it repairs nothing.
 - The rebuild covers the PRs whose issue is open and on the board page.
 - A PR of any author whose first line is `Closes #<n>` gets the label, and it loses its stage labels when the issue has none.
 - The rebuild stops at its first failed write. A PR that failed twice waits until its `updated_at` changes. The whole pass has a limit of 30 seconds. On the limit, or on a thrown error, the runner logs `stage-rebuild-timeout` or `stage-rebuild-failed` and returns. The result of the claim pass never changes.
