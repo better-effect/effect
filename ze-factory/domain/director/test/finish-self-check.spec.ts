@@ -119,7 +119,7 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
     );
   });
 
-  it('[FSC-03] a failed self-check that prints nothing names its exit code instead of an empty list (exceptional)', async () => {
+  it('[FSC-03] a self-check that exits 3 and prints nothing ends the run as self-check-failed and the trace names the exit code (exceptional)', async () => {
     const seed: FinishSeed = {
       state: 'plan',
       effects: [],
@@ -127,10 +127,10 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
       run: { gateRounds: 3 },
       rules: [selfRule({ code: 3 })],
     };
-    const { bench } = await finished(seed, '');
-    expect(traceOf(bench)).toContain(
-      'self-check: not clean: the self-check exited 3 and printed nothing',
-    );
+    const { bench, end } = await finished(seed, '');
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(traceOf(bench)).toContain('self-check: could not run: self-check exited 3');
+    expect(traceOf(bench)).toContain('cause: self-check-failed');
   });
 
   it('[FSC-04] a node warning, a stack line and other text around the report never become a reason, and a path counts only below the files line (valid)', async () => {
@@ -164,7 +164,7 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
     expect(traceOf(bench)).not.toContain('somewhere');
   });
 
-  it('[FSC-05] a failed self-check whose output has no line of the report names its exit code, and the follow-up for it still asks to commit and push (exceptional)', async () => {
+  it('[FSC-05] a failed self-check whose output has no line of the report ends the run as self-check-failed and costs the model no round (exceptional)', async () => {
     const seed: FinishSeed = {
       state: 'plan',
       effects: [],
@@ -172,10 +172,8 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
       rules: [selfRule({ code: 1, stderr: '(node:1) Warning: something odd' })],
     };
     const { bench, end } = await finished(seed, '');
-    expect(end).toMatchObject({ kind: 'follow-up' });
-    expect(bench.followUps[0]?.lines).toStrictEqual([
-      'The worktree is not clean: commit and push first, then write the result again.',
-    ]);
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.followUps).toStrictEqual([]);
   });
 
   it('[FSC-10] a plan gap that moves the item back to plan releases the claim with a tree that is not clean, keeps the worktree and names the count of files (valid)', async () => {
@@ -237,5 +235,60 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
     const { bench, end } = await finished(seed, '');
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(released(bench)).toBe(0);
+  });
+
+  it('[SCX-01] a self-check that crashes with exit 4 and a stack ends the run as self-check-failed with no follow-up and no round (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      rules: [
+        selfRule({ code: 4, stderr: 'TypeError: x is not a function\n    at main (a.ts:1:1)' }),
+      ],
+    };
+    const { bench, end } = await finished(seed, '');
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.followUps).toStrictEqual([]);
+    expect(bench.cell.get().slots[0]?.run?.gateRounds ?? 0).toBe(0);
+    expect(traceOf(bench)).toContain(
+      'self-check: could not run: self-check exited 4: TypeError: x is not a function',
+    );
+  });
+
+  it('[SCX-02] exit 1 with worker-report: not in a git worktree ends the run as self-check-failed (exceptional)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      rules: [selfRule({ code: 1, stdout: 'worker-report: not in a git worktree (/work/wt)' })],
+    };
+    const { bench, end } = await finished(seed, '');
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.followUps).toStrictEqual([]);
+    expect(traceOf(bench)).toContain('cause: self-check-failed');
+  });
+
+  it('[SCX-03] exit 1 with the not clean header and a count still gives the follow-up to commit and push (valid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      rules: [selfRule({ code: 1, stdout: NOT_CLEAN_TEXT })],
+    };
+    const { bench, end } = await finished(seed, '');
+    expect(end).toMatchObject({ kind: 'follow-up' });
+    expect(bench.followUps[0]?.lines[0]).toContain('commit and push first');
+  });
+
+  it('[SCX-04] exit 1 with only node warnings is no report and ends the run as self-check-failed (invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+      rules: [selfRule({ code: 1, stderr: '(node:1) ExperimentalWarning: x\n    at y (z:1:1)' })],
+    };
+    const { bench, end } = await finished(seed, '');
+    expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
+    expect(bench.followUps).toStrictEqual([]);
   });
 });

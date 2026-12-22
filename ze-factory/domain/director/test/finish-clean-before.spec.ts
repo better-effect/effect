@@ -1,7 +1,15 @@
 import { describe, expect, it } from '@rstest/core';
 import type { ResultEffect, TrackerComment } from '@better-effect/zf-model';
 import type { ExecRule } from '@better-effect/zf-testkit';
-import { SAMPLE_AGENT, SAMPLE_ISSUE, SAMPLE_SHA } from '@better-effect/zf-testkit';
+import { run } from '@better-effect/kernel';
+import { allowedEffectsOf } from '@better-effect/zf-effects';
+import {
+  SAMPLE_AGENT,
+  SAMPLE_ISSUE,
+  SAMPLE_RUN_DIR,
+  SAMPLE_SHA,
+  sampleOrder,
+} from '@better-effect/zf-testkit';
 import { finishBench, prepareFiles, runFinish, WORKTREE } from '../src/testkit/finish-bench.ts';
 import type { FinishBench, FinishSeed } from '../src/testkit/finish-bench.ts';
 
@@ -201,6 +209,21 @@ describe('finish clean before the first effect: unit tests generated from this B
 
   it('[FCB-09] a clean tree moves back to plan with no plan-gap marker and the claim is released (valid)', async () => {
     const { bench, end } = await finished(authorSeed({ rules: [] }));
+    expect(end).toMatchObject({ kind: 'finished' });
+    expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
+  });
+
+  it('[SPB-01] a run with no base sha skips the session push check and goes on (valid)', async () => {
+    const seed = authorSeed({ rules: [] });
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    const order = sampleOrder({
+      state: bench.state,
+      allowedEffects: allowedEffectsOf(bench.state),
+      worktree: null,
+    });
+    await run(bench.files.runs.write(SAMPLE_RUN_DIR, 'work-order.json', JSON.stringify(order)));
+    const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
   });
