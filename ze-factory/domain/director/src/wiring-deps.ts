@@ -18,8 +18,9 @@ import type { WiringContext } from './loop-context.ts';
 import { queuedExec } from '@better-effect/zf-heavy-queue';
 import { homeOf, withWait } from '@better-effect/zf-model';
 import { timed } from './finish-common.ts';
+import { graceOf } from './wiring-grace.ts';
 import type { HarnessPlugin } from '@better-effect/zf-harness-contract';
-import { limitOf, markerPrefixesOf } from '@better-effect/zf-process-rules';
+import { markerPrefixesOf } from '@better-effect/zf-process-rules';
 import type { ProcessLayout } from '@better-effect/zf-process-rules';
 import { runFilesOf, patchSlot } from '@better-effect/zf-state';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -296,11 +297,6 @@ export function prepareContextOf(
     ...graceOf(c),
     record: patchOf(c, input.claimed.slot),
   };
-}
-
-function graceOf(c: WiringContext): { readonly mergedOpenGraceMs?: number } {
-  const read = limitOf(c.knowledge.limitsText, 'merged-open-grace');
-  return read.kind === 'valid' ? { mergedOpenGraceMs: read.value } : {};
 }
 
 export function requestContextOf(

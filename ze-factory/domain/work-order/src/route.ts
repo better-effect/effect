@@ -54,6 +54,26 @@ export interface RouteInput {
   readonly mergedOpenGraceMs: number | undefined;
 }
 
+export interface RouteContext {
+  readonly slot: { readonly vendor: string };
+  readonly now: () => number;
+  readonly mergedOpenGraceMs?: number | undefined;
+}
+export interface RouteFacts {
+  readonly snapshot: ItemSnapshot;
+  readonly queue: QueueState | undefined;
+  readonly markers: readonly Marker[];
+}
+
+export function routeInputOf(context: RouteContext, facts: RouteFacts): RouteInput {
+  return {
+    ...facts,
+    vendor: context.slot.vendor,
+    now: context.now(),
+    mergedOpenGraceMs: context.mergedOpenGraceMs,
+  };
+}
+
 export const WAIT_LABEL = 'wait:owner';
 export const STAGE_PREFIX = 'stage:';
 export const VERDICT_CHECK = 'review/verdict';

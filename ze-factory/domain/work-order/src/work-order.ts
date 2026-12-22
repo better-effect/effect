@@ -30,7 +30,7 @@ import {
   worktreePlan,
 } from '@better-effect/zf-worktrees';
 import { RESULT_SCHEMA } from './result-schema.ts';
-import { routeOf } from './route.ts';
+import { routeInputOf, routeOf } from './route.ts';
 import type { NoModelRoute, RouteResult } from './route.ts';
 import { markersOf, stageSinceOf } from '@better-effect/zf-process-rules';
 import type { Marker } from '@better-effect/zf-process-rules';
@@ -407,14 +407,7 @@ export function prepareOrder(context: PrepareContext, claimed: Claimed): Op<Prep
     if (read.kind === 'unreadable') return failed('snapshot-unreadable', read.detail, undefined);
     const { snapshot, queue } = read;
     const markers = markersOf(context.markerTexts, snapshot);
-    const route = routeOf({
-      snapshot,
-      queue,
-      markers,
-      vendor: context.slot.vendor,
-      now: context.now(),
-      mergedOpenGraceMs: context.mergedOpenGraceMs,
-    });
+    const route = routeOf(routeInputOf(context, { snapshot, queue, markers }));
     if (route.kind === 'no-model') {
       const unknown = unknownCheckWords(snapshot.pull);
       const summary =
