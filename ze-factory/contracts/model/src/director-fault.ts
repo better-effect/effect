@@ -75,9 +75,36 @@ export function directorFailuresAfter(
   return { count: (old?.count ?? 0) + 1, cause };
 }
 
-export function skipWhyOf(cooldown: Cooldown): string | undefined {
-  const counts = countsOf(cooldown);
-  if (counts.model >= FAILURES_BEFORE_SKIP) return `failed ${String(counts.model)} times`;
+export interface FailureWindow {
+  readonly now: number;
+  readonly ms: number;
+}
+
+const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+
+export function failureExpired(cooldown: Cooldown, window: FailureWindow): boolean {
+  if (cooldown.failedAt === undefined) return false;
+  return !(window.now - Date.parse(cooldown.failedAt) < window.ms);
+}
+
+function windowText(ms: number): string {
+  return ms % HOUR_MS === 0
+    ? `${String(ms / HOUR_MS)} hours`
+    : `${String(Math.round(ms / MINUTE_MS))} minutes`;
+}
+
+function modelSkipWhy(cooldown: Cooldown, window: FailureWindow): string {
+  const count = `failed ${String(cooldown.failures)} runs in ${windowText(window.ms)}`;
+  return cooldown.failedAt === undefined
+    ? `${count}, pickable again when its stage label moves`
+    : `${count}, pickable again at ${new Date(Date.parse(cooldown.failedAt) + window.ms).toISOString()}`;
+}
+
+export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | undefined {
+  const expired = failureExpired(cooldown, window);
+  const counts = countsOf(expired ? { ...cooldown, failures: 0 } : cooldown);
+  if (counts.model >= FAILURES_BEFORE_SKIP) return modelSkipWhy(cooldown, window);
   if (counts.director >= FAILURES_BEFORE_SKIP) {
     return `the agent-director failed ${String(counts.director)} times: ${counts.directorCause ?? cooldown.why}`;
   }

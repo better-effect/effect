@@ -1,21 +1,17 @@
 import { describe, expect, it } from '@rstest/core';
-import { op, panic, run } from '@better-effect/kernel';
+import { err, op, panic, run } from '@better-effect/kernel';
 import type { Result } from '@better-effect/kernel';
-import type {
-  CheckFailed,
-  CoreError,
-  StateError,
-  DirectorState,
-  SlotRecord,
-} from '@better-effect/zf-model';
+import { StateError } from '@better-effect/zf-model';
+import type { CheckFailed, CoreError, DirectorState, SlotRecord } from '@better-effect/zf-model';
 import type { Claimed } from '@better-effect/zf-claims';
-import type { FinishResult, Steps, WatchMemory, WatchOutcome } from '../src/steps.ts';
+import type { FinishResult, Steps, StopSignal, WatchMemory, WatchOutcome } from '../src/steps.ts';
 import type { SendOutcome } from '@better-effect/zf-sessions';
 import type { DirectorEnd } from '../src/loop.ts';
 import { runDirector } from '../src/loop.ts';
 import { startStateOf } from '../src/loop-start.ts';
 import {
   BEAT_EVERY_MS,
+  ITEM_FAILURE_WINDOW_MS,
   RETRY_START_EVERY_MS,
   TICK_MS,
   freshTiming,
@@ -151,6 +147,22 @@ const finished = (slot = 'mbp-worker-1'): FinishResult => ({
 
 const running = (patch: Partial<SlotRecord> = {}): SlotRecord =>
   sampleSlot({ phase: 'running', run: sampleRun(), ...patch });
+
+const CAP_DRAIN_TICKS = 240;
+
+function capDrainSteps(
+  signals: StopSignal[],
+  drained: 'running' | 'empty' = 'running',
+): Partial<Steps> {
+  return {
+    capsReached: () => ({ kind: 'drain', by: 'cap', reason: 'cap', why: 'max items' }),
+    applyStop: (input) => {
+      signals.push(input.signal);
+      return done(undefined);
+    },
+    drain: () => done(drained),
+  };
+}
 
 describe('loop: unit tests generated from this BDD description: Given slots and fake hooks, When ticks run, Then the hooks are called in the order of §A14, slots never wait for each other, every state change goes through the cell, and every stop ends with endAll', () => {
   it('[ADLP-01] a free slot is claimed, gets a beat, a work order and its order is sent', async () => {
@@ -424,6 +436,146 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(parts.steps.calls).toContain('applyStop');
   });
 
+  it('[ADLP-12B] a cap drain under the bound keeps waiting for the live run and logs no timeout (valid)', async () => {
+    const parts = build(capDrainSteps([]), sampleState({ slots: [running()] }));
+    const driven = drive(parts);
+    await driven.until(() => false, CAP_DRAIN_TICKS - 8);
+    expect(driven.end()).toBeUndefined();
+    expect(parts.steps.calls).not.toContain('stopNow');
+    expect(parts.log.events.map((event) => event.event)).not.toContain('cap-drain-timeout');
+    parts.signals.send('SIGINT');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-12C] a cap drain over the bound raises the signal to now with the reason cap, prints one line, logs cap-drain-timeout and ends the runs through stopNow (valid)', async () => {
+    const signals: StopSignal[] = [];
+    const reasons: string[] = [];
+    const parts = build(
+      {
+        ...capDrainSteps(signals),
+        endAll: (input) => {
+          reasons.push(input.reason);
+          return done({ exit: 0, endPosted: true, lines: ['ended'] });
+        },
+      },
+      sampleState({ slots: [running()] }),
+    );
+    const driven = drive(parts);
+    expect(await driven.until(() => driven.end() !== undefined, CAP_DRAIN_TICKS + 8)).toBe(true);
+    expect(parts.steps.calls.filter((call) => call === 'stopNow')).toHaveLength(1);
+    expect(signals.map((signal) => [signal.kind, signal.reason, signal.why])).toStrictEqual([
+      ['drain', 'cap', 'max items'],
+      ['now', 'cap', 'the drain after the cap took longer than 60 minutes'],
+    ]);
+    expect(reasons).toStrictEqual(['cap']);
+    expect(driven.end()?.reason).toBe('cap');
+    expect(parts.log.events.filter((event) => event.event === 'cap-drain-timeout')).toStrictEqual([
+      { event: 'cap-drain-timeout', detail: { minutes: 60, runs: 1 } },
+    ]);
+    expect(
+      parts.log.lines.filter((line) => line.includes('the drain after the cap took longer')),
+    ).toStrictEqual([
+      'contribute  the drain after the cap took longer than 60 minutes. The runner stops the runs now. Live runs: 1.',
+    ]);
+  });
+
+  it('[ADLP-12D] a drain for a signal has no bound: after two hours the runner still waits (invalid)', async () => {
+    const parts = build({ drain: () => done('running') }, sampleState({ slots: [running()] }));
+    parts.signals.send('SIGINT');
+    const driven = drive(parts);
+    await driven.until(() => false, 2 * CAP_DRAIN_TICKS + 8);
+    expect(driven.end()).toBeUndefined();
+    expect(parts.steps.calls).not.toContain('stopNow');
+    expect(parts.log.events.map((event) => event.event)).not.toContain('cap-drain-timeout');
+    parts.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-12E] a drain for the once flag or the team stop has no bound either (invalid)', async () => {
+    const teamStop = build(
+      {
+        readTeamStop: () => done('stop all'),
+        stopKind: (input) => ({
+          kind: 'drain',
+          by: 'sweep-log',
+          reason: 'drain',
+          why: input.teamStop ?? '',
+        }),
+        drain: () => done('running'),
+      },
+      sampleState({ slots: [running()] }),
+    );
+    const driven = drive(teamStop);
+    await driven.until(() => false, CAP_DRAIN_TICKS + 8);
+    expect(driven.end()).toBeUndefined();
+    expect(teamStop.steps.calls).not.toContain('stopNow');
+    teamStop.signals.send('SIGINT');
+    teamStop.signals.send('SIGINT');
+    await driven.until(() => driven.end() !== undefined);
+  });
+
+  it('[ADLP-12F] the bound is the cap-drain limit of the limits file, and a cap drain with no live run ends by itself at once (valid)', async () => {
+    const short = testDeps({
+      steps: { ...quietSteps(), ...capDrainSteps([], 'running') },
+      texts: {
+        ...TEXTS,
+        [`${SAMPLE_MAIN_CLONE}/${CONFIG.limitsFile}`]:
+          '- `lease`: A claim lease is 30 minutes.\n- `cap-drain`: The drain after a cap waits at most 5 minutes.',
+      },
+      state: sampleState({ slots: [running()] }),
+    });
+    const driven = drive(short);
+    expect(await driven.until(() => driven.end() !== undefined, 40)).toBe(true);
+    expect(short.log.events.filter((event) => event.event === 'cap-drain-timeout')).toStrictEqual([
+      { event: 'cap-drain-timeout', detail: { minutes: 5, runs: 1 } },
+    ]);
+    const idle = build({
+      capsReached: () => ({ kind: 'drain', by: 'cap', reason: 'cap', why: 'max items' }),
+    });
+    const quick = drive(idle);
+    expect(await quick.until(() => quick.end() !== undefined)).toBe(true);
+    expect(idle.steps.calls).not.toContain('stopNow');
+    expect(idle.log.events.map((event) => event.event)).not.toContain('cap-drain-timeout');
+  });
+
+  it('[ADLP-12G] a clock that fails during the cap drain ends the runs with the reason error and the fault line, and a stopNow that fails at the bound is carried the same way (exceptional)', async () => {
+    const broken = build(capDrainSteps([]), sampleState({ slots: [running()] }));
+    let fail = false;
+    const clock = {
+      now: (): number => {
+        if (fail) return panic(new Error('the clock broke'));
+        return broken.clock.now();
+      },
+      sleep: async (ms: number, options?: Parameters<typeof broken.clock.sleep>[1]) =>
+        broken.clock.sleep(ms, options),
+    };
+    const deps = { ...broken.deps, clock };
+    const driven = drive({ ...broken, deps });
+    await driven.until(() => false, 8);
+    fail = true;
+    expect(await driven.until(() => driven.end() !== undefined, 8)).toBe(true);
+    expect(driven.end()?.reason).toBe('error');
+    expect(driven.end()?.exit).toBe(4);
+    expect(broken.log.warnings.join('\n')).toContain('the clock broke');
+
+    const failing = build(
+      {
+        ...capDrainSteps([]),
+        stopNow: () => async () =>
+          Promise.resolve(
+            err(new StateError({ message: 'no state', file: 'state.json', problems: ['denied'] })),
+          ),
+      },
+      sampleState({ slots: [running()] }),
+    );
+    const second = drive(failing);
+    expect(await second.until(() => second.end() !== undefined, CAP_DRAIN_TICKS + 8)).toBe(true);
+    expect(second.end()?.reason).toBe('error');
+    expect(failing.log.warnings.join('\n')).toContain('no state');
+    expect(failing.log.events.map((event) => event.event)).toContain('cap-drain-timeout');
+  });
+
   it('[ADLP-13] a retiring slot is named in the exclude list of the claim', async () => {
     const excluded: (readonly string[])[] = [];
     const base = quietSteps();
@@ -455,6 +607,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       plan,
       now: Date.UTC(2026, 11, 18, 12),
       startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
       machine: 'mbp',
       prefix: 'mbp',
     };
@@ -477,6 +630,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       plan: samplePlan(),
       now: Date.UTC(2026, 11, 18, 12),
       startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
       machine: 'mbp',
       prefix: 'mbp',
       previous,
@@ -502,6 +656,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       plan: samplePlan(),
       now: Date.UTC(2026, 11, 18, 12),
       startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
       machine: 'mbp',
       prefix: 'mbp',
       previous,
@@ -509,6 +664,124 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(kept.cooldowns).toStrictEqual([
       { issue: 7, until: '2026-12-18T11:00:00Z', why: 'start-exited', failures: 0 },
     ]);
+  });
+
+  it('[ADLP-14E] a new start keeps the model count and failedAt of a cooldown whose newest failure is inside the window, and drops the director count (valid)', () => {
+    const failedAt = '2026-12-18T01:00:00Z';
+    const previous = sampleState({
+      cooldowns: [
+        {
+          issue: 7,
+          until: '2026-12-18T11:00:00Z',
+          why: 'gate-failed: preflight',
+          failures: 2,
+          failedAt,
+          director: { count: 1, cause: 'start-exited' },
+        },
+      ],
+    });
+    const kept = startStateOf({
+      plan: samplePlan(),
+      now: Date.UTC(2026, 11, 18, 12),
+      startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(kept.cooldowns).toStrictEqual([
+      {
+        issue: 7,
+        until: '2026-12-18T11:00:00Z',
+        why: 'gate-failed: preflight',
+        failures: 2,
+        failedAt,
+      },
+    ]);
+  });
+
+  it('[ADLP-14F] a new start resets a cooldown whose newest failure is as old as the window or older, and drops its failedAt (valid)', () => {
+    const now = Date.UTC(2026, 11, 18, 12);
+    const previous = sampleState({
+      cooldowns: [
+        {
+          issue: 7,
+          until: '2026-12-17T11:00:00Z',
+          why: 'gate',
+          failures: 2,
+          failedAt: new Date(now - ITEM_FAILURE_WINDOW_MS).toISOString(),
+        },
+        {
+          issue: 8,
+          until: '2026-12-16T11:00:00Z',
+          why: 'gate',
+          failures: 5,
+          failedAt: '2026-12-16T10:00:00Z',
+        },
+      ],
+    });
+    const kept = startStateOf({
+      plan: samplePlan(),
+      now,
+      startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(kept.cooldowns).toStrictEqual([
+      { issue: 7, until: '2026-12-17T11:00:00Z', why: 'gate', failures: 0 },
+      { issue: 8, until: '2026-12-16T11:00:00Z', why: 'gate', failures: 0 },
+    ]);
+  });
+
+  it('[ADLP-14G] a cooldown of an old state file with no failedAt gets a clean count, and a failedAt that is no date does too (exceptional)', () => {
+    const previous = sampleState({
+      cooldowns: [
+        { issue: 7, until: '2026-12-18T11:00:00Z', why: 'gate', failures: 2 },
+        { issue: 8, until: '2026-12-18T11:00:00Z', why: 'gate', failures: 3, failedAt: 'soon' },
+      ],
+    });
+    const kept = startStateOf({
+      plan: samplePlan(),
+      now: Date.UTC(2026, 11, 18, 12),
+      startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(kept.cooldowns.map((cooldown) => cooldown.failures)).toStrictEqual([0, 0]);
+    expect(kept.cooldowns.map((cooldown) => 'failedAt' in cooldown)).toStrictEqual([false, false]);
+  });
+
+  it('[ADLP-14H] a window of zero resets every count, and the count of another start of a different repository is not kept at all (invalid)', () => {
+    const previous = sampleState({
+      cooldowns: [
+        {
+          issue: 7,
+          until: '2026-12-18T11:00:00Z',
+          why: 'gate',
+          failures: 2,
+          failedAt: '2026-12-18T11:59:59Z',
+        },
+      ],
+    });
+    const input = {
+      plan: samplePlan(),
+      now: Date.UTC(2026, 11, 18, 12),
+      startSha: 'a',
+      machine: 'mbp',
+      prefix: 'mbp',
+    };
+    const zero = startStateOf({ ...input, failureWindowMs: 0, previous });
+    expect(zero.cooldowns[0]?.failures).toBe(0);
+    const other = startStateOf({
+      ...input,
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
+      previous: { ...previous, repository: 'other/repo' },
+    });
+    expect(other.cooldowns).toStrictEqual([]);
   });
 
   it('[ADLP-14B] a new start gives the slots of the same start a clean count of failed runs (exceptional)', () => {
@@ -523,6 +796,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       plan: samplePlan(),
       now: Date.UTC(2026, 11, 18, 12),
       startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
       machine: 'mbp',
       prefix: 'mbp',
       previous,

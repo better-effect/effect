@@ -193,6 +193,7 @@ export interface Cooldown {
   readonly until: string;
   readonly why: string;
   readonly failures: number;
+  readonly failedAt?: string;
   readonly director?: DirectorFailures;
 }
 export interface Hold {
@@ -386,6 +387,8 @@ export interface Limits {
   readonly heal: number;
   readonly polish: number;
   readonly itemCooldown: number;
+  readonly itemFailureWindow: number;
+  readonly capDrain: number;
   readonly pickWait: number;
   readonly wipPlan: number | undefined;
   readonly wipCode: number | undefined;

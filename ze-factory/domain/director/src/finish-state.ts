@@ -50,24 +50,45 @@ export interface AfterEnd {
   readonly moved: boolean;
 }
 
-function failuresOf(
-  old: Cooldown | undefined,
-  end: AfterEnd,
-): Pick<Cooldown, 'failures' | 'director'> {
+type Counted = Pick<Cooldown, 'failures' | 'failedAt' | 'director'>;
+
+function failuresOf(old: Cooldown | undefined, end: AfterEnd, now: number): Counted {
   const failures = old?.failures ?? 0;
   const director = old?.director;
-  if (end.outcome !== 'failed') return withDirector(failures, director);
+  const failedAt = old?.failedAt;
+  if (end.outcome !== 'failed') return counted(failures, failedAt, director);
   if (end.cause === undefined || !isDirectorSideCause(end.cause)) {
-    return withDirector(failures + 1, director);
+    return counted(failures + 1, isoOf(now), director);
   }
-  return withDirector(failures, directorFailuresAfter(director, end.cause));
+  return counted(failures, failedAt, directorFailuresAfter(director, end.cause));
 }
 
-function withDirector(
+function counted(
   failures: number,
+  failedAt: string | undefined,
   director: Cooldown['director'],
-): Pick<Cooldown, 'failures' | 'director'> {
-  return director === undefined ? { failures } : { failures, director };
+): Counted {
+  return {
+    failures,
+    ...(failedAt === undefined ? {} : { failedAt }),
+    ...(director === undefined ? {} : { director }),
+  };
+}
+
+function resetCount(
+  cooldowns: DirectorState['cooldowns'],
+  issue: number,
+): DirectorState['cooldowns'] {
+  return cooldowns.map((cooldown) =>
+    cooldown.issue === issue
+      ? {
+          issue: cooldown.issue,
+          until: cooldown.until,
+          why: cooldown.why,
+          ...counted(0, undefined, cooldown.director),
+        }
+      : cooldown,
+  );
 }
 
 function cooldownsOf(
@@ -77,17 +98,19 @@ function cooldownsOf(
   time: { readonly now: number; readonly cooldownMs: number },
 ): DirectorState['cooldowns'] {
   if (end.outcome === 'stopped') return state.cooldowns;
+  const reset = end.moved && !isDirectorSideCause(end.cause);
+  const kept = reset ? resetCount(state.cooldowns, issue) : state.cooldowns;
   const failed = end.outcome === 'failed';
   const unmoved = !end.moved && STAYED.includes(end.outcome);
-  if (!failed && !end.made && !unmoved && end.released !== 'stopped') return state.cooldowns;
-  const old = state.cooldowns.find((cooldown) => cooldown.issue === issue);
+  if (!failed && !end.made && !unmoved && end.released !== 'stopped') return kept;
+  const old = kept.find((cooldown) => cooldown.issue === issue);
   const next: Cooldown = {
     issue,
     until: isoOf(time.now + time.cooldownMs),
     why: end.cause ?? end.outcome,
-    ...failuresOf(old, end),
+    ...failuresOf(old, end, time.now),
   };
-  return [...state.cooldowns.filter((cooldown) => cooldown.issue !== issue), next];
+  return [...kept.filter((cooldown) => cooldown.issue !== issue), next];
 }
 
 function slotFailureOf(end: AfterEnd, before: number): number {

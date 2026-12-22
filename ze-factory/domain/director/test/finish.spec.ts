@@ -1,7 +1,7 @@
 import { panic } from '@better-effect/kernel';
 import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import { describe, expect, it } from '@rstest/core';
-import { gapUsage, skipWhyOf } from '@better-effect/zf-model';
+import { ITEM_FAILURE_WINDOW_MS, gapUsage, isoOf, skipWhyOf } from '@better-effect/zf-model';
 import type { DirectorState, ResultEffect, ResultOutcome, Outcome } from '@better-effect/zf-model';
 import { afterRun, RELEASE_OF, traceBody, WORKTREE_OF } from '../src/finish.ts';
 import { claimComment } from '@better-effect/zf-effects/testkit';
@@ -91,6 +91,9 @@ async function seedCooldowns(
 }
 
 const SLOT = 'mbp-worker-1';
+const WINDOW = Object.freeze({ now: 2, ms: ITEM_FAILURE_WINDOW_MS });
+const PICKABLE = isoOf(1 + ITEM_FAILURE_WINDOW_MS);
+const MODEL_TWICE = `failed 2 runs in 24 hours, pickable again at ${PICKABLE}`;
 
 function withRun(state: DirectorState): DirectorState {
   return {
@@ -1046,7 +1049,7 @@ describe('finish: pure parts', () => {
       for (const cause of list) {
         state = failedWith(state, cause);
         const cooldown = state.cooldowns[0];
-        skips.push(cooldown === undefined ? undefined : skipWhyOf(cooldown));
+        skips.push(cooldown === undefined ? undefined : skipWhyOf(cooldown, WINDOW));
       }
       return skips;
     };
@@ -1062,7 +1065,7 @@ describe('finish: pure parts', () => {
     expect(causes(['result-invalid', 'start-exited', 'result-invalid'])).toStrictEqual([
       undefined,
       undefined,
-      'failed 2 times',
+      MODEL_TWICE,
     ]);
     expect(causes(['result-invalid', 'start-exited', 'start-exited'])).toStrictEqual([
       undefined,
@@ -1077,12 +1080,12 @@ describe('finish: pure parts', () => {
     const skippedBeforeThird = orders.map((order) => {
       const state = failedAll(order.slice(0, 2));
       const cooldown = state.cooldowns[0];
-      return cooldown === undefined ? false : skipWhyOf(cooldown) !== undefined;
+      return cooldown === undefined ? false : skipWhyOf(cooldown, WINDOW) !== undefined;
     });
     expect(skippedBeforeThird).toStrictEqual([true, true, false, false, false, false, true, true]);
     const afterThree = orders.map((order) => {
       const cooldown = failedAll(order).cooldowns[0];
-      return cooldown === undefined ? false : skipWhyOf(cooldown) !== undefined;
+      return cooldown === undefined ? false : skipWhyOf(cooldown, WINDOW) !== undefined;
     });
     expect(afterThree.every(Boolean)).toBe(true);
   });
@@ -1106,9 +1109,120 @@ describe('finish: pure parts', () => {
     );
     const last = failedWith(withRun(between), 'result-invalid').cooldowns[0];
     expect(last).toMatchObject({ failures: 2 });
-    expect(last === undefined ? undefined : skipWhyOf(last)).toBe('failed 2 times');
+    expect(last === undefined ? undefined : skipWhyOf(last, WINDOW)).toBe(MODEL_TWICE);
     const mixed = failedAll(['result-invalid', 'start-exited', 'result-invalid']).cooldowns[0];
-    expect(mixed === undefined ? undefined : skipWhyOf(mixed)).toBe('failed 2 times');
+    expect(mixed === undefined ? undefined : skipWhyOf(mixed, WINDOW)).toBe(MODEL_TWICE);
+  });
+
+  it('[FIN-31E] a failed run with a model cause sets failedAt to the time of that run and adds one, and a director-side cause adds no failedAt and no model failure (valid, invalid)', () => {
+    const once = failedWith(ranState(), 'result-invalid').cooldowns[0];
+    expect(once).toStrictEqual({
+      issue: ISSUE,
+      until: isoOf(2),
+      why: 'result-invalid',
+      failures: 1,
+      failedAt: isoOf(1),
+    });
+    const director = failedWith(ranState(), 'start-exited').cooldowns[0];
+    expect(director).toStrictEqual({
+      issue: ISSUE,
+      until: isoOf(2),
+      why: 'start-exited',
+      failures: 0,
+      director: { count: 1, cause: 'start-exited' },
+    });
+    const mixed = failedWith(failedWith(ranState(), 'result-invalid'), 'start-exited').cooldowns[0];
+    expect(mixed).toMatchObject({ failures: 1, failedAt: isoOf(1) });
+  });
+
+  it('[FIN-31F] the next model failure moves failedAt to its own time, so the window runs from the newest failure (valid)', () => {
+    const first = failedWith(ranState(), 'result-invalid');
+    const second = afterRun(
+      withRun(first),
+      SLOT,
+      {
+        outcome: 'failed',
+        released: 'stopped',
+        made: false,
+        cause: 'result-invalid',
+        kept: false,
+        moved: false,
+      },
+      5_000,
+      1,
+      1,
+    );
+    expect(second.cooldowns[0]).toMatchObject({ failures: 2, failedAt: isoOf(5_000) });
+  });
+
+  it('[FIN-31G] a run that moves the stage label resets the model count and drops failedAt, and the next failure counts as the first (valid)', () => {
+    const state = failedWith(failedWith(ranState(), 'result-invalid'), 'result-invalid');
+    expect(state.cooldowns[0]).toMatchObject({ failures: 2 });
+    const moved = afterRun(
+      withRun(state),
+      SLOT,
+      {
+        outcome: 'completed',
+        released: 'done',
+        made: true,
+        cause: undefined,
+        kept: false,
+        moved: true,
+      },
+      9_000,
+      1,
+      1,
+    );
+    expect(moved.cooldowns[0]?.failures).toBe(0);
+    expect(moved.cooldowns[0]).not.toHaveProperty('failedAt');
+    const again = failedWith(withRun(moved), 'result-invalid').cooldowns[0];
+    expect(again).toMatchObject({ failures: 1, failedAt: isoOf(1) });
+  });
+
+  it('[FIN-31H] a run that moves the stage label with no model work still resets a cooldown that only holds failures, and a run that does not move keeps them (valid, invalid)', () => {
+    const state = failedWith(failedWith(ranState(), 'result-invalid'), 'result-invalid');
+    const end = (moved: boolean) =>
+      afterRun(
+        withRun(state),
+        SLOT,
+        {
+          outcome: 'handed-off',
+          released: 'handoff',
+          made: false,
+          cause: undefined,
+          kept: false,
+          moved,
+        },
+        9_000,
+        1,
+        1,
+      );
+    expect(end(true).cooldowns[0]).toMatchObject({ failures: 0 });
+    expect(end(true).cooldowns[0]).not.toHaveProperty('failedAt');
+    expect(end(false).cooldowns[0]).toMatchObject({ failures: 2, failedAt: isoOf(1) });
+  });
+
+  it('[FIN-31I] a moved run keeps the director count of the cooldown (exceptional)', () => {
+    const state = failedWith(failedWith(ranState(), 'result-invalid'), 'start-exited');
+    const moved = afterRun(
+      withRun(state),
+      SLOT,
+      {
+        outcome: 'completed',
+        released: 'done',
+        made: true,
+        cause: undefined,
+        kept: false,
+        moved: true,
+      },
+      9_000,
+      1,
+      1,
+    );
+    expect(moved.cooldowns[0]).toMatchObject({
+      failures: 0,
+      director: { count: 1, cause: 'start-exited' },
+    });
   });
 
   it('[FIN-32] traceBody lists off-path lines, the cause and the kept worktree', () => {

@@ -12,7 +12,7 @@ import {
   snapshotDetails,
 } from '../src/candidate-snapshot.ts';
 import { claimForFreeSlots } from '../src/candidates.ts';
-import { PICK_WAIT_MS, gapUsage, isoOf } from '@better-effect/zf-model';
+import { ITEM_FAILURE_WINDOW_MS, PICK_WAIT_MS, gapUsage, isoOf } from '@better-effect/zf-model';
 import { limitOf, releasedLine, traceText } from '@better-effect/zf-process-rules';
 import { SAMPLE_RECORD } from '@better-effect/zf-process-rules/testkit';
 import type { Cooldown } from '@better-effect/zf-model';
@@ -25,7 +25,13 @@ import {
   comment,
   claimBody,
 } from '../src/testkit/claim-rig.ts';
-import { OLD_ISO, candidateRig, redIssue, twoSlots } from '../src/testkit/candidate-rig.ts';
+import {
+  OLD_ISO,
+  WIP_TEXT,
+  candidateRig,
+  redIssue,
+  twoSlots,
+} from '../src/testkit/candidate-rig.ts';
 import type { CandidateRig, CandidateSeed } from '../src/testkit/candidate-rig.ts';
 import {
   SAMPLE_AGENT,
@@ -39,6 +45,7 @@ import {
   sampleVendorPolicy,
 } from '@better-effect/zf-testkit';
 
+const WINDOW = Object.freeze({ now: SAMPLE_TIME, ms: ITEM_FAILURE_WINDOW_MS });
 const REF = 'claim/red-7';
 const LEASE_PAST_AT = '2026-12-18T08:30:00Z';
 
@@ -409,7 +416,9 @@ describe('candidates: unit tests generated from this BDD description: Given the 
       }),
     });
     expect((await tick(director)).claimed).toStrictEqual([]);
-    expect(skipsOf(model)).toStrictEqual(['failed 2 times']);
+    expect(skipsOf(model)).toStrictEqual([
+      'failed 2 runs in 24 hours, pickable again when its stage label moves',
+    ]);
     expect(skipsOf(director)).toStrictEqual(['the agent-director failed 2 times: start-exited']);
   });
 
@@ -451,6 +460,86 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     });
     expect((await tick(r)).claimed).toStrictEqual([]);
     expect(skipsOf(r)).toStrictEqual([`cooldown until ${until}`]);
+  });
+
+  it('[ADCA-15F] an item that the model failed twice inside the window is skipped with a line that names the count, the window and the time it is pickable again (valid)', async () => {
+    const failedAt = isoOf(SAMPLE_TIME - 3 * 3_600_000);
+    const r = candidateRig({
+      state: sampleState({
+        cooldowns: [
+          {
+            issue: 7,
+            until: isoOf(SAMPLE_TIME - 1000),
+            why: 'gate-failed: preflight',
+            failures: 2,
+            failedAt,
+          },
+        ],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(r)).claimed).toStrictEqual([]);
+    expect(skipsOf(r)).toStrictEqual([
+      `failed 2 runs in 24 hours, pickable again at ${isoOf(SAMPLE_TIME + 21 * 3_600_000)}`,
+    ]);
+    expect(methods(r)).not.toContain('issue');
+  });
+
+  it('[ADCA-15G] the skip ends when the window passes in the same start, and an item whose newest failure is older than the window is claimed at once (valid)', async () => {
+    const old = candidateRig({
+      state: sampleState({
+        cooldowns: [
+          {
+            issue: 7,
+            until: isoOf(SAMPLE_TIME - 1000),
+            why: 'gate',
+            failures: 4,
+            failedAt: isoOf(SAMPLE_TIME - 25 * 3_600_000),
+          },
+        ],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(old)).claimed).toHaveLength(1);
+    const waiting = candidateRig({
+      state: sampleState({
+        cooldowns: [
+          {
+            issue: 7,
+            until: isoOf(SAMPLE_TIME - 1000),
+            why: 'gate',
+            failures: 2,
+            failedAt: isoOf(SAMPLE_TIME - 23 * 3_600_000),
+          },
+        ],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(waiting)).claimed).toStrictEqual([]);
+    await waiting.clock.advance(2 * 3_600_000);
+    expect((await tick(waiting)).claimed).toHaveLength(1);
+  });
+
+  it('[ADCA-15H] a window that the limits file sets shorter than 24 hours ends the skip sooner and is named in minutes or hours (invalid, exceptional)', async () => {
+    const r = candidateRig({
+      limitsText: `${WIP_TEXT}- \`item-failure-window\`: An item with 2 failed runs within 2 hours.\n`,
+      state: sampleState({
+        cooldowns: [
+          {
+            issue: 7,
+            until: isoOf(SAMPLE_TIME - 1000),
+            why: 'gate',
+            failures: 2,
+            failedAt: isoOf(SAMPLE_TIME - 3_600_000),
+          },
+        ],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(r)).claimed).toStrictEqual([]);
+    expect(skipsOf(r)).toStrictEqual([
+      `failed 2 runs in 2 hours, pickable again at ${isoOf(SAMPLE_TIME + 3_600_000)}`,
+    ]);
   });
 
   it('[ADCA-15E] an item that a drain stopped is pickable after both a TRACE with outcome=stopped and a TRACE that an older parser cannot read, with the RELEASED marker as the fallback (valid, exceptional)', async () => {
@@ -788,17 +877,15 @@ describe('candidates: unit tests generated from this BDD description: Given the 
   it('[ADCA-35] cheapSkip names a line reserved in this tick or held as a run by another slot', () => {
     const other = sampleSlot({ slot: 'mbp-worker-2', run: sampleRun({ issue: 7 }) });
     const state = sampleState({ slots: [sampleSlot(), other] });
-    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), SAMPLE_TIME)).toStrictEqual({
+    expect(cheapSkip(line(), sampleSlot(), state, new Set([7]), WINDOW)).toStrictEqual({
       code: 'live-claim',
       why: 'checked by another slot in this tick',
     });
-    expect(cheapSkip(line(), sampleSlot(), state, new Set(), SAMPLE_TIME)).toStrictEqual({
+    expect(cheapSkip(line(), sampleSlot(), state, new Set(), WINDOW)).toStrictEqual({
       code: 'live-claim',
       why: 'held as a run by mbp-worker-2',
     });
-    expect(
-      cheapSkip(line({ number: 8 }), sampleSlot(), state, new Set(), SAMPLE_TIME),
-    ).toBeUndefined();
+    expect(cheapSkip(line({ number: 8 }), sampleSlot(), state, new Set(), WINDOW)).toBeUndefined();
   });
 
   it('[ADCA-36] readSnapshot reads the issue, comments, pull, pull comments, dependencies and refs in order; a failure names the read and drops the rest', async () => {

@@ -138,6 +138,7 @@ export interface LoopMemory {
   ledger: RunSummary[];
   tick: number;
   signal: StopSignal;
+  capDrainSince: number | undefined;
   fatal: string | undefined;
   fault: string | undefined;
   lastTry: Map<string, number>;
@@ -205,6 +206,7 @@ export function newMemory(): LoopMemory {
     ledger: [],
     tick: 0,
     signal: NO_STOP,
+    capDrainSince: undefined,
     fatal: undefined,
     fault: undefined,
     lastTry: new Map(),

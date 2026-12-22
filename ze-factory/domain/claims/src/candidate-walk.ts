@@ -312,7 +312,10 @@ export function walkLines(
     const { slot, runID } = input;
     const heldLines: Pick[] = [];
     const visit = async (line: Pick, held: boolean): Promise<LineWalk> => {
-      const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, shared.now);
+      const cheap = cheapSkip(line, slot, ports.state.get(), shared.reserved, {
+        now: shared.now,
+        ms: ports.limits.itemFailureWindow,
+      });
       if (cheap !== undefined) return skipped(ports, slot, line, cheap);
       const hold = held ? ({ kind: 'free' } as const) : holdOf(line, shared.board, shared.wip);
       if (hold.kind !== 'free') {

@@ -187,7 +187,11 @@ describe('candidate skips: unit tests generated from this BDD description: Given
       { issue: 7, why: `cooldown until ${until}`, code: 'cooldown' },
     ]);
     expect(skipEvents(failed)).toStrictEqual([
-      { issue: 7, why: 'failed 2 times', code: 'cooldown' },
+      {
+        issue: 7,
+        why: 'failed 2 runs in 24 hours, pickable again when its stage label moves',
+        code: 'cooldown',
+      },
     ]);
     expect(skipEvents(only)).toStrictEqual([
       { issue: 7, why: 'not on --only', code: 'not-pickable' },

@@ -178,9 +178,10 @@ const COOLDOWN = Object.freeze(
       until: text(),
       why: text(),
       failures: whole(),
+      failedAt: text(),
       director: record({ count: whole(), cause: text() }),
     },
-    ['director'],
+    ['failedAt', 'director'],
   ),
 );
 
