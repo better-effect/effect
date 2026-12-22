@@ -10,7 +10,7 @@
 <do>
 
 - Add the effect `comment` with the marker <fact>tracker.markers:lint-plan-gap</fact> and the files.
-- Keep the branch and the PR. Convert the PR to draft.
+- Keep the branch and the PR. Add the effect `convert-pr-to-draft`.
 - The outcome is `handed-off` with the release reason `handoff`.
 
 </do>

@@ -3,10 +3,4 @@
 - When the planner, the reviewer and the author all agree on a rewording, it is a fix finding. Record it with the <fact>tracker.markers:criterion-reworded</fact> marker.
 - Add the effect `comment` with the marker with each verdict, also with a verdict that requests changes for another finding: the next plan round then keeps the agreed text.
 - Otherwise it is a finding that needs a decision.
-- The first text of a criterion is in the oldest entry of the body history of the issue: <action>tracker:read-body-history</action>. An owner answer that keeps a criterion "as first written" means that text, not a later edit of the body. Quote it in the plan.
-
-<setup>
-
-- `ai-sdlc/setup/tracker.md`
-
-</setup>
+- The first text of a criterion is in the oldest entry of the body history of the issue: `inputs/body-history.json`. An owner answer that keeps a criterion "as first written" means that text, not a later edit of the body. Quote it in the plan.

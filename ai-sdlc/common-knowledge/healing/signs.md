@@ -31,4 +31,4 @@ An unknown state:
 - An open PR has no issue.
 - A closed issue has an open PR.
 - An issue is in a state for which the route by state has no line.
-- A claim ref that the claim refs file sorts as ambiguous, with no claim marker of its state at all: a quarantined ref. Name it as a proposed repair. Only a person deletes it.
+- A claim ref with no claim marker of its state at all: a quarantined ref. Name it as a proposed repair. Only a person deletes it.

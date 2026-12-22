@@ -11,7 +11,7 @@
 
 ## Before each call
 
-- Before each call, read the breaker of its scope: <action>host-state:read-breaker</action>. This holds for every call: a read, a write, a beat and a run of the pick tool.
+- Before each call, read the breaker of its scope: <action>host-state:read-breaker</action>. This holds for every call: a read or a write.
 - The breaker is open and its cooldown has not ended: send no request of that scope. This is no attempt, and it does not count against a budget.
 - The breaker is open, and it shows no end of its cooldown yet: another run is between its open and its write of the end. Treat it as open for one minute, then read it again.
 - A call of another scope is not stopped. A run can use the form of an action in another scope while its own scope is open.
@@ -28,15 +28,14 @@
 
 - The close restores reads. It sends no write.
 - A write that waited during the cooldown is never sent again by itself. The run that holds it decides it again from fresh reads:
-  1. Verify your ownership of the item, as the rules of failed reads say.
-  2. A write of the class `ambiguous-write` verifies first: it reads whether the write took effect.
-  3. Only then send the write, as a new attempt of its operation.
-- A run that waited for the breaker and finds that its ownership is lost does not write. Its outcome is `ownership-lost`.
+  1. A write of the class `ambiguous-write` verifies first: it reads whether the write took effect.
+  2. Only then send the write, as a new attempt of its operation.
+- The runner also reads the owner of the item before such a write: `ze-factory/docs/runner/effects-and-writes.md`.
 
 ## Samples
 
 - Three runs get a 502 from the tracker REST scope within one second. The first opens the breaker until 10:05. The other two find it open and open nothing. One breaker is open.
-- At 10:05, two runs read the closed cooldown. One takes the probe, and the take of the other fails. The probe succeeds and closes the breaker. A run that held an unsent `GREEN READY` post reads its claim marker first, then checks the comments for its marker, and only then posts it.
+- At 10:05, two runs read the closed cooldown. One takes the probe, and the take of the other fails. The probe succeeds and closes the breaker. A run that held an unsent `GREEN READY` post checks the comments for its marker first, and only then posts it.
 
 <setup>
 

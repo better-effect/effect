@@ -16,7 +16,7 @@ Everything here is done once, not per run. `ai-sdlc/humans-readme/about.md` desc
   - Item: CI workflow (`.github/workflows/ci.yml`) on `pull_request` and `merge_group`, run as parallel jobs plus a final job named `CI`: `nx affected` over the gate targets with `--base=origin/main`, a step that fetches the clean-room reference at its pinned commit
   - State: running
 - **S-3**
-  - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check`. The merge lock `claim/merge-0` is retired
+  - Item: The merge queue on `main` (squash), with the `merge_group` workflow running the full `pnpm check`.
   - State: enabled
 
 Repository settings: only squash merging is allowed, auto-merge is allowed, head branches are deleted after merge. The process is written for that: a merge squashes the PR into one commit on `main`, and the RED and GREEN commits stay visible in the PR.

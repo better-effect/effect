@@ -19,7 +19,7 @@
 
 <then>
 
-- Next state: green. The author merges the main branch, runs the preflight and hands off.
+- Next state: green. The author merges the main branch and adds the push effect. The runner runs the preflight.
 - Go back to your task.
 
 </then>

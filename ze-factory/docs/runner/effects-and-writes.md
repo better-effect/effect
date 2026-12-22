@@ -7,7 +7,7 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The finish of a run is a list of steps in a fixed order. Each step reads its receipt first and skips when the receipt exists. So a second finish of the same run, for example after a crash of the runner, does each step at most once.
 
 1. Read the newest `claim` or `released` marker of the item, and skip a stray `released` marker. When it is not the claim of the run and no `released` marker with the run id exists, the outcome is `ownership-lost`.
-2. Run `telemetry:self-check` in the worktree of the run first, as the line after this list says: the check comes before the release, never after it. Then release, when the outcome releases. Skip when a `released` marker with the run id is on the item.
+2. Run the `self-check` of `ze-factory/docs/runner/telemetry-and-usage.md` in the worktree of the run first, as the line after this list says: the check comes before the release, never after it. Then release, when the outcome releases. Skip when a `released` marker with the run id is on the item.
 3. Remove the worktree, when the outcome removes it. Skip when `vcs:list-worktrees` does not list its path. Skip when `vcs:read-worktree-run` prints another run id. When it prints nothing, the worktree is the run's only when the state of the runner records that the run made it at that path. Skip as `ze-factory/docs/runner/worktrees.md` says for a process or uncommitted edits.
 4. Post the trace note with the run id and the outcome. Skip when a `trace` marker with the run id is on the item. The trace note is the last receipt: it proves that steps 2 and 3 are done.
 5. Free the slot. The harness of the run ended by its exit keys before step 3, as `ze-factory/docs/runner/sessions.md` says. When it did not end, the worktree stays and the slot needs a person.
@@ -62,11 +62,11 @@ Package: `ze-factory/domain/effects`. It does the result file, the effects, the 
 - The default postconditions of each row:
   - The event of the row is on the item once, after the claim marker of the run.
   - The issue holds exactly one stage label, the To state of the row. A row whose To is "closed" leaves no stage label, and the issue is closed.
-  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the claim refs file says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
+  - The run that held the claim posted a `released` marker with its run id and the reason of the row, and its claim ref is gone. A released ref that the run could not delete goes later, as the section "Sort a claim ref" of `ze-factory/docs/runner/claims.md` says for a released ref. A row of the sweep or of the question desk holds no claim and releases nothing.
 
 ## Transition rows: a row done again
 
-- A run that does a row again reads each postcondition first and skips each one that holds, as the section "Finish once" of `ai-sdlc/common-knowledge/claiming/runs-and-slots.md` says. When all hold, it reports the row complete and writes nothing.
+- A run that does a row again reads each postcondition first and skips each one that holds, as the section "Runs: finish once" above says. When all hold, it reports the row complete and writes nothing.
 
 ## The push of a result
 

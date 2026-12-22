@@ -13,7 +13,7 @@
 <do>
 
 - Add the effect `comment` with the marker <fact>tracker.markers:plan-gap</fact>: the files, and why the change needs them.
-- Keep the branch and the PR. Convert the PR to draft. When no PR is open, for example when RED stops before it opens the draft PR, open no PR: keep the branch when you pushed it, and name in the marker that no PR is open.
+- Keep the branch and the PR. Add the effect `convert-pr-to-draft`. When no PR is open, for example when RED stops before it opens the draft PR, open no PR: keep the branch when you pushed it, and name in the marker that no PR is open.
 - Add the effect `swap-state-label` from `green` to `plan`, with the row `green-plan-gap`. The outcome is `handed-off` with the release reason `handoff`.
 
 </do>

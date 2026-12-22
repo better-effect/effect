@@ -8,9 +8,9 @@
 
 <do>
 
-- Resolve each earlier thread whose fix is right.
-- Reopen each thread whose fix is wrong.
-- Dismiss each formal request for changes that names an older commit.
+- Add the effect `resolve-thread` for each earlier thread whose fix is right.
+- Add the effect `reopen-thread` for each thread whose fix is wrong.
+- Add the effect `dismiss-review` for each formal request for changes that names an older commit.
 
 </do>
 
