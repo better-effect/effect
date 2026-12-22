@@ -1,0 +1,74 @@
+import { describe, expect, it } from '@rstest/core';
+import { renderOrder } from '../src/work-order-text.ts';
+import { renderFollowUp } from '../src/follow-up-text.ts';
+import { sampleOrder } from '@better-effect/zf-testkit';
+
+const WORKTREE = {
+  path: '/main/.worktrees/x',
+  branch: null,
+  detached: true,
+  baseSha: 'b'.repeat(40),
+} as const;
+
+function textOf(patch: Parameters<typeof sampleOrder>[0]): string {
+  return renderOrder(sampleOrder(patch));
+}
+
+describe('the state texts of a work order: unit tests generated from this BDD description: Given a work order of a state, When it is rendered, Then the last answer line names the gates of a red or green state and the shared follow-up budget (WOA-01), a detached worktree is pushed only by an order that allows a push (WOA-02), an order with no PR in a state that expects one says so (WOA-03), the search request and the route line say what the tracker gave (WOA-04), a red order says what counts as a red failure (WOA-05), and a follow-up has a heading with its number (WOA-06)', () => {
+  it('[WOA-01] a red or green order names its gates and the follow-ups that they share, and another state names only the refused effect and the wrong file (valid)', () => {
+    const red = textOf({ state: 'red' });
+    expect(red).toContain(
+      'After your result the agent-director runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, preflight, red-lint-types. A failed gate, a refused effect or a wrong result file comes back to you as a follow-up. These share at most 3 follow-ups in one run.',
+    );
+    const green = textOf({ state: 'green' });
+    expect(green).toContain(
+      'runs the gates of green: clean-tree, has-commits, remote-moved, main-merge, frozen-paths',
+    );
+    const plan = textOf({ state: 'plan' });
+    expect(plan).toContain(
+      'A refused effect or a wrong result file comes back to you as a follow-up, at most 3 times in one run.',
+    );
+    expect(plan).not.toContain('runs the gates');
+  });
+
+  it('[WOA-02] a detached worktree is pushed by the agent-director only when the order allows a push (valid, invalid)', () => {
+    const write = textOf({ state: 'red', worktree: WORKTREE, allowedEffects: ['push', 'comment'] });
+    expect(write).toContain('detached (the agent-director pushes it to');
+    const review = textOf({ state: 'red-review', worktree: WORKTREE, allowedEffects: ['comment'] });
+    expect(review).toContain('detached; nothing in it is pushed');
+    expect(review).not.toContain('the agent-director pushes it');
+  });
+
+  it('[WOA-03] an order with no PR in red, green, code review or merge says that no PR exists yet, and plan does not (valid, invalid)', () => {
+    for (const state of ['red', 'green', 'code-review', 'merge'] as const) {
+      expect(textOf({ state, pull: null })).toContain('No PR exists for this item yet.');
+    }
+    expect(textOf({ state: 'plan', pull: null })).not.toContain('No PR exists');
+  });
+
+  it('[WOA-04] the search request names GitHub search words and the route line says that the agent-director chose it (valid)', () => {
+    const text = textOf({ state: 'plan' });
+    expect(text).toContain(
+      '`search` with `query` (GitHub search words, for example `is:pr head:issue-391`, at most 20 issues or PRs)',
+    );
+    expect(text).toContain(
+      'The agent-director chose this route line from the data of the tracker:',
+    );
+    expect(text).toContain('Start at the entry file.');
+  });
+
+  it('[WOA-05] a red order says that a RED failure is a failure inside a case that the change adds (valid)', () => {
+    expect(textOf({ state: 'red' })).toContain(
+      'The gate then needs at least one failure inside a test case that your change adds. A spec that does not load is refused. An old case that fails does not count.',
+    );
+  });
+
+  it('[WOA-06] a follow-up has the heading of its number (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 3, {
+      kind: 'refused',
+      lines: ['x'],
+      effectsDone: 0,
+    });
+    expect(text).toContain(`# Work order ${sampleOrder().runId}, follow-up 3`);
+  });
+});

@@ -159,7 +159,7 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         prepared: false,
       },
     });
-    expect(text).toContain('# Work order octo/mbp/mbp-worker-1@20261218T100000Z, round 2');
+    expect(text).toContain('# Work order octo/mbp/mbp-worker-1@20261218T100000Z, follow-up 2');
     expect(text).toContain('You asked for: issue 40, failed-log 5.');
     expect(text).toContain('- `/run/inputs/issue-40.md`: the issue 40');
     expect(text).toContain(

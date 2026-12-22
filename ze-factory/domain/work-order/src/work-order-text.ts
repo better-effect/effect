@@ -70,6 +70,15 @@ function resumedLines(order: WorkOrder): readonly string[] {
       ];
 }
 
+function pullLines(order: WorkOrder): readonly string[] {
+  const { pull } = order;
+  if (pull === null)
+    return NO_PR_STATES.includes(order.state) ? ['No PR exists for this item yet.'] : [];
+  return [
+    `The PR is #${String(pull.number)} on \`${pull.branch}\`, head \`${pull.headSha}\`, ${pull.draft ? 'a draft' : 'ready for review'}.`,
+  ];
+}
+
 function whereLines(order: WorkOrder): readonly string[] {
   const { worktree, pull } = order;
   const lines: string[] = ['## Where you work', ''];
@@ -84,24 +93,36 @@ function whereLines(order: WorkOrder): readonly string[] {
     );
   } else {
     const target = pull?.branch ?? `issue-${String(order.issue.number)}`;
-    const where =
-      worktree.branch === null
-        ? `detached (the agent-director pushes it to \`${target}\`)`
-        : `on the branch \`${worktree.branch}\``;
+    const pushes = order.allowedEffects.includes('push');
+    const detached = pushes
+      ? `detached (the agent-director pushes it to \`${target}\`)`
+      : 'detached; nothing in it is pushed';
+    const where = worktree.branch === null ? detached : `on the branch \`${worktree.branch}\``;
     lines.push(
       `Your worktree is \`${worktree.path}\`, ${where}, at \`${worktree.baseSha}\`. It is installed and built, and its hooks are installed.`,
       ...resumedLines(order),
     );
   }
-  if (pull !== null) {
-    lines.push(
-      `The PR is #${String(pull.number)} on \`${pull.branch}\`, head \`${pull.headSha}\`, ${pull.draft ? 'a draft' : 'ready for review'}.`,
-    );
-  }
+  lines.push(...pullLines(order));
   lines.push(
     `The run folder is \`${order.runDir}\`. Write each body of an effect into \`${order.runDir}/bodies/\`.`,
   );
   return lines;
+}
+
+const NO_PR_STATES: readonly string[] = Object.freeze(['red', 'green', 'code-review', 'merge']);
+const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  red: 'clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, preflight, red-lint-types',
+  green:
+    'clean-tree, has-commits, remote-moved, main-merge, frozen-paths, clean-room, vocabulary, preflight',
+});
+
+function followUpLine(order: WorkOrder): string {
+  const max = String(order.limits.gateRounds);
+  const names = GATE_NAMES[order.state];
+  return names === undefined
+    ? `- A refused effect or a wrong result file comes back to you as a follow-up, at most ${max} times in one run.`
+    : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate, a refused effect or a wrong result file comes back to you as a follow-up. These share at most ${max} follow-ups in one run.`;
 }
 
 function factLines(order: WorkOrder): readonly string[] {
@@ -190,7 +211,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...threadLines(order),
     ...directorLines(order),
     ...bodyLines(),
-    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\`; \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
+    `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
     '- `trace.read`: each process file that you read, in order. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
   ];
   if (order.state !== 'decide') {
@@ -199,16 +220,16 @@ function answerLines(order: WorkOrder): readonly string[] {
     );
   }
   if (order.state === 'red') {
-    lines.push('- `expectedRedFailures`: true when your tests fail on purpose.');
+    lines.push(
+      '- `expectedRedFailures`: true when your new cases fail on purpose. The gate then needs at least one failure inside a test case that your change adds. A spec that does not load is refused. An old case that fails does not count.',
+    );
   }
   if (order.state === 'decide') {
     lines.push(
       `- Your first result has the outcome \`needs-input\` and exactly: one \`comment\` with the marker \`pick\`, one \`add-label\` \`picked-by:${order.vendor}\`, one request \`issue ${String(order.issue.number)}\`. The agent-director posts your pick, then gives you the comments of the issue. Your second result ends the run.`,
     );
   }
-  lines.push(
-    `- After your result the agent-director runs the gates. A failed gate comes back to you as a follow-up, at most ${String(order.limits.gateRounds)} times.`,
-  );
+  lines.push(followUpLine(order));
   return lines;
 }
 
@@ -222,7 +243,7 @@ export function renderOrder(order: WorkOrder): string {
       '## What you do',
       '',
       `Read \`${order.mainClone}/${order.entry.path}\` and follow it from there.`,
-      `The agent-director already took these lines with the data of the tracker: ${oneLine(order.entry.line)}.`,
+      `The agent-director chose this route line from the data of the tracker: ${oneLine(order.entry.line)}. Start at the entry file.`,
       '',
       ...factLines(order),
     ],

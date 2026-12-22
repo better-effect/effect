@@ -106,7 +106,7 @@ function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
 export function renderFollowUp(order: WorkOrder, k: number, cause: FollowUpCause): string {
   const part = partOf(order, cause);
   return `${[
-    `# Work order ${order.runId}, round ${String(k)}`,
+    `# Work order ${order.runId}, follow-up ${String(k)}`,
     '',
     ...part,
     '',
