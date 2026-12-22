@@ -703,6 +703,9 @@ importers:
       '@better-effect/lint':
         specifier: workspace:*
         version: link:../../lint
+      '@better-effect/tools-check-boundaries':
+        specifier: workspace:*
+        version: link:../check-boundaries
       '@better-effect/tools-hooks':
         specifier: workspace:*
         version: link:../hooks
