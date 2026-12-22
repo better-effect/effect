@@ -26,7 +26,7 @@ import type { HeavyQueue } from '@better-effect/zf-heavy-queue';
 import type { Exec } from '@better-effect/zf-ports';
 import type { SessionHost } from '@better-effect/zf-session-host-contract';
 import type { EndOutcome } from '@better-effect/zf-sessions';
-import type { BeatHandle, Claimed } from '@better-effect/zf-claims';
+import type { BeatHandle, Claimed, ContinueResult } from '@better-effect/zf-claims';
 import type { RunSummary } from './steps.ts';
 
 export interface UsageInput {
@@ -96,7 +96,7 @@ export interface FinishDeps extends Omit<EffectDeps, 'release' | 'beatNow'> {
   readonly usageUnknown: Set<string>;
   readonly stopping: () => boolean;
   readonly pricesChecked: string;
-  readonly continuePaused: (slot: string) => Op<Claimed, StateError>;
+  readonly continuePaused: (slot: string) => Op<ContinueResult, StateError>;
   readonly endSession: (slot: string, transcript: string) => Op<EndOutcome, StateError>;
   readonly readText: (file: string) => Op<string | undefined, StateError>;
   readonly exists: (file: string) => Op<boolean>;

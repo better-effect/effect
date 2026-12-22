@@ -40,6 +40,7 @@ import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
+import type { ContinueResult } from '@better-effect/zf-claims';
 import { memoryPassStore } from '@better-effect/zf-gates';
 import type { GatePass, GatePassStore } from '@better-effect/zf-gates';
 import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
@@ -72,6 +73,7 @@ export interface FinishSeed extends BenchSeed {
   readonly texts?: Readonly<Record<string, string>>;
   readonly patchText?: string;
   readonly pausedRounds?: number;
+  readonly continued?: ContinueResult;
 }
 
 export interface FinishBench extends Omit<Bench, 'deps'> {
@@ -244,7 +246,8 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     usageUnknown,
     stopping: () => flags.stopping,
     pricesChecked: SAMPLE_PRICE_DATE,
-    continuePaused: () => async () => Promise.resolve(ok(sampleClaimed())),
+    continuePaused: () => async () =>
+      Promise.resolve(ok(seed.continued ?? { kind: 'continued', claimed: sampleClaimed() })),
     endSession: (slot, transcript) => {
       timeline.push('endSession');
       ended.push({ slot, transcript });

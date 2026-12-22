@@ -195,10 +195,24 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
 
 function continued(c: CloseInput, held: Held): Op<FinishResult, StateError> {
   return op<{ errors: StateError }>('finish-continue')(async (ctx) => {
-    const claimed = await ctx.use(c.d.continuePaused(c.slot));
+    const result = await ctx.use(c.d.continuePaused(c.slot));
+    if (result.kind === 'refused') {
+      if (result.held === 'new-claim') return { kind: 'no-run' };
+      return ctx.use(
+        close({
+          ...c,
+          ending: endingOf({
+            outcome: 'failed',
+            releaseReason: 'stopped',
+            cause: `continue-refused: ${result.why}`,
+            keepWorktree: true,
+          }),
+        }),
+      );
+    }
     return {
       kind: 'continued',
-      claimed,
+      claimed: result.claimed,
       summary: {
         slot: c.slot,
         issue: held.run.issue,

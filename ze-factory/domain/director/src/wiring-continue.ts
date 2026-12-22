@@ -1,9 +1,9 @@
 import { op } from '@better-effect/kernel';
-import { continueRun, refusal } from '@better-effect/zf-claims';
+import { continueOutcome } from '@better-effect/zf-claims';
 import type { FinishDeps } from './finish-types.ts';
 import type { WiringContext } from './loop-context.ts';
 import type { RunRecord, SlotRecord, WorkState, StateError } from '@better-effect/zf-model';
-import type { Claimed } from '@better-effect/zf-claims';
+import type { ContinueResult } from '@better-effect/zf-claims';
 import { claimPortsOf, recordOf } from './wiring-deps.ts';
 
 interface Continuable {
@@ -23,9 +23,11 @@ function continuable(c: WiringContext, slot: string): Continuable | undefined {
 
 export function continueOf(c: WiringContext): FinishDeps['continuePaused'] {
   return (slot) =>
-    op<{ errors: StateError }>('wiring-continue-paused')(async (ctx): Promise<Claimed> => {
+    op<{ errors: StateError }>('wiring-continue-paused')(async (ctx): Promise<ContinueResult> => {
       const found = continuable(c, slot);
-      if (found === undefined) return ctx.fail(refusal(slot, 'no run'));
-      return ctx.use(continueRun(claimPortsOf(c), { ...found, policy: c.plan.vendorPolicy }));
+      if (found === undefined) {
+        return { kind: 'refused', why: 'no run', held: 'paused-run', side: 'director' };
+      }
+      return ctx.use(continueOutcome(claimPortsOf(c), { ...found, policy: c.plan.vendorPolicy }));
     });
 }
