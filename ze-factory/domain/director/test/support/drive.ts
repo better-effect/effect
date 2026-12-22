@@ -101,6 +101,8 @@ export const WATCH_MEMORY: WatchMemory = Object.freeze({
   providerSaid: undefined,
   missedTicks: 0,
   transcriptLines: undefined,
+  providerSince: undefined,
+  tickAt: undefined,
 });
 
 export function endsOnce(): Steps['watchSlot'] {
