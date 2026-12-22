@@ -272,7 +272,7 @@ export function fakeGit(seed: GitSeed = {}): FakeGit {
       inv('configFindings', [cwd], () => ok(seed.configFindings?.[cwd] ?? [])),
     pushSha: (push) =>
       inv('pushSha', [{ ...push }], () => {
-        shaPushes.push({ sha: push.sha, branch: push.branch });
+        shaPushes.push({ ...push });
         remote.set(push.branch, push.sha);
         return done;
       }),

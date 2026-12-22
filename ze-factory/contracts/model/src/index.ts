@@ -26,7 +26,10 @@ export {
   directorExpired,
   directorFailuresAfter,
   isDirectorSideCause,
+  isRunnerFaultCause,
+  isRunnerFaultMessage,
   isTransientCause,
+  RUNNER_FAULT_CLASS,
   skipWhyOf,
   failureExpired,
 } from './director-fault.ts';

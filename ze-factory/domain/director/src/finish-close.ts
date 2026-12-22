@@ -1,6 +1,12 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { attempt, isoOf, RUN_FILES } from '@better-effect/zf-model';
+import {
+  attempt,
+  isoOf,
+  isRunnerFaultCause,
+  RUN_FILES,
+  RUNNER_FAULT_CLASS,
+} from '@better-effect/zf-model';
 import type { StateError, FailureClass, Usage } from '@better-effect/zf-model';
 import { endingOf, heldOf, patchRun } from './finish-common.ts';
 import type { Held } from './finish-common.ts';
@@ -12,11 +18,15 @@ import { afterRun, WORKTREE_OF } from './finish-state.ts';
 import type { WorktreeMode } from './finish-state.ts';
 import { postTrace } from './finish-post.ts';
 import type { CloseInput, FinishDeps, FinishResult } from './finish-types.ts';
-import { endedText, roomPathOf, slotRoomPathOf } from '@better-effect/zf-worktrees';
-import { endScratches, removeWorktree } from './finish-worktree.ts';
+import { endedText, roomPathOf, slotRoomPathOf, unpushedCount } from '@better-effect/zf-worktrees';
+import { branchOf, endScratches, removeWorktree } from './finish-worktree.ts';
 import type { WorktreeEnd } from './finish-worktree.ts';
 
 const FATAL: readonly FailureClass[] = Object.freeze(['credentials-lost', 'permission-denied']);
+
+function fatalOf(cause: string | undefined): FailureClass | typeof RUNNER_FAULT_CLASS | undefined {
+  return isRunnerFaultCause(cause) ? RUNNER_FAULT_CLASS : FATAL.find((cls) => cls === cause);
+}
 const START_STAMP = Object.freeze(/@(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/u);
 
 function startOf(run: string, fallback: number): number {
@@ -38,10 +48,10 @@ function unpushedOf(d: FinishDeps, held: Held): Op<number> {
     const path = held.run.worktree?.path;
     if (path === undefined) return 0;
     const head = await ctx.use(attempt(d.git.head(path)));
-    const remote = await ctx.use(attempt(d.git.remoteHead(`issue-${String(held.run.issue)}`)));
-    const count = await ctx.use(attempt(d.git.countCommits(path, 'origin/main..HEAD')));
+    const remote = await ctx.use(attempt(d.git.remoteHead(branchOf(held.run))));
+    const count = await ctx.use(unpushedCount(d.git, { path, branch: branchOf(held.run) }));
     const same = head.kind === 'ok' && remote.kind === 'ok' && head.value === remote.value;
-    return count.kind === 'ok' && !same ? count.value : 0;
+    return count.ok && !same ? count.count : 0;
   });
 }
 
@@ -177,7 +187,7 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
       c.slot,
       `#${String(held.run.issue)} ${held.run.state}  ${ending.outcome}  ${String(minutes)}m  ${String(usage.tokens)} tokens`,
     );
-    const fatal = FATAL.find((cls) => cls === ending.cause);
+    const fatal = fatalOf(ending.cause);
     return {
       kind: 'finished',
       summary: {

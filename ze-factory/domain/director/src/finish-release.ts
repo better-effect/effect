@@ -28,6 +28,7 @@ export type SelfCheck =
 const SELF_CHECK_NOT_CLEAN = 1;
 const SELF_ARG = '--self';
 const TRACKED_ARG = '--tracked-only';
+const MAIN_CLONE_ARG = '--main-clone';
 const SOURCE_CONDITION = '--conditions=@better-effect/source';
 const NOT_READY: readonly string[] = Object.freeze(['not-clean', 'could-not-run']);
 const CLEAN_REASONS: readonly ReleaseReason[] = Object.freeze(['done', 'handoff']);
@@ -51,7 +52,7 @@ export function isReviewStage(state: string): boolean {
 function selfCommand(d: FinishDeps, run: RunRecord): readonly string[] {
   const [program = 'node', ...rest] = d.selfCheckCommand;
   const tracked = isReviewStage(run.state) ? [TRACKED_ARG] : [];
-  return [program, SOURCE_CONDITION, ...rest, SELF_ARG, ...tracked];
+  return [program, SOURCE_CONDITION, ...rest, SELF_ARG, ...tracked, MAIN_CLONE_ARG, d.mainClone];
 }
 
 function countOf(pattern: RegExp, lines: readonly string[]): number | undefined {

@@ -41,4 +41,49 @@ describe('push failure classes: unit tests generated from this BDD description: 
     fetchFirst.git.failNext('pushSha', FETCH_FIRST);
     expect(await runBench(fetchFirst)).toMatchObject({ kind: 'failed', cause: 'stale' });
   });
+
+  it('[PSH-05] a push of an adopted branch names the branch of the run record and says that it is the adopted one (valid)', async () => {
+    const bench = seedBench({
+      state: 'green',
+      effects: [{ kind: 'push' }],
+      run: { targetBranch: 'feature/adopted' },
+    });
+    const end = await runBench(bench);
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(bench.git.shaPushes).toMatchObject([
+      { branch: 'feature/adopted', adopted: 'feature/adopted' },
+    ]);
+  });
+
+  it('[PSH-06] a push of an issue branch names no adopted branch (valid)', async () => {
+    const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
+    await runBench(bench);
+    expect(bench.git.shaPushes).toHaveLength(1);
+    expect(bench.git.shaPushes[0]?.adopted).toBeUndefined();
+  });
+
+  it('[PSH-07] a push that landed and failed only to update the tracking ref counts as pushed and is not sent again (exceptional)', async () => {
+    const bench = seedBench({
+      state: 'green',
+      effects: [{ kind: 'push' }],
+      git: { remote: { 'issue-3562': 'e'.repeat(40) } },
+    });
+    bench.git.failNext('pushSha', 'update-ref failed', 'push-tracking-failed');
+    const end = await runBench(bench);
+    expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
+    expect(bench.git.calls.filter((call) => call.method === 'pushSha')).toHaveLength(1);
+  });
+
+  it('[PSH-08] a refused config of the main clone or a refused remote url is a defect of the runner: failed with the defect cause, one try, no retry (invalid)', async () => {
+    for (const message of [
+      'git-config-refused: main-clone: credential.helper',
+      'remote-refused-url: https://example.com/x.git',
+    ]) {
+      const bench = pushBench();
+      bench.git.failNext('pushSha', 'x', message);
+      const end = await runBench(bench);
+      expect(end).toMatchObject({ kind: 'failed', cause: `defect: ${message}` });
+      expect(bench.git.calls.filter((call) => call.method === 'pushSha')).toHaveLength(1);
+    }
+  });
 });

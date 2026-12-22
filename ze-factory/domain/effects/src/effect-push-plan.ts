@@ -17,8 +17,12 @@ export function headReceipt(d: EffectDeps, i: EffectInput): Op<Receipt> {
   });
 }
 
+export function pushBranchOf(i: Pick<EffectInput, 'run' | 'order'>): string {
+  return i.run.targetBranch ?? i.order.worktree?.branch ?? '';
+}
+
 function unfitProblem(d: EffectDeps, i: EffectInput, g: Gathered): Refusal | undefined {
-  const branch = i.order.worktree?.branch ?? '';
+  const branch = pushBranchOf(i);
   const pull = g.snapshot.pull;
   if (branch === '' || (pull !== undefined && pull.headRepository !== d.repository)) {
     return {

@@ -6,6 +6,7 @@ import { allowedEffectsOf } from '@better-effect/zf-effects';
 import {
   SAMPLE_AGENT,
   SAMPLE_ISSUE,
+  SAMPLE_MAIN_CLONE,
   SAMPLE_RUN_DIR,
   SAMPLE_SHA,
   sampleOrder,
@@ -183,7 +184,7 @@ describe('finish clean before the first effect: unit tests generated from this B
   it('[FCB-04] the self-check of a review stage counts tracked changes only, and the one of an author stage counts all files (valid)', async () => {
     const reviewer = await finished(reviewerSeed());
     const author = await finished(authorSeed());
-    expect(selfCalls(reviewer.bench)[0]?.at(-1)).toBe('--tracked-only');
+    expect(selfCalls(reviewer.bench)[0]).toContain('--tracked-only');
     expect(selfCalls(author.bench).every((args) => !args.includes('--tracked-only'))).toBe(true);
   });
 
@@ -233,5 +234,19 @@ describe('finish clean before the first effect: unit tests generated from this B
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished' });
     expect(bench.tracker.labelsOf(ISSUE)).toStrictEqual(['stage:plan']);
+  });
+
+  it('[FCB-10] every self-check call names the main clone, after the self flag, for a review stage and an author stage (valid)', async () => {
+    const reviewer = await finished(reviewerSeed());
+    const author = await finished(authorSeed());
+    for (const bench of [reviewer.bench, author.bench]) {
+      const calls = selfCalls(bench);
+      expect(calls.length).toBeGreaterThan(0);
+      for (const args of calls) {
+        const at = args.indexOf('--main-clone');
+        expect(at).toBeGreaterThan(args.indexOf('--self'));
+        expect(args[at + 1]).toBe(SAMPLE_MAIN_CLONE);
+      }
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { NO_STOP } from './loop-context.ts';
 import { stopOrderOf } from '@better-effect/zf-process-rules';
-import { isoOf, startedAtOf } from '@better-effect/zf-model';
+import { isoOf, RUNNER_FAULT_CLASS, startedAtOf } from '@better-effect/zf-model';
 import type {
   DirectorState,
   EndReason,
@@ -27,6 +27,7 @@ export const SLOT_FAILED_LIMIT = 3;
 export const FATAL_CLASSES: readonly string[] = Object.freeze([
   'credentials-lost',
   'permission-denied',
+  RUNNER_FAULT_CLASS,
 ]);
 export { STOP_CAUSE } from '@better-effect/zf-model';
 

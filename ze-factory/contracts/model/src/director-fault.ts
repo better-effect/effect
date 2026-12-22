@@ -51,6 +51,22 @@ export const DIRECTOR_SIDE_PREFIXES: readonly string[] = Object.freeze([
   'gate-failed: gate-output:',
 ]);
 
+export const RUNNER_FAULT_WORDS: readonly string[] = Object.freeze([
+  'git-config-refused: main-clone:',
+  'remote-refused-url:',
+]);
+export const RUNNER_FAULT_CLASS = 'runner-fault';
+
+export function isRunnerFaultMessage(message: string): boolean {
+  return RUNNER_FAULT_WORDS.some((word) => message.startsWith(word));
+}
+
+export function isRunnerFaultCause(cause: string | undefined): boolean {
+  return (
+    cause !== undefined && cause.startsWith('defect: ') && isRunnerFaultMessage(cause.slice(8))
+  );
+}
+
 export function isDirectorSideCause(cause: string | undefined): boolean {
   if (cause === undefined) return false;
   return (

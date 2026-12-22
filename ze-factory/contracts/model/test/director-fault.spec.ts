@@ -12,6 +12,8 @@ import {
   directorFailuresAfter,
   isDirectorSideCause,
   isDirectorState,
+  isRunnerFaultCause,
+  isRunnerFaultMessage,
   isTransientCause,
   TRANSIENT_CAUSES,
   TRANSIENT_PREFIXES,
@@ -455,5 +457,17 @@ describe('clamp of the cooldowns: unit tests generated from this BDD description
       director,
       running,
     ]);
+  });
+
+  it('[ADDF-42] a runner fault is a main clone config refusal or a remote url refusal, as a message or as a defect cause, and no other text (valid, invalid, exceptional)', () => {
+    expect(isRunnerFaultMessage('git-config-refused: main-clone: credential.helper')).toBe(true);
+    expect(isRunnerFaultMessage('remote-refused-url: https://example.com/x.git')).toBe(true);
+    expect(isRunnerFaultMessage('git-config-refused: worktree core.fsmonitor in /wt')).toBe(false);
+    expect(isRunnerFaultMessage('push-failed')).toBe(false);
+    expect(isRunnerFaultCause('defect: remote-refused-url: https://example.com/x.git')).toBe(true);
+    expect(isRunnerFaultCause('defect: git-config-refused: main-clone: include.path')).toBe(true);
+    expect(isRunnerFaultCause('remote-refused-url: https://example.com/x.git')).toBe(false);
+    expect(isRunnerFaultCause('defect: push-input-invalid')).toBe(false);
+    expect(isRunnerFaultCause(undefined)).toBe(false);
   });
 });

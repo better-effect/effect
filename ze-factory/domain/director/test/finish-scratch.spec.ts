@@ -293,24 +293,46 @@ describe('finish scratch worktrees: unit tests generated from this BDD descripti
     const pushed = await finished(
       dirtySeed(
         { ...ahead, statuses: {}, remote: { 'topic-9': DETACHED.head } },
-        { run: { worktree: tree } },
+        { run: { worktree: tree, targetBranch: 'topic-9' } },
       ),
     );
     expect(removals(pushed)).toContainEqual([SCRATCH, false]);
     const apart = await finished(
       dirtySeed(
         { ...ahead, statuses: {}, remote: { 'topic-9': 'c'.repeat(40) } },
-        { run: { worktree: tree } },
+        { run: { worktree: tree, targetBranch: 'topic-9' } },
       ),
     );
     expect(removals(apart).some((args) => args[0] === SCRATCH)).toBe(false);
     const named = await finished(
       dirtySeed(
         { ...ahead, statuses: {}, remote: { 'issue-3562': DETACHED.head } },
-        { run: { worktree: tree } },
+        { run: { worktree: tree, targetBranch: 'topic-9' } },
       ),
     );
     expect(removals(named).some((args) => args[0] === SCRATCH)).toBe(false);
+  });
+
+  it('[FIN-103] a scratch whose head is at an old head of a remote branch that moved ahead has no unpushed commit and is removed, because the count runs against the tracking ref of the branch (valid)', async () => {
+    const tree = {
+      path: WORKTREE,
+      name: 'topic-9',
+      branch: 'topic-9',
+      detached: false,
+      scratch: false,
+      madeByThisRun: true,
+    };
+    const moved = await finished(
+      dirtySeed(
+        {
+          statuses: {},
+          ranges: { [`${SCRATCH} origin/main..HEAD`]: 2, [`${SCRATCH} origin/topic-9..HEAD`]: 0 },
+          remote: { 'topic-9': 'c'.repeat(40), 'refs/remotes/origin/topic-9': DETACHED.head },
+        },
+        { run: { worktree: tree, targetBranch: 'topic-9' } },
+      ),
+    );
+    expect(removals(moved)).toContainEqual([SCRATCH, false]);
   });
 
   it('[FSW-01] lines that a model appends to scratch-worktrees.jsonl never make another worktree a scratch: a path outside the scratch root, the main clone, a path with .., broken lines and a path that is no text are ignored, and the real scratch is still saved (exceptional)', async () => {

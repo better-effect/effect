@@ -4,13 +4,20 @@ import { attempt, GitError } from '@better-effect/zf-model';
 import type { Out } from './effect-kinds.ts';
 import type { Receipt } from '@better-effect/zf-state';
 import type { WriteJob } from './effect-types.ts';
-import { defectOf, isGitWord } from './git-words.ts';
+import { pushBranchOf } from './effect-push-plan.ts';
+import { defectOf, isGitWord, TRACKING_WORD } from './git-words.ts';
 
 const MOVED = Object.freeze(/^! \[rejected\].*\((non-fast-forward|fetch first)\)/mu);
 const REFUSED = Object.freeze(/^! \[remote rejected\]/mu);
 
+const ISSUE_BRANCH = Object.freeze(/^issue-[0-9]+$/u);
+
 export function branchOf(job: Pick<WriteJob, 'i'>): string {
-  return job.i.order.worktree?.branch ?? '';
+  return pushBranchOf(job.i);
+}
+
+function adoptedOf(branch: string): { readonly adopted?: string } {
+  return branch === '' || ISSUE_BRANCH.test(branch) ? {} : { adopted: branch };
 }
 
 function remoteIs(job: WriteJob, wt: string): Op<boolean> {
@@ -31,10 +38,23 @@ function pushOnce(job: WriteJob): Op<void, GitError> {
       return ctx.fail(new GitError({ message: 'defect: push-not-gated', args: [], stderr: '' }));
     });
   }
-  return job.d.git.pushSha({ sha: plan.sha, branch: branchOf(job) });
+  const branch = branchOf(job);
+  return job.d.git.pushSha({ sha: plan.sha, branch, ...adoptedOf(branch) });
 }
 
-type Pushed = { readonly kind: 'ok' } | { readonly kind: 'failed'; readonly error: GitError };
+type Pushed =
+  | { readonly kind: 'ok' }
+  | { readonly kind: 'landed' }
+  | { readonly kind: 'failed'; readonly error: GitError };
+
+function pushedOf(
+  tried: { readonly kind: 'ok' } | { readonly kind: 'failed'; readonly error: GitError },
+): Pushed {
+  if (tried.kind === 'ok') return { kind: 'ok' };
+  return tried.error.message === TRACKING_WORD
+    ? { kind: 'landed' }
+    : { kind: 'failed', error: tried.error };
+}
 
 function worktreeOf(job: WriteJob): string {
   return job.i.run.worktree?.path ?? job.i.order.worktree?.path ?? '';
@@ -42,8 +62,7 @@ function worktreeOf(job: WriteJob): string {
 
 function firstPush(job: WriteJob): Op<Pushed> {
   return op('push-first')(async (ctx) => {
-    const tried = await ctx.use(attempt(pushOnce(job)));
-    return tried.kind === 'ok' ? { kind: 'ok' } : { kind: 'failed', error: tried.error };
+    return pushedOf(await ctx.use(attempt(pushOnce(job))));
   });
 }
 
@@ -62,16 +81,15 @@ function afterFailure(job: WriteJob, wt: string, error: GitError): Op<Pushed> {
     if (await ctx.use(remoteIs(job, wt))) return { kind: 'ok' };
     const named = namedFailure(error);
     if (named !== undefined) return { kind: 'failed', error: named };
-    const again = await ctx.use(attempt(pushOnce(job)));
-    return again.kind === 'ok' ? { kind: 'ok' } : { kind: 'failed', error: again.error };
+    return pushedOf(await ctx.use(attempt(pushOnce(job))));
   });
 }
 
 function confirmed(job: WriteJob, wt: string): Op<Pushed> {
   return op('push-confirmed')(async (ctx) => {
     if (await ctx.use(remoteIs(job, wt))) return { kind: 'ok' };
-    const again = await ctx.use(attempt(pushOnce(job)));
-    if (again.kind === 'failed') return { kind: 'failed', error: again.error };
+    const again = pushedOf(await ctx.use(attempt(pushOnce(job))));
+    if (again.kind !== 'ok') return again;
     return (await ctx.use(remoteIs(job, wt)))
       ? { kind: 'ok' }
       : {
@@ -85,6 +103,11 @@ function confirmed(job: WriteJob, wt: string): Op<Pushed> {
   });
 }
 
+function settledOf(job: WriteJob, wt: string, first: Pushed): Op<Pushed> {
+  if (first.kind === 'landed') return op('push-landed')(async () => Promise.resolve(first));
+  return first.kind === 'ok' ? confirmed(job, wt) : afterFailure(job, wt, first.error);
+}
+
 export function pushWrite(job: WriteJob): Out {
   return op<{ errors: GitError }>('write-push')(async (ctx) => {
     const wt = worktreeOf(job);
@@ -94,13 +117,10 @@ export function pushWrite(job: WriteJob): Out {
       );
     }
     const first = await ctx.use(firstPush(job));
-    const settled =
-      first.kind === 'ok'
-        ? await ctx.use(confirmed(job, wt))
-        : await ctx.use(afterFailure(job, wt, first.error));
-    return settled.kind === 'ok'
-      ? { head: await ctx.use(headOf(job, wt)) }
-      : ctx.fail(settled.error);
+    const settled = await ctx.use(settledOf(job, wt, first));
+    return settled.kind === 'failed'
+      ? ctx.fail(settled.error)
+      : { head: await ctx.use(headOf(job, wt)) };
   });
 }
 

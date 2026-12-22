@@ -14,6 +14,7 @@ import type {
   DeniedVariables,
   Command,
   FailureClass,
+  RUNNER_FAULT_CLASS,
   Outcome,
   ReleaseReason,
   SerialLock,
@@ -60,7 +61,7 @@ export type FinishResult =
       readonly kind: 'finished';
       readonly summary: RunSummary;
       readonly runDir: string;
-      readonly fatal: FailureClass | undefined;
+      readonly fatal: FailureClass | typeof RUNNER_FAULT_CLASS | undefined;
     }
   | { readonly kind: 'follow-up'; readonly followUp: FollowUp }
   | {

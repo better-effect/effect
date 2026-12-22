@@ -18,6 +18,7 @@ import {
   saveThenRemoveScratch,
   scratchRootOf,
   stopBuildDaemons,
+  unpushedCount,
   workIgnored,
 } from '@better-effect/zf-worktrees';
 import type { WorktreeMode } from './finish-state.ts';
@@ -26,8 +27,8 @@ export type WorktreeEnd =
   | { readonly path: string; readonly kind: 'removed' | 'gone' }
   | { readonly path: string; readonly kind: 'kept'; readonly why: string };
 
-function branchOf(run: RunRecord): string {
-  return run.worktree?.branch ?? `issue-${String(run.issue)}`;
+export function branchOf(run: RunRecord): string {
+  return run.targetBranch ?? run.worktree?.branch ?? `issue-${String(run.issue)}`;
 }
 
 function pathsOf(d: FinishDeps, run: RunRecord, listed: readonly string[]): readonly string[] {
@@ -52,11 +53,11 @@ function unpushedReason(d: FinishDeps, run: RunRecord, path: string): Op<string 
   return op('worktree-unpushed-reason')(async (ctx) => {
     const head = await ctx.use(attempt(d.git.head(path)));
     const remote = await ctx.use(attempt(d.git.remoteHead(branchOf(run))));
-    const commits = await ctx.use(attempt(d.git.countCommits(path, 'origin/main..HEAD')));
-    if (head.kind !== 'ok' || remote.kind !== 'ok' || commits.kind !== 'ok') {
+    const commits = await ctx.use(unpushedCount(d.git, { path, branch: branchOf(run) }));
+    if (head.kind !== 'ok' || remote.kind !== 'ok' || !commits.ok) {
       return 'the commits could not be counted';
     }
-    return commits.value > 0 && remote.value !== head.value ? 'commits are not pushed' : undefined;
+    return commits.count > 0 && remote.value !== head.value ? 'commits are not pushed' : undefined;
   });
 }
 
