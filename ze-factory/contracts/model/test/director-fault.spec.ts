@@ -352,10 +352,17 @@ describe('transient causes: unit tests generated from this BDD description: Give
       'stale',
       'provider-wait',
     ]);
-    expect(TRANSIENT_PREFIXES).toEqual(['ownership-unknown', 'continue-refused']);
+    expect(TRANSIENT_PREFIXES).toEqual(['ownership-unknown', 'continue-refused', 'environment:']);
     for (const cause of TRANSIENT_CAUSES) expect(isTransientCause(cause)).toBe(true);
     expect(isTransientCause('ownership-unknown: outage')).toBe(true);
     expect(isTransientCause('continue-refused: no run')).toBe(true);
+  });
+
+  it('[ADDF-36] a cause that starts with environment: is transient and is no cause of the agent-director, and a cause that only contains the word is neither (valid, invalid)', () => {
+    expect(isTransientCause('environment: EPERM on ::1:3000')).toBe(true);
+    expect(isDirectorSideCause('environment: EPERM on ::1:3000')).toBe(false);
+    expect(isTransientCause('environmental problem')).toBe(false);
+    expect(isTransientCause('see environment: x')).toBe(false);
   });
 
   it('[ADDF-34] isTransientCause is false for gate-tool-fault, a model cause, an empty text and undefined (invalid)', () => {

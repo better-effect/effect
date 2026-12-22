@@ -149,6 +149,10 @@ describe('the gate stage: unit tests generated from this BDD description: Given 
     expect(bench.exec.calls.some((call) => call.args[0] === 'preflight')).toBe(false);
     expect(bench.followUps).toStrictEqual([]);
     expect(bench.git.calls.map((call) => call.method)).not.toContain('pushSha');
+    expect(bench.tracker.commentsOf(SAMPLE_ISSUE).map((comment) => comment.body)).toContainEqual(
+      expect.stringContaining('QUESTION: the gate preflight fails'),
+    );
+    expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('wait:owner');
   });
 
   it('[GST-07] the same blocked result with the kept push is refused at the intake with one clear follow-up, and no gate starts (invalid)', async () => {

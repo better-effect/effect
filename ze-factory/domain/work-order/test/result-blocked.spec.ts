@@ -16,7 +16,7 @@ function blocked(effects: readonly ResultEffect[], outcome: ResultFile['outcome'
   });
 }
 
-describe('blocked result: unit tests generated from this BDD description. Given a result with the outcome blocked, When it holds no add-dependency, no add-label of wait:owner and no question comment, Then the runner refuses it and names the three ways to record the blocker; each of the three records passes; another outcome is not checked.', () => {
+describe('blocked result: unit tests generated from this BDD description. Given a result with the outcome blocked, When it holds no add-dependency, no add-label of wait:owner and no question comment, Then the runner refuses it and names the three ways to record the blocker; each of the three records passes; a blocked result whose cause starts with environment: needs no record, and a cause that only mentions the word still does; another outcome is not checked.', () => {
   it('[BLK-01] blocked with no effect is refused (invalid)', () => {
     expect(blockedProblems(blocked([]))).toStrictEqual([
       { path: '/effects', message: NEEDS_RECORD },
@@ -52,5 +52,40 @@ describe('blocked result: unit tests generated from this BDD description. Given 
   it('[BLK-05] a result with another outcome is not checked (exceptional)', () => {
     expect(blockedProblems(blocked([], 'handed-off'))).toStrictEqual([]);
     expect(blockedProblems(blocked([], 'failed'))).toStrictEqual([]);
+  });
+
+  it('[BLK-06] blocked with a cause that starts with environment: needs no record (valid)', () => {
+    const result = sampleResult({
+      runId: SAMPLE_RUN,
+      outcome: 'blocked',
+      releaseReason: 'blocked',
+      cause: 'environment: EPERM on ::1:3000',
+      effects: [],
+    });
+    expect(blockedProblems(result)).toStrictEqual([]);
+  });
+
+  it('[BLK-07] a cause that only mentions the environment, or a bare word with no colon, still needs its record (invalid)', () => {
+    for (const cause of ['environment', 'the environment is wrong', 'see environment: x']) {
+      const result = sampleResult({
+        runId: SAMPLE_RUN,
+        outcome: 'blocked',
+        releaseReason: 'blocked',
+        cause,
+        effects: [],
+      });
+      expect(blockedProblems(result)).toStrictEqual([{ path: '/effects', message: NEEDS_RECORD }]);
+    }
+  });
+
+  it('[BLK-08] an environment cause with a failed outcome is not covered by this exit (exceptional)', () => {
+    const result = sampleResult({
+      runId: SAMPLE_RUN,
+      outcome: 'failed',
+      releaseReason: 'stopped',
+      cause: 'environment: x',
+      effects: [],
+    });
+    expect(blockedProblems(result)).toStrictEqual([]);
   });
 });

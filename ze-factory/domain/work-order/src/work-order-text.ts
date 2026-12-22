@@ -138,10 +138,12 @@ const GATE_NAMES: Readonly<Record<string, string>> = Object.freeze({
 
 function followUpLine(order: WorkOrder): string {
   const max = String(order.limits.gateRounds);
+  const intake = String(order.limits.inputRounds);
   const names = GATE_NAMES[order.state];
+  const file = `A wrong result file has its own budget: at most ${intake} follow-ups in one run, which use up no round of the others.`;
   return names === undefined
-    ? `- A refused effect or a wrong result file comes back to you as a follow-up, at most ${max} times in one run.`
-    : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate, a refused effect or a wrong result file comes back to you as a follow-up. These share at most ${max} follow-ups in one run.`;
+    ? `- A refused effect comes back to you as a follow-up, at most ${max} times in one run. ${file}`
+    : `- After your result the agent-director runs the gates of ${order.state}: ${names}. A failed gate or a refused effect comes back to you as a follow-up. These share at most ${max} follow-ups in one run. ${file}`;
 }
 
 function factLines(order: WorkOrder): readonly string[] {
@@ -197,6 +199,7 @@ function directorLines(order: WorkOrder): readonly string[] {
     `- The agent-director sets \`worker\`, \`planner\`, \`reviewer\`, \`model\` and \`round\` of a marker line, and the same fields in the description of a \`verdict-status\`. You may write any value there.${pushSentence(order)} It also writes a comment on the one issue or PR that fits the marker, and it uses the one row of the transition table that fits your \`from\` and \`to\` and releases the same way. It never sets a claim of yours, such as the \`sha\` of a verdict: it checks that.`,
     `- A result writes only to issue #${String(order.issue.number)} and to its PR. To say something about another issue, put it in the body of a comment or in \`summary\`. The agent-director refuses an effect on another issue.`,
     '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
+    '- When the machine or its network blocks the work, and no step of your files can repair it (for example a refused permission of the system or a tool that cannot start), the outcome is `blocked` with a `cause` that starts with `environment:`. It needs no record. The agent-director counts it against nobody and takes the item again after the cooldown.',
   ];
 }
 

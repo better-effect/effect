@@ -581,6 +581,17 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     }
   });
 
+  it('[ADWX-48] the answer part names the blocked exit with a cause that starts with environment:, needs no record, counts against nobody and retries after the cooldown, in every state (valid)', () => {
+    for (const state of WORK_STATE_NAMES) {
+      const text = orderWith({ state });
+      const part = text.slice(text.indexOf('## How you answer'));
+      expect(part).toContain('a `cause` that starts with `environment:`. It needs no record.');
+      expect(part).toContain(
+        'counts it against nobody and takes the item again after the cooldown',
+      );
+    }
+  });
+
   it('[ADWX-26B] an order with no push effect says nothing of a push, a sha of RED READY or commits that are not pushed (invalid)', () => {
     const text = orderWith({ allowedEffects: ['comment'] });
     const part = text.slice(text.indexOf('## How you answer'));

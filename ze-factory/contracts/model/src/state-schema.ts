@@ -114,6 +114,7 @@ const RUN = Object.freeze(
       rounds: whole(),
       nudges: whole(),
       gateRounds: whole(),
+      intakeRounds: whole(),
       pausedRounds: whole(),
       dialogAnswers: whole(),
       lastActivityAt: orNull('string'),
@@ -130,7 +131,7 @@ const RUN = Object.freeze(
       timing: TIMING,
       targetBranch: text(),
     },
-    ['timing', 'targetBranch'],
+    ['timing', 'targetBranch', 'intakeRounds'],
     true,
   ),
 );

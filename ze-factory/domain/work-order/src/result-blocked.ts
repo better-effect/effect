@@ -1,9 +1,11 @@
+import { ENVIRONMENT_PREFIX } from '@better-effect/zf-model';
 import type { ResultFile } from '@better-effect/zf-model';
 import type { ResultProblem } from './result.ts';
 import { WAIT_LABEL } from './route.ts';
 
 export function blockedProblems(result: ResultFile): readonly ResultProblem[] {
   if (result.outcome !== 'blocked') return [];
+  if (result.cause?.startsWith(ENVIRONMENT_PREFIX) === true) return [];
   const recorded = result.effects.some(
     (effect) =>
       effect.kind === 'add-dependency' ||

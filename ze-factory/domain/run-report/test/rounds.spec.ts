@@ -24,12 +24,13 @@ describe('run report rounds: unit tests generated from this BDD description: Giv
   it('[ADRR-12] result file problems and a dirty worktree are grouped as result file problems (valid)', () => {
     expect(
       roundCauseOf(
-        'Your result was refused: Your result file has 2 problems (result round 1 of 3). Fix each one:',
+        'Your result was refused: Your result file has 2 problems (result round 1 of 5). Fix each one:',
       ).group,
     ).toBe('result file problems');
     expect(
-      roundCauseOf('Your result was refused: The worktree is not clean: commit and push first.')
-        .group,
+      roundCauseOf(
+        'Your result was refused: The worktree is not clean: commit your work, and keep the effect `push` in the result.',
+      ).group,
     ).toBe('result file problems');
   });
 

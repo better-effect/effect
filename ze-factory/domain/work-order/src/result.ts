@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { MAX_GATE_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
+import { MAX_INPUT_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   EffectKind,
   IssueTarget,
@@ -362,7 +362,7 @@ export function readResult(
 
 export function problemsText(problems: readonly ResultProblem[], round: number): string {
   return [
-    `Your result file has ${String(problems.length)} problems (result round ${String(round)} of ${String(MAX_GATE_ROUNDS)}). Fix each one and write result.json again:`,
+    `Your result file has ${String(problems.length)} problems (result round ${String(round)} of ${String(MAX_INPUT_ROUNDS)}). Fix each one and write result.json again:`,
     ...problems.map((problem) => `- ${problem.path}: ${problem.message}`),
   ].join('\n');
 }

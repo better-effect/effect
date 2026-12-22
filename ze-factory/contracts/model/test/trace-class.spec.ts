@@ -186,4 +186,20 @@ describe('trace class: unit tests generated from this BDD description: Given the
   it('[TCX-03] release-not-clean-after-push gives model-result-invalid (valid)', () => {
     expect(traceClassOf('failed', 'release-not-clean-after-push')).toBe('model-result-invalid');
   });
+
+  it('[TCX-04] a blocked or failed run with the cause environment: has the class environment, from the runner and from the model (valid)', () => {
+    expect(traceClassOf('blocked', 'environment: EPERM on ::1:3000', 'model')).toBe('environment');
+    expect(traceClassOf('blocked', 'environment: EPERM on ::1:3000')).toBe('environment');
+    expect(traceClassOf('failed', 'environment: the pnpm signature check failed')).toBe(
+      'environment',
+    );
+    expect(TRACE_CLASSES).toContain('environment');
+  });
+
+  it('[TCX-05] a runner cause that only mentions the environment later is no environment class, and a blocked run with no cause stays needs-person (invalid, exceptional)', () => {
+    expect(traceClassOf('blocked', 'it waits for the environment of a person')).toBe(
+      'needs-person',
+    );
+    expect(traceClassOf('blocked', undefined)).toBe('needs-person');
+  });
 });

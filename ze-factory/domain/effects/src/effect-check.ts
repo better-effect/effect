@@ -111,7 +111,10 @@ function checkOpenPr(e: EffectOf<'open-pr'>, env: CheckEnv): Verdict {
   if (extras.branchPull !== undefined && !extras.hadIntent) {
     return refuse(`pull request #${String(extras.branchPull)} of the branch is open`);
   }
-  if (!extras.remoteHasBranch) return refuse('the branch is not on the remote: push first');
+  if (!extras.remoteHasBranch)
+    return refuse(
+      'the branch is not on the remote: add the effect `push` before this effect, and do not run `git push`',
+    );
   if (extras.maxPrs !== null && extras.prsOpened >= extras.maxPrs) {
     return refuse('the --max-prs cap is reached', false, 'pr-cap');
   }

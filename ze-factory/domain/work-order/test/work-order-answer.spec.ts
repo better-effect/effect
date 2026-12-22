@@ -18,7 +18,7 @@ describe('the state texts of a work order: unit tests generated from this BDD de
   it('[WOA-01] a red or green order names its gates and the follow-ups that they share, and another state names only the refused effect and the wrong file (valid)', () => {
     const red = textOf({ state: 'red' });
     expect(red).toContain(
-      'After your result the agent-director runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, preflight, red-lint-types. A failed gate, a refused effect or a wrong result file comes back to you as a follow-up. These share at most 3 follow-ups in one run.',
+      'After your result the agent-director runs the gates of red: clean-tree, has-commits, remote-moved, red-scope, clean-room, vocabulary, preflight, red-lint-types. A failed gate or a refused effect comes back to you as a follow-up. These share at most 3 follow-ups in one run. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.',
     );
     const green = textOf({ state: 'green' });
     expect(green).toContain(
@@ -26,7 +26,7 @@ describe('the state texts of a work order: unit tests generated from this BDD de
     );
     const plan = textOf({ state: 'plan' });
     expect(plan).toContain(
-      'A refused effect or a wrong result file comes back to you as a follow-up, at most 3 times in one run.',
+      'A refused effect comes back to you as a follow-up, at most 3 times in one run. A wrong result file has its own budget: at most 5 follow-ups in one run, which use up no round of the others.',
     );
     expect(plan).not.toContain('runs the gates');
   });

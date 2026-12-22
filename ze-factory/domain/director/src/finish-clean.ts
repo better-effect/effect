@@ -10,7 +10,7 @@ import { GO } from './finish-stage.ts';
 import type { Stage } from './finish-stage.ts';
 
 const COMMIT_AND_PUSH =
-  'The worktree is not clean: commit and push first, then write the result again.';
+  'The worktree is not clean: commit your work, and keep the effect `push` in the result. Do not run `git push`: the runner pushes. Then write the result again.';
 
 export function dirtyHandoff(effects: readonly ResultEffect[]): boolean {
   const pushes = effects.some((effect) => effect.kind === 'push');

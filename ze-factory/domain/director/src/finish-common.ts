@@ -1,6 +1,6 @@
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
-import { MAX_GATE_ROUNDS, roundClosed } from '@better-effect/zf-model';
+import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS, roundClosed } from '@better-effect/zf-model';
 import type {
   OrderInput,
   RoundGate,
@@ -76,6 +76,8 @@ export type Step =
   | { readonly kind: 'ending'; readonly ending: Ending }
   | { readonly kind: 'out'; readonly value: FinishResult };
 
+export type Refusal = Exclude<Step, { readonly kind: 'go' }>;
+
 export function roundOrFail(
   d: FinishDeps,
   slot: string,
@@ -86,11 +88,13 @@ export function roundOrFail(
     readonly files: readonly OrderInput[];
     readonly effectsDone?: number;
     readonly gate?: RoundGate;
+    readonly budget?: 'intake';
   },
-): Op<Step, StateError> {
+): Op<Refusal, StateError> {
   return op<{ errors: StateError }>('finish-round')(async (ctx) => {
-    const round = run.gateRounds + 1;
-    if (round > MAX_GATE_ROUNDS) {
+    const intake = input.budget === 'intake';
+    const round = (intake ? (run.intakeRounds ?? 0) : run.gateRounds) + 1;
+    if (round > (intake ? MAX_INPUT_ROUNDS : MAX_GATE_ROUNDS)) {
       return {
         kind: 'ending',
         ending: endingOf({
@@ -102,7 +106,11 @@ export function roundOrFail(
         }),
       };
     }
-    await ctx.use(patchRun(d, slot, (record) => ({ ...record, gateRounds: round })));
+    await ctx.use(
+      patchRun(d, slot, (record) =>
+        intake ? { ...record, intakeRounds: round } : { ...record, gateRounds: round },
+      ),
+    );
     await ctx.use(patchSlot(d.state, slot, (record) => ({ ...record, phase: 'running' })));
     const followUp = await ctx.use(
       d.followUp({
