@@ -3,7 +3,6 @@ import { asResult, causeOf, op, panic } from '@better-effect/kernel';
 import type { Op, SyncResult } from '@better-effect/kernel';
 import { readText } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
-import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type { GitPort } from '@better-effect/zf-ports';
 import {
   CHECK_INDEX,
@@ -146,9 +145,7 @@ export function stageMethods(input: StageInput): StageMethods {
         asResult(
           op<{ errors: GitError }>('git-stage-add')(async (inner) => {
             await inner.use(settled(copyIndexFile(path.join(admin, INDEX_FILE), index)));
-            await inner.use(
-              call(cwd, [...GIT_NO_HOOKS, ...GIT_NO_FSMONITOR, 'add', '-A'], { index }),
-            );
+            await inner.use(call(cwd, ['add', '-A'], { index }));
           }),
         ),
       );
@@ -183,7 +180,6 @@ export function stageMethods(input: StageInput): StageMethods {
     call(
       cwd,
       [
-        ...GIT_NO_FSMONITOR,
         'diff',
         '--cached',
         '--raw',
@@ -196,9 +192,8 @@ export function stageMethods(input: StageInput): StageMethods {
       { index },
     );
   const indexEntries: GitPort['indexEntries'] = (cwd, index) =>
-    call(cwd, [...GIT_NO_FSMONITOR, 'ls-files', '-s', '-z'], { index });
-  const indexTags: GitPort['indexTags'] = (cwd) =>
-    call(cwd, [...GIT_NO_FSMONITOR, 'ls-files', '-v', '-z']);
+    call(cwd, ['ls-files', '-s', '-z'], { index });
+  const indexTags: GitPort['indexTags'] = (cwd) => call(cwd, ['ls-files', '-v', '-z']);
   const hashFiles: GitPort['hashFiles'] = (cwd, files) =>
     op<{ errors: GitError }>('git-hash-files')(async (ctx) => {
       if (files.length === 0) return [];
@@ -261,22 +256,11 @@ export function stageMethods(input: StageInput): StageMethods {
         asResult(
           op<{ errors: GitError }>('git-reverse-tree')(async (inner) => {
             await inner.use(
-              call(
-                cwd,
-                [
-                  ...GIT_NO_FSMONITOR,
-                  'apply',
-                  '--whitespace=nowarn',
-                  '--reverse',
-                  '--cached',
-                  file,
-                ],
-                { index: check },
-              ),
+              call(cwd, ['apply', '--whitespace=nowarn', '--reverse', '--cached', file], {
+                index: check,
+              }),
             );
-            return trimmed(
-              await inner.use(call(cwd, [...GIT_NO_FSMONITOR, 'write-tree'], { index: check })),
-            );
+            return trimmed(await inner.use(call(cwd, ['write-tree'], { index: check })));
           }),
         ),
       );

@@ -5,7 +5,8 @@ import type { Op } from '@better-effect/kernel';
 import { pathExists, readText, writeFile } from '@better-effect/tools-io';
 import type { GitError } from '@better-effect/zf-model';
 import { adminTools } from './git-admin.ts';
-import { checkedOf, gitFailure, guardedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
+import { checkedOf, gitFailure, hardenedRaw, optionalOf, rawOf, trimmed } from './git-call.ts';
+import type { GitRaw } from './git-call.ts';
 import { plannedMembers } from './git-planned.ts';
 import { stageMethods } from './git-stage.ts';
 import {
@@ -18,7 +19,6 @@ import {
   worktreesOf,
 } from './git-parse.ts';
 import type { Command, Environment } from '@better-effect/zf-model';
-import { GIT_NO_FSMONITOR, GIT_NO_HOOKS } from '@better-effect/zf-ports';
 import type {
   Exec,
   ExecOutput,
@@ -37,10 +37,7 @@ export const LOCK_TEXT = 'cannot lock ref';
 export const CONFLICT_TEXT = 'CONFLICT';
 export const MARK_FILE = 'run-id';
 export const DEFAULT_BASE = 'origin/main';
-export const NO_HOOKS: readonly string[] = GIT_NO_HOOKS;
-export const NO_FSMONITOR: readonly string[] = GIT_NO_FSMONITOR;
 export const STATUS_ARGS: readonly string[] = Object.freeze([
-  ...NO_FSMONITOR,
   'status',
   '--porcelain',
   '--untracked-files=normal',
@@ -66,7 +63,6 @@ export const OPERATION_MARKS: readonly string[] = Object.freeze([
   'BISECT_START',
 ]);
 export const DIFF_ARGS: readonly string[] = Object.freeze([
-  ...NO_FSMONITOR,
   '-c',
   'core.quotePath=false',
   '--literal-pathspecs',
@@ -113,11 +109,11 @@ function lsofFound(output: ExecOutput): boolean {
 function worktreeArgs(input: WorktreeAdd): readonly string[] {
   switch (input.kind) {
     case 'new-branch':
-      return [...NO_HOOKS, 'worktree', 'add', '-b', input.branch, input.path, input.base];
+      return ['worktree', 'add', '-b', input.branch, input.path, input.base];
     case 'branch':
-      return [...NO_HOOKS, 'worktree', 'add', input.path, input.branch];
+      return ['worktree', 'add', input.path, input.branch];
     case 'detached':
-      return [...NO_HOOKS, 'worktree', 'add', '--detach', input.path, input.commitish];
+      return ['worktree', 'add', '--detach', input.path, input.commitish];
     default:
       return input satisfies never;
   }
@@ -128,7 +124,7 @@ export function mainCloneOf(input: {
   readonly exec: Exec;
   readonly command?: Command;
 }): Op<string, GitError> {
-  const out = checkedOf(rawOf(input.exec, input.command ?? ['git']));
+  const out = checkedOf(hardenedRaw(rawOf(input.exec, input.command ?? ['git'])));
   return map(
     out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd: input.cwd }),
     (common) => path.dirname(trimmed(common)),
@@ -137,11 +133,21 @@ export function mainCloneOf(input: {
 
 export function gitPort(input: GitInput): GitPort {
   const { mainClone } = input;
-  const raw = guardedRaw(rawOf(input.exec, input.command ?? ['git']), mainClone);
+  const bare = hardenedRaw(rawOf(input.exec, input.command ?? ['git']));
+  const bareOut = checkedOf(bare);
+  const tools = adminTools({ mainClone, raw: bare, out: bareOut });
+  const raw: GitRaw = (call) =>
+    op<{ errors: GitError }>('git-pinned-raw')(async (ctx) => {
+      const pinWord = call.args[0] ?? '';
+      const pin =
+        call.cwd === undefined || pinWord.startsWith('--git-dir=')
+          ? []
+          : await ctx.use(tools.pinOf(call.cwd));
+      return ctx.use(bare({ ...call, args: [...pin, ...call.args] }));
+    });
   const out = checkedOf(raw);
   const noop: Op<void, GitError> = async () => Promise.resolve(ok(undefined));
   const optional = optionalOf(raw, (output) => output.code === 1);
-  const tools = adminTools({ mainClone, raw, out });
   const inMain = (args: readonly string[]): Op<string, GitError> => out({ args, cwd: mainClone });
   const revParse: GitPort['revParse'] = (ref, cwd) =>
     map(
@@ -151,11 +157,7 @@ export function gitPort(input: GitInput): GitPort {
       }),
       (sha) => (sha === undefined ? undefined : trimmed(sha)),
     );
-  const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> =>
-    op<{ errors: GitError }>('git-pinned')(async (ctx) => {
-      const pin = await ctx.use(tools.pinOf(cwd));
-      return ctx.use(out({ args: [...pin, ...args], cwd }));
-    });
+  const pinned = (cwd: string, args: readonly string[]): Op<string, GitError> => out({ args, cwd });
   const worktrees: GitPort['worktrees'] = () =>
     map(inMain(['worktree', 'list', '--porcelain']), worktreesOf);
   const fetch: GitPort['fetch'] = (refspec) =>
@@ -189,7 +191,7 @@ export function gitPort(input: GitInput): GitPort {
     });
   const standOn: GitPort['standOn'] = (ref) =>
     op<{ errors: GitError }>('git-stand-on')(async (ctx) => {
-      await ctx.use(inMain([...NO_HOOKS, 'checkout', '--detach', ref]));
+      await ctx.use(inMain(['checkout', '--detach', ref]));
       return trimmed(await ctx.use(inMain(['rev-parse', 'HEAD'])));
     });
   const showFile: GitPort['showFile'] = (ref, file) =>
@@ -273,7 +275,7 @@ export function gitPort(input: GitInput): GitPort {
         'no-edit': ['--no-edit'],
         'no-commit-no-ff': ['--no-commit', '--no-ff'],
       }[mode];
-      const args = [...NO_HOOKS, 'merge', ...flags, ref];
+      const args = ['merge', ...flags, ref];
       const output = await ctx.use(raw({ args, cwd }));
       if (output.code === 0) return 'merged';
       const text = `${output.stdout}\n${output.stderr}`;
@@ -285,7 +287,7 @@ export function gitPort(input: GitInput): GitPort {
     op<{ errors: GitError }>('git-push')(async (ctx) => {
       await ctx.use(
         out({
-          args: [...NO_HOOKS, 'push', 'origin', refspec],
+          args: ['push', 'origin', refspec],
           cwd,
           env,
           timeout: GIT_PUSH_LIMIT_MS,
@@ -308,7 +310,10 @@ export function gitPort(input: GitInput): GitPort {
     readWorktreeInstance: readInstance,
     processesIn,
     commonDir: (cwd) =>
-      map(out({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }), trimmed),
+      map(
+        bareOut({ args: ['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd }),
+        trimmed,
+      ),
     status: (cwd) => map(pinned(cwd, [...STATUS_ARGS]), linesOf),
     ignored: (cwd) => map(pinned(cwd, [...STATUS_ARGS, '--ignored']), ignoredOf),
     strayStatus: (cwd) =>
@@ -317,7 +322,7 @@ export function gitPort(input: GitInput): GitPort {
     diffWorking: (cwd, paths = []) => out({ args: diffArgsOf(false, paths), cwd }),
     operationIn,
     adminDir: tools.adminOf,
-    ...stageMethods({ out, raw, tools, diffWords: diffArgsOf(true, []) }),
+    ...stageMethods({ out: bareOut, raw: bare, tools, diffWords: diffArgsOf(true, []) }),
     ...plannedMembers(),
     readGitFile,
     writeGitFile,
@@ -337,17 +342,7 @@ export function gitPort(input: GitInput): GitPort {
       map(inMain(['ls-remote', 'origin', `refs/heads/${branch}`]), firstColumn),
     addWorktree: (added) => map(inMain(worktreeArgs(added)), () => undefined),
     removeWorktree: (folder, force) =>
-      map(
-        inMain([
-          ...NO_FSMONITOR,
-          ...NO_HOOKS,
-          'worktree',
-          'remove',
-          ...(force ? ['--force'] : []),
-          folder,
-        ]),
-        () => undefined,
-      ),
+      map(inMain(['worktree', 'remove', ...(force ? ['--force'] : []), folder]), () => undefined),
     abortMerge: (cwd) => map(out({ args: ['merge', '--abort'], cwd }), () => undefined),
     countCommits: (cwd, range) =>
       map(out({ args: ['rev-list', '--count', range], cwd }), (count) => Number(trimmed(count))),

@@ -48,6 +48,11 @@ function pointersTo(common: string, folder: string): readonly string[] {
   return found;
 }
 
+export function listedAdminOf(common: string, folder: string): string | undefined {
+  const pointed = pointersTo(common, realOr(folder));
+  return pointed.length === 1 ? pointed[0] : undefined;
+}
+
 export function adminTools(input: AdminInput): AdminTools {
   const { mainClone, raw, out } = input;
   const known = new Map<string, string>();
@@ -91,7 +96,6 @@ export function adminTools(input: AdminInput): AdminTools {
     });
   const pinOf = (folder: string): Op<readonly string[], GitError> =>
     op<{ errors: GitError }>('git-pin-of')(async (ctx) => {
-      if (realOr(folder) === realOr(mainClone)) return [];
       const admin = await ctx.use(adminFor(folder));
       return [`--git-dir=${admin}`, `--work-tree=${realOr(folder)}`];
     });
