@@ -9,6 +9,7 @@ import type {
   PullSnapshot,
   TrackerComment,
   TrackerError,
+  TrackerReview,
 } from '@better-effect/zf-model';
 import type { EligibilityComment, EligibilitySnapshot } from '@better-effect/zf-eligibility';
 
@@ -82,13 +83,45 @@ export function eligibilityView(s: ItemSnapshot): EligibilitySnapshot {
   };
 }
 
+interface BoardRow {
+  readonly id: number;
+  readonly createdAt: string;
+  readonly body: string;
+  readonly trusted: boolean;
+  readonly updatedAt?: string;
+}
+
+function commentRow(comment: TrackerComment): BoardRow {
+  return {
+    id: comment.id,
+    createdAt: comment.createdAt,
+    body: comment.body,
+    trusted: comment.trusted,
+    updatedAt: comment.updatedAt,
+  };
+}
+
+function reviewRow(review: TrackerReview): BoardRow {
+  return {
+    id: review.id,
+    createdAt: review.submittedAt,
+    body: review.body,
+    trusted: review.trusted,
+  };
+}
+
 function commentsOf(s: ItemSnapshot): readonly Comment[] {
   const all = [
-    ...s.issueComments.map(plain),
-    ...s.pullComments.map(plain),
-    ...eligibilityView(s).reviews,
+    ...s.issueComments.map(commentRow),
+    ...s.pullComments.map(commentRow),
+    ...(s.pull?.reviews ?? []).map(reviewRow),
   ];
-  return all.toSorted(byAge).map((each) => ({ createdAt: each.createdAt, body: each.body }));
+  return all.toSorted(byAge).map((each) => ({
+    createdAt: each.createdAt,
+    body: each.body,
+    trusted: each.trusted,
+    ...(each.updatedAt === undefined ? {} : { updatedAt: each.updatedAt }),
+  }));
 }
 
 function checksAreDone(pull: PullSnapshot, sha: string): boolean {
@@ -135,6 +168,7 @@ export function snapshotBoard(s: ItemSnapshot, blocking: number, now: number): B
               branch: pull.branch,
               headSha: pull.headSha,
               body: pull.body,
+              trusted: pull.trusted,
             },
           ],
     claimRefs: new Set(

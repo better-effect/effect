@@ -41,6 +41,7 @@ export function boardPull(
     body: `Closes #${String(issue)}\nBody.`,
     labels: [],
     updatedAt: 'p1',
+    trusted: true,
     ...patch,
   };
 }

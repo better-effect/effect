@@ -165,7 +165,7 @@ function entryOf(): Op<number, ContributeExit> {
               core,
               tracker,
               git,
-              board: (repository) => pickBoardSource({ repository, env: base }),
+              board: (repository) => pickBoardSource({ repository, env: base, trustedLogins: [] }),
               token: ghAuthToken(base),
               ghCalls: counter.calls,
             }),

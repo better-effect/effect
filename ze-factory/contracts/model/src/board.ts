@@ -25,11 +25,14 @@ export interface BoardPull {
   readonly body: string;
   readonly labels?: readonly string[];
   readonly updatedAt?: string;
+  readonly trusted: boolean;
 }
 
 export interface BoardComment {
   readonly createdAt: string;
   readonly body: string;
+  readonly trusted: boolean;
+  readonly updatedAt?: string;
 }
 
 export interface Board {
