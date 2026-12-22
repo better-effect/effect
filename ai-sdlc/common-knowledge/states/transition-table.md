@@ -4,6 +4,7 @@
 
 - The table lists every permitted transition of an item. One row is one transition.
 - A row moves the stage label, closes the issue, or posts a marker and keeps the label.
+- Besides its rows, each state has the exits of `ai-sdlc/common-knowledge/states/in-any-state.md`.
 - The routes follow the table. A route line that makes a transition does what its row says, and nothing more.
 - The table has two parts. This file holds the rules, the decision rows and the rows from the backlog to red review. `ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md` holds the rows of green, code review and merge, and the rows that start in more than one state.
 - The stage record reads the event of each row, as `ai-sdlc/common-knowledge/tracker/stage-record.md` says. The label decides the pick and the route. When the record gives another stage than the target of a row, the label stays at the target of the row, and the heal pass notes the difference.

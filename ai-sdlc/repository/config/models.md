@@ -9,4 +9,5 @@
 - The team uses no Gemini.
 - Find the vendor by the start of the model id: `gpt-` is OpenAI, `claude-` is Anthropic, `grok-` is xAI, `deepseek-` is DeepSeek, `glm-` is Z.ai. A model id with another start has no vendor here: ask a person before you review.
 - Same-vendor reviewer: Anthropic. An Anthropic model may review work by an Anthropic model. Never review your own work still holds.
+- A run that the runner started with its flag for any reviewer records the level waived for a review that has no other level.
 - The runner reads the lines of this file by their first words. Keep the first words of each line.
