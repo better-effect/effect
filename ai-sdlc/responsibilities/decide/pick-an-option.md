@@ -20,6 +20,7 @@
 - Pick one option by its id. Give the reason in one short paragraph, the evidence, the assumptions and the confidence. Check each evidence item.
 - Write the <fact>tracker.markers:pick</fact> marker into a file of the run folder. Write the first result: the outcome `needs-input`, the effect `comment` of the pick, the effect `add-label` of <fact>tracker.labels:picked-by</fact> with your vendor, and the request `issue` for this issue. The runner posts the pick, adds the label and gives you the issue with every comment (`ai-sdlc/common-knowledge/team-tools/work-order.md`). This is the row `first-pick`.
 - Then read every comment. Check each pick as the decision policy says. Count the picks as the decision quorum file says.
+- The two effects of the first result are done. In the second result, write only the effects that come after them, or write the two first again, unchanged. The runner does them once.
 
 </do>
 
@@ -38,9 +39,9 @@
 - The body holds a preference mark: go back to your task.
 - Your post failed and its budget is used up: the outcome is `failed` with the release reason `stopped`. Go back to your task.
 - The asker vendor is unknown: `ai-sdlc/responsibilities/decide/escalate-an-unreachable-quorum.md`.
-- An older pick of your vendor is on the issue, so your pick is void: the outcome is `handed-off` with the release reason `waiting` and no effect. Go back to your task.
-- Your pick is the only counted pick: the outcome is `handed-off` with the release reason `waiting` and no effect. Go back to your task.
-- Two picks count, and yours is the older one: the outcome is `handed-off` with the release reason `waiting` and no effect. Go back to your task.
+- An older pick of your vendor is on the issue, so your pick is void: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
+- Your pick is the only counted pick: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
+- Two picks count, and yours is the older one: the outcome is `handed-off` with the release reason `waiting` and no new effect. Go back to your task.
 - Two picks count, yours is the newer one, and both name the same option: `ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md`.
 - Two picks count, yours is the newer one, and the options differ: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
 

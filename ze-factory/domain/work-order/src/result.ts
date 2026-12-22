@@ -299,6 +299,23 @@ export function checkResult(result: ResultFile, ctx: ResultContext): readonly Re
   ];
 }
 
+function sameKind(a: ResultEffect, b: ResultEffect): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'comment' && b.kind === 'comment') return a.marker === b.marker;
+  if (a.kind === 'add-label' && b.kind === 'add-label') return a.label === b.label;
+  return true;
+}
+
+function withDonePrefix(result: ResultFile, done: readonly ResultEffect[]): ResultFile {
+  const repeats = done.every((effect, index) => {
+    const written = result.effects[index];
+    return written !== undefined && sameKind(written, effect);
+  });
+  return done.length === 0 || repeats
+    ? result
+    : { ...result, effects: [...done, ...result.effects] };
+}
+
 export function decodeResult(value: unknown): ResultFile | undefined {
   return isResultFile(value) ? value : undefined;
 }
@@ -323,10 +340,11 @@ export function readResult(
     }
     const value = withDefaultEffects(parsed.value);
     const schema = schemaProblemsOf(value);
-    const result = decodeResult(value);
-    if (schema.length > 0 || result === undefined) {
+    const decoded = decodeResult(value);
+    if (schema.length > 0 || decoded === undefined) {
       return { kind: 'invalid', problems: schema };
     }
+    const result = withDonePrefix(decoded, ctx.done);
     const facts = new Map<string, FileFact>();
     for (const file of filesOf(result, ctx.runDir)) {
       const inside = isInside(ctx.runDir, file);

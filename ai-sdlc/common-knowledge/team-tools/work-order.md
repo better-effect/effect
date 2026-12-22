@@ -72,7 +72,7 @@
 
 - `issue` or `pr` with a `number`, `search` with a `query`, `failed-log` with the `run` of the check, and `scratch-worktree` with the `base`: `origin/main`, `issue-branch` or `issue-branch-merged-with-main`.
 - A run has at most <fact>limits:input-rounds</fact> rounds of `needs-input`. After that the runner ends it as `failed`.
-- A `needs-input` result holds no effect, and the runner refuses it when it holds one. Keep each effect for the result that you write after the inputs come. There is one exception. The pick of a decision has two parts, and you may read the other picks only after your own pick is out. So the first result of a decide run is `needs-input` with exactly two effects, the `comment` of the pick marker and the `add-label` of the picked-by label of your vendor, and one request for the issue itself. The runner posts both, and the next follow-up gives you the comments.
+- A `needs-input` result holds no effect, and the runner refuses it when it holds one. Keep each effect for the result that you write after the inputs come. There is one exception. The pick of a decision has two parts, and you may read the other picks only after your own pick is out. So the first result of a decide run is `needs-input` with exactly two effects, the `comment` of the pick marker and the `add-label` of the picked-by label of your vendor, and one request for the issue itself. The runner posts both, and the next follow-up gives you the comments. Both are done then. In the second result of the run, write only the effects after them, or write them first again, unchanged. The runner does them once.
 
 ## The checks of the runner
 

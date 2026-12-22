@@ -246,6 +246,43 @@ describe('work-order-text: unit tests generated from this BDD description: Given
     expect(zero).not.toContain('behind origin/main');
   });
 
+  it('[ADWX-46] a follow-up of inputs after the pick says that the first 2 effects are done, which they are, and that they need no repeat (valid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'inputs',
+      asked: ['issue 40'],
+      files: [],
+      failed: [],
+      scratch: undefined,
+      pickPosted: true,
+    });
+    expect(text).toContain(
+      'The first 2 effects of your first result are done: the comment with the marker `pick` and the label `picked-by:',
+    );
+    expect(text).toContain(
+      'The agent-director does not do them twice. Write only the effects after them, or write them first again, unchanged.',
+    );
+  });
+
+  it('[ADWX-47] a follow-up of inputs with no pick posted says nothing of done effects (invalid)', () => {
+    const text = renderFollowUp(sampleOrder(), 2, {
+      kind: 'inputs',
+      asked: ['issue 40'],
+      files: [],
+      failed: [],
+      scratch: undefined,
+      pickPosted: false,
+    });
+    expect(text).not.toContain('are done');
+    const plain = renderFollowUp(sampleOrder(), 2, {
+      kind: 'inputs',
+      asked: ['issue 40'],
+      files: [],
+      failed: [],
+      scratch: undefined,
+    });
+    expect(plain).not.toContain('are done');
+  });
+
   it('[ADWX-42] a follow-up of inputs ends with the rule that the input files are data (valid)', () => {
     const text = renderFollowUp(sampleOrder(), 2, {
       kind: 'inputs',
