@@ -85,6 +85,16 @@ export function freshOf(pattern: RegExp): RegExp {
   return new RegExp(pattern.source, pattern.flags.replaceAll(/[gy]/gu, ''));
 }
 
+export type UnusableReason = 'no-model-proof' | 'no-status-report' | 'no-token-report';
+
+export function unusableReasons(plugin: HarnessPlugin): readonly UnusableReason[] {
+  return [
+    ...(plugin.models.proof === undefined ? (['no-model-proof'] as const) : []),
+    ...(plugin.session.reportsStatus ? [] : (['no-status-report'] as const)),
+    ...(plugin.usage.tokens === 'none' ? (['no-token-report'] as const) : []),
+  ];
+}
+
 export function keyVariablesSet(
   plugins: readonly HarnessPlugin[],
   env: Environment,

@@ -17,6 +17,7 @@ import type { HarnessID } from '@better-effect/zf-model';
 const SEED_FILE = '/home/kit/.pi/settings.json';
 
 const FAKE_FIXTURES: KitFixtures = {
+  unusable: ['no-model-proof'],
   version: { outputs: {}, expected: FAKE_VERSION },
   logins: [{ outputs: {}, expected: 'subscription' }],
   otel: {
@@ -161,11 +162,11 @@ const RUNNING: HarnessFactory = (host) => {
   return fakeHarness('pi');
 };
 
-describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the twenty-six cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 21 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07, HCK-08), and a log reader or a trace reader that gives rows of another harness, owns the services of another harness or throws on a malformed record fails case 18, 19 or 20 with its whole reason (HCK-09, HCK-10, HCK-11), and a process name that is not a plain command name, a session lookup that finds a folder in an absent store, one that touches a path outside the home and one that sends the session text to a query fail case 21 with their reasons (HCK-12)', () => {
-  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the twenty-six cases (valid)', async () => {
+describe('fake kit: unit tests generated from this BDD description: Given the contract kit and the fake plugin, When each kit case runs against the fake with the words of its command outputs, Then every case passes for the fake and the fake gets the twenty-seven cases (HCK-01), a start command with a shell character fails case 07 with its reason (HCK-02), and a plugin that runs a command while it is built fails case 10 with its reason (HCK-03), a telemetry target or a usage entry that breaks case 12 to 21 fails that case with its reason (HCK-04, HCK-05, HCK-06, HCK-07, HCK-08), and a log reader or a trace reader that gives rows of another harness, owns the services of another harness or throws on a malformed record fails case 18, 19 or 20 with its whole reason (HCK-09, HCK-10, HCK-11), and a process name that is not a plain command name, a session lookup that finds a folder in an absent store, one that touches a path outside the home and one that sends the session text to a query fail case 21 with their reasons (HCK-12)', () => {
+  it('[HCK-01] every case of the kit passes for the fake pi, and the fake gets the twenty-seven cases (valid)', async () => {
     const cases = harnessContractCases(() => fakeHarness('pi'), FAKE_FIXTURES);
     expect(cases.map((each) => each.id.slice(-2))).toStrictEqual(
-      Array.from({ length: 26 }, (_, index) => String(index + 1).padStart(2, '0')),
+      Array.from({ length: 27 }, (_, index) => String(index + 1).padStart(2, '0')),
     );
     expect(await reasonsOf(cases)).toStrictEqual({});
   });
@@ -174,6 +175,13 @@ describe('fake kit: unit tests generated from this BDD description: Given the co
     const cases = harnessContractCases(SHELLY, FAKE_FIXTURES);
     expect(await reasonsOf(cases)).toStrictEqual({
       'HC-pi-07': 'the start command holds the shell character ";"',
+    });
+  });
+
+  it('[HCK-27] a fixture that names the wrong unusable reasons fails case 27 with both lists (invalid)', async () => {
+    const wrong: KitFixtures = { ...FAKE_FIXTURES, unusable: ['no-token-report'] };
+    expect(await reasonsOf(harnessContractCases(() => fakeHarness('pi'), wrong))).toStrictEqual({
+      'HC-pi-27': 'the unusable reasons are [no-model-proof], not [no-token-report]',
     });
   });
 

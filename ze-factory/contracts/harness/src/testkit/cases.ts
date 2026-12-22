@@ -3,8 +3,8 @@ import type { Op } from '@better-effect/kernel';
 import { ExecError, isHarnessID } from '@better-effect/zf-model';
 import type { StateError, LoginKind } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
-import { keyVariablesSet } from '../contract.ts';
-import type { HarnessFactory, HarnessHost, HarnessPlugin } from '../contract.ts';
+import { keyVariablesSet, unusableReasons } from '../contract.ts';
+import type { HarnessFactory, HarnessHost, HarnessPlugin, UnusableReason } from '../contract.ts';
 import { otelCases } from './otel-cases.ts';
 import type { KitOtel } from './otel-cases.ts';
 import { clashCase, programsCase } from './program-cases.ts';
@@ -24,6 +24,7 @@ export interface KitFixtures {
   readonly version: { readonly outputs: KitOutputs; readonly expected: string };
   readonly logins: readonly KitLogin[];
   readonly otel: KitOtel;
+  readonly unusable: readonly UnusableReason[];
 }
 export interface KitCase {
   readonly id: string;
@@ -173,6 +174,16 @@ function keyCase(plugin: HarnessPlugin): string | undefined {
     : `the key variable ${name} is named when blank`;
 }
 
+function unusableCase(
+  plugin: HarnessPlugin,
+  expected: readonly UnusableReason[],
+): string | undefined {
+  const found = unusableReasons(plugin);
+  return found.join(',') === expected.join(',')
+    ? undefined
+    : `the unusable reasons are [${found.join(', ')}], not [${expected.join(', ')}]`;
+}
+
 export function harnessContractCases(
   factory: HarnessFactory,
   fixtures: KitFixtures,
@@ -273,6 +284,11 @@ export function harnessContractCases(
       'a place that is not confined adds no sandbox word and no writable folder, keeps the root, and differs from the confined command for a plugin that confines writes',
       placeOpenCase,
     ),
+    {
+      id: label(27),
+      name: 'the usable verdict matches the fixture',
+      run: async () => Promise.resolve(unusableCase(plugin, fixtures.unusable)),
+    },
   ];
 }
 

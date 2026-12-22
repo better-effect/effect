@@ -15,6 +15,7 @@ import {
 } from '../src/place.ts';
 
 const FIXTURES: KitFixtures = {
+  unusable: ['no-model-proof'],
   version: { outputs: {}, expected: FAKE_VERSION },
   logins: [{ outputs: {}, expected: 'subscription' }],
   otel: {
