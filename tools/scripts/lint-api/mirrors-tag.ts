@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { relativeFile } from '../lint-api-symbols.ts';
-import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api.ts';
+import type { ApiEntry, ApiFinding, ApiRule, PublicApi } from '../lint-api-types.ts';
 
 export const MIRRORS_TAG_RULE = 'mirrors-tag';
 
