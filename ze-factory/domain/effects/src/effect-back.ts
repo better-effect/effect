@@ -7,6 +7,7 @@ import {
   isIssueB,
   isPullA,
   isPullB,
+  isThread,
   nothing,
   STAGE,
   targetOf,
@@ -14,6 +15,7 @@ import {
 import type { Back, IssueA, IssueB, PullA, PullB } from './effect-kinds.ts';
 import { bodySigOf } from './effect-normalize.ts';
 import { pushBack } from './effect-push.ts';
+import { threadBack } from './effect-thread.ts';
 import { VERDICT_CHECK } from '@better-effect/zf-work-order';
 
 function isOwnPick(job: WriteJob, body: string): boolean {
@@ -132,6 +134,8 @@ function backPullA(job: WriteJob, e: PullA): Back {
       });
     case 'mark-pr-ready':
       return backWithPull(job, (pr) => backPull(job, pr, (pull) => !pull.draft));
+    case 'convert-pr-to-draft':
+      return backWithPull(job, (pr) => backPull(job, pr, (pull) => pull.draft));
     case 'edit-pr-body':
       return backWithPull(job, (pr) => backPull(job, pr, (pull) => pull.body === job.body));
     case 'review':
@@ -186,5 +190,6 @@ export function readBack(job: WriteJob): Back {
   if (isIssueA(effect)) return backIssueA(job, effect);
   if (isIssueB(effect)) return backIssueB(job, effect);
   if (isPullA(effect)) return backPullA(job, effect);
+  if (isThread(effect)) return threadBack(job, effect);
   return isPullB(effect) ? backPullB(job, effect) : nothing();
 }

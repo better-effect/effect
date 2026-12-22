@@ -46,6 +46,7 @@ export {
   sampleVendorPolicy,
 } from './fixtures.ts';
 export { FULL_DOC, hcDocFile } from './hc-doc.ts';
+export { samplePull } from './sample-pull.ts';
 export {
   HC_STUB_SCRIPT,
   HC_STUB_STATE,

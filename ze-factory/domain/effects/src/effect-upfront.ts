@@ -11,6 +11,7 @@ import type { ReviewStage } from './effect-checks.ts';
 import type { Gathered } from './effect-gather.ts';
 import { guardOf } from './effect-guard.ts';
 import { labelsAfter } from './effect-labels.ts';
+import type { ThreadRead } from './effect-thread.ts';
 import { prepare } from './effect-prepare.ts';
 import { checkStep, currentRun, failedEnd, isGuarded } from './effect-step.ts';
 import type { Early, Step } from './effect-step.ts';
@@ -21,6 +22,7 @@ const FACT_WRITERS: readonly EffectKind[] = Object.freeze([
   'open-pr',
   'update-branch',
   'mark-pr-ready',
+  'convert-pr-to-draft',
   'edit-pr-body',
   'dismiss-review',
   'queue-pr',
@@ -44,6 +46,7 @@ interface Plan {
   readonly start: number;
   readonly g: Gathered;
   readonly effects: readonly ResultEffect[];
+  readonly threads: ThreadRead | undefined;
 }
 
 function isPending(p: Pick<Plan, 'ledger' | 'start'>, index: number): boolean {
@@ -74,10 +77,26 @@ function plannedOf(p: Plan, index: number): PlannedVerdict | undefined {
       };
 }
 
+function draftAfter(
+  pending: readonly ResultEffect[],
+  draft: boolean | undefined,
+): boolean | undefined {
+  const last = pending.findLast(
+    (effect) => effect.kind === 'convert-pr-to-draft' || effect.kind === 'mark-pr-ready',
+  );
+  return last === undefined ? draft : last.kind === 'convert-pr-to-draft';
+}
+
 function simulatedOf(p: Plan, index: number): Gathered {
   const pending = p.effects.slice(0, index).filter((_effect, n) => isPending(p, n));
   const labels = labelsAfter(p.g.facts.labels, pending);
-  return { ...p.g, facts: { ...p.g.facts, labels } };
+  const prDraft = draftAfter(pending, p.g.facts.prDraft);
+  const pull = p.g.snapshot.pull;
+  const snapshot =
+    pull === undefined || prDraft === undefined
+      ? p.g.snapshot
+      : { ...p.g.snapshot, pull: { ...pull, draft: prDraft } };
+  return { ...p.g, snapshot, facts: { ...p.g.facts, labels, prDraft } };
 }
 
 function earlyOf(p: Plan, index: number): Early {
@@ -129,7 +148,15 @@ function oneUpfront(
   return op<{ errors: StateError }>('effect-upfront-one')(async (ctx) => {
     const effect = p.effects[index];
     if (effect === undefined) return undefined;
-    const s: Step = { d: p.d, i: p.i, index, effect, ledger: p.ledger, run: currentRun(p.d, p.i) };
+    const s: Step = {
+      d: p.d,
+      i: p.i,
+      index,
+      effect,
+      ledger: p.ledger,
+      run: currentRun(p.d, p.i),
+      threads: p.threads,
+    };
     const body = await ctx.use(bodyOf(p.d, p.i, effect, refsOf(p.ledger)));
     const ended = bodyEnd(p, index, body);
     if (typeof ended === 'object') return ended;
@@ -150,12 +177,13 @@ export function upfront(
   i: EffectInput,
   effects: readonly ResultEffect[],
   g: Gathered | undefined,
+  threads: ThreadRead | undefined,
 ): Op<EffectEnd | undefined, StateError> {
   return op<{ errors: StateError }>('effect-upfront')(async (ctx) => {
     const start = currentRun(d, i).effectsDone;
     const ledger = await ctx.use(readLedger(d.files, i.run.runDir));
     if (g === undefined) return undefined;
-    const p: Plan = { d, i, ledger, start, g, effects };
+    const p: Plan = { d, i, ledger, start, g, effects, threads };
     const first = { guarded: false };
     for (let index = start; index < effects.length; index += 1) {
       if (!isPending(p, index)) continue;

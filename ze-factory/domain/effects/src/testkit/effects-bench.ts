@@ -6,6 +6,7 @@ import type {
   TrackerComment,
   IssueSnapshot,
   PullSnapshot,
+  ReviewThread,
   StateError,
   RetryBudget,
   RunRecord,
@@ -80,6 +81,7 @@ export interface BenchSeed {
   readonly refs?: readonly string[];
   readonly noWorktree?: boolean;
   readonly threads?: Readonly<Record<number, number>>;
+  readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>>;
   readonly decisions?: Readonly<Record<number, string>>;
 }
 
@@ -200,6 +202,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
       pullLabels: seed.pullLabels,
       refs: seed.refs ?? [runRecord.claimRef],
       threads: seed.threads,
+      reviewThreads: seed.reviewThreads,
       decisions: seed.decisions,
       comments: {
         [SAMPLE_ISSUE]: [
