@@ -13,6 +13,7 @@ import {
   readLeases,
   setRun,
   slotMemory,
+  slotOf,
   takeDecision,
 } from './job-lease.ts';
 import type {
@@ -70,6 +71,9 @@ function saySandby(
   const key = `${why}:${lease.holder}`;
   if (mem.said === key) return;
   mem.said = key;
+  if (lease.holder === self.agentId) {
+    ports.log.warn(`another runner works as ${self.agentId}; choose another prefix`);
+  }
   ports.log.say(
     why === 'vendor'
       ? `${self.job} is refused: ${VENDOR_LINE} (${lease.holder} uses ${lease.vendor})`
@@ -141,6 +145,10 @@ function publish(ports: LeasePorts, input: CreateInput): Op<LeaseState, StateErr
       await ctx.use(undo(ports, input, id));
       return standby(mem, now, verdict);
     }
+    if (verdict === 'unread') {
+      await ctx.use(undo(ports, input, id));
+      return standby(mem, now, 'failed');
+    }
     const leaseUntil = leaseEnd(now);
     await ctx.use(
       setRun(ports, self.slot, (run) =>
@@ -186,7 +194,8 @@ export function takeLease(ports: LeasePorts, input: TakeInput): Op<LeaseState, S
     const log = open.value.number;
     const read = await ctx.use(tried(readLeases(ports, memory, [log], now)));
     if (!read.ok) return standby(mem, now, 'no-log');
-    const decision = takeDecision({ leases: read.value, self, now });
+    const ownLeaseID = slotOf(ports.state, self.slot)?.run?.claimCommentId ?? undefined;
+    const decision = takeDecision({ leases: read.value, self, now, ownLeaseID });
     if (decision.kind === 'standby') {
       saySandby(ports, self, mem, decision);
       return standby(mem, now, decision.why, waitFor(decision, now));

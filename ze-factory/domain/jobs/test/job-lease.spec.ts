@@ -2,10 +2,13 @@ import { describe, expect, it } from '@rstest/core';
 import { beatLease, releaseLease } from '../src/job-beat.ts';
 import {
   LEASE_BEAT_MS,
+  LEASE_MS,
   REF_WAIT_MS,
   STANDBY_CHECK_MS,
   VENDOR_LINE,
+  isLive,
   jobRef,
+  leaseRecord,
   leasesOf,
   newestLease,
   slotMemory,
@@ -212,7 +215,22 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
       leaseUntil: inMinutes(20),
     });
     await value(world.tracker.createRef(jobRef('sweep'), SAMPLE_SHA));
-    const node = jobNode(world, jobSlot('sweep'));
+    const bare = jobSlot('sweep');
+    const own = {
+      slot: bare.slot,
+      job: 'sweep' as const,
+      agentId: bare.agentId,
+      model: bare.model,
+      vendor: bare.vendor,
+    };
+    const run = leaseRecord({
+      self: own,
+      issue: SAMPLE_SWEEP_LOG,
+      leaseUntil: inMinutes(20),
+      commentId: 1,
+      now: SAMPLE_TIME,
+    });
+    const node = jobNode(world, { ...bare, run });
     const before = methods(node, 'createRef');
     const state = await take(node);
     expect(state.kind).toBe('held');
@@ -478,11 +496,108 @@ describe('job-lease: unit tests generated from this BDD description: Feature: on
         leases: leasesOf(comments, SAMPLE_SWEEP_LOG, SAMPLE_TIME),
         self,
         now: SAMPLE_TIME,
+        ownLeaseID: 1,
       }).kind;
     expect(decide([lease(1, self.agentId, 'sweep', 10)])).toBe('adopt');
     expect(decide([lease(1, OTHER, 'sweep', 10)])).toBe('standby');
     expect(decide([lease(1, OTHER_WATCH, 'watch', 10)])).toBe('standby');
     expect(decide([lease(1, OTHER, 'sweep', -10)])).toBe('create');
     expect(decide([])).toBe('create');
+  });
+
+  it('[JLS-40] a job lease of an outside login whose holder starts with that login does not hold the job (invalid)', async () => {
+    const world = jobWorld();
+    world.tracker.addComment(
+      SAMPLE_SWEEP_LOG,
+      leaseComment({
+        id: 1,
+        job: 'sweep',
+        holder: 'mallory/lap/lap-sweep',
+        leaseUntil: inMinutes(25),
+        trusted: false,
+      }),
+    );
+    const node = jobNode(world, jobSlot('sweep'));
+    expect(
+      leasesOf(world.tracker.commentsOf(SAMPLE_SWEEP_LOG), SAMPLE_SWEEP_LOG, SAMPLE_TIME),
+    ).toStrictEqual([]);
+    expect((await take(node)).kind).toBe('held');
+  });
+
+  it('[JLS-41] a job lease that nobody edited for 2 leases is not live (exceptional)', () => {
+    const lease = (updatedAt: string) =>
+      leasesOf(
+        [
+          leaseComment({
+            id: 1,
+            job: 'sweep',
+            holder: OTHER,
+            leaseUntil: '2099-01-01T00:00:00Z',
+            createdAt: isoOf(SAMPLE_TIME - 3 * LEASE_MS),
+            updatedAt,
+          }),
+        ],
+        SAMPLE_SWEEP_LOG,
+        SAMPLE_TIME,
+      )[0];
+    expect(isLive(lease(isoOf(SAMPLE_TIME - 2 * LEASE_MS + 1000)), SAMPLE_TIME)).toBe(true);
+    expect(isLive(lease(isoOf(SAMPLE_TIME - 2 * LEASE_MS)), SAMPLE_TIME)).toBe(false);
+    expect(isLive(lease(isoOf(SAMPLE_TIME - 3 * LEASE_MS)), SAMPLE_TIME)).toBe(false);
+  });
+
+  it('[JLS-42] a live lease with the own agent id and another comment id is held, not adopted, and warns once (invalid)', async () => {
+    const node = sweepNode();
+    seedLease(node.world, {
+      id: 7,
+      job: 'sweep',
+      holder: node.self.agentId,
+      leaseUntil: inMinutes(20),
+    });
+    const first = await take(node);
+    expect(first).toStrictEqual({ kind: 'standby', why: 'held' });
+    await node.world.clock.advance(STANDBY_CHECK_MS);
+    expect(await take(node)).toStrictEqual({ kind: 'standby', why: 'held' });
+    expect(
+      node.log.warnings.filter((line) => line.includes('choose another prefix')),
+    ).toStrictEqual([`another runner works as ${node.self.agentId}; choose another prefix`]);
+    expect(methods(node, 'postComment')).toBe(0);
+    expect(methods(node, 'editComment')).toBe(0);
+  });
+
+  it('[JLS-43] a live lease with the own agent id and the own comment id of the state file is adopted (valid)', async () => {
+    const node = sweepNode();
+    seedLease(node.world, {
+      id: 7,
+      job: 'sweep',
+      holder: node.self.agentId,
+      leaseUntil: inMinutes(20),
+    });
+    await node.cell.update((current) => ({
+      ...current,
+      slots: current.slots.map((slot) => ({
+        ...slot,
+        run: leaseRecord({
+          self: node.self,
+          issue: SAMPLE_SWEEP_LOG,
+          leaseUntil: inMinutes(20),
+          commentId: 7,
+          now: SAMPLE_TIME,
+        }),
+      })),
+    }))({});
+    expect((await take(node)).kind).toBe('held');
+    expect(node.log.warnings).toStrictEqual([]);
+    expect(methods(node, 'postComment')).toBe(0);
+  });
+
+  it('[JLS-44] a confirm read that fails undoes the lease and goes to standby failed (exceptional)', async () => {
+    const node = sweepNode();
+    node.world.tracker.before('postComment', () => {
+      node.world.tracker.failNext('comments', 'outage');
+    });
+    expect(await take(node)).toStrictEqual({ kind: 'standby', why: 'failed' });
+    expect(node.world.tracker.refs()).toStrictEqual([]);
+    expect(commentsOn(node)).toBe(0);
+    expect(node.cell.get().slots[0]?.run).toBeNull();
   });
 });
