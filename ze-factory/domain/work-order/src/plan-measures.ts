@@ -1,8 +1,9 @@
 import { recover } from '@better-effect/core';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { attemptGit } from '@better-effect/zf-model';
 import type { OrderInput, StateError } from '@better-effect/zf-model';
-import { GIT_NO_FSMONITOR, GIT_NO_HOOKS, ranOf } from '@better-effect/zf-ports';
+import { ranOf } from '@better-effect/zf-ports';
 import type { Ran } from '@better-effect/zf-ports';
 import { lastLines, writeInputs } from './inputs.ts';
 import type { InputFile } from './inputs.ts';
@@ -122,20 +123,11 @@ function changedLint(context: ScratchContext, cwd: string, issueText: string): O
     );
     const appendFailed = appended.kind === 'error' || appended.output.code !== 0;
     const lint = appendFailed ? undefined : await ctx.use(ranIn(context, cwd, 'pnpm', LINT_ARGS));
-    const restored = await ctx.use(
-      ranIn(context, cwd, 'git', [
-        ...GIT_NO_HOOKS,
-        ...GIT_NO_FSMONITOR,
-        'checkout',
-        '--',
-        ...paths,
-      ]),
-    );
+    const restored = await ctx.use(attemptGit(context.git.restorePaths(cwd, paths)));
     if (context.signal.aborted) return { kind: 'stopped' };
-    const restoreNote =
-      restored.kind === 'ran' && restored.output.code === 0
-        ? 'The empty lines are removed again.'
-        : `The empty lines were not removed: ${statusOf(restored)}. Run git checkout on those files before you measure.`;
+    const restoreNote = restored.ok
+      ? 'The empty lines are removed again.'
+      : `The empty lines were not removed: ${restored.detail}. Run git checkout on those files before you measure.`;
     const touched = `One empty line was added to each of these ${String(paths.length)} files: ${paths.join(', ')}. ${restoreNote}`;
     if (lint === undefined) {
       const why = `the empty lines were not added: ${statusOf(appended)}`;
