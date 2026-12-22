@@ -4,20 +4,22 @@ import { attempt } from '@better-effect/zf-model';
 import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
-import { cleanRoomCommandOf } from './clean-room-command.ts';
-import { faultOf } from './gate-fault.ts';
+import { faultOf, missingToolFault, nxFailedIn, toolFault, verdictLess } from './gate-fault.ts';
+import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
   RED_SCOPE_UNREAD,
+  RED_SCOPE_VERDICT,
+  SKIPPED_CLEAN_ROOM,
   VOCABULARY_COMMAND,
-  cleanRoomPassed,
+  cleanRoomCount,
   gateEnv,
   gatesOf,
   sessionPushed,
 } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import { preflight } from './gate-preflight.ts';
-import { failed, followUp, refusedStep, runOf } from './gate-run.ts';
+import { failed, followUp, runOf } from './gate-run.ts';
 import type { Gate } from './gate-run.ts';
 import type { GateDeps, GateInput, GateResult, Step } from './gate-types.ts';
 
@@ -83,23 +85,36 @@ function plain(g: Gate, name: GateName, command: Command): Op<Step> {
     const ran = await ctx.use(runOf(g, name, command, { heavy: true }));
     const fault = faultOf(name, ran);
     if (fault !== undefined) return fault;
-    return ran.code === 0
-      ? { kind: 'ok' }
-      : followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log]);
+    if (ran.code === 0) return { kind: 'ok' };
+    return nxFailedIn(ran.stdout)
+      ? followUp(name, `${name} exited with ${String(ran.code)}`, [ran.log])
+      : verdictLess(name, ran);
   });
 }
 
 function cleanRoom(g: Gate): Op<Step> {
   return op('gate-clean-room')(async (ctx) => {
-    const command = await ctx.use(cleanRoomCommandOf(g.i, g.d.exists));
-    const ran = await ctx.use(runOf(g, 'clean-room', command, { heavy: true }));
+    const made = await ctx.use(mainCloneCommandOf(g.i.commands.cleanRoom, g.i, g.d.exists));
+    if (made.kind === 'missing') return missingToolFault('clean-room', made.path);
+    const ran = await ctx.use(runOf(g, 'clean-room', made.command, { heavy: true }));
     const fault = faultOf('clean-room', ran);
     if (fault !== undefined) return fault;
-    if (ran.code === 0 && cleanRoomPassed(ran.stdout)) return { kind: 'ok' };
-    return (
-      refusedStep('clean-room', ran) ??
-      followUp('clean-room', 'the clean room check did not print 0 shared lines', [ran.log])
-    );
+    if (ran.stdout.includes(SKIPPED_CLEAN_ROOM)) {
+      return toolFault(
+        'clean-room',
+        'the check was skipped: the upstream folder of the main clone is missing',
+      );
+    }
+    const count = cleanRoomCount(ran.stdout);
+    if (count === undefined) return verdictLess('clean-room', ran);
+    if (count > 0) {
+      return followUp('clean-room', `the clean room check found ${String(count)} shared lines`, [
+        ran.log,
+      ]);
+    }
+    return ran.code === 0
+      ? { kind: 'ok' }
+      : toolFault('clean-room', `exited with ${String(ran.code)} after it printed 0 shared lines`);
   });
 }
 
@@ -133,10 +148,10 @@ function redScope(g: Gate, head: string): Op<Step> {
     const output = `${ran.stdout}\n${ran.stderr}`;
     const unread = output.includes(RED_SCOPE_UNREAD);
     if (ran.code === 0 && !unread) return { kind: 'ok' };
-    return (
-      refusedStep('red-scope', ran) ??
-      followUp('red-scope', unread ? unreadReason(output) : 'the red scope check failed', [ran.log])
-    );
+    if (!unread && !RED_SCOPE_VERDICT.test(ran.stdout)) return verdictLess('red-scope', ran);
+    return followUp('red-scope', unread ? unreadReason(output) : 'the red scope check failed', [
+      ran.log,
+    ]);
   });
 }
 

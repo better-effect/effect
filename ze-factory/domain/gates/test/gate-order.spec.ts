@@ -13,7 +13,15 @@ describe('gate order: unit tests generated from this BDD description: Given the 
   it('[GAT-30] a cheap gate that fails stops the run before any preflight command starts: the red scope in a red run, the clean room and the vocabulary in a green run (valid)', async () => {
     const red = await gate({
       input: RED,
-      rules: [{ match: ['node', '--conditions=@better-effect/source'], output: { code: 1 } }],
+      rules: [
+        {
+          match: ['node', '--conditions=@better-effect/source'],
+          output: {
+            code: 1,
+            stdout: 'RED scope (Q42, Q43): files outside RED scope since abcdef1:\na.ts',
+          },
+        },
+      ],
     });
     expect(red.result).toMatchObject({ kind: 'follow-up', gate: 'red-scope' });
     expect(red.s.exec.calls.map((call) => call.command)).not.toContain('pnpm');
@@ -23,7 +31,15 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     expect(room.result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
     expect(room.s.exec.calls.map((call) => call.command)).not.toContain('pnpm');
     const vocabulary = await gate({
-      rules: [{ match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'], output: { code: 1 } }],
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'],
+          output: {
+            code: 1,
+            stdout: ' NX   Running target vocabulary failed\nFailed tasks:\n- tools:vocabulary',
+          },
+        },
+      ],
     });
     expect(vocabulary.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
     for (const failed of [vocabulary]) {

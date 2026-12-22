@@ -1,0 +1,128 @@
+import { describe, expect, it } from '@rstest/core';
+import { SAMPLE_MAIN_CLONE } from '@better-effect/zf-testkit';
+import { CLEAN_ROOM, gate } from './support/gate-bench.ts';
+
+const RED = {
+  state: 'red',
+  pull: { number: 7, branch: 'issue-3570', body: 'Closes #3570' },
+} as const;
+const SCOPE = ['node', '--conditions=@better-effect/source'];
+const CLEAN_ROOM_TOOL = `${SAMPLE_MAIN_CLONE}/packages/tools/clean-room/src/main.ts`;
+const COMMANDS = {
+  redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
+  cleanRoom: ['node', '{mainClone}/packages/tools/clean-room/src/main.ts', 'packages'],
+  cacheFolder: '.nx/cache',
+  preflight: ['pnpm', 'preflight'],
+  frozenPaths: [],
+};
+
+describe('a failure of the gate tool is a fault of the runner: unit tests generated from this BDD description: Given a gate whose tool crashes, is missing, prints no verdict line or ends by its limit, When the gate runs, Then the run ends with gate-tool-fault and the model gets no follow-up, and a failure that the tool names in its own verdict line stays a follow-up', () => {
+  it('[GTF-01] a missing main-clone tool word ends the gates before the command runs (invalid)', async () => {
+    const { result, s } = await gate({
+      input: { commands: COMMANDS },
+      absent: [CLEAN_ROOM_TOOL],
+    });
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause: `gate-tool-fault: clean-room: the main clone has no ${CLEAN_ROOM_TOOL}; install the main clone`,
+    });
+    expect(s.exec.calls).toStrictEqual([]);
+  });
+
+  it('[GTF-02] a red scope that exits 1 with no verdict line, for example a lost network, is a runner fault; one with files outside the scope is a follow-up (valid, invalid)', async () => {
+    const lost = await gate({
+      input: RED,
+      rules: [{ match: SCOPE, output: { code: 1, stderr: 'fatal: unable to access the network' } }],
+    });
+    expect(lost.result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: red-scope: exited with 1 and printed no verdict line; last lines: fatal: unable to access the network',
+    });
+    const outside = await gate({
+      input: RED,
+      rules: [
+        {
+          match: SCOPE,
+          output: {
+            code: 1,
+            stdout: 'RED scope (Q42, Q43): files outside RED scope since abc1234:\na.ts',
+          },
+        },
+      ],
+    });
+    expect(outside.result).toMatchObject({ kind: 'follow-up', gate: 'red-scope' });
+    const stub = await gate({
+      input: RED,
+      rules: [
+        {
+          match: SCOPE,
+          output: { code: 1, stdout: 'red-scope: a.ts:3 holds logic in a RED stub.' },
+        },
+      ],
+    });
+    expect(stub.result).toMatchObject({ kind: 'follow-up', gate: 'red-scope' });
+  });
+
+  it('[GTF-03] a timeout and a failed start of the exec are runner faults that name the reason (exceptional)', async () => {
+    const timeout = await gate({ rules: [{ match: ['node', 'clean-room'], error: 'timeout' }] });
+    expect(timeout.result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: clean-room: ran longer than its limit or hung (fake exec timeout: node)',
+    });
+    const failed = await gate({ rules: [{ match: ['node', 'clean-room'], error: 'failed' }] });
+    expect(failed.result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: clean-room: fake exec failed: node',
+    });
+  });
+
+  it('[GTF-04] a vocabulary run that exits 1 with Failed tasks is a follow-up; with no Nx task line it is a runner fault (valid, exceptional)', async () => {
+    const task = await gate({
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'],
+          output: { code: 1, stdout: 'Failed tasks:\n- tools:vocabulary' },
+        },
+      ],
+    });
+    expect(task.result).toMatchObject({ kind: 'follow-up', gate: 'vocabulary' });
+    const nx = await gate({
+      rules: [
+        {
+          match: ['pnpm', 'nx', 'run-many', '-t', 'vocabulary'],
+          output: { code: 1, stderr: 'ERR_PNPM_NO_SCRIPT' },
+        },
+      ],
+    });
+    expect(nx.result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: vocabulary: exited with 1 and printed no verdict line; last lines: ERR_PNPM_NO_SCRIPT',
+    });
+  });
+
+  it('[GTF-08] a clean room that exits 3 after it printed 0 shared lines is a runner fault, and the count above 0 is a follow-up with the count (exceptional, invalid)', async () => {
+    const odd = await gate({
+      rules: [{ match: ['node', 'clean-room'], output: { code: 3, stdout: CLEAN_ROOM } }],
+    });
+    expect(odd.result).toStrictEqual({
+      kind: 'failed',
+      cause: 'gate-tool-fault: clean-room: exited with 3 after it printed 0 shared lines',
+    });
+    const shared = await gate({
+      rules: [
+        {
+          match: ['node', 'clean-room'],
+          output: { code: 1, stdout: 'clean-room: 4 shared lines' },
+        },
+      ],
+    });
+    expect(shared.result).toMatchObject({
+      kind: 'follow-up',
+      gate: 'clean-room',
+      why: 'the clean room check found 4 shared lines',
+    });
+  });
+});

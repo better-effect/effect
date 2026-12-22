@@ -28,6 +28,12 @@ export const PREFLIGHT_GROUPS: readonly string[] = Object.freeze([
 export const PREFLIGHT_LOG_DIR = '.nx/preflight-logs';
 export const SKIPPED_CLEAN_ROOM = 'clean-room check skipped';
 export const RED_SCOPE_UNREAD = 'the approved red-files list was not read';
+export const RED_SCOPE_VERDICT: Readonly<RegExp> = Object.freeze(
+  /^(?:RED scope \(Q42, Q43\): files outside|red-scope: )/mu,
+);
+export const CLEAN_ROOM_VERDICT: Readonly<RegExp> = Object.freeze(
+  /^clean-room: \d+ shared lines$/mu,
+);
 
 export function gatesOf(state: 'red' | 'green'): readonly GateName[] {
   return state === 'red'
@@ -103,10 +109,6 @@ export function cleanRoomCount(text: string): number | undefined {
   const counts = [...text.matchAll(/^clean-room: (\d+) shared lines$/gmu)];
   const last = counts.at(-1)?.[1];
   return last === undefined ? undefined : Number(last);
-}
-
-export function cleanRoomPassed(stdout: string): boolean {
-  return cleanRoomCount(stdout) === 0 && !stdout.includes(SKIPPED_CLEAN_ROOM);
 }
 
 export function doubledGroups(lines: readonly GroupLine[]): readonly string[] {

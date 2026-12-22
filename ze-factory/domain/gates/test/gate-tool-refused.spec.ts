@@ -85,26 +85,44 @@ describe('the gate tools that the runner calls with its own options: unit tests 
     });
   });
 
-  it('[GTR-04] the same words in the middle of a line, in an indented line of nested output or beside the verdict line of the tool are no refusal, and the gate gives its follow-up (invalid)', async () => {
-    const outputs = [
+  it('[GTR-04] the same words in the middle of a line or in an indented line of nested output are no refusal, but a fault of the tool without a verdict line, and beside the verdict line of the tool they are a follow-up (invalid)', async () => {
+    const faults = [
       { code: 2, stderr: 'error in task: unknown option: --size' },
       { code: 2, stderr: '  unknown option: --size' },
-      { code: 2, stdout: 'clean-room: 3 shared lines', stderr: 'unknown option: --size' },
     ];
-    for (const output of outputs) {
+    for (const output of faults) {
       const { result } = await gate(cleanRoomSays(output));
-      expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
+      expect(result).toStrictEqual({
+        kind: 'failed',
+        cause: `gate-tool-fault: clean-room: exited with 2 and printed no verdict line; last lines: ${output.stderr.trim()}`,
+      });
     }
+    const { result } = await gate(
+      cleanRoomSays({
+        code: 2,
+        stdout: 'clean-room: 3 shared lines',
+        stderr: 'unknown option: --size',
+      }),
+    );
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
   });
 
   it('[GTR-05] a refusal line with exit code 0 and an unknown option in the output of another gate are no refusal (exceptional)', async () => {
     const zero = await gate(cleanRoomSays({ code: 0, stderr: 'unknown option: --size' }));
-    expect(zero.result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
+    expect(zero.result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: clean-room: exited with 0 and printed no verdict line; last lines: unknown option: --size',
+    });
     const other = await gate({
       rules: [
         {
           match: ['pnpm', 'nx', 'run-many'],
-          output: { code: 1, stderr: 'unknown option: --size' },
+          output: {
+            code: 1,
+            stdout: 'Failed tasks:\n- tools:vocabulary',
+            stderr: 'unknown option: --size',
+          },
         },
       ],
     });

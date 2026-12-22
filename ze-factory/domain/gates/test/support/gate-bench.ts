@@ -83,6 +83,7 @@ export interface Setup {
   readonly input?: Partial<GateInput>;
   readonly env?: Readonly<Record<string, string>>;
   readonly present?: readonly string[];
+  readonly absent?: readonly string[];
   readonly runner?: string | undefined;
   readonly tweak?: (git: FakeGit) => GitPort;
   readonly passes?: GatePassStore;
@@ -115,7 +116,13 @@ export function setup(s: Setup = {}): Made {
     exec,
     git: s.tweak === undefined ? git : s.tweak(git),
     readText: (file) => text(files.get(file))(),
-    exists: (file) => async () => Promise.resolve(ok((s.present ?? []).includes(file))),
+    exists: (file) => async () =>
+      Promise.resolve(
+        ok(
+          (s.present ?? []).includes(file) ||
+            (file.startsWith(`${SAMPLE_MAIN_CLONE}/`) && !(s.absent ?? []).includes(file)),
+        ),
+      ),
     clearLog: (file) => async () => {
       files.set(file, '');
       return Promise.resolve(ok(undefined));

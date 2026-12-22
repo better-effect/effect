@@ -420,7 +420,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
   });
 
-  it('[GAT-17] returns a follow-up when the clean room was skipped', async () => {
+  it('[GAT-17] a clean room that skipped its check is a runner fault: the upstream of the main clone is missing (exceptional)', async () => {
     const { result } = await gate({
       rules: [
         {
@@ -429,7 +429,11 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
         },
       ],
     });
-    expect(result).toMatchObject({ kind: 'follow-up', gate: 'clean-room' });
+    expect(result).toStrictEqual({
+      kind: 'failed',
+      cause:
+        'gate-tool-fault: clean-room: the check was skipped: the upstream folder of the main clone is missing',
+    });
   });
 
   it('[GAT-18] runs the red-scope command of the config with the head last, the token and the repository environment (valid)', async () => {
@@ -534,7 +538,7 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
           output: {
             code: 1,
             stdout:
-              'RED commits up to abcdef1 touch files outside the RED scope:\ntools/config/x.json',
+              'RED scope (Q42, Q43): files outside RED scope since abcdef1:\ntools/config/x.json',
           },
         },
       ],

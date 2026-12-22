@@ -3,7 +3,6 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { Command, Environment, ExecError } from '@better-effect/zf-model';
-import { toolFault } from './gate-fault.ts';
 import { GATE_LIMIT_MS } from './gate-parse.ts';
 import type { GateName } from './gate-parse.ts';
 import type { GateDeps, GateInput, Step } from './gate-types.ts';
@@ -31,25 +30,6 @@ export function logOf(g: Gate, name: string): string {
 
 export function followUp(gate: GateName, why: string, logs: readonly string[] = []): Step {
   return { kind: 'follow-up', gate, why, logs };
-}
-
-const USAGE_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>>> = Object.freeze({
-  'clean-room': Object.freeze(
-    /^(?:unknown option: |missing option: |missing value for |missing roots: ).*$/mu,
-  ),
-  'red-scope': Object.freeze(/^usage: node .*$/mu),
-});
-const VERDICT_LINE: Readonly<Record<'clean-room' | 'red-scope', Readonly<RegExp>>> = Object.freeze({
-  'clean-room': Object.freeze(/^clean-room: \d+ shared lines$/mu),
-  'red-scope': Object.freeze(/^(?:RED scope \(Q42, Q43\): files outside|red-scope: )/mu),
-});
-
-export function refusedStep(gate: 'clean-room' | 'red-scope', ran: Ran): Step | undefined {
-  if (ran.code === 0 || VERDICT_LINE[gate].test(ran.stdout)) return undefined;
-  const line = USAGE_LINE[gate].exec(ran.stdout)?.[0];
-  return line === undefined
-    ? undefined
-    : toolFault(gate, `refused the command line of the agent-director (${line.trim()})`);
 }
 
 export function failed(cause: string): Step {
