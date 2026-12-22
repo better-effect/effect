@@ -59,7 +59,7 @@ describe('finish pr cap: unit tests generated from this BDD description: Given a
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'stopped' } });
     expect(bench.queued).toStrictEqual([]);
     expect(bench.exec.calls.some((call) => call.args.includes('preflight'))).toBe(false);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
     expect(traceOf(bench)).toContain('cause: pr-cap');
     expect(traceOf(bench)).toContain('class=cap-stop');
     expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
@@ -76,7 +76,7 @@ describe('finish pr cap: unit tests generated from this BDD description: Given a
         ...state,
         get: () => {
           const now = state.get();
-          return bench.git.pushes.length > 0
+          return bench.git.shaPushes.length > 0
             ? { ...now, counters: { ...now.counters, prsOpened: 1 } }
             : now;
         },
@@ -86,7 +86,7 @@ describe('finish pr cap: unit tests generated from this BDD description: Given a
       finishRun(racing, { slot: bench.input.slot, from: 'result', stopping: 'none' }),
     );
     expect(outcome).toMatchObject({ kind: 'ok', value: { kind: 'finished' } });
-    expect(bench.git.pushes).toHaveLength(1);
+    expect(bench.git.shaPushes).toHaveLength(1);
     expect(traceOf(bench)).toContain('cause: pr-cap');
     expect(traceOf(bench)).toContain('outcome=stopped');
   });

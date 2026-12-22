@@ -170,7 +170,7 @@ describe('upfront checks: unit tests generated from this BDD description: Given 
       index: 1,
       why: 'the first line is not a tests-ready marker',
     });
-    expect(bench.git.pushes).toStrictEqual([]);
+    expect(bench.git.shaPushes).toStrictEqual([]);
   });
 
   it('[UPF-12] a wrong swap row is refused up front even when a comment comes before it (invalid)', async () => {

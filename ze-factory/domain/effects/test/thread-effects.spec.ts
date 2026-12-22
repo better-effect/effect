@@ -275,6 +275,6 @@ describe('thread effects: unit tests generated from this BDD description: Given 
       index: 1,
       why: `thread ${ELSEWHERE} is no review thread of PR #${String(PR)}`,
     });
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
   });
 });

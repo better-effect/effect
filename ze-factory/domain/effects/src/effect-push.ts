@@ -8,11 +8,13 @@ import type { WriteJob } from './effect-types.ts';
 const MOVED = Object.freeze(/^! \[rejected\].*\((non-fast-forward|fetch first)\)/mu);
 const REFUSED = Object.freeze(/^! \[remote rejected\]/mu);
 
+export function branchOf(job: Pick<WriteJob, 'i'>): string {
+  return job.i.order.worktree?.branch ?? '';
+}
+
 function remoteIs(job: WriteJob, wt: string): Op<boolean> {
   return op('push-remote-is')(async (ctx) => {
-    const remote = await ctx.use(
-      attempt(job.d.git.remoteHead(`issue-${String(job.i.order.issue.number)}`)),
-    );
+    const remote = await ctx.use(attempt(job.d.git.remoteHead(branchOf(job))));
     const plan = job.i.push;
     if (plan?.kind === 'gated') return remote.kind === 'ok' && remote.value === plan.sha;
     const head = await ctx.use(attempt(job.d.git.head(wt)));
@@ -20,11 +22,15 @@ function remoteIs(job: WriteJob, wt: string): Op<boolean> {
   });
 }
 
-function pushOnce(job: WriteJob, wt: string): Op<string, GitError> {
+function pushOnce(job: WriteJob): Op<void, GitError> {
   const plan = job.i.push;
-  const from = plan?.kind === 'gated' ? plan.sha : 'HEAD';
-  const refspec = `${from}:refs/heads/issue-${String(job.i.order.issue.number)}`;
-  return job.d.git.push(wt, refspec, job.d.env);
+  if (plan?.kind !== 'gated') {
+    return op<{ errors: GitError }>('push-not-gated')(async (ctx) => {
+      await Promise.resolve();
+      return ctx.fail(new GitError({ message: 'defect: push-not-gated', args: [], stderr: '' }));
+    });
+  }
+  return job.d.git.pushSha({ sha: plan.sha, branch: branchOf(job) });
 }
 
 type Pushed = { readonly kind: 'ok' } | { readonly kind: 'failed'; readonly error: GitError };
@@ -33,9 +39,9 @@ function worktreeOf(job: WriteJob): string {
   return job.i.run.worktree?.path ?? job.i.order.worktree?.path ?? '';
 }
 
-function firstPush(job: WriteJob, wt: string): Op<Pushed> {
+function firstPush(job: WriteJob): Op<Pushed> {
   return op('push-first')(async (ctx) => {
-    const tried = await ctx.use(attempt(pushOnce(job, wt)));
+    const tried = await ctx.use(attempt(pushOnce(job)));
     return tried.kind === 'ok' ? { kind: 'ok' } : { kind: 'failed', error: tried.error };
   });
 }
@@ -54,7 +60,7 @@ function afterFailure(job: WriteJob, wt: string, error: GitError): Op<Pushed> {
     if (await ctx.use(remoteIs(job, wt))) return { kind: 'ok' };
     const named = namedFailure(error);
     if (named !== undefined) return { kind: 'failed', error: named };
-    const again = await ctx.use(attempt(pushOnce(job, wt)));
+    const again = await ctx.use(attempt(pushOnce(job)));
     return again.kind === 'ok' ? { kind: 'ok' } : { kind: 'failed', error: again.error };
   });
 }
@@ -62,14 +68,14 @@ function afterFailure(job: WriteJob, wt: string, error: GitError): Op<Pushed> {
 function confirmed(job: WriteJob, wt: string): Op<Pushed> {
   return op('push-confirmed')(async (ctx) => {
     if (await ctx.use(remoteIs(job, wt))) return { kind: 'ok' };
-    const again = await ctx.use(attempt(pushOnce(job, wt)));
+    const again = await ctx.use(attempt(pushOnce(job)));
     if (again.kind === 'failed') return { kind: 'failed', error: again.error };
     return (await ctx.use(remoteIs(job, wt)))
       ? { kind: 'ok' }
       : {
           kind: 'failed',
           error: new GitError({
-            message: 'the remote head is not HEAD after the push',
+            message: 'the remote head is not the pushed sha after the push',
             args: [],
             stderr: '',
           }),
@@ -85,7 +91,7 @@ export function pushWrite(job: WriteJob): Out {
         new GitError({ message: 'the run has no worktree to push from', args: [], stderr: '' }),
       );
     }
-    const first = await ctx.use(firstPush(job, wt));
+    const first = await ctx.use(firstPush(job));
     const settled =
       first.kind === 'ok'
         ? await ctx.use(confirmed(job, wt))

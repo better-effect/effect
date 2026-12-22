@@ -72,7 +72,7 @@ describe('finish after the push: unit tests generated from this BDD description:
   it('[FAP-01] a new commit after the done push ends the run as release-not-clean-after-push with no follow-up and the worktree kept (exceptional)', async () => {
     const { bench, end } = await finished(pushSeed(NEW_COMMIT));
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'failed' } });
-    expect(bench.git.pushes).toHaveLength(1);
+    expect(bench.git.shaPushes).toHaveLength(1);
     expect(bench.followUps).toStrictEqual([]);
     expect(traceOf(bench)).toContain('cause: release-not-clean-after-push');
     expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);

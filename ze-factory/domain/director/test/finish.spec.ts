@@ -231,7 +231,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(bench.followUps).toHaveLength(1);
     expect(slotOf(bench)?.run?.gateRounds).toBe(1);
     expect(slotOf(bench)?.phase).toBe('running');
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
   });
 
   it('[FIN-03B] the heavy commands of the gates of a push, the clean room included, go through the heavy queue as gate jobs of the slot and the issue, and the cheap gates run before any of them (valid)', async () => {
@@ -342,7 +342,7 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
     expect(bodies(bench)[1]).toContain('reason=stopped');
     expect(bodies(bench).at(-1)).toContain(`worktree kept: ${WORKTREE}`);
     expect(bench.git.calls.some((call) => call.method === 'removeWorktree')).toBe(false);
-    expect(bench.git.calls.some((call) => call.method === 'push')).toBe(false);
+    expect(bench.git.calls.some((call) => call.method === 'pushSha')).toBe(false);
   });
 
   it('[FIN-08] a paused result under a drain ends as stopped and does not continue', async () => {
@@ -742,7 +742,7 @@ describe('finish: invalid input and refusals', () => {
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'ownership-lost' } });
     expect(firstWords(bench)).toStrictEqual(['CLAIM', 'CLAIM', 'TRACE']);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
     expect(bench.tracker.refs()).not.toContain(slotOf(bench)?.run?.claimRef ?? '');
     expect(bench.beatLog).toContain('stop');
   });

@@ -196,7 +196,7 @@ describe('finish clean before the first effect: unit tests generated from this B
   it('[FCB-06] local commits that are not pushed do not refuse a result whose push effect still waits: the push runs (valid)', async () => {
     const seed = pushSeed({ match: SELF, output: { code: 1, stdout: UNPUSHED } });
     const { bench } = await finished(seed);
-    expect(bench.git.pushes).toHaveLength(1);
+    expect(bench.git.shaPushes).toHaveLength(1);
   });
 
   it('[FCB-07] files that are not committed refuse a result with a waiting push effect before the push (invalid)', async () => {
@@ -205,7 +205,7 @@ describe('finish clean before the first effect: unit tests generated from this B
     expect(bench.followUps[0]?.lines).toStrictEqual([
       'The worktree is not clean: commit and push first, then write the result again.',
     ]);
-    expect(bench.git.pushes).toHaveLength(0);
+    expect(bench.git.shaPushes).toHaveLength(0);
   });
 
   it('[FCB-08] a move back to plan with no plan-gap marker needs a clean tree and is refused before any effect (invalid)', async () => {

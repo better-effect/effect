@@ -44,9 +44,9 @@ function movingRemote(bench: Bench, start: Readonly<Record<string, string>>): Be
   const moving: Bench['git'] = {
     ...git,
     remoteHead: (branch) => async () => Promise.resolve(ok(remote.get(branch))),
-    push: (cwd, refspec, env) => {
-      remote.set(refspec.replace('HEAD:refs/heads/', ''), LOCAL);
-      return git.push(cwd, refspec, env);
+    pushSha: (push) => {
+      remote.set(push.branch, LOCAL);
+      return git.pushSha(push);
     },
   };
   return { ...bench, deps: { ...bench.deps, git: moving } };

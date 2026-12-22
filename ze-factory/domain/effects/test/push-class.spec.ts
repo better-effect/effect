@@ -16,15 +16,15 @@ function pushBench() {
 describe('push failure classes: unit tests generated from this BDD description: Given a push that the remote refuses, When the stderr names a remote rejection (a hook, a protected branch), Then the effect ends blocked with permission-denied and the push is not repeated (PSH-01); When the stderr names a rejected non-fast-forward or fetch first, Then the effect ends failed with stale (PSH-02, PSH-04); When the push works, Then it is written once (PSH-03)', () => {
   it('[PSH-01] a push refused by a hook is permission-denied and blocked, and it is tried once (invalid)', async () => {
     const bench = pushBench();
-    bench.git.failNext('push', REFUSED);
+    bench.git.failNext('pushSha', REFUSED);
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'blocked', cause: 'permission-denied' });
-    expect(bench.git.calls.filter((call) => call.method === 'push')).toHaveLength(1);
+    expect(bench.git.calls.filter((call) => call.method === 'pushSha')).toHaveLength(1);
   });
 
   it('[PSH-02] a push rejected as non-fast-forward is stale and failed (exceptional)', async () => {
     const bench = pushBench();
-    bench.git.failNext('push', MOVED);
+    bench.git.failNext('pushSha', MOVED);
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'failed', cause: 'stale' });
   });
@@ -33,18 +33,12 @@ describe('push failure classes: unit tests generated from this BDD description: 
     const bench = seedBench({ state: 'green', effects: [{ kind: 'push' }] });
     const end = await runBench(bench);
     expect(end).toMatchObject({ kind: 'done', effectsDone: 1 });
-    expect(bench.git.pushes).toHaveLength(1);
+    expect(bench.git.shaPushes).toHaveLength(1);
   });
 
-  it('[PSH-04] a push rejected with fetch first is stale and failed, and a foreign key text no longer makes a second push with another cache (exceptional)', async () => {
+  it('[PSH-04] a push rejected with fetch first is stale and failed (exceptional)', async () => {
     const fetchFirst = pushBench();
-    fetchFirst.git.failNext('push', FETCH_FIRST);
+    fetchFirst.git.failNext('pushSha', FETCH_FIRST);
     expect(await runBench(fetchFirst)).toMatchObject({ kind: 'failed', cause: 'stale' });
-    const keyed = pushBench();
-    keyed.git.failNext('push', 'FOREIGN KEY constraint failed');
-    await runBench(keyed);
-    expect(keyed.git.pushes.every((push) => push.env['NX_CACHE_DIRECTORY'] === undefined)).toBe(
-      true,
-    );
   });
 });

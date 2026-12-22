@@ -19,6 +19,7 @@ import type {
   EffectEnd,
   EffectInput,
   Eligibility,
+  PushPlan,
   ReleaseOutcome,
 } from '../effect-types.ts';
 import { runEffects } from '../effects.ts';
@@ -83,6 +84,12 @@ export interface BenchSeed {
   readonly threads?: Readonly<Record<number, number>>;
   readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>>;
   readonly decisions?: Readonly<Record<number, string>>;
+  readonly push?: PushPlan | 'none';
+}
+
+function pushPlanOf(seed: BenchSeed): { readonly push?: PushPlan } {
+  if (seed.push === 'none') return {};
+  return { push: seed.push ?? { kind: 'gated', sha: seed.git?.head ?? SAMPLE_SHA } };
 }
 
 export function claimComment(id = CLAIM_ID, owner = SAMPLE_RUN, stage = 'plan'): TrackerComment {
@@ -278,6 +285,7 @@ export function seedBench(seed: BenchSeed = {}): Bench {
     order,
     result,
     plan: releasePlan(result.effects, tableOf(), result),
+    ...pushPlanOf(seed),
   };
   return {
     deps,

@@ -22,7 +22,7 @@ import { retryLine, writeRetrying } from './effect-retry.ts';
 import type { EffectDeps, EffectEnd, EffectInput, WriteJob } from './effect-types.ts';
 import { readBack } from './effect-back.ts';
 import { followOn } from './effect-follow.ts';
-import { pushHeadProblem } from './effect-push-plan.ts';
+import { pushProblem } from './effect-push-plan.ts';
 
 const GUARDED_MARKERS: readonly string[] = Object.freeze([
   'verdict-approved',
@@ -178,8 +178,8 @@ export function checkStep(
 ): Op<EffectEnd | undefined> {
   return op('effect-check')(async (ctx) => {
     const pull = s.run.pull ?? g.snapshot.pull?.number;
-    const moved = s.effect.kind === 'push' ? await ctx.use(pushHeadProblem(s.d, s.i)) : undefined;
-    if (moved !== undefined) return { kind: 'refused', index: s.index, why: moved };
+    const unfit = s.effect.kind === 'push' ? await ctx.use(pushProblem(s.d, s.i, g)) : undefined;
+    if (unfit !== undefined) return refusalEnd(s.index, unfit);
     const extras = await ctx.use(extrasOf(s.d, s.i, s.effect, hadIntent, pull, s.threads));
     const env: CheckEnv = {
       index: s.index,

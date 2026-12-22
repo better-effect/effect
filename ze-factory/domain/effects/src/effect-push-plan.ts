@@ -2,6 +2,8 @@ import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { attempt } from '@better-effect/zf-model';
 import type { Receipt } from '@better-effect/zf-state';
+import type { Refusal } from './effect-check.ts';
+import type { Gathered } from './effect-gather.ts';
 import type { EffectDeps, EffectInput } from './effect-types.ts';
 
 function worktreeOf(i: EffectInput): string {
@@ -15,14 +17,35 @@ export function headReceipt(d: EffectDeps, i: EffectInput): Op<Receipt> {
   });
 }
 
-export function pushHeadProblem(d: EffectDeps, i: EffectInput): Op<string | undefined> {
-  return op('push-plan-head-check')(async (ctx) => {
+function unfitProblem(d: EffectDeps, i: EffectInput, g: Gathered): Refusal | undefined {
+  const branch = i.order.worktree?.branch ?? '';
+  const pull = g.snapshot.pull;
+  if (branch === '' || (pull !== undefined && pull.headRepository !== d.repository)) {
+    return {
+      why: 'the push goes only to the branch that the work order recorded, in this repository',
+      invalid: false,
+      fail: 'defect: push-branch-not-recorded',
+    };
+  }
+  return i.push === undefined
+    ? { why: 'the push has no gated sha', invalid: false, fail: 'defect: push-not-gated' }
+    : undefined;
+}
+
+export function pushProblem(d: EffectDeps, i: EffectInput, g: Gathered): Op<Refusal | undefined> {
+  return op('push-plan-check')(async (ctx) => {
+    const unfit = unfitProblem(d, i, g);
+    if (unfit !== undefined) return unfit;
     const plan = i.push;
     if (plan?.kind !== 'gated') return undefined;
     const head = await ctx.use(attempt(d.git.head(worktreeOf(i))));
     const now = head.kind === 'ok' ? head.value : 'unreadable';
     return now === plan.sha
       ? undefined
-      : `the worktree head moved after the gates passed: ${plan.sha} to ${now}. Stop every background process and write the result again.`;
+      : {
+          why: `the worktree head moved after the gates passed: ${plan.sha} to ${now}. Stop every background process and write the result again.`,
+          invalid: false,
+          fail: undefined,
+        };
   });
 }

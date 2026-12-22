@@ -69,16 +69,14 @@ describe('finish push plan: unit tests generated from this BDD description: Give
       }),
     );
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
-    expect(bench.git.pushes).toStrictEqual([]);
+    expect(bench.git.shaPushes).toStrictEqual([]);
     expect(bench.tracker.labelsOf(SAMPLE_ISSUE)).toContain('stage:plan');
   });
 
   it('[FPP-02] gates that pass on a sha: the push sends that sha (valid)', async () => {
     const { bench, end } = await finished(seedOf({ effects: [{ kind: 'push' }] }));
     expect(end).toMatchObject({ kind: 'finished', summary: { outcome: 'handed-off' } });
-    expect(bench.git.pushes.map((push) => push.refspec)).toStrictEqual([
-      `${SAMPLE_SHA}:refs/heads/issue-3562`,
-    ]);
+    expect(bench.git.shaPushes).toStrictEqual([{ sha: SAMPLE_SHA, branch: 'issue-3562' }]);
   });
 
   it('[FPP-03] a head that moves after the gates gets the round with the head text and no push (invalid)', async () => {
@@ -101,6 +99,6 @@ describe('finish push plan: unit tests generated from this BDD description: Give
     expect(bench.followUps[0]?.lines[0]).toContain(
       `the worktree head moved after the gates passed: ${SAMPLE_SHA} to ${OTHER}`,
     );
-    expect(bench.git.pushes).toStrictEqual([]);
+    expect(bench.git.shaPushes).toStrictEqual([]);
   });
 });
