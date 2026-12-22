@@ -95,8 +95,9 @@ export function syntheticResult(
   release: Release,
   line: RouteLine,
   addLabel: string | undefined,
+  note?: string,
 ): NoModelRoute {
-  const text = `${line.file}: ${line.condition}`;
+  const text = note ?? `${line.file}: ${line.condition}`;
   const base = { routeLine: text, step: line.file, summary: `no model turn: ${text}` };
   const effects = addLabel === undefined ? [] : [{ kind: 'add-label' as const, label: addLabel }];
   switch (release) {
@@ -113,8 +114,8 @@ export function syntheticResult(
   }
 }
 
-function noModel(release: Release, line: RouteLine, addLabel?: string): RouteResult {
-  return { kind: 'no-model', result: syntheticResult(release, line, addLabel) };
+function noModel(release: Release, line: RouteLine, addLabel?: string, note?: string): RouteResult {
+  return { kind: 'no-model', result: syntheticResult(release, line, addLabel, note) };
 }
 
 function stagesOf(snapshot: ItemSnapshot): readonly string[] {
@@ -365,6 +366,9 @@ export function routeOf(input: RouteInput): RouteResult {
   const early = beforeState(input, stages, state);
   if (early !== undefined) return early;
   if (state === undefined) return noModel('stopped', L.otherwise);
+  const own = ownInputProblem(state, input.markers);
+  if (own !== undefined)
+    return noModel('blocked', L.missingInput, WAIT_LABEL, `NEEDS-HUMAN ${own}`);
   const cause = missingInputOf(state, snapshot, input.markers);
   if (cause !== undefined) return inconsistent(cause);
   const ended = pullEndOf(snapshot, input.markers, state, input.now, input.mergedOpenGraceMs);

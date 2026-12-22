@@ -3,7 +3,7 @@
 <when>
 
 - You hold the claim on an item.
-- An input of its state is missing, the issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit.
+- The issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit.
 
 </when>
 
