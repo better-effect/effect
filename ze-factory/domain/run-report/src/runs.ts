@@ -47,7 +47,16 @@ export function noRunIDCount(events: readonly ReportEvent[]): number {
 }
 
 export function unpostedCount(events: readonly ReportEvent[]): number {
-  return events.filter((event) => event.event === 'trace-unposted').length;
+  const open = new Set<string>();
+  let anonymous = 0;
+  for (const event of events) {
+    if (event.event === 'trace-unposted') {
+      if (event.runID === undefined) anonymous += 1;
+      else open.add(event.runID);
+    }
+    if (event.event === 'trace-posted' && event.runID !== undefined) open.delete(event.runID);
+  }
+  return open.size + anonymous;
 }
 
 export function runEndsOf(events: readonly ReportEvent[]): readonly RunEnd[] {

@@ -44,7 +44,7 @@ async function unpostedText(bench: FinishBench): Promise<string | undefined> {
   return read.kind === 'ok' ? read.value : undefined;
 }
 
-describe('finish trace post: unit tests generated from this BDD description: Given a run that ends with no write because the release is unknown, When the tracker takes a post, Then the TRACE is posted once (TRP-01); When the post is refused, Then the text stays in trace-unposted.md, the event trace-unposted is logged and the run keeps tracePosted false (TRP-02); When the presence read fails, Then nothing is posted and the text is kept (TRP-03); When a crash stops the first finish, Then the second finish posts the TRACE once (TRP-04)', () => {
+describe('finish trace post: unit tests generated from this BDD description: Given a run that ends with no write because the release is unknown, When the tracker takes a post, Then the TRACE is posted once (TRP-01); When the post is refused, Then the text stays in trace-unposted.md, the event trace-unposted is logged and the run keeps tracePosted false (TRP-02); When the presence read fails, Then nothing is posted and the text is kept (TRP-03); When a crash stops the first finish, Then the second finish posts the TRACE once and logs the event trace-posted for the run (TRP-04)', () => {
   it('[TRP-01] a no-write ending tries one post and the TRACE lands once (exceptional)', async () => {
     const bench = await started();
     const end = await finish(bench);
@@ -104,5 +104,8 @@ describe('finish trace post: unit tests generated from this BDD description: Giv
     expect(traces(bench)).toStrictEqual([]);
     await finish(bench, deps);
     expect(traces(bench)).toHaveLength(1);
+    expect(
+      bench.log.events.filter((event) => event.event === 'trace-posted').map((e) => e.runId),
+    ).toStrictEqual([bench.log.events.find((e) => e.event === 'trace-unposted')?.runId]);
   });
 });

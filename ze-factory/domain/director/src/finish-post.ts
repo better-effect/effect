@@ -129,6 +129,12 @@ export function postTrace(
     await ctx.use(
       patchRun(d, c.slot, (run) => ({ ...run, finish: { ...run.finish, tracePosted: true } })),
     );
+    d.log.event({
+      slot: c.slot,
+      runId: held.run.runId,
+      event: 'trace-posted',
+      detail: { runId: held.run.runId },
+    });
     return usage;
   });
 }

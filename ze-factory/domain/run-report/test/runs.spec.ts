@@ -30,7 +30,7 @@ function fill(run: string, at: string, tokens: number | null): string {
   });
 }
 
-describe('run report runs: unit tests generated from this BDD description: Given an event log with run-ended events, trace-usage-filled events and trace-unposted events, When the report reads the runs, Then a run counts once with its newest end (RTK-01), a run-ended event with no run id is unreadable (RTK-02), the tokens of a run come from the late usage fill when it holds a number (RTK-03, RTK-04, RTK-05), and the traces that were not posted are counted in their own line (RTK-06)', () => {
+describe('run report runs: unit tests generated from this BDD description: Given an event log with run-ended events, trace-usage-filled events and trace-unposted events, When the report reads the runs, Then a run counts once with its newest end (RTK-01), a run-ended event with no run id is unreadable (RTK-02), the tokens of a run come from the late usage fill when it holds a number (RTK-03, RTK-04, RTK-05), and the runs whose TRACE was not posted are counted once each in their own line, less the runs that a later finish posted (RTK-06, RTK-07)', () => {
   it('[RTK-01] two run-ended events of one run give one row, the newest (valid)', () => {
     const events = parseEvents(
       [
@@ -91,5 +91,28 @@ describe('run report runs: unit tests generated from this BDD description: Given
     expect(report.unposted).toBe(2);
     expect(renderReport(report)).toContain('traces not posted: 2');
     expect(renderReport(reportOf([]))).not.toContain('traces not posted');
+  });
+
+  it('[RTK-07] a run that was refused twice counts once, and a run whose later finish posted the TRACE does not count (valid)', () => {
+    const unposted = (at: string, run: string): string =>
+      lineOf({ at, event: 'trace-unposted', slot: 'w1', runId: run, detail: { runId: run } });
+    const posted = (at: string, run: string): string =>
+      lineOf({ at, event: 'trace-posted', slot: 'w1', runId: run, detail: { runId: run } });
+    const twice = reportOf([
+      unposted('2026-12-20T09:41:00.000Z', RUN),
+      unposted('2026-12-20T09:42:00.000Z', RUN),
+    ]);
+    expect(twice.unposted).toBe(1);
+    const later = reportOf([
+      unposted('2026-12-20T09:41:00.000Z', RUN),
+      unposted('2026-12-20T09:42:00.000Z', OTHER),
+      posted('2026-12-20T09:43:00.000Z', RUN),
+    ]);
+    expect(later.unposted).toBe(1);
+    const again = reportOf([
+      posted('2026-12-20T09:40:00.000Z', RUN),
+      unposted('2026-12-20T09:41:00.000Z', RUN),
+    ]);
+    expect(again.unposted).toBe(1);
   });
 });
