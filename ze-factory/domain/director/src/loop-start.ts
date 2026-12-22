@@ -34,11 +34,19 @@ function keptCooldown(
   cooldown: Cooldown,
   window: { readonly now: number; readonly ms: number },
 ): Cooldown {
-  const { issue, until, why } = cooldown;
-  const { failedAt } = cooldown;
-  return failedAt !== undefined && !failureExpired(cooldown, window)
-    ? { issue, until, why, failures: cooldown.failures, failedAt }
-    : { issue, until, why, failures: 0 };
+  const { issue, until, why, failedAt, stage } = cooldown;
+  if (failedAt === undefined || failureExpired(cooldown, window)) {
+    return { issue, until, why, failures: 0 };
+  }
+  const stamped = Date.parse(failedAt) > window.now ? isoOf(window.now) : failedAt;
+  return {
+    issue,
+    until,
+    why,
+    failures: cooldown.failures,
+    failedAt: stamped,
+    ...(stage === undefined ? {} : { stage }),
+  };
 }
 
 export function startStateOf(input: StartInput): DirectorState {

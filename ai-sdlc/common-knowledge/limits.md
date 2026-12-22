@@ -31,9 +31,9 @@
 - `gate-rounds`: 3. At most this many follow-ups for a failed gate, a refused effect or a wrong result file in one run.
 - `paused-rounds`: 3. A slot continues one item in at most this many paused runs in a row.
 - `pick-wait`: A free slot that found no line picks again every 5 minutes.
-- `item-cooldown`: After a run of an item that ended as failed, as stopped, with no model work or with the stage label of the item unchanged, the runner of that machine claims the item again at most every 30 minutes. An item with 2 failed runs within the time of `item-failure-window` is not claimed again until that time has passed or its stage label moves. A new start does not reset the count.
-- `item-failure-window`: The failed runs of an item count over 24 hours. The time runs from the newest failed run of the model. A run that moves the stage label of the item resets the count.
-- `cap-drain`: The drain after a cap waits at most 60 minutes for the runs that still work. After that time the runner stops them now, as a second signal does. Another drain has no such time.
+- `item-cooldown`: After a run of an item that ended as failed, that the cap bound cut, with no model work or with the stage label of the item unchanged, the runner of that machine claims the item again at most every 30 minutes. A run that a person stopped sets no cooldown. An item with 2 failed runs within the time of `item-failure-window` is not claimed again until that time has passed or its stage label moves. A new start does not reset the count.
+- `item-failure-window`: The failed runs of an item count over 24 hours. The time runs from the newest failed run of the model. A move of the stage label of the item resets the count.
+- `cap-drain`: The drain after a cap waits at most 60 minutes for the runs that still work. After that time the runner stops them now, as a second signal does. Each run that it cuts counts as one failed try in the `item-failure-window` of its item. Another drain has no such time.
 - `failed-runs`: 3 failed runs in a row stop a slot. 6 failed runs in 30 minutes, over all slots of a runner, stop the runner.
 - `breaker`: An outage breaker cools down for 5 minutes, or for the time that the response names when it is longer.
 - `quorum-passes`: 3. A decision issue whose vendor diversity is short in this many sweep passes goes to a person.

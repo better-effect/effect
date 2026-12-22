@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { FAILURE_CLASSES, JOB_NAMES, WORK_STATE_NAMES } from './constants.ts';
 import { HARNESS_ID_PATTERN, HOME_FOLDER, HOME_VARIABLE } from './constants.ts';
+import type { Cooldown, Hold, SweepLogRecord } from './cooldown.ts';
 import type { DirectorConfig } from './director-config.ts';
 import type { RunTiming } from './run-timing.ts';
 
@@ -77,7 +78,6 @@ export type Outcome = ResultOutcome | 'ownership-lost' | 'stopped';
 export type RunOutcome = Exclude<Outcome, 'needs-input'>;
 export type ReleaseReason = 'done' | 'handoff' | 'waiting' | 'blocked' | 'stopped';
 export type MarkerReleaseReason = ReleaseReason | 'lease-expired';
-export type HoldBy = 'sigint' | 'stop-flag' | 'stop-file' | 'sweep-log' | 'cap' | 'breaker';
 export type EndReason =
   | 'drain'
   | 'now'
@@ -183,27 +183,6 @@ export interface Counters {
   readonly runs: number;
   readonly prsOpened: number;
   readonly failedAt: readonly string[];
-}
-export interface DirectorFailures {
-  readonly count: number;
-  readonly cause: string;
-}
-export interface Cooldown {
-  readonly issue: number;
-  readonly until: string;
-  readonly why: string;
-  readonly failures: number;
-  readonly failedAt?: string;
-  readonly director?: DirectorFailures;
-}
-export interface Hold {
-  readonly at: string;
-  readonly by: HoldBy;
-}
-export interface SweepLogRecord {
-  readonly issue: number;
-  readonly startCommentId: number | null;
-  readonly endCommentId: number | null;
 }
 export interface TerminalPlace {
   readonly name: string;

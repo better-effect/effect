@@ -17,6 +17,7 @@ export {
   FAILURES_IN_TOTAL,
   SELF_CHECK_CAUSE,
   STOP_CAUSE,
+  CAP_DRAIN_CAUSE,
   countsOf,
   directorFailuresAfter,
   isDirectorSideCause,
@@ -24,6 +25,7 @@ export {
   failureExpired,
 } from './director-fault.ts';
 export type { FailureCounts, FailureWindow } from './director-fault.ts';
+export type { Cooldown, DirectorFailures, Hold, HoldBy } from './cooldown.ts';
 export type { DirectorConfig, HeavyQueueConfig } from './director-config.ts';
 export {
   DEFAULT_HEAL_MAIN_CLONE,
@@ -172,8 +174,6 @@ export type {
   AnswerLine,
   Caps,
   Command,
-  Cooldown,
-  DirectorFailures,
   DirectorState,
   EndReason,
   Environment,
@@ -181,8 +181,6 @@ export type {
   FailureClass,
   Flags,
   HarnessID,
-  Hold,
-  HoldBy,
   HostInfo,
   Independence,
   JSONValue,

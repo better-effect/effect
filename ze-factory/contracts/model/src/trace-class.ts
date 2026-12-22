@@ -1,5 +1,5 @@
 import { FAILURE_CLASSES } from './constants.ts';
-import { isDirectorSideCause } from './director-fault.ts';
+import { CAP_DRAIN_CAUSE, isDirectorSideCause } from './director-fault.ts';
 import type { RunOutcome } from './model.ts';
 
 export const TRACE_CLASSES = Object.freeze([
@@ -13,6 +13,7 @@ export const TRACE_CLASSES = Object.freeze([
   'runner-fault',
   'lease-expired',
   'stopped-by-person',
+  'cap-stop',
   'needs-person',
   'none',
 ] as const);
@@ -23,6 +24,7 @@ const BY_CAUSE: Readonly<Record<string, TraceClass>> = Object.freeze({
   'ownership-lost': 'ownership-lost',
   'lease-lost': 'ownership-lost',
   'stopped-by-a-person': 'stopped-by-person',
+  'cap-drain-timeout': 'cap-stop',
   stopped: 'stopped-by-person',
   retired: 'stopped-by-person',
   'start-exited': 'harness-exited',
@@ -91,10 +93,14 @@ function namedClassOf(cause: string | undefined): TraceClass | undefined {
   return FAILURE_CLASSES.find((each) => words.includes(each));
 }
 
+function stoppedClassOf(cause: string | undefined): TraceClass {
+  return cause === CAP_DRAIN_CAUSE ? 'cap-stop' : 'stopped-by-person';
+}
+
 export function traceClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass {
   if (outcome === 'completed' || outcome === 'handed-off') return 'none';
   if (outcome === 'ownership-lost') return 'ownership-lost';
-  if (outcome === 'stopped') return 'stopped-by-person';
+  if (outcome === 'stopped') return stoppedClassOf(cause);
   const known = cause === undefined ? undefined : causeClassOf(cause);
   if (known !== undefined) return known;
   if (outcome === 'blocked' || outcome === 'paused') return 'needs-person';

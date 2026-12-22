@@ -370,7 +370,15 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(methods(cooldown)).not.toContain('issue');
     const failures = candidateRig({
       state: sampleState({
-        cooldowns: [{ issue: 7, until: isoOf(SAMPLE_TIME - 1000), why: 'failed', failures: 2 }],
+        cooldowns: [
+          {
+            issue: 7,
+            until: isoOf(SAMPLE_TIME - 1000),
+            why: 'failed',
+            failures: 2,
+            failedAt: isoOf(SAMPLE_TIME - 3_600_000),
+          },
+        ],
         slots: [sampleSlot()],
       }),
     });
@@ -396,7 +404,15 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     const past = isoOf(SAMPLE_TIME - 1000);
     const model = candidateRig({
       state: sampleState({
-        cooldowns: [{ issue: 7, until: past, why: 'result-invalid', failures: 2 }],
+        cooldowns: [
+          {
+            issue: 7,
+            until: past,
+            why: 'result-invalid',
+            failures: 2,
+            failedAt: isoOf(SAMPLE_TIME - 3_600_000),
+          },
+        ],
         slots: [sampleSlot()],
       }),
     });
@@ -417,7 +433,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     });
     expect((await tick(director)).claimed).toStrictEqual([]);
     expect(skipsOf(model)).toStrictEqual([
-      'failed 2 runs in 24 hours, pickable again when its stage label moves',
+      `failed 2 runs in 24 hours, pickable again at ${isoOf(SAMPLE_TIME + 82_800_000)}`,
     ]);
     expect(skipsOf(director)).toStrictEqual(['the agent-director failed 2 times: start-exited']);
   });
@@ -540,6 +556,68 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(skipsOf(r)).toStrictEqual([
       `failed 2 runs in 2 hours, pickable again at ${isoOf(SAMPLE_TIME + 3_600_000)}`,
     ]);
+  });
+
+  it('[ADCA-15I] a stage label that moved frees the item at once: the same stage keeps the skip, another stage claims, and a record with no stage follows the window (valid)', async () => {
+    const record = (patch: Partial<Cooldown>): Cooldown => ({
+      issue: 7,
+      until: isoOf(SAMPLE_TIME - 1000),
+      why: 'gate',
+      failures: 2,
+      failedAt: isoOf(SAMPLE_TIME - 3_600_000),
+      ...patch,
+    });
+    const same = candidateRig({
+      state: sampleState({ cooldowns: [record({ stage: 'red' })], slots: [sampleSlot()] }),
+    });
+    expect((await tick(same)).claimed).toStrictEqual([]);
+    expect(skipsOf(same)).toStrictEqual([
+      `failed 2 runs in 24 hours, pickable again at ${isoOf(SAMPLE_TIME + 82_800_000)}`,
+    ]);
+    const moved = candidateRig({
+      state: sampleState({ cooldowns: [record({ stage: 'green' })], slots: [sampleSlot()] }),
+    });
+    expect((await tick(moved)).claimed).toHaveLength(1);
+    const onlyMoved = candidateRig({
+      state: sampleState({
+        cooldowns: [record({ stage: 'green' })],
+        caps: { only: [7], maxItems: null, maxItemsPerSlot: null, maxMinutes: null, maxPrs: null },
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(onlyMoved)).claimed).toHaveLength(1);
+    const unstaged = candidateRig({
+      state: sampleState({ cooldowns: [record({})], slots: [sampleSlot()] }),
+    });
+    expect((await tick(unstaged)).claimed).toStrictEqual([]);
+  });
+
+  it('[ADCA-15J] a movement of the label does not end the 30 minute cooldown, and a count with no failedAt is no skip (invalid)', async () => {
+    const until = isoOf(SAMPLE_TIME + 600_000);
+    const cooling = candidateRig({
+      state: sampleState({
+        cooldowns: [
+          {
+            issue: 7,
+            until,
+            why: 'gate',
+            failures: 1,
+            failedAt: isoOf(SAMPLE_TIME),
+            stage: 'green',
+          },
+        ],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(cooling)).claimed).toStrictEqual([]);
+    expect(skipsOf(cooling)).toStrictEqual([`cooldown until ${until}`]);
+    const unstamped = candidateRig({
+      state: sampleState({
+        cooldowns: [{ issue: 7, until: isoOf(SAMPLE_TIME - 1000), why: 'gate', failures: 3 }],
+        slots: [sampleSlot()],
+      }),
+    });
+    expect((await tick(unstamped)).claimed).toHaveLength(1);
   });
 
   it('[ADCA-15E] an item that a drain stopped is pickable after both a TRACE with outcome=stopped and a TRACE that an older parser cannot read, with the RELEASED marker as the fallback (valid, exceptional)', async () => {

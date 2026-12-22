@@ -1,6 +1,7 @@
 import { HARNESS_ID_PATTERN, JOB_NAMES, STATE_VERSION, WORK_STATE_NAMES } from './constants.ts';
 import { checkSchema } from './json-schema.ts';
-import type { Answer, DirectorState, HoldBy, Outcome, ReleaseReason } from './model.ts';
+import type { HoldBy } from './cooldown.ts';
+import type { Answer, DirectorState, Outcome, ReleaseReason } from './model.ts';
 import type { SessionState, SlotPhase } from './model.ts';
 import {
   choice,
@@ -179,9 +180,10 @@ const COOLDOWN = Object.freeze(
       why: text(),
       failures: whole(),
       failedAt: text(),
+      stage: text(),
       director: record({ count: whole(), cause: text() }),
     },
-    ['failedAt', 'director'],
+    ['failedAt', 'stage', 'director'],
   ),
 );
 

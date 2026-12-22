@@ -1,8 +1,9 @@
-import type { Cooldown, DirectorFailures } from './model.ts';
+import type { Cooldown, DirectorFailures } from './cooldown.ts';
 
 export const FAILURES_BEFORE_SKIP = 2;
 export const FAILURES_IN_TOTAL = 3;
 export const STOP_CAUSE = 'stopped-by-a-person';
+export const CAP_DRAIN_CAUSE = 'cap-drain-timeout';
 export const SELF_CHECK_CAUSE = 'self-check-failed';
 export const BLOCKED_DIALOG_RUNNING = 'blocked-dialog-running';
 
@@ -83,9 +84,15 @@ export interface FailureWindow {
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
 
+function failedAtOf(cooldown: Cooldown, now: number): number | undefined {
+  if (cooldown.failedAt === undefined) return undefined;
+  const at = Date.parse(cooldown.failedAt);
+  return Number.isNaN(at) ? undefined : Math.min(at, now);
+}
+
 export function failureExpired(cooldown: Cooldown, window: FailureWindow): boolean {
-  if (cooldown.failedAt === undefined) return false;
-  return !(window.now - Date.parse(cooldown.failedAt) < window.ms);
+  const at = failedAtOf(cooldown, window.now);
+  return at === undefined || window.now - at >= window.ms;
 }
 
 function windowText(ms: number): string {
@@ -95,10 +102,8 @@ function windowText(ms: number): string {
 }
 
 function modelSkipWhy(cooldown: Cooldown, window: FailureWindow): string {
-  const count = `failed ${String(cooldown.failures)} runs in ${windowText(window.ms)}`;
-  return cooldown.failedAt === undefined
-    ? `${count}, pickable again when its stage label moves`
-    : `${count}, pickable again at ${new Date(Date.parse(cooldown.failedAt) + window.ms).toISOString()}`;
+  const at = failedAtOf(cooldown, window.now) ?? window.now;
+  return `failed ${String(cooldown.failures)} runs in ${windowText(window.ms)}, pickable again at ${new Date(at + window.ms).toISOString()}`;
 }
 
 export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | undefined {

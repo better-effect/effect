@@ -676,6 +676,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
           why: 'gate-failed: preflight',
           failures: 2,
           failedAt,
+          stage: 'red',
           director: { count: 1, cause: 'start-exited' },
         },
       ],
@@ -696,6 +697,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
         why: 'gate-failed: preflight',
         failures: 2,
         failedAt,
+        stage: 'red',
       },
     ]);
   });
@@ -710,6 +712,7 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
           why: 'gate',
           failures: 2,
           failedAt: new Date(now - ITEM_FAILURE_WINDOW_MS).toISOString(),
+          stage: 'red',
         },
         {
           issue: 8,
@@ -782,6 +785,41 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
       previous: { ...previous, repository: 'other/repo' },
     });
     expect(other.cooldowns).toStrictEqual([]);
+  });
+
+  it('[ADLP-14I] a new start writes a failedAt that is later than now as now, so the window of the count ends 24 hours after the start (exceptional)', () => {
+    const now = Date.UTC(2026, 11, 18, 12);
+    const previous = sampleState({
+      cooldowns: [
+        {
+          issue: 7,
+          until: '2026-12-18T11:00:00Z',
+          why: 'gate',
+          failures: 2,
+          failedAt: '2027-12-18T12:00:00Z',
+          stage: 'red',
+        },
+      ],
+    });
+    const kept = startStateOf({
+      plan: samplePlan(),
+      now,
+      startSha: 'a',
+      failureWindowMs: ITEM_FAILURE_WINDOW_MS,
+      machine: 'mbp',
+      prefix: 'mbp',
+      previous,
+    });
+    expect(kept.cooldowns).toStrictEqual([
+      {
+        issue: 7,
+        until: '2026-12-18T11:00:00Z',
+        why: 'gate',
+        failures: 2,
+        failedAt: new Date(now).toISOString(),
+        stage: 'red',
+      },
+    ]);
   });
 
   it('[ADLP-14B] a new start gives the slots of the same start a clean count of failed runs (exceptional)', () => {
