@@ -4,7 +4,7 @@ This file lists each scenario of the worktree steps, the code that handles it, t
 
 Kinds: V is a valid case, I an invalid case, X an exceptional case, S a safety rule. The test ids are in the package `ze-factory/domain/worktrees/test` unless the row names another folder.
 
-The steps: W1 make the worktree of a run. W2 make the room. W3 make a scratch worktree on request. W4 prepare. W5 end the own worktree. W6 end a scratch worktree. W7 clean up at the start.
+The steps: W1 make the worktree of a run. W2 make the room. W3 make a scratch worktree on request. W4 prepare. W5 end the own worktree. W6 end a scratch worktree. W7 clean up at the start. W8 the git calls of all steps.
 
 ## W1 The worktree of a run
 
@@ -104,3 +104,24 @@ The rows of this step belong to the work order package. See `ze-factory/docs/run
 | Dirty scratch of an ended run                | V    | `scratch-prune.ts` | patch, then forced removal | ADSP-02                                                  |
 | Git error on one worktree                    | X    | `attemptGit`       | skipped, the prune goes on | ADLS-03, ADSP-08                                         |
 | State unreadable                             | X    | `standing.ts`      | nothing pruned             | ADWT-93                                                  |
+
+## W8 The git calls
+
+The rules are in `ze-factory/docs/runner/git-calls.md`. The tests are in `ze-factory/adapters/git/test` unless the row names another folder.
+
+| Scenario                                                      | Kind | Handled by                   | End state                                     | Test id                                       |
+| ------------------------------------------------------------- | ---- | ---------------------------- | --------------------------------------------- | --------------------------------------------- |
+| Every call carries the hardened words, the main clone too     | S    | `hardenedRaw`                | the words are on every call, once             | ZGH-01 to ZGH-08                              |
+| The self-check of a worktree                                  | S    | `self-hardened.ts`           | pinned, hardened, config check                | WRH-01 to WRH-05 in `apps/worker-report/test` |
+| The gate reads the foreign commits of a branch                | S    | `listCommits`                | hardened read, full shas                      | ZGM-05                                        |
+| Filters, merge and diff drivers, credential, rewrite, proxy   | I    | the config check             | `git-config-refused`, no code runs            | ZGC-01 to ZGC-07                              |
+| Main-clone calls share the config of a model                  | I    | words, pin and check on main | same as a worktree call                       | ZGH-02, ZGH-10                                |
+| Replace refs of a model                                       | I    | `--no-replace-objects`       | the real commit is read                       | ZGH-04                                        |
+| `core.worktree` redirect                                      | I    | pin of the main clone        | the main clone is read                        | ZGH-10                                        |
+| gpg on `log` and on a fast-forward merge                      | I    | the words                    | no gpg program runs                           | ZGH-05                                        |
+| A status of the runner and the index of the model             | X    | `GIT_OPTIONAL_LOCKS=0`       | the index is untouched                        | ZGE-03                                        |
+| Runner variables `GIT_*` and tokens                           | I    | the minimal environment      | gone                                          | ZGE-01, ZGE-02                                |
+| Origin of another repository, another host or with a password | I    | the url check                | `remote-refused-url`, no userinfo in the text | ZGN-02                                        |
+| An `ext::` or other protocol through a rewrite                | I    | `GIT_ALLOW_PROTOCOL`         | refused                                       | ZGN-03                                        |
+| An ssh command of the model                                   | I    | `GIT_SSH_COMMAND`            | the command of the owner runs                 | ZGN-04                                        |
+| A key written between the check and the call                  | X    | residual                     | closed only with `sandboxWorkOrders`          | `git-calls.md`                                |

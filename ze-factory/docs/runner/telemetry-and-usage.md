@@ -1,6 +1,6 @@
 # Runner: telemetry, trace note and usage
 
-Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. `ze-factory/adapters/telemetry` holds only the usage reader.
+Package: `ze-factory/domain/director`. It does the trace note, the usage of a run and the telemetry self-check, as steps of the finish of a run. `ze-factory/adapters/telemetry` holds the OTel report and the usage reader of the runner. The OTel setup lives in `ze-factory/adapters/otel-setup` (`@better-effect/zf-otel-setup`).
 
 ## The trace note: one note for each run
 
