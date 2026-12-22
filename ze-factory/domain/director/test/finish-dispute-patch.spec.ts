@@ -111,7 +111,7 @@ describe('green dispute with commits that are not pushed: unit tests generated f
     const { bench, end } = await finished(seed);
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps[0]?.lines).toStrictEqual([
-      'The worktree is not clean: commit and push first, then write the result again.',
+      'The worktree is not clean: commit your work, and keep the effect `push` in the result. Do not run `git push`: the runner pushes. Then write the result again.',
     ]);
     expect(patchesOf(bench)).toStrictEqual([]);
   });

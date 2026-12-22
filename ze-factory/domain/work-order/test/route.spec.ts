@@ -519,20 +519,43 @@ describe('route: unit tests generated from this BDD description: Given a snapsho
     );
   });
 
-  it('[ADRT-35] plan review without a plan ready or verified marker: inconsistent', () => {
+  it('[ADRT-35] plan review without a plan ready or verified marker: no model turn, blocked with wait:owner, and the line names the missing input (invalid)', () => {
     const result = route({ labels: ['stage:plan-review'] });
-    expect(result.kind === 'entry' ? result.entry.line : '').toBe(
-      'missing input of plan-review: a plan-ready or verified marker',
-    );
+    expect(result.kind).toBe('no-model');
+    expect(result.kind === 'no-model' ? result.result : undefined).toMatchObject({
+      outcome: 'blocked',
+      releaseReason: 'blocked',
+      effects: [{ kind: 'add-label', label: 'wait:owner' }],
+      routeLine: 'NEEDS-HUMAN missing input of plan-review: a plan-ready or verified marker',
+    });
   });
 
-  it('[ADRT-36] red without an approving plan verdict, red review without tests ready, code review without green ready: inconsistent', () => {
-    for (const labels of [['stage:red'], ['stage:red-review'], ['stage:code-review']]) {
-      const result = route({ labels });
-      expect(result.kind === 'entry' ? result.entry.path : '').toBe(
-        'responsibilities/any-stage/stop-an-inconsistent-item.md',
-      );
+  it('[ADRT-36] red without an approving plan verdict, red review without tests ready, code review without green ready: no model turn, blocked, and each line names its input (invalid)', () => {
+    const lines = [
+      [['stage:red'], 'NEEDS-HUMAN missing input of red: an approving plan verdict'],
+      [['stage:red-review'], 'NEEDS-HUMAN missing input of red-review: a tests-ready marker'],
+      [
+        ['stage:code-review'],
+        'NEEDS-HUMAN missing input of code-review: an implementation-ready marker',
+      ],
+    ] as const;
+    for (const [labels, line] of lines) {
+      const result = route({ labels: [...labels] });
+      expect(result.kind === 'no-model' ? result.result.routeLine : '').toBe(line);
+      expect(result.kind === 'no-model' ? result.result.outcome : '').toBe('blocked');
     }
+  });
+
+  it('[ADRT-36B] an item that waits on a person or whose newest marker is a question is not reached by the missing-input line, and an item with its input still runs (valid, exceptional)', () => {
+    expect(entryPath(route({ labels: ['stage:red', 'wait:owner'] }))).toBe('no-model:waiting');
+    const ready = route({
+      labels: ['stage:plan-review'],
+      issueComments: [comment(1, 'PLAN READY round=1 planner=a model=m', 1)],
+    });
+    expect(ready.kind === 'entry' ? ready.entry.path : '').not.toBe(
+      'responsibilities/any-stage/stop-an-inconsistent-item.md',
+    );
+    expect(ready.kind).toBe('entry');
   });
 
   it('[ADRT-37] missingInputOf is undefined for plan and decide and for merge with no tests ready', () => {

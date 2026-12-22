@@ -91,9 +91,12 @@ export const TRANSIENT_CAUSES: readonly string[] = Object.freeze([
   'provider-wait',
 ]);
 
+export const ENVIRONMENT_PREFIX = 'environment:';
+
 export const TRANSIENT_PREFIXES: readonly string[] = Object.freeze([
   'ownership-unknown',
   'continue-refused',
+  ENVIRONMENT_PREFIX,
 ]);
 
 export function isTransientCause(cause: string | undefined): boolean {

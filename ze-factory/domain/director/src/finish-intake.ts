@@ -106,12 +106,13 @@ function checked(
       const step = await ctx.use(
         roundOrFail(d, held.slot.slot, held.run, {
           cause: 'result-invalid',
-          lines: [problemsText(problems, held.run.gateRounds + 1)],
+          budget: 'intake',
+          lines: [problemsText(problems, (held.run.intakeRounds ?? 0) + 1)],
           files: [],
           effectsDone: held.run.effectsDone,
         }),
       );
-      return step.kind === 'go' ? { kind: 'result', result } : step;
+      return step;
     }
     await ctx.use(d.files.write(held.run.runDir, ACCEPTED_FILE, JSON.stringify(result)));
     return { kind: 'result', result };
@@ -131,6 +132,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         allowed: order.allowedEffects,
         done,
         pickPosted: done.some((effect) => effect.kind === 'comment' && effect.marker === 'pick'),
+        prefixes: [order.mainClone, ...(order.worktree === null ? [] : [order.worktree.path])],
       }),
     );
     if (read.kind === 'missing') {
@@ -148,12 +150,13 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
     const step = await ctx.use(
       roundOrFail(d, held.slot.slot, held.run, {
         cause: 'result-invalid',
-        lines: [problemsText(read.problems, held.run.gateRounds + 1)],
+        budget: 'intake',
+        lines: [problemsText(read.problems, (held.run.intakeRounds ?? 0) + 1)],
         files: [],
         effectsDone: held.run.effectsDone,
       }),
     );
-    return step.kind === 'go' ? { kind: 'ending', ending: endingOf({ outcome: 'failed' }) } : step;
+    return step;
   });
 }
 

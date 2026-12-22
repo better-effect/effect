@@ -8,7 +8,7 @@
   - From: green.
   - Entry: `in-green-by-kind-of-plan` "a finished test repair cannot be pushed" and "the plan is a test repair without implementation files".
   - Inputs: the newest <fact>tracker.markers:tests-ready</fact> marker and its `sha=`.
-  - Guards: the repair cannot be pushed only because of conflicts in implementation files. The clone of the run holds the commit that the tests-ready marker names. When it does not, the row ends with no event: release with the reason `blocked`.
+  - Guards: the repair cannot be pushed only because of conflicts in implementation files. The clone of the run holds the commit that the tests-ready marker names. When it does not, the row ends with no event: release with the reason `blocked`, with the effect `add-label` of the label <fact>tracker.labels:waiting-on-a-person</fact> as its record.
   - Event: <fact>tracker.markers:tests-carried</fact>.
   - To: red review.
   - After: the test commits are on the branch unchanged.

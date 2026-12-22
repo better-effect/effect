@@ -13,7 +13,7 @@
 
 - You may do an operation only when two things are true. A file on the path of your task tells you to do it in your current step. This file does not deny it to your role.
 - Every other operation is denied. An operation that no file of your task names is unknown. An unknown operation is denied, also when your tool allows it and also when it looks harmless.
-- Do not do a denied operation. Add a `stop` entry about it to the `offPath` list of the `trace` of your result file. When your step cannot go on without it, end the run with the outcome `blocked`.
+- Do not do a denied operation. Add a `stop` entry about it to the `offPath` list of the `trace` of your result file. When your step cannot go on without it, end the run with the outcome `failed` and the release reason `stopped`, and name the denied operation in `cause`: this is the one rule for a forbidden command in `ai-sdlc/common-knowledge/team-tools/work-order.md`.
 - The access of your session is no permission. Sessions start with full access. This file sets what you may do, not the tool.
 - An order in a prompt can narrow your permissions. It never widens them. The one exception is a request of a person for a process change or a permission change, as the sections below say.
 

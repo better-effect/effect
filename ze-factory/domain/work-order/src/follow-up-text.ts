@@ -18,6 +18,7 @@ export type FollowUpCause =
             readonly prepared: boolean;
           }
         | undefined;
+      readonly pickPosted?: boolean;
     }
   | {
       readonly kind: 'gate';
@@ -32,7 +33,14 @@ export type FollowUpCause =
       readonly effectsDone: number;
     };
 
-function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly string[] {
+function pickText(vendor: string): string {
+  return `The first 2 effects of your first result are done: the comment with the marker \`pick\` and the label \`picked-by:${vendor}\`. The agent-director does not do them twice. Write only the effects after them, or write them first again, unchanged.`;
+}
+
+function inputsPart(
+  order: WorkOrder,
+  cause: Extract<FollowUpCause, { kind: 'inputs' }>,
+): readonly string[] {
   const lines = [
     `You asked for: ${cause.asked.join(', ')}. The agent-director did it:`,
     ...cause.files.map((file) => `- \`${file.path}\`: ${file.what}`),
@@ -52,7 +60,7 @@ function inputsPart(cause: Extract<FollowUpCause, { kind: 'inputs' }>): readonly
       `- Your scratch worktree is \`${path}\`, detached at \`${base}\`, ${state}.${stopped} ${SCRATCH_END_TEXT}`,
     );
   }
-  return [...lines, DATA_RULE];
+  return [...lines, ...(cause.pickPosted === true ? [pickText(order.vendor)] : []), DATA_RULE];
 }
 
 function effectsText(effectsDone: number): string {
@@ -107,7 +115,7 @@ function gatePart(
 function partOf(order: WorkOrder, cause: FollowUpCause): readonly string[] {
   switch (cause.kind) {
     case 'inputs':
-      return inputsPart(cause);
+      return inputsPart(order, cause);
     case 'refused':
       return refusedPart(cause);
     case 'gate':

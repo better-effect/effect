@@ -2,7 +2,7 @@ import path from 'node:path';
 import { op } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { parseJson } from '@better-effect/tools-io';
-import { MAX_GATE_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
+import { MAX_INPUT_ROUNDS, RUN_FILES } from '@better-effect/zf-model';
 import type {
   EffectKind,
   IssueTarget,
@@ -39,6 +39,7 @@ export interface ResultContext {
   readonly allowed: readonly EffectKind[];
   readonly done: readonly ResultEffect[];
   readonly pickPosted: boolean;
+  readonly prefixes?: readonly string[];
   readonly facts: ReadonlyMap<string, FileFact>;
 }
 export type ReadResult =
@@ -188,7 +189,7 @@ function stageNameProblems(
 
 function notAllowedText(kind: EffectKind, state: WorkState): string {
   return kind === 'remove-dependency'
-    ? 'remove-dependency is a job action: name the blocker in the summary'
+    ? 'remove-dependency is a job action: name the blocker in the body of a question comment'
     : `${kind} is not allowed in ${state}`;
 }
 
@@ -299,6 +300,42 @@ export function checkResult(result: ResultFile, ctx: ResultContext): readonly Re
   ];
 }
 
+function relativeRead(item: string, prefixes: readonly string[]): string {
+  const prefix = prefixes
+    .toSorted((a, b) => b.length - a.length)
+    .find((each) => each !== '' && item.startsWith(`${each}/`));
+  return prefix === undefined ? item : item.slice(prefix.length + 1);
+}
+
+function withRelativeReads(result: ResultFile, prefixes: readonly string[]): ResultFile {
+  return prefixes.length === 0
+    ? result
+    : {
+        ...result,
+        trace: {
+          ...result.trace,
+          read: result.trace.read.map((item) => relativeRead(item, prefixes)),
+        },
+      };
+}
+
+function sameKind(a: ResultEffect, b: ResultEffect): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === 'comment' && b.kind === 'comment') return a.marker === b.marker;
+  if (a.kind === 'add-label' && b.kind === 'add-label') return a.label === b.label;
+  return true;
+}
+
+function withDonePrefix(result: ResultFile, done: readonly ResultEffect[]): ResultFile {
+  const repeats = done.every((effect, index) => {
+    const written = result.effects[index];
+    return written !== undefined && sameKind(written, effect);
+  });
+  return done.length === 0 || repeats
+    ? result
+    : { ...result, effects: [...done, ...result.effects] };
+}
+
 export function decodeResult(value: unknown): ResultFile | undefined {
   return isResultFile(value) ? value : undefined;
 }
@@ -323,10 +360,11 @@ export function readResult(
     }
     const value = withDefaultEffects(parsed.value);
     const schema = schemaProblemsOf(value);
-    const result = decodeResult(value);
-    if (schema.length > 0 || result === undefined) {
+    const decoded = decodeResult(value);
+    if (schema.length > 0 || decoded === undefined) {
       return { kind: 'invalid', problems: schema };
     }
+    const result = withRelativeReads(withDonePrefix(decoded, ctx.done), ctx.prefixes ?? []);
     const facts = new Map<string, FileFact>();
     for (const file of filesOf(result, ctx.runDir)) {
       const inside = isInside(ctx.runDir, file);
@@ -344,7 +382,7 @@ export function readResult(
 
 export function problemsText(problems: readonly ResultProblem[], round: number): string {
   return [
-    `Your result file has ${String(problems.length)} problems (result round ${String(round)} of ${String(MAX_GATE_ROUNDS)}). Fix each one and write result.json again:`,
+    `Your result file has ${String(problems.length)} problems (result round ${String(round)} of ${String(MAX_INPUT_ROUNDS)}). Fix each one and write result.json again:`,
     ...problems.map((problem) => `- ${problem.path}: ${problem.message}`),
   ].join('\n');
 }

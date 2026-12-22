@@ -585,13 +585,13 @@ describe('finish: unit tests generated from this BDD description: Given a run wh
 });
 
 describe('finish: invalid input and refusals', () => {
-  it('[FIN-12] answers a follow-up for an invalid result and fails after three rounds', async () => {
+  it('[FIN-12] answers a follow-up for an invalid result and fails after five intake rounds', async () => {
     const bad = JSON.stringify({ version: 1, runId: 'x' });
     const bench = await started(completedSeed({ resultText: bad }));
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps[0]?.lines[0]).toContain('problems');
-    const last = await started(completedSeed({ resultText: bad, run: { gateRounds: 3 } }));
+    const last = await started(completedSeed({ resultText: bad, run: { intakeRounds: 5 } }));
     expect(await runFinish(last)).toMatchObject({
       kind: 'finished',
       summary: { outcome: 'failed' },
@@ -599,7 +599,7 @@ describe('finish: invalid input and refusals', () => {
     expect(bodies(last).at(-1)).toContain('cause: result-invalid');
   });
 
-  it('[FIN-13] answers a follow-up to commit and push first when the worktree is not clean', async () => {
+  it('[FIN-13] answers a follow-up to commit and keep the push effect when the worktree is not clean', async () => {
     const rules = [
       {
         match: ['node', '--conditions=@better-effect/source'],
@@ -612,7 +612,7 @@ describe('finish: invalid input and refusals', () => {
     const bench = await started(completedSeed({ rules }));
     const end = await runFinish(bench);
     expect(end).toMatchObject({ kind: 'follow-up' });
-    expect(bench.followUps[0]?.lines[0]).toContain('commit and push first');
+    expect(bench.followUps[0]?.lines[0]).toContain('Do not run `git push`: the runner pushes.');
     expect(count(bench, 'RELEASED')).toBe(0);
   });
 

@@ -213,7 +213,7 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
     const seed = forward({ rules: [selfRule({ code: 1, stderr: NOT_CLEAN_TEXT })] });
     const { bench, end } = await finished(seed, READY_TEXT);
     expect(end).toMatchObject({ kind: 'follow-up' });
-    expect(bench.followUps[0]?.lines[0]).toContain('commit and push first');
+    expect(bench.followUps[0]?.lines[0]).toContain('Do not run `git push`: the runner pushes.');
     expect(released(bench)).toBe(0);
     expect(removedWorktree(bench)).toBe(false);
   });
@@ -277,7 +277,7 @@ describe('finish self-check: unit tests generated from this BDD description: Giv
     };
     const { bench, end } = await finished(seed, '');
     expect(end).toMatchObject({ kind: 'follow-up' });
-    expect(bench.followUps[0]?.lines[0]).toContain('commit and push first');
+    expect(bench.followUps[0]?.lines[0]).toContain('Do not run `git push`: the runner pushes.');
   });
 
   it('[SCX-04] exit 1 with only node warnings is no report and ends the run as self-check-failed (invalid)', async () => {

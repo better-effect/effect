@@ -122,6 +122,7 @@ describe('item escalation: unit tests generated from this BDD description: Given
       'start-exited',
       'gate-tool-fault: git',
       'self-check-failed',
+      'environment: EPERM on ::1:3000',
     ];
     for (const cause of causes) {
       const failureClass = traceClassOf('failed', cause);

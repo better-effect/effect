@@ -82,7 +82,7 @@ describe('finish after the push: unit tests generated from this BDD description:
     const { bench, end } = await finished(pushSeed(NEW_FILE));
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps).toHaveLength(1);
-    expect(bench.followUps[0]?.lines[0]).toContain('commit and push first');
+    expect(bench.followUps[0]?.lines[0]).toContain('Do not run `git push`: the runner pushes.');
     expect(bench.cell.get().slots[0]?.run?.gateRounds).toBe(1);
   });
 

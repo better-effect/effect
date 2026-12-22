@@ -181,13 +181,15 @@ function selfCalls(bench: FinishBench): readonly (readonly string[])[] {
     .map((call) => call.args);
 }
 
-describe('finish clean before the first effect: unit tests generated from this BDD description. Given a result whose release needs a clean worktree and a run with a worktree that is not clean, When the finish starts the effects, Then it refuses before the first effect with a follow-up, nothing is written to the tracker and the label stays, for a row that releases after the swap (FCB-01) and for a reviewer verdict row (FCB-02). Given a detached review worktree, Then the follow-up says that nothing can be pushed and names the files to remove (FCB-03), the self-check counts tracked changes only, and a clean tree goes on (FCB-04, FCB-05). Given a result with a push effect that still waits, Then local commits that are not pushed do not refuse it, but files that are not committed do (FCB-06, FCB-07). Given a move back to plan by a plan-gap row (red-to-plan, green-plan-gap, lint-plan-gap), Then a tree that is not clean, with files not committed or commits not pushed, is released with the marker comment of this result or without it, the worktree stays, and a push in that result is refused (FCB-08, FCB-11, FCB-12, FCB-13), while a clean tree moves back to plan as well (FCB-09)', () => {
+describe('finish clean before the first effect: unit tests generated from this BDD description. Given a result whose release needs a clean worktree and a run with a worktree that is not clean, When the finish starts the effects, Then it refuses before the first effect with a follow-up, nothing is written to the tracker and the label stays, for a row that releases after the swap (FCB-01) and for a reviewer verdict row (FCB-02). Given a detached review worktree, Then the follow-up says that nothing can be pushed and names the files to remove (FCB-03), the self-check counts tracked changes only, and a clean tree goes on (FCB-04, FCB-05). Given a result with a push effect that still waits, Then local commits that are not pushed do not refuse it, but files that are not committed do (FCB-06, FCB-07). Given a move back to plan by a plan-gap row (red-to-plan, green-plan-gap, lint-plan-gap), Then a tree that is not clean, with files not committed or commits not pushed, is released with the marker comment of this result or without it, the worktree stays, and a push in that result is refused (FCB-08, FCB-11, FCB-12, FCB-13), while a clean tree moves back to plan as well (FCB-09), and the follow-up for a tree that is not clean never tells the model to run a push (FCB-15)', () => {
   it('[FCB-01] an author row that releases after the swap is refused before any effect when the tree is not clean: the follow-up asks to commit and push, and nothing is written (invalid)', async () => {
     const { bench, end } = await finished(handoffSeed());
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps).toStrictEqual([
       {
-        lines: ['The worktree is not clean: commit and push first, then write the result again.'],
+        lines: [
+          'The worktree is not clean: commit your work, and keep the effect `push` in the result. Do not run `git push`: the runner pushes. Then write the result again.',
+        ],
         kind: 'refused',
         effectsDone: 0,
       },
@@ -235,7 +237,7 @@ describe('finish clean before the first effect: unit tests generated from this B
     const { bench, end } = await finished(pushSeed(DIRTY_RULE));
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(bench.followUps[0]?.lines).toStrictEqual([
-      'The worktree is not clean: commit and push first, then write the result again.',
+      'The worktree is not clean: commit your work, and keep the effect `push` in the result. Do not run `git push`: the runner pushes. Then write the result again.',
     ]);
     expect(bench.git.shaPushes).toHaveLength(0);
   });
@@ -325,5 +327,13 @@ describe('finish clean before the first effect: unit tests generated from this B
     const { bench, end } = await finished(pushSeed(DIRTY_RULE), GREEN_READY_BODIES);
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(writesOf(bench)).toStrictEqual([]);
+  });
+
+  it('[FCB-15] the follow-up of a tree that is not clean never tells the model to push: it says the runner pushes and names the effect (exceptional)', async () => {
+    const { bench } = await finished(handoffSeed());
+    const text = bench.followUps.flatMap((followUp) => followUp.lines).join('\n');
+    expect(text).not.toMatch(/push first|and push|then push/u);
+    expect(text).toContain('keep the effect `push` in the result');
+    expect(text).toContain('Do not run `git push`: the runner pushes.');
   });
 });

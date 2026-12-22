@@ -175,7 +175,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
 
   it('[ADRF-07] the run-ended event of a run that ends on a result file that is refused carries the problems (invalid)', async () => {
     const bench = await started(
-      seedOf({ resultText: JSON.stringify({ version: 1, runId: 'x' }), run: { gateRounds: 3 } }),
+      seedOf({ resultText: JSON.stringify({ version: 1, runId: 'x' }), run: { intakeRounds: 5 } }),
     );
     expect(await runFinish(bench)).toMatchObject({
       kind: 'finished',
@@ -185,7 +185,7 @@ describe('refused follow-up: unit tests generated from this BDD description: Giv
     expect(ended?.['cause']).toBe('result-invalid');
     expect(ended?.['reason']).toBe(
       [
-        'Your result file has 5 problems (result round 4 of 3). Fix each one and write result.json again:',
+        'Your result file has 5 problems (result round 6 of 5). Fix each one and write result.json again:',
         '- : missing required property outcome',
         '- : missing required property step',
         '- : missing required property summary',

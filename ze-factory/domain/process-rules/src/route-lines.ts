@@ -23,6 +23,7 @@ type LineName =
   | 'waits'
   | 'decide'
   | 'asked'
+  | 'missingInput'
   | 'missing'
   | 'pullClosed'
   | 'plan'
@@ -76,9 +77,10 @@ function buildLines(): Readonly<Record<LineName, RouteLine>> {
       'When the newest marker is a marker with no ANSWER after it',
       'mechanical',
     ),
+    missingInput: routeLine('by-state', 'When an input of the state is missing', 'mechanical'),
     missing: routeLine(
       'by-state',
-      'When an input of the state is missing, the issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit (ai-sdlc/common-knowledge/tracker/inputs-before-execution.md)',
+      'When the issue holds two or more stage labels, or the tests-frozen line disagrees with the frozen commit (ai-sdlc/common-knowledge/tracker/inputs-before-execution.md)',
       'mechanical',
       `${P}/any-stage/stop-an-inconsistent-item.md`,
     ),

@@ -20,6 +20,7 @@ export {
   STOP_CAUSE,
   TRANSIENT_CAUSES,
   TRANSIENT_PREFIXES,
+  ENVIRONMENT_PREFIX,
   CAP_DRAIN_CAUSE,
   clampCooldowns,
   countsOf,

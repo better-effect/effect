@@ -291,6 +291,7 @@ export function answerRequests(
         file: `${run.order.runDir}/inputs/${item.file}`,
       })),
       scratch: scratch?.info,
+      pickPosted: run.pickPosted,
     };
     const follow = await ctx.use(
       recover(

@@ -1,5 +1,5 @@
 import { FAILURE_CLASSES } from './constants.ts';
-import { CAP_DRAIN_CAUSE, isDirectorSideCause } from './director-fault.ts';
+import { CAP_DRAIN_CAUSE, ENVIRONMENT_PREFIX, isDirectorSideCause } from './director-fault.ts';
 import type { RunOutcome } from './model.ts';
 
 export const PR_CAP_CAUSE = 'pr-cap';
@@ -13,6 +13,7 @@ export const TRACE_CLASSES = Object.freeze([
   'harness-exited',
   'session-stuck',
   'runner-fault',
+  'environment',
   'lease-expired',
   'model-reported',
   'stopped-by-person',
@@ -78,6 +79,7 @@ const BY_PREFIX: readonly PrefixRow[] = Object.freeze([
   Object.freeze({ prefix: 'gate-failed: foreign-commits:', class: 'stale' }),
   Object.freeze({ prefix: 'ownership-unknown: ', class: 'lease-expired' }),
   Object.freeze({ prefix: 'pull-head-in-fork:', class: 'needs-person' }),
+  Object.freeze({ prefix: ENVIRONMENT_PREFIX, class: 'environment' }),
 ]);
 
 function isTraceClass(text: string): text is TraceClass {
@@ -104,6 +106,7 @@ export type CauseSource = 'runner' | 'model';
 function modelClassOf(outcome: RunOutcome, cause: string | undefined): TraceClass | undefined {
   if (cause === undefined || cause.trim() === '') return undefined;
   if (outcome === 'paused') return 'needs-person';
+  if (cause.startsWith(ENVIRONMENT_PREFIX)) return 'environment';
   return outcome === 'failed' || outcome === 'blocked'
     ? (namedClassOf(cause) ?? 'model-reported')
     : undefined;

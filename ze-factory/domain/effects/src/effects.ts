@@ -80,7 +80,7 @@ function releaseBefore(d: EffectDeps, i: EffectInput, index: number): Op<Before,
           end: {
             kind: 'refused',
             index,
-            why: 'the worktree is not clean: commit and push first',
+            why: 'the worktree is not clean: commit your work, and keep the effect `push` in the result; do not run `git push`',
           },
           released: false,
         }

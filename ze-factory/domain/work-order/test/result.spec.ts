@@ -415,7 +415,8 @@ describe('result: unit tests generated from this BDD description: Given the resu
     expect(problems).toStrictEqual([
       {
         path: '/effects/0/kind',
-        message: 'remove-dependency is a job action: name the blocker in the summary',
+        message:
+          'remove-dependency is a job action: name the blocker in the body of a question comment',
       },
     ]);
   });
@@ -430,7 +431,7 @@ describe('result: unit tests generated from this BDD description: Given the resu
         2,
       ),
     ).toBe(
-      'Your result file has 2 problems (result round 2 of 3). Fix each one and write result.json again:\n- /runId: must be a\n- /effects/1/bodyFile: b does not exist',
+      'Your result file has 2 problems (result round 2 of 5). Fix each one and write result.json again:\n- /runId: must be a\n- /effects/1/bodyFile: b does not exist',
     );
   });
 });
