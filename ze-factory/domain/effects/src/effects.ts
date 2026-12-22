@@ -9,7 +9,8 @@ import type { Resolved } from './effect-resolve.ts';
 import { threadsOnce } from './effect-thread.ts';
 import type { ThreadRead } from './effect-thread.ts';
 import { snapshotUnreadable, upfront } from './effect-upfront.ts';
-import { currentRun, gathered, oneEffect, precheck } from './effect-step.ts';
+import { headReceipt } from './effect-push-plan.ts';
+import { currentRun, gathered, landedEntry, oneEffect, precheck } from './effect-step.ts';
 import type { Step } from './effect-step.ts';
 import type { EffectDeps, EffectEnd, EffectInput } from './effect-types.ts';
 import type { ResultEffect, StateError, RunRecord } from '@better-effect/zf-model';
@@ -27,6 +28,7 @@ export type {
   EffectEnd,
   EffectInput,
   Eligibility,
+  PushPlan,
   ReleaseOutcome,
 } from './effect-types.ts';
 
@@ -142,6 +144,14 @@ function begin(d: EffectDeps, given: EffectInput): Op<Begun, StateError> {
   });
 }
 
+function skipPush(step: Step): Op<void, StateError> {
+  return op<{ errors: StateError }>('skip-push')(async (ctx) => {
+    const mine = entryFor(step.ledger, step.index);
+    const receipt = mine.done?.receipt ?? (await ctx.use(headReceipt(step.d, step.i)));
+    await ctx.use(landedEntry(step, receipt, mine.done === undefined));
+  });
+}
+
 export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, StateError> {
   return op<{ errors: StateError }>('run-effects')(async (ctx) => {
     const begun = await ctx.use(begin(d, given));
@@ -155,6 +165,10 @@ export function runEffects(d: EffectDeps, given: EffectInput): Op<EffectEnd, Sta
       const run = currentRun(d, i);
       const ledger: readonly LedgerEntry[] = await ctx.use(readLedger(d.files, run.runDir));
       const step: Step = { d, i, index, effect, ledger, run, threads };
+      if (effect.kind === 'push' && i.push?.kind === 'nothing-to-push') {
+        await ctx.use(skipPush(step));
+        continue;
+      }
       const before = await ctx.use(beforeEffect(step, released));
       if (before.end !== undefined) return before.end;
       released = before.released;

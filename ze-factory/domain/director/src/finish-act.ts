@@ -3,7 +3,7 @@ import type { Op } from '@better-effect/kernel';
 import { attempt, CORE_LABELS, PR_CAP_CAUSE } from '@better-effect/zf-model';
 import type { EffectKind, ResultEffect, StateError } from '@better-effect/zf-model';
 import { ownershipGate, runEffects, releasePlan } from '@better-effect/zf-effects';
-import type { EffectDeps, EffectEnd } from '@better-effect/zf-effects';
+import type { EffectDeps, EffectEnd, PushPlan } from '@better-effect/zf-effects';
 import { endingOf, heldOf, roundOrFail } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { cleanBefore, dirtyHandoff } from './finish-clean.ts';
@@ -233,6 +233,7 @@ const effects: Stage = (a, held) =>
         order: a.order,
         result: a.result,
         plan,
+        ...(a.push === undefined ? {} : { push: a.push }),
       }),
     );
     return end.kind === 'done' ? GO : ctx.use(endOf(a, held, end));
@@ -294,14 +295,16 @@ function withResultTrace(a: ActInput, ending: Ending): Ending {
 export function act(a: ActInput): Op<Step, StateError> {
   return op<{ errors: StateError }>('finish-act')(async (ctx) => {
     const notes: string[] = [];
+    let push: PushPlan | undefined;
     for (const stage of STAGES) {
       const held = heldOf(a.d, a.r.slot);
       if (held === undefined) return { kind: 'out', value: { kind: 'no-run' } };
-      const step = await ctx.use(stage(a, held));
+      const step = await ctx.use(stage(push === undefined ? a : { ...a, push }, held));
       if (step.kind === 'ending')
         return { kind: 'ending', ending: withResultTrace(a, step.ending) };
       if (step.kind !== 'go') return step;
       notes.push(...(step.extra ?? []));
+      push = step.push ?? push;
     }
     return ctx.use(closing(a, notes));
   });

@@ -13,13 +13,17 @@ function remoteIs(job: WriteJob, wt: string): Op<boolean> {
     const remote = await ctx.use(
       attempt(job.d.git.remoteHead(`issue-${String(job.i.order.issue.number)}`)),
     );
+    const plan = job.i.push;
+    if (plan?.kind === 'gated') return remote.kind === 'ok' && remote.value === plan.sha;
     const head = await ctx.use(attempt(job.d.git.head(wt)));
     return remote.kind === 'ok' && head.kind === 'ok' && remote.value === head.value;
   });
 }
 
 function pushOnce(job: WriteJob, wt: string): Op<string, GitError> {
-  const refspec = `HEAD:refs/heads/issue-${String(job.i.order.issue.number)}`;
+  const plan = job.i.push;
+  const from = plan?.kind === 'gated' ? plan.sha : 'HEAD';
+  const refspec = `${from}:refs/heads/issue-${String(job.i.order.issue.number)}`;
   return job.d.git.push(wt, refspec, job.d.env);
 }
 
