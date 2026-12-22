@@ -83,7 +83,7 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
     expect(tuning.jobPark).toStrictEqual({ baseMs: 60 * MINUTE, maxMs: 4 * HOUR });
     expect(tuning.gate('preflight')).toStrictEqual({ limitMinutes: 120, hangMinutes: 5 });
     expect(tuning.waitOf(FAILURE, 1)).toBe(2000);
-    expect(tuning.waitOf(FAILURE, 4)).toBe(2000);
+    expect(tuning.waitOf(FAILURE, 4)).toBe(250_000);
     expect(tuning.measureMs).toBe(600_000);
     expect(tuning.failedPasses).toBe(3);
   });
@@ -127,12 +127,12 @@ describe('wiring tuning: unit tests generated from this BDD description: Given t
       environmentWindowMs: 30 * MINUTE,
     });
     expect(finish.times('preflight')).toStrictEqual({ limitMinutes: 90, hangMinutes: 15 });
-    expect(finish.wait(FAILURE, 2)).toBe(2000);
+    expect(finish.wait(FAILURE, 2)).toBe(10_000);
   });
 
-  it('[ADWF-03] the claim ports wait 2000 ms through waitOf, and the start finding of the candidate ports keeps and clears its time (exceptional)', () => {
+  it('[ADWF-03] the claim ports wait 50000 ms for the third attempt through waitOf, and the start finding of the candidate ports keeps and clears its time (exceptional)', () => {
     const c = contextOf();
-    expect(claimPortsOf(c).waitOf(FAILURE, 3)).toBe(2000);
+    expect(claimPortsOf(c).waitOf(FAILURE, 3)).toBe(50_000);
     const { startFinding } = candidatePortsOf(c);
     expect(startFinding.at()).toBeUndefined();
     startFinding.set(1234);

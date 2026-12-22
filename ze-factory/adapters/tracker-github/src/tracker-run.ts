@@ -4,7 +4,7 @@ import { makeDirectory, removePath, writeFile } from '@better-effect/tools-io';
 import { TrackerError } from '@better-effect/zf-model';
 import type { ExecError, Command } from '@better-effect/zf-model';
 import type { Exec, ExecOutput } from '@better-effect/zf-ports';
-import { classOf, statusOf } from './tracker-decode.ts';
+import { classOf, retryAfterMsOf, statusOf } from './tracker-decode.ts';
 import { BODY_FILE } from './gh-tools.ts';
 import type { GhRun } from './gh-tools.ts';
 
@@ -21,12 +21,18 @@ function failure(
   program: string,
   args: readonly string[],
   detail: string,
-  failed: Pick<TrackerError, 'class' | 'status'>,
+  failed: Pick<TrackerError, 'class' | 'status' | 'retryAfterMs'>,
   write: boolean,
 ): TrackerError {
   const line = detail.trim().split('\n')[0] ?? '';
   const text = `${program} ${args.join(' ')}: ${line}`.slice(0, MESSAGE_LIMIT);
-  return new TrackerError({ message: text, class: failed.class, status: failed.status, write });
+  return new TrackerError({
+    message: text,
+    class: failed.class,
+    status: failed.status,
+    write,
+    ...(failed.retryAfterMs === undefined ? {} : { retryAfterMs: failed.retryAfterMs }),
+  });
 }
 
 function bodyPath(folder: string, random: number, now: number): string {
@@ -71,7 +77,11 @@ export function runnerOf(input: RunnerInput): GhRun {
           ),
         );
         if (result.kind === 'failure') {
-          const found = { class: classOf(result.error, options.write), status: undefined };
+          const found = {
+            class: classOf(result.error, options.write),
+            status: undefined,
+            retryAfterMs: retryAfterMsOf(result.error.message, ctx.now()),
+          };
           return ctx.fail(failure(program, args, result.error.message, found, options.write));
         }
         const output = settled(result);
@@ -79,6 +89,7 @@ export function runnerOf(input: RunnerInput): GhRun {
         const found = {
           class: classOf(output, options.write),
           status: statusOf(`${output.stderr}\n${output.stdout}`),
+          retryAfterMs: retryAfterMsOf(`${output.stderr}\n${output.stdout}`, ctx.now()),
         };
         return ctx.fail(
           failure(

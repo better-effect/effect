@@ -25,7 +25,11 @@ export type { Row };
 export type PullBase = Omit<PullSnapshot, 'checks' | 'reviews' | 'reviewComments'>;
 
 const STATUS_TEXT: Readonly<RegExp> = Object.freeze(/HTTP (\d{3})/u);
-const RATE_LIMIT_TEXT: Readonly<RegExp> = Object.freeze(/rate limit/iu);
+const RATE_LIMIT_TEXT: Readonly<RegExp> = Object.freeze(
+  /rate limit|abuse detection|secondary rate limit/iu,
+);
+const RETRY_AFTER_TEXT: Readonly<RegExp> = Object.freeze(/retry[- ]after:?\s*(\d+)/iu);
+const RESET_TEXT: Readonly<RegExp> = Object.freeze(/x-ratelimit-reset:?\s*(\d+)/iu);
 const UNREACHABLE_TEXT: Readonly<RegExp> = Object.freeze(/ENOTFOUND|ECONNREFUSED/u);
 const LOST_ANSWER_TEXT: Readonly<RegExp> = Object.freeze(
   /timed out|connection reset|TLS handshake|ETIMEDOUT|ECONNRESET/iu,
@@ -47,6 +51,14 @@ export function unreadable(what: string, write: boolean): TrackerError {
     status: undefined,
     write,
   });
+}
+
+export function retryAfterMsOf(text: string, nowMs: number): number | undefined {
+  const seconds = Number(RETRY_AFTER_TEXT.exec(text)?.[1]);
+  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+  const reset = Number(RESET_TEXT.exec(text)?.[1]);
+  const wait = reset * 1000 - nowMs;
+  return Number.isFinite(wait) && wait > 0 ? wait : undefined;
 }
 
 export function statusOf(text: string): number | undefined {

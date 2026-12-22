@@ -8,6 +8,6 @@ export type { ClaimRefsContext } from './github-claim-refs.ts';
 export { githubIssues } from './github-issues.ts';
 export { githubMergeQueue } from './github-merge-queue.ts';
 export { githubPullRequests } from './github-pull-requests.ts';
-export { classOf } from './tracker-decode.ts';
+export { classOf, retryAfterMsOf } from './tracker-decode.ts';
 export { trackerPort } from './tracker-port.ts';
 export type { TrackerInput } from './tracker-port.ts';
