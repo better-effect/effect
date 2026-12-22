@@ -281,8 +281,9 @@ function unreadWalk(
 ): LineWalk {
   const { read } = input;
   const failure = read.error.class;
-  if (failure === 'credentials-lost' || failure === 'permission-denied') {
-    return { kind: 'fatal', fatal: failure };
+  if (failure === 'credentials-lost') return { kind: 'fatal', fatal: failure };
+  if (failure === 'permission-denied') {
+    return skipped(ports, input.slot, input.line, skipOf('unknown', 'permission-denied'));
   }
   if (failure === 'outage' || failure === 'rate-limited') return { kind: 'outage', failure };
   return skipped(

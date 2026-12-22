@@ -9,12 +9,15 @@ import { stepsOf } from '../src/wiring.ts';
 import type { Steps } from '../src/steps.ts';
 import { testDeps, testHeavy } from './support/context.ts';
 
+const WAIT = 301_000;
+
 function stepsOfRig(
   over: { readonly own?: boolean; readonly programFound?: LoopDeps['programFound'] } = {},
 ): {
   readonly steps: Steps;
   readonly refs: () => readonly string[];
   readonly now: number;
+  readonly advance: (ms: number) => Promise<void>;
   readonly untrusted: () => boolean;
 } {
   const r = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
@@ -43,6 +46,7 @@ function stepsOfRig(
     steps: stepsOf(context),
     refs: () => r.tracker.refs(),
     now: r.clock.now(),
+    advance: async (ms) => r.clock.advance(ms),
     untrusted: () => memory.candidates.own.untrusted,
   };
 }
@@ -73,12 +77,16 @@ describe('wiring claim: unit tests generated from this BDD description: Given th
     expect(rig.untrusted()).toBe(true);
   });
 
-  it('[ADLP-98] with a program lookup that finds nothing, a red claim is refused: no ref, an event names the gate, and the tick is fatal with the runner fault (invalid)', async () => {
+  it('[ADLP-98] with a program lookup that finds nothing, a red claim is refused with no ref at the first check, and the second check a tick later is fatal with the runner fault (invalid)', async () => {
     const none: LoopDeps['programFound'] = () => async () => Promise.resolve(ok(false));
     const rig = stepsOfRig({ programFound: none });
-    const result = await run(rig.steps.claimForFreeSlots({ now: rig.now, exclude: [] }));
-    expect(result.kind === 'ok' ? result.value.fatal : undefined).toBe('runner-fault');
-    expect(result.kind === 'ok' ? result.value.claimed : undefined).toStrictEqual([]);
+    const first = await run(rig.steps.claimForFreeSlots({ now: rig.now, exclude: [] }));
+    expect(first.kind === 'ok' ? first.value.fatal : 'no answer').toBeUndefined();
+    expect(first.kind === 'ok' ? first.value.claimed : undefined).toStrictEqual([]);
+    expect(rig.refs()).toStrictEqual([]);
+    await rig.advance(WAIT);
+    const second = await run(rig.steps.claimForFreeSlots({ now: rig.now + WAIT, exclude: [] }));
+    expect(second.kind === 'ok' ? second.value.fatal : undefined).toBe('runner-fault');
     expect(rig.refs()).toStrictEqual([]);
   });
 });

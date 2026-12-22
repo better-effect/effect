@@ -69,8 +69,16 @@ export function launchWork(context: LoopContext, memory: LoopMemory): void {
   }
 }
 
+function resumedStep(context: LoopContext, memory: LoopMemory, names: readonly string[]): void {
+  for (const name of names) {
+    const record = recordOf(context, name);
+    if (record?.run === undefined || record.run === null || memory.beats.has(name)) continue;
+    startBeatOf(context, memory, recoveredClaimed(record, record.run));
+  }
+}
+
 function claimedStep(context: LoopContext, memory: LoopMemory, picked: ClaimTick): void {
-  memory.fatal = picked.fatal;
+  memory.fatal = picked.fatal ?? memory.fatal;
   if (picked.boardFailure !== undefined) {
     context.deps.log.warn(`contribute: the board could not be read (${picked.boardFailure})`);
   }
@@ -81,11 +89,7 @@ function claimedStep(context: LoopContext, memory: LoopMemory, picked: ClaimTick
       memory.start(claimed.slot, prepareClaimed(context, memory, claimed));
     }
   }
-  for (const name of picked.resumed) {
-    const record = recordOf(context, name);
-    if (record?.run === undefined || record.run === null || memory.beats.has(name)) continue;
-    startBeatOf(context, memory, recoveredClaimed(record, record.run));
-  }
+  resumedStep(context, memory, picked.resumed);
 }
 
 function claimFailed(

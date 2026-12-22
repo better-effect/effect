@@ -21,6 +21,7 @@ import type {
   HoldPolicy,
   HoldRecord,
   RunEndClass,
+  RunnerHoldCause,
   StateError,
 } from '@better-effect/zf-model';
 import type { Log } from '@better-effect/zf-ports';
@@ -30,6 +31,7 @@ import { breakerHolds, countersCleared } from './breakers.ts';
 import type { HoldStart } from './breakers.ts';
 import { heldMinutes, holdEvent } from './hold-report.ts';
 import type { LoopContext, LoopMemory } from './loop-context.ts';
+import { FATAL_CLASSES } from './stop-policy.ts';
 import type { ProbeResult } from './steps.ts';
 
 const MINUTE_MS = 60_000;
@@ -270,5 +272,52 @@ export function settleEnd(
         holdEvent(ports.log, 'hold-probe', kept, { kind: 'failed' });
       }
     }
+  });
+}
+
+const FATAL_HOLD: Readonly<Record<string, RunnerHoldCause>> = Object.freeze({
+  'credentials-lost': 'credentials',
+  'permission-denied': 'permission',
+  'runner-fault': 'runner-fault',
+});
+
+function temporaryRecord(cause: RunnerHoldCause, now: number): HoldRecord {
+  return {
+    scope: 'runner',
+    cause,
+    since: isoOf(now),
+    attempt: 1,
+    nextProbeAt: isoOf(now),
+    probing: false,
+    evidence: '',
+    escalatedAt: null,
+  };
+}
+
+export function fatalStep(
+  context: LoopContext,
+  memory: LoopMemory,
+  now: number,
+): Op<void, StateError> {
+  return op<{ errors: StateError }>('holds-fatal')(async (task) => {
+    const fatal = memory.fatal;
+    if (fatal === undefined) return;
+    memory.fatal = undefined;
+    const cause = FATAL_HOLD[fatal];
+    if (cause === undefined || !FATAL_CLASSES.includes(fatal)) return;
+    const probed = await task.use(
+      settle(context.steps.probeHold({ record: temporaryRecord(cause, now), now })),
+    );
+    if (probed.kind === 'aborted') return;
+    const result: ProbeResult =
+      probed.kind === 'ok'
+        ? probed.value
+        : { kind: 'failed', evidence: `probe-defect: ${messageOf(probed)}` };
+    if (result.kind !== 'failed') {
+      context.deps.log.event({ event: 'fatal-not-confirmed', detail: { class: fatal } });
+      return;
+    }
+    const evidence = `${fatal} confirmed: ${result.evidence}`;
+    await task.use(startHolds(context, [{ scope: 'runner', cause, evidence }], now));
   });
 }

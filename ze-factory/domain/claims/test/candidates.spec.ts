@@ -823,13 +823,14 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     });
   });
 
-  it('[ADCA-24] a read that fails is no claim: the line is unknown and no ref is created', async () => {
+  it('[ADCA-24] a read that fails with permission-denied is no claim and no fatal answer: the line is skipped as unknown and no ref is created', async () => {
     const r = candidateRig();
     r.tracker.failNext('comments', 'permission-denied');
     const result = await tick(r);
     expect(result.claimed).toStrictEqual([]);
     expect(methods(r)).not.toContain('createRef');
-    expect(result.fatal).toBe('permission-denied');
+    expect(result.fatal).toBeUndefined();
+    expect(skipsOf(r)).toContain('permission-denied');
   });
 
   it('[ADCA-25] lost credentials end the walk of every slot with a fatal answer', async () => {
