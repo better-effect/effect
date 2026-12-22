@@ -39,6 +39,7 @@ export interface ResultContext {
   readonly allowed: readonly EffectKind[];
   readonly done: readonly ResultEffect[];
   readonly pickPosted: boolean;
+  readonly prefixes?: readonly string[];
   readonly facts: ReadonlyMap<string, FileFact>;
 }
 export type ReadResult =
@@ -188,7 +189,7 @@ function stageNameProblems(
 
 function notAllowedText(kind: EffectKind, state: WorkState): string {
   return kind === 'remove-dependency'
-    ? 'remove-dependency is a job action: name the blocker in the summary'
+    ? 'remove-dependency is a job action: name the blocker in the body of a question comment'
     : `${kind} is not allowed in ${state}`;
 }
 
@@ -299,6 +300,25 @@ export function checkResult(result: ResultFile, ctx: ResultContext): readonly Re
   ];
 }
 
+function relativeRead(item: string, prefixes: readonly string[]): string {
+  const prefix = prefixes
+    .toSorted((a, b) => b.length - a.length)
+    .find((each) => each !== '' && item.startsWith(`${each}/`));
+  return prefix === undefined ? item : item.slice(prefix.length + 1);
+}
+
+function withRelativeReads(result: ResultFile, prefixes: readonly string[]): ResultFile {
+  return prefixes.length === 0
+    ? result
+    : {
+        ...result,
+        trace: {
+          ...result.trace,
+          read: result.trace.read.map((item) => relativeRead(item, prefixes)),
+        },
+      };
+}
+
 function sameKind(a: ResultEffect, b: ResultEffect): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'comment' && b.kind === 'comment') return a.marker === b.marker;
@@ -344,7 +364,7 @@ export function readResult(
     if (schema.length > 0 || decoded === undefined) {
       return { kind: 'invalid', problems: schema };
     }
-    const result = withDonePrefix(decoded, ctx.done);
+    const result = withRelativeReads(withDonePrefix(decoded, ctx.done), ctx.prefixes ?? []);
     const facts = new Map<string, FileFact>();
     for (const file of filesOf(result, ctx.runDir)) {
       const inside = isInside(ctx.runDir, file);

@@ -132,6 +132,7 @@ function readStep(d: FinishDeps, held: Held, order: WorkOrder): Op<Intake, State
         allowed: order.allowedEffects,
         done,
         pickPosted: done.some((effect) => effect.kind === 'comment' && effect.marker === 'pick'),
+        prefixes: [order.mainClone, ...(order.worktree === null ? [] : [order.worktree.path])],
       }),
     );
     if (read.kind === 'missing') {

@@ -415,7 +415,8 @@ describe('result: unit tests generated from this BDD description: Given the resu
     expect(problems).toStrictEqual([
       {
         path: '/effects/0/kind',
-        message: 'remove-dependency is a job action: name the blocker in the summary',
+        message:
+          'remove-dependency is a job action: name the blocker in the body of a question comment',
       },
     ]);
   });

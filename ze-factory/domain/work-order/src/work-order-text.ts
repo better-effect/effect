@@ -197,8 +197,8 @@ function pushSentence(order: WorkOrder): string {
 function directorLines(order: WorkOrder): readonly string[] {
   return [
     `- The agent-director sets \`worker\`, \`planner\`, \`reviewer\`, \`model\` and \`round\` of a marker line, and the same fields in the description of a \`verdict-status\`. You may write any value there.${pushSentence(order)} It also writes a comment on the one issue or PR that fits the marker, and it uses the one row of the transition table that fits your \`from\` and \`to\` and releases the same way. It never sets a claim of yours, such as the \`sha\` of a verdict: it checks that.`,
-    `- A result writes only to issue #${String(order.issue.number)} and to its PR. To say something about another issue, put it in the body of a comment or in \`summary\`. The agent-director refuses an effect on another issue.`,
-    '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
+    `- A result writes only to issue #${String(order.issue.number)} and to its PR. To say something about another issue, put it in the body of a comment. The agent-director refuses an effect on another issue.`,
+    '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause` and its record (`work-order.md`, the blocked cases). It is not `failed`.',
     '- When the machine or its network blocks the work, and no step of your files can repair it (for example a refused permission of the system or a tool that cannot start), the outcome is `blocked` with a `cause` that starts with `environment:`. It needs no record. The agent-director counts it against nobody and takes the item again after the cooldown.',
   ];
 }
@@ -243,7 +243,7 @@ function answerLines(order: WorkOrder): readonly string[] {
     ...directorLines(order),
     ...bodyLines(),
     `- \`requests\`, only with \`needs-input\`, at most 10: \`issue\` or \`pr\` with \`number\`; \`search\` with \`query\` (GitHub search words, for example \`is:pr head:issue-391\`, at most 20 issues or PRs); \`failed-log\` with \`run\`; \`scratch-worktree\` with \`base\` \`origin/main\`, \`issue-branch\` or \`issue-branch-merged-with-main\`. At most ${String(order.limits.inputRounds)} rounds in this run.`,
-    '- `trace.read`: each process file that you read, in order. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
+    '- `trace.read`: each process file that you read, in order, as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused. `trace.offPath`: each place where a file did not say what to do: `guess`, `search` or `stop`, the file, what was missing.',
   ];
   if (order.state !== 'decide') {
     lines.push(

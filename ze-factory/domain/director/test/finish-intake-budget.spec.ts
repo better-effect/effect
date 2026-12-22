@@ -1,4 +1,6 @@
+import { run } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
+import { SAMPLE_MAIN_CLONE, SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { MAX_GATE_ROUNDS, MAX_INPUT_ROUNDS } from '@better-effect/zf-model';
 import type { RunRecord } from '@better-effect/zf-model';
 import { finishBench, prepareFiles, runFinish } from '../src/testkit/finish-bench.ts';
@@ -98,5 +100,36 @@ describe('the intake round budget: unit tests generated from this BDD descriptio
     expect(end).toMatchObject({ kind: 'follow-up' });
     expect(runOf(bench)?.intakeRounds).toBe(1);
     expect(runOf(bench)?.gateRounds).toBe(0);
+  });
+
+  it('[INB-07] a trace.read path under the main clone is cut to a relative path at the intake and costs no round, and a path outside is refused (valid, invalid)', async () => {
+    const seed: FinishSeed = {
+      state: 'plan',
+      effects: [],
+      result: { outcome: 'completed', releaseReason: 'done' },
+    };
+    const bench = finishBench(seed);
+    await prepareFiles(bench, seed);
+    const written = async (read: readonly string[]) =>
+      run(
+        bench.files.runs.write(
+          SAMPLE_RUN_DIR,
+          'result.json',
+          JSON.stringify({ ...bench.input.result, trace: { read, offPath: [] } }),
+        ),
+      );
+    await written([`${SAMPLE_MAIN_CLONE}/ai-sdlc/routes/in-plan.md`]);
+    expect(await runFinish(bench)).toMatchObject({ kind: 'finished' });
+    expect(runOf(bench)?.intakeRounds ?? 0).toBe(0);
+    const outside = finishBench(seed);
+    await prepareFiles(outside, seed);
+    await run(
+      outside.files.runs.write(
+        SAMPLE_RUN_DIR,
+        'result.json',
+        JSON.stringify({ ...outside.input.result, trace: { read: ['/etc/passwd'], offPath: [] } }),
+      ),
+    );
+    expect(await runFinish(outside)).toMatchObject({ kind: 'follow-up' });
   });
 });

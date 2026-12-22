@@ -573,10 +573,10 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         '- The agent-director sets `worker`, `planner`, `reviewer`, `model` and `round` of a marker line, and the same fields in the description of a `verdict-status`. You may write any value there. It sets the `sha` of `RED READY` and `GREEN READY` from the `push` effect of the same result: put that `push` before the marker.',
       );
       expect(part).toContain(
-        '- A result writes only to issue #3562 and to its PR. To say something about another issue, put it in the body of a comment or in `summary`.',
+        '- A result writes only to issue #3562 and to its PR. To say something about another issue, put it in the body of a comment.',
       );
       expect(part).toContain(
-        '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause`. It is not `failed`.',
+        '- When the branch, the plan and the item contradict each other so that the work cannot be done, the outcome is `blocked` with the cause in `cause` and its record (`work-order.md`, the blocked cases). It is not `failed`.',
       );
     }
   });
@@ -590,6 +590,14 @@ describe('work-order-text: unit tests generated from this BDD description: Given
         'counts it against nobody and takes the item again after the cooldown',
       );
     }
+  });
+
+  it('[ADWX-49] the answer part says that trace.read holds paths relative to the main clone and that the agent-director cuts the prefix of an absolute path (valid)', () => {
+    const text = orderWith({});
+    const part = text.slice(text.indexOf('## How you answer'));
+    expect(part).toContain(
+      'as a path relative to the main clone, for example `ai-sdlc/routes/in-red.md`. The agent-director cuts the prefix of the main clone and of your worktree from an absolute path; a path with `..` is refused.',
+    );
   });
 
   it('[ADWX-26B] an order with no push effect says nothing of a push, a sha of RED READY or commits that are not pushed (invalid)', () => {
