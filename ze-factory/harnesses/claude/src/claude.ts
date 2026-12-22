@@ -109,6 +109,11 @@ export const claudeHarness: HarnessFactory = (host) =>
     keyVariables: CLAUDE_KEY_VARIABLES,
     deniedVariables: CLAUDE_DENIED,
     loginKind: () => login(host.exec, host.readText(claudeSettingsPath(host))),
+    placeKeyFiles: (root) => [
+      path.join(root, '.claude', 'settings.json'),
+      path.join(root, '.claude', 'settings.local.json'),
+    ],
+    placeKeyKind: (text) => claudeSettingsKind(text),
     modelList: () =>
       op('claude-models')(async () => Promise.resolve(host.listedModels(CLAUDE_MODEL_ID))),
     proof: anyLineProof(['claude-']),

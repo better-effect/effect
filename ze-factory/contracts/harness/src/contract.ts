@@ -11,6 +11,7 @@ import { NO_DENIED } from '@better-effect/zf-model';
 import type { Exec } from '@better-effect/zf-ports';
 import type { HarnessTelemetry, OtelTarget } from './otel/index.ts';
 
+export type PlaceKeyKind = 'clean' | 'key' | 'unreadable';
 export type DialogWhen = 'start' | 'run' | 'any';
 export type DialogPhase = 'start' | 'run';
 export interface Dialog {
@@ -55,6 +56,8 @@ export interface HarnessPlugin {
     readonly loginFix: string;
     readonly keyVariables: readonly string[];
     readonly deniedVariables: DeniedVariables;
+    readonly placeKeyFiles: (root: string) => readonly string[];
+    readonly placeKeyKind: (text: string) => PlaceKeyKind;
   };
   readonly models: {
     readonly list: () => Op<readonly string[]>;

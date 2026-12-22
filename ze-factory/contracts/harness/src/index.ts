@@ -9,6 +9,7 @@ export type {
   HarnessPlugin,
   HarnessStartInput,
   ModelProof,
+  PlaceKeyKind,
   SandboxSupport,
   UnusableReason,
 } from './contract.ts';

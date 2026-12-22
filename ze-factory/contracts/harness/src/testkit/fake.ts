@@ -1,7 +1,13 @@
 import { ok } from '@better-effect/kernel';
 import type { HarnessID, LoginKind, DeniedVariables } from '@better-effect/zf-model';
 import { NO_DENIED } from '@better-effect/zf-model';
-import type { Dialog, HarnessPlace, HarnessPlugin, SandboxSupport } from '../contract.ts';
+import type {
+  Dialog,
+  HarnessPlace,
+  HarnessPlugin,
+  PlaceKeyKind,
+  SandboxSupport,
+} from '../contract.ts';
 import { addDirsOf, rootWordsOf } from '../place.ts';
 import { fakeTarget, fakeUsage } from './fake-otel.ts';
 
@@ -15,6 +21,8 @@ export interface FakeSeed {
   readonly modelProof?: RegExp;
   readonly dialogs?: readonly Dialog[];
   readonly denied?: DeniedVariables;
+  readonly placeKeyFiles?: (root: string) => readonly string[];
+  readonly placeKeyKind?: (text: string) => PlaceKeyKind;
 }
 
 interface Constants {
@@ -165,6 +173,8 @@ function authOf(seed: FakeSeed, constants: Constants, binary: string): HarnessPl
     loginFix: seed.binary === undefined ? constants.loginFix : `${binary} login`,
     keyVariables: constants.keyVariables,
     deniedVariables: seed.denied ?? constants.denied,
+    placeKeyFiles: seed.placeKeyFiles ?? (() => []),
+    placeKeyKind: seed.placeKeyKind ?? (() => 'clean'),
   };
 }
 

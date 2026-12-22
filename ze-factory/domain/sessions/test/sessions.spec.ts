@@ -50,6 +50,16 @@ const NAMES_OK = (): Op<{ readonly log: number }, CheckFailed | StateError> => a
   Promise.resolve(ok({ log: SAMPLE_SWEEP_LOG }));
 
 const SONNET = 'claude-sonnet-5-5';
+const placeKeys = {
+  placeKeyFiles: (root: string): readonly string[] => [
+    `${root}/.claude/settings.json`,
+    `${root}/.claude/settings.local.json`,
+  ],
+  placeKeyKind: (text: string): 'clean' | 'key' | 'unreadable' => {
+    if (!text.startsWith('{')) return 'unreadable';
+    return text.includes('API_KEY') ? 'key' : 'clean';
+  },
+} as const;
 const TRUST = 'Do you trust the files in this folder?\n1. Yes\n2. No';
 const FIRST = 'mbp-worker-1';
 
@@ -252,6 +262,42 @@ describe("sessions: unit tests generated from this BDD description: Given an ans
     const names = rig.log.events.map((event) => event.event);
     expect(names).toContain('start-screen-known');
     expect(names).not.toContain('dialog-answered');
+  });
+
+  it('[ADSE-60] a place with a project settings file that sets an API key ends the start needs-person and names the file (invalid)', async () => {
+    const file = `${RIG_PLACE.root}/.claude/settings.local.json`;
+    const rig = dialogRig({
+      seeded: { [file]: '{"env":{"ANTHROPIC_API_KEY":"x"}}' },
+      harness: { claude: placeKeys },
+    });
+    const result = await ensureStarted(rig, answerOf(1));
+    expect(valueOf(result)?.reports.map((each) => each.start)).toStrictEqual(['needs-person']);
+    expect(valueOf(result)?.reports.map((each) => each.why)).toStrictEqual([
+      `the place sets an API key in ${file}`,
+    ]);
+    expect(harnessSends(rig)).toStrictEqual([]);
+  });
+
+  it('[ADSE-61] a project settings file with only hooks and a place with no settings file both start (valid)', async () => {
+    const file = `${RIG_PLACE.root}/.claude/settings.json`;
+    const hooked = dialogRig({
+      seeded: { [file]: '{"hooks":{}}' },
+      harness: { claude: placeKeys },
+    });
+    const first = await ensureStarted(hooked, answerOf(1));
+    expect(valueOf(first)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
+    const bare = dialogRig({ harness: { claude: placeKeys } });
+    const second = await ensureStarted(bare, answerOf(1));
+    expect(valueOf(second)?.reports.map((each) => each.start)).toStrictEqual(['ready']);
+  });
+
+  it('[ADSE-62] an unreadable project settings file ends the start needs-person with cannot be read (exceptional)', async () => {
+    const file = `${RIG_PLACE.root}/.claude/settings.json`;
+    const rig = dialogRig({ seeded: { [file]: 'not json' }, harness: { claude: placeKeys } });
+    const result = await ensureStarted(rig, answerOf(1));
+    expect(valueOf(result)?.reports.map((each) => each.why)).toStrictEqual([
+      `the project settings ${file} cannot be read`,
+    ]);
   });
 
   it('[ADSE-05] a changed model with no run ends the harness in the same terminal and starts none (valid)', async () => {

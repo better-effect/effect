@@ -52,4 +52,16 @@ describe('claude start screens: unit tests generated from this BDD description: 
       expect(screen.step).toContain('ai-sdlc/humans-readme/prerequisites.md');
     }
   });
+
+  it('[CSS-06] the place key files are the two project settings files of the root, and the kind reads an API key as key (valid, invalid)', () => {
+    const claude = claudeHarness(probeHost());
+    expect(claude.auth.placeKeyFiles('/r')).toStrictEqual([
+      '/r/.claude/settings.json',
+      '/r/.claude/settings.local.json',
+    ]);
+    expect(claude.auth.placeKeyKind('{"hooks":{}}')).toBe('clean');
+    expect(claude.auth.placeKeyKind('{"env":{"ANTHROPIC_API_KEY":"x"}}')).toBe('key');
+    expect(claude.auth.placeKeyKind('{"apiKeyHelper":"/bin/key"}')).toBe('key');
+    expect(claude.auth.placeKeyKind('not json')).toBe('unreadable');
+  });
 });
