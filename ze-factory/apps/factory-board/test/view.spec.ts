@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { factoryBoardState, pullViewOf } from '../src/index.ts';
+import { factoryBoardState, pullViewOf, runViewOf } from '../src/index.ts';
 import type {
   BoardComment,
   BoardEvent,
@@ -10,6 +10,7 @@ import type {
   ReadStatus,
   RunnerCard,
   SlotRow,
+  TabName,
   TotalsRow,
 } from '../src/index.ts';
 import {
@@ -320,6 +321,9 @@ const STATE: FactoryBoardState = {
     ],
   },
   events: EVENTS,
+  runs: [],
+  findings: [],
+  stages: [],
   contributors: ['alice', 'valorkin'],
 };
 
@@ -339,6 +343,9 @@ const EMPTY_STATE: FactoryBoardState = {
   pulls: [],
   totals: { rows: [], byModel: [], stops: [] },
   events: [],
+  runs: [],
+  findings: [],
+  stages: [],
   contributors: [],
 };
 
@@ -349,19 +356,28 @@ const LIVE: ReadStatus = {
   nextAt: NOW + 18 * SECOND_MS,
 };
 
+const TABS: readonly TabName[] = ['overview', 'runners', 'prs', 'runs', 'events', 'diagnostics'];
+
 function board(
   state: FactoryBoardState = STATE,
   status: ReadStatus = LIVE,
   view: PullView = pullViewOf(''),
 ): string {
-  return renderBoard(state, status, NOW, view);
+  return TABS.map((tab) =>
+    renderBoard(state, status, NOW, {
+      route: { tab, card: '' },
+      search: '',
+      pulls: view,
+      runs: runViewOf(''),
+    }),
+  ).join('');
 }
 
 function sortHead(key: string, label: string, mark = ''): string {
   return `<th><button type="button" id="sort-${key}" class="sort">${label}${mark}</button></th>`;
 }
 
-describe('factory board view: unit tests generated from this BDD description: Given a board state, the status of the last read and an input clock, When the board is rendered to HTML text, Then the head shows LIVE with the age of the read, the countdown, the limit and the counts (FBV-01); STALE and ERROR show the cause in one line (FBV-02); the runner cards show the status word and class, the links, the lease countdown and the run time (FBV-03); the jobs, PR, totals and events tables show their cells (FBV-04); the shell has the three lists and no token form and no forget button (FBV-05); text from GitHub is escaped and a link outside GitHub becomes # (FBV-06); the page has the content security policy that allows only its own address, the style sheet and the module script (FBV-07); the countdown, age, duration and number texts are exact (FBV-08); every text field of the runners, rows, pulls, totals and events is escaped one by one (FBV-09); a negative countdown with hours, a lease of a day or more, an invalid date, a next read in the past and a link outside GitHub are exact (FBV-10); a long title is clipped with the full title in an escaped attribute, and the failure page shows an escaped message (FBV-11); an IDLE row shows the time of its last run and no time when it has none (FBV-12); the run and the last lease of a job link to the lease comment, a link outside GitHub becomes # and a job with no url is plain text (FBV-13); the PR table shows the sortable heads, the active mark, only the rows of the view and an escaped value (FBV-14); the events show the token count with the thousands separator of the page (FBV-15)', () => {
+describe('factory board view: unit tests generated from this BDD description: Given a board state, the status of the last read and an input clock, When the board is rendered to HTML text, Then the head shows LIVE with the age of the read, the countdown, the limit and the counts (FBV-01); STALE and ERROR show the cause in one line (FBV-02); the runner cards show the status word and class, the links, the lease countdown and the run time (FBV-03); the jobs, PR, totals and events tables show their cells (FBV-04); the shell has the three lists and no token form and no forget button (FBV-05); text from GitHub is escaped and a link outside GitHub becomes # (FBV-06); the page has the content security policy that allows only its own address, the style sheet and the module script (FBV-07); the countdown, age, duration and number texts are exact (FBV-08); every text field of the runners, rows, pulls, totals and events is escaped one by one (FBV-09); a negative countdown with hours, a lease of a day or more, an invalid date, a next read in the past and a link outside GitHub are exact (FBV-10); a long title is clipped with the full title in an escaped attribute, and the failure page shows an escaped message (FBV-11); an IDLE row shows the time of its last run and no time when it has none (FBV-12); the run and the last lease of a job link to the lease comment, a link outside GitHub becomes # and a job with no url is plain text (FBV-13); the PR table shows the sortable heads, the active mark, only the rows of the view and an escaped value (FBV-14); the events show the token count with the thousands separator of the page (FBV-15); every tab of the route is rendered by the same board function and the shell holds the tab row and the span of the PR lists (FBV-05)', () => {
   it('[FBV-01] the LIVE head shows the status word, the age of the read, the countdown to the next read, the limit, the counts, the link to the first comment that was not read and the contributor, stage and author lists, and no cause line (valid)', () => {
     const html = board();
     expect(renderShell()).toContain('<h1>ze-factory · better-effect/effect</h1>');
@@ -545,6 +561,10 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(shell).toContain('<label>PR stage <select id="stage"></select></label>');
     expect(shell).toContain('<label>PR author <select id="author"></select></label>');
     expect(shell).toContain('<span class="meta">times are UTC</span>');
+    expect(shell).toContain('<nav id="tabs"></nav>');
+    expect(shell).toContain('<span id="pr-lists"><label>PR stage');
+    expect(shell.indexOf('<nav id="tabs">')).toBeLessThan(shell.indexOf('<div id="data">'));
+    expect(shell.indexOf('<select id="contributor">')).toBeLessThan(shell.indexOf('id="pr-lists"'));
     for (const gone of ['<form', 'password', 'forget token', 'forget-token', 'fine-grained']) {
       expect(shell).not.toContain(gone);
       expect(board()).not.toContain(gone);

@@ -131,7 +131,7 @@ function sceneState(): FactoryBoardState {
   );
 }
 
-describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25); the contributor filter also keeps the model counts of the rows of one login and the stop lines of the runners of that login, an empty login keeps all, an unknown login keeps none, and the model counts of the day equal the merged counts of the row models (FBM-34); the open pulls of the head are the count of GitHub when it is known and more than the listed pulls (FBM-30); the slot issues are the issues of the newest marker and of the newest TRACE of each worker (FBM-31)', () => {
+describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25); the contributor filter also keeps the model counts of the rows of one login and the stop lines of the runners of that login, an empty login keeps all, an unknown login keeps none, and the model counts of the day equal the merged counts of the row models (FBM-34); the open pulls of the head are the count of GitHub when it is known and more than the listed pulls (FBM-30); the slot issues are the issues of the newest marker and of the newest TRACE of each worker (FBM-31); the state holds the runs of 24 hours, the sorted findings and the stage counts, and the contributors include the login of a run (FBM-37); the contributor filter keeps the runs and the findings of one login, keeps the findings that belong to no login, counts the stages of the kept pulls, an empty login keeps all and an unknown login keeps the findings of no login only (FBM-38)', () => {
   it('[FBM-21] the head counts one live runner, the slots that work, idle and expired of every card, the open pulls, the questions that wait and no skipped comment (valid)', () => {
     const state = sceneState();
     expect(state.head).toStrictEqual({
@@ -417,5 +417,81 @@ describe('factory board state and filter: unit tests generated from this BDD des
     ];
     expect(slotIssues(comments)).toStrictEqual([500, 600, 601]);
     expect(slotIssues([])).toStrictEqual([]);
+  });
+
+  it('[FBM-37] the state holds the runs of 24 hours with the newest start first, the findings sorted by level and rule, and the stage counts, and the contributors include the login of a run that has no other row (valid)', () => {
+    const state = sceneState();
+    expect(state.runs.map((row) => row.key)).toStrictEqual([
+      'valorkin/mac/hd-worker-1@20261221T173253Z',
+      'valorkin/mac/hd-worker-3@20261221T173253Z',
+      'vl-luna-5@20261221T173253Z',
+      'valorkin/mac/hd-worker-2@20261221T160133Z',
+      'vl-luna-5@20261221T160133Z',
+    ]);
+    expect(state.findings.map((item) => [item.rule, item.login])).toStrictEqual([
+      ['D-10', 'valorkin'],
+      ['D-10', 'viktoriialurie'],
+      ['D-10', 'alice'],
+      ['D-16', 'viktoriialurie'],
+    ]);
+    expect(state.stages.find((row) => row.stage === 'no stage')).toStrictEqual({
+      stage: 'no stage',
+      open: 3,
+      held: 0,
+      failing: 0,
+      oldest: '2026-12-21T18:48:00Z',
+    });
+    const quiet = comment(
+      120,
+      390,
+      'dora',
+      claimBody('dora/mac/hd-worker-1', '2026-12-21T19:21:48Z'),
+      '2026-12-20T17:00:00Z',
+      '2026-12-21T18:00:00Z',
+    );
+    const later = factoryBoardState(inputOf([...SCENE, quiet]));
+    expect(later.runs.map((row) => row.login)).toContain('dora');
+    expect(later.contributors).toContain('dora');
+    expect(later.events.map((event) => event.author)).not.toContain('dora');
+  });
+
+  it('[FBM-38] the contributor filter keeps the runs and the findings of one login and the findings of no login, counts the stages of the kept pulls, keeps all for an empty login, and an unknown login keeps the findings of no login only (valid and invalid)', () => {
+    const refused = comment(
+      130,
+      6,
+      'valorkin',
+      'CLAIM stage=red worker=w model=m step=in-red',
+      '2026-12-21T10:02:00Z',
+    );
+    const state = factoryBoardState(
+      inputOf(
+        [...SCENE, refused],
+        [pull(1, 'valorkin'), pull(2, 'viktoriialurie'), pull(3, 'alice')],
+      ),
+    );
+    expect(state.findings.map((item) => item.rule)).toStrictEqual([
+      'D-10',
+      'D-10',
+      'D-10',
+      'D-16',
+      'D-17',
+    ]);
+    const mine = filterByContributor(state, 'valorkin');
+    expect(mine.runs.map((row) => row.login)).toStrictEqual(['valorkin', 'valorkin', 'valorkin']);
+    expect(mine.findings.map((item) => item.rule)).toStrictEqual(['D-10', 'D-17']);
+    expect(mine.findings.at(0)?.login).toBe('valorkin');
+    expect(mine.stages.find((row) => row.stage === 'no stage')?.open).toBe(1);
+    const alice = filterByContributor(state, 'alice');
+    expect(alice.runs).toStrictEqual([]);
+    expect(alice.findings.map((item) => [item.rule, item.login])).toStrictEqual([
+      ['D-10', 'alice'],
+      ['D-17', undefined],
+    ]);
+    expect(filterByContributor(state, '')).toStrictEqual(state);
+    expect(filterByContributor(state, undefined)).toStrictEqual(state);
+    const nobody = filterByContributor(state, 'nobody');
+    expect(nobody.runs).toStrictEqual([]);
+    expect(nobody.findings.map((item) => item.rule)).toStrictEqual(['D-17']);
+    expect(nobody.stages.every((row) => row.open === 0)).toBe(true);
   });
 });

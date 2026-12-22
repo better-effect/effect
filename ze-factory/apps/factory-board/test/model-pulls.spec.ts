@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { markedComments, pullRows } from '../src/index.ts';
+import { markedComments, pullRows, stageRows } from '../src/index.ts';
 import type { BoardComment, CheckState, IssueFacts, PullFacts, PullRow } from '../src/index.ts';
 
 const NOW = Date.parse('2026-12-21T18:52:00Z');
@@ -70,7 +70,7 @@ const GREEN_ISSUE: IssueFacts = {
   labels: ['stage:green'],
 };
 
-describe('factory board pull rows: unit tests generated from this BDD description: Given open pull requests with labels, closing issues, a Closes line, checks and a review verdict, the markers of the issues and an input clock, When the pull rows are built, Then each row shows the stage of the issue that the PR closes and whether the PR label is ok, missing or differs (FBM-10); an issue found from the Closes line, no issue and no stage give "no issue" and "no stage" (FBM-11); the checks text is "<n> failed", "<n> run", "<passed>/<total> ok" or "none" without the review/verdict context, and the verdict text is cut before " by " (FBM-12); wait:owner and blocked of the issue are the second word and the holder of a live claim is shown (FBM-13); the rows are sorted by stage and then by the oldest update (FBM-14)', () => {
+describe('factory board pull rows: unit tests generated from this BDD description: Given open pull requests with labels, closing issues, a Closes line, checks and a review verdict, the markers of the issues and an input clock, When the pull rows are built, Then each row shows the stage of the issue that the PR closes and whether the PR label is ok, missing or differs (FBM-10); an issue found from the Closes line, no issue and no stage give "no issue" and "no stage" (FBM-11); the checks text is "<n> failed", "<n> run", "<passed>/<total> ok" or "none" without the review/verdict context, and the verdict text is cut before " by " (FBM-12); wait:owner and blocked of the issue are the second word and the holder of a live claim is shown (FBM-13); the rows are sorted by stage and then by the oldest update (FBM-14); a row counts its failed checks without the review/verdict context and keeps the stage label of the PR (FBM-35); the stage rows count the open, held and failing PRs of each stage in the order of the ranks and keep the oldest update (FBM-36)', () => {
   it('[FBM-10] a PR that closes an issue with stage:green and holds no label shows the stage green and the PR label missing, the same label is ok, another stage label differs, and a stage label with no stage on the issue differs (valid and exceptional)', () => {
     const closing = [GREEN_ISSUE];
     const rows = rowsOf([
@@ -231,5 +231,77 @@ describe('factory board pull rows: unit tests generated from this BDD descriptio
       902, 908, 906, 911, 905, 909, 903, 910, 901, 907, 904,
     ]);
     expect(rowsOf([])).toStrictEqual([]);
+  });
+
+  it('[FBM-35] failedChecks counts the failed checks without the review/verdict context and is absent when there is none, and prStage is the stage label of the PR and is absent when the PR has no stage label (valid and exceptional)', () => {
+    const closing = [GREEN_ISSUE];
+    const verdict = { name: 'review/verdict', state: 'failed' } as const;
+    const rows = rowsOf([
+      pull({
+        number: 1,
+        closing,
+        labels: ['stage:red', 'size:s'],
+        checks: [...checksOf('failed', 2), ...checksOf('passed', 3), verdict],
+      }),
+      pull({ number: 2, closing, checks: checksOf('passed', 2) }),
+      pull({ number: 3, closing, checks: [verdict] }),
+      pull({ number: 4, closing, checks: checksOf('running', 1) }),
+    ]);
+    expect(rowFor(rows, 1)?.failedChecks).toBe(2);
+    expect(rowFor(rows, 1)?.prStage).toBe('red');
+    for (const number of [2, 3, 4]) {
+      expect(rowFor(rows, number), String(number)).not.toHaveProperty('failedChecks');
+      expect(rowFor(rows, number), String(number)).not.toHaveProperty('prStage');
+    }
+  });
+
+  it('[FBM-36] the stage rows give one row for each stage in the order of the ranks and then no stage and each other stage, with the open, held and failing counts and the oldest update, and a stage with no PR has no oldest update (valid and exceptional)', () => {
+    const entry = (number: number, stage: string, fields: Partial<PullRow>): PullRow => ({
+      number,
+      title: 'title',
+      url: `https://github.com/better-effect/effect/pull/${String(number)}`,
+      author: 'valorkin',
+      draft: false,
+      stage,
+      extra: [],
+      prLabel: 'ok',
+      checks: 'none',
+      verdict: 'none',
+      updatedAt: UPDATED,
+      ...fields,
+    });
+    const zero = (stage: string): object => ({ stage, open: 0, held: 0, failing: 0 });
+    expect(
+      stageRows([
+        entry(1, 'merge', { updatedAt: '2026-12-21T10:00:00Z', heldBy: 'w' }),
+        entry(2, 'merge', { updatedAt: '2026-12-21T09:00:00Z', failedChecks: 1 }),
+        entry(3, 'green', { failedChecks: 2, heldBy: 'w' }),
+        entry(4, 'no stage', {}),
+        entry(5, 'weird', { updatedAt: '2026-12-21T07:00:00Z' }),
+      ]),
+    ).toStrictEqual([
+      { stage: 'merge', open: 2, held: 1, failing: 1, oldest: '2026-12-21T09:00:00Z' },
+      zero('code-review'),
+      { stage: 'green', open: 1, held: 1, failing: 1, oldest: UPDATED },
+      zero('red-review'),
+      zero('red'),
+      zero('plan-review'),
+      zero('plan'),
+      zero('decide'),
+      { stage: 'no stage', open: 1, held: 0, failing: 0, oldest: UPDATED },
+      { stage: 'weird', open: 1, held: 0, failing: 0, oldest: '2026-12-21T07:00:00Z' },
+    ]);
+    expect(stageRows([]).map((row) => row.stage)).toStrictEqual([
+      'merge',
+      'code-review',
+      'green',
+      'red-review',
+      'red',
+      'plan-review',
+      'plan',
+      'decide',
+      'no stage',
+    ]);
+    expect(stageRows([]).every((row) => row.open === 0 && !('oldest' in row))).toBe(true);
   });
 });

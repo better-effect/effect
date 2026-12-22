@@ -117,6 +117,8 @@ export interface PullRow {
   readonly verdict: string;
   readonly heldBy?: string;
   readonly updatedAt: string;
+  readonly failedChecks?: number;
+  readonly prStage?: string;
 }
 
 export interface TotalsRow {
@@ -165,6 +167,69 @@ export interface BoardHead {
   readonly firstSkippedURL: string | undefined;
 }
 
+export interface RunTrace {
+  readonly at: number;
+  readonly url: string;
+  readonly outcome: RunOutcome;
+  readonly offPath: number;
+  readonly tokens: number | 'unknown';
+  readonly cost: number | 'unknown';
+}
+
+export interface RunRow {
+  readonly key: string;
+  readonly login: string;
+  readonly machine: string;
+  readonly worker: string;
+  readonly issue: number;
+  readonly startedAt: number;
+  readonly endedAt: number;
+  readonly model: string;
+  readonly stage?: string;
+  readonly step?: string;
+  readonly result: string;
+  readonly trace?: RunTrace;
+  readonly markers: readonly BoardEvent[];
+}
+
+export type FindingLevel = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export type FindingRule =
+  | 'D-01'
+  | 'D-02'
+  | 'D-03'
+  | 'D-04'
+  | 'D-05'
+  | 'D-06'
+  | 'D-07'
+  | 'D-08'
+  | 'D-09'
+  | 'D-10'
+  | 'D-11'
+  | 'D-12'
+  | 'D-13'
+  | 'D-14'
+  | 'D-15'
+  | 'D-16'
+  | 'D-17';
+
+export interface Finding {
+  readonly rule: FindingRule;
+  readonly level: FindingLevel;
+  readonly text: string;
+  readonly url: string;
+  readonly at: number;
+  readonly login?: string;
+}
+
+export interface StageRow {
+  readonly stage: string;
+  readonly open: number;
+  readonly held: number;
+  readonly failing: number;
+  readonly oldest?: string;
+}
+
 export interface FactoryBoardState {
   readonly head: BoardHead;
   readonly runners: readonly RunnerCard[];
@@ -172,5 +237,8 @@ export interface FactoryBoardState {
   readonly pulls: readonly PullRow[];
   readonly totals: DayTotals;
   readonly events: readonly BoardEvent[];
+  readonly runs: readonly RunRow[];
+  readonly findings: readonly Finding[];
+  readonly stages: readonly StageRow[];
   readonly contributors: readonly string[];
 }

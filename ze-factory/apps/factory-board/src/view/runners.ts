@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import { BOARD_CONFIG } from '../config.ts';
 import type { RunnerCard, SlotRow } from '../model/types.ts';
 import { anchor, clip, escapeHTML, hhmm, link, sinceAt, table, untilAt } from './html.ts';
@@ -15,6 +16,8 @@ const SLOT_HEADERS = Object.freeze([
   'lease left',
   'run time',
 ]);
+
+export const cardKey: (card: RunnerCard) => string = notImplemented;
 
 export function issueURL(issue: number): string {
   return `https://github.com/${BOARD_CONFIG.repo}/issues/${String(issue)}`;

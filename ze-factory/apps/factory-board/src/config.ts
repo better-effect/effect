@@ -1,3 +1,11 @@
+export interface FindingLimits {
+  readonly expiredMs: number;
+  readonly failures: number;
+  readonly longRunMs: number;
+  readonly waitMs: number;
+  readonly offPath: number;
+}
+
 export interface BoardConfig {
   readonly repo: string;
   readonly sweepLog: number;
@@ -5,6 +13,7 @@ export interface BoardConfig {
   readonly sweepLogLabel: string;
   readonly waitLabel: string;
   readonly storeWindowMs: number;
+  readonly limits: FindingLimits;
 }
 
 export const DAY_MS = 86_400_000;
@@ -16,7 +25,16 @@ export const BOARD_CONFIG: BoardConfig = Object.freeze({
   sweepLogLabel: 'kind:sweep-log',
   waitLabel: 'wait:owner',
   storeWindowMs: DAY_MS,
+  limits: Object.freeze({
+    expiredMs: 300_000,
+    failures: 2,
+    longRunMs: 7_200_000,
+    waitMs: 28_800_000,
+    offPath: 3,
+  }),
 });
+
+export const FINDINGS_SHOWN = 5;
 
 export const POLL_MS = 30_000;
 export const FULL_READ_MS = 600_000;

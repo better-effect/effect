@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 export { digits } from '../model/digits.ts';
 const GITHUB_ORIGIN = 'https://github.com/';
 const SECOND_MS = 1000;
@@ -101,3 +102,5 @@ export function hhmm(at: string | number): string {
 export function hhmmss(at: string | number): string {
   return clock(at, CLOCK_END);
 }
+
+export const elementKey: (text: string) => string = notImplemented;

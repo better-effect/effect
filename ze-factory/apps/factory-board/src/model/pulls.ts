@@ -1,7 +1,15 @@
+import { notImplemented } from '@better-effect/kernel';
 import { STAGE_PREFIX, closedIssueOf, holderOf } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG } from '../config.ts';
 import { firstDiff, given, timeOf } from './order.ts';
-import type { IssueFacts, LabelMatch, MarkedComment, PullFacts, PullRow } from './types.ts';
+import type {
+  IssueFacts,
+  LabelMatch,
+  MarkedComment,
+  PullFacts,
+  PullRow,
+  StageRow,
+} from './types.ts';
 
 const VERDICT_CHECK = 'review/verdict';
 const BLOCKED_LABEL = 'blocked';
@@ -89,3 +97,5 @@ export function pullRows(
       ),
     );
 }
+
+export const stageRows: (pulls: readonly PullRow[]) => readonly StageRow[] = notImplemented;
