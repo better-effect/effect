@@ -68,6 +68,7 @@ export interface SlotRow {
   readonly runStartedAt?: number;
   readonly note?: string;
   readonly markerURL?: string;
+  readonly lastAt?: string;
 }
 
 export interface RunnerStop {
@@ -97,6 +98,7 @@ export interface JobRow {
   readonly leaseUntil?: string;
   readonly run?: string;
   readonly lastLease?: string;
+  readonly url?: string;
 }
 
 export type LabelMatch = 'ok' | 'missing' | 'differs';
@@ -126,6 +128,7 @@ export interface TotalsRow {
   readonly tokens: number;
   readonly cost: number;
   readonly unknown: number;
+  readonly models: readonly (readonly [string, number])[];
 }
 
 export interface RunnerStops {

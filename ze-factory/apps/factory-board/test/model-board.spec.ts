@@ -8,6 +8,7 @@ import {
   slotIssues,
 } from '../src/index.ts';
 import type { BoardComment, BoardInput, FactoryBoardState, PullFacts } from '../src/index.ts';
+import { mergedCounts } from '../src/model/order.ts';
 
 const NOW = Date.parse('2026-12-21T18:52:00Z');
 const SWEEP_LOG = 3050;
@@ -121,7 +122,7 @@ function sceneState(): FactoryBoardState {
   );
 }
 
-describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25); the open pulls of the head are the count of GitHub when it is known and more than the listed pulls (FBM-30); the slot issues are the issues of the newest marker and of the newest TRACE of each worker (FBM-31)', () => {
+describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25); the contributor filter also keeps the model counts of the rows of one login and the stop lines of the runners of that login, an empty login keeps all, an unknown login keeps none, and the model counts of the day equal the merged counts of the row models (FBM-34); the open pulls of the head are the count of GitHub when it is known and more than the listed pulls (FBM-30); the slot issues are the issues of the newest marker and of the newest TRACE of each worker (FBM-31)', () => {
   it('[FBM-21] the head counts one live runner, the slots that work, idle and expired of every card, the open pulls, the questions that wait and no skipped comment (valid)', () => {
     const state = sceneState();
     expect(state.head).toStrictEqual({
@@ -234,6 +235,63 @@ describe('factory board state and filter: unit tests generated from this BDD des
     expect(nobody.totals.rows).toStrictEqual([]);
     expect(nobody.events).toStrictEqual([]);
     expect(nobody.jobs).toStrictEqual(state.jobs);
+  });
+
+  it('[FBM-34] the contributor filter keeps the model counts of the rows of one login summed across its machines and the stops of the runners of that login only, an empty login keeps everything, an unknown login gives no model counts and no stops, and the day model counts equal the merged counts of the row models (valid and invalid)', () => {
+    const trace = (id: number, worker: string, model: string, author: string): BoardComment =>
+      comment(
+        id,
+        3070 + id,
+        author,
+        `TRACE worker=${worker} model=${model} run=${worker}@20261221T160133Z outcome=handed-off off-path=0 tokens=1 cost=0\nread: `,
+        '2026-12-21T17:56:00Z',
+      );
+    const end = (id: number, login: string, machine: string, reason: string): BoardComment =>
+      comment(
+        id,
+        SWEEP_LOG,
+        login,
+        `CONTRIBUTE END 2026-12-21T18:00:00Z start=${login}/${machine}@${String(id)} login=${login} machine=${machine} reason=${reason} runs=1 outcomes=none live-claims=none`,
+        '2026-12-21T18:00:00Z',
+      );
+    const extra = [
+      trace(110, 'valorkin/mac/hd-worker-1', 'grok-4.7', 'valorkin'),
+      trace(111, 'valorkin/linux/hd-worker-1', 'gpt-6-luna', 'valorkin'),
+      end(112, 'valorkin', 'mac', 'cap'),
+      end(113, 'valorkin', 'linux', 'drain'),
+      end(114, 'viktoriialurie', 'mac', 'crash'),
+      end(115, 'alice', 'mac', 'cap'),
+      end(116, 'valorkin2', 'mac', 'cap'),
+    ];
+    const state = factoryBoardState(inputOf([...SCENE, ...extra]));
+    expect(state.totals.byModel).toStrictEqual([
+      ['gpt-6-luna', 3],
+      ['grok-4.7', 1],
+    ]);
+    expect(state.totals.byModel).toStrictEqual(
+      mergedCounts(state.totals.rows.flatMap((row) => row.models)),
+    );
+    expect(state.totals.stops.map((stop) => stop.runner)).toStrictEqual([
+      'alice/mac',
+      'valorkin/linux',
+      'valorkin/mac',
+      'valorkin2/mac',
+      'viktoriialurie/mac',
+    ]);
+    const filtered = filterByContributor(state, 'valorkin');
+    expect(filtered.totals.byModel).toStrictEqual([
+      ['gpt-6-luna', 2],
+      ['grok-4.7', 1],
+    ]);
+    expect(filtered.totals.stops.map((stop) => stop.runner)).toStrictEqual([
+      'valorkin/linux',
+      'valorkin/mac',
+    ]);
+    expect(filterByContributor(state, '').totals).toStrictEqual(state.totals);
+    const nobody = filterByContributor(state, 'nobody');
+    expect(nobody.totals.byModel).toStrictEqual([]);
+    expect(nobody.totals.stops).toStrictEqual([]);
+    expect(nobody.totals.rows).toStrictEqual([]);
   });
 
   it('[FBM-26] a CONTRIBUTE START line on another issue than the sweep log is ignored, so it gives no card (invalid)', () => {

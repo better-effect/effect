@@ -1,21 +1,11 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { BoardEvent, DayTotals, JobRow, PullRow, TotalsRow } from '../model/types.ts';
-import { clip, digits, escapeHTML, hhmm, hhmmss, link, table } from './html.ts';
-import { issueLink, sinceSpan, text, untilSpan } from './runners.ts';
+import { digits, escapeHTML, hhmm, hhmmss, link, table } from './html.ts';
+import type { PullView } from './pull-view.ts';
+import { issueLink, text, untilSpan } from './runners.ts';
 
 const NONE = '-';
 const JOB_HEADERS = Object.freeze(['job', 'holder', 'model', 'vendor', 'lease left', 'run']);
-const PULL_HEADERS = Object.freeze([
-  'PR',
-  'title',
-  'author',
-  'issue',
-  'stage',
-  'PR label',
-  'checks',
-  'verdict',
-  'held by',
-  'updated',
-]);
 const OUTCOME_ORDER = Object.freeze([
   'handed-off',
   'completed',
@@ -53,26 +43,8 @@ export function renderJobs(jobs: readonly JobRow[], now: number): string {
   return `<h2>JOBS</h2>${table(JOB_HEADERS, rows)}`;
 }
 
-function pullCells(pull: PullRow, now: number): readonly string[] {
-  const draft = pull.draft ? ' <span class="draft">draft</span>' : '';
-  return [
-    link(pull.url, `#${String(pull.number)}`),
-    `${clip(pull.title)}${draft}`,
-    escapeHTML(pull.author),
-    pull.issue === undefined ? 'no issue' : issueLink(pull.issue),
-    escapeHTML([pull.stage, ...pull.extra].join(' ')),
-    escapeHTML(pull.prLabel),
-    escapeHTML(pull.checks),
-    escapeHTML(pull.verdict),
-    text(pull.heldBy ?? 'nobody'),
-    sinceSpan(pull.updatedAt, now),
-  ];
-}
-
-export function renderPulls(pulls: readonly PullRow[], now: number): string {
-  const rows = pulls.map((pull) => pullCells(pull, now));
-  return `<h2>OPEN PRS (${String(pulls.length)})</h2>${table(PULL_HEADERS, rows)}`;
-}
+export const renderPulls: (pulls: readonly PullRow[], now: number, view: PullView) => string =
+  notImplemented;
 
 function totalCells(row: TotalsRow): readonly string[] {
   const known = row.unknown < row.runs;

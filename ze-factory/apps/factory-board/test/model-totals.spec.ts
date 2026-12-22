@@ -87,7 +87,7 @@ function lease(
   return comment(id, SWEEP_LOG, 'valorkin', body, updatedAt, updatedAt);
 }
 
-describe('factory board totals, jobs and events: unit tests generated from this BDD description: Given TRACE, CONTRIBUTE END, JOB LEASE, CLAIM and RELEASED comments with their creation times and an input clock, When the totals of the last 24 hours, the job rows and the events are built, Then each runner has one row with the runs, the count of each outcome, the sums of off-path, tokens and cost, and a trace with unknown tokens or cost adds one to "unknown" and nothing to the sums (FBM-15); the runs for each model and the stop reasons for each runner count only the last 24 hours (FBM-16); each job shows the newest live lease as its holder, or nobody with its last lease (FBM-17); the events list the kinds CLAIM, RELEASED, TRACE, START and END of the last 24 hours by creation time, newest first, at most 50 (FBM-18)', () => {
+describe('factory board totals, jobs and events: unit tests generated from this BDD description: Given TRACE, CONTRIBUTE END, JOB LEASE, CLAIM and RELEASED comments with their creation times and an input clock, When the totals of the last 24 hours, the job rows and the events are built, Then each runner has one row with the runs, the count of each outcome, the sums of off-path, tokens and cost, and a trace with unknown tokens or cost adds one to "unknown" and nothing to the sums (FBM-15); the runs for each model and the stop reasons for each runner count only the last 24 hours (FBM-16); each job shows the newest live lease as its holder, or nobody with its last lease (FBM-17); a job row carries the url of the comment of its live lease, or of its newest lease when none is live, and no url when it has no lease (FBM-33); the events list the kinds CLAIM, RELEASED, TRACE, START and END of the last 24 hours by creation time, newest first, at most 50 (FBM-18)', () => {
   it('[FBM-15] the totals give one row for each runner with the runs, the count of each outcome, the off-path sum and the token and cost sums, an old worker id is a row of its author with machine unknown, and a trace with unknown tokens or cost adds one to unknown and nothing to the token and cost sums (valid and exceptional)', () => {
     const totals = totalsOf([
       trace({
@@ -167,6 +167,10 @@ describe('factory board totals, jobs and events: unit tests generated from this 
         tokens: 11_799_892,
         cost: 1.75,
         unknown: 1,
+        models: [
+          ['gpt-6-luna', 3],
+          ['grok-4.7', 1],
+        ],
       },
       {
         login: 'viktoriialurie',
@@ -177,9 +181,14 @@ describe('factory board totals, jobs and events: unit tests generated from this 
         tokens: 0,
         cost: 0,
         unknown: 2,
+        models: [['gpt-6-luna', 2]],
       },
     ];
     expect(totals.rows).toStrictEqual(expected);
+    expect(totals.byModel).toStrictEqual([
+      ['gpt-6-luna', 5],
+      ['grok-4.7', 1],
+    ]);
   });
 
   it('[FBM-16] the runs for each model and the stop reasons for each runner count only the last 24 hours, a trace or an end of exactly 24 hours counts, and one older than 24 hours is left out of the rows too (valid and exceptional)', () => {
@@ -258,18 +267,43 @@ describe('factory board totals, jobs and events: unit tests generated from this 
         vendor: 'anthropic',
         leaseUntil: '2026-12-21T19:13:03Z',
         run: 'valorkin/mac/hd-sweep@20261221T184500Z',
+        url: urlOf(2, SWEEP_LOG),
       },
       { job: 'watch' },
-      { job: 'polish', lastLease: '2026-12-21T14:00:00Z' },
+      { job: 'polish', lastLease: '2026-12-21T14:00:00Z', url: urlOf(5, SWEEP_LOG) },
       {
         job: 'heal',
         holder: 'c/mac/hd-heal',
         model: 'claude-opus-5-5',
         vendor: 'anthropic',
         leaseUntil: '2026-12-21T19:00:00Z',
+        url: urlOf(6, SWEEP_LOG),
       },
     ]);
     expect(jobsOf([]).map((row) => row.job)).toStrictEqual(['sweep', 'watch', 'polish', 'heal']);
+  });
+
+  it('[FBM-33] a job row carries the url of the comment of its live lease, else the url of the comment of its newest lease, and no url when the job has no lease, and a lease that is not valid gives no url (valid and invalid)', () => {
+    const live = jobsOf([
+      lease(31, 'sweep', 'a/mac/hd-sweep', '2026-12-21T19:30:00Z', '2026-12-21T18:00:00Z'),
+      lease(32, 'sweep', 'b/mac/hd-sweep', '2026-12-21T19:40:00Z', '2026-12-21T18:30:00Z'),
+      lease(33, 'sweep', 'c/mac/hd-sweep', '2026-12-21T18:00:00Z', '2026-12-21T18:50:00Z'),
+    ]);
+    expect(live.at(0)?.url).toBe(urlOf(32, SWEEP_LOG));
+    const past = jobsOf([
+      lease(34, 'watch', 'a/mac/hd-watch', '2026-12-21T10:00:00Z', '2026-12-21T09:00:00Z'),
+      lease(35, 'watch', 'b/mac/hd-watch', '2026-12-21T12:00:00Z', '2026-12-21T11:00:00Z'),
+    ]);
+    expect(past.at(1)).toStrictEqual({
+      job: 'watch',
+      lastLease: '2026-12-21T12:00:00Z',
+      url: urlOf(35, SWEEP_LOG),
+    });
+    const none = jobsOf([
+      lease(36, 'nap', 'd/mac/hd-nap', '2026-12-21T19:00:00Z', '2026-12-21T18:40:00Z'),
+      comment(37, SWEEP_LOG, 'valorkin', 'a plain comment', '2026-12-21T18:40:00Z'),
+    ]);
+    for (const row of none) expect(row).toStrictEqual({ job: row.job });
   });
 
   it('[FBM-18] the events list CLAIM at its first write only, RELEASED, TRACE, START and END of the last 24 hours with their fields, newest creation time first, and leave out an event older than 24 hours (valid and exceptional)', () => {

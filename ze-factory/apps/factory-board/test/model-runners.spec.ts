@@ -172,7 +172,7 @@ const ROW_ONE: SlotRow = {
   markerURL: urlOf(100, 384),
 };
 
-describe('factory board runners: unit tests generated from this BDD description: Given the comments of one repository and of its sweep log with CONTRIBUTE START, CONTRIBUTE END, JOB LEASE, CLAIM, RELEASED and TRACE lines and an input clock, When the runner cards are built, Then a start line with no end line and a live claim is the card "valorkin / mac" that RUNS with one row for each slot (FBM-01); a claim whose lease is past is EXPIRED (FBM-02); a slot whose newest marker is a RELEASED or TRACE is IDLE with its last item, and a slot with no marker since the start is IDLE "no run yet" (FBM-03); the newest marker is chosen by the update time of its comment (FBM-04); a start that is old, has no live lease and has no end line is NO STOP LINE, and a young start is RUNS (FBM-05); a fresh beat is RUNS and a stale beat is NO STOP LINE (FBM-22); a live job lease of the runner is RUNS (FBM-23); an end line gives STOPPED with its reason, runs and outcomes, and a live claim under it is EXPIRED with "claim left at stop" (FBM-06); a slot with :not-started is NOT STARTED and a slot with :job is JOB (FBM-07); an old worker id with no slash is a card "<author> / machine unknown" with harness "unknown" and no start line (FBM-08); one card is shown for each login and machine pair, an end older than 24 hours gives no card, and the cards are ordered with RUNS first and then by start time (FBM-09); an old worker id belongs to the author of its CLAIM and TRACE lines and a lease-expired release written by another author joins the worker that it names (FBM-27); an IDLE row takes the item of the newest TRACE only when it is the newest marker or has the run of the newest marker (FBM-28); a start created more than 7 days ago keeps its card while it is updated, and an older open start gives the card when the newest start ended more than 24 hours ago (FBM-29)', () => {
+describe('factory board runners: unit tests generated from this BDD description: Given the comments of one repository and of its sweep log with CONTRIBUTE START, CONTRIBUTE END, JOB LEASE, CLAIM, RELEASED and TRACE lines and an input clock, When the runner cards are built, Then a start line with no end line and a live claim is the card "valorkin / mac" that RUNS with one row for each slot (FBM-01); a claim whose lease is past is EXPIRED (FBM-02); a slot whose newest marker is a RELEASED or TRACE is IDLE with its last item, and a slot with no marker since the start is IDLE "no run yet" (FBM-03); the newest marker is chosen by the update time of its comment (FBM-04); a start that is old, has no live lease and has no end line is NO STOP LINE, and a young start is RUNS (FBM-05); a fresh beat is RUNS and a stale beat is NO STOP LINE (FBM-22); a live job lease of the runner is RUNS (FBM-23); an end line gives STOPPED with its reason, runs and outcomes, and a live claim under it is EXPIRED with "claim left at stop" (FBM-06); a slot with :not-started is NOT STARTED and a slot with :job is JOB (FBM-07); an old worker id with no slash is a card "<author> / machine unknown" with harness "unknown" and no start line (FBM-08); one card is shown for each login and machine pair, an end older than 24 hours gives no card, and the cards are ordered with RUNS first and then by start time (FBM-09); an old worker id belongs to the author of its CLAIM and TRACE lines and a lease-expired release written by another author joins the worker that it names (FBM-27); an IDLE row takes the item of the newest TRACE only when it is the newest marker or has the run of the newest marker (FBM-28); a start created more than 7 days ago keeps its card while it is updated, and an older open start gives the card when the newest start ended more than 24 hours ago (FBM-29); an IDLE row carries the creation time of its item comment as lastAt, taken from the TRACE or the RELEASED that gives the item and not from its update time, and a WORKS, EXPIRED or no-run row has none (FBM-32)', () => {
   it('[FBM-01] a start line with four slots, no end line and a live claim is the card valorkin / mac with status RUNS and four rows, and hd-worker-1 WORKS on #384 with stage, step, 7-character head, lease and run start (valid)', () => {
     const card = cardOf(SCENE, 'valorkin');
     expect(card).toMatchObject({
@@ -222,6 +222,7 @@ describe('factory board runners: unit tests generated from this BDD description:
       issue: 3060,
       title: 'chore(sync): the sync pack',
       outcome: 'handed-off',
+      lastAt: '2026-12-21T18:24:55Z',
       markerURL: urlOf(101, 3060),
     });
     expect(rowOf(card, 'hd-worker-3')).toStrictEqual({
@@ -248,6 +249,7 @@ describe('factory board runners: unit tests generated from this BDD description:
       issue: 384,
       title: 'feat(lint): the rule x',
       outcome: 'handoff',
+      lastAt: '2026-12-21T18:00:00Z',
       markerURL: urlOf(104, 384),
     });
   });
@@ -601,6 +603,7 @@ describe('factory board runners: unit tests generated from this BDD description:
             status: 'IDLE',
             issue: 1538,
             outcome: 'handed-off',
+            lastAt: '2026-12-21T18:30:00Z',
             markerURL: urlOf(202, 1538),
           },
           {
@@ -611,6 +614,7 @@ describe('factory board runners: unit tests generated from this BDD description:
             status: 'IDLE',
             issue: 1500,
             outcome: 'waiting',
+            lastAt: '2026-12-21T17:00:00Z',
             markerURL: urlOf(203, 1500),
           },
         ],
@@ -721,6 +725,7 @@ describe('factory board runners: unit tests generated from this BDD description:
         status: 'IDLE',
         issue: 2220,
         outcome: 'lease-expired',
+        lastAt: '2026-12-21T18:00:00Z',
         markerURL: urlOf(301, 2220),
       },
     ]);
@@ -752,12 +757,22 @@ describe('factory board runners: unit tests generated from this BDD description:
       trace(400, 1503, runA, '2026-12-21T14:00:00Z'),
       released(401, 466, runB, '2026-12-21T14:39:26Z'),
     );
-    expect(later).toMatchObject({ issue: 466, outcome: 'handoff', markerURL: urlOf(401, 466) });
+    expect(later).toMatchObject({
+      issue: 466,
+      outcome: 'handoff',
+      lastAt: '2026-12-21T14:39:26Z',
+      markerURL: urlOf(401, 466),
+    });
     const same = rowFor(
       trace(402, 466, runB, '2026-12-21T14:00:00Z'),
       released(403, 466, runB, '2026-12-21T14:39:26Z'),
     );
-    expect(same).toMatchObject({ issue: 466, outcome: 'completed', markerURL: urlOf(402, 466) });
+    expect(same).toMatchObject({
+      issue: 466,
+      outcome: 'completed',
+      lastAt: '2026-12-21T14:00:00Z',
+      markerURL: urlOf(402, 466),
+    });
     const newest = rowFor(
       released(404, 466, runB, '2026-12-21T14:39:26Z'),
       trace(405, 1503, runA, '2026-12-21T14:43:14Z'),
@@ -765,6 +780,7 @@ describe('factory board runners: unit tests generated from this BDD description:
     expect(newest).toMatchObject({
       issue: 1503,
       outcome: 'completed',
+      lastAt: '2026-12-21T14:43:14Z',
       markerURL: urlOf(405, 1503),
     });
     const noRun = rowFor(
@@ -777,7 +793,11 @@ describe('factory board runners: unit tests generated from this BDD description:
         '2026-12-21T14:39:26Z',
       ),
     );
-    expect(noRun).toMatchObject({ issue: 466, outcome: 'waiting' });
+    expect(noRun).toMatchObject({
+      issue: 466,
+      outcome: 'waiting',
+      lastAt: '2026-12-21T14:39:26Z',
+    });
   });
 
   it('[FBM-29] a start line created more than 7 days ago that is still open and updated inside the window keeps its card, and when the newest start of a runner gives no card because its end is older than 24 hours the older start that is still open gives the card (valid and exceptional)', () => {
@@ -826,5 +846,52 @@ describe('factory board runners: unit tests generated from this BDD description:
     expect(cards.map((card) => [card.login, card.status, card.startID])).toStrictEqual([
       ['bob', 'NO STOP LINE', 'bob/mac@20261217T090000Z'],
     ]);
+  });
+
+  it('[FBM-32] an IDLE row carries lastAt, the creation time of the TRACE or the RELEASED that gives its item and not the update time, and a WORKS row, an EXPIRED row and a row with no run have no lastAt (valid and exceptional)', () => {
+    const card = cardOf(SCENE, 'valorkin');
+    expect(rowOf(card, 'hd-worker-2')?.lastAt).toBe('2026-12-21T18:24:55Z');
+    expect(rowOf(card, 'hd-worker-1')).not.toHaveProperty('lastAt');
+    expect(rowOf(card, 'hd-worker-4')).not.toHaveProperty('lastAt');
+    expect(rowOf(card, 'hd-worker-3')).not.toHaveProperty('lastAt');
+    const edited = comment(
+      500,
+      384,
+      'valorkin',
+      traceBody('valorkin/mac/hd-worker-3', 'completed'),
+      '2026-12-21T17:00:00Z',
+      '2026-12-21T18:10:00Z',
+    );
+    expect(rowOf(cardOf([...SCENE, edited], 'valorkin'), 'hd-worker-3')?.lastAt).toBe(
+      '2026-12-21T17:00:00Z',
+    );
+    const released = comment(
+      501,
+      384,
+      'valorkin',
+      releasedBody('valorkin/mac/hd-worker-3', 'handoff'),
+      '2026-12-21T17:30:00Z',
+      '2026-12-21T18:20:00Z',
+    );
+    expect(rowOf(cardOf([...SCENE, released], 'valorkin'), 'hd-worker-3')?.lastAt).toBe(
+      '2026-12-21T17:30:00Z',
+    );
+    const open = comment(
+      502,
+      384,
+      'valorkin',
+      claimBody(
+        'valorkin/mac/hd-worker-3',
+        '2026-12-21T19:21:48Z',
+        'in-red',
+        'none',
+        'valorkin/mac/hd-worker-3@20261221T173253Z',
+      ),
+      '2026-12-21T17:32:53Z',
+      '2026-12-21T18:51:48Z',
+    );
+    expect(rowOf(cardOf([...SCENE, released, open], 'valorkin'), 'hd-worker-3')).not.toHaveProperty(
+      'lastAt',
+    );
   });
 });

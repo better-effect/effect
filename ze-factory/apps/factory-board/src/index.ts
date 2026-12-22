@@ -23,12 +23,13 @@ export type {
   SlotRow,
   TotalsRow,
 } from './model/types.ts';
-export { mergeComments } from './reader/answers.ts';
-export { EMPTY_MEMORY, runPolling } from './reader/poll.ts';
+export { issuesOf, mergeComments, storedComments } from './reader/answers.ts';
+export { EMPTY_MEMORY, NO_STORE, runPolling } from './reader/poll.ts';
 export { boardStatus, delayAfter, readKindOf } from './reader/policy.ts';
 export { readOnce } from './reader/requests.ts';
 export type {
   BoardStatus,
+  CommentStore,
   FetchInit,
   FetchLike,
   ReadKind,
@@ -39,3 +40,5 @@ export type {
   ReaderMemory,
   ResponseLike,
 } from './reader/types.ts';
+export { PULL_SORT_KEYS, pullViewOf, searchWith, sortSearch, viewPulls } from './view/pull-view.ts';
+export type { PullSortKey, PullView } from './view/pull-view.ts';

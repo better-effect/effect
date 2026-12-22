@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import {
   isArray,
   isBoolean,
@@ -169,6 +170,13 @@ function pullOf(value: unknown): PullFacts | undefined {
     verdict,
   };
 }
+
+export const storedComments: (value: unknown) => readonly BoardComment[] = notImplemented;
+
+export const issuesOf: (
+  value: unknown,
+  numbers: readonly number[],
+) => readonly IssueFacts[] | string = notImplemented;
 
 export function rateLimited(value: unknown): boolean {
   const errors = at(value, ['errors'], isArray) ?? [];

@@ -3,12 +3,13 @@ import { describe, expect, it } from '@rstest/core';
 import { POLL_MS, STALE_MS } from '../src/config.ts';
 import { WAKE_FLOOR_MS, startBoard } from '../src/airlocks/dom.ts';
 import type { BoardHost } from '../src/airlocks/dom.ts';
-import type { FetchInit, ResponseLike } from '../src/index.ts';
+import type { BoardComment, CommentStore, FetchInit, ResponseLike } from '../src/index.ts';
 
 const START = Date.parse('2026-12-21T18:52:00Z');
 const SECOND_MS = 1000;
 const MINUTE_MS = 60_000;
-const KEY = 'factory-board-token';
+const ORIGIN = 'http://127.0.0.1:4180';
+const API_ROOT = `${ORIGIN}/api`;
 const START_AT = '2026-12-21T15:25:53Z';
 const GITHUB = 'https://github.com/better-effect/effect';
 const FLUSHES = 3;
@@ -140,17 +141,7 @@ class Select {
   }
 }
 
-class Input {
-  value = '';
-}
-
-class Form {
-  readonly id = 'token-form';
-  readonly input = new Input();
-  readonly elements = {
-    namedItem: (name: string): unknown => (name === 'token' ? this.input : null),
-  };
-}
+const SELECT_IDS = ['contributor', 'stage', 'author'];
 
 interface HostEvent {
   readonly target: unknown;
@@ -159,11 +150,13 @@ interface HostEvent {
 
 class Board extends Region {
   data: Region | undefined;
-  select: Select | undefined;
-  form: Form | undefined;
+  selects = new Map<string, Select>();
   readonly listeners = new Map<string, ((event: HostEvent) => void)[]>();
   constructor() {
     super('board');
+  }
+  get select(): Select | undefined {
+    return this.selects.get('contributor');
   }
   override get innerHTML(): string {
     return super.innerHTML;
@@ -171,12 +164,13 @@ class Board extends Region {
   override set innerHTML(html: string) {
     super.innerHTML = html;
     this.data = html.includes('id="data"') ? new Region('data') : undefined;
-    this.select = html.includes('id="contributor"') ? new Select('contributor') : undefined;
-    this.form = html.includes('id="token-form"') ? new Form() : undefined;
+    this.selects = new Map(
+      SELECT_IDS.filter((id) => html.includes(`id="${id}"`)).map((id) => [id, new Select(id)]),
+    );
   }
   override querySelector = (selector: string): unknown => {
-    if (selector === '#contributor') return this.select ?? null;
-    return selector === '#data' ? (this.data ?? null) : null;
+    if (selector === '#data') return this.data ?? null;
+    return this.selects.get(selector.slice(1)) ?? null;
   };
   override querySelectorAll(selector: string): readonly Cell[] {
     return this.data?.querySelectorAll(selector) ?? [];
@@ -203,6 +197,7 @@ class Board extends Region {
 
 interface Call {
   readonly at: number;
+  readonly raw: string;
   readonly url: string;
   readonly auth: string | undefined;
   readonly conditional: boolean;
@@ -231,16 +226,24 @@ function comment(id: number, issue: number, user: string, body: string, at: stri
   };
 }
 
+function stored(id: number, issue: number, author: string, body: string, at: string): BoardComment {
+  return {
+    id,
+    issue,
+    author,
+    createdAt: at,
+    updatedAt: at,
+    url: `${GITHUB}/issues/${String(issue)}#issuecomment-${String(id)}`,
+    body,
+  };
+}
+
 const START_LINE = `CONTRIBUTE START ${START_AT} start=valorkin/mac@20261221T152551Z login=valorkin machine=mac prefix=hd slots=hd-worker-1:codex:gpt-6-luna`;
+const CLAIM_LINE =
+  'CLAIM stage=red worker=valorkin/mac/hd-worker-1 model=gpt-6-luna lease-until=2026-12-21T19:21:48Z step=in-red head=none run=valorkin/mac/hd-worker-1@20261221T173253Z';
 const COMMENTS = [
   comment(9001, 3050, 'valorkin', START_LINE, START_AT),
-  comment(
-    9002,
-    384,
-    'valorkin',
-    'CLAIM stage=red worker=valorkin/mac/hd-worker-1 model=gpt-6-luna lease-until=2026-12-21T19:21:48Z step=in-red head=none run=valorkin/mac/hd-worker-1@20261221T173253Z',
-    '2026-12-21T18:51:00Z',
-  ),
+  comment(9002, 384, 'valorkin', CLAIM_LINE, '2026-12-21T18:51:00Z'),
   comment(
     9003,
     300,
@@ -249,32 +252,73 @@ const COMMENTS = [
     '2026-12-21T18:50:00Z',
   ),
 ];
-const PULL = {
-  number: 3610,
-  title: 'a pull request',
-  url: `${GITHUB}/pull/3610`,
-  isDraft: false,
-  updatedAt: '2026-12-21T18:48:00Z',
-  body: 'Closes #3024',
-  headRefOid: 'abc',
-  author: { login: 'valorkin' },
-  labels: { nodes: [] },
-  closingIssuesReferences: { nodes: [] },
-  commits: { nodes: [] },
-};
+const STORED: readonly BoardComment[] = [
+  stored(9001, 3050, 'valorkin', START_LINE, START_AT),
+  stored(9002, 384, 'valorkin', CLAIM_LINE, '2026-12-21T18:51:00Z'),
+];
+
+function pullOf(number: number, author: string, stage: string, updatedAt: string): unknown {
+  return {
+    number,
+    title: `pull ${String(number)}`,
+    url: `${GITHUB}/pull/${String(number)}`,
+    isDraft: false,
+    updatedAt,
+    body: `Closes #${String(number + 1000)}`,
+    headRefOid: 'abc',
+    author: { login: author },
+    labels: { nodes: [] },
+    closingIssuesReferences: {
+      nodes: [
+        {
+          number: number + 1000,
+          title: `issue ${String(number + 1000)}`,
+          labels: { nodes: [{ name: `stage:${stage}` }] },
+        },
+      ],
+    },
+    commits: { nodes: [] },
+  };
+}
+
+const PULLS = [
+  pullOf(3610, 'valorkin', 'green', '2026-12-21T18:48:00Z'),
+  pullOf(3611, 'viktoriialurie', 'red', '2026-12-21T18:40:00Z'),
+];
+
+interface FakeStore {
+  loaded: readonly BoardComment[];
+  readonly saves: (readonly BoardComment[])[];
+  readonly commentStore: CommentStore;
+}
+
+function makeStore(): FakeStore {
+  const saves: (readonly BoardComment[])[] = [];
+  const fake: FakeStore = {
+    loaded: [],
+    saves,
+    commentStore: {
+      load: async () => await Promise.resolve(fake.loaded),
+      save: async (comments) => {
+        saves.push(comments);
+        await Promise.resolve();
+      },
+    },
+  };
+  return fake;
+}
 
 interface Kit {
   readonly host: BoardHost;
   readonly board: Board;
   readonly clock: Clock;
-  readonly store: Map<string, string>;
+  readonly store: FakeStore;
   readonly calls: Call[];
   readonly net: { mode: Mode; resetAt: number; hang: Promise<void> | undefined };
   readonly document: { visibilityState: string; listeners: (() => void)[] };
-  readonly storage: { throwOn: 'get' | 'set' | undefined };
-  readonly location: { search: string; href: string };
-  readonly submit: (token: string) => void;
+  readonly location: { search: string; href: string; origin: string };
   readonly click: (id: string) => void;
+  readonly choose: (id: string, value: string) => void;
   readonly toggle: () => Promise<void>;
   readonly reads: () => number;
 }
@@ -282,17 +326,17 @@ interface Kit {
 function makeKit(): Kit {
   const clock = new Clock();
   const board = new Board();
-  const store = new Map<string, string>();
+  const store = makeStore();
   const calls: Call[] = [];
   const net: Kit['net'] = { mode: 'ok', resetAt: 0, hang: undefined };
   const document: Kit['document'] = { visibilityState: 'visible', listeners: [] };
-  const storage: Kit['storage'] = { throwOn: undefined };
-  const location = { search: '', href: 'http://127.0.0.1:4180/' };
+  const location = { search: '', href: `${ORIGIN}/`, origin: ORIGIN };
   const fetch = async (url: string, init: FetchInit): Promise<ResponseLike> => {
     const conditional = init.headers['If-None-Match'] !== undefined;
     calls.push({
       at: clock.now,
-      url: url.replace('https://api.github.com', ''),
+      raw: url,
+      url: url.replace(API_ROOT, ''),
       auth: init.headers['Authorization'],
       conditional,
       redirect: init.redirect,
@@ -309,7 +353,7 @@ function makeKit(): Kit {
     }
     if (url.endsWith('/graphql')) {
       const repository = {
-        pullRequests: { totalCount: 39, nodes: [PULL] },
+        pullRequests: { totalCount: 39, nodes: PULLS },
         sweepLog: { nodes: [{ number: 3050 }] },
       };
       const answer = { data: { repository, waiting: { issueCount: 4 } } };
@@ -328,19 +372,6 @@ function makeKit(): Kit {
       },
       addEventListener: (_type, listener) => document.listeners.push(listener),
     },
-    localStorage: {
-      getItem: (key) => {
-        if (storage.throwOn === 'get') panic(new TypeError('storage <b>denied</b>'));
-        return store.get(key) ?? null;
-      },
-      setItem: (key, value) => {
-        if (storage.throwOn === 'set') panic(new TypeError('quota <i>full</i>'));
-        store.set(key, value);
-      },
-      removeItem: (key) => {
-        store.delete(key);
-      },
-    },
     location,
     history: {
       replaceState: (_state, _unused, url) => {
@@ -350,9 +381,7 @@ function makeKit(): Kit {
     },
     Date: { now: () => clock.now },
     HTMLElement: Region,
-    HTMLFormElement: Form,
     HTMLSelectElement: Select,
-    HTMLInputElement: Input,
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
     setInterval: clock.setInterval,
@@ -367,14 +396,14 @@ function makeKit(): Kit {
     calls,
     net,
     document,
-    storage,
     location,
-    submit: (token) => {
-      if (board.form === undefined) return;
-      board.form.input.value = token;
-      board.dispatch('submit', board.form);
-    },
     click: (id) => board.dispatch('click', new Region(id)),
+    choose: (id, value) => {
+      const select = board.selects.get(id);
+      if (select === undefined) return;
+      select.value = value;
+      board.dispatch('change', select);
+    },
     toggle: async () => {
       document.visibilityState = 'hidden';
       for (const listener of document.listeners) listener();
@@ -387,39 +416,45 @@ function makeKit(): Kit {
   };
 }
 
-async function started(kit: Kit, token: string | null = 'tok'): Promise<void> {
-  if (token !== null) kit.store.set(KEY, token);
-  const result = startBoard(kit.host);
+async function started(kit: Kit): Promise<void> {
+  const result = startBoard(kit.host, kit.store.commentStore);
   expect(result.kind).toBe('ok');
   await flush();
 }
 
-describe('factory board page wiring: unit tests generated from this BDD description: Given a stub host with a document root, localStorage, a location, timers that the test controls, a fetch and a visibility state, When the board starts, a token is saved or forgotten, the tab is hidden and shown, and the clock runs, Then with no token only the form shows and nothing is fetched (DOM-01); a saved token is stored, read and rendered with every fetch set to redirect error (DOM-02); a hidden tab does not read and a wake reads (DOM-03); forget shows the form, resets the memory, sends the old token never again and drops the result of a read in flight (DOM-04); a wake never starts a read before the limit reset or inside the floor after a read (DOM-05); the status badge follows the clock between reads (DOM-06); a publish keeps the controls, the select and the scroll positions (DOM-07); a failing localStorage or a failing start shows an escaped message (DOM-08); an empty stored token is no token (DOM-09); an unknown contributor is added as an option (DOM-10); stop ends the polling (DOM-11)', () => {
-  it('[DOM-01] with no token only the form is shown and no fetch is sent in 65 seconds (valid)', async () => {
-    const kit = makeKit();
-    await started(kit, null);
-    expect(kit.board.innerHTML).toContain('id="token-form"');
-    expect(kit.board.innerHTML).toContain('method="post"');
-    expect(kit.board.innerHTML).not.toContain('<table');
-    await kit.clock.advance(65 * SECOND_MS);
-    expect(kit.calls).toEqual([]);
-  });
+function optionsOf(kit: Kit, id: string): string {
+  return kit.board.selects.get(id)?.options ?? '';
+}
 
-  it('[DOM-02] a submitted token is trimmed, stored, read at once and rendered, a blank submit stores nothing, every fetch says redirect error and the head count comes from the total of the read (valid and invalid)', async () => {
+function valueOf(kit: Kit, id: string): string {
+  return kit.board.selects.get(id)?.value ?? '';
+}
+
+function dataOf(kit: Kit): string {
+  return kit.board.data?.innerHTML ?? '';
+}
+
+function orderOf(html: string, ...needles: readonly string[]): readonly number[] {
+  return needles.map((needle) => html.indexOf(needle));
+}
+
+describe('factory board page wiring: unit tests generated from this BDD description: Given a stub host with a document root, a location with an origin, timers that the test controls, a fetch of the own server of the board, a fake comment store and a visibility state, When the board starts, a column head is clicked, a list is changed, the tab is hidden and shown, and the clock runs, Then the shell shows three lists and no token form, and every read goes to the own address under /api with no Authorization header and redirect error (DOM-01); the stored comments show before any fetch ends, the first read is a delta and the store is saved after it (DOM-02); a hidden tab does not read and a wake reads (DOM-03); a click on a column head sorts the pull requests, a second click reverses, the sort stays over a re-render, and a click on another id changes nothing (DOM-04); a wake never starts a read before the limit reset or inside the floor after a read (DOM-05); the status badge follows the clock between reads (DOM-06); a publish keeps the controls, the lists and the scroll positions, and there is no forget button (DOM-07); a failing start shows its message (DOM-08); the stage list and the author list write the address next to the contributor and filter the rows, and choosing all removes the key (DOM-09); an unknown stage from the address is an escaped option with no rows (DOM-12); an unknown contributor is added as an option (DOM-10); stop ends the polling (DOM-11)', () => {
+  it('[DOM-01] the shell shows the contributor, stage and author lists, the UTC note and no token form, no password field and no forget button, and the board reads at once from its own address under /api with no Authorization header, redirect error, the head count from the total of the read and an escaped author (valid)', async () => {
     const kit = makeKit();
-    await started(kit, null);
-    expect(kit.board.dispatch('submit', kit.board.form)).toBe(true);
-    kit.submit('   ');
-    await flush();
-    expect(kit.store.get(KEY)).toBeUndefined();
-    expect(kit.calls).toEqual([]);
-    kit.submit('  tok  ');
-    await flush();
-    expect(kit.store.get(KEY)).toBe('tok');
+    await started(kit);
+    const shell = kit.board.innerHTML;
+    for (const id of ['contributor', 'stage', 'author']) {
+      expect(shell).toContain(`<select id="${id}">`);
+    }
+    expect(shell).toContain('times are UTC');
+    expect(shell).not.toContain('token-form');
+    expect(shell).not.toContain('password');
+    expect(shell).not.toContain('forget-token');
     expect(kit.reads()).toBe(1);
     expect(kit.calls.length).toBeGreaterThan(1);
     for (const call of kit.calls) {
-      expect(call.auth).toBe('Bearer tok');
+      expect(call.raw.startsWith(`${API_ROOT}/`)).toBe(true);
+      expect(call.auth).toBeUndefined();
       expect(call.redirect).toBe('error');
     }
     const html = kit.board.text();
@@ -427,7 +462,28 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(html).toContain('valorkin / mac');
     expect(html).toContain('vik&lt;img src=x onerror=alert(1)&gt;');
     expect(html).not.toContain('<img');
-    expect(kit.board.innerHTML).not.toContain('id="token-form"');
+    expect(kit.store.saves).toHaveLength(1);
+  });
+
+  it('[DOM-02] stored comments show in the data region before any fetch ends, the first read after the release is a delta with no sweep log read and the store is saved once with the merged comments (valid)', async () => {
+    const kit = makeKit();
+    kit.store.loaded = STORED;
+    let release: () => void = () => undefined;
+    kit.net.hang = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await started(kit);
+    expect(kit.board.data?.innerHTML).toContain('valorkin / mac');
+    expect(kit.store.saves).toHaveLength(0);
+    expect(kit.calls.length).toBeGreaterThan(0);
+    release();
+    kit.net.hang = undefined;
+    await flush();
+    expect(kit.calls.filter((call) => call.url.includes('/issues/3050/'))).toHaveLength(0);
+    expect(kit.reads()).toBe(1);
+    expect(kit.store.saves).toHaveLength(1);
+    expect(kit.store.saves.at(0)?.map((item) => item.id)).toStrictEqual([9001, 9003, 9002]);
+    expect(kit.board.data?.innerHTML).toContain('open PRs 39');
   });
 
   it('[DOM-03] a hidden tab sends no fetch in five minutes and a wake reads at once (valid)', async () => {
@@ -442,37 +498,36 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(kit.reads()).toBe(1);
   });
 
-  it('[DOM-04] forget shows the form, sends nothing, never sends the old token again, drops the read in flight, and the next token starts with a full read (valid and exceptional)', async () => {
+  it('[DOM-04] a click on a column head writes the sort to the address and reorders the rows, a second click writes order desc, the arrow and the order stay after a re-render, and a click on an unknown head or on another id changes nothing (valid and invalid)', async () => {
     const kit = makeKit();
     await started(kit);
-    expect(kit.reads()).toBe(1);
+    const rows = (): readonly number[] =>
+      orderOf(kit.board.data?.innerHTML ?? '', '#3610</a>', '#3611</a>');
+    const [first, second] = rows();
+    expect(first).toBeLessThan(second ?? 0);
+    expect(kit.board.data?.innerHTML).not.toContain('▲');
+    expect(kit.board.data?.innerHTML).not.toContain('▼');
+    kit.click('sort-updated');
+    expect(kit.location.search).toBe('?sort=updated');
+    const [early, late] = rows();
+    expect(early).toBeGreaterThan(late ?? 0);
+    expect(kit.board.data?.innerHTML).toContain('id="sort-updated"');
+    expect(kit.board.data?.innerHTML).toContain('updated ▲</button>');
+    kit.click('sort-updated');
+    expect(kit.location.search).toBe('?sort=updated&order=desc');
+    expect(kit.board.data?.innerHTML).toContain('updated ▼</button>');
+    const [again, later] = rows();
+    expect(again).toBeLessThan(later ?? 0);
     await kit.clock.advance(POLL_MS);
-    expect(kit.calls.filter((call) => call.url.includes('/issues/3050/'))).toHaveLength(1);
-    let release: () => void = () => undefined;
-    kit.net.hang = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await kit.clock.advance(POLL_MS);
-    const inFlight = kit.calls.length;
+    expect(kit.board.data?.innerHTML).toContain('updated ▼</button>');
+    expect(kit.location.search).toBe('?sort=updated&order=desc');
+    kit.click('sort-bogus');
     kit.click('forget-token');
-    await flush();
-    expect(kit.store.has(KEY)).toBe(false);
-    expect(kit.board.innerHTML).toContain('id="token-form"');
-    const writes = kit.board.writes;
-    release();
-    kit.net.hang = undefined;
-    await flush();
-    expect(kit.board.writes).toBe(writes);
-    expect(kit.board.innerHTML).toContain('id="token-form"');
-    expect(kit.board.innerHTML).not.toContain('<table');
-    await kit.clock.advance(95 * SECOND_MS);
-    expect(kit.calls).toHaveLength(inFlight);
-    kit.calls.length = 0;
-    kit.submit('second');
-    await flush();
-    expect(kit.reads()).toBe(1);
-    expect(kit.calls.map((call) => call.auth)).toEqual(kit.calls.map(() => 'Bearer second'));
-    expect(kit.calls.filter((call) => call.url.includes('/issues/3050/'))).toHaveLength(1);
+    kit.click('data');
+    kit.click('');
+    expect(kit.location.search).toBe('?sort=updated&order=desc');
+    kit.click('sort-updated');
+    expect(kit.location.search).toBe('?sort=updated');
   });
 
   it('[DOM-05] a wake during a limit wait starts no read before the reset, and quick wakes inside the floor give one read at the end of the floor (invalid and exceptional)', async () => {
@@ -517,13 +572,13 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(kit.reads()).toBe(read);
   });
 
-  it('[DOM-07] a publish keeps the shell, the select and the scroll positions and replaces only the data region (valid)', async () => {
+  it('[DOM-07] a publish keeps the shell, the three lists and the scroll positions and replaces only the data region, and the shell has no forget button (valid)', async () => {
     const kit = makeKit();
     await started(kit);
-    const { select } = kit.board;
+    const lists = SELECT_IDS.map((id) => kit.board.selects.get(id));
     const shellWrites = kit.board.writes;
-    expect(select).toBeDefined();
-    expect(kit.board.innerHTML).toContain('id="forget-token"');
+    for (const list of lists) expect(list).toBeDefined();
+    expect(kit.board.innerHTML).not.toContain('forget-token');
     expect(kit.board.innerHTML).toContain('times are UTC');
     const firstData = kit.board.data;
     const firstWrites = firstData?.writes ?? 0;
@@ -531,48 +586,70 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(scroll).toBeDefined();
     if (scroll !== undefined) scroll.scrollLeft = 120;
     await kit.clock.advance(POLL_MS);
-    expect(kit.board.select).toBe(select);
+    expect(SELECT_IDS.map((id) => kit.board.selects.get(id))).toStrictEqual(lists);
     expect(kit.board.writes).toBe(shellWrites);
     expect(kit.board.data).toBe(firstData);
     expect(firstData?.writes).toBeGreaterThan(firstWrites);
     expect(firstData?.scrolls[0]?.scrollLeft).toBe(120);
   });
 
-  it('[DOM-08] a getItem that throws, a setItem that throws and a bad start each give an escaped message and no blank page (invalid and exceptional)', async () => {
-    const reading = makeKit();
-    reading.storage.throwOn = 'get';
-    await started(reading, null);
-    expect(reading.board.innerHTML).toContain('id="token-form"');
-    expect(reading.board.innerHTML).toContain('storage &lt;b&gt;denied&lt;/b&gt;');
-    expect(reading.board.innerHTML).not.toContain('<b>');
-    const writing = makeKit();
-    await started(writing, null);
-    writing.storage.throwOn = 'set';
-    writing.submit('tok');
-    await flush();
-    expect(writing.board.innerHTML).toContain('id="token-form"');
-    expect(writing.board.innerHTML).toContain('quota &lt;i&gt;full&lt;/i&gt;');
-    expect(writing.calls).toEqual([]);
+  it('[DOM-08] a start whose document lookup throws gives a failure with its message and no blank page (exceptional)', () => {
     const broken = makeKit();
-    const result = startBoard({
-      ...broken.host,
-      document: {
-        ...broken.host.document,
-        querySelector: () => {
-          panic(new TypeError('no document'));
+    const result = startBoard(
+      {
+        ...broken.host,
+        document: {
+          ...broken.host.document,
+          querySelector: () => {
+            panic(new TypeError('no document'));
+          },
         },
       },
-    });
+      broken.store.commentStore,
+    );
     expect(result.kind).toBe('failure');
     expect(result.kind === 'failure' ? result.error.message : '').toBe('no document');
   });
 
-  it('[DOM-09] a stored empty token is no token: the form shows and nothing is fetched (invalid)', async () => {
+  it('[DOM-09] choosing a stage and then an author writes both to the address and filters the rows, choosing the contributor keeps them, and choosing all removes the key (valid)', async () => {
     const kit = makeKit();
-    await started(kit, '');
-    expect(kit.board.innerHTML).toContain('id="token-form"');
-    await kit.clock.advance(65 * SECOND_MS);
-    expect(kit.calls).toEqual([]);
+    await started(kit);
+    expect(optionsOf(kit, 'stage')).toContain('value="green"');
+    expect(optionsOf(kit, 'stage')).toContain('value="red"');
+    expect(optionsOf(kit, 'author')).toContain('value="valorkin"');
+    expect(optionsOf(kit, 'author')).toContain('value="viktoriialurie"');
+    kit.choose('stage', 'green');
+    expect(kit.location.search).toBe('?stage=green');
+    expect(dataOf(kit)).toContain('#3610</a>');
+    expect(dataOf(kit)).not.toContain('#3611</a>');
+    kit.choose('author', 'valorkin');
+    expect(kit.location.search).toBe('?stage=green&author=valorkin');
+    expect(dataOf(kit)).toContain('<h2>OPEN PRS (1)</h2>');
+    kit.choose('stage', '');
+    expect(kit.location.search).toBe('?author=valorkin');
+    kit.choose('contributor', 'viktoriialurie');
+    expect(kit.location.search).toBe('?author=valorkin&contributor=viktoriialurie');
+    expect(dataOf(kit)).toContain('<h2>OPEN PRS (0)</h2>');
+    await kit.clock.advance(POLL_MS);
+    expect(kit.location.search).toBe('?author=valorkin&contributor=viktoriialurie');
+    expect(valueOf(kit, 'author')).toBe('valorkin');
+    kit.choose('contributor', '');
+    kit.choose('author', '');
+    expect(kit.location.search).toBe('');
+    expect(dataOf(kit)).toContain('<h2>OPEN PRS (2)</h2>');
+  });
+
+  it('[DOM-12] an unknown stage from the address is an escaped option that is selected and gives no rows, and no markup of it reaches the page (invalid and exceptional)', async () => {
+    const kit = makeKit();
+    kit.location.search = '?stage=%3Cb%3E';
+    await started(kit);
+    expect(optionsOf(kit, 'stage')).toContain('value="&lt;b&gt;"');
+    expect(optionsOf(kit, 'stage')).not.toContain('<b>');
+    expect(valueOf(kit, 'stage')).toBe('<b>');
+    expect(dataOf(kit)).toContain('<h2>OPEN PRS (0)</h2>');
+    expect(dataOf(kit)).not.toContain('<b>');
+    await kit.clock.advance(POLL_MS);
+    expect(valueOf(kit, 'stage')).toBe('<b>');
   });
 
   it('[DOM-10] a contributor that is not in the list is added as an escaped option and is selected, and choosing one writes the address (valid and exceptional)', async () => {
@@ -594,9 +671,8 @@ describe('factory board page wiring: unit tests generated from this BDD descript
 
   it('[DOM-11] stop ends the polling and the ticker, so no timer stays pending and no read is sent (valid)', async () => {
     const kit = makeKit();
-    const result = startBoard(kit.host);
+    const result = startBoard(kit.host, kit.store.commentStore);
     expect(result.kind).toBe('ok');
-    kit.store.set(KEY, 'tok');
     if (result.kind === 'ok') result.value.stop();
     await kit.clock.advance(2 * POLL_MS);
     expect(kit.calls).toEqual([]);

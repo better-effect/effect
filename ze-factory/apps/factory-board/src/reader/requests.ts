@@ -1,9 +1,9 @@
-import { errorMessage } from '@better-effect/kernel/guards';
+import { notImplemented } from '@better-effect/kernel';
 import { SWEEP_LOG_WINDOW_MS } from '@better-effect/zf-model';
 import { closedIssueOf } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG, DAY_MS, MAX_PAGES, PAGE_SIZE } from '../config.ts';
 import { heldIssues, slotIssues } from '../model/marked.ts';
-import { given, newestFirst } from '../model/order.ts';
+import { newestFirst } from '../model/order.ts';
 import type { BoardComment, PullFacts } from '../model/types.ts';
 import { commentsOf, graphOf, mergeComments, rateLimited } from './answers.ts';
 import type { GraphAnswer } from './answers.ts';
@@ -64,13 +64,6 @@ function numberOf(text: string | null): number | undefined {
   return text === null || text === '' || !Number.isFinite(value) ? undefined : value;
 }
 
-function shownResetOf(headers: ResponseLike['headers'], now: number): number | undefined {
-  const reset = numberOf(headers.get('x-ratelimit-reset'));
-  const retry = numberOf(headers.get('retry-after'));
-  if (reset !== undefined) return reset * MILLISECONDS;
-  return retry === undefined ? undefined : now + retry * MILLISECONDS;
-}
-
 function waitUntilOf(headers: ResponseLike['headers'], now: number): number | undefined {
   const retry = numberOf(headers.get('retry-after'));
   const reset = numberOf(headers.get('x-ratelimit-reset'));
@@ -79,69 +72,7 @@ function waitUntilOf(headers: ResponseLike['headers'], now: number): number | un
   return spent && reset !== undefined ? reset * MILLISECONDS : undefined;
 }
 
-function limitedBy(status: number, headers: ResponseLike['headers']): boolean {
-  const spent = numberOf(headers.get('x-ratelimit-remaining')) === 0;
-  return status === 429 || spent || numberOf(headers.get('retry-after')) !== undefined;
-}
-
-function limitOf(headers: ResponseLike['headers'], now: number): RateLimit | undefined {
-  const remaining = numberOf(headers.get('x-ratelimit-remaining'));
-  const limit = numberOf(headers.get('x-ratelimit-limit'));
-  return remaining === undefined || limit === undefined
-    ? undefined
-    : { remaining, limit, resetAt: shownResetOf(headers, now) };
-}
-
-async function settled<T>(
-  promise: Promise<T>,
-): Promise<
-  { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'failed'; readonly reason: unknown }
-> {
-  const [only] = await Promise.allSettled([promise]);
-  return only.status === 'fulfilled'
-    ? { kind: 'ok', value: only.value }
-    : { kind: 'failed', reason: only.reason };
-}
-
-async function replyOf(response: ResponseLike, now: number): Promise<Reply> {
-  const { status, headers } = response;
-  if (status === 304) return { kind: 'ok', status, headers, body: [] };
-  if (status === 401) return { kind: 'token' };
-  if ((status === 403 || status === 429) && limitedBy(status, headers)) {
-    return { kind: 'limit', status, resetAt: waitUntilOf(headers, now) };
-  }
-  if (status !== 200) return { kind: 'http', status };
-  const parsed = await settled(response.json());
-  return parsed.kind === 'ok'
-    ? { kind: 'ok', status, headers, body: parsed.value }
-    : { kind: 'answer', message: 'the answer is not JSON' };
-}
-
-function allowed(url: string): boolean {
-  return URL.canParse(url) && new URL(url).origin === new URL(BOARD_CONFIG.apiRoot).origin;
-}
-
-function wireOf(deps: ReadDeps, now: number, held: RateLimit | undefined): Wire {
-  let limit = held;
-  const base = { Authorization: `Bearer ${deps.token}`, Accept: 'application/vnd.github+json' };
-  const send: Wire['send'] = async (url, extra) => {
-    if (!allowed(url)) return { kind: 'answer', message: `refused ${url}` };
-    const method = extra.body === undefined ? 'GET' : 'POST';
-    const headers = { ...base, ...extra.headers };
-    const init = {
-      method,
-      headers,
-      ...given('body', extra.body),
-      cache: 'no-store',
-      redirect: 'error',
-    } as const;
-    const sent = await settled(deps.fetch(url, init));
-    if (sent.kind === 'failed') return { kind: 'network', message: errorMessage(sent.reason) };
-    limit = limitOf(sent.value.headers, now);
-    return replyOf(sent.value, now);
-  };
-  return { send, limit: () => limit };
-}
+const wireOf: (deps: ReadDeps, now: number, held: RateLimit | undefined) => Wire = notImplemented;
 
 function nextOf(headers: ResponseLike['headers']): string | undefined {
   const part = (headers.get('link') ?? '').split(',').find((item) => item.includes('rel="next"'));

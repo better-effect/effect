@@ -1,3 +1,4 @@
+import { notImplemented } from '@better-effect/kernel';
 import type { BoardComment } from './types.ts';
 
 export function firstDiff(...diffs: readonly number[]): number {
@@ -50,3 +51,7 @@ export function totalOf(values: readonly number[]): number {
   for (const value of values) sum += value;
   return sum;
 }
+
+export const mergedCounts: (
+  pairs: readonly (readonly [string, number])[],
+) => readonly (readonly [string, number])[] = notImplemented;

@@ -56,7 +56,12 @@ export interface ReaderMemory {
 export interface ReadDeps {
   readonly fetch: FetchLike;
   readonly now: () => number;
-  readonly token: string;
+  readonly apiRoot: string;
+}
+
+export interface CommentStore {
+  readonly load: () => Promise<readonly BoardComment[]>;
+  readonly save: (comments: readonly BoardComment[]) => Promise<void>;
 }
 
 export interface PollDeps {
@@ -64,9 +69,10 @@ export interface PollDeps {
   readonly now: () => number;
   readonly wait: (ms: number) => Promise<void>;
   readonly visible: () => boolean;
-  readonly token: () => string | undefined;
   readonly running: () => boolean;
   readonly publish: (memory: ReaderMemory) => void;
+  readonly apiRoot: string;
+  readonly store: CommentStore;
 }
 
 export type ReadKind = 'full' | 'delta';

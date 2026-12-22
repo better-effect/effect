@@ -2,8 +2,10 @@ import { isRecord, isString, propertyOf } from '@better-effect/kernel/guards';
 import { describe, expect, it } from '@rstest/core';
 import {
   EMPTY_MEMORY,
+  NO_STORE,
   boardStatus,
   delayAfter,
+  factoryBoardState,
   mergeComments,
   readKindOf,
   readOnce,
@@ -22,11 +24,11 @@ import type {
 import { DAY_MS, FULL_READ_MS, MAX_PAGES, POLL_MS, STALE_MS } from '../src/config.ts';
 
 const NOW = Date.parse('2026-12-21T18:52:00Z');
-const TOKEN = 'ghp_test';
 const SECOND_MS = 1000;
 const RESET_MS = NOW + 3_000_000;
 const WEEK_MS = 604_800_000;
 const API = 'https://api.github.com';
+const OWN = 'http://127.0.0.1:4180/api';
 const HEAD = '7bf2a9e2c588324a513bdacaaf0ddf9e795308e4';
 const CLAIM_BODY =
   'CLAIM stage=red worker=valorkin/mac/hd-worker-1 model=gpt-6-luna lease-until=2026-12-21T19:21:48Z step=in-red head=none run=valorkin/mac/hd-worker-1@20261221T173253Z';
@@ -41,7 +43,7 @@ type CallKind = 'repo' | 'sweep' | 'graphql';
 
 function kindOf(url: string): CallKind {
   const path = new URL(url).pathname;
-  if (path === '/graphql') return 'graphql';
+  if (path.endsWith('/graphql')) return 'graphql';
   return path.endsWith('/issues/comments') ? 'repo' : 'sweep';
 }
 
@@ -222,7 +224,7 @@ function routed(routes: Routes = {}): Handler {
 }
 
 function depsOf(fetch: FetchLike, now: number = NOW): ReadDeps {
-  return { fetch, now: () => now, token: TOKEN };
+  return { fetch, now: () => now, apiRoot: API };
 }
 
 function held(overrides: Partial<ReaderMemory> = {}): ReaderMemory {
@@ -273,7 +275,7 @@ function queryOf(call: Call | undefined): string {
 
 function expectRequestShape(calls: readonly Call[]): void {
   for (const call of calls) {
-    expect(headerOf(call, 'Authorization')).toBe(`Bearer ${TOKEN}`);
+    expect(headerOf(call, 'Authorization')).toBeUndefined();
     expect(headerOf(call, 'Accept')).toBe('application/vnd.github+json');
     expect(call.init.cache).toBe('no-store');
     expect(call.init.redirect).toBe('error');
@@ -285,8 +287,8 @@ function failureOf(memory: ReaderMemory): ReadFailure | undefined {
   return memory.status.failure;
 }
 
-describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, a token, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with Authorization, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); no token and a hidden tab send no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link to another host is not followed and the token goes only to api.github.com (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps all the old data (FBR-13); a 403 is a limit only with retry-after or with no remaining requests and retry-after wins over the reset, any other 403 is an http failure (FBR-15); a GraphQL answer with data and an error on an issue alias is a success with that issue unknown, and a GraphQL error of type RATE_LIMITED is a limit failure (FBR-16); the query asks the issues of every worker row and the total of open pulls (FBR-17); an issue url that does not end in a positive integer fails the read as an answer (FBR-18); every request sets redirect to error (FBR-19); the comment pages stop at the cap with no failure (FBR-20)', () => {
-  it('[FBR-01] the first read sends the paged repository comments with since of 24 hours, the sweep log comments with since of 7 days and one GraphQL call, each with the token, and keeps all the answers in the memory (valid)', async () => {
+describe('factory board reader: unit tests generated from this BDD description: Given a fake fetch that answers the comments of the repository, the comments of the sweep log and one GraphQL query, an api root, an input clock and the memory of the reader, When the reader reads once or polls, Then the first read sends the paged comment reads with no Authorization header, the sweep log read of 7 days and one GraphQL call (FBR-01); a delta read sends since with the newest update and If-None-Match and one GraphQL call, and a 304 keeps the data (FBR-02); after 10 minutes a full read runs and a deleted comment is gone (FBR-03); a 401 keeps the data and the status is LIVE up to 90 seconds and then STALE (FBR-04); a 403 or 429 waits until the reset (FBR-05); a network failure keeps the data (FBR-06); a hidden tab sends no read and a wake reads at once (FBR-07); two reads never run at once (FBR-08); a link outside the api root is not followed and every call goes under the api root (FBR-09); the GraphQL answer is mapped and a malformed answer is a failure of kind answer (FBR-10); the issues of live claims and of the Closes lines are asked in the query (FBR-11); the merge keeps the newer comment and drops the old (FBR-12); a failure after a good step keeps all the old data (FBR-13); a 403 is a limit only with retry-after or with no remaining requests and retry-after wins over the reset, any other 403 is an http failure (FBR-15); a GraphQL answer with data and an error on an issue alias is a success with that issue unknown, and a GraphQL error of type RATE_LIMITED is a limit failure (FBR-16); the query asks the issues of every worker row and the total of open pulls (FBR-17); an issue url that does not end in a positive integer fails the read as an answer (FBR-18); every request sets redirect to error (FBR-19); the comment pages stop at the cap with no failure (FBR-20); the first read asks the issue of a Closes line of a pull with no closing issue in one more GraphQL call, asks nothing more when the issue is asked already, and fails the read when that call fails (FBR-21); with the own api root every call and every next link is under that root (FBR-22); a 502 from the own server is a network failure that keeps the data (FBR-23)', () => {
+  it('[FBR-01] the first read sends the paged repository comments with since of 24 hours, the sweep log comments with since of 7 days and one GraphQL call, each with no Authorization header, and keeps all the answers in the memory (valid)', async () => {
     const link = `<${API}/repositories/1/issues/comments?page=2>; rel="next", <${API}/repositories/1/issues/comments?page=5>; rel="last"`;
     const { fetch, calls } = fakeFetch(
       routed({
@@ -517,9 +519,8 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(second.comments).toStrictEqual([C1, C2]);
   });
 
-  it('[FBR-07] with no token or a hidden tab the loop sends no read and waits 30 seconds, and when the wait ends with a token and a visible tab it reads at once, publishes and waits again (valid and exceptional)', async () => {
+  it('[FBR-07] with a hidden tab the loop sends no read and waits 30 seconds, and when the wait ends with a visible tab it reads at once, publishes and waits again (valid and exceptional)', async () => {
     const run = async (
-      token: string | undefined,
       visibleAfterWait: boolean,
       iterations: number,
     ): Promise<readonly string[]> => {
@@ -539,7 +540,6 @@ describe('factory board reader: unit tests generated from this BDD description: 
           await Promise.resolve();
         },
         visible: () => visible,
-        token: () => token,
         running: () => {
           if (left === 0) return false;
           left -= 1;
@@ -548,14 +548,15 @@ describe('factory board reader: unit tests generated from this BDD description: 
         publish: () => {
           log.push('publish');
         },
+        apiRoot: API,
+        store: NO_STORE,
       };
       await runPolling(deps);
       return log;
     };
-    expect(await run(undefined, true, 2)).toStrictEqual(['wait 30000', 'wait 30000']);
-    expect(await run(TOKEN, false, 2)).toStrictEqual(['wait 30000', 'wait 30000']);
-    expect(await run(TOKEN, true, 0)).toStrictEqual([]);
-    expect(await run(TOKEN, true, 3)).toStrictEqual([
+    expect(await run(false, 2)).toStrictEqual(['wait 30000', 'wait 30000']);
+    expect(await run(true, 0)).toStrictEqual([]);
+    expect(await run(true, 3)).toStrictEqual([
       'wait 30000',
       'fetch repo',
       'fetch graphql',
@@ -569,7 +570,7 @@ describe('factory board reader: unit tests generated from this BDD description: 
     ]);
   });
 
-  it('[FBR-14] the loop gives the token to each read, publishes the memory of each read and waits the delay of the memory, which is until the reset after a limit failure (valid and exceptional)', async () => {
+  it('[FBR-14] the loop gives the api root to each read, publishes the memory of each read and waits the delay of the memory, which is until the reset after a limit failure (valid and exceptional)', async () => {
     const published: ReaderMemory[] = [];
     const waits: number[] = [];
     let left = 2;
@@ -594,7 +595,6 @@ describe('factory board reader: unit tests generated from this BDD description: 
         await Promise.resolve();
       },
       visible: () => true,
-      token: () => TOKEN,
       running: () => {
         if (left === 0) return false;
         left -= 1;
@@ -603,8 +603,11 @@ describe('factory board reader: unit tests generated from this BDD description: 
       publish: (memory) => {
         published.push(memory);
       },
+      apiRoot: API,
+      store: NO_STORE,
     });
-    expect(calls.every((call) => headerOf(call, 'Authorization') === `Bearer ${TOKEN}`)).toBe(true);
+    expect(calls.every((call) => call.url.startsWith(`${API}/`))).toBe(true);
+    expect(calls.every((call) => headerOf(call, 'Authorization') === undefined)).toBe(true);
     expect(published).toHaveLength(2);
     expect(published.at(0)?.comments).toStrictEqual([C1]);
     expect(published.at(0)?.status.lastOkAt).toBe(NOW);
@@ -638,7 +641,6 @@ describe('factory board reader: unit tests generated from this BDD description: 
         await Promise.resolve();
       },
       visible: () => true,
-      token: () => TOKEN,
       running: () => {
         if (left === 0) return false;
         left -= 1;
@@ -647,12 +649,14 @@ describe('factory board reader: unit tests generated from this BDD description: 
       publish: () => {
         published += 1;
       },
+      apiRoot: API,
+      store: NO_STORE,
     });
     expect(maxInFlight).toBe(1);
     expect(published).toBe(3);
   });
 
-  it('[FBR-09] a next link to another host, to a host that only starts with api.github.com, or to http is not followed and fails the read with the kind answer, and every call goes to https://api.github.com (invalid and exceptional)', async () => {
+  it('[FBR-09] a next link to another host, to a host that only starts with api.github.com, or to http is not followed and fails the read with the kind answer, with the own api root a next link outside /api, to /apix or to GitHub is not followed either, and every call goes under the api root (invalid and exceptional)', async () => {
     const nexts = [
       'https://evil.example/steal?page=2',
       'https://api.github.com.evil.example/page2',
@@ -670,11 +674,22 @@ describe('factory board reader: unit tests generated from this BDD description: 
       expect(calls.map((call) => call.url).some((url) => url === next)).toBe(false);
       expect(calls.every((call) => new URL(call.url).origin === API)).toBe(true);
     }
+    const own = ['http://127.0.0.1:4180/other/page2', `${OWN}x/page2`, `${API}/repos/x`, OWN];
+    for (const next of own) {
+      const { fetch, calls } = fakeFetch(
+        routed({
+          repo: () => json([restOf(C3)], { ...limits(), Link: `<${next}>; rel="next"` }),
+        }),
+      );
+      const memory = await readOnce({ ...depsOf(fetch), apiRoot: OWN }, held());
+      expect(failureOf(memory)?.kind).toBe('answer');
+      expect(calls.map((call) => call.url).includes(next)).toBe(false);
+      expect(calls.every((call) => call.url.startsWith(`${OWN}/`))).toBe(true);
+    }
     const ok = fakeFetch(routed());
     await readOnce(depsOf(ok.fetch), EMPTY_MEMORY);
     for (const call of ok.calls) {
       expect(call.url.startsWith(`${API}/`)).toBe(true);
-      expect(call.init.body ?? '').not.toContain(TOKEN);
     }
   });
 
@@ -1032,5 +1047,159 @@ describe('factory board reader: unit tests generated from this BDD description: 
     expect(calls.filter((call) => kindOf(call.url) === 'repo')).toHaveLength(MAX_PAGES);
     expect(failureOf(next)).toBeUndefined();
     expect(next.comments.filter((item) => item.issue === 384)).toHaveLength(MAX_PAGES);
+  });
+
+  it('[FBR-21] the first read asks the issue of a Closes line of a pull with no closing issue in a second GraphQL call with the issue alias only, and the issue gives the stage of the row, an issue that is asked already gives no second call, a delta read gives none either, and a failing second call fails the read as an http failure and keeps the old data (valid and exceptional)', async () => {
+    const closesOnly = {
+      ...gqlPull(2),
+      closing: [],
+      closingIssuesReferences: { nodes: [] },
+      body: 'Closes #1175',
+    };
+    const issue = { number: 1175, title: 'title of #1175', labels: ['stage:code-review'] };
+    const alias = {
+      data: {
+        repository: {
+          i1175: {
+            number: 1175,
+            title: 'title of #1175',
+            labels: { nodes: [{ name: 'stage:code-review' }] },
+          },
+        },
+      },
+    };
+    const first = fakeFetch(
+      routed({
+        graphql: (_call, index) =>
+          index === 0
+            ? json(gql({ pulls: [closesOnly], sweepLog: 3050, waiting: 4 }))
+            : json(alias),
+      }),
+    );
+    const next = await readOnce(depsOf(first.fetch), EMPTY_MEMORY);
+    expect(first.calls.map((call) => kindOf(call.url))).toStrictEqual([
+      'repo',
+      'graphql',
+      'graphql',
+      'sweep',
+    ]);
+    const follow = first.calls.at(2);
+    expect(queryOf(follow)).toContain('i1175: issue(number: 1175)');
+    expect(queryOf(follow)).not.toContain('pullRequests');
+    expect(bodyOf(follow).variables).toStrictEqual({ owner: 'better-effect', name: 'effect' });
+    expect(follow?.init.method).toBe('POST');
+    expect(failureOf(next)).toBeUndefined();
+    expect(next.issues).toStrictEqual([issue]);
+    expect(next.questionsWaiting).toBe(4);
+    expect(next.pulls.map((pull) => pull.number)).toStrictEqual([2]);
+    const state = factoryBoardState({
+      comments: next.comments,
+      pulls: next.pulls,
+      issues: next.issues,
+      sweepLog: next.sweepLog,
+      questionsWaiting: next.questionsWaiting,
+      now: NOW,
+    });
+    expect(state.pulls.at(0)?.stage).toBe('code-review');
+    expect(state.pulls.at(0)?.issue).toBe(1175);
+    const claim = make(31, 1175, CLAIM_BODY, '2026-12-21T18:50:00Z');
+    const asked = fakeFetch(
+      routed({
+        repo: () => json([restOf(claim)]),
+        graphql: () => json(gql({ pulls: [closesOnly], sweepLog: 3050, issues: [issue] })),
+      }),
+    );
+    const known = await readOnce(depsOf(asked.fetch), EMPTY_MEMORY);
+    expect(asked.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql', 'sweep']);
+    expect(known.issues).toStrictEqual([issue]);
+    const delta = fakeFetch(
+      routed({
+        graphql: () => json(gql({ pulls: [closesOnly], sweepLog: 3050, issues: [issue] })),
+      }),
+    );
+    const remembered = await readOnce(
+      depsOf(delta.fetch),
+      held({ pulls: [{ ...expectedPull(2), closing: [], body: 'Closes #1175' }] }),
+    );
+    expect(delta.calls.map((call) => kindOf(call.url))).toStrictEqual(['repo', 'graphql']);
+    expect(remembered.issues).toStrictEqual([issue]);
+    const broken = fakeFetch(
+      routed({
+        graphql: (_call, index) =>
+          index === 0
+            ? json(gql({ pulls: [closesOnly], sweepLog: 3050 }))
+            : json({}, limits(), 500),
+      }),
+    );
+    const memory = held({ pulls: [], comments: [C1, C2] });
+    const failed = await readOnce(depsOf(broken.fetch), memory);
+    expect(failureOf(failed)).toStrictEqual({ kind: 'http', status: 500 });
+    expect(failed.comments).toStrictEqual([C1, C2]);
+    expect(failed.pulls).toStrictEqual([]);
+    expect(failed.issues).toStrictEqual([]);
+    const twice = fakeFetch(
+      routed({
+        graphql: (_call, index) =>
+          index === 0
+            ? json(gql({ pulls: [closesOnly, { ...closesOnly, number: 3 }], sweepLog: 3050 }))
+            : json(alias),
+      }),
+    );
+    await readOnce(depsOf(twice.fetch), EMPTY_MEMORY);
+    expect(twice.calls.filter((call) => kindOf(call.url) === 'graphql')).toHaveLength(2);
+    expect(queryOf(twice.calls.at(2)).match(/i1175: issue/gu)).toHaveLength(1);
+  });
+
+  it('[FBR-22] with the own api root every call goes under that root, the GraphQL call goes to the graphql path under it, and a next link under that root is followed (valid)', async () => {
+    const next = `${OWN}/repos/better-effect/effect/issues/comments?page=2`;
+    const { fetch, calls } = fakeFetch(
+      routed({
+        repo: (_call, index) =>
+          index === 0
+            ? json([restOf(C1)], { ...limits(), Link: `<${next}>; rel="next"` })
+            : json([restOf(C3)]),
+      }),
+    );
+    const memory = await readOnce({ ...depsOf(fetch), apiRoot: OWN }, EMPTY_MEMORY);
+    expect(failureOf(memory)).toBeUndefined();
+    expect(calls.map((call) => kindOf(call.url))).toStrictEqual([
+      'repo',
+      'repo',
+      'graphql',
+      'sweep',
+    ]);
+    expect(calls.at(1)?.url).toBe(next);
+    expect(calls.at(2)?.url).toBe(`${OWN}/graphql`);
+    expect(calls.every((call) => call.url.startsWith(`${OWN}/`))).toBe(true);
+    expect(partsOf(urlAt(calls, 0)).path).toBe(`${OWN}/repos/better-effect/effect/issues/comments`);
+    expect(partsOf(urlAt(calls, 3)).path).toBe(
+      `${OWN}/repos/better-effect/effect/issues/3050/comments`,
+    );
+    expectRequestShape(calls);
+    expect(memory.comments.map((item) => item.id)).toStrictEqual([1, 3]);
+  });
+
+  it('[FBR-23] a 502 from the own server is a network failure with a message, for the comments and for GraphQL, and the read keeps the data (exceptional)', async () => {
+    const memory = held();
+    const comments = await readOnce(
+      depsOf(fakeFetch(routed({ repo: () => json({}, limits(), 502) })).fetch),
+      memory,
+    );
+    expect(failureOf(comments)).toStrictEqual({ kind: 'network', message: 'github not reachable' });
+    expect(comments.comments).toStrictEqual([C1, C2]);
+    const graph = await readOnce(
+      depsOf(fakeFetch(routed({ graphql: () => json({}, limits(), 502) })).fetch),
+      memory,
+    );
+    expect(failureOf(graph)).toStrictEqual({ kind: 'network', message: 'github not reachable' });
+    expect(graph.pulls).toStrictEqual(memory.pulls);
+    expect(
+      failureOf(
+        await readOnce(
+          depsOf(fakeFetch(routed({ repo: () => json({}, limits(), 503) })).fetch),
+          memory,
+        ),
+      ),
+    ).toStrictEqual({ kind: 'http', status: 503 });
   });
 });
