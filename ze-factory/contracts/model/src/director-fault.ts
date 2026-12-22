@@ -2,7 +2,6 @@ import type { Cooldown, DirectorFailures } from './cooldown.ts';
 import { isoOf } from './model.ts';
 
 export const FAILURES_BEFORE_SKIP = 2;
-export const FAILURES_IN_TOTAL = 3;
 export const STOP_CAUSE = 'stopped-by-a-person';
 export const CAP_DRAIN_CAUSE = 'cap-drain-timeout';
 export const SELF_CHECK_CAUSE = 'self-check-failed';
@@ -186,14 +185,7 @@ function modelSkipWhy(cooldown: Cooldown, window: FailureWindow): string {
 export function skipWhyOf(cooldown: Cooldown, window: FailureWindow): string | undefined {
   const expired = failureExpired(cooldown, window);
   const counts = countsOf(expired ? { ...cooldown, failures: 0 } : cooldown, window);
-  if (counts.model >= FAILURES_BEFORE_SKIP) return modelSkipWhy(cooldown, window);
-  if (counts.director >= FAILURES_BEFORE_SKIP) {
-    return `the agent-director failed ${String(counts.director)} times: ${counts.directorCause ?? cooldown.why}`;
-  }
-  const total = counts.model + counts.director;
-  return total >= FAILURES_IN_TOTAL
-    ? `failed ${String(total)} times: the model ${String(counts.model)}, the agent-director ${String(counts.director)}`
-    : undefined;
+  return counts.model >= FAILURES_BEFORE_SKIP ? modelSkipWhy(cooldown, window) : undefined;
 }
 
 export interface ClampTimes {

@@ -438,7 +438,7 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect((await tick(prs)).claimed).toStrictEqual([]);
   });
 
-  it('[ADCA-15B] an item that the model failed twice is skipped with failed 2 times, and one that the agent-director failed twice with its own text (valid)', async () => {
+  it('[ADCA-15B] an item that the model failed twice is skipped with failed 2 times, and one that the agent-director failed twice is still claimed (valid, invalid)', async () => {
     const past = isoOf(SAMPLE_TIME - 1000);
     const model = candidateRig({
       state: sampleState({
@@ -469,25 +469,21 @@ describe('candidates: unit tests generated from this BDD description: Given the 
         slots: [sampleSlot()],
       }),
     });
-    expect((await tick(director)).claimed).toStrictEqual([]);
+    expect((await tick(director)).claimed).toHaveLength(1);
     expect(skipsOf(model)).toStrictEqual([
       `failed 2 runs in 24 hours, pickable again at ${isoOf(SAMPLE_TIME + 82_800_000)}`,
     ]);
-    expect(skipsOf(director)).toStrictEqual(['the agent-director failed 2 times: start-exited']);
+    expect(skipsOf(director)).toStrictEqual([]);
   });
 
-  it('[ADCA-96] two director failures in red do not skip the line after a person moved the stage label to plan, and still skip red (valid, invalid)', () => {
+  it('[ADCA-96] two model failures in red do not skip the line after a person moved the stage label to plan, and still skip red (valid, invalid)', () => {
     const cooldown = {
       issue: 7,
       until: isoOf(SAMPLE_TIME - 3_600_000),
       why: 'failed',
-      failures: 0,
-      director: {
-        count: 2,
-        cause: 'start-exited',
-        at: isoOf(SAMPLE_TIME - 3_600_000),
-        stage: 'red',
-      },
+      failures: 2,
+      failedAt: isoOf(SAMPLE_TIME - 3_600_000),
+      stage: 'red',
     };
     const state = sampleState({ cooldowns: [cooldown], slots: [sampleSlot()] });
     expect(cheapSkip(line({ state: 'red' }), sampleSlot(), state, new Set(), WINDOW)?.code).toBe(

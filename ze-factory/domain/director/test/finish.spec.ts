@@ -113,6 +113,7 @@ async function seedCooldowns(
 }
 
 const SLOT = 'mbp-worker-1';
+const END_WINDOWS = Object.freeze({ runnerWindowMs: 1_800_000, environmentWindowMs: 1_800_000 });
 const WINDOW = Object.freeze({ now: 2, ms: ITEM_FAILURE_WINDOW_MS });
 const PICKABLE = isoOf(1 + ITEM_FAILURE_WINDOW_MS);
 const MODEL_TWICE = `failed 2 runs in 24 hours, pickable again at ${PICKABLE}`;
@@ -142,7 +143,16 @@ function runAt(state: DirectorState, patch: Partial<AfterEnd>, now: number): Dir
     stage: 'red',
     ...patch,
   };
-  return afterRun(withRun(state), SLOT, end, now, 1_800_000, 1, ITEM_FAILURE_WINDOW_MS);
+  return afterRun(
+    withRun(state),
+    SLOT,
+    end,
+    now,
+    1_800_000,
+    1,
+    ITEM_FAILURE_WINDOW_MS,
+    END_WINDOWS,
+  );
 }
 
 function ranState(): DirectorState {
@@ -167,6 +177,7 @@ function failedWith(state: DirectorState, cause: string): DirectorState {
       1,
       1,
       ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
     ),
   );
 }
@@ -1105,11 +1116,12 @@ describe('finish: pure parts', () => {
         1,
         1,
         ITEM_FAILURE_WINDOW_MS,
+        END_WINDOWS,
       ),
     ).toBe(state);
   });
 
-  it('[FIN-31B] a deterministic director failure skips the item after exactly 2 tries, and a model, a director and a model failure skip it after 3 (valid, exceptional)', () => {
+  it('[FIN-31B] a deterministic director failure never skips the item however often it repeats, and two model failures skip it, whatever comes between (valid, exceptional)', () => {
     const causes = (list: readonly string[]): readonly (string | undefined)[] => {
       let state = ranState();
       const skips: (string | undefined)[] = [];
@@ -1122,13 +1134,7 @@ describe('finish: pure parts', () => {
     };
     expect(
       causes(Array.from({ length: 5 }, () => 'prepare-failed: pnpm nx run website:sync')),
-    ).toStrictEqual([
-      undefined,
-      'the agent-director failed 2 times: prepare-failed: pnpm nx run website:sync',
-      'the agent-director failed 3 times: prepare-failed: pnpm nx run website:sync',
-      'the agent-director failed 4 times: prepare-failed: pnpm nx run website:sync',
-      'the agent-director failed 5 times: prepare-failed: pnpm nx run website:sync',
-    ]);
+    ).toStrictEqual([undefined, undefined, undefined, undefined, undefined]);
     expect(causes(['result-invalid', 'start-exited', 'result-invalid'])).toStrictEqual([
       undefined,
       undefined,
@@ -1137,11 +1143,11 @@ describe('finish: pure parts', () => {
     expect(causes(['result-invalid', 'start-exited', 'start-exited'])).toStrictEqual([
       undefined,
       undefined,
-      'the agent-director failed 2 times: start-exited',
+      undefined,
     ]);
   });
 
-  it('[FIN-31C] no sequence of model and director failures gets a third paid run, whatever the order (invalid)', () => {
+  it('[FIN-31C] only the model failures skip an item, in any order with director failures: two model failures skip, and one model failure with any number of director failures does not (invalid)', () => {
     const kinds = ['result-invalid', 'start-exited'] as const;
     const orders = kinds.flatMap((a) => kinds.flatMap((b) => kinds.map((c) => [a, b, c] as const)));
     const skippedBeforeThird = orders.map((order) => {
@@ -1149,12 +1155,21 @@ describe('finish: pure parts', () => {
       const cooldown = state.cooldowns[0];
       return cooldown === undefined ? false : skipWhyOf(cooldown, WINDOW) !== undefined;
     });
-    expect(skippedBeforeThird).toStrictEqual([true, true, false, false, false, false, true, true]);
+    expect(skippedBeforeThird).toStrictEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
     const afterThree = orders.map((order) => {
       const cooldown = failedAll(order).cooldowns[0];
       return cooldown === undefined ? false : skipWhyOf(cooldown, WINDOW) !== undefined;
     });
-    expect(afterThree.every(Boolean)).toBe(true);
+    expect(afterThree).toStrictEqual([true, true, true, false, true, false, false, false]);
   });
 
   it('[FIN-31D] a model failure survives a director failure and a blocked run with a director-side cause between (invalid)', () => {
@@ -1175,6 +1190,7 @@ describe('finish: pure parts', () => {
       1,
       1,
       ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
     );
     const last = failedWith(withRun(between), 'result-invalid').cooldowns[0];
     expect(last).toMatchObject({ failures: 2 });
@@ -1196,7 +1212,7 @@ describe('finish: pure parts', () => {
     const director = failedWith(ranState(), 'start-exited').cooldowns[0];
     expect(director).toStrictEqual({
       issue: ISSUE,
-      until: isoOf(2),
+      until: isoOf(300_001),
       why: 'start-exited',
       failures: 0,
       director: { count: 1, cause: 'start-exited', at: isoOf(1), stage: 'red' },
@@ -1223,6 +1239,7 @@ describe('finish: pure parts', () => {
       1,
       1,
       ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
     );
     expect(second.cooldowns[0]).toMatchObject({ failures: 2, failedAt: isoOf(5_000) });
   });
@@ -1246,6 +1263,7 @@ describe('finish: pure parts', () => {
       1,
       1,
       ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
     );
     expect(moved.cooldowns[0]?.failures).toBe(0);
     expect(moved.cooldowns[0]).not.toHaveProperty('failedAt');
@@ -1272,6 +1290,7 @@ describe('finish: pure parts', () => {
         1,
         1,
         ITEM_FAILURE_WINDOW_MS,
+        END_WINDOWS,
       );
     expect(end(true).cooldowns[0]).toMatchObject({ failures: 0 });
     expect(end(true).cooldowns[0]).not.toHaveProperty('failedAt');
@@ -1296,6 +1315,7 @@ describe('finish: pure parts', () => {
       1,
       1,
       ITEM_FAILURE_WINDOW_MS,
+      END_WINDOWS,
     );
     expect(moved.cooldowns[0]).toStrictEqual({
       issue: ISSUE,

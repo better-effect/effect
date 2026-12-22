@@ -180,6 +180,7 @@ function finished(c: CloseInput, held: Held, usage: Usage): Op<FinishResult, Sta
           d.cooldownMs,
           d.breakerMs,
           d.failureWindowMs,
+          d.windows,
         ),
       ),
     );
