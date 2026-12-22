@@ -4,6 +4,9 @@ import type { UnknownRecord } from '@better-effect/kernel/guards';
 export const CONTEXT_MARK = Object.freeze(/\[[^\]]*\]$/u);
 export const DATE_MARK = Object.freeze(/-\d{8}$/u);
 
+export const PRICE_AGE_DAYS = 90;
+const DAY_MS = 86_400_000;
+
 export interface PriceRates {
   readonly input: number;
   readonly cacheWrite?: number | undefined;
@@ -118,4 +121,9 @@ export function plainModelOf(model: string): string {
 export function priceOf(table: PriceTable, model: string): PriceRow | undefined {
   const plain = plainModelOf(model);
   return byName(table, model) ?? byName(table, plain);
+}
+
+export function priceAgeDays(table: PriceTable, now: number): number | undefined {
+  const checked = Date.parse(table.checked);
+  return Number.isNaN(checked) ? undefined : Math.max(0, Math.floor((now - checked) / DAY_MS));
 }
