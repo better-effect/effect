@@ -400,11 +400,11 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
     expect(await driven.until(() => driven.end() !== undefined)).toBe(true);
   });
 
-  it('[ADLP-11] a defect in a hook stops the runs, ends with endAll(error) and exit 4', async () => {
+  it('[ADLP-11] a defect in a hook of the tick stops the runs, ends with endAll(error) and exit 4', async () => {
     const reasons: string[] = [];
     const parts = build(
       {
-        watchSlot: () => panic('hook defect'),
+        checkBreakers: () => panic('hook defect'),
         endAll: (input) => {
           reasons.push(input.reason);
           return done({ exit: 0, endPosted: true, lines: ['ended'] });
