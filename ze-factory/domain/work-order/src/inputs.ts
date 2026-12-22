@@ -113,6 +113,15 @@ function issueFile(snapshot: ItemSnapshot): InputFile {
   );
 }
 
+function trustedSource(snapshot: ItemSnapshot, marker: Marker): boolean {
+  if (marker.on === 'issue') {
+    return snapshot.issueComments.some((c) => c.id === marker.id && c.trusted);
+  }
+  return marker.kind === 'review'
+    ? (snapshot.pull?.reviews ?? []).some((r) => r.id === marker.id && r.trusted)
+    : snapshot.pullComments.some((c) => c.id === marker.id && c.trusted);
+}
+
 export function decideCommentFiles(
   snapshot: ItemSnapshot,
   markers: readonly Marker[],
@@ -126,8 +135,9 @@ export function decideCommentFiles(
     body: c.body,
     trusted: c.trusted,
   }));
-  const lines = markers.map((m) => `${m.createdAt} ${m.key} ${m.on} ${m.url} ${m.firstLine}`);
-  const claims = markers
+  const trusted = markers.filter((marker) => trustedSource(snapshot, marker));
+  const lines = trusted.map((m) => `${m.createdAt} ${m.key} ${m.on} ${m.url} ${m.firstLine}`);
+  const claims = trusted
     .filter((m) => CLAIM_KEYS.includes(m.key))
     .map((m) => {
       const updated = snapshot.issueComments.find((c) => c.id === m.id)?.updatedAt ?? m.createdAt;
@@ -141,7 +151,7 @@ export function decideCommentFiles(
     ),
     file(
       'markers.txt',
-      'One line per marker of the issue and the PR, oldest first.',
+      'One line per marker of the issue and the PR, oldest first. Only the markers of trusted authors are listed.',
       `${lines.join('\n')}\n`,
     ),
     file(

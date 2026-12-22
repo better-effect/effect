@@ -20,6 +20,7 @@ import {
   markersFor,
   MARKER_TEXTS,
   pullOf,
+  review,
   valueOf,
 } from '@better-effect/zf-process-rules/testkit';
 import { memoryFolder, settled } from '@better-effect/zf-state/testkit';
@@ -570,5 +571,48 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
       ),
     ).find((item) => item.name === 'failed-logs/123.log');
     expect(wide?.text).toBe(`${'z'.repeat(2000)} [cut]\nend`);
+  });
+
+  it('[ADIN-20] a marker comment of an untrusted author is not in markers.txt or claim-markers.txt, and issue-comments.json shows it with trusted false (invalid)', () => {
+    const snapshot = itemOf({
+      labels: ['stage:code-review'],
+      issueComments: [
+        { ...comment(1, 'CLAIM stage=code-review worker=evil', 1), trusted: false },
+        comment(2, 'GREEN READY round=1 worker=a sha=cccc', 2),
+      ],
+      pullComments: [{ ...comment(3, 'VERDICT: APPROVED\nROUND: 1', 3), trusted: false }],
+      pull: pullOf({
+        reviews: [{ ...review(4, 'GREEN READY round=2 worker=b sha=dddd', 4), trusted: false }],
+      }),
+    });
+    const list = decideCommentFiles(snapshot, markersFor(snapshot));
+    const text = (name: string): string => list.find((item) => item.name === name)?.text ?? '';
+    expect(
+      text('markers.txt')
+        .split('\n')
+        .filter((line) => line !== ''),
+    ).toStrictEqual([
+      '2026-12-18T08:02:00.000Z implementation-ready issue https://example.test/c/2 GREEN READY round=1 worker=a sha=cccc',
+    ]);
+    expect(text('claim-markers.txt')).toBe('\n');
+    expect(text('issue-comments.json')).toContain('"trusted": false');
+    expect(text('issue-comments.json')).toContain('CLAIM stage=code-review worker=evil');
+  });
+
+  it('[ADIN-23] trusted markers of the issue, of the PR comments and of the reviews stay in markers.txt (valid)', () => {
+    const snapshot = itemOf({
+      labels: ['stage:code-review'],
+      issueComments: [comment(1, 'GREEN READY round=1 worker=a sha=cccc', 1)],
+      pullComments: [comment(3, 'VERDICT: APPROVED\nROUND: 1', 3)],
+      pull: pullOf({ reviews: [review(4, 'VERDICT: CHANGES_REQUESTED\nROUND: 1', 4)] }),
+    });
+    const markers = markersFor(snapshot);
+    const list = decideCommentFiles(snapshot, markers);
+    const lines = (list.find((item) => item.name === 'markers.txt')?.text ?? '')
+      .split('\n')
+      .filter((line) => line !== '');
+    expect(markers).toHaveLength(3);
+    expect(lines).toHaveLength(3);
+    expect(lines.map((line) => line.split(' ')[2])).toStrictEqual(['issue', 'pr', 'pr']);
   });
 });
