@@ -80,7 +80,6 @@ export interface BeatPorts {
 interface Step {
   readonly result: BeatResult;
   readonly failed: FailureClass | undefined;
-  readonly esc?: boolean;
 }
 
 export function beatInputOf(
@@ -235,24 +234,20 @@ function verifiedStep(
   });
 }
 
-function unknownStep(input: BeatInput, error: TrackerError, escaped: boolean): Op<Step> {
-  return op('beat-unknown')(async (ctx) => {
-    const lease = input.cell.get().slots.find((slot) => slot.slot === input.slot)?.run?.leaseUntil;
-    const lapsed = lease !== undefined && input.clock.now() > Date.parse(lease);
-    const send = lapsed && !escaped;
-    if (send) await ctx.use(settle(input.core.keys(input.slot, ['esc'])));
-    return { result: { kind: 'unknown', failures: 1 }, failed: error.class, esc: send };
-  });
+function unknownStep(error: TrackerError): Op<Step> {
+  return op('beat-unknown')(async () =>
+    Promise.resolve({ result: { kind: 'unknown', failures: 1 } as const, failed: error.class }),
+  );
 }
 
-function stepOf(input: BeatInput, escaped: boolean): Op<Step> {
+function stepOf(input: BeatInput): Op<Step> {
   return op('beat-step')(async (ctx) => {
     const own = await ctx.use(readOwnership(input.tracker, input));
     switch (own.kind) {
       case 'lost':
         return ctx.use(lostStep(input, own.holder, own.why));
       case 'unknown':
-        return ctx.use(unknownStep(input, own.error, escaped));
+        return ctx.use(unknownStep(own.error));
       case 'verified':
         return ctx.use(verifiedStep(input, own));
       default:
@@ -262,7 +257,7 @@ function stepOf(input: BeatInput, escaped: boolean): Op<Step> {
 }
 
 export function beatOnce(input: BeatInput): Op<BeatResult> {
-  return op('beat-once')(async (ctx) => (await ctx.use(stepOf(input, false))).result);
+  return op('beat-once')(async (ctx) => (await ctx.use(stepOf(input))).result);
 }
 
 interface Memory {
@@ -270,7 +265,6 @@ interface Memory {
   stopped: boolean;
   failures: number;
   failed: FailureClass | undefined;
-  escaped: boolean;
   gaveUp: boolean;
   tail: Promise<void>;
   tasks: Scope<never, object> | undefined;
@@ -289,7 +283,6 @@ function applied(memory: Memory, input: BeatInput, step: Step): BeatResult {
     memory.status = 'verified';
     memory.failures = 0;
     memory.failed = undefined;
-    memory.escaped = false;
   } else if (result.kind === 'lost') {
     memory.status = 'lost';
     abortLoop(memory, 'ownership lost');
@@ -297,13 +290,18 @@ function applied(memory: Memory, input: BeatInput, step: Step): BeatResult {
     memory.status = 'unknown';
     memory.failures += 1;
     memory.failed = step.failed;
-    memory.escaped ||= step.esc === true;
     const budget = step.failed === undefined ? 1 : input.retry[step.failed];
     if (memory.failures >= budget && !memory.gaveUp) {
       memory.gaveUp = true;
+      input.log.event({
+        slot: input.slot,
+        runId: input.runId,
+        event: 'ownership-unknown',
+        detail: { reads: memory.failures },
+      });
       input.onEnd({
         kind: 'ownership-unknown',
-        why: `ownership unknown after ${String(memory.failures)} reads`,
+        why: `ownership-unknown: ${step.failed ?? 'unrecognized'}`,
       });
     }
     return { kind: 'unknown', failures: memory.failures };
@@ -323,7 +321,6 @@ export function startBeat(input: BeatInput): BeatHandle {
     stopped: false,
     failures: 0,
     failed: undefined,
-    escaped: false,
     gaveUp: false,
     tail: Promise.resolve(),
     tasks: undefined,
@@ -342,7 +339,7 @@ export function startBeat(input: BeatInput): BeatHandle {
       try {
         if (memory.stopped) return { kind: 'stopped' };
         if (memory.status === 'lost') return { kind: 'lost', why: 'ownership lost' };
-        const step = await ctx.use(stepOf(input, memory.escaped));
+        const step = await ctx.use(stepOf(input));
         return applied(memory, input, step);
       } finally {
         release();
