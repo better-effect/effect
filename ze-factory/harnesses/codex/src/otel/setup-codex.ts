@@ -2,7 +2,7 @@ import { linesOf } from '@better-effect/zf-harness-contract/otel';
 
 export const BLOCK_START = '# >>> better-effect otel';
 export const BLOCK_END = '# <<< better-effect otel';
-export const CODEX_BLOCK = `# >>> better-effect otel (tools/scripts/setup-otel.sh)
+export const CODEX_BLOCK = `# >>> better-effect otel (pnpm setup-otel)
 [otel]
 environment = "better-effect"
 log_user_prompt = true

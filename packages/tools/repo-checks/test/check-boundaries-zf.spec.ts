@@ -1,12 +1,9 @@
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@rstest/core';
-import {
-  checkEdges,
-  parseGraph,
-  parseRules,
-} from '../../../packages/tools/check-boundaries/src/index.ts';
+import { checkEdges, parseGraph, parseRules } from '@better-effect/tools-check-boundaries';
 import { parseJson, readText } from '@better-effect/tools-io/script-io';
 import { valueOf } from '@better-effect/tools-test-support/api-map-results';
+import { REPOSITORY_ROOT } from '../src/index.ts';
 
 interface Proj {
   readonly name: string;
@@ -34,7 +31,7 @@ const LOOSE: Proj = { name: 'loose-tool', tags: ['scope:tooling'] };
 const KERNEL: Proj = { name: 'kernel', tags: ['scope:lib', 'type:kernel'] };
 const CORE: Proj = { name: 'core', tags: ['scope:lib', 'type:core'] };
 
-const REAL_RULES_FILE = path.resolve(import.meta.dirname, '../boundaries.json');
+const REAL_RULES_FILE = path.join(REPOSITORY_ROOT, 'tools/scripts/boundaries.json');
 const realRules: unknown[] = [];
 
 beforeAll(async () => {

@@ -15,16 +15,13 @@ import {
   slotOf,
   tableOf,
   textOf,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import type {
-  Options,
-  SessionTelemetry,
-} from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { parsePrices } from '../../../ze-factory/support/pricing/src/index.ts';
-import type { PriceTable } from '../../../ze-factory/support/pricing/src/index.ts';
-import { grokEvents } from '../../../ze-factory/harnesses/grok/src/otel/session-events.ts';
+} from '@better-effect/tools-otel-report';
+import type { Options, SessionTelemetry } from '@better-effect/tools-otel-report';
+import { parsePrices } from '@better-effect/zf-pricing';
+import type { PriceTable } from '@better-effect/zf-pricing';
+import { grokEvents } from '@better-effect/zf-harness-grok/otel';
 import { mainOf, reportOf } from './support/otel-report-ops.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 
 const LAYOUT = Object.freeze({ folder: 'ai-sdlc', entry: 'AGENTS.md' });
 const LAYOUT_ARGS: readonly string[] = [

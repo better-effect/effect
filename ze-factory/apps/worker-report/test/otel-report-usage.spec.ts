@@ -1,15 +1,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
-import { usageOfLine, usageOfRecord } from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import type { LogRecord } from '../../../ze-factory/adapters/telemetry/src/index.ts';
-import { OTEL_ENTRIES as ENTRIES } from '../../../ze-factory/apps/registry/src/index.ts';
+import { usageOfLine, usageOfRecord } from '@better-effect/tools-otel-report';
+import type { LogRecord } from '@better-effect/tools-otel-report';
+import { OTEL_ENTRIES as ENTRIES } from '@better-effect/zf-registry';
 
 const NOW = Date.parse('2026-12-16T09:35:00Z');
-const TRACES = path.resolve(
-  import.meta.dirname,
-  '../../../ze-factory/apps/worker-report/test/fixtures/cost/traces.jsonl',
-);
+const TRACES = path.resolve(import.meta.dirname, 'fixtures/cost/traces.jsonl');
 
 function record(service: string, attributes: LogRecord['attributes']): LogRecord {
   return { service, time: NOW, body: '', attributes };

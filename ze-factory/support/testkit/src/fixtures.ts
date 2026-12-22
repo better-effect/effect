@@ -72,7 +72,7 @@ export function sampleConfig(patch: Partial<DirectorConfig> = {}): DirectorConfi
     roundNumberFile: 'process/round.md',
     otelReport: ['node', 'otel.ts'],
     workerReport: ['node', 'worker.ts'],
-    redScope: ['node', 'red-scope.ts'],
+    redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
     cleanRoom: ['node', 'clean-room.ts'],
     attemptsFolder: 'attempts',
     questionQueue: 730,

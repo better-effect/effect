@@ -109,6 +109,9 @@
     },
     {
       "path": "../../domain/heavy-queue/tsconfig.lib.json"
+    },
+    {
+      "path": "../../support/process-docs/tsconfig.lib.json"
     }
   ]
 }

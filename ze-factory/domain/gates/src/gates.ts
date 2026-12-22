@@ -119,8 +119,7 @@ function redScope(g: Gate, head: string): Op<Step> {
     const token = await ctx.use(attempt(g.i.token()));
     if (token.kind === 'failed') return failed(`gate-token: ${token.error.message}`);
     const extra = redScopeEnv(g.i, token.value);
-    const [program = '', first = '', ...rest] = g.i.commands.redScope;
-    const command = [program, '--conditions=@better-effect/source', first, ...rest, head];
+    const command = [...g.i.commands.redScope, head];
     const ran = await ctx.use(
       runOf(g, 'red-scope', command, { heavy: false, env: extra, cwd: g.i.mainClone }),
     );

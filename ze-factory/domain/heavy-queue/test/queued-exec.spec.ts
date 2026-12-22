@@ -54,7 +54,7 @@ describe('queued exec: unit tests generated from this BDD description: Given an 
     );
     expect(heavyOf(input('git', ['status']))).toBe(false);
     expect(heavyOf(input('sh', ['-c', 'pnpm preflight']))).toBe(false);
-    expect(heavyOf(input('node', ['tools/scripts/check-red-scope.ts']))).toBe(false);
+    expect(heavyOf(input('node', ['ze-factory/apps/cli/src/otel-report-main.ts']))).toBe(false);
     expect(heavyOf(input('node'))).toBe(false);
   });
 

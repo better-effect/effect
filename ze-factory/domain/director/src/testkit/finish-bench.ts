@@ -239,7 +239,7 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
     stopped: () => flags.stopped,
     capCut: () => flags.capCut,
     commands: {
-      redScope: ['node', 'red-scope.ts'],
+      redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
       cleanRoom: ['node', 'clean-room', '{mainClone}'],
       cacheFolder: '.nx/cache',
     },

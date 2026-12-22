@@ -20,33 +20,6 @@
       "path": "../packages/tools/plan-base-check/tsconfig.lib.json"
     },
     {
-      "path": "../ze-factory/support/pricing/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/harnesses/codex/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/harnesses/claude/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/apps/worker-report/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/harnesses/opencode/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/harnesses/grok/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/apps/registry/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/support/process-docs/tsconfig.lib.json"
-    },
-    {
-      "path": "../ze-factory/adapters/telemetry/tsconfig.lib.json"
-    },
-    {
       "path": "../packages/tools/lint-parity/tsconfig.lib.json"
     },
     {

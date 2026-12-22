@@ -2,8 +2,17 @@
   "modelsFile": "ai-sdlc/repository/config/models.md",
   "repositoryFile": "ai-sdlc/repository/config/repository.md",
   "workOrderTask": "ai-sdlc/tasks/work-a-work-order.md",
-  "telemetryCheck": ["bash", "tools/scripts/setup-otel.sh", "--check"],
-  "telemetrySetup": ["bash", "tools/scripts/setup-otel.sh"],
+  "telemetryCheck": [
+    "node",
+    "--conditions=@better-effect/source",
+    "ze-factory/apps/cli/src/setup-otel-main.ts",
+    "--check"
+  ],
+  "telemetrySetup": [
+    "node",
+    "--conditions=@better-effect/source",
+    "ze-factory/apps/cli/src/setup-otel-main.ts"
+  ],
   "telemetryDoc": "ai-sdlc/humans-readme/telemetry.md",
   "processFolder": "ai-sdlc",
   "processEntry": "AGENTS.md",
@@ -32,7 +41,7 @@
   "roundNumberFile": "ai-sdlc/common-knowledge/review/round-number.md",
   "otelReport": ["node", "ze-factory/apps/cli/src/otel-report-main.ts"],
   "workerReport": ["node", "ze-factory/apps/worker-report/src/main.ts"],
-  "redScope": ["node", "tools/scripts/check-red-scope.ts"],
+  "redScope": ["pnpm", "--silent", "red-scope"],
   "cleanRoom": [
     "node",
     "{mainClone}/packages/tools/clean-room/src/main.ts",

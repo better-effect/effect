@@ -4,8 +4,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { env } from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
-import { bedAt, runSetup, SCRIPT, TIMEOUT } from './setup-fixture.ts';
-import type { Bed } from './setup-fixture.ts';
+import { bedAt, ENTRY, runSetup, TIMEOUT } from './support/setup-fixture.ts';
+import type { Bed } from './support/setup-fixture.ts';
 
 describe('setup-otel-t3: unit tests generated from this BDD description: Given a home with no T3 Code settings file, When setup-otel runs with --check, Then a SKIP line names T3 Code and no FAIL line names it, also when the settings path is a folder', () => {
   let root = '';
@@ -42,15 +42,19 @@ describe('setup-otel-t3: unit tests generated from this BDD description: Given a
     () => {
       const folder = path.join(root, 't3-folder');
       mkdirSync(folder);
-      const result = spawnSync('bash', [SCRIPT, '--check'], {
-        encoding: 'utf8',
-        env: {
-          PATH: `${bed.bin}:${env['PATH'] ?? ''}`,
-          HOME: bed.home,
-          BE_OTEL_HOME: bed.base,
-          T3_SETTINGS: folder,
+      const result = spawnSync(
+        process.execPath,
+        ['--conditions=@better-effect/source', ENTRY, '--check'],
+        {
+          encoding: 'utf8',
+          env: {
+            PATH: `${bed.bin}:${env['PATH'] ?? ''}`,
+            HOME: bed.home,
+            BE_OTEL_HOME: bed.base,
+            T3_SETTINGS: folder,
+          },
         },
-      });
+      );
       const text = `${result.stdout}${result.stderr}`;
       expect(text).toContain('SKIP T3 Code settings not found');
       expect(text).not.toContain('FAIL T3');

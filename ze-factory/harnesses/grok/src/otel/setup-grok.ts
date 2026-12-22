@@ -11,7 +11,7 @@ export const GROK_ENV: Vars = Object.freeze({
 
 const GROK_BLOCK_START = '# >>> better-effect otel grok';
 const GROK_BLOCK_END = '# <<< better-effect otel grok';
-const GROK_BLOCK = `${GROK_BLOCK_START} (tools/scripts/setup-otel.sh)
+const GROK_BLOCK = `${GROK_BLOCK_START} (pnpm setup-otel)
 telemetry.otel_enabled = true
 telemetry.otel_metrics_exporter = "otlp"
 telemetry.otel_logs_exporter = "otlp"

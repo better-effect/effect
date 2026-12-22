@@ -7,14 +7,28 @@ import {
 } from '../src/otel/setup-grok.ts';
 
 const CONFIG = 'model = "grok-x"\n\n[ui]\ntheme = "dark"\n';
+const OLD_BLOCK = [
+  '# >>> better-effect otel grok (tools/scripts/setup-otel.sh)',
+  'telemetry.otel_enabled = true',
+  'telemetry.otel_metrics_exporter = "otlp"',
+  'telemetry.otel_logs_exporter = "otlp"',
+  'telemetry.otel_endpoint = "http://127.0.0.1:4318"',
+  'telemetry.otel_protocol = "http/protobuf"',
+  '# <<< better-effect otel grok',
+].join('\n');
+const OLD_CONFIG = `${OLD_BLOCK}\n\n${CONFIG}`;
 
-describe('setup-grok: unit tests generated from this BDD description: Given the text of a Grok config file, When the block that turns on the external OTEL stream is added or removed, Then a new file gets the whole block (SGK-01), the block goes in front of the first table and the rest stays as it was (SGK-02), a second call gives the same text (SGK-03), a file with its own telemetry table gets no block (SGK-04), the telemetry check ignores our block and names that only look alike (SGK-05), and removing the block from a file without one changes nothing (SGK-06)', () => {
+function blockCount(text: string): number {
+  return text.split('\n').filter((line) => line.startsWith('# >>> better-effect otel grok')).length;
+}
+
+describe('setup-grok: unit tests generated from this BDD description: Given the text of a Grok config file, When the block that turns on the external OTEL stream is added or removed, Then a new file gets the whole block (SGK-01), the block goes in front of the first table and the rest stays as it was (SGK-02), a second call gives the same text (SGK-03), a file with its own telemetry table gets no block (SGK-04), the telemetry check ignores our block and names that only look alike (SGK-05), removing the block from a file without one changes nothing (SGK-06), and a block with the marker of the old shell script is found, replaced by exactly one block with the marker of the new command and removed (SGK-07)', () => {
   it('[SGK-01] a new file gets the block with the exporters, the endpoint and the protocol (valid)', () => {
     const text = withGrokBlock('') ?? '';
     expect(hasGrokBlock(text)).toBe(true);
     expect(text).toBe(
       [
-        '# >>> better-effect otel grok (tools/scripts/setup-otel.sh)',
+        '# >>> better-effect otel grok (pnpm setup-otel)',
         'telemetry.otel_enabled = true',
         'telemetry.otel_metrics_exporter = "otlp"',
         'telemetry.otel_logs_exporter = "otlp"',
@@ -52,5 +66,19 @@ describe('setup-grok: unit tests generated from this BDD description: Given the 
   it('[SGK-06] removing the block from a file without one changes nothing (exceptional)', () => {
     expect(withoutGrokBlock(CONFIG).trim()).toBe(CONFIG.trim());
     expect(hasGrokBlock(CONFIG)).toBe(false);
+  });
+
+  it('[SGK-07] a block with the marker of the old shell script is found, replaced by one block with the new marker and removed (valid)', () => {
+    expect(hasGrokBlock(OLD_CONFIG)).toBe(true);
+    expect(hasTelemetryTable(OLD_CONFIG)).toBe(false);
+    const replaced = withGrokBlock(OLD_CONFIG) ?? '';
+    expect(blockCount(replaced)).toBe(1);
+    expect(replaced).toContain('# >>> better-effect otel grok (pnpm setup-otel)');
+    expect(replaced).not.toContain('tools/scripts');
+    expect(replaced).toContain('[ui]');
+    expect(withGrokBlock(replaced)).toBe(replaced);
+    const removed = withoutGrokBlock(OLD_CONFIG);
+    expect(removed).not.toContain('better-effect otel grok');
+    expect(removed.trim()).toBe(CONFIG.trim());
   });
 });

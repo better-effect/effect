@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const RECORDED = path.resolve(
-  import.meta.dirname,
-  '../../../../ze-factory/adapters/telemetry/test/fixtures/recorded',
-);
+export const RECORDED = path.resolve(import.meta.dirname, '../fixtures/recorded');
 
 export function recordedText(name: string): string {
   return readFileSync(path.join(RECORDED, name), 'utf8');

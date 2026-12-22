@@ -30,16 +30,16 @@ OpenCode reports no tokens. Its traces hold `tokens=unknown usage=harness-report
 - The collector listens on `127.0.0.1:4317` (gRPC) and `127.0.0.1:4318` (HTTP) only.
 - It writes JSON lines to `~/.better-effect/otel/logs.jsonl`, `metrics.jsonl` and `traces.jsonl`.
 - It rotates each file at 100 MB and keeps files for 7 days. Traces keep up to 20 GB; logs and metrics keep up to 2 GB and 1 GB.
-- The collector drops each span shorter than 100 ms, unless its status is an error. `BE_OTEL_MIN_SPAN_NANOS` changes that limit when you run the script.
+- The collector drops each span shorter than 100 ms, unless its status is an error. `BE_OTEL_MIN_SPAN_NANOS` changes that limit when you run the setup.
 - Nothing leaves the machine. No cloud account is used.
 
 ## Install
 
 ```sh
-bash tools/scripts/setup-otel.sh
+pnpm setup-otel
 ```
 
-The script does these steps:
+The setup does these steps:
 
 1. It downloads one pinned `otelcol-contrib` and checks its checksum.
 2. It writes the collector config and a user service (launchd on macOS, systemd on Linux), and starts it.
@@ -48,11 +48,11 @@ The script does these steps:
 
 Then stop the runner and start it again. New sessions send events. A running session does not.
 
-The runner does this step for you. At each start, it runs the check below. A line `FAIL` of the collector, or of a harness that the runner can use, makes the runner run the script and then the check again, before it starts a session. The line `OK telemetry: enabled now (...)` names what was wrong. A `FAIL` of a harness that the runner cannot use, and a `FAIL` of the old session app, are not a reason to run the script. When the second check still fails, the runner stops and tells you to follow this file. With `--dry-run` the runner changes nothing and says what it would enable. The script and the check are the keys `telemetrySetup` and `telemetryCheck` of the config file of the runner.
+The runner does this step for you. At each start, it runs the check below. A line `FAIL` of the collector, or of a harness that the runner can use, makes the runner run the setup and then the check again, before it starts a session. The line `OK telemetry: enabled now (...)` names what was wrong. A `FAIL` of a harness that the runner cannot use, and a `FAIL` of the old session app, are not a reason to run the setup. When the second check still fails, the runner stops and tells you to follow this file. With `--dry-run` the runner changes nothing and says what it would enable. The setup and the check are the keys `telemetrySetup` and `telemetryCheck` of the config file of the runner.
 
 A second run changes nothing when all is in place.
 
-## Settings that the script changes
+## Settings that the setup changes
 
 | Harness     | File                                | What                                                                               |
 | ----------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
@@ -67,7 +67,7 @@ Backups are in `~/.better-effect/otel/backups/`. The file `<name>.orig` is the f
 ## Check
 
 ```sh
-bash tools/scripts/setup-otel.sh --check
+pnpm setup-otel --check
 ```
 
 Each line starts with `OK`, `FAIL` or `SKIP`. The exit code is 0 when no line failed.
@@ -82,13 +82,13 @@ Each line is one OTLP export: `resourceLogs[].scopeLogs[].logRecords[]`. The att
 
 ## Turn it off
 
-- To stop the collector for a time on macOS: `launchctl bootout gui/$(id -u)/dev.better-effect.otelcol`. To start it again, run the script.
+- To stop the collector for a time on macOS: `launchctl bootout gui/$(id -u)/dev.better-effect.otelcol`. To start it again, run the setup.
 - The harnesses keep their settings. When the collector is off, their export fails without effect on the run.
 
 ## Remove
 
 ```sh
-bash tools/scripts/setup-otel.sh --uninstall
+pnpm setup-otel --uninstall
 ```
 
-This removes the service, the binary, the collector config and each setting that the script added. It removes the settings key by key, so your later edits to those files stay. The event files and the backups stay in `~/.better-effect/otel/`. Delete that folder to remove them.
+This removes the service, the binary, the collector config and each setting that the setup added. It removes the settings key by key, so your later edits to those files stay. The event files and the backups stay in `~/.better-effect/otel/`. Delete that folder to remove them.
