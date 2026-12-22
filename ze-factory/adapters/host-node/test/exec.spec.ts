@@ -10,6 +10,7 @@ import type { Result } from '@better-effect/kernel';
 import { ExecError, NO_DENIED } from '@better-effect/zf-model';
 import { execOf } from '../src/airlocks/exec.ts';
 import { execCall } from '../src/airlocks/exec-call.ts';
+import { liveGroups } from '../src/exec-run.ts';
 import type { ExecHost } from '../src/exec-run.ts';
 import type { ExecOutput } from '@better-effect/zf-ports';
 import { writeStubCommand } from '@better-effect/zf-testkit';
@@ -21,6 +22,15 @@ const CHILD_LIMIT = 3000;
 const GRACE = 200;
 const LIMIT = 5000;
 const PID_LIMIT = 1500;
+const QUIET_HOST = {
+  signalPid: () => 'gone' as const,
+  ownPid: 1,
+  groups: liveGroups(),
+  pause: () => undefined,
+};
+const tick = (digit: string): string => `4242 1 4242 Mon Dec 22 10:00:00 2026 0:00.0${digit}`;
+const TREE =
+  '4242 1 4242 Mon Dec 22 10:00:00 2026 0:00.01\n4243 4242 4242 Mon Dec 22 10:00:00 2026 0:00.00';
 const SLEEPER =
   "require('node:fs').writeFileSync(process.argv[1], String(process.pid));setTimeout(() => {}, 60000);";
 const STUBBORN =
@@ -223,7 +233,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     process.kill(pid, 'SIGKILL');
   });
 
-  it('[ADX-14] an abort while a process that left the group holds the pipe still ends the exec within the bound (exceptional)', async () => {
+  it('[ADX-14] an abort while a process that left the group holds the pipe ends the exec within the bound and ends that process too (exceptional)', async () => {
     const pidFile = path.join(folder, 'escaped');
     const script =
       "const c=require('node:child_process').spawn('sleep',['600'],{detached:true,stdio:'inherit'});" +
@@ -234,9 +244,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     );
     expect(execError(result).reason).toBe('timeout');
     expect(Date.now() - started).toBeLessThan(CHILD_LIMIT + GRACE + 900);
-    const pid = pidOf(pidFile);
-    expect(isAlive(pid)).toBe(true);
-    process.kill(pid, 'SIGKILL');
+    expect(await until(() => !isAlive(pidOf(pidFile)))).toBe(true);
   });
 
   it('[ADX-15] the command runs in a process group of its own, so a ctrl+c to the runner does not reach it (valid)', async () => {
@@ -273,6 +281,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
       spawn: () => child,
       append: () => undefined,
       processesOf: () => undefined,
+      ...QUIET_HOST,
       signalGroup: (pid, signal) => {
         calls.push([pid, signal]);
         if (signal === 'SIGTERM') {
@@ -297,7 +306,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     );
     expect(execError(result).reason).toBe('timeout');
     expect(execError(result).message).toBe(
-      '/bin/sh: hung: no process of its group changed in 300 ms',
+      '/bin/sh: hung: no process of its tree changed in 300 ms',
     );
     expect(Date.now() - started).toBeLessThan(LIMIT - 500);
   });
@@ -305,11 +314,16 @@ describe('exec: unit tests generated from this BDD description: Given a command,
   it('[ADX-18] a process list that cannot be read, or that changes, is no hang (invalid)', async () => {
     const child = fakeChild();
     const signals: (string | number)[] = [];
-    const reads: (string | undefined)[] = [undefined, undefined, 'a', 'b', 'c', 'd', 'e'];
+    const reads: (string | undefined)[] = [
+      undefined,
+      undefined,
+      ...['1', '2', '3', '4', '5'].map(tick),
+    ];
     const host: ExecHost = {
       spawn: () => child,
       append: () => undefined,
       processesOf: () => reads.shift(),
+      ...QUIET_HOST,
       signalGroup: (_pid, signal) => {
         signals.push(signal);
         return 'sent';
@@ -336,7 +350,8 @@ describe('exec: unit tests generated from this BDD description: Given a command,
     const host: ExecHost = {
       spawn: () => child,
       append: () => undefined,
-      processesOf: () => '4242 4242 0:00.01\n4243 4242 0:00.00',
+      processesOf: () => TREE,
+      ...QUIET_HOST,
       signalGroup: (_pid, signal) => {
         signals.push(signal);
         if (signal === 'SIGTERM') endOf(child);
@@ -352,7 +367,7 @@ describe('exec: unit tests generated from this BDD description: Given a command,
         host,
       ),
     );
-    expect(execError(result).message).toBe('x: hung: no process of its group changed in 100 ms');
+    expect(execError(result).message).toBe('x: hung: no process of its tree changed in 100 ms');
     expect(signals.filter((signal) => signal === 'SIGTERM')).toStrictEqual(['SIGTERM']);
   });
 });

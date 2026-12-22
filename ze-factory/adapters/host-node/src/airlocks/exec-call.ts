@@ -4,14 +4,28 @@ import { airlock, panic, settleSync } from '@better-effect/kernel';
 import { errorCode } from '@better-effect/kernel/guards';
 import type { Op } from '@better-effect/kernel';
 import type { ExecError, DeniedVariables, Environment } from '@better-effect/zf-model';
-import { environmentOf, failureOf, runChild } from '../exec-run.ts';
-import type { ExecHost } from '../exec-run.ts';
+import { environmentOf, failureOf, liveGroups, runChild } from '../exec-run.ts';
+import type { ExecHost, LiveGroups } from '../exec-run.ts';
+import { PS_COLUMNS } from '../process-tree.ts';
 import { NO_DENIED } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
 
 const PS_LIMIT_MS = 10_000;
 
-const HOST: ExecHost = Object.freeze({
+export const EXEC_GROUPS: LiveGroups = Object.freeze(liveGroups());
+
+export const HOST: ExecHost = Object.freeze({
+  ownPid: process.pid,
+  groups: EXEC_GROUPS,
+  pause: (ms: number) => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  },
+  signalPid: (pid: number, signal: NodeJS.Signals | 0) => {
+    const sent = settleSync(() => process.kill(pid, signal));
+    if (sent.kind === 'ok') return 'sent';
+    const code = errorCode(sent.defect);
+    return code === 'ESRCH' || code === 'EPERM' ? 'gone' : panic(sent.defect);
+  },
   spawn: (input: ExecInput, env: NodeJS.ProcessEnv) =>
     spawn(input.command, [...input.args], {
       cwd: input.cwd,
@@ -21,7 +35,7 @@ const HOST: ExecHost = Object.freeze({
     }),
   processesOf: () => {
     const listed = settleSync(() =>
-      execFileSync('ps', ['-A', '-o', 'pid=,pgid=,time='], {
+      execFileSync('ps', ['-A', '-o', PS_COLUMNS], {
         encoding: 'utf8',
         timeout: PS_LIMIT_MS,
       }),
@@ -45,6 +59,7 @@ export function execCall(
   input: ExecInput,
   denied: DeniedVariables = NO_DENIED,
   host: ExecHost = HOST,
+  onClean?: (output: ExecOutput) => void,
 ): Op<ExecOutput, ExecError> {
   return airlock<ExecError>({
     classify: (thrown) => failureOf(input, thrown),
@@ -56,6 +71,7 @@ export function execCall(
       environmentOf(base, input.env, denied),
       grace,
       signal,
+      onClean,
     );
     signal.throwIfAborted();
     return output;

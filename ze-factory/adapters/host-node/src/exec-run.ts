@@ -5,6 +5,8 @@ import { errorCode, errorMessage } from '@better-effect/kernel/guards';
 import { ExecError, NO_DENIED, withoutDenied } from '@better-effect/zf-model';
 import type { DeniedVariables, Environment } from '@better-effect/zf-model';
 import type { ExecInput, ExecOutput } from '@better-effect/zf-ports';
+import { descendantsOf, parseProcesses, treeSnapshot, verifiedTargets } from './process-tree.ts';
+import type { ProcessEntry } from './process-tree.ts';
 
 export const EXEC_OUTPUT_LIMIT = 268_435_456;
 export const EXEC_COLOR_OFF = 'FORCE_COLOR';
@@ -18,7 +20,30 @@ export interface ExecHost {
   readonly spawn: (input: ExecInput, env: NodeJS.ProcessEnv) => ChildProcess;
   readonly append: (file: string, text: string) => void;
   readonly signalGroup: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
+  readonly signalPid: (pid: number, signal: NodeJS.Signals | 0) => 'sent' | 'gone';
   readonly processesOf: () => string | undefined;
+  readonly ownPid: number;
+  readonly groups: LiveGroups;
+  readonly pause: (ms: number) => void;
+}
+
+export interface LiveGroups {
+  readonly add: (pid: number) => void;
+  readonly remove: (pid: number) => void;
+  readonly list: () => readonly number[];
+}
+
+export function liveGroups(): LiveGroups {
+  const live = new Set<number>();
+  return {
+    add: (pid) => {
+      live.add(pid);
+    },
+    remove: (pid) => {
+      live.delete(pid);
+    },
+    list: () => [...live],
+  };
 }
 
 interface Running {
@@ -27,6 +52,8 @@ interface Running {
   readonly child: ChildProcess;
   readonly grace: number;
   failure: ExecError | undefined;
+  tree: readonly ProcessEntry[];
+  signalled: boolean;
   closed: boolean;
   exited: boolean;
   pipesClosed: boolean;
@@ -82,7 +109,7 @@ function limitFailure(input: ExecInput): ExecError {
 
 function hangFailure(input: ExecInput, checkMs: number): ExecError {
   return new ExecError({
-    message: `${input.command}: hung: no process of its group changed in ${String(checkMs)} ms`,
+    message: `${input.command}: hung: no process of its tree changed in ${String(checkMs)} ms`,
     command: commandOf(input),
     reason: 'timeout',
   });
@@ -101,20 +128,40 @@ function groupGone(running: Running): boolean {
   return pid === undefined || running.host.signalGroup(pid, 0) === 'gone';
 }
 
+function treeGone(running: Running): boolean {
+  return running.tree.every((entry) => running.host.signalPid(entry.pid, 0) === 'gone');
+}
+
+function signalTree(running: Running, signal: NodeJS.Signals): void {
+  const fresh = parseProcesses(running.host.processesOf());
+  const targets = verifiedTargets({
+    snapshot: running.tree,
+    fresh,
+    ownPid: running.host.ownPid,
+  });
+  for (const target of targets) running.host.signalPid(target.pid, signal);
+}
+
 async function killLater(running: Running): Promise<void> {
   for (let waited = 0; waited < running.grace; waited += STOP_POLL_MS) {
-    if (groupGone(running)) return;
+    if (groupGone(running) && treeGone(running)) return;
     await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
   }
   const pid = running.child.pid;
   if (pid !== undefined && !groupGone(running)) running.host.signalGroup(pid, 'SIGKILL');
+  signalTree(running, 'SIGKILL');
 }
 
 function stop(running: Running, failure: ExecError | undefined): void {
   running.failure ??= failure;
   if (running.killer !== undefined) return;
   const pid = running.child.pid;
-  if (pid !== undefined && !running.exited) running.host.signalGroup(pid, 'SIGTERM');
+  if (pid !== undefined && !running.exited) {
+    running.tree = descendantsOf(parseProcesses(running.host.processesOf()), pid);
+    running.host.signalGroup(pid, 'SIGTERM');
+    signalTree(running, 'SIGTERM');
+    running.signalled = true;
+  }
   running.killer = killLater(running);
 }
 
@@ -167,6 +214,8 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
     child,
     grace,
     failure: undefined,
+    tree: [],
+    signalled: false,
     closed: false,
     exited: false,
     pipesClosed: false,
@@ -177,8 +226,10 @@ function begin(host: ExecHost, input: ExecInput, env: NodeJS.ProcessEnv, grace: 
   };
   watch(running, child.stdout, 'stdout');
   watch(running, child.stderr, 'stderr');
+  if (child.pid !== undefined) host.groups.add(child.pid);
   child.once('exit', () => {
     running.exited = true;
+    if (child.pid !== undefined) host.groups.remove(child.pid);
   });
   child.once('close', () => {
     running.pipesClosed = true;
@@ -197,26 +248,15 @@ async function pollStop(running: Running, flag: { readonly aborted: boolean }): 
     await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
     if (isClosed(running)) return;
     if (flag.aborted) {
-      stop(running, stoppedFailure(running.input));
+      if (!running.exited) stop(running, stoppedFailure(running.input));
       return;
     }
   }
 }
 
-export function groupSnapshot(text: string | undefined, pgid: number): string | undefined {
-  if (text === undefined) return undefined;
-  const members = text
-    .split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .filter((fields) => fields[1] === String(pgid))
-    .map((fields) => `${fields[0] ?? ''} ${fields[2] ?? ''}`)
-    .toSorted();
-  return members.length === 0 ? undefined : members.join('\n');
-}
-
-function readGroup(running: Running): string | undefined {
+function readTree(running: Running): string | undefined {
   const pid = running.child.pid;
-  return pid === undefined ? undefined : groupSnapshot(running.host.processesOf(), pid);
+  return pid === undefined ? undefined : treeSnapshot(running.host.processesOf(), pid);
 }
 
 function isDone(running: Running): boolean {
@@ -225,13 +265,13 @@ function isDone(running: Running): boolean {
 
 async function pollHang(running: Running, checkMs: number): Promise<void> {
   const polls = Math.max(1, Math.ceil(checkMs / STOP_POLL_MS));
-  let seen = readGroup(running);
+  let seen = readTree(running);
   while (!isDone(running)) {
     for (let poll = 0; poll < polls && !isDone(running); poll += 1) {
       await DEFAULT_CLOCK.sleep(STOP_POLL_MS);
     }
     if (isDone(running)) return;
-    const now = readGroup(running);
+    const now = readTree(running);
     if (now !== undefined && now === seen) {
       stop(running, hangFailure(running.input, checkMs));
       return;
@@ -246,10 +286,11 @@ export async function runChild(
   env: NodeJS.ProcessEnv,
   grace: number,
   signal: AbortSignal,
+  onClean: (output: ExecOutput) => void = () => undefined,
 ): Promise<ExecOutput> {
   const running = begin(host, input, env, grace);
   const onAbort = (): void => {
-    stop(running, undefined);
+    if (!running.exited) stop(running, undefined);
   };
   signal.addEventListener('abort', onAbort, { once: true });
   const polling = input.abort === undefined ? undefined : pollStop(running, input.abort);
@@ -258,7 +299,9 @@ export async function runChild(
     const code = await ending(running);
     await running.killer;
     if (running.failure !== undefined) return await Promise.reject(running.failure);
-    return { code: code ?? 1, stdout: running.stdout, stderr: running.stderr };
+    const output = { code: code ?? 1, stdout: running.stdout, stderr: running.stderr };
+    if (!running.signalled) onClean(output);
+    return output;
   } finally {
     running.closed = true;
     signal.removeEventListener('abort', onAbort);
