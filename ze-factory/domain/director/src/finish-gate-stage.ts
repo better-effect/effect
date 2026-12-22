@@ -6,6 +6,7 @@ import type { OrderInput, StateError } from '@better-effect/zf-model';
 import { endingOf, patchRun, roundOrFail, timed } from './finish-common.ts';
 import type { Held, Step } from './finish-common.ts';
 import { gateInputOf, gateStateOf, pullOf } from './finish-gate-input.ts';
+import { dirtyHandoff } from './finish-clean.ts';
 import { GO } from './finish-stage.ts';
 import type { ActInput, Stage } from './finish-stage.ts';
 import { GATE_TOOL_FAULT, runGates } from '@better-effect/zf-gates';
@@ -94,11 +95,39 @@ function gatesTimed(
   return patchRun(a.d, held.slot.slot, (run) => timed(run, withGates(run.timing, ms, refused)));
 }
 
+function failedEnding(cause: string): Step {
+  const stopped = cause === STOP_CAUSE;
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: stopped ? 'stopped' : 'failed',
+      releaseReason: 'stopped',
+      cause: stopped || cause.startsWith(GATE_TOOL_FAULT) ? cause : `gate-failed: ${cause}`,
+      keepWorktree: true,
+    }),
+  };
+}
+
+const PLAN_GAP_AT_GATES = 'defect: a plan-gap hand-off reached the gates';
+
+function planGapEnding(): Step {
+  return {
+    kind: 'ending',
+    ending: endingOf({
+      outcome: 'failed',
+      releaseReason: 'stopped',
+      cause: PLAN_GAP_AT_GATES,
+      keepWorktree: true,
+    }),
+  };
+}
+
 export const gates: Stage = (a, held) =>
   op<{ errors: StateError }>('finish-gates')(async (ctx) => {
     const state = gateStateOf(a.order.state);
     const at = a.result.effects.findIndex((effect) => effect.kind === 'push');
     if (a.r.from === 'made' || state === undefined || at < held.run.effectsDone) return GO;
+    if (dirtyHandoff(a.result.effects)) return planGapEnding();
     const pull = await ctx.use(pullOf(a.d, held));
     const runner = await ctx.use(a.d.gating.runner());
     const tally: Tally = { waitedMs: 0 };
@@ -113,17 +142,5 @@ export const gates: Stage = (a, held) =>
     if (outcome.kind === 'pass') return { kind: 'go', extra: outcome.notes };
     if (outcome.kind === 'nothing-to-push') return ctx.use(nothingToPush(a, held, at));
     if (outcome.kind === 'follow-up') return ctx.use(gateFollow(a, held, outcome));
-    const stopped = outcome.cause === STOP_CAUSE;
-    return {
-      kind: 'ending',
-      ending: endingOf({
-        outcome: stopped ? 'stopped' : 'failed',
-        releaseReason: 'stopped',
-        cause:
-          stopped || outcome.cause.startsWith(GATE_TOOL_FAULT)
-            ? outcome.cause
-            : `gate-failed: ${outcome.cause}`,
-        keepWorktree: true,
-      }),
-    };
+    return failedEnding(outcome.cause);
   });
