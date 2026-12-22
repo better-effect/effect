@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { op, panic, scope, settle } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import { failLine, messageOf, serialLock } from '@better-effect/zf-model';
+import { KILL_GRACE_MS, failLine, messageOf, serialLock } from '@better-effect/zf-model';
 import type {
   StateError,
   CheckFailed,
@@ -259,11 +259,24 @@ export function runDirector(plan: StartPlan, deps: LoopDeps): Op<DirectorEnd, St
     const started = await task.use(begin(plan, deps, known.value, memory));
     const early = await task.use(setup(started.context, memory, started.previous));
     if (early !== undefined) return early;
-    const result = await task.use(
-      scope<Result<DirectorEnd, StateError>, never, object>(async (tasks) =>
-        task.use(settle(ticks(started.context, memory, tasks))),
+    const ended: { end: DirectorEnd | undefined } = { end: undefined };
+    const scoped = await task.use(
+      settle(
+        scope<Result<DirectorEnd, StateError>, never, object>(
+          async (tasks) => {
+            const finished = await task.use(settle(ticks(started.context, memory, tasks)));
+            if (finished.kind === 'ok') ended.end = finished.value;
+            return finished;
+          },
+          { abandonAfter: KILL_GRACE_MS },
+        ),
       ),
     );
+    if (scoped.kind !== 'ok') {
+      if (ended.end !== undefined) return ended.end;
+      return panic(scoped.kind === 'aborted' ? scoped.reason : scoped);
+    }
+    const result = scoped.value;
     if (result.kind === 'ok') return result.value;
     if (result.kind === 'failure') return task.fail(result.error);
     return result.kind === 'defect' ? panic(result.defect) : panic(result.reason);

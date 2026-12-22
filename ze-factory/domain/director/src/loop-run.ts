@@ -1,12 +1,15 @@
 import { op, settle } from '@better-effect/kernel';
-import type { Op, Result, Scope } from '@better-effect/kernel';
+import type { Clock, Op, Result, Scope } from '@better-effect/kernel';
 import type { StateError, EndReason } from '@better-effect/zf-model';
 import type { LoopContext, LoopDeps, LoopMemory } from './loop-context.ts';
 import { runControlsOf } from './loop-memory.ts';
-import { TICK_MS } from '@better-effect/zf-model';
+import { KILL_GRACE_MS, TICK_MS } from '@better-effect/zf-model';
 import type { EndReport, LiveClaim, RunControls } from './steps.ts';
 
 const DEFECT_CAUSE = 100;
+const PIPE_GRACE_MS = 600;
+export const SETTLE_LIMIT_MS = 30_000;
+export const ABORT_WAIT_MS = KILL_GRACE_MS + PIPE_GRACE_MS;
 
 export function countOf(deps: LoopDeps): number {
   const counts = deps.signals.counts();
@@ -73,8 +76,38 @@ export function spawnerOf(
   };
 }
 
-export async function settleTasks(memory: LoopMemory): Promise<void> {
-  await Promise.allSettled([...memory.tasks.values()].map(async (task) => task.done));
+async function raced(
+  memory: LoopMemory,
+  clock: Clock,
+  waiting: Promise<unknown>,
+  ms: number,
+): Promise<void> {
+  const nap = memory.spawn(
+    op('loop-settle-nap')(async (task) => {
+      await clock.sleep(ms, { signal: task.signal });
+    }),
+  );
+  await Promise.race([waiting, nap.done]);
+  nap.abort('settled');
+  await nap.done;
+}
+
+export async function settleWithin(
+  memory: LoopMemory,
+  clock: Clock,
+  ms: number,
+): Promise<readonly string[]> {
+  const live = [...memory.tasks.values()];
+  if (live.length === 0) return [];
+  await raced(memory, clock, Promise.allSettled(live.map(async (task) => task.done)), ms);
+  return [...memory.tasks.keys()];
+}
+
+async function stopStartBeat(memory: LoopMemory, clock: Clock): Promise<void> {
+  const beat = memory.startBeat.task;
+  if (beat === undefined) return;
+  beat.abort('end');
+  await raced(memory, clock, beat.done, KILL_GRACE_MS);
 }
 
 export function abortTasks(memory: LoopMemory, why: string): void {
@@ -101,7 +134,14 @@ export function finishAll(
   live: readonly LiveClaim[],
 ): Op<EndReport> {
   return op('loop-end-all')(async (task) => {
-    await settleTasks(memory);
+    const { clock, log } = context.deps;
+    await stopStartBeat(memory, clock);
+    const running = await settleWithin(memory, clock, SETTLE_LIMIT_MS);
+    if (running.length > 0) {
+      abortTasks(memory, 'end');
+      const left = await settleWithin(memory, clock, ABORT_WAIT_MS);
+      if (left.length > 0) log.event({ event: 'tasks-left', detail: { keys: [...left] } });
+    }
     return task.use(
       context.steps.endAll({
         reason,
