@@ -164,7 +164,7 @@ describe('scratch save on real git, round three: unit tests generated from this 
     expect(await keptWhole(scratch, 'new.txt', '$Id$\n')).toContain('ident rule');
   });
 
-  it('[ADS3-04] a file under a filter rule keeps the scratch whether the filter is defined or not, as with the lfs filter (invalid)', async () => {
+  it('[ADS3-04] a file under a filter rule keeps the scratch, with the config refusal when the local config defines the filter and with the rule when it does not, as with the lfs filter (invalid)', async () => {
     writeFileSync(
       path.join(main, '.gitattributes'),
       '*.dat filter=x\n*.big filter=lfs diff=lfs -text\n',
@@ -174,7 +174,11 @@ describe('scratch save on real git, round three: unit tests generated from this 
     commitMain('filters');
     const rot = worktree('scratch-rot');
     writeFileSync(path.join(rot, 'f.dat'), 'plain line\n');
-    expect(await keptWhole(rot, 'f.dat', 'plain line\n')).toContain('rule');
+    expect(await keptWhole(rot, 'f.dat', 'plain line\n')).toContain(
+      'git-config-refused: local filter.x.clean',
+    );
+    sh(main, 'config', '--unset-all', 'filter.x.clean');
+    sh(main, 'config', '--unset-all', 'filter.x.smudge');
     const lfs = worktree('scratch-lfs');
     writeFileSync(path.join(lfs, 'a.big'), 'big2\n');
     expect(await keptWhole(lfs, 'a.big', 'big2\n')).toContain('rule');

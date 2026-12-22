@@ -1,5 +1,6 @@
 import { REPOSITORY_LOCAL_VARIABLES } from '@better-effect/tools-io';
 import type { Environment } from '@better-effect/zf-model';
+import type { ConfigFinding } from '@better-effect/zf-ports';
 
 export const HARDENED_WORDS: readonly string[] = Object.freeze([
   '--no-replace-objects',
@@ -92,4 +93,40 @@ export function hardenedEnvironment(base: Environment, network?: NetworkWords): 
   if (network !== undefined) fixed['GIT_ALLOW_PROTOCOL'] = network.protocol;
   if (network?.sshCommand !== undefined) fixed['GIT_SSH_COMMAND'] = network.sshCommand;
   return { ...cleared, ...keptFrom(base, names), ...fixed };
+}
+
+export const CONFIG_LIST_ARGS: readonly string[] = Object.freeze([
+  'config',
+  '--list',
+  '--show-scope',
+  '-z',
+]);
+export const CONFIG_LIST_LIMIT = 10_000;
+
+export const CONFIG_REFUSALS: readonly RegExp[] = Object.freeze([
+  /^filter\..+\.(clean|smudge|process)$/iu,
+  /^diff\.external$/iu,
+  /^diff\..+\.(command|textconv)$/iu,
+  /^merge\..+\.driver$/iu,
+  /^credential\.(.+\.)?helper$/iu,
+  /^url\..+\.(insteadof|pushinsteadof)$/iu,
+  /^http\.(.+\.)?(proxy|proxyauthmethod|extraheader|sslverify|sslcainfo|sslcapath|sslcert|sslkey|cookiefile|curloptresolve)$/iu,
+  /^include\.path$/iu,
+  /^includeif\..+\.path$/iu,
+  /^core\.(askpass|gitproxy)$/iu,
+]);
+
+const OWN_SCOPES: readonly string[] = Object.freeze(['local', 'worktree']);
+
+export function configFindingsOf(listing: string): readonly ConfigFinding[] {
+  const parts = listing.split('\0');
+  const found: ConfigFinding[] = [];
+  for (let at = 0; at + 1 < parts.length; at += 2) {
+    const scope = parts[at] ?? '';
+    const key = (parts[at + 1] ?? '').split('\n')[0] ?? '';
+    if (!OWN_SCOPES.includes(scope)) continue;
+    if (!CONFIG_REFUSALS.some((pattern) => pattern.test(key))) continue;
+    found.push({ scope: scope === 'worktree' ? 'worktree' : 'local', key });
+  }
+  return found.toSorted((left, right) => left.key.localeCompare(right.key));
 }

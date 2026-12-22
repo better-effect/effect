@@ -58,6 +58,7 @@ export interface StageInput {
   readonly out: GitOut;
   readonly raw: GitRaw;
   readonly tools: AdminTools;
+  readonly guard: (cwd: string, pin: readonly string[]) => Op<void, GitError>;
   readonly diffWords: readonly string[];
 }
 
@@ -96,7 +97,7 @@ function holdsRules(text: string): boolean {
 }
 
 export function stageMethods(input: StageInput): StageMethods {
-  const { out, raw, tools, diffWords } = input;
+  const { out, raw, tools, guard, diffWords } = input;
   const opened = new Map<string, Opened>();
   const call = (
     cwd: string,
@@ -105,6 +106,7 @@ export function stageMethods(input: StageInput): StageMethods {
   ): Op<string, GitError> =>
     op<{ errors: GitError }>('git-staged-call')(async (ctx) => {
       const pin = await ctx.use(tools.pinOf(cwd));
+      await ctx.use(guard(cwd, pin));
       const words = extra.index === undefined ? [] : (opened.get(extra.index)?.words ?? []);
       return ctx.use(
         out({

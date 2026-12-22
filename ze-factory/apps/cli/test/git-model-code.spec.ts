@@ -113,15 +113,26 @@ describe('git calls in a model worktree: unit tests generated from this BDD desc
   it('[AGM-03] a call in the main clone carries the hardened words too (valid)', async () => {
     const mainWords = [...lab.pinOf(lab.main), ...HARDENED_WORDS];
     const exec = lab.scripted();
-    const git = gitPort({ mainClone: lab.main, exec });
+    const git = gitPort({
+      mainClone: lab.main,
+      exec,
+      network: { kind: 'url', url: '/remote.git' },
+    });
     await git.countCommits(lab.main, 'origin/main..HEAD')({});
     await git.fetch()({});
     await git.remoteHead('issue-1')({});
     await git.revParse('HEAD')({});
     expect(lab.verbsOf(exec).map((call) => [...call.args])).toStrictEqual([
       [...mainWords, 'rev-list', '--count', 'origin/main..HEAD'],
-      [...mainWords, 'fetch', '--prune', 'origin'],
-      [...mainWords, 'ls-remote', 'origin', 'refs/heads/issue-1'],
+      [
+        ...mainWords,
+        'fetch',
+        '--prune',
+        '--no-recurse-submodules',
+        '/remote.git',
+        '+refs/heads/*:refs/remotes/origin/*',
+      ],
+      [...mainWords, 'ls-remote', '/remote.git', 'refs/heads/issue-1'],
       [...mainWords, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}'],
     ]);
   });
@@ -165,7 +176,10 @@ describe('git calls in a real linked worktree: unit tests generated from this BD
     await git.configValue(scratch, 'core.fsmonitor')({});
     const admin = sh(scratch, 'rev-parse', '--absolute-git-dir');
     const pin = [`--git-dir=${admin}`, `--work-tree=${scratch}`];
-    const verbs = seen.filter((call) => call.args[0]?.startsWith('--git-dir=') === true);
+    const verbs = seen.filter(
+      (call) =>
+        call.args[0]?.startsWith('--git-dir=') === true && !call.args.includes('--show-scope'),
+    );
     expect(verbs.map((call) => [...call.args])).toStrictEqual([
       [...pin, ...HARDENED_WORDS, 'status', '--porcelain', '--untracked-files=normal'],
       [...pin, ...HARDENED_WORDS, 'status', '--porcelain', '--untracked-files=normal', '--ignored'],

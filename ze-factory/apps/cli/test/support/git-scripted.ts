@@ -76,7 +76,11 @@ export function scriptedLab(): ScriptedLab {
     verbsOf: (exec) =>
       exec.calls.filter((call) => {
         const words = call.args.join(' ');
-        return !(call.cwd === main && words === commonWords) && words !== adminWords;
+        return (
+          !(call.cwd === main && words === commonWords) &&
+          words !== adminWords &&
+          !call.args.includes('--show-scope')
+        );
       }),
     drop: () => {
       rmSync(root, { recursive: true, force: true });
@@ -95,5 +99,8 @@ export function scriptedOn(main: string): ScriptedExec {
 
 export function verbsOf(exec: ScriptedExec, main: string): readonly ExecInput[] {
   const words = [...HARDENED_WORDS, ...COMMON_ARGS].join(' ');
-  return exec.calls.filter((call) => call.cwd !== main || call.args.join(' ') !== words);
+  return exec.calls.filter(
+    (call) =>
+      (call.cwd !== main || call.args.join(' ') !== words) && !call.args.includes('--show-scope'),
+  );
 }

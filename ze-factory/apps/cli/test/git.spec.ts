@@ -40,7 +40,7 @@ const ENVIRONMENT = Object.freeze({
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const SHA: Readonly<RegExp> = Object.freeze(/^[0-9a-f]{40}$/u);
 const LOCK_SCRIPT =
-  "const fs=require('node:fs');if(process.argv.includes('--git-common-dir')){process.stdout.write(process.argv[3]+'\\n');process.exit(0);}const c=process.argv[1];fs.appendFileSync(c,'x');if(fs.readFileSync(c,'utf8').length<=Number(process.argv[2])){process.stderr.write('error: cannot lock ref refs/remotes/origin/main');process.exit(1);}";
+  "const fs=require('node:fs');if(process.argv.includes('--git-common-dir')){process.stdout.write(process.argv[3]+'\\n');process.exit(0);}if(!process.argv.includes('fetch')){process.exit(0);}const c=process.argv[1];fs.appendFileSync(c,'x');if(fs.readFileSync(c,'utf8').length<=Number(process.argv[2])){process.stderr.write('error: cannot lock ref refs/remotes/origin/main');process.exit(1);}";
 
 function sh(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
@@ -64,15 +64,22 @@ function failureOf<A>(result: Result<A, GitError>): GitError {
 describe('git airlock: unit tests generated from this BDD description: Given a repository and a remote, When each method runs, Then worktrees, marks, branches, files and pushes are as the vcs actions say', () => {
   let root = '';
   let main = '';
+  let origin = '';
   let git: GitPort;
 
   const portOn = (
     options: { readonly command?: Command; readonly lsof?: Command; readonly ps?: Command } = {},
-  ): GitPort => gitPort({ mainClone: main, exec: execOf(ENVIRONMENT), ...options });
+  ): GitPort =>
+    gitPort({
+      mainClone: main,
+      exec: execOf(ENVIRONMENT),
+      network: { kind: 'url', url: origin },
+      ...options,
+    });
 
   beforeEach(() => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ad-git-')));
-    const origin = path.join(root, 'origin.git');
+    origin = path.join(root, 'origin.git');
     main = path.join(root, 'main');
     sh(root, 'init', '--bare', '-b', 'main', origin);
     sh(root, 'init', '-b', 'main', main);
@@ -471,13 +478,11 @@ describe('git airlock: unit tests generated from this BDD description: Given a r
     }
   });
 
-  it('[ADG-23] diffCached and diffWorking ignore the git config of the person: no external diff, no text conversion, no color, always a/ and b/ prefixes and full object names (valid)', async () => {
+  it('[ADG-23] diffCached and diffWorking ignore the git config of the person: no color, always a/ and b/ prefixes and full object names (valid)', async () => {
     writeFileSync(path.join(main, '.gitattributes'), '*.txt diff=weird\n');
     sh(main, 'config', 'diff.noprefix', 'true');
     sh(main, 'config', 'diff.mnemonicPrefix', 'true');
     sh(main, 'config', 'color.ui', 'always');
-    sh(main, 'config', 'diff.external', 'false');
-    sh(main, 'config', 'diff.weird.textconv', 'false');
     sh(main, 'config', 'diff.renames', 'copies');
     writeFileSync(path.join(main, 'file.txt'), 'one\nstaged\n');
     sh(main, 'add', 'file.txt');
