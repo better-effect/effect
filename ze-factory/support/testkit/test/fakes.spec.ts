@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { fakeClock, panic } from '@better-effect/kernel';
 import type { Op, Result } from '@better-effect/kernel';
-import type { CoreError } from '@better-effect/zf-model';
+import type { CoreError, PullSnapshot } from '@better-effect/zf-model';
 import { CORE_CODES, CORE_LABELS, TrackerError } from '@better-effect/zf-model';
 import {
   FAKE_SHA,
@@ -118,6 +118,36 @@ describe('fakes: unit tests generated from this BDD description: Given each fake
     expect(tracker.dependenciesOf(3)).toStrictEqual([4]);
     await value(tracker.removeDependency(3, 4));
     expect(tracker.dependenciesOf(3)).toStrictEqual([]);
+  });
+
+  it('[ADFK-47] groupRuns answers the seeded runs of a known pull, an empty list when none is seeded, and not found for an unknown pull (valid, invalid)', async () => {
+    const pull: PullSnapshot = {
+      number: 41,
+      title: 'the pull',
+      url: 'https://example.test/pull/41',
+      body: '',
+      draft: false,
+      state: 'open',
+      mergeable: 'true',
+      mergeState: 'clean',
+      branch: 'issue-7',
+      headSha: 'a'.repeat(40),
+      headRepository: 'octo/repo',
+      trusted: true,
+      checks: [],
+      reviews: [],
+      reviewComments: [],
+    };
+    const runs = [{ name: 'CI', conclusion: 'failure', runId: 501 }];
+    const seeded = fakeTracker(
+      { ...SEED, pulls: [pull], groupRuns: { 41: runs } },
+      fakeClock({ now: START }),
+    );
+    expect(await value(seeded.groupRuns(41, '2026-12-18T10:00:00Z'))).toStrictEqual(runs);
+    expect(await failure(seeded.groupRuns(42, '2026-12-18T10:00:00Z'))).toBe('unrecognized');
+    const plain = fakeTracker({ ...SEED, pulls: [pull] }, fakeClock({ now: START }));
+    expect(await value(plain.groupRuns(41, '2026-12-18T10:00:00Z'))).toStrictEqual([]);
+    expect(plain.calls.map((call) => call.method)).toStrictEqual(['groupRuns']);
   });
 
   it('[ADFK-11] a prompter that reaches end or runs out of answers fails with a PromptError', async () => {

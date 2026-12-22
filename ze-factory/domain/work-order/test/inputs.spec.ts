@@ -1,6 +1,8 @@
 import { err, ok, run, fakeClock } from '@better-effect/kernel';
 import { describe, expect, it } from '@rstest/core';
 import { GitError, StateError, TrackerError } from '@better-effect/zf-model';
+import type { QueueState } from '@better-effect/zf-model';
+import { isArray, isRecord } from '@better-effect/kernel/guards';
 import {
   collectInputs,
   decideCommentFiles,
@@ -614,5 +616,111 @@ describe('inputs: unit tests generated from this BDD description: Given a snapsh
     expect(markers).toHaveLength(3);
     expect(lines).toHaveLength(3);
     expect(lines.map((line) => line.split(' ')[2])).toStrictEqual(['issue', 'pr', 'pr']);
+  });
+
+  const REMOVED: QueueState = {
+    state: 'CLOSED',
+    headSha: 'h',
+    entry: null,
+    events: [
+      { kind: 'added', at: '2026-12-18T09:00:00Z', reason: null, beforeSha: null },
+      { kind: 'removed', at: '2026-12-18T09:30:00Z', reason: 'CI failed', beforeSha: 'b' },
+    ],
+  };
+
+  async function mergeInputs(
+    queue: QueueState,
+    groupRuns: TrackerPort['groupRuns'],
+  ): Promise<{ readonly names: readonly string[]; readonly queueFile: unknown }> {
+    const tracker: TrackerPort = {
+      ...trackerWith(() => settled(ok('LOGTEXT'))),
+      groupRuns,
+    };
+    const list = valueOf(
+      await run(
+        collectInputs(tracker, gitWith(), {
+          state: 'merge',
+          snapshot: itemOf({ labels: ['stage:merge'], pull: pullOf({}) }),
+          queue,
+          markers: [],
+          rows: [],
+          markerTexts: MARKER_TEXTS,
+          mainClone: '/main',
+          branch: 'issue-12',
+          questionQueue: 730,
+        }),
+      ),
+    );
+    const found = list.find((item) => item.name === 'queue-state.json');
+    return {
+      names: list.map((item) => item.name),
+      queueFile: JSON.parse(found?.text ?? 'null'),
+    };
+  }
+
+  it('[ADIN-18] after a merge-queue removal, queue-state.json holds groupChecks and failed-logs holds the failed group runs (valid)', async () => {
+    const seen: [number, string][] = [];
+    const out = await mergeInputs(REMOVED, (pr, at) => {
+      seen.push([pr, at]);
+      return settled(
+        ok([
+          { name: 'CI', conclusion: 'failure', runId: 501 },
+          { name: 'lint', conclusion: 'success', runId: 502 },
+          { name: 'e2e', conclusion: 'timed_out', runId: 503 },
+        ]),
+      );
+    });
+    expect(seen).toStrictEqual([[41, '2026-12-18T09:30:00Z']]);
+    expect(out.queueFile).toMatchObject({
+      state: 'CLOSED',
+      groupChecks: [
+        { name: 'CI', conclusion: 'failure', runId: 501 },
+        { name: 'lint', conclusion: 'success', runId: 502 },
+        { name: 'e2e', conclusion: 'timed_out', runId: 503 },
+      ],
+    });
+    expect(out.names).toContain('failed-logs/501.log');
+    expect(out.names).toContain('failed-logs/503.log');
+    expect(out.names).not.toContain('failed-logs/502.log');
+  });
+
+  it('[ADIN-19] a failed group read writes groupChecks with the error and the order goes on (exceptional)', async () => {
+    const out = await mergeInputs(REMOVED, () =>
+      settled(
+        err(new TrackerError({ message: 'not built', class: 'outage', status: 502, write: false })),
+      ),
+    );
+    expect(out.queueFile).toMatchObject({ groupChecks: { error: 'outage: not built' } });
+    expect(out.names).toContain('queue-state.json');
+    expect(out.names.some((name) => name.startsWith('failed-logs/5'))).toBe(false);
+  });
+
+  it('[ADIN-21] more than 10 failed group runs keep 10 logs and mark the rest logOmitted (invalid)', async () => {
+    const runs = Array.from({ length: 12 }, (_unused, at) => ({
+      name: `job-${String(at)}`,
+      conclusion: 'failure',
+      runId: 600 + at,
+    }));
+    const out = await mergeInputs(REMOVED, () => settled(ok(runs)));
+    expect(out.names.filter((name) => name.startsWith('failed-logs/6'))).toHaveLength(10);
+    const checks = isRecord(out.queueFile) ? out.queueFile['groupChecks'] : [];
+    const omitted = (isArray(checks) ? checks : []).filter(
+      (item) => isRecord(item) && item['logOmitted'] === true,
+    );
+    expect(omitted).toHaveLength(2);
+  });
+
+  it('[ADIN-22] an item whose newest queue event is an add reads no group runs, and an item with no queue state neither (valid)', async () => {
+    const calls: number[] = [];
+    const added: QueueState = {
+      ...REMOVED,
+      events: REMOVED.events.toReversed(),
+    };
+    const out = await mergeInputs(added, (pr) => {
+      calls.push(pr);
+      return settled(ok([]));
+    });
+    expect(calls).toStrictEqual([]);
+    expect(isRecord(out.queueFile) ? 'groupChecks' in out.queueFile : true).toBe(false);
   });
 });

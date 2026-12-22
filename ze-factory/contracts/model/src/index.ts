@@ -100,6 +100,7 @@ export type {
   OrderInput,
   PullCheck,
   PullSnapshot,
+  GroupRun,
   QueueEvent,
   QueueState,
   ResultEffect,

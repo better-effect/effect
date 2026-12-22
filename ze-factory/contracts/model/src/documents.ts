@@ -67,6 +67,11 @@ export interface QueueState {
   readonly entry: string | null;
   readonly events: readonly QueueEvent[];
 }
+export interface GroupRun {
+  readonly name: string;
+  readonly conclusion: string;
+  readonly runId: number | null;
+}
 export interface IssueRef {
   readonly number: number;
   readonly title: string;

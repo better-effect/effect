@@ -4,6 +4,7 @@ import type { AuthorTrust, Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
   BodyHistory,
+  GroupRun,
   IssueRef,
   IssueSnapshot,
   PullCheck,
@@ -301,6 +302,14 @@ function toQueueEvent(row: unknown): QueueEvent | undefined {
     reason: textField(row, 'reason') ?? null,
     beforeSha: before === undefined ? null : (textField(before, 'oid') ?? null),
   };
+}
+
+export function toGroupRun(row: unknown): GroupRun | undefined {
+  if (!isRecord(row)) return undefined;
+  const name = textField(row, 'name');
+  const conclusion = textField(row, 'conclusion');
+  if (name === undefined || conclusion === undefined) return undefined;
+  return { name, conclusion, runId: numberField(row, 'runId') ?? null };
 }
 
 export function toQueueState(value: unknown): QueueState | undefined {

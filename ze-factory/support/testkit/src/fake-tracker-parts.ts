@@ -18,6 +18,7 @@ export const READS: ReadonlySet<keyof TrackerPort> = Object.freeze(
     'pullLabels',
     'openPullOf',
     'queueState',
+    'groupRuns',
     'unresolvedThreads',
     'reviewThreads',
     'bodyHistory',

@@ -13,7 +13,14 @@ import type {
   WorkState,
 } from '@better-effect/zf-model';
 import { LINKED_FILE, LINKED_WHAT, linkedIssuesText } from './linked-issues.ts';
-import type { GitPort, IssueTrackerPort, PullRequestPort } from '@better-effect/zf-ports';
+import type {
+  GitPort,
+  IssueTrackerPort,
+  MergeQueuePort,
+  PullRequestPort,
+} from '@better-effect/zf-ports';
+import { groupFacts, removedAtOf } from './queue-group.ts';
+import type { GroupFacts } from './queue-group.ts';
 import { FAILED_EXCLUDED } from './route.ts';
 import type { Marker, MarkerText } from '@better-effect/zf-process-rules';
 import type { RunFiles } from '@better-effect/zf-state';
@@ -53,6 +60,7 @@ export interface InputFacts {
   readonly rows: readonly TransitionRowView[];
   readonly failedLogs: ReadonlyMap<number, string>;
   readonly diff: DiffRead | undefined;
+  readonly group?: GroupFacts | undefined;
   readonly linked?: string | undefined;
   readonly nextQuestion?: string | undefined;
   readonly threads?: string | undefined;
@@ -260,7 +268,17 @@ export function inputFilesOf(facts: InputFacts): readonly InputFile[] {
     ...diffFiles(facts.diff),
     ...(facts.queue === undefined
       ? []
-      : [file('queue-state.json', 'The PR in the merge queue.', json(facts.queue))]),
+      : [
+          file(
+            'queue-state.json',
+            'The PR in the merge queue. After a removal it holds `groupChecks`: the runs of the merge group, or `error`. A failed run has its log in `failed-logs/`, at most 10 logs; `logOmitted` marks the others.',
+            json(
+              facts.group === undefined
+                ? facts.queue
+                : { ...facts.queue, groupChecks: facts.group.checks },
+            ),
+          ),
+        ]),
     ...question,
     transitions,
   ];
@@ -294,18 +312,60 @@ function readDiff(git: GitPort, input: CollectInput): Op<DiffRead | undefined> {
   });
 }
 
-export function collectInputs(
+interface LogFacts {
+  readonly failedLogs: Map<number, string>;
+  readonly group: GroupFacts | undefined;
+}
+
+function checkLogs(
   tracker: IssueTrackerPort & PullRequestPort,
+  input: CollectInput,
+): Op<Map<number, string>> {
+  return op('check-logs')(async (ctx) => {
+    const logs = new Map<number, string>();
+    if (input.state === 'decide') return logs;
+    for (const run of failedRuns(input.snapshot.pull?.checks ?? [])) {
+      logs.set(run, await ctx.use(readLog(tracker, run)));
+    }
+    return logs;
+  });
+}
+
+function groupOf(
+  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
+  input: CollectInput,
+): Op<GroupFacts | undefined> {
+  return op('group-of')(async (ctx) => {
+    const removedAt = input.queue === undefined ? undefined : removedAtOf(input.queue);
+    const pullNumber = input.snapshot.pull?.number;
+    if (removedAt === undefined || pullNumber === undefined) return undefined;
+    return await ctx.use(
+      groupFacts(tracker, pullNumber, removedAt, (run) => readLog(tracker, run)),
+    );
+  });
+}
+
+function readLogs(
+  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
+  input: CollectInput,
+): Op<LogFacts> {
+  return op('read-logs')(async (ctx) => {
+    const failedLogs = await ctx.use(checkLogs(tracker, input));
+    const group = await ctx.use(groupOf(tracker, input));
+    for (const [run, text] of group?.logs ?? []) {
+      if (!failedLogs.has(run)) failedLogs.set(run, text);
+    }
+    return { failedLogs, group };
+  });
+}
+
+export function collectInputs(
+  tracker: IssueTrackerPort & PullRequestPort & MergeQueuePort,
   git: GitPort,
   input: CollectInput,
 ): Op<readonly InputFile[]> {
   return op('collect-inputs')(async (ctx) => {
-    const failedLogs = new Map<number, string>();
-    if (input.state !== 'decide') {
-      for (const run of failedRuns(input.snapshot.pull?.checks ?? [])) {
-        failedLogs.set(run, await ctx.use(readLog(tracker, run)));
-      }
-    }
+    const { failedLogs, group } = await ctx.use(readLogs(tracker, input));
     const diff = input.state === 'decide' ? undefined : await ctx.use(readDiff(git, input));
     const linked = await ctx.use(linkedIssuesText(tracker, input.markerTexts, input.snapshot));
     const nextQuestion = await ctx.use(nextQuestionText(tracker, input.questionQueue));
@@ -316,7 +376,16 @@ export function collectInputs(
     const history = wantsHistory(input.state)
       ? await ctx.use(historyText(tracker, input.snapshot.issue.number))
       : undefined;
-    return inputFilesOf({ ...input, failedLogs, diff, linked, nextQuestion, threads, history });
+    return inputFilesOf({
+      ...input,
+      failedLogs,
+      diff,
+      group,
+      linked,
+      nextQuestion,
+      threads,
+      history,
+    });
   });
 }
 

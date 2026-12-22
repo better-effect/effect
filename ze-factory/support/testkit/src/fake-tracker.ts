@@ -5,6 +5,7 @@ import type {
   IssueSnapshot,
   PullCheck,
   PullSnapshot,
+  GroupRun,
   QueueState,
   TrackerComment,
   TrackerError,
@@ -35,6 +36,7 @@ export interface TrackerSeed extends ReviewSeed {
   readonly comments?: Readonly<Record<number, readonly TrackerComment[]>>;
   readonly blockers?: Readonly<Record<number, readonly Blocker[]>>;
   readonly queues?: Readonly<Record<number, QueueState>>;
+  readonly groupRuns?: Readonly<Record<number, readonly GroupRun[]>>;
   readonly pullLabels?: Readonly<Record<number, readonly string[]>> | undefined;
   readonly commitStatuses?: Readonly<Record<number, readonly PullCheck[]>>;
   readonly threads?: Readonly<Record<number, number>> | undefined;
@@ -181,6 +183,10 @@ export function fakeTracker(seed: TrackerSeed, clock: Clock): FakeTracker {
           (pull): QueueState =>
             seed.queues?.[pr] ?? { state: 'none', headSha: pull.headSha, entry: null, events: [] },
         ),
+      ),
+    groupRuns: (pr, removedAt) =>
+      inv('groupRuns', [pr, removedAt], () =>
+        withPull(pr, false, (): readonly GroupRun[] => seed.groupRuns?.[pr] ?? []),
       ),
     dependencies: (n) => inv('dependencies', [n], () => ok(blockers.get(n) ?? [])),
     claimRefs: () => inv('claimRefs', [], () => ok([...refs].filter((r) => r.includes('claim/')))),
