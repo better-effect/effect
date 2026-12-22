@@ -12,7 +12,7 @@
 - Rerun the check on the main branch yourself, in the scratch worktree that `inputs/measurements.md` names. When none was made, ask for one with the outcome `needs-input` and the request `scratch-worktree` with the base `origin/main` (`ai-sdlc/common-knowledge/worktree.md`). A CI run of the main commit does not stand in for the rerun.
 - When it has no findings: add the effect `comment` with the marker <fact>tracker.markers:verified</fact>, the commit, the file count and the command.
 - For a delivered issue: name the PR that delivered it. Give the evidence for each criterion.
-- Add the effect `swap-state-label` from `plan` to `plan-review`, with the row `plan-verify`. The outcome is `handed-off` with the release reason `handoff`.
+- Add the effect `swap-state-label` from the label of the issue (`plan`, or `green` when the green route sent you) to `plan-review`, with the row `plan-verify`. The outcome is `handed-off` with the release reason `handoff`.
 - When the check still has findings: write a normal plan.
 
 </do>

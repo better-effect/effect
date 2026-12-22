@@ -4,6 +4,7 @@
 
 - The table lists every permitted transition of an item. One row is one transition.
 - A row moves the stage label, closes the issue, or posts a marker and keeps the label.
+- Besides its rows, each state has the exits of `ai-sdlc/common-knowledge/states/in-any-state.md`.
 - The routes follow the table. A route line that makes a transition does what its row says, and nothing more.
 - The table has two parts. This file holds the rules, the decision rows and the rows from the backlog to red review. `ai-sdlc/common-knowledge/states/transition-table-green-to-merge.md` holds the rows of green, code review and merge, and the rows that start in more than one state.
 - The stage record reads the event of each row, as `ai-sdlc/common-knowledge/tracker/stage-record.md` says. The label decides the pick and the route. When the record gives another stage than the target of a row, the label stays at the target of the row, and the heal pass notes the difference.
@@ -135,7 +136,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - Guards: after its own post, two counted picks of two vendors name the same option, and its own pick is the newer of the two (the decision quorum file). A void pick does not count. The class of the decision is reversible.
   - Event: <fact>tracker.markers:pick</fact>, then <fact>tracker.markers:decided-by-models</fact>.
   - To: approval.
-  - After: on each item that waited for it, the "decided by" line replaces the dependency. The decision issue stays open.
+  - After: each item that waits for it reads the decision as decided at once. The dependency stays until a person closes the decision issue. The decision issue stays open.
 - `picks-differ`: decide to decide, waiting on a person.
   - From: decide.
   - Entry: `by-state` "the issue is in decide".
@@ -258,7 +259,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - After: as `plan-approve-no-red`.
 - `plan-changes`: plan review to plan.
   - From: plan review.
-  - Entry: `in-plan-review` "verified", when the reviewer disagrees. `in-plan-review-by-conclusion` both lines, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated".
+  - Entry: `in-plan-review` "verified", when the reviewer disagrees. `in-plan-review-by-conclusion` both lines, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated". `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact>, with the round.
   - To: plan.
@@ -288,7 +289,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - To: green.
 - `red-to-plan`: red to plan.
   - From: red.
-  - Entry: `in-red` "SETTLED and the step that it names changes the approved plan" and "plan gap". The plan gap of the RED steps that actualize the plan or accept a dispute.
+  - Entry: `in-red` "SETTLED and the step that it names changes the approved plan" and "plan gap". The plan gap of the RED steps that actualize the plan or accept a dispute. The plan gap file of red and green: `ai-sdlc/responsibilities/any-stage/report-a-plan-gap.md`.
   - Event: <fact>tracker.markers:plan-gap</fact> for a new gap. None on the `in-red` lines: their marker is on the item already.
   - To: plan.
   - After: the PR is a draft. The branch and the PR stay.
@@ -329,7 +330,7 @@ In these moves the route moves the label, but no stage marker records the move. 
   - After: the tests-frozen line names that sha. The findings that are not critical are in one follow-up issue.
 - `tests-changes`: red review to red.
   - From: red review.
-  - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated".
+  - Entry: each line of `in-red-review-by-kind-of-work`, with a critical finding. `after-a-verdict` "the verdict has an unresolved decision finding" and "no critical finding is disputed or repeated". `after-a-verdict` "Otherwise", after the decision issues of the disputed findings.
   - Guards: at least one critical finding, and its fix is no plan gap.
   - Event: <fact>tracker.markers:verdict-changes-requested</fact> on the PR.
   - To: red.

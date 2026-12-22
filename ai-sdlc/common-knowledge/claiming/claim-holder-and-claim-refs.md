@@ -2,7 +2,8 @@
 
 ## The holder of an issue
 
-- A claim is live while the end of its lease is in the future and no matching released marker ended it.
+- A claim is live until the earlier of its `lease-until` and the last edit of its comment plus two leases, and no matching released marker ended it.
+- Only a marker of a trusted author counts: its author has the association `OWNER`, `MEMBER` or `COLLABORATOR`, or its login is in the config key `trustedLogins`.
 - A released marker matches a claim marker when its `run=` field is the run id of that claim marker. A claim marker with no `run=` field comes from before run ids: a released marker with no `run=` field, or with `run=none`, and the same `worker=` field matches it.
 - A released marker is stray when it does not match the newest claim marker before it. A stray marker ends no claim.
 - In each read of "the newest claim or released marker", skip each stray released marker and read the marker before it.

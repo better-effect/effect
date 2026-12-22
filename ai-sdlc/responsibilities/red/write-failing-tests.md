@@ -41,6 +41,7 @@
 <then>
 
 - Next: `ai-sdlc/repository/steps/red.md`.
+- After those steps, also when a step had nothing to do: `ai-sdlc/responsibilities/red/prove-the-tests-fail.md`.
 
 </then>
 

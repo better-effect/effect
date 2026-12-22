@@ -9,7 +9,8 @@
 
 <do>
 
-- Add the effect `swap-state-label` from `green` to `code-review`, with the row `approval-swap-repair`.
+- When the newest marker is a verdict that approves: add the effect `swap-state-label` from `green` to `code-review`, with the row `approval-swap-repair`.
+- When the newest marker is a <fact>tracker.markers:implementation-ready</fact> marker for the head: add the effect `swap-state-label` from `green` to `code-review`, with the row `green-handoff-swap-repair`.
 - The outcome is `handed-off` with the release reason `handoff`.
 
 </do>

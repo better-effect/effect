@@ -9,9 +9,8 @@
 
 <do>
 
-- For each such finding: add the effect `file-issue` for a model decision with two options, yours and the option of the author.
-- Add the effect `add-dependency` with each decision issue as a blocker of this item (the `id` of its `file-issue` effect).
-- Add the effect `comment` with the verdict. The author fixes the other findings meanwhile.
+- For each such finding: file one model decision with two options, yours and the option of the author, as `ai-sdlc/responsibilities/decide/file-a-model-decision.md` says. The effects `file-issue` and `add-dependency` of that file are the ones of this file: add them once, with each decision issue as a blocker of this item.
+- Name each decision issue in its finding.
 
 </do>
 
@@ -23,7 +22,7 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/decide/file-a-model-decision.md`.
+- Next: `ai-sdlc/responsibilities/any-stage/request-changes.md`. It posts the verdict, moves the item to the state of its author and names the outcome. The author fixes the other findings meanwhile, and the review waits for the decision.
 
 </then>
 

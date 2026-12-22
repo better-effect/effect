@@ -24,7 +24,8 @@
 
 <then>
 
-- Next: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
+- The tests changed a public declaration: `ai-sdlc/responsibilities/red-review/check-a-changed-api-report.md`.
+- Otherwise: `ai-sdlc/responsibilities/red-review/write-the-test-verdict.md`.
 
 </then>
 

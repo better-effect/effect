@@ -29,6 +29,7 @@
   1. `cross-vendor`: your vendor is not the vendor of an author model.
   2. `same-vendor`: your vendor is the vendor of an author model, and the setup file names your vendor as a same-vendor reviewer.
   3. `granted`: your vendor is the vendor of an author model, the setup file does not name your vendor as a same-vendor reviewer, and a valid <fact>tracker.markers:review-grant</fact> marker names you. A grant is valid only for its stage, its head and its reviewer worker id.
+  4. `waived`: the review has none of the levels above, or an author model is unknown, and the runner started the run with its flag `--any-reviewer`. It is no independent review. A grant check reads it as no review. A `waived` verdict moves a stage only in a run that started with that flag. In any other run it is no verdict.
 - With none of these levels, you may not review the artifact.
 - A `cross-vendor` reviewer and a `same-vendor` reviewer outrank a `granted` reviewer. A grant reserves nothing. While a grant stands, a reviewer of a better level may claim the line. When a reviewer of a better level holds a live claim, or posted a verdict on the head of the grant, the granted reviewer does not review.
 - A dispute is no review. The RED run that accepts or rejects a dispute may run on the vendor or the model of the dispute author.

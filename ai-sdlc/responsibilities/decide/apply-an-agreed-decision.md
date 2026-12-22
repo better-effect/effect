@@ -10,7 +10,7 @@
 
 - Check the class of the decision again. When it is not reversible, add no agreement: send the decision to a person.
 - Otherwise: add the effect `comment` with the marker <fact>tracker.markers:decided-by-models</fact> and the option.
-- On each item that waits for the decision, the dependency is replaced by the "decided by" line. No effect of a decide run does it: name each waiting item in the summary.
+- The runner reads an agreed decision as decided for each item that waits for it: no effect is needed for the waiting items.
 - Put the decision issue in the state "approval": add the effect `swap-state-label` from `decide` to `approval`, with the row `agreed-pick`. It waits for a person, and no work waits for it. The outcome is `handed-off` with the release reason `waiting`.
 
 </do>

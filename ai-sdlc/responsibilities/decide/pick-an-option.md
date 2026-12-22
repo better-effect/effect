@@ -14,11 +14,11 @@
 - Find the asker vendor in the body. When it is unknown, add no pick and go to the step that escalates an unreachable quorum.
 - Your vendor is the asker vendor: post no pick. The outcome is `failed` with the reason `stopped`. Go back to your task. The runner ends a run with no model when a <fact>tracker.labels:picked-by</fact> label names your vendor, so you never get that order.
 - Check the class of the decision. When it is not reversible, the question is on the list of what models never decide.
-- Check the body for a preference mark. When you find one, post no pick. The outcome is `failed` with the release reason `stopped`, and `cause` says that the body holds a preference mark: name no option. A decide run holds no effect `edit-issue-body`, and a `failed` result holds no effect at all: a person removes the mark.
+- Check the body for a preference mark. When you find one, post no pick. Ask a person: add the effect `comment` with the marker <fact>tracker.markers:question</fact> that says that the body holds a preference mark, and the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact>. Name no option. The outcome is `blocked` with the release reason `blocked`. A decide run holds no effect `edit-issue-body`: a person removes the mark and the label.
 - Make your shown order from your run id. Weigh the options in that order.
 - Search the decision log and the model decisions for the topic.
 - Pick one option by its id. Give the reason in one short paragraph, the evidence, the assumptions and the confidence. Check each evidence item.
-- Write the <fact>tracker.markers:pick</fact> marker into a file of the run folder. Write the first result: the outcome `needs-input`, the effect `comment` of the pick, the effect `add-label` of <fact>tracker.labels:picked-by</fact> with your vendor, and the request `issue` for this issue. The runner posts the pick, adds the label and gives you the issue with every comment (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
+- Write the <fact>tracker.markers:pick</fact> marker into a file of the run folder. Write the first result: the outcome `needs-input`, the effect `comment` of the pick, the effect `add-label` of <fact>tracker.labels:picked-by</fact> with your vendor, and the request `issue` for this issue. The runner posts the pick, adds the label and gives you the issue with every comment (`ai-sdlc/common-knowledge/team-tools/work-order.md`). This is the row `first-pick`.
 - Then read every comment. Check each pick as the decision policy says. Count the picks as the decision quorum file says.
 
 </do>
@@ -35,11 +35,12 @@
 <then>
 
 - The question is on the list of what models never decide: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
-- You removed a preference mark, or your post failed and its budget is used up: go back to your task.
+- The body holds a preference mark: go back to your task.
+- Your post failed and its budget is used up: the outcome is `failed` with the release reason `stopped`. Go back to your task.
 - The asker vendor is unknown: `ai-sdlc/responsibilities/decide/escalate-an-unreachable-quorum.md`.
-- An older pick of your vendor is on the issue, so your pick is void: go back to your task.
-- Your pick is the only counted pick: go back to your task.
-- Two picks count, and yours is the older one: go back to your task.
+- An older pick of your vendor is on the issue, so your pick is void: the outcome is `handed-off` with the release reason `waiting` and no effect. Go back to your task.
+- Your pick is the only counted pick: the outcome is `handed-off` with the release reason `waiting` and no effect. Go back to your task.
+- Two picks count, and yours is the older one: the outcome is `handed-off` with the release reason `waiting` and no effect. Go back to your task.
 - Two picks count, yours is the newer one, and both name the same option: `ai-sdlc/responsibilities/decide/apply-an-agreed-decision.md`.
 - Two picks count, yours is the newer one, and the options differ: `ai-sdlc/responsibilities/decide/send-a-decision-to-a-person.md`.
 
