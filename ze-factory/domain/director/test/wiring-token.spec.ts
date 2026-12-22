@@ -2,7 +2,7 @@ import { describe, expect, it } from '@rstest/core';
 import { err, ok, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
 import { TrackerError, serialLock } from '@better-effect/zf-model';
-import { sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
+import { sampleConfig, sampleKnowledge, sampleState } from '@better-effect/zf-testkit';
 import { newMemory } from '../src/loop-context.ts';
 import type { WiringContext } from '../src/loop-context.ts';
 import { sessionDepsOf } from '../src/wiring-deps.ts';
@@ -95,5 +95,25 @@ describe('wiring-token: unit tests generated from this BDD description: Given a 
       why: 'the drain after the cap took longer than 60 minutes',
     };
     expect(deps.capCut()).toBe(true);
+  });
+
+  it('[ADWK-10] the finish deps carry the preflight command and the frozen patterns of the config (valid)', () => {
+    const base = testDeps({ state: sampleState() });
+    const config = sampleConfig({
+      preflight: ['pnpm', 'run', 'preflight'],
+      frozenPaths: ['\\.snap$', '^spec/'],
+    });
+    const c: WiringContext = {
+      ...contextOf(() => async () => Promise.resolve(ok('tok'))),
+      plan: { ...base.plan, config },
+    };
+    const deps = finishDepsOf(c, {
+      commonDir: COMMON_DIR,
+      session: sessionDepsOf(c, new Set<string>()),
+    });
+    expect(deps.commands.preflight).toStrictEqual(['pnpm', 'run', 'preflight']);
+    expect(deps.commands.frozenPaths).toStrictEqual(['\\.snap$', '^spec/']);
+    expect(deps.commands.redScope).toStrictEqual(config.redScope);
+    expect(deps.commands.cleanRoom).toStrictEqual(config.cleanRoom);
   });
 });

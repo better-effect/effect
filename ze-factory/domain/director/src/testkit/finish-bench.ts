@@ -1,5 +1,6 @@
 import { ok, op, run } from '@better-effect/kernel';
 import type { Op } from '@better-effect/kernel';
+import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT } from '@better-effect/zf-model';
 import type { FollowUp, Usage, WorkOrder, StateError, WorkState } from '@better-effect/zf-model';
 import type {
   FinishDeps,
@@ -242,6 +243,8 @@ export function finishBench(seed: FinishSeed = {}): FinishBench {
       redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
       cleanRoom: ['node', 'clean-room', '{mainClone}'],
       cacheFolder: '.nx/cache',
+      preflight: DEFAULT_PREFLIGHT,
+      frozenPaths: DEFAULT_FROZEN_PATHS,
     },
     selfCheckCommand: ['node', 'worker-report.ts'],
     processFolder: 'ai-sdlc',

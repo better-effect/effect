@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
 import { err, run } from '@better-effect/kernel';
-import { TrackerError } from '@better-effect/zf-model';
+import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT, TrackerError } from '@better-effect/zf-model';
 import { runGates, sessionPushCheck } from '../src/gates.ts';
 import {
   FAKE_SHA,
@@ -61,6 +61,8 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
           redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
           cleanRoom: ['node', 'clean-room', '{mainClone}', '{present}tools', '{present}ze-factory'],
           cacheFolder: '.nx/cache',
+          preflight: DEFAULT_PREFLIGHT,
+          frozenPaths: DEFAULT_FROZEN_PATHS,
         },
       },
     });
@@ -461,6 +463,8 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
           redScope: ['pnpm', '--silent', 'red-scope'],
           cleanRoom: ['node', 'clean-room', '{mainClone}'],
           cacheFolder: '.nx/cache',
+          preflight: DEFAULT_PREFLIGHT,
+          frozenPaths: DEFAULT_FROZEN_PATHS,
         },
       },
     });
@@ -684,5 +688,23 @@ describe('sessionPushCheck: unit tests generated from this BDD description: Give
     const git = fakeGit({ remote: { 'issue-3570': 'c'.repeat(40) } });
     git.failNext('ownCommits', 'fatal');
     expect(await run(sessionPushCheck(git, input))).toStrictEqual({ kind: 'ok', value: undefined });
+  });
+
+  it('[ADWK-11] the preflight gate still runs pnpm preflight while commands.preflight is unread (exceptional: pins no behaviour change)', async () => {
+    const { result, s } = await gate({
+      input: {
+        commands: {
+          redScope: ['node', '--conditions=@better-effect/source', 'red-scope.ts'],
+          cleanRoom: ['node', 'clean-room', '{mainClone}'],
+          cacheFolder: '.nx/cache',
+          preflight: ['pnpm', 'run', 'other-preflight'],
+          frozenPaths: ['\\.snap$'],
+        },
+      },
+    });
+    expect(result).toStrictEqual({ kind: 'pass', head: FAKE_SHA, notes: [] });
+    const calls = s.exec.calls.map((call) => [call.command, ...call.args].join(' '));
+    expect(calls).toContain('pnpm preflight');
+    expect(calls.some((line) => line.includes('other-preflight'))).toBe(false);
   });
 });
