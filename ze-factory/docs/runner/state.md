@@ -12,7 +12,7 @@ This file says what the runner keeps on disk between ticks and between starts. P
 ## The lock
 
 - A start takes the lock by writing its pid to `director.lock`. A start that finds a live pid in the file ends with exit 5. The line names the home folder, the pid and the file to remove when no runner runs: `remove <home>/director.lock`.
-- A lock whose pid is not alive is stale. A start takes a stale lock over by moving the file to a name of its own and then writing the new lock. When another start moved the file first, the live file of that start goes back by a hard link, so the take-over never removes a live lock. The two starts that race for one stale lock end with one runner and one exit 5.
+- A lock whose pid is not alive is stale. A start takes a stale lock over under a take guard: it makes the file `director.lock.taking` with its pid, and only the holder of that guard may remove the lock file. The holder reads the lock again, removes it only when it still holds the stale text, and drops the guard. It never moves a lock that a live start made. Then the start claims the empty path, and the file system lets one starter create it. Of three starters at one stale lock, one holds it and the others get exit 5. A guard of a dead start is removed by the next start.
 - A pid can be reused by another process. The runner then sees a live lock that no runner holds. The fix line says what to do: remove the lock file when no runner runs.
 - A start removes the stop file of an earlier runner when it takes the lock. A start that fails to get the lock leaves the stop file alone.
 - Each end of the command frees the lock. A killed process leaves a stale one.
@@ -45,8 +45,8 @@ What a new start resets:
 ## Another main clone
 
 - A state file that names another repository or another main clone is not the state of this start.
-- When that file holds a run or a used session, the start is refused. The line names the clone, the file and the fix: finish that runner, or remove the file once no runner runs.
-- When the file holds no run and no used session, the start replaces it and prints one line. The loop writes the event `state-replaced` with the repository and the clone that it replaced.
+- When that file holds a run or a used session, the start is refused. The line names the clone, the file and the fix: start in that clone, remove the file once no runner of that clone runs, or set `AGENT_DIRECTOR_HOME` to another folder.
+- When the file holds no run and no used session, the start replaces it and prints nothing. The loop writes the event `state-replaced` with the repository and the clone that it replaced.
 
 ## The event log
 

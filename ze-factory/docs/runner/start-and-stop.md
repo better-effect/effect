@@ -24,7 +24,7 @@ This file says how the runner starts, what one tick does, who owns each phase of
 2. The config file and the harnesses are read, and the machine is checked: the gh login, the harness versions and logins, the prices, the telemetry, herdr-core. A failed check prints a line `FAIL` with its fix and ends with exit 1.
 3. The main clone is found from the folder where the command runs. A linked worktree of the clone works: the runner uses the main clone that git names.
 4. The lock of the home folder is taken. A live holder gives exit 5 and the line that names the home folder, the pid and the lock file to remove when no runner runs. The stop file of an earlier runner is removed when the lock is taken.
-5. The state file is read. An invalid file ends the start with exit 4 and a fix line. A state file of another main clone is refused only when it holds a run or a used session. An idle one is replaced and the runner prints one line.
+5. The state file is read. An invalid file ends the start with exit 4 and a fix line. A state file of another main clone is refused only when it holds a run or a used session. An idle one is replaced, and the runner writes the event `state-replaced` with the repository and the clone that it replaced.
 6. The summary is printed and the runner asks for "go". Input that ends before the answer is no "go": exit 3, and nothing moved.
 7. After "go" the clone stands on the base ref (not in a dry run, and not when the clone has changed files). The loop starts.
 
@@ -46,17 +46,17 @@ A slot task never waits for the claim task, and the claim task never waits for a
 
 ## Each phase: its owner and its deadline
 
-| Phase                                        | Owner that drives it                                             | Deadline                                                                               | End at the deadline                                            |
-| -------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| pending (phase `free`, a run, no comment id) | the claim task (`resolvePending`), the drain (`endClaimed`)      | `limits:lease` from `phaseAt` while the markers stay unread                            | dropped, no write                                              |
-| `claimed`                                    | the slot task (`prepareClaimed`); a drain ends it (`endClaimed`) | the prepare steps; the beat budget for ownership                                       | failed with the prepare cause, or `ownership-unknown: <class>` |
-| `ordered`                                    | the slot task (`sendFirst`); a drain ends it                     | 5 minutes for the session (`NOT_READY_MS`); the beat budget for ownership              | `session-not-ready`, or `ownership-unknown: <class>`           |
-| `launched`                                   | the slot task (`sendFirst`, then `resumed`), also under a drain  | the proof limits of the launch                                                         | `running`, or `prompt-not-delivered`                           |
-| `running`                                    | the slot task (`watchRun`)                                       | the watch limits (`silence`, `hung-model`, `hung-tool`, `silent-run`); the beat budget | the stuck causes, or `ownership-unknown: <class>`              |
-| `finishing`                                  | the slot task (`resume`); faults are contained                   | the release budget; a second fault abandons the run                                    | released, or abandoned with the claim named                    |
-| any, at a stop now                           | `stopNow`                                                        | 120 seconds for each slot (`RELEASE_BUDGET_MS`)                                        | the claim named live                                           |
-| any, at a third signal                       | `finishAll` in a hurry                                           | 20 seconds (`HURRY_END_MS`)                                                            | exit 130, claims named                                         |
-| any, at a fourth signal                      | the signal listener                                              | at once                                                                                | the process is killed; the next start recovers                 |
+| Phase                                        | Owner that drives it                                             | Deadline                                                                               | End at the deadline                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| pending (phase `free`, a run, no comment id) | the claim task (`resolvePending`), the drain (`endClaimed`)      | `limits:lease` from `phaseAt` while the markers stay unread                            | dropped, no write                                                       |
+| `claimed`                                    | the slot task (`prepareClaimed`); a drain ends it (`endClaimed`) | the prepare steps; the beat budget for ownership                                       | failed with the prepare cause, or `ownership-unknown: <class>`          |
+| `ordered`                                    | the slot task (`sendFirst`); a drain ends it                     | 5 minutes for the session (`NOT_READY_MS`); the beat budget for ownership              | `session-not-ready`, or `ownership-unknown: <class>`                    |
+| `launched`                                   | the slot task (`sendFirst`, then `resumed`), also under a drain  | the proof limits of the launch                                                         | `running`, or `prompt-not-delivered`                                    |
+| `running`                                    | the slot task (`watchRun`)                                       | the watch limits (`silence`, `hung-model`, `hung-tool`, `silent-run`); the beat budget | the stuck causes, or `ownership-unknown: <class>`                       |
+| `finishing`                                  | the slot task (`resume`); faults are contained                   | the release budget; a second fault abandons the run                                    | released, or abandoned with the claim named                             |
+| any, at a stop now                           | `stopNow`                                                        | 120 seconds for each slot (`RELEASE_BUDGET_MS`)                                        | the claim named live                                                    |
+| any, at a third signal                       | `finishAll` in a hurry                                           | 20 seconds (`HURRY_END_MS`)                                                            | exit 130, claims named                                                  |
+| any, at a fourth signal                      | the signal listener                                              | at once                                                                                | the live commands are killed, then the process; the next start recovers |
 
 The beat budget: the beat is the proof that the runner still owns the claim. When the beat cannot read the markers for the length of the lease, the run ends with the cause `ownership-unknown: <class>`. The cause is on the director side: it counts for no breaker of a slot. A run that ends this way keeps its worktree, and the model gets no key.
 
@@ -72,29 +72,30 @@ The beat budget: the beat is the proof that the runner still owns the claim. Whe
 - First signal (`ctrl+c`, SIGINT): a drain. No new claim. Each run that works ends by itself. The line names the cause of the stop and says how many runs still work.
 - Second signal: a stop now. Each run gets its exit keys, a release with the reason `stopped`, and the line names each claim that can still be live. The runner waits at most 120 seconds for each slot.
 - Third signal during the stop now: the hurry end. The runner gives each step 5 seconds and the whole end 20 seconds. It exits 130 and names each claim that can still be live.
-- Fourth signal: the runner prints a line to the error stream and kills its own process with SIGKILL. The shell shows exit status 137. The next start recovers the claims. This is the one place where the runner does not exit with a code of its own: the lint rule `node/no-process-exit` forbids `process.exit`.
+- Fourth signal: the runner prints a line to the error stream and ends every command that it runs. It sends SIGKILL to the process group of each live command and to each descendant of it, for at most 2 seconds. Then it kills its own process with SIGKILL. The shell shows exit status 137. The next start recovers the claims. This is the one place where the runner does not exit with a code of its own: the lint rule `node/no-process-exit` forbids `process.exit`.
 - SIGTERM and SIGHUP count as a signal like SIGINT. After SIGHUP, the terminal may be gone: the runner writes what it would print to the event log (event `console`) and does not crash on a write error.
 - `pnpm contribute --stop` writes the stop file with a drain order. `--stop now` writes a stop now. The runner reads the file at each tick and removes it at once. A start removes an old stop file when it takes the lock. A start that finds a live runner leaves the file alone.
 - The stop order of the team: a line `STOP CONTRIBUTE` or `STOP CONTRIBUTE <prefix>` in the body of the sweep log issue or in a comment of a trusted person. The runner reads it at the start beat, from the open sweep log, so a rotation of the log does not hide it. It drains and holds.
-- A stop now ends the process group of each command that runs: SIGTERM, then SIGKILL after 5 seconds. A drain does not kill a running gate. The gate ends by itself and its lane frees when the command returns.
+- A stop now ends each command that runs, with its whole tree: SIGTERM, then SIGKILL after 5 seconds. A drain does not kill a running gate. The gate ends by itself and its lane frees when the command returns.
 - A stop with live claims exits 0 and names each claim. A fault after the stop exits 4.
 
 ## Faults of a slot
 
 - A slot task is contained. A failure or a throw of one task never stops the other slots. The run of that slot ends with the cause `defect: <text>`.
 - The runner writes the state once more after each fault. When it cannot write the state, it stops with exit 4. This is the one fault that ends the runner.
-- A second fault of the same run abandons the run: the slot is freed, the claim is named in the log and no write goes to the tracker. The next start recovers it from the lease.
+- A second fault of the same run abandons the run: the slot is freed, the claim is named in the log and no write goes to the tracker. No start recovers it, because the slot keeps no record of the run. The claim lapses at its lease end (`leaseUntil`), and a person sees the slot as free with that claim named in the log.
 - A refused continue of a paused run (`continue-refused: <why>`) ends that run alone. The runner goes on.
 - The end of the runner waits at most 30 seconds (`SETTLE_LIMIT_MS`) for the slot tasks, then names the tasks that are left (event `tasks-left`).
 
 ## Commands and process groups
 
 - Each command that the runner runs through `exec` starts as the leader of its own process group (`detached: true`). The runner signals only a group that it made itself.
-- At the time limit or at an abort the runner sends SIGTERM to the group, and SIGKILL 5 seconds later (`KILL_GRACE_MS`) when a member lives. A group that is gone (ESRCH) or a group that the runner may not signal (EPERM) counts as gone.
+- At the time limit or at an abort the runner first reads the process list and keeps the descendants of the command, found by the parent pid. Then it sends SIGTERM to the process group of the command, and SIGTERM to each descendant of the list that is still the same process (the same pid and the same start time). Five seconds later (`KILL_GRACE_MS`) it sends SIGKILL to what lives. A process that left the group, as the task processes of Nx do, is ended this way. A group or a process that is gone (ESRCH) or that the runner may not signal (EPERM) counts as gone.
+- The runner signals only the group of a command that it started and the descendants of that command from its own list. It never signals pid 0 or 1, its own process or its own group.
 - The exec returns at most `timeout + 5 s + 0.5 s + 100 ms` after its limit. After the leader exits, the runner reads the output for 0.5 seconds more (`PIPE_GRACE_MS`), so a grandchild that holds the pipe cannot hold the exec.
-- No signal is sent after a normal end.
-- A command that must outlive its exec starts its own session. No command of the runner does this today.
-- The hang check: an exec with `hang` reads `ps` twice, 5 minutes apart. A group whose members used no time between the two reads is a hung group. The check only reads.
+- No signal is sent after a normal end. A time limit or an abort that falls into the 0.5 seconds after a normal exit ends nobody, and the exec gives the real exit.
+- A command that must outlive its exec starts its own session. A process of such a command is a descendant, so the time limit ends it too (Nx tasks are an example).
+- The hang check: an exec with `hang` reads `ps` twice, 5 minutes apart. The check reads the whole tree of the command: each member of its process group and each descendant by parent pid, in whatever group it runs. A tree in which no process is new and no process used time between the two reads is hung. A command that works in child processes of their own groups, as `pnpm nx` does, is not hung. The check only reads.
 - A command that reads the terminal (for example an ssh passphrase) fails at once. It has no terminal.
 
 ## The sweep log lines
@@ -182,3 +183,10 @@ The first column is the step of a run. A test id names the case that holds the r
 | beat      | a lease of a claim recovered at start with an unknown late beat | exceptional | `ensureBeat`                           | as above                                                                 | ADLP-28                       |
 | paused    | the continuation is refused                                     | exceptional | `continue-run.ts`, `loop-run.ts`       | that run ends `continue-refused: <why>`; the runner goes on              | ADPE-11, ADLP-32              |
 | board     | a slow claim tick                                               | valid       | the claim task                         | the tick does not wait for the claims                                    | ADLP-35, ADLP-37              |
+| tick      | a command works in child processes of their own groups (Nx)     | valid       | `process-tree.ts`                      | the hang check sees the work and does not end the command                | ADX-20                        |
+| tick      | a deadline ends a command whose child left its group            | exceptional | `exec-run.ts`                          | the child ends with the command                                          | ADX-21                        |
+| tick      | a deadline falls into the 0.5 seconds after a normal exit       | valid       | `exec-run.ts`, `exec-of.ts`            | nobody is signalled, the real exit comes back                            | ADX-22                        |
+| stop      | the fourth signal while commands run                            | exceptional | `exec-force.ts`                        | each live group and its descendants are killed first                     | ADX-24, ADX-25                |
+| stop      | the team STOP in a trusted comment                              | valid       | `stop.ts`                              | the runner drains                                                        | ADST-48, ADST-49              |
+| state     | three starters at one stale lock                                | exceptional | `stale-take.ts`                        | one holder, the others exit 5                                            | ADF-100                       |
+| state     | a hard link or a linked folder as the result file               | invalid     | `safe-read.ts`                         | refused as a link                                                        | ADF-97, ADF-98                |
