@@ -34,6 +34,7 @@ import type { ExecRule, FakeExec, FakeLog } from '@better-effect/zf-testkit';
 import { fakeSessionHost } from '@better-effect/zf-testkit';
 import type { FakeSessionHost } from '@better-effect/zf-testkit';
 import { sampleClaimed } from '@better-effect/zf-claims/testkit';
+import { memoryPassStore } from '@better-effect/zf-gates';
 import type { GatePass, GatePassStore } from '@better-effect/zf-gates';
 import type { HeavyQueue, HeavyRequest, Queued } from '@better-effect/zf-heavy-queue';
 import { attempt, NO_DENIED, valueOp } from '@better-effect/zf-model';
@@ -91,6 +92,7 @@ export interface FinishBench extends Omit<Bench, 'deps'> {
 
 export function memoryPasses(): GatePassStore & { readonly all: readonly GatePass[] } {
   const all: GatePass[] = [];
+  const failures = memoryPassStore();
   return {
     all,
     read: () => valueOp([...all]),
@@ -98,6 +100,8 @@ export function memoryPasses(): GatePassStore & { readonly all: readonly GatePas
       all.push(pass);
       return valueOp(undefined);
     },
+    lastFailure: failures.lastFailure,
+    saveFailure: failures.saveFailure,
   };
 }
 

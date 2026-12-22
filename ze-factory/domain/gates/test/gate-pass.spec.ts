@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { run } from '@better-effect/kernel';
-import { memoryPassStore } from '../src/gate-pass-memory.ts';
+import { MAX_FAILED_RUNS, memoryPassStore } from '../src/gate-pass-memory.ts';
+import type { GateFailure } from '../src/gate-pass-memory.ts';
 import {
   CACHED_GATES,
   MAX_PASSES,
@@ -15,6 +16,19 @@ import type { GatePass } from '../src/gate-pass.ts';
 import { GATE_COMMANDS } from '../src/gate-parse.ts';
 
 const NOW = 1_800_000_000_000;
+
+function failureOf(patch: Partial<GateFailure> = {}): GateFailure {
+  return {
+    runID: 'run-7',
+    head: 'h1',
+    base: 'b1',
+    expectedRedFailures: false,
+    gate: 'lint',
+    findings: [{ what: 'a rule broke', logs: ['/l/lint.log'], exit: '1' }],
+    at: '2026-12-22T10:00:00.000Z',
+    ...patch,
+  };
+}
 
 function passOf(patch: Partial<GatePass> = {}): GatePass {
   return {
@@ -130,5 +144,55 @@ describe('gate pass: unit tests generated from this BDD description: Given the p
     const read = await run(store.read());
     expect(read.kind === 'ok' ? read.value.map((pass) => pass.issue) : []).toStrictEqual([2, 7]);
     expect(await run(memoryPassStore().read())).toStrictEqual({ kind: 'ok', value: [] });
+  });
+
+  it('[GPS-30] the memory store gives back the last failure of a run and replaces it by a newer one of the same run (valid)', async () => {
+    const store = memoryPassStore();
+    await run(store.saveFailure(failureOf()));
+    expect(await run(store.lastFailure('run-7'))).toStrictEqual({
+      kind: 'ok',
+      value: failureOf(),
+    });
+    await run(store.saveFailure(failureOf({ gate: 'tests', head: 'h2' })));
+    expect(await run(store.lastFailure('run-7'))).toStrictEqual({
+      kind: 'ok',
+      value: failureOf({ gate: 'tests', head: 'h2' }),
+    });
+  });
+
+  it('[GPS-31] the memory store gives undefined for a run with no failure, and failures do not mix runs or reach the passes (invalid)', async () => {
+    const store = memoryPassStore();
+    await run(store.saveFailure(failureOf({ runID: 'run-8' })));
+    expect(await run(store.lastFailure('run-7'))).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(await run(store.lastFailure('run-8'))).toStrictEqual({
+      kind: 'ok',
+      value: failureOf({ runID: 'run-8' }),
+    });
+    expect(await run(store.read())).toStrictEqual({ kind: 'ok', value: [] });
+  });
+
+  it('[GPS-32] the memory store keeps the failures of at most 50 runs and drops the oldest run first (exceptional)', async () => {
+    expect(MAX_FAILED_RUNS).toBe(50);
+    const store = memoryPassStore();
+    for (let at = 0; at < MAX_FAILED_RUNS + 3; at += 1) {
+      await run(store.saveFailure(failureOf({ runID: `run-${String(at)}` })));
+    }
+    expect(await run(store.lastFailure('run-0'))).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(await run(store.lastFailure('run-2'))).toStrictEqual({ kind: 'ok', value: undefined });
+    expect(await run(store.lastFailure('run-3'))).toStrictEqual({
+      kind: 'ok',
+      value: failureOf({ runID: 'run-3' }),
+    });
+    expect(await run(store.lastFailure('run-52'))).toStrictEqual({
+      kind: 'ok',
+      value: failureOf({ runID: 'run-52' }),
+    });
+    await run(store.saveFailure(failureOf({ runID: 'run-3', gate: 'tests' })));
+    await run(store.saveFailure(failureOf({ runID: 'run-53' })));
+    expect(await run(store.lastFailure('run-3'))).toStrictEqual({
+      kind: 'ok',
+      value: failureOf({ runID: 'run-3', gate: 'tests' }),
+    });
+    expect(await run(store.lastFailure('run-4'))).toStrictEqual({ kind: 'ok', value: undefined });
   });
 });
