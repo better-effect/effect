@@ -10,7 +10,7 @@
 <do>
 
 - Add the effect `comment` with the marker <fact>tracker.markers:models-disagree</fact>, both options and both reasons. For a question that models never decide, say which line of the list it meets.
-- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact> on the decision issue.
+- Add the effect `add-label` with the label <fact>tracker.labels:waiting-on-a-person</fact> on the decision issue. This is the row `picks-differ`.
 - The outcome is `handed-off` with the release reason `waiting`.
 - Leave the items that wait for it as they are.
 

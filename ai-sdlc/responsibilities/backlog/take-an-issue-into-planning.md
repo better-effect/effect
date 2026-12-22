@@ -11,7 +11,7 @@
 
 - Take issues by priority, then by dependency order, then oldest first.
 - Take only an issue with no state, no open dependency, and no wait on a person.
-- Move each one to plan. Give it the default priority when it has none.
+- Move each one to plan. Give it the default priority when it has none. This is the row `take-into-plan`.
 
 </do>
 

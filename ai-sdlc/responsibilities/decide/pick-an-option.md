@@ -18,7 +18,7 @@
 - Make your shown order from your run id. Weigh the options in that order.
 - Search the decision log and the model decisions for the topic.
 - Pick one option by its id. Give the reason in one short paragraph, the evidence, the assumptions and the confidence. Check each evidence item.
-- Write the <fact>tracker.markers:pick</fact> marker into a file of the run folder. Write the first result: the outcome `needs-input`, the effect `comment` of the pick, the effect `add-label` of <fact>tracker.labels:picked-by</fact> with your vendor, and the request `issue` for this issue. The runner posts the pick, adds the label and gives you the issue with every comment (`ai-sdlc/common-knowledge/team-tools/work-order.md`).
+- Write the <fact>tracker.markers:pick</fact> marker into a file of the run folder. Write the first result: the outcome `needs-input`, the effect `comment` of the pick, the effect `add-label` of <fact>tracker.labels:picked-by</fact> with your vendor, and the request `issue` for this issue. The runner posts the pick, adds the label and gives you the issue with every comment (`ai-sdlc/common-knowledge/team-tools/work-order.md`). This is the row `first-pick`.
 - Then read every comment. Check each pick as the decision policy says. Count the picks as the decision quorum file says.
 
 </do>

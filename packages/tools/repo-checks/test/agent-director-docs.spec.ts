@@ -150,6 +150,34 @@ function blockedProblems(file: string, text: string): readonly string[] {
   });
 }
 
+const JOB_TASKS: readonly string[] = [
+  'run-a-sweep',
+  'watch-the-team',
+  'heal-the-process',
+  'polish-the-process',
+];
+
+function stepsFiles(): readonly string[] {
+  return ['responsibilities', 'routes', 'tasks', 'repository'].flatMap((folder) =>
+    readdirSync(path.join(REPO_ROOT, 'ai-sdlc', folder), { recursive: true })
+      .map(String)
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => `ai-sdlc/${folder}/${name}`),
+  );
+}
+
+function unnamedRows(keys: readonly string[], texts: readonly string[]): readonly string[] {
+  return keys.filter((key) => !texts.some((text) => text.includes(`\`${key}\``)));
+}
+
+function leaseStepProblems(file: string, text: string): readonly string[] {
+  const step = text.split('\n').find((line) => line.startsWith('1. '));
+  if (step === undefined) return [`${file}: the task has no step 1`];
+  return step.includes('no live lease line')
+    ? []
+    : [`${file}: step 1 does not stop a pass with no lease`];
+}
+
 function realRows(): ReadonlyMap<string, readonly string[]> {
   const parsed = parseTransitions(TABLES.map((file) => ({ file, text: read(file) }))).rows;
   return new Map(parsed.map((row) => [row.key, row.from]));
@@ -183,7 +211,7 @@ function problemsOf(
   });
 }
 
-describe('agent-director docs: unit tests generated from this BDD description: Given the route files, the markers file, the limits file and the inputs file of the process, When the agent-director code that mirrors them is compared with them, Then every switch line that the agent-director decides is in the inventory with the same words, no line of the inventory is stale, the marker prefixes come from the markers file, the limits file gives the watch limits and the inputs file names each input that the code requires', () => {
+describe('agent-director docs: unit tests generated from this BDD description: Given the route files, the markers file, the limits file and the inputs file of the process, When the agent-director code that mirrors them is compared with them, Then every switch line that the agent-director decides is in the inventory with the same words, no line of the inventory is stale, the marker prefixes come from the markers file, the limits file gives the watch limits, the inputs file names each input that the code requires, every row of the tables is named by a step, a swap names its row and its outcome, and a blocked end names its record', () => {
   for (const routeFile of ['by-state', 'in-plan-review', 'in-code-review', 'in-merge'] as const) {
     it(`[ADDOC-01-${routeFile}] each switch line of ${routeFile}.md is in the inventory with the same condition and the same file to read, in the same order`, () => {
       expect(problemsOf(routeFile, read(`${ROUTES}/${routeFile}.md`))).toStrictEqual([]);
@@ -366,5 +394,30 @@ describe('agent-director docs: unit tests generated from this BDD description: G
         '<do>\n\n- Work.\n\n</do>\n\n<do-not>\n\n- The outcome is `blocked`.\n\n</do-not>',
       ),
     ).toStrictEqual([]);
+  });
+
+  it('[ADDOC-10] every row of the real tables is named in backticks by a file under responsibilities, routes, tasks or repository: the real tables pass, a row that no file names is named, and an empty table gives no problem', () => {
+    const texts = stepsFiles().map((file) => read(file));
+    const keys = [...realRows().keys()];
+    expect(keys.length).toBeGreaterThan(40);
+    expect(unnamedRows(keys, texts)).toStrictEqual([]);
+    expect(unnamedRows([...keys, 'x-row'], texts)).toStrictEqual(['x-row']);
+    expect(unnamedRows([], texts)).toStrictEqual([]);
+  });
+
+  it('[ADDOC-13] step 1 of each job task stops a pass whose order holds no lease of its job: the four real tasks pass, a step 1 without the words is named, and a task with no step 1 is named', () => {
+    const found = JOB_TASKS.flatMap((name) =>
+      leaseStepProblems(`${name}.md`, read(`ai-sdlc/tasks/${name}.md`)),
+    );
+    expect(found).toStrictEqual([]);
+    expect(
+      leaseStepProblems(
+        'x.md',
+        '<steps>\n\n1. When your prompt names no job order: stop.\n\n</steps>',
+      ),
+    ).toStrictEqual(['x.md: step 1 does not stop a pass with no lease']);
+    expect(leaseStepProblems('x.md', '<steps>\n\n</steps>')).toStrictEqual([
+      'x.md: the task has no step 1',
+    ]);
   });
 });
