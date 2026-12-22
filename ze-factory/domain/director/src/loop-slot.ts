@@ -15,6 +15,7 @@ import type { LoopContext, LoopMemory } from './loop-context.ts';
 import { recoveredClaimed } from '@better-effect/zf-claims';
 import { patchSlot } from '@better-effect/zf-state';
 import { rowFor } from './loop-telemetry.ts';
+import { STUCK_REASONS } from './watch.ts';
 import type { WatchMemory, StuckReason } from './watch.ts';
 import type { WatchOutcome } from './steps.ts';
 
@@ -27,15 +28,7 @@ const NOT_STUCK: readonly string[] = Object.freeze([
 ]);
 
 function stuckOf(cause: string): StuckReason | undefined {
-  const found = [
-    'hung-model',
-    'hung-tool',
-    'died',
-    'silent-run',
-    'active-run',
-    'unknown-state',
-  ].find((reason): reason is StuckReason => reason === cause && !NOT_STUCK.includes(cause));
-  return found;
+  return STUCK_REASONS.find((reason) => reason === cause && !NOT_STUCK.includes(cause));
 }
 
 function isoNoMs(time: number): string {

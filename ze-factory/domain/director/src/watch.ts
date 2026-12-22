@@ -12,13 +12,15 @@ export const PROVIDER_VERDICTS: readonly string[] = Object.freeze([
 ]);
 const MINUTE_MS = 60_000;
 
-export type StuckReason =
-  | 'hung-model'
-  | 'hung-tool'
-  | 'died'
-  | 'silent-run'
-  | 'active-run'
-  | 'unknown-state';
+export const STUCK_REASONS = Object.freeze([
+  'hung-model',
+  'hung-tool',
+  'died',
+  'silent-run',
+  'active-run',
+  'unknown-state',
+] as const);
+export type StuckReason = (typeof STUCK_REASONS)[number];
 export type AgentView =
   | { readonly kind: 'agent'; readonly status: AgentStatus }
   | { readonly kind: 'gone' }

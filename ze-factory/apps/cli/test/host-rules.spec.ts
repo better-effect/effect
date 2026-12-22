@@ -25,6 +25,7 @@ function rulesOfHost(): readonly string[] {
     command: herdrHost.defaultCommand,
     exec: scripted.exec,
     harnessOf: KNOWN_PROGRAMS,
+    instance: 'test-instance',
   }).workerRules;
 }
 

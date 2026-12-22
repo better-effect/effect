@@ -58,6 +58,7 @@ describe('herdr-core as a session host: unit tests generated from this BDD descr
       command: ['hc'],
       exec: scripted.exec,
       harnessOf: KNOWN_PROGRAMS,
+      instance: 'test-instance',
     });
     expect(port.name).toBe(HERDR_NAME);
     expect(port.workerRules).toStrictEqual(HERDR_WORKER_RULES);

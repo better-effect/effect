@@ -22,6 +22,7 @@ import {
   sortRef,
   startLine,
   stopOrderIn,
+  stopOrderOf,
   traceText,
 } from '../src/markers.ts';
 import type { ParsedMarker } from '../src/markers.ts';
@@ -245,6 +246,32 @@ describe('markers: unit tests generated from this BDD description: Given marker 
     expect(stopOrderIn('STOP CONTRIBUTE mbp', 'mb')).toBeUndefined();
     expect(stopOrderIn('STOP CONTRIBUTE', 'mb')).toBe('STOP CONTRIBUTE');
     expect(stopOrderIn('please STOP CONTRIBUTE', 'mb')).toBeUndefined();
+  });
+
+  it('[ADMK-50] stopOrderOf gives the first stop order of the trusted comments, oldest first, for the prefix or for all (valid)', () => {
+    const comments = [
+      { body: 'hello', trusted: true },
+      { body: 'STOP CONTRIBUTE other', trusted: true },
+      { body: 'note\nSTOP CONTRIBUTE mbp\n', trusted: true },
+      { body: 'STOP CONTRIBUTE', trusted: true },
+    ];
+    expect(stopOrderOf(comments, 'mbp')).toBe('STOP CONTRIBUTE mbp');
+    expect(stopOrderOf(comments.slice(3), 'mbp')).toBe('STOP CONTRIBUTE');
+  });
+
+  it('[ADMK-51] stopOrderOf ignores a stop order of an untrusted comment, even when a trusted one follows (invalid)', () => {
+    const comments = [
+      { body: 'STOP CONTRIBUTE', trusted: false },
+      { body: 'STOP CONTRIBUTE mbp', trusted: true },
+    ];
+    expect(stopOrderOf(comments.slice(0, 1), 'mbp')).toBeUndefined();
+    expect(stopOrderOf(comments, 'mbp')).toBe('STOP CONTRIBUTE mbp');
+  });
+
+  it('[ADMK-52] stopOrderOf gives undefined for no comment, for a prefix that does not match and for a stop word inside a sentence (exceptional)', () => {
+    expect(stopOrderOf([], 'mbp')).toBeUndefined();
+    expect(stopOrderOf([{ body: 'STOP CONTRIBUTE mbp', trusted: true }], 'mb')).toBeUndefined();
+    expect(stopOrderOf([{ body: 'please STOP CONTRIBUTE', trusted: true }], 'mbp')).toBeUndefined();
   });
 
   it('[ADMK-10] only the first line counts, so a field on a second line is ignored', () => {

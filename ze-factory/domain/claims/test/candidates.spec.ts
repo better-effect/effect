@@ -123,6 +123,35 @@ describe('candidates: unit tests generated from this BDD description: Given the 
     expect(r.memory.idleSeen.has('mbp-worker-2')).toBe(true);
   });
 
+  it('[ADCA-90] every tick lists the resumed slots, and no slot is resumed yet, for a claim, an idle slot and a hold (valid)', async () => {
+    const claimed = await tick(candidateRig({ numbers: [7], issues: [redIssue(7)] }));
+    expect(claimed.claimed).toHaveLength(1);
+    expect(claimed.resumed).toStrictEqual([]);
+    const idle = await tick(candidateRig({ issues: [redIssue(7, ['stage:red', 'wait:owner'])] }));
+    expect(idle.resumed).toStrictEqual([]);
+    const hold = { at: '2026-12-18T09:00:00Z', by: 'stop-file' as const };
+    const held = await tick(candidateRig({ state: sampleState({ hold, slots: [sampleSlot()] }) }));
+    expect(held.resumed).toStrictEqual([]);
+  });
+
+  it('[ADCA-91] a keepGoing check that says no changes nothing yet: the tick equals the tick without it (invalid, exceptional)', async () => {
+    const plain = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
+    const asked = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)] });
+    let calls = 0;
+    const withCheck = await claimForFreeSlots(asked.ports, {
+      now: asked.clock.now(),
+      exclude: [],
+      keepGoing: () => {
+        calls += 1;
+        return false;
+      },
+    })({});
+    const without = await tick(plain);
+    expect(withCheck.kind).toBe('ok');
+    expect(withCheck.kind === 'ok' ? withCheck.value : undefined).toStrictEqual(without);
+    expect(calls).toBe(0);
+  });
+
   it('[ADCA-04] the --first issues come before the order of the tool', async () => {
     const r = candidateRig({ numbers: [7, 8], issues: [redIssue(7), redIssue(8)], first: [8] });
     const result = await tick(r);

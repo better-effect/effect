@@ -103,7 +103,7 @@ function claimOnce(...claims: readonly Claimed[]): Steps['claimForFreeSlots'] {
   return () => {
     const claimed = given ? [] : claims;
     given = true;
-    return done({ claimed, idle: [], boardFailure: undefined, fatal: undefined });
+    return done({ claimed, idle: [], resumed: [], boardFailure: undefined, fatal: undefined });
   };
 }
 
@@ -587,7 +587,13 @@ describe('loop: unit tests generated from this BDD description: Given slots and 
         }),
       claimForFreeSlots: (input) => {
         excluded.push(input.exclude);
-        return done({ claimed: [], idle: [], boardFailure: undefined, fatal: undefined });
+        return done({
+          claimed: [],
+          idle: [],
+          resumed: [],
+          boardFailure: undefined,
+          fatal: undefined,
+        });
       },
     });
     const driven = drive(parts);

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from '@rstest/core';
 import { fakeHarness } from '@better-effect/zf-harness-contract/testkit';
 import type { HarnessFactory } from '@better-effect/zf-harness-contract';
@@ -5,6 +6,7 @@ import {
   CheckFailed,
   Declined,
   DirectorRunning,
+  instanceIDOf,
   StateError,
   UsageError,
 } from '@better-effect/zf-model';
@@ -16,6 +18,7 @@ import {
   boardInputOf,
   ContributeExit,
   gitInputOf,
+  hostInputOf,
   lineOf,
   NO_SCRATCH,
   phaseOne,
@@ -218,5 +221,18 @@ describe('main wiring of the trusted logins: unit tests generated from this BDD 
       env: base,
       network: { kind: 'repository', repository: 'octo/repo' },
     });
+  });
+
+  it('[ZFC-13] the host input carries the instance of the home, the same for a relative and an absolute spelling (valid, exceptional)', () => {
+    const parts = { command: ['hc'], exec: REAL_EXEC, harnessOf: () => undefined };
+    const absolute = hostInputOf(parts, '/home/octo/.agent-director');
+    expect(absolute).toStrictEqual({
+      ...parts,
+      instance: instanceIDOf('/home/octo/.agent-director'),
+    });
+    expect(hostInputOf(parts, 'state/home').instance).toBe(
+      instanceIDOf(path.resolve('state/home')),
+    );
+    expect(hostInputOf(parts, '/data/other').instance).not.toBe(absolute.instance);
   });
 });
