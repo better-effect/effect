@@ -40,7 +40,7 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
       gate: 'frozen-paths',
       findings: [
         {
-          what: `GREEN changed frozen paths in its own commits since the RED commit fffffff: ${SPEC}. Undo each change that your own commits made to them, and keep every line that came from main. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
+          what: `GREEN changed frozen paths in commits since the RED commit fffffff: ${SPEC} (1111111). The short shas are the commits that changed each path. Undo each change that your own commits made to them, and keep every line that came from main. A commit that another person made is not yours to undo: end with blocked and name it in the question. When a test is wrong, dispute it (ai-sdlc/responsibilities/green/dispute-a-frozen-test.md) and do not edit it.`,
           logs: [],
           exit: undefined,
         },
@@ -211,5 +211,29 @@ describe('the frozen-paths gate: unit tests generated from this BDD description:
     const long = await gate(frozenRun({ commitLists: { [OWN]: many, [ALL]: many } }));
     expect(long.result.kind).toBe('failed');
     expect(long.result.kind === 'failed' ? long.result.cause : '').toContain('frozen-paths');
+  });
+
+  it('[GFP-12] the follow-up names the short sha of each commit that changed a frozen path, for own commits and for a merge resolved by hand, so a commit of another person is seen (invalid)', async () => {
+    const second = '7'.repeat(40);
+    const own = await gate(
+      frozenRun({
+        commitLists: { [OWN]: [OWN_COMMIT, second], [ALL]: [OWN_COMMIT, second] },
+        changedBy: {
+          [`${OWN_COMMIT}^..${OWN_COMMIT}`]: [SPEC],
+          [`${second}^..${second}`]: [SPEC, 'src/a.ts'],
+        },
+      }),
+    );
+    expect(whyOf(own.result)).toContain(`${SPEC} (1111111, 7777777)`);
+    const hand = await gate(
+      frozenRun(
+        mergeGit({
+          mergeChecks: { [`${FIRST_PARENT}|${SECOND_PARENT}`]: { kind: 'clean', tree: HAND_TREE } },
+          changedBy: { [`${HAND_TREE}..${MERGE}`]: [SPEC] },
+        }),
+      ),
+    );
+    expect(whyOf(hand.result)).toContain(`${SPEC} (2222222)`);
+    expect(whyOf(hand.result)).toContain('A commit that another person made is not yours to undo');
   });
 });

@@ -22,6 +22,7 @@ import {
 import type { Failure, ReportOptions } from './support/gate-logs.ts';
 import { rstestFixture } from './support/rstest-fixtures.ts';
 import { OUTSIDE_EXIT } from '../src/gate-findings.ts';
+import { RED_FLAG_HINT } from '../src/gate-affected.ts';
 
 const FAILED_AFFECTED = GOOD_PREFLIGHT.replace('affected  2.0s  ok', 'affected  2.0s  FAIL');
 const RSTEST = '/work/effect/node_modules/@rstest/core/bin/rstest.js';
@@ -331,5 +332,22 @@ describe('the red check of the group affected: unit tests generated from this BD
     const flood = await gate(redRun(taskOf('tools:test', [stub(RED_SPEC), ...many]), 0));
     expect(flood.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
     expect(rerunsOf(flood)).toHaveLength(0);
+  });
+
+  it('[GRC-22] a RED run whose flag is false and whose failing spec is in the diff gets the hint to set expectedRedFailures, and no environment exit (invalid, valid)', async () => {
+    const log = taskOf('tools:test', [assertion(RED_SPEC)]);
+    const base = redRun(log, 1, RED_SPEC);
+    const withFlag = await gate({ ...base, input: { state: 'red', expectedRedFailures: false } });
+    expect(withFlag.result).toMatchObject({ kind: 'follow-up', gate: 'preflight' });
+    expect(whyOf(withFlag.result)).toContain(RED_FLAG_HINT);
+    expect(JSON.stringify(withFlag.result)).not.toContain(OUTSIDE_EXIT);
+    const foreign = await gate({
+      ...redRun(taskOf('tools:test', [assertion(OUTSIDE_SPEC)]), 1),
+      input: { state: 'red', expectedRedFailures: false },
+    });
+    expect(whyOf(foreign.result)).not.toContain(RED_FLAG_HINT);
+    const green = await gate(greenRun(taskOf('tools:test', [assertion(RED_SPEC)]), 1, RED_SPEC));
+    expect(whyOf(green.result)).not.toContain(RED_FLAG_HINT);
+    expect(JSON.stringify(green.result)).not.toContain(OUTSIDE_EXIT);
   });
 });

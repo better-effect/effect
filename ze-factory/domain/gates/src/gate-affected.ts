@@ -253,6 +253,33 @@ function rerunOutside(g: Gate, outside: readonly SpecFailure[], graphRead: boole
   });
 }
 
+export const RED_FLAG_HINT =
+  'Set `expectedRedFailures` to true in the result when these failures are your RED cases.';
+
+function inDiff(g: Gate, specs: readonly SpecFailure[]): Op<number> {
+  return op('gate-specs-in-diff')(async (ctx) => {
+    if (specs.length === 0) return 0;
+    const changed = await ctx.use(changedFilesOf(g));
+    if (changed === undefined) return 0;
+    return specs.filter((spec) => spec.repoPath !== undefined && changed.has(spec.repoPath)).length;
+  });
+}
+
+function problemOf(
+  g: Gate,
+  found: { readonly why: string; readonly still: readonly SpecFailure[]; readonly clean: boolean },
+): Op<AffectedProblem> {
+  return op('gate-affected-problem-of')(async (ctx) => {
+    const own = await ctx.use(inDiff(g, found.still));
+    const hint = g.i.state === 'red' && !g.i.expectedRedFailures && own > 0;
+    return {
+      kind: 'problem',
+      why: hint ? `${found.why}. ${RED_FLAG_HINT}` : found.why,
+      outsideOnly: found.clean && own === 0,
+    };
+  });
+}
+
 export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
   return op('gate-affected-problem')(async (ctx) => {
     const log = await ctx.use(affectedLogOf(g, ran));
@@ -282,6 +309,8 @@ export function affectedProblem(g: Gate, ran: Ran): Op<AffectedProblem> {
       expectedRed,
     });
     if (why === undefined) return noneOf(red, notes);
-    return { kind: 'problem', why, outsideOnly: others.length === 0 && loads.length === 0 };
+    return ctx.use(
+      problemOf(g, { why, still: rerun.still, clean: others.length + loads.length === 0 }),
+    );
   });
 }

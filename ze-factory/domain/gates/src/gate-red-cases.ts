@@ -39,7 +39,15 @@ export function redCaseOf(
   if (failed.title === undefined) {
     return stubCase(failed, at.spec, at.place) ? 'red' : 'load-error';
   }
-  return main.includes(caseKeyOf(failed.title)) ? 'old-case' : 'red';
+  return onMain(main, caseKeyOf(failed.title)) ? 'old-case' : 'red';
+}
+
+const QUOTES: readonly string[] = Object.freeze(["'", '"', '`']);
+
+export function onMain(main: string, key: string): boolean {
+  if (main.includes(key)) return true;
+  if (key.startsWith('[')) return false;
+  return QUOTES.some((quote) => main.includes(key.replaceAll(quote, `\\${quote}`)));
 }
 
 export function valueCase(failed: FailedCase): boolean {

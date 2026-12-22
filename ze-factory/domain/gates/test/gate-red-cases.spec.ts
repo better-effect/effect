@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { caseKeyOf } from '../src/gate-red-cases.ts';
+import { caseKeyOf, onMain } from '../src/gate-red-cases.ts';
 import { GOOD_PREFLIGHT, gate } from './support/gate-bench.ts';
 import type { Setup } from './support/gate-bench.ts';
 import {
@@ -212,5 +212,16 @@ describe('the RED cases of the group affected: unit tests generated from this BD
     expect(caseKeyOf('suite > [ABC-12] does a thing (valid)')).toBe('[ABC-12]');
     expect(caseKeyOf('suite > inner > does a thing')).toBe('does a thing');
     expect(caseKeyOf('plain')).toBe('plain');
+  });
+
+  it('[GRK-15] a title with no id is found on origin/main in the raw form and in each escaped form of a quote, and an id is found only by its id (valid, invalid, exceptional)', () => {
+    const main =
+      "it('does a \\'quoted\\' thing', () => {});\nit(\"says \\\"hi\\\"\", () => {});\nit('[ABC-12] x', () => {});";
+    expect(onMain(main, "does a 'quoted' thing")).toBe(true);
+    expect(onMain(main, 'says "hi"')).toBe(true);
+    expect(onMain(main, 'does a thing')).toBe(false);
+    expect(onMain(main, '[ABC-12]')).toBe(true);
+    expect(onMain(main, '[ABC-13]')).toBe(false);
+    expect(onMain('plain text', "it's")).toBe(false);
   });
 });
