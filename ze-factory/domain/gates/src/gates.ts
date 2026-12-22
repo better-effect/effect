@@ -5,6 +5,7 @@ import type { Command, Environment, StateError } from '@better-effect/zf-model';
 import type { GitPort } from '@better-effect/zf-ports';
 import { cachedStep } from './gate-cache.ts';
 import { faultOf, missingToolFault, nxFailedIn, toolFault, verdictLess } from './gate-fault.ts';
+import { hasCommits, remoteMoved } from './gate-remote.ts';
 import { mainCloneCommandOf } from './main-clone-command.ts';
 import {
   RED_LINT_TYPES_COMMAND,
@@ -32,51 +33,6 @@ function cleanTree(g: Gate): Op<Step> {
     return status.value.length === 0
       ? { kind: 'ok' }
       : followUp('clean-tree', `uncommitted files: ${status.value.join(', ')}`);
-  });
-}
-
-function hasCommits(g: Gate): Op<Step> {
-  return op('gate-has-commits')(async (ctx) => {
-    const { git } = g.d;
-    const count = await ctx.use(attempt(git.countCommits(g.i.worktree, 'origin/main..HEAD')));
-    const remote = await ctx.use(attempt(git.remoteHead(`issue-${String(g.i.issue)}`)));
-    const head = await ctx.use(attempt(git.head(g.i.worktree)));
-    if (count.kind === 'failed' || remote.kind === 'failed' || head.kind === 'failed') {
-      return failed('git: the commits of the branch cannot be read');
-    }
-    const behind = remote.value !== undefined && remote.value !== head.value;
-    return count.value > 0 || behind ? { kind: 'ok' } : { kind: 'nothing-to-push' };
-  });
-}
-
-function remoteMoved(g: Gate): Op<Step> {
-  return op('gate-remote-moved')(async (ctx) => {
-    const { git } = g.d;
-    const branch = `issue-${String(g.i.issue)}`;
-    const remote = await ctx.use(attempt(git.remoteHead(branch)));
-    if (remote.kind === 'failed') return failed(`git: ${remote.error.message}`);
-    if (remote.value === undefined) return { kind: 'ok' };
-    const fetched = await ctx.use(attempt(git.fetch()));
-    if (fetched.kind === 'failed') return failed(`git fetch: ${fetched.error.message}`);
-    const ran = await ctx.use(
-      runOf(
-        g,
-        'remote-moved',
-        ['git', 'rev-list', '--no-merges', `HEAD..origin/${branch}`, '--not', 'origin/main'],
-        { heavy: false },
-      ),
-    );
-    const foreign = ran.stdout.split(/\r?\n/u).filter((line) => line.trim() !== '');
-    if (ran.code === 0 && foreign.length > 0)
-      return failed(`foreign-commits: ${foreign.join(' ')}`);
-    const moved = await ctx.use(attempt(git.countCommits(g.i.worktree, `HEAD..origin/${branch}`)));
-    if (moved.kind === 'failed' || moved.value === 0) return { kind: 'ok' };
-    const merged = await ctx.use(attempt(git.merge(g.i.worktree, `origin/${branch}`, 'no-edit')));
-    if (merged.kind === 'ok' && merged.value === 'merged') return { kind: 'ok' };
-    await ctx.use(attempt(git.abortMerge(g.i.worktree)));
-    return followUp('remote-moved', `the remote branch moved: merge origin/${branch} and resolve`, [
-      ran.log,
-    ]);
   });
 }
 

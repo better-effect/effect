@@ -7,6 +7,7 @@ import {
   fakeExec,
   fakeGit,
   fakeLog,
+  FAKE_SHA,
   SAMPLE_MAIN_CLONE,
   SAMPLE_REPOSITORY,
   SAMPLE_RUN_DIR,
@@ -185,4 +186,16 @@ export function gateNamesOf(made: Made): string[] {
 export async function storedGatesOf(made: Pick<Made, 'passes'>): Promise<GateName[]> {
   const read = await run(made.passes.read());
   return read.kind === 'ok' ? read.value.map((pass) => pass.gate) : [];
+}
+
+export const REMOTE_SHA = 'c'.repeat(40);
+
+export function movedBy(
+  ahead: number,
+  branch = 'issue-3570',
+): { readonly remote: Record<string, string>; readonly ranges: Record<string, number> } {
+  return {
+    remote: { [branch]: REMOTE_SHA },
+    ranges: { [`${SAMPLE_MAIN_CLONE} ${FAKE_SHA}..origin/${branch}`]: ahead },
+  };
 }

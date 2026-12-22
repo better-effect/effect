@@ -4,6 +4,7 @@ import { DEFAULT_FROZEN_PATHS, DEFAULT_PREFLIGHT, TrackerError } from '@better-e
 import { runGates, sessionPushCheck } from '../src/gates.ts';
 import {
   FAKE_SHA,
+  FAKE_TREE,
   fakeGit,
   SAMPLE_MAIN_CLONE,
   SAMPLE_REPOSITORY,
@@ -15,6 +16,7 @@ import {
   LINT_FILE,
   WORKTREE,
   gate,
+  movedBy,
   setup,
 } from './support/gate-bench.ts';
 import {
@@ -100,27 +102,56 @@ describe('gates: unit tests generated from this BDD description: Given a worktre
     expect(result.kind).toBe('pass');
   });
 
-  it('[GAT-05] fails with foreign-commits when other people pushed to the branch', async () => {
+  it('[GAT-05] commits of other people on the remote are named in the follow-up, and the run does not end (valid)', async () => {
     const { result } = await gate({
-      git: { remote: { 'issue-3570': 'c'.repeat(40) } },
-      rules: [{ match: ['git', 'rev-list'], output: { stdout: 'deadbeef\n' } }],
+      git: {
+        ...movedBy(2),
+        commitLists: {
+          [`${SAMPLE_MAIN_CLONE}|origin/issue-3570|${FAKE_SHA},origin/main|true`]: [
+            'deadbee'.padEnd(40, '0'),
+          ],
+        },
+      },
     });
-    expect(result).toMatchObject({ kind: 'failed' });
-    expect(result.kind === 'failed' ? result.cause : '').toContain('foreign-commits');
+    expect(result).toStrictEqual({
+      kind: 'follow-up',
+      gate: 'remote-moved',
+      why: `The branch issue-3570 moved on the remote by 2 commits since your head ${FAKE_SHA.slice(0, 7)}. 1 of them are commits of other people: deadbee. Keep their work. Run git -C ${WORKTREE} merge --no-edit origin/issue-3570, then write the result again.`,
+      logs: [],
+    });
   });
 
-  it('[GAT-06] aborts the merge and asks for a merge when the remote moved and conflicts', async () => {
+  it('[GAT-06] a remote that moved and conflicts is a follow-up that names the files, with no merge and no abort call in the worktree (invalid)', async () => {
     const { result, s } = await gate({
-      git: { remote: { 'issue-3570': 'c'.repeat(40) }, merge: 'conflict' },
+      git: {
+        ...movedBy(1),
+        mergeChecks: {
+          [`${FAKE_SHA}|origin/issue-3570`]: {
+            kind: 'conflict',
+            tree: FAKE_TREE,
+            files: ['a.ts', 'b.ts'],
+          },
+        },
+      },
     });
-    expect(result).toMatchObject({ kind: 'follow-up', gate: 'remote-moved' });
-    expect(s.git.calls.map((call) => call.method)).toContain('abortMerge');
+    expect(result).toStrictEqual({
+      kind: 'follow-up',
+      gate: 'remote-moved',
+      why: `The branch issue-3570 moved on the remote by 1 commit since your head ${FAKE_SHA.slice(0, 7)}. The merge conflicts in: a.ts, b.ts. Merge it in your worktree and resolve each file.`,
+      logs: [],
+    });
+    const methods = s.git.calls.map((call) => call.method);
+    expect(methods).not.toContain('merge');
+    expect(methods).not.toContain('abortMerge');
   });
 
-  it('[GAT-07] merges the remote and goes on when the merge is clean', async () => {
-    const { result, s } = await gate({ git: { remote: { 'issue-3570': 'c'.repeat(40) } } });
-    expect(result.kind).toBe('pass');
-    expect(s.git.calls.map((call) => call.method)).toContain('merge');
+  it('[GAT-07] a remote that moved with a clean merge is a follow-up that tells the model to merge, and the runner makes no commit (valid)', async () => {
+    const { result, s } = await gate({ git: movedBy(1) });
+    expect(result).toMatchObject({ kind: 'follow-up', gate: 'remote-moved' });
+    const methods = s.git.calls.map((call) => call.method);
+    expect(methods).not.toContain('merge');
+    expect(methods).not.toContain('abortMerge');
+    expect(methods).toContain('mergeCheck');
   });
 
   it('[GAT-08] returns a follow-up with the group log file when a preflight group fails', async () => {

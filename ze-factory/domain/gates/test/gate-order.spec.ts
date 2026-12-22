@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
 import { SAMPLE_RUN_DIR } from '@better-effect/zf-testkit';
 import { gatesOf } from '../src/gate-parse.ts';
-import { GOOD_PREFLIGHT, gate, gateNamesOf } from './support/gate-bench.ts';
+import { GOOD_PREFLIGHT, gate, gateNamesOf, movedBy } from './support/gate-bench.ts';
 import { AFFECTED_FILE, rerunRule, slowLog } from './support/gate-logs.ts';
 
 const RED = {
@@ -96,19 +96,15 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     });
   });
 
-  it('[GAT-35] each command of a gate says by a flag whether it is heavy: the clean room, the vocabulary, the preflight and the lint of the types are heavy, and the git rev-list and the red scope are not (valid)', async () => {
-    const red = await gate({
-      input: RED,
-      git: { remote: { 'issue-3570': 'c'.repeat(40) } },
-      rules: [{ match: ['git', 'rev-list'], output: { stdout: '' } }],
-    });
+  it('[GAT-35] each command of a gate says by a flag whether it is heavy: the clean room, the vocabulary, the preflight and the lint of the types are heavy, the red scope is not, and no gate runs git rev-list through the exec (valid)', async () => {
+    const red = await gate({ input: RED, git: movedBy(0) });
     expect(red.result.kind).toBe('pass');
     const flags = red.s.exec.calls.map((call) => [
       /gate-\d+-(.+)\.log$/u.exec(call.logFile ?? '')?.[1],
       call.heavy,
     ]);
+    expect(red.s.exec.calls.some((call) => call.command === 'git')).toBe(false);
     expect(flags).toStrictEqual([
-      ['remote-moved', false],
       ['red-scope', false],
       ['clean-room', true],
       ['vocabulary', true],
@@ -131,11 +127,7 @@ describe('gate order: unit tests generated from this BDD description: Given the 
     expect(s.exec.calls.filter((call) => call.heavy === undefined)).toStrictEqual([]);
   });
   it('[GAT-37] each command of a gate carries the name of its gate, and the rerun of the specs that timed out carries the name preflight (valid)', async () => {
-    const red = await gate({
-      input: RED,
-      git: { remote: { 'issue-3570': 'c'.repeat(40) } },
-      rules: [{ match: ['git', 'rev-list'], output: { stdout: '' } }],
-    });
+    const red = await gate({ input: RED, git: movedBy(0) });
     const names = red.s.exec.calls
       .filter((call) => call.heavy === true)
       .map((call) => [/gate-\d+-(.+)\.log$/u.exec(call.logFile ?? '')?.[1], call.gate]);
