@@ -1,4 +1,21 @@
 export { BenchError } from './errors.ts';
+export {
+  EXIT_NOISY,
+  EXIT_OVER,
+  EXIT_PASS,
+  EXIT_USAGE,
+  IO_FILE_BYTES,
+  IO_LIMIT,
+  IO_READS,
+  IO_SAMPLES,
+  LOOP_LIMIT,
+  LOOP_OPS,
+  LOOP_SAMPLES,
+  MAX_RERUNS,
+  PAIRS,
+  SPREAD_LIMIT,
+  TINY_VALUE,
+} from './model.ts';
 export type {
   CoreOp,
   CoreRuntime,

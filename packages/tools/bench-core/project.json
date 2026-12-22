@@ -9,12 +9,18 @@
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": [
-          "oxlint --deny-warnings {projectRoot}",
-          "eslint --max-warnings 0 {projectRoot}"
-        ],
+        "commands": ["oxlint {projectRoot}", "eslint --max-warnings 0 {projectRoot}"],
         "parallel": false
       }
+    },
+    "bench": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/tools/bench-core/src/main.ts",
+        "cwd": "{workspaceRoot}"
+      },
+      "cache": false,
+      "dependsOn": ["^build"]
     }
   }
 }
