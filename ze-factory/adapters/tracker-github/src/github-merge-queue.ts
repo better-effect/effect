@@ -14,6 +14,12 @@ const TIME_TEXT: Readonly<RegExp> = Object.freeze(/^[0-9TZ:.+-]+$/u);
 const ENQUEUE_MUTATION =
   'mutation($id:ID!,$sha:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$sha}){mergeQueueEntry{state}}}';
 
+function groupJq(pr: number, removedAt: string): string {
+  const pick = `select((.head_branch // "") | test("^gh-readonly-queue/.+/pr-${String(pr)}-")) | select(.created_at <= "${removedAt}")`;
+  const shape = '{name: (.name // ""), conclusion: (.conclusion // "pending"), runId: .id}';
+  return `[.workflow_runs[] | ${pick}] | (max_by(.created_at) | .head_branch) as $newest | limit(${String(GROUP_RUN_LIMIT)}; .[] | select(.head_branch == $newest) | ${shape})`;
+}
+
 export function githubMergeQueue(context: GhContext): MergeQueuePort {
   const { repository } = context;
   const { api, owner, name, read, call, decoded, rows, headOf } = ghTools(context);
@@ -48,7 +54,7 @@ export function githubMergeQueue(context: GhContext): MergeQueuePort {
               'api',
               `${api}/actions/runs?event=merge_group&per_page=100`,
               '--jq',
-              `limit(${String(GROUP_RUN_LIMIT)}; .workflow_runs[] | select((.head_branch // "") | test("^gh-readonly-queue/.+/pr-${String(pr)}-")) | select(.created_at <= "${removedAt}") | {name: (.name // ""), conclusion: (.conclusion // "pending"), runId: .id})`,
+              groupJq(pr, removedAt),
             ],
             (lines) => decodeAll(lines, toGroupRun),
           ),

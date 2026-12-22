@@ -304,7 +304,7 @@ describe('github tracker modules: unit tests generated from this BDD description
     ]);
   });
 
-  it('[ADTG-08] groupRuns reads the merge-group runs of the PR with one bounded api call and decodes each row (valid)', async () => {
+  it('[ADTG-08B] groupRuns reads the merge-group runs of the PR with one bounded api call, keeps the runs of the newest queue branch before the removal, and decodes each row (valid)', async () => {
     const rows = [
       JSON.stringify({ name: 'CI', conclusion: 'failure', runId: 501 }),
       JSON.stringify({ name: 'lint', conclusion: 'pending', runId: 502 }),
@@ -323,6 +323,8 @@ describe('github tracker modules: unit tests generated from this BDD description
     const jq = seen[0]?.args[3] ?? '';
     expect(jq).toContain('limit(50;');
     expect(jq).toContain('pr-9-');
+    expect(jq).toContain('(max_by(.created_at) | .head_branch) as $newest');
+    expect(jq).toContain('select(.head_branch == $newest)');
     expect(jq).toContain(`.created_at <= "${removed}"`);
   });
 
