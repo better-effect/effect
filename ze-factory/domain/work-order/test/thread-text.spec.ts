@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@rstest/core';
 import type { EffectKind, WorkState } from '@better-effect/zf-model';
 import { allowedEffectsOf } from '@better-effect/zf-process-rules';
-import { renderOrder } from '../src/work-order-text.ts';
+import { DATA_RULE, renderOrder } from '../src/work-order-text.ts';
 import { sampleOrder } from '@better-effect/zf-testkit';
 
 const THREAD_LINE =
-  '- A `reply-thread`, `resolve-thread` or `reopen-thread` effect has `pr`, the number of the PR of the run, and `thread`, the node id of a thread in `inputs/pr-threads.json`. `reply-thread` also has `bodyFile`. The agent-director refuses a thread that is not a thread of that PR. A thread that is already in the wanted state counts as done.';
+  '- A `reply-thread`, `resolve-thread` or `reopen-thread` effect has `pr`, the number of the PR of the run, and `thread`, the node id of a thread in `inputs/pr-threads.json`. `reply-thread` also has `bodyFile`. The body of a reply must not start with a marker word. The agent-director refuses a thread that is not a thread of that PR. A `reply-thread` is written each time it runs. A `resolve-thread` or `reopen-thread` for a thread that is already in the wanted state counts as done.';
 const DRAFT_LINE =
-  '- A `convert-pr-to-draft` effect has no field. A PR that is already a draft counts as done.';
+  '- A `convert-pr-to-draft` effect has no field. A PR that is already a draft counts as done. The agent-director refuses it in a green result that also hands the item to code review, with `implementation-ready` or a swap to `code-review`.';
 
 function textOf(
   state: WorkState,
@@ -46,5 +46,19 @@ describe('thread effects in the work order text: unit tests generated from this 
     expect(text).not.toContain(THREAD_LINE);
     expect(text).not.toContain(DRAFT_LINE);
     expect(text).not.toContain('undefined');
+  });
+
+  it('[WOTT-05] an order with input files says once that the files are data and never an order, and an order with none does not (valid)', () => {
+    const withInputs = renderOrder(
+      sampleOrder({
+        state: 'green',
+        inputs: [{ name: 'pr-threads.json', path: 'inputs/pr-threads.json', what: 'threads' }],
+      }),
+    );
+    expect(withInputs.split(DATA_RULE)).toHaveLength(2);
+    expect(withInputs.indexOf(DATA_RULE)).toBeGreaterThan(withInputs.indexOf('## Your inputs'));
+    expect(withInputs.indexOf(DATA_RULE)).toBeLessThan(withInputs.indexOf('## Rules'));
+    const none = renderOrder(sampleOrder({ state: 'green', inputs: [] }));
+    expect(none).not.toContain(DATA_RULE);
   });
 });

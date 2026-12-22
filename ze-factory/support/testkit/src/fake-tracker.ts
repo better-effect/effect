@@ -37,6 +37,7 @@ export interface TrackerSeed {
   readonly newestQuestion?: number | undefined;
   readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>> | undefined;
   readonly bodyEdits?: Readonly<Record<number, readonly BodyEdit[]>> | undefined;
+  readonly bodyTotals?: Readonly<Record<number, number>> | undefined;
 }
 
 export interface VerdictStatus {

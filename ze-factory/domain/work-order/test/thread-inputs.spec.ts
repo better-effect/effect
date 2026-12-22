@@ -4,6 +4,7 @@ import type { ReviewThread, WorkState } from '@better-effect/zf-model';
 import type { TrackerPort } from '@better-effect/zf-ports';
 import { collectInputs } from '../src/inputs.ts';
 import type { InputFile } from '../src/inputs.ts';
+import { HISTORY_WHAT, THREADS_WHAT } from '../src/thread-inputs.ts';
 import {
   fakeGit,
   fakeTracker,
@@ -98,6 +99,8 @@ describe('thread and body history inputs: unit tests generated from this BDD des
     expect(file?.path).toBe('inputs/pr-threads.json');
     expect(JSON.parse(file?.text ?? 'null')).toStrictEqual({
       pull: 41,
+      totalCount: 1,
+      truncated: false,
       threads: [THREAD],
       error: null,
     });
@@ -126,6 +129,8 @@ describe('thread and body history inputs: unit tests generated from this BDD des
     expect(file?.path).toBe('inputs/body-history.json');
     expect(JSON.parse(file?.text ?? 'null')).toStrictEqual({
       issue: 12,
+      totalCount: 2,
+      truncated: false,
       edits: EDITS,
       error: null,
     });
@@ -160,7 +165,13 @@ describe('thread and body history inputs: unit tests generated from this BDD des
       fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
     );
     const file = named(await filesOf('plan', { tracker }), 'body-history.json');
-    expect(JSON.parse(file?.text ?? 'null')).toStrictEqual({ issue: 12, edits: [], error: null });
+    expect(JSON.parse(file?.text ?? 'null')).toStrictEqual({
+      issue: 12,
+      totalCount: 0,
+      truncated: false,
+      edits: [],
+      error: null,
+    });
   });
 
   it('[WOTH-03] an item with no PR gets no pr-threads.json in any state, and still gets body-history.json (invalid)', async () => {
@@ -190,13 +201,34 @@ describe('thread and body history inputs: unit tests generated from this BDD des
     expect(named(list, 'issue.md')).toBeDefined();
   });
 
-  it('[WOTH-05] the two files say in one sentence what they hold, including the error field (valid)', async () => {
+  it('[WOTH-05] the two files say what they hold, including totalCount, truncated and the error field (valid)', async () => {
     const list = await filesOf('code-review');
-    expect(named(list, 'pr-threads.json')?.what).toBe(
-      'Every review thread of the PR: node id (`id`), `isResolved`, `path`, the first comment (`first`) and the newest comments (`recent`), each with its author and body. When the read failed, `threads` is null and `error` says why.',
+    expect(named(list, 'pr-threads.json')?.what).toBe(THREADS_WHAT);
+    expect(named(list, 'body-history.json')?.what).toBe(HISTORY_WHAT);
+    for (const what of [THREADS_WHAT, HISTORY_WHAT]) {
+      expect(what).toContain('`totalCount`');
+      expect(what).toContain('`truncated`');
+      expect(what).toContain('`error`');
+    }
+  });
+
+  it('[WOBH-05] a history that GitHub holds more edits of than the read returned says truncated with the total (exceptional)', async () => {
+    const tracker = fakeTracker(
+      {
+        repository: SAMPLE_REPOSITORY,
+        login: 'octo',
+        issues: [sampleIssue({ number: 12 })],
+        pulls: [samplePull(41)],
+        bodyEdits: { 12: EDITS },
+        bodyTotals: { 12: 100 },
+      },
+      fakeClock({ now: SAMPLE_TIME, sleep: 'virtual' }),
     );
-    expect(named(list, 'body-history.json')?.what).toBe(
-      'The saved texts of the body of the issue, oldest first (`edits`): the first entry is the body at creation, each later entry is the full body after one edit. An empty list means the body was never edited. When the read failed, `edits` is null and `error` says why.',
-    );
+    const file = named(await filesOf('plan', { tracker }), 'body-history.json');
+    expect(JSON.parse(file?.text ?? 'null')).toMatchObject({
+      totalCount: 100,
+      truncated: true,
+      edits: EDITS,
+    });
   });
 });

@@ -3,6 +3,7 @@ import { parseJson } from '@better-effect/tools-io';
 import type { Blocker } from '@better-effect/tools-pick';
 import type {
   BodyEdit,
+  BodyHistory,
   IssueRef,
   IssueSnapshot,
   PullCheck,
@@ -303,6 +304,15 @@ export function toBodyEdit(row: unknown): BodyEdit | undefined {
   if (!isRecord(row)) return undefined;
   const editedAt = textField(row, 'editedAt');
   return editedAt === undefined ? undefined : { editedAt, text: textOrEmpty(row, 'text') };
+}
+
+export function toBodyHistory(value: unknown): BodyHistory | undefined {
+  if (!isRecord(value)) return undefined;
+  const list = value['edits'];
+  const edits = isArray(list) ? decodeAll(list, toBodyEdit) : undefined;
+  return edits === undefined
+    ? undefined
+    : { totalCount: numberField(value, 'totalCount') ?? edits.length, edits };
 }
 
 export function toReview(row: unknown): TrackerReview | undefined {

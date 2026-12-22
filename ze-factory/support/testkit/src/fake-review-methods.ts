@@ -2,6 +2,7 @@ import { err, ok } from '@better-effect/kernel';
 import type { OpResult } from '@better-effect/kernel';
 import type {
   BodyEdit,
+  BodyHistory,
   IssueSnapshot,
   PullSnapshot,
   ReviewThread,
@@ -15,6 +16,7 @@ export interface ReviewSeed {
   readonly login: string;
   readonly reviewThreads?: Readonly<Record<number, readonly ReviewThread[]>> | undefined;
   readonly bodyEdits?: Readonly<Record<number, readonly BodyEdit[]>> | undefined;
+  readonly bodyTotals?: Readonly<Record<number, number>> | undefined;
 }
 
 export type ReviewMethods = Pick<
@@ -28,6 +30,11 @@ export type ReviewMethods = Pick<
 >;
 
 const RECENT_LIMIT = 20;
+
+function historyOf(seed: ReviewSeed, n: number): BodyHistory {
+  const edits = seed.bodyEdits?.[n] ?? [];
+  return { totalCount: seed.bodyTotals?.[n] ?? edits.length, edits };
+}
 
 export interface ReviewFake {
   readonly methods: ReviewMethods;
@@ -103,7 +110,7 @@ export function fakeReviewMethods(
       }),
     bodyHistory: (n) =>
       b.invoke('bodyHistory', [n], () =>
-        issues.has(n) ? ok(seed.bodyEdits?.[n] ?? []) : err(missing(`issue ${String(n)}`, false)),
+        issues.has(n) ? ok(historyOf(seed, n)) : err(missing(`issue ${String(n)}`, false)),
       ),
   };
   return {

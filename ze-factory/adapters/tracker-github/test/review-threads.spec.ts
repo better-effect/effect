@@ -53,9 +53,9 @@ const THREADS_QUERY =
 const THREADS_FILTER =
   '.data.repository.pullRequest.reviewThreads.nodes[]|{id,isResolved,path,first:(.first.nodes[0]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}),recent:[.recent.nodes[]|{author:(.author.login // ""),body:(.body // ""),createdAt:(.createdAt // "")}]}';
 const HISTORY_QUERY =
-  'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){userContentEdits(last:100){nodes{editedAt diff}}}}}';
+  'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){newest:userContentEdits(first:30){totalCount nodes{id editedAt diff}} oldest:userContentEdits(last:1){nodes{id editedAt diff}}}}}';
 const HISTORY_FILTER =
-  '(.data.repository.issue.userContentEdits.nodes // []) | sort_by(.editedAt) | .[] | {editedAt, text: (.diff // "")}';
+  '.data.repository.issue | {totalCount: (.newest.totalCount // 0), edits: (((.newest.nodes // []) + (.oldest.nodes // [])) | unique_by(.id) | sort_by(.editedAt) | map({editedAt, text: (.diff // "")}))}';
 
 const ROW = {
   id: THREAD,
@@ -163,16 +163,17 @@ describe('github review thread calls: unit tests generated from this BDD descrip
     ]);
   });
 
-  it('[ADTH-05] bodyHistory sends the userContentEdits query of the issue and decodes the edits, oldest first (valid)', async () => {
-    const edits = [
-      { editedAt: '2026-12-01T10:00:00Z', text: 'first body' },
-      { editedAt: '2026-12-02T10:00:00Z', text: 'second body' },
-    ];
-    const { run, seen } = scripted([
-      ['graphql', `${edits.map((edit) => JSON.stringify(edit)).join('\n')}\n`],
-    ]);
+  it('[ADTH-05] bodyHistory sends the query for the newest 30 edits and the oldest one of the issue and decodes the total and the edits, oldest first (valid)', async () => {
+    const history = {
+      totalCount: 45,
+      edits: [
+        { editedAt: '2026-12-01T10:00:00Z', text: 'first body' },
+        { editedAt: '2026-12-02T10:00:00Z', text: 'second body' },
+      ],
+    };
+    const { run, seen } = scripted([['graphql', `${JSON.stringify(history)}\n`]]);
     expect(await settled(githubIssues(context(run)).bodyHistory(7))).toBe(
-      `ok:${JSON.stringify(edits)}`,
+      `ok:${JSON.stringify(history)}`,
     );
     expect(seen).toStrictEqual([
       {
@@ -196,8 +197,11 @@ describe('github review thread calls: unit tests generated from this BDD descrip
   });
 
   it('[ADTH-06] an issue body with no edit gives an empty history, and a PR with no thread gives an empty list (valid)', async () => {
+    const empty = scripted([['graphql', '{"totalCount":0,"edits":[]}\n']]);
+    expect(await settled(githubIssues(context(empty.run)).bodyHistory(7))).toBe(
+      'ok:{"totalCount":0,"edits":[]}',
+    );
     const { run } = scripted([]);
-    expect(await settled(githubIssues(context(run)).bodyHistory(7))).toBe('ok:[]');
     expect(await settled(githubPullRequests(context(run)).reviewThreads(9))).toBe('ok:[]');
   });
 
@@ -206,7 +210,9 @@ describe('github review thread calls: unit tests generated from this BDD descrip
     expect(await settled(githubPullRequests(context(badThread.run)).reviewThreads(9))).toBe(
       'failure:unrecognized:unreadable gh output: review threads',
     );
-    const badEdit = scripted([['graphql', `${JSON.stringify({ text: 'x' })}\n`]]);
+    const badEdit = scripted([
+      ['graphql', `${JSON.stringify({ totalCount: 1, edits: [{ text: 'x' }] })}\n`],
+    ]);
     expect(await settled(githubIssues(context(badEdit.run)).bodyHistory(7))).toBe(
       'failure:unrecognized:unreadable gh output: body history',
     );

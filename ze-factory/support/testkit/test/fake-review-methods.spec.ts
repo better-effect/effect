@@ -26,6 +26,7 @@ function tracker() {
       pulls: [samplePull(9)],
       reviewThreads: { 9: [threadOf(THREAD, false), threadOf('PRRT_done', true)] },
       bodyEdits: { 7: [{ editedAt: '2026-12-01T10:00:00Z', text: 'first body' }] },
+      bodyTotals: { 7: 40 },
     },
     fakeClock({ now: START }),
   );
@@ -54,9 +55,10 @@ describe('fake review methods: unit tests generated from this BDD description: G
       THREAD,
       'PRRT_done',
     ]);
-    expect(await value(fake.bodyHistory(7))).toStrictEqual([
-      { editedAt: '2026-12-01T10:00:00Z', text: 'first body' },
-    ]);
+    expect(await value(fake.bodyHistory(7))).toStrictEqual({
+      totalCount: 40,
+      edits: [{ editedAt: '2026-12-01T10:00:00Z', text: 'first body' }],
+    });
   });
 
   it('[TKTH-02] reply, resolve and unresolve change the thread and convertToDraft sets the draft flag (valid)', async () => {

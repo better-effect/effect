@@ -14,3 +14,7 @@ export interface BodyEdit {
   readonly editedAt: string;
   readonly text: string;
 }
+export interface BodyHistory {
+  readonly totalCount: number;
+  readonly edits: readonly BodyEdit[];
+}
