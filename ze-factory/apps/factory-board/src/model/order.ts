@@ -58,3 +58,8 @@ export function mergedCounts(
   for (const [name, count] of pairs) sums.set(name, (sums.get(name) ?? 0) + count);
   return [...sums].toSorted(([a, x], [b, y]) => firstDiff(y - x, textOrder(a, b)));
 }
+
+export function runnerOfWorker(worker: string, author: string): readonly [string, string] {
+  const [login = '', machine = 'unknown'] = worker.split('/');
+  return worker.includes('/') ? [login, machine] : [author, 'unknown'];
+}

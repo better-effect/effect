@@ -14,7 +14,7 @@ export interface SlotContext {
 export type SlotBase = Pick<SlotRow, 'slot' | 'agentID' | 'harness' | 'model'>;
 
 const NO_RUN = 'no run yet';
-const LEFT_AT_STOP = 'claim left at stop';
+export const LEFT_AT_STOP = 'claim left at stop';
 
 function commentOf(entry: MarkedComment): MarkedComment['comment'] {
   return entry.comment;
@@ -121,11 +121,11 @@ export function startSlotRow(
   return stopped ? stoppedRow(base, markers, ctx) : markerRow(base, markers, ctx);
 }
 
-function modelOf(entry: MarkedComment): string | undefined {
+export function modelOf(entry: MarkedComment): string | undefined {
   return entry.marker.kind === 'released' ? undefined : entry.marker.model;
 }
 
-function ownerOf(markers: readonly MarkedComment[]): string | undefined {
+export function ownerOf(markers: readonly MarkedComment[]): string | undefined {
   const own = markers.filter(
     ({ marker }) => marker.kind !== 'released' || marker.reason !== 'lease-expired',
   );

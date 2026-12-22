@@ -1,7 +1,7 @@
 import { parseEndLine, parseStartLine } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import { DAY_MS, EVENT_LIMIT } from '../config.ts';
-import { digits } from './digits.ts';
+import { digits } from './texts.ts';
 import { timeOf } from './order.ts';
 import type { BoardComment, BoardEvent, BoardEventKind, MarkedComment } from './types.ts';
 
@@ -50,12 +50,16 @@ function eventOf(comment: BoardComment, described: Described): BoardEvent {
   };
 }
 
+export function markerEvent(entry: MarkedComment): BoardEvent {
+  return eventOf(entry.comment, describeMarker(entry.marker));
+}
+
 export function boardEvents(
   marked: readonly MarkedComment[],
   sweepComments: readonly BoardComment[],
   now: number,
 ): readonly BoardEvent[] {
-  const fromMarkers = marked.map(({ comment, marker }) => eventOf(comment, describeMarker(marker)));
+  const fromMarkers = marked.map(markerEvent);
   const fromLines = sweepComments.flatMap((comment) => {
     const described = describeLine(comment);
     return described === undefined ? [] : [eventOf(comment, described)];

@@ -1,7 +1,16 @@
 import { parseEndLine } from '@better-effect/zf-process-rules';
 import type { ParsedMarker } from '@better-effect/zf-process-rules';
 import { DAY_MS } from '../config.ts';
-import { countsOf, firstDiff, groupOf, mergedCounts, textOrder, timeOf, totalOf } from './order.ts';
+import {
+  countsOf,
+  firstDiff,
+  groupOf,
+  mergedCounts,
+  runnerOfWorker,
+  textOrder,
+  timeOf,
+  totalOf,
+} from './order.ts';
 import type { BoardComment, DayTotals, MarkedComment, RunnerStops, TotalsRow } from './types.ts';
 
 type TraceMarker = Extract<ParsedMarker, { readonly kind: 'trace' }>;
@@ -20,8 +29,7 @@ function tracesOf(marked: readonly MarkedComment[], now: number): readonly Trace
 }
 
 function runnerOf(entry: TraceEntry): readonly [string, string] {
-  const [login = '', machine = 'unknown'] = entry.trace.worker.split('/');
-  return entry.trace.worker.includes('/') ? [login, machine] : [entry.author, 'unknown'];
+  return runnerOfWorker(entry.trace.worker, entry.author);
 }
 
 function rowOf(login: string, machine: string, entries: readonly TraceEntry[]): TotalsRow {

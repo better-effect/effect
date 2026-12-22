@@ -1,7 +1,6 @@
-import { notImplemented } from '@better-effect/kernel';
 import { STAGE_PREFIX, closedIssueOf, holderOf } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG } from '../config.ts';
-import { firstDiff, given, timeOf } from './order.ts';
+import { firstDiff, given, textOrder, timeOf } from './order.ts';
 import type {
   IssueFacts,
   LabelMatch,
@@ -12,11 +11,11 @@ import type {
 } from './types.ts';
 
 const VERDICT_CHECK = 'review/verdict';
-const BLOCKED_LABEL = 'blocked';
-const NO_STAGE = 'no stage';
+export const BLOCKED_LABEL = 'blocked';
+export const NO_STAGE = 'no stage';
 const NONE = 'none';
 const BY = ' by ';
-const STAGE_RANK: readonly string[] = Object.freeze([
+export const STAGE_ORDER: readonly string[] = Object.freeze([
   'merge',
   'code-review',
   'green',
@@ -39,6 +38,17 @@ function verdictText(verdict: string | undefined): string {
   if (verdict === undefined) return NONE;
   const at = verdict.indexOf(BY);
   return at < 0 ? verdict : verdict.slice(0, at);
+}
+
+function labelFacts(pull: PullFacts): Partial<PullRow> {
+  const failed = pull.checks.filter(
+    (check) => check.name !== VERDICT_CHECK && check.state === 'failed',
+  ).length;
+  const own = pull.labels.find((label) => label.startsWith(STAGE_PREFIX));
+  return {
+    ...given('failedChecks', failed > 0 ? failed : undefined),
+    ...given('prStage', own?.slice(STAGE_PREFIX.length)),
+  };
 }
 
 function matchOf(pullLabels: readonly string[], issueStage: string | undefined): LabelMatch {
@@ -73,12 +83,13 @@ function rowOf(
     verdict: verdictText(pull.verdict),
     ...given('heldBy', holderOf(markers, now)?.worker),
     updatedAt: pull.updatedAt,
+    ...labelFacts(pull),
   };
 }
 
 export function stageRank(row: PullRow): number {
-  const rank = STAGE_RANK.indexOf(row.stage);
-  return rank < 0 ? STAGE_RANK.length : rank;
+  const rank = STAGE_ORDER.indexOf(row.stage);
+  return rank < 0 ? STAGE_ORDER.length : rank;
 }
 
 export function pullRows(
@@ -98,4 +109,29 @@ export function pullRows(
     );
 }
 
-export const stageRows: (pulls: readonly PullRow[]) => readonly StageRow[] = notImplemented;
+function stageRowOf(stage: string, rows: readonly PullRow[]): StageRow {
+  const oldest = rows
+    .map((row) => row.updatedAt)
+    .toSorted((a, b) => timeOf(a) - timeOf(b))
+    .at(0);
+  return {
+    stage,
+    open: rows.length,
+    held: rows.filter((row) => row.heldBy !== undefined).length,
+    failing: rows.filter((row) => (row.failedChecks ?? 0) > 0).length,
+    ...given('oldest', oldest),
+  };
+}
+
+export function stageRows(pulls: readonly PullRow[]): readonly StageRow[] {
+  const known = [...STAGE_ORDER, NO_STAGE];
+  const others = [...new Set(pulls.map((row) => row.stage))]
+    .filter((stage) => !known.includes(stage))
+    .toSorted(textOrder);
+  return [...known, ...others].map((stage) =>
+    stageRowOf(
+      stage,
+      pulls.filter((row) => row.stage === stage),
+    ),
+  );
+}
