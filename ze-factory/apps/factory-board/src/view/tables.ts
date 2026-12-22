@@ -18,7 +18,7 @@ export const OUTCOME_ORDER = Object.freeze([
 ] as const);
 const TOTAL_HEADERS = Object.freeze([
   'contributor / machine',
-  'runs',
+  'traces',
   ...OUTCOME_ORDER,
   'off-path',
   'tokens',
@@ -92,7 +92,7 @@ function pairText(pairs: readonly (readonly [string, number])[], unit: string): 
 
 export function renderTotals(totals: DayTotals): string {
   const models =
-    totals.byModel.length === 0 ? '' : `<p>by model: ${pairText(totals.byModel, ' runs')}</p>`;
+    totals.byModel.length === 0 ? '' : `<p>by model: ${pairText(totals.byModel, ' traces')}</p>`;
   const stops = totals.stops
     .map((stop) => `<p>stops ${escapeHTML(stop.runner)}: ${pairText(stop.reasons, '')}</p>`)
     .join('');

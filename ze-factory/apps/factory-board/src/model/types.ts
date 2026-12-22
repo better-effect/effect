@@ -119,6 +119,7 @@ export interface PullRow {
   readonly updatedAt: string;
   readonly failedChecks?: number;
   readonly prStage?: string;
+  readonly markerAt?: string;
 }
 
 export interface TotalsRow {
@@ -189,6 +190,7 @@ export interface RunRow {
   readonly step?: string;
   readonly result: string;
   readonly trace?: RunTrace;
+  readonly traces: readonly RunTrace[];
   readonly markers: readonly BoardEvent[];
 }
 
@@ -220,6 +222,14 @@ export interface Finding {
   readonly url: string;
   readonly at: number;
   readonly login?: string;
+}
+
+export interface FindingGroup {
+  readonly rule: FindingRule;
+  readonly level: FindingLevel;
+  readonly text: string;
+  readonly todo: string;
+  readonly findings: readonly Finding[];
 }
 
 export interface StageRow {

@@ -6,6 +6,7 @@ import { mergedCounts, textOrder } from './order.ts';
 import { pullRows, stageRows } from './pulls.ts';
 import { runnerCards } from './runners.ts';
 import { runRows } from './runs.ts';
+import { leftAtStop } from './slots.ts';
 import { dayTotals } from './totals.ts';
 import type { BoardHead, BoardInput, FactoryBoardState, RunnerCard } from './types.ts';
 
@@ -36,7 +37,7 @@ export function factoryBoardState(input: BoardInput): FactoryBoardState {
   const totals = dayTotals(marked, sweep, now);
   const events = boardEvents(marked, sweep, now);
   const pulls = pullRows(input.pulls, issues, marked, now);
-  const runs = runRows(marked, now);
+  const runs = runRows(marked, now, leftAtStop(runners));
   const jobs = jobRows(sweep, now);
   const head = headOf(input, runners, skippedComments(comments));
   const logins = [

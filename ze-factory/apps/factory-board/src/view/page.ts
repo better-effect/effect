@@ -3,7 +3,7 @@ import type { BoardHead, FactoryBoardState } from '../model/types.ts';
 import { boardStatus } from '../reader/policy.ts';
 import type { ReadFailure, ReadStatus } from '../reader/types.ts';
 import { anchor, ageText, countdownText, digits, escapeHTML, hhmm } from './html.ts';
-import { renderDiagnostics } from './diagnostics.ts';
+import { pullsPending, renderDiagnostics } from './diagnostics.ts';
 import { renderOverview } from './overview.ts';
 import type { BoardView, Route, TabName } from './route.ts';
 import { renderRunners, statusBadge } from './runners.ts';
@@ -97,16 +97,17 @@ const TABS: readonly TabSpec[] = Object.freeze([
   Object.freeze({ tab: 'diagnostics', href: '#/diagnostics', label: 'Diagnostics' }),
 ] as const);
 
-const COUNTS: Readonly<Partial<Record<TabName, (state: FactoryBoardState) => number>>> =
+const COUNTS: Readonly<Partial<Record<TabName, (state: FactoryBoardState) => number | undefined>>> =
   Object.freeze({
-    prs: (state) => state.pulls.length,
+    prs: (state) => (state.head.openPulls === undefined ? undefined : state.pulls.length),
     runs: (state) => state.runs.length,
     diagnostics: (state) => state.findings.length,
   });
 
 function countOf(state: FactoryBoardState, tab: TabName): string {
   const count = COUNTS[tab];
-  return count === undefined ? '' : ` ${String(count(state))}`;
+  const value = count?.(state);
+  return value === undefined ? '' : ` ${String(value)}`;
 }
 
 function tabLink(state: FactoryBoardState, route: Route, spec: TabSpec): string {
@@ -127,10 +128,13 @@ type TabRenderer = (state: FactoryBoardState, now: number, view: BoardView) => s
 const RENDERERS: Readonly<Record<TabName, TabRenderer>> = Object.freeze({
   overview: (state, now, view) => renderOverview(state, now, view.search),
   runners: (state, now) => renderRunners(state.runners, now) + renderJobs(state.jobs, now),
-  prs: (state, now, view) => renderPulls(state.pulls, now, view.pulls),
+  prs: (state, now, view) =>
+    state.head.openPulls === undefined
+      ? `<h2>OPEN PRS (unknown)</h2>${pullsPending(state)}`
+      : renderPulls(state.pulls, now, view.pulls),
   runs: (state, now, view) => renderTotals(state.totals) + renderRuns(state.runs, now, view.runs),
   events: (state) => renderEvents(state.events),
-  diagnostics: (state, now) => renderDiagnostics(state.findings, state.stages, now),
+  diagnostics: (state, now) => renderDiagnostics(state, now),
 });
 
 export function renderBoard(

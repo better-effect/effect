@@ -4,13 +4,14 @@ import type { RunRow } from '../model/types.ts';
 import {
   bodyRow,
   digits,
-  elementKey,
-  escapeHTML,
+  dayTime,
   hhmmss,
+  escapeHTML,
   link,
   sinceAt,
   table,
   tableOf,
+  uniqueKey,
 } from './html.ts';
 import { issueLink } from './runners.ts';
 import { searchWith, sortHeads, sortViewOf, sortedBy, toggleSort } from './sort.ts';
@@ -129,7 +130,7 @@ function factCells(run: RunRow): readonly string[] {
 }
 
 function runCells(run: RunRow, now: number): readonly string[] {
-  const open = `<button type="button" id="${RUN_PREFIX}${elementKey(run.key)}" data-run="${escapeHTML(run.key)}" class="sort">${hhmmss(run.startedAt)}</button>`;
+  const open = `<button type="button" id="${RUN_PREFIX}${uniqueKey(run.key)}" class="sort">${dayTime(run.startedAt, now)}</button>`;
   return [
     open,
     escapeHTML(run.worker),
@@ -140,6 +141,10 @@ function runCells(run: RunRow, now: number): readonly string[] {
     timeCell(run, now),
     ...factCells(run),
   ];
+}
+
+function runRow(run: RunRow, now: number): string {
+  return bodyRow(runCells(run, now), ` data-run="${escapeHTML(run.key)}"`);
 }
 
 function markersRow(run: RunRow): string {
@@ -154,7 +159,7 @@ function markersRow(run: RunRow): string {
 export function renderRuns(rows: readonly RunRow[], now: number, view: RunView): string {
   const shown = viewRuns(rows, view);
   const body = shown
-    .map((run) => `${bodyRow(runCells(run, now))}${run.key === view.open ? markersRow(run) : ''}`)
+    .map((run) => `${runRow(run, now)}${run.key === view.open ? markersRow(run) : ''}`)
     .join('');
   return `<h2>RUNS (${String(shown.length)})</h2>${tableOf(sortHeads(RUN_SORT, view), body)}`;
 }

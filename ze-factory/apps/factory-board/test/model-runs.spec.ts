@@ -34,11 +34,14 @@ function traceBody(worker: string, run: string, tokens = '1234', cost = '0.5'): 
   return `TRACE worker=${worker} model=grok-4.7 run=${run} outcome=handed-off off-path=2 tokens=${tokens} cost=${cost}\nread: `;
 }
 
-function rowsOf(comments: readonly BoardComment[]): readonly RunRow[] {
-  return runRows(markedComments(comments), NOW);
+function rowsOf(
+  comments: readonly BoardComment[],
+  stops: ReadonlyMap<string, number> = new Map(),
+): readonly RunRow[] {
+  return runRows(markedComments(comments), NOW, stops);
 }
 
-describe('factory board runs: unit tests generated from this BDD description: Given the marked CLAIM, RELEASED and TRACE comments and an input clock, When the runs of the last 24 hours are built, Then one run holds the markers with one run id and shows the start of the id, the outcome of the TRACE, the end at the TRACE, the stage and step of the CLAIM, the model of the newest marker that has one, the facts of the TRACE and the markers in the order of time (RUN-01); a CLAIM with a live lease and no TRACE works until now (RUN-02); a CLAIM with a lease in the past is expired until the end of the lease (RUN-03); a CLAIM and a RELEASED end at the RELEASED with its reason (RUN-04); markers with no run id are one run for each worker and issue, keyed worker#issue, and start at the first marker (RUN-05); a run with no marker in 24 hours is left out and a CLAIM that was edited in 24 hours keeps its run (RUN-06); the newest start comes first and a tie is ordered by key (RUN-07); the login of a worker with slashes is its first part and an old worker id takes the author of the CLAIM, not the author of a lease-expired RELEASED (RUN-08); unknown tokens and cost stay unknown, a run id with no time falls back to the first marker, and a run with only a RELEASED has the model unknown (RUN-09)', () => {
+describe('factory board runs: unit tests generated from this BDD description: Given the marked CLAIM, RELEASED and TRACE comments and an input clock, When the runs of the last 24 hours are built, Then one run holds the markers with one run id and shows the start of the id, the outcome of the TRACE, the end at the TRACE, the stage and step of the CLAIM, the model of the newest marker that has one, the facts of the TRACE and the markers in the order of time (RUN-01); a CLAIM with a live lease and no TRACE works until now (RUN-02); a CLAIM with a lease in the past is expired until the end of the lease (RUN-03); a CLAIM and a RELEASED end at the RELEASED with its reason (RUN-04); markers with no run id are one run for each worker and issue, keyed worker#issue, and start at the first marker (RUN-05); a run with no marker in 24 hours is left out and a CLAIM that was edited in 24 hours keeps its run (RUN-06); the newest start comes first and a tie is ordered by key (RUN-07); the login of a worker with slashes is its first part and an old worker id takes the author of the CLAIM, not the author of a lease-expired RELEASED (RUN-08); unknown tokens and cost stay unknown, a run id with no time falls back to the first marker, and a run with only a RELEASED has the model unknown (RUN-09); a run has all its TRACE markers oldest first and the newest is its trace (RUN-10); a CLAIM that its runner left at the stop has the result left at stop, ends at the stop and never works, with a live or a past lease, while a RELEASED or a TRACE of the run wins over it (RUN-11)', () => {
   it('[RUN-01] a CLAIM, a RELEASED and a TRACE with one run id give one row with the start of the run id, the TRACE outcome and time, the stage and step of the CLAIM, the newest model, the trace facts and three markers in the order of time (valid)', () => {
     const rows = rowsOf([
       comment(3, 384, 'valorkin', traceBody(WORKER, RUN), '2026-12-22T07:31:00Z'),
@@ -73,6 +76,16 @@ describe('factory board runs: unit tests generated from this BDD description: Gi
           tokens: 1234,
           cost: 0.5,
         },
+        traces: [
+          {
+            at: Date.parse('2026-12-22T07:31:00Z'),
+            url: urlOf(3, 384),
+            outcome: 'handed-off',
+            offPath: 2,
+            tokens: 1234,
+            cost: 0.5,
+          },
+        ],
         markers: [
           {
             at: '2026-12-22T06:00:00Z',
@@ -282,5 +295,52 @@ describe('factory board runs: unit tests generated from this BDD description: Gi
     ]);
     expect(released).toMatchObject({ model: 'unknown', stage: 'red', result: 'blocked' });
     expect(released).not.toHaveProperty('step');
+  });
+  it('[RUN-10] two TRACE markers with one run id give one row with both traces oldest first and the newest as its trace, and a run with no TRACE has no traces (valid and exceptional)', () => {
+    const [row] = rowsOf([
+      comment(2, 384, 'valorkin', traceBody(WORKER, RUN, '20', '2'), '2026-12-22T07:30:00Z'),
+      comment(1, 384, 'valorkin', traceBody(WORKER, RUN, '10', '1'), '2026-12-22T07:00:00Z'),
+    ]);
+    expect(row?.traces.map((item) => item.tokens)).toStrictEqual([10, 20]);
+    expect(row?.trace?.tokens).toBe(20);
+    const [claim] = rowsOf([
+      comment(
+        1,
+        384,
+        'valorkin',
+        claimBody(WORKER, '2026-12-22T08:30:00Z', RUN),
+        '2026-12-22T06:00:00Z',
+      ),
+    ]);
+    expect(claim?.traces).toStrictEqual([]);
+  });
+
+  it('[RUN-11] a CLAIM left at the stop has the result left at stop and ends at the stop with a live lease and with a lease in the past, and a RELEASED or a TRACE wins over it (valid, invalid and exceptional)', () => {
+    const stop = Date.parse('2026-12-22T07:00:00Z');
+    const claimAt = (lease: string): BoardComment =>
+      comment(1, 384, 'valorkin', claimBody(WORKER, lease, RUN), '2026-12-22T06:00:00Z');
+    const stops = new Map([[urlOf(1, 384), stop]]);
+    for (const lease of ['2026-12-22T08:30:00Z', '2026-12-22T06:30:00Z']) {
+      const [row] = rowsOf([claimAt(lease)], stops);
+      expect(row?.result, lease).toBe('left at stop');
+      expect(row?.endedAt, lease).toBe(stop);
+    }
+    expect(rowsOf([claimAt('2026-12-22T08:30:00Z')]).at(0)?.result).toBe('works');
+    const other = new Map([[urlOf(9, 9), stop]]);
+    expect(rowsOf([claimAt('2026-12-22T08:30:00Z')], other).at(0)?.result).toBe('works');
+    const released = comment(
+      2,
+      384,
+      'valorkin',
+      releasedBody(WORKER, 'handoff', RUN),
+      '2026-12-22T06:30:00Z',
+    );
+    expect(rowsOf([claimAt('2026-12-22T08:30:00Z'), released], stops).at(0)?.result).toBe(
+      'handoff',
+    );
+    const trace = comment(3, 384, 'valorkin', traceBody(WORKER, RUN), '2026-12-22T06:40:00Z');
+    expect(rowsOf([claimAt('2026-12-22T08:30:00Z'), trace], stops).at(0)?.result).toBe(
+      'handed-off',
+    );
   });
 });

@@ -24,12 +24,13 @@ th, td { border-bottom: 1px solid var(--line); padding: 2px 8px; text-align: lef
 #tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
 #tabs a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; color: inherit; text-decoration: none; }
 #tabs a[aria-current="page"] { border-color: var(--info); color: var(--info); font-weight: 600; }
-#tabs a.level-high { border-color: var(--bad); }
+#tabs a.level-high { border-color: var(--bad); color: var(--bad); }
 .level { border: 1px solid currentColor; border-radius: 4px; padding: 0 6px; font-weight: 600; font-size: 12px; }
 .level-high { color: var(--bad); }
 .level-medium { color: var(--warn); }
 .level-low { color: var(--mute); }
 .markers td { padding-left: 24px; }
+tr[data-run] { cursor: pointer; }
 .finding, .runner, .line { margin: 6px 0; }
 .line .label { display: inline-block; min-width: 10ch; font-weight: 600; }
 `;

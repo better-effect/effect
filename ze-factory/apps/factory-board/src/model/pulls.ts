@@ -1,6 +1,6 @@
 import { STAGE_PREFIX, closedIssueOf, holderOf } from '@better-effect/zf-process-rules';
 import { BOARD_CONFIG } from '../config.ts';
-import { firstDiff, given, textOrder, timeOf } from './order.ts';
+import { firstDiff, given, newestFirst, textOrder, timeOf } from './order.ts';
 import type {
   IssueFacts,
   LabelMatch,
@@ -56,6 +56,11 @@ function matchOf(pullLabels: readonly string[], issueStage: string | undefined):
   return issueStage !== undefined && pullLabels.includes(issueStage) ? 'ok' : 'differs';
 }
 
+function markerFacts(entries: readonly MarkedComment[]): Partial<PullRow> {
+  const newest = newestFirst(entries, (entry) => entry.comment).at(0);
+  return given('markerAt', newest?.comment.updatedAt);
+}
+
 function rowOf(
   pull: PullFacts,
   issues: readonly IssueFacts[],
@@ -66,9 +71,8 @@ function rowOf(
   const issue = closing?.number ?? closedIssueOf(pull.body);
   const labels = closing?.labels ?? issues.find((found) => found.number === issue)?.labels ?? [];
   const stageLabel = labels.find((label) => label.startsWith(STAGE_PREFIX));
-  const markers = marked
-    .filter((entry) => entry.comment.issue === issue)
-    .map((entry) => entry.marker);
+  const entries = marked.filter((entry) => entry.comment.issue === issue);
+  const markers = entries.map((entry) => entry.marker);
   return {
     number: pull.number,
     title: pull.title,
@@ -83,6 +87,7 @@ function rowOf(
     verdict: verdictText(pull.verdict),
     ...given('heldBy', holderOf(markers, now)?.worker),
     updatedAt: pull.updatedAt,
+    ...markerFacts(entries),
     ...labelFacts(pull),
   };
 }

@@ -1,6 +1,6 @@
 import { countdownText, durationText } from '../model/texts.ts';
 
-export { countdownText, digits, durationText, hhmm, hhmmss } from '../model/texts.ts';
+export { countdownText, digits, dayTime, durationText, hhmm, hhmmss } from '../model/texts.ts';
 
 const GITHUB_ORIGIN = 'https://github.com/';
 const UNKNOWN = 'unknown';
@@ -14,21 +14,22 @@ export function escapeHTML(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
-export function anchor(url: string, html: string): string {
+export function anchor(url: string, html: string, id?: string): string {
   const href = url.startsWith(GITHUB_ORIGIN) ? escapeHTML(url) : '#';
-  return `<a href="${href}">${html}</a>`;
+  const named = id === undefined ? '' : `id="${escapeHTML(id)}" `;
+  return `<a ${named}href="${href}">${html}</a>`;
 }
 
-export function link(url: string, text: string): string {
-  return anchor(url, escapeHTML(text));
+export function link(url: string, text: string, id?: string): string {
+  return anchor(url, escapeHTML(text), id);
 }
 
-function row(tag: string, cells: readonly string[]): string {
-  return `<tr>${cells.map((cell) => `<${tag}>${cell}</${tag}>`).join('')}</tr>`;
+function row(tag: string, cells: readonly string[], attributes?: string): string {
+  return `<tr${attributes ?? ''}>${cells.map((cell) => `<${tag}>${cell}</${tag}>`).join('')}</tr>`;
 }
 
-export function bodyRow(cells: readonly string[]): string {
-  return row('td', cells);
+export function bodyRow(cells: readonly string[], attributes?: string): string {
+  return row('td', cells, attributes);
 }
 
 export function tableOf(headers: readonly string[], body: string): string {
@@ -37,7 +38,7 @@ export function tableOf(headers: readonly string[], body: string): string {
 }
 
 export function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
-  return tableOf(headers, rows.map(bodyRow).join(''));
+  return tableOf(headers, rows.map((cells) => bodyRow(cells)).join(''));
 }
 
 export function ageText(sinceMs: number, now: number): string {
@@ -62,4 +63,11 @@ export function clip(text: string): string {
 
 export function elementKey(text: string): string {
   return text.replaceAll(/[^A-Za-z0-9_-]/gu, '_');
+}
+
+export function uniqueKey(text: string): string {
+  return text.replaceAll(
+    /[^A-Za-z0-9-]/gu,
+    (char) => `_${(char.codePointAt(0) ?? 0).toString(16)}_`,
+  );
 }

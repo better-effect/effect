@@ -6,6 +6,7 @@ import {
   routeOf,
   runSortSearch,
   runViewOf,
+  plainClick,
   searchAfterClick,
   viewRuns,
 } from '../src/index.ts';
@@ -32,6 +33,7 @@ function run(key: string, fields: Partial<RunRow>, facts?: Facts): RunRow {
     model: 'm',
     result: 'works',
     markers: [],
+    traces: [],
     ...(facts === undefined
       ? {}
       : { trace: { at: 0, url, outcome: 'completed', ...facts } as const }),
@@ -39,7 +41,7 @@ function run(key: string, fields: Partial<RunRow>, facts?: Facts): RunRow {
   };
 }
 
-describe('factory board route and run view: unit tests generated from this BDD description: Given the hash and the query of the address and rows of runs, When the route, the board view, the run sort and a click are read, Then the hash gives the tab and the card, and an empty or unknown hash gives the Overview (RTE-01); an unknown name, a name in capitals, an extra part on a tab with no card and a query after the hash give their rule (RTE-02); a hostile card is cleaned to letters, digits, the underscore and the dash (RTE-03); the run view reads runsort, runorder and run, and the sort goes ascending, descending, ascending and keeps the other keys (RTE-04); the runs sort by each key and descending reverses (RTE-05); the board view joins the route, the query, the PR view and the run view (RTE-06); a click on a sort head, a run sort head or a run button gives the next query and an unknown id gives the same query (RTE-07)', () => {
+describe('factory board route and run view: unit tests generated from this BDD description: Given the hash and the query of the address and rows of runs, When the route, the board view, the run sort and a click are read, Then the hash gives the tab and the card, and an empty or unknown hash gives the Overview (RTE-01); an unknown name, a name in capitals, an extra part on a tab with no card and a query after the hash give their rule (RTE-02); a hostile card is cleaned to letters, digits, the underscore and the dash (RTE-03); the run view reads runsort, runorder and run, and the sort goes ascending, descending, ascending and keeps the other keys (RTE-04); the runs sort by each key and descending reverses (RTE-05); the board view joins the route, the query, the PR view and the run view (RTE-06); a click on a sort head, a run sort head or a run button gives the next query and an unknown id gives the same query (RTE-07); a click that is not plain, with a meta, ctrl or shift key or with another button, is left to the browser (RTE-08)', () => {
   it('[RTE-01] an empty hash, # and #/ give the Overview, each #/<tab> gives that tab and #/runners/<card> gives the card (valid)', () => {
     for (const hash of ['', '#', '#/']) {
       expect(routeOf(hash)).toStrictEqual({ tab: 'overview', card: '' });
@@ -171,7 +173,7 @@ describe('factory board route and run view: unit tests generated from this BDD d
     expect(boardViewOf('', '').route).toStrictEqual({ tab: 'overview', card: '' });
   });
 
-  it('[RTE-07] a click on a sort head, a run sort head and a run button gives the next query, a second click on a run closes it, another run switches, and an unknown id or a missing run gives the same query (valid and invalid)', () => {
+  it('[RTE-07] a click on a sort head, a run sort head and a run row or its button (any id inside the row) gives the next query, a second click on a run closes it, another run switches, and an unknown id or a missing run gives the same query (valid and invalid)', () => {
     expect(searchAfterClick('?contributor=a', 'sort-updated', null)).toBe(
       '?contributor=a&sort=updated',
     );
@@ -184,7 +186,20 @@ describe('factory board route and run view: unit tests generated from this BDD d
     expect(searchAfterClick('?run=k1&sort=pr', 'run-k1', 'k1')).toBe('?sort=pr');
     expect(searchAfterClick('?a=1', 'run-k1', null)).toBe('?a=1');
     for (const id of ['sort-bogus', 'runsort-bogus', 'tab-runs', 'stage-green', 'data', '']) {
-      expect(searchAfterClick('?a=1', id, 'k1'), id).toBe('?a=1');
+      expect(searchAfterClick('?a=1', id, null), id).toBe('?a=1');
     }
+    expect(searchAfterClick('?a=1', '', 'k1')).toBe('?a=1&run=k1');
+    expect(searchAfterClick('?a=1&run=k1', '', 'k1')).toBe('?a=1');
+  });
+
+  it('[RTE-08] a click is plain when it comes from the primary button or from no button and has no meta, ctrl or shift key, and each of them or another button makes it not plain (valid, invalid and exceptional)', () => {
+    expect(plainClick({})).toBe(true);
+    expect(plainClick({ button: 0 })).toBe(true);
+    expect(plainClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false })).toBe(true);
+    expect(plainClick({ metaKey: true })).toBe(false);
+    expect(plainClick({ ctrlKey: true })).toBe(false);
+    expect(plainClick({ shiftKey: true })).toBe(false);
+    expect(plainClick({ button: 1 })).toBe(false);
+    expect(plainClick({ button: 2 })).toBe(false);
   });
 });

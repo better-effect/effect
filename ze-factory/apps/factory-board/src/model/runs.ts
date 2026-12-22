@@ -19,6 +19,7 @@ interface Ending {
 }
 
 const UNKNOWN = 'unknown';
+export const LEFT_RESULT = 'left at stop';
 
 function commentOf(entry: MarkedComment): MarkedComment['comment'] {
   return entry.comment;
@@ -35,11 +36,13 @@ function traceOf(entry: MarkedComment | undefined): RunTrace | undefined {
   return { at, url: entry.comment.url, outcome, offPath, tokens, cost };
 }
 
-function endingOf(entry: MarkedComment, now: number): Ending {
+function endingOf(entry: MarkedComment, now: number, stops: ReadonlyMap<string, number>): Ending {
   const { marker, comment } = entry;
   const created = timeOf(comment.createdAt);
   if (marker.kind === 'trace') return { result: marker.outcome, endedAt: created };
   if (marker.kind === 'released') return { result: marker.reason, endedAt: created };
+  const stopped = stops.get(comment.url);
+  if (stopped !== undefined) return { result: LEFT_RESULT, endedAt: stopped };
   const lease = timeOf(marker.leaseUntil);
   return lease > now ? { result: 'works', endedAt: now } : { result: 'expired', endedAt: lease };
 }
@@ -67,12 +70,13 @@ function rowOf(
   first: MarkedComment,
   entries: readonly MarkedComment[],
   now: number,
+  stops: ReadonlyMap<string, number>,
 ): RunRow {
   const newest = newestFirst(entries, commentOf);
   const find = (kind: MarkedComment['marker']['kind']): MarkedComment | undefined =>
     newest.find((entry) => entry.marker.kind === kind);
   const [claim, released, trace] = [find('claim'), find('released'), find('trace')];
-  const ending = endingOf(trace ?? released ?? claim ?? first, now);
+  const ending = endingOf(trace ?? released ?? claim ?? first, now, stops);
   return {
     key,
     ...whoOf(entries, first),
@@ -83,6 +87,7 @@ function rowOf(
     ...stageOf(claim, released),
     result: ending.result,
     ...given('trace', traceOf(trace)),
+    traces: entries.toSorted(byCreation).flatMap((entry) => traceOf(entry) ?? []),
     markers: entries.toSorted(byCreation).map(markerEvent),
   };
 }
@@ -94,14 +99,23 @@ function byCreation(a: MarkedComment, b: MarkedComment): number {
   );
 }
 
-function runOf(key: string, entries: readonly MarkedComment[], now: number): readonly RunRow[] {
+function runOf(
+  key: string,
+  entries: readonly MarkedComment[],
+  now: number,
+  stops: ReadonlyMap<string, number>,
+): readonly RunRow[] {
   const first = entries.toSorted(byCreation).at(0);
   const recent = entries.some((entry) => timeOf(entry.comment.updatedAt) >= now - DAY_MS);
-  return first === undefined || !recent ? [] : [rowOf(key, first, entries, now)];
+  return first === undefined || !recent ? [] : [rowOf(key, first, entries, now, stops)];
 }
 
-export function runRows(marked: readonly MarkedComment[], now: number): readonly RunRow[] {
+export function runRows(
+  marked: readonly MarkedComment[],
+  now: number,
+  stops: ReadonlyMap<string, number>,
+): readonly RunRow[] {
   return [...groupOf(marked, keyOf)]
-    .flatMap(([key, entries]) => runOf(key, entries, now))
+    .flatMap(([key, entries]) => runOf(key, entries, now, stops))
     .toSorted((a, b) => firstDiff(b.startedAt - a.startedAt, textOrder(a.key, b.key)));
 }

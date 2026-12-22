@@ -87,9 +87,23 @@ export function markerRow(
 
 function stoppedRow(base: SlotBase, markers: readonly MarkedComment[], ctx: SlotContext): SlotRow {
   const newest = newestFirst(markers, commentOf).at(0);
-  const claim = liveClaim(newest, ctx.now);
-  if (newest === undefined || claim === undefined) return { ...base, status: 'STOPPED' };
-  return claimRow(base, newest, claim, ctx, { status: 'EXPIRED', note: LEFT_AT_STOP });
+  const marker = newest?.marker;
+  if (newest === undefined || marker?.kind !== 'claim') return { ...base, status: 'STOPPED' };
+  return claimRow(base, newest, marker, ctx, { status: 'EXPIRED', note: LEFT_AT_STOP });
+}
+
+function leftRows(card: RunnerCard): readonly (readonly [string, number])[] {
+  const stopped = card.stop === undefined ? undefined : timeOf(card.stop.at);
+  if (stopped === undefined) return [];
+  return card.rows.flatMap((row) =>
+    row.note === LEFT_AT_STOP && row.markerURL !== undefined
+      ? [[row.markerURL, stopped] as const]
+      : [],
+  );
+}
+
+export function leftAtStop(runners: readonly RunnerCard[]): ReadonlyMap<string, number> {
+  return new Map(runners.flatMap(leftRows));
 }
 
 function jobRow(base: SlotBase, ctx: SlotContext): SlotRow {

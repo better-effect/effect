@@ -8,6 +8,8 @@ const CLOCK_START = 11;
 const CLOCK_END = 19;
 const MINUTE_END = 16;
 const PAD = 2;
+const DATE_START = 5;
+const DATE_END = 10;
 
 export function digits(count: number): string {
   return count.toLocaleString('en-US').replaceAll(',', ' ');
@@ -59,4 +61,18 @@ export function hhmm(at: string | number): string {
 
 export function hhmmss(at: string | number): string {
   return clock(at, CLOCK_END);
+}
+
+export function counted(count: number, noun: string): string {
+  return `${String(count)} ${count === 1 ? noun : `${noun}s`}`;
+}
+
+export function dayTime(at: number, now: number): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '-';
+  const iso = date.toISOString();
+  const today = new Date(now).toISOString().slice(0, DATE_END);
+  return iso.slice(0, DATE_END) === today
+    ? hhmmss(at)
+    : `${iso.slice(DATE_START, DATE_END)} ${hhmmss(at)}`;
 }

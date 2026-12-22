@@ -1,8 +1,9 @@
 import { BOARD_CONFIG, DAY_MS } from '../config.ts';
 import { firstDiff, groupOf, textOrder, timeOf } from './order.ts';
 import { BLOCKED_LABEL, NO_STAGE } from './pulls.ts';
+import { ruleLevel } from './rules.ts';
 import { LEFT_AT_STOP } from './slots.ts';
-import { durationText, hhmm, issueURL } from './texts.ts';
+import { counted, durationText, hhmm, issueURL } from './texts.ts';
 import type {
   FactoryBoardState,
   Finding,
@@ -19,11 +20,6 @@ export type FindingInput = Pick<
   FactoryBoardState,
   'head' | 'runners' | 'jobs' | 'pulls' | 'runs'
 > & { readonly now: number };
-
-interface Rule {
-  readonly level: FindingLevel;
-  readonly todo: string;
-}
 
 interface Placed {
   readonly card: RunnerCard;
@@ -50,74 +46,8 @@ const LEVEL_RANK: Readonly<Record<FindingLevel, number>> = Object.freeze({
   MEDIUM: 1,
   LOW: 2,
 });
-const RULES: Readonly<Record<FindingRule, Rule>> = Object.freeze({
-  'D-01': Object.freeze({
-    level: 'HIGH',
-    todo: 'Look at the machine of the runner. The sweep releases the claim when it runs.',
-  }),
-  'D-02': Object.freeze({
-    level: 'HIGH',
-    todo: 'Start the runner again, or release the claim by hand.',
-  }),
-  'D-03': Object.freeze({
-    level: 'HIGH',
-    todo: 'Look at the machine of the runner. Stop it with a stop line, or start it again.',
-  }),
-  'D-04': Object.freeze({
-    level: 'HIGH',
-    todo: 'Read the TRACE markers of the issue and fix the cause before the next run.',
-  }),
-  'D-05': Object.freeze({
-    level: 'MEDIUM',
-    todo: 'Read the newest markers of the run. Stop the run when it makes no progress.',
-  }),
-  'D-06': Object.freeze({
-    level: 'MEDIUM',
-    todo: 'Start a runner with a sweep slot, or run the sweep by hand.',
-  }),
-  'D-07': Object.freeze({ level: 'MEDIUM', todo: 'Fix the failed checks, then merge.' }),
-  'D-08': Object.freeze({
-    level: 'MEDIUM',
-    todo: 'Start a runner for this stage, or take the item by hand.',
-  }),
-  'D-09': Object.freeze({ level: 'MEDIUM', todo: 'Answer the question of the issue.' }),
-  'D-10': Object.freeze({
-    level: 'MEDIUM',
-    todo: 'Add a Closes line with the issue to the body of the PR.',
-  }),
-  'D-11': Object.freeze({ level: 'LOW', todo: 'Add the stage label to the issue.' }),
-  'D-12': Object.freeze({
-    level: 'LOW',
-    todo: 'Set the stage label of the PR to the stage of its issue.',
-  }),
-  'D-13': Object.freeze({
-    level: 'LOW',
-    todo: 'Remove the cause of the block, then remove the label blocked.',
-  }),
-  'D-14': Object.freeze({
-    level: 'LOW',
-    todo: 'Read the TRACE of the run and fix the step that left the path.',
-  }),
-  'D-15': Object.freeze({
-    level: 'LOW',
-    todo: 'Update the runner so that its TRACE reports the tokens and the price.',
-  }),
-  'D-16': Object.freeze({
-    level: 'LOW',
-    todo: 'Update the runner and start it with a start line.',
-  }),
-  'D-17': Object.freeze({
-    level: 'LOW',
-    todo: 'Open the first comment that is not read and fix its marker.',
-  }),
-});
-
-export function ruleTodo(rule: FindingRule): string {
-  return RULES[rule].todo;
-}
-
 function made(rule: FindingRule, fields: Omit<Finding, 'rule' | 'level'>): Finding {
-  return { rule, level: RULES[rule].level, ...fields };
+  return { rule, level: ruleLevel(rule), ...fields };
 }
 
 function placed(input: FindingInput): readonly Placed[] {
@@ -130,7 +60,8 @@ function leaseEnd(row: SlotRow): number | undefined {
 
 function expiredLease({ card, row }: Placed, now: number): readonly Finding[] {
   const end = leaseEnd(row);
-  if (row.status !== 'EXPIRED' || row.issue === undefined || end === undefined) return [];
+  if (row.status !== 'EXPIRED' || row.note === LEFT_AT_STOP) return [];
+  if (row.issue === undefined || end === undefined) return [];
   if (now - end <= limits.expiredMs) return [];
   const run = row.runStartedAt === undefined ? 'unknown' : durationText(now - row.runStartedAt);
   const text = `${row.agentID} holds #${String(row.issue)} with a lease that ended ${durationText(now - end)} ago · run ${run}`;
@@ -190,7 +121,7 @@ function oldWorkerSlots(input: FindingInput): readonly Finding[] {
   return input.runners
     .filter((card) => card.status === 'NO START LINE')
     .map((card) => {
-      const text = `${card.login} runs ${String(card.rows.length)} slots with the old worker id`;
+      const text = `${card.login} runs ${counted(card.rows.length, 'slot')} with the old worker id`;
       const url = card.rows.find((row) => row.markerURL !== undefined)?.markerURL;
       const evidence = url ?? issueURL(BOARD_CONFIG.sweepLog);
       return made('D-16', { text, url: evidence, at: input.now, login: card.login });
@@ -199,7 +130,7 @@ function oldWorkerSlots(input: FindingInput): readonly Finding[] {
 
 function tracedOf(runs: readonly RunRow[], now: number): readonly Traced[] {
   return runs.flatMap((run) =>
-    run.trace !== undefined && run.trace.at >= now - DAY_MS ? [{ run, trace: run.trace }] : [],
+    run.traces.filter((trace) => trace.at >= now - DAY_MS).map((trace) => ({ run, trace })),
   );
 }
 
@@ -214,8 +145,9 @@ function repeatedFailures(input: FindingInput): readonly Finding[] {
     const newest = rest.at(-1);
     if (oldest === undefined || newest === undefined || group.length < limits.failures) return [];
     const text = `#${issue} failed ${String(group.length)} times in 24 hours`;
-    const fields = { text, url: newest.trace.url, at: oldest.trace.at, login: newest.run.login };
-    return [made('D-04', fields)];
+    const author = input.pulls.find((pull) => String(pull.issue) === issue)?.author;
+    const login = author ?? newest.run.login;
+    return [made('D-04', { text, url: newest.trace.url, at: oldest.trace.at, login })];
   });
 }
 
@@ -240,7 +172,7 @@ function missingPrices(input: FindingInput): readonly Finding[] {
       const bad = group.filter((item) => unpriced(item.trace)).toSorted(byTrace);
       const [oldest] = bad;
       if (oldest === undefined) return [];
-      const text = `${String(bad.length)} of ${String(group.length)} runs of ${runner} have no tokens or no price`;
+      const text = `${String(bad.length)} of ${String(group.length)} traces of ${runner} have no tokens or no price`;
       const fields = { text, url: oldest.trace.url, at: oldest.trace.at, login: oldest.run.login };
       return [made('D-15', fields)];
     },
@@ -250,7 +182,7 @@ function missingPrices(input: FindingInput): readonly Finding[] {
 function sweepHolder(input: FindingInput): readonly Finding[] {
   const sweep = input.jobs.find((job) => job.job === 'sweep');
   if (sweep?.holder !== undefined || input.head.slotsWork < 1) return [];
-  const text = `nobody holds the job sweep and ${String(input.head.slotsWork)} slots work`;
+  const text = `nobody holds the job sweep and ${counted(input.head.slotsWork, 'slot')} ${input.head.slotsWork === 1 ? 'works' : 'work'}`;
   return [made('D-06', { text, url: issueURL(BOARD_CONFIG.sweepLog), at: input.now })];
 }
 
@@ -272,15 +204,17 @@ const approvedAndFailing: PullCheck = (pull) =>
     ? aboutPull(
         'D-07',
         pull,
-        `#${String(pull.number)} is approved and ${String(pull.failedChecks)} checks failed`,
+        `#${String(pull.number)} is approved and ${counted(pull.failedChecks ?? 0, 'check')} failed`,
       )
     : [];
 
 const waitsLong: PullCheck = (pull, now) => {
-  const age = now - timeOf(pull.updatedAt);
+  const marked = pull.markerAt === undefined ? 0 : timeOf(pull.markerAt);
+  const since = Math.max(timeOf(pull.updatedAt), marked);
   if (!NOBODY_WAITS.includes(pull.stage) || pull.heldBy !== undefined) return [];
-  const text = `#${String(pull.number)} waits in ${pull.stage} for ${durationText(age)} and nobody holds it`;
-  return age > limits.waitMs ? aboutPull('D-08', pull, text) : [];
+  if (now - since <= limits.waitMs) return [];
+  const text = `#${String(pull.number)} waits in ${pull.stage} for ${durationText(now - since)} and nobody holds it`;
+  return [made('D-08', { text, url: pull.url, at: since, login: pull.author })];
 };
 
 const waitsForOwner: PullCheck = (pull) =>

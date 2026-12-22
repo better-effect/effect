@@ -1,12 +1,15 @@
 export { BOARD_CONFIG } from './config.ts';
 export { factoryBoardState, filterByContributor } from './model/board.ts';
 export { boardEvents } from './model/events.ts';
-export { findingsOf, ruleTodo } from './model/findings.ts';
+export { findingsOf } from './model/findings.ts';
+export { findingGroups } from './model/groups.ts';
+export { ruleTodo } from './model/rules.ts';
 export { jobRows } from './model/jobs.ts';
 export { heldIssues, markedComments, skippedComments, slotIssues } from './model/marked.ts';
 export { pullRows, stageRows } from './model/pulls.ts';
 export { runnerCards } from './model/runners.ts';
 export { runRows } from './model/runs.ts';
+export { leftAtStop } from './model/slots.ts';
 export { dayTotals } from './model/totals.ts';
 export type {
   BoardComment,
@@ -17,6 +20,7 @@ export type {
   DayTotals,
   FactoryBoardState,
   Finding,
+  FindingGroup,
   FindingLevel,
   FindingRule,
   IssueFacts,
@@ -54,5 +58,5 @@ export { searchWith } from './view/sort.ts';
 export type { PullSortKey, PullView } from './view/pull-view.ts';
 export { RUN_SORT_KEYS, runSortSearch, runViewOf, viewRuns } from './view/runs.ts';
 export type { RunSortKey, RunView } from './view/runs.ts';
-export { boardViewOf, routeOf, searchAfterClick } from './view/route.ts';
+export { boardViewOf, plainClick, routeOf, searchAfterClick } from './view/route.ts';
 export type { BoardView, Route, TabName } from './view/route.ts';

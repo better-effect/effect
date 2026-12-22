@@ -131,7 +131,7 @@ function sceneState(): FactoryBoardState {
   );
 }
 
-describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25); the contributor filter also keeps the model counts of the rows of one login and the stop lines of the runners of that login, an empty login keeps all, an unknown login keeps none, and the model counts of the day equal the merged counts of the row models (FBM-34); the open pulls of the head are the count of GitHub when it is known and more than the listed pulls (FBM-30); the slot issues are the issues of the newest marker and of the newest TRACE of each worker (FBM-31); the state holds the runs of 24 hours, the sorted findings and the stage counts, and the contributors include the login of a run (FBM-37); the contributor filter keeps the runs and the findings of one login, keeps the findings that belong to no login, counts the stages of the kept pulls, an empty login keeps all and an unknown login keeps the findings of no login only (FBM-38)', () => {
+describe('factory board state and filter: unit tests generated from this BDD description: Given the comments of the repository and of its sweep log, the open pull requests, the count of questions that wait and an input clock, When the board state is built and filtered, Then the head counts the live runners, the slots that work, idle and expired, the open pulls, the questions and the comments that are skipped (FBM-21); a comment with no marker word, a marker with a missing field, an outcome that is not known, a start line with no login and a job that is not known never throw, and the head counts only the marker comments that the parser refuses with the link of the first (FBM-20); the contributor filter keeps the cards, the pulls, the total rows and the events of one login and keeps the jobs (FBM-19); a start line on another issue than the sweep log is ignored (FBM-26); the held issues are the issues with a live claim (FBM-25); the contributor filter also keeps the model counts of the rows of one login and the stop lines of the runners of that login, an empty login keeps all, an unknown login keeps none, and the model counts of the day equal the merged counts of the row models (FBM-34); the open pulls of the head are the count of GitHub when it is known and more than the listed pulls (FBM-30); the slot issues are the issues of the newest marker and of the newest TRACE of each worker (FBM-31); the state holds the runs of 24 hours, the sorted findings and the stage counts, and the contributors include the login of a run (FBM-37); the contributor filter keeps the runs and the findings of one login, keeps the findings that belong to no login, counts the stages of the kept pulls, an empty login keeps all and an unknown login keeps the findings of no login only (FBM-38); a claim under a runner that stopped is EXPIRED with the note, gives only D-02 and the run result left at stop with the clock before and after the end of its lease (FBM-39); a recent marker on the issue of an old PR gives no D-08 (FBM-40)', () => {
   it('[FBM-21] the head counts one live runner, the slots that work, idle and expired of every card, the open pulls, the questions that wait and no skipped comment (valid)', () => {
     const state = sceneState();
     expect(state.head).toStrictEqual({
@@ -493,5 +493,75 @@ describe('factory board state and filter: unit tests generated from this BDD des
     expect(nobody.runs).toStrictEqual([]);
     expect(nobody.findings.map((item) => item.rule)).toStrictEqual(['D-17']);
     expect(nobody.stages.every((row) => row.open === 0)).toBe(true);
+  });
+  it('[FBM-39] a claim under a runner that stopped gives the row EXPIRED with the note, only the finding D-02 (no D-01), and the run result left at stop, with the clock before the end of the lease and 8 minutes after it (valid)', () => {
+    const worker = 'valorkin/mac/hd-worker-1';
+    const lines = [
+      comment(
+        1,
+        SWEEP_LOG,
+        'valorkin',
+        `CONTRIBUTE START ${START_AT} start=valorkin/mac@20261221T152551Z login=valorkin machine=mac prefix=hd slots=hd-worker-1:codex:gpt-6-luna`,
+        START_AT,
+      ),
+      comment(
+        2,
+        384,
+        'valorkin',
+        claimBody(worker, '2026-12-21T18:30:00Z'),
+        '2026-12-21T17:32:53Z',
+        '2026-12-21T17:50:00Z',
+      ),
+      comment(
+        3,
+        SWEEP_LOG,
+        'valorkin',
+        'CONTRIBUTE END 2026-12-21T18:00:00Z start=valorkin/mac@20261221T152551Z login=valorkin machine=mac reason=cap runs=3 outcomes=none live-claims=none',
+        '2026-12-21T18:00:00Z',
+      ),
+    ];
+    for (const clock of ['2026-12-21T18:20:00Z', '2026-12-21T18:38:00Z']) {
+      const state = factoryBoardState({
+        ...inputOf(lines, [pull(1, 'valorkin')]),
+        now: Date.parse(clock),
+      });
+      const row = state.runners.at(0)?.rows.at(0);
+      expect(row, clock).toMatchObject({
+        status: 'EXPIRED',
+        note: 'claim left at stop',
+        issue: 384,
+      });
+      expect(
+        state.findings.map((item) => item.rule).filter((rule) => rule !== 'D-10'),
+        clock,
+      ).toStrictEqual(['D-02']);
+      const [run] = state.runs;
+      expect(run?.result, clock).toBe('left at stop');
+      expect(run?.endedAt, clock).toBe(Date.parse('2026-12-21T18:00:00Z'));
+    }
+  });
+
+  it('[FBM-40] a recent TRACE on the issue of an old PR gives no D-08, an old TRACE or no marker gives one, and the PR row keeps the time of its newest marker (valid and invalid)', () => {
+    const waiting: PullFacts = {
+      ...pull(7, 'valorkin'),
+      updatedAt: '2026-12-21T09:00:00Z',
+      closing: [{ number: 500, title: 'issue', labels: ['stage:code-review'] }],
+    };
+    const traceAt = (at: string): BoardComment =>
+      comment(
+        50,
+        500,
+        'valorkin',
+        'TRACE worker=valorkin/mac/hd-worker-1 model=gpt-6-luna run=valorkin/mac/hd-worker-1@20261221T150000Z outcome=handed-off off-path=0 tokens=1 cost=1\nread: ',
+        at,
+      );
+    const rules = (comments: readonly BoardComment[]): readonly string[] =>
+      factoryBoardState(inputOf(comments, [waiting])).findings.map((item) => item.rule);
+    expect(rules([])).toStrictEqual(['D-08']);
+    expect(rules([traceAt('2026-12-21T17:50:00Z')])).toStrictEqual([]);
+    expect(rules([traceAt('2026-12-21T08:00:00Z')])).toStrictEqual(['D-08']);
+    const state = factoryBoardState(inputOf([traceAt('2026-12-21T17:50:00Z')], [waiting]));
+    expect(state.pulls.at(0)?.markerAt).toBe('2026-12-21T17:50:00Z');
+    expect(factoryBoardState(inputOf([], [waiting])).pulls.at(0)).not.toHaveProperty('markerAt');
   });
 });

@@ -172,7 +172,7 @@ const ROW_ONE: SlotRow = {
   markerURL: urlOf(100, 384),
 };
 
-describe('factory board runners: unit tests generated from this BDD description: Given the comments of one repository and of its sweep log with CONTRIBUTE START, CONTRIBUTE END, JOB LEASE, CLAIM, RELEASED and TRACE lines and an input clock, When the runner cards are built, Then a start line with no end line and a live claim is the card "valorkin / mac" that RUNS with one row for each slot (FBM-01); a claim whose lease is past is EXPIRED (FBM-02); a slot whose newest marker is a RELEASED or TRACE is IDLE with its last item, and a slot with no marker since the start is IDLE "no run yet" (FBM-03); the newest marker is chosen by the update time of its comment (FBM-04); a start that is old, has no live lease and has no end line is NO STOP LINE, and a young start is RUNS (FBM-05); a fresh beat is RUNS and a stale beat is NO STOP LINE (FBM-22); a live job lease of the runner is RUNS (FBM-23); an end line gives STOPPED with its reason, runs and outcomes, and a live claim under it is EXPIRED with "claim left at stop" (FBM-06); a slot with :not-started is NOT STARTED and a slot with :job is JOB (FBM-07); an old worker id with no slash is a card "<author> / machine unknown" with harness "unknown" and no start line (FBM-08); one card is shown for each login and machine pair, an end older than 24 hours gives no card, and the cards are ordered with RUNS first and then by start time (FBM-09); an old worker id belongs to the author of its CLAIM and TRACE lines and a lease-expired release written by another author joins the worker that it names (FBM-27); an IDLE row takes the item of the newest TRACE only when it is the newest marker or has the run of the newest marker (FBM-28); a start created more than 7 days ago keeps its card while it is updated, and an older open start gives the card when the newest start ended more than 24 hours ago (FBM-29); an IDLE row carries the creation time of its item comment as lastAt, taken from the TRACE or the RELEASED that gives the item and not from its update time, and a WORKS, EXPIRED or no-run row has none (FBM-32)', () => {
+describe('factory board runners: unit tests generated from this BDD description: Given the comments of one repository and of its sweep log with CONTRIBUTE START, CONTRIBUTE END, JOB LEASE, CLAIM, RELEASED and TRACE lines and an input clock, When the runner cards are built, Then a start line with no end line and a live claim is the card "valorkin / mac" that RUNS with one row for each slot (FBM-01); a claim whose lease is past is EXPIRED (FBM-02); a slot whose newest marker is a RELEASED or TRACE is IDLE with its last item, and a slot with no marker since the start is IDLE "no run yet" (FBM-03); the newest marker is chosen by the update time of its comment (FBM-04); a start that is old, has no live lease and has no end line is NO STOP LINE, and a young start is RUNS (FBM-05); a fresh beat is RUNS and a stale beat is NO STOP LINE (FBM-22); a live job lease of the runner is RUNS (FBM-23); an end line gives STOPPED with its reason, runs and outcomes, and a claim under it is EXPIRED with "claim left at stop" whether its lease is live or past (FBM-06); a slot with :not-started is NOT STARTED and a slot with :job is JOB (FBM-07); an old worker id with no slash is a card "<author> / machine unknown" with harness "unknown" and no start line (FBM-08); one card is shown for each login and machine pair, an end older than 24 hours gives no card, and the cards are ordered with RUNS first and then by start time (FBM-09); an old worker id belongs to the author of its CLAIM and TRACE lines and a lease-expired release written by another author joins the worker that it names (FBM-27); an IDLE row takes the item of the newest TRACE only when it is the newest marker or has the run of the newest marker (FBM-28); a start created more than 7 days ago keeps its card while it is updated, and an older open start gives the card when the newest start ended more than 24 hours ago (FBM-29); an IDLE row carries the creation time of its item comment as lastAt, taken from the TRACE or the RELEASED that gives the item and not from its update time, and a WORKS, EXPIRED or no-run row has none (FBM-32)', () => {
   it('[FBM-01] a start line with four slots, no end line and a live claim is the card valorkin / mac with status RUNS and four rows, and hd-worker-1 WORKS on #384 with stage, step, 7-character head, lease and run start (valid)', () => {
     const card = cardOf(SCENE, 'valorkin');
     expect(card).toMatchObject({
@@ -357,7 +357,7 @@ describe('factory board runners: unit tests generated from this BDD description:
     expect(cardFor('2026-12-21T17:00:00Z', undefined, [foreign])?.status).toBe('NO STOP LINE');
   });
 
-  it('[FBM-06] a start line with an end line is STOPPED with the reason, time, runs and outcomes of the end line, a live claim under it is EXPIRED with the note "claim left at stop", and every other slot is STOPPED (valid)', () => {
+  it('[FBM-06] a start line with an end line is STOPPED with the reason, time, runs and outcomes of the end line, a claim under it, with a live or a past lease, is EXPIRED with the note "claim left at stop", and every other slot is STOPPED (valid)', () => {
     const end = comment(
       9002,
       SWEEP_LOG,
@@ -411,9 +411,17 @@ describe('factory board runners: unit tests generated from this BDD description:
       note: 'claim left at stop',
       markerURL: urlOf(140, 384),
     });
-    for (const slot of ['hd-worker-2', 'hd-worker-3', 'hd-worker-4']) {
+    for (const slot of ['hd-worker-2', 'hd-worker-3']) {
       expect(rowOf(card, slot)?.status).toBe('STOPPED');
     }
+    expect(rowOf(card, 'hd-worker-4')).toMatchObject({
+      status: 'EXPIRED',
+      note: 'claim left at stop',
+      leaseUntil: '2026-12-21T18:47:48Z',
+      issue: 3060,
+      stage: 'red-review',
+      step: 'review-tests',
+    });
     expect(rowOf(card, 'hd-worker-2')).toStrictEqual({
       slot: 'hd-worker-2',
       agentID: 'valorkin/mac/hd-worker-2',

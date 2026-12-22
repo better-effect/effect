@@ -7,6 +7,7 @@ import type {
   JobRow,
   PullRow,
   RunRow,
+  RunTrace,
   RunnerCard,
   SlotRow,
 } from '../src/index.ts';
@@ -98,10 +99,20 @@ function pull(fields: Partial<PullRow> = {}): PullRow {
   };
 }
 
-function run(
-  fields: Partial<RunRow> = {},
-  trace: Partial<NonNullable<RunRow['trace']>> = {},
-): RunRow {
+function traceOf(fields: Partial<RunTrace> = {}): RunTrace {
+  return {
+    at: NOW - 3 * HOUR_MS,
+    url: `${GITHUB}/issues/2170#issuecomment-10`,
+    outcome: 'failed',
+    offPath: 0,
+    tokens: 100,
+    cost: 1,
+    ...fields,
+  };
+}
+
+function run(fields: Partial<RunRow> = {}, trace: Partial<RunTrace> = {}): RunRow {
+  const own = traceOf(trace);
   return {
     key: 'r1',
     login: 'valorkin',
@@ -112,15 +123,8 @@ function run(
     endedAt: NOW - 3 * HOUR_MS,
     model: 'gpt-6-luna',
     result: 'failed',
-    trace: {
-      at: NOW - 3 * HOUR_MS,
-      url: `${GITHUB}/issues/2170#issuecomment-10`,
-      outcome: 'failed',
-      offPath: 0,
-      tokens: 100,
-      cost: 1,
-      ...trace,
-    },
+    trace: own,
+    traces: [own],
     markers: [],
     ...fields,
   };
@@ -155,7 +159,7 @@ function noIssue(fields: Partial<PullRow> = {}): PullRow {
 function noTrace(fields: Partial<RunRow> = {}): RunRow {
   const row: Writable<RunRow> = run(fields);
   delete row.trace;
-  return row;
+  return { ...row, traces: [] };
 }
 
 function of(rule: FindingRule, state: FindingInput): readonly Finding[] {
@@ -166,7 +170,7 @@ function waiting(stage: string, ago: number, fields: Partial<PullRow> = {}): Fin
   return input({ pulls: [pull({ number: 1175, stage, updatedAt: iso(ago), ...fields })] });
 }
 
-describe('factory board findings: unit tests generated from this BDD description: Given the state of the board (the head, the runner cards, the jobs, the pull rows and the runs) and an input clock, When the findings are computed, Then each rule D-01 to D-17 gives one finding with its level, its sentence, its evidence link, its time and its login for a state that meets the rule, and none for a state at the limit or with a missing field (FND-01 to FND-34); the findings are sorted by level, then rule, then oldest first (FND-35); each rule has a fixed sentence that says what to do (FND-36); a hostile text from GitHub stays raw in the model and does not throw (FND-37)', () => {
+describe('factory board findings: unit tests generated from this BDD description: Given the state of the board (the head, the runner cards, the jobs, the pull rows and the runs) and an input clock, When the findings are computed, Then each rule D-01 to D-17 gives one finding with its level, its sentence, its evidence link, its time and its login for a state that meets the rule, and none for a state at the limit or with a missing field (FND-01 to FND-34); the findings are sorted by level, then rule, then oldest first (FND-35); each rule has a fixed sentence that says what to do (FND-36); a hostile text from GitHub stays raw in the model and does not throw (FND-37); a slot left at the stop gives D-02 and no D-01 (FND-38); D-04, D-14 and D-15 count TRACE markers and not runs (FND-39, FND-41); D-04 belongs to the author of the open PR of its issue (FND-40); D-08 counts the wait from the newer of the PR update and the newest marker on the issue (FND-42); the sentences use the singular for one (FND-43)', () => {
   it('[FND-01] D-01: an EXPIRED slot whose lease ended 8 minutes ago after a run of 2 h 9 min gives one HIGH finding with the slot, the issue, the age, the run time, the marker link and the login (valid)', () => {
     expect(findingsOf(input({ runners: [card({}, [slot()])] }))).toStrictEqual([
       {
@@ -324,7 +328,7 @@ describe('factory board findings: unit tests generated from this BDD description
       {
         rule: 'D-06',
         level: 'MEDIUM',
-        text: 'nobody holds the job sweep and 1 slots work',
+        text: 'nobody holds the job sweep and 1 slot works',
         url: SWEEP_URL,
         at: NOW,
       },
@@ -480,8 +484,8 @@ describe('factory board findings: unit tests generated from this BDD description
     const other = run({ key: 'd', login: 'alice', machine: 'linux' }, { cost: 'unknown' });
     const found = of('D-15', input({ runs: [normal, free, unknown, other] }));
     expect(found.map((item) => [item.level, item.text, item.login])).toStrictEqual([
-      ['LOW', '2 of 3 runs of valorkin/mac have no tokens or no price', 'valorkin'],
-      ['LOW', '1 of 1 runs of alice/linux have no tokens or no price', 'alice'],
+      ['LOW', '2 of 3 traces of valorkin/mac have no tokens or no price', 'valorkin'],
+      ['LOW', '1 of 1 traces of alice/linux have no tokens or no price', 'alice'],
     ]);
     expect(found.at(0)?.at).toBe(NOW - 5 * HOUR_MS);
   });
@@ -584,7 +588,7 @@ describe('factory board findings: unit tests generated from this BDD description
       'D-04': 'Read the TRACE markers of the issue and fix the cause before the next run.',
       'D-05': 'Read the newest markers of the run. Stop the run when it makes no progress.',
       'D-06': 'Start a runner with a sweep slot, or run the sweep by hand.',
-      'D-07': 'Fix the failed checks, then merge.',
+      'D-07': 'Fix the failed checks. The verdict stands for the reviewed head only.',
       'D-08': 'Start a runner for this stage, or take the item by hand.',
       'D-09': 'Answer the question of the issue.',
       'D-10': 'Add a Closes line with the issue to the body of the PR.',
@@ -611,5 +615,79 @@ describe('factory board findings: unit tests generated from this BDD description
     const texts = findingsOf(state).map((item) => item.text);
     expect(texts.some((text) => text.includes(poison))).toBe(true);
     expect(texts).toHaveLength(2);
+  });
+  it('[FND-38] D-02 alone: a slot that was left at the stop with a lease that ended 8 minutes ago gives the finding D-02 and no D-01, and an EXPIRED slot with no note still gives D-01 (valid)', () => {
+    const left = slot({ issue: 384, note: 'claim left at stop' });
+    const stop = { reason: 'cap', at: '2026-12-22T06:22:00Z', runs: 3, outcomes: 'none' };
+    const stopped = card({ status: 'STOPPED', stop }, [left]);
+    expect(findingsOf(input({ runners: [stopped] })).map((item) => item.rule)).toStrictEqual([
+      'D-02',
+    ]);
+    const plain = card({ status: 'RUNS' }, [slot()]);
+    expect(findingsOf(input({ runners: [plain] })).map((item) => item.rule)).toStrictEqual([
+      'D-01',
+    ]);
+  });
+
+  it('[FND-39] D-04 counts TRACE markers: two failed TRACE markers of one run on one issue give one finding that says failed 2 times, and a failed and a handed-off TRACE of one run give none (valid and invalid)', () => {
+    const first = traceOf({ at: NOW - 3 * HOUR_MS });
+    const second = traceOf({ at: NOW - HOUR_MS, url: `${GITHUB}/issues/2170#issuecomment-11` });
+    const twice = run({ traces: [first, second], trace: second });
+    expect(
+      of('D-04', input({ runs: [twice] })).map((item) => [item.text, item.url, item.at]),
+    ).toStrictEqual([['#2170 failed 2 times in 24 hours', second.url, NOW - 3 * HOUR_MS]]);
+    const mixed = run({ traces: [first, traceOf({ outcome: 'handed-off' })] });
+    expect(of('D-04', input({ runs: [mixed] }))).toStrictEqual([]);
+  });
+
+  it('[FND-40] D-04 belongs to the author of the open PR of the issue when one exists, else to the login of the newest failing worker (valid)', () => {
+    const older = run({ key: 'r1', login: 'alice' }, { at: NOW - 3 * HOUR_MS });
+    const newer = run({ key: 'r2', login: 'bob' }, { at: NOW - HOUR_MS });
+    const bare = of('D-04', input({ runs: [older, newer] }));
+    expect(bare.map((item) => item.login)).toStrictEqual(['bob']);
+    const pulls = [pull({ issue: 9, author: 'zed' }), pull({ issue: 2170, author: 'carol' })];
+    const owned = of('D-04', input({ runs: [older, newer], pulls }));
+    expect(owned.map((item) => item.login)).toStrictEqual(['carol']);
+  });
+
+  it('[FND-41] D-15 and D-14 count TRACE markers: a run with two TRACE markers, one with no price, gives 1 of 2 traces, and two TRACE markers with off-path 3 give two D-14 findings (valid)', () => {
+    const priced = traceOf({ tokens: 10, cost: 1, at: NOW - 2 * HOUR_MS });
+    const free = traceOf({ tokens: 10, cost: 0, at: NOW - HOUR_MS, offPath: 3 });
+    const both = run({ traces: [priced, free], trace: free });
+    expect(of('D-15', input({ runs: [both] })).map((item) => item.text)).toStrictEqual([
+      '1 of 2 traces of valorkin/mac have no tokens or no price',
+    ]);
+    const off = run({ traces: [{ ...priced, offPath: 3 }, free], trace: free });
+    expect(of('D-14', input({ runs: [off] }))).toHaveLength(2);
+  });
+
+  it('[FND-42] D-08 counts the wait from the newer of the PR update and the newest marker on its issue: a marker 1 hour ago gives none, a marker 9 hours ago gives one that waits 9 h, and a marker older than the update changes nothing (valid, invalid and exceptional)', () => {
+    const recent = waiting('code-review', 10 * HOUR_MS, { markerAt: iso(HOUR_MS) });
+    expect(of('D-08', recent)).toStrictEqual([]);
+    const old = of('D-08', waiting('code-review', 10 * HOUR_MS, { markerAt: iso(9 * HOUR_MS) }));
+    expect(old.map((item) => [item.text, item.at])).toStrictEqual([
+      ['#1175 waits in code-review for 9 h and nobody holds it', NOW - 9 * HOUR_MS],
+    ]);
+    const stale = of('D-08', waiting('code-review', 9 * HOUR_MS, { markerAt: iso(20 * HOUR_MS) }));
+    expect(stale.map((item) => item.at)).toStrictEqual([NOW - 9 * HOUR_MS]);
+    const edge = waiting('code-review', 10 * HOUR_MS, { markerAt: iso(8 * HOUR_MS) });
+    expect(of('D-08', edge)).toStrictEqual([]);
+    const junk = waiting('code-review', 9 * HOUR_MS, { markerAt: 'not a time' });
+    expect(of('D-08', junk)).toHaveLength(1);
+  });
+
+  it('[FND-43] the sentences use the singular for one: 1 check failed, runs 1 slot with the old worker id, and 1 slot works (valid)', () => {
+    const one = pull({ verdict: 'APPROVED round 1', failedChecks: 1 });
+    expect(of('D-07', input({ pulls: [one] })).map((item) => item.text)).toStrictEqual([
+      '#3610 is approved and 1 check failed',
+    ]);
+    const old = card({ login: 'zed', machine: undefined, status: 'NO START LINE' }, [slot()]);
+    expect(of('D-16', input({ runners: [old] })).map((item) => item.text)).toStrictEqual([
+      'zed runs 1 slot with the old worker id',
+    ]);
+    const jobs: readonly JobRow[] = [{ job: 'sweep' }];
+    expect(
+      of('D-06', input({ jobs, head: { ...HEAD, slotsWork: 2 } })).map((item) => item.text),
+    ).toStrictEqual(['nobody holds the job sweep and 2 slots work']);
   });
 });

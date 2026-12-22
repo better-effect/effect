@@ -9,13 +9,12 @@ import type { BoardStatus, CommentStore, FetchLike, ReaderMemory } from '../read
 import { ageText, countdownText } from '../view/html.ts';
 import { renderBoard, renderOptions, renderShell, renderTabs } from '../view/page.ts';
 import { searchWith } from '../view/sort.ts';
-import { boardViewOf, searchAfterClick } from '../view/route.ts';
+import { boardViewOf, plainClick, searchAfterClick } from '../view/route.ts';
 import type { BoardView } from '../view/route.ts';
 import { BoardError } from './board-error.ts';
 
 const TICK_MS = 1000;
 const VISIBLE = 'visible';
-const FOCUS_PREFIXES: readonly string[] = Object.freeze(['sort-', 'runsort-', 'run-', 'tab-']);
 const CONTROLS: readonly string[] = Object.freeze(['contributor', 'stage', 'author']);
 export const WAKE_FLOOR_MS = 5000;
 
@@ -31,18 +30,28 @@ export interface HostCell {
 
 export interface HostEvent {
   readonly target: unknown;
+  readonly button?: number;
+  readonly metaKey?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly shiftKey?: boolean;
   preventDefault: () => void;
+}
+
+export interface FocusOptions {
+  readonly preventScroll: boolean;
 }
 
 export interface HostRegion extends HostNode {
   innerHTML: string;
   hidden: string | boolean;
-  focus: () => void;
+  focus: (options?: FocusOptions) => void;
   scrollIntoView: () => void;
   getAttribute: (name: string) => string | null;
+  closest: (selector: string) => unknown;
   querySelector: (selector: string) => unknown;
   querySelectorAll: (selector: string) => ArrayLike<HostCell>;
   addEventListener: (type: string, listener: (event: HostEvent) => void) => void;
+  removeEventListener: (type: string, listener: (event: HostEvent) => void) => void;
 }
 
 export interface HostSelect extends HostNode {
@@ -57,6 +66,7 @@ export interface BoardHost {
     readonly visibilityState: string;
     readonly activeElement: unknown;
     addEventListener: (type: string, listener: () => void) => unknown;
+    removeEventListener: (type: string, listener: () => void) => unknown;
   };
   readonly location: {
     readonly search: string;
@@ -64,7 +74,10 @@ export interface BoardHost {
     readonly href: string;
     readonly origin: string;
   };
-  readonly history: { replaceState: (state: null, unused: string, url: URL) => void };
+  readonly history: {
+    replaceState: (state: null, unused: string, url: URL) => void;
+    pushState: (state: null, unused: string, url: URL) => void;
+  };
   readonly Date: { now: () => number };
   readonly HTMLElement: abstract new (...args: never[]) => HostRegion;
   readonly HTMLSelectElement: abstract new (...args: never[]) => HostSelect;
@@ -74,6 +87,7 @@ export interface BoardHost {
   clearInterval: (id: number | undefined) => void;
   readonly fetch: FetchLike;
   addEventListener: (type: string, listener: () => void) => unknown;
+  removeEventListener: (type: string, listener: () => void) => unknown;
 }
 
 export interface BoardHandle {
@@ -110,12 +124,10 @@ export function startBoard(
         select.value = selected;
       };
 
-      const focusedID = (): string | undefined => {
+      const focusedID = (region: HostRegion): string | undefined => {
         const active = host.document.activeElement;
-        return active instanceof host.HTMLElement &&
-          FOCUS_PREFIXES.some((prefix) => active.id.startsWith(prefix))
-          ? active.id
-          : undefined;
+        if (!(active instanceof host.HTMLElement) || active.id === '') return undefined;
+        return region.querySelector(`#${active.id}`) === active ? active.id : undefined;
       };
 
       const replaceRegion = (id: string, html: string): HostRegion | undefined => {
@@ -124,10 +136,10 @@ export function startBoard(
         if (html === shown.get(id)) return region;
         shown.set(id, html);
         const offsets = Array.from(region.querySelectorAll('.scroll'), (cell) => cell.scrollLeft);
-        const focused = focusedID();
+        const focused = focusedID(region);
         region.innerHTML = html;
         const again = focused === undefined ? undefined : region.querySelector(`#${focused}`);
-        if (again instanceof host.HTMLElement) again.focus();
+        if (again instanceof host.HTMLElement) again.focus({ preventScroll: true });
         for (const [index, cell] of Array.from(region.querySelectorAll('.scroll')).entries()) {
           cell.scrollLeft = offsets[index] ?? 0;
         }
@@ -149,6 +161,7 @@ export function startBoard(
       };
 
       const render = (): void => {
+        if (closed) return;
         const time = now();
         const { search, hash } = host.location;
         const chosen = new URLSearchParams(search).get('contributor') ?? '';
@@ -202,6 +215,11 @@ export function startBoard(
         render();
       };
 
+      const pushURL = (url: URL): void => {
+        host.history.pushState(null, '', url);
+        render();
+      };
+
       const writeSearch = (search: string): void => {
         const url = new URL(host.location.href);
         url.search = search;
@@ -227,28 +245,39 @@ export function startBoard(
         store,
       });
 
-      root.addEventListener('click', (event) => {
+      const runOf = (target: HostRegion): string | null => {
+        if (target.closest('a') !== null) return null;
+        const row = target.closest('[data-run]');
+        return row instanceof host.HTMLElement ? row.getAttribute('data-run') : null;
+      };
+
+      const onClick = (event: HostEvent): void => {
         const { target } = event;
         if (!(target instanceof host.HTMLElement)) return;
         const href = target.getAttribute('href');
         if (href?.startsWith('?') === true) {
+          if (!plainClick(event)) return;
           event.preventDefault();
-          writeURL(new URL(href, host.location.href));
+          pushURL(new URL(href, host.location.href));
           return;
         }
         const { search } = host.location;
-        const next = searchAfterClick(search, target.id, target.getAttribute('data-run'));
+        const next = searchAfterClick(search, target.id, runOf(target));
         if (next !== search) writeSearch(next);
-      });
-      root.addEventListener('change', (event) => {
+      };
+      const onChange = (event: HostEvent): void => {
         const { target } = event;
         if (!(target instanceof host.HTMLSelectElement) || !CONTROLS.includes(target.id)) return;
         writeSearch(searchWith(host.location.search, target.id, target.value));
-      });
-      host.addEventListener('hashchange', render);
-      host.document.addEventListener('visibilitychange', () => {
+      };
+      const onVisible = (): void => {
         if (host.document.visibilityState === VISIBLE) wakeUp?.();
-      });
+      };
+      root.addEventListener('click', onClick);
+      root.addEventListener('change', onChange);
+      host.addEventListener('hashchange', render);
+      host.addEventListener('popstate', render);
+      host.document.addEventListener('visibilitychange', onVisible);
 
       const ticker = host.setInterval(() => {
         const time = now();
@@ -262,6 +291,11 @@ export function startBoard(
       const stop = (): void => {
         closed = true;
         host.clearInterval(ticker);
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('change', onChange);
+        host.removeEventListener('hashchange', render);
+        host.removeEventListener('popstate', render);
+        host.document.removeEventListener('visibilitychange', onVisible);
         wakeUp?.();
       };
       return {

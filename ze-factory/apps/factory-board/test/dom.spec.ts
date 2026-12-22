@@ -93,8 +93,8 @@ class Cell {
   }
 }
 
-const BUTTON_TAG =
-  /<(?:button|a|section)\s[^>]*?id="((?:sort|runsort|run|tab|stage|card)-[\w-]+)"[^>]*>/g;
+const BUTTON_TAG = /<(button|a|section)\s[^>]*?id="([\w-]+)"[^>]*>/g;
+const RUN_ROW = /<tr data-run="([^"]*)">/g;
 
 function decoded(text: string): string {
   return text
@@ -112,6 +112,10 @@ class Region {
   scrolls: Cell[] = [];
   spans: Cell[] = [];
   buttons = new Map<string, Region>();
+  rows = new Map<string, Region>();
+  focusOptions: unknown[] = [];
+  tag = '';
+  parent: Region | undefined;
   attributes = new Map<string, string>();
   onFocus: ((region: Region) => void) | undefined;
   onScroll: ((region: Region) => void) | undefined;
@@ -130,9 +134,18 @@ class Region {
     this.spans = [...html.matchAll(/<span (data-[a-z]+)="([^"]*)">([^<]*)<\/span>/g)].map(
       (found) => new Cell(found[1] ?? '', found[2] ?? '', found[3] ?? ''),
     );
+    const rowAt = [...html.matchAll(RUN_ROW)].map((found) => {
+      const row = new Region('');
+      row.tag = 'tr';
+      row.attributes = new Map([['data-run', decoded(found[1] ?? '')]]);
+      return { at: found.index, key: decoded(found[1] ?? ''), row };
+    });
+    this.rows = new Map(rowAt.map((item) => [item.key, item.row]));
     this.buttons = new Map(
       [...html.matchAll(BUTTON_TAG)].map((found) => {
-        const button = new Region(found[1] ?? '');
+        const button = new Region(found[2] ?? '');
+        button.tag = found[1] ?? '';
+        button.parent = rowAt.findLast((item) => item.at < found.index)?.row;
         button.onFocus = this.onFocus;
         button.onScroll = this.onScroll;
         button.attributes = new Map(
@@ -145,8 +158,13 @@ class Region {
       }),
     );
   }
-  focus(): void {
+  closest(selector: string): unknown {
+    const matches = selector === 'a' ? this.tag === 'a' : this.attributes.has('data-run');
+    return matches ? this : (this.parent?.closest(selector) ?? null);
+  }
+  focus(options?: unknown): void {
     this.focuses += 1;
+    this.focusOptions.push(options);
     this.onFocus?.(this);
   }
   scrollIntoView(): void {
@@ -163,6 +181,8 @@ class Region {
       : this.spans.filter((span) => `[${span.attribute}]` === selector);
   }
   addEventListener: (type: string, listener: (event: HostEvent) => void) => void = () => undefined;
+  removeEventListener: (type: string, listener: (event: HostEvent) => void) => void = () =>
+    undefined;
 }
 
 class Select {
@@ -190,11 +210,23 @@ class Select {
   }
 }
 
+const TAGS = Object.freeze({ cell: 'td', button: 'button', link: 'a' });
 const SELECT_IDS = ['contributor', 'stage', 'author'];
 
 interface HostEvent {
   readonly target: unknown;
+  readonly button?: number;
+  readonly metaKey?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly shiftKey?: boolean;
   readonly preventDefault: () => void;
+}
+
+interface Modifiers {
+  readonly button?: number;
+  readonly metaKey?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly shiftKey?: boolean;
 }
 
 class Board extends Region {
@@ -238,10 +270,20 @@ class Board extends Region {
   override addEventListener = (type: string, listener: (event: HostEvent) => void): void => {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   };
-  dispatch(type: string, target: unknown): boolean {
+  override removeEventListener = (type: string, listener: (event: HostEvent) => void): void => {
+    this.listeners.set(
+      type,
+      (this.listeners.get(type) ?? []).filter((known) => known !== listener),
+    );
+  };
+  listenerCount(): number {
+    return [...this.listeners.values()].flat().length;
+  }
+  dispatch(type: string, target: unknown, modifiers: Modifiers = {}): boolean {
     let prevented = false;
     for (const listener of this.listeners.get(type) ?? []) {
       listener({
+        ...modifiers,
         target,
         preventDefault: () => {
           prevented = true;
@@ -384,8 +426,12 @@ interface Kit {
   };
   readonly location: { search: string; hash: string; href: string; origin: string };
   readonly scrolled: string[];
+  readonly windowListeners: Map<string, (() => void)[]>;
+  readonly pushes: string[];
   readonly click: (id: string) => void;
-  readonly clickShown: (id: string) => boolean;
+  readonly clickShown: (id: string, modifiers?: Modifiers) => boolean;
+  readonly clickRow: (key: string, part: 'cell' | 'button' | 'link', id?: string) => boolean;
+  readonly back: (search: string, hash: string) => void;
   readonly navigate: (hash: string) => void;
   readonly open: (hash: string) => void;
   readonly focus: (id: string) => void;
@@ -406,7 +452,8 @@ function makeKit(): Kit {
     listeners: [],
   };
   const scrolled: string[] = [];
-  const windowListeners: (() => void)[] = [];
+  const windowListeners = new Map<string, (() => void)[]>();
+  const pushes: string[] = [];
   board.onFocus = (region) => {
     document.active = region;
   };
@@ -457,6 +504,9 @@ function makeKit(): Kit {
         return document.active ?? null;
       },
       addEventListener: (_type, listener) => document.listeners.push(listener),
+      removeEventListener: (_type, listener) => {
+        document.listeners = document.listeners.filter((known) => known !== listener);
+      },
     },
     location,
     history: {
@@ -465,8 +515,20 @@ function makeKit(): Kit {
         location.search = url.search;
         location.hash = url.hash;
       },
+      pushState: (_state, _unused, url) => {
+        pushes.push(url.href);
+        location.href = url.href;
+        location.search = url.search;
+        location.hash = url.hash;
+      },
     },
-    addEventListener: (_type, listener) => windowListeners.push(listener),
+    addEventListener: (type, listener) =>
+      windowListeners.set(type, [...(windowListeners.get(type) ?? []), listener]),
+    removeEventListener: (type, listener) =>
+      windowListeners.set(
+        type,
+        (windowListeners.get(type) ?? []).filter((known) => known !== listener),
+      ),
     Date: { now: () => clock.now },
     HTMLElement: Region,
     HTMLSelectElement: Select,
@@ -486,18 +548,35 @@ function makeKit(): Kit {
     document,
     location,
     scrolled,
+    windowListeners,
+    pushes,
     click: (id) => {
       board.dispatch('click', new Region(id));
     },
-    clickShown: (id) =>
+    clickShown: (id, modifiers) =>
       board.dispatch(
         'click',
         board.data?.buttons.get(id) ?? board.tabs?.buttons.get(id) ?? new Region(id),
+        modifiers,
       ),
+    clickRow: (key, part, id = '') => {
+      const row = board.data?.rows.get(key);
+      if (row === undefined) return false;
+      const target = new Region(part === 'button' ? id : '');
+      target.tag = TAGS[part];
+      target.parent = row;
+      return board.dispatch('click', target);
+    },
+    back: (search, hash) => {
+      location.search = search;
+      location.hash = hash;
+      location.href = `${ORIGIN}/${search}${hash}`;
+      for (const listener of windowListeners.get('popstate') ?? []) listener();
+    },
     navigate: (hash) => {
       location.hash = hash;
       location.href = `${ORIGIN}/${location.search}${hash}`;
-      for (const listener of windowListeners) listener();
+      for (const listener of windowListeners.get('hashchange') ?? []) listener();
     },
     open: (hash) => {
       location.hash = hash;
@@ -546,7 +625,7 @@ function orderOf(html: string, ...needles: readonly string[]): readonly number[]
   return needles.map((needle) => html.indexOf(needle));
 }
 
-describe('factory board page wiring: unit tests generated from this BDD description: Given a stub host with a document root, a location with an origin, timers that the test controls, a fetch of the own server of the board, a fake comment store and a visibility state, When the board starts, a column head is clicked, a list is changed, the tab is hidden and shown, and the clock runs, Then the shell shows three lists and no token form, and every read goes to the own address under /api with no Authorization header and redirect error (DOM-01); the stored comments show before any fetch ends, the first read is a delta and the store is saved after it (DOM-02); a hidden tab does not read and a wake reads (DOM-03); a click on a column head sorts the pull requests, a second click reverses, the sort stays over a re-render, and a click on another id changes nothing (DOM-04); a wake never starts a read before the limit reset or inside the floor after a read (DOM-05); the status badge follows the clock between reads (DOM-06); a publish keeps the controls, the lists and the scroll positions, and there is no forget button (DOM-07); a failing start shows its message (DOM-08); the stage list and the author list write the address next to the contributor and filter the rows, and choosing all removes the key (DOM-09); an unknown stage from the address is an escaped option with no rows (DOM-12); an unknown contributor is added as an option (DOM-10); stop ends the polling (DOM-11); a sort button that had the focus gets it back after a click and after a render of the clock, and no other element gets it (DOM-13); with no hash only the Overview shows, its tab is current and the PR lists are hidden (DOM-14); a hash change shows the tab with the contributor of the address kept (DOM-15); a direct address shows the PR lists on the PRs tab only and an unknown hash shows the Overview (DOM-16); a read keeps the tab, shows the new findings and the count, and gives the focus of the tab link back with no write of the shell (DOM-17); a click on a run opens its markers, the address keeps it over a read and a second click closes it (DOM-18); a click on a run sort head writes runsort, keeps the other keys and keeps the focus (DOM-19); a click on a stage link of the Overview filters the PRs with no reload and shows the PRs tab, and a tab link is left to the browser (DOM-20); an address with a runner card scrolls to it once, a read does not scroll again, and a hostile card does not throw (DOM-21); the counts of the tab labels follow the contributor (DOM-22)', () => {
+describe('factory board page wiring: unit tests generated from this BDD description: Given a stub host with a document root, a location with an origin, timers that the test controls, a fetch of the own server of the board, a fake comment store and a visibility state, When the board starts, a column head is clicked, a list is changed, the tab is hidden and shown, and the clock runs, Then the shell shows three lists and no token form, and every read goes to the own address under /api with no Authorization header and redirect error (DOM-01); the stored comments show before any fetch ends, the first read is a delta and the store is saved after it (DOM-02); a hidden tab does not read and a wake reads (DOM-03); a click on a column head sorts the pull requests, a second click reverses, the sort stays over a re-render, and a click on another id changes nothing (DOM-04); a wake never starts a read before the limit reset or inside the floor after a read (DOM-05); the status badge follows the clock between reads (DOM-06); a publish keeps the controls, the lists and the scroll positions, and there is no forget button (DOM-07); a failing start shows its message (DOM-08); the stage list and the author list write the address next to the contributor and filter the rows, and choosing all removes the key (DOM-09); an unknown stage from the address is an escaped option with no rows (DOM-12); an unknown contributor is added as an option (DOM-10); stop ends the polling (DOM-11); a sort button that had the focus gets it back after a click and after a render of the clock, and no other element gets it (DOM-13); with no hash only the Overview shows, its tab is current and the PR lists are hidden (DOM-14); a hash change shows the tab with the contributor of the address kept (DOM-15); a direct address shows the PR lists on the PRs tab only and an unknown hash shows the Overview (DOM-16); a read keeps the tab, shows the new findings and the count, and gives the focus of the tab link back with no write of the shell (DOM-17); a click on a run opens its markers, the address keeps it over a read and a second click closes it (DOM-18); a click on a run sort head writes runsort, keeps the other keys and keeps the focus (DOM-19); a click on a stage link of the Overview filters the PRs with no reload and shows the PRs tab, and a tab link is left to the browser (DOM-20); an address with a runner card scrolls to it once, a read does not scroll again, and a hostile card does not throw (DOM-21); the counts of the tab labels follow the contributor (DOM-22); every element with an id in the data region or the tab row gets the focus back by its id with no scroll after a read (DOM-23); a click on a run row, its cell or its button opens the markers and a click on a link in the row changes nothing (DOM-24); a click on a stage link adds a history entry, Back shows the Overview again, and a click with meta, ctrl, shift or another button is left to the browser (DOM-25); stop removes the listeners that start added and a render after it does nothing (DOM-26); after a reload the PRs have no count, unknown and one line that the PR findings are not read, until the first read ends (DOM-27)', () => {
   it('[DOM-01] the shell shows the contributor, stage and author lists, the UTC note and no token form, no password field and no forget button, and the board reads at once from its own address under /api with no Authorization header, redirect error, the head count from the total of the read and an escaped author (valid)', async () => {
     const kit = makeKit();
     await started(kit);
@@ -812,6 +891,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     expect(after?.id).toBe('sort-updated');
     expect(after).not.toBe(before);
     expect(after?.focuses).toBe(1);
+    expect(after?.focusOptions).toStrictEqual([{ preventScroll: true }]);
     expect(kit.board.data?.buttons.get('sort-updated')).toBe(after);
     await kit.clock.advance(POLL_MS);
     const later = kit.document.active;
@@ -911,7 +991,7 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     const kit = makeKit();
     kit.open('#/runs');
     await started(kit);
-    const id = 'run-valorkin_mac_hd-worker-1_20261221T173253Z';
+    const id = 'run-valorkin_2f_mac_2f_hd-worker-1_40_20261221T173253Z';
     expect(dataOf(kit)).toContain(`id="${id}"`);
     expect(dataOf(kit)).not.toContain('class="markers"');
     expect(kit.clickShown(id)).toBe(false);
@@ -999,5 +1079,142 @@ describe('factory board page wiring: unit tests generated from this BDD descript
     kit.choose('contributor', '');
     expect(kit.board.tabs?.innerHTML).toContain('>PRs 2</a>');
     expect(kit.board.tabs?.innerHTML).toContain('>Runs 2</a>');
+  });
+  it('[DOM-23] any element with an id in the data region or the tab row gets the focus back after a read, by its id and with no scroll, and an element outside the region does not (valid and exceptional)', async () => {
+    const kit = makeKit();
+    await started(kit);
+    const ids = ['all-findings', 'all-runners', 'group-D-16', 'runner-valorkin_mac', 'stage-green'];
+    for (const id of ids) {
+      kit.focus(id);
+      const before = kit.document.active;
+      expect(before?.id, id).toBe(id);
+      await kit.clock.advance(POLL_MS);
+      const after = kit.document.active;
+      expect(after?.id, id).toBe(id);
+      expect(after, id).not.toBe(before);
+      expect(after?.focuses, id).toBe(1);
+      expect(after?.focusOptions, id).toStrictEqual([{ preventScroll: true }]);
+    }
+    kit.navigate('#/diagnostics');
+    const evidence = 'finding-D-16-1';
+    expect(dataOf(kit)).toContain(`<a id="${evidence}" href="${GITHUB}/`);
+    kit.focus(evidence);
+    await kit.clock.advance(POLL_MS);
+    expect(kit.document.active?.id).toBe(evidence);
+    expect(kit.document.active?.focuses).toBe(1);
+    kit.navigate('#/runs');
+    const run = 'run-valorkin_2f_mac_2f_hd-worker-1_40_20261221T173253Z';
+    kit.focus(run);
+    await kit.clock.advance(POLL_MS);
+    expect(kit.document.active?.id).toBe(run);
+    const outside = new Region('contributor');
+    kit.document.active = outside;
+    await kit.clock.advance(POLL_MS);
+    expect(kit.document.active).toBe(outside);
+    expect(outside.focuses).toBe(0);
+    kit.document.active = undefined;
+    await kit.clock.advance(POLL_MS);
+    expect(kit.document.active).toBeUndefined();
+  });
+
+  it('[DOM-24] a click on a run row opens its markers whether the cell or the button is hit, a second click closes it, and a click on a link inside the row changes nothing (valid and invalid)', async () => {
+    const kit = makeKit();
+    kit.open('#/runs');
+    await started(kit);
+    const key = 'valorkin/mac/hd-worker-1@20261221T173253Z';
+    const id = 'run-valorkin_2f_mac_2f_hd-worker-1_40_20261221T173253Z';
+    expect(dataOf(kit)).toContain(`<tr data-run="${key}">`);
+    expect(kit.clickRow(key, 'link')).toBe(false);
+    expect(kit.location.search).toBe('');
+    expect(kit.clickRow(key, 'cell')).toBe(false);
+    expect(kit.location.search).toBe('?run=valorkin%2Fmac%2Fhd-worker-1%4020261221T173253Z');
+    expect(dataOf(kit)).toContain('<tr class="markers">');
+    kit.clickRow(key, 'link');
+    expect(kit.location.search).toBe('?run=valorkin%2Fmac%2Fhd-worker-1%4020261221T173253Z');
+    kit.clickRow(key, 'button', id);
+    expect(kit.location.search).toBe('');
+    kit.clickRow(key, 'button', id);
+    expect(kit.location.search).toBe('?run=valorkin%2Fmac%2Fhd-worker-1%4020261221T173253Z');
+    kit.clickRow('nope', 'cell');
+    kit.click('data');
+    expect(kit.location.search).toBe('?run=valorkin%2Fmac%2Fhd-worker-1%4020261221T173253Z');
+  });
+
+  it('[DOM-25] a click on a stage link of the Overview adds a history entry, Back shows the Overview again, and a click with meta, ctrl or shift or with another button is left to the browser (valid and invalid)', async () => {
+    const kit = makeKit();
+    await started(kit);
+    for (const modifiers of [
+      { metaKey: true },
+      { ctrlKey: true },
+      { shiftKey: true },
+      { button: 1 },
+      { button: 2 },
+    ]) {
+      expect(kit.clickShown('stage-green', modifiers), JSON.stringify(modifiers)).toBe(false);
+      expect(kit.pushes).toStrictEqual([]);
+      expect(kit.location.search).toBe('');
+      expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+    }
+    expect(kit.clickShown('stage-green', { button: 0 })).toBe(true);
+    expect(kit.pushes).toStrictEqual([`${ORIGIN}/?stage=green#/prs`]);
+    expect(dataOf(kit)).toContain('<h2>OPEN PRS (1)</h2>');
+    kit.back('', '');
+    expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+    expect(dataOf(kit)).not.toContain('<h2>OPEN PRS');
+    expect(kit.board.prLists?.hidden).toBe(true);
+    expect(valueOf(kit, 'stage')).toBe('');
+    kit.back('?stage=green', '#/prs');
+    expect(dataOf(kit)).toContain('<h2>OPEN PRS (1)</h2>');
+    expect(kit.board.prLists?.hidden).toBe(false);
+  });
+
+  it('[DOM-26] stop removes every listener that start added and a render after it does nothing, so a late hash change or Back writes no page (valid and exceptional)', async () => {
+    const kit = makeKit();
+    const result = startBoard(kit.host, kit.store.commentStore);
+    await flush();
+    expect(kit.board.listenerCount()).toBe(2);
+    expect(kit.windowListeners.get('hashchange')).toHaveLength(1);
+    expect(kit.windowListeners.get('popstate')).toHaveLength(1);
+    expect(kit.document.listeners).toHaveLength(1);
+    const late = [
+      ...(kit.windowListeners.get('hashchange') ?? []),
+      ...(kit.windowListeners.get('popstate') ?? []),
+    ];
+    expect(late).toHaveLength(2);
+    if (result.kind === 'ok') result.value.stop();
+    expect(kit.board.listenerCount()).toBe(0);
+    expect(kit.windowListeners.get('hashchange')).toStrictEqual([]);
+    expect(kit.windowListeners.get('popstate')).toStrictEqual([]);
+    expect(kit.document.listeners).toStrictEqual([]);
+    const writes = kit.board.data?.writes ?? 0;
+    kit.open('#/runs');
+    for (const listener of late) listener();
+    expect(kit.board.data?.writes).toBe(writes);
+    expect(dataOf(kit)).toContain('NEEDS ATTENTION');
+  });
+
+  it('[DOM-27] after a reload the stored comments show with no count on the PRs label, open PRs unknown, one line that the PR findings are not read and no wrong zero on the PRs tab, and the first finished read gives the counts (valid)', async () => {
+    const kit = makeKit();
+    kit.store.loaded = STORED;
+    let release: () => void = () => undefined;
+    kit.net.hang = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await started(kit);
+    const tabs = (): string => kit.board.tabs?.innerHTML ?? '';
+    expect(tabs()).toContain('<a id="tab-prs" href="#/prs">PRs</a>');
+    expect(dataOf(kit)).toContain('open PRs unknown');
+    expect(dataOf(kit)).toContain('<span class="label">OPEN PRS</span> unknown</p>');
+    expect(dataOf(kit)).toContain('The PRs are not read yet');
+    kit.navigate('#/prs');
+    expect(dataOf(kit)).toContain('<h2>OPEN PRS (unknown)</h2>');
+    expect(dataOf(kit)).not.toContain('<h2>OPEN PRS (0)</h2>');
+    kit.navigate('#/diagnostics');
+    expect(dataOf(kit)).toContain('The PRs are not read yet');
+    release();
+    kit.net.hang = undefined;
+    await flush();
+    expect(tabs()).toContain('>PRs 2</a>');
+    expect(dataOf(kit)).not.toContain('The PRs are not read yet');
   });
 });

@@ -14,8 +14,9 @@ import type {
   TabName,
   TotalsRow,
 } from '../src/index.ts';
-import { renderDiagnostics } from '../src/view/diagnostics.ts';
-import { elementKey } from '../src/view/html.ts';
+import { dayTime } from '../src/model/texts.ts';
+import { PULLS_PENDING, renderDiagnostics } from '../src/view/diagnostics.ts';
+import { elementKey, uniqueKey } from '../src/view/html.ts';
 import { renderOverview } from '../src/view/overview.ts';
 import { renderBoard, renderTabs } from '../src/view/page.ts';
 import type { BoardView } from '../src/view/route.ts';
@@ -174,6 +175,16 @@ const RUN_DONE: RunRow = {
     tokens: 1234,
     cost: 0.5,
   },
+  traces: [
+    {
+      at: Date.parse('2026-12-22T07:31:00Z'),
+      url: urlOf(3, 384),
+      outcome: 'handed-off',
+      offPath: 2,
+      tokens: 1234,
+      cost: 0.5,
+    },
+  ],
   markers: [
     CLAIM_EVENT,
     {
@@ -198,6 +209,7 @@ const RUN_WORKS: RunRow = {
   model: 'grok-4.7',
   stage: 'green',
   result: 'works',
+  traces: [],
   markers: [],
 };
 const RUN_UNKNOWN: RunRow = {
@@ -218,6 +230,7 @@ const RUN_UNKNOWN: RunRow = {
     tokens: 'unknown',
     cost: 'unknown',
   },
+  traces: [],
   markers: [],
 };
 const RUNS: readonly RunRow[] = [RUN_DONE, RUN_WORKS, RUN_UNKNOWN];
@@ -297,7 +310,7 @@ const HEADINGS: Readonly<Record<TabName, string>> = {
   diagnostics: '<h2>FINDINGS (7)</h2>',
 };
 
-describe('factory board tabs view: unit tests generated from this BDD description: Given a board state, a route and an input clock, When the tab row and each tab are rendered to HTML text, Then the six tab links have hash addresses, a count where the tab has one and aria-current on the tab of the route only (FBT-01); a finding of the level HIGH gives the Diagnostics link the class of HIGH, and a state with no finding shows Diagnostics 0 (FBT-02); each route shows only its own part with the head on top (FBT-03); the Overview shows the first five findings in order, a link to Diagnostics, one line for each runner with a link to its card and its slot counts, the jobs line, the stage links and the 24 hours line (FBT-04); an Overview with no finding says that nothing needs attention, and 4 runners with 9 findings have no table and one line for each shown item (FBT-05); the Runs tab shows the totals table before the runs table with the ten cells of each run, the sort heads with the mark and the open button (FBT-06); an open run shows its markers under its own row only (FBT-07); Diagnostics shows each finding with its level, rule, sentence, evidence link and what to do, then the table of stages, and says no finding when it is empty (FBT-08); text from GitHub in a run, a finding, a stage link and a runner is escaped (FBT-09); each runner card has an id built from its login and machine and the key cleaner leaves only safe characters (FBT-10)', () => {
+describe('factory board tabs view: unit tests generated from this BDD description: Given a board state, a route and an input clock, When the tab row and each tab are rendered to HTML text, Then the six tab links have hash addresses, a count where the tab has one and aria-current on the tab of the route only (FBT-01); a finding of the level HIGH gives the Diagnostics link the class and the colour of HIGH, and a state with no finding shows Diagnostics 0 (FBT-02); each route shows only its own part with the head on top (FBT-03); the Overview shows the first five finding groups in order as links to Diagnostics, one line for each runner with a link to its card and its slot counts, the jobs line, the stage links and the 24 hours line that counts traces (FBT-04); an Overview with no finding says that nothing needs attention, 4 runners with 9 findings of 9 rules have no table and one line for each shown group, and 9 findings of one rule give one line (FBT-05); the Runs tab shows the totals table before the runs table with the ten cells of each run, the sort heads with the mark and the open button (FBT-06); an open run shows its markers under its own row only (FBT-07); Diagnostics shows one block for each rule with its level, rule, group sentence and what to do once, and a table of its findings with an evidence link each (a group of one shows its own sentence and link), then the table of stages, and says no finding when it is empty (FBT-08); text from GitHub in a run, a finding, a group row, a stage link and a runner is escaped (FBT-09); each runner card has an id built from its login and machine and the key cleaner leaves only safe characters (FBT-10); while no read of the PRs has finished there is no wrong zero: no count on the PRs label, unknown on the Overview, the PRs and the stages views, and one line that the PR findings are not read (FBT-11); the ids of runs and stage links never collide and evidence links have ids (FBT-12); the started cell of a run of another day shows the date and the row carries data-run (FBT-13)', () => {
   it('[FBT-01] the six tab links have the hash addresses, the ids tab-*, the counts PRs 2, Runs 3 and Diagnostics 7, and aria-current on the tab of the route only (valid)', () => {
     expect(renderTabs(STATE, { tab: 'runs', card: '' })).toBe(
       '<a id="tab-overview" href="#/">Overview</a><a id="tab-runners" href="#/runners">Runners</a><a id="tab-prs" href="#/prs">PRs 2</a><a id="tab-runs" href="#/runs" aria-current="page">Runs 3</a><a id="tab-events" href="#/events">Events</a><a id="tab-diagnostics" class="level-high" href="#/diagnostics">Diagnostics 7</a>',
@@ -321,6 +334,9 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(html).toContain('<a id="tab-diagnostics" href="#/diagnostics">Diagnostics 0</a>');
     expect(html).toContain('>PRs 0</a>');
     expect(html).toContain('>Runs 0</a>');
+    expect(BOARD_CSS).toContain(
+      '#tabs a.level-high { border-color: var(--bad); color: var(--bad); }',
+    );
     expect(BOARD_CSS).toContain('.level-high');
     expect(BOARD_CSS).toContain('.level-medium');
     expect(BOARD_CSS).toContain('.level-low');
@@ -344,20 +360,27 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(board(STATE, 'runners')).toContain('<h2>JOBS</h2>');
   });
 
-  it('[FBT-04] the Overview shows the first five findings in order, the link to Diagnostics, a line for each runner with its link and slot counts, the jobs line, the stage links that keep the contributor and the 24 hours line (valid)', () => {
+  it('[FBT-04] the Overview shows the first five finding groups in order as links to Diagnostics, a line for each runner with its link and slot counts, the jobs line, the stage links that keep the contributor and the traces line (valid)', () => {
     const html = renderOverview(STATE, NOW, '?contributor=valorkin');
     expect(html).toContain(
       '<h2>NEEDS ATTENTION (7) <a id="all-findings" href="#/diagnostics">all findings →</a></h2>',
     );
-    const lines = FINDINGS.slice(0, 5).map(
-      (item) =>
-        `<p class="finding"><span class="level level-${item.level.toLowerCase()}">${item.level}</span> ${item.text}</p>`,
-    );
+    const group = (rule: string, level: string, text: string): string =>
+      `<p class="finding"><span class="level level-${level.toLowerCase()}">${level}</span> <a id="group-${rule}" href="#/diagnostics">${text}</a></p>`;
+    const lines = [
+      group('D-01', 'HIGH', '2 slots hold an item with a lease that ended'),
+      group('D-04', 'HIGH', '#2170 failed 2 times in 24 hours'),
+      group('D-06', 'MEDIUM', 'nobody holds the job sweep and 4 slots work'),
+      group('D-08', 'MEDIUM', '#1175 waits in code-review for 1 d 1 h and nobody holds it'),
+      group('D-11', 'LOW', '#3024 of #3610 has no stage'),
+    ];
     const at = lines.map((line) => html.indexOf(line));
     expect(at.every((index) => index >= 0)).toBe(true);
     expect(at.toSorted((a, b) => a - b)).toStrictEqual(at);
+    expect(countOf(html, 'class="finding"')).toBe(5);
     expect(html).not.toContain('3 comments are not read');
-    expect(html).not.toContain('has no stage');
+    expect(html).not.toContain('vl-luna-2 holds');
+    expect(html).not.toContain('vl-luna-5 holds');
     expect(html).toContain('<h2>RUNNERS <a id="all-runners" href="#/runners">details →</a></h2>');
     expect(html).toContain(
       '<p class="runner"><a id="runner-valorkin_mac" href="#/runners/valorkin_mac">valorkin / mac</a> <span class="status stopped">STOPPED</span> 06:22 cap · slots 0 work · 0 idle · 0 expired</p>',
@@ -374,7 +397,7 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(html).not.toContain('code-review 0');
     expect(html).not.toContain('no stage 0');
     expect(html).toContain(
-      '<p class="line"><span class="label">24 HOURS</span> 193 runs · 155 handed-off · 6 completed · 14 blocked · 18 failed · 507 886 968 tokens · $37.59 · 57 unknown</p>',
+      '<p class="line"><span class="label">24 HOURS</span> 193 traces · 155 handed-off · 6 completed · 14 blocked · 18 failed · 507 886 968 tokens · $37.59 · 57 unknown</p>',
     );
     const held = renderOverview(
       { ...STATE, jobs: [{ job: 'sweep', holder: 'valorkin/mac/hd-sweep' }] },
@@ -385,14 +408,23 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(held).toContain('href="?stage=merge#/prs"');
   });
 
-  it('[FBT-05] an Overview with no finding says nothing needs attention, and 4 runners with 9 findings give 5 finding lines, 4 runner lines and no table (exceptional)', () => {
+  it('[FBT-05] an Overview with no finding says nothing needs attention, and 4 runners with 9 findings of 9 rules give 5 group lines, 4 runner lines and no table, while 9 findings of one rule give one line with the group sentence (exceptional)', () => {
     const calm = renderOverview({ ...STATE, findings: [] }, NOW, '');
     expect(calm).toContain('<h2>NEEDS ATTENTION (0) ');
     expect(calm).toContain('nothing needs attention');
     expect(calm).not.toContain('class="finding"');
-    const many = Array.from({ length: 9 }, (_, index) =>
-      finding('D-17', 'LOW', `finding ${String(index)}`),
-    );
+    const rules: readonly Finding['rule'][] = [
+      'D-01',
+      'D-02',
+      'D-03',
+      'D-04',
+      'D-05',
+      'D-06',
+      'D-07',
+      'D-08',
+      'D-09',
+    ];
+    const many = rules.map((rule, index) => finding(rule, 'LOW', `finding ${String(index)}`));
     const busy = renderOverview(
       { ...STATE, runners: [CARD_STOPPED, CARD_OLD, CARD_RUNS, CARD_LOST], findings: many },
       NOW,
@@ -402,8 +434,16 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(countOf(busy, 'class="finding"')).toBe(5);
     expect(countOf(busy, 'class="runner"')).toBe(4);
     expect(busy).toContain('<h2>NEEDS ATTENTION (9) ');
-    expect(busy).toContain('finding 4<');
+    expect(busy).toContain('finding 4</a>');
     expect(busy).not.toContain('finding 5<');
+    const same = Array.from({ length: 9 }, (_, index) =>
+      finding('D-17', 'LOW', `finding ${String(index)}`),
+    );
+    const grouped = renderOverview({ ...STATE, findings: same }, NOW, '');
+    expect(grouped).toContain('<h2>NEEDS ATTENTION (9) ');
+    expect(countOf(grouped, 'class="finding"')).toBe(1);
+    expect(grouped).toContain('>comments are not read</a>');
+    expect(grouped).not.toContain('finding 0');
     const bare = renderOverview(
       {
         ...STATE,
@@ -417,15 +457,15 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     );
     expect(bare).toContain('<span class="label">OPEN PRS</span> 0</p>');
     expect(bare).toContain(
-      '<span class="label">24 HOURS</span> 0 runs · 0 tokens · $0.00 · 0 unknown</p>',
+      '<span class="label">24 HOURS</span> 0 traces · 0 tokens · $0.00 · 0 unknown</p>',
     );
   });
 
-  it('[FBT-06] the Runs tab shows the totals table before the runs table, the ten cells of each run, the sort heads with the mark on the active head and the run button with its id and data-run (valid)', () => {
+  it('[FBT-06] the Runs tab shows the totals table before the runs table, the ten cells of each run, the sort heads with the mark on the active head and the run button with its id inside a row that has data-run (valid)', () => {
     const html = board(STATE, 'runs');
     expect(html.indexOf('<h2>LAST 24 HOURS</h2>')).toBeLessThan(html.indexOf('<h2>RUNS (3)</h2>'));
     expect(html).toContain(
-      `<tr><td><button type="button" id="run-valorkin_mac_hd-worker-1_20261222T060000Z" data-run="${DONE_KEY}" class="sort">06:00:00</button></td><td>valorkin/mac/hd-worker-1</td><td><a href="${GITHUB}/issues/384">#384</a></td><td>gpt-6-luna</td><td>red · in-red</td><td>handed-off</td><td>1 h 31 min</td><td>2</td><td>1 234</td><td>$0.50</td></tr>`,
+      `<tr data-run="${DONE_KEY}"><td><button type="button" id="run-${uniqueKey(DONE_KEY)}" class="sort">06:00:00</button></td><td>valorkin/mac/hd-worker-1</td><td><a href="${GITHUB}/issues/384">#384</a></td><td>gpt-6-luna</td><td>red · in-red</td><td>handed-off</td><td>1 h 31 min</td><td>2</td><td>1 234</td><td>$0.50</td></tr>`,
     );
     expect(html).toContain(
       `<td>grok-4.7</td><td>green</td><td>works</td><td><span data-since="${ms('2026-12-22T06:50:00Z')}">1 h 10 min</span></td><td>-</td><td>-</td><td>-</td></tr>`,
@@ -456,9 +496,9 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(html).toContain(claim);
     expect(html).toContain(trace);
     const [own, markers, next] = [
-      html.indexOf('id="run-valorkin_mac_hd-worker-1_20261222T060000Z"'),
+      html.indexOf(`id="run-${uniqueKey(DONE_KEY)}"`),
       html.indexOf('<tr class="markers">'),
-      html.indexOf('id="run-valorkin_mac_hd-worker-2_20261222T065000Z"'),
+      html.indexOf(`id="run-${uniqueKey(RUN_WORKS.key)}"`),
     ];
     expect(own).toBeLessThan(markers);
     expect(markers).toBeLessThan(next);
@@ -468,18 +508,28 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(countOf(bare, 'class="markers"')).toBe(1);
   });
 
-  it('[FBT-08] Diagnostics shows the level word and class, the rule, the sentence, the evidence link and what to do, then the table of stages in order, and says no finding when it is empty (valid and exceptional)', () => {
-    const html = renderDiagnostics(FINDINGS, STAGES, NOW);
+  it('[FBT-08] Diagnostics shows one block for each rule in order: a group of one with its level, rule, sentence, evidence link and advice, a group of many with the group sentence, the advice once and a table of its findings with an evidence link for each; then the table of stages in order; and says no finding when it is empty (valid and exceptional)', () => {
+    const html = renderDiagnostics(STATE, NOW);
     expect(html).toContain('<h2>FINDINGS (7)</h2>');
+    const todo = 'Look at the machine of the runner. The sweep releases the claim when it runs.';
     expect(html).toContain(
-      `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-01</span> vl-luna-2 holds #662 with a lease that ended 8 min ago · run 2 h 9 min · <a href="${urlOf(9, 662)}">evidence</a></p><p class="meta">Look at the machine of the runner. The sweep releases the claim when it runs.</p></div>`,
+      `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-01</span> 2 slots hold an item with a lease that ended</p><p class="meta">${todo}</p><div class="scroll"><table><thead><tr><th>finding</th><th>evidence</th></tr></thead><tbody><tr><td>vl-luna-2 holds #662 with a lease that ended 8 min ago · run 2 h 9 min</td><td><a id="finding-D-01-1" href="${urlOf(9, 662)}">evidence</a></td></tr><tr><td>vl-luna-5 holds #454 with a lease that ended 7 min ago · run 2 h 6 min</td><td><a id="finding-D-01-2" href="${urlOf(9, 662)}">evidence</a></td></tr></tbody></table></div></div>`,
+    );
+    expect(countOf(html, todo)).toBe(1);
+    expect(html).toContain(
+      `<div class="finding"><p><span class="level level-high">HIGH</span> <span class="meta">D-04</span> #2170 failed 2 times in 24 hours · <a id="finding-D-04-1" href="${urlOf(9, 662)}">evidence</a></p><p class="meta">Read the TRACE markers of the issue and fix the cause before the next run.</p></div>`,
     );
     expect(html).toContain(
       '<span class="level level-medium">MEDIUM</span> <span class="meta">D-06</span>',
     );
     expect(html).toContain(
-      '<span class="level level-low">LOW</span> <span class="meta">D-17</span>',
+      '<span class="level level-low">LOW</span> <span class="meta">D-17</span> 3 comments are not read',
     );
+    expect(countOf(html, '<table')).toBe(2);
+    const order = ['D-01', 'D-04', 'D-06', 'D-08', 'D-11', 'D-17'].map((rule) =>
+      html.indexOf(`<span class="meta">${rule}</span>`),
+    );
+    expect(order.toSorted((a, b) => a - b)).toStrictEqual(order);
     expect(html).toContain(
       '<p class="meta">Open the first comment that is not read and fix its marker.</p>',
     );
@@ -494,24 +544,23 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(html).toContain(
       `<tr><td>green</td><td>1</td><td>1</td><td>1</td><td><span data-since="${ms('2026-12-22T05:00:00Z')}">3 h</span></td></tr>`,
     );
-    const order = ['merge', 'code-review', 'green', 'no stage'].map((name) =>
+    const stages = ['merge', 'code-review', 'green', 'no stage'].map((name) =>
       html.indexOf(`<tr><td>${name}</td>`),
     );
-    expect(order.toSorted((a, b) => a - b)).toStrictEqual(order);
-    const calm = renderDiagnostics([], [], NOW);
+    expect(stages.toSorted((a, b) => a - b)).toStrictEqual(stages);
+    const calm = renderDiagnostics({ ...STATE, findings: [], stages: [] }, NOW);
     expect(calm).toContain('<h2>FINDINGS (0)</h2>');
     expect(calm).toContain('<p>no finding</p>');
     expect(calm).not.toContain('class="finding"');
     const foreign = renderDiagnostics(
-      [{ ...FIRST_FINDING, url: 'https://evil.example/x' }],
-      [],
+      { ...STATE, findings: [{ ...FIRST_FINDING, url: 'https://evil.example/x' }], stages: [] },
       NOW,
     );
-    expect(foreign).toContain('<a href="#">evidence</a>');
+    expect(foreign).toContain('<a id="finding-D-01-1" href="#">evidence</a>');
     expect(foreign).not.toContain('evil.example');
   });
 
-  it('[FBT-09] text from GitHub in a worker, model, stage, step, result, marker, finding, stage link and runner comes out escaped (invalid and exceptional)', () => {
+  it('[FBT-09] text from GitHub in a worker, model, stage, step, result, marker, finding, group row, stage link and runner comes out escaped (invalid and exceptional)', () => {
     const hostileRun: RunRow = {
       ...RUN_DONE,
       worker: POISON,
@@ -530,12 +579,21 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(runs).not.toContain('<img');
     const hostileFinding = finding('D-17', 'LOW', POISON);
     const diagnostics = renderDiagnostics(
-      [hostileFinding],
-      [{ stage: POISON, open: 1, held: 0, failing: 0 }],
+      {
+        ...STATE,
+        findings: [hostileFinding],
+        stages: [{ stage: POISON, open: 1, held: 0, failing: 0 }],
+      },
       NOW,
     );
     expect(diagnostics).toContain(SAFE);
     expect(diagnostics).not.toContain('<img');
+    const rows = renderDiagnostics(
+      { ...STATE, findings: [hostileFinding, hostileFinding], stages: [] },
+      NOW,
+    );
+    expect(countOf(rows, `<td>${SAFE}</td>`)).toBe(2);
+    expect(rows).not.toContain('<img');
     const overview = renderOverview(
       {
         ...STATE,
@@ -565,5 +623,72 @@ describe('factory board tabs view: unit tests generated from this BDD descriptio
     expect(elementKey('ok-name_1')).toBe('ok-name_1');
     expect(elementKey('')).toBe('');
     expect(elementKey(POISON)).toMatch(/^[\w-]+$/);
+  });
+  it('[FBT-11] while no read of the PRs has finished the PRs tab label has no count, the Overview says open PRs unknown and gives one line that the findings of the PRs are not read, the PRs tab and the stage table say unknown, and a finished read with no PR shows 0 (valid and exceptional)', () => {
+    const unread: FactoryBoardState = {
+      ...STATE,
+      head: { ...STATE.head, openPulls: undefined },
+      pulls: [],
+      stages: STAGES.map((row) => ({ ...row, open: 0 })),
+    };
+    const route = { tab: 'overview', card: '' } as const;
+    const tabs = renderTabs(unread, route);
+    expect(tabs).toContain('<a id="tab-prs" href="#/prs">PRs</a>');
+    expect(tabs).toContain('>Runs 3</a>');
+    const overview = renderOverview(unread, NOW, '');
+    expect(overview).toContain('<span class="label">OPEN PRS</span> unknown</p>');
+    expect(overview).not.toContain('id="stage-');
+    expect(countOf(overview, PULLS_PENDING)).toBe(1);
+    expect(overview.indexOf(PULLS_PENDING)).toBeLessThan(overview.indexOf('class="finding"'));
+    const diagnostics = renderDiagnostics(unread, NOW);
+    expect(countOf(diagnostics, PULLS_PENDING)).toBe(1);
+    expect(diagnostics).toContain('<h2>STAGES</h2><p>unknown</p>');
+    expect(diagnostics).not.toContain('<h2>STAGES</h2><div');
+    const prs = board(unread, 'prs');
+    expect(prs).toContain('<h2>OPEN PRS (unknown)</h2>');
+    expect(prs).not.toContain('<table');
+    const empty = { ...STATE, head: { ...STATE.head, openPulls: 0 }, pulls: [] };
+    expect(renderTabs(empty, route)).toContain('>PRs 0</a>');
+    expect(renderOverview(empty, NOW, '')).not.toContain(PULLS_PENDING);
+    expect(renderDiagnostics(empty, NOW)).not.toContain(PULLS_PENDING);
+    expect(board(empty, 'prs')).toContain('<h2>OPEN PRS (0)</h2>');
+  });
+
+  it('[FBT-12] the id of a run is built so that two keys never share it, the key of a stage link is built the same way, and each evidence link has the id finding-<rule>-<n> (valid and exceptional)', () => {
+    expect(uniqueKey('a/b')).not.toBe(uniqueKey('a_b'));
+    expect(uniqueKey('a/b')).toBe('a_2f_b');
+    expect(uniqueKey('a_b')).toBe('a_5f_b');
+    expect(uniqueKey('ok-name')).toBe('ok-name');
+    expect(uniqueKey('')).toBe('');
+    expect(uniqueKey(POISON)).toMatch(/^[\w-]+$/);
+    expect(uniqueKey('é😀')).toBe('_e9__1f600_');
+    const first: RunRow = { ...RUN_WORKS, key: 'a/b' };
+    const second: RunRow = { ...RUN_WORKS, key: 'a_b' };
+    const html = renderRuns([first, second], NOW, { sort: undefined, descending: false, open: '' });
+    expect(html).toContain('id="run-a_2f_b"');
+    expect(html).toContain('id="run-a_5f_b"');
+    const ids = [...html.matchAll(/ id="(run-[^"]+)"/g)].map((found) => found[1]);
+    expect(new Set(ids).size).toBe(2);
+    const overview = renderOverview(
+      { ...STATE, stages: [{ stage: 'no stage', open: 1, held: 0, failing: 0 }] },
+      NOW,
+      '',
+    );
+    expect(overview).toContain('id="stage-no_20_stage"');
+    expect(renderDiagnostics(STATE, NOW)).toContain('id="finding-D-01-2"');
+  });
+
+  it('[FBT-13] the started cell shows the time for a run of today and the month, day and time for another day in UTC, and the whole row carries data-run for the click (valid and exceptional)', () => {
+    const old: RunRow = { ...RUN_DONE, key: 'old', startedAt: Date.parse('2026-12-21T08:20:12Z') };
+    const html = renderRuns([old, RUN_DONE], NOW, { sort: undefined, descending: false, open: '' });
+    expect(html).toContain('id="run-old" class="sort">12-21 08:20:12</button>');
+    expect(html).toContain('class="sort">06:00:00</button>');
+    expect(html).toContain('<tr data-run="old">');
+    expect(html).toContain(`<tr data-run="${DONE_KEY}">`);
+    expect(dayTime(Date.parse('2026-12-22T00:00:00Z'), NOW)).toBe('00:00:00');
+    expect(dayTime(Date.parse('2026-12-21T23:59:59Z'), NOW)).toBe('12-21 23:59:59');
+    expect(dayTime(Date.parse('2025-12-22T08:00:00Z'), NOW)).toBe('12-22 08:00:00');
+    expect(dayTime(Number.NaN, NOW)).toBe('-');
+    expect(html).not.toContain('<th data-run');
   });
 });

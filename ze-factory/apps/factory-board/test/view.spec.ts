@@ -532,7 +532,7 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     );
     expect(html).toContain('<h2>LAST 24 HOURS</h2>');
     expect(html).toContain(
-      '<tr><th>contributor / machine</th><th>runs</th><th>handed-off</th><th>completed</th><th>blocked</th><th>failed</th><th>paused</th><th>ownership-lost</th><th>stopped</th><th>off-path</th><th>tokens</th><th>cost</th><th>unknown</th></tr>',
+      '<tr><th>contributor / machine</th><th>traces</th><th>handed-off</th><th>completed</th><th>blocked</th><th>failed</th><th>paused</th><th>ownership-lost</th><th>stopped</th><th>off-path</th><th>tokens</th><th>cost</th><th>unknown</th></tr>',
     );
     expect(html).toContain(
       '<tr><td>valorkin / mac</td><td>55</td><td>43</td><td>0</td><td>3</td><td>9</td><td>0</td><td>0</td><td>0</td><td>7</td><td>61 204 118</td><td>$0.00</td><td>0</td></tr>',
@@ -540,7 +540,7 @@ describe('factory board view: unit tests generated from this BDD description: Gi
     expect(html).toContain(
       '<tr><td>viktoriialurie / unknown</td><td>38</td><td>31</td><td>2</td><td>1</td><td>2</td><td>2</td><td>0</td><td>0</td><td>19</td><td>-</td><td>-</td><td>38</td></tr>',
     );
-    expect(html).toContain('<p>by model: gpt-6-luna 81 runs · grok-4.7 12 runs</p>');
+    expect(html).toContain('<p>by model: gpt-6-luna 81 traces · grok-4.7 12 traces</p>');
     expect(html).toContain('<p>stops valorkin/mac: drain 3 · cap 1</p>');
     expect(html).toContain('<h2>EVENTS (newest 50)</h2>');
     expect(html).toContain(
